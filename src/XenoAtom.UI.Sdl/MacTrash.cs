@@ -28,7 +28,9 @@ internal static partial class MacTrash
                 throw new IOException($"macOS knows no place {path}.");
             }
 
-            if (Send(manager, sel_registerName("trashItemAtURL:resultingItemURL:error:"), url, 0, out var error) == 0)
+            // Cocoa writes the error only when it has one.
+            nint error = 0;
+            if (Send(manager, sel_registerName("trashItemAtURL:resultingItemURL:error:"), url, 0, ref error) == 0)
             {
                 throw new IOException(GetMessage(error) ?? $"macOS does not move {path} into the trash.");
             }
@@ -63,5 +65,5 @@ internal static partial class MacTrash
 
     // It answers with a BOOL, which is one byte.
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
-    private static partial byte Send(nint target, nint selector, nint url, nint result, out nint error);
+    private static partial byte Send(nint target, nint selector, nint url, nint result, ref nint error);
 }

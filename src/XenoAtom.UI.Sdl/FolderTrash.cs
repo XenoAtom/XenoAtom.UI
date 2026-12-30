@@ -19,6 +19,13 @@ internal sealed partial class FolderTrash
 {
     private const UnixFileMode OnlyUser = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
     private const int OtherDisk = 18;
+    private const int IsThereAlready = 17;
+    private const int NotKnown = 22;
+    private const int NoSuchCall = 38;
+
+    // AT_FDCWD and RENAME_NOREPLACE of Linux.
+    private const int ThisFolder = -100;
+    private const uint KeepsWhatIsThere = 1;
 
     // A name has 255 bytes at most, and that of the text is longer than that of the file.
     private const int LongestName = 200;
@@ -150,15 +157,49 @@ internal sealed partial class FolderTrash
                 continue;
             }
 
-            if (rename(path, file) == 0)
+            var error = Rename(path, file);
+            if (error == 0)
             {
                 return true;
             }
 
-            var error = Marshal.GetLastPInvokeError();
             File.Delete(text);
+            if (error == IsThereAlready)
+            {
+                // Another program has put it there just now, without a text.
+                continue;
+            }
+
             return error == OtherDisk ? false : throw new IOException($"{path} cannot be moved into the trash: {Marshal.GetPInvokeErrorMessage(error)}");
         }
+    }
+
+    /// <summary>Renames a file, and never replaces another one.</summary>
+    /// <returns>0, or the error of the system.</returns>
+    internal static int Rename(string path, string file)
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            try
+            {
+                if (renameat2(ThisFolder, path, ThisFolder, file, KeepsWhatIsThere) == 0)
+                {
+                    return 0;
+                }
+
+                if (Marshal.GetLastPInvokeError() is var error and not (NotKnown or NoSuchCall))
+                {
+                    return error;
+                }
+            }
+            catch (EntryPointNotFoundException)
+            {
+                // An older C library.
+            }
+        }
+
+        // Some file systems, such as NFS, cannot do both in one step.
+        return IsThere(file) ? IsThereAlready : rename(path, file) == 0 ? 0 : Marshal.GetLastPInvokeError();
     }
 
     /// <summary>Writes where the file was.</summary>
@@ -253,6 +294,9 @@ internal sealed partial class FolderTrash
 
     [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int rename(string from, string to);
+
+    [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int renameat2(int fromFolder, string from, int toFolder, string to, uint flags);
 
     [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint realpath(string path, nint buffer);
