@@ -29,7 +29,7 @@ internal sealed partial class Layer
             Side = place.Side,
             IsDismissedOutside = isDismissedOutside,
             KeepsInnerLayers = kind is FloatKind.Menu or FloatKind.Submenu,
-            KeepsKeys = kind is FloatKind.Menu or FloatKind.Submenu,
+            KeepsKeys = kind is FloatKind.Menu or FloatKind.Submenu or FloatKind.List,
             IsInner = kind == FloatKind.Submenu,
             IsPassive = kind == FloatKind.Tooltip,
             HasFloatShadow = true,
@@ -113,8 +113,25 @@ internal enum FloatKind
     /// <summary>A menu that was opened in another one.</summary>
     Submenu,
 
+    /// <summary>The choices of a control. It keeps all keys.</summary>
+    List,
+
     /// <summary>A hint. The pointer goes through it.</summary>
     Tooltip,
+}
+
+/// <summary>Content of a layer that lies over its anchor, so that a part of it is where the anchor has the same.</summary>
+internal interface ILiesOver
+{
+    /// <summary>Gets the part that belongs over the anchor. It is called after the content was measured.</summary>
+    /// <param name="height">The height that the content wants.</param>
+    /// <param name="anchorHeight">The height of the anchor.</param>
+    /// <returns>See <see cref="PopupPlacement.Line"/> and <see cref="PopupPlacement.SmallestHeight"/>.</returns>
+    (double Line, double SmallestHeight) GetLine(double height, double anchorHeight);
+
+    /// <summary>Hears where the content is, before it is arranged.</summary>
+    /// <param name="shift">How far its upper edge is below the place that it wanted. So much of its content belongs out of sight.</param>
+    void OnPlaced(double shift);
 }
 
 /// <summary>Where something floats.</summary>

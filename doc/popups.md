@@ -13,7 +13,7 @@ button.Click(() => popup.Open(button));
 
 | Property | By default |
 | :--- | :--- |
-| `Side` | Below the owner. When there is more room on the other side, it opens there |
+| `Side` | Below the owner. When there is more room on the other side, it opens there. With `Over` it lies on the owner |
 | `Padding` | 12 |
 | `IsDismissedOutside` | A press beside it, Escape and work in another window close it |
 | `TakesKeyboard` | The keyboard goes to the first control in it. It goes back when the popup closes |
@@ -45,14 +45,14 @@ A `MenuItem` has a [command](input.md#commands) or a menu of its own. It shows w
 | Up, Down, Home, End | Go through the items. The ones that are off are left out |
 | Right, Enter, Space | Open the menu of the item. Enter and Space also use an item |
 | Left, Escape | Close the innermost menu. Left leaves the first one open |
-| A letter or a digit | Goes to the next item that begins with it |
+| Letters and digits | Go to the next item that begins with them. The same letter again goes on to the next one, and after a second it is a new word |
 
 - A menu that a key has opened has its first item chosen. One that the pointer has opened has none.
 - While a menu is open, no key and no shortcut goes to what is behind it.
 - The pointer opens the menu of an item after 250 ms, or at once with a click. On its way to this menu it can cross other items: it stays open while the pointer moves towards it.
 - All menus have closed before the command runs. So the keyboard is back at its place, and the command can open a dialog. Its `Source` is the owner of the first menu. It is an act of a person when a person has chosen the item.
 
-The letters work with a Latin keyboard. For other scripts see the open steps of the [plan](../.alta/plans/2026-12-29-ui-06-input.md).
+The letters come as text, so they work with each keyboard and input method. When a finger has opened the menu, no keyboard comes up on the screen.
 
 ## Dialogs
 
