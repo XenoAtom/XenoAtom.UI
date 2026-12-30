@@ -316,12 +316,15 @@ internal sealed class Scene
         {
             var around = group.Parent < 0 ? window : _places.AsSpan()[group.Parent];
             var (offset, opacity, scale, moves) = (group.Offset, group.Opacity, 1d, false);
+            var (right, bottom) = (double.PositiveInfinity, double.PositiveInfinity);
             if (group.Moving != MovingParts.None)
             {
                 var index = group.FirstCurve;
                 offset = new PointF64(Get(group, MovingParts.X, offset.X, ref index, ref moves), Get(group, MovingParts.Y, offset.Y, ref index, ref moves));
                 opacity *= Get(group, MovingParts.Opacity, 1, ref index, ref moves);
                 scale = Get(group, MovingParts.Scale, scale, ref index, ref moves);
+                right = Get(group, MovingParts.Right, right, ref index, ref moves);
+                bottom = Get(group, MovingParts.Bottom, bottom, ref index, ref moves);
             }
 
             if (group.Pulse != 0)
@@ -346,6 +349,12 @@ internal sealed class Scene
             if (group.Clip is { } clip)
             {
                 (place.Clip, place.IsClipped) = (Intersect(place.Clip, around.Transform(clip)), true);
+            }
+
+            if (place.IsVisible && (right < double.PositiveInfinity || bottom < double.PositiveInfinity))
+            {
+                var seen = place.Transform(new RectF64(double.NegativeInfinity, double.NegativeInfinity, right, bottom));
+                (place.Clip, place.IsClipped) = (Intersect(place.Clip, seen), true);
             }
 
             _places.Add(place);

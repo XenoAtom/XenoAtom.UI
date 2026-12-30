@@ -196,6 +196,25 @@ internal sealed class WindowMotions(Window window)
         Go(ref place.Y, target.Y, IsReduced ? Motion.None : motion, tempo, Tolerance / window.Scale);
     }
 
+    /// <summary>Shows more of a visual that has become larger. One that is smaller now has nothing more to show.</summary>
+    public void Reveal(ref MovingPlace place, SizeF64 size, Motion motion, double tempo)
+    {
+        Reveal(ref place.Right, size.Width, motion, tempo);
+        Reveal(ref place.Bottom, size.Height, motion, tempo);
+    }
+
+    private void Reveal(ref MovingValue edge, double target, Motion motion, double tempo)
+    {
+        if (IsReduced || target < edge.GetPoint(Clock).Position)
+        {
+            edge = new MovingValue(target);
+        }
+        else
+        {
+            Go(ref edge, target, motion, tempo, Tolerance / window.Scale);
+        }
+    }
+
     /// <summary>Gives a visual another size.</summary>
     public void Grow(ref MovingValue scale, double target, Motion motion, double tempo) => Go(ref scale, target, IsReduced ? Motion.None : motion, tempo, .0005);
 

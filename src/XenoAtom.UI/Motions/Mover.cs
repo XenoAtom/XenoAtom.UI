@@ -142,28 +142,33 @@ internal sealed class Mover(Window window, Visual visual) : Run
     private void Move(PointF64 offset, Mover? around)
     {
         IsNew = _scene != _motions.Scene - 1 || _motions.HasNoWays || !ReferenceEquals(_around, around);
+        var size = visual.Bind.Size.Peek();
+        var edges = (Right: new MovingValue(size.Width), Bottom: new MovingValue(size.Height));
         if (!IsNew)
         {
             if (_motions.IsResized)
             {
                 _place.X.MoveTo(offset.X);
                 _place.Y.MoveTo(offset.Y);
+                (_place.Right, _place.Bottom) = edges;
             }
             else if (_motions.IsReduced)
             {
                 // Something can have started before the user wanted less.
                 (_place.X, _place.Y, _place.Scale) = (new MovingValue(offset.X), new MovingValue(offset.Y), new MovingValue(1));
+                (_place.Right, _place.Bottom) = edges;
             }
             else
             {
                 _motions.Go(ref _place, offset, _animation, _tempo);
+                _motions.Reveal(ref _place, size, _animation, _tempo);
             }
 
             return;
         }
 
         var last = _last;
-        (_last, _place) = (null, new MovingPlace(offset));
+        (_last, _place) = (null, new MovingPlace(offset) { Right = edges.Right, Bottom = edges.Bottom });
         if (_owner is null || _transition == Transition.None || _motions.HasNoWays || around is { IsNew: true })
         {
             return;
@@ -172,6 +177,7 @@ internal sealed class Mover(Window window, Visual visual) : Run
         if (last is { } seen)
         {
             _place = seen;
+            (_place.Right, _place.Bottom) = edges;
         }
         else
         {

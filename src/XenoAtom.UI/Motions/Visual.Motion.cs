@@ -20,6 +20,8 @@ public partial class Visual
     /// Gets or sets how this visual goes to another place that the layout gives it. By default it is there at once.
     /// </summary>
     /// <remarks>
+    /// When the visual becomes larger, it shows more and more of its new picture, so a text never stretches. When it becomes smaller, it is so at once.
+    ///
     /// Only the picture takes time. In a <see cref="Controls.ForEach{T, TKey}"/> each row glides too.
     /// <see cref="Position"/> is the new place at once, and the pointer finds the visual where it is seen. When the size of the window changes, the visual
     /// follows without a motion.

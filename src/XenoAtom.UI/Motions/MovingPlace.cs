@@ -45,7 +45,12 @@ internal struct MovingPlace(PointF64 offset)
     public MovingValue Fade = new(1);
     public MovingValue Scale = new(1);
 
-    public readonly bool HasEnded(MotionClock clock) => X.HasEnded(clock) && Y.HasEnded(clock) && Fade.HasEnded(clock) && Scale.HasEnded(clock);
+    /// <summary>The size of what is seen, while the visual grows. When it does not, nothing is cut off.</summary>
+    public MovingValue Right;
+    public MovingValue Bottom;
+
+    public readonly bool HasEnded(MotionClock clock) => X.HasEnded(clock) && Y.HasEnded(clock) && Fade.HasEnded(clock) && Scale.HasEnded(clock)
+        && Right.HasEnded(clock) && Bottom.HasEnded(clock);
 
     /// <summary>Puts everything where a transition begins.</summary>
     public void Start(PointF64 offset, Transition transition)
@@ -63,5 +68,7 @@ internal struct MovingPlace(PointF64 offset)
         Y.AddTo(scene, MovingParts.Y, clock);
         Fade.AddTo(scene, MovingParts.Opacity, clock);
         Scale.AddTo(scene, MovingParts.Scale, clock);
+        Right.AddTo(scene, MovingParts.Right, clock);
+        Bottom.AddTo(scene, MovingParts.Bottom, clock);
     }
 }
