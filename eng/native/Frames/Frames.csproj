@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- An app that reads its own statistics. ../check.sh looks into the native program: it has the log, and nothing else of the inspection. -->
+  <!-- An app that reads its own statistics and has a link. ../check.sh looks into the native program: it has the log and nothing else of the inspection, and the link brings no text field. It has both renderers, and with -p:Software=true only the one for the CPU. -->
   <Import Project="..\..\..\src\Directory.Build.props" />
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <DefineConstants Condition="'$(Software)' == 'true'">$(DefineConstants);SOFTWARE</DefineConstants>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
   </PropertyGroup>
 

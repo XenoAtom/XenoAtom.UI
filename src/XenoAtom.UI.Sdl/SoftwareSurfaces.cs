@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using SDL3;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Sdl;
@@ -14,6 +13,8 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
 
     // How many windows measure their frames.
     private int _meters;
+
+    public SoftwareSurfaces() => Graphics = new GraphicsInfo("CPU", IsCpu: true);
 
     public override SDL.WindowFlags WindowFlags => 0;
 

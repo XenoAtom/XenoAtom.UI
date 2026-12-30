@@ -1,0 +1,166 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Graphics;
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI.Sdl;
+
+/// <summary>Draws the frames with the GPU, and with the CPU from the moment on when this does not work. It does not go back.</summary>
+/// <param name="gpu">What draws until then.</param>
+internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
+{
+    private readonly List<Surface> _surfaces = [];
+    private SoftwareSurfaces? _cpu;
+
+    private WindowSurfaces Current => _cpu ?? gpu;
+
+    public override SDL.WindowFlags WindowFlags => Current.WindowFlags;
+
+    public override void Start(string? cacheFolder)
+    {
+        gpu.Lost += OnLost;
+        gpu.Start(cacheFolder);
+    }
+
+    public override WindowSurface Create(nint window, bool isTransparent)
+    {
+        var surface = new Surface(this, window, isTransparent);
+        _surfaces.Add(surface);
+        return surface;
+    }
+
+    public override void Dispose()
+    {
+        if (_cpu is null)
+        {
+            gpu.Dispose();
+        }
+        else
+        {
+            _cpu.Dispose();
+        }
+    }
+
+    private WindowSurface CreateInner(nint window, bool isTransparent)
+    {
+        if (_cpu is null)
+        {
+            try
+            {
+                var surface = gpu.Create(window, isTransparent);
+                Graphics = gpu.Graphics;
+                return surface;
+            }
+            catch (Exception exception) when (exception is GraphicsException or PlatformNotSupportedException or SdlException)
+            {
+                // The outer exception is for a program that has only the GPU.
+                FallBack(exception.InnerException as GraphicsException ?? exception);
+            }
+        }
+
+        return _cpu!.Create(window, isTransparent);
+    }
+
+    private void FallBack(Exception exception)
+    {
+        _cpu = new SoftwareSurfaces();
+        Graphics = _cpu.Graphics! with { FallbackReason = exception.Message };
+        foreach (var surface in _surfaces)
+        {
+            surface.Replace();
+        }
+
+        Release(gpu);
+        OnLost();
+    }
+
+    private static void Release(IDisposable part)
+    {
+        try
+        {
+            part.Dispose();
+        }
+        catch (Exception exception) when (exception is GraphicsException or SdlException)
+        {
+            // The driver has failed before, and this is why we are here.
+        }
+    }
+
+    /// <summary>Shows the frames of a window with one or the other. It is the meter too, because who measures keeps the one of the first frame.</summary>
+    private sealed class Surface : WindowSurface, IFrameMeter
+    {
+        private readonly DefaultSurfaces _surfaces;
+        private readonly nint _window;
+        private readonly bool _isTransparent;
+        private WindowSurface _inner;
+
+        // The last frame has failed.
+        private bool _hasFailed;
+        private bool _isMeasuring;
+
+        public Surface(DefaultSurfaces surfaces, nint window, bool isTransparent)
+        {
+            (_surfaces, _window, _isTransparent) = (surfaces, window, isTransparent);
+            _inner = surfaces.CreateInner(window, isTransparent);
+        }
+
+        public override bool? IsTransparent => _inner.IsTransparent;
+
+        public override IFrameMeter Meter => this;
+
+        public bool IsOn
+        {
+            get => _isMeasuring;
+            set => _inner.Meter.IsOn = _isMeasuring = value;
+        }
+
+        public RenderStatistics? LastFrame => _inner.Meter.LastFrame;
+
+        public PixelArea LastChanges => _inner.Meter.LastChanges;
+
+        public bool AwaitsGpuTimes => _inner.Meter.AwaitsGpuTimes;
+
+        public int ReadGpuTimes(Span<FrameGpuTime> times) => _inner.Meter.ReadGpuTimes(times);
+
+        public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
+        {
+            try
+            {
+                var result = _inner.Present(frame, metrics);
+                _hasFailed &= result != PresentResult.Shown;
+                return result;
+            }
+            catch (GraphicsException exception) when (_surfaces._cpu is null)
+            {
+                // One frame can fail and the next one work. A device that is lost was already tried a second time.
+                if (_hasFailed || exception is GraphicsDeviceLostException)
+                {
+                    _surfaces.FallBack(exception);
+                }
+
+                _hasFailed = true;
+                return PresentResult.Again;
+            }
+        }
+
+        public void Replace()
+        {
+            Release(_inner);
+            _inner = _surfaces._cpu!.Create(_window, _isTransparent);
+            if (_isMeasuring)
+            {
+                _inner.Meter.IsOn = true;
+            }
+        }
+
+        public override void Invalidate() => _inner.Invalidate();
+
+        public override void Dispose()
+        {
+            _surfaces._surfaces.Remove(this);
+            _inner.Dispose();
+        }
+    }
+}
