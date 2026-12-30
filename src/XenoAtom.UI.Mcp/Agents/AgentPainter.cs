@@ -157,7 +157,8 @@ internal static class AgentPainter
             => Math.Max(0, Math.Min(one.Right, other.Right) - Math.Max(one.Left, other.Left)) * Math.Max(0, Math.Min(one.Bottom, other.Bottom) - Math.Max(one.Top, other.Top));
     }
 
-    private static Color GetRim(int color) => AgentNames.HasLightInk(color) ? s_light : s_dark;
+    /// <summary>Gets the color around another one, with which it is seen on each ground.</summary>
+    public static Color GetRim(int color) => AgentNames.HasLightInk(color) ? s_light : s_dark;
 
     private static Color GetHalo(int color) => (AgentNames.HasLightInk(color) ? s_dark : s_light).WithAlpha(.25);
 

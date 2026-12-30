@@ -7,6 +7,7 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspector.Model;
+using XenoAtom.UI.Mcp;
 
 namespace XenoAtom.UI.Inspector.Views;
 
@@ -20,6 +21,8 @@ internal sealed class InspectorWindow
     private const double RoomForSearch = 900;
     private const double RoomForNames = 560;
     private const double RoomForTree = 330;
+    private const double RoomForAgents = 90;
+    private const double RoomForAll = 460;
 
     private readonly Application _application = Application.Current;
     private readonly Window _window;
@@ -50,7 +53,7 @@ internal sealed class InspectorWindow
         _window.Commands.Add(find);
         _palette.Add("App", () => _appCommands).Add("View", () => _viewCommands)
             .Add("Apps", () => Session.Apps.Select(other => new Command($"Inspect {other.Name}, process {other.ProcessId.ToString(CultureInfo.InvariantCulture)}", () => Session.ConnectAsync(other))));
-        _window.TitleBar = new TitleBar { Icon = new Icon(Icons.Eye) { Color = ThemeColor.AccentInk }, Content = CreateBar(bar, find) }.Title(() => _window.Size.Width >= RoomForNames * TextScale ? null : "");
+        _window.TitleBar = new TitleBar { Icon = new Icon(Icons.Eye) { Color = ThemeColor.AccentInk }, Content = CreateBar(bar, find, () => hasPicture.Value && _place.Value == InspectorPlace.Tree) }.Title(() => _window.Size.Width >= RoomForNames * TextScale ? null : "");
         var tree = new Plate(_tree.Content) { Padding = default }.MinWidth(() => HasBoth() ? RoomForTree * TextScale : 0).IsVisible(() => HasBoth() || !_isDetail.Value);
         var details = new Plate(_details.Content) { Padding = default, VerticalAlignment = VerticalAlignment.Stretch }.IsVisible(() => HasBoth() || _isDetail.Value);
         _window.Content = new DockLayout()
@@ -179,6 +182,7 @@ internal sealed class InspectorWindow
         var agents = new Switch(new TextBlock("Agents") { Kind = TextKind.BodySmall }) { VerticalAlignment = VerticalAlignment.Center }.IsOn(() => Session.ShowsAgents).IsVisible(() => Session.CanShowAgents).Tooltip("Shows the pointers of the agents in the picture").OnToggled(_ => Session.ShowsAgents = !Session.ShowsAgents);
         return new Plate(new DockLayout()
             .Top(new HStack(title.Grow(1), agents) { Spacing = 8, Margin = new InsetsF64(0, 0, 0, 8) })
+            .Bottom(new If(() => Session.Agents.Connected.Count > 0, () => new ScrollViewer(AgentsView.Create(Session)) { Margin = new InsetsF64(0, 10, 0, 0) }.MaxHeight(() => Math.Max(120, _window.Size.Height * .35))))
             .Center(new PictureView(Session, isPane: true))) { VerticalAlignment = VerticalAlignment.Stretch };
     }
 
@@ -202,12 +206,17 @@ internal sealed class InspectorWindow
     }
 
     /// <summary>The app and its menu, the places, the palette, and what somebody turns on. In a narrow window only the icons stay.</summary>
-    private HStack CreateBar(MenuBar bar, Command find)
+    private HStack CreateBar(MenuBar bar, Command find, Func<bool> hasList)
     {
-        var (hasText, hasNames) = (new Computed<bool>(() => _window.Size.Width >= RoomForSearch * TextScale), new Computed<bool>(() => _window.Size.Width >= RoomForNames * TextScale));
+        var hasAgents = new Computed<bool>(() => Session.Agents.Connected.Count > 0 && !hasList());
+        var hasText = new Computed<bool>(() => _window.Size.Width >= RoomForSearch * TextScale);
+        var hasNames = new Computed<bool>(() => _window.Size.Width >= (RoomForNames + (hasAgents.Value ? RoomForAgents : 0)) * TextScale);
+
+        // One button too many. The menu of the app and the palette have both commands.
+        var isTight = new Computed<bool>(() => hasAgents.Value && _window.Size.Width < RoomForAll * TextScale);
         var app = new Button(new HStack(
             new Lamp().State(() => GetLamp()),
-            new TextBlock(() => Session.App?.Name ?? "No app") { Kind = TextKind.LabelStrong, Wrapping = Drawing.Text.TextWrapping.NoWrap, Trimming = TextTrimming.End }.MaxWidth(() => (hasNames.Value ? 200 : 90) * TextScale),
+            new TextBlock(() => Session.App?.Name ?? "No app") { Kind = TextKind.LabelStrong, Wrapping = Drawing.Text.TextWrapping.NoWrap, Trimming = TextTrimming.End }.MaxWidth(() => (hasNames.Value ? 200 : isTight.Value ? 44 : 90) * TextScale),
             new Icon(Icons.ChevronDown) { Color = ThemeColor.InkFaint }) { Spacing = 7 }) { IsTool = true, Name = "App and recordings" };
         app.Clicked += (_, _) => _menu.Open(app);
         var places = new SegmentedControl<InspectorPlace>(_place, place => new HStack(
@@ -227,15 +236,23 @@ internal sealed class InspectorWindow
             new TextBlock(find.Text) { Color = ThemeColor.InkSoft }.Grow(1),
             new TextBlock(find.Gesture.ToString(_application.KeyboardStyle)) { Kind = TextKind.Overline, Color = ThemeColor.InkFaint }) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch })
             .Name(find.Text).Click(() => _palette.Open(_window)).Width(() => 240 * TextScale).IsVisible(hasText);
+        // Beside the picture is the list itself.
+        Popup? popup = null;
+        var agents = new Button(new HStack(
+            new ForEach<AgentEntry, int>(() => Session.Agents.Connected.Take(hasNames.Value ? 3 : 1), static entry => entry.Agent.Number, static entry => new AgentDrop().Agent(() => entry.Value.Agent), new HStack { Spacing = 2 }) { VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock(() => Session.Agents.Connected.Count.ToString(CultureInfo.CurrentCulture)) { VerticalAlignment = VerticalAlignment.Center }.IsVisible(() => !isTight.Value)) { Spacing = 5 })
+        { Kind = ButtonKind.Quiet, Name = "Who is connected" }.IsVisible(hasAgents);
+        agents.Clicked += (_, _) => (popup ??= new Popup(new ScrollViewer(AgentsView.Create(Session)) { MaxHeight = 360 }.Width(() => 260 * TextScale))).Open(agents);
         return new HStack(
             bar.IsVisible((_application.Features & PlatformFeatures.SystemMenu) != 0),
             app,
             places.MinWidth(() => (hasNames.Value ? 190 : 80) * TextScale).IsVisible(() => Session.App is not null),
             new HStack().Grow(1),
             wide,
-            Button.IconOnly(find).Kind(ButtonKind.Quiet).IsVisible(() => !hasText.Value),
+            Button.IconOnly(find).Kind(ButtonKind.Quiet).IsVisible(() => !hasText.Value && !(isTight.Value && Session.IsRecording)),
+            agents,
             messages.IsVisible(() => Session.State?.Messages > 0 && hasNames.Value),
-            record.IsVisible(() => Session is { App: not null, IsRecorded: false })) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+            record.IsVisible(() => Session is { App: not null, IsRecorded: false } && (!isTight.Value || Session.IsRecording))) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
     /// <summary>What is wrong with the app, above its last state.</summary>

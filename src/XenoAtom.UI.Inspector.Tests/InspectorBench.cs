@@ -82,6 +82,14 @@ internal sealed class InspectorBench : IDisposable
         App.FinishMotion();
     }
 
+    /// <summary>Reads something of the session in the context of the app.</summary>
+    public T Read<T>(Func<InspectorSession, T> read)
+    {
+        T value = default!;
+        App.Run(() => value = read(Session));
+        return value;
+    }
+
     /// <summary>Lets real time pass, in which nothing should happen.</summary>
     public void RunFor(TimeSpan time)
     {

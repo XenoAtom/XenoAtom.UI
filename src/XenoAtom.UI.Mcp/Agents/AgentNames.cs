@@ -34,6 +34,9 @@ internal static class AgentNames
     /// <summary>Gets the word for a color.</summary>
     public static string GetColorName(int index) => s_colorNames[index % s_colorNames.Length];
 
+    /// <summary>Gets the number of a color by its word. One that a newer app has and this program does not know is the first one.</summary>
+    public static int FindColor(string name) => Math.Max(0, Array.IndexOf(s_colorNames, name));
+
     /// <summary>Gets the color of a text on one of the colors.</summary>
     public static Color GetInk(int index) => HasLightInk(index) ? Color.FromSrgb(255, 255, 255) : Color.FromSrgb(0x14, 0x1C, 0x2A);
 

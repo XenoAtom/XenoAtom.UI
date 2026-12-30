@@ -109,7 +109,7 @@ What an agent does is input as that of a person. Its pointer goes over the windo
 
 - **The pointer** is a small drop in the color of the agent, with its name beside it while it acts. A click is a ring, and a shortcut stands beside the name. Two seconds after the last act it is gone, and the app is at rest again.
 - **The name** is what the program of the agent calls itself. `app_list` with `name` gives a better one, such as `Claude: tests of the dialog`. The part before the colon stands at the pointer. Two agents with the same one get a number, and each has another color.
-- **It is no part of the app:** it is in no tree, takes no input, and its frames are not in `ui_explain`. A picture has it only when `ui_screenshot` is asked for `pointers`.
+- **It is no part of the app:** it is in no tree, takes no input, and its frames are not in `ui_explain`. A picture has it only when `ui_screenshot` is asked for `pointers`. The [inspector](inspector.md#agents) shows it live, and lists who is connected.
 - **`pace`** says how fast it goes. With `person`, the default, a way takes 0.15 to 0.5 seconds and a text at most about 1.5 seconds. `fast` needs a third of it, and `now` no time. When nobody can see the window, or with reduced motion, it is always `now`.
 - **`ui_act` clicks** when the pointer reaches the node, after scrolling it into view. When something lies over the node, the control does it itself, and the answer says so. `way: "direct"` always takes this way, which is that of a screen reader.
 
