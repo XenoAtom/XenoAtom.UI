@@ -68,7 +68,23 @@ internal static class LatencyChecks
             var units = inner.UnitsPerPoint;
             var number = inner.Id;
             await run.Settle();
-            bar?.Value = null;
+
+            // What is new on the screen, such as a pressed slider, can take longer than the whole drag when it is drawn for the first time. This is not what the drag measures.
+            var before = inner.FrameCount;
+            Send(SDL.EventType.MouseButtonDown, 0);
+            Send(SDL.EventType.MouseMotion, way / 2);
+            await run.UntilFirstDrawn(() => inner.FrameCount > before);
+            await run.Settle();
+            Send(SDL.EventType.MouseMotion, 0);
+            Send(SDL.EventType.MouseButtonUp, 0);
+            await run.Settle();
+            if (bar is not null)
+            {
+                before = inner.FrameCount;
+                bar.Value = null;
+                await run.UntilFirstDrawn(() => inner.FrameCount > before + 2);
+            }
+
             var frames = inner.FrameCount;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             await Task.Run(() =>
