@@ -4,6 +4,7 @@
 
 using Gallery.Samples;
 using Gallery.Shell;
+using XenoAtom.Reactive;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
@@ -68,6 +69,22 @@ internal static class ActPages
             ],
             Sample = ("CommandSample.cs", CommandSample.Create),
             Doc = "doc/input.md",
+        },
+        new("Drag and drop", Group, Icons.Grip, "Something that the person takes with the pointer and drops on something else: rows on another place, files of another app on a window.")
+        {
+            Examples =
+            [
+                new("From another app", "Drop files from the Finder or the Explorer, or a text from an editor.", static () =>
+                {
+                    var said = new State<string>("Nothing has come yet");
+                    return new Plate(new TextBlock(() => said.Value)) { Padding = new InsetsF64(16), MinHeight = 64 }
+                        .Drop((DropEvent _, FileList files) => said.Value = string.Join(", ", files.Select(static file => file.Name)))
+                        .Drop((DropEvent _, string text) => said.Value = text);
+                }),
+            ],
+            Keys = [("Alt+Up, Alt+Down", "Moves the current row, or the selected ones"), ("Esc", "Ends the drag without a drop")],
+            Sample = ("DragDropSample.cs", DragDropSample.Create),
+            Doc = "doc/drag-and-drop.md",
         },
         new("Link", Group, Icons.Link, "Leads somewhere: to a page of the web, to a mail, or to another place of the app.")
         {
