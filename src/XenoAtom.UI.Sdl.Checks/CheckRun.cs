@@ -11,6 +11,9 @@ namespace XenoAtom.UI.Sdl.Checks;
 
 internal sealed record CheckOptions(string Name, bool IsSoftware, string? Pictures)
 {
+    /// <summary>Gets what draws the frames, for a check that wants something else than all the others.</summary>
+    public WindowSurfaces? Surfaces { get; init; }
+
     /// <summary>Gets whether the windows are connected with the screen readers of the system.</summary>
     public bool HasScreenReaders { get; init; }
 }
@@ -32,7 +35,7 @@ internal sealed class CheckRun
     private CheckRun(CheckOptions options)
     {
         _options = options;
-        Platform = new WatchedPlatform((SdlPlatform)(options.IsSoftware ? Desktop.Software : Desktop.Vulkan));
+        Platform = new WatchedPlatform(options.Surfaces is { } surfaces ? new SdlPlatform(surfaces) : (SdlPlatform)(options.IsSoftware ? Desktop.Software : Desktop.Vulkan));
         if (options.HasScreenReaders)
         {
             Platform.WithScreenReaders();

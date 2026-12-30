@@ -30,6 +30,9 @@ public interface IWindowPlatform : IDisposable
     /// </summary>
     AppIdentity? Identity => null;
 
+    /// <summary>Gets what draws the frames, or <see langword="null"/> while nobody knows it. It can change while the application runs. Any thread can read it.</summary>
+    GraphicsInfo? Graphics => null;
+
     /// <summary>
     /// Connects the windows with the screen readers of the system. It is called at most once, before <see cref="Start"/>. An application uses a method of the
     /// package with the bridge, such as <c>WithScreenReaders</c>.

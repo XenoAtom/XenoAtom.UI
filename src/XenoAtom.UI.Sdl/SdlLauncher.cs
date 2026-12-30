@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using SDL3;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Sdl;
@@ -34,7 +33,7 @@ internal sealed class SdlLauncher : IPlatformLauncher
     /// <summary>Runs the program of the desktop for links until it ends. It gets the link as one argument, and no shell reads it.</summary>
     private static bool Run(string link)
     {
-        var process = SDL.CreateProcess(["xdg-open", link, null!], false);
+        var process = SDL.CreateProcess(["xdg-open", link, null], false);
         if (process == 0)
         {
             return false;

@@ -1,0 +1,175 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Diagnostics;
+using XenoAtom.Graphics;
+using XenoAtom.Reactive;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI.Sdl.Checks;
+
+/// <summary>An app with <see cref="Desktop.Default"/> shows its windows without a driver for Vulkan, and after one that has failed.</summary>
+internal static class DriverChecks
+{
+    /// <summary>The argument with which this program is the app. With <see cref="LosesArgument"/> its driver works at first.</summary>
+    public const string AppArgument = "driver-app";
+
+    public const string LosesArgument = "loses";
+
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("no-driver", static _ => RunsWithoutADriver()), ("driver-lost-app", RunsAfterItsDriver), ("driver-lost", GoesOnAfterTheDriver)];
+
+    public static void RunApp(bool loses)
+    {
+        var gpu = loses ? new FailingSurfaces(new VulkanSurfaces(acceptsCpu: true)) : null;
+        var text = new State<string>("one");
+        Application.Run(gpu is null ? Desktop.Default : new SdlPlatform(new DefaultSurfaces(gpu)), () =>
+        {
+            Application.Current.Dispatcher.Post(() => _ = Tell());
+            return new Window("Driver") { Width = 200, Height = 100, Content = new TextBlock(() => text.Value) };
+        });
+
+        async Task Tell()
+        {
+            while (Application.Current.Graphics is null)
+            {
+                await Task.Delay(20);
+            }
+
+            if (gpu is not null)
+            {
+                while (gpu.Frames == 0)
+                {
+                    await Task.Delay(20);
+                }
+
+                gpu.Fails = true;
+            }
+
+            // Some frames, so that one that fails would be seen.
+            for (var i = 0; i < 10; i++)
+            {
+                text.Value = $"{i}";
+                await Task.Delay(50);
+            }
+
+            Console.WriteLine($"{Application.Current.Graphics}");
+            Application.Current.Shutdown();
+        }
+    }
+
+    private static void RunsWithoutADriver()
+    {
+        var start = CreateStart();
+
+        // The loader of Vulkan then looks nowhere else for a driver.
+        start.Environment["VK_DRIVER_FILES"] = start.Environment["VK_ICD_FILENAMES"] = Path.Combine(AppContext.BaseDirectory, "no-driver.json");
+        EndsWithTheCpu(start);
+    }
+
+    private static void RunsAfterItsDriver(CheckOptions options)
+    {
+        SkipWithoutGpu(options);
+        var start = CreateStart();
+        start.ArgumentList.Add(LosesArgument);
+        EndsWithTheCpu(start);
+    }
+
+    private static ProcessStartInfo CreateStart() => new(Environment.ProcessPath!) { RedirectStandardOutput = true, ArgumentList = { typeof(DriverChecks).Assembly.Location, AppArgument } };
+
+    private static void SkipWithoutGpu(CheckOptions options)
+    {
+        if (options.IsSoftware)
+        {
+            throw new CheckSkippedException("This one begins with the GPU.");
+        }
+    }
+
+    private static void EndsWithTheCpu(ProcessStartInfo start)
+    {
+        using var app = Process.Start(start)!;
+        try
+        {
+            var output = app.StandardOutput.ReadToEndAsync();
+            CheckRun.IsTrue(app.WaitForExit(TimeSpan.FromSeconds(30)), "It has ended.");
+            var text = output.GetAwaiter().GetResult();
+            CheckRun.AreEqual(0, app.ExitCode);
+            CheckRun.IsTrue(text.Contains("Name = CPU, IsCpu = True, FallbackReason = ") && !text.Contains("FallbackReason =  }"), text);
+        }
+        finally
+        {
+            if (!app.HasExited)
+            {
+                app.Kill();
+            }
+        }
+    }
+
+    private static void GoesOnAfterTheDriver(CheckOptions options)
+    {
+        SkipWithoutGpu(options);
+        var gpu = new FailingSurfaces(new VulkanSurfaces(acceptsCpu: true));
+        var text = new State<string>("with the GPU");
+        CheckRun.Start(options with { Surfaces = new DefaultSurfaces(gpu) }, () => new Window("Driver") { Width = 320, Height = 160, Content = new VStack(new TextBlock(() => text.Value), new Button("Go")).Padding(16) }, async (run, window) =>
+        {
+            CheckRun.IsTrue(run.Platform.Graphics is { FallbackReason: null });
+            await run.ShowsItsScene(window);
+            gpu.Fails = true;
+            text.Value = "with the CPU, after the driver has failed";
+            await run.Until(() => run.Platform.Graphics is { IsCpu: true, FallbackReason: not null });
+            await run.ShowsItsScene(window);
+
+            // The other size makes new pixels.
+            run.User.Resize(window, new SizeF64(380, 200));
+            await run.Until(() => window.Size == new SizeF64(380, 200));
+            await run.ShowsItsScene(window);
+        });
+    }
+
+    /// <summary>The GPU, until the check says that its driver is gone. No driver can be made to fail from outside.</summary>
+    private sealed class FailingSurfaces(WindowSurfaces inner) : WindowSurfaces
+    {
+        private volatile bool _fails;
+        private volatile int _frames;
+
+        public bool Fails
+        {
+            get => _fails;
+            set => _fails = value;
+        }
+
+        public int Frames => _frames;
+
+        public override SDL.WindowFlags WindowFlags => inner.WindowFlags;
+
+        public override void Start(string? cacheFolder) => inner.Start(cacheFolder);
+
+        public override WindowSurface Create(nint window, bool isTransparent)
+        {
+            var surface = inner.Create(window, isTransparent);
+            Graphics = inner.Graphics;
+            return new Surface(this, surface);
+        }
+
+        public override void Dispose() => inner.Dispose();
+
+        private sealed class Surface(FailingSurfaces surfaces, WindowSurface inner) : WindowSurface
+        {
+            public override bool? IsTransparent => inner.IsTransparent;
+
+            public override IFrameMeter Meter => inner.Meter;
+
+            public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
+            {
+                var result = surfaces.Fails ? throw new GraphicsDeviceLostException() : inner.Present(frame, metrics);
+                surfaces._frames += result == PresentResult.Shown ? 1 : 0;
+                return result;
+            }
+
+            public override void Invalidate() => inner.Invalidate();
+
+            public override void Dispose() => inner.Dispose();
+        }
+    }
+}

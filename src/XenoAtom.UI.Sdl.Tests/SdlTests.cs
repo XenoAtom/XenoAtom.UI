@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using SDL3;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Testing;
 
@@ -182,9 +181,7 @@ public sealed class SdlTests
             yield return () => platform.Windows.Length == 2 && platform.Windows.Any(static window => SDL.GetWindowTitle(window) == "Ünïcode");
 
             // The command that ends an application closes both. The end of the script closes only the first one.
-            var quit = default(SDL.Event);
-            quit.Quit.Type = SDL.EventType.Quit;
-            PlayedPlatform.Push(quit);
+            PlayedPlatform.Push(new SDL.Event { Type = (uint)SDL.EventType.Quit });
         }
     }
 

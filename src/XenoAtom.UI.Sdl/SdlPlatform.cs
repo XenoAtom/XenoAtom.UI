@@ -4,7 +4,6 @@
 
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
-using SDL3;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Sdl;
@@ -60,6 +59,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     }
 
     public WindowSurfaces Surfaces { get; }
+
+    public GraphicsInfo? Graphics => Surfaces.Graphics;
 
     public SdlCursors Cursors { get; } = new();
 
