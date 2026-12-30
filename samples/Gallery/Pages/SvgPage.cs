@@ -37,11 +37,11 @@ internal static class SvgPage
         new("An icon in your color", "The file says currentColor, and the app decides: here the accent, and the color of the text beside it.", CreateIcons),
         new("One file, four sizes", null, static () =>
         {
-            var rocket = SvgSample.CreateImage(SvgSample.Load("rocket.svg", Colors.Black));
+            var ferris = SvgSample.CreateImage(SvgSample.Load("ferris.svg", Colors.Black));
             var row = new HStack { Spacing = 20 };
             foreach (var size in new[] { 16, 24, 48, 96 })
             {
-                row.Add(new Image(rocket) { Name = $"A rocket, {size} units", Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center });
+                row.Add(new Image(ferris) { Name = $"Ferris, {size} units", Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center });
             }
 
             return row;
