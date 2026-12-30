@@ -57,7 +57,7 @@ internal sealed class ScrollPlaces
 
     public ref ScrollPlace this[int index] => ref _places.UnsafeGetRefAt(index);
 
-    /// <summary>Gets how far the content is scrolled in a frame.</summary>
+    /// <summary>Gets how far the user has scrolled the content in a frame. A list shows <see cref="ShowRows"/> of it.</summary>
     /// <param name="scroll">The scroll viewer in a scene.</param>
     /// <param name="time">The time of the frame.</param>
     /// <param name="isMoving">Whether it goes on after it.</param>
@@ -89,6 +89,22 @@ internal sealed class ScrollPlaces
         var offset = place.GetOffset(time);
         return place.IsElastic && isElastic ? offset : Clamp(offset, place.Max);
     }
+
+    /// <summary>Gets the same for the rows of a list, see <see cref="ShowRows"/>.</summary>
+    public PointF64 GetSeenOffsetOfRows(int index, TimeSpan time, bool isElastic) => ShowRows(GetSeenOffset(index, time, isElastic), this[index].Rows, this[index].Viewport);
+
+    /// <summary>
+    /// Gets the nearest offset at which a list has rows in the whole viewport. When the hand is faster than the app, the list shows the last rows that it has until the next ones
+    /// are there, and not an empty place. The thumb and the next rows are where the hand is.
+    /// </summary>
+    /// <param name="offset">Where the user has scrolled it.</param>
+    /// <param name="rows">The <see cref="SceneScroll.Rows"/>.</param>
+    /// <param name="viewport">The height of the viewport.</param>
+    public static PointF64 ShowRows(PointF64 offset, (double Start, double End) rows, double viewport)
+        => rows.End <= 0 ? offset
+            : rows.Start > 0 && offset.Y < rows.Start ? new PointF64(offset.X, rows.Start)
+            : offset.Y + viewport > rows.End ? new PointF64(offset.X, Math.Max(rows.Start, rows.End - viewport))
+            : offset;
 
     /// <summary>Gets an offset between the ends.</summary>
     public static PointF64 Clamp(PointF64 offset, PointF64 max) => new(Math.Clamp(offset.X, 0, max.X), Math.Clamp(offset.Y, 0, max.Y));
@@ -135,7 +151,7 @@ internal sealed class ScrollPlaces
 
         // Nothing can be seen beyond an end that has come nearer. What the hand pulls gives again from there.
         place.IsElastic &= scroll.Max.X >= place.Max.X && scroll.Max.Y >= place.Max.Y;
-        place.Max = scroll.Max;
+        (place.Max, place.Rows, place.Viewport) = (scroll.Max, scroll.Rows, scroll.Viewport.Height);
         var (isHeld, isMoving, rest) = (place.IsHeld && scroll.IsEnabled, place.IsMoving(last), GetRest(place, scroll));
         var (target, duration) = (rest, isMoving || isHeld != place.IsHeld ? scroll.ReturnDuration : TimeSpan.Zero);
         var isWritten = place.Version != scroll.Version;
@@ -332,6 +348,12 @@ internal struct ScrollPlace(in SceneScroll scroll)
 
     /// <summary>The end of the content in the last scene.</summary>
     public PointF64 Max = scroll.Max;
+
+    /// <summary>The <see cref="SceneScroll.Rows"/> of the last scene.</summary>
+    public (double Start, double End) Rows = scroll.Rows;
+
+    /// <summary>The height of the viewport in the last scene.</summary>
+    public double Viewport = scroll.Viewport.Height;
 
     /// <summary>Gets where it goes.</summary>
     public readonly PointF64 Target => new(X.Curve.Target, Y.Curve.Target);

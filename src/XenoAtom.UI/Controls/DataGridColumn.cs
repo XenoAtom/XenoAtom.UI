@@ -1,0 +1,110 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Globalization;
+using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>What the columns of all grids have in common. See <see cref="DataGridColumn{T}"/>.</summary>
+public abstract partial class DataGridColumn
+{
+    // As when somebody finds an item by its letters.
+    private protected const CompareOptions FilterOptions = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreKanaType | CompareOptions.IgnoreWidth;
+
+    private protected DataGridColumn(string name)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        Name = name;
+    }
+
+    /// <summary>Gets the name by which the app knows the column, for example to keep its width. It does not change with the language.</summary>
+    public string Name { get; }
+
+    /// <summary>Gets or sets what stands above the column, or <see langword="null"/> for the <see cref="Name"/>.</summary>
+    [Bindable]
+    public partial string? Title { get; set; }
+
+    /// <summary>
+    /// Gets or sets how wide the column is. By default <see cref="Track.Auto"/>: as wide as the widest cell that somebody has seen, and never less than its title. A <see cref="Track.Share"/> takes
+    /// what the others leave. When the user changes the width, it becomes <see cref="Track.Fixed"/>.
+    /// </summary>
+    [Bindable]
+    public partial Track Width { get; set; }
+
+    /// <summary>Gets or sets whether the column is there.</summary>
+    [Bindable, DefaultValue(true)]
+    public partial bool IsVisible { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets which columns go when there is no room for all: first the one with the highest number. By default 0, for one that always stays. When these need more room, the grid scrolls to
+    /// the side.
+    /// </summary>
+    [Bindable]
+    public partial int Priority { get; set; }
+
+    /// <summary>Gets or sets where the cells and the title stand, or <see langword="null"/> for what is usual for the kind of the column: a number stands at the end.</summary>
+    [Bindable]
+    public partial TextAlign? Align { get; set; }
+
+    /// <summary>Gets or sets whether a click on the title sorts the items.</summary>
+    [Bindable, DefaultValue(true)]
+    public partial bool CanSort { get; set; } = true;
+
+    /// <summary>Gets or sets whether the user can change the width.</summary>
+    [Bindable, DefaultValue(true)]
+    public partial bool CanResize { get; set; } = true;
+
+    /// <summary>Gets or sets whether the user can bring the column to another place.</summary>
+    [Bindable, DefaultValue(true)]
+    public partial bool CanMove { get; set; } = true;
+
+    /// <summary>Gets or sets whether the column has a field when the grid shows its filters.</summary>
+    [Bindable, DefaultValue(true)]
+    public partial bool CanFilter { get; set; } = true;
+
+    /// <summary>Gets or sets what somebody looks for in the column. The grid shows only the items that match in all columns.</summary>
+    [Bindable, DefaultValue("")]
+    public partial string Filter { get; set; } = "";
+
+    /// <summary>Gets what stands above the column.</summary>
+    internal string ShownTitle => Title ?? Name;
+
+    /// <summary>Gets where the cells stand.</summary>
+    internal TextAlign ShownAlign => Align ?? DefaultAlign;
+
+    /// <summary>Gets whether a click on the title does something.</summary>
+    internal bool IsSortable => CanSort && HasOrder;
+
+    /// <summary>Gets whether the column can have a field for a filter.</summary>
+    internal bool IsFilterable => CanFilter && HasFilter;
+
+    /// <summary>Gets or sets the width of the widest cell or title that was seen.</summary>
+    [Bindable]
+    internal partial double ContentWidth { get; set; }
+
+    /// <summary>Gets or sets the same before the next frame knows it.</summary>
+    internal double Widest { get; set; }
+
+    /// <summary>Gets the text after each number, which all rows share.</summary>
+    internal Text.TextLines? UnitLines { get; set; }
+
+    private protected virtual TextAlign DefaultAlign => TextAlign.Start;
+
+    private protected abstract bool HasOrder { get; }
+
+    private protected abstract bool HasFilter { get; }
+
+    /// <summary>Gets whether each cell is a visual of its own.</summary>
+    internal virtual bool HasVisuals => false;
+
+    /// <summary>Gets whether somebody can write in the cells.</summary>
+    internal virtual bool CanEdit => false;
+
+    /// <summary>Gets whether a press on a cell turns something on or off.</summary>
+    internal virtual bool IsToggle => false;
+
+    /// <inheritdoc/>
+    public override string ToString() => $"{GetType().Name.Split('`')[0]} \"{Name}\"";
+}

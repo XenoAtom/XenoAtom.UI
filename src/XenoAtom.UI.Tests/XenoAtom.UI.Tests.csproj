@@ -13,6 +13,8 @@
     <PackageReference Include="MSTest" />
     <!-- Only our own tests use it: its packages cost a fee for organizations with revenue. -->
     <PackageReference Include="Verify" />
+    <!-- The escape sequences of a log are compared with it. -->
+    <PackageReference Include="XenoAtom.Ansi" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
     <Using Include="XenoAtom.Drawing" />
     <Using Include="XenoAtom.Reactive" />
