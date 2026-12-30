@@ -10,6 +10,7 @@ using ModelContextProtocol.Protocol;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Mcp.Recordings;
 using Role = XenoAtom.UI.Accessibility.Role;
 
 namespace XenoAtom.UI.Mcp.Server;
@@ -17,7 +18,7 @@ namespace XenoAtom.UI.Mcp.Server;
 /// <summary>The tools with which an agent sees and drives applications. An MCP server lists <see cref="Tools"/>, and gives each call to <see cref="CallAsync"/>.</summary>
 /// <param name="apps">Finds the applications.</param>
 /// <param name="pictureFolder">The folder for the pictures, so that a person can open them too. It is created when it is needed.</param>
-public sealed class UITools(IInspectedApps apps, string pictureFolder)
+public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
 {
     private const int DefaultNodes = 200;
     private const int MaxNodes = 2_000;
@@ -55,9 +56,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             $$"""{ {{App}}, {{Node}}, "visual": { "type": "boolean", "description": "Every visual, also panels, and not only what a person perceives." }, "limit": { "type": "integer", "description": "The largest number of nodes. The default is 200." } }"""),
         Create(
             "ui_find",
-            "Finds nodes. All arguments that you give must match. Use it when the tree is large.",
+            "Finds nodes. All arguments that you give must match. Use it when the tree is large. It also tells what is at a place, such as one of a picture, and what the user points at.",
             isReadOnly: true,
-            $$"""{ {{App}}, {{Filter}} }"""),
+            $$"""{ {{App}}, {{Filter}}, "x": { "type": "number", "description": "With y, and without the others: tells the node at this place, in units of the window." }, "y": { "type": "number" }, "under_pointer": { "type": "boolean", "description": "Without the others: tells the node under the pointer of the user, such as when they say: this one." }, "timeout": { "type": "integer", "description": "With under_pointer: the seconds, up to 60, to wait until the pointer rests on a node. Without it the answer is what is there now." }, "window": { "type": "string", "description": "With x and y: the number of the window, when there are several." } }"""),
         Create(
             "ui_get",
             "Tells all about one node: its place, the size that it wants, what draws it, what turns it off or lies over it, its actions, and its properties with their values and where each value comes from. For a window it also lists the commands. Use it to learn why a node looks or behaves as it does.",
@@ -101,14 +102,20 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             $$"""{ {{App}}, {{Filter}}, "gone": { "type": "boolean", "description": "Waits until no node matches." }, "timeout": { "type": "integer", "description": "The seconds to wait at most, up to 60. The default is 10." } }"""),
         Create(
             "ui_explain",
-            "Tells what an app did and why. Without a node, or with a window: what the last frames have cost, the late ones, the slowest group, the way of the last input to its picture, and what has led to the newest frames: the input, the values that were written, and what was measured and drawn because of it. With another node: why this one was measured or drawn, and which values it reads. Use it when an app is slow or never at rest, or when something changes that should not, or does not change. An app at rest draws no frames, and that is right. It knows only what has happened since the first call of a tool.",
+            "Tells what an app did and why. Without a node, or with a window: what the last frames have cost, the late ones, the slowest group, the way of the last input to its picture, and what has led to the newest frames: the input, the values that were written, and what was measured and drawn because of it. With another node: why this one was measured or drawn, and which values it reads. Use it when an app is slow or never at rest, or when something changes that should not, or does not change. An app at rest draws no frames, and that is right. With frames it lists them, and with frame it tells all about one: its steps in each thread, the groups that were drawn again, and what has led to it. It knows only what has happened since the first call of a tool, and the last 1000 frames, or all since ui_record has started.",
             isReadOnly: true,
-            $$"""{ {{App}}, {{Node}}, "seconds": { "type": "number", "description": "How far to look back for the cost of frames. The default is 10, or, when the last input or action in the window was longer ago, since 10 seconds before it." }, "lines": { "type": "integer", "description": "The largest number of lines of what has led to the frames. The default is 60." } }"""),
+            $$"""{ {{App}}, {{Node}}, "seconds": { "type": "number", "description": "How far to look back for the cost of frames. The default is 10, or, when the last input or action in the window was longer ago, since 10 seconds before it." }, "lines": { "type": "integer", "description": "The largest number of lines of what has led to the frames, or of the list. The default is 60." }, "frame": { "type": "integer", "description": "All about this frame, by the number that the answers have. The node is then its window." }, "frames": { "type": "string", "enum": ["late", "all"], "description": "One line for each frame: only the late ones, or all. The node is then their window." } }"""),
         Create(
             "ui_messages",
             "Tells what went wrong in an app: its last exceptions with the place in the code, the warnings of the framework, and for an app that app_start has started also the last lines that it has written, even after it has ended. Use it when an app does nothing, looks broken or is gone.",
             isReadOnly: true,
             $$"""{ {{App}} }"""),
+        Create(
+            "ui_record",
+            "Records what an app does, for somebody who looks at it later or on another computer, and opens such a file. start keeps all frames and changes from then on, and not only the last 1000. save writes a file, with the tree without names and values, and ends the recording. It also works without start, with what the app still knows. texts tells before which texts of the app a file would have: show them to the user before you give the file to others. A secret is never in it. open makes a file an app of app_list, for ui_tree, ui_find, ui_get, ui_explain and ui_messages. close ends a recording without a file, or closes an open one.",
+            isReadOnly: false,
+            $$"""{ {{App}}, "action": { "type": "string", "enum": ["start", "texts", "save", "open", "close"] }, "path": { "type": "string", "description": "For save and open: the path of the file. Its name should end with .xaui-recording. Its folder must be there." }, "overwrite": { "type": "boolean", "description": "For save: replaces a file that is there. Without it such a file stays, and nothing is written." }, "include": { "type": "array", "items": { "type": "string", "enum": ["names", "values", "messages"] }, "description": "For save the texts of the app that go into the file, and for texts the ones to list. names: the ids of nodes and the names of states. values: what was shown and typed, with the pressed keys. messages: exceptions and warnings. The default for save is names, and for texts all." }, "lines": { "type": "integer", "description": "For texts: the largest number of lines of each kind. The default is 100." } }""",
+            "action"),
         Create(
             "ui_test",
             "Writes what you have done with ui_act, ui_input, ui_set and ui_wait as a test in C#, with roles and names instead of numbers. Use it when you have found a fault or have checked a feature: the test shows it again, also after the app has crashed. The answer is code to put into a test project that references XenoAtom.UI.Testing.",
@@ -169,6 +176,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
                 "ui_wait" => CreateAnswer(await WaitAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_explain" => CreateAnswer(await ExplainAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_look" => CreateAnswer(await LookAsync(values, cancellationToken).ConfigureAwait(false)),
+                "ui_record" => CreateAnswer(await RecordAppAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_messages" => CreateAnswer(await GetMessagesAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_test" => CreateAnswer(await WriteTestAsync(values, cancellationToken).ConfigureAwait(false)),
                 _ => CreateAnswer(await SetAsync(values, cancellationToken).ConfigureAwait(false)),
@@ -185,7 +193,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return CreateError($"The file of the picture cannot be written: {exception.Message}");
+            return CreateError(name == "ui_record" ? exception.Message : $"The file of the picture cannot be written: {exception.Message}");
         }
     }
 
@@ -213,6 +221,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             text.Append(CultureInfo.InvariantCulture, $"\n{output.Name}, app: \"{output.Key}\", {WriteCode(output)} ui_messages tells its last lines.");
         }
 
+        WriteRecordings(text);
+
         var projects = apps.FindProjects(cancellationToken);
         if (projects.Count > 0)
         {
@@ -235,6 +245,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         try
         {
             var app = await apps.ConnectAsync(entry.Key, end.Token).ConfigureAwait(false);
+            text += (await app.GetInfoAsync(end.Token).ConfigureAwait(false)).IsReadOnly ? ", only lets you look" : "";
             var (_, windows) = await app.ReadTreeAsync(new TreeQuery(Filter: new NodeFilter(nameof(Role.Window)), MaxNodes: MaxSearchedNodes), end.Token).ConfigureAwait(false);
             return string.Concat([text, .. windows.Select(static window => $"\n  {window.Line}, {Write(window.Bounds)}")]);
         }
@@ -319,9 +330,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         try
         {
             // Another app can have started since the question.
-            var app = await (running is [var one] ? apps.ConnectAsync(one.Key, cancellationToken) : ConnectAsync(arguments, cancellationToken)).ConfigureAwait(false);
+            var app = await (running is [var one] ? ConnectToAsync(one, cancellationToken) : ConnectAsync(arguments, cancellationToken)).ConfigureAwait(false);
             var lines = (await app.GetMessagesAsync(cancellationToken).ConfigureAwait(false)).Lines;
-            messages = lines.Count == 0 ? "No exception and no warning since the app has started its endpoint." : string.Join('\n', lines);
+            messages = lines.Count == 0 ? app is RecordedApp ? "The recording has no messages. Whoever has saved it can have left them out." : "No exception and no warning since the app has started its endpoint." : string.Join('\n', lines);
         }
         catch (Exception exception) when (exception is JsonRpcException or UIToolException && output is not null)
         {
@@ -377,9 +388,19 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private async Task<string> FindAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
         var filter = GetFilter(arguments);
+        var (x, y, isUnderPointer) = (arguments.GetNumber("x"), arguments.GetNumber("y"), arguments.GetFlag("under_pointer"));
+        if (x is not null || y is not null || isUnderPointer)
+        {
+            return !filter.IsEmpty || (isUnderPointer && (x ?? y) is not null)
+                ? throw new UIToolException("Give either x and y, or under_pointer, or some of role, name, id, type and text.")
+                : isUnderPointer ? await FindUnderPointerAsync(arguments, cancellationToken).ConfigureAwait(false)
+                : x is not null && y is not null ? await FindAtAsync(arguments, new Place(x.Value, y.Value), cancellationToken).ConfigureAwait(false)
+                : throw new UIToolException("A place needs both x and y.");
+        }
+
         if (filter.IsEmpty)
         {
-            throw new UIToolException("Give at least one of role, name, id, type and text. ui_tree shows everything.");
+            throw new UIToolException("Give at least one of role, name, id, type and text, or a place. ui_tree shows everything.");
         }
 
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
@@ -443,6 +464,11 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
         var text = new StringBuilder();
         text.Append(page.Node.Line).Append('\n');
+        if (app is RecordedApp)
+        {
+            return text.Append(CultureInfo.InvariantCulture, $"role {page.Node.Role}, place {Write(page.Node.Bounds)}\nA recording has nothing else of a node.").ToString();
+        }
+
         text.Append("type ").Append(page.FullType).Append(page.Renderer is null ? "" : $", drawn by {page.Renderer}").Append(", theme ").Append(page.Theme).Append('\n');
         text.Append("place ").Append(Write(page.Node.Bounds));
         if (page.VisibleBounds != page.Node.Bounds)
@@ -724,6 +750,11 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
     private async Task<string> ExplainAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
+        if ((arguments.GetText("frame") ?? arguments.GetText("frames")) is not null)
+        {
+            return await ExplainFramesAsync(arguments, cancellationToken).ConfigureAwait(false);
+        }
+
         var query = new ExplainQuery(arguments.GetText("node"), arguments.GetNumber("seconds"), arguments.GetCount("lines", 0, ExplainQuery.LargestMaxLines));
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
         return string.Join('\n', (await app.ExplainAsync(query, cancellationToken).ConfigureAwait(false)).Lines);
@@ -856,7 +887,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         var name = arguments.GetText("app");
         var found = await FindAsync(name, cancellationToken).ConfigureAwait(false);
         return found.Count == 1
-            ? (found[0], await apps.ConnectAsync(found[0].Key, cancellationToken).ConfigureAwait(false))
+            ? (found[0], await ConnectToAsync(found[0], cancellationToken).ConfigureAwait(false))
             : throw new UIToolException(found.Count == 0
                 ? $"{(name is not null ? $"No app \"{name}\" runs. " : await HasStartedAsync(cancellationToken).ConfigureAwait(false) ? "The app that was started here has ended, or has closed its endpoint. Another one needs \"app\".\n" : "")}{await ListAsync(cancellationToken).ConfigureAwait(false)}"
                 : $"Several apps fit. Say which one with \"app\": {string.Join(", ", found.Select(static entry => $"\"{entry.Key}\" ({entry.Name})"))}.");
@@ -872,9 +903,11 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         if (name is null)
         {
             var own = entries.Where(static entry => entry.IsStartedHere).ToArray();
-            return own.Length > 0 ? own : await HasStartedAsync(cancellationToken).ConfigureAwait(false) ? [] : entries;
+            return own.Length > 0 ? own : await HasStartedAsync(cancellationToken).ConfigureAwait(false) ? [] : entries.Count > 0 ? entries : GetRecordings();
         }
 
+        // A recording often has the name of an app that runs, which is what a name means then.
+        entries = [.. entries, .. GetRecordings().Where(recording => recording.Key == name || !entries.Any(entry => entry.Name.Equals(recording.Name, StringComparison.OrdinalIgnoreCase)))];
         var found = entries.Where(entry => entry.Key == name).ToArray();
         return found.Length > 0 ? found : entries.Where(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
     }

@@ -56,16 +56,16 @@
           ListItem "save", 4 of 5
           ListItem "total", 5 of 5
           ScrollBar = 0 in 0..36
-      CheckBox "Values and pressed keys (7)" = on (Focused)
-      List "Values and pressed keys", 7 items
+      CheckBox "Values and pressed keys (6)" = on (Focused)
+      List "Values and pressed keys", 6 items
         ScrollArea
-          ListItem "Button #save [8].IsHovered: False → True", 1 of 7
-          ListItem "Button #save [8].IsFocused: False → True", 2 of 7
-          ListItem "Button #save [8].IsPressed: False → True", 3 of 7
-          ListItem "Button #save [8].IsPressed: True → False", 4 of 7
-          ListItem "State<Int32>.Value: 12 → 13", 5 of 7
-          ListItem "Measure of TextBlock #price [5], same size 28 × 18", 6 of 7
-          ScrollBar = 0 in 0..92
+          ListItem "Button #save [8].IsHovered: False → True", 1 of 6
+          ListItem "Button #save [8].IsFocused: False → True", 2 of 6
+          ListItem "Button #save [8].IsPressed: False → True", 3 of 6
+          ListItem "Button #save [8].IsPressed: True → False", 4 of 6
+          ListItem "State<Int32>.Value: 12 → 13", 5 of 6
+          ListItem "TextBlock #price [5].Layout: \"36 €\" → \"39 €\", by the arrange of [5]", 6 of 6
+          ScrollBar = 0 in 0..64
       CheckBox "Exceptions and warnings (0)" = off (Disabled)
     Button "Save"
     Button "Cancel"

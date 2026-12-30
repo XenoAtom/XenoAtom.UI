@@ -94,9 +94,11 @@ public sealed class ChangeLog
     /// <param name="group">The root of its group.</param>
     /// <param name="window">Its window.</param>
     /// <returns>The entries, the oldest one first.</returns>
-    internal ImmutableArray<ChangeEntry> Explain(NodeRef target, NodeRef group, NodeRef window)
+    internal ImmutableArray<ChangeEntry> Explain(NodeRef target, NodeRef group, NodeRef window) => Explain(GetEntries(), target, group, window);
+
+    /// <summary>Gets the same from entries that somebody has kept.</summary>
+    internal static ImmutableArray<ChangeEntry> Explain(ImmutableArray<ChangeEntry> entries, NodeRef target, NodeRef group, NodeRef window)
     {
-        var entries = GetEntries();
         var runs = FindRuns(entries, target, group);
         var found = ImmutableArray.CreateBuilder<ChangeEntry>();
         var next = 0;

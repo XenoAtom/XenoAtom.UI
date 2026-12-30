@@ -16,6 +16,7 @@
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
     <Using Include="XenoAtom.Drawing" />
     <Using Include="XenoAtom.Reactive" />
+    <Using Include="XenoAtom.UI.Mcp.Recordings" />
     <Compile Include="..\XenoAtom.UI.Tests\Snapshots.cs" Link="Snapshots.cs" />
   </ItemGroup>
 

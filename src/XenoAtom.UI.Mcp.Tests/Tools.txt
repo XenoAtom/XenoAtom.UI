@@ -79,7 +79,7 @@ Shows what is in an app as a tree of text: roles, names, values and states, with
 }
 
 # ui_find (reads)
-Finds nodes. All arguments that you give must match. Use it when the tree is large.
+Finds nodes. All arguments that you give must match. Use it when the tree is large. It also tells what is at a place, such as one of a picture, and what the user points at.
 {
   "type": "object",
   "properties": {
@@ -106,6 +106,25 @@ Finds nodes. All arguments that you give must match. Use it when the tree is lar
     "text": {
       "type": "string",
       "description": "A part of the name or of the value."
+    },
+    "x": {
+      "type": "number",
+      "description": "With y, and without the others: tells the node at this place, in units of the window."
+    },
+    "y": {
+      "type": "number"
+    },
+    "under_pointer": {
+      "type": "boolean",
+      "description": "Without the others: tells the node under the pointer of the user, such as when they say: this one."
+    },
+    "timeout": {
+      "type": "integer",
+      "description": "With under_pointer: the seconds, up to 60, to wait until the pointer rests on a node. Without it the answer is what is there now."
+    },
+    "window": {
+      "type": "string",
+      "description": "With x and y: the number of the window, when there are several."
     }
   },
   "required": [],
@@ -433,7 +452,7 @@ Waits until a node is there, or gone, for example after work that takes time. Wi
 }
 
 # ui_explain (reads)
-Tells what an app did and why. Without a node, or with a window: what the last frames have cost, the late ones, the slowest group, the way of the last input to its picture, and what has led to the newest frames: the input, the values that were written, and what was measured and drawn because of it. With another node: why this one was measured or drawn, and which values it reads. Use it when an app is slow or never at rest, or when something changes that should not, or does not change. An app at rest draws no frames, and that is right. It knows only what has happened since the first call of a tool.
+Tells what an app did and why. Without a node, or with a window: what the last frames have cost, the late ones, the slowest group, the way of the last input to its picture, and what has led to the newest frames: the input, the values that were written, and what was measured and drawn because of it. With another node: why this one was measured or drawn, and which values it reads. Use it when an app is slow or never at rest, or when something changes that should not, or does not change. An app at rest draws no frames, and that is right. With frames it lists them, and with frame it tells all about one: its steps in each thread, the groups that were drawn again, and what has led to it. It knows only what has happened since the first call of a tool, and the last 1000 frames, or all since ui_record has started.
 {
   "type": "object",
   "properties": {
@@ -451,7 +470,19 @@ Tells what an app did and why. Without a node, or with a window: what the last f
     },
     "lines": {
       "type": "integer",
-      "description": "The largest number of lines of what has led to the frames. The default is 60."
+      "description": "The largest number of lines of what has led to the frames, or of the list. The default is 60."
+    },
+    "frame": {
+      "type": "integer",
+      "description": "All about this frame, by the number that the answers have. The node is then its window."
+    },
+    "frames": {
+      "type": "string",
+      "enum": [
+        "late",
+        "all"
+      ],
+      "description": "One line for each frame: only the late ones, or all. The node is then their window."
     }
   },
   "required": [],
@@ -469,6 +500,56 @@ Tells what went wrong in an app: its last exceptions with the place in the code,
     }
   },
   "required": [],
+  "additionalProperties": false
+}
+
+# ui_record (changes)
+Records what an app does, for somebody who looks at it later or on another computer, and opens such a file. start keeps all frames and changes from then on, and not only the last 1000. save writes a file, with the tree without names and values, and ends the recording. It also works without start, with what the app still knows. texts tells before which texts of the app a file would have: show them to the user before you give the file to others. A secret is never in it. open makes a file an app of app_list, for ui_tree, ui_find, ui_get, ui_explain and ui_messages. close ends a recording without a file, or closes an open one.
+{
+  "type": "object",
+  "properties": {
+    "app": {
+      "type": "string",
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "start",
+        "texts",
+        "save",
+        "open",
+        "close"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "For save and open: the path of the file. Its name should end with .xaui-recording. Its folder must be there."
+    },
+    "overwrite": {
+      "type": "boolean",
+      "description": "For save: replaces a file that is there. Without it such a file stays, and nothing is written."
+    },
+    "include": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "names",
+          "values",
+          "messages"
+        ]
+      },
+      "description": "For save the texts of the app that go into the file, and for texts the ones to list. names: the ids of nodes and the names of states. values: what was shown and typed, with the pressed keys. messages: exceptions and warnings. The default for save is names, and for texts all."
+    },
+    "lines": {
+      "type": "integer",
+      "description": "For texts: the largest number of lines of each kind. The default is 100."
+    }
+  },
+  "required": [
+    "action"
+  ],
   "additionalProperties": false
 }
 

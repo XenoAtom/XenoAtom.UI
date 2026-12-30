@@ -22,7 +22,9 @@ A person who wants to look for themselves opens the [inspector](../../doc/inspec
 | :--- | :--- |
 | Something does not update, or stays disabled | `ui_get` of the node: a value without `←` follows nothing. `ui_set` with the mode `override` shows whether the rest works, and `reset` ends it |
 | A text or a control is cut off | `ui_get` says so of a text, and has the width, the height and the lines that are set |
-| It is slow, jumps, or is never at rest | Do the slow thing with `ui_input`, then `ui_explain`: without a node for what the frames cost and what has led to them, with a node for why this one ran and what it reads. `Again:` is a layout that repeats, and `ui_messages` has a warning about it. The number of groups drawn again says more than the milliseconds |
+| It is slow, jumps, or is never at rest | Do the slow thing with `ui_input`, then `ui_explain`: without a node for what the frames cost and what has led to them, with a node for why this one ran and what it reads. `Again:` is a layout that repeats, and `ui_messages` has a warning about it. The number of groups drawn again says more than the milliseconds. `frames: "late"` lists the frames that came too late, and `frame` tells all about one |
+| A user has sent a `.xaui-recording`, or somebody else shall look at it | `ui_record` with `open` makes the file an app for `ui_tree` and `ui_explain`. `start`, then `save` writes one. Show the user what `texts` lists before you add `values` or `messages` |
+| The user says "this one" | `ui_find` with `under_pointer` and a `timeout` |
 | A color is hard to read | Only `ui_screenshot` shows it, in each theme of `ui_look` |
 | It does nothing, or is gone | `ui_messages`: exceptions, warnings, the last output |
 | Does it hold in another look? | `ui_look` with a light theme, `Marcato`, a larger text, `RightToLeft`, a small window. `reset` at the end |

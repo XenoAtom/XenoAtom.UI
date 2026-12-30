@@ -17,6 +17,8 @@ internal sealed class ToolScope : IInspectedApps, IDisposable
     private readonly JsonRpcConnection _reader;
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.Mcp.Tests", Guid.NewGuid().ToString("N"));
 
+    private bool _hasEnded;
+
     public ToolScope(Func<Window> create) : this(create, new McpEndpointOptions())
     {
     }
@@ -44,6 +46,13 @@ internal sealed class ToolScope : IInspectedApps, IDisposable
     /// <summary>Gets or sets whether time passes for the app while a call runs, so that what moves comes to its end. Otherwise the clock stands still.</summary>
     public bool RunsClock { get; init; }
 
+    /// <summary>Ends the app. The tools stay, and get no answer from it any more.</summary>
+    public void EndApp()
+    {
+        _hasEnded = true;
+        App.Dispose();
+    }
+
     /// <summary>Runs the app until the task has ended.</summary>
     public T Wait<T>(Task<T> task)
     {
@@ -51,12 +60,16 @@ internal sealed class ToolScope : IInspectedApps, IDisposable
         while (!task.IsCompleted)
         {
             Assert.IsLessThan(end, Environment.TickCount64, "The call did not end.");
-            if (RunsClock)
+            if (RunsClock && !_hasEnded)
             {
                 App.Advance(TimeSpan.FromMilliseconds(16));
             }
 
-            App.Turn();
+            if (!_hasEnded)
+            {
+                App.Turn();
+            }
+
             Thread.Sleep(1);
         }
 

@@ -4,9 +4,8 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using XenoAtom.UI.Mcp;
 
-namespace XenoAtom.UI.Inspector.Model;
+namespace XenoAtom.UI.Mcp.Recordings;
 
 /// <summary>What an app did for a while, to look at on another computer. See the page about the inspector for what is in it and what never is.</summary>
 /// <param name="Format">Always <see cref="FormatName"/>.</param>

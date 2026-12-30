@@ -71,6 +71,8 @@ At the top is the way from the window to the node, and a press on a part of it g
 - **A file of somebody else** cannot do harm by its size or its content: the inspector reads at most 32 MB packed and 256 MB unpacked, and refuses a wrong file as a whole.
 - **The format** is JSON packed with gzip. It begins with `format` and `version`. An inspector refuses a newer version, and ignores a member that it does not know.
 
+An agent records, saves and opens the same files with [`ui_record`](agents.md#record-an-app).
+
 ## When the app hangs or ends
 
 The last state stays, and a line above it says what is wrong. When the UI thread hangs in an input or an action, the line has its name. After the end of the app, the inspector connects by itself when the same program starts again, and selects the node with the same `Id`. **Connect again** (Ctrl+R) does it now.
