@@ -17,6 +17,10 @@ internal static class Memory
 
     private static readonly LiveHistory s_history = CreateHistory();
 
+    private static readonly ChartData s_points = new([.. Enumerable.Range(0, 60).Select(static i => new ChartPoint(i, i * 37 % 100))]);
+
+    private static readonly BindableList<string> s_words = new(["One", "Two", "Three"]);
+
     private static readonly (string Name, Func<Visual> Create)[] s_kinds =
     [
         ("A visual that only fills its place", static () => new Box()),
@@ -24,6 +28,7 @@ internal static class Memory
         ("A `TextBlock`", static () => new TextBlock("Stop")),
         ("A `Button` with a text", static () => new Button("Stop")),
         ("A row with a text and a button", static () => new HStack(new TextBlock("12"), new Button("Stop"))),
+        ("`BarChart` with 3 bars", static () => new BarChart<string>(s_words, static item => item) { Height = 200, Series = { new BarSeries<string>("Length", static item => item.Length) } }),
         ("`CheckBox`", static () => new CheckBox("Stop")),
         ("`DataGrid` with 3 rows and 3 columns", static () => CreateGrid()),
         ("`Field` with a `TextBox`", static () => new Field("Host", new TextBox())),
@@ -32,6 +37,7 @@ internal static class Memory
         ("`Image` without a file", static () => new Image { Width = 40, Height = 30 }),
         ("`KeyCap` with two keys", static () => new KeyCap(KeyGesture.Primary(Key.K))),
         ("`Lamp`", static () => new Lamp("Ready", LampState.Ok)),
+        ("`LineChart` with 2 lines of 60 points", static () => new LineChart { Height = 200, Series = { new LineSeries("One", s_points), new LineSeries("Two", s_points) } }),
         ("`Link`", static () => new Link("Guide", s_address)),
         ("`ListView` with 3 rows", static () => new ListView<string, string>(new BindableList<string>(["One", "Two", "Three"]), static item => item, static item => new TextBlock(() => item.Value)) { Height = 90 }),
         ("`LogView` with 3 lines", static () => new LogView(CreateLog()) { Height = 60 }),

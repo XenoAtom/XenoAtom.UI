@@ -92,6 +92,15 @@ Most of these visuals are outside of the window, and a frame leaves them out. In
 | Another moment under the pointer | 7 µs | 22 µs | |
 | A zoom | 18 µs | 0.17 ms | 16 ms |
 
+The text library remembers each text that it sees for the first time. So a new label on an axis allocates once, and nothing else does.
+
+**Bars** in a chart of 900 x 520. A value that changes measures all of them again, because the axis is the one of all items:
+
+| Change | 20 bars | 10,000 bars |
+| :--- | ---: | ---: |
+| Another value | 31 µs | 2.6 ms |
+| Another item under the pointer | 2 µs | 2 µs |
+
 **Lists and grids** with 100,000 items in a window of 1920 x 1080, with `-- lists`. The last column has the same with each frame drawn by the CPU, with `-- lists pixels`:
 
 | Change | Update | Frame | All | All, on the CPU |
@@ -127,10 +136,11 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 
 `-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 4.7 KB for a button with a text.
 
-**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. 64 KB of the memory of the log are the first block of its document. `PagedItems<T>` adds 116 KB to a program with a list.
+**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. A `LineChart` has two lines of 60 points, and a `BarChart` three bars. Both in one program add 472 KB, and a `TimeAxis` 19 KB more. 64 KB of the memory of the log are the first block of its document. `PagedItems<T>` adds 116 KB to a program with a list.
 
 | Control | Program | Memory |
 | :--- | ---: | ---: |
+| `BarChart` | 314 KB | 26.1 KB |
 | `CheckBox` | 34 KB | 3.8 KB |
 | `CommandPalette` | 747 KB | – |
 | `DataGrid` | 873 KB | 98.9 KB |
@@ -141,6 +151,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `Image` | 252 KB | 2.0 KB |
 | `KeyCap` | 8 KB | 6.9 KB |
 | `Lamp` | 12 KB | 4.1 KB |
+| `LineChart` | 389 KB | 47.0 KB |
 | `Link` | 342 KB | 4.7 KB |
 | `ListView` | 369 KB | 43.2 KB |
 | `LogView` | 739 KB | 138 KB |
