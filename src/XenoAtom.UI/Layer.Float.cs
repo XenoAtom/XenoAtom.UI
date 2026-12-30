@@ -123,6 +123,9 @@ internal enum FloatKind
 /// <summary>Content of a layer that lies over its anchor, so that a part of it is where the anchor has the same.</summary>
 internal interface ILiesOver
 {
+    /// <summary>Gets whether it still has something to show for its anchor. Otherwise its layer closes.</summary>
+    bool HasReason { get; }
+
     /// <summary>Gets the part that belongs over the anchor. It is called after the content was measured.</summary>
     /// <param name="height">The height that the content wants.</param>
     /// <param name="anchorHeight">The height of the anchor.</param>

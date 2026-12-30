@@ -2,9 +2,12 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Reflection;
 using System.Text.Json;
 using XenoAtom.JsonRpc;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Mcp.Server;
 
 namespace XenoAtom.UI.Mcp.Tests;
@@ -45,6 +48,51 @@ public class VersionTests
         var call = scope.Reader.CallAsync(new JsonRpcDynamicMethod("xenoatom.ui.app/getTree"), JsonElement.Parse("""{ "query": { "later": 1 } }"""), TestContext.CancellationToken);
         var exception = await Assert.ThrowsExactlyAsync<JsonRpcException>(() => call);
         Assert.AreEqual(JsonRpcErrorCodes.InvalidParams, exception.Code);
+    }
+
+    /// <summary>The names that are known still count, and a number is no name.</summary>
+    [TestMethod]
+    public void ANewerNameDoesNotHideTheOthers()
+    {
+        Assert.IsFalse(EnumNames.TryParseFlags<SemanticActions>("Press, Blink", out var actions));
+        Assert.AreEqual(SemanticActions.Press, actions);
+        Assert.IsTrue(EnumNames.TryParseFlags("shift, Control", out KeyModifiers modifiers));
+        Assert.AreEqual(KeyModifiers.Shift | KeyModifiers.Control, modifiers);
+        Assert.IsFalse(EnumNames.TryParseFlags<KeyModifiers>(" 1024", out _));
+        Assert.IsFalse(EnumNames.TryParse<Key>(" 999", out _));
+        Assert.IsFalse(EnumNames.TryParse<Key>("A, B", out _));
+    }
+
+    /// <summary>The app has done it, so the tool must not fail, although it cannot write a step for it.</summary>
+    [TestMethod]
+    public void ANewerActionIsDone()
+    {
+        const string Window = "XenoAtom.UI.Mcp.Tests.VersionTests.CreateWindow()";
+        using var scope = new ToolScope(CreateWindow) { RunsClock = true };
+        var app = DispatchProxy.Create<IInspectedApp, NewerApp>();
+        ((NewerApp)app).App = scope.Client;
+        var tools = new UITools(new OneApp(app), Path.GetTempPath());
+        Assert.Contains("Done.", Call("ui_act", """{ "node": "#go", "action": "blink" }"""));
+        Assert.Contains("// The action blink", Call("ui_test", $$"""{ "window": "{{Window}}" }"""));
+
+        string Call(string tool, string arguments)
+        {
+            using var json = JsonDocument.Parse(arguments);
+            var values = json.RootElement.EnumerateObject().ToDictionary(static property => property.Name, static property => property.Value.Clone());
+            return ToolScope.GetText(scope.Wait(tools.CallAsync(tool, values, TestContext.CancellationToken))!);
+        }
+    }
+
+    public static Window CreateWindow() => new("Test") { Content = new Button("Go").Id("go") };
+
+    /// <summary>An app with an action that this version does not have.</summary>
+    public class NewerApp : DispatchProxy
+    {
+        internal IInspectedApp App { get; set; } = null!;
+
+        protected override object? Invoke(MethodInfo? method, object?[]? arguments) => arguments is [ActRequest { Action: "blink" }, ..]
+            ? Task.FromResult(new ActResult(IsDone: true, IsQuiet: true, "1", "1", [], OmittedChanges: 0, IsSecret: false))
+            : method!.Invoke(App, arguments);
     }
 
     private sealed class OneApp(IInspectedApp app) : IInspectedApps

@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
+using System.Text.RegularExpressions;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Mcp.Server;
 using XenoAtom.UI.Mcp.Tool;
@@ -124,6 +126,50 @@ public sealed class MessageTests
         Assert.DoesNotContain("Error 9.", text);
     }
 
+    /// <summary>Two limits leave messages out: the number that the app keeps, and the size of an answer.</summary>
+    [TestMethod]
+    public void AllMessagesThatAreLeftOutAreCounted()
+    {
+        using var scope = Create();
+        scope.App.Run(() =>
+        {
+            for (var i = 0; i < 60; i++)
+            {
+                scope.App.Application.Warn($"Number {i}. {new string('ü', 500)}");
+            }
+        });
+        var text = scope.Call("ui_messages", "{}");
+        var omitted = int.Parse(Regex.Match(text, "… ([0-9]+) older ones").Groups[1].Value, CultureInfo.InvariantCulture);
+        Assert.AreEqual(60, omitted + Regex.Count(text, "Number [0-9]+\\."), text);
+    }
+
+    /// <summary>The app hears of its error all the same.</summary>
+    [TestMethod]
+    public void AnExceptionThatCannotBeWrittenIsStillHandled()
+    {
+        using var scope = new ToolScope(CreateWindow);
+        var handled = 0;
+        scope.App.Application.Failed += _ => handled++;
+        _act = static () => throw new StrangeException();
+        Click(scope);
+        Assert.AreEqual(1, handled);
+        Assert.Contains(nameof(StrangeException), scope.Call("ui_messages", "{}"));
+    }
+
+    [TestMethod]
+    public void TheListHasAllWindows()
+    {
+        using var scope = Create();
+        scope.App.Run(() =>
+        {
+            for (var i = 0; i < 16; i++)
+            {
+                scope.App.Application.Show(new Window($"Number {i}. {new string('ü', 380)}"));
+            }
+        });
+        Assert.AreEqual(16, Regex.Count(scope.Call("app_list", "{}"), "Number [0-9]+\\."));
+    }
+
     [TestMethod]
     public void TheListHasTheWindows()
     {
@@ -182,6 +228,11 @@ public sealed class MessageTests
     }
 
     private Window CreateWindow() => new("Login") { Width = 300, Height = 200, Content = new VStack(_password, new Button("Act").Id("act").Click(() => _act())) };
+
+    private sealed class StrangeException : Exception
+    {
+        public override string? StackTrace => throw new NotSupportedException("No trace.");
+    }
 
     private sealed class Field(Func<string> getValue) : Visual
     {

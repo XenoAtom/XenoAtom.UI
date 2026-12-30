@@ -162,7 +162,8 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
         }
     }
 
-    private bool IsRunning()
+    /// <summary>Gets whether its process is there. The file has the start of it, so another one with the same number does not count.</summary>
+    internal bool IsRunning()
     {
         try
         {

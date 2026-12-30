@@ -167,6 +167,37 @@ public class WrittenTestTests
         }
     }
 
+    /// <summary>With the argument the app opens a second window.</summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public async Task ATestStartsTheProgramWithItsArguments()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using var apps = new LocalApps(folder);
+            var tools = new UITools(apps, folder);
+            await apps.StartAsync(s_app, ["two"], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            using var click = JsonDocument.Parse("""{ "node": "#click", "action": "press" }""");
+            using var find = JsonDocument.Parse("""{ "role": "Window", "name": "Second" }""");
+            await tools.CallAsync("ui_act", Read(click), TestContext.CancellationToken);
+            var window = ToolTests.GetNumber(ToolScope.GetText((await tools.CallAsync("ui_find", Read(find), TestContext.CancellationToken))!));
+            using var expect = JsonDocument.Parse($$"""{ "name": "HasTwoWindows", "expect": ["{{window}}"] }""");
+            var code = WrittenTest.GetCode(ToolScope.GetText((await tools.CallAsync("ui_test", Read(expect), TestContext.CancellationToken))!));
+            Assert.Contains("""["two"]""", code);
+            WrittenTest.Run(code, "HasTwoWindows");
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+
+        static Dictionary<string, JsonElement> Read(JsonDocument json) => json.RootElement.EnumerateObject().ToDictionary(static property => property.Name, static property => property.Value.Clone());
+    }
+
     public static Window CreateWindow() => CreateWindow("Saved");
 
     public static Window CreateFixedWindow() => CreateWindow("Kept");

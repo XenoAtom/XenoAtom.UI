@@ -36,7 +36,9 @@ internal sealed class PropertyReader(SourceReader sources) : PropertyVisitor
         catch (Exception exception)
         {
             // The function of the app has failed, or reads the property itself. The others can still be told.
-            error = $"{exception.GetType().Name}: {exception.Message}";
+            error = sources.QuotesSecret(exception.Message)
+                ? $"{exception.GetType().Name}, whose message has the text of a secret"
+                : $"{exception.GetType().Name}: {exception.Message}";
         }
 
         var origin = kind == ValueOriginKind.Own ? null : sources.Read(property);

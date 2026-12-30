@@ -23,7 +23,7 @@ internal sealed partial class StepButtons : Visual
     public StepButtons(IStepped field)
     {
         _field = field;
-        _repeat = new HoldRepeat(() =>
+        _repeat = new HoldRepeat(this, () =>
         {
             // A pointer that has left the arrow can come back.
             if (!_isAway)

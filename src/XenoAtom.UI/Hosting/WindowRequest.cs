@@ -154,9 +154,15 @@ public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, Pop
     {
         var (canSlide, canShrink) = ((Changes & PopupChanges.Slide) != 0, (Changes & PopupChanges.Shrink) != 0);
         var (left, width) = (Anchor.Left, size.Width);
-        if (canShrink)
+        if (canShrink && canSlide)
         {
-            width = Math.Min(width, Math.Max(0, canSlide ? room.Width : room.Right - left));
+            width = Math.Min(width, room.Width);
+        }
+        else if (canShrink)
+        {
+            var right = Math.Min(left + width, room.Right);
+            left = Math.Max(left, room.Left);
+            width = Math.Max(0, right - left);
         }
 
         var (top, bottom) = (Anchor.Top - Line, Anchor.Top - Line + size.Height);

@@ -26,6 +26,9 @@ internal sealed class SourceReader(SecretValues secrets)
     /// <summary>Gets whether a value must not be told. The secret can be further away than what <see cref="Read(Binding)"/> describes.</summary>
     public bool IsSecret(Binding value) => secrets.IsMadeFromOne(value);
 
+    /// <summary>Gets whether a text has the text of a secret in it, see <see cref="SecretValues.IsQuotedIn"/>.</summary>
+    public bool QuotesSecret(string text) => secrets.IsQuotedIn(text);
+
     /// <summary>Describes a value and all that is behind it.</summary>
     public ValueSource Read(Binding value)
     {

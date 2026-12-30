@@ -16,10 +16,6 @@ public abstract partial class ChoiceControl : Control
     {
     }
 
-    /// <summary>Called when somebody has chosen another value with the pointer, with a key or with a screen reader, and not when the app sets it.</summary>
-    [RoutedEvent]
-    public partial event EventHandler<RoutedEventArgs>? Chosen;
-
     /// <summary>Gets the index of the choice that the control has now, or -1 when its value is none of them.</summary>
     public abstract int ChosenIndex { get; }
 
@@ -36,14 +32,13 @@ public abstract partial class ChoiceControl : Control
         }
     }
 
-    /// <summary>Does what somebody does who chooses. Nothing happens when it is chosen already.</summary>
+    /// <summary>Does what somebody does who chooses. Nothing happens when the control has this value already.</summary>
     internal void Choose(int index)
     {
-        if (index != GetChosenIndex())
+        if (!HasValue(index))
         {
             _isUsed = true;
-            WriteValue(index);
-            Raise(ChosenEvent);
+            TakeChoice(index);
         }
     }
 
@@ -54,8 +49,11 @@ public abstract partial class ChoiceControl : Control
         return ChosenIndex;
     }
 
-    /// <summary>Sets the value to a choice, unless only the app can.</summary>
-    private protected abstract void WriteValue(int index);
+    /// <summary>Gets whether the control has the value of a choice, and nobody hears of a change. Two choices can have the same value.</summary>
+    private protected abstract bool HasValue(int index);
+
+    /// <summary>Sets the value to a choice, unless only the app can, and tells the app which one it is.</summary>
+    private protected abstract void TakeChoice(int index);
 
     /// <summary>Takes over the value of the control that was here before hot reload.</summary>
     private protected abstract void TakeValue(ChoiceControl old);

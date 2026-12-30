@@ -66,7 +66,7 @@ public sealed class EndedAppTests
         public Task<IReadOnlyList<InspectedAppOutput>> GetOutputsAsync(CancellationToken cancellationToken)
         {
             _hasEnded |= moment == EndsIn.Outputs;
-            return Task.FromResult<IReadOnlyList<InspectedAppOutput>>([new InspectedAppOutput("7", "Settings", _hasEnded ? "The last line" : "", _hasEnded ? 3 : null)]);
+            return Task.FromResult<IReadOnlyList<InspectedAppOutput>>([new InspectedAppOutput("7", "Settings", _hasEnded ? "The last line" : "", _hasEnded, _hasEnded ? 3 : null)]);
         }
     }
 }

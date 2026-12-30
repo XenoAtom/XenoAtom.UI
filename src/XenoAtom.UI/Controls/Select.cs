@@ -74,7 +74,11 @@ public abstract partial class Select : ChoiceControl
             Layer.OpenFloat(FloatKind.List, list, this, list.GetPlace(), isDismissedOutside: true, layer =>
             {
                 (_layer, _list, IsOpen) = (layer, list, true);
-                layer.Closed += _ => (_layer, _list, IsOpen) = (null, null, false);
+                layer.Closed += _ =>
+                {
+                    (_layer, _list, IsOpen) = (null, null, false);
+                    KeepChoice(-1);
+                };
             });
         }
         catch when (_layer?.IsOpen != true)
@@ -118,11 +122,12 @@ public abstract partial class Select : ChoiceControl
     /// <summary>Gets whether a choice can be chosen. One that is not there cannot.</summary>
     internal abstract bool CanChoose(int index);
 
-    /// <summary>Keeps the value of a choice, to find it again when the choices change.</summary>
+    /// <summary>Keeps the value of a choice, to find it again when the choices change. With -1 it forgets it.</summary>
     internal abstract void KeepChoice(int index);
 
     /// <summary>Finds the choice of <see cref="KeepChoice"/>, or -1.</summary>
-    internal abstract int FindKept();
+    /// <param name="current">Where it was. Two choices can have the same value.</param>
+    internal abstract int FindKept(int current);
 
     /// <summary>Closes the list and chooses a row of it.</summary>
     /// <returns>Whether it can be chosen.</returns>
@@ -205,7 +210,7 @@ public abstract partial class Select : ChoiceControl
         }
 
         e.IsHandled = true;
-        if (e.Kind != PointerKind.Touch)
+        if (e.Kind != PointerKind.Touch && e.IsDragging)
         {
             _list?.Slide(e.Position);
         }
@@ -222,7 +227,7 @@ public abstract partial class Select : ChoiceControl
         (e.IsHandled, IsPressed) = (true, false);
         if (e.Kind != PointerKind.Touch)
         {
-            _list?.EndSlide(e.Position);
+            _list?.EndSlide(e.Position, e.IsDragging);
         }
         else if (e.IsInside)
         {
