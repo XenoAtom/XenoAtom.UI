@@ -59,7 +59,7 @@ public sealed partial class Window : Visual
     public bool IsActive => (State & WindowState.Active) != 0;
 
     /// <summary>Gets the pixels of the display in one unit.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Scale)]
     public partial double Scale { get; private set; }
 
     /// <summary>Gets the application, while the window is open.</summary>
@@ -276,6 +276,7 @@ public sealed partial class Window : Visual
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
         Motions.BeginScene(view.MetricsVersion);
         AddTo(scene);
+        Motions.EndScene(scene);
         if (isNew)
         {
             Application!.SceneIsMade?.Invoke(this, scene);

@@ -40,6 +40,7 @@ internal sealed class RandomWorld
         ("IsEnabled", 2, static (visual, value) => visual.IsEnabled = value == 0),
         ("FlowDirection", 3, static (visual, value) => visual.FlowDirection = (FlowDirection)value),
         ("Place", 40, static (visual, value) => SetPlace(visual.Parent as Panel, visual, value)),
+        ("TextKind", 9, static (visual, value) => _ = visual is TextBlock text ? text.Kind = (TextKind)value : default),
         ("Theme", 4, static (visual, value) => visual.Use(s_themes[value])),
         ("ButtonStyle", 20, static (visual, value) => visual.Use(new ButtonStyle { Height = 10 + value })),
         ("Skin", 2, static (visual, value) => visual.Use(value == 0 ? new Skin() : new DraftSkin())),
@@ -51,13 +52,33 @@ internal sealed class RandomWorld
     private RandomNode _root = new(0);
     private SizeF64 _size = new(300, 300);
 
+    // What lies above the window, in the order in which it was opened. An application closes a layer when its visual is not there any more.
+    private readonly List<(RandomNode Node, int Side, int Content)> _layers = [];
+
     /// <summary>Gets the pixels of the display in one unit.</summary>
     public double Scale { get; set; } = 1;
 
     /// <summary>Gets the visual that shows the tree.</summary>
     public Visual? Shown { get; private set; }
 
-    public RandomWorld Copy() => new() { _root = _root.Copy(), _size = _size, Scale = Scale };
+    public RandomWorld Copy()
+    {
+        var copy = new RandomWorld { _root = _root.Copy(), _size = _size, Scale = Scale };
+        var (mine, others) = (All(), copy.All());
+        copy._layers.AddRange(_layers.Select(layer => (others[mine.IndexOf(layer.Node)], layer.Side, layer.Content)));
+        return copy;
+    }
+
+    /// <summary>Opens the layers in an application that has just started, after its first frame.</summary>
+    public void OpenLayers()
+    {
+        var layers = _layers.ToArray();
+        _layers.Clear();
+        foreach (var (node, side, content) in layers)
+        {
+            OpenLayer(node, side, content);
+        }
+    }
 
     public Window CreateWindow() => new("Test") { Width = _size.Width, Height = _size.Height, Content = Shown = _root.Create() };
 
@@ -65,11 +86,10 @@ internal sealed class RandomWorld
     /// <returns>What it was.</returns>
     public string Apply(RandomAction action, TestApplication? app)
     {
-        var all = new List<RandomNode>();
-        _root.AddTo(all);
+        var all = All();
         var panels = all.Where(static node => node.HasChildren).ToList();
         var panel = panels[action.Target % panels.Count];
-        switch (action.Kind % 15)
+        switch (action.Kind % 16)
         {
             case 0 or 1 or 2 or 3 when all.Count < MaxNodes:
                 var (kind, index) = (action.What % RandomNode.KindCount, action.Value % (panel.Children.Count + 1));
@@ -82,12 +102,28 @@ internal sealed class RandomWorld
                 }
 
                 index = action.Value % panel.Children.Count;
+                var removed = new List<RandomNode>();
+                panel.Children[index].AddTo(removed);
                 panel.RemoveAt(index);
+                _layers.RemoveAll(layer => removed.Contains(layer.Node));
                 return $"remove {index} of {all.IndexOf(panel)}";
             case 5:
                 _size = new SizeF64(20 + (action.What % 380), 20 + (action.Value % 380));
                 app?.Resize(_size);
                 return $"resize to {_size}";
+            case 15:
+                var owner = all[action.Target % all.Count];
+                var (side, content) = (action.What % 4, action.Value % 3);
+                if (app is not null)
+                {
+                    OpenLayer(owner, side, content);
+                }
+                else
+                {
+                    _layers.Add((owner, side, content));
+                }
+
+                return $"open a layer at {all.IndexOf(owner)}, on the side {side}, with {content}";
             case 14:
                 Scale = (action.What % 5) switch { 0 => 1, 1 => 1.25, 2 => 1.5, 3 => 1.75, _ => 2 };
                 app?.FindWindow("Test").SetScale(Scale);
@@ -104,6 +140,37 @@ internal sealed class RandomWorld
                 node.Set(place, set, action.Value % count);
                 return $"set {name} of {all.IndexOf(node)}, a {RandomNode.GetName(node.Kind)}, to {action.Value % count}";
         }
+    }
+
+    private List<RandomNode> All()
+    {
+        var all = new List<RandomNode>();
+        _root.AddTo(all);
+        return all;
+    }
+
+    private void OpenLayer(RandomNode node, int side, int content)
+    {
+        if (node.Visual is not { Window: not null, IsEffectivelyVisible: true } owner)
+        {
+            return;
+        }
+
+        var opened = (node, side, content);
+        var layer = new Layer
+        {
+            Content = content switch
+            {
+                0 => new TextBlock(RandomNode.GetText(2)),
+                1 => new Probe(60, 40) { Fill = ThemeColor.Fault },
+                _ => new Plate(new Button("Go")),
+            },
+            Anchor = owner,
+            Side = (Hosting.PopupSide)side,
+        };
+        layer.Closed += _ => _layers.Remove(opened);
+        _layers.Add(opened);
+        layer.Open(owner);
     }
 
     /// <summary>Gives a visual a place in a panel that has some.</summary>
@@ -178,6 +245,9 @@ internal sealed class RandomNode(int kind)
     public static int KindCount => s_names.Length;
 
     public int Kind => kind;
+
+    /// <summary>Gets the visual that shows it now, or the last one that did.</summary>
+    public Visual? Visual => _visual;
 
     public List<RandomNode> Children { get; } = [];
 

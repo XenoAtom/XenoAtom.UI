@@ -4,6 +4,7 @@
 
 using System.Runtime.CompilerServices;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Controls;
 
@@ -44,7 +45,7 @@ public sealed partial class DockLayout : Panel
         Bottom,
     }
 
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     private partial int EdgesVersion { get; set; }
 
     /// <summary>Puts a visual at the left edge. One that is in this layout already moves there and keeps its place in the order.</summary>

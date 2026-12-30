@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Inspection;
 /// <param name="Run">The run.</param>
 /// <param name="Target">The visual to which the run belongs. For <see cref="RunKind.Record"/> it is the root of the group that is recorded together.</param>
 /// <param name="Reads">
-/// The values. Left out is what each visual reads: the theme and the styles, and the properties for the layout of itself and of what is in it, such as
-/// <see cref="Visual.Width"/>, <see cref="Visual.Margin"/>, <see cref="Visual.IsVisible"/> and <see cref="Visual.Size"/>.
+/// The values. Left out are the theme and the styles, and the properties of visuals that notify the runs themselves, such as <see cref="Visual.Width"/>,
+/// <see cref="Visual.IsVisible"/> and <see cref="Controls.TextBlock.Text"/>. When one of them follows a value of the app, this value is here.
 /// </param>
 public readonly record struct RunReads(RunKind Run, NodeRef Target, ImmutableArray<ValueSource> Reads);

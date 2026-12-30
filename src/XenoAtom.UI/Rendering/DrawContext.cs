@@ -129,14 +129,21 @@ public readonly ref struct DrawContext
     public void Text(TextLayout layout, PointF64 position, ThemeColor color)
     {
         ArgumentNullException.ThrowIfNull(layout);
-        var scale = _visual.Window!.Scale;
-        var y = _offset.Y + position.Y;
-        if (layout.Lines is [var line, ..])
-        {
-            y = (Math.Round((y + line.Baseline) * scale) / scale) - line.Baseline;
-        }
+        layout.Draw(Recorder, PlaceText(layout.Lines, position), GetColor(color));
+    }
 
-        layout.Draw(Recorder, new PointF64(_offset.X + position.X, y), GetColor(color));
+    /// <summary>
+    /// Draws a text that changes often. Its first line stands on a whole pixel, so that it is sharp. The picture has a copy, so the layout can be filled again
+    /// after this.
+    /// </summary>
+    /// <param name="layout">The text.</param>
+    /// <param name="position">Its top left corner.</param>
+    /// <param name="color">The color.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="layout"/> is <see langword="null"/>.</exception>
+    public void Text(ReusableTextLayout layout, PointF64 position, ThemeColor color)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        layout.Draw(Recorder, PlaceText(layout.Lines, position), GetColor(color));
     }
 
     /// <summary>Draws a visual in this one.</summary>
@@ -181,6 +188,51 @@ public readonly ref struct DrawContext
         }
     }
 
+    /// <summary>Lets what is drawn until the end of the <c>using</c> glide when it gets another place, such as the thumb of a switch.</summary>
+    /// <param name="part">A number for this part of the control, at least 1. It is the same in each call.</param>
+    /// <param name="offset">How far to move what is drawn, now.</param>
+    /// <param name="motion">How long the way to another place takes.</param>
+    /// <returns>The scope of the part.</returns>
+    /// <remarks>
+    /// <code>
+    /// using (context.Moving(Thumb, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Sixteenth))
+    /// {
+    ///     context.Fill(RectF64.FromSize(2, 2, 14, 14), 3, ThemeColor.Ink);
+    /// }
+    /// </code>
+    /// Get <see cref="Recorder"/> again in the scope and after it.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, or <paramref name="offset"/> is not finite.</exception>
+    public PartScope Moving(int part, PointF64 offset, Motion motion)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(part, 1);
+        if (!double.IsFinite(offset.X) || !double.IsFinite(offset.Y))
+        {
+            throw new ArgumentOutOfRangeException(nameof(offset), offset, "The place is not finite.");
+        }
+
+        _run.BeginPart(_visual, part, offset, motion);
+        return new PartScope(_run);
+    }
+
+    /// <summary>Lets the opacity of what is drawn until the end of the <c>using</c> repeat, also while the application is busy.</summary>
+    /// <param name="pulse">The formula.</param>
+    /// <returns>The scope of the part.</returns>
+    /// <remarks>
+    /// Get <see cref="Recorder"/> again in the scope and after it.
+    /// <code>
+    /// using (context.Pulsing(Pulse.Blink(Motion.Quarter)))
+    /// {
+    ///     context.Fill(caret, ThemeColor.Accent);
+    /// }
+    /// </code>
+    /// </remarks>
+    public PartScope Pulsing(Pulse pulse)
+    {
+        _run.BeginPulse(_visual, pulse);
+        return new PartScope(_run);
+    }
+
     /// <summary>Gets a value from the nearest style that has it.</summary>
     /// <typeparam name="TStyle">The style.</typeparam>
     /// <typeparam name="TValue">The type of the value.</typeparam>
@@ -193,6 +245,18 @@ public readonly ref struct DrawContext
     {
         ArgumentNullException.ThrowIfNull(get);
         return _visual.Scope!.GetStyle(get);
+    }
+
+    private PointF64 PlaceText(ReadOnlySpan<TextLine> lines, PointF64 position)
+    {
+        var scale = _visual.Window!.Scale;
+        var y = _offset.Y + position.Y;
+        if (lines is [var line, ..])
+        {
+            y = (Math.Round((y + line.Baseline) * scale) / scale) - line.Baseline;
+        }
+
+        return new PointF64(_offset.X + position.X, y);
     }
 
     private RectF64 Move(RectF64 rect) => rect.Offset(new SizeF64(_offset.X, _offset.Y));

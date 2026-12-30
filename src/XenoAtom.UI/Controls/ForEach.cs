@@ -89,6 +89,10 @@ public sealed class ForEach<T, TKey> : Structure
 
     private protected override bool IsEmpty => _panel.IsCollapsed || _panel.Children.IsEmpty;
 
+    private protected override Visual Holder => _panel;
+
+    private protected override void MoveRows() => _panel.MoveChildren();
+
     internal override void UpdateContent()
     {
         try

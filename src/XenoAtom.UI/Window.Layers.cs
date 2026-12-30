@@ -27,10 +27,28 @@ public partial class Window
     internal void AddTo(Scene scene)
     {
         Group!.AddTo(scene, default, around: null);
+        LeavingPicture.HandBack(Motions, Motions.Leaving);
         foreach (var layer in _layers)
         {
-            layer.Group?.AddTo(scene, layer.GetPositionInWindow(), around: null);
+            if (layer.Group is not { } group)
+            {
+                continue;
+            }
+
+            var offset = layer.GetPositionInWindow();
+            if (Motions.Find(layer.Number) is { } mover)
+            {
+                mover.BeginGroup(scene, offset, around: null);
+                group.AddTo(scene, default, mover);
+                scene.EndGroup();
+            }
+            else
+            {
+                group.AddTo(scene, offset, around: null);
+            }
         }
+
+        LeavingPicture.AddTo(scene, Motions.Leaving);
     }
 
     /// <summary>Adds what has a window of its own, at the place where the user sees it. This is for a picture of all.</summary>
@@ -88,6 +106,11 @@ public partial class Window
     {
         layer.Size = Size;
         _layers.Add(layer);
+        if (layer.Effects is not null)
+        {
+            Motions.Get(layer, owner: layer);
+        }
+
         InvalidateGroups();
         if (!layer.IsModal)
         {

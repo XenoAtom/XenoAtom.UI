@@ -5,7 +5,7 @@
 namespace XenoAtom.UI;
 
 /// <summary>The side at which a line starts.</summary>
-public enum FlowDirection
+public enum FlowDirection : byte
 {
     /// <summary>As in the visual around. In a window it is from left to right.</summary>
     Inherited,

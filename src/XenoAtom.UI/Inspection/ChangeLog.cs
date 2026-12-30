@@ -4,10 +4,10 @@
 
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
-using XenoAtom.Drawing.Text;
 using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -286,13 +286,13 @@ public sealed class ChangeLog
             var hasNew = !isSecret && ReactiveInspector.TryGetValue(value, out now);
 
             // Another text is what the user sees of a change, also when its group waits already because of something else.
-            _isWriteKept = writer is null || now is TextLayout;
+            _isWriteKept = writer is null || now is ShownText;
             if (_isWriteKept)
             {
                 Touch();
             }
 
-            if (now is TextLayout && value.Owner is Visual label)
+            if (now is ShownText && value.Owner is Visual label)
             {
                 // A label can show a secret openly. The log does not tell it.
                 behind = GetBehind(label);
@@ -411,7 +411,7 @@ public sealed class ChangeLog
         private static object? Keep(object? value) => value switch
         {
             null or bool or string => value,
-            TextLayout layout => layout.Text,
+            ShownText shown => shown.Lines?.Text.ToString(),
             IFormattable when value.GetType().IsValueType => value,
             _ => new Description(SourceReader.GetText(value)),
         };

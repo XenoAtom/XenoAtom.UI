@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using XenoAtom.Collections;
 using XenoAtom.UI.Layout;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
@@ -12,50 +11,50 @@ namespace XenoAtom.UI;
 public partial class Visual
 {
     // The answers for the parent. Most visuals have one.
-    private UnsafeList<MeasureRun> _measures = new();
+    private MeasureRuns _measures;
 
     /// <summary>Gets or sets the space around this visual.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial InsetsF64 Margin { get; set; }
 
     /// <summary>Gets or sets where this visual stands in a place that is wider than it.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Place)]
     public partial HorizontalAlignment HorizontalAlignment { get; set; }
 
     /// <summary>Gets or sets where this visual stands in a place that is higher than it.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Share)]
     public partial VerticalAlignment VerticalAlignment { get; set; }
 
     /// <summary>
     /// Gets or sets the width, or <see cref="double.NaN"/> for the one that the content needs. This is the default. A visual with a width neither
     /// grows nor shrinks, and is not smaller when there is too little room.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double Width { get; set; }
 
     /// <summary>
     /// Gets or sets the height, or <see cref="double.NaN"/> for the one that the content needs. This is the default. A visual with a height neither
     /// grows nor shrinks, and is not smaller when there is too little room.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double Height { get; set; }
 
     /// <summary>Gets or sets the smallest width. It wins over <see cref="Width"/>, over <see cref="MaxWidth"/>, and over the room that there is.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double MinWidth { get; set; }
 
     /// <summary>Gets or sets the largest width. By default it is infinite. It wins over <see cref="Width"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double MaxWidth { get; set; }
 
     /// <summary>
     /// Gets or sets the smallest height. It wins over <see cref="Height"/>, over <see cref="MaxHeight"/>, and over the room that there is.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double MinHeight { get; set; }
 
     /// <summary>Gets or sets the largest height. By default it is infinite. It wins over <see cref="Height"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double MaxHeight { get; set; }
 
     /// <summary>
@@ -66,18 +65,18 @@ public partial class Visual
     /// It counts in the direction in which the panel puts its visuals one after another. In the other one, and in a panel without a direction,
     /// use <see cref="HorizontalAlignment.Stretch"/>.
     /// </remarks>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Share)]
     public partial double Grow { get; set; }
 
     /// <summary>
     /// Gets or sets how much this visual gives up when a panel has too little room, compared with others of its size. With 0 it gives up nothing. With
     /// <see cref="double.NaN"/>, the default, the content decides: a text shrinks and gets more lines, a button does not.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Share)]
     public partial double Shrink { get; set; }
 
     /// <summary>Gets or sets whether this visual is there. When it is not, it takes no room, draws nothing and gets no input.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Visibility)]
     public partial bool IsVisible { get; set; }
 
     /// <summary>Gets whether this visual and all around it are visible.</summary>
@@ -106,26 +105,26 @@ public partial class Visual
     /// <summary>
     /// Gets or sets whether what is in this visual ends at its edges. What is cut off is not drawn, and the pointer does not find it.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Picture)]
     public partial bool ClipToBounds { get; set; }
 
     /// <summary>
     /// Gets or sets the side at which lines start, for this visual and everything in it. From right to left, the places of all visuals are mirrored:
     /// a panel begins at the right, and the left side of a margin is at the right. What a visual draws itself is not mirrored.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Place)]
     public partial FlowDirection FlowDirection { get; set; }
 
     /// <summary>Gets whether lines start at the right here. A renderer whose picture has a direction, such as an arrow, reads it.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Bounds)]
     public partial bool IsRightToLeft { get; private set; }
 
     /// <summary>Gets the size that this visual has got, without its <see cref="Margin"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Bounds)]
     public partial SizeF64 Size { get; internal set; }
 
     /// <summary>Gets the place in <see cref="Parent"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Position)]
     public partial PointF64 Position { get; internal set; }
 
     /// <summary>Gets the rectangle in which this visual draws. It starts at 0, 0.</summary>
@@ -197,7 +196,7 @@ public partial class Visual
             InvalidateArrange();
         }
 
-        foreach (var measure in _measures.AsSpan())
+        foreach (var measure in _measures)
         {
             if ((askers & (1u << measure.Index)) != 0)
             {
@@ -211,7 +210,7 @@ public partial class Visual
     {
         foreach (var child in UntrackedChildren)
         {
-            foreach (var measure in child._measures.AsSpan())
+            foreach (var measure in child._measures)
             {
                 measure.Askers &= ~(1u << asker);
             }
@@ -225,7 +224,7 @@ public partial class Visual
     private void ForgetUnusedAnswers()
     {
         PlaceParent?.ForgetUnusedAnswers();
-        foreach (var measure in _measures.AsSpan())
+        foreach (var measure in _measures)
         {
             if (measure.Askers == 0)
             {
@@ -252,7 +251,7 @@ public partial class Visual
             // No run has read it, so the answers for this kind from before are not right any more: those in this visual have the other kind now.
             InheritedText = kind;
             InvalidateArrange();
-            foreach (var measure in _measures.AsSpan())
+            foreach (var measure in _measures)
             {
                 measure.Forget();
             }
@@ -265,7 +264,7 @@ public partial class Visual
         }
 
         MeasureRun? free = null;
-        foreach (var measure in _measures.AsSpan())
+        foreach (var measure in _measures)
         {
             if ((measure.HasResult && measure.Constraints == constraints && measure.Text == kind) || measure.IsRightFor(constraints, kind))
             {
@@ -338,8 +337,12 @@ public partial class Visual
     private static double GetMin(double value) => value > 0 && double.IsFinite(value) ? value : 0;
 
     /// <summary>Gets the length that the app has asked for, so that it wins over the room: the fixed one, or else the smallest one.</summary>
-    private static double GetFixed(double length, double min, double max)
-        => double.IsNaN(length) ? GetMin(min) : Math.Clamp(length, GetMin(min), GetMax(max, GetMin(min)));
+    private double GetFixedWidth(double width)
+        => GetMin(MinWidth) is var min && double.IsNaN(width) ? min : Math.Clamp(width, min, GetMax(MaxWidth, min));
+
+    /// <inheritdoc cref="GetFixedWidth"/>
+    private double GetFixedHeight(double height)
+        => GetMin(MinHeight) is var min && double.IsNaN(height) ? min : Math.Clamp(height, min, GetMax(MaxHeight, min));
 
     private static double GetMax(double value, double min) => double.IsNaN(value) ? double.PositiveInfinity : Math.Max(value, min);
 
@@ -402,13 +405,14 @@ public partial class Visual
         // A structure takes the whole place, and its content stands in there as it would without the structure.
         SetDefaultAlignment(defaultHorizontal, defaultVertical);
         var margin = Round(Margin, scale);
-        var fillsWidth = HasContentOnly && HorizontalAlignment == HorizontalAlignment.Auto;
-        var fillsHeight = HasContentOnly && VerticalAlignment == VerticalAlignment.Auto;
-        var horizontal = HorizontalAlignment is var h and not HorizontalAlignment.Auto ? h
+        var (horizontal, vertical, fixedWidth, fixedHeight) = (HorizontalAlignment, VerticalAlignment, Width, Height);
+        var fillsWidth = HasContentOnly && horizontal == HorizontalAlignment.Auto;
+        var fillsHeight = HasContentOnly && vertical == VerticalAlignment.Auto;
+        horizontal = horizontal != HorizontalAlignment.Auto ? horizontal
             : fillsWidth ? HorizontalAlignment.Stretch
             : hints.GrowX > 0 ? HorizontalAlignment.Stretch
             : defaultHorizontal;
-        var vertical = VerticalAlignment is var v and not VerticalAlignment.Auto ? v
+        vertical = vertical != VerticalAlignment.Auto ? vertical
             : fillsHeight ? VerticalAlignment.Stretch
             : hints.GrowY > 0 ? VerticalAlignment.Stretch
             : defaultVertical;
@@ -417,28 +421,28 @@ public partial class Visual
             room.Width - margin.Size.Width,
             hints.Natural.Width - margin.Size.Width,
             fillsWidth ? RoundUp(GetMax(MaxWidth, 0), scale) : hints.Max.Width - margin.Size.Width,
-            GetFixed(Width, MinWidth, MaxWidth),
+            GetFixedWidth(fixedWidth),
             horizontal switch
             {
                 HorizontalAlignment.Center => .5,
                 HorizontalAlignment.End => 1,
                 _ => 0,
             },
-            horizontal == HorizontalAlignment.Stretch && double.IsNaN(Width),
+            horizontal == HorizontalAlignment.Stretch && double.IsNaN(fixedWidth),
             scale);
         var (y, height) = Place(
             top + margin.Top,
             room.Height - margin.Size.Height,
             hints.Natural.Height - margin.Size.Height,
             fillsHeight ? RoundUp(GetMax(MaxHeight, 0), scale) : hints.Max.Height - margin.Size.Height,
-            GetFixed(Height, MinHeight, MaxHeight),
+            GetFixedHeight(fixedHeight),
             vertical switch
             {
                 VerticalAlignment.Center => .5,
                 VerticalAlignment.Bottom => 1,
                 _ => 0,
             },
-            vertical == VerticalAlignment.Stretch && double.IsNaN(Height),
+            vertical == VerticalAlignment.Stretch && double.IsNaN(fixedHeight),
             scale);
         Position = Parent!.Mirror(x, y, width);
         Size = new SizeF64(width, height);

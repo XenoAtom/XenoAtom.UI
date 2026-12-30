@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Phases;
+
 namespace XenoAtom.UI.Controls;
 
 /// <summary>Has any number of visuals and gives them their places. It draws nothing itself.</summary>
@@ -18,7 +20,7 @@ public abstract partial class Panel : Visual
     }
 
     /// <summary>Gets or sets the space between the edge and the visuals.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial InsetsF64 Padding { get; set; }
 
     /// <summary>Gets the visuals, in the order in which they were added.</summary>

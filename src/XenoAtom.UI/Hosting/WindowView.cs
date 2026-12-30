@@ -55,6 +55,16 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _isFrameRequested;
     private bool _isSecondTry;
 
+    // Whether the UI thread wants to know when it is time for the next frame.
+    private bool _isTickWanted;
+    private Action? _wantTick;
+
+    // Wakes this thread for something that changes at a known time, such as a caret that blinks. Between this it sleeps.
+    private readonly Lock _pulseLock = new();
+    private ITimer? _pulseTimer;
+    private bool _isDestroyed;
+    private Action? _changePulse;
+
     // When the frame that is due will be seen.
     private TimeSpan? _due;
 
@@ -142,8 +152,22 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             platformWindow.Dispose();
         }
 
+        lock (_pulseLock)
+        {
+            // From here on the timer does not wake a platform that is gone.
+            _isDestroyed = true;
+            _pulseTimer?.Dispose();
+        }
+
         _published.Dispose();
     }
+
+    /// <summary>Called on the UI thread, which wants a message when it is time for the next frame.</summary>
+    public void RequestTick() => windows.Post(_wantTick ??= () =>
+    {
+        _isTickWanted = true;
+        AskForMotion();
+    });
 
     /// <summary>Called on the UI thread, with a scene in the buffers.</summary>
     public void Publish()
@@ -215,6 +239,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _due = timing.Time;
         _isStale |= IsMoving;
         _isFrameOfApp |= IsMoving;
+        if (_isTickWanted)
+        {
+            _isTickWanted = false;
+            var now = ApplicationInfo.GetTime(windows.TimeProvider);
+            ui.Post(new UIMessage(this, UIMessageKind.Tick) { Time = timing.Time > now ? timing.Time : now });
+        }
     }
 
     public void FrameShown(long frameId, in FrameTiming timing)
@@ -310,7 +340,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var isMoving = MoveTo(scene, GetFrameTime());
             scene.DrawTo(_frame);
             (_isStale, _hasNews) = (false, false);
-            IsMoving = isMoving;
+            IsMoving = isMoving || scene.NextPulse <= _clock.Time;
             var time = _clock.Time;
             if (frames is not null && !_hasAskedInterval)
             {
@@ -319,7 +349,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 RequestFrame();
             }
 
-            frames?.BeginPresent(_frameId + 1, time, isMoving);
+            frames?.BeginPresent(_frameId + 1, time, IsMoving);
             var result = Present(platformWindow, new WindowFrame
             {
                 Picture = _frame,
@@ -342,6 +372,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 window.Motions.Restore(_clock);
             }
 
+            WaitForPulse(scene.NextPulse);
             Handle(result, hasMoved || isMoving);
         }
         finally
@@ -367,6 +398,38 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     {
         _clock.BeginFrame(time);
         return scene.ResolveFrame(_clock, time - (Timing.Interval > TimeSpan.Zero ? Timing.Interval : s_usualInterval));
+    }
+
+    /// <summary>Draws again when a pulse changes. While something moves, a frame comes anyway.</summary>
+    private void WaitForPulse(TimeSpan next)
+    {
+        if (next == TimeSpan.MaxValue || IsMoving)
+        {
+            _pulseTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            return;
+        }
+
+        _changePulse ??= () =>
+        {
+            _isStale = _isFrameOfApp = true;
+        };
+        _pulseTimer ??= windows.TimeProvider.CreateTimer(static view => ((WindowView)view!).OnPulse(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+
+        // A timer can be a little early, and then the frame would show nothing new.
+        var rest = next - ApplicationInfo.GetTime(windows.TimeProvider);
+        _pulseTimer.Change(TimeSpan.FromMilliseconds(Math.Max(0, Math.Ceiling(rest.TotalMilliseconds))), Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>Called on any thread.</summary>
+    private void OnPulse()
+    {
+        lock (_pulseLock)
+        {
+            if (!_isDestroyed)
+            {
+                windows.Post(_changePulse!);
+            }
+        }
     }
 
     /// <summary>Gets the parts of the title bar, when the application draws one.</summary>
@@ -430,7 +493,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Asks for the next frame of something that moves, when somebody can see it.</summary>
     private void AskForMotion()
     {
-        if (IsMoving && _hasScene && !_isHidden && !_isRefused)
+        if ((IsMoving || _isTickWanted) && _hasScene && !_isHidden && !_isRefused)
         {
             RequestFrame();
         }

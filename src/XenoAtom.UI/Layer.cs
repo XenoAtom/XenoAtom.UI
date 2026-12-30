@@ -67,6 +67,13 @@ internal sealed partial class Layer : Visual
 
     public bool IsOpen => Window is not null;
 
+    /// <summary>Says how the layer comes and goes, before it opens. One with a <see cref="Scrim"/> should only fade.</summary>
+    public void SetTransition(Transition transition, Motion coming, Motion leaving)
+    {
+        var effects = GetEffects();
+        (effects.Transition, effects.Coming, effects.Leaving) = (transition, coming, leaving);
+    }
+
     /// <summary>Gets the content with its shadow.</summary>
     internal LayerFrame Frame { get; }
 

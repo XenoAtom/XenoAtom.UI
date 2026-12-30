@@ -48,6 +48,7 @@ public sealed class Application
         _windowLoop = windowLoop;
         _settings = new State<SystemSettings>(windowLoop.FirstSettings);
         Queue = CreateQueue();
+        FrameClock = new FrameClock(this);
         t_current = this;
     }
 
@@ -113,6 +114,9 @@ public sealed class Application
     internal object? Inspector { get; set; }
 
     internal UILoop Loop { get; }
+
+    /// <summary>Gets what gives the time to functions that run in each frame.</summary>
+    internal FrameClock FrameClock { get; }
 
     internal WindowLoop WindowLoop => _windowLoop;
 
@@ -412,6 +416,7 @@ public sealed class Application
 
     internal void EndTurn()
     {
+        FrameClock.Update();
         SceneIsReady?.Invoke();
         foreach (var handler in Delegate.EnumerateInvocationList(TurnEnded))
         {
