@@ -20,7 +20,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
     // What the pointer can do with a control. Without one of these, nobody needs to come to it with a key.
     private const SemanticActions Uses = SemanticActions.Press | SemanticActions.Toggle | SemanticActions.SetValue | SemanticActions.Increase | SemanticActions.Decrease
-        | SemanticActions.Expand | SemanticActions.Select;
+        | SemanticActions.Expand | SemanticActions.Select | SemanticActions.GoToItem;
 
     private static readonly Skin s_draft = new DraftSkin();
     private static readonly double[] s_scales = [1.25, 1.5, 2, 3];
@@ -496,7 +496,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         {
             if ((before.Actions & Uses & action) != 0)
             {
-                Expect(!((ITestDriver)stage.App).Perform(before.Target, action, action == SemanticActions.SetValue ? "7" : null), $"It does {action} for a screen reader although it is disabled.");
+                Expect(!((ITestDriver)stage.App).Perform(before.Target, action, action switch { SemanticActions.SetValue => "7", SemanticActions.GoToItem => "0", _ => null }), $"It does {action} for a screen reader although it is disabled.");
             }
         }
 

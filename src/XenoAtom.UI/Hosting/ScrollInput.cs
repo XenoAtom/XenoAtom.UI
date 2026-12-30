@@ -445,7 +445,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
         view.OnScrolled();
         if (isOther)
         {
-            view.Motions.Tell(ui, view, new ToldScroll(scroll.Number, place.Version, ++place.Told, ScrollPlaces.Clamp(place.Target, scroll.Max)));
+            view.Motions.Tell(ui, view, new ToldScroll(scroll.Number, place.Version, ++place.Told, ScrollPlaces.Clamp(place.Target, scroll.Max)) { Origin = place.Origin });
         }
     }
 }

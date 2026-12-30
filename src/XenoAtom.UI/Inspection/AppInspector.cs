@@ -214,9 +214,9 @@ public sealed class AppInspector
             throw new ArgumentException($"{action} is not one action.", nameof(action));
         }
 
-        if ((action == SemanticActions.SetValue) != (value is not null))
+        if ((action is SemanticActions.SetValue or SemanticActions.GoToItem) != (value is not null))
         {
-            throw new ArgumentException($"A value belongs to {nameof(SemanticActions.SetValue)}, and to no other action.", nameof(value));
+            throw new ArgumentException($"A value belongs to {nameof(SemanticActions.SetValue)} and {nameof(SemanticActions.GoToItem)}, and to no other action.", nameof(value));
         }
 
         GetVisual(target)?.Window!.UpdateWatches();
@@ -244,6 +244,7 @@ public sealed class AppInspector
         window.PersonActedAt = origin.IsFromProgram ? null : ApplicationInfo.GetTime(_application.TimeProvider);
         try
         {
+            visual.MarkUsed();
             return visual.OnAction(request);
         }
         finally

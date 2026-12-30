@@ -15,7 +15,7 @@ A scroll belongs to the window thread. So it follows the fingers and the wheel w
 - **A visual that reads `Offset` while it is drawn** is drawn again for each step, and so is each row of a list that does this. When only a part of it counts, such as whether a row is at the edge, put this part into a `Computed`: `new Computed<bool>(() => viewer.Offset.Y > top)`. Then a visual runs again only when the answer changes. [`ui_explain`](agents.md) and the [log of changes](diagnostics.md#why-did-this-happen) tell who reads it.
 - **A write of the app wins** over a scroll of the user that still rolls out. `Offset = …` is there at once. `ScrollTo` and `ScrollBy` take a [motion](motion.md).
 - **An offset that the app calculates** cannot be changed by the user: the content goes back.
-- **Everything in it is laid out and recorded**, so no part is missing while the app works, and a scroll records nothing again. Only what can be seen is drawn. This is right for a form or a page with some hundred rows, and not for a list with many thousand.
+- **Everything in it is laid out and recorded**, so no part is missing while the app works, and a scroll records nothing again. Only what can be seen is drawn. This is right for a form or a page with some hundred rows. For more there are [lists](lists.md).
 
 ## What the user does
 

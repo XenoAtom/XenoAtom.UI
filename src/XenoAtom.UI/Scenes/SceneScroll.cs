@@ -22,6 +22,15 @@ internal readonly record struct SceneScroll
     /// <summary>Gets where the content goes, as the UI thread knows it.</summary>
     public PointF64 Target { get; init; }
 
+    /// <summary>
+    /// Gets how far everything has moved down since the start because something has changed above what the user sees, such as the height of a row that was not known before. An offset
+    /// counts from there, so with another origin all offsets change by the same length, and the user sees nothing of it.
+    /// </summary>
+    public double Origin { get; init; }
+
+    /// <summary>Gets from which offset to which one there is something to see, for a list that has only the rows near the viewport. Otherwise it is empty.</summary>
+    public (double Start, double End) Rows { get; init; }
+
     /// <summary>Gets how long the way of the last write takes. With zero it is there at once.</summary>
     public TimeSpan Duration { get; init; }
 

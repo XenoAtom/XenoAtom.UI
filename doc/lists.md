@@ -1,0 +1,77 @@
+# Lists
+
+```csharp
+var services = new BindableList<Service>(all);
+var selected = new ItemSelection<string>();
+
+new ListView<Service, string>(services, static s => s.Name, static s => new HStack(
+    new Lamp().State(() => s.Value.State),
+    new TextBlock(() => s.Value.Name).Grow(1),
+    new TextBlock(() => $"{s.Value.Memory} MiB")) { Spacing = 12 })
+{
+    Name = "Services",
+    ItemText = static s => s.Name,              // For somebody who types the first letters
+    SelectionMode = SelectionMode.Several,
+    Selection = selected,
+}.OnActivated(e => Open(e.Value))               // A double click or Enter
+```
+
+A list has rows only for what can be seen, and for half of its height above and below. So a million items cost no more than a few hundred, and a scroll makes nothing new.
+
+- **The key** says which item is which: a name or a number that no other item has. The selection and the current row belong to it, so they stay with the item when the list is sorted or gets all items again. With the same key twice both rows are there and are selected together.
+- **The app changes the `BindableList`**, and the list follows. The first row in view keeps its place when something changes above it. Only at the very start new items push the others down, so that they can be seen.
+- **Some items that come, go or move** glide to their place. With more than eight nobody could follow, so the rows are just there. `RowMotion` changes this.
+- **`EmptyContent`** is what the list shows without items: say what is missing, and what to do about it.
+- **The list has no background.** Put it on a `Plate` when it needs one.
+
+## The row goes to another item
+
+When a row is scrolled away, its visual gets the next item. This is what makes a scroll cheap, and it has one rule: **read the item in functions, and keep nothing about it in the visual.**
+
+```csharp
+static s => new CheckBox(new TextBlock(() => s.Value.Name)).IsOn(() => s.Value.IsOn).OnToggled(_ => Toggle(s.Value))
+                                         // Right: the item knows it
+static s => new CheckBox(s.Value.Name)   // Wrong: it has the name of the first item for ever
+```
+
+A row that somebody has used is an exception: with a field in which somebody writes, a button that is held or an open menu it stays with its item, also while it is scrolled away, and no other item gets it later. So nobody writes into the wrong row.
+
+When the parts of a row depend on the item, such as a picture that only some have, use an `If` or a `ComputedVisual` in it.
+
+## Heights
+
+A row is as high as its content, and at least as high as the rows of all lists. The list measures only the rows that it shows, and takes the middle height for the others. So the thumb of the bar can move a little while somebody scrolls through a part that is new.
+
+With `RowHeight` all rows have the same height. Then the bar is exact, and a content that is higher is cut off.
+
+## What the user does
+
+| With | It does |
+| :--- | :--- |
+| Up, Down, Page Up, Page Down, Home, End | Go to a row. With `SelectionMode.One` this selects it |
+| Letters | Go to the next item whose `ItemText` begins with them |
+| Space | Selects the row, and with Ctrl or ⌘ also takes it out again |
+| Shift with a way or a click | Selects all from the last one to there |
+| Ctrl or ⌘ with a click | Selects one more, or one less |
+| Ctrl+A, ⌘A | Selects all, with `SelectionMode.Several` |
+| Enter, double click | Raises `Activated` |
+| Tab | Goes to the controls in the current row, and then out of the list |
+| The right button | Selects the row when it was not selected, so a `ContextMenu` is about the selection |
+
+`ItemSelection` is a value of its own. The app reads it in functions and changes it, and two lists can share one. After ⌘A it has no list of keys, but `HasAll`, and `Keys` are those that are taken out again. So ask it with `Contains`. An item that has left the list stays selected, because it can come back: an app that deletes something removes its key.
+
+`GoTo(index)` moves the current row, and `ScrollTo(index, motion)` only shows an item.
+
+## For screen readers, tests and agents
+
+The list says how many items it has, and each row which one it is: "3 of 100,000". An item without a row is reached with the action `GoToItem`, in a test:
+
+```csharp
+app.Find(Role.List, "Services").GoToItem(5000);
+app.Find(Role.ListItem, "Service 5000").Select();
+```
+
+## What it costs
+
+- **A scroll** allocates nothing, makes no row and shapes only the texts that are new. The rows come from the UI thread, and the scroll from the window thread. When the app is busy for longer than half a view, the rest is empty for a moment. `FramesWithoutRows` in the [statistics](diagnostics.md) counts these frames.
+- **A change of one item** costs the same in each list. Only what looks at all items grows with their number: a list that gets all items again finds its rows by their keys, and letters that no item has are compared with each `ItemText`.

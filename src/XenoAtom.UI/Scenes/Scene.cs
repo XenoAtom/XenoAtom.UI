@@ -216,6 +216,24 @@ internal sealed class Scene
         return _scrolls.Count;
     }
 
+    /// <summary>Gets whether a list is scrolled so far that a part of its viewport has no rows yet.</summary>
+    public bool MissesRows(MotionClock clock)
+    {
+        foreach (ref readonly var scroll in _scrolls.AsSpan())
+        {
+            if (scroll.Rows is { End: > 0 } rows)
+            {
+                var top = Math.Clamp(clock.Scrolls.GetOffset(scroll, clock.Time, out _).Y, 0, scroll.Max.Y);
+                if (top < rows.Start || top + scroll.Viewport.Height > rows.End)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Finds a scroll viewer by its number.</summary>
     /// <returns>Its number in the scene, or 0.</returns>
     public int FindScroll(int number)

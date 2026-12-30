@@ -5,6 +5,7 @@
 using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
@@ -127,6 +128,21 @@ public sealed partial class ScrollViewer : Control
     /// </summary>
     internal bool LeavesKeys { get; init; }
 
+    /// <summary>
+    /// Gets or sets how high the content is known to be before it is measured, for a list that makes only some of its rows. So these are measured once, with the room beside the scroll bar.
+    /// </summary>
+    internal double KnownHeight { get; set; }
+
+    /// <summary>
+    /// Gets or sets the width that the widest of these rows has needed so far, or 0. All of them take the whole width, so that nobody uses their size for another one.
+    /// </summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    internal partial double NeededWidth { get; set; }
+
+    /// <summary>Gets or sets from which offset to which one the content has something to show, for the same list. It is empty for all others.</summary>
+    [Bindable]
+    internal partial (double Start, double End) MadeRows { get; set; }
+
     /// <summary>Gets whether the user can scroll, and not only the app.</summary>
     internal bool CanWriteOffset => !Bind.Offset.IsBound || ReactiveInspector.GetOrigin(Bind.Offset).Kind == ValueOriginKind.Writable;
 
@@ -183,11 +199,16 @@ public sealed partial class ScrollViewer : Control
 
         var (isHorizontal, isVertical) = ((Directions & ScrollDirections.Horizontal) != 0, (Directions & ScrollDirections.Vertical) != 0);
         var room = new SizeF64(context.Constraints.MaxWidth, context.Constraints.MaxHeight);
-        var hints = context.Measure(_content, GetConstraints(room, isHorizontal, isVertical));
+        var hints = context.Measure(_content, GetConstraints(new SizeF64(GetFirstWidth(room, isHorizontal, context.Round(barSize)), room.Height), isHorizontal, isVertical));
         var bars = FindBars(room, hints.Natural, isHorizontal, isVertical, context.Round(barSize));
         if (bars != default && !(isHorizontal && isVertical))
         {
             hints = context.Measure(_content, GetConstraints(new SizeF64(room.Width - bars.Width, room.Height - bars.Height), isHorizontal, isVertical));
+        }
+
+        if (NeededWidth is > 0 and var needed && needed < hints.Natural.Width)
+        {
+            hints = hints with { Natural = new SizeF64(needed, hints.Natural.Height) };
         }
 
         hints = hints.Inflate(new InsetsF64(0, 0, bars.Width, bars.Height));
@@ -213,7 +234,7 @@ public sealed partial class ScrollViewer : Control
         if (Children.Length > 0 && _content is not null)
         {
             var (isHorizontal, isVertical) = ((Directions & ScrollDirections.Horizontal) != 0, (Directions & ScrollDirections.Vertical) != 0);
-            var natural = context.Measure(_content, GetConstraints(room, isHorizontal, isVertical)).Natural;
+            var natural = context.Measure(_content, GetConstraints(new SizeF64(GetFirstWidth(room, isHorizontal, context.Round(barSize)), room.Height), isHorizontal, isVertical)).Natural;
             bars = FindBars(room, natural, isHorizontal, isVertical, context.Round(barSize));
             viewport = new SizeF64(room.Width - bars.Width, room.Height - bars.Height);
             if (bars != default && !(isHorizontal && isVertical))
@@ -313,6 +334,27 @@ public sealed partial class ScrollViewer : Control
         };
     }
 
+    /// <summary>
+    /// Moves the numbers of all offsets because something has become higher or lower above what the user sees. The user sees nothing of it, also while the content is on its way.
+    /// </summary>
+    /// <param name="by">How much higher.</param>
+    /// <param name="offset">Where the content goes now. When it was going to its start or its end, it still does.</param>
+    internal void MoveOrigin(double by, double offset)
+    {
+        var old = Bind.Offset.Peek();
+        var next = new PointF64(old.X, offset);
+        _scroller?.MoveOrigin(by, old, next);
+        if (_motion.Offset == old)
+        {
+            _motion.Offset = next;
+        }
+
+        Offset = next;
+    }
+
+    /// <summary>Gets the motion with which the content goes to an offset that nobody has heard of yet.</summary>
+    internal Motion PeekMotion(PointF64 offset) => _motion.Offset == offset ? _motion.Motion : Motion.None;
+
     /// <summary>Gets the motion with which the content goes to an offset, once.</summary>
     internal Motion TakeMotion(PointF64 offset)
     {
@@ -360,6 +402,10 @@ public sealed partial class ScrollViewer : Control
 
     private static LayoutConstraints GetConstraints(SizeF64 room, bool isHorizontal, bool isVertical)
         => new(isHorizontal ? double.PositiveInfinity : Math.Max(0, room.Width), isVertical ? double.PositiveInfinity : Math.Max(0, room.Height));
+
+    /// <summary>Gets the width for the first question to the content. When it is known to be much higher than the room, there is a bar in any case.</summary>
+    private double GetFirstWidth(SizeF64 room, bool isHorizontal, double barSize)
+        => !isHorizontal && KnownHeight > 2 * room.Height ? room.Width - Math.Min(barSize, room.Width) : room.Width;
 
     /// <summary>Finds the room for the bars. One of them can make the other one necessary.</summary>
     private static SizeF64 FindBars(SizeF64 room, SizeF64 content, bool isHorizontal, bool isVertical, double size)
