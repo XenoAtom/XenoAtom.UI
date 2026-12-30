@@ -25,7 +25,7 @@ public sealed class FaultsTests
         var label = Get(scope, "Text", "60 stations");
         Assert.Contains("One without ← follows nothing", label);
         Assert.DoesNotContain("←", label.Split("follows nothing")[1].Split("Source")[0]);
-        Assert.Contains("  Text = 60 stations (string?)\n  Source", label);
+        Assert.Contains("  Text = 60 stations (string?, default null)\n  Source", label);
         scope.Call("ui_input", $$"""{ "kind": "click", "node": "{{Find(scope, "Button", "Lighthouse")}}" }""");
         Assert.Contains("State<String> = \"Lighthouse\"", scope.Call("ui_get", $$"""{ "node": "{{FindType(scope, "Headline")}}" }"""));
     }
@@ -49,8 +49,8 @@ public sealed class FaultsTests
         using var scope = Create();
         var text = Get(scope, "Text", "Each station");
         Assert.Contains("its text is cut off", text);
-        Assert.Contains("Width = 300 (double)", text);
-        Assert.Contains("MaxLines = 1 (int)", text);
+        Assert.Contains("Width = 300 (double, default NaN)", text);
+        Assert.Contains("MaxLines = 1 (int, default 0)", text);
         Assert.DoesNotContain("its text is cut off", Get(scope, "Text", "60 stations"));
     }
 
@@ -60,7 +60,7 @@ public sealed class FaultsTests
         using var scope = Create();
 
         // The others have the name of a color of the theme.
-        Assert.Contains("Color = #2a2f39 (ThemeColor)", Get(scope, "Text", "Last reading"));
+        Assert.Contains("Color = #2a2f39 (ThemeColor, default Inherited)", Get(scope, "Text", "Last reading"));
         Assert.Contains("Color = Inherited (ThemeColor)", Get(scope, "Text", "60 stations"));
     }
 

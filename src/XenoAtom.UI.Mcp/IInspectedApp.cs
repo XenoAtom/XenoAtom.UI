@@ -361,6 +361,7 @@ public sealed record DetailPage(
 /// <param name="Value">Its value. A long one is cut, and ends with <c>…</c>.</param>
 /// <param name="Error">What the function has thrown from which it gets its value.</param>
 /// <param name="Origin">Where its value comes from: one source in each line, with what is behind it below, two spaces further to the right.</param>
+/// <param name="Default">The value of its declaration when it has another one now that nothing gives it, and <c>null</c> as a text for the value <see langword="null"/>.</param>
 public sealed record PropertyInfo(
     string Name,
     string Type,
@@ -371,7 +372,8 @@ public sealed record PropertyInfo(
     bool IsSecret = false,
     string? Value = null,
     string? Error = null,
-    string? Origin = null);
+    string? Origin = null,
+    string? Default = null);
 
 /// <summary>Asks for a picture.</summary>
 /// <param name="Node">The window or the node, or <see langword="null"/> for the only window.</param>

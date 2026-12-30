@@ -15,6 +15,13 @@ internal abstract class SceneOverlay : IDisposable
     /// <summary>Adds the picture to a scene that has everything else.</summary>
     public abstract void AddTo(Scene scene);
 
+    /// <summary>Adds what belongs over a popup with a window of its own, to the scene of this window.</summary>
+    /// <returns>Whether there is something.</returns>
+    public abstract bool AddTo(Scene scene, Layer popup);
+
+    /// <summary>Gets whether something of it belongs over a popup with a window of its own.</summary>
+    public abstract bool HasMarksIn(Layer popup);
+
     /// <summary>Called when the app has made a scene.</summary>
     public abstract void OnSceneMade();
 

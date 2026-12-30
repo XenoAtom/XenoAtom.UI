@@ -76,6 +76,12 @@ public sealed class VulkanGraphics : IDisposable
         }
     }
 
+    /// <summary>Gets the renderer, or <see langword="null"/> while there is none because the last device was lost.</summary>
+    internal VulkanRenderer? CurrentRenderer => _renderer;
+
+    /// <summary>Gets what measures the frames of all windows. It is made when somebody asks for the first time.</summary>
+    internal VulkanMeter Meter => field ??= new VulkanMeter();
+
     internal VulkanRenderer Renderer
     {
         get

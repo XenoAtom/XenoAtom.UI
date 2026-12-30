@@ -235,8 +235,9 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 property.IsSecret,
                 Cut(property.Value, MaxValueLength),
                 Cut(property.Error, MaxTextLength),
-                WriteOrigin(property.Origin) ?? (content.HasTextSource ? DescribeText(property.Name) : null));
-            size += 150 + GetSize(info.Name) + GetSize(info.Type) + GetSize(info.Value) + GetSize(info.Error) + GetSize(info.Origin);
+                WriteOrigin(property.Origin) ?? (content.HasTextSource ? DescribeText(property.Name) : null),
+                property is { IsDefault: false, IsBound: false, CanSet: true } ? Cut(property.Default ?? "null", MaxTextLength) : null);
+            size += 150 + GetSize(info.Name) + GetSize(info.Type) + GetSize(info.Value) + GetSize(info.Error) + GetSize(info.Origin) + GetSize(info.Default);
 
             // The first page can be full before the first property. Each other one has at least one.
             if (size > MaxPageBytes && (isFirst || properties.Count > 0))

@@ -133,6 +133,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public WindowMetrics? Metrics => _metrics;
 
+    public IFrameMeter Meter => _surface.Meter;
+
     /// <summary>Gets the time on the clock of the application.</summary>
     public TimeSpan Now => _platform.Now;
 

@@ -49,6 +49,9 @@ internal sealed class Scene
     /// <summary>Gets the number of this scene in its window. The next scene has the next number.</summary>
     public long Number { get; private set; }
 
+    /// <summary>Gets or sets the <see cref="SceneOverlay.Version"/> of the overlay above the scene, or 0 without one.</summary>
+    public long OverlayVersion { get; set; }
+
     /// <summary>
     /// Gets or sets how often the window has got another theme or skin, and how long the last look fades. The window thread fades when the number is another one than
     /// in the scene before.
@@ -109,6 +112,7 @@ internal sealed class Scene
         Metrics = metrics;
         MetricsVersion = metricsVersion;
         Number = number;
+        OverlayVersion = 0;
     }
 
     /// <summary>Adds a picture.</summary>

@@ -40,6 +40,7 @@ public sealed class VulkanPresenter : IDisposable
     // How often the images had another size than the window. A swapchain from outside knows its size itself.
     private readonly bool _ownsSize;
     private int _wrongSizes;
+    private VulkanMeter.WindowMeter? _meter;
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="VulkanPresenter"/> class.</summary>
@@ -102,6 +103,12 @@ public sealed class VulkanPresenter : IDisposable
     /// </summary>
     public bool? IsTransparent => _swapchain is SurfaceSwapchain { ActiveAlpha: { } alpha } ? alpha != SwapchainAlpha.Opaque : null;
 
+    /// <summary>
+    /// Gets what tells how much work the frames are, for <see cref="IPlatformWindow.Meter"/>. It costs nothing until it is on. The time of the GPU is known when this and its driver
+    /// can measure it.
+    /// </summary>
+    public IFrameMeter Meter => _meter ??= new VulkanMeter.WindowMeter(_graphics);
+
     /// <summary>Shows a frame.</summary>
     /// <param name="frame">The frame.</param>
     /// <param name="metrics">How large the window is now, which can differ from <see cref="WindowFrame.Metrics"/>.</param>
@@ -113,6 +120,7 @@ public sealed class VulkanPresenter : IDisposable
     {
         ArgumentNullException.ThrowIfNull(frame.Picture);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
+        _meter?.Forget();
         try
         {
             var result = PresentOnDevice(frame, metrics);
@@ -171,9 +179,13 @@ public sealed class VulkanPresenter : IDisposable
             size = new Size32((int)swapchain.Width, (int)swapchain.Height);
             _commands ??= _graphics.Device.CreateCommandBuffer();
             _commands.Begin();
-            var result = _graphics.Renderer.Render(_commands, swapchain.Framebuffer, frame.Picture, options with { Area = _history.GetArea(size, swapchain.ImageAge) });
+            var renderer = _graphics.Renderer;
+            _meter?.Begin(renderer);
+            var changes = _meter is null ? default : _history.GetArea(size, age: 1);
+            var result = renderer.Render(_commands, swapchain.Framebuffer, frame.Picture, options with { Area = _history.GetArea(size, swapchain.ImageAge) });
             _commands.End();
             _graphics.Device.Submit(_commands, swapchain);
+            _meter?.End(renderer, changes, frame.FrameId);
             status = swapchain.Present();
             if (status is SwapchainStatus.Success or SwapchainStatus.Suboptimal)
             {
@@ -217,6 +229,7 @@ public sealed class VulkanPresenter : IDisposable
         if (!_isDisposed)
         {
             _isDisposed = true;
+            _meter?.IsOn = false;
             _graphics.Remove(this);
             Release();
         }

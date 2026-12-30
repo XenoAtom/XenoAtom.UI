@@ -29,6 +29,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private NativeSettings? _settings;
     private volatile bool _hasNewSettings;
 
+    // SDL would catch the signals itself, and tell of them only when it looks for events the next time, which can be never.
+    private readonly PosixSignalRegistration?[] _signals = new PosixSignalRegistration?[2];
+    private int _isAskedToEnd;
+
     // The clipboard through delegates, so that NativeAOT leaves it out of an app that never asks for it.
     private readonly Lock _clipboardLock = new();
     private IPlatformClipboard? _clipboard;
@@ -159,6 +163,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             Handle(next);
         }
 
+        // Before the first window there is nothing to close yet.
+        if (_windows.Count > 0 && Interlocked.Exchange(ref _isAskedToEnd, 0) != 0)
+        {
+            CloseWindows();
+        }
+
         if (_hasNewSettings)
         {
             TellSettings();
@@ -198,6 +208,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         {
             _isClipboardClosed = true;
             _closeClipboard?.Invoke();
+        }
+
+        foreach (var signal in _signals)
+        {
+            signal?.Dispose();
         }
 
         _settings?.Dispose();
@@ -249,6 +264,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         // The application decides itself when it ends.
         SDL.SetHint(SDL.Hints.QuitOnLastWindowClose, "0");
         SDL.SetHint(SDL.Hints.VideoAllowScreensaver, "1");
+        SDL.SetHint(SDL.Hints.NoSignalHandlers, "1");
 
         // The application draws a text in work itself. Otherwise Windows shows it a second time.
         SDL.SetHint(SDL.Hints.IMEImplementedUI, "composition");
@@ -272,6 +288,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         _wakeEvent = SDL.RegisterEvents(1);
         SdlException.Check(SDL.AddEventWatch(_watch, 0));
         _isStarted = true;
+        _signals[0] = PosixSignalRegistration.Create(PosixSignal.SIGTERM, HandleSignal);
+        _signals[1] = PosixSignalRegistration.Create(PosixSignal.SIGINT, HandleSignal);
         (IsWayland, IsX11) = (SDL.GetCurrentVideoDriver() == "wayland", SDL.GetCurrentVideoDriver() == "x11");
         if (OperatingSystem.IsLinux() && IsX11)
         {
@@ -305,11 +323,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         {
             case SDL.EventType.Quit:
                 // The command of the system that ends an application, such as Command+Q on a Mac.
-                foreach (var window in _windows)
-                {
-                    window.Sink.CloseRequested(CloseReason.System);
-                }
-
+                CloseWindows();
                 break;
             case SDL.EventType.Terminating:
                 _sink!.Stopping();
@@ -336,6 +350,28 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 }
 
                 break;
+        }
+    }
+
+    private void CloseWindows()
+    {
+        foreach (var window in _windows)
+        {
+            window.Sink.CloseRequested(CloseReason.System);
+        }
+    }
+
+    /// <summary>
+    /// Somebody wants the program to end: a script, a service manager, or Ctrl+C in a terminal. The windows close as with a command of the system, so they can
+    /// ask whether to save. A second signal before the thread of the windows has taken the first one ends the program at once, because that thread hangs.
+    /// </summary>
+    /// <remarks>It comes on a thread of its own.</remarks>
+    internal void HandleSignal(PosixSignalContext context)
+    {
+        if (Interlocked.Exchange(ref _isAskedToEnd, 1) == 0)
+        {
+            context.Cancel = true;
+            Wake();
         }
     }
 
