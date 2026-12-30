@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Benchmarks;
@@ -29,11 +30,14 @@ internal static class Memory
         ("`Group` with nothing in it", static () => new Group { Title = "Sound" }),
         ("`Icon`", static () => new Icon(Icons.Save)),
         ("`Image` without a file", static () => new Image { Width = 40, Height = 30 }),
+        ("`KeyCap` with two keys", static () => new KeyCap(KeyGesture.Primary(Key.K))),
         ("`Lamp`", static () => new Lamp("Ready", LampState.Ok)),
         ("`Link`", static () => new Link("Guide", s_address)),
         ("`ListView` with 3 rows", static () => new ListView<string, string>(new BindableList<string>(["One", "Two", "Three"]), static item => item, static item => new TextBlock(() => item.Value)) { Height = 90 }),
         ("`LogView` with 3 lines", static () => new LogView(CreateLog()) { Height = 60 }),
+        ("`MenuBar` with 3 menus, in the window", static () => new MenuBar(new MenuBarItem("File", new MenuItem("New")), new MenuBarItem("Edit", new MenuItem("Undo")), new MenuBarItem("View", new MenuItem("Zoom"))) { UsesSystemMenu = false }),
         ("`Meter`", static () => new Meter { Value = .4 }),
+        ("`NavigationList` with 3 places", static () => new NavigationList<string>("One", "One", "Two", "Three") { Height = 110 }),
         ("`NumberBox`", static () => new NumberBox<int>()),
         ("`PasswordBox`", static () => new PasswordBox()),
         ("`Plate` with nothing in it", static () => new Plate()),
@@ -50,10 +54,13 @@ internal static class Memory
         ("`Sparkline` with 60 values", static () => new Sparkline { History = s_history }),
         ("`Spinner`", static () => new Spinner()),
         ("`Splitter` with two empty plates", static () => new Splitter(new Plate(), new Plate()) { Height = 40 }),
+        ("`StatusBar` with a text", static () => new StatusBar("Stop")),
         ("`Switch`", static () => new Switch("Stop")),
+        ("`TabView` with 3 tabs", static () => new TabView(new Tab("One", static () => new Box()), new Tab("Two", static () => new Box()), new Tab("Three", static () => new Box())) { Height = 60 }),
         ("`TextBox`", static () => new TextBox()),
         ("`TitleBar`", static () => new TitleBar()),
         ("`ToggleButton`", static () => new ToggleButton("Stop")),
+        ("`ToolBar` with 3 commands", static () => new ToolBar([new Command("One", static () => { }) { Icon = Icons.Save }, new Command("Two", static () => { }) { Icon = Icons.Save }, new Command("Three", static () => { }) { Icon = Icons.Save }])),
     ];
 
     private static DataGrid<string, string> CreateGrid() => new(new BindableList<string>(["One", "Two", "Three"]), static item => item)
