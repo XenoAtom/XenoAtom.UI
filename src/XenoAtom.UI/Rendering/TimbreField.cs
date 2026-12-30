@@ -143,7 +143,7 @@ public class TimbreField : ControlRenderer<Field>
     protected static bool IsEnabled(Field control)
     {
         ArgumentNullException.ThrowIfNull(control);
-        return (control.Content ?? control).IsEffectivelyEnabled;
+        return (control.Control ?? control.Content ?? control).IsEffectivelyEnabled;
     }
 
     private static bool HasNote(Field control) => !string.IsNullOrEmpty(control.ShownError ?? control.Help);
