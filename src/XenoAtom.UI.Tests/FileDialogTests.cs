@@ -118,6 +118,9 @@ public sealed class FileDialogTests
         app.Run(async () => files = await FileDialog.OpenSeveralAsync(second));
         Assert.HasCount(1, app.System.Dialogs.Open);
         app.Run(second.Close);
+
+        // A thread of the pool ends the wait.
+        app.WaitUntil(() => files is not null);
         Assert.IsEmpty(files!);
         Assert.IsEmpty(app.System.Dialogs.Open);
 
@@ -146,7 +149,9 @@ public sealed class FileDialogTests
         });
         app.Find(Role.Button).Click();
         app.Run(end.Cancel);
-        Assert.IsTrue(isCanceled);
+
+        // A thread of the pool ends the wait.
+        app.WaitUntil(() => isCanceled);
         Assert.IsEmpty(app.System.Dialogs.Open);
     }
 
