@@ -13,8 +13,17 @@ public class DraftSkin : Skin
     public override ControlRenderer<Button> GetButton(Button button) => DraftButton.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<CheckBox> GetCheckBox(CheckBox box) => DraftCheckBox.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Plate> GetPlate(Plate plate) => DraftPlate.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<FloatPlate> GetFloatPlate(FloatPlate plate) => DraftFloatPlate.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<ToggleButton> GetToggleButton(ToggleButton button) => DraftToggleButton.Default;
 }
