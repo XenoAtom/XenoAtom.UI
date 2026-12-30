@@ -256,6 +256,7 @@ public sealed record ProbeRequest(string? Node = null, Place? Place = null, bool
 /// <param name="IsEnabled">Whether neither it nor something around it is disabled.</param>
 /// <param name="HasPointer">Whether the pointer is over it or something in it.</param>
 /// <param name="PointerTarget">The innermost node under the pointer in its window, or <see langword="null"/>.</param>
+/// <param name="Window">Its window.</param>
 /// <param name="WindowState">The state of its window, names of <see cref="Hosting.WindowState"/>.</param>
 /// <param name="Locator">How a test finds it.</param>
 public sealed record ProbeResult(
@@ -264,6 +265,7 @@ public sealed record ProbeResult(
     bool IsEnabled = false,
     bool HasPointer = false,
     string? PointerTarget = null,
+    string? Window = null,
     string? WindowState = null,
     NodeLocator? Locator = null);
 
@@ -578,7 +580,7 @@ public sealed record Explanation(IReadOnlyList<string> Lines);
 /// the size that the window has then.
 /// </param>
 /// <param name="Height">Its height.</param>
-/// <param name="IsReset">Whether to give back first what was there before the changes of a tool.</param>
+/// <param name="IsReset">Whether to give back first what was there before the changes of a tool. For a node this is its own look, and the size of its window.</param>
 public sealed record LookRequest(
     string? Node = null,
     string? Theme = null,

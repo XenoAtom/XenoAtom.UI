@@ -43,6 +43,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     private static readonly TimeSpan s_maxTimeToDraw = TimeSpan.FromSeconds(20);
 
     private static readonly ConditionalWeakTable<Application, SemaphoreSlim> s_input = [];
+    private static readonly ConditionalWeakTable<Application, SemaphoreSlim> s_look = [];
 
     // Pictures need the most memory. The same reader gets one after the other.
     private readonly SemaphoreSlim _drawing = new(1);
@@ -98,12 +99,13 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         inspector =>
         {
             var window = FindWindow(inspector, request.Node);
+            var windowNode = inspector.GetNode(window).ToString();
             var visual = request.Place is { } place ? SnapshotBuilder.FindVisual(window, new PointF64(place.X, place.Y))
                 : request is { Node: { } node, IsFocused: false } ? inspector.GetVisual(Resolve(inspector, node))
                 : window.FocusedVisual;
             if (visual is null)
             {
-                return new ProbeResult(WindowState: window.State.ToString());
+                return new ProbeResult(Window: windowNode, WindowState: window.State.ToString());
             }
 
             // The visuals under the pointer are around each other, and the inner one comes later in the tree.
@@ -122,6 +124,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 visual.IsEffectivelyEnabled,
                 visual.IsHovered,
                 GetText(over),
+                windowNode,
                 window.State.ToString(),
                 request.HasLocator ? CreateLocator(inspector, visual, isAround: request.Place is not null) : null);
         },
@@ -564,8 +567,24 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     public async Task<Explanation> LookAsync(LookRequest request, CancellationToken cancellationToken = default)
     {
+        // The next request needs the size that this one has got, also when it only gives the other length.
+        var turn = s_look.GetValue(application, static _ => new SemaphoreSlim(1));
+        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await ChangeLookAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            turn.Release();
+        }
+    }
+
+    private async Task<Explanation> ChangeLookAsync(LookRequest request, CancellationToken cancellationToken)
+    {
         var isQuiet = true;
-        if (request with { Node = null } != new LookRequest())
+        var hasChanged = request with { Node = null } != new LookRequest();
+        if (hasChanged)
         {
             var result = await ChangeAsync(
                 inspector =>
@@ -592,7 +611,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             isQuiet = result.IsQuiet;
         }
 
-        var lines = await CallAsync(inspector => LookEditor.Get(application).Write(inspector), cancellationToken).ConfigureAwait(false);
+        var lines = await CallAsync(inspector => LookEditor.Get(application).Write(inspector, hasChanged), cancellationToken).ConfigureAwait(false);
         if (!isQuiet)
         {
             lines.Add("The app still changes or moves something. Wait with ui_wait before a picture.");

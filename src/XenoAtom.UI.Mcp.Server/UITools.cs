@@ -258,24 +258,45 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             arguments.GetNumber("height"),
             arguments.GetFlag("reset"));
         var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
+
+        // The node can go away because of the new size, and its window stays.
+        var window = (request.Width ?? request.Height) is not null ? await FindWindowAsync(app, request.Node, cancellationToken).ConfigureAwait(false) : null;
         var lines = (await app.LookAsync(request, cancellationToken).ConfigureAwait(false)).Lines;
         if (request with { Node = null, Width = null, Height = null } != new LookRequest())
         {
             Record(entry, TestWriter.CreateNote("Here a tool has changed the look of the app. When it matters, show the app with this theme."));
         }
 
-        if ((request.Width ?? request.Height) is not null)
+        if (window is not null)
         {
-            // The number of the window comes from the tree, because the node can be any in it.
-            var windows = (await app.GetTreeAsync(new TreeQuery(request.Node, MaxNodes: 1, HasSemantics: true), cancellationToken).ConfigureAwait(false)).Windows;
-            if (windows is [var window, ..])
+            try
             {
-                var locator = await LocateAsync(app, new ProbeRequest(window.Window, HasLocator: true), cancellationToken).ConfigureAwait(false);
-                Record(entry, TestWriter.WriteSize(locator, window.Width, window.Height));
+                var locator = await LocateAsync(app, new ProbeRequest(window, HasLocator: true), cancellationToken).ConfigureAwait(false);
+                if ((await app.GetTreeAsync(new TreeQuery(window, MaxNodes: 1, HasSemantics: true), cancellationToken).ConfigureAwait(false)).Windows is [var now, ..])
+                {
+                    Record(entry, TestWriter.WriteSize(locator, now.Width, now.Height));
+                }
+            }
+            catch (JsonRpcException)
+            {
+                // The window has closed since, and the look was changed all the same.
             }
         }
 
         return string.Join('\n', lines);
+    }
+
+    /// <summary>Finds the window of a node before a request changes it. When there is none, the request itself says why.</summary>
+    private static async Task<string?> FindWindowAsync(IInspectedApp app, string? node, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await app.ProbeAsync(new ProbeRequest(node), cancellationToken).ConfigureAwait(false)).Window;
+        }
+        catch (JsonRpcException)
+        {
+            return null;
+        }
     }
 
     private async Task<string> GetMessagesAsync(UIToolArguments arguments, CancellationToken cancellationToken)

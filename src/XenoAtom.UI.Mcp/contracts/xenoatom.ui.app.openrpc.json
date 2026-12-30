@@ -904,7 +904,7 @@
             "default": null
           },
           "isReset": {
-            "description": "Whether to give back first what was there before the changes of a tool.",
+            "description": "Whether to give back first what was there before the changes of a tool. For a node this is its own look, and the size of its window.",
             "type": "boolean",
             "default": false
           }
@@ -1397,6 +1397,11 @@
             "type": ["string", "null"],
             "default": null
           },
+          "window": {
+            "description": "Its window.",
+            "type": ["string", "null"],
+            "default": null
+          },
           "windowState": {
             "description": "The state of its window, names of WindowState.",
             "type": ["string", "null"],
@@ -1421,6 +1426,7 @@
           "isEnabled",
           "hasPointer",
           "pointerTarget",
+          "window",
           "windowState",
           "locator"
         ]

@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Inspection;
 
@@ -28,9 +29,12 @@ internal sealed class LookEditor
     private readonly Application _application;
     private readonly ConditionalWeakTable<Window, SizeChange> _sizes = [];
 
-    // What the last request has asked for. The size from before is no change of a tool any more, but it takes its time too.
+    // An override that the app or another tool has replaced is not active any more, and restores nothing.
+    private readonly ConditionalWeakTable<Visual, PropertyOverride> _directions = [];
+
+    // What the last request has asked for, until its answer is written. The size from before is no change of a tool any more, but it takes its time too.
     private readonly List<(Window Window, SizeF64 Size)> _askedSizes = [];
-    private (SystemSettings Before, SystemSettings Now)? _settings;
+    private (bool? Before, bool? Now)? _reducedMotion;
 
     private LookEditor(Application application) => _application = application;
 
@@ -54,13 +58,20 @@ internal sealed class LookEditor
             throw Refuse($"There is no direction \"{InspectedApp.Cut(direction, 100)}\". There are {string.Join(", ", Enum.GetNames<FlowDirection>())}.");
         }
 
-        var theme = CreateTheme((visual?.Scope ?? _application.Scope).Theme, request);
+        if (request.Direction is not null && visual is not null && SnapshotBuilder.IsSecret(visual))
+        {
+            throw Refuse("The node is a secret, so its direction stays as it is.");
+        }
+
+        // The rest of a new theme is the one that is there after the reset.
+        var scopeNow = visual?.Scope ?? _application.Scope;
+        var theme = CreateTheme(request.IsReset ? GetThemeBefore(scopeNow, isOwn: visual is null || ReferenceEquals(scopeNow, visual.OwnScope)) : scopeNow.Theme, request);
         var window = FindWindowToResize(visual, request);
         var sizeBefore = window is null ? default : _sizes.TryGetValue(window, out var resized) && IsNear(resized.Now, window.Size) ? resized.Before : window.Size;
         _askedSizes.Clear();
         if (request.IsReset)
         {
-            Reset(inspector, target, visual);
+            Reset(visual);
         }
 
         if (window is not null)
@@ -73,32 +84,32 @@ internal sealed class LookEditor
 
         if (theme is not null)
         {
-            if (request.IsReset)
-            {
-                // The rest of the theme is the one from before.
-                theme = CreateTheme((visual?.Scope ?? _application.Scope).Theme, request)!;
-            }
-
             var scope = visual?.GetOwnScope() ?? _application.Scope;
             var before = _themes.TryGetValue(scope, out var change) && Equals(change.Now, scope.OwnTheme) ? change.Before : scope.OwnTheme;
             Use(scope, visual, theme);
-            _themes.AddOrUpdate(scope, new ThemeChange(before, theme));
+            _themes.AddOrUpdate(scope, new ThemeChange(visual, before, theme));
         }
 
         if (request.Direction is not null)
         {
-            foreach (var node in GetRoots(inspector, target))
+            foreach (var root in visual is null ? [.. _application.Windows] : new[] { visual })
             {
-                inspector.OverrideProperty(node, nameof(Visual.FlowDirection), request.Direction);
+                _directions.AddOrUpdate(root, PropertySetter.Override(root, nameof(Visual.FlowDirection), request.Direction));
             }
         }
 
         if (request.HasReducedMotion is { } hasReducedMotion)
         {
             var now = _application.SystemSettings;
-            var before = _settings is { } settings && settings.Now == now ? settings.Before : now;
-            _settings = (before, now with { HasReducedMotion = hasReducedMotion });
-            _application.ChangeSettings(_settings.Value.Now);
+            var appTheme = _themes.TryGetValue(_application.Scope, out var ofTool) && Equals(ofTool.Now, _application.Scope.OwnTheme) ? ofTool.Now : null;
+            _reducedMotion = (_reducedMotion is { } motion && motion.Now == now.HasReducedMotion ? motion.Before : now.HasReducedMotion, hasReducedMotion);
+            _application.ChangeSettings(now with { HasReducedMotion = hasReducedMotion });
+
+            // The application has chosen its theme again for this.
+            if (appTheme is not null)
+            {
+                Use(_application.Scope, visual: null, appTheme);
+            }
         }
     }
 
@@ -106,13 +117,20 @@ internal sealed class LookEditor
     public bool HasSizes() => _askedSizes.TrueForAll(static asked => asked.Window.Application is null || IsNear(asked.Window.Size, asked.Size));
 
     /// <summary>Tells how the application looks now, and what does not follow it.</summary>
-    public List<string> Write(AppInspector inspector)
+    /// <param name="inspector">The inspector.</param>
+    /// <param name="hasChanged">Whether this is the answer to a change. Then a size that the system has given instead of the one that was asked for counts as the change.</param>
+    public List<string> Write(AppInspector inspector, bool hasChanged)
     {
+        if (!hasChanged)
+        {
+            _askedSizes.Clear();
+        }
+
         var settings = _application.SystemSettings;
         var lines = new List<string>
         {
             $"app: {Describe(_application.Theme)}{DescribeChange(_application.Scope)}",
-            $"reduced motion: {(settings.HasReducedMotion == true ? "on" : "off")}{(_settings is { } changed && changed.Now == settings ? ", changed by a tool" : "")}",
+            $"reduced motion: {(settings.HasReducedMotion == true ? "on" : "off")}{(_reducedMotion is { } changed && changed.Now == settings.HasReducedMotion ? ", changed by a tool" : "")}",
         };
         foreach (var window in inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual }).Windows)
         {
@@ -137,6 +155,8 @@ internal sealed class LookEditor
             lines.Add(string.Create(CultureInfo.InvariantCulture, $"… {count - MaxOwnThemes} more with a theme of their own"));
         }
 
+        // From now on another size is one of the user.
+        _askedSizes.Clear();
         return lines;
 
         // A system can give another size than the one that was asked for. Then this one is the change of the tool.
@@ -217,61 +237,53 @@ internal sealed class LookEditor
             _sizes.Remove(window);
             if (IsNear(change.Now, window.Size) && !window.SizeToContent && (window.State & (WindowState.Maximized | WindowState.FullScreen)) == 0)
             {
-                Resize(window, change.Before);
+                Resize(window, window.LimitSize(change.Before));
             }
         }
     }
 
-    private void Reset(AppInspector inspector, NodeRef target, Visual? visual)
+    /// <summary>Gives back what was there before the changes of a tool. For a visual this is its own look, and the size of its window.</summary>
+    private void Reset(Visual? visual)
     {
         if (visual is not null)
         {
-            if (visual is Window own)
+            ResetSize(visual.Window!);
+            if (visual.OwnScope is { } own)
             {
-                ResetSize(own);
+                ResetTheme(own);
             }
 
-            Reset(visual.OwnScope, visual);
-            inspector.ResetProperty(target, nameof(Visual.FlowDirection));
+            ResetDirection(visual);
             return;
         }
 
-        Reset(_application.Scope, null);
         foreach (var window in _application.Windows)
         {
             ResetSize(window);
-            ResetAll(window);
-            foreach (var layer in window.Layers)
-            {
-                ResetAll(layer);
-            }
         }
 
-        if (_settings is { } settings && settings.Now == _application.SystemSettings)
+        // What is in no window now can come back, and then it must not have the look of a tool.
+        foreach (var (scope, _) in _themes.ToArray())
         {
-            _application.ChangeSettings(settings.Before);
+            ResetTheme(scope);
         }
 
-        _settings = null;
-
-        void ResetAll(Visual current)
+        foreach (var (changed, _) in _directions.ToArray())
         {
-            Reset(current.OwnScope, current);
-            if (current is Window)
-            {
-                inspector.ResetProperty(inspector.GetNode(current), nameof(Visual.FlowDirection));
-            }
-
-            foreach (var child in current.UntrackedChildren)
-            {
-                ResetAll(child);
-            }
+            ResetDirection(changed);
         }
+
+        if (_reducedMotion is { } motion && _application.SystemSettings is var settings && settings.HasReducedMotion == motion.Now)
+        {
+            _application.ChangeSettings(settings with { HasReducedMotion = motion.Before });
+        }
+
+        _reducedMotion = null;
     }
 
-    private void Reset(StyleScope? scope, Visual? visual)
+    private void ResetTheme(StyleScope scope)
     {
-        if (scope is null || !_themes.TryGetValue(scope, out var change))
+        if (!_themes.TryGetValue(scope, out var change))
         {
             return;
         }
@@ -279,9 +291,26 @@ internal sealed class LookEditor
         _themes.Remove(scope);
         if (Equals(scope.OwnTheme, change.Now))
         {
-            Use(scope, visual, change.Before);
+            Use(scope, change.Visual, change.Before);
         }
     }
+
+    private void ResetDirection(Visual visual)
+    {
+        if (_directions.TryGetValue(visual, out var direction))
+        {
+            _directions.Remove(visual);
+            direction.Restore();
+        }
+    }
+
+    /// <summary>Gets the theme that a scope has after a reset, without the reset.</summary>
+    /// <param name="scope">The scope.</param>
+    /// <param name="isOwn">Whether the reset is for this scope, and not only for a visual in it.</param>
+    private Theme GetThemeBefore(StyleScope scope, bool isOwn)
+        => isOwn && _themes.TryGetValue(scope, out var change) && Equals(change.Now, scope.OwnTheme)
+            ? change.Before ?? scope.Parent?.Theme ?? Theme.Nocturne
+            : scope.Theme;
 
     private void Use(StyleScope scope, Visual? visual, Theme? theme)
     {
@@ -301,9 +330,6 @@ internal sealed class LookEditor
             window.FadeLook();
         }
     }
-
-    private static IEnumerable<NodeRef> GetRoots(AppInspector inspector, NodeRef target)
-        => target.IsNone ? [.. inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual }).Windows.Select(static window => window.Target)] : [target];
 
     /// <summary>Makes the theme of a request from the one that is there, or <see langword="null"/> when the request has none.</summary>
     private static Theme? CreateTheme(Theme now, LookRequest request)
@@ -359,7 +385,7 @@ internal sealed class LookEditor
 
     private static XenoAtom.JsonRpc.JsonRpcException Refuse(string message) => new(InspectedAppErrors.Refused, message);
 
-    private sealed record ThemeChange(Theme? Before, Theme? Now);
+    private sealed record ThemeChange(Visual? Visual, Theme? Before, Theme? Now);
 
     private sealed record SizeChange(SizeF64 Before, SizeF64 Now);
 }
