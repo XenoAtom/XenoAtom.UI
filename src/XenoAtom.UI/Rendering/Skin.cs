@@ -320,6 +320,16 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ColorPanel> GetColorPanel(ColorPanel panel) => TimbreColorPanel.Default;
 
+    /// <summary>Gets what draws the area of a <see cref="ColorPanel"/>.</summary>
+    /// <param name="area">The area.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ColorArea> GetColorArea(ColorArea area) => TimbreColorArea.Default;
+
+    /// <summary>Gets what draws a color of a <see cref="ColorPanel"/> that somebody gets with a press.</summary>
+    /// <param name="swatch">The swatch.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ColorSwatch> GetColorSwatch(ColorSwatch swatch) => TimbreColorSwatch.Default;
+
     /// <summary>Gets what draws a fader of a <see cref="ColorPanel"/>.</summary>
     /// <param name="fader">The fader.</param>
     /// <returns>The renderer.</returns>

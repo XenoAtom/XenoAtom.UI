@@ -215,7 +215,7 @@ public sealed class ExploreControlsTests
                 TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),
                 new NumberBox<int>(count) { Name = "Number", Unit = "s", Minimum = 0, Maximum = 5 },
                 new PasswordBox { Name = "Password" },
-                new ColorPanel { Name = "Ground", Width = 220 }.HasAlpha(() => count.Value % 3 == 1),
+                new ColorPanel { Name = "Ground", Width = 220, Swatches = [Color.FromSrgb(0xC2, 0x5B, 0x3F), Color.FromSrgb(255, 255, 255, 96)] }.HasAlpha(() => count.Value % 3 == 1),
                 new WrapStack(
                     new DatePicker { Name = "Day", IsOptional = true }.Minimum(() => new DateOnly(2025, 12, 20).AddDays(count.Value)).Maximum(() => count.Value % 4 == 3 ? DateOnly.MaxValue : new DateOnly(2026, 2, 10)),
                     new ColorPicker { Name = "Color" }.HasAlpha(() => count.Value % 2 == 1),

@@ -15,23 +15,27 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A button with a color and its text. It opens a <see cref="ColorPanel"/> in which somebody chooses another one.</summary>
 /// <remarks>
 /// <code>
-/// new ColorPicker(accent) { Name = "Accent", HasAlpha = true }
+/// new ColorPicker(accent) { Name = "Accent" }
 /// </code>
-/// The color changes at once with each move of a fader, and <see cref="ValueCommitted"/> comes when the move has ended. Enter, Space, Up and Down open the panel, and Escape or a press
-/// outside of it closes it. The color stays then: Escape takes a move back only while the hand holds the fader.
+/// The color changes at once with each move in the panel, and <see cref="ValueCommitted"/> comes when the move has ended. Enter, Space, Up and Down open the panel, and Escape or a press
+/// outside of it closes it. The color stays then: Escape takes a move back only while the hand holds the fader. Ctrl+V, or Cmd+V on a Mac, pastes a color such as <c>#4BB6FF</c>
+/// also while the panel is closed, and Ctrl+C copies its text.
 /// </remarks>
 public sealed partial class ColorPicker : Pressable
 {
     // It knows where the faders were, also while it is closed.
     private readonly ColorPanel _panel;
     private Popup? _popup;
+    private ColorCommands? _commands;
     private (ThemeText Style, bool HasAlpha, double Width) _widest;
 
     /// <summary>Initializes a new instance of the <see cref="ColorPicker"/> class.</summary>
     public ColorPicker()
     {
-        _panel = new ColorPanel(Bind.Value).HasAlpha(Bind.HasAlpha).OnValueCommitted(_ => Raise(ValueCommittedEvent));
-        AddChild(Label = new TextBlock(() => _panel.WriteText()) { Kind = TextKind.Numeric, Wrapping = TextWrapping.NoWrap, MaxLines = 1 });
+        _panel = new ColorPanel(Bind.Value).HasAlpha(Bind.HasAlpha).Model(Bind.Model).Models(Bind.Models).TextFormat(Bind.TextFormat).Swatches(Bind.Swatches);
+        _panel.OnValueCommitted(_ => Raise(ValueCommittedEvent));
+        this.ContextMenu(() => GetCommands().CreateMenu());
+        AddChild(Label = new TextBlock(() => _panel.WriteHex()) { Kind = TextKind.Numeric, Wrapping = TextWrapping.NoWrap, MaxLines = 1 });
     }
 
     /// <summary>Initializes a new instance of the <see cref="ColorPicker"/> class.</summary>
@@ -46,9 +50,28 @@ public sealed partial class ColorPicker : Pressable
     [Bindable]
     public partial Color Value { get; set; } = Color.FromSrgb(0, 0, 0);
 
-    /// <summary>Gets or sets whether somebody can choose how much is seen through the color. By default <see langword="false"/>: the alpha stays as the app has set it.</summary>
+    /// <summary>
+    /// Gets or sets whether somebody can choose how much is seen through the color, as <see cref="ColorPanel.HasAlpha"/>. By default <see langword="true"/>. Turn it off where a color
+    /// must be opaque.
+    /// </summary>
     [Bindable]
-    public partial bool HasAlpha { get; set; }
+    public partial bool HasAlpha { get; set; } = true;
+
+    /// <summary>Gets or sets the model that the panel shows, as <see cref="ColorPanel.Model"/>. By default <see cref="ColorModel.Rgb"/>. The user changes it.</summary>
+    [Bindable]
+    public partial ColorModel Model { get; set; }
+
+    /// <summary>Gets or sets the models from which the user can choose, as <see cref="ColorPanel.Models"/>. By default all.</summary>
+    [Bindable]
+    public partial IReadOnlyList<ColorModel> Models { get; set; } = ColorPanel.AllModels;
+
+    /// <summary>Gets or sets how the panel writes and copies the text of the color, as <see cref="ColorPanel.TextFormat"/>. The button always shows the hex text.</summary>
+    [Bindable]
+    public partial ColorTextFormat TextFormat { get; set; }
+
+    /// <summary>Gets or sets colors of the app that somebody gets with one press, as <see cref="ColorPanel.Swatches"/>. By default <see langword="null"/>.</summary>
+    [Bindable]
+    public partial BindableList<Color>? Swatches { get; set; }
 
     /// <summary>Gets whether its panel is open.</summary>
     [Bindable]
@@ -77,6 +100,7 @@ public sealed partial class ColorPicker : Pressable
             _popup.Closed += (_, _) => IsOpen = false;
         }
 
+        _panel.BeginChoice();
         _popup.Open(this);
         IsOpen = _popup.IsOpen;
     }
@@ -99,6 +123,17 @@ public sealed partial class ColorPicker : Pressable
         }
 
         return _widest.Width;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>Only a button that somebody uses has the commands.</remarks>
+    internal override void OnFocusGot() => GetCommands();
+
+    /// <inheritdoc/>
+    protected override void OnDetached()
+    {
+        _commands?.Drop();
+        base.OnDetached();
     }
 
     /// <inheritdoc/>
@@ -125,7 +160,7 @@ public sealed partial class ColorPicker : Pressable
     protected internal override void Describe(ref Semantics semantics)
     {
         base.Describe(ref semantics);
-        var text = _panel.WriteText();
+        var text = _panel.WriteHex();
         semantics.Role = Role.ColorPicker;
         semantics.Value = text.ToString();
         text.Dispose();
@@ -177,4 +212,6 @@ public sealed partial class ColorPicker : Pressable
 
         base.OnKeyDown(ref e);
     }
+
+    private ColorCommands GetCommands() => _commands ??= new ColorCommands(this, _panel);
 }
