@@ -15,12 +15,16 @@ public sealed class SdlFrameTests
     private static readonly TimeSpan s_interval = TimeSpan.FromSeconds(1) / 60;
 
     [TestMethod]
-    [DataRow(300, 200, 1.0, 300, 200, null, null)]
-    [DataRow(300, 200, 0.8, 300, 200, 375, 250)]
-    [DataRow(300, 200, 0.8, 375, 251, null, null)]
-    [DataRow(240, 160, 1.0, 300, 200, 240, 160)]
-    public void Window_KeepsItsSizeInUnits(double width, double height, double units, int pointsX, int pointsY, int? wantedX, int? wantedY)
-        => Assert.AreEqual(wantedX is { } x ? (x, wantedY!.Value) : null, SdlWindow.FindSizeToKeep(new SizeF64(width, height), units, (pointsX, pointsY)));
+    [DataRow(300, 200, 1.0, 300, 200, false, null, null)]
+    [DataRow(300, 200, 0.8, 300, 200, false, 375, 250)]
+    [DataRow(300, 200, 0.8, 375, 251, false, null, null)]
+    [DataRow(240, 160, 1.0, 300, 200, false, 240, 160)]
+    [DataRow(101, 100, 0.8, 101, 100, false, 126, 125)]
+    [DataRow(101, 100, 0.8, 101, 100, true, 127, 125)]
+    [DataRow(101, 100, 0.8, 126, 125, true, 127, 125)]
+    [DataRow(101, 100, 0.8, 127, 125, true, null, null)]
+    public void Window_KeepsItsSizeInUnits(double width, double height, double units, int pointsX, int pointsY, bool isOfContent, int? wantedX, int? wantedY)
+        => Assert.AreEqual(wantedX is { } x ? (x, wantedY!.Value) : null, SdlWindow.FindSizeToKeep(new SizeF64(width, height), units, (pointsX, pointsY), isOfContent));
 
     [TestMethod]
     [Timeout(30_000)]
@@ -206,6 +210,27 @@ public sealed class SdlFrameTests
     }
 
     /// <summary>The platform without the framework: the test is the window thread.</summary>
+    [TestMethod]
+    public void FirstSize_IsAwaitedOnlyOnce_AlsoWithAnotherTitle()
+    {
+        var request = new WindowRequest("Test", new SizeF64(100, 100)) { SizeToContent = true };
+        using var test = new Setup(new ManualTime(), new ApplicationInfo(), request);
+        var frame = new WindowFrame { Picture = new PictureRecorder(), Metrics = test.Window.Metrics!.Value };
+        request = request with { Size = new SizeF64(120, 110) };
+        test.Window.Update(request);
+        Assert.AreEqual(PresentResult.Later, test.Window.Present(frame));
+        for (var i = 0; i < 4; i++)
+        {
+            ((ManualTime)test.TimeProvider).Advance(TimeSpan.FromMilliseconds(300));
+            test.Window.Update(request with { Title = $"Title {i}" });
+            if (test.Window.Present(frame) == PresentResult.Shown)
+            {
+                return;
+            }
+        }
+        Assert.Fail("Waited 1200 ms for the same size.");
+    }
+
     internal sealed class Setup : IPlatformSink, IWindowSink, IDisposable
     {
         public Setup() : this(new ManualTime(), new ApplicationInfo())

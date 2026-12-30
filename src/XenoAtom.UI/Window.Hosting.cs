@@ -366,6 +366,12 @@ public partial class Window
         }
 
         var size = Bind.Size.Peek();
+        if (_contentSize == _request.Size && !_awaitsSize && Math.Abs(size.Width - _contentSize.Width) <= 1 && Math.Abs(size.Height - _contentSize.Height) <= 1)
+        {
+            // It fits, up to a pixel of the display. What the content wants later is a change of its own.
+            _sizeRounds = 0;
+        }
+
         if (_contentSize != _request.Size && (size != _askedAt || _contentSize != _refusedSize))
         {
             // With the same size of the window, the content itself has changed.
@@ -420,7 +426,7 @@ public partial class Window
     private void LeaveHosting()
     {
         _isAsking = _isHidden = HasToClose = false;
-        (_contentSize, _askedAt, _refusedSize) = (default, default, default);
+        (_contentSize, _askedAt, _refusedSize, _sizeRounds) = (default, default, default, 0);
         (_awaitsSize, _hasPublished) = (false, false);
         Motions.Leave();
         LeaveWatches();
