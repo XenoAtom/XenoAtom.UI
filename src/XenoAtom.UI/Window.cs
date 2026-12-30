@@ -254,6 +254,7 @@ public sealed partial class Window : Visual
     /// <summary>Lets the visuals go. After this the window can be opened again.</summary>
     internal void Leave()
     {
+        Application?.Drags?.Cancel(this, isClosing: true);
         _groups?.Dispose();
         _requestRun?.Dispose();
         (_groups, _requestRun, _begun) = (null, null, null);

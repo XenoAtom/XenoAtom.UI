@@ -103,6 +103,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             }
 
             _request = request;
+            _platform.OfferDrops(request);
             _background = WindowBackground.Create(_handle);
             StartFrame(request);
             SetLimits(request);
@@ -154,6 +155,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>Gets or sets what closes the dialog of the system over this window, and says whether it has ended. A window that never had one has none.</summary>
     public Func<bool>? SystemDialog { get; set; }
 
+    /// <summary>Gets whether something in the window, or in the one below a popup, takes what the user drops from another application.</summary>
+    public bool TakesDrops => Root._request.TakesDrops;
+
     /// <summary>Gets the pointer, the keys and the text of this window.</summary>
     public SdlInput Input { get; }
 
@@ -186,6 +190,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         _request = request;
+        _platform.OfferDrops(request);
         SdlException.Check(SDL_SetWindowTitle(_handle, request.Title));
         SetLimits(request);
         SetIcon(request.Icon);
@@ -194,6 +199,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
             ChangeSize(request.Size);
         }
     }
+
+    public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place) => _platform.FindWindow(this, position, out place);
 
     public void SetSize(SizeF64 size)
     {

@@ -183,13 +183,17 @@ public class TestNode : TestScope
     public void RightClick() => Click(PointerButton.Right, count: 1);
 
     /// <summary>Presses the left button over its center, moves the pointer to the center of another visual, and lets the button go.</summary>
-    /// <param name="target">The other visual, in the same window.</param>
+    /// <param name="target">The other visual. In a <see cref="TestApplication"/> it can be in another window.</param>
     /// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>.</exception>
     /// <exception cref="TestFailedException">One of them cannot be seen or is not there, or something covers this one.</exception>
     public void DragTo(TestNode target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        Drag(window => target.FindWindow() == window ? target.GetVisibleCenter() : throw new TestFailedException($"{target} is in another window than {this}."));
+        Drag(window =>
+        {
+            var (other, center) = target.GetVisiblePlace();
+            return other == window ? center : _driver.GetPlace(window, other, center);
+        });
     }
 
     /// <summary>Presses the left button over its center, moves the pointer, and lets the button go.</summary>
@@ -303,6 +307,9 @@ public class TestNode : TestScope
 
         throw new TestFailedException($"{this} does not rest: it moves away each time the pointer comes to it.");
     }
+
+    /// <summary>Gets the window and the center of what a user can point at.</summary>
+    internal (NodeRef Window, PointF64 Center) GetVisiblePlace() => (FindWindow(), GetVisibleCenter());
 
     private PointF64 GetVisibleCenter()
     {

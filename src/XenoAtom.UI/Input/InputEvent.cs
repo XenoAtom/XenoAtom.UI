@@ -55,6 +55,15 @@ public readonly record struct InputEvent
     /// <summary>Gets the number of the visual that is seen at <see cref="Position"/>, or 0.</summary>
     internal int Target { get; init; }
 
+    /// <summary>
+    /// Gets the number of the window in which <see cref="Target"/> is while the user drags something out of the window of the press, -1 for no window of the application, or 0 for the one that
+    /// gets the event.
+    /// </summary>
+    internal int TargetWindow { get; init; }
+
+    /// <summary>Gets the place in the window with the number <see cref="TargetWindow"/>.</summary>
+    internal PointF64 TargetPosition { get; init; }
+
     internal bool IsPointer => Kind is >= InputEventKind.PointerMoved and <= InputEventKind.PointerCanceled;
 
     /// <summary>Gets when the first move happened that this one replaces, or <see langword="null"/> when it replaces none. The user has waited since then.</summary>
@@ -65,7 +74,7 @@ public readonly record struct InputEvent
 
     /// <summary>Gets whether this move makes the one before it useless. Each point of a pen counts, because it can draw, and each move of a test or a tool.</summary>
     internal bool Replaces(in InputEvent last)
-        => Kind == InputEventKind.PointerMoved && last.Kind == InputEventKind.PointerMoved
+        => Kind is InputEventKind.PointerMoved or InputEventKind.DragMoved && last.Kind == Kind
             && PointerId == last.PointerId && PointerKind == last.PointerKind && PointerKind != PointerKind.Pen && HeldButtons == last.HeldButtons
             && Modifiers == last.Modifiers && !IsFromProgram && !last.IsFromProgram;
 }

@@ -17,6 +17,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
     private readonly IWindowPlatform _inner;
     private readonly IEnumerator<Func<bool>> _script;
     private bool _isAtEnd;
+    private readonly List<PlayedWindow> _played = [];
     private bool _hasFailed;
 
     /// <param name="play">What the user does. After each step it returns what has to be true before the next one. The window is closed at the end.</param>
@@ -114,6 +115,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
         var window = new PlayedWindow(this, _inner.Create(request with { Owner = (request.Owner as PlayedWindow)?.Inner }, sink));
+        _played.Add(window);
         Windows = SDL_GetWindows()!;
         return window;
     }
@@ -164,6 +166,13 @@ internal sealed class PlayedPlatform : IWindowPlatform
 
         public void SetSize(SizeF64 size) => inner.SetSize(size);
 
+        public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place)
+        {
+            // The application knows only the windows of this platform.
+            var found = inner.FindWindow(position, out place);
+            return platform._played.Find(window => ReferenceEquals(window.Inner, found));
+        }
+
         public void Activate() => inner.Activate();
 
         public void RequestFrame() => inner.RequestFrame();
@@ -187,6 +196,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
         public void Dispose()
         {
             inner.Dispose();
+            platform._played.Remove(this);
             platform.Windows = SDL_GetWindows()!;
         }
     }

@@ -1,0 +1,466 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.DragDrop;
+
+/// <summary>What the user drags now: something of the application, or something from another one. There is one pointer, so there is one session, which is used again.</summary>
+internal sealed class DragSession : DragController
+{
+    // How long the pointer stays over something closed until it opens.
+    private static readonly TimeSpan s_openTime = TimeSpan.FromMilliseconds(700);
+
+    // How often something scrolls while the pointer is near its edge.
+    private static readonly TimeSpan s_scrollTime = TimeSpan.FromSeconds(1) / 60;
+
+    private readonly Application _application;
+    private readonly DropEvent _event = new();
+    private readonly UITimer _opening;
+    private readonly UITimer _scrolling;
+
+    // The window that gets the events of the pointer, or null while nothing of the application is dragged.
+    private Window? _source;
+    private DragData? _data;
+    private bool _isFromOutside;
+
+    // Who drags, in the window of the source.
+    private (PointerKind Kind, long Id, PointerButton Button) _pointer;
+    private KeyModifiers _modifiers;
+
+    // What a finger has pressed that has not moved since then, and where. When it goes up there, the user wants the menu.
+    private (Visual Visual, PointF64 Position)? _rest;
+
+    // The window over which the pointer is, the place in it, and the visual there.
+    private Window? _window;
+    private PointF64 _position;
+    private Visual? _found;
+
+    // Who takes it, and what.
+    private DropTarget? _target;
+    private object? _content;
+    private Layer? _layer;
+    private DragOverlay? _overlay;
+
+    public DragSession(Application application)
+    {
+        _application = application;
+        _opening = new UITimer(s_openTime, OpenFound);
+        _scrolling = new UITimer(s_scrollTime, Scroll) { IsRepeating = true };
+    }
+
+    public override bool TryStart(Window window, Visual pressed, in InputEvent input)
+    {
+        if (FindSource(pressed) is not { } create || create() is not { } data)
+        {
+            return false;
+        }
+
+        // The function of the app can have opened a dialog, or closed the window.
+        if (window.Application is null || !window.CanUse(pressed))
+        {
+            data.Ended?.Invoke(DropEffect.None);
+            return false;
+        }
+
+        End(DropEffect.None);
+        (_source, _data, _isFromOutside) = (window, data, false);
+        _pointer = (input.PointerKind, input.PointerId, input.HeldButtons == PointerButtons.Right ? PointerButton.Right : PointerButton.Left);
+        _rest = input.PointerKind == PointerKind.Touch ? (pressed, input.Position) : null;
+        window.View!.IsDragging = true;
+        window.BeginDrag();
+        try
+        {
+            Move(input);
+        }
+        catch
+        {
+            End(DropEffect.None);
+            throw;
+        }
+
+        return true;
+    }
+
+    public override bool Handle(Window window, in InputEvent input)
+    {
+        try
+        {
+            return Take(window, input);
+        }
+        catch
+        {
+            // Nobody knows what the drag would do now.
+            End(DropEffect.None);
+            throw;
+        }
+    }
+
+    private bool Take(Window window, in InputEvent input)
+    {
+        if (!ReferenceEquals(window, _source))
+        {
+            // The pointer comes only to the window of the press. A key can come to another one.
+            return _source is not null && input.Kind == InputEventKind.KeyDown && HandleKey(input);
+        }
+
+        if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp)
+        {
+            return HandleKey(input);
+        }
+
+        if ((input.PointerKind, input.PointerId) != (_pointer.Kind, _pointer.Id))
+        {
+            // A second finger does nothing.
+            return input.IsPointer;
+        }
+
+        switch (input.Kind)
+        {
+            case InputEventKind.PointerMoved:
+                if (_rest is { } rest && PointerPress.IsFar(rest.Position, input.Position, input.PointerKind))
+                {
+                    _rest = null;
+                }
+
+                Move(input);
+                return true;
+            case InputEventKind.PointerReleased when _rest is var (pressed, position):
+                End(DropEffect.None);
+                if (ReferenceEquals(pressed.Window, window) && window.CanUse(pressed))
+                {
+                    pressed.RequestContext(position);
+                }
+
+                return true;
+            case InputEventKind.PointerReleased when input.Button == _pointer.Button:
+                Move(input);
+                Drop();
+                return true;
+            case InputEventKind.PointerPressed or InputEventKind.PointerCanceled:
+                // Another button takes it back, as on each desktop.
+                End(DropEffect.None);
+                return true;
+            default:
+                // The wheel scrolls also while something is dragged.
+                return input.Kind != InputEventKind.PointerScrolled;
+        }
+    }
+
+    public override void HandleOutside(Window window, in InputEvent input, DropContent? content)
+    {
+        if (_source is not null)
+        {
+            return;
+        }
+
+        if (input.Kind == InputEventKind.DragLeft)
+        {
+            End(DropEffect.None);
+            return;
+        }
+
+        (_isFromOutside, _data) = (true, GetData(content) ?? _data);
+        try
+        {
+            MoveTo(window, input.Position, input.Target, input.Modifiers);
+            if (input.Kind == InputEventKind.Dropped)
+            {
+                Drop();
+            }
+        }
+        catch
+        {
+            End(DropEffect.None);
+            throw;
+        }
+
+        static DragData? GetData(DropContent? content) => content switch
+        {
+            { Files: { Count: > 0 } files, Text: { } text } => new DragData(files, text) { Allowed = content.Allowed },
+            { Files: { Count: > 0 } files } => new DragData(files) { Allowed = content.Allowed },
+            { Text: { } text } => new DragData(text) { Allowed = content.Allowed },
+            _ => null,
+        };
+    }
+
+    public override void Cancel(Window window, bool isClosing)
+    {
+        if (ReferenceEquals(window, _source) || (isClosing && ReferenceEquals(window, _window) && _source is null))
+        {
+            End(DropEffect.None);
+        }
+        else if (isClosing && ReferenceEquals(window, _window))
+        {
+            Leave();
+        }
+    }
+
+    /// <summary>Finds what is dragged with the visual that was pressed.</summary>
+    private static Func<DragData?>? FindSource(Visual pressed)
+    {
+        for (var visual = pressed; visual is { UsesDrag: false }; visual = visual.PlaceParent)
+        {
+            if (visual.Input?.Drag is DragParts { Source: { } source })
+            {
+                return visual.IsEffectivelyEnabled ? source : null;
+            }
+        }
+
+        return null;
+    }
+
+    private bool HandleKey(in InputEvent input)
+    {
+        if (input is { Kind: InputEventKind.KeyDown, Key: Key.Escape })
+        {
+            End(DropEffect.None);
+            return true;
+        }
+
+        if (input.Modifiers != _modifiers)
+        {
+            _modifiers = input.Modifiers;
+            Find();
+        }
+
+        // A key that was down before goes up where it went down.
+        return input.Kind == InputEventKind.KeyDown;
+    }
+
+    private void Move(in InputEvent input)
+    {
+        if (input.TargetWindow == 0)
+        {
+            MoveTo(_source!, input.Position, input.Target, input.Modifiers);
+        }
+        else if (_application.FindWindow(input.TargetWindow) is { } window)
+        {
+            MoveTo(window, input.TargetPosition, input.Target, input.Modifiers);
+        }
+        else
+        {
+            Leave();
+        }
+    }
+
+    private void MoveTo(Window window, PointF64 position, int target, KeyModifiers modifiers)
+    {
+        if (!ReferenceEquals(window, _window))
+        {
+            Leave();
+            _window = window;
+        }
+
+        (_position, _modifiers) = (position, modifiers);
+        var found = window.FindTarget(target);
+        if (!ReferenceEquals(found, _found))
+        {
+            _found = found;
+            _opening.Stop();
+            if (FindClosed() is not null)
+            {
+                _opening.Start();
+            }
+        }
+
+        Find();
+        if (_overlay is { } overlay)
+        {
+            overlay.Place = _position;
+        }
+
+        if (FindScroll(out _) is null)
+        {
+            _scrolling.Stop();
+        }
+        else if (!_scrolling.IsRunning)
+        {
+            _scrolling.Start();
+        }
+    }
+
+    /// <summary>Finds who takes it at this place: the innermost visual that knows it and does not refuse.</summary>
+    private void Find()
+    {
+        _target = null;
+        if (_window is not { Application: not null } window)
+        {
+            return;
+        }
+
+        for (var visual = _found; visual is not null && _target is null; visual = visual.PlaceParent)
+        {
+            if (visual.Input?.Drag is not DragParts { Targets: { Count: > 0 } targets } || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.Window, window) || !window.CanUse(visual))
+            {
+                continue;
+            }
+
+            for (var i = 0; i < targets.Count; i++)
+            {
+                if (!targets[i].TryFind(_data, out var content))
+                {
+                    continue;
+                }
+
+                _event.Begin(visual, _position, _modifiers, _data?.Allowed ?? DropEffect.Copy, _isFromOutside, _application.KeyboardStyle);
+                targets[i].Over(_event, content);
+                if (_event.Effect != DropEffect.None && ReferenceEquals(visual.Window, window))
+                {
+                    (_target, _content) = (targets[i], content);
+                    break;
+                }
+            }
+        }
+
+        // What comes from outside has the picture of the other app, and needs only the mark.
+        var hasMark = _target is not null;
+        if (_overlay is null && (hasMark || !_isFromOutside) && ReferenceEquals(_window, window))
+        {
+            _overlay = new DragOverlay(_isFromOutside ? null : _data) { Place = _position };
+            _layer = new Layer { Content = _overlay, IsPassive = true };
+            _layer.Open(window);
+        }
+
+        _overlay?.Show(hasMark ? _event.Target : null, _event.Mark, hasMark ? _event.Effect : DropEffect.None);
+    }
+
+    /// <summary>The user has let it go here.</summary>
+    private void Drop()
+    {
+        var (target, content, effect, data) = (_target, _content, _event.Effect, _data);
+        if (target is null || content is null)
+        {
+            End(DropEffect.None);
+            return;
+        }
+
+        // The picture goes first: the app can open a dialog, or work for a while.
+        _data = null;
+        End(DropEffect.None);
+        try
+        {
+            target.Drop(_event, content);
+        }
+        catch
+        {
+            effect = DropEffect.None;
+            throw;
+        }
+        finally
+        {
+            _event.End();
+            data?.Ended?.Invoke(effect);
+        }
+    }
+
+    /// <summary>Nothing is dragged any more.</summary>
+    private void End(DropEffect effect)
+    {
+        var (source, data) = (_source, _data);
+        (_source, _data, _rest) = (null, null, null);
+        if (source?.View is { } view)
+        {
+            view.IsDragging = false;
+        }
+
+        Leave();
+        data?.Ended?.Invoke(effect);
+    }
+
+    /// <summary>It is over no window of the application.</summary>
+    private void Leave()
+    {
+        _opening.Stop();
+        _scrolling.Stop();
+        var layer = _layer;
+        (_window, _found, _target, _content, _layer, _overlay) = (null, null, null, null, null, null);
+        layer?.Close();
+    }
+
+    /// <summary>Finds what opens when the pointer rests on it: a group that is closed, or a tab.</summary>
+    private Visual? FindClosed()
+    {
+        for (var visual = _found; visual is not null; visual = visual.PlaceParent)
+        {
+            var semantics = default(Semantics);
+            visual.Describe(ref semantics);
+            if ((semantics.Actions & SemanticActions.Expand) != 0 || (semantics.Role == Role.Tab && (semantics.States & SemanticStates.Selected) == 0))
+            {
+                return visual.IsEffectivelyEnabled && _window!.CanUse(visual) ? visual : null;
+            }
+
+            if (semantics.Role is Role.Tab)
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private void OpenFound()
+    {
+        if (_window is not null && FindClosed() is { } closed)
+        {
+            var semantics = default(Semantics);
+            closed.Describe(ref semantics);
+            closed.OnAction(new SemanticRequest((semantics.Actions & SemanticActions.Expand) != 0 ? SemanticActions.Expand : SemanticActions.Select, null, default));
+        }
+    }
+
+    /// <summary>Finds what scrolls because the pointer is near its edge.</summary>
+    /// <param name="speed">How far it scrolls in a second.</param>
+    private ScrollViewer? FindScroll(out SizeF64 speed)
+    {
+        for (var visual = _found; visual is not null; visual = visual.PlaceParent)
+        {
+            var viewer = visual as ScrollViewer;
+            if (viewer is null || !_window!.CanScroll(viewer))
+            {
+                continue;
+            }
+
+            var (origin, viewport, offset, max) = (viewer.GetPositionInWindow(), viewer.Viewport, viewer.Offset, viewer.MaxOffset);
+            var x = GetSpeed(_position.X - origin.X, viewport.Left, viewport.Right);
+            var y = GetSpeed(_position.Y - origin.Y, viewport.Top, viewport.Bottom);
+            x = viewer.IsRightToLeft ? -x : x;
+            speed = new SizeF64(CanScroll(x, offset.X, max.X) ? x : 0, CanScroll(y, offset.Y, max.Y) ? y : 0);
+            if (speed != default)
+            {
+                return viewer;
+            }
+        }
+
+        speed = default;
+        return null;
+
+        static bool CanScroll(double speed, double offset, double max) => speed < 0 ? offset > 0 : speed > 0 && offset < max;
+
+        static double GetSpeed(double place, double start, double end)
+        {
+            // Slow at first, so that the user can aim, and 1200 units in a second at the edge.
+            var room = Math.Min(32, (end - start) / 4);
+            var (before, after) = (start + room - place, place - (end - room));
+            return room <= 0 ? 0 : before > 0 ? -Speed(before / room) : after > 0 ? Speed(after / room) : 0;
+        }
+
+        static double Speed(double depth) => 60 + (1140 * Math.Min(depth, 1) * Math.Min(depth, 1));
+    }
+
+    private void Scroll()
+    {
+        if (FindScroll(out var speed) is not { } viewer)
+        {
+            _scrolling.Stop();
+            return;
+        }
+
+        viewer.ScrollBy(speed.Width * s_scrollTime.TotalSeconds, speed.Height * s_scrollTime.TotalSeconds, Motion.None);
+        Find();
+    }
+}

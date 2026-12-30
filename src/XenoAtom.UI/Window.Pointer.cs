@@ -82,10 +82,15 @@ public partial class Window
             default:
                 if (_press.IsOf(input))
                 {
+                    var wasDragging = _press.IsDragging;
                     _press.MoveTo(input.Position);
                     if (_press.IsDragging)
                     {
                         _holding?.Stop();
+                        if (!wasDragging && _press is { Kind: not PointerKind.Touch, Button: PointerButton.Left, Source: { } pressed } && Application?.Drags?.TryStart(this, pressed, input) == true)
+                        {
+                            break;
+                        }
                     }
 
                     if (input.Kind == InputEventKind.PointerReleased)
@@ -227,6 +232,11 @@ public partial class Window
             var e = new PointerEvent(source, _pressInput with { Time = now }, isInside: true, _press);
             using var route = new EventRoute(source);
             Bubble(route, Visual.PointerHeldEvent, ref e);
+            if (!e.IsHandled && _pressInput.PointerKind == PointerKind.Touch && Application?.Drags?.TryStart(this, source, _pressInput) == true)
+            {
+                return;
+            }
+
             if (e.IsHandled || (_pressInput.PointerKind != PointerKind.Mouse && CanHavePointer(source) && source.RequestContext(_pressInput.Position)))
             {
                 // It has done something, so it does not click too.
@@ -419,9 +429,18 @@ public partial class Window
 
     private bool CanHavePointer(Visual? visual) => visual is { IsEffectivelyVisible: true } && ReferenceEquals(visual.Window, this) && !IsBehindModalLayer(visual);
 
+    /// <summary>What was pressed is dragged now. So the press does nothing else.</summary>
+    internal void BeginDrag()
+    {
+        HideTooltip();
+        SetHovered(null);
+        CancelPress();
+    }
+
     /// <summary>The button that is down will not go up for anybody here.</summary>
     private void CancelPointer()
     {
+        Application?.Drags?.Cancel(this, isClosing: false);
         SetHovered(null);
         CancelPress();
     }

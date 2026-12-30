@@ -24,6 +24,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private int _threadId;
     private volatile bool _isStarted;
     private int _isWoken;
+    private SdlDrops? _drops;
+    private bool _knowsPlaces;
     private WaylandPresses? _presses;
     private MacLoop? _macLoop;
 
@@ -86,7 +88,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     /// <summary>Gets what is remembered of the windows of earlier runs.</summary>
     public SdlPlacements Placements { get; set; } = new(null);
 
-    public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | SDL_GetCurrentVideoDriver() switch
+    public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | PlatformFeatures.DragAndDrop | SDL_GetCurrentVideoDriver() switch
     {
         "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered
             | PlatformFeatures.SystemMenu,
@@ -171,7 +173,48 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         return window;
     }
 
-    public void Remove(SdlWindow window) => _windows.Remove(window);
+    public void Remove(SdlWindow window)
+    {
+        _windows.Remove(window);
+        _drops?.Forget(window);
+    }
+
+    /// <summary>Offers the windows for what the user drags from another application, as soon as one of them wants it.</summary>
+    public void OfferDrops(in WindowRequest request)
+    {
+        if (request.TakesDrops && _drops is null)
+        {
+            _drops = new SdlDrops(this);
+            SdlDrops.SetEnabled(true);
+        }
+    }
+
+    /// <summary>Finds the window of the application that is on top at a place in a window.</summary>
+    /// <param name="from">The window.</param>
+    /// <param name="position">The place, in its units.</param>
+    /// <param name="place">The place in the window that was found, in the units of that one.</param>
+    public SdlWindow? FindWindow(SdlWindow from, PointF64 position, out PointF64 place)
+    {
+        place = position;
+        if (!_knowsPlaces)
+        {
+            // Nobody tells an application of Wayland where its windows are.
+            return RectF64.FromSize(0, 0, from.Size.Width, from.Size.Height).Contains(position) ? from : null;
+        }
+
+        var units = from.UnitsPerPoint;
+        var (x, y) = (position.X / units, position.Y / units);
+        var found = WindowsOnTop.Find(_windows, from.NativeWindow, x, y);
+        if (found is not null && !ReferenceEquals(found, from))
+        {
+            var (left, top) = from.GetOrigin();
+            var (foundLeft, foundTop) = found.GetOrigin();
+            var foundUnits = found.UnitsPerPoint;
+            place = new PointF64((left + x - foundLeft) * foundUnits, (top + y - foundTop) * foundUnits);
+        }
+
+        return found;
+    }
 
     /// <summary>Tells the window with a surface of Wayland that the left button goes down or up there.</summary>
     /// <param name="surface">The surface.</param>
@@ -453,12 +496,16 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         SdlException.Check(SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_VIDEO));
         _threadId = Environment.CurrentManagedThreadId;
         _wakeEvent = SDL_RegisterEvents(1);
+
+        // Otherwise the system offers each window for a drop, also where nothing takes one.
+        SdlDrops.SetEnabled(false);
         AddWatch();
         _isStarted = true;
         _signals[0] = PosixSignalRegistration.Create(PosixSignal.SIGTERM, HandleSignal);
         _signals[1] = PosixSignalRegistration.Create(PosixSignal.SIGINT, HandleSignal);
         var driver = SDL_GetCurrentVideoDriver();
         (IsWayland, IsX11, IsCocoa) = (driver == "wayland", driver == "x11", driver == "cocoa");
+        _knowsPlaces = driver is "x11" or "cocoa" or "windows";
         if (OperatingSystem.IsMacOS() && IsCocoa)
         {
             _macLoop = new MacLoop(TurnInMenu, PushWake);
@@ -518,6 +565,9 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 break;
             case >= SDL_EventType.SDL_EVENT_WINDOW_FIRST and <= SDL_EventType.SDL_EVENT_WINDOW_LAST:
                 Find(e.window.windowID)?.Handle(e.window);
+                break;
+            case >= SDL_EventType.SDL_EVENT_DROP_FILE and <= SDL_EventType.SDL_EVENT_DROP_POSITION:
+                _drops?.Handle(Find(e.drop.windowID), e.drop);
                 break;
             default:
                 if (SdlInput.GetWindowId(e) is var id and not 0)

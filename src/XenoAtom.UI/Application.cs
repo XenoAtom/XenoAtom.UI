@@ -114,6 +114,12 @@ public sealed class Application
     /// <summary>Gets whether a <see cref="FileDialog"/> can ask the user for a file. Not each window system has one.</summary>
     public bool HasFileDialogs => Dialogs is not null;
 
+    /// <summary>Gets or sets what the user drags, or <see langword="null"/> when nothing in the application was ever a source or a target.</summary>
+    internal DragDrop.DragController? Drags { get; set; }
+
+    /// <summary>Finds a window by the number that it has for the window thread.</summary>
+    internal Window? FindWindow(int number) => _windows.Find(window => window.View?.Number == number);
+
     /// <summary>Gets the dialogs of the system for files, or <see langword="null"/>.</summary>
     internal IPlatformDialogs? Dialogs => _windowLoop.Platform.Dialogs;
 

@@ -34,6 +34,18 @@ public interface IWindowSink
     void Input(in InputEvent input);
 
     /// <summary>
+    /// The user drags something from another application over the window. It comes with <see cref="PlatformFeatures.DragAndDrop"/>, for a window with <see cref="WindowRequest.TakesDrops"/>.
+    /// </summary>
+    /// <param name="input">
+    /// What happens, and where: <see cref="InputEventKind.DragEntered"/>, then <see cref="InputEventKind.DragMoved"/> for each move, and at the end <see cref="InputEventKind.DragLeft"/> or
+    /// <see cref="InputEventKind.Dropped"/>.
+    /// </param>
+    /// <param name="content">What it is, or <see langword="null"/> while the system does not tell. With <see cref="InputEventKind.Dropped"/> it is always there.</param>
+    void Drag(in InputEvent input, DropContent? content)
+    {
+    }
+
+    /// <summary>
     /// The user has written a text. The platform must copy it out of memory that the system uses again. It comes to the window that got
     /// <see cref="IPlatformWindow.SetTextInput"/>. A popup never does, because its owner keeps the keyboard.
     /// </summary>

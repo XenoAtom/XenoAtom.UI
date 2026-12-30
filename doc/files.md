@@ -48,3 +48,11 @@ app.System.Dialogs.Answer("/pictures/sea.png");         // or Cancel(), or Fail(
 ```
 
 An agent sees that a dialog is open in the `help` of the window.
+
+## Files that the user drops
+
+```csharp
+window.Drop((DropEvent e, FileList files) => Open(files));
+```
+
+See [Drag and drop](drag-and-drop.md).

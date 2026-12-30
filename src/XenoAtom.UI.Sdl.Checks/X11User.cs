@@ -110,6 +110,16 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
 
     public override Bitmap? TakeScreen() => Bitmap.Decode(Execute("import", "-silent", "-window", "root", "png:-"));
 
+    /// <summary>Gets whether a window with a title is there, such as one of another program that belongs to this one.</summary>
+    public static bool HasWindow(string title)
+    {
+        // xdotool gives an error when it finds none.
+        return Encoding.UTF8.GetString(Execute("bash", "-c", "xdotool search --onlyvisible --name \"$1\" || true", "search", title)).Length > 0;
+    }
+
+    /// <summary>Writes a text with the keyboard, into the window that has it.</summary>
+    public static void Write(string text) => Execute("xdotool", "type", "--delay", "20", text);
+
     private string GetId(Window window) => Text(Ask(() => SDL_GetNumberProperty(SDL_GetWindowProperties(GetHandle(window)), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)));
 
     private static string GetButton(PointerButton button) => button switch

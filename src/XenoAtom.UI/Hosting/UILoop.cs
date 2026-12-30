@@ -110,9 +110,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             if (_messages.Count > 0)
             {
                 ref var last = ref _messages.UnsafeGetRefAt(_messages.Count - 1);
-                if (message.Kind == last.Kind && ReferenceEquals(message.View, last.View) && (message.Kind == UIMessageKind.Resized || (message.Kind == UIMessageKind.Input && message.Input.Replaces(last.Input))))
+                if (message.Kind == last.Kind && ReferenceEquals(message.View, last.View) && (message.Kind == UIMessageKind.Resized || (message.Kind is UIMessageKind.Input or UIMessageKind.Drag && message.Input.Replaces(last.Input))))
                 {
-                    last = message.Kind == UIMessageKind.Input ? message with { Input = message.Input.Replace(last.Input) } : message;
+                    last = message.Kind is UIMessageKind.Input or UIMessageKind.Drag ? message with { Input = message.Input.Replace(last.Input) } : message;
                     return;
                 }
             }
@@ -651,6 +651,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         {
             case UIMessageKind.Input:
                 window.HandleInput(message.View, message.Input);
+                break;
+            case UIMessageKind.Drag:
+                window.HandleDrag(message.Input, message.Dropped);
                 break;
             case UIMessageKind.TextInput:
                 window.HandleText(message.Text, message.TextSession);

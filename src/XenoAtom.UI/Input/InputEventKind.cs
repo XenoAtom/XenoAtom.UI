@@ -34,7 +34,7 @@ public enum InputEventKind
     /// <summary>A key went up.</summary>
     KeyUp,
 
-    /// <summary>Something that the user drags has come over the window.</summary>
+    /// <summary>Something that the user drags from another application has come over the window. See <see cref="Hosting.IWindowSink.Drag"/>.</summary>
     DragEntered,
 
     /// <summary>It is at another place of the window.</summary>

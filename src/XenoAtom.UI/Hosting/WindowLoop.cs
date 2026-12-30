@@ -14,6 +14,7 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     private bool _isResponding = true;
     private bool _isStarted;
     private volatile bool _isDone;
+    private int _lastNumber;
 
     public IWindowPlatform Platform => platform;
 
@@ -121,6 +122,23 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
         {
             view.SetResponding(false);
         }
+    }
+
+    /// <summary>Gives a window its number. The UI thread calls it.</summary>
+    public int TakeNumber() => ++_lastNumber;
+
+    /// <summary>Finds the view of a window of the platform.</summary>
+    public WindowView? Find(IPlatformWindow window)
+    {
+        foreach (var view in _views)
+        {
+            if (view.IsOf(window))
+            {
+                return view;
+            }
+        }
+
+        return null;
     }
 
     public void Remove(WindowView view) => _views.Remove(view);

@@ -62,7 +62,8 @@ internal struct PointerPress
 
     public static PointerButtons GetFlag(PointerButton button) => button == PointerButton.None ? PointerButtons.None : (PointerButtons)(1 << ((int)button - 1));
 
-    private static bool IsFar(PointF64 from, PointF64 to, PointerKind kind)
+    /// <summary>Gets whether the way is so long that the user wants it.</summary>
+    public static bool IsFar(PointF64 from, PointF64 to, PointerKind kind)
     {
         // A finger covers what it touches, and rolls.
         var limit = kind == PointerKind.Touch ? 16 : 4;

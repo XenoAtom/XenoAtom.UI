@@ -19,6 +19,7 @@ public sealed class TestSystem
         platform.Clipboard = Clipboard = new TestClipboard(app);
         platform.Launcher = Launcher = new TestLauncher();
         platform.Dialogs = Dialogs = new TestDialogs(app);
+        Drag = new TestDrag(app, platform);
     }
 
     /// <summary>Gets the clipboard. It is only for this application, and not the one of the computer.</summary>
@@ -29,6 +30,9 @@ public sealed class TestSystem
 
     /// <summary>Gets the dialogs for files. The test answers them.</summary>
     public TestDialogs Dialogs { get; }
+
+    /// <summary>Gets what the user drags from another application.</summary>
+    public TestDrag Drag { get; }
 
     /// <summary>Gets or sets whether the user wants dark colors.</summary>
     public bool? IsDark

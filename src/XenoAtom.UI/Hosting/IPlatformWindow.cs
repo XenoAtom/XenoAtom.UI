@@ -60,6 +60,19 @@ public interface IPlatformWindow : IDisposable
     /// </summary>
     void RequestFrame();
 
+    /// <summary>
+    /// Finds the window of the application that is on top at a place, while the user drags something out of this one. When a window of another application covers the place, there is none, or a
+    /// drop would go through it. By default there is only this window.
+    /// </summary>
+    /// <param name="position">The place in this window, in units. It can be outside of it.</param>
+    /// <param name="place">The same place in the window that was found, in its units.</param>
+    /// <returns>The window, which can be a popup, or <see langword="null"/>.</returns>
+    IPlatformWindow? FindWindow(PointF64 position, out PointF64 place)
+    {
+        place = position;
+        return Metrics is { Size: var size } && RectF64.FromSize(0, 0, size.Width, size.Height).Contains(position) ? this : null;
+    }
+
     /// <summary>Changes the picture of the pointer over the window.</summary>
     /// <param name="cursor">The picture.</param>
     void SetCursor(CursorShape cursor);

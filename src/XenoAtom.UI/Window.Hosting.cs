@@ -201,6 +201,10 @@ public partial class Window
     // The state that the application has chosen before the window opens, or later.
     private WindowState _wantedState;
 
+    /// <summary>Gets or sets whether something in this window takes what the user drops from another application. It stays while the window is open.</summary>
+    [Bindable]
+    internal partial bool TakesDrops { get; set; }
+
     /// <summary>Gets or sets what ends the wait for a dialog of the system over this window, or <see langword="null"/> while there is none.</summary>
     [Bindable]
     internal partial CancellationTokenSource? SystemDialog { get; set; }
@@ -417,6 +421,7 @@ public partial class Window
             State = _wantedState,
             Frame = FrameKind,
             SizeToContent = SizeToContent,
+            TakesDrops = TakesDrops,
         };
 
         static double Choose(double value, double other) => value >= 1 && double.IsFinite(value) ? value : other;
@@ -527,7 +532,7 @@ public partial class Window
 
     /// <summary>Gets what the system should know now. The size stays, because the user or the content chooses it.</summary>
     private WindowRequest GetNewRequest()
-        => _request with { Title = Title, MinSize = MinSize, MaxSize = MaxSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind };
+        => _request with { Title = Title, MinSize = MinSize, MaxSize = MaxSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops };
 
     private void LeaveHosting()
     {

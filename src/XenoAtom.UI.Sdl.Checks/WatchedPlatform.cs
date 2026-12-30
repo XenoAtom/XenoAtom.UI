@@ -156,6 +156,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void Activate() => Inner.Activate();
 
+        public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place)
+        {
+            var found = Inner.FindWindow(position, out place);
+            return platform._windows.Values.FirstOrDefault(window => ReferenceEquals(window.Inner, found));
+        }
+
         public PresentResult Present(in WindowFrame frame)
         {
             var start = Stopwatch.GetTimestamp();
@@ -221,6 +227,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
             Count(details: $"{input.Kind} {input.Position} {input.Button} {input.Key}");
             Inputs.Enqueue(input);
             sink.Input(input);
+        }
+
+        public void Drag(in InputEvent input, DropContent? content)
+        {
+            Count(details: $"{input.Kind} {input.Position} {content?.Files} {content?.Text}");
+            sink.Drag(input, content);
         }
 
         public void TextInput(in TextInputEvent input)

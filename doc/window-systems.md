@@ -185,6 +185,8 @@ A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor
 
 ### A menu bar of the system
 
+With `PlatformFeatures.DragAndDrop`, a window with `WindowRequest.TakesDrops` hears of what the user drags from another app: `IWindowSink.Drag` with `DragEntered`, `DragMoved` for each move, and `DragLeft` or `Dropped` at the end. The content can be `null` until the drop. For a [drag](drag-and-drop.md) from one window of the app to another one, `IPlatformWindow.FindWindow` says which window lies on top at a place outside of the one with the press, and no window when one of another app covers the place. Without an own implementation, a drag stays in its window.
+
 With `PlatformFeatures.SystemMenu`, a window gives the menus of its [`MenuBar`](popups.md#a-bar-with-menus) to `IPlatformWindow.SetMenu`, again after each change, and shows no bar. The platform shows those of the window that the user works with, and calls `IWindowSink.MenuChosen` with the item that was chosen. A key goes to the active window too. When the system chooses an item because of a shortcut that a window has got, the platform says nothing, or the command would run twice.
 
 macOS runs a loop of its own while a menu is open, and `Wait` does not come back until the menu closes. The platform calls `IPlatformSink.Turn` in this loop when it is woken and when it is time for a frame, so the windows go on. A change of the menus waits until the menu has closed.
