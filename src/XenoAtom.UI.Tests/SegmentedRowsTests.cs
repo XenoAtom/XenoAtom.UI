@@ -54,14 +54,20 @@ public sealed class SegmentedRowsTests
         for (var width = 400; width >= 90; width -= 7)
         {
             app.Resize(new SizeF64(width, 400));
+            Assert.IsLessThanOrEqualTo(width + (1 / scale), control.Size.Width);
             var tops = new SortedSet<double>();
-            var (right, bottom) = (0d, 0d);
+            var (right, bottom, rowBottom) = (0d, 0d, 0d);
             foreach (var segment in control.Segments)
             {
                 var place = new RectF64(segment.Position, segment.Size);
                 Assert.IsTrue(place.Left >= 0 && place.Right <= control.Size.Width && place.Bottom <= control.Size.Height, $"{width}: {segment.Name} is at {place} in {control.Size}.");
-                Assert.IsTrue(tops.Add(place.Top) ? place.Top >= bottom : place.Left >= right, $"{width}: {segment.Name} lies over another one.");
-                (right, bottom) = (place.Right, place.Bottom);
+                if (tops.Add(place.Top))
+                {
+                    (right, bottom) = (0, rowBottom);
+                }
+
+                Assert.IsTrue(place.Top >= bottom && place.Left >= right, $"{width}: {segment.Name} lies over another one.");
+                (right, rowBottom) = (place.Right, Math.Max(rowBottom, place.Bottom));
             }
 
             rows.Add(tops.Count);

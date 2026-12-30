@@ -126,11 +126,13 @@ internal static class MainWindow
                 {
                     var button = new Button(new HStack(new Icon(Icons.Menu), new TextBlock(() => page.Value.Name) { Wrapping = TextWrapping.NoWrap }).Spacing(8)).Kind(ButtonKind.Quiet);
                     Popup? popup = null;
+
+                    // Beside the list are the padding of the popup, and in a low window its scroll bar.
                     popup = new Popup(new ScrollViewer(CreateRows(pages, page, new State<string>(""), next =>
                     {
                         popup!.Close();
                         open(next);
-                    })) { MaxHeight = 420 }.Width(() => Math.Min(208 * look.TextScale, window.Size.Width - 24)));
+                    })) { MaxHeight = 420 }.Width(() => Math.Min(208 * look.TextScale, window.Size.Width - 36)));
                     return button.Click(() => popup.Open(button));
                 })))
             .Padding(new InsetsF64(16, 8, 8, 0)).HorizontalAlignment(HorizontalAlignment.Stretch);

@@ -5,6 +5,7 @@
 using Gallery.Shell;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Testing;
@@ -31,7 +32,9 @@ public sealed class GalleryLargeTextTests
         {
             foreach (var skin in Enum.GetValues<SkinChoice>())
             {
-                using var app = Create(new GalleryOptions { Page = name, TextSize = 200, Skin = skin, IsRightToLeft = skin == SkinChoice.Draft }, width);
+                // The density Touch makes texts larger too, and the paddings.
+                var density = width == s_widths[0] ? Density.Touch : Density.Regular;
+                using var app = Create(new GalleryOptions { Page = name, TextSize = 200, Skin = skin, Density = density, IsRightToLeft = skin == SkinChoice.Draft }, width);
                 VerifySides(app, $"{width}, {skin}");
             }
         }
@@ -145,31 +148,67 @@ public sealed class GalleryLargeTextTests
         }
     }
 
+    /// <summary>Without windows for popups, and in the lowest window, the popup scrolls too: its scroll bar needs room beside the list.</summary>
+    [TestMethod]
+    public void TheListInAPopup_IsNotCut_InTheSmallestWindow()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Button", TextSize = 200 }), new TestOptions { Features = PlatformFeatures.None });
+        app.Resize(new SizeF64(420, 360));
+        app.FinishMotion();
+        app.Find(Role.Button, "Button").Click();
+        app.FinishMotion();
+        var viewers = new List<ScrollViewer>();
+        for (var visual = app.Window.FocusedVisual; visual is not null; visual = visual.Parent)
+        {
+            if (visual is ScrollViewer viewer)
+            {
+                viewers.Add(viewer);
+            }
+        }
+
+        Assert.IsGreaterThanOrEqualTo(2, viewers.Count);
+        
+        // The padding of the popup is 12.
+        Assert.IsLessThanOrEqualTo(GetPlace(viewers[1]).Left + viewers[1].Viewport.Width, GetPlace(viewers[0]).Right + 12);
+    }
+
     private static void VerifySides(TestApplication app, string how)
     {
         var cut = new List<string>();
-        Visit(app.Window.Content!);
+        Visit(app.Window.Content!, app.Window.Bounds, isScrolled: false);
         Assert.IsEmpty(cut, $"{how}: {string.Join(", ", cut)}");
 
-        void Visit(Visual visual)
+        void Visit(Visual visual, RectF64 room, bool isScrolled)
         {
-            // Code is as wide as it is, and scrolls to its side. In a sample that scrolls up and down, the rows below its edge are not seen.
-            if (!visual.IsVisible || visual is ScrollViewer { Directions: not ScrollDirections.Vertical } or ScrollViewer { MaxOffset.Y: > 0, Content: not ComputedVisual })
+            // Code is as wide as it is, and scrolls to its side.
+            if (!visual.IsVisible || visual is ScrollViewer { Directions: not ScrollDirections.Vertical })
             {
                 return;
             }
 
-            if (visual is Control && visual.Bounds.Width > 0 && SnapshotBuilder.GetVisibleBounds(visual).Width < visual.Bounds.Width - .5)
+            // What scrolls up and down has parts that nobody sees now. Their sides count all the same.
+            var bounds = GetPlace(visual);
+            var isCut = isScrolled
+                ? bounds.Left < room.Left - .5 || bounds.Right > room.Right + .5
+                : SnapshotBuilder.GetVisibleBounds(visual).Width < bounds.Width - .5;
+            if (visual is Control && bounds.Width > 0 && isCut)
             {
-                cut.Add($"{visual} shows {SnapshotBuilder.GetVisibleBounds(visual).Width:0} of {visual.Bounds.Width:0}");
+                cut.Add($"{visual} at {bounds} in {room}");
+            }
+
+            if (visual is ScrollViewer { MaxOffset.Y: > 0 })
+            {
+                (room, isScrolled) = (isScrolled ? RectF64.Intersect(room, bounds) : SnapshotBuilder.GetVisibleBounds(visual), true);
             }
 
             foreach (var child in visual.Children)
             {
-                Visit(child);
+                Visit(child, room, isScrolled);
             }
         }
     }
+
+    private static RectF64 GetPlace(Visual visual) => new(visual.GetPositionInWindow(), visual.Size);
 
     private static TestApplication Create(GalleryOptions options, double width)
     {
