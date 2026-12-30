@@ -489,6 +489,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 {
                     OnPopupMoved();
                 }
+                else if (_titleClicks.IsHeld)
+                {
+                    _titleClicks.Forget();
+                }
 
                 break;
             case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED:
