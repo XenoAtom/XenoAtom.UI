@@ -21,6 +21,22 @@ internal sealed class Segment(SegmentPool pool)
 
     public void AddUse() => _uses++;
 
+    /// <summary>Gets a rectangle outside of which the picture draws nothing.</summary>
+    public RectF64 GetBounds()
+    {
+        // Text can be drawn a little outside of its bounds.
+        const double room = 4;
+        if (Recorder.IsEmpty)
+        {
+            return default;
+        }
+
+        // An erase has no bounds.
+        return Recorder.Bounds is { IsEmpty: false } bounds
+            ? bounds.Inflate(room)
+            : new RectF64(double.NegativeInfinity, double.NegativeInfinity, double.PositiveInfinity, double.PositiveInfinity);
+    }
+
     public void Release()
     {
         if (--_uses == 0)

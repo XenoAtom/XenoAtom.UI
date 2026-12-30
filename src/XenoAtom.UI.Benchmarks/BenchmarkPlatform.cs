@@ -12,6 +12,7 @@ internal sealed class BenchmarkPlatform : IWindowPlatform
 {
     private IWindowSink? _sink;
     private bool _isWoken;
+    private bool _isFrameWanted;
 
     public PlatformFeatures Features => default;
 
@@ -25,10 +26,23 @@ internal sealed class BenchmarkPlatform : IWindowPlatform
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
         _sink = sink;
-        return new BenchmarkWindow(CreateMetrics(request.Size));
+        return new BenchmarkWindow(this, CreateMetrics(request.Size));
     }
 
     public void Resize(SizeF64 size) => _sink!.Resized(CreateMetrics(size));
+
+    /// <summary>Tells the window that it is time for the next frame, when it has asked for one.</summary>
+    public bool Tick()
+    {
+        var isWanted = _isFrameWanted;
+        _isFrameWanted = false;
+        if (isWanted)
+        {
+            _sink!.FrameDue(default);
+        }
+
+        return isWanted;
+    }
 
     public void Wait(bool mayBlock) => _isWoken = false;
 
@@ -40,7 +54,7 @@ internal sealed class BenchmarkPlatform : IWindowPlatform
 
     private static WindowMetrics CreateMetrics(SizeF64 size) => new(size, new Size32((int)size.Width, (int)size.Height), 1);
 
-    private sealed class BenchmarkWindow(WindowMetrics metrics) : IPlatformWindow
+    private sealed class BenchmarkWindow(BenchmarkPlatform platform, WindowMetrics metrics) : IPlatformWindow
     {
         public WindowMetrics? Metrics => metrics;
 
@@ -58,9 +72,7 @@ internal sealed class BenchmarkPlatform : IWindowPlatform
 
         public PresentResult Present(in WindowFrame frame) => PresentResult.Shown;
 
-        public void RequestFrame()
-        {
-        }
+        public void RequestFrame() => platform._isFrameWanted = true;
 
         public void SetCursor(CursorShape cursor)
         {

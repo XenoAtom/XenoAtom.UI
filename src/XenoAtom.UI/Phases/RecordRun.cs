@@ -53,6 +53,23 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             return;
         }
 
+        if (!ReferenceEquals(visual, root) && visual.Effects is { } effects)
+        {
+            // It is recorded at its own corner, so it can move without another recording.
+            var mover = window.Motions.Get(visual, effects);
+            _open = null;
+            _items.Add(new Item(ItemKind.Mover) { Mover = mover, Offset = offset });
+            RecordAt(visual, default, ink);
+            _open = null;
+            _items.Add(new Item(ItemKind.EndMover));
+            return;
+        }
+
+        RecordAt(visual, offset, ink);
+    }
+
+    private void RecordAt(Visual visual, PointF64 offset, ThemeColor ink)
+    {
         if (_isCovered?.Invoke(visual) == true)
         {
             // A layer is as large as the window, and only its content is seen.
@@ -79,7 +96,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             }
 
             _open = null;
-            _items.Add(new Item(null, group, null, offset));
+            _items.Add(new Item(ItemKind.Group) { Group = group, Offset = offset });
             return;
         }
 
@@ -90,7 +107,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         {
             // A group in it draws into pictures of its own, so the clip is around whole pictures.
             _open = null;
-            _items.Add(new Item(null, null, RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), default));
+            _items.Add(new Item(ItemKind.Clip) { Clip = RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height) });
         }
 
         if (visual.IsPointerTarget && _isCovered is null)
@@ -112,7 +129,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             if (isClipped)
             {
                 _open = null;
-                _items.Add(default);
+                _items.Add(new Item(ItemKind.EndClip));
             }
         }
     }
@@ -129,7 +146,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     {
         if (again is not null && !again.Contains(this))
         {
-            AddTo(scene, offset);
+            AddTo(scene, offset, around: null);
             return;
         }
 
@@ -141,7 +158,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
                 covered = CreateCovered(window, root, _ink, isCovered, again);
             }
 
-            covered.AddTo(scene, offset);
+            covered.AddTo(scene, offset, around: null);
         }
         finally
         {
@@ -178,33 +195,49 @@ internal sealed class RecordRun(Window window, Visual root) : Run
 
     /// <summary>Adds the pictures of this group and of those below it to a scene.</summary>
     /// <param name="scene">The scene.</param>
-    /// <param name="offset">The place of this group in the window.</param>
-    public void AddTo(Scene scene, PointF64 offset)
+    /// <param name="offset">The place of this group in the one with effects around it, or in the window.</param>
+    /// <param name="around">The visual with effects around it, or <see langword="null"/>.</param>
+    public void AddTo(Scene scene, PointF64 offset, Mover? around)
     {
         if (_isCovered is null)
         {
             window.Frames?.Added();
         }
 
-        foreach (ref readonly var item in _items.AsSpan())
+        var next = 0;
+        AddTo(scene, offset, around, ref next);
+    }
+
+    private void AddTo(Scene scene, PointF64 offset, Mover? around, ref int next)
+    {
+        while (next < _items.Count)
         {
-            if (item.Group is { } group)
+            ref readonly var item = ref _items.UnsafeGetRefAt(next++);
+            switch (item.Kind)
             {
-                group.AddTo(scene, new PointF64(offset.X + item.Offset.X, offset.Y + item.Offset.Y));
-            }
-            else if (item.Segment is { } segment)
-            {
-                scene.Add(segment, offset);
-            }
-            else if (item.Clip is { } clip)
-            {
-                scene.PushClip(clip.Offset(new SizeF64(offset.X, offset.Y)));
-            }
-            else
-            {
-                scene.PopClip();
+                case ItemKind.Picture:
+                    scene.Add(item.Segment!, offset);
+                    break;
+                case ItemKind.Group:
+                    item.Group!.AddTo(scene, Add(offset, item.Offset), around);
+                    break;
+                case ItemKind.Clip:
+                    scene.PushClip(item.Clip.Offset(new SizeF64(offset.X, offset.Y)));
+                    break;
+                case ItemKind.EndClip:
+                    scene.PopClip();
+                    break;
+                case ItemKind.Mover:
+                    item.Mover!.BeginGroup(scene, Add(offset, item.Offset), around);
+                    AddTo(scene, default, item.Mover, ref next);
+                    scene.EndGroup();
+                    break;
+                case ItemKind.EndMover:
+                    return;
             }
         }
+
+        static PointF64 Add(PointF64 a, PointF64 b) => new(a.X + b.X, a.Y + b.Y);
     }
 
     protected override void Execute()
@@ -236,7 +269,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         if (_open is null)
         {
             _open = window.Segments.Rent();
-            _items.Add(new Item(_open, null, null, default));
+            _items.Add(new Item(ItemKind.Picture) { Segment = _open });
         }
 
         return _open;
@@ -253,6 +286,27 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         _open = null;
     }
 
-    /// <summary>A picture, a group with its place in this one, or a clip. The end of the last clip is none of them.</summary>
-    private readonly record struct Item(Segment? Segment, RecordRun? Group, RectF64? Clip, PointF64 Offset);
+    private enum ItemKind : byte
+    {
+        Picture,
+        Group,
+        Clip,
+        EndClip,
+        Mover,
+        EndMover,
+    }
+
+    /// <summary>A step of the drawing. Which of the other values it has depends on its kind.</summary>
+    private readonly record struct Item(ItemKind Kind)
+    {
+        public Segment? Segment { get; init; }
+
+        public RecordRun? Group { get; init; }
+
+        public Mover? Mover { get; init; }
+
+        public RectF64 Clip { get; init; }
+
+        public PointF64 Offset { get; init; }
+    }
 }
