@@ -167,6 +167,39 @@ public class UIStrings
     /// <summary>Gets the name of the fader for the alpha of a color.</summary>
     public virtual string Alpha => "Opacity";
 
+    /// <summary>Gets the name of the strip with all hues beside the area of a color.</summary>
+    public virtual string HueStrip => "Hue strip";
+
+    /// <summary>Gets the name of the fader and of the number for the red of a color.</summary>
+    public virtual string Red => "Red";
+
+    /// <summary>Gets the name of the fader and of the number for the green of a color.</summary>
+    public virtual string Green => "Green";
+
+    /// <summary>Gets the name of the fader and of the number for the blue of a color.</summary>
+    public virtual string Blue => "Blue";
+
+    /// <summary>Gets the name of the fader and of the number for the saturation of a color.</summary>
+    public virtual string Saturation => "Saturation";
+
+    /// <summary>Gets the name of the fader and of the number for the brightness of a color, which HSV calls its value.</summary>
+    public virtual string Brightness => "Brightness";
+
+    /// <summary>Gets the name of the area in which somebody chooses the saturation and the brightness of a color.</summary>
+    public virtual string SaturationAndBrightness => "Saturation and brightness";
+
+    /// <summary>Gets the name of the area in which somebody chooses the chroma and the lightness of a color.</summary>
+    public virtual string ChromaAndLightness => "Chroma and lightness";
+
+    /// <summary>Gets the name of the choice between RGB, HSL, HSV and OKLCH.</summary>
+    public virtual string ColorModel => "Color model";
+
+    /// <summary>Gets what a press on the label of the text of a color does. The other form stands at <c>{0}</c>, such as "RGB".</summary>
+    public virtual string ShowColorAs => "Show it as {0}";
+
+    /// <summary>Gets the name of the color from before. Its text stands at <c>{0}</c>.</summary>
+    public virtual string ColorBefore => "Back to {0}";
+
     /// <summary>Gets how well black text can be read on a color. The contrast stands at <c>{0}</c>.</summary>
     public virtual string BlackTextContrast => "Black {0}:1";
 

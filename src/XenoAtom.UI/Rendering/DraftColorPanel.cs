@@ -19,11 +19,4 @@ public class DraftColorPanel : TimbreColorPanel
         ColorShape.DrawSwatch(context, place, 0, control.Value);
         context.Outline(place, 0, 1, control.IsEffectivelyEnabled ? ThemeColor.LineStrong : ThemeColor.Line);
     }
-
-    /// <inheritdoc/>
-    protected override void DrawWell(ColorPanel control, DrawContext context, RectF64 place)
-    {
-        ArgumentNullException.ThrowIfNull(control);
-        context.Fill(new RectF64(place.Left, place.Bottom - 1, place.Right, place.Bottom), control.IsEffectivelyEnabled ? ThemeColor.LineStrong : ThemeColor.Line);
-    }
 }

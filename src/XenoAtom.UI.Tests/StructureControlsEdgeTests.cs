@@ -243,7 +243,7 @@ public sealed class StructureControlsEdgeTests
     public void AWrittenColor_KeepsTheAlphaOfTheApp()
     {
         var color = new State<Color>(Color.FromSrgb(0x4B, 0xB6, 0xFF, 0x80));
-        using var app = Show(new ColorPanel(color) { Name = "Accent" });
+        using var app = Show(new ColorPanel(color) { Name = "Accent", HasAlpha = false });
         Write(app, "#FF0000");
         Assert.AreEqual(Color.FromSrgb(0xFF, 0, 0, 0x80), color.Value);
     }

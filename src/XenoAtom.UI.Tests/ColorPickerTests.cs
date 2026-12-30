@@ -21,16 +21,22 @@ public sealed class ColorPickerTests
 
     [TestMethod]
     public void ColorPicker_KeepsTheContract()
-        => ControlContract.Verify(static probe => new ColorPicker { Name = "Accent", Value = s_accent, HasAlpha = true }.OnValueCommitted(probe.Acted));
+        => ControlContract.Verify(static probe => new ColorPicker { Name = "Accent", Value = s_accent }.OnValueCommitted(probe.Acted));
 
     [TestMethod]
-    public void ColorPanel_KeepsTheContract() => ControlContract.Verify(static () => new ColorPanel { Name = "Accent", Value = s_accent, HasAlpha = true });
+    public void ColorPanel_KeepsTheContract() => ControlContract.Verify(static () => new ColorPanel { Name = "Accent", Value = s_accent, Models = [ColorModel.Rgb], Swatches = [s_accent, Color.FromSrgb(255, 0, 0)] });
+
+    [TestMethod]
+    public void ColorPanel_WithModels_KeepsTheContract()
+        => ControlContract.Verify(
+            static () => new ColorPanel { Name = "Accent", Value = s_accent },
+            new ContractOptions().Skip(ContractCheck.Actions, "An arrow changes the part that has the keyboard, and the text has it first."));
 
     [TestMethod]
     public void ColorPicker_LooksLikeTimbre() => StateSheet.Capture(static () => new ColorPicker { Name = "Accent", Value = s_accent }, new StateSheetOptions { Scale = 2, Skins = [Skin.Default, new DraftSkin()] }).Verify();
 
     [TestMethod]
-    public void ColorPanel_LooksLikeTimbre() => StateSheet.Capture(static () => new ColorPanel { Name = "Accent", Value = s_accent, HasAlpha = true, Width = 256 }, new StateSheetOptions
+    public void ColorPanel_LooksLikeTimbre() => StateSheet.Capture(static () => new ColorPanel { Name = "Accent", Value = s_accent, Model = ColorModel.Oklch, Swatches = [s_accent, Color.FromSrgb(0xC2, 0x5B, 0x3F), Color.FromSrgb(255, 255, 255, 96)], Width = 292 }, new StateSheetOptions
     {
         Scale = 2,
         Densities = [Density.Regular],
@@ -43,11 +49,15 @@ public sealed class ColorPickerTests
                 Fader(app, ColorFaderKind.Chroma).Value = .3;
                 Fader(app, ColorFaderKind.Hue).Value = 150;
             })),
-            new("Seen through", static (app, _) => app.Run(() => Fader(app, ColorFaderKind.Alpha).Value = .4)),
-            new("With the keyboard", static (app, _) =>
+            new("Seen through", static (app, _) => app.Run(() => Fader(app, ColorFaderKind.Alpha).Value = 40)),
+            new("RGB", static (app, _) => app.Run(() => Panel(app).Model = ColorModel.Rgb)),
+            new("In the area with the keyboard", static (app, _) =>
             {
+                app.Run(() => Panel(app).Model = ColorModel.Hsv);
                 app.PressKey(Key.Tab);
                 app.PressKey(Key.Tab);
+                app.PressKey(Key.Tab);
+                app.PressKey(Key.Down);
             }),
             new("Disabled", static (app, _) => app.Run(() => Panel(app).IsEnabled = false)),
             new("From right to left", static (app, _) => app.Window.FlowDirection = FlowDirection.RightToLeft),
@@ -58,19 +68,19 @@ public sealed class ColorPickerTests
     public void Faders_AreWhereTheColorIs()
     {
         var color = new State<Color>(s_accent);
-        using var app = Show(new ColorPanel(color));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch });
         AssertPlace(app, .746, .143, 242);
         app.Run(() => color.Value = Color.FromSrgb(255, 0, 0));
         AssertPlace(app, .628, .258, 29);
         Assert.AreEqual("#FF0000", Text(app));
-        Assert.AreEqual("29°", Panel(app).Values[(int)ColorFaderKind.Hue].Shown!.Text.ToString());
+        Assert.AreEqual("29 °", app.Find(Role.NumberBox, "Hue").Node.Value);
     }
 
     [TestMethod]
     public void AGray_KeepsItsHue()
     {
         var color = new State<Color>(s_accent);
-        using var app = Show(new ColorPanel(color));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch });
         app.Find(Role.Slider, "Chroma").Fill("0");
         var (red, green, blue, _) = (ColorRgba8)color.Value;
         Assert.AreEqual((red, red), (green, blue));
@@ -89,7 +99,7 @@ public sealed class ColorPickerTests
     public void Faders_StayWhileTheColorIsTheNearestOne()
     {
         var color = new State<Color>(s_accent);
-        using var app = Show(new ColorPanel(color));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch });
         app.Find(Role.Slider, "Chroma").Fill("0.3");
         AssertPlace(app, .746, .3, 242);
         Assert.IsLessThan(.2, color.Value.ToOklch().Chroma);
@@ -109,13 +119,15 @@ public sealed class ColorPickerTests
     public void AValueOfAFunction_CannotBeChanged()
     {
         var color = new State<Color>(s_accent);
-        using var app = Show(new ColorPanel().Value(() => color.Value));
+        using var app = Show(new ColorPanel { Model = ColorModel.Oklch }.Value(() => color.Value));
         var fader = app.Find(Role.Slider, "Hue");
         Assert.IsTrue(fader.Node.States.HasFlag(SemanticStates.ReadOnly));
         Assert.AreEqual(SemanticActions.None, fader.Node.Actions & SemanticActions.SetValue);
-        app.PressKey(Key.Tab);
-        app.PressKey(Key.Tab);
+        fader.Focus();
         app.PressKey(Key.Right);
+        app.Find<ColorArea>().Focus();
+        app.PressKey(Key.Left);
+        app.PressKey(Key.V, KeyModifiers.Control);
         Assert.AreEqual(s_accent, Panel(app).Value);
         app.Run(() => color.Value = Color.FromSrgb(255, 0, 0));
         Assert.AreEqual("#FF0000", Text(app));
@@ -125,7 +137,7 @@ public sealed class ColorPickerTests
     public void AText_ChangesTheColor()
     {
         var (color, committed) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPanel(color).OnValueCommitted(_ => committed++));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch }.OnValueCommitted(_ => committed++));
         app.PressKey(Key.Tab);
         app.Type("rebeccapurple");
         Assert.AreEqual(Color.FromSrgb(0x66, 0x33, 0x99), color.Value);
@@ -148,17 +160,14 @@ public sealed class ColorPickerTests
     public void AWrongText_ChangesNothing()
     {
         var color = new State<Color>(s_accent);
-        using var app = Show(new ColorPanel(color));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch });
         app.PressKey(Key.Tab);
         app.Type("blurple");
         Assert.AreEqual(s_accent, color.Value);
         Assert.AreEqual("Use a color, such as #4BB6FF.", Panel(app).Field.Error);
 
-        // The text of an alpha would do something that nobody sees here.
         app.PressKey(Key.A, KeyModifiers.Control);
         app.Type("#FF000080");
-        Assert.IsNotNull(Panel(app).Field.Error);
-        app.Run(() => Panel(app).HasAlpha = true);
         app.PressKey(Key.Enter);
         Assert.IsNull(Panel(app).Field.Error);
         Assert.AreEqual(Color.FromSrgb(255, 0, 0, 128), color.Value);
@@ -168,8 +177,10 @@ public sealed class ColorPickerTests
     public void TheAlphaOfTheApp_Stays()
     {
         var color = new State<Color>(Color.FromSrgb(0x4B, 0xB6, 0xFF, 128));
-        using var app = Show(new ColorPanel(color));
-        Assert.HasCount(3, app.FindAll(Role.Slider));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch, HasAlpha = false });
+
+        // The area, the strip beside it, and three faders.
+        Assert.HasCount(5, app.FindAll(Role.Slider));
         app.Find(Role.Slider, "Hue").Fill("30");
         Assert.AreEqual(128, ((ColorRgba8)color.Value).A);
         Assert.IsTrue(double.IsNaN(Panel(app).BlackTextContrast));
@@ -192,12 +203,12 @@ public sealed class ColorPickerTests
     [TestMethod]
     public void Numbers_FollowTheCulture()
     {
-        using var app = new TestApplication(() => new Window("Test") { Content = new ColorPanel { Value = s_accent } }, new TestOptions { Culture = CultureInfo.GetCultureInfo("de-DE") });
-        Assert.AreEqual("0,746", Panel(app).Values[0].Shown!.Text.ToString());
+        using var app = new TestApplication(() => new Window("Test") { Content = new ColorPanel { Value = s_accent, Model = ColorModel.Oklch } }, new TestOptions { Culture = CultureInfo.GetCultureInfo("de-DE") });
+        Assert.AreEqual("0,746", app.Find(Role.NumberBox, "Lightness").Node.Value);
         Assert.AreEqual("Black 9,4:1", Panel(app).BlackText.Shown!.Text.ToString());
 
         // The text of a color is a code.
-        app.Find(Role.TextBox).Fill("oklch(0.5 0.1 30)");
+        app.Find(Role.TextBox, "Color").Fill("oklch(0.5 0.1 30)");
         AssertPlace(app, .5, .1, 30);
     }
 
@@ -205,7 +216,7 @@ public sealed class ColorPickerTests
     public void ADrag_ChangesTheColorAtOnce_AndEndsOnce()
     {
         var (color, committed) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPanel(color) { Width = 280 }.OnValueCommitted(_ => committed++));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch }.OnValueCommitted(_ => committed++));
         var place = app.Find(Role.Slider, "Lightness").Bounds;
         var y = (place.Top + place.Bottom) / 2;
         app.MovePointer(new PointF64(place.Left + 20, y));
@@ -215,7 +226,7 @@ public sealed class ColorPickerTests
         {
             app.MovePointer(new PointF64(place.Left + x, y));
             Assert.AreNotEqual(last, color.Value);
-            Assert.AreEqual(app.Find(Role.TextBox).Node.Value, Text(app));
+            Assert.AreEqual(app.Find(Role.TextBox, "Color").Node.Value, Text(app));
             last = color.Value;
         }
 
@@ -235,10 +246,13 @@ public sealed class ColorPickerTests
     [DataRow("Chroma")]
     [DataRow("Hue")]
     [DataRow("Opacity")]
+    [DataRow("Red")]
+    [DataRow("Brightness")]
     public void ADrag_AllocatesNothing(string name)
     {
         var color = new State<Color>(s_accent);
-        using var app = Show(new ColorPicker(color) { Name = "Accent", HasAlpha = true });
+        var model = name switch { "Red" => ColorModel.Rgb, "Brightness" => ColorModel.Hsv, _ => ColorModel.Oklch };
+        using var app = Show(new ColorPicker(color) { Name = "Accent", Model = model });
         app.Run(Picker(app).Open);
         var place = app.Find(Role.Slider, name).Bounds;
         var y = (place.Top + place.Bottom) / 2;
@@ -257,7 +271,7 @@ public sealed class ColorPickerTests
     public void APanel_KeepsItsSizeDuringADrag()
     {
         var color = new State<Color>(s_accent);
-        using var app = Show(new ColorPicker(color) { Name = "Accent", HasAlpha = true });
+        using var app = Show(new ColorPicker(color) { Name = "Accent", Model = ColorModel.Oklch });
         app.Run(Picker(app).Open);
         var (panel, picker) = (Panel(app).Size, Picker(app).Size);
         foreach (var fader in (ReadOnlySpan<string>)["Lightness", "Chroma", "Hue", "Opacity"])
@@ -275,7 +289,7 @@ public sealed class ColorPickerTests
     {
         var wide = Color.FromDisplayP3(0, 1, 0);
         var color = new State<Color>(wide);
-        using var app = Show(new ColorPanel(color));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch });
         var place = app.Find(Role.Slider, "Hue").Bounds;
         var point = new PointF64(place.Left + 20, (place.Top + place.Bottom) / 2);
         app.MovePointer(point);
@@ -289,7 +303,7 @@ public sealed class ColorPickerTests
     public void KeysAlone_ChooseAColor()
     {
         var (color, committed) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPicker(color) { Name = "Accent" }.OnValueCommitted(_ => committed++));
+        using var app = Show(new ColorPicker(color) { Name = "Accent", Model = ColorModel.Oklch }.OnValueCommitted(_ => committed++));
         app.PressKey(Key.Tab);
         app.PressKey(Key.Down);
         Assert.IsTrue(Picker(app).IsOpen);
@@ -313,7 +327,7 @@ public sealed class ColorPickerTests
     public void AScreenReader_ReadsAndWritesTheColor()
     {
         var (color, committed) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPicker(color) { Name = "Accent" }.OnValueCommitted(_ => committed++));
+        using var app = Show(new ColorPicker(color) { Name = "Accent", Model = ColorModel.Oklch }.OnValueCommitted(_ => committed++));
         var picker = app.Find(Role.ColorPicker, "Accent");
         Assert.AreEqual("#4BB6FF", picker.Node.Value);
         picker.Fill("oklch(0.628 0.2577 29.23)");
@@ -321,8 +335,7 @@ public sealed class ColorPickerTests
         Assert.AreEqual(1, committed);
         picker.Expand();
         Assert.AreEqual("29°", app.Find(Role.Slider, "Hue").Node.Value);
-        Assert.HasCount(3, app.FindAll(Role.Slider));
-        app.Run(() => Picker(app).HasAlpha = true);
+        Assert.HasCount(6, app.FindAll(Role.Slider));
         Assert.AreEqual("100 %", app.Find(Role.Slider, "Opacity").Node.Value);
     }
 
@@ -332,7 +345,7 @@ public sealed class ColorPickerTests
 
     private static ColorPicker Picker(TestApplication app) => app.Find<ColorPicker>().Visual;
 
-    private static ColorFader Fader(TestApplication app, ColorFaderKind kind) => Panel(app).Faders[(int)kind];
+    private static ColorFader Fader(TestApplication app, ColorFaderKind kind) => Panel(app).Rows!.Faders.ToArray().First(fader => fader.Kind == kind);
 
     private static string Text(TestApplication app) => Panel(app).Field.Editor.Text.ToString()!;
 

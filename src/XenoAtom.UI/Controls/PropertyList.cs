@@ -115,7 +115,7 @@ internal sealed class VisualProperty<T>(Binding<T> property, PropertyText<T> tex
         if (typeof(T) == typeof(Color))
         {
             // The control says nowhere whether it wants an alpha.
-            return new ColorPicker(As<Color>()) { HasAlpha = true };
+            return new ColorPicker(As<Color>());
         }
 
         return text.Names is { } names ? CreateSelect(names) : CreateTextBox();

@@ -205,7 +205,7 @@ public abstract partial class TextField
         _pastes?.Remove(request);
         try
         {
-            if (text is { Length: > 0 } && CanEdit && IsEffectivelyEnabled)
+            if (text is { Length: > 0 } && CanEdit && IsEffectivelyEnabled && !TakePasted(text, request.IsOfProgram))
             {
                 BeginEdit();
                 var time = GetTime();
@@ -220,6 +220,20 @@ public abstract partial class TextField
         {
             Editor.Remove(request.Mark);
         }
+    }
+
+    /// <summary>Gives a text of the clipboard to the control around the field when it means more there than at the caret, such as a color in one of the numbers of a color.</summary>
+    private bool TakePasted(string text, bool isOfProgram)
+    {
+        for (var around = Parent; around is not null; around = around.Parent)
+        {
+            if (around is IPasteTarget target)
+            {
+                return target.TakePasted(this, text, isOfProgram);
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The keyboard has left, so a text of the clipboard that comes now is not wanted any more.</summary>
