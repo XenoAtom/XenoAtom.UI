@@ -1,0 +1,268 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Runtime.InteropServices;
+using SDL3;
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.Sdl.Checks;
+
+/// <summary>
+/// Plays the user of a Mac: events go into the queue of the application, from where they take the same way as those of the system. This needs no
+/// permission of the user, and does not move their pointer.
+/// </summary>
+internal sealed partial class MacUser(CheckRun run) : RealUser(run)
+{
+    private const string ObjC = "/usr/lib/libobjc.A.dylib";
+
+    // While the screen is locked, no window is active, and none has pixels.
+    private readonly bool _isLocked = IsScreenLocked();
+    private Window? _window;
+    private CGPoint _position;
+    private nuint _held;
+
+    public override bool CanActivate => !_isLocked;
+
+    public override void Move(Window window, PointF64 position)
+    {
+        VerifyIsUnlocked();
+
+        // The system counts from the lower left corner of the window, and in points, as the layout does here.
+        _window = window;
+        _position = new CGPoint(position.X, window.Size.Height - position.Y);
+        SendMouse(_held == 0 ? 5u : 6u);
+    }
+
+    public override void Press(PointerButton button)
+    {
+        CheckRun.IsTrue(button == PointerButton.Left);
+        _held = 1;
+        SendMouse(1);
+    }
+
+    public override void Release(PointerButton button)
+    {
+        _held = 0;
+        SendMouse(2);
+    }
+
+    public override void Wheel(int steps)
+    {
+        // An NSEvent for the wheel can only be made of an event of the level below.
+        var wheel = CGEventCreateScrollWheelEvent(0, 1, 1, -steps);
+        var e = SendPointer(objc_getClass("NSEvent"), "eventWithCGEvent:", wheel);
+        Do(() => Send(GetWindow(_window!), "sendEvent:", e));
+        CFRelease(wheel);
+    }
+
+    public override void Type(Key key)
+    {
+        VerifyIsUnlocked();
+        var (code, text) = key switch
+        {
+            Key.Enter => (36, "\r"),
+            Key.Tab => (48, "\t"),
+            Key.Space => (49, " "),
+            Key.Escape => (53, "\u001b"),
+            Key.A => (0, "a"),
+            Key.S => (1, "s"),
+            Key.D => (2, "d"),
+            _ => throw new CheckSkippedException($"The key {key} has no code here."),
+        };
+        var characters = GetText(text);
+        foreach (var type in (ReadOnlySpan<nuint>)[10, 11])
+        {
+            var kind = type;
+            Do(() => Post(SendKey(objc_getClass("NSEvent"), sel_registerName("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
+                kind, default, 0, GetUptime(), GetNumber(_window ?? Application.Current.Windows[0]), 0, characters, characters, 0, (ushort)code)));
+        }
+    }
+
+    public override void Resize(Window window, SizeF64 size)
+    {
+        var handle = GetHandle(window);
+        Do(() => SDL.SetWindowSize(handle, (int)size.Width, (int)size.Height));
+    }
+
+    public override void Close(Window window) => Do(() => Send(GetWindow(window), "performClose:", 0));
+
+    // The system gives a program a picture of its own windows without asking the user. For all others it needs a permission.
+    public override unsafe Bitmap? TakePicture(Window window)
+    {
+        if (_isLocked)
+        {
+            return null;
+        }
+
+        const uint OptionIncludingWindow = 1 << 3, IgnoreFraming = 1, BestResolution = 1 << 3;
+        var image = CGWindowListCreateImage(new CGRect(double.PositiveInfinity, double.PositiveInfinity, 0, 0), OptionIncludingWindow, (uint)GetNumber(window), IgnoreFraming | BestResolution);
+        if (image == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            // The picture has the title bar too, so the content is at the lower end.
+            var (width, height) = ((int)Math.Round(window.Size.Width * window.Scale), (int)Math.Round(window.Size.Height * window.Scale));
+            var pixels = new byte[width * height * 4];
+            var colors = CGColorSpaceCreateWithName(GetText("kCGColorSpaceSRGB"));
+            fixed (byte* data = pixels)
+            {
+                const uint PremultipliedLast = 1;
+                var context = CGBitmapContextCreate(data, (nuint)width, (nuint)height, 8, (nuint)(width * 4), colors, PremultipliedLast);
+                CGContextDrawImage(context, new CGRect(0, 0, CGImageGetWidth(image), CGImageGetHeight(image)), image);
+                CFRelease(context);
+            }
+
+            CFRelease(colors);
+            return new Bitmap(new Size32(width, height), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, pixels);
+        }
+        finally
+        {
+            CFRelease(image);
+        }
+    }
+
+    public override bool ReachesContent(Window window, PointF64 position)
+    {
+        var height = window.Size.Height;
+        return Run.Platform.Do(() =>
+        {
+            // The view of the frame has the one of the content and those of the title in it.
+            var content = SendPointer(GetWindow(window), "contentView", 0);
+            var frame = SendPointer(content, "superview", 0);
+            var hit = SendPoint(frame, sel_registerName("hitTest:"), new CGPoint(position.X, height - position.Y));
+            for (var view = hit; view != 0; view = SendPointer(view, "superview", 0))
+            {
+                if (view == content)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }).GetAwaiter().GetResult();
+    }
+
+    private void VerifyIsUnlocked()
+    {
+        if (_isLocked)
+        {
+            throw new CheckSkippedException("The screen is locked, so no window gets input.");
+        }
+    }
+
+    private static bool IsScreenLocked()
+    {
+        var session = CGSessionCopyCurrentDictionary();
+        if (session == 0)
+        {
+            return true;
+        }
+
+        var value = CFDictionaryGetValue(session, GetText("CGSSessionScreenIsLocked"));
+        var isLocked = value != 0 && CFBooleanGetValue(value) != 0;
+        CFRelease(session);
+        return isLocked;
+    }
+
+    private void SendMouse(nuint type)
+    {
+        var (window, position) = (_window!, _position);
+        Do(() => Post(SendMouseEvent(objc_getClass("NSEvent"), sel_registerName("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+            type, position, 0, GetUptime(), GetNumber(window), 0, 0, 1, type == 1 ? 1 : 0)));
+    }
+
+    /// <summary>Runs something on the window thread, which is the main thread of the application.</summary>
+    private void Do(Action action) => Run.Platform.Do(() =>
+    {
+        action();
+        return true;
+    }).GetAwaiter().GetResult();
+
+    private static void Post(nint e) => SendPost(SendPointer(objc_getClass("NSApplication"), "sharedApplication", 0), sel_registerName("postEvent:atStart:"), e, 0);
+
+    private nint GetWindow(Window window) => SDL.GetPointerProperty(SDL.GetWindowProperties(GetHandle(window)), SDL.Props.WindowCocoaWindowPointer, 0);
+
+    private nint GetNumber(Window window) => SendPointer(GetWindow(window), "windowNumber", 0);
+
+    private static double GetUptime() => Environment.TickCount64 / 1000.0;
+
+    private static nint GetText(string text)
+    {
+        var bytes = Marshal.StringToCoTaskMemUTF8(text);
+        var result = SendPointer(objc_getClass("NSString"), "stringWithUTF8String:", bytes);
+        Marshal.FreeCoTaskMem(bytes);
+        return SendPointer(result, "retain", 0);
+    }
+
+    private static nint SendPointer(nint target, string name, nint argument) => objc_msgSend(target, sel_registerName(name), argument);
+
+    private static void Send(nint target, string name, nint argument) => objc_msgSend(target, sel_registerName(name), argument);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct CGPoint(double X, double Y);
+
+    [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint objc_getClass(string name);
+
+    [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint sel_registerName(string name);
+
+    [LibraryImport(ObjC)]
+    private static partial nint objc_msgSend(nint target, nint selector, nint argument);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial nint SendPoint(nint target, nint selector, CGPoint point);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial void SendPost(nint target, nint selector, nint e, byte atStart);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial nint SendMouseEvent(nint target, nint selector, nuint type, CGPoint location, nuint flags, double time, nint window, nint context, nint number, nint clicks, float pressure);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial nint SendKey(nint target, nint selector, nuint type, CGPoint location, nuint flags, double time, nint window, nint context, nint characters, nint plain, byte isRepeat, ushort code);
+
+    [LibraryImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")]
+    private static partial nint CGEventCreateScrollWheelEvent(nint source, uint units, uint wheels, int first);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct CGRect(double X, double Y, double Width, double Height);
+
+    private const string CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+
+    [LibraryImport(CoreGraphics)]
+    private static partial nint CGWindowListCreateImage(CGRect bounds, uint list, uint window, uint options);
+
+    [LibraryImport(CoreGraphics)]
+    private static partial nuint CGImageGetWidth(nint image);
+
+    [LibraryImport(CoreGraphics)]
+    private static partial nuint CGImageGetHeight(nint image);
+
+    [LibraryImport(CoreGraphics)]
+    private static partial nint CGColorSpaceCreateWithName(nint name);
+
+    [LibraryImport(CoreGraphics)]
+    private static unsafe partial nint CGBitmapContextCreate(byte* data, nuint width, nuint height, nuint bits, nuint stride, nint colors, uint info);
+
+    [LibraryImport(CoreGraphics)]
+    private static partial void CGContextDrawImage(nint context, CGRect rect, nint image);
+
+    [LibraryImport(CoreGraphics)]
+    private static partial nint CGSessionCopyCurrentDictionary();
+
+    private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+
+    [LibraryImport(CoreFoundation)]
+    private static partial nint CFDictionaryGetValue(nint dictionary, nint key);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial byte CFBooleanGetValue(nint value);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial void CFRelease(nint value);
+}

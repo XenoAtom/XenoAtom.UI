@@ -4,6 +4,7 @@
 
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI;
 
@@ -15,6 +16,10 @@ public partial class Window
     // What the system has said last, and not what the application has asked for: a system can refuse to minimize a window.
     private bool _isHidden;
     private bool _isAsking;
+
+    // What the content needs, and the size for which the platform has not answered yet.
+    private SizeF64 _contentSize;
+    private SizeF64? _awaitedSize;
 
     /// <summary>
     /// Called when the user or the system wants to close the window, but not after <see cref="Close"/>. It can say no, also after an <c>await</c>.
@@ -87,6 +92,43 @@ public partial class Window
     /// </summary>
     /// <exception cref="InvalidOperationException">The window is open.</exception>
     public string? PlacementKey
+    {
+        get;
+        set
+        {
+            VerifyIsClosed();
+            field = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets who draws the title and the edges of the window. With <see cref="WindowFrameKind.Content"/> the visuals say where the title is, see
+    /// <see cref="Visual.WindowPart"/>. A window system that cannot do this draws them itself. Set it before the window opens.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The window is open.</exception>
+    public WindowFrameKind FrameKind
+    {
+        get;
+        set
+        {
+            VerifyIsClosed();
+            field = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets where the system draws its own buttons over the content, as macOS does, in units. The application leaves this place free. It is empty when the
+    /// application draws the buttons, or the system draws the whole title.
+    /// </summary>
+    [Bindable]
+    public partial RectF64 SystemButtons { get; private set; }
+
+    /// <summary>
+    /// Gets or sets whether the window is as large as its content needs, also when this changes, such as for a dialog. The user cannot change its size then.
+    /// <see cref="MinSize"/> and <see cref="MaxSize"/> are its limits. Set it before the window opens.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The window is open.</exception>
+    public bool SizeToContent
     {
         get;
         set
@@ -261,9 +303,58 @@ public partial class Window
             MaxSize = MaxSize,
             Icon = Icon,
             State = _wantedState,
+            Frame = FrameKind,
+            SizeToContent = SizeToContent,
         };
 
         static double Choose(double value, double other) => value >= 1 && double.IsFinite(value) ? value : other;
+    }
+
+    /// <summary>Finds the size that the content needs. The run that calls this runs again when the content needs another one.</summary>
+    private void MeasureContent(ArrangeContext context)
+    {
+        if (!SizeToContent || UntrackedChildren is not [var content, ..])
+        {
+            return;
+        }
+
+        var max = MaxSize;
+        var natural = context.Measure(content, new LayoutConstraints(max.Width > 0 ? max.Width : double.PositiveInfinity, max.Height > 0 ? max.Height : double.PositiveInfinity)).Natural;
+        var min = MinSize;
+        _contentSize = new SizeF64(Math.Max(1, Math.Max(min.Width, natural.Width)), Math.Max(1, Math.Max(min.Height, natural.Height)));
+    }
+
+    /// <summary>Asks the platform for the size of the content.</summary>
+    /// <returns>Whether the window can show its content. The first scene waits for the answer, so nobody sees a window of another size.</returns>
+    private bool FitContent()
+    {
+        if (!SizeToContent || _contentSize == default)
+        {
+            return true;
+        }
+
+        if (_contentSize != _request.Size)
+        {
+            AskForSize(View!, _contentSize);
+        }
+
+        return _awaitedSize is null || SceneNumber > 0;
+    }
+
+    // Not in the method above, because the function in it would allocate for each frame.
+    private void AskForSize(WindowView view, SizeF64 size)
+    {
+        _request = _request with { Size = size };
+        _awaitedSize = size;
+        view.Update(_request, () =>
+        {
+            // It can also have said no. Then the content is seen in the size that there is.
+            if (ReferenceEquals(View, view) && _awaitedSize == size)
+            {
+                _awaitedSize = null;
+                InvalidateScene();
+            }
+        });
     }
 
     private void SendRequest()
@@ -279,6 +370,7 @@ public partial class Window
     private void LeaveHosting()
     {
         _isAsking = _isHidden = HasToClose = false;
+        (_contentSize, _awaitedSize) = (default, null);
         Motions.Leave();
 
         // A window that opens again is seen, also when it was minimized.

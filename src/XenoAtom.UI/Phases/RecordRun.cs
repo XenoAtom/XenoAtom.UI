@@ -129,7 +129,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         var first = _items.Count;
         if (visual.IsPointerTarget && _isCovered is null)
         {
-            GetOpenSegment().Areas.Add(new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual)));
+            GetOpenSegment().Areas.Add(new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual), visual.WindowPart));
         }
 
         var context = new DrawContext(this, visual, offset, ink);

@@ -567,6 +567,7 @@ public sealed class AppInspector
         copy.CopyFrom(scene);
         try
         {
+            window.AddPopupsTo(copy);
             PictureDrawing.CoverSecrets(copy, window, recordsAll: false);
             window.LastScene = copy;
         }
@@ -591,6 +592,7 @@ public sealed class AppInspector
         {
             scene.Reset(group.Background, view.Metrics, view.MetricsVersion, window.SceneNumber);
             window.AddTo(scene);
+            window.AddPopupsTo(scene);
             PictureDrawing.CoverSecrets(scene, window, recordsAll: true);
             window.LastScene = scene;
         }

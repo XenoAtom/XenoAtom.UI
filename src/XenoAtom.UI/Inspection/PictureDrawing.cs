@@ -97,11 +97,12 @@ internal sealed class PictureDrawing
         }
 
         var padding = request.Padding ?? (request.Region is not null || ReferenceEquals(target, window) ? 0 : PictureRequest.DefaultPadding);
-        var area = RectF64.Intersect(seen.Inflate(padding), window.Bounds);
+        var surface = SnapshotBuilder.GetSurface(target);
+        var area = RectF64.Intersect(seen.Inflate(padding), surface).Offset(new SizeF64(-surface.Left, -surface.Top));
 
         // The pixels are those of the whole window, so the edges go outward to the next one.
-        var (left, right) = GetPixels(area.Left, area.Right, window.Size.Width, scale);
-        var (top, bottom) = GetPixels(area.Top, area.Bottom, window.Size.Height, scale);
+        var (left, right) = GetPixels(area.Left, area.Right, surface.Width, scale);
+        var (top, bottom) = GetPixels(area.Top, area.Bottom, surface.Height, scale);
         var (width, height) = (right - left, bottom - top);
         var start = new Point32((int)(left % PatternSize), (int)(top % PatternSize));
         if (!((start.X + width) * (start.Y + height) <= PictureRequest.MaxPixels))
@@ -112,15 +113,15 @@ internal sealed class PictureDrawing
         var options = new RenderOptions
         {
             Background = scene.Background,
-            Transform = Matrix3x2F64.CreateScale(scale) * Matrix3x2F64.CreateTranslation(start.X - left, start.Y - top),
+            Transform = Matrix3x2F64.CreateTranslation(-surface.Left, -surface.Top) * Matrix3x2F64.CreateScale(scale) * Matrix3x2F64.CreateTranslation(start.X - left, start.Y - top),
         };
         var result = new PictureResult(PictureStatus.Ready)
         {
             Window = window.GetNodeRef(),
             Scene = scene.Number,
-            Origin = new PointF64(left / scale, top / scale),
+            Origin = new PointF64(surface.Left + (left / scale), surface.Top + (top / scale)),
             Scale = scale,
-            IsCut = !visible.Contains(wanted) || (request.Region is { } whole && !window.Bounds.Contains(whole)),
+            IsCut = !visible.Contains(wanted) || (request.Region is { } whole && !surface.Contains(whole)),
         };
         return new PictureDrawing(Record(window, scene, scale, request.ShowNumbers, request.ShowSecrets), start, new Size32((int)width, (int)height), options, result);
     }
@@ -174,6 +175,14 @@ internal sealed class PictureDrawing
             {
                 layer.Group?.AddCoveredTo(covered, layer.GetPositionInWindow(), IsCovered, again);
             }
+
+            foreach (var layer in window.Layers)
+            {
+                if (layer.WindowPlace is not null)
+                {
+                    layer.Frame.Group?.AddCoveredTo(covered, layer.Frame.GetPositionInWindow(), IsCovered, again);
+                }
+            }
         }
         catch
         {
@@ -183,12 +192,18 @@ internal sealed class PictureDrawing
 
         scene.Covered = covered;
 
-        static bool IsCovered(Visual visual) => visual is Layer ? SnapshotBuilder.IsSecret(visual) : SnapshotBuilder.Describe(visual).IsSecret;
+        static bool IsCovered(Visual visual) => visual is Layer or LayerFrame ? SnapshotBuilder.IsSecret(visual) : SnapshotBuilder.Describe(visual).IsSecret;
 
         static void FindGroups(Visual visual, ref HashSet<RecordRun>? groups)
         {
             if (IsCovered(visual))
             {
+                if (visual is Layer { Frame.Group: { } own })
+                {
+                    // In a window of its own the content has pictures that do not belong to those of the layer.
+                    (groups ??= []).Add(own);
+                }
+
                 for (var around = visual; around is not null; around = around is Layer ? null : around.Parent)
                 {
                     if (around.Group is { } group)

@@ -134,10 +134,30 @@ internal sealed class SnapshotBuilder
                 bounds = RectF64.Intersect(bounds, GetBounds(around));
             }
 
+            if (around is Layer { WindowPlace: { } place })
+            {
+                // It has a window of its own, which can lie beside this one.
+                return RectF64.Intersect(bounds, place);
+            }
+
             isInLayer |= around is Layer;
         }
 
         return bounds;
+    }
+
+    /// <summary>Gets the part of the coordinates of a window that is seen in one piece: the window, or a popup that has a window of its own.</summary>
+    public static RectF64 GetSurface(Visual visual)
+    {
+        for (var around = visual; around is not null; around = around.Parent)
+        {
+            if (around is Layer { WindowPlace: { } place })
+            {
+                return place;
+            }
+        }
+
+        return visual.Window!.Bounds;
     }
 
     /// <summary>Gets the place of a visual in its window, where the user sees it.</summary>

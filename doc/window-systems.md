@@ -19,9 +19,37 @@ Application.Current.Show(editor);
 ```
 
 - **State:** `State` says whether a window is active, hidden, covered, maximized or fills the display. An app can set `Maximized`, `FullScreen`, `Hidden` (minimized) and `None`.
+- **Size:** `Width` and `Height` are for the first time, `MinSize` and `MaxSize` limit what the user can do. With `SizeToContent` the window is always as large as its content needs, such as for a dialog. Sizes are units, so they stay when the window comes to a display with another scale.
 - **Hidden windows** cost nothing: values change, but nothing is laid out or drawn until somebody can see the window again. A covered window is laid out as always.
 - **Closing:** `Closing` can say no, also after an `await`. A user who tries it again meanwhile gets no second question. `RequestClose` asks as the user does, and `Close` closes without a question. When the system ends the app, nobody is asked.
+- **Place:** with a `PlacementKey` and an `AppId`, a window opens where it was closed, with its size. The app never learns the place. SDL keeps it in `windows.txt` in the folder for settings. A window whose display is gone opens on another one. With Wayland only the size comes back.
 - **Errors:** a window that cannot be created, or a frame that cannot be drawn, is an error of the app like others: `Application.Failed` gets it, or `Application.Run` throws it.
+
+## A title bar of your own
+
+`FrameKind = WindowFrameKind.Content` gives the whole window to the app. A visual says that it is the title, and the system moves the window there. What takes the pointer above it, such as a button, stays a button.
+
+```csharp
+public sealed class TitleBar : Visual
+{
+    protected override bool IsPointerTarget => true;
+
+    protected override WindowPart? WindowPart => Hosting.WindowPart.Title;
+}
+```
+
+| | |
+| :--- | :--- |
+| macOS | The system draws its three round buttons. `Window.SystemButtons` is their place, which the app leaves free |
+| Windows and Linux | `SystemButtons` is empty, and the app draws the buttons. On Windows, a visual with `WindowPart.Maximize` shows the snap layouts. This part is written by the docs of Microsoft and was not tried yet |
+
+SDL makes the edges of the window work by itself.
+
+## Popups
+
+A menu or a list that does not fit into its window gets a window of its own, when the window system has [popups](#what-a-window-system-can-do). It stays one with its owner: it has the theme of the owner, and the keys go to the owner. The app does not see a difference.
+
+SDL knows no anchor, so its platform finds the place: on the other side of the anchor, moved or smaller when the display has no room. Round corners and a shadow need a compositor on X11. Without one a popup is square.
 
 ## About the app
 
@@ -85,6 +113,8 @@ Everything runs on the window thread, except `Wake` and the services that answer
 ### What a window system can do
 
 `Features` says it before the first window, and an app reads it in `Application.Features`. Without `SeveralWindows`, a second `Application.Show` throws a `PlatformNotSupportedException`.
+
+A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor in the owner, and the platform answers with `WindowMetrics.PlaceInOwner`. `PopupPlacement.Find` calculates the place for a platform that does not know how. The edges in `Insets` are only for a shadow. A platform leaves them away when the popup cannot be transparent, and says so with `IsTransparent`. A color in a transparent frame is multiplied by its alpha after the encoding for sRGB, because window systems mix the encoded numbers.
 
 `Metrics` of a window is `null` while there is no screen. Then nothing is laid out until `Resized` tells the first size.
 

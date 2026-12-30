@@ -347,6 +347,16 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private void Handle(in UIMessage message)
     {
         var window = message.View.Window;
+        if (message.View.Popup is { } popup)
+        {
+            if (ReferenceEquals(popup.View, message.View))
+            {
+                window.HandlePopup(popup, message);
+            }
+
+            return;
+        }
+
         if (!ReferenceEquals(window.View, message.View))
         {
             // The window was closed meanwhile.
@@ -357,11 +367,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         switch (message.Kind)
         {
             case UIMessageKind.Input:
-                Application!.Changes?.BeginInput(window, message.Input);
-                window.Frames?.BeginInput(message.Input.Kind, message.Input.Time);
-                window.Dispatch(message.Input);
-                window.Frames?.EndInput();
-                Application.Changes?.EndInput();
+                window.HandleInput(message.View, message.Input);
                 break;
             case UIMessageKind.TextInput:
                 window.Dispatch(message.Text);
@@ -370,6 +376,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 message.View.MetricsVersion = message.MetricsVersion;
                 message.View.Metrics = message.Metrics;
                 window.Resize(message.Metrics);
+                break;
+            case UIMessageKind.Answered:
+                message.Answered!();
                 break;
             case UIMessageKind.StateChanged:
                 window.ChangeState(message.State);

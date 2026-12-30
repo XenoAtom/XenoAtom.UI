@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.ExceptionServices;
+using XenoAtom.Collections;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Scenes;
 
@@ -11,7 +12,7 @@ namespace XenoAtom.UI.Hosting;
 /// <summary>
 /// The side of a window that lives on the window thread. It draws the newest scene, and says what is under the pointer in the scene that the user sees.
 /// </summary>
-internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, WindowRequest request, WindowView? owner) : IWindowSink
+internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, WindowRequest request, WindowView? owner, Layer? popup = null) : IWindowSink
 {
     // While nobody has told how often the display shows a frame.
     private static readonly TimeSpan s_usualInterval = TimeSpan.FromSeconds(1) / 60;
@@ -25,6 +26,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private IPlatformWindow? _platformWindow;
     private long _sentMetrics;
     private long _frameId;
+    private UnsafeList<WindowPartArea> _parts = new();
 
     // The scene that the window shows, and whether the next frame is one of the app. It is not when only the overlay of a tool has another picture.
     private long _shownScene;
@@ -72,6 +74,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public Window Window => window;
 
+    /// <summary>Gets the layer whose content is in this window, or <see langword="null"/> for all that <see cref="Window"/> has.</summary>
+    public Layer? Popup => popup;
+
     public SceneBuffers Scenes { get; } = new();
 
     /// <summary>Gets or sets the number of the metrics that the UI thread knows. Only the UI thread uses it.</summary>
@@ -117,7 +122,17 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
         catch (Exception exception)
         {
-            ui.Post(() => window.FailToOpen(this, exception));
+            ui.Post(() =>
+            {
+                if (popup is not null)
+                {
+                    popup.OnWindowFailed(this, exception);
+                }
+                else
+                {
+                    window.FailToOpen(this, exception);
+                }
+            });
             return;
         }
 
@@ -171,10 +186,16 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     }
 
     /// <summary>Called on the UI thread, when the application wants another title, icon or limit of the size.</summary>
-    public void Update(WindowRequest newRequest) => windows.Post(() =>
+    /// <param name="newRequest">All that it wants now.</param>
+    /// <param name="answered">Runs on the UI thread after what the platform has told because of this, or <see langword="null"/>.</param>
+    public void Update(WindowRequest newRequest, Action? answered = null) => windows.Post(() =>
     {
         request = newRequest;
         _platformWindow?.Update(GetRequest());
+        if (answered is not null)
+        {
+            ui.Post(new UIMessage(this, UIMessageKind.Answered) { Answered = answered });
+        }
     });
 
     /// <summary>Called on the UI thread.</summary>
@@ -311,7 +332,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         {
             var scene = Scenes.Front;
 
-            // A window that was opened again has another view, and this one writes nothing into its log.
+            // A window that was opened again has another view, and this one writes nothing into its log. A popup has no log.
             var frames = window.Frames is { } recorder && ReferenceEquals(recorder.View, this) ? recorder : null;
             frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
             _frame.Clear();
@@ -336,6 +357,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 Metrics = scene.Metrics,
                 FrameId = ++_frameId,
                 WantsShown = FrameWasShown is not null || (frames is not null && (windows.Features & PlatformFeatures.FrameShown) != 0),
+                Parts = GetParts(scene),
             });
             frames?.EndFrame(isShown: result == PresentResult.Shown);
             if (result == PresentResult.Shown)
@@ -408,6 +430,18 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 windows.Post(_changePulse!);
             }
         }
+    }
+
+    /// <summary>Gets the parts of the title bar, when the application draws one.</summary>
+    private ReadOnlySpan<WindowPartArea> GetParts(Scene scene)
+    {
+        if (request.Frame != WindowFrameKind.Content)
+        {
+            return default;
+        }
+
+        scene.GetParts(ref _parts);
+        return _parts.AsSpan();
     }
 
     private PresentResult Present(IPlatformWindow platformWindow, in WindowFrame frame)

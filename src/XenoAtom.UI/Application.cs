@@ -118,6 +118,8 @@ public sealed class Application
     /// <summary>Gets what gives the time to functions that run in each frame.</summary>
     internal FrameClock FrameClock { get; }
 
+    internal WindowLoop WindowLoop => _windowLoop;
+
     /// <summary>Gets the queue for what goes on while a window is hidden, such as its title. All other runs are in the queue of their window.</summary>
     internal RunQueue Queue { get; }
 
@@ -455,6 +457,11 @@ public sealed class Application
         // A window goes before its owner, which was open before it.
         for (var i = _windows.Count - 1; i >= 0; i--)
         {
+            foreach (var layer in _windows[i].Layers.Reverse())
+            {
+                layer.CloseWindow();
+            }
+
             _windowLoop.Post(_windows[i].View!.Destroy);
             _windows[i].Abandon();
         }

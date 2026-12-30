@@ -14,6 +14,7 @@ dotnet test -c Release
 | `XenoAtom.UI.Generators` | The generator of the fluent methods and the [analyzers](analyzers.md). They are in the package `XenoAtom.UI` |
 | `XenoAtom.UI.Vulkan` | Shows frames with the GPU |
 | `XenoAtom.UI.Sdl` | Windows with SDL |
+| `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
 | `XenoAtom.UI.Benchmarks` | Measures what a change costs in a window with 10,000 visuals |
 
@@ -60,6 +61,18 @@ dotnet run --project XenoAtom.UI.Benchmarks -c Release
 Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 226 µs, and then 19 µs for each frame.
 
 The 872 bytes are the glyphs of the new text. XenoAtom.Drawing makes a new layout for them, see G2 in the [plans](../.alta/plans/2026-12-29-ui-00-overview.md#what-other-projects-must-add).
+
+## Real windows
+
+No test needs a display. `XenoAtom.UI.Sdl.Checks` is a program that needs one. It opens windows, plays the user, and compares the picture of each window on the screen with its scene. CI runs it on Linux, on an X server without a screen and in a Wayland compositor:
+
+```sh
+eng/windows/install.sh   # on Ubuntu
+dotnet build src/XenoAtom.UI.Sdl.Checks -c Release
+eng/windows/check-x11.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --pictures pictures
+```
+
+On macOS and on a computer with a display, start the program itself. `software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked. The program sends its input only to its own windows, and does not move the pointer.
 
 ## NativeAOT
 

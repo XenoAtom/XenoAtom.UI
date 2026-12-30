@@ -40,7 +40,7 @@ internal sealed class VulkanSurfaces : WindowSurfaces
         });
     }
 
-    public override WindowSurface Create(nint window) => new Surface(GetGraphics(), window);
+    public override WindowSurface Create(nint window, bool isTransparent) => new Surface(GetGraphics(), window, isTransparent);
 
     public override void Dispose()
     {
@@ -85,11 +85,11 @@ internal sealed class VulkanSurfaces : WindowSurfaces
         private readonly VulkanPresenter _presenter;
         private nint _metalView;
 
-        public Surface(VulkanGraphics graphics, nint window)
+        public Surface(VulkanGraphics graphics, nint window, bool isTransparent)
         {
             try
             {
-                _presenter = new VulkanPresenter(graphics, GetSource(window));
+                _presenter = new VulkanPresenter(graphics, GetSource(window), isTransparent);
             }
             catch
             {
@@ -99,6 +99,8 @@ internal sealed class VulkanSurfaces : WindowSurfaces
         }
 
         public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics) => _presenter.Present(frame, metrics);
+
+        public override bool? IsTransparent => _presenter.IsTransparent;
 
         public override void Invalidate() => _presenter.Invalidate();
 
