@@ -17,6 +17,9 @@ internal sealed class FrameRing<T> where T : unmanaged
     private readonly T[] _slots = new T[SlotCount];
     private long _count;
 
+    /// <summary>Gets the number of entries that were ever added.</summary>
+    public long Count => Volatile.Read(ref _count);
+
     /// <summary>Adds an entry. Only one thread calls this.</summary>
     public void Add(in T entry)
     {

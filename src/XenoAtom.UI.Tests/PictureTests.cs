@@ -208,6 +208,7 @@ public sealed class PictureTests
     {
         var probe = new Probe(50, 50);
         using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 100, Content = probe });
+        app.Inspector.Render(default);
         app.Window.View!.StateChanged(WindowState.Hidden);
         app.Turn();
         probe.Fill = ThemeColor.Signal;

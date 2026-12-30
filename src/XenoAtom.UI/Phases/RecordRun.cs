@@ -15,6 +15,11 @@ namespace XenoAtom.UI.Phases;
 /// </summary>
 internal sealed class RecordRun(Window window, Visual root) : Run
 {
+    // With it, this is no run of the queue: it records once for a picture, and gives a plain area in the place of each visual that it accepts.
+    private Predicate<Visual>? _isCovered;
+    private HashSet<RecordRun>? _again;
+    private List<RecordRun>? _covered;
+
     // Pictures, and the groups and clips between them, in the order in which they are drawn.
     private UnsafeList<Item> _items = new();
     private Segment? _open;
@@ -47,10 +52,26 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             return;
         }
 
+        if (_isCovered?.Invoke(visual) == true)
+        {
+            // A layer is as large as the window, and only its content is seen.
+            var covered = visual is Layer { Content: var content } ? new RectF64(content.Position, content.Size) : visual.Bounds;
+            Recorder.FillRect(covered.Offset(new SizeF64(offset.X, offset.Y)), window.Scope!.Theme[ThemeColor.InkOff]);
+            return;
+        }
+
         if (visual.StartsGroup && !ReferenceEquals(visual, root))
         {
             var group = visual.Group!;
-            if (group._ink != ink)
+            if (_isCovered is not null)
+            {
+                if (_again is null || _again.Contains(group))
+                {
+                    group = CreateCovered(window, visual, ink, _isCovered, _again);
+                    (_covered ??= []).Add(group);
+                }
+            }
+            else if (group._ink != ink)
             {
                 group._ink = ink;
                 group.Invalidate();
@@ -70,7 +91,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             _items.Add(new Item(null, null, RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), default));
         }
 
-        if (visual.IsPointerTarget)
+        if (visual.IsPointerTarget && _isCovered is null)
         {
             GetOpenSegment().Areas.Add(new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual)));
         }
@@ -80,7 +101,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         {
             visual.Record(context);
         }
-        catch (Exception exception) when (FailedParts.TryShow(visual, exception))
+        catch (Exception exception) when (_isCovered is null && FailedParts.TryShow(visual, exception))
         {
         }
         finally
@@ -94,12 +115,75 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
     }
 
+    /// <summary>
+    /// Records this group and those below it once more for a picture, with a plain area in the place of what nobody may see. The app does not notice it. A cover
+    /// over the finished picture is not enough: a text can draw outside of its bounds, and an edge between two pixels shines through.
+    /// </summary>
+    /// <param name="scene">The scene that gets the pictures.</param>
+    /// <param name="offset">The place of this group in the window.</param>
+    /// <param name="isCovered">Whether nobody may see a visual and what is in it.</param>
+    /// <param name="again">The groups that have such a visual, or <see langword="null"/> to record all again. The pictures of the others are used as they are.</param>
+    public void AddCoveredTo(Scene scene, PointF64 offset, Predicate<Visual> isCovered, HashSet<RecordRun>? again)
+    {
+        if (again is not null && !again.Contains(this))
+        {
+            AddTo(scene, offset);
+            return;
+        }
+
+        RecordRun? covered = null;
+        try
+        {
+            using (Untracked())
+            {
+                covered = CreateCovered(window, root, _ink, isCovered, again);
+            }
+
+            covered.AddTo(scene, offset);
+        }
+        finally
+        {
+            covered?.ReleaseCovered();
+        }
+    }
+
+    private static RecordRun CreateCovered(Window window, Visual root, ThemeColor ink, Predicate<Visual> isCovered, HashSet<RecordRun>? again)
+    {
+        var covered = new RecordRun(window, root) { _isCovered = isCovered, _again = again, _ink = ink };
+        try
+        {
+            covered.Record(root, default, ink);
+        }
+        catch
+        {
+            covered.ReleaseCovered();
+            throw;
+        }
+
+        covered._open = null;
+        return covered;
+    }
+
+    private void ReleaseCovered()
+    {
+        foreach (var covered in _covered ?? [])
+        {
+            covered.ReleaseCovered();
+        }
+
+        ReleaseSegments();
+    }
+
     /// <summary>Adds the pictures of this group and of those below it to a scene.</summary>
     /// <param name="scene">The scene.</param>
     /// <param name="offset">The place of this group in the window.</param>
     public void AddTo(Scene scene, PointF64 offset)
     {
-        window.Frames?.Added();
+        if (_isCovered is null)
+        {
+            window.Frames?.Added();
+        }
+
         foreach (ref readonly var item in _items.AsSpan())
         {
             if (item.Group is { } group)
