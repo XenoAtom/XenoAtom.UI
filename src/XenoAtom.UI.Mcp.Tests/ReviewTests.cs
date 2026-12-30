@@ -21,7 +21,9 @@ public class ReviewTests
         using var scope = new ToolScope(() => new Window("Test") { Content = field });
         var tree = scope.Call("ui_tree", "{}");
         Assert.DoesNotContain("unter", tree);
-        Assert.Contains("is too short", tree);
+
+        // The words around it would tell a secret that is a word itself.
+        Assert.DoesNotContain("is too short", tree);
     }
 
     [TestMethod]

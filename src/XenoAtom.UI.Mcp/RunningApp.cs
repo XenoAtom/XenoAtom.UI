@@ -24,6 +24,9 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
     /// <summary>The environment variable with another <see cref="DefaultFolder"/>.</summary>
     public const string FolderVariable = "XENOATOM_UI_APPS";
 
+    // It has a name and two paths.
+    private const int MaxFileBytes = 256 * 1024;
+
     /// <summary>Gets the folder with the files of the running applications of this user.</summary>
     public static string DefaultFolder => Environment.GetEnvironmentVariable(FolderVariable) is { Length: > 0 } folder
         ? folder
@@ -47,7 +50,7 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
             RunningApp? app;
             try
             {
-                app = JsonSerializer.Deserialize(File.ReadAllBytes(path), RunningAppJson.Default.RunningApp);
+                app = new FileInfo(path).Length <= MaxFileBytes ? JsonSerializer.Deserialize(File.ReadAllBytes(path), RunningAppJson.Default.RunningApp) : null;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -132,8 +135,8 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            // It is there, but does not say when it has started. The id of the run is compared later.
-            return true;
+            // The number belongs to a process now that this user may not look at, so it is not the application that this user has started.
+            return false;
         }
     }
 }

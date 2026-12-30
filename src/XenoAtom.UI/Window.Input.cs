@@ -21,6 +21,13 @@ public partial class Window
         // A handler can close this window.
         var application = Application!;
         var isFromProgram = IsEndOfProgram(input) || input.IsFromProgram;
+        if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && GetModalWindow() is null)
+        {
+            // The logs ask who gets the key, and leave it out when this is a secret. So the focus moves before they do.
+            ReleaseHidden();
+            FocusNeighbor();
+        }
+
         application.Changes?.BeginInput(this, input);
         Frames?.BeginInput(input.Kind, input.Time);
         var actedAt = PersonActedAt;

@@ -341,7 +341,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
     /// <summary>Asks the visual at a place all that the panel shows of it.</summary>
     private MarkedVisual? Describe(PointF64 position)
     {
-        if (FindVisual(position) is not { } visual)
+        if (SnapshotBuilder.FindVisual(_window, position) is not { } visual)
         {
             return null;
         }
@@ -366,40 +366,6 @@ internal sealed class StatisticsOverlay : SceneOverlay
         {
             insets = Visual.Round(insets, scale);
             return isRightToLeft ? new InsetsF64(insets.Right, insets.Top, insets.Left, insets.Bottom) : insets;
-        }
-    }
-
-    /// <summary>Finds the innermost visual at a place, also one that takes no pointer. Of a secret it finds nothing that is in it.</summary>
-    private Visual? FindVisual(PointF64 position)
-    {
-        Visual? found = null;
-        for (var i = _window.Layers.Count - 1; i >= 0 && found is null; i--)
-        {
-            // A layer is as large as the window. What counts is in it, unless nothing behind it can be used.
-            found = Find(_window.Layers[i]) is { } inLayer and not Layer { IsModal: false } ? inLayer : null;
-        }
-
-        found ??= Find(_window);
-        return found is null ? null : Secrets.Find(found) ?? found;
-
-        Visual? Find(Visual visual)
-        {
-            var isInside = SnapshotBuilder.GetBounds(visual).Contains(position);
-            if (!visual.IsVisible || (visual.ClipToBounds && !isInside))
-            {
-                return null;
-            }
-
-            var children = visual.UntrackedChildren;
-            for (var i = children.Length - 1; i >= 0; i--)
-            {
-                if (Find(children[i]) is { } inChild)
-                {
-                    return inChild;
-                }
-            }
-
-            return isInside ? visual : null;
         }
     }
 

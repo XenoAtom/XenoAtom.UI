@@ -52,7 +52,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             $$"""{ {{App}}, {{Filter}} }"""),
         Create(
             "ui_get",
-            "Tells all about one node: its place, the size that it wants, what draws it, what turns it off, its actions, and its properties with their values. Use it to learn why a node looks or behaves as it does.",
+            "Tells all about one node: its place, the size that it wants, what draws it, what turns it off or lies over it, its actions, and its properties with their values and where each value comes from. For a window it also lists the commands. Use it to learn why a node looks or behaves as it does.",
             isReadOnly: true,
             $$"""{ {{App}}, {{Node}} }""",
             "node"),
@@ -70,9 +70,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             "action"),
         Create(
             "ui_set",
-            "Sets a property of a node while the app runs, to try something out before you change the code, and tells what has changed in the tree. When the property follows a state, the state is written too.",
+            "Changes a property of a node while the app runs, to try something out before you change the code, and tells what has changed in the tree. By default it sets the property as code does: when this follows a state, the state is written too. With the mode override it has the value for a while whatever it follows, also a function, and reset ends this.",
             isReadOnly: false,
-            $$"""{ {{App}}, {{Node}}, "property": { "type": "string" }, "value": { "type": "string", "description": "As ui_get shows it. Leave it out for null." } }""",
+            $$"""{ {{App}}, {{Node}}, "property": { "type": "string" }, "value": { "type": "string", "description": "As ui_get shows it. Leave it out for null." }, "mode": { "type": "string", "enum": ["set", "override", "reset"] } }""",
             "node",
             "property"),
         Create(
@@ -88,9 +88,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             $$"""{ {{App}}, {{Filter}}, "gone": { "type": "boolean", "description": "Waits until no node matches." }, "timeout": { "type": "integer", "description": "The seconds to wait at most, up to 60. The default is 10." } }"""),
         Create(
             "ui_explain",
-            "Tells what the last frames have cost: how many there were, their times, the newest update, and how much was measured and drawn again. Use it when an app is slow or never at rest. An app at rest draws no frames, and that is right. It counts from the first call of a tool on.",
+            "Tells what an app did and why. Without a node, or with a window: what the last frames have cost, the late ones, the slowest group, the way of the last input to its picture, and what has led to the newest frames: the input, the values that were written, and what was measured and drawn because of it. With another node: why this one was measured or drawn, and which values it reads. Use it when an app is slow or never at rest, or when something changes that should not, or does not change. An app at rest draws no frames, and that is right. It knows only what has happened since the first call of a tool.",
             isReadOnly: true,
-            $$"""{ {{App}}, "window": { "type": "string", "description": "The number of the window, when several are open." }, "seconds": { "type": "number", "description": "How far to look back. The default is 10." } }"""),
+            $$"""{ {{App}}, {{Node}}, "seconds": { "type": "number", "description": "How far to look back for the cost of frames. The default is 10." }, "lines": { "type": "integer", "description": "The largest number of lines of what has led to the frames. The default is 60." } }"""),
     ];
 
     /// <summary>Creates a tool. A server uses this for its own tools beside <see cref="Tools"/>.</summary>
@@ -211,8 +211,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         }
 
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var (page, nodes) = await ReadTreeAsync(app, new TreeQuery(IsVisual: filter.NeedsVisualTree, MaxNodes: MaxSearchedNodes), cancellationToken).ConfigureAwait(false);
-        var found = nodes.Where(filter.Matches).ToArray();
+        var (page, found) = await ReadTreeAsync(app, new TreeQuery(MaxNodes: MaxSearchedNodes, Filter: filter), cancellationToken).ConfigureAwait(false);
 
         var answer = new StringBuilder();
         foreach (var node in found.Take(MaxMatches))
@@ -220,21 +219,21 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             answer.Append(node.Line).Append(", ").Append(Write(node.Bounds)).Append('\n');
         }
 
-        if (found.Length == 0)
+        if (found.Count == 0)
         {
             answer.Append("Nothing matches. ui_tree shows what is there.\n");
         }
-        else if (found.Length > MaxMatches)
+        else if (found.Count > MaxMatches)
         {
-            answer.Append(CultureInfo.InvariantCulture, $"… {found.Length - MaxMatches} more. Give more arguments.\n");
+            answer.Append(CultureInfo.InvariantCulture, $"… {found.Count - MaxMatches} more. Give more arguments.\n");
         }
 
         if (page.Omitted > 0)
         {
-            answer.Append(CultureInfo.InvariantCulture, $"Only the first {nodes.Count} nodes were searched, and {page.Omitted} were not.\n");
+            answer.Append(CultureInfo.InvariantCulture, $"Only the first {MaxSearchedNodes} nodes were searched, and {page.Omitted} were not.\n");
         }
 
-        return answer.Append(CultureInfo.InvariantCulture, $"frame {page.Scene} · {found.Length} found").ToString();
+        return answer.Append(CultureInfo.InvariantCulture, $"frame {page.Scene} · {found.Count} found").ToString();
     }
 
     private static NodeFilter GetFilter(UIToolArguments arguments)
@@ -252,18 +251,23 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     {
         var node = arguments.GetRequiredText("node");
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var page = await app.GetDetailsAsync(new DetailQuery(node), cancellationToken).ConfigureAwait(false);
-        var properties = new List<PropertyInfo>(page.Properties);
-        while (properties.Count < page.TotalProperties)
+        var (page, properties) = await ReadPagesAsync(async () =>
         {
-            var next = await app.GetDetailsAsync(new DetailQuery(node, page.Snapshot, properties.Count), cancellationToken).ConfigureAwait(false);
-            if (next.Properties.Count == 0)
+            var first = await app.GetDetailsAsync(new DetailQuery(node), cancellationToken).ConfigureAwait(false);
+            var properties = new List<PropertyInfo>(first.Properties);
+            while (properties.Count < first.TotalProperties)
             {
-                break;
+                var next = await app.GetDetailsAsync(new DetailQuery(node, first.Snapshot, properties.Count), cancellationToken).ConfigureAwait(false);
+                if (next.Properties.Count == 0)
+                {
+                    break;
+                }
+
+                properties.AddRange(next.Properties);
             }
 
-            properties.AddRange(next.Properties);
-        }
+            return (first, properties);
+        }).ConfigureAwait(false);
 
         var text = new StringBuilder();
         text.Append(page.Node.Line).Append('\n');
@@ -280,16 +284,37 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             text.Append("turned off by [").Append(page.DisabledBy).Append("]\n");
         }
 
+        if (page.CoveredBy is not null)
+        {
+            text.Append("covered by [").Append(page.CoveredBy).Append("], which lies over it\n");
+        }
+
         if (page.Styles.Count > 0)
         {
             text.Append("styles ").AppendJoin(", ", page.Styles).Append('\n');
         }
 
+        if (page.Reads is { Count: > 0 } reads)
+        {
+            text.Append("its layout reads\n  ").AppendJoin("\n  ", reads).Append('\n');
+        }
+
         text.Append("actions ").Append(page.Node.Actions.Length == 0 ? "none" : page.Node.Actions).Append('\n');
         foreach (var property in properties)
         {
-            text.Append("  ").Append(property.Name).Append(" = ").Append(property.Value ?? "null").Append(" (").Append(property.Type);
-            text.Append(property.CanSet ? "" : ", read only").Append(property.IsBound ? ", follows a state or a function" : "").Append(")\n");
+            text.Append("  ").Append(property.Name);
+            text.Append(property.IsSecret ? " is a secret" : property.Error is { } error ? $" has failed with {error}" : $" = {property.Value ?? "null"}");
+            text.Append(" (").Append(property.Type).Append(property.CanSet ? "" : property.CanOverride ? ", can only be overridden" : ", read only");
+            text.Append(property.IsOverridden ? ", overridden by a tool" : "").Append(")\n");
+            foreach (var line in property.Origin?.Split('\n') ?? [])
+            {
+                text.Append("    ← ").Append(line).Append('\n');
+            }
+        }
+
+        if (page.Commands is { Count: > 0 } commands)
+        {
+            text.Append("commands that can be used now\n  ").AppendJoin("\n  ", commands).Append('\n');
         }
 
         return text.ToString().TrimEnd('\n');
@@ -311,10 +336,27 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
     private async Task<string> SetAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
-        var request = new PropertyRequest(arguments.GetRequiredText("node"), arguments.GetRequiredText("property"), arguments.GetText("value"));
+        var mode = arguments.GetText("mode") ?? nameof(PropertyChange.Set);
+        if (!Enum.GetNames<PropertyChange>().Contains(mode, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new UIToolException($"There is no mode \"{mode}\". There are set, override and reset.");
+        }
+
+        var change = Enum.Parse<PropertyChange>(mode, ignoreCase: true);
+        var request = new PropertyRequest(arguments.GetRequiredText("node"), arguments.GetRequiredText("property"), arguments.GetText("value"), change);
+        if (change == PropertyChange.Reset && request.Value is not null)
+        {
+            throw new UIToolException("A reset has no value.");
+        }
+
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
         var result = await app.SetPropertyAsync(request, cancellationToken).ConfigureAwait(false);
-        return Write(result, "Set.", "It was not set: the node is gone.");
+        return change switch
+        {
+            PropertyChange.Set => Write(result, "Set.", "It was not set: the node is gone."),
+            PropertyChange.Override => Write(result, "Overridden, until you reset it or the app binds the property again.", "It was not overridden: the node is gone."),
+            _ => Write(result, "The property follows its source again. What was written with the mode set stays as it is.", "There was no override. What was written with the mode set stays as it is: set the value from before."),
+        };
     }
 
     private async Task<string> InputAsync(UIToolArguments arguments, CancellationToken cancellationToken)
@@ -359,7 +401,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             (true, true, _) => "The app is at rest.",
             (true, _, true) => "It is gone.",
             (true, _, _) => result.Node!.Line,
-            (false, true, _) => "The time is over, and the app still changes something. ui_explain tells what its frames cost.",
+            (false, true, _) => "The time is over, and the app still changes or moves something. ui_explain tells what its frames cost.",
             (false, _, true) => $"The time is over, and this is still there: {result.Node!.Line}",
             _ => "The time is over, and nothing matches. ui_tree shows what is there.",
         };
@@ -368,22 +410,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
     private async Task<string> ExplainAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
-        var seconds = arguments.GetNumber("seconds") ?? 10;
+        var query = new ExplainQuery(arguments.GetText("node"), arguments.GetNumber("seconds") ?? 10, arguments.GetCount("lines", 0, ExplainQuery.LargestMaxLines));
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var frames = await app.GetFramesAsync(new FrameQuery(arguments.GetText("window"), seconds), cancellationToken).ConfigureAwait(false);
-        var text = new StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"In the last {seconds} seconds:\n");
-        text.Append(CultureInfo.InvariantCulture, $"{frames.Frames} frames shown, {frames.HiddenFrames} hidden, each {Write(frames.FrameTime)}, {frames.AllocatedByFrames} bytes allocated by all\n");
-        text.Append(CultureInfo.InvariantCulture, $"{frames.Scenes} updates, {frames.ReplacedScenes} never drawn, each {Write(frames.UpdateTime)}, {frames.AllocatedByUpdates} bytes allocated by all\n");
-        if (frames.LastUpdate is { } update)
-        {
-            text.Append(CultureInfo.InvariantCulture, $"The newest update made frame {update.Scene} in {update.Milliseconds:0.###} ms: {update.Measured} visuals measured, {update.Arranged} arranged, {update.RecordedGroups} of {update.RecordedGroups + update.ReusedGroups} groups drawn again");
-            text.Append(update.Rounds > 1 ? $", in {update.Rounds} rounds, so the layout has changed itself\n" : "\n");
-        }
-
-        return text.ToString().TrimEnd('\n');
-
-        static string Write(Times times) => string.Create(CultureInfo.InvariantCulture, $"{times.P50:0.###} ms (99 of 100 in {times.P99:0.###}, the worst {times.Worst:0.###})");
+        return string.Join('\n', (await app.ExplainAsync(query, cancellationToken).ConfigureAwait(false)).Lines);
     }
 
     private async Task<CallToolResult> TakePictureAsync(UIToolArguments arguments, CancellationToken cancellationToken)
@@ -426,6 +455,11 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         if (info.IsCut)
         {
             text.Append("A part cannot be seen: it is outside of the window, or cut off by something around it.\n");
+        }
+
+        if (info.CoveredBy is not null)
+        {
+            text.Append("[").Append(info.CoveredBy).Append("] lies over it, and is in the picture.\n");
         }
 
         if (compare is not null)
@@ -471,22 +505,14 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             return null;
         }
 
-        var (_, nodes) = await ReadTreeAsync(app, new TreeQuery(MaxNodes: MaxNodes), cancellationToken).ConfigureAwait(false);
+        var regions = comparison.Regions.Take(MaxRegions).ToArray();
+        var places = regions.Select(region => new Place(info.X + ((region.Left + (region.Width / 2.0)) / info.Scale), info.Y + ((region.Top + (region.Height / 2.0)) / info.Scale)));
+        var nodes = (await app.PickAsync(new PickRequest([.. places], info.Window), cancellationToken).ConfigureAwait(false)).Nodes;
         text.Append(CultureInfo.InvariantCulture, $"{comparison.Regions.Count} areas differ, in pixels of the picture:\n");
-        foreach (var region in comparison.Regions.Take(MaxRegions))
+        foreach (var (region, node) in regions.Zip(nodes))
         {
             text.Append(CultureInfo.InvariantCulture, $"  {region.Width} × {region.Height} at ({region.Left}, {region.Top})");
-
-            // The last one is the innermost, because each node comes before those in it. With several windows, a place alone does not name a node.
-            var x = info.X + ((region.Left + (region.Width / 2.0)) / info.Scale);
-            var y = info.Y + ((region.Top + (region.Height / 2.0)) / info.Scale);
-            if (nodes.Count(static node => node.Parent == 0) == 1
-                && nodes.LastOrDefault(node => x >= node.Bounds.X && y >= node.Bounds.Y && x < node.Bounds.X + node.Bounds.Width && y < node.Bounds.Y + node.Bounds.Height) is { } inner)
-            {
-                text.Append(", in ").Append(inner.Line);
-            }
-
-            text.Append('\n');
+            text.Append(node is null ? "" : $", in {node.Line}").Append('\n');
         }
 
         if (comparison.Regions.Count > MaxRegions)
@@ -522,22 +548,42 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         return info is not null && length == data.Length ? (data, info) : throw new UIToolException("The app has sent only a part of the picture. Try again.");
     }
 
-    private static async Task<(NodePage First, List<NodeInfo> Nodes)> ReadTreeAsync(IInspectedApp app, TreeQuery query, CancellationToken cancellationToken)
+    private static Task<(NodePage First, List<NodeInfo> Nodes)> ReadTreeAsync(IInspectedApp app, TreeQuery query, CancellationToken cancellationToken)
     {
-        var first = await app.GetTreeAsync(query, cancellationToken).ConfigureAwait(false);
-        var nodes = new List<NodeInfo>(first.Nodes);
-        while (nodes.Count < first.Total)
+        return ReadPagesAsync(async () =>
         {
-            var next = await app.GetTreeAsync(query with { Snapshot = first.Snapshot, Skip = nodes.Count }, cancellationToken).ConfigureAwait(false);
-            if (next.Nodes.Count == 0)
+            var first = await app.GetTreeAsync(query, cancellationToken).ConfigureAwait(false);
+            var nodes = new List<NodeInfo>(first.Nodes);
+            while (nodes.Count < first.Total)
             {
-                break;
+                var next = await app.GetTreeAsync(query with { Snapshot = first.Snapshot, Skip = nodes.Count }, cancellationToken).ConfigureAwait(false);
+                if (next.Nodes.Count == 0)
+                {
+                    break;
+                }
+
+                nodes.AddRange(next.Nodes);
             }
 
-            nodes.AddRange(next.Nodes);
-        }
+            return (first, nodes);
+        });
+    }
 
-        return (first, nodes);
+    /// <summary>An app keeps only a few snapshots. When other calls at the same time push out the one that is read, it is read again.</summary>
+    private static async Task<T> ReadPagesAsync<T>(Func<Task<T>> read)
+    {
+        const int Attempts = 5;
+        for (var i = 1; ; i++)
+        {
+            try
+            {
+                return await read().ConfigureAwait(false);
+            }
+            catch (JsonRpcException exception) when (exception.Code == InspectedAppErrors.Expired && i < Attempts)
+            {
+                // Again from the start.
+            }
+        }
     }
 
     private static Box? GetRegion(UIToolArguments arguments)
@@ -588,7 +634,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
         if (!result.IsQuiet)
         {
-            text.Append("The app still changes something. Look again later.\n");
+            text.Append("The app still changes or moves something. Look again later.\n");
         }
 
         return text.Append(CultureInfo.InvariantCulture, $"frame {result.Scene}").ToString();

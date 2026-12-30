@@ -45,22 +45,30 @@ public sealed class McpEndpoint : IDisposable
             GetProgram(),
             Environment.GetEnvironmentVariable(RunningApp.StartVariable));
 
-        // The pipe is there before the file that names it.
-        var first = CreatePipe();
+        var pipes = new List<NamedPipeServerStream>();
         try
         {
+            // The pipe is there before the file that names it.
+            for (var i = 0; i < MaxConnections; i++)
+            {
+                pipes.Add(CreatePipe());
+            }
+
             _file = App.Write(options.Folder ?? RunningApp.DefaultFolder);
         }
         catch
         {
-            first.Dispose();
+            foreach (var pipe in pipes)
+            {
+                pipe.Dispose();
+            }
+
             throw;
         }
 
         application.Ended += Dispose;
-        for (var i = 0; i < MaxConnections; i++)
+        foreach (var pipe in pipes)
         {
-            var pipe = i == 0 ? first : CreatePipe();
             _ = Task.Run(() => ListenAsync(pipe, options));
         }
     }
@@ -161,18 +169,23 @@ public sealed class McpEndpoint : IDisposable
     {
         var connection = new JsonRpcConnection(transport);
         connection.Serve<IInspectedApp>(new InspectedApp(application, options, instance));
-        ListenToFrames(application, connection);
+        Listen(application, connection);
         connection.Start();
         return connection;
     }
 
-    /// <summary>The application counts its frames only while somebody is there who can ask.</summary>
-    private static void ListenToFrames(Application application, JsonRpcConnection connection)
+    /// <summary>The application writes down its frames and changes only while somebody is there who can ask.</summary>
+    private static void Listen(Application application, JsonRpcConnection connection)
     {
-        IDisposable? listening = null;
+        IDisposable? frames = null, changes = null;
         try
         {
-            application.Dispatcher.Post(() => listening = AppInspector.Get(application).Frames.Listen());
+            application.Dispatcher.Post(() =>
+            {
+                var inspector = AppInspector.Get(application);
+                frames = inspector.Frames.Listen();
+                changes = inspector.Changes.Listen();
+            });
         }
         catch (InvalidOperationException)
         {
@@ -180,7 +193,11 @@ public sealed class McpEndpoint : IDisposable
             return;
         }
 
-        connection.Closed.Register(() => _ = RunLastAsync(application, () => listening?.Dispose()));
+        connection.Closed.Register(() => _ = RunLastAsync(application, () =>
+        {
+            frames?.Dispose();
+            changes?.Dispose();
+        }));
     }
 
     /// <summary>Takes something back on the UI thread, or here when the application has ended and has no such thread any more.</summary>
@@ -230,7 +247,7 @@ public sealed class McpEndpoint : IDisposable
             {
                 pipe = CreatePipe();
             }
-            catch (IOException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 return;
             }

@@ -11,6 +11,7 @@ public interface IPlatformClipboard
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <returns>The text, or <see langword="null"/> when there is none.</returns>
     /// <exception cref="InvalidOperationException">The task fails with it when the system refuses, for example because another program holds the clipboard.</exception>
+    /// <exception cref="OperationCanceledException">The task ends with it when the wait has ended, or the application.</exception>
     ValueTask<string?> GetTextAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Puts a text into the clipboard.</summary>
@@ -18,5 +19,6 @@ public interface IPlatformClipboard
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <returns>A task that ends when other applications can get the text.</returns>
     /// <exception cref="InvalidOperationException">The task fails with it when the system refuses, for example because another program holds the clipboard.</exception>
+    /// <exception cref="OperationCanceledException">The task ends with it when the wait has ended, or the application.</exception>
     ValueTask SetTextAsync(string text, CancellationToken cancellationToken = default);
 }

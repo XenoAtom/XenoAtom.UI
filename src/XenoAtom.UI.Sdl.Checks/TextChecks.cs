@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>Text that a person writes into a field, through the window system and its input method.</summary>
 internal static class TextChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("clipboard", ClipboardIsShared), ("input-method", InputMethodWrites)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("clipboard", ClipboardIsShared), ("text-popup", KeysWriteIntoAPopup), ("input-method", InputMethodWrites)];
 
     private static void KeysWrite(CheckOptions options)
     {
@@ -33,6 +33,52 @@ internal static class TextChecks
             run.User.Type(Key.E);
             await Has(run, second, "e");
             CheckRun.AreEqual("ab d", first.Text);
+        });
+    }
+
+    // The popup is a window of its own, and the owner keeps the keyboard. eng/windows/with-ibus.sh runs this with an input method for Chinese too.
+    private static void KeysWriteIntoAPopup(CheckOptions options)
+    {
+        var (button, field) = (new Button("Open"), new TextBox().Width(200));
+        var popup = new Popup(new VStack(new TextBlock("Name"), field, new Button("Ok")).Spacing(12)) { TakesKeyboard = true };
+        button.Click(() => popup.Open(button));
+        CheckRun.Start(options, () => new Window("Popup") { Width = 240, Height = 60, Content = new VStack(button).Margin(12) }, async (run, window) =>
+        {
+            await Activate(run, window);
+            run.User.Click(button);
+            await run.Until(() => field.IsFocused && window.Layers is [var opened] && run.Platform.Get(opened) is { Frames: > 0 });
+            await run.Settle();
+            var layer = window.Layers[0];
+            await KnowsThePlace(run, field);
+            var place = field.GetPositionInWindow();
+            CheckRun.IsTrue(place.Y > window.Size.Height);
+            CheckRun.IsTrue(RectF64.FromSize(place.X, place.Y, field.Size.Width, field.Size.Height).Contains(run.Platform.Get(window).TextRequest!.Value.Area));
+            if (Environment.GetEnvironmentVariable("CHECK_INPUT_METHOD") == "pinyin")
+            {
+                for (var i = 0; !field.Editor.IsComposing; i++)
+                {
+                    CheckRun.IsTrue(i < 40);
+                    await Write(run, field, Key.A);
+                    await Task.Delay(250);
+                }
+
+                // The app selects all, so the text in work ends. What the input method still says about it is for nobody.
+                field.SelectAll();
+                await run.Settle();
+                CheckRun.IsTrue(!field.Editor.IsComposing);
+                field.Text = "";
+                await Write(run, field, Key.N, Key.I, Key.H, Key.A, Key.O);
+                run.User.Type(Key.Space);
+                await Has(run, field, "\u4F60\u597D");
+            }
+            else
+            {
+                await Write(run, field, Key.A, Key.B);
+                await Has(run, field, "ab");
+            }
+
+            CheckRun.IsTrue(run.Platform.Get(layer)!.Texts.IsEmpty);
+            CheckRun.IsTrue(!run.Platform.Get(layer)!.Inputs.Any(static input => input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp));
         });
     }
 

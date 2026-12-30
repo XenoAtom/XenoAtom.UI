@@ -18,9 +18,9 @@ internal static class ClipboardWriter
             {
                 await clipboard.SetTextAsync(text);
             }
-            catch (InvalidOperationException)
+            catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
             {
-                // The system does not take it, for example because another program holds the clipboard.
+                // The system does not take it, for example because another program holds the clipboard, or the application ends.
             }
         }
     }

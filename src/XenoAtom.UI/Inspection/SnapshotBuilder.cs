@@ -4,6 +4,7 @@
 
 using System.Collections.Immutable;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -369,7 +370,7 @@ internal sealed class SnapshotBuilder
 
     /// <summary>A text about a secret, such as the error of a check, can repeat its value.</summary>
     private static string? HideSecret(in Semantics semantics, string? text)
-        => semantics is { IsSecret: true, Value: { Length: > 0 } secret } ? text?.Replace(secret, new string('•', secret.Length), StringComparison.OrdinalIgnoreCase) : text;
+        => semantics is { IsSecret: true, Value: { Length: > 0 } secret } ? SecretText.HideQuote(text, secret) : text;
 
     /// <summary>Removes the texts of a visual from the list.</summary>
     /// <returns>The texts, or <see langword="null"/>.</returns>
@@ -469,5 +470,39 @@ internal sealed class SnapshotBuilder
         var name = value.GetType().Name;
         var end = name.IndexOf('`');
         return end < 0 ? name : name[..end];
+    }
+
+    /// <summary>Finds the innermost visual at a place, also one that takes no pointer. Of a secret it finds nothing that is in it.</summary>
+    public static Visual? FindVisual(Window window, PointF64 position)
+    {
+        Visual? found = null;
+        for (var i = window.Layers.Count - 1; i >= 0 && found is null; i--)
+        {
+            // A layer is as large as the window. What counts is in it, unless nothing behind it can be used.
+            found = Find(window.Layers[i]) is { } inLayer and not Layer { IsModal: false } ? inLayer : null;
+        }
+
+        found ??= Find(window);
+        return found is null ? null : Secrets.Find(found) ?? found;
+
+        Visual? Find(Visual visual)
+        {
+            var isInside = GetBounds(visual).Contains(position);
+            if (!visual.IsVisible || (visual.ClipToBounds && !isInside))
+            {
+                return null;
+            }
+
+            var children = visual.UntrackedChildren;
+            for (var i = children.Length - 1; i >= 0; i--)
+            {
+                if (Find(children[i]) is { } inChild)
+                {
+                    return inChild;
+                }
+            }
+
+            return isInside ? visual : null;
+        }
     }
 }

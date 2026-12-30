@@ -118,22 +118,42 @@ public sealed partial class TextBox<T> : TextField
             return;
         }
 
-        IsValid = true;
-        Value = value;
-
-        // The source can have made another one of it. The text stays what somebody writes until they have finished.
-        (_known, _isKnown) = (Bind.Value.Peek(), true);
+        Take(value);
     }
 
     /// <inheritdoc/>
     private protected override void FinishText()
     {
         using var untracked = Run.Untracked();
-        if (IsValid && CanEdit)
+        if (IsValid)
         {
             Show(Value);
             ShowText();
         }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>The text can say less than the value, such as a time without its seconds.</remarks>
+    private protected override void TakeText(TextField old)
+    {
+        if (old is not TextBox<T> { IsValid: true } box)
+        {
+            base.TakeText(old);
+            return;
+        }
+
+        Editor.Load(box.Editor.Text.ToString()!);
+        Take(box.Value);
+    }
+
+    /// <summary>Gives the value to the app, for the text that is there.</summary>
+    private void Take(T value)
+    {
+        IsValid = true;
+        Value = value;
+
+        // The source can have made another one of it. The text stays what somebody writes until they have finished.
+        (_known, _isKnown) = (Bind.Value.Peek(), true);
     }
 
     private void Show(T value)

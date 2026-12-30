@@ -146,6 +146,59 @@ public class ProcessTests
         }
     }
 
+    [TestMethod]
+    [Timeout(60_000)]
+    public async Task AnAppThatHasCrashedDoesNotCountForAStopWithoutAName()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using var apps = new LocalApps(folder);
+            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            var key = (await apps.ListAsync(TestContext.CancellationToken))[0].Key;
+            using (var process = Process.GetProcessById(int.Parse(key, CultureInfo.InvariantCulture)))
+            {
+                process.Kill();
+                await process.WaitForExitAsync(TestContext.CancellationToken);
+            }
+
+            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            Assert.Contains("is stopped", await apps.StopAsync(null));
+            Assert.Contains($"{key} had ended already", await apps.StopAsync(null));
+        }
+        finally
+        {
+            Delete(folder);
+        }
+    }
+
+    /// <summary>The first app is there and nobody listens at its pipe.</summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public async Task AnAppThatTakesNoConnectionDoesNotHoldUpOthers()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using var apps = new LocalApps(folder);
+            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            var other = (await apps.ListAsync(TestContext.CancellationToken))[0].Key;
+            using var process = Process.GetCurrentProcess();
+            var silent = new RunningApp(Guid.NewGuid().ToString("N"), "Silent", process.Id, process.StartTime.ToUniversalTime(), "xaui-" + Guid.NewGuid().ToString("N"));
+            silent.Write(folder);
+            var connecting = apps.ConnectAsync(process.Id.ToString(CultureInfo.InvariantCulture), TestContext.CancellationToken);
+            Assert.HasCount(2, await apps.ListAsync(TestContext.CancellationToken));
+            var client = await apps.ConnectAsync(other, TestContext.CancellationToken);
+            await client.GetInfoAsync(TestContext.CancellationToken);
+            Assert.IsFalse(connecting.IsCompleted, "The calls to the other app did not wait for it.");
+            Assert.Contains("does not take a connection", (await Assert.ThrowsExactlyAsync<UIToolException>(() => connecting)).Message);
+        }
+        finally
+        {
+            Delete(folder);
+        }
+    }
+
     /// <summary>The app has two windows and another process than the one that was started, which has ended.</summary>
     [TestMethod]
     [Timeout(60_000)]

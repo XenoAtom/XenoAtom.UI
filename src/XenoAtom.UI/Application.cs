@@ -536,6 +536,14 @@ public sealed class Application
         return sent.Task;
     }
 
+    /// <summary>Asks the window thread whether something moves in a window without the UI thread.</summary>
+    internal Task<bool> IsMovingAsync()
+    {
+        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _windowLoop.Post(() => answer.SetResult(_windowLoop.IsMoving));
+        return answer.Task;
+    }
+
     internal void OnSceneMade(Window window, Scene scene) => SceneIsMade?.Invoke(window, scene);
 
     internal void EndTurn()

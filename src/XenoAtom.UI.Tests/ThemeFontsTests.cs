@@ -69,6 +69,24 @@ public sealed class ThemeFontsTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => touch with { Density = (Density)17 });
     }
 
+    /// <summary>A user who drags the size of the text leaves many sizes behind that nobody needs again.</summary>
+    [TestMethod]
+    public void OldSizes_AreForgotten()
+    {
+        using var app = TestApplication.Show(new TextBlock("Text"));
+        var texts = app.Application.Texts;
+        var first = Get(1);
+        for (var i = 2; i < 600; i++)
+        {
+            Get(i);
+        }
+
+        app.ExpectCollected(first);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        WeakReference Get(int step) => new(texts.GetOptions(new ThemeText(10 + (step * .01), 18, 400, false), double.PositiveInfinity, default));
+    }
+
     [TestMethod]
     public void NewFonts_MeasureAgain()
     {

@@ -65,7 +65,34 @@ public sealed partial class TextBox : TextField
     /// <typeparam name="T">The type of the value.</typeparam>
     /// <returns>The field, with the default value of the type.</returns>
     public static TextBox<T> For<T>() where T : struct, IParsable<T>, IFormattable
-        => new(static (string text, out T value) => T.TryParse(text, CultureInfo.CurrentCulture, out value), static value => value.ToString(null, CultureInfo.CurrentCulture), default);
+        => new(TryParse, Format, default);
+
+    private static bool TryParse<T>(string text, out T value) where T : struct, IParsable<T>
+    {
+        var culture = CultureInfo.CurrentCulture;
+        if (T.TryParse(text, culture, out value))
+        {
+            return true;
+        }
+
+        // The minus of some cultures, such as Arabic, begins with a sign for the direction, which no keyboard writes.
+        var number = text.AsSpan().TrimStart();
+        var minus = culture.NumberFormat.NegativeSign;
+        return number is ['-', ..] && minus != "-" && T.TryParse(string.Concat(minus, number[1..]), culture, out value);
+    }
+
+    private static string Format<T>(T value) where T : struct, IFormattable
+    {
+        try
+        {
+            return value.ToString(null, CultureInfo.CurrentCulture);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // The calendar of the user does not have this date. It is better to show it in another one than to fail in a frame.
+            return value.ToString(null, CultureInfo.InvariantCulture);
+        }
+    }
 
     /// <summary>Sets what the text must be.</summary>
     /// <param name="check">Gets the error of a text, or <see langword="null"/>. It says what is wrong and what works.</param>

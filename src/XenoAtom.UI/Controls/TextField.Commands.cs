@@ -18,8 +18,8 @@ public abstract partial class TextField
     // While it is open, the keyboard is there and comes back.
     private Menu? _menu;
 
-    // It counts how often the keyboard has left. A text of the clipboard that comes after that is not wanted any more.
-    private int _leftCount;
+    // The texts of the clipboard that have not come yet.
+    private List<PasteRequest>? _pastes;
 
     private IPlatformClipboard? Clipboard => Window?.Application?.Clipboard;
 
@@ -75,7 +75,11 @@ public abstract partial class TextField
     }
 
     /// <inheritdoc/>
-    protected override void OnDetached() => _menu?.Close();
+    protected override void OnDetached()
+    {
+        _menu?.Close();
+        DropPastes();
+    }
 
     private void OnMenuClosed()
     {
@@ -88,7 +92,7 @@ public abstract partial class TextField
 
     private void Leave()
     {
-        _leftCount++;
+        DropPastes();
 
         // The start of a long text is seen again.
         _view.InvalidateArrange();
@@ -162,8 +166,7 @@ public abstract partial class TextField
         }
     }
 
-    // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
-    private async void Paste()
+    private void Paste()
     {
         PrepareCommand();
         if (!CanEdit || Clipboard is not { } clipboard)
@@ -172,31 +175,61 @@ public abstract partial class TextField
         }
 
         // The answer can take a while, because another program gives it. What somebody writes until then stays behind the text.
-        var mark = Editor.Mark();
-        var leftCount = _leftCount;
+        var request = new PasteRequest(this, Editor.Mark());
+        (_pastes ??= []).Add(request);
+        Paste(clipboard, request);
+    }
+
+    // Like a handler of an event: nobody waits for the end, and an exception goes to the application. It knows only the request, so a field that is gone does not
+    // stay in memory until another program answers, and neither does its secret.
+    private static async void Paste(IPlatformClipboard clipboard, PasteRequest request)
+    {
+        string? text = null;
         try
         {
-            string? text;
-            try
-            {
-                text = await clipboard.GetTextAsync();
-            }
-            catch (InvalidOperationException)
-            {
-                // The system does not give it, for example because another program holds the clipboard.
-                return;
-            }
+            text = await clipboard.GetTextAsync();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
+        {
+            // The system does not give it, for example because another program holds the clipboard, or the application ends.
+        }
+        finally
+        {
+            request.Field?.EndPaste(request, text);
+        }
+    }
 
-            BeginEdit();
-            if (text is { Length: > 0 } && leftCount == _leftCount && CanEdit && IsEffectivelyEnabled)
+    private void EndPaste(PasteRequest request, string? text)
+    {
+        _pastes?.Remove(request);
+        try
+        {
+            if (text is { Length: > 0 } && CanEdit && IsEffectivelyEnabled)
             {
+                BeginEdit();
                 var time = GetTime();
-                Edit(Editor.Insert(mark, text, time), time);
+                Edit(Editor.Insert(request.Mark, text, time), time);
             }
         }
         finally
         {
-            Editor.Remove(mark);
+            Editor.Remove(request.Mark);
+        }
+    }
+
+    /// <summary>The keyboard has left, so a text of the clipboard that comes now is not wanted any more.</summary>
+    private void DropPastes()
+    {
+        if (_pastes is not { } pastes)
+        {
+            return;
+        }
+
+        _pastes = null;
+        foreach (var request in pastes)
+        {
+            request.Field = null;
+            Editor.Remove(request.Mark);
         }
     }
 
@@ -206,6 +239,15 @@ public abstract partial class TextField
         VerifyAccess();
         CancelComposition();
         BeginEdit();
+    }
+
+    /// <summary>A text of the clipboard that is on its way.</summary>
+    private sealed class PasteRequest(TextField field, TextMark mark)
+    {
+        /// <summary>Gets or sets the field that wants it, or <see langword="null"/> when none does any more.</summary>
+        public TextField? Field { get; set; } = field;
+
+        public TextMark Mark { get; } = mark;
     }
 
     /// <summary>What somebody can do with the text, for keys and menus.</summary>

@@ -163,9 +163,14 @@ internal sealed class TextEditor(EditorText text)
     public (TextRange Range, bool IsActive) GetPart(int index)
     {
         var part = _compositionEvent.Parts[index];
-        var first = SeenComposition.Start + GetSeenLength(_composition.AsSpan(0, part.Start));
-        return (new TextRange(first, first + GetSeenLength(_composition.AsSpan(part.Start, part.Length))), part.IsActive);
+        var start = SeenComposition.Start;
+
+        // Both ends are counted from the start: a part can begin with the accent of the letter before it, and a secret has one bullet for both.
+        return (new TextRange(start + GetSeenLength(_composition.AsSpan(0, part.Start)), start + GetSeenLength(_composition.AsSpan(0, part.Start + part.Length))), part.IsActive);
     }
+
+    /// <summary>Gets the length of the document as a person sees it. Of a secret it is the number of bullets.</summary>
+    public int SeenLength => GetSeenOfText(text.Length);
 
     /// <summary>Gets the place in <see cref="Layout"/> of a place in the document.</summary>
     public int GetSeen(int index)
@@ -220,7 +225,7 @@ internal sealed class TextEditor(EditorText text)
     {
         var composition = SeenComposition;
         var (start, end) = (composition.Start, GetSeenOfText(_selection.End));
-        var length = IsSecret ? GetSeenLength(((SecretText)text).Characters) : text.Length;
+        var length = SeenLength;
         var total = IsComposing ? length - (end - start) + composition.Length : length;
         using var buffer = new PooledBuffer<char>(total);
         var seen = buffer.Span[..total];
@@ -244,7 +249,16 @@ internal sealed class TextEditor(EditorText text)
             // A text of the app can have several lines. It stays as it is, but it is seen as one line.
             for (var rest = seen; rest.IndexOfAny(s_controls) is >= 0 and var index; rest = rest[(index + 1)..])
             {
-                rest[index] = ' ';
+                if (rest[index..].StartsWith("\r\n"))
+                {
+                    // One character for the caret, as in the document. The second half has no width.
+                    rest[index++] = ' ';
+                    rest[index] = '\u034F';
+                }
+                else
+                {
+                    rest[index] = ' ';
+                }
             }
         }
 
@@ -431,15 +445,26 @@ internal sealed class TextEditor(EditorText text)
     public void Load(string newText)
     {
         text.Load(newText);
-        _selection = new EditorSelection(Clamp(_selection.Anchor), new TextPosition(Clamp(_selection.Caret.Index)));
+        _selection = new EditorSelection(FindCharacterStart(_selection.Anchor), new TextPosition(FindCharacterStart(_selection.Caret.Index)));
         _column = double.NaN;
         Version++;
         foreach (var mark in Marks)
         {
             mark.Range = new TextRange(_selection.Start, _selection.End);
         }
+    }
 
-        int Clamp(int index) => FindCharacterStart(Math.Min(index, text.Length));
+    /// <summary>Replaces the whole secret, and wipes the one from before. A text that was asked for the old one does not come into the new one.</summary>
+    public void LoadSecret(ReadOnlySpan<char> newText)
+    {
+        ((SecretText)text).Load(newText);
+        _selection = new EditorSelection(text.Length);
+        _column = double.NaN;
+        Version++;
+        foreach (var mark in Marks)
+        {
+            mark.IsLost = true;
+        }
     }
 
     /// <summary>Writes a text in the place of the selection.</summary>
@@ -460,6 +485,7 @@ internal sealed class TextEditor(EditorText text)
     /// <returns>Whether the text has changed.</returns>
     public bool Insert(TextMark mark, ReadOnlySpan<char> added, TimeSpan time)
     {
+        var order = Marks.IndexOf(mark);
         Remove(mark);
         if (mark.IsLost)
         {
@@ -472,8 +498,8 @@ internal sealed class TextEditor(EditorText text)
             return false;
         }
 
-        // Who has asked later gets the place behind it.
-        foreach (var later in Marks)
+        // Who has asked later gets the place behind it. The answers can come in another order.
+        foreach (var later in Marks[order..])
         {
             if (later.Range.Start == start)
             {
@@ -488,20 +514,25 @@ internal sealed class TextEditor(EditorText text)
     {
         var room = MaxLength > 0 ? Math.Max(0, MaxLength - (text.Length - range.Length)) : int.MaxValue;
         using var buffer = new PooledBuffer<char>(added.Length);
-        var length = Clean(added, buffer.Span);
-        var clean = buffer.Span[..length];
-        if (clean.Length > room)
+        try
         {
-            clean = clean[..FindEnd(clean, room)];
-        }
+            var clean = buffer.Span[..Clean(added, buffer.Span)];
+            if (clean.Length > room)
+            {
+                clean = clean[..FindEnd(clean, room)];
+            }
 
-        var isChanged = Replace(range.Start, range.Length, clean, kind, time, isElsewhere: range != new TextRange(_selection.Start, _selection.End));
-        if (IsSecret)
+            // What cannot be written does not delete what is selected.
+            return (!clean.IsEmpty || added.IsEmpty)
+                && Replace(range.Start, range.Length, clean, kind, time, isElsewhere: range != new TextRange(_selection.Start, _selection.End));
+        }
+        finally
         {
-            SecretText.Wipe(buffer.Span[..length]);
+            if (IsSecret)
+            {
+                SecretText.Wipe(buffer.Span);
+            }
         }
-
-        return isChanged;
 
         // Gets how much of a text has room, without a part of a character.
         int FindEnd(ReadOnlySpan<char> text, int room)
@@ -556,11 +587,11 @@ internal sealed class TextEditor(EditorText text)
     /// <returns>Whether the text has changed.</returns>
     public bool DeleteAround(int before, int after, TimeSpan time)
     {
-        var start = FindCharacterStart(_selection.Start - (int)Math.Min((uint)before, (uint)_selection.Start));
-        var end = _selection.End + (int)Math.Min((uint)after, (uint)(text.Length - _selection.End));
-        if (end > _selection.End && FindCharacterStart(end) != end)
+        var start = FindCharacterStart(_selection.Start - Math.Clamp(before, 0, _selection.Start));
+        var end = _selection.End + Math.Clamp(after, 0, text.Length - _selection.End);
+        if (end > _selection.End && FindCharacterStart(end) is var last && last != end)
         {
-            end = FindCharacterEnd(end);
+            end = FindCharacterEnd(last);
         }
 
         if (_selection.IsEmpty)
@@ -724,8 +755,11 @@ internal sealed class TextEditor(EditorText text)
         }
     }
 
-    /// <summary>Gets the start of the character in which a place is, or the place itself between two characters.</summary>
-    private int FindCharacterStart(int index)
+    /// <summary>
+    /// Gets the start of the character in which a place is, or the place itself between two characters. A place beyond the end is the end, so this also finds the
+    /// place in a text that has changed.
+    /// </summary>
+    public int FindCharacterStart(int index)
     {
         if (index <= 0 || index >= text.Length)
         {
@@ -744,21 +778,45 @@ internal sealed class TextEditor(EditorText text)
             return start;
         }
 
-        // The whole text would be long. Hardly a character is longer than this.
-        const int look = 64;
-        var first = Math.Max(0, index - look);
-        var length = Math.Min(text.Length - first, 2 * look);
-        Span<char> around = stackalloc char[2 * look];
-        Span<TextBoundaries> boundaries = stackalloc TextBoundaries[(2 * look) + 1];
-        text.CopyTo(first, around[..length]);
-        TextAnalysis.GetBoundaries(around[..length], TextBoundaries.Character, boundaries);
-        var found = index - first;
-        while (found > 0 && (boundaries[found] & TextBoundaries.Character) == 0)
+        // The whole text would be long. The analysis has to begin where a character begins for sure: from the middle of a row of flags, it finds wrong pairs.
+        for (var look = 64;; look *= 4)
         {
-            found--;
+            // The place itself can be in the middle of a pair, so what is behind it belongs to the question.
+            var first = Math.Max(0, index - look);
+            var length = Math.Min(text.Length, index + 2) - first;
+            using var buffer = new PooledBuffer<char>(length);
+            var around = buffer.Span[..length];
+            text.CopyTo(first, around);
+            var sure = index - first;
+            while (sure > 0 && !IsSureStart(around[sure - 1], around[sure]))
+            {
+                sure--;
+            }
+
+            if (sure == 0 && first > 0)
+            {
+                continue;
+            }
+
+            var found = index - first - sure;
+            if (found > 0)
+            {
+                using var results = new PooledBuffer<TextBoundaries>(length - sure + 1);
+                var boundaries = results.Span[..(length - sure + 1)];
+                TextAnalysis.GetBoundaries(around[sure..], TextBoundaries.Character, boundaries);
+                while (found > 0 && (boundaries[found] & TextBoundaries.Character) == 0)
+                {
+                    found--;
+                }
+            }
+
+            return first + sure + found;
         }
 
-        return first + found;
+        // Letters and signs of Latin, and the characters of Chinese and Japanese, begin after nearly everything. The rest needs the analysis.
+        static bool IsSureStart(char before, char c)
+            => c is (>= ' ' and < '\u0300') or (>= '\u3041' and <= '\u3096') or (>= '\u30A1' and <= '\u30FA') or (>= '\u4E00' and <= '\u9FFF')
+                && before is < '\u0600' or (>= '\u3000' and <= '\u9FFF');
     }
 
     private int FindCharacterEnd(int index)
@@ -774,10 +832,16 @@ internal sealed class TextEditor(EditorText text)
             return index + GetCharacterLength(((SecretText)text).Characters[index..]);
         }
 
-        using var buffer = new PooledBuffer<char>(Math.Min(length, 256));
-        var after = buffer.Span[..Math.Min(length, 256)];
-        text.CopyTo(index, after);
-        return index + GetCharacterLength(after);
+        for (var look = 256;; look *= 4)
+        {
+            using var buffer = new PooledBuffer<char>(Math.Min(length, look));
+            var after = buffer.Span[..Math.Min(length, look)];
+            text.CopyTo(index, after);
+            if (GetCharacterLength(after) is var end && (end < after.Length || after.Length == length))
+            {
+                return index + end;
+            }
+        }
     }
 
     /// <summary>
@@ -800,12 +864,8 @@ internal sealed class TextEditor(EditorText text)
 
         character = character[..(caret - start)];
         text.CopyTo(start, character);
-        if (Rune.DecodeFromUtf16(character, out var first, out _) != OperationStatus.Done || Rune.DecodeLastFromUtf16(character, out var last, out var length) != OperationStatus.Done)
-        {
-            return start;
-        }
-
-        var isSign = length < character.Length && first.Value is >= 0x0590 and not (>= 0x1E00 and < 0x2C00) and < 0xA000 && Rune.IsLetter(first)
+        var isValid = Rune.DecodeFromUtf16(character, out var first, out _) == OperationStatus.Done & Rune.DecodeLastFromUtf16(character, out var last, out var length) == OperationStatus.Done;
+        var isSign = isValid && length < character.Length && first.Value is >= 0x0590 and not (>= 0x1E00 and < 0x2C00) and < 0xA000 && Rune.IsLetter(first)
             && last.Value is not (>= 0xFE00 and <= 0xFE0F)
 
             // The vowel "am" of Thai and Lao is a letter for Unicode.
