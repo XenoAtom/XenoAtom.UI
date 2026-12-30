@@ -15,6 +15,11 @@ namespace Settings.Views;
 public sealed record SettingsViewOptions
 {
     /// <summary>Gets the pages that are written by hand, by the name of their group. Each other group gets a page from its schema.</summary>
+    /// <example>
+    /// <code>
+    /// Pages = new Dictionary&lt;string, Func&lt;GroupEditor, SettingsPage&gt;&gt; { ["display"] = static group => new DisplayPage(group) }
+    /// </code>
+    /// </example>
     public IReadOnlyDictionary<string, Func<GroupEditor, SettingsPage>> Pages { get; init; } = new Dictionary<string, Func<GroupEditor, SettingsPage>>();
 
     /// <summary>Gets the icons of the groups, by their names.</summary>

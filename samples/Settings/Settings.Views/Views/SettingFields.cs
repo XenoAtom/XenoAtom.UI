@@ -23,6 +23,9 @@ internal sealed class SettingFields
     private const int MaxSegments = 3;
     private const int MaxRadioButtons = 5;
 
+    // In units with texts of 100 %. In a window with less, the words of segments would break.
+    private const double RoomForSegments = 400;
+
     /// <summary>Creates the field of a setting.</summary>
     /// <param name="setting">The setting.</param>
     /// <returns>The field, or a group for a setting with entries.</returns>
@@ -133,14 +136,13 @@ internal sealed class SettingFields
         => new TextBox { MaxLength = 0 }.Text(SettingBinding.Text(setting)).Placeholder(() => setting.Node.CanBeNull ? GetWords(setting).NotSet : "")
             .Validate(_ => setting.ShownValueProblem).OnCommitted(_ => setting.Group.Commit());
 
-    private static Visual CreateChoice(ValueSetting setting)
+    private static Visual CreateChoice(ValueSetting setting, bool isRow = false)
     {
         var node = setting.Node;
         string?[] names = node.Shape == SettingShape.Boolean ? [bool.TrueString, bool.FalseString] : node.Choices.Select(static choice => choice.Name).ToArray();
-        if (node.CanBeNull || setting.Saved == SettingJson.Null || names.Length > (HasHelp() ? MaxRadioButtons : MaxSegments))
+        if (isRow || node.Editor == SettingNode.SelectEditor || node.CanBeNull || setting.Saved == SettingJson.Null || names.Length > (HasHelp() ? MaxRadioButtons : MaxSegments))
         {
-            string?[] choices = node.CanBeNull ? [null, .. names] : names;
-            return new Select<string?>(SettingBinding.Choice(setting), GetText, choices).Placeholder(() => GetWords(setting).NotSet).OnChosen(_ => setting.Group.Commit());
+            return CreateSelect();
         }
 
         if (HasHelp())
@@ -151,7 +153,16 @@ internal sealed class SettingFields
             return new RadioGroup<string?>(SettingBinding.Choice(setting), buttons) { Spacing = 8 }.OnChosen(_ => setting.Group.Commit());
         }
 
-        return new SegmentedControl<string?>(SettingBinding.Choice(setting), name => new TextBlock(() => GetText(name)), names) { HorizontalAlignment = HorizontalAlignment.Start }.OnChosen(_ => setting.Group.Commit());
+        If choice = null!;
+        return choice = new If(() => choice.Window!.Size.Width >= RoomForSegments * SettingsView.TextScale,
+            () => new SegmentedControl<string?>(SettingBinding.Choice(setting), name => new TextBlock(() => GetText(name)), names) { HorizontalAlignment = HorizontalAlignment.Start }.OnChosen(_ => setting.Group.Commit()),
+            CreateSelect);
+
+        Select<string?> CreateSelect()
+        {
+            string?[] choices = node.CanBeNull ? [null, .. names] : names;
+            return new Select<string?>(SettingBinding.Choice(setting), GetText, choices).Placeholder(() => GetWords(setting).NotSet).OnChosen(_ => setting.Group.Commit());
+        }
 
         bool HasHelp() => node.Choices.Any(choice => choice.Description is not null);
 
@@ -179,7 +190,7 @@ internal sealed class SettingFields
     private static Visual CreateNumber(ValueSetting setting)
     {
         var node = setting.Node;
-        if (node is { Editor: "slider", Minimum: { } from, Maximum: { } to })
+        if (node is { Editor: SettingNode.SliderEditor, Minimum: { } from, Maximum: { } to })
         {
             var slider = new Slider(SettingBinding.Number<double>(setting))
             {
@@ -250,8 +261,8 @@ internal sealed class SettingFields
 
     private Form CreateRow(ListSetting list, ValueSetting item)
     {
-        var control = item.Node.Shape == SettingShape.Choice
-            ? CreateChoice(item)
+        Visual control = item.Node.Shape == SettingShape.Choice
+            ? CreateChoice(item, isRow: true)
             : new TextBox().Text(SettingBinding.Text(item)).Validate(_ => item.ShownValueProblem).OnCommitted(_ => list.AfterEdit());
         control.Name(() => GetWords(list).GetRowName(GetWords(list).GetTitle(list), list.Items.IndexOf(item) + 1));
         var buttons = new HStack(

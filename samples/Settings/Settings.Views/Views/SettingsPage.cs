@@ -16,9 +16,12 @@ namespace Settings.Views;
 /// <code>
 /// sealed class DisplayPage(GroupEditor group) : SettingsPage(group)
 /// {
-///     protected override Visual BuildContent() => new Form(Edit("scale"), new Group("Light", Edit("brightness")));
+///     protected override Visual BuildContent() => new VStack(
+///         new TextBlock(() => $"The light is at {ReadNumber("brightness")} %"),
+///         new Form(Edit("scale"), new Group("Light", Edit("brightness")))) { Spacing = 20, HorizontalAlignment = HorizontalAlignment.Stretch };
 /// }
 /// </code>
+/// The app tells of it in <see cref="SettingsViewOptions.Pages"/>.
 /// </remarks>
 public class SettingsPage : Component
 {

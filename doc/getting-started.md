@@ -97,7 +97,7 @@ var row = new HStack(
     new Button("Edit")).Spacing(8);
 ```
 
-`Grow` counts in the direction of the stack. In the other direction, use `Stretch`.
+`Grow` counts in the direction of the stack. In the other direction, use `Stretch`. It fills the stack, and a stack is as wide as the widest visual in it. So a stack in a stack needs `Stretch` too, up to the one that has the room.
 
 ### Panels that share the room
 
