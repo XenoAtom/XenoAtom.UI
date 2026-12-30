@@ -23,6 +23,7 @@ public sealed partial class Window : Visual
     private RunQueue? _queue;
     private WindowRequest _request;
     private bool _isSceneInvalid;
+    private (long Version, TimeSpan Duration) _lookOfScene;
 
     // Who counts the first layout already, when this window has come into the place of another one.
     private WindowFrameRecorder? _begun;
@@ -217,6 +218,9 @@ public sealed partial class Window : Visual
         if (Scope is { } scope)
         {
             Look = (Look.Version + 1, Motion.Sixteenth.GetDuration(scope.Theme.Tempo));
+
+            // Perhaps nothing in the window reads it. Only a frame can tell.
+            Application?.Loop.RequestFrame();
         }
     }
 
@@ -337,6 +341,12 @@ public sealed partial class Window : Visual
     {
         // With another picture of the overlay alone it is the same scene for the app.
         var isNew = _isSceneInvalid;
+        if (!isNew)
+        {
+            // Nothing looks another way, so there is nothing that could fade with a later scene.
+            Look = _lookOfScene;
+        }
+
         if ((!isNew && !(_isOverlayInvalid && SceneNumber > 0)) || Group is null || View is not { } view)
         {
             return;
@@ -345,7 +355,7 @@ public sealed partial class Window : Visual
         (_isSceneInvalid, _isOverlayInvalid) = (false, false);
         var scene = view.Scenes.Back;
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
-        scene.Look = Look;
+        scene.Look = _lookOfScene = Look;
         Motions.BeginScene(Motions.Main, view.MetricsVersion);
         AddTo(scene);
         Motions.EndScene(scene);

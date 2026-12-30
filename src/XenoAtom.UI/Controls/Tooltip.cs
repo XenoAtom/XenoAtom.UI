@@ -53,7 +53,8 @@ internal sealed class Tooltip(Func<string?> getText, KeySequence keys) : IToolti
             return;
         }
 
-        var keyText = keys.IsEmpty ? null : new TextBlock(keys.ToString(window.Application!.KeyboardStyle, UIStrings.Of(owner))) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint };
+        var style = window.Application!.KeyboardStyle;
+        var keyText = keys.IsEmpty ? null : new TextBlock { Kind = TextKind.Caption, Color = ThemeColor.InkFaint }.Text(() => keys.ToString(style, UIStrings.Of(owner)));
         var place = new FloatPlace(owner, PopupSide.Bottom, new InsetsF64(0, 6));
         if (owner.Size.Height > MaxDistance && window.PointerPosition is { } pointer)
         {

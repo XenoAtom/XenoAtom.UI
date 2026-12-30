@@ -88,7 +88,7 @@ public class TimbreTextField : ControlRenderer<TextField>
         if (control.IsEffectivelyEnabled && (control.Error is not null || control.IsFocused))
         {
             // Also after a click: who writes looks for the place of the letters.
-            context.Outline(context.Bounds.Inflate(2), context.Theme.Sizes.ControlRadius + 2, 2, control.Error is not null ? ThemeColor.Fault : ThemeColor.Accent);
+            DrawRing(control, context, control.Error is not null ? ThemeColor.Fault : ThemeColor.Accent);
         }
 
         if (control.Error is not null)
@@ -112,6 +112,13 @@ public class TimbreTextField : ControlRenderer<TextField>
             context.Outline(bounds, radius, 1, ThemeColor.Line);
         }
     }
+
+    /// <summary>Draws the ring around a field that has the keyboard, or whose text is wrong.</summary>
+    /// <param name="control">The field.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="color">The color, which tells one from the other.</param>
+    protected virtual void DrawRing(TextField control, DrawContext context, ThemeColor color)
+        => context.Outline(context.Bounds.Inflate(2), context.Theme.Sizes.ControlRadius + 2, 2, color);
 
     /// <summary>Draws the sign at the end of a field whose text is wrong. A color alone does not tell it to everybody.</summary>
     /// <param name="control">The field.</param>

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.Drawing;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -119,6 +120,26 @@ public sealed class FollowSystemTests
     }
 
     [TestMethod]
+    public void AStrangeDensityOfTheSystem_ChangesNothing()
+    {
+        using var app = Show(default);
+        app.System.Density = (Density)400;
+        Assert.AreEqual(Density.Regular, GetTheme(app).Density);
+    }
+
+    [TestMethod]
+    public void AThemeFromAnotherThread_IsRefused_AndForgotten()
+    {
+        using var app = Show(new SystemSettings { IsDark = true });
+        Assert.ThrowsExactly<InvalidOperationException>(() => RunElsewhere(() => app.Application.Use(Theme.Aubade)));
+        Assert.ThrowsExactly<InvalidOperationException>(() => RunElsewhere(() => app.Application.Use(Theme.Aubade, Theme.Aubade)));
+        app.System.TextScale = 1.5;
+        Assert.AreEqual(Theme.Nocturne with { TextScale = 1.5 }, GetTheme(app));
+
+        static void RunElsewhere(Action action) => Task.Factory.StartNew(action, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).GetAwaiter().GetResult();
+    }
+
+    [TestMethod]
     public void TheSameSettingsAgain_DrawNothing()
     {
         using var app = Show(new SystemSettings { Accent = s_green });
@@ -173,6 +194,7 @@ public sealed class FollowSystemTests
     [DataRow(200, 120, 10)]
     [DataRow(200, 60, 10)]
     [DataRow(0, 120, 0)]
+    [DataRow(int.MaxValue, 120, 0)]
     public void TheCaret_BlinksAsTheSystemSays(int? told, int tempo, int expected)
     {
         var box = new TextBox();
@@ -184,6 +206,16 @@ public sealed class FollowSystemTests
         var frames = app.FrameCount;
         app.Advance(TimeSpan.FromSeconds(2));
         Assert.AreEqual(expected, app.FrameCount - frames);
+    }
+
+    [TestMethod]
+    public void ACaretWithTheLongestTime_DoesNotEndTheApp()
+    {
+        var box = new TextBox();
+        using var app = Show(new SystemSettings { CaretBlinkTime = TimeSpan.MaxValue, DoubleClickTime = TimeSpan.MaxValue }, box);
+        app.Run(() => box.Focus());
+        app.Find(Role.TextBox).DoubleClick();
+        Assert.IsTrue(box.IsFocused);
     }
 
     private static TestApplication Show(SystemSettings settings) => Show(settings, new TextBlock("Text"));

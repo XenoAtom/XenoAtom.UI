@@ -67,13 +67,25 @@ An app that says nothing about its theme follows the system, also while it runs:
 | `app.Use(light, dark)` | The same, and which of the two themes counts |
 | `app.FollowSystem = SystemLook.None` | Nothing |
 
-- **Strong contrasts** mean `Theme.Marcato`, with the density, fonts and tempo of the theme of the app. Leave this on: who asks for it cannot read the app without it.
+- **Strong contrasts** mean `Theme.Marcato`, with the density, size of texts, fonts and tempo of the theme of the app. Leave this on: who asks for it cannot read the app without it.
 - **A size or a density that the app chooses** counts more than that of the system: `Theme.Nocturne with { TextScale = 1.25 }`.
 - **A part with a theme of its own** keeps it.
 - **Less motion** is not a part of the look. `app.ReducesMotion` is `null` by default, so the system decides. An app with a setting for it says `true` or `false`.
-- **Back to the system:** `app.FollowSystem = SystemLook.All`.
+- **Back to the system:** `app.FollowSystem = SystemLook.All`. After `app.Use(light, dark)` these two stay its themes, and `app.Use(Theme.Aubade, Theme.Nocturne)` brings back the usual ones.
 
-A system does not have each of these settings, and what it does not tell stays as it is by default. `app.SystemSettings` has what is known. In a test, `app.System` changes it.
+What the windows of `XenoAtom.UI.Sdl` know:
+
+| | Windows | macOS | Linux |
+| :--- | :--- | :--- | :--- |
+| Dark or light | Yes | Yes | Yes |
+| Accent | Yes | Yes, except for "Multicolor" | From the portal of GNOME and KDE |
+| Strong contrasts, less motion | Yes | Yes | Yes |
+| Text size | Yes | The system has none | GNOME. On X11 it is a part of the scale of the display |
+| Time of a double click, rate of the caret | Yes | Yes. The caret only when somebody has changed it | GNOME |
+
+- **What a system does not tell** stays as it is by default. `app.SystemSettings` has what is known. In a test, `app.System` changes it.
+- **On Linux** the settings come from the desktop portal, over D-Bus. When it has not answered after a tenth of a second, the window opens without them and takes them later. Without a portal the app has its own look.
+- **Windows** is written by the docs of Microsoft and was not tried yet.
 
 ## Fonts
 
@@ -141,7 +153,7 @@ sealed class BadgeButton : ComposedRenderer<Button>
 
     protected override Visual Build(Button button) => new HStack(
         new TextBlock(() => button.IsHovered ? "●" : "○"),
-        Part(button, () => button.Content)).Spacing(6).Margin(8, 4);
+        Part(button, () => button.Content)) { Spacing = 6, Margin = new InsetsF64(8, 4) };
 }
 ```
 

@@ -25,7 +25,7 @@ internal static class LookPanel
                 new Button("As the system").IsChecked(() => look.Theme.Value == ThemeChoice.System).Click(() => Set(look, look.Theme, ThemeChoice.System)).HorizontalAlignment(HorizontalAlignment.Stretch)).Spacing(6)),
             Row("Accent", CreateAccents(look)),
             Row("Density", Choices(look, look.Density, ("Compact", Density.Compact), ("Regular", Density.Regular), ("Touch", Density.Touch))),
-            Row("Size of texts", Choices(look, look.TextSize, ("100", 100), ("125", 125), ("150", 150), ("200", 200))),
+            Row("Text size", Choices(look, look.TextSize, ("100", 100), ("125", 125), ("150", 150), ("200", 200))),
             Row("Skin", Choices(look, look.Skin, ("Timbre", SkinChoice.Timbre), ("Draft", SkinChoice.Draft))),
             Row("Direction", Choices(look, look.IsRightToLeft, ("Left to right", false), ("Right to left", true))),
             Row("Tempo", Choices(look, look.Tempo, ("60", 60), ("90", 90), ("120", 120), ("144", 144))),

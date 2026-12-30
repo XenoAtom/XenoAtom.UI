@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI;
@@ -23,6 +24,13 @@ public class UIStrings
 {
     /// <summary>Gets the English words.</summary>
     public static UIStrings English { get; } = new();
+
+    /// <summary>
+    /// Gets the language of all words, also of those that the app writes itself. It decides about capitals, and which letters are the same: in Turkish, the
+    /// capital of <c>i</c> is <c>İ</c>. By default it is <see cref="CultureInfo.InvariantCulture"/>, which has the capitals of English and of most other languages.
+    /// </summary>
+    /// <remarks>It has nothing to do with numbers and dates, which come from <see cref="Hosting.ApplicationInfo.Culture"/>.</remarks>
+    public virtual CultureInfo Language => CultureInfo.InvariantCulture;
 
     /// <summary>Gets the command that takes back the last change.</summary>
     public virtual string Undo => "Undo";
@@ -100,7 +108,7 @@ public class UIStrings
     public virtual string Close => "Close";
 
     /// <summary>Gets the words for a visual: those that are the nearest to it. A run that asks runs again when they change.</summary>
-    /// <param name="visual">The visual. One that is in no window yet has the English words.</param>
+    /// <param name="visual">The visual. One that is in no window yet has the English words, and one that goes to a part with other words has to ask again.</param>
     /// <returns>The words.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="visual"/> is <see langword="null"/>.</exception>
     public static UIStrings Of(Visual visual)

@@ -611,6 +611,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
     {
         using var stage = Open();
         var size = stage.Control.Size;
+        var wasSeen = !stage.IsBlank();
 
         // Each of several choices goes to whole pixels for itself.
         var parts = Math.Max(1, stage.GetChoices().Count);
@@ -620,7 +621,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             Expect(IsNear(stage.Control.Size, size, parts), Invariant($"It is {size} large at the scale 1, and {stage.Control.Size} at {scale}."));
             if (stage.CanSee)
             {
-                Expect(stage.Capture() is not null, Invariant($"There is nothing to see of it at the scale {scale}."));
+                Expect(!wasSeen || !stage.IsBlank(), Invariant($"There is nothing to see of it at the scale {scale}."));
             }
         }
     }
@@ -632,6 +633,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         {
             using var stage = Open();
             var app = stage.App;
+            var wasSeen = !stage.IsBlank();
             var look = $"{(ReferenceEquals(skin, s_draft) ? "the Draft skin" : "the skin of Timbre")} with {theme.Name} and texts of {Math.Round(theme.TextScale * 100)} %";
             app.Run(() => app.Application.Use(skin).Use(theme));
             app.Turn();
@@ -643,7 +645,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             }
 
             var usual = stage.Capture();
-            Expect(usual is not null, $"There is nothing to see of it in {look}.");
+            Expect(!wasSeen || !stage.IsBlank(), $"There is nothing to see of it in {look}.");
             if (!options.Has(ContractCheck.FocusIsSeen) || !stage.FocusByTab())
             {
                 continue;
@@ -673,6 +675,9 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
                     Expect(
                         child is not TextBlock || (child.Position.X >= -1 && child.Position.Y >= -1 && child.Position.X + child.Size.Width <= control.Size.Width + 1 && child.Position.Y + child.Size.Height <= control.Size.Height + 1),
                         Invariant($"{child} is {child.Size} large at {child.Position}, and {control} around it only {control.Size}, in {look}."));
+                    Expect(
+                        child is not TextBlock { Shown: { Text.IsEmpty: false } lines } || (lines.Width <= child.Size.Width + 1 && lines.Height <= child.Size.Height + 1),
+                        Invariant($"{child} is cut: it has {child.Size} for its text, in {look}."));
                     VerifyTexts(child, look);
                 }
             }
@@ -995,6 +1000,30 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         private IEnumerable<UINode> GetNodes() => App.Inspector.Capture(new SnapshotOptions { Target = Subject.Target }).Nodes;
 
         public Bitmap? Capture() => CanSee ? Subject.Capture(new CaptureOptions { ShowSecrets = true }) : null;
+
+        /// <summary>Gets whether the control shows nothing but the ground of the window.</summary>
+        public bool IsBlank()
+        {
+            if (Capture() is not { } picture)
+            {
+                return true;
+            }
+
+            // The window has a padding of 20, so no control is at 10.
+            var window = App.Capture();
+            var size = picture.Pixels.Length / (picture.Size.Width * picture.Size.Height);
+            var place = window.Size.Width * 10 / 600;
+            var ground = window.Pixels.Slice(((place * window.Size.Width) + place) * size, size);
+            for (var i = 0; i < picture.Pixels.Length; i += size)
+            {
+                if (!picture.Pixels.Slice(i, size).SequenceEqual(ground))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
 
         public void OpenDialog()
         {

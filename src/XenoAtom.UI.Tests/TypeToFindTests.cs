@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 
@@ -84,12 +85,24 @@ public sealed class TypeToFindTests
         }
     }
 
+    [TestMethod]
+    [DataRow("", 1)]
+    [DataRow("tr", 2)]
+    public void KeyWithoutText_FollowsTheLanguage(string language, int expected)
+    {
+        // After a finger the window gets no text yet, so the name of the first key counts.
+        var e = new KeyEvent(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.I });
+        Assert.AreEqual(expected, new TypeToFind().OnKey(ref e, new Items("Exit", "Import", "\u0130ndir") { Language = CultureInfo.GetCultureInfo(language) }, 0));
+    }
+
     private static TextInputEvent Commit(string text, TimeSpan time) => new() { Kind = TextInputEventKind.Commit, Text = text, Caret = text.Length, Time = time };
 
     /// <param name="texts">The texts. One with an exclamation mark is disabled.</param>
     private sealed class Items(params string[] texts) : IItemList
     {
         public int ItemCount => texts.Length;
+
+        public CultureInfo Language { get; init; } = CultureInfo.InvariantCulture;
 
         public bool CanUse(int index) => !texts[index].EndsWith('!');
 

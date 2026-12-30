@@ -148,8 +148,8 @@ internal sealed class TextLines
 
         if (parts.Style.IsCapitals)
         {
-            // As in other lines, it is the text that is seen. The casing of .NET keeps the number of characters.
-            text.ToUpper(_whole, CultureInfo.CurrentCulture);
+            // As in other lines, it is the text that is seen.
+            TextService.WriteCapitals(text, _whole, parts.Style);
         }
         else
         {

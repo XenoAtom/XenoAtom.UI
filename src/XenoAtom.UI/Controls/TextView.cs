@@ -17,6 +17,9 @@ internal sealed partial class TextView : Visual
     private const double Inset = 2;
     private const double CaretWidth = 1.5;
 
+    // Some users set a very large number, so that the caret stands still.
+    private static readonly TimeSpan s_longestBlink = TimeSpan.FromMinutes(1);
+
     private readonly TextField _field;
 
     public TextView(TextField field)
@@ -74,7 +77,7 @@ internal sealed partial class TextView : Visual
     protected override SizeHints OnMeasure(MeasureContext context)
     {
         // The text never changes the size: a field that grows with each letter would push away what is beside it.
-        SetLook(context.Sizes);
+        SetLook(this, context.Sizes);
         var line = Editor.Layout.Lines[0];
         return new SizeHints
         {
@@ -90,7 +93,7 @@ internal sealed partial class TextView : Visual
         // The field reads the text of the app here, so this runs again when the app changes it. The frame after it tells the platform whether somebody can write.
         _ = (IsRightToLeft, context.Bounds, _field.CanEdit);
         _field.ReadText();
-        SetLook(context.Sizes);
+        SetLook(this, context.Sizes);
         var shown = Bind.Shown.Peek();
         Shown = shown with { Version = Editor.Version, Left = FindLeft(shown.Left), HasText = Editor.Text.Length > 0, Placeholder = MakePlaceholder(shown.Placeholder) };
     }
@@ -120,7 +123,7 @@ internal sealed partial class TextView : Visual
             var height = Math.Min(caret.Height, 16 * context.Theme.Sizes.TextScale);
             caret = RectF64.FromSize(caret.Left - (CaretWidth / 2), caret.Top + ((caret.Height - height) / 2), CaretWidth, height);
             var time = Window!.Application!.SystemSettings.CaretBlinkTime ?? TimeSpan.FromSeconds(.5);
-            if (time <= TimeSpan.Zero)
+            if (time <= TimeSpan.Zero || time > s_longestBlink)
             {
                 context.Fill(caret, ThemeColor.Accent);
                 return;
@@ -135,11 +138,14 @@ internal sealed partial class TextView : Visual
         }
     }
 
-    private void SetLook(ThemeSizes sizes)
-        => Editor.Look = new EditorLook(Window!.Application!.Texts, sizes.GetText(_field.IsNumeric ? TextKind.Numeric : TextKind.Body), double.PositiveInfinity);
+    /// <summary>Gives the editor what it needs to place its text.</summary>
+    /// <param name="shown">A visual in the window: this one, or the field when nothing shows the text.</param>
+    /// <param name="sizes">The sizes of the theme.</param>
+    internal void SetLook(Visual shown, ThemeSizes sizes)
+        => Editor.Look = new EditorLook(shown.Window!.Application!.Texts, sizes.GetText(_field.IsNumeric ? TextKind.Numeric : TextKind.Body), double.PositiveInfinity);
 
     /// <summary>The line is in the middle, on a whole pixel.</summary>
-    private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.Layout.Height) / 2, Window!.Scale);
+    private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.Layout.Height) / 2, Window?.Scale ?? 1);
 
     private TextLines? MakePlaceholder(TextLines? last)
     {

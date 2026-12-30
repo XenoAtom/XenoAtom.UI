@@ -17,23 +17,7 @@ internal static class CodeView
     {
         var code = SampleText.Read(file);
         Button? button = null;
-        button = Button.IconOnly(new Command("Copy the code", async () =>
-        {
-            if (Application.Current.Clipboard is not { } clipboard)
-            {
-                return;
-            }
-
-            try
-            {
-                await clipboard.SetTextAsync(code);
-                Toast.Show(button!, "The code is in the clipboard");
-            }
-            catch (InvalidOperationException)
-            {
-                Toast.Show(button!, "Another app holds the clipboard. Copy again");
-            }
-        }) { Icon = Icons.Copy }).Kind(ButtonKind.Quiet).HorizontalAlignment(HorizontalAlignment.End).VerticalAlignment(VerticalAlignment.Top).Margin(6);
+        button = Button.IconOnly(new Command("Copy the code", () => ClipboardCopy.CopyAsync(button!, code, "The code is in the clipboard")) { Icon = Icons.Copy }).Kind(ButtonKind.Quiet).HorizontalAlignment(HorizontalAlignment.End).VerticalAlignment(VerticalAlignment.Top).Margin(6);
 
         var text = new TextBlock(code) { Kind = TextKind.Code, Spans = CodeColors.Find(code), IsSelectable = true, Wrapping = TextWrapping.NoWrap, Margin = new InsetsF64(16, 14, 48, 14) };
 
