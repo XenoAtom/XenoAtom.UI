@@ -31,7 +31,7 @@ jobs:
     permissions:
       contents: read
     runs-on: 'ubuntu-latest'
-    timeout-minutes: 10
+    timeout-minutes: 20 # It takes 7 minutes, and more when the mirrors of Ubuntu are slow
     env:
       CHECKS: dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll
     steps:
