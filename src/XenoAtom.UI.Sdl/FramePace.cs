@@ -61,7 +61,8 @@ internal sealed class FramePace
     private int _slowFrames;
     private TimeSpan _slowest;
 
-    // How much later these frames were shown than the window has given them, and when the last one was given.
+    // How many frames waited behind the first of these, how much later they were shown than the window has given them, and when it has given the last one.
+    private int _firstWaiting;
     private TimeSpan _behind;
     private TimeSpan _shownPresented;
 
@@ -221,11 +222,12 @@ internal sealed class FramePace
     /// wait.
     /// </summary>
     /// <param name="frame">The number of the frame. One can be missing, because no driver has to tell about each.</param>
+    /// <param name="waiting">How many frames the window system has got after it.</param>
     /// <param name="refreshes">The <see cref="Refreshes"/> of the frame.</param>
     /// <param name="presented">When the window system got the frame.</param>
     /// <param name="shown">When the display showed it.</param>
     /// <param name="now">The time now.</param>
-    public void OnShown(long frame, int refreshes, TimeSpan presented, TimeSpan shown, TimeSpan now)
+    public void OnShown(long frame, int waiting, int refreshes, TimeSpan presented, TimeSpan shown, TimeSpan now)
     {
         var (last, delay, isNext) = (_shown, shown - presented, frame == _shownFrame + 1);
         var given = presented - _shownPresented;
@@ -246,7 +248,13 @@ internal sealed class FramePace
         }
 
         // This one was there when the display showed the one before. So the time between them is the one of the display.
-        (_slowest, _behind) = _slowFrames++ == 0 ? (time, time - given) : (time < _slowest ? time : _slowest, _behind + time - given);
+        if (_slowFrames++ == 0)
+        {
+            (_slowest, _behind, _firstWaiting) = (time, default, waiting);
+        }
+
+        _slowest = time < _slowest ? time : _slowest;
+        _behind += time - given;
         if (_slowFrames < MinSlowFrames)
         {
             return;
@@ -254,8 +262,9 @@ internal sealed class FramePace
 
         if (now >= _slowUntil)
         {
-            // An uneven display shows some frames late, but a slow one falls behind.
-            if (_behind < Interval)
+            // A slow display falls behind what it is given, and more and more frames wait. An uneven one shows some frames late, and some drivers tell when a later frame has replaced one,
+            // which is the rate of the window.
+            if (_behind < Interval || waiting <= _firstWaiting)
             {
                 return;
             }

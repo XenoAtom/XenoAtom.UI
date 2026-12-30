@@ -25,17 +25,17 @@ public sealed class FramePaceTests
     public void AFrameThatIsDue_HasRoom()
     {
         var pace = new FramePace { Interval = s_interval };
-        for (var time = 0; time < 50; time += 10)
+        for (var time = 0; time < 80; time += 10)
         {
             pace.Begin(Ms(time), Ms(time));
             pace.OnPresented(Ms(time), Ms(time), TimeSpan.Zero);
         }
 
         // There is no image, and then the display tells that it is slower than the system says.
-        pace.OnLate(Ms(50));
+        pace.OnLate(Ms(80));
         for (var i = 0; i < 4; i++)
         {
-            pace.OnShown(i + 1, 1, Ms(i * 10), Ms((i + 1) * 20), Ms(82));
+            pace.OnShown(i + 1, i, 1, Ms(i * 10), Ms((i + 1) * 20), Ms(82));
         }
 
         Assert.IsFalse(pace.CanPresent(Ms(82)));
@@ -72,7 +72,7 @@ public sealed class FramePaceTests
             if (tellsShown && shown.TryPeek(out var first) && first.Time + Ms(25) <= now)
             {
                 shown.Dequeue();
-                pace.OnShown(++told, first.Refreshes, first.Time, first.Time + Ms(25), now);
+                pace.OnShown(++told, shown.Count, first.Refreshes, first.Time, first.Time + Ms(25), now);
             }
 
             var isFast = now >= Ms(10_000);
@@ -103,7 +103,7 @@ public sealed class FramePaceTests
         {
             pace.Begin(Ms(time), Ms(time));
             pace.OnPresented(Ms(time + 1), Ms(time + 1), TimeSpan.Zero);
-            pace.OnShown((time / 20) + 1, pace.Refreshes, Ms(time + 1), Ms(time + 22 + (random.NextDouble() * 18)), Ms(time + 5));
+            pace.OnShown((time / 20) + 1, 0, pace.Refreshes, Ms(time + 1), Ms(time + 22 + (random.NextDouble() * 18)), Ms(time + 5));
             Assert.AreEqual(Ms(time + 10), pace.GetNext(Ms(time + 5)));
             pace.Begin(Ms(time + 10), Ms(time + 10));
         }
@@ -125,7 +125,7 @@ public sealed class FramePaceTests
             while (shown.TryPeek(out var first) && first.Shown <= now)
             {
                 shown.Dequeue();
-                pace.OnShown(first.Frame, first.Refreshes, first.Presented, first.Shown, now);
+                pace.OnShown(first.Frame, shown.Count, first.Refreshes, first.Presented, first.Shown, now);
             }
 
             if (pace.CanPresent(now))
@@ -138,6 +138,31 @@ public sealed class FramePaceTests
         }
 
         Assert.IsGreaterThan(1900, frames);
+    }
+
+    [TestMethod]
+    public void AnImageThatIsReplacedLater_IsNoSlowDisplay()
+    {
+        // This driver tells when the third frame after it has replaced an image. Some fast frames, and then slow ones: the images of the fast ones are replaced slowly.
+        var pace = new FramePace { Interval = s_interval };
+        var given = new List<(TimeSpan Time, int Refreshes)>();
+        for (var (time, turn) = (0, 0); time < 10_000; time += 10, turn++)
+        {
+            Assert.IsLessThanOrEqualTo(Ms(time), pace.GetNext(Ms(time)), $"The display has its own rate again after {time} ms.");
+            pace.Begin(Ms(time), Ms(time));
+            if (turn % 40 < 6 || turn % 2 == 0)
+            {
+                pace.OnPresented(Ms(time), Ms(time), TimeSpan.Zero);
+                given.Add((Ms(time), pace.Refreshes));
+                if (given.Count > 3)
+                {
+                    var (first, refreshes) = given[^4];
+                    pace.OnShown(given.Count - 3, 3, refreshes, first, Ms(time), Ms(time));
+                }
+            }
+
+            pace.EndTurn();
+        }
     }
 
     private static TimeSpan Ms(double time) => TimeSpan.FromMilliseconds(time);
