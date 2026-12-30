@@ -83,6 +83,23 @@ public sealed class Application
     /// <summary>Gets what the user has chosen for all applications. What reads it runs again after a change.</summary>
     public SystemSettings SystemSettings => _settings.Value;
 
+    /// <summary>Gets the main modifier key for shortcuts, and how keys are written.</summary>
+    public KeyboardStyle KeyboardStyle => Info.KeyboardStyle;
+
+    /// <summary>Gets the commands of the application. Their keys work in all its windows, after those of the window, and not behind or in a dialog.</summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public CommandCollection Commands
+    {
+        get
+        {
+            Dispatcher.VerifyAccess();
+            return (CommandCollection)(OwnCommands ??= new CommandCollection());
+        }
+    }
+
+    /// <summary>Gets the commands when somebody has asked for them.</summary>
+    internal IKeyTable? OwnCommands { get; private set; }
+
     /// <summary>Gets whether the user wants less motion. A run does not depend on it: it counts for the next motion.</summary>
     internal bool HasReducedMotion => _settings.Peek().HasReducedMotion == true;
 

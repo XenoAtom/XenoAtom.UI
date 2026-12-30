@@ -19,6 +19,8 @@ internal sealed partial class VisualInput
 
     public FocusScope FocusScope { get; set; }
 
+    public IKeyTable? Commands { get; set; }
+
     /// <summary>Gets or sets the visual in this one that has the keyboard or had it last. It forgets this when it leaves the window.</summary>
     public Visual? LastFocused { get; set; }
 

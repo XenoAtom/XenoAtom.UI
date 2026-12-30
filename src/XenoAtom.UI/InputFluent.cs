@@ -43,6 +43,20 @@ public static class InputFluent
             return self;
         }
 
+        /// <summary>Adds commands to the visual. See <see cref="Visual.Commands"/>.</summary>
+        /// <param name="commands">The commands.</param>
+        /// <returns>The visual.</returns>
+        /// <exception cref="ArgumentException">Two commands have the same keys.</exception>
+        public T Commands(params ReadOnlySpan<Command> commands)
+        {
+            foreach (var command in commands)
+            {
+                self.Commands.Add(command);
+            }
+
+            return self;
+        }
+
         /// <summary>Sets whether the pointer finds the visual and what is in it. See <see cref="Visual.IsHitTestVisible"/>.</summary>
         /// <param name="isHitTestVisible">Whether it does, or what to follow.</param>
         /// <returns>The visual.</returns>

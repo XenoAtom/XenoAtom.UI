@@ -49,6 +49,7 @@ public partial class Window
 
         var old = _focused;
         _focused = visual;
+        _firstKey = null;
         try
         {
             FocusedVisual = visual;

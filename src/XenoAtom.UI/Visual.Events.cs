@@ -90,6 +90,17 @@ public partial class Visual
         }
     }
 
+    /// <summary>Gets the commands of this visual. Their keys work while the keyboard is in it, after those of the visuals in it. A window has those for all of it.</summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public CommandCollection Commands
+    {
+        get
+        {
+            var input = GetInput();
+            return (CommandCollection)(input.Commands ??= new CommandCollection());
+        }
+    }
+
     /// <summary>
     /// Gets or sets whether the pointer finds this visual and what is in it. When it does not, the one behind gets the pointer. By default <see langword="true"/>.
     /// </summary>
