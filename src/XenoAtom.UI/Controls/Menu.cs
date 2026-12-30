@@ -96,7 +96,7 @@ public sealed partial class Menu : Visual, IItemList
     public void Add(Visual item) => _items.Add(item);
 
     /// <summary>Opens the menu below a visual, or above it when there is more room.</summary>
-    /// <param name="owner">The visual. The menu closes when it goes away. The commands get it as their <see cref="CommandContext.Source"/>.</param>
+    /// <param name="owner">The visual. The menu closes when it goes away, and does not open while nobody can see it. The commands get it as their <see cref="CommandContext.Source"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="owner"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
     public void Open(Visual owner)
@@ -106,7 +106,7 @@ public sealed partial class Menu : Visual, IItemList
     }
 
     /// <summary>Opens the menu at a place in the window, such as the one of the pointer.</summary>
-    /// <param name="owner">The visual to which the place belongs. The menu goes with it, and closes when it goes away.</param>
+    /// <param name="owner">The visual to which the place belongs. The menu goes with it, closes when it goes away, and does not open while nobody can see it.</param>
     /// <param name="position">The place in the window.</param>
     /// <exception cref="ArgumentNullException"><paramref name="owner"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
@@ -136,8 +136,10 @@ public sealed partial class Menu : Visual, IItemList
             inAnchor = new PointF64(point.X - origin.X, point.Y - origin.Y);
         }
 
-        Open(owner, new FloatPlace(anchor, PopupSide.Bottom, position is null ? new InsetsF64(0, 4) : default, inAnchor));
-        TakeKeyboard(choosesFirst: owner.Window?.IsFocusVisible == true);
+        if (Open(owner, new FloatPlace(anchor, PopupSide.Bottom, position is null ? new InsetsF64(0, 4) : default, inAnchor)))
+        {
+            TakeKeyboard(choosesFirst: owner.Window?.IsFocusVisible == true);
+        }
     }
 
     internal void OnItemAdded(MenuItem item)
@@ -171,8 +173,11 @@ public sealed partial class Menu : Visual, IItemList
         if (item.Submenu is not null)
         {
             var takesKeyboard = Window!.IsFocusVisible;
-            Choose(item);
-            OpenSubmenu(item, takesKeyboard);
+            if (Choose(item))
+            {
+                OpenSubmenu(item, takesKeyboard);
+            }
+
             return true;
         }
 
@@ -198,8 +203,7 @@ public sealed partial class Menu : Visual, IItemList
         {
             Forget();
             var item = FindItem(e.Source);
-            Choose(item);
-            if (item is { Submenu: not null, IsEffectivelyEnabled: true })
+            if (Choose(item) && item is { Submenu: not null, IsEffectivelyEnabled: true })
             {
                 OpenSubmenu(item, takesKeyboard: false);
             }
@@ -249,8 +253,7 @@ public sealed partial class Menu : Visual, IItemList
         }
 
         Forget();
-        Choose(item);
-        if (item is { Submenu: not null, IsEffectivelyEnabled: true } && !ReferenceEquals(item, _opened))
+        if (Choose(item) && item is { Submenu: not null, IsEffectivelyEnabled: true } && !ReferenceEquals(item, _opened))
         {
             Wait(item);
         }
@@ -336,29 +339,40 @@ public sealed partial class Menu : Visual, IItemList
 
     string IItemList.GetText(int index) => ItemTree.Get<MenuItem>(_items, index)?.Text ?? "";
 
-    private void Open(Visual owner, in FloatPlace place)
+    /// <returns>Whether it is open at this place now.</returns>
+    private bool Open(Visual owner, in FloatPlace place)
     {
         if (IsOpen)
         {
             if (ReferenceEquals(_layer!.Anchor, place.Anchor) && _layer.AnchorPoint == place.Point)
             {
-                return;
+                return true;
             }
 
             Close();
             if (IsOpen)
             {
                 // Who has heard that it closes has opened it somewhere else.
-                return;
+                return false;
             }
         }
 
-        Layer.OpenFloat(_opener is null ? FloatKind.Menu : FloatKind.Submenu, this, owner, place, isDismissedOutside: true, layer =>
+        try
         {
-            _layer = layer;
-            layer.Closed += _ => OnClosed();
-        });
+            Layer.OpenFloat(_opener is null ? FloatKind.Menu : FloatKind.Submenu, this, owner, place, isDismissedOutside: true, layer =>
+            {
+                _layer = layer;
+                layer.Closed += _ => OnClosed();
+            });
+        }
+        catch when (!IsOpen)
+        {
+            _layer = null;
+            throw;
+        }
+
         _pointer = Window?.PointerPosition;
+        return IsOpen;
     }
 
     private void TakeKeyboard(bool choosesFirst)
@@ -413,7 +427,11 @@ public sealed partial class Menu : Visual, IItemList
             (_opened, item.IsSubmenuOpen, submenu._opener, submenu._outer) = (item, true, item, this);
             try
             {
-                submenu.Open(item, new FloatPlace(item, PopupSide.Right, new InsetsF64(4)));
+                if (!submenu.Open(item, new FloatPlace(item, PopupSide.Right, new InsetsF64(4))) && ReferenceEquals(_opened, item))
+                {
+                    // Nobody sees the item.
+                    (_opened, item.IsSubmenuOpen, submenu._opener, submenu._outer) = (null, false, null, null);
+                }
             }
             catch when (!submenu.IsOpen)
             {
@@ -429,17 +447,24 @@ public sealed partial class Menu : Visual, IItemList
     }
 
     /// <summary>Gives the keyboard to an item, and closes the menu of another one.</summary>
-    private void Choose(MenuItem? item)
+    /// <returns>Whether this menu is still the one that the user works with. Who hears that the other one closes can close this one, or open the next one.</returns>
+    private bool Choose(MenuItem? item)
     {
-        if (item is not null && !ReferenceEquals(item, _opened))
+        if (item is not null && !ReferenceEquals(item, _opened) && _opened is { Submenu: { } submenu })
         {
-            _opened?.Submenu!.Close();
+            submenu.Close();
+            if (!IsOpen || !IsSelfOrAround(Window!.FocusedVisual))
+            {
+                return false;
+            }
         }
 
         if (item?.Focus() != true && _opened is null)
         {
             Focus();
         }
+
+        return true;
     }
 
     /// <summary>Chooses an item when the pointer has stayed for a moment, and opens its menu.</summary>
@@ -459,8 +484,7 @@ public sealed partial class Menu : Visual, IItemList
             return;
         }
 
-        Choose(item);
-        if (item is { Submenu: not null, IsEffectivelyEnabled: true })
+        if (Choose(item) && item is { Submenu: not null, IsEffectivelyEnabled: true })
         {
             OpenSubmenu(item, takesKeyboard: false);
         }
@@ -528,7 +552,9 @@ public sealed partial class Menu : Visual, IItemList
 
     private void ChooseWithKey(MenuItem item)
     {
-        Choose(item);
-        item.ScrollIntoView();
+        if (Choose(item))
+        {
+            item.ScrollIntoView();
+        }
     }
 }

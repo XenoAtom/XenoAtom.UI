@@ -22,11 +22,12 @@ flowchart LR
 
 ## 1. The binding
 
-- [x] `XenoAtom.Interop.accesskit` in the repository XenoAtom.Interop, made by its generator from the C header (its branch `add-accesskit`).
-- [x] The native files come from one official release (D4), with their hashes and licenses. Version 0.24.0 has x64 for the three systems, and Arm for Windows and macOS. Linux on Arm is missing (D6): `accesskit.TryLoad()` returns `false` there, and the app runs without a screen reader.
+- [x] `XenoAtom.Interop.accesskit` in the repository XenoAtom.Interop, made by its generator from the C header. Version 1.0.0 is on nuget.org.
+- [x] The native files come from one official release (D4), with their hashes and licenses. Version 0.24.0 has x64 for the three systems, and Arm for Windows and macOS. Linux on Arm and Linux with musl (Alpine) are missing: `accesskit.TryLoad()` returns `false` there, and the app runs without a screen reader.
+- [ ] Version 1.1.0 has files of our own for `linux-arm64`, `linux-musl-x64` and `linux-musl-arm64` (D6). A child session makes it, on the branch `accesskit-linux` of XenoAtom.Interop. The bridge starts with 1.0.0 and moves to 1.1.0 when that is published.
 - [x] Write down the size: an app without the package has none of it.
 - [ ] By a person: the tests on Windows have not run. Start the workflow `ci_test_accesskit` of XenoAtom.Interop, which has only `workflow_dispatch`. It also runs them on macOS.
-- [ ] By the user: ask the AccessKit project for a build for Linux on Arm (D6).
+- [ ] Nice to have, by the user: ask the AccessKit project for these three files in its releases. Then we have nothing to build.
 
 Decisions:
 
@@ -70,6 +71,7 @@ The place of a radio button in its group, and whether a scroll viewer takes the 
 Application.Run(Desktop.Vulkan.WithScreenReaders(), CreateWindow);
 ```
 
+- [x] What a window gives to a bridge, without AccessKit: `IWindowPlatform.UseScreenReaders`, `IScreenReaderBridge` and `IWindowSemantics` in `XenoAtom.UI.Hosting`, and `Window.Announce`. The platforms of SDL and of the tests have it.
 - [ ] An adapter for each window. It is made while the window is still hidden, and ends before SDL destroys the window. The window thread owns it on Windows and macOS. On Linux it must be told when the window gets or loses the focus.
 - [ ] A call of the reader that needs an answer gets it from the last tree, and never waits for the app.
 - [ ] Actions come on any thread, go to the UI thread, and are marked as from a program.

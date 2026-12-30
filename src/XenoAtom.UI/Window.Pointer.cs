@@ -71,7 +71,7 @@ public partial class Window
             case InputEventKind.PointerReleased when _press.IsOf(input) && _press.Button == input.Button:
                 Release(target, input);
                 break;
-            case InputEventKind.PointerReleased when !_press.IsOf(input):
+            case InputEventKind.PointerReleased when !_press.IsOf(input) || (_press.Buttons & PointerPress.GetFlag(input.Button)) == 0:
                 // Its press was canceled, or has closed a menu. So letting go does nothing either.
                 if (input.PointerKind == PointerKind.Touch)
                 {
@@ -87,6 +87,11 @@ public partial class Window
                     {
                         _holding?.Stop();
                     }
+
+                    if (input.Kind == InputEventKind.PointerReleased)
+                    {
+                        _press.Buttons &= ~PointerPress.GetFlag(input.Button);
+                    }
                 }
 
                 var e = new PointerEvent(GetSource(target), input, IsInside(target), _press.IsOf(input) ? _press : default);
@@ -98,9 +103,9 @@ public partial class Window
     private void Press(Visual? target, in InputEvent input)
     {
         IsFocusVisible = false;
-        if (_press.IsDown && !(_press.IsOf(input) && _press.Button != input.Button))
+        if (_press.IsDown && !(_captured is not null && _press.IsOf(input) && _press.Button != input.Button))
         {
-            // The button has gone up somewhere else, or it is another finger while nobody wants the first one.
+            // The button has gone up somewhere else, or it is another finger or another button while nobody wants the first one.
             CancelPress();
         }
 
@@ -117,10 +122,21 @@ public partial class Window
             FocusFrom(target);
             HasPressMovedFocus = !ReferenceEquals(_focused, focused);
 
+            if (Application is null)
+            {
+                // Who has lost the keyboard has closed the window.
+                return;
+            }
+
             // The focus can have changed what is there.
             target = CanHavePointer(target) ? target : null;
+            _pressNumber++;
             _press = new PointerPress(GetSource(target), input, _lastPress, Application?.SystemSettings.DoubleClickTime);
             _lastPress = _press with { Source = null };
+        }
+        else
+        {
+            _press.Buttons |= PointerPress.GetFlag(input.Button);
         }
 
         target?.MarkUsed();
@@ -142,6 +158,11 @@ public partial class Window
                     StartHolding(input);
                 }
             }
+            else if (isFirst)
+            {
+                // Who has used it did not have the pointer yet, so nobody has told it.
+                user?.OnPointerCanceled();
+            }
         }
         catch
         {
@@ -160,7 +181,6 @@ public partial class Window
         }
 
         _pressInput = input;
-        _pressNumber++;
         _holding ??= new UITimer(PointerPress.LongTime, () => Hold(_pressNumber));
         _holding.Start();
 
@@ -202,7 +222,7 @@ public partial class Window
             var e = new PointerEvent(source, _pressInput with { Time = now }, isInside: true, _press);
             using var route = new EventRoute(source);
             Bubble(route, Visual.PointerHeldEvent, ref e);
-            if (e.IsHandled || (_pressInput.PointerKind != PointerKind.Mouse && source.RequestContext(_pressInput.Position)))
+            if (e.IsHandled || (_pressInput.PointerKind != PointerKind.Mouse && CanHavePointer(source) && source.RequestContext(_pressInput.Position)))
             {
                 // It has done something, so it does not click too.
                 CancelPress();
@@ -231,6 +251,12 @@ public partial class Window
         try
         {
             Send(input.Kind, ref e, captured);
+            if (press.Buttons != PointerPress.GetFlag(input.Button))
+            {
+                // Another button is still down, and nobody will hear that it goes up.
+                captured?.OnPointerCanceled();
+            }
+
             if (!e.IsHandled && FindClicked(press, target) is { } clicked)
             {
                 Click(clicked, input, press);
@@ -351,7 +377,16 @@ public partial class Window
         }
         else if (ReferenceEquals(routed, Visual.PointerPressedEvent))
         {
-            visual.OnPointerPressed(ref e);
+            try
+            {
+                visual.OnPointerPressed(ref e);
+            }
+            catch
+            {
+                // It can have begun something, and does not get the pointer.
+                visual.OnPointerCanceled();
+                throw;
+            }
         }
         else if (ReferenceEquals(routed, Visual.PointerReleasedEvent))
         {

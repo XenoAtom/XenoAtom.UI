@@ -103,10 +103,13 @@ The package `XenoAtom.UI.Sdl` has the windows for Windows, macOS and Linux.
 
 | | |
 | :--- | :--- |
+| `Desktop.Default` | The GPU draws the frames when there is one with a driver for Vulkan, and the CPU otherwise |
 | `Desktop.Vulkan` | The GPU draws the frames |
 | `Desktop.Software` | The CPU draws the frames, for a computer without a GPU |
 
-An app names one of them, and a program with NativeAOT contains only this one. Both draw only the pixels that have changed.
+An app names one of them, and a program with NativeAOT contains only what this one needs. All of them draw only the pixels that have changed.
+
+`Desktop.Default` is for an app that runs on computers of other people. It takes the CPU when no driver is there, when the only driver draws with the CPU itself, and when the driver fails while the app runs. Then all windows get their last frame again. It does not go back to the GPU until the next start. `Application.Graphics` tells what draws, and `FallbackReason` why it is not the GPU.
 
 ### Input
 
@@ -127,13 +130,15 @@ source ~/VulkanSDK/1.4.370.0/setup-env.sh
 dotnet run
 ```
 
-Without a driver, `Application.Run` throws a `PlatformNotSupportedException`. `Desktop.Software` needs none.
+Your users need no SDK: [the app has a driver inside](shipping.md#macos).
 
-A driver that draws with the CPU, such as Lavapipe of Mesa, compiles a shader when it is drawn for the first time. This can take some seconds for one frame, and the window takes no input meanwhile. Mesa keeps the result for the next run. On a computer without a GPU, `Desktop.Software` is the better choice.
+Without a driver, `Application.Run` throws a `PlatformNotSupportedException`. `Desktop.Software` needs none, and `Desktop.Default` goes on without one.
+
+A driver that draws with the CPU, such as Lavapipe of Mesa, compiles a shader when it is drawn for the first time. This can take some seconds for one frame, and the window takes no input meanwhile. Mesa keeps the result for the next run. On a computer without a GPU, the CPU renderer of `Desktop.Software` is the better choice, and `Desktop.Default` takes it.
 
 The GPU starts on another thread while the app makes its first window, and compiles there what the first frame needs. With an [`AppId`](#about-the-app), the file `pipelines.vulkan` in the folder for caches keeps this for the next run. It can be deleted at any time.
 
-When the driver loses the GPU, all windows get their last frame again on a new device, and the app does not notice it. When this fails twice, the app gets the error.
+When the driver loses the GPU, all windows get their last frame again on a new device, and the app does not notice it. When this fails twice, the app gets the error, or `Desktop.Default` goes on with the CPU.
 
 `XenoAtom.UI.Vulkan` has what a window system needs to show frames with Vulkan. `VulkanGraphics` is the GPU for all windows, and `VulkanPresenter` shows the frames of one window. A compositor gives it a function that creates its own swapchain. Then the presenter never waits for an image.
 
@@ -148,7 +153,7 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 | `IPlatformSink` | What the platform tells about the app: settings of the user, or that the system ends it |
 | `IWindowSink` | What it tells about a window: input, another size or state, a request to close, the time for a frame |
 
-Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
+Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`, and `IWindowSemantics`. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
 
 `PlatformTests` in `XenoAtom.UI.Testing` has what each window system must do, with the features that it says. Run them in your own tests:
 
@@ -166,6 +171,17 @@ foreach (var name in PlatformTests.Names)
 A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor in the owner, and the platform answers with `WindowMetrics.PlaceInOwner`. `PopupPlacement.Find` calculates the place for a platform that does not know how. The edges in `Insets` are only for a shadow. A platform leaves them away when the popup cannot be transparent, and says so with `IsTransparent`. A color in a transparent frame is multiplied by its alpha after the encoding for sRGB, because window systems mix the encoded numbers.
 
 `Metrics` of a window is `null` while there is no screen. Then nothing is laid out until `Resized` tells the first size.
+
+### Screen readers
+
+`UseScreenReaders` gives a platform an `IScreenReaderBridge`, before `Start`. A platform without it throws a `NotSupportedException`. The platform does four things with it:
+
+- **`Connect`** for each window that is no popup, before the system shows it for the first time. It gives the handle of the window and `Semantics` of its sink.
+- **`SetActive`** when the window gets the keyboard or loses it.
+- **`SetPlace`** when the window is at another place. Only X11 needs it.
+- **`Dispose`** before it destroys the window of the system.
+
+The bridge reads the tree with `IWindowSemantics.Read`. The [updates](inspection.md#only-what-has-changed) come on the window thread, so the bridge has a tree of its own and never waits for the app. `Perform` and `SelectText` do what a screen reader asks for, later on the UI thread. While the bridge does not read, nothing runs.
 
 ### Frames
 

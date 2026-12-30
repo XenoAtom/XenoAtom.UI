@@ -3,12 +3,20 @@
     <PublishAot>true</PublishAot>
     <AssemblyName>gallery</AssemblyName>
     <RootNamespace>Gallery</RootNamespace>
+    <ApplicationIcon>..\..\img\XenoAtom.UI.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <!-- Users get no console window on Windows. During development it shows the errors. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <OutputType>WinExe</OutputType>
   </PropertyGroup>
 
   <ItemGroup>
     <Using Include="XenoAtom.Drawing" />
     <!-- A page shows the text of its sample. -->
     <EmbeddedResource Include="Samples\*.cs" LogicalName="%(Filename)%(Extension)" />
+    <ProjectReference Include="..\..\src\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
     <ProjectReference Include="..\..\src\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
   </ItemGroup>
 

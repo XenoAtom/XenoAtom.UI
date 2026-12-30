@@ -238,8 +238,9 @@ internal sealed partial class Layer
     /// <param name="room">The window of the owner.</param>
     private bool WantsWindow(in PopupPlacement placement, SizeF64 size, RectF64 room)
     {
-        if (_hasFailed || Window!.Application is not { } application || (application.Features & PlatformFeatures.Popups) == 0)
+        if (_hasFailed || Window!.Application is not { } application || (application.Features & PlatformFeatures.Popups) == 0 || Window.IsBehindModalLayer(this))
         {
+            // The window of one that is behind a dialog would lie over the dialog.
             return false;
         }
 

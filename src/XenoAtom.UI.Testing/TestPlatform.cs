@@ -32,6 +32,11 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
     public PlatformFeatures Features => options.Features;
 
+    /// <summary>Gets what connects each window with a screen reader, or <see langword="null"/>.</summary>
+    public IScreenReaderBridge? ScreenReaders { get; private set; } = options.ScreenReaders;
+
+    public void UseScreenReaders(IScreenReaderBridge bridge) => ScreenReaders = bridge;
+
     public IPlatformClipboard? Clipboard { get; set; }
 
     public IPlatformLauncher? Launcher { get; set; }
@@ -342,6 +347,9 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         private long _shownFrame;
         private TestMeter? _meter;
 
+        // There is no handle, because there is no window of a system.
+        private readonly IScreenReaderWindow? _screenReader = request.Kind != WindowKind.Popup && sink.Semantics is { } semantics ? platform.ScreenReaders?.Connect(default, semantics) : null;
+
         public IWindowSink Sink => sink;
 
         public WindowMetrics? Metrics => _metrics;
@@ -415,6 +423,11 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public void ChangeState(WindowState state)
         {
+            if (((state ^ State) & WindowState.Active) != 0)
+            {
+                _screenReader?.SetActive((state & WindowState.Active) != 0);
+            }
+
             State = state;
             if ((state & WindowState.Active) != 0)
             {
@@ -519,6 +532,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public void Dispose()
         {
+            _screenReader?.Dispose();
             lock (platform._lock)
             {
                 platform._windows.Remove(this);

@@ -1,6 +1,6 @@
 # Popups, menus, dialogs and hints
 
-What floats above a window belongs to the visual that opens it. It has the theme of its owner, and closes when the owner goes away, is hidden or is scrolled out of sight. When it does not fit into the window, it gets a window of its own. Where the window system has none for it, its content scrolls. Nothing in your code changes for this.
+What floats above a window belongs to the visual that opens it. It has the theme of its owner, and closes when the owner goes away, is hidden or is scrolled out of sight. When it does not fit into the window, it gets a window of its own. Where the window system has none for it, or while it is behind a dialog, its content scrolls. Nothing in your code changes for this.
 
 ## Popups
 
@@ -20,7 +20,7 @@ button.Click(() => popup.Open(button));
 
 The press that closes a popup does nothing else in the app. So a click on the button that has opened a popup closes it, and does not open it again.
 
-`Open` at the same owner leaves an open popup as it is, and at another owner it moves the popup there. `Close()` closes a popup and everything that was opened in it, the innermost first. `Closed` is called each time, whatever the reason was. The content stays in the popup while it is closed, with all its values.
+`Open` at the same owner leaves an open popup as it is, and at another owner it moves the popup there. At an owner that nobody can see it does nothing. `Close()` closes a popup and everything that was opened in it, the innermost first. `Closed` is called each time, whatever the reason was. The content stays in the popup while it is closed, with all its values.
 
 ## Menus
 
@@ -82,7 +82,7 @@ if ((await rename.ShowAsync(list)).IsMain)
 - **`IsMain`:** Enter gives this answer when the control with the keyboard does not use the key. A button uses it.
 - **`IsSafe`:** nothing happens with this answer. Escape gives it, and so does the end of the owner or of the window. When no button is safe, the last one counts.
 - **`IsAnsweredByPerson`** is `false` after a test, an agent or code. Check it right after the `await` when only a person may decide: it belongs to the last answer.
-- When the window is small, the title and the content scroll, and the buttons stay. In a narrow window they take several lines.
+- When the window is small, the title and the content scroll, and the buttons stay. In a narrow window they take several lines, and one that is too low for them shows those around the button with the keyboard.
 
 > [!NOTE]
 > When the last window closes, its dialogs still give their answers, and the code after the `await` runs before the application ends. It can use its controls. Code that then waits for something else, such as a file or a delay, goes on on another thread after the end, and cannot use a control any more. To ask before a window closes, open the dialog in `Window.Closing`.
@@ -95,7 +95,7 @@ new Plate(waves).Tooltip(() => $"{length.Value} bars");   // follows the value, 
 new Button(saveCommand);                                  // the description of the command, and its keys
 ```
 
-The hint comes when the mouse stays for 250 ms. The next one comes at once, so a user can read along a toolbar. A press, a key, a dialog and another window close it, and so does scrolling its visual. It never takes the keyboard, and the pointer goes through it.
+The hint comes when the mouse stays for 250 ms. The next one comes at once, so a user can read along a toolbar. A press, a key, a dialog and another window close it, and so does scrolling its visual. It comes again only when the mouse has left the visual and comes back, not when a popup over it closes. It never takes the keyboard, and the pointer goes through it.
 
 - A finger and the keyboard never see it. So a hint says nothing that is nowhere else.
 - A screen reader and a tool get its text as the help of the visual.
@@ -112,9 +112,9 @@ A toast says that something has ended. It goes by itself.
 Toast.Show(list, "3 files are in the trash", undoCommand);
 ```
 
-It stands in the lower corner of the window for eight beats of the theme, which are 4 seconds. It stays longer while the pointer or the keyboard is on it, and behind a dialog. It does not go with its owner, only with the window. Up to three stand above each other. When a fourth comes, the oldest one is hidden until there is room, and its time goes on.
+It stands in the lower corner of the window for eight beats of the theme, which are 4 seconds. It stays longer while the pointer or the keyboard is on it, and behind a dialog. It does not go with its owner, only with the window. Up to three stand above each other. When a fourth comes, the oldest one is hidden until there is room, and its eight beats begin again when it is seen.
 
-- The command gets a button with its keys. The toast closes when the command has run, by the button or by its keys anywhere in the window.
+- The command gets a button with its keys. The toast closes when the command has run in this window, by the button, its keys or a menu. When several toasts offer the command, its keys mean the newest one, or the one that has the keyboard.
 - Anything can be in a toast, such as a lamp: `Toast.Show(list, new Lamp("The update is installed", LampState.Ok))`.
 - One for work that goes on has `StaysOpen`. Set it back to `false` when the work has ended, and the toast has its eight beats again.
 - F6 goes to this button, and F6 or Escape goes back. Escape also closes the toast.

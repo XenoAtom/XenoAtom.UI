@@ -551,6 +551,9 @@ public sealed class InputEdgeTests
     [DataRow(110, 200, "It cannot be undone.")]
     [DataRow(181, 121, null)]
     [DataRow(320, 90, "It cannot be undone.")]
+    [DataRow(110, 90, "It cannot be undone.")]
+    [DataRow(181, 60, "It cannot be undone.")]
+    [DataRow(110, 60, null)]
     public void TabInADialogWithoutRoom_ShowsTheControl(int width, int height, string? details)
     {
         using var app = new TestApplication(() => new Window("Test") { Width = width, Height = height, Content = new VStack(_owner) });

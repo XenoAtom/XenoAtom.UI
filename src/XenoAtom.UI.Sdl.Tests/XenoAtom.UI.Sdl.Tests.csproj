@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <PackageReference Include="MSTest" />
+    <!-- Only to compare its numbers and structures with those of our own binding. -->
+    <PackageReference Include="SDL3-CS" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
     <Using Include="XenoAtom.Drawing" />
     <Using Include="XenoAtom.Reactive" />

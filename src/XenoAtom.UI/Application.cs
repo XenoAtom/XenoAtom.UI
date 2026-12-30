@@ -2,9 +2,10 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Diagnostics;
 using System.Runtime.ExceptionServices;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -31,13 +32,22 @@ namespace XenoAtom.UI;
 /// </remarks>
 public sealed class Application
 {
+    // A window can open the next one when it closes, such as a dialog that asks again. Without a limit the end would never come.
+    private const int MaxOpensAtEnd = 16;
+
     [ThreadStatic]
     private static Application? t_current;
 
     private readonly List<Window> _windows = [];
 
+    // Those that are on their way out. Their visuals still run code because of the event that closes them.
+    private readonly List<Window> _leavingWindows = [];
+
     // It counts the windows that were removed.
     private int _changes;
+
+    // How many windows can still open while Shutdown closes them, or null at any other time.
+    private int? _opensLeft;
     private readonly WindowLoop _windowLoop;
     private readonly State<SystemSettings> _settings;
     private readonly State<bool?> _reducesMotion = new(null);
@@ -88,6 +98,10 @@ public sealed class Application
 
     /// <summary>Gets what the window system can do.</summary>
     public PlatformFeatures Features => _windowLoop.Features;
+
+    /// <summary>Gets what draws the frames, for a page about the application or its log. It is <see langword="null"/> before the first window is there, or when the window system does not tell.</summary>
+    /// <remarks>It changes when the driver of the GPU stops working and something else goes on, as with <c>Desktop.Default</c>.</remarks>
+    public GraphicsInfo? Graphics => _windowLoop.Platform.Graphics;
 
     /// <summary>Gets the clipboard, or <see langword="null"/> when the window system has none.</summary>
     /// <remarks>What a person has copied can be a secret. Read it only when somebody asks for it.</remarks>
@@ -196,6 +210,9 @@ public sealed class Application
 
     /// <summary>Called with each visual that leaves its window, while it is still in it. Who listens must not throw.</summary>
     internal event Action<Visual>? Leaving;
+
+    /// <summary>Called when the application wants a screen reader to say something. While nobody listens, nobody reads the app.</summary>
+    internal event Action<Window, SemanticAnnouncement>? Announced;
 
     /// <summary>Gets or sets who gets each key before the visuals of a window. It returns whether the key is used up.</summary>
     internal Func<Window, InputEvent, bool>? PreviewKey { get; set; }
@@ -385,7 +402,9 @@ public sealed class Application
     /// <summary>Opens a window.</summary>
     /// <param name="window">The window.</param>
     /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">The window or its owner cannot be opened now, or the calling thread is not the UI thread.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The window or its owner cannot be opened now, the calling thread is not the UI thread, or the windows open new ones again and again while the application ends.
+    /// </exception>
     /// <exception cref="PlatformNotSupportedException">The window system has only one window. See <see cref="Features"/>.</exception>
     /// <remarks>
     /// The window opens later. When the system cannot create it, <see cref="Failed"/> gets the error, and the window is closed.
@@ -410,6 +429,12 @@ public sealed class Application
             throw new InvalidOperationException($"{owner}, the owner of {window}, is not open.");
         }
 
+        if (_opensLeft == 0)
+        {
+            throw new InvalidOperationException($"{window} cannot be opened: the application ends, and its windows open new ones again and again.");
+        }
+
+        _opensLeft--;
         var view = new WindowView(window, Loop, _windowLoop, window.CreateRequest(), window.Owner?.View);
 
         // It counts from here on, because its visuals can open and close windows while they come into it.
@@ -433,33 +458,53 @@ public sealed class Application
                 Loop.End();
             }
 
+            // It can open again.
+            window.HasToClose = false;
             throw;
         }
 
         window.IsOpening = false;
-        if (window.IsModal)
-        {
-            UpdateBlocked();
-            window.Owner?.OnModalOpened();
-        }
-
         if (window.HasToClose)
         {
             Remove(window);
         }
+        else if (window.IsModal)
+        {
+            UpdateBlocked();
+            window.Owner?.OnModalOpened();
+        }
     }
 
     /// <summary>Finds the window in which something runs because of a person.</summary>
-    internal Window? FindActing() => _windows.Find(static window => window.PersonActedAt is not null);
+    internal Window? FindActing()
+        => _windows.Find(static window => window.PersonActedAt is not null) ?? _leavingWindows.Find(static window => window.PersonActedAt is not null);
 
-    /// <summary>Closes all windows and ends the application.</summary>
+    /// <summary>Closes all windows and ends the application. The first error of a window comes out when all have closed.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void Shutdown()
     {
         Dispatcher.VerifyAccess();
-        while (_windows.FindLast(static window => !window.IsClosing && !window.HasToClose) is { } window)
+        ExceptionDispatchInfo? error = null;
+        var opensLeft = _opensLeft;
+        _opensLeft ??= MaxOpensAtEnd;
+        try
         {
-            Remove(window);
+            while (_windows.FindLast(static window => !window.IsClosing && !window.HasToClose) is { } window)
+            {
+                try
+                {
+                    Remove(window);
+                }
+                catch (Exception exception)
+                {
+                    error ??= ExceptionDispatchInfo.Capture(exception);
+                }
+            }
+        }
+        finally
+        {
+            // One can begin in another one, which counts on.
+            _opensLeft = opensLeft is null ? null : _opensLeft;
         }
 
         if (_windows.Count == 0)
@@ -467,6 +512,8 @@ public sealed class Application
             // Else a window is on its way in or out, and the application ends with it.
             Loop.End();
         }
+
+        error?.Throw();
     }
 
     internal void Remove(Window window)
@@ -486,6 +533,7 @@ public sealed class Application
         window.IsClosing = true;
         var error = RemoveOwned(window);
         _windows.Remove(window);
+        _leavingWindows.Add(window);
         _changes++;
         var view = window.View!;
         try
@@ -498,6 +546,7 @@ public sealed class Application
         }
 
         window.IsClosing = false;
+        _leavingWindows.Remove(window);
         UpdateBlocked();
         view.Close();
         if (_windows.Count == 0)
@@ -685,6 +734,8 @@ public sealed class Application
         return answer.Task;
     }
 
+    internal void Announce(Window window, in SemanticAnnouncement announcement) => Announced?.Invoke(window, announcement);
+
     internal void OnSceneMade(Window window, Scene scene) => SceneIsMade?.Invoke(window, scene);
 
     internal void OnLeaving(Visual visual) => Leaving?.Invoke(visual);
@@ -725,14 +776,14 @@ public sealed class Application
     /// <summary>Tells the application about a part of a window that has failed, after the frame that runs now.</summary>
     internal void ReportPart(Exception exception, string part)
     {
-        Trace.TraceError($"XenoAtom.UI: {part} has failed. {exception}");
+        DebugOutput.WriteError($"{part} has failed. {exception}");
         Dispatcher.Post(() => Report(exception, part));
     }
 
     /// <summary>Tells a developer that the application does something that it should not.</summary>
     internal void Warn(string message)
     {
-        Trace.TraceWarning($"XenoAtom.UI: {message}");
+        DebugOutput.WriteWarning(message);
         Noticed?.Invoke(message, null);
     }
 
@@ -742,9 +793,10 @@ public sealed class Application
         // A window goes before its owner, which was open before it.
         for (var i = _windows.Count - 1; i >= 0; i--)
         {
-            foreach (var layer in _windows[i].Layers.Reverse())
+            var layers = _windows[i].Layers;
+            for (var j = layers.Count - 1; j >= 0; j--)
             {
-                layer.CloseWindow();
+                layers[j].CloseWindow();
             }
 
             _windows[i].View!.Close();

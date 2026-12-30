@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.InteropServices;
-using SDL3;
 using XenoAtom.Drawing;
 using XenoAtom.UI.Hosting;
 
@@ -115,6 +114,20 @@ public sealed class NativeSettingsTests
         Assert.AreEqual(default, WindowsSettings.Convert(null, null, null, null, 0, 0));
     }
 
+    /// <summary>The real answers of this computer. The name of the contrast scheme belongs to Windows, which gives the same memory for each call.</summary>
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void Windows_Answers_AndKeepsItsMemory()
+    {
+        using var settings = new WindowsSettings(static () => { });
+        var now = settings.Read();
+        Assert.IsTrue(WindowsMemory.HasSchemeName(), "The name of the contrast scheme was freed.");
+        Assert.IsNotNull(now.IsHighContrast);
+        Assert.IsNotNull(now.HasReducedMotion);
+        Assert.IsTrue(now.DoubleClickTime > TimeSpan.Zero && now.DoubleClickTime < TimeSpan.FromSeconds(10));
+        Assert.AreEqual(now, settings.Read());
+    }
+
     /// <summary>The real answers of this Mac, and the notification that the system sends for a change. The setting itself stays as it is.</summary>
     /// <summary>macOS has no switch for the caret, so many write a very large number.</summary>
     [TestMethod]
@@ -172,6 +185,37 @@ public sealed class NativeSettingsTests
 
         public override void Dispose() => IsDisposed = true;
     }
+}
+
+/// <summary>Looks at the memory that Windows gives with a setting.</summary>
+internal static partial class WindowsMemory
+{
+    private const uint GetHighContrast = 0x0042;
+
+    /// <summary>Gets whether the name of the contrast scheme is still memory in use.</summary>
+    public static bool HasSchemeName()
+    {
+        var contrast = new HighContrast { Size = (uint)Marshal.SizeOf<HighContrast>() };
+        Assert.AreNotEqual(0, SystemParametersInfoW(GetHighContrast, contrast.Size, ref contrast, 0));
+        return HeapValidate(GetProcessHeap(), 0, contrast.Scheme) != 0;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HighContrast
+    {
+        public uint Size;
+        public uint Flags;
+        public nint Scheme;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial int SystemParametersInfoW(uint action, uint size, ref HighContrast value, uint flags);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint GetProcessHeap();
+
+    [LibraryImport("kernel32.dll")]
+    private static partial int HeapValidate(nint heap, uint flags, nint memory);
 }
 
 /// <summary>Posts a notification inside of this process, as the system does it.</summary>

@@ -122,6 +122,33 @@ public sealed class LinkTests
     }
 
     [TestMethod]
+    [DataRow(false, DisplayName = "Another part of the page")]
+    [DataRow(true, DisplayName = "A press that the app has handled")]
+    public void AnAnswerForAnOlderPress_ShowsNothing(bool isHandled)
+    {
+        var answer = new TaskCompletionSource<bool>();
+        var link = new Link("Guide", new Uri("https://example.com/#old"));
+        using var app = TestApplication.Show(link);
+        app.System.Launcher.Answer = _ => new ValueTask<bool>(answer.Task);
+        app.Find(Role.Link).Click();
+        if (isHandled)
+        {
+            link.Clicked += static (_, e) => e.IsHandled = true;
+            app.Find(Role.Link).Click();
+        }
+        else
+        {
+            link.Address = null;
+            link.Address = new Uri("https://example.com/#new");
+        }
+
+        app.Turn();
+        app.Run(() => answer.SetResult(false));
+        app.Turn();
+        Assert.IsEmpty(app.FindAll(Role.Button));
+    }
+
+    [TestMethod]
     [DataRow("https://example.com/\" --flag")]
     [DataRow("https://example.com/a b")]
     [DataRow("https://example.com/a\r\nb")]

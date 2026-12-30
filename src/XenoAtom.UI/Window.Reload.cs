@@ -53,6 +53,7 @@ public partial class Window
     {
         View!.Window = this;
         EndCompositionOf(old);
+        TakeKeysFrom(old);
         Motions.TakeFrom(old.Motions, SceneNumber + 1);
         if (_wantedState != old._wantedState)
         {

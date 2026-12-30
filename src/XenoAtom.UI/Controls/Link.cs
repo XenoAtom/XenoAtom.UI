@@ -18,7 +18,7 @@ namespace XenoAtom.UI.Controls;
 /// new Link("Show the log").Click(() => view.Value = View.Log)
 /// </code>
 /// It opens an <see cref="Address"/> with <c>http</c>, <c>https</c> or <c>mailto</c> with the application that the user has chosen for it, and no other address: not a
-/// file, and not a program. When nothing opens it, the link shows the address, and the user can copy it.
+/// file, and not a program. When nothing opens it, the link shows the address, with a button that copies it.
 /// </remarks>
 public sealed partial class Link : Pressable
 {
@@ -91,6 +91,7 @@ public sealed partial class Link : Pressable
     /// <inheritdoc/>
     protected override void OnPress()
     {
+        _opened++;
         if (!Raise(ClickedEvent) && Address is { } address)
         {
             Open(address);
@@ -115,7 +116,7 @@ public sealed partial class Link : Pressable
     // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
     private async void Open(Uri address)
     {
-        var number = ++_opened;
+        var number = _opened;
         if (CanOpen(address) && Window?.Application?.Launcher is { } launcher)
         {
             try
@@ -131,8 +132,8 @@ public sealed partial class Link : Pressable
             }
         }
 
-        // The answer can come late, when the link leads somewhere else.
-        if (number == _opened && Window is not null && IsEffectivelyVisible && address.Equals(Bind.Address.Peek()))
+        // The answer can come late, when the link leads somewhere else. Two addresses that differ only after the # are equal for .NET.
+        if (number == _opened && Window is not null && IsEffectivelyVisible && Bind.Address.Peek() is { } now && GetText(address) == GetText(now))
         {
             ShowAddress(GetText(address));
         }
@@ -144,7 +145,8 @@ public sealed partial class Link : Pressable
         message.Text(() => UIStrings.Of(message).NothingOpensLink);
         var word = new TextBlock();
         var copy = new Button(word.Text(() => UIStrings.Of(word).Copy));
-        var popup = new Popup(new VStack(message, new TextBlock(address) { IsSelectable = true, MaxWidth = 360 }, copy) { Spacing = 8 }) { TakesKeyboard = IsFocused };
+        // The address is not selectable: that would bring the menus and the editing keys into each app with a link, and the button copies it whole.
+        var popup = new Popup(new VStack(message, new TextBlock(address) { MaxWidth = 360 }, copy) { Spacing = 8 }) { TakesKeyboard = IsFocused };
         var clipboard = Window!.Application!.Clipboard;
         copy.IsVisible = clipboard is not null;
         copy.Click(() =>

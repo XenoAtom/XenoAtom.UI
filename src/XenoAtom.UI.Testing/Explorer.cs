@@ -447,6 +447,16 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
     /// <summary>Lays out and draws everything again. When this changes something, an update was forgotten before.</summary>
     private void VerifyLayout()
     {
+        // What moves is somewhere else since the last frame. With the next one something else can be under the mouse, and a hint can open. So this one comes first.
+        foreach (var window in app.Application.Windows)
+        {
+            if (app.Platform.IsMoving(window))
+            {
+                window.InvalidateScene();
+            }
+        }
+
+        app.Turn();
         var before = app.Application.Windows.Select(Look).ToArray();
         foreach (var window in app.Application.Windows)
         {

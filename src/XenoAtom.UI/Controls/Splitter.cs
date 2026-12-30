@@ -109,9 +109,11 @@ public sealed partial class Splitter : Visual
     internal (double Share, bool IsUsed) Peek() => (Bind.Share.Peek(), _isUsed);
 
     /// <summary>Undoes a move that was no one, such as the first bit of the way of a finger that scrolls.</summary>
-    internal void GoBack((double Share, bool IsUsed) before)
+    /// <param name="before">What it was.</param>
+    /// <param name="moved">The share that the move has given it. What the app has written since then stays.</param>
+    internal void GoBack((double Share, bool IsUsed) before, double moved)
     {
-        if (((Binding)Bind.Share).CanBeWritten())
+        if (Bind.Share.Peek() == moved && ((Binding)Bind.Share).CanBeWritten())
         {
             (Share, _isUsed) = before;
         }
@@ -209,7 +211,7 @@ public sealed partial class Splitter : Visual
     {
         if (!(total > 0))
         {
-            return default;
+            return new SplitterRoom(0, 0, 0, 0, 0) { IsTooSmall = true };
         }
 
         var (firstLeast, secondLeast) = (GetLength(first.Smallest, isVertical), GetLength(second.Smallest, isVertical));
