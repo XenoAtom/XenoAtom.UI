@@ -374,11 +374,15 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     /// <param name="part">The number of the part.</param>
     /// <param name="offset">Where it is now.</param>
     /// <param name="motion">How long a way takes.</param>
-    /// <param name="isEven">Whether it follows a value that comes in steps, always with the same speed. Otherwise it goes like a spring.</param>
+    /// <param name="isEven">
+    /// Whether it follows a value that the machine tells in steps, always with the same speed. Otherwise it answers the user: it goes like a spring when the theme lets
+    /// controls do this, and is there at once when not.
+    /// </param>
     public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven)
     {
         var moving = window.Motions.GetPart(visual.Number, part);
-        moving.SetTarget(offset, motion, visual.Scope!.Theme.Tempo, isEven);
+        var theme = visual.Scope!.Theme;
+        moving.SetTarget(offset, isEven ? motion : theme.GetControlMotion(motion), theme.Tempo, isEven);
         Close();
         _items.Add(new Item(ItemKind.Part) { Part = moving });
     }

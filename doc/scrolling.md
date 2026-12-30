@@ -11,7 +11,7 @@ lastRow.ScrollIntoView();                                                 // As 
 
 A scroll belongs to the window thread. So it follows the fingers and the wheel while a handler of the app works, at the rate of the display.
 
-- **`Offset` is where the content goes.** A step of the wheel changes it once and at once, and the picture gets there a moment later. An app that is busy hears only of the last place.
+- **`Offset` is where the content goes.** A step of the wheel changes it once and at once, and the next frame shows it. With a [motion](motion.md) the picture gets there a moment later. An app that is busy hears only of the last place.
 - **A visual that reads `Offset` while it is drawn** is drawn again for each step, and so is each row of a list that does this. When only a part of it counts, such as whether a row is at the edge, put this part into a `Computed`: `new Computed<bool>(() => viewer.Offset.Y > top)`. Then a visual runs again only when the answer changes. [`ui_explain`](agents.md) and the [log of changes](diagnostics.md#why-did-this-happen) tell who reads it.
 - **A write of the app wins** over a scroll of the user that still rolls out. `Offset = …` is there at once. `ScrollTo` and `ScrollBy` take a [motion](motion.md).
 - **An offset that the app calculates** cannot be changed by the user: the content goes back.
@@ -21,10 +21,10 @@ A scroll belongs to the window thread. So it follows the fingers and the wheel w
 
 | With | It scrolls |
 | :--- | :--- |
-| A wheel | Three lines for each step, with a short spring. Shift goes sideways |
+| A wheel | Three lines for each step, at once. Shift goes sideways |
 | A touch pad | As far as the fingers go, and a little beyond the end |
 | A finger on the display | The same, and it glides on. What it had pressed is canceled |
-| The thumb of a bar | With the thumb. A press beside it goes one page |
+| The thumb of a bar | With the thumb. A press beside it goes one page, at once |
 | Arrows, Page Up, Page Down, Home, End | When no control in it uses the key |
 | Tab | To the control that gets the keyboard. A click never scrolls |
 
@@ -32,6 +32,7 @@ A scroll belongs to the window thread. So it follows the fingers and the wheel w
 - **With Ctrl, Alt or Meta** the wheel belongs to the app, for a zoom.
 - **A visual that uses the wheel itself** returns `true` for `IsScrollTarget`, and sets `IsHandled` in `OnPointerScrolled`. What it does not handle scrolls what is around it, but then only when the app has time.
 - **A popup goes with its control**, and closes when the control is scrolled away. One with a window of its own is at the new place at once, without the way.
+- **With `Theme.AnimatesControls`** a step of the wheel, a page, a key and `ScrollIntoView()` have a short spring. What fingers do on a touch pad is there at once in any case.
 - **Less motion:** without a spring and without gliding on.
 - **While it is disabled**, or behind a dialog, it does not scroll, and a finger that was on it lets go. When it is only disabled, what is around it scrolls.
 - **It has the keyboard itself** only when nothing in it can have it, such as for a long text.
