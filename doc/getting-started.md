@@ -46,7 +46,7 @@ var d = new Button("Save").IsEnabled(() => !isLocked.Value); // follows a functi
 
 A method with the name of a property sets it and returns the visual, so a tree is one expression. A source generator writes these methods, also for [controls of your own](controls.md).
 
-A text takes a function too. `new TextBlock(() => $"{count.Value}")` writes the characters into memory that it uses again, so a text that changes all the time creates no strings.
+A text takes a function too. `new TextBlock(() => $"{count.Value}")` writes the characters into memory that it uses again, and from the second change on so do its lines and glyphs. A text that changes all the time allocates nothing.
 
 A function reads values and does not write them. The [documentation of XenoAtom.Reactive](https://github.com/XenoAtom/XenoAtom.Reactive/blob/main/doc/readme.md) describes the values, the bindings and the rules.
 

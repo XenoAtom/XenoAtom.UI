@@ -53,20 +53,18 @@ When the two differ, a window shows an old value, and nothing tells. So `XenoAto
 dotnet run --project XenoAtom.UI.Benchmarks -c Release
 ```
 
-*Update* is the UI thread while it measures, arranges and records. *Frame* is the window thread until the frame would go to the GPU. Times are medians on an Apple M4 Pro with .NET 11.0.0, on 2026-12-29, while other programs were busy.
+*Update* is the UI thread while it measures, arranges and records. *Frame* is the window thread until the frame would go to the GPU. Times are medians on an Apple M4 Pro with .NET 11.0.0, on 2026-12-30, while other programs were busy.
 
 | Change in a window with 10,000 visuals | Update | Frame | All | Allocated |
 | :--- | ---: | ---: | ---: | ---: |
-| One text, same size | 3 µs | 137 µs | 155 µs | 1,016 bytes |
-| One text, another height | 423 µs | 148 µs | 585 µs | 0 |
-| Another width of the window | 432 µs | 188 µs | 819 µs | 0 |
-| Another theme | 5.6 ms | 0.2 ms | 6.7 ms | 0 |
-| 1,000 rows of 4 visuals come and go, in two frames | | | 17.4 ms | 30 MB |
-| One row of 1,000 moves | 1.0 ms | 0.2 ms | 1.3 ms | 221 bytes |
+| One text, same size | 3 µs | 124 µs | 143 µs | 0 |
+| One text, another height | 454 µs | 126 µs | 594 µs | 0 |
+| Another width of the window | 427 µs | 172 µs | 795 µs | 0 |
+| Another theme | 3.2 ms | 0.2 ms | 3.6 ms | 0 |
+| 1,000 rows of 4 visuals come and go, in two frames | | | 9.0 ms | 8 MB |
+| One row of 1,000 moves | 0.5 ms | 0.1 ms | 0.7 ms | 0 |
 
 `-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 5.2 KB for a button with a text.
-
-The 1,016 bytes are the glyphs of the new text. XenoAtom.Drawing makes a new layout for them, see G2 in the [plans](../.alta/plans/2026-12-29-ui-00-overview.md#what-other-projects-must-add).
 
 ## NativeAOT
 

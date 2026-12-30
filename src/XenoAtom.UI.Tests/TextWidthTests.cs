@@ -26,7 +26,7 @@ public sealed class TextWidthTests
             using var app = new TestApplication(() => new Window("Test") { Width = 9000, Height = 9000, Content = new VStack([.. texts]) }, scale);
             foreach (var text in texts)
             {
-                Assert.AreEqual(1, text.Bind.Layout.Peek()!.Lines.Length, $"{text.Kind}, {text.Text}, {text.Size}");
+                Assert.AreEqual(1, text.Shown!.Lines.Length, $"{text.Kind}, {text.Text}, {text.Size}");
             }
         }
     }
