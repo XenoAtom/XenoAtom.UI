@@ -50,6 +50,9 @@ internal sealed class DragSession : DragController
     // What the system drags to another application now, and the window from which it went out.
     private (Window Window, DragData Data)? _out;
 
+    // What the window thread gives to the system when the pointer leaves all windows.
+    private DragOutRequest? _request;
+
     public DragSession(Application application)
     {
         _application = application;
@@ -79,7 +82,10 @@ internal sealed class DragSession : DragController
         (_source, _data, _isFromOutside) = (window, data, false);
         _pointer = (input.PointerKind, input.PointerId, input.HeldButtons == PointerButtons.Right ? PointerButton.Right : PointerButton.Left);
         _rest = input.PointerKind == PointerKind.Touch ? (pressed, input.Position) : null;
-        window.View!.DragOutContent = (_application.Features & PlatformFeatures.DragOut) != 0 && GetOutside(data) is { } content ? new ContentDragOut(content) : null;
+
+        // The systems drag on only with the mouse.
+        _request = input.PointerKind == PointerKind.Mouse && (_application.Features & PlatformFeatures.DragOut) != 0 && GetOutside(data) is { } content ? new ContentDragOut(content) : null;
+        window.View!.DragOutContent = _request;
         window.View.IsDragging = true;
         window.BeginDrag();
         try
@@ -215,6 +221,7 @@ internal sealed class DragSession : DragController
             // The system shows its own picture, and tells the end.
             _data = null;
             End(DropEffect.None);
+            _event.End();
             _out = (window, data);
         }
     }
@@ -229,19 +236,24 @@ internal sealed class DragSession : DragController
 
     public override void Cancel(Window window, bool isClosing)
     {
-        if (isClosing && _out is { } dragged && ReferenceEquals(dragged.Window, window))
+        try
         {
-            // The end would come to a window that is gone.
-            EndOut(DropEffect.None);
+            if (ReferenceEquals(window, _source) || (isClosing && ReferenceEquals(window, _window) && _source is null && _out is null))
+            {
+                End(DropEffect.None);
+            }
+            else if (isClosing && ReferenceEquals(window, _window))
+            {
+                Leave();
+            }
         }
-
-        if (ReferenceEquals(window, _source) || (isClosing && ReferenceEquals(window, _window) && _source is null))
+        finally
         {
-            End(DropEffect.None);
-        }
-        else if (isClosing && ReferenceEquals(window, _window))
-        {
-            Leave();
+            if (isClosing && _out is { } dragged && ReferenceEquals(dragged.Window, window))
+            {
+                // The end would come to a window that is gone.
+                EndOut(DropEffect.None);
+            }
         }
     }
 
@@ -403,8 +415,8 @@ internal sealed class DragSession : DragController
     /// <summary>Nothing is dragged any more.</summary>
     private void End(DropEffect effect)
     {
-        var (source, data) = (_source, _data);
-        (_source, _data, _rest) = (null, null, null);
+        var (source, data, request) = (_source, _data, _request);
+        (_source, _data, _rest, _request) = (null, null, null, null);
         if (source?.View is { } view)
         {
             view.IsDragging = false;
@@ -412,17 +424,46 @@ internal sealed class DragSession : DragController
         }
 
         Leave();
-        data?.Ended?.Invoke(effect);
+        if (data is null)
+        {
+            return;
+        }
+
+        _event.End();
+        if (source is not null && request?.TryWithdraw() == false)
+        {
+            // The window thread has just given it to the system, which tells the end.
+            _out = (source, data);
+            return;
+        }
+
+        if (source is null)
+        {
+            // Over a window of the app, it can be what the system drags.
+            _out = null;
+        }
+
+        data.Ended?.Invoke(effect);
     }
 
     /// <summary>The drag of the system has ended.</summary>
     private void EndOut(DropEffect effect)
     {
-        if (_out is { } dragged)
+        if (_out is not { } dragged)
         {
-            _out = null;
-            dragged.Data.Ended?.Invoke(effect);
+            return;
         }
+
+        _out = null;
+        if (_source is null)
+        {
+            // It can end over a window of the app, without another word of the system.
+            _data = null;
+            Leave();
+            _event.End();
+        }
+
+        dragged.Data.Ended?.Invoke(effect);
     }
 
     /// <summary>Gets what other applications can take: the files with a path and the text.</summary>
@@ -449,9 +490,10 @@ internal sealed class DragSession : DragController
     {
         _opening.Stop();
         _scrolling.Stop();
-        var layer = _layer;
+        var (layer, overlay) = (_layer, _overlay);
         (_window, _found, _target, _content, _layer, _overlay) = (null, null, null, null, null, null);
         layer?.Close();
+        overlay?.Clear();
     }
 
     /// <summary>Finds what opens when the pointer rests on it: a group that is closed, or a tab.</summary>

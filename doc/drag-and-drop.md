@@ -76,10 +76,10 @@ The other mouse button cancels too.
 
 ## Cut, Copy and Paste
 
-A drag needs a pointer, so the same sources and targets take Cut, Copy and Paste: Ctrl+X, Ctrl+C and Ctrl+V (Command on macOS), and also Shift+Delete, Ctrl+Insert and Shift+Insert on Windows and Linux. A key goes to the focused visual and to those around it, after the keys of their own and of the app: a field in a list keeps its own paste.
+A drag needs a pointer, so the same sources and targets take Cut, Copy and Paste: Ctrl+X, Ctrl+C and Ctrl+V (Command on macOS), and also Shift+Delete, Ctrl+Insert and Shift+Insert on Windows and Linux. A key goes to the focused visual and to those around it, after all keys of their own and all commands of the app: a field in a list keeps its own paste.
 
 - **Cut and Copy** take what `Drag` gives, and for the rows of a list the current row, or all selected ones when it is one of them. The clipboard of the system gets its text and its files for other apps. Rows without a text give the text of each row, one on each line. Cut needs `DropEffect.Move` in `Allowed`.
-- **Paste** asks the targets as a drop does, with `Move` for what was cut and `Copy` for a copy, and with nothing else: a copy of what may only move goes only to other apps. Between rows it goes after the current row, or at the end. From another app it is files, or a text, and files that were cut there move.
+- **Paste** asks the targets as a drop does, with `Move` for what was cut and `Copy` for a copy, and with nothing else: a copy never moves anything, and a copy of what may only move goes only to other apps. Between rows it goes after the current row, or at the end. From another app it is files, or a text, and files that were cut there move.
 - **`Ended`** hears of the paste of what was cut, once. A copy can be pasted again and again, and `Ended` hears nothing of it. What was cut and is not pasted ends with `None` when something else comes into the clipboard.
 - **The app keeps its data:** what was cut or copied stays in the app, and the clipboard has a mark of it. A paste after another app has put something there takes what that app has put.
 
@@ -89,13 +89,14 @@ A drag needs a pointer, so the same sources and targets take Cut, Copy and Paste
 | :--- | :--- | :--- |
 | A visual | Another window of the app | On macOS, Windows and X11. A window of another app that lies above takes nothing. With Wayland no app knows where its windows are, so there a drag stays in its window |
 | Another app | A visual | Files and texts, always as a copy |
-| A visual | Another app | The files with a path and the text of `DragData`, on macOS and Windows. When the pointer leaves all windows of the app, the system drags them on with its own picture, and `Ended` hears what the other app has done. Back over a window of the app, it is again what the app drags. With Linux a drag stays in the app |
+| A visual | Another app | The files with a path and the text of `DragData`, on macOS and Windows. When the pointer leaves all windows of the app, the system drags them on with its own picture, and `Ended` hears what the other app has done. Only the mouse does this: what a finger drags stays in the app. Back over a window of the app, it is again what the app drags. With Linux a drag stays in the app |
 
 - The text goes out only when no file does. Otherwise the Finder would make a file of it beside the others, and some programs would take the text and leave the files.
 - A file that the other app has moved itself, as the Explorer on one disk or the trash, is a `Move` for the source: it has gone from its place.
 
 - The system offers the windows of an app only when something in one of them takes a drop. SDL then offers all of them, and shows the sign for a copy also where nothing takes it.
 - SDL leaves out the empty lines of a text.
+- A popup that a press outside closes lies over its whole window, so what is dragged out of it finds no target there. Another window of the app takes it.
 
 ## In a test
 

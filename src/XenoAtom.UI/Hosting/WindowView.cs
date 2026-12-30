@@ -532,7 +532,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// </summary>
     public bool IsDragging
     {
-        get => Volatile.Read(ref field);
+        // The button can have gone down in a popup, whose events come to that one.
+        get => popup is not null && owner is not null ? owner.IsDragging : Volatile.Read(ref field);
         set => Volatile.Write(ref field, value);
     }
 
@@ -542,7 +543,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// </summary>
     public DragOutRequest? DragOutContent
     {
-        get => Volatile.Read(ref field);
+        get => popup is not null && owner is not null ? owner.DragOutContent : Volatile.Read(ref field);
         set => Volatile.Write(ref field, value);
     }
 
@@ -748,7 +749,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
         var pointer = !isOver ? input with { Target = 0 } : IsDragging ? FindDropTarget(input) : input with { Target = FindTarget(input) };
-        if (pointer is { TargetWindow: -1, Kind: InputEventKind.PointerMoved } && IsDragging && DragOutContent is { } request && TryDragOut(request))
+        if (pointer is { TargetWindow: -1, Kind: InputEventKind.PointerMoved, PointerKind: PointerKind.Mouse, HeldButtons: not 0 } && IsDragging && DragOutContent is { } request && TryDragOut(request))
         {
             return;
         }
@@ -796,15 +797,23 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>The pointer has left all windows of the application: the system can go on with the drag, during the event of the pointer, as it wants.</summary>
     private bool TryDragOut(DragOutRequest request)
     {
-        // It is tried once in a drag.
-        DragOutContent = null;
-        if (_platformWindow is not { } platformWindow || !request.TryStart(platformWindow))
+        if (_platformWindow is not { } platformWindow || !request.TryTake())
         {
             return false;
         }
 
+        if (!request.TryStart(platformWindow))
+        {
+            if (request.Refuse())
+            {
+                DragOutEnded(DropEffect.None);
+            }
+
+            return false;
+        }
+
         // The events of the pointer go to the system now.
-        IsDragging = false;
+        GetPlace().Root.IsDragging = false;
         _hasPointer = false;
         PostInput(new UIMessage(this, UIMessageKind.DraggedOut));
         return true;

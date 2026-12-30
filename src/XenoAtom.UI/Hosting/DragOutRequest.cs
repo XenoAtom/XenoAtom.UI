@@ -10,10 +10,35 @@ namespace XenoAtom.UI.Hosting;
 /// </summary>
 internal abstract class DragOutRequest
 {
+    // The window thread gives it to the system while the application can end the drag, so the first one of the two decides.
+    private int _state;
+
+    /// <summary>The window thread wants to give it to the system. It is tried once in a drag.</summary>
+    /// <returns>Whether it may.</returns>
+    public bool TryTake() => Interlocked.CompareExchange(ref _state, State.Taken, State.Waiting) == State.Waiting;
+
+    /// <summary>The system has not taken it, so the drag stays in the application.</summary>
+    /// <returns>Whether the application has ended the drag meanwhile, and waits to hear of the end.</returns>
+    public bool Refuse() => Interlocked.Exchange(ref _state, State.Refused) == State.Left;
+
+    /// <summary>The application ends the drag.</summary>
+    /// <returns>Whether this is its end. Otherwise the system has it already, and tells the end.</returns>
+    public bool TryWithdraw()
+        => Interlocked.CompareExchange(ref _state, State.Withdrawn, State.Waiting) == State.Waiting || Interlocked.CompareExchange(ref _state, State.Left, State.Taken) != State.Taken;
+
     /// <summary>Begins the drag of the system, on the window thread.</summary>
     /// <param name="window">The window of the press.</param>
     /// <returns>Whether it has begun.</returns>
     public abstract bool TryStart(IPlatformWindow window);
+
+    private static class State
+    {
+        public const int Waiting = 0;
+        public const int Taken = 1;
+        public const int Refused = 2;
+        public const int Withdrawn = 3;
+        public const int Left = 4;
+    }
 }
 
 /// <summary>The files and the text of what is dragged.</summary>

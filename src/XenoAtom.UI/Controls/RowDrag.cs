@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using XenoAtom.UI.DragDrop;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Controls;
 
@@ -114,6 +115,9 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         if (!_isSource)
         {
             DragParts.Get(list).SetSource(Create, CreateByKeys, list);
+
+            // Before a button in the row takes the press for itself.
+            list.PreviewPointerPressed += (_, ref e) => Press(e.Button == PointerButton.Left ? list.FindPressed(e.Source) : -1);
             _isSource = true;
         }
     }
@@ -264,9 +268,9 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     }
 
     /// <summary>Gets whether a drop between two rows is possible, so that the edges of a row are for that.</summary>
-    private bool HasBetween(DragData? data)
+    private bool HasBetween(DropEvent e, DragData? data)
     {
-        if (IsOwn(data) && CanMove)
+        if (IsOwn(data) && CanMove && WouldMove(e))
         {
             return true;
         }
@@ -281,6 +285,9 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
 
         return false;
     }
+
+    /// <summary>Gets whether own rows go to another place: not with a key for a copy or a link, and not when they were copied. A source that lets others move nothing means its own list.</summary>
+    private static bool WouldMove(DropEvent e) => e.Effect == DropEffect.Move || (!e.IsByKeys && (e.Allowed & DropEffect.Move) == 0);
 
     private bool IsOwn(DragData? data) => data?.Rows is DraggedRows rows && ReferenceEquals(rows.Source, this);
 
@@ -359,7 +366,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         private int Find(DropEvent e, DragData? data)
         {
             var index = owner.Find(e, out var depth);
-            return owner.List.GetKeyAt(index).IsHere && !(depth is < .25 or > .75 && owner.HasBetween(data)) ? index : -1;
+            return owner.List.GetKeyAt(index).IsHere && !(depth is < .25 or > .75 && owner.HasBetween(e, data)) ? index : -1;
         }
     }
 
@@ -374,8 +381,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
 
         public override void Over(DropEvent e, DragData? data, object? content)
         {
-            // With a key for a copy or a link the user does not mean another place in the list.
-            if ((e.Effect != DropEffect.Move && (e.Allowed & DropEffect.Move) != 0) || owner.FindBetween(e) < 0)
+            if (!WouldMove(e) || owner.FindBetween(e) < 0)
             {
                 e.Effect = DropEffect.None;
             }

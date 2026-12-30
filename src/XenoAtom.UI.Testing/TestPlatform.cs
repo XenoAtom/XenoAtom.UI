@@ -23,6 +23,9 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     /// <summary>Takes what the system drags to another application now.</summary>
     internal DraggedOut? TakeDraggedOut() => Interlocked.Exchange(ref _draggedOut, null);
 
+    /// <summary>Gets or sets what runs on the window thread when a drag to other applications begins, and says whether the system takes it.</summary>
+    internal Func<bool>? DraggingOut { get; set; }
+
     /// <summary>Gets what the system drags to another application now.</summary>
     internal DraggedOut? PeekDraggedOut() => Volatile.Read(ref _draggedOut);
 
@@ -441,7 +444,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public bool DragOut(DropContent content)
         {
-            if ((platform.Features & PlatformFeatures.DragOut) == 0)
+            if ((platform.Features & PlatformFeatures.DragOut) == 0 || platform.DraggingOut?.Invoke() == false)
             {
                 return false;
             }

@@ -110,20 +110,29 @@ internal sealed class KeyDrop(Application application)
 
     private async ValueTask<(DragData? Data, DropEffect Effect, bool IsFromOutside)> ReadAsync(IPlatformClipboard clipboard)
     {
+        // The system answers later, and until then the user can cut or copy something else.
+        var asked = _copied;
         var mark = await clipboard.GetAsync(Format);
-        if (_copied is var (data, own, isCut))
-        {
-            if (IsSame(mark, own))
-            {
-                return (data, isCut ? DropEffect.Move : DropEffect.Copy, false);
-            }
-
-            // Another application has put something else there.
-            Replace(null);
-        }
-        else if (_spent is { } spent && IsSame(mark, spent))
+        if (IsSame(mark, _spent))
         {
             return (null, DropEffect.None, false);
+        }
+
+        if (_copied is { } copied && IsSame(mark, copied.Mark))
+        {
+            return (copied.Data, copied.IsCut ? DropEffect.Move : DropEffect.Copy, false);
+        }
+
+        if (asked is { } old && IsSame(mark, old.Mark))
+        {
+            // It is what the user saw when they pressed the key. A cut has ended with the next one.
+            return (old.IsCut ? null : old.Data, DropEffect.Copy, false);
+        }
+
+        if (asked is not null && ReferenceEquals(asked.Value.Mark, _copied?.Mark))
+        {
+            // Another application has put something else there.
+            Replace(null);
         }
 
         var files = await clipboard.GetFilesAsync();
@@ -169,6 +178,8 @@ internal sealed class KeyDrop(Application application)
                 return;
             }
         }
+
+        _event.End();
     }
 
     private void Take(DropTarget target, DragData data, object content)
@@ -197,13 +208,13 @@ internal sealed class KeyDrop(Application application)
     }
 
     // Windows can add some zeros at the end.
-    private static bool IsSame(byte[]? mark, byte[] own) => mark is not null && mark.Length >= own.Length && own.AsSpan().SequenceEqual(mark.AsSpan(0, own.Length));
+    private static bool IsSame(byte[]? mark, byte[]? own) => mark is not null && own is not null && mark.Length >= own.Length && own.AsSpan().SequenceEqual(mark.AsSpan(0, own.Length));
 
     /// <summary>Puts other data in the place of the last one. What was cut and not pasted ends.</summary>
     private void Replace((DragData Data, byte[] Mark, bool IsCut)? copied)
     {
         var old = _copied;
-        (_copied, _spent) = (copied, null);
+        _copied = copied;
         if (old is { IsCut: true } cut)
         {
             cut.Data.Ended?.Invoke(DropEffect.None);

@@ -392,17 +392,20 @@ public partial class Window
             {
                 (visual.Input?.Find(Visual.KeyDownEvent) as KeyEventHandler)?.Invoke(visual, ref e);
             }
-
-            if (!e.IsHandled && i < route.OwnCount && visual.Input?.Drag is { } drag)
-            {
-                // Cut, Copy and Paste of what is dragged, after the keys of the app.
-                drag.OnKeyDown(visual, ref e);
-            }
         }
 
         if (!e.IsHandled && Application is { OwnCommands: { } commands } && HasCommandsOfApplication(route) && !IsBlocked(this))
         {
             Press(commands, ref e);
+        }
+
+        // Cut, Copy and Paste of what is dragged, after all keys and commands of the app.
+        for (var i = 0; i < route.OwnCount && !e.IsHandled && Application is not null; i++)
+        {
+            if (route[i] is { IsEffectivelyEnabled: true, Input.Drag: { } drag } visual && !IsBlocked(visual))
+            {
+                drag.OnKeyDown(visual, ref e);
+            }
         }
 
         if (!e.IsHandled && Application is not null && ReferenceEquals(route[route.Count - 1], this) && !IsBlocked(this))

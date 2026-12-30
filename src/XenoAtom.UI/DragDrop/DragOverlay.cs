@@ -16,6 +16,7 @@ internal sealed partial class DragOverlay : Visual
     private const double Distance = 14;
 
     private readonly Visual? _picture;
+    private readonly HStack? _content;
 
     /// <param name="data">What is dragged, or <see langword="null"/> when the system shows a picture of it.</param>
     public DragOverlay(DragData? data)
@@ -36,7 +37,8 @@ internal sealed partial class DragOverlay : Visual
         sign.Bind.IsVisible.BindTo(new XenoAtom.Reactive.Computed<bool>(() => Effect is DropEffect.Copy or DropEffect.Link));
         var content = data.Picture ?? CreateText(data);
         content.VerticalAlignment = VerticalAlignment.Center;
-        _picture = new FloatPlate(new HStack(sign, content) { Spacing = 6 }) { Padding = new InsetsF64(10, 6), IsSmall = true, HasOwnShadow = true };
+        _content = new HStack(sign, content) { Spacing = 6 };
+        _picture = new FloatPlate(_content) { Padding = new InsetsF64(10, 6), IsSmall = true, HasOwnShadow = true };
         SetOnlyChild(_picture);
     }
 
@@ -56,6 +58,15 @@ internal sealed partial class DragOverlay : Visual
 
     [Bindable(Kind = PropertyKind.Picture)]
     private partial RectF64? Mark { get; set; }
+
+    /// <summary>Lets go of the picture of the app, which goes into another window, or into the next drag.</summary>
+    public void Clear()
+    {
+        if (_content is { Children: [_, var picture] } content)
+        {
+            content.Remove(picture);
+        }
+    }
 
     /// <summary>Shows who takes it, or nobody.</summary>
     public void Show(Visual? target, RectF64? mark, DropEffect effect) => (Target, Mark, Effect) = (target, mark, effect);

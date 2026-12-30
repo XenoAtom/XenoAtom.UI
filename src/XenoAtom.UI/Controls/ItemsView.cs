@@ -495,9 +495,7 @@ public abstract partial class ItemsView : Control, IItemList
         Sync();
         var row = FindRow(e.Source);
         var index = row?.Bind.Index.Peek() ?? -1;
-        var isRow = index >= 0 && CanUse(index);
-        RowDrag?.Press(isRow && e.Button == PointerButton.Left ? index : -1);
-        if (!isRow)
+        if (index < 0 || !CanUse(index))
         {
             return;
         }
@@ -636,6 +634,14 @@ public abstract partial class ItemsView : Control, IItemList
     {
         using var untracked = Run.Untracked();
         return IsItemSelected(index);
+    }
+
+    /// <summary>Finds the row in which something was pressed.</summary>
+    /// <returns>The index of the row, or -1 when nobody can use it.</returns>
+    internal int FindPressed(Visual? pressed)
+    {
+        Sync();
+        return FindRow(pressed)?.Bind.Index.Peek() is >= 0 and var index && CanUse(index) ? index : -1;
     }
 
     private ItemRow? FindRow(Visual? visual)

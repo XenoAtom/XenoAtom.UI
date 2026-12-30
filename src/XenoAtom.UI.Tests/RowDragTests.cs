@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Globalization;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.DragDrop;
 using XenoAtom.UI.Hosting;
@@ -30,6 +31,26 @@ public sealed class RowDragTests
         using var app = Show(list, Target());
         Drag(app, Place(list, row), Center(app));
         AssertSaid($"drop {expected} Move", "ended Move");
+    }
+
+    [TestMethod]
+    public void AButtonInARow_TakesItsOwnRowAlong_AndNotTheOneThatWasPressedBefore()
+    {
+        var list = new ListView<string, string>(new BindableList<string>(["a", "b", "c"]), static item => item, static item => new HStack(new Button(new TextBlock(() => $"Button {item.Value}")), new TextBlock("Text"))) { Width = 160 }
+            .DragItems(items => new DragData(string.Join(' ', items)) { Ended = effect => _said.Add($"ended {effect}") });
+        using var app = Show(list, Target());
+        var first = app.Find(Role.Button, "Button a").Node.Bounds;
+        Click(app, new PointF64(first.Right + 6, first.Center.Y));
+        Assert.AreEqual("a", GetSelected(list));
+        Drag(app, app.Find(Role.Button, "Button b").Node.Bounds.Center, Center(app));
+        AssertSaid("drop b Move", "ended Move");
+
+        static void Click(TestApplication app, PointF64 place)
+        {
+            Press(app, place);
+            Release(app, place);
+            app.Advance(TimeSpan.FromSeconds(1));
+        }
     }
 
     [TestMethod]
