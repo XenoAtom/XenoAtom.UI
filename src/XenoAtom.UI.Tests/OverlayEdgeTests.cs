@@ -30,7 +30,7 @@ public sealed class OverlayEdgeTests
         app.Application.Dispatcher.Post(() =>
         {
             failing.Fails = true;
-            app.Window.Dispatch(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(10, 10) });
+            app.Window.Dispatch(app.Window.View!, new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(10, 10) });
         });
         app.Advance(TimeSpan.FromSeconds(1));
         failing.Fails = false;
@@ -200,7 +200,7 @@ public sealed class OverlayEdgeTests
         app.Inspector.OverlayKey = Key.F12;
         app.Application.Show(new Window("Question") { IsModal = true, Owner = app.Window });
         app.Turn();
-        app.Window.Dispatch(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.F12 });
+        app.Window.Dispatch(app.Window.View!, new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.F12 });
         Assert.IsFalse(app.Inspector.IsOverlayShown(app.Window));
     }
 

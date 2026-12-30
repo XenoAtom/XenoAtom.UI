@@ -65,7 +65,7 @@ internal sealed class GroupRun(Window window) : Run
             }
         }
 
-        return visual.GroupSize = count >= MinSize || visual.PlaceParent is null ? 0 : count;
+        return visual.GroupSize = count >= MinSize || visual.StartsPictures ? 0 : count;
     }
 
     /// <summary>Starts and ends the groups.</summary>

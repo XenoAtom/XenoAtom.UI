@@ -15,7 +15,8 @@ public interface IPlatformWindow : IDisposable
     /// </summary>
     WindowMetrics? Metrics { get; }
 
-    /// <summary>Changes what the application asks for. The kind, the key, the owner and the state stay as they are.</summary>
+    /// <summary>Changes what the application asks for. The kind, the key, the owner and the state stay as they are, and the size of a window
+    /// too, except with <see cref="WindowRequest.SizeToContent"/>.</summary>
     /// <param name="request">All that it asks for now. The platform finds out what differs.</param>
     void Update(in WindowRequest request);
 

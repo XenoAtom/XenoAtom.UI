@@ -73,6 +73,9 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Gets the visual in which this one has its place, or <see langword="null"/> for a window and a layer, which fill the window.</summary>
     internal Visual? PlaceParent => this is Layer ? null : Parent;
 
+    /// <summary>Gets whether this visual always has pictures of its own, because they go to a window of their own.</summary>
+    internal virtual bool StartsPictures => PlaceParent is null;
+
     /// <summary>Gets the number of visuals around this one.</summary>
     internal int Depth { get; private set; }
 

@@ -18,8 +18,12 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
     private readonly Queue<(PlatformWindow Window, InputEvent Input)> _events = new();
     private readonly List<PlatformWindow> _windows = [];
+    private readonly List<PlatformWindow> _popups = [];
     private readonly object _lock = new();
+
+    // The window or the popup with the pointer. While a button is down there, all events go to it.
     private PlatformWindow? _pointerWindow;
+    private bool _isHeld;
     private bool _isWoken;
 
     public PlatformFeatures Features => options.Features;
@@ -50,6 +54,14 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
                 }
             }
 
+            foreach (var popup in _popups)
+            {
+                if (popup.HasNews)
+                {
+                    return true;
+                }
+            }
+
             return _events.Count > 0;
         }
     }
@@ -63,6 +75,14 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
             foreach (var window in _windows)
             {
                 if (window.FrameDue is { } due && !(due >= next))
+                {
+                    next = due;
+                }
+            }
+
+            foreach (var popup in _popups)
+            {
+                if (popup.FrameDue is { } due && !(due >= next))
                 {
                     next = due;
                 }
@@ -92,7 +112,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
         var window = new PlatformWindow(this, request, sink);
-        _windows.Add(window);
+        (request.Kind == WindowKind.Popup ? _popups : _windows).Add(window);
         return window;
     }
 
@@ -100,16 +120,36 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     {
         if (input.Kind is >= InputEventKind.PointerMoved and <= InputEventKind.PointerCanceled)
         {
+            // A popup lies over its window, and beside it. The place in the event is the one in the window.
+            var target = _isHeld && _pointerWindow?.Root == window ? _pointerWindow : FindPopup(window, input.Position) ?? window;
+
             // There is one pointer. It leaves a window when it comes to another one.
-            if (_pointerWindow is { } old && old != window)
+            if (_pointerWindow is { } old && old != target)
             {
                 _events.Enqueue((old, new InputEvent { Kind = InputEventKind.PointerLeft, Time = input.Time }));
             }
 
-            _pointerWindow = window;
+            _pointerWindow = target;
+            _isHeld = input.Kind == InputEventKind.PointerPressed || (_isHeld && input.Kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled);
+            var place = target.Place;
+            _events.Enqueue((target, input with { Position = new PointF64(input.Position.X - place.Left, input.Position.Y - place.Top) }));
+            return;
         }
 
         _events.Enqueue((window, input));
+    }
+
+    private PlatformWindow? FindPopup(PlatformWindow window, PointF64 position)
+    {
+        for (var i = _popups.Count - 1; i >= 0; i--)
+        {
+            if (_popups[i].Root == window && _popups[i].Place.Contains(position))
+            {
+                return _popups[i];
+            }
+        }
+
+        return null;
     }
 
     public void Wait(bool mayBlock)
@@ -127,6 +167,11 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         foreach (var window in _windows)
         {
             window.TellFrames();
+        }
+
+        foreach (var popup in _popups)
+        {
+            popup.TellFrames();
         }
     }
 
@@ -161,14 +206,31 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         private readonly PictureRecorder _frame = new();
         private Color _background;
         private WindowMetrics? _frameMetrics;
-        private WindowMetrics _metrics = CreateMetrics(request.Size, platform.Options.Scale);
+        private readonly PlatformWindow? _owner = request.Owner as PlatformWindow;
+        private readonly bool _isPopup = request.Kind == WindowKind.Popup;
+        private WindowMetrics _metrics = platform.CreateMetrics(request);
         private long _shownFrame;
 
         public IWindowSink Sink => sink;
 
         public WindowMetrics? Metrics => _metrics;
 
+        public double Scale => _metrics.Scale;
+
         public WindowState State { get; private set; }
+
+        /// <summary>Gets the window to which a popup belongs, also over other popups.</summary>
+        public PlatformWindow Root => _isPopup && _owner is not null ? _owner.Root : this;
+
+        /// <summary>Gets the place in the coordinates of the <see cref="Root"/>.</summary>
+        public RectF64 Place
+        {
+            get
+            {
+                var origin = _isPopup && _owner is not null ? _owner.Place : default;
+                return RectF64.FromSize(origin.Left + _metrics.PlaceInOwner.X, origin.Top + _metrics.PlaceInOwner.Y, _metrics.Size.Width, _metrics.Size.Height);
+            }
+        }
 
         /// <summary>Gets when the frame comes that the window has asked for.</summary>
         public TimeSpan? FrameDue { get; private set; }
@@ -179,6 +241,15 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public void Update(in WindowRequest newRequest)
         {
+            if (_isPopup && platform.CreateMetrics(newRequest) is var metrics && metrics != _metrics)
+            {
+                _metrics = metrics;
+                sink.Resized(_metrics);
+            }
+            else if (newRequest.SizeToContent && newRequest.Size != _metrics.Size)
+            {
+                ChangeMetrics(newRequest.Size, _metrics.Scale);
+            }
         }
 
         public void SetState(WindowState state) => ChangeState(state | (State & (WindowState.Active | WindowState.Covered)));
@@ -270,13 +341,14 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         public void Dispose()
         {
             platform._windows.Remove(this);
+            platform._popups.Remove(this);
             if (platform._pointerWindow == this)
             {
-                platform._pointerWindow = null;
+                (platform._pointerWindow, platform._isHeld) = (null, false);
             }
         }
 
-        private static WindowMetrics CreateMetrics(SizeF64 size, double scale)
+        public static WindowMetrics CreateMetrics(SizeF64 size, double scale)
             => new(size, new Size32(Math.Max(1, (int)Math.Round(size.Width * scale)), Math.Max(1, (int)Math.Round(size.Height * scale))), scale);
 
         private void ChangeMetrics(SizeF64 size, double scale)
@@ -284,6 +356,22 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
             _metrics = CreateMetrics(size, scale);
             sink.Resized(_metrics);
         }
+    }
+
+    /// <summary>Finds the size of a window, and the place of a popup.</summary>
+    private WindowMetrics CreateMetrics(in WindowRequest request)
+    {
+        if (request.Kind != WindowKind.Popup || request.Owner is not PlatformWindow owner)
+        {
+            return PlatformWindow.CreateMetrics(request.Size, options.Scale);
+        }
+
+        // The window is somewhere on a display of 1920 by 1080 units, and has 200 of them at its left and above it.
+        var place = owner.Place;
+        var isTransparent = (options.Features & PlatformFeatures.Transparency) != 0;
+        var size = new SizeF64(request.Size.Width - request.Insets.Size.Width, request.Size.Height - request.Insets.Size.Height);
+        var found = request.Placement.Find(size, RectF64.FromSize(-200 - place.Left, -200 - place.Top, 1920, 1080)).Inflate(isTransparent ? request.Insets : default);
+        return PlatformWindow.CreateMetrics(found.Size, owner.Scale) with { PlaceInOwner = new PointF64(found.Left, found.Top), IsTransparent = isTransparent };
     }
 
     private TestOptions Options => options;

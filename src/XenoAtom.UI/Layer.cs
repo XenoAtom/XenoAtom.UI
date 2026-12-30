@@ -19,7 +19,7 @@ namespace XenoAtom.UI;
 /// </para>
 /// <para>The pointer never goes from a layer to its owner: a click in a menu is no click on the button of the menu.</para>
 /// </remarks>
-internal sealed class Layer : Visual
+internal sealed partial class Layer : Visual
 {
     private Visual? _lastFocused;
 
@@ -27,14 +27,16 @@ internal sealed class Layer : Visual
     private bool _isOpening;
     private CloseReason? _closesWith;
 
+    public Layer() => SetOnlyChild(Frame = new LayerFrame(this));
+
     /// <summary>Called once when the layer has closed.</summary>
     public event Action<CloseReason>? Closed;
 
     /// <summary>Gets what lies above the window.</summary>
     public required Visual Content
     {
-        get => GetOnlyChild()!;
-        init => SetOnlyChild(value);
+        get => Frame.Content!;
+        init => Frame.Content = value;
     }
 
     /// <summary>Gets whether nothing behind it can be used: no pointer, no key and no focus goes there.</summary>
@@ -65,7 +67,20 @@ internal sealed class Layer : Visual
 
     public bool IsOpen => Window is not null;
 
+    /// <summary>Says how the layer comes and goes, before it opens. One with a <see cref="Scrim"/> should only fade.</summary>
+    public void SetTransition(Transition transition, Motion coming, Motion leaving)
+    {
+        var effects = GetEffects();
+        (effects.Transition, effects.Coming, effects.Leaving) = (transition, coming, leaving);
+    }
+
+    /// <summary>Gets the content with its shadow.</summary>
+    internal LayerFrame Frame { get; }
+
     protected internal override bool IsPointerTarget => IsModal || IsDismissedOutside;
+
+    // The user can still move the window below it.
+    protected internal override WindowPart? WindowPart => null;
 
     /// <summary>Opens the layer above all others of the window.</summary>
     /// <param name="owner">The visual to which it belongs.</param>
@@ -110,7 +125,7 @@ internal sealed class Layer : Visual
     public void Close() => Close(CloseReason.User);
 
     /// <summary>Gets whether a place in the window is on the content.</summary>
-    public bool IsOnContent(PointF64 position) => RectF64.FromSize(Content.Position.X, Content.Position.Y, Content.Size.Width, Content.Size.Height).Contains(position);
+    public bool IsOnContent(PointF64 position) => new RectF64(Content.GetPositionInWindow(), Content.Size).Contains(position);
 
     internal void Close(CloseReason reason)
     {
@@ -129,6 +144,7 @@ internal sealed class Layer : Visual
         _closesWith = null;
         var hadFocus = window.FocusedVisual is null || IsSelfOrAround(window.FocusedVisual);
         window.OnLayerClosing(this);
+        CloseWindow();
         DetachLayer();
         if (hadFocus && _lastFocused is { } last && ReferenceEquals(last.Window, window))
         {
@@ -154,22 +170,40 @@ internal sealed class Layer : Visual
     protected override void OnArrange(ArrangeContext context)
     {
         var room = context.Bounds;
-        var size = context.Measure(Content, new LayoutConstraints(room.Size)).Natural;
         RectF64 place;
         if (Anchor is { } anchor && ReferenceEquals(anchor.Window, Window))
         {
-            // As in each layout, the calculation begins at the left, and the place is mirrored at the end. So Right is the side where a line ends.
-            var area = GetArea(anchor);
-            area = IsRightToLeft ? RectF64.FromSize(room.Width - area.Right, area.Top, area.Width, area.Height) : area;
-            place = new PopupPlacement(area, Side, Changes).Find(size, room);
+            // A window of its own can be larger than this one.
+            var placement = new PopupPlacement(GetArea(anchor), Side, Changes) { IsRightToLeft = IsRightToLeft };
+            var size = Measure(context, new SizeF64(double.PositiveInfinity, double.PositiveInfinity));
+            if (WantsWindow(placement, size, room))
+            {
+                place = WindowPlace?.Deflate(GetInsets()) ?? placement.Find(size, room);
+            }
+            else
+            {
+                size = Measure(context, room.Size);
+                place = placement.Find(size, room);
+            }
         }
         else
         {
+            var size = Measure(context, room.Size);
             var (width, height) = (Math.Min(size.Width, room.Width), Math.Min(size.Height, room.Height));
             place = RectF64.FromSize((room.Width - width) / 2, (room.Height - height) / 2, width, height);
         }
 
-        context.Arrange(Content, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        // This is the place in the window, and the layout mirrors what it gets.
+        var slot = place.Inflate(GetInsets());
+        context.Arrange(Frame, IsRightToLeft ? RectF64.FromSize(room.Width - slot.Right, slot.Top, slot.Width, slot.Height) : slot, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+    }
+
+    /// <summary>Gets the size that the content wants, without its shadow.</summary>
+    private SizeF64 Measure(ArrangeContext context, SizeF64 room)
+    {
+        var insets = GetInsets().Size;
+        var size = context.Measure(Frame, new LayoutConstraints(room.Width + insets.Width, room.Height + insets.Height)).Natural;
+        return new SizeF64(Math.Max(0, size.Width - insets.Width), Math.Max(0, size.Height - insets.Height));
     }
 
     protected override void OnRender(DrawContext context)
@@ -179,9 +213,10 @@ internal sealed class Layer : Visual
             context.Recorder.FillRect(context.Bounds, Scrim);
         }
 
-        var (position, size) = (Content.Position, Content.Size);
-        context.Shadow(RectF64.FromSize(position.X, position.Y, size.Width, size.Height), ShadowRadius, Shadow);
-        context.Draw(Content);
+        if (!HasWindow)
+        {
+            context.Draw(Frame);
+        }
     }
 
     /// <summary>Gets the visual at which a layer stands: for a structure what is in it.</summary>

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Numerics;
 using XenoAtom.Collections;
 using XenoAtom.UI.Hosting;
 
@@ -20,6 +21,7 @@ internal sealed class Scene
     private UnsafeList<SceneNode> _nodes = new();
     private UnsafeList<SceneGroup> _groups = new();
     private UnsafeList<SceneCurve> _curves = new();
+    private UnsafeList<(Pulse Pulse, double Tempo)> _pulses = new();
 
     // The groups for one frame, and for the last one that the user has seen.
     private UnsafeList<ScenePlace> _places = new();
@@ -50,6 +52,11 @@ internal sealed class Scene
     /// </summary>
     public Scene? Covered { get; set; }
 
+    /// <summary>
+    /// Gets when a pulse changes after the frame for which <see cref="ResolveFrame"/> was called. A time that is not after the frame means the next one.
+    /// </summary>
+    public TimeSpan NextPulse { get; private set; } = TimeSpan.MaxValue;
+
     /// <summary>Gets the pictures in the order in which they are drawn.</summary>
     public ReadOnlySpan<SceneNode> Nodes => _nodes.AsSpan();
 
@@ -67,6 +74,7 @@ internal sealed class Scene
         _nodes.Clear();
         _groups.Clear();
         _curves.Clear();
+        _pulses.Clear();
         _places.Clear();
         _shownPlaces.Clear();
         Covered?.Reset(default, default, 0, 0);
@@ -107,6 +115,11 @@ internal sealed class Scene
         {
             _curves.Add(curve);
         }
+
+        foreach (ref readonly var pulse in other._pulses.AsSpan())
+        {
+            _pulses.Add(pulse);
+        }
     }
 
     /// <summary>Cuts off what is added until <see cref="PopClip"/>.</summary>
@@ -137,10 +150,54 @@ internal sealed class Scene
         _curves.Add(curve);
     }
 
+    /// <summary>Lets the opacity of the group that has just begun repeat.</summary>
+    public void AddPulse(in Pulse pulse, double tempo)
+    {
+        _pulses.Add((pulse, tempo));
+        _groups.UnsafeGetRefAt(_groups.Count - 1).Pulse = _pulses.Count;
+    }
+
     public void EndGroup()
     {
         ref var group = ref _groups.UnsafeGetRefAt(_open.Pop().Group);
         (group.End, group.NextGroup) = (_nodes.Count, _groups.Count);
+    }
+
+    /// <summary>Adds what is in a group of another scene to the group that has just begun. Both use the same pictures.</summary>
+    /// <param name="other">The other scene.</param>
+    /// <param name="index">The index of one of its groups.</param>
+    public void AddContent(Scene other, int index)
+    {
+        var parent = _open.Peek().Group;
+        var firstGroup = index + 1;
+        ref readonly var group = ref other._groups.AsSpan()[index];
+        foreach (ref readonly var nested in other._groups.AsSpan()[firstGroup..group.NextGroup])
+        {
+            _groups.Add(nested with
+            {
+                Parent = nested.Parent < firstGroup ? parent : nested.Parent - firstGroup + parent + 1,
+                Start = nested.Start - group.Start + _nodes.Count,
+                End = nested.End - group.Start + _nodes.Count,
+                NextGroup = nested.NextGroup - firstGroup + parent + 1,
+                FirstCurve = _curves.Count,
+                Pulse = nested.Pulse == 0 ? 0 : _pulses.Count + 1,
+            });
+            if (nested.Pulse != 0)
+            {
+                _pulses.Add(other._pulses.AsSpan()[nested.Pulse - 1]);
+            }
+
+            for (var i = 0; i < BitOperations.PopCount((uint)nested.Moving); i++)
+            {
+                _curves.Add(other._curves.AsSpan()[nested.FirstCurve + i]);
+            }
+        }
+
+        foreach (ref readonly var node in other._nodes.AsSpan()[group.Start..group.End])
+        {
+            node.Segment.AddUse();
+            _nodes.Add(node with { Group = node.Group < firstGroup ? parent : node.Group - firstGroup + parent + 1 });
+        }
     }
 
     /// <summary>Finds where everything is in one frame.</summary>
@@ -167,6 +224,60 @@ internal sealed class Scene
     {
         var group = 0;
         Draw(recorder, 0, _nodes.Count, GetWindowPlace(), ref group);
+    }
+
+    /// <summary>
+    /// Finds the parts of a title bar as they were shown last, the upper ones later. What takes the pointer above such a part is a part too: a button in the
+    /// title does not move the window.
+    /// </summary>
+    public void GetParts(ref UnsafeList<WindowPartArea> parts)
+    {
+        parts.Clear();
+        var places = _shownPlaces.AsSpan();
+        foreach (ref readonly var node in _nodes.AsSpan())
+        {
+            foreach (ref readonly var area in node.Segment.Areas.AsSpan())
+            {
+                if (area.Part is not { } part || (part == WindowPart.Content && parts.Count == 0))
+                {
+                    continue;
+                }
+
+                var bounds = area.Bounds.Offset(new SizeF64(node.Offset.X, node.Offset.Y));
+                bounds = node.Clip is { } clip ? RectF64.Intersect(bounds, clip) : bounds;
+                if (node.Group >= 0)
+                {
+                    ref readonly var place = ref places[node.Group];
+                    if (!place.TakesPointer)
+                    {
+                        continue;
+                    }
+
+                    bounds = new RectF64(
+                        (bounds.Left * place.Scale) + place.Offset.X, (bounds.Top * place.Scale) + place.Offset.Y,
+                        (bounds.Right * place.Scale) + place.Offset.X, (bounds.Bottom * place.Scale) + place.Offset.Y);
+                    bounds = place.IsClipped ? RectF64.Intersect(bounds, place.Clip) : bounds;
+                }
+
+                if (bounds.Width > 0 && bounds.Height > 0 && (part != WindowPart.Content || IsOver(parts.AsSpan(), bounds)))
+                {
+                    parts.Add(new WindowPartArea(bounds, part));
+                }
+            }
+        }
+
+        static bool IsOver(ReadOnlySpan<WindowPartArea> parts, RectF64 bounds)
+        {
+            foreach (ref readonly var part in parts)
+            {
+                if (part.Bounds.Left < bounds.Right && part.Bounds.Right > bounds.Left && part.Bounds.Top < bounds.Bottom && part.Bounds.Bottom > bounds.Top)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
     /// <summary>Finds the visual at a place of the window, in the last frame that the user has seen.</summary>
@@ -253,17 +364,29 @@ internal sealed class Scene
     {
         _places.Clear();
         var isMoving = false;
+        NextPulse = TimeSpan.MaxValue;
         var window = GetWindowPlace();
         foreach (ref readonly var group in _groups.AsSpan())
         {
             var around = group.Parent < 0 ? window : _places.AsSpan()[group.Parent];
             var (offset, opacity, scale, moves) = (group.Offset, group.Opacity, 1d, false);
+            var (right, bottom) = (double.PositiveInfinity, double.PositiveInfinity);
             if (group.Moving != MovingParts.None)
             {
                 var index = group.FirstCurve;
                 offset = new PointF64(Get(group, MovingParts.X, offset.X, ref index, ref moves), Get(group, MovingParts.Y, offset.Y, ref index, ref moves));
                 opacity *= Get(group, MovingParts.Opacity, 1, ref index, ref moves);
                 scale = Get(group, MovingParts.Scale, scale, ref index, ref moves);
+                right = Get(group, MovingParts.Right, right, ref index, ref moves);
+                bottom = Get(group, MovingParts.Bottom, bottom, ref index, ref moves);
+            }
+
+            if (group.Pulse != 0)
+            {
+                var (pulse, tempo) = _pulses.AsSpan()[group.Pulse - 1];
+                var (value, next) = pulse.GetValue(clock.Time, tempo);
+                opacity *= value;
+                NextPulse = next < NextPulse ? next : NextPulse;
             }
 
             isMoving |= moves;
@@ -280,6 +403,12 @@ internal sealed class Scene
             if (group.Clip is { } clip)
             {
                 (place.Clip, place.IsClipped) = (Intersect(place.Clip, around.Transform(clip)), true);
+            }
+
+            if (place.IsVisible && (right < double.PositiveInfinity || bottom < double.PositiveInfinity))
+            {
+                var seen = place.Transform(new RectF64(double.NegativeInfinity, double.NegativeInfinity, right, bottom));
+                (place.Clip, place.IsClipped) = (Intersect(place.Clip, seen), true);
             }
 
             _places.Add(place);

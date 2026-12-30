@@ -122,6 +122,13 @@ public sealed partial class Window : Visual
         return new SizeHints(size);
     }
 
+    /// <inheritdoc/>
+    protected override void OnArrange(ArrangeContext context)
+    {
+        MeasureContent(context);
+        base.OnArrange(context);
+    }
+
     internal void Open(Application application, WindowView view)
     {
         Application = application;
@@ -177,6 +184,7 @@ public sealed partial class Window : Visual
     {
         Scale = metrics.Scale;
         Size = metrics.Size;
+        SystemButtons = metrics.SystemButtons;
         foreach (var layer in _layers)
         {
             layer.Size = metrics.Size;
@@ -233,6 +241,11 @@ public sealed partial class Window : Visual
                 // The frame itself has hidden it, such as with another item in a list.
                 Queue.Flush();
             }
+
+            if (UpdatePopups())
+            {
+                Queue.Flush();
+            }
         }
         finally
         {
@@ -240,7 +253,11 @@ public sealed partial class Window : Visual
         }
 
         frames?.EndUpdate();
-        Publish();
+        if (FitContent())
+        {
+            Publish();
+        }
+
         Motions.IsUnseen = _isHidden;
     }
 
@@ -259,6 +276,7 @@ public sealed partial class Window : Visual
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
         Motions.BeginScene(view.MetricsVersion);
         AddTo(scene);
+        Motions.EndScene(scene);
         if (isNew)
         {
             Application!.SceneIsMade?.Invoke(this, scene);
@@ -268,6 +286,11 @@ public sealed partial class Window : Visual
         view.Publish();
         if (isNew)
         {
+            foreach (var layer in _layers)
+            {
+                layer.PublishWindow(SceneNumber);
+            }
+
             Frames?.Published(SceneNumber);
             Application!.Changes?.Published(this, SceneNumber);
             Overlay?.OnSceneMade();

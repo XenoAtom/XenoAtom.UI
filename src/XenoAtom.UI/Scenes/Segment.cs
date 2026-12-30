@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.Collections;
+using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Scenes;
 
@@ -51,4 +52,5 @@ internal sealed class Segment(SegmentPool pool)
 /// <summary>A place that takes the pointer.</summary>
 /// <param name="Bounds">The place in the picture.</param>
 /// <param name="Visual">The number of the visual.</param>
-internal readonly record struct PointerArea(RectF64 Bounds, int Visual);
+/// <param name="Part">What it is for the window system, or <see langword="null"/> for something that only lies over the window.</param>
+internal readonly record struct PointerArea(RectF64 Bounds, int Visual, WindowPart? Part = WindowPart.Content);

@@ -64,6 +64,7 @@ sealed class RailButton : ControlRenderer<Button>
 - One object serves all buttons, so it keeps nothing about one of them.
 - `Measure`, `Arrange` and `RenderFocus` can be replaced too.
 - It only reads. A write to a property is an error, so another look never changes what a control does.
+- It says nothing about time. When hover ends, the old look [fades away](motion.md#in-a-renderer), and `context.Moving` lets a part glide.
 - To change a part of a renderer, derive from it, for example from `TimbreButton`.
 
 ## Skins
