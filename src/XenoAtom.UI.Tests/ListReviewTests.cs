@@ -588,6 +588,22 @@ public sealed class ListReviewTests
     }
 
     [TestMethod]
+    [DataRow(TestThreads.One)]
+    [DataRow(TestThreads.Two)]
+    public void NewItems_CanBeScrolledTo_InTheSameTurn(TestThreads threads)
+    {
+        var items = new BindableList<int>(Enumerable.Range(0, 30));
+        var list = new ListView<int, int>(items, static x => x, static item => new TextBlock(() => $"{item.Value}")) { RowHeight = 28 };
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 200, Content = list }, new TestOptions { Threads = threads });
+        app.Run(() =>
+        {
+            items.AddRange(Enumerable.Range(30, 100));
+            list.ScrollPart.Offset = new PointF64(0, 80 * 28);
+        });
+        Assert.IsTrue(app.Find(Role.ListItem, "82").IsVisible);
+    }
+
+    [TestMethod]
     public void TheSameRangeAgain_IsNoChange()
     {
         var list = Make(new BindableList<string>(["A", "B", "C", "D"]));

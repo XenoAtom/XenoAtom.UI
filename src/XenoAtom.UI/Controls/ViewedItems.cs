@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Buffers;
+using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace XenoAtom.UI.Controls;
@@ -11,7 +12,10 @@ namespace XenoAtom.UI.Controls;
 /// The items of another source that match a filter, in another order. It keeps one number for each. After some changes it looks only at the items that they have touched, and tells the list what
 /// has changed in it, so that the rows keep their place. After many, and with another query, it begins anew.
 /// </summary>
-/// <remarks>Items that are equal for the order stay in the order of the source.</remarks>
+/// <remarks>
+/// Items that are equal for the order stay in the order of the source. With groups, each one begins with a row for its header. The numbers of the items are kept without the headers, and only what
+/// the list asks for and hears counts rows.
+/// </remarks>
 internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
 {
     // Above this it is faster to begin anew, and nobody can follow what goes where.
@@ -24,6 +28,10 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
     private readonly List<(int Start, int End, bool WasThere)> _touched = [];
     private readonly List<int> _again = [];
     private readonly List<ListChange> _changes = [];
+
+    // The groups in their order, and after some changes the number of items before each one.
+    private readonly List<ListGroup> _groups = [];
+    private readonly List<int> _starts = [];
     private ItemsQuery<T> _query;
     private bool _isOld = true;
     private int _sourceCount;
@@ -31,10 +39,44 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
     private long _position;
 
     /// <inheritdoc/>
-    public override int Count => _shown.Count;
+    public override int Count => _shown.Count + _groups.Count;
 
     /// <inheritdoc/>
-    public override T this[int index] => source[_shown[index]];
+    public override int ItemCount => _shown.Count;
+
+    /// <inheritdoc/>
+    public override T this[int index] => source[_shown[GetItemsBefore(index)]];
+
+    /// <inheritdoc/>
+    public override bool IsHeader(int index) => _groups.Count > 0 && FindGroupIndex(index) is var group && _starts[group] + group == index;
+
+    /// <inheritdoc/>
+    public override (ListGroup Group, int First, int End)? FindGroup(int index)
+    {
+        if (_groups.Count == 0)
+        {
+            return null;
+        }
+
+        var group = FindGroupIndex(index);
+        var first = _starts[group] + group;
+        return (_groups[group], first, first + 1 + _groups[group].Count);
+    }
+
+    /// <inheritdoc/>
+    public override int GetItemsBefore(int index) => _groups.Count == 0 ? index : FindGroupIndex(index) is var group && _starts[group] + group == index ? _starts[group] : index - group - 1;
+
+    /// <inheritdoc/>
+    public override int GetRow(int item)
+    {
+        if (_groups.Count == 0)
+        {
+            return item;
+        }
+
+        var found = _starts.BinarySearch(item);
+        return item + (found >= 0 ? found : ~found - 1) + 1;
+    }
 
     /// <summary>Says which items are there. The next <see cref="TryGetChanges"/> looks at them.</summary>
     public void Set(in ItemsQuery<T> query)
@@ -62,6 +104,14 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
             Begin();
         }
 
+        _starts.Clear();
+        var start = 0;
+        foreach (var group in _groups)
+        {
+            _starts.Add(start);
+            start += group.Count;
+        }
+
         _isOld = false;
         _position += isKnown && _changes.Count == 0 ? 0 : 1;
         position = _position;
@@ -72,8 +122,9 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
     private void Begin()
     {
         _shown.Clear();
+        _groups.Clear();
         var count = _sourceCount = source.Count;
-        if (_query.Order is null)
+        if (_query is { Order: null, Group: null })
         {
             for (var i = 0; i < count; i++)
             {
@@ -99,6 +150,12 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
                 }
             }
 
+            if (_query.Group is { } getName)
+            {
+                BeginGroups(items, getName);
+                return;
+            }
+
             CollectionsMarshal.AsSpan(_shown).Sort(new Comparer(items, _query.Order));
         }
         finally
@@ -106,6 +163,38 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
             // Also what is no longer used by the app must not live on here.
             Array.Clear(items, 0, count);
             ArrayPool<T>.Shared.Return(items);
+        }
+    }
+
+    /// <summary>Puts the items of each group together, and sorts only within the groups.</summary>
+    private void BeginGroups(T[] items, Func<T, string> getName)
+    {
+        // Many items have few groups, so a name is looked for only once for each item, and only the names of the groups are compared.
+        var members = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        foreach (var number in _shown)
+        {
+            var name = GetName(getName, items[number]);
+            if (!members.TryGetValue(name, out var numbers))
+            {
+                members.Add(name, numbers = []);
+            }
+
+            numbers.Add(number);
+        }
+
+        string[] names = [.. members.Keys];
+        names.AsSpan().Sort(CompareNames);
+        _shown.Clear();
+        foreach (var name in names)
+        {
+            var numbers = members[name];
+            if (_query.Order is { } order)
+            {
+                CollectionsMarshal.AsSpan(numbers).Sort(new Comparer(items, order));
+            }
+
+            _groups.Add(new ListGroup(name, numbers.Count));
+            _shown.AddRange(numbers);
         }
     }
 
@@ -263,7 +352,7 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
         {
             if (_shown[i] < first || _shown[i] >= end)
             {
-                if (_query.Order is null && _touched.Count == 0 && _shown[i] < first)
+                if (_query is { Order: null, Group: null } && _touched.Count == 0 && _shown[i] < first)
                 {
                     // They are in the order of the source.
                     break;
@@ -318,7 +407,7 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
         foreach (var number in _again)
         {
             var place = _shown.IndexOf(number);
-            isInOrder &= place >= 0 && (place == 0 || Compare(_shown[place - 1], number) < 0) && (place == _shown.Count - 1 || Compare(number, _shown[place + 1]) < 0);
+            isInOrder &= place >= 0 && IsInItsGroup(place) && (place == 0 || Compare(_shown[place - 1], number) < 0) && (place == _shown.Count - 1 || Compare(number, _shown[place + 1]) < 0);
         }
 
         if (isInOrder)
@@ -334,7 +423,7 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
             return true;
         }
 
-        if (_again is [var only] && _shown.IndexOf(only) is >= 0 and var old)
+        if (_groups.Count == 0 && _again is [var only] && _shown.IndexOf(only) is >= 0 and var old)
         {
             _shown.RemoveAt(old);
             var place = FindPlace(only);
@@ -391,7 +480,109 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
         return start;
     }
 
-    private bool TryTell(in ListChange change)
+    /// <summary>Tells the list of a change of the items, in rows. That a header has another number of items it finds by itself.</summary>
+    private bool TryTell(in ListChange change) => _query.Group is { } getName ? TryTellRows(change, getName) : TryAdd(change);
+
+    private bool TryTellRows(in ListChange change, Func<T, string> getName)
+    {
+        switch (change.Kind)
+        {
+            case ListChangeKind.Insert:
+                {
+                    var (name, group, start) = (GetName(getName, source[_shown[change.Index]]), 0, 0);
+                    while (group < _groups.Count && start + _groups[group].Count < change.Index)
+                    {
+                        start += _groups[group++].Count;
+                    }
+
+                    // Between two groups it belongs to one of them, or to a new one.
+                    if (group < _groups.Count && _groups[group].Name != name && start + _groups[group].Count == change.Index)
+                    {
+                        start += _groups[group++].Count;
+                    }
+
+                    if (group < _groups.Count && _groups[group].Name == name)
+                    {
+                        _groups[group] = _groups[group] with { Count = _groups[group].Count + 1 };
+                        return TryAdd(change with { Index = change.Index + group + 1 });
+                    }
+
+                    _groups.Insert(group, new ListGroup(name, 1));
+                    return TryAdd(new ListChange(ListChangeKind.Insert, change.Index + group, 2, 0));
+                }
+
+            case ListChangeKind.Remove:
+                {
+                    // From the last group on, so the rows before are still where they were.
+                    var (group, start, end) = (0, 0, change.Index + change.Count);
+                    while (start + _groups[group].Count < end)
+                    {
+                        start += _groups[group++].Count;
+                    }
+
+                    while (true)
+                    {
+                        var first = Math.Max(start, change.Index);
+                        var count = end - first;
+                        if (count == _groups[group].Count)
+                        {
+                            _groups.RemoveAt(group);
+                            if (!TryAdd(new ListChange(ListChangeKind.Remove, start + group, count + 1, 0)))
+                            {
+                                return false;
+                            }
+                        }
+                        else
+                        {
+                            _groups[group] = _groups[group] with { Count = _groups[group].Count - count };
+                            if (!TryAdd(new ListChange(ListChangeKind.Remove, first + group + 1, count, 0)))
+                            {
+                                return false;
+                            }
+                        }
+
+                        if (first == change.Index)
+                        {
+                            return true;
+                        }
+
+                        end = start;
+                        start -= _groups[--group].Count;
+                    }
+                }
+
+            default:
+                {
+                    // It has stayed in its group.
+                    var (group, start) = (0, 0);
+                    while (start + _groups[group].Count <= change.Index)
+                    {
+                        start += _groups[group++].Count;
+                    }
+
+                    return TryAdd(change with { Index = change.Index + group + 1 });
+                }
+        }
+    }
+
+    /// <summary>Gets whether an item still has the name of the group in which it is.</summary>
+    private bool IsInItsGroup(int place)
+    {
+        if (_query.Group is not { } getName)
+        {
+            return true;
+        }
+
+        var (group, start) = (0, 0);
+        while (start + _groups[group].Count <= place)
+        {
+            start += _groups[group++].Count;
+        }
+
+        return _groups[group].Name == GetName(getName, source[_shown[place]]);
+    }
+
+    private bool TryAdd(in ListChange change)
     {
         if (change.Kind == ListChangeKind.Insert && _changes.Count > 0 && _changes[^1] is { Kind: ListChangeKind.Insert } last && last.Index + last.Count == change.Index)
         {
@@ -405,10 +596,37 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
 
     private bool IsShown(int number) => _query.Filter?.Invoke(source[number]) != false;
 
-    private int Compare(int a, int b) => _query.Order?.Invoke(source[a], source[b]) is { } order and not 0 ? order : a.CompareTo(b);
-
-    private readonly struct Comparer(T[] items, Comparison<T> order) : IComparer<int>
+    private int Compare(int a, int b)
     {
-        public int Compare(int a, int b) => order(items[a], items[b]) is not 0 and var result ? result : a.CompareTo(b);
+        if (_query.Group is { } getName && CompareNames(GetName(getName, source[a]), GetName(getName, source[b])) is not 0 and var groups)
+        {
+            return groups;
+        }
+
+        return _query.Order?.Invoke(source[a], source[b]) is { } order and not 0 ? order : a.CompareTo(b);
+    }
+
+    /// <summary>Two names that are only the same for the language are two groups.</summary>
+    private int CompareNames(string a, string b)
+        => a == b ? 0 : (_query.GroupOrder?.Invoke(a, b) ?? string.Compare(a, b, _query.Language, CompareOptions.IgnoreCase)) is not 0 and var order ? order : string.CompareOrdinal(a, b);
+
+    private static string GetName(Func<T, string> getName, T item) => getName(item) ?? throw new InvalidOperationException($"An item has no group: {item}.");
+
+    /// <summary>Finds the group of a row.</summary>
+    private int FindGroupIndex(int index)
+    {
+        var (first, end) = (0, _groups.Count);
+        while (end - first > 1)
+        {
+            var middle = (first + end) / 2;
+            (first, end) = _starts[middle] + middle <= index ? (middle, end) : (first, middle);
+        }
+
+        return first;
+    }
+
+    private readonly struct Comparer(T[] items, Comparison<T>? order) : IComparer<int>
+    {
+        public int Compare(int a, int b) => order?.Invoke(items[a], items[b]) is { } result and not 0 ? result : a.CompareTo(b);
     }
 }

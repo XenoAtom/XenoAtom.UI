@@ -41,6 +41,21 @@ new ListView<Service, string>(services, static s => s.Name, CreateRow)
 - **The selection and the current row stay with their items**, also with those that the filter takes out.
 - `ItemCount` and all indices of the list are about what it shows.
 
+## Groups
+
+```csharp
+new ListView<Service, string>(services, static s => s.Name, CreateRow)
+    .GroupBy(static s => s.Machine)
+```
+
+Items with the same name of a group come together under a header. The header of the first group in view stays at the top, until the next one pushes it away.
+
+- **The groups are in the order of their names**, in the language of the app. `GroupOrder` puts them in another one. `Order` counts within a group.
+- **An item that changes goes to its new group** when the app writes it again, as with the filter.
+- **`GroupHeader`** makes another header than the name and the number of the items. It gets a `ListGroup` that changes, as a row gets its item: read it in functions. A button in a header can be used.
+- **A header is a row, and no item.** The keys go past it, and it cannot be selected. `CurrentIndex`, `IndexOf`, `GoTo` and `ScrollTo` count it. `RowCount` is the number of rows, and `ItemCount` the one of the items.
+- With `RowHeight` the headers have the same height as the rows.
+
 ## The row goes to another item
 
 When a row is scrolled away, its visual gets the next item. This is what makes a scroll cheap, and it has one rule: **read the item in functions, and keep nothing about it in the visual.**

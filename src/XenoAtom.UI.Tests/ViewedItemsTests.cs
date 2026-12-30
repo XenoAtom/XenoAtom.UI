@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Tests;
@@ -18,6 +19,7 @@ public sealed class ViewedItemsTests
     {
         var random = new Random(seed);
         var next = 0;
+        var hasGroups = seed % 2 == 1;
         var items = new BindableList<Item>(Enumerable.Range(0, random.Next(40)).Select(_ => Create()));
         var view = new ViewedItems<Item>(new ListItems<Item>(items));
         var followed = new List<Item>();
@@ -27,7 +29,7 @@ public sealed class ViewedItemsTests
         {
             if (turn == 0 || random.Next(12) == 0)
             {
-                query = new ItemsQuery<Item>(random.Next(3) == 0 ? null : static item => item.Group != 1, random.Next(3) == 0 ? null : static (a, b) => a.Value.CompareTo(b.Value), turn);
+                query = new ItemsQuery<Item>(random.Next(3) == 0 ? null : static item => item.Group != 1, random.Next(3) == 0 ? null : static (a, b) => a.Value.CompareTo(b.Value), hasGroups ? static item => $"g{item.Value / 4}" : null, null, CultureInfo.InvariantCulture, turn);
                 view.Set(query);
             }
 
@@ -49,15 +51,32 @@ public sealed class ViewedItemsTests
                 Assert.HasCount(view.Count, followed);
                 for (var i = 0; i < followed.Count; i++)
                 {
-                    Assert.IsTrue(followed[i] is null || followed[i] == view[i], $"{i} in turn {turn}");
+                    Assert.IsTrue(followed[i] is null || followed[i] == Get(i) || (followed[i].Number < 0 && view.IsHeader(i) && followed[i].Value == Get(i).Value), $"{i} in turn {turn}");
                 }
             }
 
             var expected = items.Where(item => query.Filter?.Invoke(item) != false);
             expected = query.Order is null ? expected : expected.OrderBy(static item => item.Value);
-            Assert.AreSequenceEqual(expected, Enumerable.Range(0, view.Count).Select(i => view[i]), $"turn {turn}");
-            followed = [.. Enumerable.Range(0, view.Count).Select(i => view[i])];
+            if (query.Group is not null)
+            {
+                // Ten is before two for the names.
+                expected = expected.GroupBy(static item => $"g{item.Value / 4}").OrderBy(static group => group.Key, StringComparer.Ordinal).SelectMany(static group => group.Prepend(new Item(-group.Count(), group.First().Value / 4, 0)));
+            }
+
+            followed = [.. Enumerable.Range(0, view.Count).Select(Get)];
+            Assert.AreSequenceEqual(expected, followed, $"turn {turn}");
+            for (var (i, before) = (0, 0); i < view.Count; i++)
+            {
+                Assert.AreEqual(before, view.GetItemsBefore(i));
+                if (!view.IsHeader(i))
+                {
+                    Assert.AreEqual(i, view.GetRow(before++));
+                }
+            }
         }
+
+        // A header stands for the number of its items.
+        Item Get(int index) => view.IsHeader(index) && view.FindGroup(index) is var (group, _, _) ? new Item(-group.Count, int.Parse(group.Name[1..], CultureInfo.InvariantCulture), 0) : view[index];
 
         Item Create() => new(next++, random.Next(20), random.Next(3));
 
@@ -95,7 +114,7 @@ public sealed class ViewedItemsTests
         var asked = 0;
         var items = new BindableList<Item>(Enumerable.Range(0, 1000).Select(static i => new Item(i, i, 0)));
         var view = new ViewedItems<Item>(new ListItems<Item>(items));
-        view.Set(new ItemsQuery<Item>(_ => ++asked > 0, static (a, b) => a.Value.CompareTo(b.Value), 0));
+        view.Set(new ItemsQuery<Item>(_ => ++asked > 0, static (a, b) => a.Value.CompareTo(b.Value), null, null, null, 0));
         var position = 0L;
         Assert.IsFalse(view.TryGetChanges(ref position, out _));
         Assert.AreEqual(1000, asked);

@@ -60,29 +60,31 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// <inheritdoc/>
     private protected override bool HasActivation => HasListener(ActivatedEvent);
 
+    /// <summary>Gets the current item as the list has seen it last. The items can have changed since.</summary>
+    [Bindable]
+    private partial T? CurrentItem { get; set; }
+
     /// <summary>Gets the item to which the keys have gone.</summary>
     /// <param name="item">The item.</param>
     /// <returns>Whether there is one.</returns>
     public bool TryGetCurrent([MaybeNullWhen(false)] out T item)
     {
-        if (CurrentIndex is >= 0 and var index && index < _items.Count)
-        {
-            item = _items[index];
-            return true;
-        }
-
-        item = default;
-        return false;
+        item = CurrentItem;
+        return CurrentIndex >= 0;
     }
 
     /// <summary>Finds an item by its key, with the comparer of the <see cref="Selection"/>. It looks at one after the other.</summary>
     /// <param name="key">The key.</param>
-    /// <returns>The index, or -1.</returns>
+    /// <returns>The index of its row, or -1.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    /// <remarks>It takes the last changes of the items first, so what has just been added is found.</remarks>
     public int IndexOf(TKey key)
     {
+        VerifyAccess();
+        Sync();
         for (var i = 0; i < _items.Count; i++)
         {
-            if (IsSameKey(GetKey(i), key))
+            if (Has(i, key))
             {
                 return i;
             }
@@ -215,6 +217,12 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
             foreach (var row in Rows.Rows)
             {
+                if (row.IsHeader)
+                {
+                    FindGroupAgain(row, isReset);
+                    continue;
+                }
+
                 var (slot, index) = ((Slot)row.Slot!, row.Bind.Index.Peek());
                 if (!isReset && Has(index, slot.Key))
                 {
@@ -229,6 +237,11 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
             for (var (i, missing) = (first, wanted.Count); i < end && missing > 0; i++)
             {
+                if (_items.IsHeader(i))
+                {
+                    continue;
+                }
+
                 var key = GetKey(i);
                 if (wanted.TryGetValue(key, out var place) && place < 0)
                 {
@@ -245,8 +258,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
             foreach (var row in Rows.Rows)
             {
-                var slot = (Slot)row.Slot!;
-                if (row.Bind.Index.Peek() < 0 && wanted[slot.Key] is >= 0 and var index)
+                if (row.Slot is Slot slot && row.Bind.Index.Peek() < 0 && wanted[slot.Key] is >= 0 and var index)
                 {
                     // The first of two rows with the same key gets the item.
                     wanted[slot.Key] = -1;
@@ -255,7 +267,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
                 }
             }
 
-            FinishChanges(isReset ? _items.Count : -1, old, found, hasLostCurrent && found < 0, top);
+            FinishChanges(_items.ItemCount, isReset ? _items.Count : -1, old, found, hasLostCurrent && found < 0, top);
         }
         finally
         {
@@ -263,12 +275,34 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         }
     }
 
-    private bool Has(int index, TKey? key) => (uint)index < (uint)_items.Count && IsSameKey(GetKey(index), key);
+    /// <summary>The headers that can be seen show their group as it is now.</summary>
+    private void FindGroupAgain(ItemRow row, bool isReset)
+    {
+        var index = row.Bind.Index.Peek();
+        if (!isReset && (uint)index < (uint)_items.Count && _items.IsHeader(index))
+        {
+            ((State<ListGroup>)row.Slot!).Value = _items.FindGroup(index)!.Value.Group;
+        }
+        else
+        {
+            row.Index = -1;
+        }
+    }
+
+    private bool Has(int index, TKey? key) => (uint)index < (uint)_items.Count && !_items.IsHeader(index) && IsSameKey(GetKey(index), key);
 
     /// <inheritdoc/>
     internal sealed override ItemRow CreateRow(int index)
     {
         using var untracked = Run.Untracked();
+        if (_items.IsHeader(index))
+        {
+            var group = new State<ListGroup>(_items.FindGroup(index)!.Value.Group);
+            var header = CreateHeader(group);
+            header.Slot = group;
+            return header;
+        }
+
         var item = _items[index];
         var slot = new Slot(new State<T>(item), GetKey(item));
         var row = CreateRow(slot.Item);
@@ -280,6 +314,12 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     internal sealed override void SetItem(ItemRow row, int index)
     {
         using var untracked = Run.Untracked();
+        if (row.Slot is State<ListGroup> group)
+        {
+            group.Value = _items.FindGroup(index)!.Value.Group;
+            return;
+        }
+
         var slot = (Slot)row.Slot!;
         var item = _items[index];
         slot.Key = GetKey(item);
@@ -287,6 +327,21 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     }
 
     private protected abstract ItemRow CreateRow(State<T> item);
+
+    /// <summary>Makes the row for the header of a group.</summary>
+    private protected virtual ItemRow CreateHeader(State<ListGroup> group) => throw new NotSupportedException();
+
+    /// <inheritdoc/>
+    internal sealed override bool IsHeader(int index) => (uint)index < (uint)_items.Count && _items.IsHeader(index);
+
+    /// <inheritdoc/>
+    internal sealed override (int First, int End)? FindGroup(int index) => _items.FindGroup(index) is var (_, first, end) ? (first, end) : null;
+
+    /// <inheritdoc/>
+    private protected sealed override int GetItemsBefore(int index) => _items.GetItemsBefore(index);
+
+    /// <inheritdoc/>
+    private protected sealed override int GetRow(int item) => _items.GetRow(item);
 
     /// <inheritdoc/>
     private protected sealed override string? GetItemText(int index) => ItemText is { } get ? get(_items[index]) : _items[index] as string;
@@ -344,7 +399,8 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     private protected sealed override void Activate(RoutedEventArgs activation) => Raise(ActivatedEvent, (ChosenEventArgs<T>)activation);
 
     /// <inheritdoc/>
-    private protected sealed override void OnCurrentChanged() => _currentKey = Bind.CurrentIndex.Peek() is >= 0 and var index && index < _items.Count ? GetKey(index) : default;
+    private protected sealed override void OnCurrentChanged()
+        => (CurrentItem, _currentKey) = Bind.CurrentIndex.Peek() is >= 0 and var index && index < _items.Count ? (_items[index], GetKey(index)) : default;
 
     /// <inheritdoc/>
     private protected sealed override void OnRangeStarted() => _rangeKey = RangeStart is >= 0 and var index && index < _items.Count ? GetKey(index) : default;
@@ -353,7 +409,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     {
         for (var i = first; i <= last; i++)
         {
-            if (CanUse(i))
+            if (!IsHeader(i))
             {
                 yield return GetKey(i);
             }

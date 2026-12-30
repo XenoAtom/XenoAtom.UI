@@ -98,7 +98,7 @@ public sealed class ExploreControlsTests
                         Height = 100,
                         EmptyContent = () => new Button("The first row").Click(() => rows.Add(next++)),
                     }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
-                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Numbers", RowHeight = 24, Width = 80, Height = 100, SelectionMode = SelectionMode.Several }),
+                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Numbers", RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several }),
                 new ScrollViewer(new VStack(new ForEach<int, int>(rows, static row => row, row => new Button($"Row {row.Value}").Click(() => count.Value++).Animate(Motion.Sixteenth)).Transition(Transition.Fade, Motion.Eighth))) { Height = 110 })
             {
                 Spacing = 6,

@@ -173,7 +173,7 @@ internal sealed class Scroller : Run
         var x = _viewer.IsRightToLeft
             ? Find(viewport.Right - part.Right, viewport.Right - part.Left, offset.X, viewport.Width, max.X)
             : Find(part.Left - viewport.Left, part.Right - viewport.Left, offset.X, viewport.Width, max.X);
-        var wanted = new PointF64(x, Find(part.Top - viewport.Top, part.Bottom - viewport.Top, offset.Y, viewport.Height, max.Y));
+        var wanted = new PointF64(x, Find(part.Top - viewport.Top - _viewer.CoveredTop, part.Bottom - viewport.Top, offset.Y, viewport.Height, max.Y));
         if (wanted != offset && _viewer.CanWriteOffset)
         {
             _viewer.ScrollTo(wanted, motion);

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
@@ -58,11 +59,30 @@ public sealed partial class ListView<T, TKey> : ItemsView<T, TKey>
     [Bindable]
     public partial Comparison<T>? ItemOrder { get; set; }
 
+    /// <summary>
+    /// Gets or sets what gets the name of the group of an item, or <see langword="null"/> without groups. Items with the same name are together under a header, which stays at the top while its
+    /// items are scrolled.
+    /// </summary>
+    /// <remarks>
+    /// The header is a row too and has an index, but it is no item: nobody can select it, and the keys go past it. What the function reads of an item is no dependency, as with
+    /// <see cref="ItemFilter"/>.
+    /// </remarks>
+    [Bindable]
+    public partial Func<T, string>? ItemGroup { get; set; }
+
+    /// <summary>Gets or sets what compares the names of two groups, or <see langword="null"/> for the alphabet.</summary>
+    [Bindable]
+    public partial Comparison<string>? GroupOrder { get; set; }
+
+    /// <summary>Gets or sets what makes the visual of a header, or <see langword="null"/> for one with the name and the number of the items. Another group can get the visual later, as with a row.</summary>
+    [Bindable]
+    public partial Func<State<ListGroup>, Visual>? GroupHeader { get; set; }
+
     [Bindable]
     private partial int Refreshes { get; set; }
 
     /// <inheritdoc/>
-    private protected override ItemsQuery<T> Query => new(ItemFilter, ItemOrder, Refreshes);
+    private protected override ItemsQuery<T> Query => new(ItemFilter, ItemOrder, ItemGroup, GroupOrder, UIStrings.Of(this).Language, Refreshes);
 
     /// <summary>Shows only some of the items.</summary>
     /// <param name="filter">Says whether an item is there.</param>
@@ -113,6 +133,26 @@ public sealed partial class ListView<T, TKey> : ItemsView<T, TKey>
         return this;
     }
 
+    /// <summary>Puts items with the same name together under a header.</summary>
+    /// <param name="group">Gets the name of the group of an item.</param>
+    /// <returns>The list.</returns>
+    public ListView<T, TKey> GroupBy(Func<T, string> group)
+    {
+        ItemGroup = group;
+        return this;
+    }
+
+    /// <summary>Puts items with the same name together under a header, and in other groups when a value changes that the function reads.</summary>
+    /// <param name="group">Reads the values, and makes what gets the name of the group of an item.</param>
+    /// <returns>The list.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="group"/> is <see langword="null"/>.</exception>
+    public ListView<T, TKey> GroupBy(Func<Func<T, string>?> group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        Bind.ItemGroup.BindTo(new Computed<Func<T, string>?>(group));
+        return this;
+    }
+
     /// <summary>Asks the <see cref="ItemFilter"/> and the <see cref="ItemOrder"/> again for all items, because something in them has changed.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void Refresh()
@@ -127,6 +167,16 @@ public sealed partial class ListView<T, TKey> : ItemsView<T, TKey>
         var row = new ListRow(this);
         row.SetContent(_create(item) ?? throw new InvalidOperationException($"{this} has got no visual for {item.Value}."));
         return row;
+    }
+
+    /// <inheritdoc/>
+    private protected override ItemRow CreateHeader(State<ListGroup> group)
+    {
+        var header = new ListHeader(this);
+        header.SetContent(GroupHeader is { } create
+            ? create(group) ?? throw new InvalidOperationException($"{this} has got no header for {group.Value}.")
+            : new HStack(new TextBlock(() => group.Value.Name).Trimming(TextTrimming.End), new TextBlock().Color(() => IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff).Text(() => group.Value.Count.ToString("N0", CultureInfo.CurrentCulture))) { Spacing = 8 });
+        return header;
     }
 
     /// <inheritdoc/>

@@ -1,0 +1,39 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Rendering;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>
+/// The header of a group in a <see cref="ListView{T, TKey}"/>. The list makes it, and <see cref="Skin.GetListHeader"/> draws it. It stays at the top while its items are scrolled, so it hides what
+/// goes on below it.
+/// </summary>
+public sealed class ListHeader : ItemRow
+{
+    internal ListHeader(ItemsView owner) : base(owner)
+    {
+    }
+
+    /// <inheritdoc/>
+    internal override bool IsHeader => true;
+
+    /// <inheritdoc/>
+    internal override bool HasTabStops => true;
+
+    /// <inheritdoc/>
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        semantics.Role = Role.Heading;
+        semantics.Actions |= SemanticActions.ScrollIntoView;
+    }
+
+    /// <inheritdoc/>
+    protected override ControlRenderer GetRenderer(Skin skin)
+    {
+        ArgumentNullException.ThrowIfNull(skin);
+        return skin.GetListHeader(this);
+    }
+}

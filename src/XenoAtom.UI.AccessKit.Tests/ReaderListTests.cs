@@ -114,10 +114,56 @@ public class ReaderListTests
                 var row = bridge.Window.Model.Find(i.ToString(CultureInfo.InvariantCulture));
                 bridge.Window.Reader!.Act(new ReaderAction(row.Id, SemanticActions.ScrollIntoView));
                 app.Turn();
-                var positions = bridge.Window.Model.Nodes.First(static node => node.Label == "Numbers").Children.Select(id => bridge.Window.Model[id].PositionInSet).OfType<int>().ToArray();
+                var positions = GetRows(bridge).Select(static row => row.PositionInSet).OfType<int>().ToArray();
+                Assert.IsGreaterThan(5, positions.Length);
                 Assert.AreSequenceEqual(positions.Order(), positions);
             }
         }
+    }
+
+    /// <summary>The header of a group is a heading between the rows, and is not counted as one of them.</summary>
+    [TestMethod]
+    public void TheHeaders_AreHeadingsBetweenTheRows()
+    {
+        var (bridge, app, items) = Create(static list =>
+        {
+            list.RowHeight = 28;
+            list.ItemGroup = static item => (item / 3).ToString("00000", CultureInfo.InvariantCulture);
+            list.GroupHeader = static group => new TextBlock(() => $"Group {group.Value.Name}") { Kind = TextKind.Body };
+        });
+        using (app)
+        {
+            app.PressKey(Key.Tab);
+            app.Turn();
+            AssertActive(bridge, "0", 0);
+            for (var i = 1; i < 8; i++)
+            {
+                app.PressKey(Key.Down);
+                app.Turn();
+                AssertActive(bridge, i.ToString(CultureInfo.InvariantCulture), i);
+            }
+
+            var children = GetRows(bridge);
+            var heading = Array.FindIndex(children, static node => node.Label == "Group 00001");
+            Assert.AreEqual(accesskit_role.ACCESSKIT_ROLE_HEADING, children[heading].Role);
+            Assert.IsNull(children[heading].PositionInSet);
+            Assert.AreEqual(("2", "3"), (children[heading - 1].Label, children[heading + 1].Label));
+
+            // The header of a group that ends goes, and the one at the top belongs to rows that are far away.
+            app.PressKey(Key.End);
+            app.Turn();
+            AssertActive(bridge, "99999", 99_999);
+            app.Run(() => items.RemoveAt(99_999));
+            app.Turn();
+            Assert.IsFalse(bridge.Window.Model.Nodes.Any(static node => node.Label == "Group 33333"));
+        }
+    }
+
+    /// <summary>Gets what is in the scroll area of the list, in the order in which a reader goes through it.</summary>
+    private static AccessNode[] GetRows(ModelBridge bridge)
+    {
+        var model = bridge.Window.Model;
+        return [.. model.Find("Numbers").Children.Select(id => model[id]).Single(static node => node.Role == accesskit_role.ACCESSKIT_ROLE_SCROLL_VIEW).Children.Select(id => model[id])];
     }
 
     private static void AssertActive(ModelBridge bridge, string name, int index)

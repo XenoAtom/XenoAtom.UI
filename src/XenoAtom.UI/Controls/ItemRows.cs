@@ -65,6 +65,9 @@ internal sealed partial class ItemRows : Visual
     // How many items have come, gone or moved since the user has seen the rows, or -1 when nothing glides.
     private int _changes = -1;
 
+    // The header of the group that is seen at the top, or -1.
+    private int _header = -1;
+
     // The items that have got a row in the last update, without those that are held far away.
     private (int First, int Last) _made;
 
@@ -73,6 +76,9 @@ internal sealed partial class ItemRows : Visual
 
     // Whether a row has got another height since the rows were found.
     private bool _hasOtherHeights;
+
+    // The largest offset for which the rows were found, when the app wants to go further, and otherwise infinity.
+    private double _cutAt = double.PositiveInfinity;
 
     // Where somebody wants to go, until the rows there have their heights.
     private (int Index, Motion Motion)? _way;
@@ -279,9 +285,74 @@ internal sealed partial class ItemRows : Visual
             context.Arrange(row, RectF64.FromSize(padding.Left, top, width, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
+        // Only then, so that the size of a header does not depend on how far it has gone.
+        PlaceHeaders();
         Settle(context.Bounds.Height);
         var (start, end) = GetMade();
         Viewer.MadeRows = start == end ? default : (start == 0 ? 0 : GetPlace(start).Top, end == Count ? double.PositiveInfinity : GetPlace(end).Top);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnRender(DrawContext context)
+    {
+        _ = Version;
+        var hasHeaders = false;
+        foreach (var child in Children)
+        {
+            if (child is ItemRow { IsHeader: true })
+            {
+                hasHeaders = true;
+            }
+            else
+            {
+                context.Draw(child);
+            }
+        }
+
+        // Rows go on below a header.
+        for (var i = 0; hasHeaders && i < _rows.Count; i++)
+        {
+            if (_rows[i] is { IsHeader: true } header)
+            {
+                var (from, length, _) = GetStuck(header);
+                using (context.Sticking(header, Viewer, from, length, header.Position.Y - from))
+                {
+                    context.Draw(header);
+                }
+            }
+        }
+    }
+
+    /// <summary>Gets from which offset on a header stays at the top, how far it goes until the next one pushes it away, and where it is now.</summary>
+    private (double From, double Length, double Shift) GetStuck(ItemRow header)
+    {
+        var index = header.Bind.Index.Peek();
+        var (top, height) = GetPlace(index);
+        if (_owner.FindGroup(index) is not var (_, end))
+        {
+            return (top, 0, 0);
+        }
+
+        var length = Math.Max(0, GetPlace(end).Top - top - height);
+        return (top, length, Math.Clamp(Viewer.Bind.Offset.Peek().Y - top, 0, length));
+    }
+
+    /// <summary>Brings the headers to where they stay for the new offset. The window thread does the same while the content is on its way.</summary>
+    private void PlaceHeaders()
+    {
+        if (_header < 0)
+        {
+            return;
+        }
+
+        foreach (var row in _rows)
+        {
+            if (row.IsHeader && row.Bind.Size.Peek().Height > 0)
+            {
+                var (from, _, shift) = GetStuck(row);
+                row.Position = new PointF64(row.Bind.Position.Peek().X, from + shift);
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -339,6 +410,7 @@ internal sealed partial class ItemRows : Visual
         var target = viewer.Offset.Y;
         var seen = viewer.Scroller?.GetOffsetOnWay().Y ?? target;
         var max = Math.Max(0, viewer.Bind.Extent.Peek().Height - viewport);
+        _cutAt = target > max ? max : double.PositiveInfinity;
         target = Math.Min(target, max);
         if (Math.Abs(seen - target) * scale >= .5)
         {
@@ -352,7 +424,10 @@ internal sealed partial class ItemRows : Visual
         using (Run.Untracked())
         {
             _made = KeepNumber(FindRange(seen, target, viewport));
+            _header = Count > 0 && _owner.FindGroup(FindIndex(seen)) is var (header, _) ? header : -1;
+            Viewer.CoveredTop = _header >= 0 ? GetPlace(_header).Height : 0;
             SetRows(window, _made.First, _made.Last);
+            PlaceHeaders();
         }
 
         if (viewport > 0 && version == Bind.Version.Peek())
@@ -438,7 +513,7 @@ internal sealed partial class ItemRows : Visual
         for (var i = _rows.Count - 1; i >= 0; i--)
         {
             var row = _rows[i];
-            if ((row.Index < first || row.Index > last) && row.Index != current && !window.IsUsing(row))
+            if ((row.Index < first || row.Index > last) && row.Index != current && row.Index != _header && !window.IsUsing(row))
             {
                 Release(i);
                 hasChanged = true;
@@ -448,9 +523,16 @@ internal sealed partial class ItemRows : Visual
         var place = 0;
         try
         {
-            if (current >= 0 && current < first)
+            // The keys go on from the current one, and the header stays at the top, also when their places are far away.
+            var (before, after) = (Math.Min(current, _header), Math.Max(current, _header));
+            if (before >= 0 && before < first)
             {
-                Take(current);
+                Take(before);
+            }
+
+            if (after >= 0 && after < first && after != before)
+            {
+                Take(after);
             }
 
             for (var index = first; index <= last; index++)
@@ -517,11 +599,8 @@ internal sealed partial class ItemRows : Visual
     /// <summary>Gives a row that is free to an item, or makes one.</summary>
     private ItemRow Make(int index)
     {
-        var free = _free.Count > 0 ? _free : _spare;
-        if (free.Count > 0)
+        if (TakeFree(_owner.IsHeader(index)) is { } row)
         {
-            var row = free[^1];
-            free.RemoveAt(free.Count - 1);
             try
             {
                 _owner.SetItem(row, index);
@@ -553,6 +632,24 @@ internal sealed partial class ItemRows : Visual
         }
 
         return made;
+    }
+
+    /// <summary>Gets a row without an item. A header has another look, so it stays one.</summary>
+    private ItemRow? TakeFree(bool isHeader) => TakeFrom(_free, isHeader) ?? TakeFrom(_spare, isHeader);
+
+    private static ItemRow? TakeFrom(List<ItemRow> rows, bool isHeader)
+    {
+        for (var i = rows.Count - 1; i >= 0; i--)
+        {
+            if (rows[i].IsHeader == isHeader)
+            {
+                var row = rows[i];
+                rows.RemoveAt(i);
+                return row;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>A row has no item any more. What somebody has used goes, and another item gets one that is new.</summary>
@@ -768,9 +865,9 @@ internal sealed partial class ItemRows : Visual
     /// <param name="height">The height of the content now.</param>
     private void Settle(double height)
     {
-        if (_way is not null || _hasOtherHeights || _changes >= 0)
+        if (_way is not null || _hasOtherHeights || _changes >= 0 || height - Viewer.Bind.Viewport.Peek().Height > _cutAt)
         {
-            // The items can be somewhere else than it was expected, and there can be room for more rows.
+            // The items can be somewhere else than it was expected, and there can be room for more rows, or for the offset of the app.
             _hasOtherHeights = false;
             Invalidate();
         }
@@ -822,6 +919,12 @@ internal sealed partial class ItemRows : Visual
         // Before the first item and after the last one is the space around all, when there is room for it.
         var (start, end) = (index == 0 ? 0 : top, index == Count - 1 ? top + height + Padding.Bottom : top + height);
         (start, end) = end - start > viewport ? (top, top + height) : (start, end);
+        if (_owner.FindGroup(index) is var (header, _) && header != index)
+        {
+            // Nothing is seen below the header. With the first item the header itself comes into view.
+            start = index == header + 1 ? header == 0 ? 0 : GetPlace(header).Top : start - GetPlace(header).Height;
+        }
+
         var wanted = Math.Max(0, Math.Min(start, Math.Max(offset.Y, end - viewport)));
         if (Math.Abs(wanted - offset.Y) * _scale < .5)
         {

@@ -558,7 +558,7 @@ internal sealed class Scene
                 ref readonly var scroll = ref _scrolls.AsSpan()[group.Scroll - 1];
                 var at = clock.Scrolls.GetOffset(scroll, clock.Time, out var isScrolling);
                 at = group.IsScrolled ? at : new PointF64(Math.Clamp(at.X, 0, scroll.Max.X), Math.Clamp(at.Y, 0, scroll.Max.Y));
-                offset = new PointF64(offset.X + (at.X * group.ScrollFactor.Width), offset.Y + (at.Y * group.ScrollFactor.Height));
+                offset = new PointF64(offset.X + (at.X * group.ScrollFactor.Width), offset.Y + (at.Y * group.ScrollFactor.Height) + Math.Clamp(at.Y - group.StuckFrom, 0, group.StuckLength));
                 isMoving |= isScrolling;
             }
 
