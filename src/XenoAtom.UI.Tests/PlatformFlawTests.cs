@@ -29,6 +29,7 @@ public sealed class PlatformFlawTests
     [TestMethod]
     [DataRow(20)]
     [DataRow(60)]
+    [DataRow(105)]
     [DataRow(400)]
     public void WakeThatDoesNothing_IsFound(int pollTime) => Fails(WakeEnds, new Platform(_clock) { PollTime = TimeSpan.FromMilliseconds(pollTime) });
 
