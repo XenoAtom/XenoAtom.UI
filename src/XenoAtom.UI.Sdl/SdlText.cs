@@ -11,7 +11,7 @@ using XenoAtom.UI.Input;
 namespace XenoAtom.UI.Sdl;
 
 /// <summary>The input of text in a window of SDL.</summary>
-internal sealed class SdlText(nint window, IWindowSink sink)
+internal sealed class SdlText(SDL_Window window, IWindowSink sink)
 {
     private TextInputRequest? _request;
     private bool _isComposing;
@@ -35,7 +35,7 @@ internal sealed class SdlText(nint window, IWindowSink sink)
         {
             // Whoever changes the request has left the text in work already.
             _isComposing = false;
-            SDL.StopTextInput(window);
+            SDL_StopTextInput(window);
         }
 
         if (request is { } next)
@@ -59,27 +59,27 @@ internal sealed class SdlText(nint window, IWindowSink sink)
         if (_request is { } request)
         {
             var (area, caret) = GetArea(request, unitsPerPoint);
-            SDL.SetTextInputArea(window, in area, caret);
+            SDL_SetTextInputArea(window, in area, caret);
         }
     }
 
-    public void Handle(in SDL.TextInputEvent e, TimeSpan time)
+    public unsafe void Handle(in SDL_TextInputEvent e, TimeSpan time)
     {
         _isComposing = false;
-        if (Marshal.PtrToStringUTF8(e.Text) is { Length: > 0 } text)
+        if (Marshal.PtrToStringUTF8((nint)e.text) is { Length: > 0 } text)
         {
             sink.TextInput(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = text, Caret = text.Length, Time = time });
         }
     }
 
-    public void Handle(in SDL.TextEditingEvent e, TimeSpan time)
+    public unsafe void Handle(in SDL_TextEditingEvent e, TimeSpan time)
     {
         // SDL ends a composition with an empty text, also after the text was written. Then nothing is left to end.
-        var text = Marshal.PtrToStringUTF8(e.Text) ?? "";
+        var text = Marshal.PtrToStringUTF8((nint)e.text) ?? "";
         if (text.Length > 0 || _isComposing)
         {
             _isComposing = text.Length > 0;
-            sink.TextInput(CreateComposition(text, e.Start, e.Length, time));
+            sink.TextInput(CreateComposition(text, e.start, e.length, time));
         }
     }
 
@@ -121,42 +121,42 @@ internal sealed class SdlText(nint window, IWindowSink sink)
     }
 
     /// <summary>Gets the area in the coordinates of SDL. It is never smaller than the one of the request.</summary>
-    internal static (SDL.Rect Area, int Caret) GetArea(in TextInputRequest request, double unitsPerPoint)
+    internal static (SDL_Rect Area, int Caret) GetArea(in TextInputRequest request, double unitsPerPoint)
     {
         var area = request.Area;
         var (x, y) = ((int)Math.Floor(area.Left / unitsPerPoint), (int)Math.Floor(area.Top / unitsPerPoint));
         var right = (int)Math.Ceiling((area.Right) / unitsPerPoint);
         var bottom = (int)Math.Ceiling((area.Bottom) / unitsPerPoint);
-        return (new SDL.Rect { X = x, Y = y, W = right - x, H = bottom - y }, (int)Math.Round((area.Left + request.Caret) / unitsPerPoint) - x);
+        return (new SDL_Rect { x = x, y = y, w = right - x, h = bottom - y }, (int)Math.Round((area.Left + request.Caret) / unitsPerPoint) - x);
     }
 
-    internal static SDL.TextInputType GetInputType(TextInputKind kind) => kind switch
+    internal static SDL_TextInputType GetInputType(TextInputKind kind) => kind switch
     {
-        TextInputKind.Number => SDL.TextInputType.Number,
-        TextInputKind.MailAddress => SDL.TextInputType.TextEmail,
-        TextInputKind.Secret => SDL.TextInputType.TextPasswordHidden,
-        _ => SDL.TextInputType.Text,
+        TextInputKind.Number => SDL_TextInputType.SDL_TEXTINPUT_TYPE_NUMBER,
+        TextInputKind.MailAddress => SDL_TextInputType.SDL_TEXTINPUT_TYPE_TEXT_EMAIL,
+        TextInputKind.Secret => SDL_TextInputType.SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN,
+        _ => SDL_TextInputType.SDL_TEXTINPUT_TYPE_TEXT,
     };
 
     private void Start(in TextInputRequest request)
     {
-        var properties = SDL.CreateProperties();
+        var properties = SDL_CreateProperties();
         SdlException.Check(properties != 0);
         try
         {
-            SDL.SetNumberProperty(properties, SDL.Props.TextInputTypeNumber, (long)GetInputType(request.Kind));
-            SDL.SetBooleanProperty(properties, SDL.Props.TextInputMultilineBoolean, request.IsMultiline);
+            SDL_SetNumberProperty(properties, SDL_PROP_TEXTINPUT_TYPE_NUMBER, (long)GetInputType(request.Kind));
+            SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_MULTILINE_BOOLEAN, request.IsMultiline);
             if (request.Kind != TextInputKind.Text)
             {
-                SDL.SetNumberProperty(properties, SDL.Props.TextInputCapitalizationNumber, (long)SDL.Capitalization.None);
-                SDL.SetBooleanProperty(properties, SDL.Props.TextInputAutoCorrectBoolean, false);
+                SDL_SetNumberProperty(properties, SDL_PROP_TEXTINPUT_CAPITALIZATION_NUMBER, (long)SDL_Capitalization.SDL_CAPITALIZE_NONE);
+                SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN, false);
             }
 
-            SdlException.Check(SDL.StartTextInputWithProperties(window, properties));
+            SdlException.Check(SDL_StartTextInputWithProperties(window, properties));
         }
         finally
         {
-            SDL.DestroyProperties(properties);
+            SDL_DestroyProperties(properties);
         }
     }
 

@@ -8,9 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="SDL3-CS.Linux" />
-    <PackageReference Include="SDL3-CS.MacOS" />
-    <PackageReference Include="SDL3-CS.Windows" />
+    <PackageReference Include="XenoAtom.Interop.sdl3" />
     <PackageReference Include="XenoAtom.Graphics" />
   </ItemGroup>
 
@@ -27,5 +25,8 @@
 
   <ItemGroup>
     <Using Include="XenoAtom.Drawing" />
+    <Using Include="XenoAtom.Interop" />
+    <Using Include="XenoAtom.Interop.sdl3" Static="true" />
+    <Using Include="XenoAtom.UI.Sdl.SdlOverloads" Static="true" />
   </ItemGroup>
 </Project>

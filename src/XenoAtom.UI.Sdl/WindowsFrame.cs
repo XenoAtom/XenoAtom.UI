@@ -40,7 +40,7 @@ internal sealed partial class WindowsFrame : IDisposable
     {
         _window = window;
         _procedure = Handle;
-        _native = SDL.GetPointerProperty(SDL.GetWindowProperties(window.NativeWindow), SDL.Props.WindowWin32HWNDPointer, 0);
+        _native = SdlWindow.FindPointer(window.NativeWindow, SDL_PROP_WINDOW_WIN32_HWND_POINTER);
         _next = SetProcedure(_native, Marshal.GetFunctionPointerForDelegate(_procedure));
         AskForEdges();
     }
@@ -128,11 +128,11 @@ internal sealed partial class WindowsFrame : IDisposable
     /// <param name="y">The same from above.</param>
     internal static void Push(uint window, Steps steps, bool isPressed, float x, float y)
     {
-        var e = default(SDL.Event);
+        var e = default(SDL_Event);
         if ((steps & Steps.Move) != 0)
         {
-            e.Motion = new SDL.MouseMotionEvent { Type = SDL.EventType.MouseMotion, WindowID = window, X = x, Y = y, State = isPressed ? SDL.MouseButtonFlags.Left : 0 };
-            SDL.PushEvent(ref e);
+            e.motion = new SDL_MouseMotionEvent { type = SDL_EventType.SDL_EVENT_MOUSE_MOTION, windowID = window, x = x, y = y, state = isPressed ? SDL_MouseButtonFlags.SDL_BUTTON_LMASK : 0 };
+            SDL_PushEvent(ref e);
         }
 
         if ((steps & (Steps.Press | Steps.Release | Steps.ReleaseOutside)) != 0)
@@ -140,15 +140,15 @@ internal sealed partial class WindowsFrame : IDisposable
             var isDown = (steps & Steps.Press) != 0;
             (x, y) = (steps & Steps.ReleaseOutside) != 0 ? (-1, -1) : (x, y);
             e = default;
-            e.Button = new SDL.MouseButtonEvent { Type = isDown ? SDL.EventType.MouseButtonDown : SDL.EventType.MouseButtonUp, WindowID = window, X = x, Y = y, Button = 1, Down = isDown };
-            SDL.PushEvent(ref e);
+            e.button = new SDL_MouseButtonEvent { type = isDown ? SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP, windowID = window, x = x, y = y, button = 1, down = isDown };
+            SDL_PushEvent(ref e);
         }
 
         if ((steps & Steps.Leave) != 0)
         {
             e = default;
-            e.Window = new SDL.WindowEvent { Type = SDL.EventType.WindowMouseLeave, WindowID = window };
-            SDL.PushEvent(ref e);
+            e.window = new SDL_WindowEvent { type = SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE, windowID = window };
+            SDL_PushEvent(ref e);
         }
     }
 

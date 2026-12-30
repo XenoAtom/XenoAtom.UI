@@ -11,6 +11,9 @@
     <ProjectReference Include="..\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <Using Include="XenoAtom.Drawing" />
+    <Using Include="XenoAtom.Interop" />
+    <Using Include="XenoAtom.Interop.sdl3" Static="true" />
+    <Using Include="XenoAtom.UI.Sdl.SdlOverloads" Static="true" />
     <Using Include="XenoAtom.Reactive" />
   </ItemGroup>
 

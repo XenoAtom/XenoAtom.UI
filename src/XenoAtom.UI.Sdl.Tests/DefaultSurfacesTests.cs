@@ -209,9 +209,9 @@ public sealed class DefaultSurfacesTests
 
         public bool IsDisposed { get; private set; }
 
-        public override SDL.WindowFlags WindowFlags => 0;
+        public override SDL_WindowFlags WindowFlags => 0;
 
-        public override WindowSurface Create(nint window, bool isTransparent)
+        public override WindowSurface Create(SDL_Window window, bool isTransparent)
         {
             Created++;
             WantsTransparent = isTransparent;
@@ -303,7 +303,7 @@ public sealed class DefaultSurfacesTests
 
         public Setup(SdlPlatform platform)
         {
-            SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
+            SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
             Platform = platform;
             Platform.Start(this);
             First = Open();
@@ -340,7 +340,7 @@ public sealed class DefaultSurfacesTests
         public void Dispose()
         {
             Platform.Dispose();
-            SDL.ResetHint(SDL.Hints.VideoDriver);
+            SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
         }
 
         public void StateChanged(WindowState state) { }

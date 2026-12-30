@@ -14,7 +14,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private static readonly TimeSpan s_sizePatience = TimeSpan.FromMilliseconds(500);
 
     private readonly SdlPlatform _platform;
-    private readonly nint _handle;
+    private readonly SDL_Window _handle;
     private readonly WindowSurface _surface;
     private WindowRequest _request;
     private WindowMetrics _metrics;
@@ -59,7 +59,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _handle = CreatePopup(request);
             try
             {
-                Id = SDL.GetWindowID(_handle);
+                Id = SDL_GetWindowID(_handle);
                 Input = new SdlInput(platform, this, _handle);
                 _pace.Interval = GetInterval();
                 _metrics = GetMetrics();
@@ -74,22 +74,22 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
-        var flags = (request.SizeToContent ? 0 : SDL.WindowFlags.Resizable) | SDL.WindowFlags.HighPixelDensity | SDL.WindowFlags.Hidden | platform.Surfaces.WindowFlags
-            | ((request.State & WindowState.Maximized) != 0 ? SDL.WindowFlags.Maximized : 0)
-            | ((request.State & WindowState.FullScreen) != 0 ? SDL.WindowFlags.Fullscreen : 0)
+        var flags = (request.SizeToContent ? 0 : SDL_WindowFlags.SDL_WINDOW_RESIZABLE) | SDL_WindowFlags.SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WindowFlags.SDL_WINDOW_HIDDEN | platform.Surfaces.WindowFlags
+            | ((request.State & WindowState.Maximized) != 0 ? SDL_WindowFlags.SDL_WINDOW_MAXIMIZED : 0)
+            | ((request.State & WindowState.FullScreen) != 0 ? SDL_WindowFlags.SDL_WINDOW_FULLSCREEN : 0)
             | GetFrameFlags(request.Frame);
-        var scale = SDL.GetDisplayContentScale(SDL.GetPrimaryDisplay());
+        var scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
         var (width, height) = GetSize(request.Size, scale > 0 ? scale : 1);
-        _handle = SdlException.Check(SDL.CreateWindow(request.Title, width, height, flags));
+        _handle = SdlException.Check(SDL_CreateWindow(request.Title, width, height, flags));
         try
         {
-            Id = SDL.GetWindowID(_handle);
+            Id = SDL_GetWindowID(_handle);
             Input = new SdlInput(platform, this, _handle);
 
             // The system can have opened it on another display.
             if (GetSize(request.Size, 1 / UnitsPerPoint) is var size && size != (width, height) && (request.State & (WindowState.Maximized | WindowState.FullScreen)) == 0)
             {
-                SDL.SetWindowSize(_handle, size.Width, size.Height);
+                SDL_SetWindowSize(_handle, size.Width, size.Height);
             }
 
             _request = request;
@@ -99,10 +99,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
             if (request.Owner is SdlWindow owner)
             {
                 // Some systems cannot do it. Then the window stays where the user puts it.
-                SDL.SetWindowParent(_handle, owner._handle);
+                SDL_SetWindowParent(_handle, owner._handle);
                 if (request.IsModal)
                 {
-                    SDL.SetWindowModal(_handle, true);
+                    SDL_SetWindowModal(_handle, true);
                 }
             }
 
@@ -132,7 +132,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     public uint Id { get; }
 
     /// <summary>Gets the window of SDL.</summary>
-    public nint NativeWindow => _handle;
+    public SDL_Window NativeWindow => _handle;
 
     public IWindowSink Sink { get; }
 
@@ -155,9 +155,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>
     /// Gets the units of the layout in one step of the coordinates of SDL. Those are pixels on Windows and with X11, and points on macOS and with Wayland.
     /// </summary>
-    public double UnitsPerPoint => (SDL.GetWindowPixelDensity(_handle) is var density and > 0 ? density : 1) / Scale;
+    public double UnitsPerPoint => (SDL_GetWindowPixelDensity(_handle) is var density and > 0 ? density : 1) / Scale;
 
-    private double Scale => SDL.GetWindowDisplayScale(_handle) is var scale and > 0 ? scale : 1;
+    private double Scale => SDL_GetWindowDisplayScale(_handle) is var scale and > 0 ? scale : 1;
 
     public void Update(in WindowRequest request)
     {
@@ -168,7 +168,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         _request = request;
-        SdlException.Check(SDL.SetWindowTitle(_handle, request.Title));
+        SdlException.Check(SDL_SetWindowTitle(_handle, request.Title));
         SetLimits(request);
         SetIcon(request.Icon);
         if (request.SizeToContent)
@@ -188,10 +188,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private void ChangeSize(SizeF64 wanted)
     {
         var units = UnitsPerPoint;
-        SDL.GetWindowMinimumSize(_handle, out var minWidth, out var minHeight);
-        SDL.GetWindowMaximumSize(_handle, out var maxWidth, out var maxHeight);
+        SDL_GetWindowMinimumSize(_handle, out var minWidth, out var minHeight);
+        SDL_GetWindowMaximumSize(_handle, out var maxWidth, out var maxHeight);
         var size = (Width: Convert(wanted.Width, minWidth, maxWidth), Height: Convert(wanted.Height, minHeight, maxHeight));
-        SDL.SetWindowSize(_handle, size.Width, size.Height);
+        SDL_SetWindowSize(_handle, size.Width, size.Height);
         _normalSize = wanted;
         if (!_isShown && _firstSize != size)
         {
@@ -218,10 +218,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
         if (Now < _firstSizeEnd)
         {
-            if (SDL.GetWindowSize(_handle, out var width, out var height) && (width, height) != size)
+            if (SDL_GetWindowSize(_handle, out var width, out var height) && (width, height) != size)
             {
                 // Rarely SDL never hears of the first change, on a busy computer. Then a second one is needed.
-                SDL.SetWindowSize(_handle, size.Width, size.Height);
+                SDL_SetWindowSize(_handle, size.Width, size.Height);
                 return true;
             }
 
@@ -248,7 +248,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             if (_isShown)
             {
-                SDL.MinimizeWindow(_handle);
+                SDL_MinimizeWindow(_handle);
             }
 
             return;
@@ -257,17 +257,17 @@ internal sealed partial class SdlWindow : IPlatformWindow
         // A system can refuse each of them. The events tell what has happened.
         if ((_state & WindowState.Hidden) != 0)
         {
-            SDL.RestoreWindow(_handle);
+            SDL_RestoreWindow(_handle);
         }
 
-        SDL.SetWindowFullscreen(_handle, (state & WindowState.FullScreen) != 0);
+        SDL_SetWindowFullscreen(_handle, (state & WindowState.FullScreen) != 0);
         if ((state & WindowState.Maximized) != 0)
         {
-            SDL.MaximizeWindow(_handle);
+            SDL_MaximizeWindow(_handle);
         }
-        else if ((SDL.GetWindowFlags(_handle) & SDL.WindowFlags.Maximized) != 0)
+        else if ((SDL_GetWindowFlags(_handle) & SDL_WindowFlags.SDL_WINDOW_MAXIMIZED) != 0)
         {
-            SDL.RestoreWindow(_handle);
+            SDL_RestoreWindow(_handle);
         }
     }
 
@@ -275,7 +275,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     {
         if (_isShown)
         {
-            SDL.RaiseWindow(_handle);
+            SDL_RaiseWindow(_handle);
         }
     }
 
@@ -341,9 +341,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private PresentResult PresentNext(in WindowFrame frame)
     {
         // With Wayland, a window that is covered can still need one frame after it has got another size.
-        var flags = SDL.GetWindowFlags(_handle);
-        var isCovered = (flags & SDL.WindowFlags.Occluded) != 0 && !_isExposed;
-        var result = isCovered || (flags & (SDL.WindowFlags.Minimized | SDL.WindowFlags.Hidden)) != 0
+        var flags = SDL_GetWindowFlags(_handle);
+        var isCovered = (flags & SDL_WindowFlags.SDL_WINDOW_OCCLUDED) != 0 && !_isExposed;
+        var result = isCovered || (flags & (SDL_WindowFlags.SDL_WINDOW_MINIMIZED | SDL_WindowFlags.SDL_WINDOW_HIDDEN)) != 0
             ? PresentResult.Hidden
             : CheckTransparency(_surface.Present(frame, GetMetrics()));
 
@@ -375,23 +375,23 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
     }
 
-    public void Handle(in SDL.WindowEvent e)
+    public void Handle(in SDL_WindowEvent e)
     {
         Input.Handle(e);
         UpdateState(e);
-        switch (e.Type)
+        switch (e.type)
         {
-            case SDL.EventType.WindowResized or SDL.EventType.WindowPixelSizeChanged or SDL.EventType.WindowDisplayScaleChanged or SDL.EventType.WindowDisplayChanged:
-                _awaitsSize &= e.Type != SDL.EventType.WindowResized;
+            case SDL_EventType.SDL_EVENT_WINDOW_RESIZED or SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED or SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED or SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+                _awaitsSize &= e.type != SDL_EventType.SDL_EVENT_WINDOW_RESIZED;
                 UpdateMetrics();
-                if (e.Type == SDL.EventType.WindowDisplayChanged)
+                if (e.type == SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_CHANGED)
                 {
                     UpdateInterval();
                 }
 
                 break;
-            case SDL.EventType.WindowExposed or SDL.EventType.WindowShown or SDL.EventType.WindowRestored:
-                _isExposed |= e.Type == SDL.EventType.WindowExposed;
+            case SDL_EventType.SDL_EVENT_WINDOW_EXPOSED or SDL_EventType.SDL_EVENT_WINDOW_SHOWN or SDL_EventType.SDL_EVENT_WINDOW_RESTORED:
+                _isExposed |= e.type == SDL_EventType.SDL_EVENT_WINDOW_EXPOSED;
                 _surface.Invalidate();
                 Sink.Exposed();
                 if (_restoresSize)
@@ -400,8 +400,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 }
 
                 break;
-            case SDL.EventType.WindowEnterFullscreen or SDL.EventType.WindowLeaveFullscreen:
-                if (_hitTest is not null && SDL.GetCurrentVideoDriver() == "cocoa" && e.Type == SDL.EventType.WindowLeaveFullscreen)
+            case SDL_EventType.SDL_EVENT_WINDOW_ENTER_FULLSCREEN or SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+                if (_self.IsAllocated && SDL_GetCurrentVideoDriver() == "cocoa" && e.type == SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
                 {
                     // SDL gives the window its own style again.
                     ApplyMacFrame();
@@ -411,23 +411,23 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 _windowsFrame?.AskForEdges();
                 UpdateMetrics();
                 break;
-            case SDL.EventType.WindowHitTest:
+            case SDL_EventType.SDL_EVENT_WINDOW_HIT_TEST:
                 OnFramePressed(in e);
                 break;
-            case SDL.EventType.WindowMoved:
+            case SDL_EventType.SDL_EVENT_WINDOW_MOVED:
                 if (IsPopup)
                 {
                     OnPopupMoved();
                 }
 
                 break;
-            case SDL.EventType.WindowCloseRequested:
+            case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED:
                 Sink.CloseRequested(IsPopup ? CloseReason.Dismissed : CloseReason.User);
                 break;
         }
 
         UpdatePlacement();
-        if (_screenReader is not null && e.Type is (SDL.EventType.WindowMoved or SDL.EventType.WindowResized or SDL.EventType.WindowShown))
+        if (_screenReader is not null && e.type is (SDL_EventType.SDL_EVENT_WINDOW_MOVED or SDL_EventType.SDL_EVENT_WINDOW_RESIZED or SDL_EventType.SDL_EVENT_WINDOW_SHOWN))
         {
             TellPlace(_screenReader);
         }
@@ -449,10 +449,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     private void DestroyNativeWindow()
     {
-        SDL.DestroyWindow(_handle);
+        SDL_DestroyWindow(_handle);
 
         // SDL can still call the functions of this object until here.
-        GC.KeepAlive(this);
+        _self.Dispose();
     }
 
     /// <summary>Shows the window with its first frame, and not empty before it.</summary>
@@ -464,7 +464,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         // With Wayland, a window has no place for a frame until it is shown.
-        if (SDL.GetCurrentVideoDriver() == "wayland")
+        if (SDL_GetCurrentVideoDriver() == "wayland")
         {
             Show();
         }
@@ -480,31 +480,31 @@ internal sealed partial class SdlWindow : IPlatformWindow
         void Show()
         {
             _isShown = true;
-            SdlException.Check(SDL.ShowWindow(_handle));
+            SdlException.Check(SDL_ShowWindow(_handle));
             PlaceShown();
             if ((_firstState & WindowState.Hidden) != 0)
             {
-                SDL.MinimizeWindow(_handle);
+                SDL_MinimizeWindow(_handle);
             }
         }
     }
 
-    private void UpdateState(in SDL.WindowEvent e)
+    private void UpdateState(in SDL_WindowEvent e)
     {
-        var state = e.Type switch
+        var state = e.type switch
         {
-            SDL.EventType.WindowFocusGained => _state | WindowState.Active,
-            SDL.EventType.WindowFocusLost => _state & ~WindowState.Active,
-            SDL.EventType.WindowMinimized or SDL.EventType.WindowHidden => _state | WindowState.Hidden,
-            SDL.EventType.WindowShown when (SDL.GetWindowFlags(_handle) & SDL.WindowFlags.Minimized) == 0 => _state & ~WindowState.Hidden,
-            SDL.EventType.WindowRestored => (_state & ~(WindowState.Hidden | WindowState.Maximized)) | (GetSizeState() & WindowState.Maximized),
-            SDL.EventType.WindowMaximized => (_state & ~WindowState.Hidden) | WindowState.Maximized,
-            SDL.EventType.WindowEnterFullscreen => _state | WindowState.FullScreen,
-            SDL.EventType.WindowLeaveFullscreen => _state & ~WindowState.FullScreen,
-            SDL.EventType.WindowOccluded => _state | WindowState.Covered,
+            SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED => _state | WindowState.Active,
+            SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST => _state & ~WindowState.Active,
+            SDL_EventType.SDL_EVENT_WINDOW_MINIMIZED or SDL_EventType.SDL_EVENT_WINDOW_HIDDEN => _state | WindowState.Hidden,
+            SDL_EventType.SDL_EVENT_WINDOW_SHOWN when (SDL_GetWindowFlags(_handle) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) == 0 => _state & ~WindowState.Hidden,
+            SDL_EventType.SDL_EVENT_WINDOW_RESTORED => (_state & ~(WindowState.Hidden | WindowState.Maximized)) | (GetSizeState() & WindowState.Maximized),
+            SDL_EventType.SDL_EVENT_WINDOW_MAXIMIZED => (_state & ~WindowState.Hidden) | WindowState.Maximized,
+            SDL_EventType.SDL_EVENT_WINDOW_ENTER_FULLSCREEN => _state | WindowState.FullScreen,
+            SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN => _state & ~WindowState.FullScreen,
+            SDL_EventType.SDL_EVENT_WINDOW_OCCLUDED => _state | WindowState.Covered,
 
             // SDL sends it when a part of the window can be seen again.
-            SDL.EventType.WindowExposed => _state & ~WindowState.Covered,
+            SDL_EventType.SDL_EVENT_WINDOW_EXPOSED => _state & ~WindowState.Covered,
             _ => _state,
         };
         if (state == _state)
@@ -528,17 +528,19 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     /// <summary>Gets an object of the window system that belongs to a window.</summary>
     /// <exception cref="SdlException">The window has none.</exception>
-    public static nint GetPointer(nint window, string name) => SdlException.Check(SDL.GetPointerProperty(SDL.GetWindowProperties(window), name, 0));
+    public static nint GetPointer(SDL_Window window, ReadOnlyMemoryUtf8 name) => SdlException.Check(FindPointer(window, name));
+
+    /// <summary>Gets an object of the window system that belongs to a window, or 0 when it has none.</summary>
+    public static unsafe nint FindPointer(SDL_Window window, ReadOnlyMemoryUtf8 name) => (nint)SDL_GetPointerProperty(SDL_GetWindowProperties(window), name, null);
 
     private NativeWindow GetNativeWindow()
     {
-        var properties = SDL.GetWindowProperties(_handle);
-        return SDL.GetCurrentVideoDriver() switch
+        return SDL_GetCurrentVideoDriver() switch
         {
-            "windows" => new NativeWindow(NativeWindowKind.Windows, SDL.GetPointerProperty(properties, SDL.Props.WindowWin32HWNDPointer, 0)),
-            "cocoa" => new NativeWindow(NativeWindowKind.MacOS, SDL.GetPointerProperty(properties, SDL.Props.WindowCocoaWindowPointer, 0)),
-            "x11" => new NativeWindow(NativeWindowKind.X11, (nint)SDL.GetNumberProperty(properties, SDL.Props.WindowX11WindowNumber, 0)),
-            "wayland" => new NativeWindow(NativeWindowKind.Wayland, SDL.GetPointerProperty(properties, SDL.Props.WindowWaylandSurfacePointer, 0)),
+            "windows" => new NativeWindow(NativeWindowKind.Windows, FindPointer(_handle, SDL_PROP_WINDOW_WIN32_HWND_POINTER)),
+            "cocoa" => new NativeWindow(NativeWindowKind.MacOS, FindPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER)),
+            "x11" => new NativeWindow(NativeWindowKind.X11, (nint)SDL_GetNumberProperty(SDL_GetWindowProperties(_handle), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)),
+            "wayland" => new NativeWindow(NativeWindowKind.Wayland, FindPointer(_handle, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER)),
             _ => default,
         };
     }
@@ -546,26 +548,26 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>With X11, a screen reader does not get the place of a window from the system. With Wayland, nobody knows it.</summary>
     private void TellPlace(IScreenReaderWindow screenReader)
     {
-        if (_platform.IsX11 && SDL.GetWindowPosition(_handle, out var x, out var y) && SDL.GetWindowSize(_handle, out var width, out var height))
+        if (_platform.IsX11 && SDL_GetWindowPosition(_handle, out var x, out var y) && SDL_GetWindowSize(_handle, out var width, out var height))
         {
-            SDL.GetWindowBordersSize(_handle, out var top, out var left, out var bottom, out var right);
+            SDL_GetWindowBordersSize(_handle, out var top, out var left, out var bottom, out var right);
             screenReader.SetPlace(new RectF64(x - left, y - top, x + width + right, y + height + bottom), RectF64.FromSize(x, y, width, height));
         }
     }
 
     private WindowState GetSizeState()
     {
-        var flags = SDL.GetWindowFlags(_handle);
-        return ((flags & SDL.WindowFlags.Maximized) != 0 ? WindowState.Maximized : 0) | ((flags & SDL.WindowFlags.Fullscreen) != 0 ? WindowState.FullScreen : 0);
+        var flags = SDL_GetWindowFlags(_handle);
+        return ((flags & SDL_WindowFlags.SDL_WINDOW_MAXIMIZED) != 0 ? WindowState.Maximized : 0) | ((flags & SDL_WindowFlags.SDL_WINDOW_FULLSCREEN) != 0 ? WindowState.FullScreen : 0);
     }
 
     private void SetLimits(in WindowRequest request)
     {
         var scale = 1 / UnitsPerPoint;
         // SDL refuses a minimum above the last maximum.
-        SDL.SetWindowMaximumSize(_handle, 0, 0);
-        SDL.SetWindowMinimumSize(_handle, Convert(request.MinSize.Width), Convert(request.MinSize.Height));
-        SDL.SetWindowMaximumSize(_handle, Convert(request.MaxSize.Width), Convert(request.MaxSize.Height));
+        SDL_SetWindowMaximumSize(_handle, 0, 0);
+        SDL_SetWindowMinimumSize(_handle, Convert(request.MinSize.Width), Convert(request.MinSize.Height));
+        SDL_SetWindowMaximumSize(_handle, Convert(request.MaxSize.Width), Convert(request.MaxSize.Height));
 
         int Convert(double length) => length > 0 ? (int)Math.Min(Math.Round(length * scale), int.MaxValue) : 0;
     }
@@ -584,17 +586,21 @@ internal sealed partial class SdlWindow : IPlatformWindow
         fixed (byte* data = pixels.Pixels)
         {
             // SDL copies the pixels into the window.
-            var surface = SdlException.Check(SDL.CreateSurfaceFrom(pixels.Width, pixels.Height, SDL.PixelFormat.ABGR8888, (nint)data, pixels.Stride));
+            var surface = SDL_CreateSurfaceFrom(pixels.Width, pixels.Height, SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888, data, pixels.Stride);
+            SdlException.Check(surface is not null);
 
             // Not each system has icons on windows.
-            SDL.SetWindowIcon(_handle, surface);
-            SDL.DestroySurface(surface);
+            SDL_SetWindowIcon(_handle, surface);
+            SDL_DestroySurface(surface);
         }
     }
 
     /// <summary>Gets the time between two frames of the display.</summary>
-    private TimeSpan GetInterval()
-        => SDL.GetCurrentDisplayMode(SDL.GetDisplayForWindow(_handle)) is { RefreshRate: > 1 and var rate } ? TimeSpan.FromSeconds(1 / (double)rate) : TimeSpan.FromSeconds(1) / 60;
+    private unsafe TimeSpan GetInterval()
+    {
+        var mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(_handle));
+        return mode is not null && mode->refresh_rate > 1 ? TimeSpan.FromSeconds(1 / (double)mode->refresh_rate) : TimeSpan.FromSeconds(1) / 60;
+    }
 
     private void UpdateMetrics()
     {
@@ -612,9 +618,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             _restoresSize = false;
             var isOfContent = _request.SizeToContent && Math.Abs(_normalSize.Width - _request.Size.Width) < 1 && Math.Abs(_normalSize.Height - _request.Size.Height) < 1;
-            if (FindSizeToKeep(isOfContent ? _request.Size : _normalSize, units, SDL.GetWindowSize(_handle, out var pointsX, out var pointsY) ? (pointsX, pointsY) : default, isOfContent) is var (width, height))
+            if (FindSizeToKeep(isOfContent ? _request.Size : _normalSize, units, SDL_GetWindowSize(_handle, out var pointsX, out var pointsY) ? (pointsX, pointsY) : default, isOfContent) is var (width, height))
             {
-                SDL.SetWindowSize(_handle, width, height);
+                SDL_SetWindowSize(_handle, width, height);
                 _awaitsSize = true;
             }
         }
@@ -654,7 +660,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     private WindowMetrics GetMetrics()
     {
-        SdlException.Check(SDL.GetWindowSizeInPixels(_handle, out var width, out var height));
+        SdlException.Check(SDL_GetWindowSizeInPixels(_handle, out var width, out var height));
         var scale = Scale;
         return new WindowMetrics(new SizeF64(width / scale, height / scale), new Size32(width, height), scale) { PlaceInOwner = _placeInOwner, IsTransparent = _isTransparent, SystemButtons = GetSystemButtons() };
     }

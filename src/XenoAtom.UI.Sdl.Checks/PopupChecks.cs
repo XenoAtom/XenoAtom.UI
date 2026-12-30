@@ -119,8 +119,8 @@ internal static class PopupChecks
             var handle = run.Platform.Get(window).Inner.NativeWindow;
             var room = await run.Platform.Do(() =>
             {
-                SDL.GetDisplayUsableBounds(SDL.GetDisplayForWindow(handle), out var bounds);
-                SDL.SetWindowPosition(handle, bounds.X + bounds.W - 240, bounds.Y + bounds.H - 100);
+                SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(handle), out var bounds);
+                SDL_SetWindowPosition(handle, bounds.x + bounds.w - 240, bounds.y + bounds.h - 100);
                 return bounds;
             });
             await run.Settle();
@@ -130,17 +130,17 @@ internal static class PopupChecks
             await run.Settle();
             var (x, y, units) = await run.Platform.Do(() =>
             {
-                SDL.GetWindowPosition(handle, out var left, out var top);
+                SDL_GetWindowPosition(handle, out var left, out var top);
                 return (left, top, run.Platform.Get(window).Inner.UnitsPerPoint);
             });
             var place = new RectF64(layer.Content.GetPositionInWindow(), layer.Content.Size);
             CheckRun.AreEqual(new SizeF64(300, 200), place.Size);
-            CheckRun.IsTrue(x + (place.Right / units) <= room.X + room.W + 1, $"{place} of a window at {x}, {y} ends in {room.X}, {room.Y}, {room.W}, {room.H}");
+            CheckRun.IsTrue(x + (place.Right / units) <= room.x + room.w + 1, $"{place} of a window at {x}, {y} ends in {room.x}, {room.y}, {room.w}, {room.h}");
             CheckRun.IsTrue(place.Bottom <= button.GetPositionInWindow().Y + 1, "It opens above the button.");
             await ShowsOnTheScreen(run, window, layer);
 
             // The owner moves, and its popup with it.
-            await run.Platform.Do(() => SDL.SetWindowPosition(handle, room.X + 300, room.Y + 400));
+            await run.Platform.Do(() => SDL_SetWindowPosition(handle, room.x + 300, room.y + 400));
             await run.Settle();
             await ShowsOnTheScreen(run, window, layer);
         });
@@ -190,14 +190,14 @@ internal static class PopupChecks
             await run.Settle();
             var popup = run.Platform.Get(layer)!.Inner.NativeWindow;
             var place = await GetPlace();
-            await run.Platform.Do(() => SDL.SetWindowPosition(popup, place.X + 40, place.Y + 30));
+            await run.Platform.Do(() => SDL_SetWindowPosition(popup, place.X + 40, place.Y + 30));
             await run.Settle();
             CheckRun.AreEqual(place, await GetPlace());
             await ShowsOnTheScreen(run, window, layer);
 
             Task<(int X, int Y)> GetPlace() => run.Platform.Do(() =>
             {
-                SDL.GetWindowPosition(popup, out var x, out var y);
+                SDL_GetWindowPosition(popup, out var x, out var y);
                 return (x, y);
             });
         });
@@ -365,7 +365,7 @@ internal static class PopupChecks
     {
         var (x, y) = await run.Platform.Do(() =>
         {
-            SDL.GetWindowPosition(run.Platform.Get(window).Inner.NativeWindow, out var left, out var top);
+            SDL_GetWindowPosition(run.Platform.Get(window).Inner.NativeWindow, out var left, out var top);
             return (left, top);
         });
         var (place, size, scale) = (layer.Content.GetPositionInWindow(), layer.Content.Size, window.Scale);

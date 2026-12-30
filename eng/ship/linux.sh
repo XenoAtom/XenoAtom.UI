@@ -69,11 +69,6 @@ mkdir -p "$lib" "$root/bin" "$root/share/applications"
 chmod -R u+w,go-w,a+rX "$lib"
 chmod a+x "$lib/$program"
 
-# The package of SDL has the same library under several names.
-if [ -f "$lib/libSDL3.so" ]; then
-  for other in "$lib"/libSDL3.so.*; do if cmp -s "$lib/libSDL3.so" "$other"; then rm "$other"; fi; done
-fi
-
 cat > "$root/bin/$program" <<SCRIPT
 #!/bin/sh
 exec "\$(dirname "\$(readlink -f "\$0")")/../lib/$program/$program" "\$@"

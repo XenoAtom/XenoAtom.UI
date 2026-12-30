@@ -18,7 +18,7 @@ public sealed class NativeSettingsTests
     [Timeout(30_000)]
     public void Settings_AreThereForTheFirstWindow_AndChangeWhileTheAppRuns()
     {
-        SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         try
         {
             var settings = new PlayedSettings { Now = new SystemSettings { IsHighContrast = true, TextScale = 1.25 } };
@@ -54,7 +54,7 @@ public sealed class NativeSettingsTests
         }
         finally
         {
-            SDL.ResetHint(SDL.Hints.VideoDriver);
+            SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
         }
     }
 

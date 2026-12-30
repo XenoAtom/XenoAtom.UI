@@ -26,7 +26,7 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
     /// <summary>Gets the GPU, or <see langword="null"/> before the first window.</summary>
     public VulkanGraphics? Gpu => _graphics;
 
-    public override SDL.WindowFlags WindowFlags => SDL.GetCurrentVideoDriver() == "cocoa" ? SDL.WindowFlags.Metal : 0;
+    public override SDL_WindowFlags WindowFlags => SDL_GetCurrentVideoDriver() == "cocoa" ? SDL_WindowFlags.SDL_WINDOW_METAL : 0;
 
     /// <summary>
     /// Finds the GPU and compiles the first pipelines while SDL opens the window and the application makes its visuals. Together they take some tenths of a
@@ -61,7 +61,7 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
         });
     }
 
-    public override WindowSurface Create(nint window, bool isTransparent) => new Surface(this, window, isTransparent);
+    public override WindowSurface Create(SDL_Window window, bool isTransparent) => new Surface(this, window, isTransparent);
 
     public override void Dispose()
     {
@@ -119,9 +119,9 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
     {
         private readonly VulkanSurfaces _surfaces;
         private readonly VulkanPresenter _presenter;
-        private nint _metalView;
+        private SDL_MetalView _metalView;
 
-        public Surface(VulkanSurfaces surfaces, nint window, bool isTransparent)
+        public Surface(VulkanSurfaces surfaces, SDL_Window window, bool isTransparent)
         {
             _surfaces = surfaces;
             var graphics = surfaces.GetGraphics();
@@ -178,26 +178,28 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
 
         private void DestroyView()
         {
-            if (_metalView != 0)
+            if (_metalView != default)
             {
-                SDL.MetalDestroyView(_metalView);
-                _metalView = 0;
+                SDL_Metal_DestroyView(_metalView);
+                _metalView = default;
             }
         }
 
-        private SwapchainSource GetSource(nint window)
+        private static unsafe nint GetLayer(SDL_MetalView view) => (nint)SDL_Metal_GetLayer(view);
+
+        private SwapchainSource GetSource(SDL_Window window)
         {
             if (OperatingSystem.IsMacOS())
             {
-                _metalView = SDL.MetalCreateView(window);
-                return SwapchainSource.CreateMetalLayer(SdlException.Check(SDL.MetalGetLayer(SdlException.Check(_metalView))));
+                _metalView = SDL_Metal_CreateView(window);
+                return SwapchainSource.CreateMetalLayer(SdlException.Check(GetLayer(SdlException.Check(_metalView))));
             }
 
-            return SDL.GetCurrentVideoDriver() switch
+            return SDL_GetCurrentVideoDriver() switch
             {
-                "windows" => SwapchainSource.CreateWin32(SdlWindow.GetPointer(window, SDL.Props.WindowWin32HWNDPointer), SdlWindow.GetPointer(window, SDL.Props.WindowWin32InstancePointer)),
-                "x11" => SwapchainSource.CreateXlib(SdlWindow.GetPointer(window, SDL.Props.WindowX11DisplayPointer), (nint)SDL.GetNumberProperty(SDL.GetWindowProperties(window), SDL.Props.WindowX11WindowNumber, 0)),
-                "wayland" => SwapchainSource.CreateWayland(SdlWindow.GetPointer(window, SDL.Props.WindowWaylandDisplayPointer), SdlWindow.GetPointer(window, SDL.Props.WindowWaylandSurfacePointer)),
+                "windows" => SwapchainSource.CreateWin32(SdlWindow.GetPointer(window, SDL_PROP_WINDOW_WIN32_HWND_POINTER), SdlWindow.GetPointer(window, SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER)),
+                "x11" => SwapchainSource.CreateXlib(SdlWindow.GetPointer(window, SDL_PROP_WINDOW_X11_DISPLAY_POINTER), (nint)SDL_GetNumberProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)),
+                "wayland" => SwapchainSource.CreateWayland(SdlWindow.GetPointer(window, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER), SdlWindow.GetPointer(window, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER)),
                 var driver => throw new PlatformNotSupportedException($"Vulkan cannot show frames in a window of the SDL video driver \"{driver}\". Use Desktop.Software."),
             };
         }

@@ -8,30 +8,31 @@ namespace XenoAtom.UI.Sdl;
 /// <param name="window">The window.</param>
 /// <param name="isTransparent">Whether the window has an alpha.</param>
 /// <param name="tellsAlpha">Whether the format of the pixels says that they have one.</param>
-internal sealed unsafe class SdlPixels(nint window, bool isTransparent, bool tellsAlpha) : WindowPixels
+internal sealed unsafe class SdlPixels(SDL_Window window, bool isTransparent, bool tellsAlpha) : WindowPixels
 {
-    private SDL.Surface* _surface;
+    private SDL_Surface* _surface;
     private nint _pixels;
 
     public override Size32 GetSize(Size32 size, out bool hasLostFrame)
     {
-        _surface = (SDL.Surface*)SdlException.Check(SDL.GetWindowSurface(window));
-        hasLostFrame = _surface->Pixels != _pixels;
-        _pixels = _surface->Pixels;
-        return new Size32(_surface->Width, _surface->Height);
+        _surface = SDL_GetWindowSurface(window);
+        SdlException.Check(_surface is not null);
+        hasLostFrame = (nint)_surface->pixels != _pixels;
+        _pixels = (nint)_surface->pixels;
+        return new Size32(_surface->w, _surface->h);
     }
 
     public override bool TryGet(Size32 size, out WindowImage image)
     {
         ref readonly var surface = ref *_surface;
-        var format = surface.Format switch
+        var format = surface.format switch
         {
-            SDL.PixelFormat.XRGB8888 or SDL.PixelFormat.ARGB8888 => BitmapFormat.Bgra8Srgb,
-            SDL.PixelFormat.XBGR8888 or SDL.PixelFormat.ABGR8888 => BitmapFormat.Rgba8Srgb,
+            SDL_PixelFormat.SDL_PIXELFORMAT_XRGB8888 or SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888 => BitmapFormat.Bgra8Srgb,
+            SDL_PixelFormat.SDL_PIXELFORMAT_XBGR8888 or SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888 => BitmapFormat.Rgba8Srgb,
             var other => throw new PlatformNotSupportedException($"The window has pixels of the format {other}."),
         };
-        var hasAlpha = isTransparent && (!tellsAlpha || surface.Format is SDL.PixelFormat.ARGB8888 or SDL.PixelFormat.ABGR8888);
-        image = new WindowImage(_pixels, surface.Pitch, format, hasAlpha, Age: 1);
+        var hasAlpha = isTransparent && (!tellsAlpha || surface.format is SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888 or SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888);
+        image = new WindowImage(_pixels, surface.pitch, format, hasAlpha, Age: 1);
         return true;
     }
 
@@ -39,7 +40,7 @@ internal sealed unsafe class SdlPixels(nint window, bool isTransparent, bool tel
     {
         if (changes.IsEverything)
         {
-            SdlException.Check(SDL.UpdateWindowSurface(window));
+            SdlException.Check(SDL_UpdateWindowSurface(window));
             return;
         }
 
@@ -49,14 +50,17 @@ internal sealed unsafe class SdlPixels(nint window, bool isTransparent, bool tel
             return;
         }
 
-        Span<SDL.Rect> rects = stackalloc SDL.Rect[changes.Count];
+        Span<SDL_Rect> rects = stackalloc SDL_Rect[changes.Count];
         for (var i = 0; i < rects.Length; i++)
         {
             var rect = changes[i];
-            rects[i] = new SDL.Rect { X = rect.Left, Y = rect.Top, W = rect.Width, H = rect.Height };
+            rects[i] = new SDL_Rect { x = rect.Left, y = rect.Top, w = rect.Width, h = rect.Height };
         }
 
-        SdlException.Check(SDL.UpdateWindowSurfaceRects(window, rects, rects.Length));
+        fixed (SDL_Rect* first = rects)
+        {
+            SdlException.Check(SDL_UpdateWindowSurfaceRects(window, first, rects.Length));
+        }
     }
 
     public override void Dispose()

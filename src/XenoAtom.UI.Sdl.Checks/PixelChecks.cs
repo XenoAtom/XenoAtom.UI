@@ -211,9 +211,9 @@ internal static class PixelChecks
     {
         public ConcurrentQueue<long> Allocated { get; } = new();
 
-        public override SDL.WindowFlags WindowFlags => inner.WindowFlags;
+        public override SDL_WindowFlags WindowFlags => inner.WindowFlags;
 
-        public override WindowSurface Create(nint window, bool isTransparent)
+        public override WindowSurface Create(SDL_Window window, bool isTransparent)
         {
             Graphics = inner.Graphics;
             return new Surface(this, inner.Create(window, isTransparent));

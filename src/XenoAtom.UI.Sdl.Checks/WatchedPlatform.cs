@@ -41,7 +41,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     public void Start(IPlatformSink sink)
     {
         inner.Start(sink);
-        Driver = SDL.GetCurrentVideoDriver();
+        Driver = SDL_GetCurrentVideoDriver();
     }
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)

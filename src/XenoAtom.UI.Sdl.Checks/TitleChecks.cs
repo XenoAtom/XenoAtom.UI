@@ -27,7 +27,7 @@ internal static class TitleChecks
             CheckRun.AreEqual(isMac, window.SystemButtons.Width > 0, $"SystemButtons {window.SystemButtons}");
             var borders = await run.Platform.Do(() =>
             {
-                SDL.GetWindowBordersSize(handle, out var top, out var left, out var bottom, out var right);
+                SDL_GetWindowBordersSize(handle, out var top, out var left, out var bottom, out var right);
                 return (top, left, bottom, right);
             });
             CheckRun.AreEqual((0, 0, 0, 0), borders);
@@ -59,7 +59,7 @@ internal static class TitleChecks
 
             Task<(int X, int Y)> GetPlace() => run.Platform.Do(() =>
             {
-                SDL.GetWindowPosition(handle, out var x, out var y);
+                SDL_GetWindowPosition(handle, out var x, out var y);
                 return (x, y);
             });
 

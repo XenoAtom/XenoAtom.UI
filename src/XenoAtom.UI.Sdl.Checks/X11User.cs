@@ -68,7 +68,7 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
 
     public override Bitmap? TakeScreen() => Bitmap.Decode(Execute("import", "-silent", "-window", "root", "png:-"));
 
-    private string GetId(Window window) => Text(Ask(() => SDL.GetNumberProperty(SDL.GetWindowProperties(GetHandle(window)), SDL.Props.WindowX11WindowNumber, 0)));
+    private string GetId(Window window) => Text(Ask(() => SDL_GetNumberProperty(SDL_GetWindowProperties(GetHandle(window)), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)));
 
     private static string GetButton(PointerButton button) => button switch
     {

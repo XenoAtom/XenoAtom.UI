@@ -42,7 +42,7 @@ internal sealed partial class SdlWindow
         _placement = new SdlPlacement(last?.X ?? int.MinValue, last?.Y ?? int.MinValue, request.Size, false);
         if (last is not null && !_platform.IsWayland && IsOnADisplay(_placement))
         {
-            SDL.SetWindowPosition(_handle, _placement.X, _placement.Y);
+            SDL_SetWindowPosition(_handle, _placement.X, _placement.Y);
         }
 
         UpdatePlacement();
@@ -50,9 +50,9 @@ internal sealed partial class SdlWindow
 
     private static bool IsOnADisplay(SdlPlacement placement)
     {
-        foreach (var display in SDL.GetDisplays(out _) ?? [])
+        foreach (var display in SDL_GetDisplays())
         {
-            if (SDL.GetDisplayUsableBounds(display, out var bounds) && IsTitleOn(placement, bounds, SDL.GetDisplayContentScale(display)))
+            if (SDL_GetDisplayUsableBounds(display, out var bounds) && IsTitleOn(placement, bounds, SDL_GetDisplayContentScale(display)))
             {
                 return true;
             }
@@ -65,17 +65,17 @@ internal sealed partial class SdlWindow
     /// <param name="placement">Where the window would be.</param>
     /// <param name="bounds">The display without its bars, in the coordinates of SDL.</param>
     /// <param name="scale">The steps of these coordinates in one unit: 1 where they are points.</param>
-    internal static bool IsTitleOn(SdlPlacement placement, SDL.Rect bounds, double scale)
+    internal static bool IsTitleOn(SdlPlacement placement, SDL_Rect bounds, double scale)
     {
         var width = Math.Max(MinVisible, placement.Size.Width * (scale > 0 ? scale : 1));
-        return placement.Y >= bounds.Y && placement.Y < bounds.Y + bounds.H
-            && Math.Min(placement.X + width, bounds.X + bounds.W) - Math.Max(placement.X, bounds.X) >= MinVisible;
+        return placement.Y >= bounds.y && placement.Y < bounds.y + bounds.h
+            && Math.Min(placement.X + width, bounds.x + bounds.w) - Math.Max(placement.X, bounds.x) >= MinVisible;
     }
 
     /// <summary>The window is at another place or has another size. While it fills the display, the last one before counts.</summary>
     private void UpdatePlacement()
     {
-        if (_key is not null && (GetSizeState() | (_state & WindowState.Hidden)) == 0 && SDL.GetWindowPosition(_handle, out var x, out var y))
+        if (_key is not null && (GetSizeState() | (_state & WindowState.Hidden)) == 0 && SDL_GetWindowPosition(_handle, out var x, out var y))
         {
             _placement = new SdlPlacement(x, y, _metrics.Size.Width > 0 ? _metrics.Size : _placement.Size, false);
         }

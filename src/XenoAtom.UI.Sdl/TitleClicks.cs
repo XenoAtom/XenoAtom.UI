@@ -14,8 +14,8 @@ internal struct TitleClicks
     private static readonly TimeSpan s_longest = TimeSpan.FromMilliseconds(500);
     private const int Distance = 4;
 
-    private (TimeSpan Time, SDL.Point Point)? _first;
-    private SDL.Point? _second;
+    private (TimeSpan Time, SDL_Point Point)? _first;
+    private SDL_Point? _second;
 
     /// <summary>Gets whether the user has pressed, and the pointer has not come back yet.</summary>
     public bool IsHeld { get; private set; }
@@ -25,7 +25,7 @@ internal struct TitleClicks
     /// <param name="point">Where it is.</param>
     /// <param name="isOnTitle">Whether it is on the title. A press somewhere else ends a pair.</param>
     /// <returns>Whether it is a new press. SDL tells one twice on X11 when the window manager looks at it first.</returns>
-    public bool Press(TimeSpan time, SDL.Point point, bool isOnTitle)
+    public bool Press(TimeSpan time, SDL_Point point, bool isOnTitle)
     {
         if (IsHeld)
         {
@@ -42,12 +42,12 @@ internal struct TitleClicks
     /// <summary>The pointer has come back to the window.</summary>
     /// <param name="point">Where it is now.</param>
     /// <returns>Whether this is the end of a double click. Before, the window manager would give the window its old size again at the end of the move.</returns>
-    public bool Release(SDL.Point point)
+    public bool Release(SDL_Point point)
     {
         var isDoubleClick = IsHeld && _second is { } second && IsNear(point, second);
         (IsHeld, _second) = (false, null);
         return isDoubleClick;
     }
 
-    private static bool IsNear(SDL.Point a, SDL.Point b) => Math.Abs(a.X - b.X) <= Distance && Math.Abs(a.Y - b.Y) <= Distance;
+    private static bool IsNear(SDL_Point a, SDL_Point b) => Math.Abs(a.x - b.x) <= Distance && Math.Abs(a.y - b.y) <= Distance;
 }

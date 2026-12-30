@@ -100,7 +100,7 @@ internal sealed class LatencyModel : TimeProvider
 
     public LatencyResult Run()
     {
-        SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         try
         {
             _nextMove = Moves == 0 ? long.MaxValue : MoveStart.Ticks;
@@ -125,7 +125,7 @@ internal sealed class LatencyModel : TimeProvider
         }
         finally
         {
-            SDL.ResetHint(SDL.Hints.VideoDriver);
+            SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
         }
     }
 
@@ -154,7 +154,7 @@ internal sealed class LatencyModel : TimeProvider
                 if (!windows.HasWork())
                 {
                     var due = _window?.FrameDueAt ?? TimeSpan.MaxValue;
-                    Wait(_windowThread, static () => SDL.HasEvents((uint)SDL.EventType.First, (uint)SDL.EventType.Last), due);
+                    Wait(_windowThread, static () => SDL_HasEvents(SDL_EventType.SDL_EVENT_FIRST, SDL_EventType.SDL_EVENT_LAST), due);
                 }
             }
         }
@@ -280,9 +280,9 @@ internal sealed class LatencyModel : TimeProvider
 
     private void Move(TimeSpan time)
     {
-        var e = default(SDL.Event);
-        e.Motion.Type = SDL.EventType.MouseMotion;
-        (e.Motion.WindowID, e.Motion.X, e.Motion.Y) = (_window!.Id, (float)(Math.Max(0, Math.Round((time - MoveStart).TotalMilliseconds)) % Way), 2);
+        var e = default(SDL_Event);
+        e.motion.type = SDL_EventType.SDL_EVENT_MOUSE_MOTION;
+        (e.motion.windowID, e.motion.x, e.motion.y) = (_window!.Id, (float)(Math.Max(0, Math.Round((time - MoveStart).TotalMilliseconds)) % Way), 2);
         PlayedPlatform.Push(e);
     }
 
@@ -389,9 +389,9 @@ internal sealed class LatencyModel : TimeProvider
 
     private sealed class ModelSurfaces(SoftwareSurfaces inner, WindowPixels pixels) : WindowSurfaces
     {
-        public override SDL.WindowFlags WindowFlags => 0;
+        public override SDL_WindowFlags WindowFlags => 0;
 
-        public override WindowSurface Create(nint window, bool isTransparent) => inner.Create(pixels);
+        public override WindowSurface Create(SDL_Window window, bool isTransparent) => inner.Create(pixels);
 
         public override void Dispose() => inner.Dispose();
     }

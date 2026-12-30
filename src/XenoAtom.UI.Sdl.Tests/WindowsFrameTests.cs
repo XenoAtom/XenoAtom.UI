@@ -100,9 +100,9 @@ public sealed class WindowsFrameTests
         Assert.IsTrue(window.IsOnMaximizeButton(new PointF64(70, 15)));
         Assert.IsFalse(window.IsOnMaximizeButton(new PointF64(50, 15)), "The title.");
         Assert.IsFalse(window.IsOnMaximizeButton(new PointF64(70, 2)), "The user resizes the window at its edge.");
-        Push(SDL.EventType.WindowMaximized);
+        Push(SDL_EventType.SDL_EVENT_WINDOW_MAXIMIZED);
         Assert.IsTrue(window.IsOnMaximizeButton(new PointF64(70, 2)), "It has no edge now.");
-        Push(SDL.EventType.WindowEnterFullscreen);
+        Push(SDL_EventType.SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
         Assert.IsFalse(window.IsOnMaximizeButton(new PointF64(70, 15)));
         Assert.IsFalse(Open(request with { SizeToContent = true }).IsOnMaximizeButton(new PointF64(70, 15)));
 
@@ -118,10 +118,10 @@ public sealed class WindowsFrameTests
             return opened;
         }
 
-        void Push(SDL.EventType type)
+        void Push(SDL_EventType type)
         {
-            var e = default(SDL.Event);
-            (e.Window.Type, e.Window.WindowID) = (type, window.Id);
+            var e = default(SDL_Event);
+            (e.window.type, e.window.windowID) = (type, window.Id);
             PlayedPlatform.Push(e);
             test.Platform.Wait(false);
         }
@@ -138,7 +138,7 @@ public sealed class WindowsFrameTests
 
         IEnumerable<Func<bool>> Play(PlayedPlatform platform)
         {
-            var id = SDL.GetWindowID(platform.Window);
+            var id = SDL_GetWindowID(platform.Window);
             var (x, y) = (30, 20);
             Push(id, Steps.Move, false, x, y);
             Push(id, Steps.Press, true, x, y);

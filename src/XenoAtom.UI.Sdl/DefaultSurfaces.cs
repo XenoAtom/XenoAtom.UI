@@ -19,7 +19,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
 
     private WindowSurfaces Current => _cpu ?? gpu;
 
-    public override SDL.WindowFlags WindowFlags => Current.WindowFlags;
+    public override SDL_WindowFlags WindowFlags => Current.WindowFlags;
 
     public override void Start(string? cacheFolder)
     {
@@ -27,7 +27,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         gpu.Start(cacheFolder);
     }
 
-    public override WindowSurface Create(nint window, bool isTransparent)
+    public override WindowSurface Create(SDL_Window window, bool isTransparent)
     {
         var surface = new Surface(this, window, isTransparent);
         _surfaces.Add(surface);
@@ -46,7 +46,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         }
     }
 
-    private WindowSurface CreateInner(nint window, bool isTransparent)
+    private WindowSurface CreateInner(SDL_Window window, bool isTransparent)
     {
         if (_cpu is null)
         {
@@ -104,7 +104,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
     private sealed class Surface : WindowSurface, IFrameMeter
     {
         private readonly DefaultSurfaces _surfaces;
-        private readonly nint _window;
+        private readonly SDL_Window _window;
         private bool _isTransparent;
         private WindowSurface _inner;
 
@@ -114,7 +114,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         private bool _hasFailed;
         private bool _isMeasuring;
 
-        public Surface(DefaultSurfaces surfaces, nint window, bool isTransparent)
+        public Surface(DefaultSurfaces surfaces, SDL_Window window, bool isTransparent)
         {
             (_surfaces, _window, _isTransparent) = (surfaces, window, isTransparent);
             _inner = surfaces.CreateInner(window, isTransparent);
