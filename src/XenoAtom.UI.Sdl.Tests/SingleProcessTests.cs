@@ -137,6 +137,16 @@ public sealed class SingleProcessTests
     }
 
     [TestMethod]
+    public void OnWindows_EachApplicationHasAPipeOfItsOwn()
+    {
+        var pipe = SingleProcess.GetWindowsPipe(@"C:\Users\ada\AppData\Local\com.example.notes\Cache", "start-1");
+        Assert.AreNotEqual(pipe, SingleProcess.GetWindowsPipe(@"C:\Users\ada\AppData\Local\com.example.mail\Cache", "start-1"));
+        Assert.AreNotEqual(pipe, SingleProcess.GetWindowsPipe(@"C:\Users\bob\AppData\Local\com.example.notes\Cache", "start-1"));
+        Assert.IsFalse(pipe.AsSpan().ContainsAny(@"\/:"));
+        Assert.IsLessThan(256, SingleProcess.GetWindowsPipe(@"C:\" + new string('a', 400), "start-1").Length);
+    }
+
+    [TestMethod]
     public void AnApplicationWithoutAnId_CannotFindTheFirst()
     {
         using var platform = Desktop.Software.WithSingleProcess();
