@@ -34,7 +34,7 @@ internal static class EditPages
             [
                 new("Forms", null, static () => new WrapStack(
                     new TextBox { Name = "Empty", Placeholder = "Empty", Width = 180 },
-                    new TextBox { Name = "Search", Placeholder = "Search", Prefix = new Icon(Icons.Search), IsClearable = true, Text = "network", Width = 180 },
+                    new TextBox { Name = "Clearable", IsClearable = true, Text = "network", Width = 180 },
                     new TextBox { Name = "Wrong", Text = "melody local", Width = 180 }.Validate(static text => text.Contains(' ') ? "A name has no space." : null),
                     new TextBox { Name = "Fixed", Text = "Only to read", IsReadOnly = true, Width = 180 },
                     new TextBox { Name = "Off", Text = "Off", IsEnabled = false, Width = 180 }) { Spacing = 12, LineSpacing = 12 }),
@@ -43,6 +43,22 @@ internal static class EditPages
             Sample = ("TextBoxSample.cs", TextBoxSample.Create),
             Keys = [("Enter", "Takes the text"), ("Esc", "Brings the last one back"), ("Shift + arrows", "Selects"), ("Double click", "Selects a word"), ("Right button, Menu key", "Undo, copy, paste and the rest")],
             Doc = "doc/text.md",
+        },
+        new("Search box", Group, Icons.Search, "A field for what somebody searches. It waits a moment after the last key, and says how many results there are.")
+        {
+            Stage = static () =>
+            {
+                var box = new SearchBox { Name = "Search", ResultCount = 2, TotalCount = 48, Width = 260 };
+                return new Stage(
+                    box,
+                    Knob.Value("Term", () => box.Term),
+                    Knob.Text("Text", box.Bind.Text),
+                    Knob.Switch("IsEnabled", box.Bind.IsEnabled),
+                    Knob.Number("Width", box.Bind.Width, 40, 600));
+            },
+            Sample = ("SearchBoxSample.cs", SearchBoxSample.Create),
+            Keys = [("Esc", "Empties the field, and then goes to the results"), ("Down", "Goes to the results"), ("Enter", "Searches at once")],
+            Doc = "doc/lists.md",
         },
         new("Number box", Group, Icons.Calculator, "A number that is written, dragged or changed by steps. It calculates 1024/3, and a wrong text never becomes a value.")
         {

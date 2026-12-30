@@ -64,5 +64,5 @@ internal sealed class ClearButton : Visual
 
     /// <inheritdoc/>
     protected override void OnRender(DrawContext context)
-        => context.Icon(Icons.Close, context.Bounds.Deflate(1), IsHovered ? ThemeColor.Ink : ThemeColor.InkSoft);
+        => context.Icon(Icons.Close, context.Bounds.Deflate(1), !IsEffectivelyEnabled ? ThemeColor.InkOff : IsHovered ? ThemeColor.Ink : ThemeColor.InkSoft);
 }

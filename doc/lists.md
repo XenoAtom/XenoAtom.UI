@@ -27,19 +27,28 @@ A list has rows only for what can be seen, and for half of its height above and 
 ## Only some items, in another order
 
 ```csharp
-new ListView<Service, string>(services, static s => s.Name, CreateRow)
+var search = new SearchBox { Name = "Search" };
+var list = new ListView<Service, string>(services, static s => s.Name, CreateRow)
     .Filter(() =>
     {
-        var term = search.Value;
+        var term = search.Term;
         return s => s.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase);
     })
     .Order(static (a, b) => b.Memory.CompareTo(a.Memory));
+
+search.ResultCount(() => list.ItemCount).TotalCount(() => services.Count).Results = list;
 ```
 
-- **Read what somebody searches for outside of the filter**, as above. The function runs again when `search` changes, and the list looks at all items with the new filter.
+- **Read what somebody searches for outside of the filter**, as above. The function runs again when the term changes, and the list looks at all items with the new filter.
 - **What the filter and the order read of an item is no dependency.** A list of 100,000 items would have as many. Write the item again (`services[i] = changed`), and the list looks at this one only. When something in many items has changed, such as the memory of all services, call `Refresh()`.
 - **The selection and the current row stay with their items**, also with those that the filter takes out.
 - `ItemCount` and all indices of the list are about what it shows.
+
+A `SearchBox` is a `TextBox` with a few things more:
+
+- **`Term`** is the text a sixteenth (125 ms) after the last key, so that the list does not look at all items for each letter. `Delay` changes this. After Enter, and when the field is empty, it is there at once.
+- **`ResultCount` and `TotalCount`** show "2 of 48" in the field. A screen reader says it.
+- **`Results`** gets the keyboard with Down, and with Escape when the field is empty. The first Escape empties it.
 
 ## Groups
 

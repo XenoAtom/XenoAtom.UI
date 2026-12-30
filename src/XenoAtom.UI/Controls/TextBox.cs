@@ -17,7 +17,7 @@ namespace XenoAtom.UI.Controls;
 /// new TextBox().Name("Host").Placeholder("db.example.com").Text(host)
 /// </code>
 /// </remarks>
-public sealed partial class TextBox : TextField
+public partial class TextBox : TextField
 {
     private static readonly DocumentAccessor s_document = new();
 
