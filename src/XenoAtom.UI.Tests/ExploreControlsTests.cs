@@ -10,7 +10,7 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>A window with everything that the framework has, used at random. The variable <c>XAUI_RANDOM</c> makes the run longer.</summary>
+/// <summary>A window with everything that the framework has, used at random. The variable <c>XAUI_RANDOM</c> makes the run longer, and <c>XAUI_SEEDS</c> replays some seeds.</summary>
 [TestClass]
 public sealed class ExploreControlsTests
 {
@@ -21,7 +21,7 @@ public sealed class ExploreControlsTests
         get
         {
             var (actions, first) = RandomTests.Settings;
-            return Enumerable.Range(first * 10_000, Math.Max(1, actions / ActionsPerLife)).Select(static seed => new object[] { seed });
+            return (Environment.GetEnvironmentVariable("XAUI_SEEDS") is { } seeds ? seeds.Split(',').Select(static seed => int.Parse(seed, System.Globalization.CultureInfo.InvariantCulture)) : Enumerable.Range(first * 10_000, Math.Max(1, actions / ActionsPerLife))).Select(static seed => new object[] { seed });
         }
     }
 
