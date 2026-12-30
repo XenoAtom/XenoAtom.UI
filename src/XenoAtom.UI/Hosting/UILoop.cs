@@ -20,6 +20,12 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>How long a message can wait before the application counts as hanging.</summary>
     internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
+    /// <summary>How soon two updates of live values follow each other without a frame of a window between them.</summary>
+    internal static readonly TimeSpan LiveInterval = TimeSpan.FromSeconds(1.0 / 60);
+
+    /// <summary>How long an update of live values waits when no frame comes, because nobody can see a window.</summary>
+    internal static readonly TimeSpan LivePatience = TimeSpan.FromMilliseconds(100);
+
     // How many frames one turn can have.
     private const int MaxRounds = 16;
 
@@ -52,6 +58,14 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     // The messages that were taken together with the one that runs now.
     private int _remaining;
     private ITimer? _watch;
+
+    // The updates of live values that wait for the next frame, when the last ones ran, and what wakes the loop when no frame comes.
+    private UnsafeList<PostedAction> _live = new();
+    private long _liveTime;
+    private bool _hasLive;
+    private bool _hasTicked;
+    private bool _isLiveAsked;
+    private ITimer? _liveTimer;
     private bool _isWatched;
     private bool _isReportedLate;
 
@@ -192,9 +206,16 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             Application!.Shutdown();
         }
 
-        Try(static loop => loop._hasRun |= loop.RunPosted());
+        Try(static loop => loop.RunPosted());
         var reasons = _hasRun ? WakeReasons.Code : WakeReasons.None;
         RunMessages();
+        if (_live.Count > 0 && IsTimeForLive())
+        {
+            reasons |= WakeReasons.Code;
+            Try(static loop => loop.RunLive());
+        }
+
+        _hasTicked = false;
         reasons |= _messageReasons;
         _messageReasons = WakeReasons.None;
         _isFrameRequested |= _isPostponed;
@@ -227,6 +248,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         {
             Try(static loop =>
             {
+                loop.RunLive();
                 loop._hasRun = loop.RunPosted();
                 if (loop.Application is { Windows.Count: > 0 } application)
                 {
@@ -345,6 +367,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             // From here on the timer does not wake a platform that is gone.
             _isDone = true;
             _watch?.Dispose();
+            _liveTimer?.Dispose();
         }
 
         _signal.Dispose();
@@ -464,6 +487,74 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
+    /// <inheritdoc/>
+    protected override void Run(PostedAction action)
+    {
+        if (action.IsLiveUpdate && !_isDone)
+        {
+            // Another thread can write a value much more often than the display shows a frame.
+            _live.Add(action);
+            return;
+        }
+
+        // Who posts something after a value expects to read it.
+        RunLive();
+        _hasRun = true;
+        action.Invoke();
+    }
+
+    private void RunLive()
+    {
+        if (_live.Count == 0)
+        {
+            return;
+        }
+
+        (_hasRun, _hasLive, _isLiveAsked) = (true, true, false);
+        _liveTime = _windows.TimeProvider.GetTimestamp();
+        while (_live.Count > 0)
+        {
+            _live.Pop().Invoke();
+        }
+    }
+
+    /// <summary>Gets whether the live values can change now. Otherwise it makes the loop turn again with the next frame.</summary>
+    private bool IsTimeForLive()
+    {
+        // While the loop waits for a frame, the display gives the pace, also a slow one.
+        if (_hasTicked || !_hasLive || _windows.TimeProvider.GetElapsedTime(_liveTime) >= (_isLiveAsked ? LivePatience : LiveInterval))
+        {
+            return true;
+        }
+
+        if (!_isLiveAsked)
+        {
+            _isLiveAsked = true;
+            Application!.FrameClock.AskForTick();
+            if (_liveTimer is null)
+            {
+                _liveTimer = _windows.TimeProvider.CreateTimer(static loop => ((UILoop)loop!).WakeForLive(), this, LivePatience, Timeout.InfiniteTimeSpan);
+            }
+            else
+            {
+                _liveTimer.Change(LivePatience, Timeout.InfiniteTimeSpan);
+            }
+        }
+
+        return false;
+    }
+
+    private void WakeForLive()
+    {
+        lock (_lock)
+        {
+            if (!_isDone)
+            {
+                Wake();
+            }
+        }
+    }
+
     private void RunMessages()
     {
         lock (_lock)
@@ -539,6 +630,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 window.ChangeState(message.State);
                 break;
             case UIMessageKind.Tick:
+                _hasTicked = true;
                 Application!.FrameClock.Tick(message.Time);
                 break;
             case UIMessageKind.Scrolled:

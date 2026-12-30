@@ -11,7 +11,7 @@ namespace XenoAtom.UI;
 /// Remembers where a visual with effects is, and brings it into the scenes. It reads the effects itself, so a visual that fades is not recorded again. Only
 /// the UI thread uses it.
 /// </summary>
-internal sealed class Mover(Window window, Visual visual) : Run
+internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
 {
     private readonly WindowMotions _motions = window.Motions;
     private VisualEffects? _effects;
@@ -35,6 +35,8 @@ internal sealed class Mover(Window window, Visual visual) : Run
 
     // How far above its place it is now, or that it has just come, when a list sends it to its place.
     private (double Shift, bool IsComing, Motion Motion)? _glide;
+
+    public Visual Visual => visual;
 
     public override int Order => Phase.Record.GetOrder(visual.Depth);
 

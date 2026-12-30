@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Phases;
 /// Records a visual and those below it that have no group of their own. When one of them looks different, all are recorded again, which takes
 /// some microseconds.
 /// </summary>
-internal sealed class RecordRun(Window window, Visual root) : Run
+internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
 {
     // With it, this is no run of the queue: it records once for a picture, and gives a plain area in the place of each visual that it accepts.
     private Predicate<Visual>? _isCovered;
@@ -35,6 +35,9 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     private Segment? _open;
     private int _count;
 
+    // The one that is recorded now.
+    private Visual? _visual;
+
     // Whether what is recorded now is in a control that needs a picture of its own.
     private bool _isInLook;
     private ThemeColor _ink = ThemeColor.Ink;
@@ -47,6 +50,9 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     private UnsafeList<Look> _oldLooks = new();
 
     public Visual Root => root;
+
+    /// <inheritdoc/>
+    public Visual Visual => _visual ?? root;
 
     /// <summary>Gets what is drawn before the pictures, when this is the group of the window.</summary>
     public Color Background { get; private set; }
@@ -186,6 +192,8 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
 
         var context = new DrawContext(this, visual, offset, ink);
+        var around = _visual;
+        _visual = visual;
         try
         {
             visual.Record(context);
@@ -195,7 +203,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
         finally
         {
-            (_isInLook, _isPointerOff) = (isInLook, wasPointerOff);
+            (_isInLook, _isPointerOff, _visual) = (isInLook, wasPointerOff, around);
 
             // Also after an exception: an open clip would cut off all that comes later.
             if (isClipped)
