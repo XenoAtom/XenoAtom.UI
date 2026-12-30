@@ -16,7 +16,7 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public abstract partial class ValueField<T> : TextField
 {
-    private const int ShortLength = 16;
+    private const int ShortLength = Text.ColorText.MaxLength;
 
     private Func<T, string?>? _check;
 

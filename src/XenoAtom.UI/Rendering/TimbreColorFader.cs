@@ -48,7 +48,7 @@ public class TimbreColorFader : TimbreSlider
         }
 
         context.Surface(place, context.Theme.Sizes.CapRadius, ThemeColor.Cap, Relief.Cap);
-        var (center, length) = (place.Center, place.Height - 8);
-        context.Fill(RectF64.FromSize(center.X - .75, center.Y - (length / 2), 1.5, length), ThemeColor.CapLine);
+        var (center, length) = (place.Center, Math.Max(place.Width, place.Height) - 8);
+        context.Fill(control.IsVertical ? RectF64.FromSize(center.X - (length / 2), center.Y - .75, length, 1.5) : RectF64.FromSize(center.X - .75, center.Y - (length / 2), 1.5, length), ThemeColor.CapLine);
     }
 }

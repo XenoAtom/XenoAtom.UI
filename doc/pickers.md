@@ -60,12 +60,18 @@ var accent = new State<Color>(Color.FromSrgb(0x4B, 0xB6, 0xFF));
 new ColorPicker(accent) { Name = "Accent" }.OnValueCommitted(_ => Save(accent.Value))
 ```
 
-It is a button with the color and its text, and opens a panel. `ColorPanel` is the same without the button, for a window with room.
+It is a button with the color and its hex text, and opens a panel. `ColorPanel` is the same without the button, for a window with room. Both have the properties below.
 
-- **Faders:** lightness, chroma and hue in OKLCH, where two colors with the same lightness look equally light. Each track shows the colors to which it leads. `HasAlpha` adds one for the alpha. Without it, the alpha of the app stays.
-- **What the screen cannot show** has lines on the tracks. The faders stay where somebody puts them, and `Value` is the nearest color of sRGB. A way back over such a place comes to the same color.
-- **A gray has no hue.** The fader keeps the one from before, so a color that was made gray gets it back.
-- **Text:** `#4BB6FF`, also without the first sign, `#4BF`, `#4BB6FF80`, `rgb(75 182 255)`, `oklch(0.75 0.15 242 / 0.5)`, and the names of CSS. Numbers in it have a point in each culture. A text with an alpha needs `HasAlpha`.
+- **Paste a web color:** Ctrl+V, or Cmd+V on a Mac, takes a color from the clipboard, also while the panel is closed, and wherever the keyboard is in the panel. Ctrl+C copies the text of the color. Both are in the menu of the right button too. A text that is no color changes nothing.
+- **Text:** `#4BB6FF`, also without the first sign or with `0x`, `#4BF`, `#4BB6FF80`, `rgb(75 182 255)`, `hsl(204 100% 65%)`, `hsv(204 71% 100%)`, `oklch(0.75 0.15 242 / 0.5)`, and the names of CSS. Commas between the numbers, spaces, quotes and a semicolon around the text, and a property before it, as in `color: #4bb6ff;`, are fine. Numbers in it have a point in each culture.
+- **Form of the text:** a press on its label, such as `Hex`, shows and copies it in the form of the model, and back. `TextFormat` has it.
+- **Models:** `Model` is `Rgb` by default, `Hsl`, `Hsv` or `Oklch`, and the user changes it. `Models` has the ones that are offered; with only one there is no choice. Each has a fader and a number for each part. Another model never changes the color, and the numbers of the first one come back with it.
+- **Area:** saturation and brightness of HSV, or chroma and lightness of OKLCH, where two colors with the same lightness look equally light. The strip beside it has the hue.
+- **What the screen cannot show** has lines in OKLCH. The handle and the faders stay where somebody puts them, and `Value` is the nearest color of sRGB. A way back over such a place comes to the same color.
+- **Gray, black and white have no hue.** They keep the one from before, so a color that was made gray gets it back.
+- **Alpha:** `HasAlpha` is `true` by default, because a `Color` has an alpha. Turn it off where a color must be opaque. Then the alpha stays as the app has set it, and a text with an alpha is taken without it.
+- **The color from before** stands beside the one of now, and a press on it brings it back. It is the last one of the app, or the one from when the panel of the picker has opened.
+- **Swatches:** a `BindableList<Color>` of the app, each color one press away. The control does not add to it: an app that wants the colors used last puts them in at `ValueCommitted`.
 - **Contrast:** it says how well black and white text can be read on the color. From 4.5 on it can, as WCAG 2.2 has it for its level AA. `BlackTextContrast` and `WhiteTextContrast` of the panel have the numbers. For a color with an alpha it depends on what is behind.
 - **Value and event:** `Value` changes with each move, and `ValueCommitted` comes once at the end. What somebody chooses has 8 bits for each part. A color of the app stays as it is until then, also one outside of sRGB.
-- **Keys:** Enter, Space, Up and Down open the panel. An arrow moves a fader by 0.01, the chroma by 0.005 and the hue by one degree, Page Up and Page Down ten times as far. Escape takes a drag back while the hand holds the fader, and else closes the panel. The color stays then.
+- **Keys:** Enter, Space, Up and Down open the panel. Tab goes from the text over the area and the faders to the numbers, one after the other. In the area an arrow goes by a hundredth, with Shift ten times as far, and Page Up and Page Down go up and down so. A fader has the same keys without Shift. Up and Down change a number. The arrows go from swatch to swatch, and Enter or Space takes one. Escape takes a drag back while the hand holds the handle, and else closes the panel. The color stays then.
