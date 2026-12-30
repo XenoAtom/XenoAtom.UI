@@ -1,0 +1,205 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Testing;
+
+namespace XenoAtom.UI.Tests;
+
+/// <summary>By default the next frame shows the content where a step of the user brings it, and then nothing moves.</summary>
+[TestClass]
+public sealed class InstantScrollTests
+{
+    private static readonly PointF64 s_middle = new(60, 50);
+
+    public static IEnumerable<object[]> Ways =>
+    [
+        ["Wheel"], ["Wheel sideways"], ["Whole numbers of an unknown source"], ["Page of the bar"], ["Page Down"], ["Down"], ["End"], ["Tab"], ["ScrollIntoView"],
+    ];
+
+    [TestMethod]
+    [DynamicData(nameof(Ways))]
+    public void Step_IsThereInTheNextFrame(string way)
+    {
+        using var app = Show(isAnimated: false, out var viewer);
+        app.MovePointer(s_middle);
+        for (var i = 0; i < 2; i++)
+        {
+            var before = viewer.Offset;
+            Scroll(app, viewer, way);
+            Assert.AreNotEqual(before, viewer.Offset);
+            AssertIsThere(app, viewer);
+            if (way is "End" or "Tab" or "ScrollIntoView")
+            {
+                break;
+            }
+        }
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Ways))]
+    public void Step_HasAWay_WhenTheAppAsksForIt(string way)
+    {
+        using var app = Show(isAnimated: true, out var viewer);
+        app.MovePointer(s_middle);
+        Scroll(app, viewer, way);
+        Assert.IsTrue(app.Window.View!.IsMoving);
+        Assert.AreNotEqual(viewer.Offset, GetSeen(viewer));
+        app.FinishMotion();
+        AssertIsThere(app, viewer);
+    }
+
+    /// <summary>What a touch pad gives in small parts never has a way of its own, whatever the theme says.</summary>
+    [TestMethod]
+    [DataRow(false, ScrollSource.Fingers, 1)]
+    [DataRow(true, ScrollSource.Fingers, 1)]
+    [DataRow(true, ScrollSource.Fingers, .37)]
+    [DataRow(true, ScrollSource.Unknown, .37)]
+    public void TouchPad_ReachesTheContentAtOnce(bool isAnimated, ScrollSource source, double lines)
+    {
+        using var app = Show(isAnimated, out var viewer);
+        app.MovePointer(s_middle);
+        for (var i = 0; i < 5; i++)
+        {
+            var before = viewer.Offset.Y;
+            Send(app, 0, lines, source, source == ScrollSource.Fingers ? ScrollPhase.Touching : ScrollPhase.Unknown);
+            Assert.AreEqual(before + (lines * viewer.Step), viewer.Offset.Y, 1);
+            Assert.AreEqual(viewer.Offset, GetSeen(viewer));
+            if (!isAnimated)
+            {
+                // Otherwise the rows below the pointer fade.
+                AssertIsThere(app, viewer);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void WayOfTheApp_StaysAWay_AndAStepOnItIsThereAtOnce()
+    {
+        using var app = Show(isAnimated: false, out var viewer);
+        app.MovePointer(s_middle);
+        app.Run(() => viewer.ScrollTo(new PointF64(0, 400), Motion.Quarter));
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        var seen = GetSeen(viewer).Y;
+        Assert.IsTrue(seen is > 0 and < 390, $"{seen}");
+        Scroll(app, viewer, "Wheel");
+        Assert.AreEqual(400 + viewer.Step, viewer.Offset.Y);
+        Assert.IsGreaterThanOrEqualTo(seen + viewer.Step - 1, GetSeen(viewer).Y);
+        app.FinishMotion();
+        AssertIsThere(app, viewer);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void KeysOfAList_ScrollAtOnce(bool isAnimated)
+    {
+        var list = CreateList(100);
+        using var app = Show(list, isAnimated);
+        list.Focus();
+        app.FinishMotion();
+        app.PressKey(Key.PageDown);
+        app.PressKey(Key.PageDown);
+        Assert.IsGreaterThan(0, list.ScrollPart.Offset.Y);
+        Assert.AreEqual(isAnimated, app.Window.View!.IsMoving);
+        app.FinishMotion();
+        AssertIsThere(app, list.ScrollPart);
+    }
+
+    /// <summary>The app sets the motion of the rows itself, so the theme does not count.</summary>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void Rows_GlideOnlyWhenTheListSaysSo(bool hasMotion, bool isAnimated)
+    {
+        var items = new BindableList<int>(Enumerable.Range(0, 100));
+        var list = CreateList(items);
+        using var app = Show(list, isAnimated);
+        if (hasMotion)
+        {
+            app.Run(() => list.RowMotion = Motion.Eighth);
+        }
+
+        app.Run(() => items.Insert(1, 1000));
+        Assert.AreEqual(hasMotion, app.Window.View!.IsMoving);
+        app.FinishMotion();
+    }
+
+    private static void Scroll(TestApplication app, ScrollViewer viewer, string way)
+    {
+        switch (way)
+        {
+            case "Wheel":
+                Send(app, 0, 1, ScrollSource.Wheel);
+                break;
+            case "Wheel sideways":
+                Send(app, 1, 0, ScrollSource.Wheel);
+                break;
+            case "Whole numbers of an unknown source":
+                Send(app, 0, 1, ScrollSource.Unknown);
+                break;
+            case "Page of the bar":
+                var bar = viewer.VerticalBar!;
+                var place = bar.GetPositionInWindow();
+                var press = new InputEvent { Kind = InputEventKind.PointerPressed, Position = new PointF64(place.X + (bar.Size.Width / 2), place.Y + bar.Size.Height - 2), Button = PointerButton.Left };
+                app.Send(press);
+                app.Send(press with { Kind = InputEventKind.PointerReleased });
+                break;
+            case "ScrollIntoView":
+                app.Run(() => viewer.Content!.UntrackedChildren[20].ScrollIntoView());
+                break;
+            case "Tab":
+                app.Run(() => viewer.Content!.UntrackedChildren[9].Focus());
+                app.PressKey(Key.Tab);
+                break;
+            default:
+                if (app.Window.FocusedVisual is null)
+                {
+                    app.Run(() => viewer.Content!.UntrackedChildren[0].Focus());
+                }
+
+                app.PressKey(way switch { "Page Down" => Key.PageDown, "Down" => Key.Down, _ => Key.End });
+                break;
+        }
+    }
+
+    private static void Send(TestApplication app, double x, double y, ScrollSource source, ScrollPhase phase = ScrollPhase.Unknown)
+        => app.Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = s_middle, Scroll = new ScrollDelta(x, y) { Source = source, Phase = phase } });
+
+    private static TestApplication Show(bool isAnimated, out ScrollViewer viewer)
+    {
+        viewer = new ScrollViewer(new VStack([.. Enumerable.Range(0, 60).Select(static i => (Visual)new Button($"Row {i}") { Height = 24, Width = 500 })])) { Directions = ScrollDirections.Both, Height = 100, Width = 150 };
+        return Show(new VStack(viewer), isAnimated);
+    }
+
+    private static TestApplication Show(Visual content, bool isAnimated) => new(() =>
+    {
+        var window = new Window("Test") { Width = 200, Height = 150, Content = content };
+        return isAnimated ? window.WithAnimatedControls() : window;
+    });
+
+    private static ListView<int, int> CreateList(int count) => CreateList(new BindableList<int>(Enumerable.Range(0, count)));
+
+    private static ListView<int, int> CreateList(BindableList<int> items) => new(items, static i => i, static item => new TextBlock(() => $"Item {item.Value}"));
+
+    private static PointF64 GetSeen(ScrollViewer viewer)
+    {
+        var (content, around) = (viewer.Content!.GetSeenBounds(), viewer.GetSeenBounds());
+        return new PointF64(around.Left + viewer.Viewport.Left - content.Left, around.Top + viewer.Viewport.Top - content.Top);
+    }
+
+    private static void AssertIsThere(TestApplication app, ScrollViewer viewer)
+    {
+        Assert.AreEqual(viewer.Offset, GetSeen(viewer));
+        Assert.IsFalse(app.Window.View!.IsMoving);
+        Assert.IsNull(app.Platform.NextFrame);
+        var picture = app.Capture();
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsTrue(picture.Pixels.SequenceEqual(app.Capture().Pixels), "It stays as the next frame was.");
+    }
+}

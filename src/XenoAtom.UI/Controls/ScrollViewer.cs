@@ -372,7 +372,7 @@ public sealed partial class ScrollViewer : Control
         }
 
         var old = Bind.Offset.Peek();
-        ScrollBy(x, y, Motion.Eighth);
+        ScrollBy(x, y, GetControlMotion(Motion.Eighth));
         return Bind.Offset.Peek() != old;
     }
 

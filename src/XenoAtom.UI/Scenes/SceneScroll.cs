@@ -46,8 +46,11 @@ internal readonly record struct SceneScroll
     /// <summary>Gets how far one step of a wheel goes.</summary>
     public double Step { get; init; }
 
-    /// <summary>Gets how long the way of a step takes, or zero when the user wants less motion.</summary>
+    /// <summary>Gets how long the way of a step of the wheel or of a page takes. With zero the content is there at once.</summary>
     public TimeSpan StepDuration { get; init; }
+
+    /// <summary>Gets how long the way back from beyond an end takes, or zero when the user wants less motion. Then nothing glides on either when a finger has left.</summary>
+    public TimeSpan ReturnDuration { get; init; }
 
     /// <summary>Gets the pixels in a unit. What rests is at a whole pixel.</summary>
     public double Scale { get; init; }
