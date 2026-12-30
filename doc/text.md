@@ -52,7 +52,7 @@ password.Use(characters => client.SignIn(name.Text, characters));     // ReadOnl
 password.Clear();
 ```
 
-The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. There is no undo. Tools and logs see a secret, and not its length.
+The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. There is no undo. Tools see a bullet for each character, and logs nothing.
 
 What the box cannot promise: each letter comes from the system as a text of its own, which stays in memory for a while. An input method of the system can remember what somebody writes: SDL 3.4 says only on Wayland that a field is for a password.
 
