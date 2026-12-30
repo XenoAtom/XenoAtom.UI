@@ -51,10 +51,10 @@ internal static class OtherPages
             CreateMeter(null, () => disk.Value.Used, () => disk.Value.Total).Name(() => disk.Value.Name)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch },
         new VStack { Spacing = 24, HorizontalAlignment = HorizontalAlignment.Stretch }));
 
-    public static Visual CreateLog(SystemSession session)
+    public static Visual CreateLog(SystemSession session, Func<bool> isNarrow)
     {
         var least = new State<LogSeverity>(LogSeverity.Trace);
-        var search = new SearchBox { Name = "Find in the log", Placeholder = "Find", Width = 170 };
+        var search = new SearchBox { Name = "Find in the log", Placeholder = "Find" }.Width(() => isNarrow() ? 110 : 170);
         var log = new LogView(session.Log) { Name = "What has happened", SourceWidth = 140, VerticalAlignment = VerticalAlignment.Stretch, HorizontalAlignment = HorizontalAlignment.Stretch }
             .SearchText(() => search.Term)
             .Filter(() =>
@@ -66,7 +66,7 @@ internal static class OtherPages
         return new DockLayout()
             .Top(new DockLayout()
                 .Left(new HStack(
-                    new TextBlock("Log").Kind(TextKind.Title),
+                    new TextBlock("Log").Kind(TextKind.Title).IsVisible(() => !isNarrow()),
                     new SegmentedControl<LogSeverity>(least, static severity => severity switch { LogSeverity.Trace => "All", LogSeverity.Warning => "Warnings", _ => "Errors" }, LogSeverity.Trace, LogSeverity.Warning, LogSeverity.Error) { Name = "Show" }) { Spacing = 16, VerticalAlignment = VerticalAlignment.Center })
                 .Right(search)
                 .Padding(new InsetsF64(12, 10, 12, 8)))

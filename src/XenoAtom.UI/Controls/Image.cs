@@ -35,6 +35,11 @@ public sealed partial class Image : Control
     public Image(ImageSource? source) => Source = source;
 
     /// <summary>Gets or sets an image that is in memory. It wins over <see cref="Path"/>.</summary>
+    /// <remarks>
+    /// A <see cref="PictureImage"/> is drawn with as many pixels as it covers on the screen, so its shapes are sharp at each size. Its own <see cref="ImageSource.Size"/>
+    /// only gives its shape, and says how large it is without a <see cref="Visual.Width"/> and a <see cref="Visual.Height"/>. While its place changes in each frame, such as
+    /// when somebody pulls the edge of the window, the last pixels are stretched, and the sharp ones come when it rests.
+    /// </remarks>
     [Bindable(Kind = PropertyKind.Content)]
     public partial ImageSource? Source { get; set; }
 
@@ -54,7 +59,8 @@ public sealed partial class Image : Control
     public partial Exception? Error { get; private set; }
 
     /// <summary>Gets the image to draw, or <see langword="null"/> while there is none.</summary>
-    public ImageSource? Shown => Source ?? Loaded?.Bitmap;
+    /// <remarks>For a <see cref="PictureImage"/>, this is one with the pixels of the screen while the image is in a window.</remarks>
+    public ImageSource? Shown => Source is { } source ? source is PictureImage picture && Drawn is { } drawn && IsSamePicture(picture, drawn) ? drawn : source : Loaded?.Bitmap;
 
     /// <summary>Gets whether the file is not there yet.</summary>
     public bool IsLoading => Shown is null && Path is not null && Error is null;
@@ -65,6 +71,10 @@ public sealed partial class Image : Control
     /// <summary>Gets what the loader has found. The size can be known before the pixels.</summary>
     [Bindable(Kind = PropertyKind.Content)]
     internal partial LoadedImage? Loaded { get; private set; }
+
+    /// <summary>Gets the picture of <see cref="Source"/> with the pixels of its place.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    internal partial PictureImage? Drawn { get; private set; }
 
     /// <inheritdoc/>
     protected override int FadingStates => 0;
@@ -89,6 +99,20 @@ public sealed partial class Image : Control
         var scale = fit == ImageFit.Cover ? Math.Max(x, y) : Math.Min(x, y);
         return new SizeF64(image.Width * scale, image.Height * scale);
     }
+
+    /// <summary>Gets the pixels that an image covers on the screen, at least one in each direction.</summary>
+    internal static Size32 GetPixels(SizeF64 size, double scale)
+    {
+        return new Size32(Round(size.Width), Round(size.Height));
+
+        // A PictureImage with too many pixels is drawn with fewer.
+        int Round(double length) => (int)Math.Clamp(Math.Round(length * scale, MidpointRounding.AwayFromZero), 1, 1 << 24);
+    }
+
+    /// <summary>Gets whether two images show the same, maybe with different pixels.</summary>
+    internal static bool IsSamePicture(PictureImage a, PictureImage b) => ReferenceEquals(a.Picture, b.Picture) && a.Area == b.Area && a.BlendSpace == b.BlendSpace;
+
+    internal void Show(PictureImage? drawn) => Drawn = drawn;
 
     internal void Show(LoadedImage? loaded, Exception? error) => (Loaded, Error) = (loaded, error);
 

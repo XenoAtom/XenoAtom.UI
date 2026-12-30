@@ -28,7 +28,8 @@ macOS has no Vulkan, so the driver goes into the app. [`eng/ship/macos.sh`](../e
 ```sh
 dotnet publish samples/Gallery -c Release -r osx-arm64
 eng/ship/macos.sh samples/Gallery/bin/Release/net11.0/osx-arm64/publish out \
-  --program gallery --name Gallery --id io.xenoatom.ui.samples.gallery --version 0.1.0 --icon img/XenoAtom.UI.png
+  --program gallery --name Gallery --id io.xenoatom.ui.samples.gallery --version 0.1.0 --icon img/XenoAtom.UI.png \
+  --license license.txt --license samples/Gallery/Svg/fluent-license.txt --license eng/fonts/OFL.txt
 ```
 
 - **The driver** is MoltenVK, from its official release. The script checks its hash and puts its license into the app. `--driver` takes another one.
@@ -37,7 +38,7 @@ eng/ship/macos.sh samples/Gallery/bin/Release/net11.0/osx-arm64/publish out \
 
 ### Why MoltenVK
 
-The Vulkan SDK also has another driver, KosmicKrisp of Mesa. All GPU tests of XenoAtom.Drawing pass with both, but one starts much faster:
+The Vulkan SDK also has another driver, KosmicKrisp of Mesa. With MoltenVK 1.4.2, 2,603 of the 2,606 GPU tests of XenoAtom.Drawing pass, and the other three fail at random only because the measured GPU times come late, not because of anything that is drawn. MoltenVK starts much faster:
 
 | `Counter`, from the start of the process to its first picture | MoltenVK 1.4.2 | KosmicKrisp of SDK 1.4.370 |
 | :--- | ---: | ---: |
@@ -77,7 +78,8 @@ The [manifest of the gallery](../samples/Gallery/app.manifest) tells Windows to 
 dotnet publish samples/Gallery -c Release -r linux-x64
 eng/ship/linux.sh samples/Gallery/bin/Release/net11.0/linux-x64/publish out \
   --program gallery --name Gallery --id io.xenoatom.ui.samples.gallery --version 0.1.0 \
-  --icon img/XenoAtom.UI.svg --icon img/XenoAtom.UI.png --categories Development --license license.txt
+  --icon img/XenoAtom.UI.svg --icon img/XenoAtom.UI.png --categories Development \
+  --license license.txt --license samples/Gallery/Svg/fluent-license.txt --license eng/fonts/OFL.txt
 ```
 
 A user unpacks it with `tar -xzf gallery-0.1.0-linux-x64.tar.gz -C ~/.local`, and an administrator into `/usr/local`. Then the app is in the menu, and `gallery` is a command. Both need the folder `bin` in the `PATH`: many systems add `~/.local/bin` only at the next login, and some never do.
@@ -105,7 +107,7 @@ The native [Counter](../samples/Counter) for macOS on Arm, in bytes:
 | `Desktop.Vulkan` | 7,659,032 |
 | `Desktop.Default`, with both | 8,172,776 |
 
-Beside the program are SDL with 2.4 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 22.2 MB, and the archive of the gallery for Linux on Arm about 9 MB.
+Beside the program are SDL with 2.4 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 24.3 MB, and the archive of the gallery for Linux on Arm 10.4 MB.
 
 This is in the program with `Desktop.Vulkan`:
 
