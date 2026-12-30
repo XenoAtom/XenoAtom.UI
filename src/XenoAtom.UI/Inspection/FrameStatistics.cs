@@ -34,6 +34,11 @@ public readonly record struct FrameStatistics
     /// </summary>
     public int? MissedFrames { get; init; }
 
+    /// <summary>
+    /// Gets the number of frames in which a list was scrolled so far that its rows were not there yet. The scroll does not wait for them, so a person sees an empty place for a moment.
+    /// </summary>
+    public int FramesWithoutRows { get; init; }
+
     /// <summary>Gets the time from an input to the picture that it has changed. It counts the inputs that have changed something.</summary>
     public TimeDistribution InputTime { get; init; }
 

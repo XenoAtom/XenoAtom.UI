@@ -1,0 +1,113 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Accessibility;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>A row of a list: the place of one item. The list makes some more than can be seen, and gives a row that is scrolled away to another item.</summary>
+public abstract partial class ItemRow : Control
+{
+    private bool _hasGlided;
+
+    private protected ItemRow(ItemsView owner)
+    {
+        Owner = owner;
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+    }
+
+    /// <summary>Gets the index of the item among those that the list shows.</summary>
+    [Bindable]
+    public partial int Index { get; internal set; } = -1;
+
+    /// <summary>Gets whether the item is selected.</summary>
+    [Bindable]
+    public partial bool IsSelected { get; internal set; }
+
+    /// <summary>Gets whether the keys go from this row to the next one.</summary>
+    [Bindable]
+    public partial bool IsCurrent { get; internal set; }
+
+    /// <summary>Gets whether the list has the keyboard, or something in it.</summary>
+    public bool IsListFocused => Owner.HasKeyboard;
+
+    /// <summary>
+    /// Gets whether the row has a mark because the keys go on from here: the list has the keyboard, and a key was the last thing that somebody has used. Where only one item can be selected, the
+    /// selected row says it already.
+    /// </summary>
+    public bool ShowsCurrent => IsCurrent && Owner.HasKeyboard && Window is { IsFocusVisible: true } && (!IsSelected || Owner.SelectionMode == SelectionMode.Several);
+
+    /// <summary>Gets what the row shows.</summary>
+    public Visual? Content => GetOnlyChild();
+
+    internal ItemsView Owner { get; }
+
+    /// <summary>
+    /// Gets whether somebody has used something in the row. Then this knows things of its item, such as the undo of a text or a list that is open, and no other item gets it.
+    /// </summary>
+    internal bool HasBeenUsed { get; private set; }
+
+    /// <summary>Gets or sets what the list keeps for the row.</summary>
+    internal object? Slot { get; set; }
+
+    /// <summary>Gets or sets how far below the start of the viewport the row was seen before the items have changed, or <see cref="double.NaN"/>.</summary>
+    internal double GlidesFrom { get; set; } = double.NaN;
+
+    /// <inheritdoc/>
+    internal sealed override bool HasGlided => _hasGlided;
+
+    /// <inheritdoc/>
+    /// <remarks>A row keeps its pictures when it is scrolled, and they are precise also millions of pixels below the start.</remarks>
+    internal sealed override bool StartsPictures => true;
+
+    /// <inheritdoc/>
+    protected internal override bool IsPointerTarget => true;
+
+    /// <inheritdoc/>
+    internal override bool HasTabStops => Owner.TakesTab(this);
+
+    /// <summary>Gets what lets the row glide to its place.</summary>
+    internal Mover StartGlide()
+    {
+        if (!_hasGlided)
+        {
+            // Until now it was no group of its own in the scene.
+            _hasGlided = true;
+            PlaceParent?.Group?.Invalidate();
+        }
+
+        Window!.InvalidateScene();
+        return Window.Motions.Get(this, null);
+    }
+
+    /// <summary>Shows something in the row.</summary>
+    internal void SetContent(Visual content) => SetOnlyChild(content);
+
+    /// <inheritdoc/>
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        semantics.Role = Role.ListItem;
+        semantics.Position = new SemanticPosition(Index, Owner.ItemCount);
+        semantics.Actions |= SemanticActions.Press | SemanticActions.ScrollIntoView;
+        if (Owner.SelectionMode != SelectionMode.None)
+        {
+            semantics.Actions |= SemanticActions.Select;
+        }
+
+        if (IsSelected)
+        {
+            semantics.States |= SemanticStates.Selected;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override bool OnAction(in SemanticRequest request) => request.Action switch
+    {
+        SemanticActions.Select => Owner.SelectByTool(Index),
+        SemanticActions.Press => Owner.ActivateByTool(Index),
+        _ => base.OnAction(request),
+    };
+
+    private protected override void OnUsed(Visual source) => HasBeenUsed |= !ReferenceEquals(source, this);
+}

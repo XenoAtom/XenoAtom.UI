@@ -1,0 +1,160 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>
+/// Which items of a list are selected, by their keys. So the same items stay selected after a sort, while a filter hides them, and when the list gets them again. It can have all items
+/// without a key for each, also of a list that was never loaded completely.
+/// </summary>
+/// <typeparam name="TKey">The type of the keys.</typeparam>
+/// <remarks>
+/// <para>A function that reads it runs again after a change. The app can change it at any time, and two lists can share one.</para>
+/// <para>A list that has lost an item does not change the selection: the item can come back in the next moment. An app that deletes something removes its key here too.</para>
+/// </remarks>
+/// <example>
+/// <code>
+/// var selected = new ItemSelection&lt;string&gt;();
+/// new ListView&lt;Service, string&gt;(services, static s => s.Name, static s => new TextBlock(() => s.Value.Name)) { SelectionMode = SelectionMode.Several, Selection = selected };
+/// new Button("Stop").IsEnabled(() => !selected.IsEmpty).Click(() => Stop(services.Where(s => selected.Contains(s.Name))));
+/// </code>
+/// </example>
+public sealed class ItemSelection<TKey>
+    where TKey : notnull
+{
+    private readonly HashSet<TKey> _keys;
+    private readonly State<int> _version = new(0);
+    private bool _hasAll;
+
+    /// <summary>Initializes a new instance of the <see cref="ItemSelection{TKey}"/> class without a key.</summary>
+    /// <param name="comparer">Says which keys are the same, or <see langword="null"/> for the usual one.</param>
+    public ItemSelection(IEqualityComparer<TKey>? comparer = null) => _keys = new HashSet<TKey>(comparer);
+
+    /// <summary>Gets a number that is another one after each change. Nobody hears of a change by it.</summary>
+    internal int Version => _version.Peek();
+
+    /// <summary>Gets whether nothing is selected.</summary>
+    public bool IsEmpty
+    {
+        get
+        {
+            _ = _version.Value;
+            return !_hasAll && _keys.Count == 0;
+        }
+    }
+
+    /// <summary>Gets whether all items are selected but those in <see cref="Keys"/>, also items that come later.</summary>
+    public bool HasAll
+    {
+        get
+        {
+            _ = _version.Value;
+            return _hasAll;
+        }
+    }
+
+    /// <summary>Gets the keys of the selected items, or with <see cref="HasAll"/> those of the items that are not selected. The order says nothing.</summary>
+    /// <remarks>It follows each change. Copy it before a loop that changes the selection.</remarks>
+    public IReadOnlyCollection<TKey> Keys
+    {
+        get
+        {
+            _ = _version.Value;
+            return _keys;
+        }
+    }
+
+    /// <summary>Gets whether an item is selected.</summary>
+    /// <param name="key">The key of the item.</param>
+    /// <returns>Whether it is.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
+    public bool Contains(TKey key)
+    {
+        _ = _version.Value;
+        return _keys.Contains(key) != _hasAll;
+    }
+
+    /// <summary>Selects one item more.</summary>
+    /// <param name="key">The key of the item.</param>
+    /// <returns>Whether it was not selected before.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
+    public bool Add(TKey key) => Change(_hasAll ? _keys.Remove(key) : _keys.Add(key));
+
+    /// <summary>Selects some items more.</summary>
+    /// <param name="keys">The keys of the items.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="keys"/> or one of them is <see langword="null"/>.</exception>
+    public void Add(IEnumerable<TKey> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        var hasChanged = false;
+        foreach (var key in keys)
+        {
+            hasChanged |= _hasAll ? _keys.Remove(key) : _keys.Add(key);
+        }
+
+        Change(hasChanged);
+    }
+
+    /// <summary>Does not select an item any more.</summary>
+    /// <param name="key">The key of the item.</param>
+    /// <returns>Whether it was selected.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
+    public bool Remove(TKey key) => Change(_hasAll ? _keys.Add(key) : _keys.Remove(key));
+
+    /// <summary>Selects one item and no other one.</summary>
+    /// <param name="key">The key of the item.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
+    public void Set(TKey key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        if (_hasAll || _keys.Count != 1 || !_keys.Contains(key))
+        {
+            _keys.Clear();
+            _keys.Add(key);
+            _hasAll = false;
+            Change(true);
+        }
+    }
+
+    /// <summary>Selects all items, also those that come later. It costs the same for each list.</summary>
+    public void SetAll()
+    {
+        if (!_hasAll || _keys.Count > 0)
+        {
+            _keys.Clear();
+            _hasAll = true;
+            Change(true);
+        }
+    }
+
+    /// <summary>Selects nothing any more.</summary>
+    public void Clear()
+    {
+        if (_hasAll || _keys.Count > 0)
+        {
+            _keys.Clear();
+            _hasAll = false;
+            Change(true);
+        }
+    }
+
+    /// <summary>Selects the same items as another selection.</summary>
+    internal void CopyFrom(ItemSelection<TKey> other)
+    {
+        _keys.Clear();
+        _keys.UnionWith(other._keys);
+        _hasAll = other._hasAll;
+        Change(true);
+    }
+
+    private bool Change(bool hasChanged)
+    {
+        if (hasChanged)
+        {
+            _version.Value++;
+        }
+
+        return hasChanged;
+    }
+}

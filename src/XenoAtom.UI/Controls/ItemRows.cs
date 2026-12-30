@@ -1,0 +1,855 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Buffers;
+using System.Runtime.InteropServices;
+using XenoAtom.UI.Phases;
+using XenoAtom.UI.Rendering;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>
+/// The content of the scroll viewer in a list. It is as high as all items together, and has rows only for those that can be seen and for half a viewport around. A row that is
+/// scrolled away gets the next item.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <see cref="Update"/> runs in the first phase of a frame. It takes the changes of the items, finds what can be seen from where the user is and where the scroll goes to, and gives
+/// the rows their items. The heights are known only when the rows are measured. When they are lower than expected, more rows are necessary, and it runs again in the same frame.
+/// </para>
+/// <para>
+/// The first row that the user sees keeps its place while something changes above it: a height that was not known, an item that comes or goes. At the very start of the list new items
+/// push the others down, because somebody who looks there wants to see them.
+/// </para>
+/// </remarks>
+internal sealed partial class ItemRows : Visual
+{
+    // What is recorded before and after the viewport, in viewports.
+    private const double Around = .5;
+
+    // How far rows are made ahead of a scroll that is on its way, in viewports. Behind this, the place moves on before anybody sees the row.
+    private const double Ahead = 2;
+
+    // From how many changes on nobody can see what goes where.
+    private const int MostGlides = 8;
+
+    // Some rows wait for the next scroll, so that nothing is made then.
+    private const int MostSpare = 32;
+
+    private readonly ItemsView _owner;
+
+    // The rows in the order of the items, and those without one, which are hidden.
+    private readonly List<ItemRow> _rows = [];
+    private readonly List<ItemRow> _spare = [];
+    private readonly List<ItemRow> _free = [];
+    private readonly List<ItemRow> _next = [];
+
+    // The heights for the width of the last layout, and for another one that was asked for: a scroll viewer asks for the size with and without a bar.
+    private WidthHeights _heights = new();
+    private WidthHeights _others = new();
+    private double _scale = 1;
+    private int _fixedHeight;
+    private RealizeRun? _run;
+
+    // What keeps its place on the screen: an item, and where its top was in the content. After the last item it is the end. The user can scroll meanwhile.
+    private (int Index, double Top)? _anchor;
+    private bool _isAnchorAtEnd;
+
+    // How many items have come, gone or moved since the user has seen the rows, or -1 when nothing glides.
+    private int _changes = -1;
+
+    // The items that have got a row in the last update, without those that are held far away.
+    private (int First, int Last) _made;
+
+    // Whether a row has got another height since the rows were found.
+    private bool _hasOtherHeights;
+
+    // Where somebody wants to go, until the rows there have their heights.
+    private (int Index, Motion Motion)? _way;
+
+    public ItemRows(ItemsView owner)
+    {
+        _owner = owner;
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+    }
+
+    /// <summary>Gets the number of items for which there is room.</summary>
+    public int Count => _heights.Items.Count;
+
+    /// <summary>Gets the rows that have an item, in the order of these.</summary>
+    public ReadOnlySpan<ItemRow> Rows => CollectionsMarshal.AsSpan(_rows);
+
+    /// <summary>Gets the space around all rows.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial InsetsF64 Padding { get; set; }
+
+    /// <summary>Gets a number that changes when other rows are there, or the same ones for other items.</summary>
+    [Bindable(Kind = PropertyKind.Content, IsCorrected = true)]
+    private partial int Version { get; set; }
+
+    /// <inheritdoc/>
+    internal override bool StartsPictures => true;
+
+    private ScrollViewer Viewer => _owner.ScrollPart;
+
+    /// <summary>Finds the row of an item, or <see langword="null"/> when it has none.</summary>
+    public ItemRow? Find(int index)
+    {
+        var place = FindPlace(index);
+        return place < _rows.Count && _rows[place].Index == index ? _rows[place] : null;
+    }
+
+    /// <summary>Gets how far an item is from the top of the content, and how high it is.</summary>
+    public (double Top, double Height) GetPlace(int index)
+        => (Padding.Top + (_heights.Items.GetTop(index) / _scale), index < Count ? _heights.Items.GetHeight(index) / _scale : 0);
+
+    /// <summary>Gets whether the height of an item is not only expected.</summary>
+    public bool IsKnown(int index) => _heights.Items.IsKnown(index);
+
+    /// <summary>Finds the item at a distance from the top of the content. Without items it is -1.</summary>
+    public int FindIndex(double top) => _heights.Items.Find((long)Math.Floor((top - Padding.Top) * _scale));
+
+    /// <summary>Scrolls as little as necessary to show an item.</summary>
+    public void GoTo(int index, Motion motion)
+    {
+        _way = (index, motion);
+        Invalidate();
+    }
+
+    /// <summary>Finds the rows again before the next frame.</summary>
+    public void Invalidate() => _run?.Invalidate();
+
+    /// <summary>All items can be other ones. The rows have the indices that they get now, or -1.</summary>
+    /// <param name="count">The number of items.</param>
+    /// <param name="anchor">The item that keeps its place on the screen, by its index now, and where its top was in the content. Without one the list stays where it is.</param>
+    public void Reset(int count, (int Index, double Top)? anchor)
+    {
+        var offset = _run is null ? 0 : Viewer.Scroller?.GetOffsetOnWay().Y ?? 0;
+        _heights.Items.Reset(count, _fixedHeight);
+        _others.Items.Reset(count, _fixedHeight);
+        (_anchor, _isAnchorAtEnd, _way, _changes) = (null, false, null, -1);
+        Viewer.NeededWidth = 0;
+        if (anchor is var (index, top) && offset > 0)
+        {
+            _anchor = (index, top);
+        }
+
+        for (var i = _rows.Count - 1; i >= 0; i--)
+        {
+            if (_rows[i].Index < 0)
+            {
+                Release(i);
+            }
+        }
+
+        SortRows();
+        Invalidate();
+    }
+
+    /// <summary>Another item has taken the place of the one in a row, so it needs another row.</summary>
+    public void Release(ItemRow row) => Release(_rows.IndexOf(row));
+
+    /// <summary>Takes a change of the items.</summary>
+    public void Apply(in ListChange change)
+    {
+        _anchor = _isAnchorAtEnd ? null : _anchor;
+        KeepAnchor();
+        KeepPlaces();
+        _changes += _changes >= 0 && change.Kind != ListChangeKind.Replace ? change.Count : 0;
+        switch (change.Kind)
+        {
+            case ListChangeKind.Insert:
+                Insert(change.Index, change.Count);
+                break;
+            case ListChangeKind.Remove:
+                Remove(change.Index, change.Count);
+                break;
+            case ListChangeKind.Move:
+                Move(change.OldIndex, change.Index, change.Count);
+                break;
+        }
+
+        if (_way is var (index, motion))
+        {
+            index = MoveIndex(index, change);
+            _way = index >= 0 ? (index, motion) : null;
+        }
+
+        Invalidate();
+    }
+
+    /// <summary>Gets where an item is after a change, or -1 when it has gone.</summary>
+    public static int MoveIndex(int index, in ListChange change)
+    {
+        switch (change.Kind)
+        {
+            case ListChangeKind.Insert:
+                return index >= change.Index ? index + change.Count : index;
+            case ListChangeKind.Remove:
+                return index < change.Index ? index : index >= change.Index + change.Count ? index - change.Count : -1;
+            case ListChangeKind.Move:
+                if (index >= change.OldIndex && index < change.OldIndex + change.Count)
+                {
+                    return index - change.OldIndex + change.Index;
+                }
+
+                index = index >= change.OldIndex + change.Count ? index - change.Count : index;
+                return index >= change.Index ? index + change.Count : index;
+            default:
+                return index;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override SizeHints OnMeasure(MeasureContext context)
+    {
+        _ = Version;
+        var padding = context.Round(Padding);
+        var width = Math.Max(0, context.Constraints.MaxWidth - padding.Size.Width);
+        var heights = GetHeights(width);
+        foreach (var row in _rows)
+        {
+            SetHeight(heights, row, context.Measure(row, GetConstraints(width)));
+        }
+
+        if (_fixedHeight == 0)
+        {
+            KeepAnchor(mayBeEnd: true);
+            heights.Items.Improve();
+        }
+
+        // The answer is right for this width only, because the rows that nobody has measured are as high as those of this width in the middle. So it says that it needs all of it.
+        Viewer.NeededWidth = Math.Max(Viewer.Bind.NeededWidth.Peek(), heights.Widest + padding.Size.Width);
+        var natural = new SizeF64(double.IsPositiveInfinity(width) ? heights.Widest : width, heights.Items.Total / _scale);
+        var hints = new SizeHints { Natural = natural, ShrinkX = 1 }.Inflate(padding);
+        Viewer.KnownHeight = hints.Natural.Height;
+        return hints;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnArrange(ArrangeContext context)
+    {
+        _ = Version;
+        var padding = context.Round(Padding);
+        var width = Math.Max(0, context.Bounds.Width - padding.Size.Width);
+        if (_heights.Width != width)
+        {
+            KeepAnchor(mayBeEnd: true);
+            _ = GetHeights(width);
+            if (_heights.Width != width)
+            {
+                (_heights, _others) = (_others, _heights);
+            }
+
+            foreach (var row in _rows)
+            {
+                SetHeight(_heights, row, context.Measure(row, GetConstraints(width)));
+            }
+
+            if (Math.Abs((_heights.Items.Total / _scale) + padding.Size.Height - context.Bounds.Height) * _scale >= .5)
+            {
+                // It was measured for another width.
+                OnRowsChanged();
+            }
+        }
+
+        foreach (var row in _rows)
+        {
+            var (top, height) = GetPlace(row.Index);
+            context.Arrange(row, RectF64.FromSize(padding.Left, top, width, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        Settle(context.Bounds.Height);
+        var (start, end) = GetMade();
+        Viewer.MadeRows = start == end ? default : (start == 0 ? 0 : GetPlace(start).Top, end == Count ? double.PositiveInfinity : GetPlace(end).Top);
+    }
+
+    /// <inheritdoc/>
+    internal override void StartBuild(Window window)
+    {
+        _run = new RealizeRun(this);
+        window.Queue.Enqueue(_run);
+    }
+
+    /// <inheritdoc/>
+    internal override void EndBuild()
+    {
+        _run?.Dispose();
+        _run = null;
+        (_anchor, _way) = (null, null);
+    }
+
+    private LayoutConstraints GetConstraints(double width) => new(width, _fixedHeight > 0 ? _fixedHeight / _scale : double.PositiveInfinity);
+
+    private void SetHeight(WidthHeights heights, ItemRow row, in SizeHints hints)
+    {
+        heights.Widest = Math.Max(heights.Widest, hints.Natural.Width);
+        var height = _fixedHeight > 0 ? _fixedHeight : (int)Math.Max(1, Math.Round(hints.Natural.Height * _scale));
+        if (heights.Items.GetHeight(row.Index) != height)
+        {
+            KeepAnchor(mayBeEnd: !heights.Items.IsKnown(row.Index));
+            _hasOtherHeights = true;
+        }
+
+        heights.Items.Set(row.Index, height);
+    }
+
+    /// <summary>Gives the rows that can be seen their items.</summary>
+    private void Update()
+    {
+        var window = Window!;
+        var version = Bind.Version.Peek();
+        var scale = window.Scale;
+        var fixedHeight = _owner.RowHeight is > 0 and < 1e6 and var height ? (int)Math.Max(1, Math.Round(height * scale)) : 0;
+        if (scale != _scale || fixedHeight != _fixedHeight)
+        {
+            KeepAnchor(mayBeEnd: true);
+            (_scale, _fixedHeight) = (scale, fixedHeight);
+            _heights.Items.Reset(Count, fixedHeight);
+            _others.Items.Reset(Count, fixedHeight);
+            OnRowsChanged();
+        }
+
+        // From here on it hears of each change of the items.
+        _owner.SyncItems();
+        var viewer = Viewer;
+        var viewport = viewer.Viewport.Height;
+        GoOnWay(viewport);
+        var target = viewer.Offset.Y;
+        var seen = viewer.Scroller?.GetOffsetOnWay().Y ?? target;
+        var max = Math.Max(0, viewer.Bind.Extent.Peek().Height - viewport);
+        target = Math.Min(target, max);
+        if (Math.Abs(seen - target) * scale >= .5)
+        {
+            // The user sees other rows in the next frame.
+            window.Application!.FrameClock.Follow();
+        }
+
+        // The keyboard, the current item and the pointer hold rows that are scrolled away.
+        _owner.FollowFocus();
+        _ = _owner.CurrentIndex;
+        using (Run.Untracked())
+        {
+            _made = KeepNumber(FindRange(seen, target, viewport));
+            SetRows(window, _made.First, _made.Last);
+        }
+
+        if (viewport > 0 && version == Bind.Version.Peek())
+        {
+            // The rows there were there before, so their heights are known, and it has arrived.
+            _way = null;
+            if (_changes >= 0)
+            {
+                Glide(viewport);
+            }
+        }
+
+        _owner.UpdateRows();
+    }
+
+    /// <summary>Finds the items that need a row: those in the viewport and around it, and those that come into it while the list is scrolled.</summary>
+    private (int First, int Last) FindRange(double seen, double target, double viewport)
+    {
+        if (Count == 0)
+        {
+            return (0, -1);
+        }
+
+        if (viewport <= 0)
+        {
+            // Nobody knows the size of the list yet. One row tells how high the others are.
+            return (0, 0);
+        }
+
+        var (from, to) = (seen - (viewport * Around), seen + (viewport * (1 + Around)));
+        if (target > seen)
+        {
+            to = Math.Min(target + viewport, seen + viewport + (viewport * Ahead)) + (viewport * Around);
+        }
+        else if (target < seen)
+        {
+            from = Math.Max(target, seen - (viewport * Ahead)) - (viewport * Around);
+        }
+
+        return (FindIndex(from), FindIndex(Math.Max(from, to - (1 / _scale))));
+    }
+
+    /// <summary>
+    /// Keeps some rows more than necessary when there were more before. While a list scrolls, the number that it needs goes up and down in each frame, and a
+    /// row that leaves and comes back costs more than one that stays.
+    /// </summary>
+    private (int First, int Last) KeepNumber((int First, int Last) range)
+    {
+        var (first, last) = range;
+        var needed = last - first + 1;
+        var missing = Math.Min(Math.Min(_made.Last - _made.First + 1, needed + (needed / 4)), Count) - needed;
+        for (; missing > 0; missing--)
+        {
+            // Those that have a row already come first.
+            if (last == Count - 1 || (first > 0 && first > _made.First))
+            {
+                first--;
+            }
+            else
+            {
+                last++;
+            }
+        }
+
+        return (first, last);
+    }
+
+    /// <summary>Makes sure that these items have a row each. A row whose item is not one of them gets another one, or waits for one.</summary>
+    private void SetRows(Window window, int first, int last)
+    {
+        var current = _owner.Bind.CurrentIndex.Peek();
+        var hasChanged = _free.Count > 0;
+        for (var i = _rows.Count - 1; i >= 0; i--)
+        {
+            var row = _rows[i];
+            if ((row.Index < first || row.Index > last) && row.Index != current && !window.IsUsing(row))
+            {
+                Release(i);
+                hasChanged = true;
+            }
+        }
+
+        var place = 0;
+        try
+        {
+            if (current >= 0 && current < first)
+            {
+                Take(current);
+            }
+
+            for (var index = first; index <= last; index++)
+            {
+                Take(index);
+            }
+
+            if (current > last && current < Count)
+            {
+                Take(current);
+            }
+        }
+        finally
+        {
+            // Also when a row could not be made, the others are there.
+            while (place < _rows.Count)
+            {
+                _next.Add(_rows[place++]);
+            }
+
+            _rows.Clear();
+            _rows.AddRange(_next);
+            _next.Clear();
+            foreach (var row in _free)
+            {
+                row.IsVisible = false;
+                _spare.Add(row);
+            }
+
+            _free.Clear();
+            while (_spare.Count > MostSpare)
+            {
+                var row = _spare[^1];
+                _spare.RemoveAt(_spare.Count - 1);
+                RemoveChild(row);
+            }
+
+            if (hasChanged)
+            {
+                SortChildren();
+                OnRowsChanged();
+            }
+        }
+
+        void Take(int index)
+        {
+            // Those before it are held by the keyboard or the pointer.
+            while (place < _rows.Count && _rows[place].Index < index)
+            {
+                _next.Add(_rows[place++]);
+            }
+
+            if (place < _rows.Count && _rows[place].Index == index)
+            {
+                _next.Add(_rows[place++]);
+                return;
+            }
+
+            hasChanged = true;
+            _next.Add(Make(index));
+        }
+    }
+
+    /// <summary>Gives a row that is free to an item, or makes one.</summary>
+    private ItemRow Make(int index)
+    {
+        var free = _free.Count > 0 ? _free : _spare;
+        if (free.Count > 0)
+        {
+            var row = free[^1];
+            free.RemoveAt(free.Count - 1);
+            try
+            {
+                _owner.SetItem(row, index);
+            }
+            catch
+            {
+                row.IsVisible = false;
+                _spare.Add(row);
+                throw;
+            }
+
+            row.Index = index;
+            row.GlidesFrom = double.NaN;
+            row.IsVisible = true;
+            return row;
+        }
+
+        var made = _owner.CreateRow(index);
+        made.Index = index;
+        AddChild(made);
+        return made;
+    }
+
+    /// <summary>A row has no item any more. What somebody has used goes, and another item gets one that is new.</summary>
+    private void Release(int place)
+    {
+        var row = _rows[place];
+        _rows.RemoveAt(place);
+        if (!row.HasBeenUsed)
+        {
+            // From here on nobody finds the item by it any more.
+            row.Renew();
+            _free.Add(row);
+            return;
+        }
+
+        if (Window is { } window && window.HasFocusPlaceIn(row))
+        {
+            _owner.Focus();
+        }
+
+        RemoveChild(row);
+    }
+
+    private void Insert(int index, int count)
+    {
+        _heights.Items.Insert(index, count);
+        _others.Items.Insert(index, count);
+        MoveRows(new ListChange(ListChangeKind.Insert, index, count, index));
+        if (_anchor is var (anchor, top) && index <= anchor)
+        {
+            _anchor = (anchor + count, top);
+        }
+    }
+
+    private void Remove(int index, int count)
+    {
+        _heights.Items.Remove(index, count);
+        _others.Items.Remove(index, count);
+        MoveRows(new ListChange(ListChangeKind.Remove, index, count, index));
+        if (_anchor is var (anchor, top))
+        {
+            _anchor = anchor >= index + count ? (anchor - count, top) : anchor >= index ? (index, top) : (anchor, top);
+        }
+    }
+
+    private void Move(int oldIndex, int index, int count)
+    {
+        // The rows keep their items. Only for the anchor it is as if they had gone and others had come.
+        var anchor = _anchor;
+        _heights.Items.Remove(oldIndex, count);
+        _others.Items.Remove(oldIndex, count);
+        _heights.Items.Insert(index, count);
+        _others.Items.Insert(index, count);
+        MoveRows(new ListChange(ListChangeKind.Move, index, count, oldIndex));
+        if (anchor is var (item, top))
+        {
+            item = item >= oldIndex + count ? item - count : Math.Min(item, oldIndex);
+            _anchor = (index <= item ? item + count : item, top);
+        }
+    }
+
+    private void MoveRows(in ListChange change)
+    {
+        for (var i = _rows.Count - 1; i >= 0; i--)
+        {
+            var row = _rows[i];
+            var index = MoveIndex(row.Bind.Index.Peek(), change);
+            if (index < 0)
+            {
+                Release(i);
+            }
+            else
+            {
+                row.Index = index;
+            }
+        }
+
+        if (change.Kind == ListChangeKind.Move)
+        {
+            SortRows();
+        }
+
+        OnRowsChanged();
+    }
+
+    private void SortRows()
+    {
+        _rows.Sort(static (a, b) => a.Bind.Index.Peek().CompareTo(b.Bind.Index.Peek()));
+        OnRowsChanged();
+    }
+
+    /// <summary>A screen reader and the Tab key go through the rows in the order of the items.</summary>
+    private void SortChildren()
+    {
+        var children = ArrayPool<Visual>.Shared.Rent(_rows.Count + _spare.Count);
+        var count = 0;
+        foreach (var row in _rows)
+        {
+            children[count++] = row;
+        }
+
+        foreach (var row in _spare)
+        {
+            children[count++] = row;
+        }
+
+        ReorderChildren(children.AsSpan(0, count));
+        ArrayPool<Visual>.Shared.Return(children, clearArray: true);
+    }
+
+    private void OnRowsChanged() => Version = Bind.Version.Peek() + 1;
+
+    private int FindPlace(int index)
+    {
+        var (start, end) = (0, _rows.Count);
+        while (start < end)
+        {
+            var middle = (start + end) / 2;
+            (start, end) = _rows[middle].Index < index ? (middle + 1, end) : (start, middle);
+        }
+
+        return start;
+    }
+
+    /// <summary>Gets the items around the middle of the rows that all have one, without those that are held far away.</summary>
+    private (int Start, int End) GetMade()
+    {
+        if (_rows.Count == 0)
+        {
+            return default;
+        }
+
+        var place = Math.Min(FindPlace(FindIndex(Viewer.Scroller?.GetOffsetOnWay().Y ?? 0)), _rows.Count - 1);
+        var (start, end) = (place, place);
+        while (start > 0 && _rows[start - 1].Index == _rows[start].Index - 1)
+        {
+            start--;
+        }
+
+        while (end + 1 < _rows.Count && _rows[end + 1].Index == _rows[end].Index + 1)
+        {
+            end++;
+        }
+
+        return (_rows[start].Index, _rows[end].Index + 1);
+    }
+
+    /// <summary>Remembers what the user sees, before something changes above it.</summary>
+    /// <param name="mayBeEnd">Whether a list at its end stays there: only the heights that nobody has known change, and the user has gone to the end.</param>
+    private void KeepAnchor(bool mayBeEnd = false)
+    {
+        if (_anchor is not null || Count == 0 || Viewer.Scroller is not { } scroller || Viewer.Bind.Viewport.Peek().Height <= 0)
+        {
+            return;
+        }
+
+        var (offset, target, max) = (scroller.GetOffsetOnWay().Y, Viewer.Bind.Offset.Peek().Y, Viewer.PeekMaxOffset().Y);
+        if (offset <= 0 && target <= 0)
+        {
+            return;
+        }
+
+        _isAnchorAtEnd = mayBeEnd && offset >= max && target >= max;
+        var index = _isAnchorAtEnd ? Count : FindIndex(offset);
+        _anchor = (index, GetPlace(index).Top);
+    }
+
+    /// <summary>Remembers where the user sees each row, before some items change.</summary>
+    private void KeepPlaces()
+    {
+        if (_changes >= 0 || _owner.Bind.RowMotion.Peek() == Motion.None || Viewer.Scroller is not { } scroller || Viewer.Bind.Viewport.Peek().Height <= 0)
+        {
+            return;
+        }
+
+        var seen = scroller.GetOffsetOnWay().Y;
+        if (Math.Abs(seen - Viewer.Bind.Offset.Peek().Y) * _scale >= .5)
+        {
+            // All of them are on their way already.
+            return;
+        }
+
+        _changes = 0;
+        foreach (var row in _rows)
+        {
+            row.GlidesFrom = GetPlace(row.Bind.Index.Peek()).Top - seen;
+        }
+    }
+
+    /// <summary>Lets the rows go from where the user has seen them to their new places.</summary>
+    private void Glide(double viewport)
+    {
+        var (seen, motion, isFew) = (Viewer.Scroller!.GetOffsetOnWay().Y, _owner.Bind.RowMotion.Peek(), _changes is > 0 and <= MostGlides);
+        _changes = -1;
+        foreach (var row in _rows)
+        {
+            var (from, (top, height)) = (row.GlidesFrom, GetPlace(row.Bind.Index.Peek()));
+            row.GlidesFrom = double.NaN;
+            top -= seen;
+            if (!isFew)
+            {
+                continue;
+            }
+
+            if (double.IsNaN(from))
+            {
+                if (top < viewport && top + height > 0)
+                {
+                    row.StartGlide().Come(motion);
+                }
+            }
+            else if (Math.Abs(from - top) * _scale >= .5 && Math.Abs(from - top) <= viewport && Math.Min(from, top) < viewport && Math.Max(from, top) + height > 0)
+            {
+                row.StartGlide().GlideFrom(from - top, motion);
+            }
+        }
+    }
+
+    /// <summary>Called when all rows have their places. Scrolls so that the user sees at the same place what was there before.</summary>
+    /// <param name="height">The height of the content now.</param>
+    private void Settle(double height)
+    {
+        if (_way is not null || _hasOtherHeights || _changes >= 0)
+        {
+            // The items can be somewhere else than it was expected, and there can be room for more rows.
+            _hasOtherHeights = false;
+            Invalidate();
+        }
+
+        if (_anchor is not var (index, top) || Viewer.Scroller is not { } scroller)
+        {
+            return;
+        }
+
+        _anchor = null;
+        var by = GetPlace(Math.Min(index, Count)).Top - top;
+        if (Math.Abs(by) * _scale < .5)
+        {
+            return;
+        }
+
+        // What goes to the start or to the end still does so.
+        var (seen, target, max) = (scroller.GetOffsetOnWay().Y, Viewer.Bind.Offset.Peek().Y, Viewer.PeekMaxOffset().Y);
+        var next = target <= 0 && seen > 0 ? 0 : target >= max && seen < max ? Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height) : target + by;
+        Viewer.MoveOrigin(by, next);
+
+        // The user sees other items than expected while the list is on its way, also when it goes to the same offset as before.
+        Invalidate();
+    }
+
+    /// <summary>Goes on to the item that somebody wants to see. When the rows there have other heights than expected, this takes more than one step.</summary>
+    private void GoOnWay(double viewport)
+    {
+        if (_way is not var (index, motion) || viewport <= 0)
+        {
+            return;
+        }
+
+        if (index >= Count)
+        {
+            _way = null;
+            return;
+        }
+
+        var viewer = Viewer;
+        var ((top, height), offset) = (GetPlace(index), viewer.Bind.Offset.Peek());
+
+        // Before the first item and after the last one is the space around all, when there is room for it.
+        var (start, end) = (index == 0 ? 0 : top, index == Count - 1 ? top + height + Padding.Bottom : top + height);
+        (start, end) = end - start > viewport ? (top, top + height) : (start, end);
+        var wanted = Math.Max(0, Math.Min(start, Math.Max(offset.Y, end - viewport)));
+        if (Math.Abs(wanted - offset.Y) * _scale < .5)
+        {
+            return;
+        }
+
+        // Nobody can follow a long way with the eye, and all of its rows would have to be made.
+        var isFar = Math.Abs(wanted - offset.Y) > viewport * Ahead;
+        viewer.ScrollTo(new PointF64(offset.X, wanted), isFar ? Motion.None : motion);
+    }
+
+    /// <summary>Gets the heights for a width. Those for the width that nobody wants any more are forgotten.</summary>
+    private WidthHeights GetHeights(double width)
+    {
+        if (_heights.Width == width)
+        {
+            return _heights;
+        }
+
+        if (_others.Width != width)
+        {
+            _others.Items.Reset(Count, _fixedHeight > 0 ? _fixedHeight : _heights.Items.Estimate);
+            (_others.Width, _others.Widest) = (width, 0);
+            foreach (var row in _rows)
+            {
+                // The rows were measured for another width. Until they are again, this is the best that is known.
+                _others.Items.Set(row.Index, _heights.Items.GetHeight(row.Index));
+            }
+        }
+
+        if (double.IsNaN(_heights.Width))
+        {
+            (_heights, _others) = (_others, _heights);
+            return _heights;
+        }
+
+        return _others;
+    }
+
+    private sealed class WidthHeights
+    {
+        public ItemHeights Items { get; } = new();
+
+        /// <summary>The width of the rows.</summary>
+        public double Width { get; set; } = double.NaN;
+
+        /// <summary>The width that the widest row wants.</summary>
+        public double Widest { get; set; }
+    }
+
+    private sealed class RealizeRun(ItemRows rows) : Run
+    {
+        public override int Order => Phase.Build.GetOrder(rows.Depth);
+
+        public override string ToString() => $"Rows of {rows._owner}";
+
+        protected override void Execute()
+        {
+            try
+            {
+                rows.Update();
+            }
+            catch (Exception exception) when (FailedParts.TryShow(rows, exception))
+            {
+            }
+        }
+
+        protected override void OnInvalidated(in RunInvalidation invalidation) => rows.Window?.Queue.Enqueue(this, invalidation);
+    }
+}

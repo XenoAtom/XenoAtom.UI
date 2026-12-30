@@ -193,12 +193,20 @@ internal sealed class WindowMotions(Window window)
     /// <summary>A visual leaves the window.</summary>
     public void Forget(Visual visual)
     {
-        _parts.Remove(visual.Number);
-        if (_movers.Remove(visual.Number, out var mover))
+        if (Remove(visual) is { } mover)
         {
             mover.Leave();
             mover.Dispose();
         }
+    }
+
+    /// <summary>A visual shows something else from now on. What it was is gone at once.</summary>
+    public void Renew(Visual visual) => Remove(visual)?.Dispose();
+
+    private Mover? Remove(Visual visual)
+    {
+        _parts.Remove(visual.Number);
+        return _movers.Remove(visual.Number, out var mover) ? mover : null;
     }
 
     /// <summary>Gets what a transition does for this user.</summary>

@@ -48,6 +48,9 @@ public readonly record struct UINode
     /// <summary>Gets how many items it has, also those without a visual, or <see langword="null"/> when it is not a list.</summary>
     public int? ItemCount { get; init; }
 
+    /// <summary>Gets the row to which the keys have gone in a list that has the keyboard itself, or none.</summary>
+    public NodeRef ActiveItem { get; init; }
+
     /// <summary>Gets what helps to use it, or <see langword="null"/>.</summary>
     public string? Help { get; init; }
 

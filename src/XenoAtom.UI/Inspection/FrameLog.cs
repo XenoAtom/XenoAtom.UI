@@ -507,6 +507,7 @@ public sealed partial class FrameLog
             {
                 IsCut = (hasLostFrames && frames.Length == allFrames.Length) || (hasLostScenes && scenes.Length == allScenes.Length),
                 MissedFrames = interval > TimeSpan.Zero ? CountMissed(frames, shownFrames) : null,
+                FramesWithoutRows = CountWithoutRows(frames),
                 GpuTime = gpuCount > 0 ? gpuDistribution : null,
                 Drawings = drawings,
                 LastDrawing = lastDrawing,

@@ -95,6 +95,16 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Link> GetLink(Link link) => TimbreLink.Default;
 
+    /// <summary>Gets what draws a list, without its rows.</summary>
+    /// <param name="list">The list.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ItemsView> GetListView(ItemsView list) => TimbreListView.Default;
+
+    /// <summary>Gets what draws a row of a list.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ListRow> GetListRow(ListRow row) => TimbreListRow.Default;
+
     /// <summary>Gets what draws a plate.</summary>
     /// <param name="plate">The plate.</param>
     /// <returns>The renderer.</returns>
