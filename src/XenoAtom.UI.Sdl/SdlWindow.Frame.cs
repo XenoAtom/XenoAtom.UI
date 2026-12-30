@@ -62,8 +62,22 @@ internal sealed partial class SdlWindow
                 break;
             case "windows" when OperatingSystem.IsWindows():
                 _windowsFrame = new WindowsFrame(this);
+                _windowsFrame.UpdateStyle();
                 break;
         }
+    }
+
+    /// <summary>Gets the smallest size of a window. As a system does with its own title, one with a title of the application leaves room for the buttons in it.</summary>
+    internal static SizeF64 GetLeastSize(in WindowRequest request)
+    {
+        const double LeastWidth = 120;
+        const double LeastHeight = 40;
+        return request.Frame != WindowFrameKind.Content || request.SizeToContent
+            ? request.MinSize
+            : new SizeF64(Choose(request.MinSize.Width, LeastWidth, request.Size.Width, request.MaxSize.Width), Choose(request.MinSize.Height, LeastHeight, request.Size.Height, request.MaxSize.Height));
+
+        // What the application has chosen is right, also a window that opens smaller.
+        static double Choose(double min, double least, double size, double max) => min > 0 ? min : Math.Min(Math.Min(least, size), max > 0 ? max : least);
     }
 
     private void ApplyMacFrame()
@@ -76,7 +90,7 @@ internal sealed partial class SdlWindow
     }
 
     /// <summary>Gets where the system draws its buttons over the content.</summary>
-    private RectF64 GetSystemButtons() => _hitTest is null || SDL.GetCurrentVideoDriver() != "cocoa"
+    private RectF64 GetSystemButtons() => _hitTest is null || !_platform.IsCocoa
         ? default
         : MacFrame.GetButtons(SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowCocoaWindowPointer, 0));
 
@@ -164,12 +178,14 @@ internal sealed partial class SdlWindow
             _macPress = default;
             if (clicks > 0)
             {
-                PressTitle(point.X, point.Y);
+                PressTitle(_platform.GetTime(e.Timestamp), point.X, point.Y);
             }
 
+            // It acts at the press. SDL does not tell when the button goes up.
             if (clicks == 2)
             {
-                MacFrame.UseDoubleClick(SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowCocoaWindowPointer, 0));
+                // A window that has its own size stays as it is, or the system would beep.
+                MacFrame.UseDoubleClick(SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowCocoaWindowPointer, 0), _isResizable);
             }
 
             return;
@@ -181,18 +197,25 @@ internal sealed partial class SdlWindow
             return;
         }
 
+        var time = _platform.GetTime(e.Timestamp);
         if (e.Data1 == 0)
         {
             var isOnTitle = _asked.Part == WindowPart.Title;
-            if (_titleClicks.Press(Now, _asked.Point, isOnTitle) && isOnTitle)
+            if (_titleClicks.Press(time, _asked.Point, isOnTitle) && isOnTitle)
             {
-                PressTitle(_asked.Point.X, _asked.Point.Y);
+                PressTitle(time, _asked.Point.X, _asked.Point.Y);
             }
 
             return;
         }
 
         _asked = ((WindowPart)(e.Data1 - 1), new SDL.Point { X = (short)e.Data2, Y = (short)(e.Data2 >> 16) });
+        if ((SDL.GetGlobalMouseState(out _, out _) & SDL.MouseButtonFlags.Left) != 0)
+        {
+            // The pointer has moved before the window manager has taken it. The button is still down.
+            return;
+        }
+
         if (_titleClicks.Release(_asked.Point) && CanBeLarge)
         {
             SetState((_state & WindowState.Maximized) != 0 ? WindowState.None : WindowState.Maximized);
@@ -200,9 +223,12 @@ internal sealed partial class SdlWindow
     }
 
     /// <summary>Tells the application that the user has pressed the title.</summary>
-    internal void PressTitle(int x, int y) => Input.PressTitle(Now, x, y);
+    internal void PressTitle(TimeSpan time, int x, int y) => Input.PressTitle(time, x, y);
 
-    /// <summary>Shows the menu of the system for the window when the user releases the right button on the title. On macOS there is none.</summary>
+    /// <summary>
+    /// Shows the menu of the system for the window when the user releases the right button on the title, and with Wayland when the button goes down, because there the system
+    /// wants to know the press. On macOS there is none.
+    /// </summary>
     /// <param name="isDown">Whether the button goes down.</param>
     /// <param name="x">The place in the coordinates of SDL.</param>
     /// <param name="y">The same from above.</param>
@@ -214,12 +240,14 @@ internal sealed partial class SdlWindow
             return false;
         }
 
+        // On Windows the pointer has come over the title, and SDL knows only where it was before.
+        (x, y) = _windowsFrame?.RightPlace ?? (x, y);
         var units = UnitsPerPoint;
         var position = new PointF64(x * units, y * units);
-        var isOnTitle = FindOwnEdge(position) == WindowPart.Content && FindPart(position) == WindowPart.Title;
+        var isOnTitle = (_state & WindowState.FullScreen) == 0 && FindOwnEdge(position) == WindowPart.Content && FindPart(position) == WindowPart.Title;
         var wasPressed = _isMenuPressed;
         _isMenuPressed = isDown && isOnTitle;
-        if (!isDown && wasPressed && isOnTitle)
+        if (_platform.IsWayland ? _isMenuPressed : !isDown && wasPressed && isOnTitle)
         {
             SDL.ShowWindowSystemMenu(_handle, (int)x, (int)y);
         }
@@ -240,11 +268,14 @@ internal sealed partial class SdlWindow
     }
 
     /// <summary>Gets whether the user can make the window as large as the display: not one with a size of its own or with a limit.</summary>
-    private bool CanBeLarge => _isResizable && _request.MaxSize is { Width: <= 0, Height: <= 0 };
+    internal bool CanBeLarge => _isResizable && _request.MaxSize is { Width: <= 0, Height: <= 0 };
+
+    /// <summary>Gets whether the window can become small by itself: not one that belongs to another one.</summary>
+    internal bool CanBeSmall => _request.Owner is null;
 
     /// <summary>Gets whether a place is on the button that makes the window large, and the window can become large.</summary>
     internal bool IsOnMaximizeButton(PointF64 position)
-        => _isResizable && (_state & WindowState.FullScreen) == 0 && FindOwnEdge(position) == WindowPart.Content && FindPart(position) == WindowPart.Maximize;
+        => (CanBeLarge || (_state & WindowState.Maximized) != 0) && (_state & WindowState.FullScreen) == 0 && FindOwnEdge(position) == WindowPart.Content && FindPart(position) == WindowPart.Maximize;
 
     /// <summary>Finds the edge at which the user can resize the window now. Nobody resizes one that fills the display.</summary>
     private WindowPart FindOwnEdge(PointF64 position)

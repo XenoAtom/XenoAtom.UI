@@ -8,7 +8,7 @@ namespace XenoAtom.UI.Controls;
 
 /// <summary>The icon of a <see cref="TitleBar"/>: the visual of the app, or the icon of the window.</summary>
 /// <remarks>It draws the icon of the window itself. An <see cref="Image"/> would bring the code that loads images into each app.</remarks>
-internal sealed class TitleIcon : Visual
+internal sealed class TitleIcon(TitleBar bar) : Visual
 {
     public Visual? Content
     {
@@ -20,7 +20,7 @@ internal sealed class TitleIcon : Visual
     public bool HasPicture => Content is not null || Bitmap is not null;
 
     // The bar asks again when it comes into another window.
-    private Bitmap? Bitmap => ((TitleBar)Parent!).WindowIcon;
+    private Bitmap? Bitmap => bar.WindowIcon;
 
     protected override SizeHints OnMeasure(MeasureContext context)
     {

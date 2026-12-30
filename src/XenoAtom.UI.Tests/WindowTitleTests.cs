@@ -258,7 +258,11 @@ public sealed class WindowTitleTests
         var popup = new Layer { Content = new Button("Item"), IsDismissedOutside = true };
         popup.Open(window);
         app.Turn();
-        app.Find(Role.Button, "Close").Click();
+        var close = app.Find(Role.Button, "Close");
+        Assert.ThrowsExactly<TestFailedException>(close.Click, "An agent hears what is in the way.");
+        app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = close.Bounds.Center, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+        app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = close.Bounds.Center, Button = PointerButton.Left });
+        app.Turn();
         Assert.IsFalse(popup.IsOpen);
         Assert.AreEqual(1, closing);
     }
@@ -287,6 +291,22 @@ public sealed class WindowTitleTests
         app.Turn();
         app.Turn();
         Assert.AreEqual(before, app.Window.SceneNumber);
+    }
+
+    [TestMethod]
+    [DoNotParallelize] // Its memory comes from a pool that all tests share.
+    public void ThePointer_OverTheTitleAndItsButtons_AllocatesNothing()
+    {
+        using var app = Show(new Window("Letters") { Width = 300, Height = 100, Content = new TextBlock("Dear reader") }, WithParts | PlatformFeatures.PlainEdges);
+        var close = app.Find(Role.Button, "Close").Bounds.Center;
+        Assert.AreEqual(0, app.Allocations(() =>
+        {
+            app.MovePointer(new PointF64(100, 19));
+            app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = new PointF64(100, 19), Button = PointerButton.Left });
+            app.Send(new InputEvent { Kind = InputEventKind.PointerCanceled });
+            app.MovePointer(close);
+            app.LeavePointer();
+        }));
     }
 
     private static uint GetPixel(Bitmap bitmap, int x, int y) => BitConverter.ToUInt32(bitmap.GetRow(y).Slice(x * 4, 4));
