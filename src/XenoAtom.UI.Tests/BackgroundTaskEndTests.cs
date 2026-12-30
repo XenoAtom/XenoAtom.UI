@@ -53,6 +53,28 @@ public sealed class BackgroundTaskEndTests
         Assert.IsLessThan(TaskBoard.Patience, least);
     }
 
+    /// <summary>One task holds the window for its whole time. The other one begins again meanwhile, and has not had this time.</summary>
+    [TestMethod]
+    public void ATaskThatBeginsAgain_HasItsOwnTime()
+    {
+        var end = new TaskCompletionSource();
+        BackgroundTask deaf, other;
+        var second = new Window("Second") { Width = 600, Height = 400, Content = new TextBlock("Content") };
+        using var app = Show();
+        app.Run(() => app.Application.Show(second));
+        deaf = Start(app, _ => end.Task);
+        other = Start(app, static task => Task.Delay(Timeout.Infinite, task.CancellationToken));
+        app.Run(app.Window.RequestClose);
+        app.Find(Role.Button, "Stop and close").Click();
+        app.WaitUntil(() => other.Completion.IsCompleted);
+        app.Run(other.TryAgain);
+        app.Advance(TimeSpan.FromSeconds(6));
+        app.WaitUntil(() => app.Window.Application is null);
+        Assert.IsTrue(deaf.HadItsTime);
+        Assert.IsFalse(other.HadItsTime);
+        end.SetResult();
+    }
+
     /// <summary>Closes the window of work that does not listen, which ends the application.</summary>
     private static BackgroundTask CloseWithDeafWork(Task end, out TimeSpan time)
     {

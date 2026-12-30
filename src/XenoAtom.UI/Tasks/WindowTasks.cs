@@ -103,6 +103,7 @@ internal sealed class WindowTasks : Run
                 return;
             }
 
+            var works = tasks.Select(static task => task.Work).ToArray();
             foreach (var task in tasks)
             {
                 task.Cancel();
@@ -115,9 +116,10 @@ internal sealed class WindowTasks : Run
             catch (TimeoutException)
             {
                 // Work that does not listen cannot hold the window, and then the application neither.
-                foreach (var task in tasks)
+                // The user can have started one of them again meanwhile, and that is other work.
+                for (var i = 0; i < works.Length; i++)
                 {
-                    task.HadItsTime = true;
+                    tasks[i].HadItsTime |= ReferenceEquals(tasks[i].Work, works[i]);
                 }
 
                 return;
