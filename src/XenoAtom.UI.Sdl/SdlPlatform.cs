@@ -524,6 +524,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
         // The application draws a text in work itself. Otherwise Windows shows it a second time.
         SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition"u8);
+        if (OperatingSystem.IsWindows())
+        {
+            // The click that activates a window also does what is below it, as in the other programs there. SDL drops it otherwise.
+            SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1"u8);
+        }
+
         var info = sink.Application;
         if (info is not { AppId: null, Name: null, Version: null })
         {
