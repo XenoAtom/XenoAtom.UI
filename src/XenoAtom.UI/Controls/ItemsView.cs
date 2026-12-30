@@ -621,6 +621,9 @@ public abstract partial class ItemsView : Control, IItemList
         }
     }
 
+    /// <summary>Gets whether somebody is writing a text that finds an item. Then a space belongs to it.</summary>
+    private protected bool IsTyping(TimeSpan time) => _typed.IsTyping(time);
+
     /// <summary>Gets whether Enter does something here. Otherwise it belongs to what is around the list, such as the main button of a dialog.</summary>
     private protected abstract bool HasActivation { get; }
 

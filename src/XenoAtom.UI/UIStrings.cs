@@ -98,6 +98,49 @@ public class UIStrings
         _ => $"Use a number from {minimum} to {maximum}.",
     };
 
+    /// <summary>Gets what a <see cref="Controls.DatePicker"/> says while its text is no date.</summary>
+    /// <param name="example">The date of today as it is written.</param>
+    /// <returns>What works.</returns>
+    public virtual string GetInvalidDate(string example) => $"Use a date, such as {example}.";
+
+    /// <summary>Gets what a <see cref="Controls.DatePicker"/> says while the date is outside of its limits.</summary>
+    /// <param name="first">The first date, as it is written, or <see langword="null"/> when there is none.</param>
+    /// <param name="last">The last one, or <see langword="null"/>.</param>
+    /// <returns>What works.</returns>
+    public virtual string GetDateRange(string? first, string? last) => (first, last) switch
+    {
+        (null, null) => InvalidValue,
+        (null, _) => $"Use {last} or an earlier date.",
+        (_, null) => $"Use {first} or a later date.",
+        _ => $"Use a date from {first} to {last}.",
+    };
+
+    /// <summary>Gets what a <see cref="Controls.TimePicker"/> says while its text is no time.</summary>
+    /// <param name="example">A time as it is written.</param>
+    /// <returns>What works.</returns>
+    public virtual string GetInvalidTime(string example) => $"Use a time, such as {example}.";
+
+    /// <summary>Gets what a <see cref="Controls.TimePicker"/> says while the time is outside of its limits.</summary>
+    /// <param name="first">The first time, as it is written, or <see langword="null"/> when there is none.</param>
+    /// <param name="last">The last one, or <see langword="null"/>.</param>
+    /// <returns>What works.</returns>
+    public virtual string GetTimeRange(string? first, string? last) => (first, last) switch
+    {
+        (null, null) => InvalidValue,
+        (null, _) => $"Use {last} or an earlier time.",
+        (_, null) => $"Use {first} or a later time.",
+        _ => $"Use a time from {first} to {last}.",
+    };
+
+    /// <summary>Gets the name of the button of a <see cref="Controls.DatePicker"/> that shows the month before.</summary>
+    public virtual string PreviousMonth => "Previous month";
+
+    /// <summary>Gets the name of the button of a <see cref="Controls.DatePicker"/> that shows the month after.</summary>
+    public virtual string NextMonth => "Next month";
+
+    /// <summary>Gets what a screen reader says about the day of now in a <see cref="Controls.DatePicker"/>.</summary>
+    public virtual string Today => "Today";
+
     /// <summary>Gets what a <see cref="Controls.Link"/> says when no application opens its address. The address stands below.</summary>
     public virtual string NothingOpensLink => "No app opens this address.";
 

@@ -101,7 +101,7 @@ public abstract partial class TextField : Control
             VerifyAccess();
             if (value && _clear is null)
             {
-                AddChild(_clear = new ClearButton(this));
+                InsertChild(EndPart is { } end ? Children.IndexOf(end) : Children.Length, _clear = new ClearButton(this));
             }
             else if (!value && _clear is { } clear)
             {
@@ -130,8 +130,14 @@ public abstract partial class TextField : Control
     /// <summary>Gets whether the text is a number: its digits have one width, and it stands at the end of the field.</summary>
     internal virtual bool IsNumeric => false;
 
+    /// <summary>Gets whether the text is a date or a time: its digits have one width, so that a step does not move the parts after it.</summary>
+    internal virtual bool IsDateOrTime => false;
+
     /// <summary>Gets the last visual that belongs to the text. The <see cref="Suffix"/> comes after it.</summary>
     private protected virtual Visual LastTextPart => _view;
+
+    /// <summary>Gets the visual that stays at the end of the field, after the <see cref="Suffix"/> and the cross.</summary>
+    private protected virtual Visual? EndPart => null;
 
     /// <summary>Gets whether the caret is shown. In a text that cannot be changed, it says where a selection begins.</summary>
     internal bool ShowsCaret => IsEffectivelyEnabled;

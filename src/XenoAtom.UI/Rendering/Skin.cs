@@ -285,6 +285,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<TreeRow> GetTreeRow(TreeRow row) => TimbreTreeRow.Default;
 
+    /// <summary>Gets what draws a day in the month of a date picker.</summary>
+    /// <param name="day">The day.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<CalendarDay> GetCalendarDay(CalendarDay day) => TimbreCalendarDay.Default;
+
     /// <summary>Gets what draws the row of a tree that says why nobody could read what is in an item.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>

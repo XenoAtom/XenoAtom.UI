@@ -310,7 +310,13 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
                 }
             }
 
-            Expect(IsOpen(), "Neither Enter nor Space nor an arrow opens it.");
+            if (!IsOpen())
+            {
+                // Where somebody writes, all of these belong to the text.
+                app.PressKey(Key.Down, KeyModifiers.Alt);
+            }
+
+            Expect(IsOpen(), "Neither Enter nor Space nor an arrow nor Alt+Down opens it.");
             app.PressKey(Key.Escape);
             if (IsOpen())
             {

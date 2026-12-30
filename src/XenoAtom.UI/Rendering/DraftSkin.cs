@@ -67,6 +67,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<TreeRow> GetTreeRow(TreeRow row) => DraftTreeRow.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<CalendarDay> GetCalendarDay(CalendarDay day) => DraftCalendarDay.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => DraftTreeFailureRow.Default;
 
     /// <inheritdoc/>

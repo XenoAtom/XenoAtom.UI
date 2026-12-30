@@ -8,7 +8,7 @@ using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>A line of text that stands for a value: <see cref="TextBox{T}"/> and <see cref="NumberBox{T}"/>.</summary>
+/// <summary>A line of text that stands for a value: <see cref="TextBox{T}"/>, <see cref="NumberBox{T}"/> and <see cref="PickerField{T}"/>.</summary>
 /// <typeparam name="T">The type of the value.</typeparam>
 /// <remarks>
 /// The value changes with each key that makes a valid text. Otherwise it stays what it was, and <see cref="TextField.Error"/> says so. When somebody has
