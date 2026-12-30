@@ -418,8 +418,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         while (characters.MoveNext())
         {
             var character = characters.GetTextElement();
-            var key = character is [var c] ? FindKey(c) : Key.None;
-            var modifiers = character is [>= 'A' and <= 'Z'] ? KeyModifiers.Shift : KeyModifiers.None;
+            var (key, modifiers) = TypedKey.Find(character);
             var commit = new TextInputEvent { Kind = TextInputEventKind.Commit, Text = character, Caret = character.Length };
             if (key == Key.None)
             {
@@ -439,15 +438,6 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
                 Send(window, new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
             }
         }
-
-        static Key FindKey(char c) => c switch
-        {
-            >= 'a' and <= 'z' => Key.A + (c - 'a'),
-            >= 'A' and <= 'Z' => Key.A + (c - 'A'),
-            >= '0' and <= '9' => Key.D0 + (c - '0'),
-            ' ' => Key.Space,
-            _ => Key.None,
-        };
     }
 
     /// <summary>Gives a text to the window with the keyboard, as an input method does. <see cref="Type"/> is for usual letters.</summary>

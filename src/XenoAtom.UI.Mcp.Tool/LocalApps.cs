@@ -210,6 +210,11 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         }
     }
 
+    public IReadOnlyList<InspectedAppOutput> GetOutputs()
+        => [.. _started.Select(pair => new InspectedAppOutput(pair.Key, pair.Value.App!.Name, pair.Value.GetLines(), pair.Value.IsAppRunning(folder) ? null : pair.Value.GetExitCode()))];
+
+    public IReadOnlyList<StartableProject> FindProjects(CancellationToken cancellationToken) => ProjectFinder.Find(Environment.CurrentDirectory, cancellationToken);
+
     /// <summary>Stops an application that <see cref="StartAsync"/> has started.</summary>
     public async Task<string> StopAsync(string? key)
     {
@@ -370,13 +375,18 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         /// <summary>Gets whether the application is there. Its file has the start of its process, so another process with the same number does not count.</summary>
         public bool IsAppRunning(string folder) => App is not null && RunningApp.Find(folder).Any(app => app.Instance == App.Instance);
 
-        public string GetOutput()
+        public string GetOutput() => GetLines() is { Length: > 0 } lines ? lines : "(none)";
+
+        public string GetLines()
         {
             lock (_lines)
             {
-                return _lines.Count == 0 ? "(none)" : string.Join('\n', _lines);
+                return string.Join('\n', _lines);
             }
         }
+
+        /// <summary>Gets the code of the process, or <see langword="null"/> while it is there. That of a starter such as "dotnet run" is that of the application.</summary>
+        public int? GetExitCode() => Process.HasExited ? Process.ExitCode : null;
 
         /// <summary>Ends the process, those that it has started, and the application, also when the process between them has ended before.</summary>
         /// <returns>Whether the process and the application have ended.</returns>

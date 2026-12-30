@@ -268,7 +268,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             {
                 // Windows that keep changing each other show their last layout until something else happens. Otherwise no event and no end would come through.
                 _isPostponed = true;
-                Trace.TraceWarning("XenoAtom.UI: the windows change each other without an end.");
+                Application!.Warn("the windows change each other without an end.");
                 break;
             }
 

@@ -39,7 +39,7 @@ public class SafetyTests
             Assert.DoesNotContain("hunter", answer);
         }
 
-        Assert.Contains("is a secret", answers[^1]);
+        Assert.Contains("The message is not told", answers[^1]);
     }
 
     [TestMethod]

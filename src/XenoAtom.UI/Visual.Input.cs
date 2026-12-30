@@ -60,6 +60,9 @@ public partial class Visual
     /// </summary>
     protected internal virtual WindowPart? WindowPart => Hosting.WindowPart.Content;
 
+    /// <summary>Gets whether a text quotes a secret of this visual that <see cref="Describe"/> does not tell.</summary>
+    internal virtual bool IsQuotedIn(string text) => false;
+
     /// <summary>Gets whether this visual can have the keyboard. By default <see langword="false"/>.</summary>
     protected internal virtual bool IsFocusable => false;
 

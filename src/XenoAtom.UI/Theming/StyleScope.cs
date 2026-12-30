@@ -42,9 +42,13 @@ internal sealed class StyleScope
     /// <summary>Gets the sizes of the theme. A run that reads them does not run again for a theme with other colors.</summary>
     public ThemeSizes Sizes => _sizes.Value;
 
+    /// <summary>Gets the theme that was set here, or <see langword="null"/>. No run depends on it.</summary>
+    public Theme? OwnTheme => _theme.Peek();
+
     /// <summary>Changes the theme.</summary>
+    /// <param name="theme">The theme, or <see langword="null"/> for the one around.</param>
     /// <returns>Whether it is another one than before.</returns>
-    public bool Use(Theme theme) => Change(_theme, theme);
+    public bool Use(Theme? theme) => Change(_theme, theme);
 
     /// <summary>Changes the skin.</summary>
     /// <returns>Whether it is another one than before.</returns>
@@ -118,12 +122,12 @@ internal sealed class StyleScope
         return null;
     }
 
-    private static bool Change<T>(State<T?> state, T value)
+    private static bool Change<T>(State<T?> state, T? value)
         where T : class
     {
         var old = state.Peek();
         state.Value = value;
-        return !value.Equals(old);
+        return !Equals(value, old);
     }
 
     private Computed<ThemeSizes> CreateSizes() => new(() => Theme.Sizes);
