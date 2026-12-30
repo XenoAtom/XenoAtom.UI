@@ -22,8 +22,8 @@ internal sealed class ImageLoader(Image image, Window window) : Run
     // Whether the file was looked at since the image has come into the window. One from the cache can be old.
     private bool _isChecked;
 
-    // Whether the app wants the file again, and not what the cache has.
-    private bool _isAgain;
+    // The path of the file that the app wants again, and not what the cache has.
+    private string? _again;
 
     public override int Order => Phase.Group.GetOrder(image.Depth);
 
@@ -33,7 +33,7 @@ internal sealed class ImageLoader(Image image, Window window) : Run
     public void Reload()
     {
         Cancel();
-        _isAgain = true;
+        _again = image.Bind.Path.Peek();
         Show(_loaded, null);
         Invalidate();
     }
@@ -54,7 +54,7 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         if (path != _path)
         {
             Cancel();
-            (_path, _isAgain) = (path, false);
+            (_path, _again) = (path, _again == path ? path : null);
             Show(null, null);
         }
 
@@ -93,7 +93,7 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         Exception? error = null;
         try
         {
-            loaded = await cache.LoadAsync(path, fit, room, _isAgain, work.Token);
+            loaded = await cache.LoadAsync(path, fit, room, _again is not null, work.Token);
             if (cache.Answering is { } answering)
             {
                 await answering(path);
@@ -119,7 +119,7 @@ internal sealed class ImageLoader(Image image, Window window) : Run
             return;
         }
 
-        (_work, _isChecked, _isAgain) = (null, true, false);
+        (_work, _isChecked, _again) = (null, true, null);
         Show(loaded, error);
         Invalidate();
     }

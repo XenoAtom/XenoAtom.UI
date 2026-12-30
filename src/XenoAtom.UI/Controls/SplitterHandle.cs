@@ -22,7 +22,11 @@ public sealed partial class SplitterHandle : Control
 
     // Where the pointer has taken the seam, from its start.
     private double _taken;
+    private double _pointer;
     private (double Share, bool IsUsed) _before;
+
+    // The share that the pointer has made since it holds the seam, or NaN.
+    private double _moved;
 
     internal SplitterHandle(Splitter splitter)
     {
@@ -116,7 +120,8 @@ public sealed partial class SplitterHandle : Control
     {
         if (e.Button == PointerButton.Left && _splitter.CanMove)
         {
-            (_taken, _before) = (GetPlace(e) - _splitter.Bind.Room.Peek().Length, _splitter.Peek());
+            _pointer = GetPlace(e);
+            (_taken, _before, _moved) = (_pointer - _splitter.Bind.Room.Peek().Length, _splitter.Peek(), double.NaN);
             (IsPressed, e.IsHandled) = (true, true);
         }
     }
@@ -126,7 +131,14 @@ public sealed partial class SplitterHandle : Control
     {
         if (IsPressed)
         {
-            _splitter.MoveTo(GetPlace(e) - _taken);
+            // The window repeats the last move after a new layout. The hand has not moved then, and what the app has written stays.
+            if (GetPlace(e) is var place && place != _pointer)
+            {
+                _pointer = place;
+                _splitter.MoveTo(place - _taken);
+                _moved = _splitter.Peek().Share;
+            }
+
             e.IsHandled = true;
         }
     }
@@ -146,7 +158,7 @@ public sealed partial class SplitterHandle : Control
         if (IsPressed)
         {
             IsPressed = false;
-            _splitter.GoBack(_before);
+            _splitter.GoBack(_before, _moved);
         }
     }
 

@@ -17,7 +17,8 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class Spinner : Control
 {
-    private Delay? _delay;
+    private SeenRun? _seen;
+    private UITimer? _timer;
 
     /// <summary>Gets whether it is seen now. It is not in the first moment.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
@@ -40,42 +41,28 @@ public sealed partial class Spinner : Control
     protected override void OnAttached()
     {
         IsShown = false;
-        _delay = new Delay(this);
-        Window!.Queue.Enqueue(_delay);
+        _seen = new SeenRun(this, OnSeen).Start();
     }
 
     /// <inheritdoc/>
     protected override void OnDetached()
     {
-        _delay?.Stop();
-        _delay = null;
+        _timer?.Stop();
+        _seen?.Dispose();
+        (_seen, _timer) = (null, null);
     }
 
-    /// <summary>Begins to wait when the spinner can be seen for the first time. A hidden one has no timer.</summary>
-    private sealed class Delay(Spinner spinner) : Run
+    // It waits only once. Later it is there as soon as it is seen again.
+    private void OnSeen(bool isSeen)
     {
-        private readonly Window _window = spinner.Window!;
-        private UITimer? _timer;
-
-        public override int Order => Phase.Group.GetOrder(spinner.Depth);
-
-        public override string ToString() => $"Wait of {spinner}";
-
-        public void Stop()
+        if (!isSeen)
         {
             _timer?.Stop();
-            Dispose();
         }
-
-        protected override void Execute()
+        else if (!Bind.IsShown.Peek())
         {
-            if (_timer is null && spinner.IsEffectivelyVisible)
-            {
-                _timer = new UITimer(Motion.Eighth.GetDuration(spinner.Scope!.Theme.Tempo), () => spinner.IsShown = true);
-                _timer.Start();
-            }
+            _timer ??= new UITimer(Motion.Eighth.GetDuration(Scope!.Theme.Tempo), () => IsShown = true);
+            _timer.Start();
         }
-
-        protected override void OnInvalidated(in RunInvalidation invalidation) => _window.Queue.Enqueue(this, invalidation);
     }
 }

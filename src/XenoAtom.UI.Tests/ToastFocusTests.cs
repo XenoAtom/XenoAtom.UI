@@ -167,6 +167,161 @@ public sealed class ToastFocusTests
         Assert.IsTrue(toast.IsOpen);
     }
 
+    [TestMethod]
+    public void TheKeysInAnotherMessage_CloseTheNewestThatOffersIt()
+    {
+        using var app = Show();
+        app.Run(() => app.Window.Commands.Add(_undo));
+        var toasts = new[] { Open(app, "One"), Open(app, "Two"), Open(app, new TextBlock("Three"), new Command("View", static () => { })) };
+        app.FindAll(Role.Button, "View")[0].Focus();
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual("True False True", string.Join(' ', toasts.Select(static toast => toast.IsOpen)));
+
+        // In one that offers it, they mean this one.
+        toasts = [toasts[0], Open(app, "Four")];
+        app.FindAll(Role.Button, "Undo")[0].Focus();
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual("False True", string.Join(' ', toasts.Select(static toast => toast.IsOpen)));
+    }
+
+    [TestMethod]
+    public void ACommandInOneWindow_LeavesTheMessagesOfAnother()
+    {
+        using var app = Show();
+        var other = new Window("Other") { Width = 300, Height = 200, Content = new Button("Other") };
+        app.Run(() => app.Application.Show(other));
+        app.Turn();
+        var here = Open(app, "One");
+        Toast? there = null;
+        app.Run(() => (there = Toast.Show(other, "Two", _undo)).StaysOpen = true);
+        app.Turn();
+        app.Run(() => _undo.Execute(_stack.Children[0]));
+        Assert.IsFalse(here.IsOpen);
+        Assert.IsTrue(there!.IsOpen);
+    }
+
+    [TestMethod]
+    public void AMessageThatTheCommandShows_Stays()
+    {
+        using var app = Show();
+        Toast? next = null;
+        Command? command = null;
+        command = new Command("Next", () => (next = Toast.Show(app.Window, "Two", command)).StaysOpen = true);
+        var first = Open(app, new TextBlock("One"), command);
+        app.Find(Role.Button, "Next").Click();
+        Assert.IsFalse(first.IsOpen);
+        Assert.IsTrue(next!.IsOpen);
+        app.Run(() => command.Execute(_stack.Children[0]));
+        Assert.IsTrue(next!.IsOpen);
+        Assert.HasCount(1, app.FindAll(Role.Status));
+    }
+
+    [TestMethod]
+    public void ACommandThatClosesTheNewestItself_ClosesNoOther()
+    {
+        using var app = Show();
+        Toast? last = null;
+        var command = new Command("Undo", () => last!.Close());
+        var first = Open(app, new TextBlock("One"), command);
+        last = Open(app, new TextBlock("Two"), command);
+        app.Run(() => command.Execute(_stack.Children[0]));
+        Assert.IsFalse(last.IsOpen);
+        Assert.IsTrue(first.IsOpen);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void APopupMeanwhile_LeavesTheWayBack(bool isOfTheMessage)
+    {
+        using var app = Show();
+        var text = _stack.Children[2];
+        text.Focus();
+        Open(app, "One");
+        app.PressKey(Key.F6);
+        var button = app.Window.FocusedVisual!;
+        app.Run(() => new Popup(new Button("In it")) { TakesKeyboard = true }.Open(isOfTheMessage ? button : _stack));
+        app.Turn();
+        Assert.AreNotSame(button, app.Window.FocusedVisual);
+        app.PressKey(Key.Escape);
+        Assert.AreSame(button, app.Window.FocusedVisual);
+        app.PressKey(Key.Escape);
+        Assert.AreSame(text, app.Window.FocusedVisual);
+    }
+
+    [TestMethod]
+    public void WhoIsInAnotherWindowNow_DoesNotGetTheKeyboard()
+    {
+        using var app = Show();
+        var first = _stack.Children[0];
+        first.Focus();
+        Open(app, "One");
+        Open(app, "Two");
+        app.PressKey(Key.F6);
+        _stack.Remove(first);
+        var other = new Window("Other") { Width = 300, Height = 200, Content = first };
+        app.Run(() => app.Application.Show(other));
+        app.Turn();
+        app.FindWindow("Toast").Activate();
+        Assert.IsNotNull(app.Window.FocusedVisual);
+        app.PressKey(Key.Escape);
+        Assert.HasCount(1, app.FindAll(Role.Status));
+        Assert.IsNull(app.Window.FocusedVisual);
+        Assert.IsNull(other.FocusedVisual);
+    }
+
+    [TestMethod]
+    public void AWindowThatCloses_LetsTheContentOfItsMessagesGo()
+    {
+        using var app = Show();
+        var other = new Window("Other") { Width = 300, Height = 200, Content = new Button("Other") };
+        app.Run(() => app.Application.Show(other));
+        app.Turn();
+        var lamp = new Lamp { Text = "Copied" };
+        app.Run(() => Toast.Show(other, lamp).StaysOpen = true);
+        app.Turn();
+        app.Run(other.Close);
+        app.Turn();
+        Assert.IsNull(lamp.Parent);
+        Assert.IsTrue(Open(app, lamp, null).IsOpen);
+    }
+
+    [TestMethod]
+    public void TheOneWithTheKeyboard_IsHidden_WhenTheKeyboardLeaves()
+    {
+        using var app = Show();
+        _stack.Children[0].Focus();
+        Open(app, "1");
+        app.PressKey(Key.F6);
+        for (var i = 2; i < 5; i++)
+        {
+            Open(app, $"{i}");
+        }
+
+        Assert.HasCount(4, app.FindAll(Role.Status));
+        app.PressKey(Key.F6);
+        app.Turn();
+        Assert.HasCount(3, app.FindAll(Role.Status));
+    }
+
+    [TestMethod]
+    public void AHiddenMessage_WakesNobody_AndHasItsWholeTimeWhenItIsSeen()
+    {
+        using var app = Show();
+        Toast? first = null;
+        app.Run(() => first = Toast.Show(app.Window, "1"));
+        var others = Enumerable.Range(2, 3).Select(number => Open(app, $"{number}")).ToArray();
+        app.FinishMotion();
+        app.Advance(TimeSpan.FromSeconds(3.7));
+        Assert.HasCount(3, app.FindAll(Role.Status));
+        app.Run(() => Array.ForEach(others, static toast => toast.Close()));
+        app.Turn();
+        app.Advance(TimeSpan.FromSeconds(3.5));
+        Assert.IsTrue(first!.IsOpen);
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsFalse(first.IsOpen);
+    }
+
     private TestApplication Show() => new(() => new Window("Toast") { Width = 400, Height = 220, Content = _stack }, new TestOptions());
 
     private Toast Open(TestApplication app, string text) => Open(app, new TextBlock(text), _undo);

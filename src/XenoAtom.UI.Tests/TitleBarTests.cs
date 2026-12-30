@@ -239,6 +239,62 @@ public sealed class TitleBarTests
     }
 
     [TestMethod]
+    [DataRow(220, 0, false)]
+    [DataRow(220, 0, true)]
+    [DataRow(220, 148, false)]
+    [DataRow(220, 148, true)]
+    [DataRow(180, 0, false)]
+    [DataRow(180, 0, true)]
+    [DataRow(180, 108, false)]
+    [DataRow(180, 108, true)]
+    public void ContentThatIsTooWide_LeavesTheButtonsOfTheSystemFree(double width, double buttons, bool isRightToLeft)
+    {
+        var bar = new TitleBar { Title = "The title of a letter that is long", Content = new Probe(148, 20) { MinWidth = 148 } };
+        bar.FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var window = new Window("System") { Width = width, Height = 200, MinSize = default, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        using var test = HostingTests.Start(new ScriptedPlatform { Features = WithParts | PlatformFeatures.SystemButtons }, window);
+        test.Turn();
+        test.Window.Sink.Resized(test.Window.Metrics!.Value with { SystemButtons = RectF64.FromSize(buttons, 0, 72, 28) });
+        test.Turn();
+        var left = bar.Content!.GetPositionInWindow().X;
+        Assert.IsTrue(buttons == 0 ? left >= 72 : left + 148 <= buttons, $"The content is at {left}.");
+        Assert.AreEqual(148, bar.Content.Size.Width);
+    }
+
+    [TestMethod]
+    public void AnIcon_IsAskedAgain_InAnotherWindow()
+    {
+        var bar = new TitleBar { Icon = new Icon(Icons.Star) };
+        Assert.IsTrue(bar.IconPart.IsVisible);
+        var window = new Window("System") { Width = 300, Height = 200, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        using var test = HostingTests.Start(new ScriptedPlatform { Features = WithParts | PlatformFeatures.SystemButtons }, window);
+        test.Turn();
+        Assert.IsTrue(bar.HasSystemButtons);
+        Assert.IsFalse(bar.IconPart.IsVisible);
+        Assert.AreEqual("System", ((TextBlock)bar.TitlePart).Text);
+    }
+
+    [TestMethod]
+    public void AnotherButtonOfThePointer_ChangesNothing()
+    {
+        var bar = new TitleBar();
+        using var app = Show(bar, width: 300);
+        Send(InputEventKind.PointerPressed, PointerButton.Left, PointerButtons.Left);
+        app.Window.State = WindowState.Maximized;
+        app.Turn();
+        Send(InputEventKind.PointerPressed, PointerButton.Right, PointerButtons.Left | PointerButtons.Right);
+        Send(InputEventKind.PointerReleased, PointerButton.Right, PointerButtons.Left);
+        Send(InputEventKind.PointerReleased, PointerButton.Left, PointerButtons.None);
+        Assert.AreEqual(WindowState.Maximized, app.Window.State & WindowState.Maximized);
+
+        void Send(InputEventKind kind, PointerButton button, PointerButtons held)
+        {
+            var (position, size) = (bar.Buttons[1].GetPositionInWindow(), bar.Buttons[1].Size);
+            app.Send(new InputEvent { Kind = kind, Position = new PointF64(position.X + (size.Width / 2), position.Y + (size.Height / 2)), Button = button, HeldButtons = held });
+        }
+    }
+
+    [TestMethod]
     public void RightToLeft_TurnsTheBar_ButNotThePlaceOfTheSystem()
     {
         var bar = new TitleBar { FlowDirection = FlowDirection.RightToLeft };

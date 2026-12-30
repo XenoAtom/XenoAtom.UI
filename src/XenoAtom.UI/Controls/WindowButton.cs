@@ -65,7 +65,11 @@ public sealed partial class WindowButton : Pressable
     /// <inheritdoc/>
     protected internal override void OnPointerPressed(ref PointerEvent e)
     {
-        _wasRestoring = IsRestoring;
+        if (!IsPressed)
+        {
+            _wasRestoring = IsRestoring;
+        }
+
         base.OnPointerPressed(ref e);
     }
 

@@ -37,12 +37,12 @@ public sealed partial class TitleBar : Control
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         AddChild(_icon = new PartFrame().IsVisible(() => Icon is not null && !HasSystemButtons));
-        AddChild(_title = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Title ?? Window?.Title));
+        AddChild(_title = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Title ?? Host?.Title));
         AddChild(_subtitle = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Subtitle));
         _buttons =
         [
-            new WindowButton(Hosting.WindowPart.Minimize).IsVisible(() => HasButtons && Window!.Owner is null),
-            new WindowButton(Hosting.WindowPart.Maximize).IsVisible(() => HasButtons && CanMaximize(Window!)),
+            new WindowButton(Hosting.WindowPart.Minimize).IsVisible(() => HasButtons && Host!.Owner is null),
+            new WindowButton(Hosting.WindowPart.Maximize).IsVisible(() => HasButtons && CanMaximize(Host!)),
             new WindowButton(Hosting.WindowPart.Close).IsVisible(() => HasButtons),
         ];
         foreach (var button in _buttons)
@@ -98,16 +98,30 @@ public sealed partial class TitleBar : Control
     public ReadOnlySpan<WindowButton> Buttons => _buttons;
 
     /// <summary>Gets whether the user works with the window. The title of another one is quieter.</summary>
-    public bool IsWindowActive => Window is { IsActive: true };
+    public bool IsWindowActive => Host is { IsActive: true };
 
     /// <summary>Gets whether the system draws its buttons over the content of this window.</summary>
     public bool HasSystemButtons => IsFrameOfApp && (Features & PlatformFeatures.SystemButtons) != 0;
 
+    /// <summary>Gets or sets a number that changes when the bar comes into a window or leaves it.</summary>
+    [Bindable]
+    private partial int HostVersion { get; set; }
+
+    /// <summary>Gets the window. Who asks for it hears when it is another one.</summary>
+    private Window? Host
+    {
+        get
+        {
+            _ = HostVersion;
+            return Window;
+        }
+    }
+
     private bool HasButtons => IsFrameOfApp && (Features & PlatformFeatures.SystemButtons) == 0;
 
-    private bool IsFrameOfApp => Window is { FrameKind: WindowFrameKind.Content } && (Features & PlatformFeatures.WindowParts) != 0;
+    private bool IsFrameOfApp => Host is { FrameKind: WindowFrameKind.Content } && (Features & PlatformFeatures.WindowParts) != 0;
 
-    private PlatformFeatures Features => Window?.Application?.Features ?? PlatformFeatures.None;
+    private PlatformFeatures Features => Host?.Application?.Features ?? PlatformFeatures.None;
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;
@@ -118,6 +132,20 @@ public sealed partial class TitleBar : Control
     /// <inheritdoc/>
     /// <remarks><see cref="IsWindowActive"/> has the bit 1.</remarks>
     protected override int FadingStates => IsWindowActive ? 1 : 0;
+
+    /// <inheritdoc/>
+    protected override void OnAttached()
+    {
+        base.OnAttached();
+        HostVersion++;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetached()
+    {
+        HostVersion++;
+        base.OnDetached();
+    }
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

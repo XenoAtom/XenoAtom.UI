@@ -485,7 +485,7 @@ public partial class Window
         }
     }
 
-    private static Layer? GetLayer(Visual visual)
+    internal static Layer? GetLayer(Visual visual)
     {
         var around = visual;
         while (around is not Layer && around.PlaceParent is { } parent)
