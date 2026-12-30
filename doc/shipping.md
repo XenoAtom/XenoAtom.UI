@@ -38,7 +38,7 @@ eng/ship/macos.sh samples/Gallery/bin/Release/net11.0/osx-arm64/publish out \
 
 ### Why MoltenVK
 
-The Vulkan SDK also has another driver, KosmicKrisp of Mesa. All 2,928 GPU tests of XenoAtom.Drawing 0.6.0 pass with MoltenVK 1.4.2, and it starts much faster:
+The Vulkan SDK also has another driver, KosmicKrisp of Mesa. All 2,930 GPU tests of XenoAtom.Drawing 0.6.0 pass with MoltenVK 1.4.2, and it starts much faster:
 
 | `Counter`, from the start of the process to its first picture | MoltenVK 1.4.2 | KosmicKrisp of SDK 1.4.370 |
 | :--- | ---: | ---: |
