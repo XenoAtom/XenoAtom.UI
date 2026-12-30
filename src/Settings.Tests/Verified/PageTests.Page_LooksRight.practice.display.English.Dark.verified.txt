@@ -27,7 +27,7 @@
       RadioButton "Largest For a screen at the wall", 3 of 3
     Button "Bring the default back: Scale" (Disabled)
     Group "Brightness"
-      Slider = "80 %" = 80 in 10..100
+      Slider "Brightness" = "80 %" = 80 in 10..100
       Text "80 %"
       Button "Bring the default back: Brightness" (Disabled)
     NumberBox "Off after" = "15 min" = 15 in 1..240 help "When nobody uses it"

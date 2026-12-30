@@ -10,26 +10,28 @@ using XenoAtom.UI.Controls;
 
 namespace Settings.Views;
 
-/// <summary>What stands below the fields of a page and never scrolls away: what is wrong and what can be done, the question whether new values work, and Save.</summary>
-internal sealed class PageFooter(GroupEditor group, Action<Setting> focus) : Component
+/// <summary>What somebody has to know about a page: what is wrong and what can be done, and the question whether new values work.</summary>
+internal sealed class PageMessages(GroupEditor group, Action<Setting> focus) : Component
 {
     private SettingsWords Words => group.Words;
 
     protected override Visual Build() => new VStack(
         new If(() => group.Progress == SaveProgress.NeedsConfirmation, CreateQuestion),
         new ComputedVisual(() => group.Notice is { } notice ? CreateNotice(notice) : null),
-        new If(() => group.State?.Notice is not null, () => CreateMessage(MessagePlate.Caution, Icons.Info, ThemeColor.CautionInk, new TextBlock(() => group.State?.Notice))),
-        new If(() => group.IsReady && !group.SavesAtOnce, CreateBar)) { Spacing = 8, Padding = new InsetsF64(12, 0, 12, 12), HorizontalAlignment = HorizontalAlignment.Stretch };
+        new If(() => group.State?.Notice is not null, () => CreateMessage(MessagePlate.Caution, Icons.Info, ThemeColor.CautionInk, new TextBlock(() => group.State?.Notice)))) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+
+    /// <summary>Gets whether there is something to say now.</summary>
+    internal static bool HasAny(GroupEditor group) => group.Progress == SaveProgress.NeedsConfirmation || group.Notice is not null || group.State?.Notice is not null;
+
+    internal static Button CreateKey(Func<string> text, Action execute) => new Button(new TextBlock().Text(text)).Click(execute);
 
     private static Plate CreateMessage(MessagePlate look, IconData icon, ThemeColor color, Visual text, params ReadOnlySpan<Visual> actions)
     {
         // In a narrow window the actions go below the text.
         var keys = new WrapStack(actions) { Spacing = 4 };
-        var row = new WrapStack(new HStack(new Icon(icon).Color(color), text.Grow(1)) { Spacing = 8, MinWidth = 220 }.Grow(1), keys) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var row = new WrapStack(new HStack(new Icon(icon) { VerticalAlignment = VerticalAlignment.Top, Margin = new InsetsF64(0, 1, 0, 0) }.Color(color), text.Grow(1)) { Spacing = 8, MinWidth = 220, VerticalAlignment = VerticalAlignment.Center }.Grow(1), keys) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
         return new Plate(row) { Padding = new InsetsF64(12, 6, 6, 6), VerticalAlignment = VerticalAlignment.Top }.Use(look);
     }
-
-    private static Button CreateKey(Func<string> text, Action execute) => new Button(new TextBlock().Text(text)).Click(execute);
 
     private Plate CreateNotice(GroupNotice notice)
     {
@@ -65,14 +67,21 @@ internal sealed class PageFooter(GroupEditor group, Action<Setting> focus) : Com
         new VStack(new TextBlock(() => Words.TrialQuestion), new TextBlock(() => Words.GetTimeLeft(group.SecondsLeft)) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkSoft)),
         CreateKey(() => Words.KeepSettings, () => _ = group.ConfirmAsync()).Kind(ButtonKind.Primary));
 
-    private HStack CreateBar() => new(
+}
+
+/// <summary>Whether a page is saved, and the buttons for it. It never scrolls away.</summary>
+internal sealed class PageBar(GroupEditor group) : Component
+{
+    private SettingsWords Words => group.Words;
+
+    protected override Visual Build() => new HStack(
         new If(() => group.Progress == SaveProgress.Working, () => new Spinner()),
         new TextBlock(() => group.Progress switch
         {
             SaveProgress.Working => Words.Saving,
             _ => group.IsChanged ? Words.NotSaved : "",
         }) { VerticalAlignment = VerticalAlignment.Center }.Color(ThemeColor.InkSoft).Grow(1),
-        CreateKey(() => Words.Discard, group.Discard).Kind(ButtonKind.Quiet).IsEnabled(() => group.IsChanged && !group.IsSaving),
-        CreateKey(() => Words.Save, () => _ = group.SaveAsync()).IsEnabled(() => group.IsChanged && !group.IsSaving)
+        PageMessages.CreateKey(() => Words.Discard, group.Discard).Kind(ButtonKind.Quiet).IsEnabled(() => group.IsChanged && !group.IsSaving),
+        PageMessages.CreateKey(() => Words.Save, () => _ = group.SaveAsync()).IsEnabled(() => group.IsChanged && !group.IsSaving)
             .Kind(() => group.Progress == SaveProgress.NeedsConfirmation ? ButtonKind.Normal : ButtonKind.Primary)) { Spacing = 8, Padding = new InsetsF64(8, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
 }

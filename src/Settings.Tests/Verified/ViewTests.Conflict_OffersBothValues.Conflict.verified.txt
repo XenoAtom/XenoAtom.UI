@@ -1,0 +1,48 @@
+﻿Window "Settings"
+  TitleBar
+    Text "Settings"
+    Text
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+  TextBox "Find a setting" = "" help "Find a setting"
+  ScrollArea
+    Text "THIS COMPUTER"
+    ToggleButton "Look" = off
+    ToggleButton "Gallery" = off
+    Text "PRACTICE MACHINE"
+    ToggleButton "Machine" = off
+    ToggleButton "Network, Not saved yet" = on
+    ToggleButton "Display" = off
+    ToggleButton "Backup" = off
+  Text "Somebody else has changed the same settings"
+  Button "Take theirs"
+  Button "Save mine"
+  Text "Not saved yet"
+  Button "Discard"
+  Button "Save"
+  ScrollArea
+    Text "Network"
+    Text "How others reach the machine. A wrong value cuts the connection, so the old ones come back when nobody keeps the new ones."
+    Text "Changes count after Save"
+    TextBox "Address" = "192.168.1.50/24" help "With the length of its network, such as 192.168.1.50/24"
+    Button "Bring the default back: Address" (Disabled)
+    TextBox "Gateway" = "192.168.1.9" help "It was changed elsewhere to: 192.168.1.20"
+    Button "Bring the default back: Gateway"
+    Group "Name servers" help "In this order. The first one that answers counts."
+      TextBox "Name servers 1" = "192.168.1.1"
+      Button "Move up" (Disabled)
+      Button "Move down" (Disabled)
+      Button "Remove"
+      Button "Add"
+      Button "Bring the default back: Name servers"
+    Group "Network cards"
+      Text "Network cards"
+      Text "Cards with settings of their own"
+      Text "52:54:00:12:34:56"
+      Button "Remove 52:54:00:12:34:56"
+      TextBox "Address" = "10.0.0.2/24" help ""
+      Switch "On" = on
+      Button "Bring the default back: On"
+      Button "Add"
+    ScrollBar = 0 in 0..18
+  Splitter "Resize" = 0.250280583613917 in 0.20202020202020202..0.40404040404040403

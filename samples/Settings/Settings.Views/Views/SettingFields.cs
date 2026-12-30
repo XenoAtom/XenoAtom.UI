@@ -170,7 +170,7 @@ internal sealed class SettingFields
                 Step = (double)node.Step,
                 DefaultValue = SettingJson.ReadNumber(node.Default) is { } value ? (double)value : double.NaN,
                 Format = value => Write(value),
-            }.OnValueCommitted(_ => setting.Group.Commit());
+            }.Name(() => GetWords(setting).GetTitle(setting)).OnValueCommitted(_ => setting.Group.Commit());
 
             // Who drags wants to see the number, and each number takes the same room.
             return new HStack(slider.Grow(1), new TextBlock(() => Write((double)(SettingJson.ReadNumber(setting.Value) ?? 0))) { MinWidth = 44, TextAlign = TextAlign.End, VerticalAlignment = VerticalAlignment.Center }) { Spacing = 8 };

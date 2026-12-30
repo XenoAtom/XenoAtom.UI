@@ -455,7 +455,7 @@ public sealed partial class GroupEditor : IDisposable
             GroupNoticeKind.Unreachable => Words.SourceIsAway,
             _ => Words.SaveFailed,
         };
-        _session.Tell(notice.Reason is { } reason ? Words.GetReason(text, reason) : text);
+        _session.Tell(this, notice.Reason is { } reason ? Words.GetReason(text, reason) : text);
     }
 
     private async Task SaveChangesAsync()
@@ -522,7 +522,7 @@ public sealed partial class GroupEditor : IDisposable
                         _confirmId = request.Id;
                         if (Progress != SaveProgress.NeedsConfirmation)
                         {
-                            _session.Tell($"{Words.TrialQuestion} {Words.KeepSettings}");
+                            _session.Tell(this, $"{Words.TrialQuestion} {Words.KeepSettings}");
                         }
 
                         SecondsLeft = (int)Math.Ceiling(step.Left.TotalSeconds / SecondsStep) * SecondsStep;
@@ -631,7 +631,8 @@ public sealed partial class GroupEditor : IDisposable
                     return false;
                 }
 
-                _newState = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                // Its end is the last thing that a new state does, so what waits can go on there, on the UI thread.
+                _newState = new TaskCompletionSource();
                 await _newState.Task.WaitAsync(s_newStateTimeout, _session.TimeProvider, _end.Token);
             }
 

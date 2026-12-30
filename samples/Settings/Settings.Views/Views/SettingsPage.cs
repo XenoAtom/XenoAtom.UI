@@ -22,7 +22,11 @@ namespace Settings.Views;
 /// </remarks>
 public class SettingsPage : Component
 {
+    // In units with texts of 100 %. Below, messages scroll with the fields: above Save they would leave no room for them.
+    private const double RoomForMessages = 440;
+
     private readonly SettingFields _fields = new();
+    private Structure? _messages;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsPage"/> class.</summary>
     /// <param name="group">The group.</param>
@@ -49,6 +53,17 @@ public class SettingsPage : Component
             _fields.Focus(target);
         }
     }
+
+    /// <summary>Brings what somebody has to know into view, when it is not always there.</summary>
+    internal void ShowMessages() => Application.Current.Dispatcher.Post(() =>
+    {
+        if (_messages is { Window: not null } messages && !HasRoomForMessages)
+        {
+            messages.ScrollIntoView();
+        }
+    });
+
+    private bool HasRoomForMessages => Window!.Size.Height >= RoomForMessages * SettingsView.TextScale;
 
     /// <summary>Creates the field of a setting. Each setting can be on the page once.</summary>
     /// <param name="path">The path of the setting, such as <c>theme</c>.</param>
@@ -78,7 +93,9 @@ public class SettingsPage : Component
             new TextBlock(() => Group.SavesAtOnce ? Words.CountsAtOnce : Words.CountsAfterSave) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkFaint).IsVisible(() => Group.IsReady)) { Spacing = 4 };
         var content = new If(() => Group.IsReady, BuildContent, () => new TextBlock(() => Group.Notice is null ? Words.Loading : "").Color(ThemeColor.InkFaint)) { KeepsContent = true };
         return new DockLayout()
-            .Bottom(new PageFooter(Group, Focus))
-            .Center(new ScrollViewer(new VStack(head, content) { Spacing = 20, Padding = new InsetsF64(20, 16), HorizontalAlignment = HorizontalAlignment.Stretch }.MaxWidth(static () => 640 * SettingsView.TextScale)) { VerticalAlignment = VerticalAlignment.Stretch });
+            .Bottom(new VStack(
+                new If(() => HasRoomForMessages && PageMessages.HasAny(Group), () => new PageMessages(Group, Focus)),
+                new If(() => Group.IsReady && !Group.SavesAtOnce, () => new PageBar(Group))) { Spacing = 8, Padding = new InsetsF64(12, 0, 12, 12), HorizontalAlignment = HorizontalAlignment.Stretch })
+            .Center(new ScrollViewer(new VStack(head, _messages = new If(() => !HasRoomForMessages && PageMessages.HasAny(Group), () => new PageMessages(Group, Focus)), content) { Spacing = 20, Padding = new InsetsF64(20, 16), HorizontalAlignment = HorizontalAlignment.Stretch }.MaxWidth(static () => 640 * SettingsView.TextScale)) { VerticalAlignment = VerticalAlignment.Stretch });
     }
 }

@@ -25,7 +25,7 @@
       RadioButton "Touch", 3 of 3
     Button "Bring the default back: Density" (Disabled)
     Group "Size of texts" help "Of the size that you have chosen for the system"
-      Slider = "100 %" = 100 in 80..200
+      Slider "Size of texts" = "100 %" = 100 in 80..200
       Text "100 %"
       Button "Bring the default back: Size of texts"
     Switch "Less motion" = off help "What moves becomes a fade"

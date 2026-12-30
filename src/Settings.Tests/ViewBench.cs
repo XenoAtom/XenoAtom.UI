@@ -22,18 +22,11 @@ internal sealed class ViewBench : IDisposable
 
     public ViewBench(string? page = null, SizeF64? size = null, SettingsLook? look = null, TestThreads threads = TestThreads.One, Action<PracticeSettings>? prepare = null)
     {
-        look ??= new SettingsLook { Theme = "Nocturne" };
         SettingsView view = null!;
         App = new TestApplication(() =>
         {
-            var clock = Application.Current.TimeProvider;
-            Computer = new PracticeSettings(clock, "This computer", Schemas.Read("look"), Schemas.Read("gallery"));
-            Computer.ChangeElsewhere("look", GetEdits(look));
-            Machine = PracticeSettings.CreateMachine(clock);
-            Machine.Latency = TimeSpan.Zero;
-            prepare?.Invoke(Machine);
-            var window = SettingsWindow.Create(new SeveralSettings(Computer, Machine), look with { Fonts = new ThemeFonts { Collection = s_fonts } }, page, out view);
-            (window.Width, window.Height) = size is { } room ? (room.Width, room.Height) : (900, 640);
+            var window = CreateWindow(page, size, look, prepare, out view, out var computer, out var machine);
+            (Computer, Machine) = (computer, machine);
             return window;
         }, new TestOptions { Threads = threads });
         App.Activate();
@@ -67,6 +60,20 @@ internal sealed class ViewBench : IDisposable
     public TestNode Find(Role role, string name) => App.Find(role, name);
 
     public void Dispose() => App.Dispose();
+
+    public static Window CreateWindow(string? page, SizeF64? size, SettingsLook? look, Action<PracticeSettings>? prepare, out SettingsView view, out PracticeSettings computer, out PracticeSettings machine)
+    {
+        look ??= new SettingsLook { Theme = "Nocturne" };
+        var clock = Application.Current.TimeProvider;
+        computer = new PracticeSettings(clock, "This computer", Schemas.Read("look"), Schemas.Read("gallery"));
+        computer.ChangeElsewhere("look", GetEdits(look));
+        machine = PracticeSettings.CreateMachine(clock);
+        machine.Latency = TimeSpan.Zero;
+        prepare?.Invoke(machine);
+        var window = SettingsWindow.Create(new SeveralSettings(computer, machine), look with { Fonts = new ThemeFonts { Collection = s_fonts } }, page, out view);
+        (window.Width, window.Height) = size is { } room ? (room.Width, room.Height) : (900, 640);
+        return window;
+    }
 
     private static SettingEdit[] GetEdits(SettingsLook look) =>
     [

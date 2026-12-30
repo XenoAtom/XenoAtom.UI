@@ -234,7 +234,11 @@ public sealed partial class SettingsView : Component
         }
     }
 
-    private void OnNoticeGiven(string text) => Window?.Announce(text, isUrgent: true);
+    private void OnNoticeGiven(GroupEditor group, string text)
+    {
+        Window?.Announce(text, isUrgent: true);
+        _pages.GetValueOrDefault(group)?.ShowMessages();
+    }
 
     /// <summary>The search, and below it the pages or what the search has found.</summary>
     private DockLayout CreateSide(State<string> filter, TextBox search, Action opened)

@@ -45,7 +45,7 @@ public sealed partial class SettingsSession : IDisposable
     public event Action<UndoStep>? Saved;
 
     /// <summary>Occurs with a text that somebody has to know at once, also who does not see the page.</summary>
-    public event Action<string>? NoticeGiven;
+    public event Action<GroupEditor, string>? NoticeGiven;
 
     /// <summary>Occurs when the source has said what counts for a group now.</summary>
     public event Action<GroupEditor>? StateChanged;
@@ -182,7 +182,7 @@ public sealed partial class SettingsSession : IDisposable
 
     internal void TellState(GroupEditor group) => StateChanged?.Invoke(group);
 
-    internal void Tell(string text) => NoticeGiven?.Invoke(text);
+    internal void Tell(GroupEditor group, string text) => NoticeGiven?.Invoke(group, text);
 
     internal void AddUndo(UndoStep step)
     {
