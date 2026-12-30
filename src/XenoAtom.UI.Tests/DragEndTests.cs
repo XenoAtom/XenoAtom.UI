@@ -194,6 +194,58 @@ public sealed class DragEndTests
         AssertSaid("ended Copy");
     }
 
+    /// <summary>The button is down again when the pointer leaves, but not for this drag.</summary>
+    [TestMethod]
+    public void AfterTheNextPress_NothingOfTheLastDragGoesOut()
+    {
+        using var app = Show(new Window("Test"));
+        Press(app, s_source);
+        Move(app, s_target);
+        var time = TimeSpan.FromSeconds(100);
+        Post(
+            app,
+            new InputEvent { Kind = InputEventKind.PointerReleased, Position = s_target, Button = PointerButton.Left, Time = time },
+            new InputEvent { Kind = InputEventKind.PointerPressed, Position = s_target, Button = PointerButton.Left, HeldButtons = PointerButtons.Left, Time = time + TimeSpan.FromMilliseconds(1) },
+            new InputEvent { Kind = InputEventKind.PointerMoved, Position = s_outside, HeldButtons = PointerButtons.Left, Time = time + TimeSpan.FromMilliseconds(2) });
+        Assert.IsNull(app.System.Drag.Out);
+        AssertSaid("ended Move");
+    }
+
+    [TestMethod]
+    public void APopupThatClosesDuringADragOfTheSystem_DoesNotTakeTheEndWithIt()
+    {
+        using var app = Show(new Window("Test"));
+
+        // It is higher than the window, so it has a window of its own.
+        var source = new Plate(new TextBlock("In a popup")) { Width = 100, Height = 500 }.Drag(Data);
+        var popup = new Popup(source) { IsDismissedOutside = false };
+        app.Run(() => popup.Open(app.Window.Content!));
+        var view = app.Window.Layers.Single().View!;
+        Input(InputEventKind.PointerPressed, new PointF64(50, 50), PointerButton.Left);
+        Input(InputEventKind.PointerMoved, new PointF64(60, 50));
+        Input(InputEventKind.PointerMoved, new PointF64(3000, 50));
+        Assert.IsNotNull(app.System.Drag.Out);
+        app.Run(popup.Close);
+        app.System.Drag.EndOut(DropEffect.Copy);
+        AssertSaid("ended Copy");
+
+        void Input(InputEventKind kind, PointF64 place, PointerButton button = PointerButton.None)
+        {
+            app.Platform.Do(() => view.Input(new InputEvent { Kind = kind, Position = place, Button = button, HeldButtons = PointerButtons.Left }));
+            app.Turn();
+        }
+    }
+
+    [TestMethod]
+    public void AnExceptionOfThePicture_DoesNotTakeTheEndWithIt()
+    {
+        using var app = Show(new Window("Test"), data: () => new DragData(new object()) { Picture = new BrokenPicture(), Ended = effect => _said.Add($"ended {effect}") });
+        Press(app, s_source);
+        Move(app, s_target);
+        Assert.Throws<InvalidOperationException>(() => app.PressKey(Key.Escape));
+        AssertSaid("ended None");
+    }
+
     [TestMethod]
     public void AfterItsEnd_ADragKeepsNoVisual()
     {
@@ -269,4 +321,9 @@ public sealed class DragEndTests
     }
 
     private static DragOverlay? FindOverlay(Window window) => window.Layers.Select(static layer => layer.Content).OfType<DragOverlay>().SingleOrDefault();
+
+    private sealed class BrokenPicture : Visual
+    {
+        protected override void OnDetached() => throw new InvalidOperationException("Broken");
+    }
 }

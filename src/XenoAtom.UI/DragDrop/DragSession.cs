@@ -84,7 +84,7 @@ internal sealed class DragSession : DragController
         _rest = input.PointerKind == PointerKind.Touch ? (pressed, input.Position) : null;
 
         // The systems drag on only with the mouse.
-        _request = input.PointerKind == PointerKind.Mouse && (_application.Features & PlatformFeatures.DragOut) != 0 && GetOutside(data) is { } content ? new ContentDragOut(content) : null;
+        _request = input.PointerKind == PointerKind.Mouse && (_application.Features & PlatformFeatures.DragOut) != 0 && GetOutside(data) is { } content ? new ContentDragOut(content, input.Time) : null;
         window.View!.DragOutContent = _request;
         window.View.IsDragging = true;
         window.BeginDrag();
@@ -423,12 +423,21 @@ internal sealed class DragSession : DragController
             view.DragOutContent = null;
         }
 
-        Leave();
-        if (data is null)
+        try
         {
-            return;
+            Leave();
         }
+        finally
+        {
+            if (data is not null)
+            {
+                TellEnd(source, data, request, effect);
+            }
+        }
+    }
 
+    private void TellEnd(Window? source, DragData data, DragOutRequest? request, DropEffect effect)
+    {
         _event.End();
         if (source is not null && request?.TryWithdraw() == false)
         {
@@ -455,15 +464,20 @@ internal sealed class DragSession : DragController
         }
 
         _out = null;
-        if (_source is null)
+        try
         {
-            // It can end over a window of the app, without another word of the system.
-            _data = null;
-            Leave();
-            _event.End();
+            if (_source is null)
+            {
+                // It can end over a window of the app, without another word of the system.
+                _data = null;
+                _event.End();
+                Leave();
+            }
         }
-
-        dragged.Data.Ended?.Invoke(effect);
+        finally
+        {
+            dragged.Data.Ended?.Invoke(effect);
+        }
     }
 
     /// <summary>Gets what other applications can take: the files with a path and the text.</summary>

@@ -8,10 +8,14 @@ namespace XenoAtom.UI.Hosting;
 /// What goes on as a drag of the system when the pointer leaves all windows of the application. Only the drag of the application creates one, so NativeAOT leaves the drag of the system out of an
 /// application that drags nothing.
 /// </summary>
-internal abstract class DragOutRequest
+/// <param name="time">The time of the event of the pointer with which the drag has begun.</param>
+internal abstract class DragOutRequest(TimeSpan time)
 {
     // The window thread gives it to the system while the application can end the drag, so the first one of the two decides.
     private int _state;
+
+    /// <summary>Gets the time of the event of the pointer with which the drag has begun. A button that changes later ends it, also when the application has not heard of that yet.</summary>
+    public TimeSpan Time => time;
 
     /// <summary>The window thread wants to give it to the system. It is tried once in a drag.</summary>
     /// <returns>Whether it may.</returns>
@@ -42,7 +46,7 @@ internal abstract class DragOutRequest
 }
 
 /// <summary>The files and the text of what is dragged.</summary>
-internal sealed class ContentDragOut(DropContent content) : DragOutRequest
+internal sealed class ContentDragOut(DropContent content, TimeSpan time) : DragOutRequest(time)
 {
     public override bool TryStart(IPlatformWindow window) => window.DragOut(content);
 }

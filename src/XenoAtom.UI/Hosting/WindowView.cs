@@ -125,6 +125,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private InputEvent _pointer;
     private bool _hasPointer;
 
+    // When a button of the mouse went down or up last, in this window or a popup of it.
+    private TimeSpan _buttonTime;
+
     // The last event of something from another application that is over the window, for the same reason.
     private InputEvent _outsideDrag;
 
@@ -726,6 +729,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
+        if (input is { PointerKind: PointerKind.Mouse, Kind: InputEventKind.PointerPressed or InputEventKind.PointerReleased })
+        {
+            GetPlace().Root._buttonTime = input.Time;
+        }
+
         if (_scrollInput is null && Scenes.Shown.Scrolls.Length > 0)
         {
             _scrollInput = _window.CreateScrollInput?.Invoke(ui, this, _clock);
@@ -797,7 +805,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>The pointer has left all windows of the application: the system can go on with the drag, during the event of the pointer, as it wants.</summary>
     private bool TryDragOut(DragOutRequest request)
     {
-        if (_platformWindow is not { } platformWindow || !request.TryTake())
+        // The popup of the press can close before the end, and the window hears of it.
+        var root = GetPlace().Root;
+        if (_platformWindow is not { } platformWindow || request.Time < root._buttonTime || !request.TryTake())
         {
             return false;
         }
@@ -813,13 +823,13 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         // The events of the pointer go to the system now.
-        GetPlace().Root.IsDragging = false;
+        root.IsDragging = false;
         _hasPointer = false;
-        PostInput(new UIMessage(this, UIMessageKind.DraggedOut));
+        root.PostInput(new UIMessage(root, UIMessageKind.DraggedOut));
         return true;
     }
 
-    public void DragOutEnded(DropEffect effect) => ui.Post(new UIMessage(this, UIMessageKind.DragOutEnded) { Effect = effect });
+    public void DragOutEnded(DropEffect effect) => ui.Post(new UIMessage(GetPlace().Root, UIMessageKind.DragOutEnded) { Effect = effect });
 
     /// <summary>Gets whether this is the window of the platform.</summary>
     public bool IsOf(IPlatformWindow platformWindow) => ReferenceEquals(platformWindow, _platformWindow);
