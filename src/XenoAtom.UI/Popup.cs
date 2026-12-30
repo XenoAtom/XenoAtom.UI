@@ -1,0 +1,90 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI;
+
+/// <summary>Something that floats at a visual until the user has done with it, such as a list or some settings.</summary>
+/// <remarks>
+/// <code>
+/// var popup = new Popup(new VStack(volume, balance));
+/// button.Click(() => popup.Open(button));
+/// </code>
+/// <para>
+/// It stands above the content of the window. When it does not fit, it gets a window of its own. The visual that opens it is its owner: the popup has its theme and
+/// closes when the owner goes away, is hidden or is scrolled out of sight. A popup that opens in another one closes with it.
+/// </para>
+/// </remarks>
+public sealed class Popup
+{
+    private readonly FloatPlate _plate;
+    private Layer? _layer;
+
+    /// <summary>Initializes a new instance of the <see cref="Popup"/> class.</summary>
+    /// <param name="content">What is in it. It stays in it while the popup is closed.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="content"/> is in a visual already.</exception>
+    public Popup(Visual content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        Content = content;
+        _plate = new FloatPlate(content) { Padding = new InsetsF64(12) };
+    }
+
+    /// <summary>Called when the popup has closed, whatever the reason was.</summary>
+    public event EventHandler? Closed;
+
+    /// <summary>Gets what is in it.</summary>
+    public Visual Content { get; }
+
+    /// <summary>Gets or sets the space between the edge and the content. By default 12.</summary>
+    public InsetsF64 Padding
+    {
+        get => _plate.Padding;
+        set => _plate.Padding = value;
+    }
+
+    /// <summary>Gets the side of the owner on which it opens. When there is no room, it is the other one.</summary>
+    public PopupSide Side { get; init; }
+
+    /// <summary>
+    /// Gets whether a press outside of it, Escape, and work in another window close it. By default <see langword="true"/>. The press does nothing else.
+    /// </summary>
+    public bool IsDismissedOutside { get; init; } = true;
+
+    /// <summary>Gets whether the keyboard goes to the first control in it, and comes back when it closes. By default <see langword="true"/>.</summary>
+    public bool TakesKeyboard { get; init; } = true;
+
+    /// <summary>Gets whether it is open.</summary>
+    public bool IsOpen => _layer?.IsOpen == true;
+
+    /// <summary>Opens the popup at a visual.</summary>
+    /// <param name="owner">The visual.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="owner"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The popup is open already, the owner is not in a window, or this is not the UI thread.</exception>
+    public void Open(Visual owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        if (IsOpen)
+        {
+            throw new InvalidOperationException("The popup is open already.");
+        }
+
+        Layer.OpenFloat(FloatKind.Popup, _plate, owner, new FloatPlace(owner, Side, new InsetsF64(4)), IsDismissedOutside, layer =>
+        {
+            _layer = layer;
+            layer.Closed += _ => Closed?.Invoke(this, EventArgs.Empty);
+        });
+        if (TakesKeyboard && IsOpen)
+        {
+            owner.Window?.FocusIn(_layer!);
+        }
+    }
+
+    /// <summary>Closes the popup, and those that were opened in it. It does nothing when it is closed.</summary>
+    /// <exception cref="InvalidOperationException">This is not the UI thread.</exception>
+    public void Close() => _layer?.Close();
+}

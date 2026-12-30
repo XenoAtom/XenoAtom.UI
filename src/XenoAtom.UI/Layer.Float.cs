@@ -1,0 +1,75 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI;
+
+/// <summary>The part of a layer for what floats at a visual, such as a menu. It has the shadow of the theme, and comes and goes in the same way.</summary>
+internal sealed partial class Layer
+{
+    /// <summary>Opens a layer for something that opens again and again. Each time it is another layer, and the content goes from one to the next.</summary>
+    /// <param name="kind">What it is.</param>
+    /// <param name="content">The content.</param>
+    /// <param name="owner">The visual to which it belongs. It has the theme.</param>
+    /// <param name="place">Where the content stands.</param>
+    /// <param name="isDismissedOutside">Whether a press beside it closes it.</param>
+    /// <param name="opening">Gets the layer before it opens. What comes into the window with it can ask for it.</param>
+    /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
+    public static void OpenFloat(FloatKind kind, Visual content, Visual owner, in FloatPlace place, bool isDismissedOutside, Action<Layer> opening)
+    {
+        owner.VerifyAccess();
+        if (owner.Scope?.Theme is not { } theme || owner.Window is null)
+        {
+            throw new InvalidOperationException($"{owner} is not in a window.");
+        }
+
+        var layer = new Layer
+        {
+            Content = content,
+            Anchor = place.Anchor,
+            AnchorPoint = place.Point,
+            AnchorMargin = place.Margin,
+            Side = place.Side,
+            IsDismissedOutside = isDismissedOutside,
+            KeepsInnerLayers = kind != FloatKind.Popup,
+            KeepsKeys = kind != FloatKind.Popup,
+            IsInner = kind == FloatKind.Submenu,
+            Shadow = theme.FloatShadow,
+            ShadowRadius = theme.Sizes.PlateRadius,
+        };
+        layer.SetTransition(Transition.Fade, Motion.Sixteenth, Motion.Grace);
+        layer.Closed += _ => layer.Frame.Content = null;
+        opening(layer);
+        try
+        {
+            layer.Open(owner);
+        }
+        catch when (!layer.IsOpen)
+        {
+            layer.Frame.Content = null;
+            throw;
+        }
+    }
+}
+
+/// <summary>What floats.</summary>
+internal enum FloatKind
+{
+    /// <summary>Something with any content.</summary>
+    Popup,
+
+    /// <summary>A menu. It keeps all keys, and closes itself what was opened in it.</summary>
+    Menu,
+
+    /// <summary>A menu that was opened in another one.</summary>
+    Submenu,
+}
+
+/// <summary>Where something floats.</summary>
+/// <param name="Anchor">The visual at which it stands.</param>
+/// <param name="Side">The side of the visual.</param>
+/// <param name="Margin">The space around the visual. On the side it is a distance.</param>
+/// <param name="Point">A point in the visual instead of the whole one.</param>
+internal readonly record struct FloatPlace(Visual Anchor, PopupSide Side, InsetsF64 Margin, PointF64? Point = null);

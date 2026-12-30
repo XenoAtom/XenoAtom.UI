@@ -14,4 +14,7 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<Plate> GetPlate(Plate plate) => DraftPlate.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<FloatPlate> GetFloatPlate(FloatPlate plate) => DraftFloatPlate.Default;
 }

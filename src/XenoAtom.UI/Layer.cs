@@ -51,8 +51,23 @@ internal sealed partial class Layer : Visual
     /// </summary>
     public bool IsDismissedOutside { get; init; }
 
+    /// <summary>Gets whether a press on its content is one for it, also when what was opened in it is above it: a menu closes its submenu itself.</summary>
+    public bool KeepsInnerLayers { get; init; }
+
+    /// <summary>Gets whether it was opened in a menu, so that the pointer goes past it to the items there. A press outside of both goes to the outer one.</summary>
+    public bool IsInner { get; init; }
+
+    /// <summary>Gets whether no key goes on to the owner.</summary>
+    public bool KeepsKeys { get; init; }
+
     /// <summary>Gets the visual at which the content stands, or <see langword="null"/> for the center of the window.</summary>
     public Visual? Anchor { get; init; }
+
+    /// <summary>Gets a point in the <see cref="Anchor"/> at which the content stands, or <see langword="null"/> for the whole one.</summary>
+    public PointF64? AnchorPoint { get; init; }
+
+    /// <summary>Gets the space around the <see cref="Anchor"/>. On the <see cref="Side"/> it is a distance.</summary>
+    public InsetsF64 AnchorMargin { get; init; }
 
     /// <summary>Gets the side of the <see cref="Anchor"/>. From right to left, <see cref="PopupSide.Right"/> is at the left: where a line ends.</summary>
     public PopupSide Side { get; init; }
@@ -81,7 +96,7 @@ internal sealed partial class Layer : Visual
     /// <summary>Gets the content with its shadow.</summary>
     internal LayerFrame Frame { get; }
 
-    protected internal override bool IsPointerTarget => IsModal || IsDismissedOutside;
+    protected internal override bool IsPointerTarget => IsModal || (IsDismissedOutside && !IsInner);
 
     // The user can still move the window below it.
     protected internal override WindowPart? WindowPart => null;
@@ -190,7 +205,7 @@ internal sealed partial class Layer : Visual
         if (Anchor is { } anchor && ReferenceEquals(anchor.Window, Window))
         {
             // A window of its own can be larger than this one.
-            var placement = new PopupPlacement(GetArea(anchor), Side, Changes) { IsRightToLeft = IsRightToLeft };
+            var placement = new PopupPlacement(GetAnchorArea(anchor), Side, Changes) { IsRightToLeft = IsRightToLeft };
             var size = Measure(context, new SizeF64(double.PositiveInfinity, double.PositiveInfinity));
             if (WantsWindow(placement, size, room))
             {
@@ -219,6 +234,18 @@ internal sealed partial class Layer : Visual
         // This is the place in the window, and the layout mirrors what it gets.
         var slot = place.Inflate(GetInsets());
         context.Arrange(Frame, IsRightToLeft ? RectF64.FromSize(room.Width - slot.Right, slot.Top, slot.Width, slot.Height) : slot, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+    }
+
+    private RectF64 GetAnchorArea(Visual anchor)
+    {
+        var area = GetArea(anchor);
+        if (AnchorPoint is { } point)
+        {
+            // No window system has a place for a popup at nothing.
+            area = RectF64.FromSize(area.Left + point.X, area.Top + point.Y, 1, 1);
+        }
+
+        return area.Inflate(AnchorMargin);
     }
 
     private void SetFollowing(SizeF64 following)

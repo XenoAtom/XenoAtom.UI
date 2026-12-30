@@ -62,6 +62,18 @@ public sealed record Theme
         _ => Drawing.Colors.Transparent,
     };
 
+    /// <summary>Gets the shadow of what floats above the plates, such as a menu. It is transparent in a theme without light.</summary>
+    public Shadow FloatShadow => Mode == ThemeMode.HighContrast ? default : new Shadow { Color = FloatColor(.55, .26), Offset = new SizeF64(0, 14), Blur = 38 };
+
+    /// <summary>Gets the smaller shadow close to what floats. It is transparent in a theme without light.</summary>
+    public Shadow FloatContact => Mode == ThemeMode.HighContrast ? default : new Shadow { Color = FloatColor(.4, .16), Offset = new SizeF64(0, 3), Blur = 9 };
+
+    /// <summary>Gets the color of the line around what floats. It is transparent in a theme without light, which has <see cref="Outline"/>.</summary>
+    public Color FloatEdge => Mode == ThemeMode.HighContrast ? Drawing.Colors.Transparent : FloatColor(.45, .2);
+
+    /// <summary>Gets the color over all that is behind a dialog.</summary>
+    public Color Scrim => Mode == ThemeMode.HighContrast ? Drawing.Colors.Black.WithAlpha(.75) : FloatColor(.55, .34);
+
     private ThemeColors Colors { get; init; }
 
     /// <summary>Gets the color of a role.</summary>
@@ -87,4 +99,6 @@ public sealed record Theme
     /// <returns>The new theme. The one with a high contrast stays as it is.</returns>
     public Theme WithAccent(Color accent)
         => Mode == ThemeMode.HighContrast ? this : this with { Colors = ThemeColors.Create(Mode == ThemeMode.Dark, accent, Colors[ColorRole.Signal]) };
+
+    private Color FloatColor(double dark, double light) => Mode == ThemeMode.Dark ? Drawing.Colors.Black.WithAlpha(dark) : Color.FromSrgb(0x27, 0x39, 0x52).WithAlpha(light);
 }

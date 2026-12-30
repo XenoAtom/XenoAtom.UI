@@ -43,7 +43,17 @@ public partial class Visual
     [RoutedEvent]
     public partial event PointerEventHandler? PointerClicked;
 
-    /// <summary>Called when somebody asks what can be done here: with the right button, or with Shift+F10 or the key for a menu.</summary>
+    /// <summary>
+    /// Called when the left button, a finger or a pen stays down for half a second at the same place. Who sets <see cref="PointerEvent.IsHandled"/> ends the press: it
+    /// becomes no click.
+    /// </summary>
+    /// <remarks>When nobody uses it, a finger and a pen ask for the menu, see <see cref="ContextRequested"/>.</remarks>
+    [RoutedEvent]
+    public partial event PointerEventHandler? PointerHeld;
+
+    /// <summary>
+    /// Called when somebody asks what can be done here: with the right button, with a finger that stays down, or with Shift+F10 or the key for a menu.
+    /// </summary>
     [RoutedEvent]
     public partial event EventHandler<ContextRequestedEventArgs>? ContextRequested;
 
