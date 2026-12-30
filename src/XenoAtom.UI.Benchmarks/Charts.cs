@@ -7,7 +7,7 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Benchmarks;
 
-/// <summary>What a chart costs when it gets a point, when somebody looks at a moment, and when somebody zooms.</summary>
+/// <summary>What a chart costs when it gets a point or another value, when somebody looks at a moment or an item, and when somebody zooms.</summary>
 internal static class Charts
 {
     public static void Run()
@@ -41,6 +41,27 @@ internal static class Charts
                 return (chart, _ => chart.VisibleRange = ChartRange.Between(count * .1, count * (.5 + (.01 * (step++ % 40)))));
             }, drawsPixels: true);
         }
+
+        foreach (var (name, count) in new[] { ("20 bars", 20), ("10,000 bars", 10_000) })
+        {
+            Benchmark.Run($"Another value, {name}", 500, () =>
+            {
+                var (chart, values, step) = CreateBars(count);
+                return (chart, _ => values[3] = GetValue(step++ % 40));
+            });
+            Benchmark.Run($"Another item, {name}", 1000, () =>
+            {
+                var (chart, _, step) = CreateBars(count);
+                return (chart, _ => chart.CurrentIndex = step++ % 8);
+            });
+        }
+    }
+
+    private static (BarChart<int> Chart, BindableList<double> Values, int Step) CreateBars(int count)
+    {
+        var values = new BindableList<double>(Enumerable.Range(0, count).Select(GetValue));
+        var names = Enumerable.Range(0, count).Select(static i => $"Item {i}").ToArray();
+        return (new BarChart<int>([.. Enumerable.Range(0, count)], i => names[i]) { Name = "Load", Width = 900, Height = 520, IsHorizontal = true, Series = { new BarSeries<int>("load", i => values[i]) } }, values, 0);
     }
 
     private static (LineChart Chart, ChartData Data, int Step) Create(int count)

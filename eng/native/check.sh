@@ -293,6 +293,13 @@ unused_by_counter=(
   LinePlot
   LineCursor
   LineShape
+  BarChart
+  BarSeries
+  BarPlot
+  BarCursor
+  BarShape
+  ChartPlate
+  ChartParts
 )
 lacks Counter "${unused_by_counter[@]}"
 
