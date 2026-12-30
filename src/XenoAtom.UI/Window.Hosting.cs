@@ -277,6 +277,7 @@ public partial class Window
     internal void OnModalOpened()
     {
         CancelPointer();
+        HideTooltip();
         _focused?.OnFocusLost();
         DismissLayers();
     }

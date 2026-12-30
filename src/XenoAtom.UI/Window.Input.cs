@@ -103,6 +103,11 @@ public partial class Window
             return;
         }
 
+        if (input.Kind is InputEventKind.PointerPressed or InputEventKind.PointerScrolled or InputEventKind.KeyDown)
+        {
+            HideTooltip();
+        }
+
         switch (input.Kind)
         {
             case InputEventKind.PointerMoved:
@@ -127,6 +132,7 @@ public partial class Window
         if (input.IsPointer)
         {
             UpdateCursor();
+            UpdateTooltip(input);
         }
     }
 
@@ -170,6 +176,7 @@ public partial class Window
         CancelPointer();
         (_firstKey, _isKeyUsed) = (null, false);
         _keysOfProgram.Clear();
+        HideTooltip();
         _focused?.OnFocusLost();
         DismissLayers();
     }
@@ -365,6 +372,7 @@ public partial class Window
     /// <summary>A visual leaves the window. Those in it come later, one by one.</summary>
     private void ForgetInput(Visual visual)
     {
+        ForgetTooltip(visual);
         if (ReferenceEquals(visual, _captured))
         {
             CancelPress();

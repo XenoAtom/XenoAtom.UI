@@ -1,0 +1,5 @@
+﻿Window "Test"
+  Button "Delete"
+  Status "The piece is on the disk"
+  Status "3 files are in the trash"
+    Button "Undo"

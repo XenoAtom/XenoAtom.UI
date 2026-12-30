@@ -271,6 +271,11 @@ public partial class Window
         }
 
         InvalidateGroups();
+        if (!layer.IsPassive)
+        {
+            HideTooltip();
+        }
+
         if (!layer.IsModal)
         {
             return;
