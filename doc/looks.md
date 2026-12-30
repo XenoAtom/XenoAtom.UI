@@ -73,7 +73,19 @@ An app that says nothing about its theme follows the system, also while it runs:
 - **Less motion** is not a part of the look. `app.ReducesMotion` is `null` by default, so the system decides. An app with a setting for it says `true` or `false`.
 - **Back to the system:** `app.FollowSystem = SystemLook.All`.
 
-A system does not have each of these settings, and what it does not tell stays as it is by default. `app.SystemSettings` has what is known. In a test, `app.System` changes it.
+What the windows of `XenoAtom.UI.Sdl` know:
+
+| | Windows | macOS | Linux |
+| :--- | :--- | :--- | :--- |
+| Dark or light | Yes | Yes | Yes |
+| Accent | Yes | Yes, except for "Multicolor" | From the portal of GNOME and KDE |
+| Strong contrasts, less motion | Yes | Yes | Yes |
+| Size of texts | Yes | The system has none | GNOME. On X11 it is a part of the scale of the display |
+| Time of a double click, rate of the caret | Yes | Yes. The caret only when somebody has changed it | GNOME |
+
+- **What a system does not tell** stays as it is by default. `app.SystemSettings` has what is known. In a test, `app.System` changes it.
+- **On Linux** the settings come from the desktop portal, over D-Bus. When it has not answered after a tenth of a second, the window opens without them and takes them later. Without a portal the app has its own look.
+- **Windows** is written by the docs of Microsoft and was not tried yet.
 
 ## Fonts
 
