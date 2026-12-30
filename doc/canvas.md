@@ -67,7 +67,7 @@ A `CanvasNode` is a visual. So it can have a tooltip, a context menu, a cursor a
 ## What is seen
 
 - **`Zoom` and `Origin`** say it: how large everything is, and which point of the plane is at the upper left corner.
-- **`ShowsAll`** shows all nodes in the middle, and never larger than they are. It stays so when the window changes, until the user moves or zooms.
+- **`ShowsAll`** shows all nodes in the middle, and never larger than they are. It stays so when the window changes, until the user moves or zooms. `MinZoom` and `MaxZoom` are limits for the user, and not for it.
 - **`Extent`** says what there is to see when the drawing is more than its nodes. The user cannot leave it. Without `CanNavigate`, a canvas is as large as its extent.
 - **`ZoomBy`** zooms around a point, for a button. `ActualZoom` and `Seen` tell what is seen now.
 - **`ToPlane` and `ToView`** go from a place in the canvas to a point of the plane, and back.
@@ -82,7 +82,7 @@ With `CanNavigate` the user does it:
 | Go to another node | The arrows. One that is out of view comes into view |
 | Move a node | A drag, or Alt with the arrows. With Shift too, by one unit |
 
-While `Zoom`, `Origin` or `ShowsAll` follows a function, only this function changes what is seen. A node whose `Area` follows one cannot be moved.
+While `Zoom` or `Origin` follows a function, only this function changes what is seen. So does one for `ShowsAll` while it says yes. A node whose `Area` follows one cannot be moved.
 
 In a page that scrolls, the wheel scrolls the page, and zooms with Ctrl or Cmd.
 

@@ -319,6 +319,36 @@ public sealed class CanvasTests
         }
     }
 
+    /// <summary>A function for <c>ShowsAll</c> that says no does not lock the plane: the keyboard would go to a node that nobody sees.</summary>
+    [TestMethod]
+    public void AFunctionThatShowsAll_HoldsThePlaneOnlyWhileItSaysYes()
+    {
+        var isAll = new State<bool>(false);
+        using var app = Show(CreateBoard().ShowsAll(() => isAll.Value), out var canvas);
+        canvas.Nodes[1].Area = RectF64.FromSize(2000, 40, 100, 60);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Right);
+        Assert.IsTrue(canvas.Nodes[1].IsFocused);
+        Assert.IsTrue(canvas.Seen.Contains(canvas.Nodes[1].Area.Center));
+
+        isAll.Value = true;
+        app.Turn();
+        var origin = canvas.Origin;
+        app.PressKey(Key.Left, KeyModifiers.Shift);
+        Assert.AreEqual(origin, canvas.Origin);
+    }
+
+    /// <summary>The smallest zoom is a limit for the user, and not for <c>ShowsAll</c>.</summary>
+    [TestMethod]
+    public void ShowsAll_GoesBelowTheSmallestZoom()
+    {
+        using var app = Show(CreateBoard(), out var canvas);
+        (canvas.Extent, canvas.MinZoom, canvas.ShowsAll) = (null, .5, true);
+        canvas.Nodes[1].Area = RectF64.FromSize(5000, 40, 100, 60);
+        app.Turn();
+        Assert.IsTrue(canvas.Seen.Left < canvas.Nodes[0].Area.Left && canvas.Seen.Right > canvas.Nodes[1].Area.Right);
+    }
+
     /// <summary>Values that are no numbers draw nothing, and nothing fails.</summary>
     [TestMethod]
     public void BadNumbers_AreNoReasonToFail()

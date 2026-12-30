@@ -131,7 +131,9 @@ public sealed partial class Canvas : Visual
             if (ShowsAll && FindExtent() is { } extent && Size is { Width: > 0, Height: > 0 } size)
             {
                 var fit = Math.Min((size.Width - (2 * Room)) / Math.Max(1, extent.Width), (size.Height - (2 * Room)) / Math.Max(1, extent.Height));
-                var small = Math.Clamp(fit, Math.Min(1, GetPositive(MinZoom, .1)), 1);
+
+                // MinZoom is a limit for the user. Here it would leave some out.
+                var small = Math.Clamp(fit, .001, 1);
                 return new CanvasView(small, ((size.Width - (extent.Width * small)) / 2) - (extent.Left * small), ((size.Height - (extent.Height * small)) / 2) - (extent.Top * small));
             }
 
@@ -142,8 +144,8 @@ public sealed partial class Canvas : Visual
 
     private bool CanGo => CanNavigate && CanChangeView;
 
-    /// <summary>Gets whether what is seen can change. It cannot while it follows a function.</summary>
-    private bool CanChangeView => ((Binding)Bind.Zoom).CanBeWritten() && ((Binding)Bind.Origin).CanBeWritten() && ((Binding)Bind.ShowsAll).CanBeWritten();
+    /// <summary>Gets whether what is seen can change. It cannot while it follows a function. One for <see cref="ShowsAll"/> counts only while it says yes.</summary>
+    private bool CanChangeView => ((Binding)Bind.Zoom).CanBeWritten() && ((Binding)Bind.Origin).CanBeWritten() && (((Binding)Bind.ShowsAll).CanBeWritten() || !ShowsAll);
 
     /// <inheritdoc/>
     internal override bool StartsPictures => true;
@@ -257,7 +259,7 @@ public sealed partial class Canvas : Visual
     {
         if (CanChangeView && old is Canvas canvas)
         {
-            (Zoom, Origin, ShowsAll) = (canvas.Zoom, canvas.Origin, canvas.ShowsAll);
+            SetView(canvas.Zoom, canvas.Origin, canvas.ShowsAll);
         }
     }
 
@@ -378,7 +380,7 @@ public sealed partial class Canvas : Visual
             case Key.Minus:
                 ZoomBy(1 / WheelZoom, center);
                 break;
-            case Key.D0 when FindExtent() is not null && !ShowsAll:
+            case Key.D0 when FindExtent() is not null && !ShowsAll && ((Binding)Bind.ShowsAll).CanBeWritten():
                 ShowsAll = true;
                 break;
             default:
@@ -405,7 +407,7 @@ public sealed partial class Canvas : Visual
         var way = new SizeF64(GetWay(part.Left, part.Right, size.Width), GetWay(part.Top, part.Bottom, size.Height));
         if (way != default)
         {
-            (Zoom, Origin, ShowsAll) = (zoom, new PointF64(seen.Left + (way.Width / zoom), seen.Top + (way.Height / zoom)), false);
+            SetView(zoom, new PointF64(seen.Left + (way.Width / zoom), seen.Top + (way.Height / zoom)));
         }
 
         return new SizeF64(-way.Width, -way.Height);
@@ -420,7 +422,7 @@ public sealed partial class Canvas : Visual
         if (ShowsAll && CanChangeView)
         {
             var (seen, zoom) = (Seen, ActualZoom);
-            (Zoom, Origin, ShowsAll) = (zoom, seen.TopLeft, false);
+            SetView(zoom, seen.TopLeft);
         }
     }
 
@@ -455,13 +457,22 @@ public sealed partial class Canvas : Visual
             origin = new PointF64(Limit(origin.X, extent.Left, extent.Right, size.Width / zoom), Limit(origin.Y, extent.Top, extent.Bottom, size.Height / zoom));
         }
 
-        (Zoom, Origin, ShowsAll) = (zoom, origin, false);
+        SetView(zoom, origin);
         return View != before;
 
         double Limit(double start, double from, double to, double length)
         {
             var rest = Math.Min(Math.Min(Rest / zoom, to - from), length);
             return Math.Clamp(start, from + rest - length, Math.Max(from + rest - length, to - rest));
+        }
+    }
+
+    private void SetView(double zoom, PointF64 origin, bool showsAll = false)
+    {
+        (Zoom, Origin) = (zoom, origin);
+        if (((Binding)Bind.ShowsAll).CanBeWritten())
+        {
+            ShowsAll = showsAll;
         }
     }
 
