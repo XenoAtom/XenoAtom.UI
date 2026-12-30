@@ -113,6 +113,31 @@ public sealed partial class FrameNumbersTests
     }
 
     [TestMethod]
+    public void AHiddenWindow_MissesNoFrame()
+    {
+        using var app = new Played(PlatformFeatures.None);
+        app.Probe.Animate(new Motion(TimeSpan.FromSeconds(10)));
+        app.Due();
+        app.Probe.Margin = new InsetsF64(100, 0, 0, 0);
+        app.Turn();
+        app.Wait(10);
+        app.Due();
+        app.Screen.Sink.StateChanged(WindowState.Hidden);
+        app.Turn();
+        app.Wait(2000);
+        app.Screen.Sink.StateChanged(WindowState.None);
+        app.Turn();
+        for (var i = 0; i < 3; i++)
+        {
+            app.Wait(10);
+            app.Due();
+        }
+
+        Assert.AreEqual(0, app.Statistics.MissedFrames);
+        Assert.AreEqual(Ms(10), app.Statistics.RefreshInterval);
+    }
+
+    [TestMethod]
     public void AnAppAtRest_DoesNotWake()
     {
         using var app = new Played(PlatformFeatures.None);

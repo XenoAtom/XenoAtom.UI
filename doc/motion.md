@@ -41,7 +41,7 @@ using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Si
 
 - **States fade by themselves.** Hover is there at once, and when it ends, the old look fades on top of the new one in a sixteenth. A control says with `FadingStates` which other states do this, one bit for each. A renderer that shows no such state is not called for it.
 - **`context.Moving(part, offset, motion)`** lets a part of a control glide. The number says which part it is in the next drawing.
-- **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp of a spinner, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change.
+- **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp of a spinner, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change. One that nobody sees, such as in a part that is scrolled away, draws nothing.
 
 ## Each frame in the app
 

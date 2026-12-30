@@ -76,13 +76,15 @@ public partial class Window
     {
         foreach (var layer in _layers)
         {
-            if (layer.WindowPlace is not null)
+            if (layer.WindowPlace is { } place)
             {
                 // What moves in it has its place in the other window.
                 Motions.LookAt(layer);
-                scene.BeginGroup(new SceneGroup { Number = layer.Number, Part = AroundPart, Opacity = 1, Offset = layer.Frame.GetPositionInWindow() });
+                scene.PushClip(place);
+                scene.BeginGroup(new SceneGroup { Number = layer.Number, Part = AroundPart, Opacity = 1, Offset = layer.Frame.GetPositionInWindow(), IsWindow = true });
                 AddPopupTo(scene, layer, cover);
                 scene.EndGroup();
+                scene.PopClip();
             }
         }
     }
