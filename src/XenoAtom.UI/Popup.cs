@@ -51,7 +51,8 @@ public sealed class Popup
     public PopupSide Side { get; init; }
 
     /// <summary>
-    /// Gets whether a press outside of it, Escape, and work in another window close it. By default <see langword="true"/>. The press does nothing else.
+    /// Gets whether a press outside of it, Escape, and work in another window close it. By default <see langword="true"/>. The press does nothing else. A dialog
+    /// closes the popup in each case.
     /// </summary>
     public bool IsDismissedOutside { get; init; } = true;
 
