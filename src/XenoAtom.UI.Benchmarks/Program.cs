@@ -27,6 +27,15 @@ switch (args)
     case ["form"]:
         Opening.Run();
         return;
+    case ["log"]:
+        Log.Run();
+        return;
+    case ["lists"]:
+        Lists.Run();
+        return;
+    case ["lists", "pixels"]:
+        Lists.RunPixels();
+        return;
 }
 
 Memory.Run();
@@ -132,11 +141,12 @@ namespace XenoAtom.UI.Benchmarks
     /// <summary>An application with one window, whose two threads take turns on this one.</summary>
     internal sealed class BenchmarkApplication : IDisposable
     {
-        private readonly BenchmarkPlatform _platform = new();
+        private readonly BenchmarkPlatform _platform;
         private readonly ApplicationRunner _runner;
 
-        public BenchmarkApplication(Window window)
+        public BenchmarkApplication(Window window, bool drawsPixels = false)
         {
+            _platform = new BenchmarkPlatform(drawsPixels);
             Window = window;
             _runner = new ApplicationRunner(_platform, () => window);
             Application = Application.Current;
@@ -163,6 +173,16 @@ namespace XenoAtom.UI.Benchmarks
             }
         }
 
+        /// <summary>Shows a value that another thread has written. It can wait for the next frame.</summary>
+        public void Show()
+        {
+            Turn();
+            if (_platform.Tick())
+            {
+                Turn();
+            }
+        }
+
         public void Turn()
         {
             do
@@ -178,10 +198,17 @@ namespace XenoAtom.UI.Benchmarks
     /// <summary>Does the same change again and again.</summary>
     internal static class Benchmark
     {
-        public static void Run(string name, int count, Func<(Visual Content, Action<BenchmarkApplication> Change)> create)
+        public static void Run(string name, int count, Func<(Visual Content, Action<BenchmarkApplication> Change)> create) => Run(name, count, new SizeF64(800, 600), create);
+
+        /// <param name="name">What changes.</param>
+        /// <param name="count">How often.</param>
+        /// <param name="size">The size of the window.</param>
+        /// <param name="create">Makes the content and the change.</param>
+        /// <param name="drawsPixels">Whether each frame is drawn with the CPU.</param>
+        public static void Run(string name, int count, SizeF64 size, Func<(Visual Content, Action<BenchmarkApplication> Change)> create, bool drawsPixels = false)
         {
             var (content, change) = create();
-            using var app = new BenchmarkApplication(new Window("Benchmark") { Width = 800, Height = 600, Content = content });
+            using var app = new BenchmarkApplication(new Window("Benchmark") { Width = size.Width, Height = size.Height, Content = content }, drawsPixels);
             var times = new double[count];
             for (var i = 0; i < (count / 5) + 10; i++)
             {

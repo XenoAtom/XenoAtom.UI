@@ -95,10 +95,30 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Link> GetLink(Link link) => TimbreLink.Default;
 
-    /// <summary>Gets what draws a list, without its rows.</summary>
+    /// <summary>Gets what draws a list or a grid, without its rows and the <see cref="ItemsView.HeaderPart"/>.</summary>
     /// <param name="list">The list.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ItemsView> GetListView(ItemsView list) => TimbreListView.Default;
+
+    /// <summary>Gets what draws the cells of a row in a grid.</summary>
+    /// <param name="cells">The cells: those that stay, or those that are scrolled to the side.</param>
+    /// <returns>The renderer, such as a <see cref="CellRenderer"/>.</returns>
+    public virtual ControlRenderer<DataGridCells> GetDataGridCells(DataGridCells cells) => TimbreDataGridCells.Default;
+
+    /// <summary>Gets what draws the header of a grid, below its titles.</summary>
+    /// <param name="header">The header.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header) => TimbreDataGridHeader.Default;
+
+    /// <summary>Gets what draws a row of a grid, below its cells.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row) => TimbreDataGridRow.Default;
+
+    /// <summary>Gets what draws the title of a column in a grid.</summary>
+    /// <param name="title">The title.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DataGridTitle> GetDataGridTitle(DataGridTitle title) => TimbreDataGridTitle.Default;
 
     /// <summary>Gets what draws the header of a group in a list.</summary>
     /// <param name="header">The header.</param>
@@ -114,6 +134,21 @@ public class Skin
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ListRow> GetListRow(ListRow row) => TimbreListRow.Default;
+
+    /// <summary>Gets what draws the bar of a log that says how many new lines there are.</summary>
+    /// <param name="bar">The bar.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<LogBar> GetLogBar(LogBar bar) => TimbreLogBar.Default;
+
+    /// <summary>Gets what draws a line of a log.</summary>
+    /// <param name="row">The line.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<LogRow> GetLogRow(LogRow row) => TimbreLogRow.Default;
+
+    /// <summary>Gets what draws a log, without its lines.</summary>
+    /// <param name="log">The log.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<LogView> GetLogView(LogView log) => TimbreLogView.Default;
 
     /// <summary>Gets what draws a plate.</summary>
     /// <param name="plate">The plate.</param>

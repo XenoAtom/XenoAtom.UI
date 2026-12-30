@@ -268,9 +268,9 @@ internal sealed class SnapshotBuilder
     }
 
     /// <summary>Gets the part of the window in which a visual that scrolls can be seen.</summary>
-    private static RectF64 GetViewport(Visual scrolled, Scroller scroller, bool isAtRest)
+    private static RectF64 GetViewport(Visual scrolled, ScrollLink scroller, bool isAtRest)
     {
-        var viewer = GetBounds(scrolled.Parent!, isAtRest);
+        var viewer = GetBounds(scrolled.PlaceParent!, isAtRest);
         return scroller.Viewport.Offset(new SizeF64(viewer.Left, viewer.Top));
     }
 

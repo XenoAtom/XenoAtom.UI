@@ -22,12 +22,15 @@ internal static class Memory
         ("A `Button` with a text", static () => new Button("Stop")),
         ("A row with a text and a button", static () => new HStack(new TextBlock("12"), new Button("Stop"))),
         ("`CheckBox`", static () => new CheckBox("Stop")),
+        ("`DataGrid` with 3 rows and 3 columns", static () => CreateGrid()),
         ("`Field` with a `TextBox`", static () => new Field("Host", new TextBox())),
         ("`Group` with nothing in it", static () => new Group { Title = "Sound" }),
         ("`Icon`", static () => new Icon(Icons.Save)),
         ("`Image` without a file", static () => new Image { Width = 40, Height = 30 }),
         ("`Lamp`", static () => new Lamp("Ready", LampState.Ok)),
         ("`Link`", static () => new Link("Guide", s_address)),
+        ("`ListView` with 3 rows", static () => new ListView<string, string>(new BindableList<string>(["One", "Two", "Three"]), static item => item, static item => new TextBlock(() => item.Value)) { Height = 90 }),
+        ("`LogView` with 3 lines", static () => new LogView(CreateLog()) { Height = 60 }),
         ("`NumberBox`", static () => new NumberBox<int>()),
         ("`PasswordBox`", static () => new PasswordBox()),
         ("`Plate` with nothing in it", static () => new Plate()),
@@ -35,6 +38,7 @@ internal static class Memory
         ("`RadioGroup` with 3 buttons", static () => new RadioGroup<int>(new RadioButton<int>(1, "One"), new RadioButton<int>(2, "Two"), new RadioButton<int>(3, "Three"))),
         ("`Rule`", static () => new Rule()),
         ("`ScrollViewer` with a text", static () => new ScrollViewer("Stop") { Height = 20 }),
+        ("`SearchBox`", static () => new SearchBox()),
         ("`SegmentedControl` with 3 choices", static () => new SegmentedControl<int>(1, 1, 2, 3)),
         ("`Select` with 3 choices, closed", static () => new Select<int>(1, 1, 2, 3)),
         ("`Slider`", static () => new Slider()),
@@ -45,6 +49,24 @@ internal static class Memory
         ("`TitleBar`", static () => new TitleBar()),
         ("`ToggleButton`", static () => new ToggleButton("Stop")),
     ];
+
+    private static DataGrid<string, string> CreateGrid() => new(new BindableList<string>(["One", "Two", "Three"]), static item => item)
+    {
+        Height = 120,
+        Columns =
+        {
+            new TextColumn<string>("Name", static item => item),
+            new NumberColumn<string, int>("Length", static item => item.Length),
+            new CheckColumn<string>("Short", static item => item.Length < 4),
+        },
+    };
+
+    private static LogDocument CreateLog()
+    {
+        var log = new LogDocument();
+        log.Add("One\nTwo\nThree");
+        return log;
+    }
 
     /// <summary>Writes a table: what one visual takes, in a stack with 1,000 of them.</summary>
     public static void Run()

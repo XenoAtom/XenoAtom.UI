@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Globalization;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI;
@@ -61,6 +62,17 @@ public class UIStrings
 
     /// <summary>Gets what an empty <see cref="Controls.SearchBox"/> shows.</summary>
     public virtual string Search => "Search";
+
+    /// <summary>Gets what a screen reader says for the title of a column by which a grid is sorted, with the smallest value first.</summary>
+    public virtual string SortedAscending => "Sorted ascending";
+
+    /// <summary>Gets what a screen reader says for the title of a column by which a grid is sorted, with the largest value first.</summary>
+    public virtual string SortedDescending => "Sorted descending";
+
+    /// <summary>Gets the name of the field that filters a column of a grid.</summary>
+    /// <param name="title">The title of the column.</param>
+    /// <returns>The name.</returns>
+    public virtual string GetFilterName(string title) => $"Filter {title}";
 
     /// <summary>Gets what a <see cref="Controls.SearchBox"/> says about its results.</summary>
     /// <param name="count">How many there are, as it is written.</param>
@@ -136,6 +148,30 @@ public class UIStrings
 
     /// <summary>Gets the text of <see cref="DialogButton.Close"/>, and the name of the button of a <see cref="Controls.TitleBar"/> that closes the window.</summary>
     public virtual string Close => "Close";
+
+    /// <summary>Gets what takes a log to its newest line, beside <see cref="GetNewLines"/>.</summary>
+    public virtual string ToTheEnd => "to the end";
+
+    /// <summary>Gets how many lines have come into a log below what can be seen. The number stands at <c>{0}</c>, and a language can have several forms for it.</summary>
+    /// <param name="count">The number.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetNewLines(long count) => count == 1 ? "{0} new line" : "{0} new lines";
+
+    /// <summary>Gets what a log shows where lines are missing, because they came faster than the application could take them. The number stands at <c>{0}</c>.</summary>
+    /// <param name="count">The number.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetDroppedLines(long count) => count == 1 ? "{0} line is missing. It came too fast." : "{0} lines are missing. They came too fast.";
+
+    /// <summary>Gets what a screen reader says before a line of a log that has a color, or nothing for the other ones.</summary>
+    /// <param name="severity">How much the line matters.</param>
+    /// <returns>The word.</returns>
+    public virtual string? GetSeverity(LogSeverity severity) => severity switch
+    {
+        LogSeverity.Warning => "Warning",
+        LogSeverity.Error => "Error",
+        LogSeverity.Critical => "Critical",
+        _ => null,
+    };
 
     /// <summary>Gets the words for a visual: those that are the nearest to it. A run that asks runs again when they change.</summary>
     /// <param name="visual">The visual. One that is in no window yet has the English words, and one that goes to a part with other words has to ask again.</param>

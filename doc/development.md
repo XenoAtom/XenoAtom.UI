@@ -84,6 +84,20 @@ dotnet run --project XenoAtom.UI.Benchmarks -c Release
 
 Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 116 µs, and then 18 µs for each frame.
 
+**Lists and grids** with 100,000 items in a window of 1920 x 1080, with `-- lists`. The last column has the same with each frame drawn by the CPU, with `-- lists pixels`:
+
+| Change | Update | Frame | All | All, on the CPU |
+| :--- | ---: | ---: | ---: | ---: |
+| List: ten rows further | 144 µs | 6 µs | 153 µs | 0.28 ms |
+| List: somewhere else | 829 µs | 7 µs | 891 µs | 1.05 ms |
+| Grid with 5 columns: ten rows further | 139 µs | 11 µs | 170 µs | 0.35 ms |
+| Grid with 5 columns: somewhere else | 726 µs | 12 µs | 838 µs | 1.19 ms |
+| Grid with 45 columns: ten rows further and to the side | 630 µs | 41 µs | 705 µs | |
+| Grid: 50 values change, 38 of them are seen | 266 µs | 11 µs | 279 µs | |
+| Grid: another filter | 4.9 ms | 19 µs | 5.2 ms | |
+| Grid: sorted by another number | 40 ms | 19 µs | 54 ms | |
+| Grid: sorted by its text | 131 ms | 19 µs | 166 ms | |
+
 **A form opens** when its visuals are made, come into the window, and are laid out and drawn. As a native program, with 200 fields of 10 kinds, this takes 4 to 10 ms the first time and 3.5 ms later. With 1,000 fields it takes 29 ms and 19 ms. In a real window with Vulkan on macOS, 200 fields took 6 to 9 ms until the GPU got the frame. The same form is in `LargeFormTests`.
 
 ```sh
@@ -93,11 +107,12 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 
 `-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 4.7 KB for a button with a text.
 
-**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them.
+**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. 64 KB of the memory of the log are the first block of its document. `PagedItems<T>` adds 116 KB to a program with a list.
 
 | Control | Program | Memory |
 | :--- | ---: | ---: |
 | `CheckBox` | 34 KB | 3.8 KB |
+| `DataGrid` | 873 KB | 98.9 KB |
 | `Dialog` | 124 KB | – |
 | `Form` and `Field` | 44 KB | 14.4 KB |
 | `Group` | 12 KB | 4.0 KB |
@@ -105,6 +120,8 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `Image` | 252 KB | 2.0 KB |
 | `Lamp` | 12 KB | 4.1 KB |
 | `Link` | 342 KB | 4.7 KB |
+| `ListView` | 369 KB | 43.2 KB |
+| `LogView` | 739 KB | 138 KB |
 | `Menu` | 153 KB | – |
 | `NumberBox` | 366 KB | 17.6 KB |
 | `PasswordBox` | 308 KB | 7.0 KB |
@@ -114,6 +131,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `RadioGroup` | 25 KB | 16.4 KB |
 | `Rule` | 3 KB | 1.1 KB |
 | `ScrollViewer` | 41 KB | 12.6 KB |
+| `SearchBox` | 347 KB | 17.5 KB |
 | `SegmentedControl` | 19 KB | 21.3 KB |
 | `Select` | 151 KB | 6.5 KB |
 | `Slider` | 28 KB | 3.1 KB |

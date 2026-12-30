@@ -34,10 +34,25 @@ public class DraftSkin : Skin
     public override ControlRenderer<WaitingRow> GetWaitingRow(WaitingRow row) => DraftWaitingRow.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<DataGridCells> GetDataGridCells(DataGridCells cells) => DraftDataGridCells.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header) => DraftDataGridHeader.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row) => DraftDataGridRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<ListHeader> GetListHeader(ListHeader header) => DraftListHeader.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<ListRow> GetListRow(ListRow row) => DraftListRow.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<LogBar> GetLogBar(LogBar bar) => DraftLogBar.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<LogRow> GetLogRow(LogRow row) => DraftLogRow.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<MenuItem> GetMenuItem(MenuItem item) => DraftMenuItem.Default;

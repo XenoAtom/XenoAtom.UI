@@ -8,6 +8,8 @@
 | [Values](values.md) | What a person changes: check boxes, switches, radio buttons, buttons that stay down, lists of choices, sliders and numbers |
 | [A new control](new-control.md) | For the authors of the library: from a control to its two renderers, its motion and its tests |
 | [Lists](lists.md) | Very many items in rows: `ListView`, the selection, groups, a filter with a `SearchBox`, rows that go from one item to the next |
+| [Data grids](grids.md) | Items in rows with a column for each value: `DataGrid`, its columns, sorting, filters, writing in a cell |
+| [Logs](logs.md) | `LogView` and `LogDocument`: lines from any thread, 100,000 each second, with a filter, a search and copy |
 | [Input](input.md) | Events, the way of the keyboard through a window, commands and shortcuts |
 | [Display](display.md) | What only shows something: plates, groups, lamps, progress, images, links |
 | [Text](text.md) | Text to read and to select, fields, the keys in them, input methods and passwords |
@@ -54,4 +56,4 @@ An app builds its tree of visuals once. After that nothing is built again and no
 | Theme | The colors and the sizes |
 | Scene | What the UI thread gives to the window thread to draw |
 
-The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Image`, `Link`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Select`, `Slider`, `NumberBox`, `TextBlock`, `TextBox`, `PasswordBox`, `SearchBox`, `Field`, `Form`, `ScrollViewer`, `ListView`, `Splitter`, `TitleBar`, `ToolBar`, `StatusBar`, `KeyCap`, `Menu`, `MenuBar`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.
+The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Image`, `Link`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Select`, `Slider`, `NumberBox`, `TextBlock`, `TextBox`, `PasswordBox`, `SearchBox`, `Field`, `Form`, `ScrollViewer`, `ListView`, `DataGrid`, `LogView`, `Splitter`, `TitleBar`, `ToolBar`, `StatusBar`, `KeyCap`, `Menu`, `MenuBar`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.
