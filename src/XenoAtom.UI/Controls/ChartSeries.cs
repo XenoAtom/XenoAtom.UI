@@ -7,7 +7,7 @@ using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>What the series of all charts have in common: a <see cref="LineSeries"/>, for example.</summary>
+/// <summary>What the series of all charts have in common: a <see cref="LineSeries"/> or a <see cref="BarSeries{T}"/>.</summary>
 public abstract partial class ChartSeries
 {
     /// <summary>The number of colors for series.</summary>
@@ -47,6 +47,9 @@ public abstract partial class ChartSeries
 
     /// <summary>Gets or sets the number of its color and of its sign. It belongs to the series as long as it is in the chart.</summary>
     internal int Slot { get; set; }
+
+    /// <summary>Gets whether it is shown as bars. Then its sign is a small bar.</summary>
+    internal virtual bool IsOfBars => false;
 
     /// <summary>Gets or sets the chart in which it is.</summary>
     internal Chart? Chart { get; set; }

@@ -205,6 +205,12 @@ public class DraftSkin : Skin
     public override ControlRenderer<LineCursor> GetLineCursor(LineCursor cursor) => DraftLineCursor.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<BarPlot> GetBarPlot(BarPlot plot) => DraftBarPlot.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<BarCursor> GetBarCursor(BarCursor cursor) => DraftBarCursor.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<ChartTable> GetChartTable(ChartTable table) => DraftChartTable.Default;
 
     /// <inheritdoc/>

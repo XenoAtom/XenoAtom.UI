@@ -204,7 +204,14 @@ public sealed class ExploreControlsTests
                     new Scope { Name = "Large load", History = load, Maximum = 10, Unit = "W", Width = 140, Height = 60 }.IsPaused(() => isOpen.Value),
                     new Button("Add points").Click(() => points.Add(count.Value * 5, count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
                     new LineChart { Name = "Lines", ValueAxis = { Unit = "W" }, Limits = { new ChartLimit("Limit", 8) }, Series = { new LineSeries("one", points) { IsFilled = true }, new LineSeries("other", otherPoints) } }
-                        .Width(() => 40 + (count.Value * 67 % 600)).Height(() => 60 + (count.Value * 31 % 200))) { Spacing = 6 },
+                        .Width(() => 40 + (count.Value * 67 % 600)).Height(() => 60 + (count.Value * 31 % 200)),
+                    new BarChart<int>(rows, static row => $"Row {row}")
+                    {
+                        Name = "Bars",
+                        Limits = { new ChartLimit("Most", 5) },
+                        Series = { new BarSeries<int>("up", row => (row * 7 % 9) - (count.Value % 3)), new BarSeries<int>("down", static row => row % 4 == 3 ? double.NaN : -row) },
+                    }
+                        .IsHorizontal(() => count.Value % 2 == 1).IsStacked(() => isOn.Value).Values(() => (BarValues)(count.Value % 3)).HasPatterns(() => isOpen.Value).Width(() => 40 + (count.Value * 53 % 500)).Height(() => 60 + (count.Value * 41 % 200))) { Spacing = 6 },
 
                 // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),

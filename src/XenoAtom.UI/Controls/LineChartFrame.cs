@@ -255,11 +255,8 @@ internal sealed class LineChartFrame(LineChart chart)
             (from, to) = double.IsFinite(maximum) && !double.IsFinite(minimum) ? (to - 1, to) : (from, from + 1);
         }
 
-        // The range ends at labels, so there is no empty band above the last one.
         var step = axis.FindStep(to - from, Math.Clamp(height / ValueStep, 1, 8));
-        var size = NumberAxis.GetSize(step);
-        (from, to) = (double.IsFinite(minimum) ? from : NumberAxis.GetMultiple(Math.Floor((from / size) + 1e-9), step), double.IsFinite(maximum) ? to : NumberAxis.GetMultiple(Math.Ceiling((to / size) - 1e-9), step));
-        Values = to > from && double.IsFinite(to - from) ? (from, to) : (0, 1);
+        Values = axis.Extend((from, to), step);
         return step;
     }
 

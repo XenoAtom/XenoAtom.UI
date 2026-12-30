@@ -6,7 +6,7 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>The sign of a series, so that nobody needs to know its color: a circle, a square, a diamond, two triangles and a cross. From the seventh series on they are hollow.</summary>
+/// <summary>The sign of a series, so that nobody needs to know its color: a circle, a square, a diamond, two triangles and a cross. From the seventh series on they are hollow. A series of bars has a small bar.</summary>
 internal static class ChartSign
 {
     // Each has about the same area, around 0, 0.
@@ -32,6 +32,22 @@ internal static class ChartSign
     /// <param name="isHollow">Whether only its edge is there.</param>
     public static void Draw(DrawContext context, ChartSeries series, PointF64 center, double size, ThemeColor color, bool isHollow = false)
     {
+        if (series.IsOfBars)
+        {
+            // A small bar, with the pattern that the large ones have.
+            var bar = new RoundedRectF64(RectF64.FromSize(center.X - (size / 2) - .5, center.Y - (size / 2) - .5, size + 1, size + 1), 2);
+            if (isHollow)
+            {
+                BarShape.Outline(context, bar, context.GetColor(color));
+            }
+            else
+            {
+                BarShape.Draw(context, bar, color, BarShape.GetPattern(context, series));
+            }
+
+            return;
+        }
+
         var path = GetPath(series.Slot);
         if (isHollow || series.Slot >= ChartSeries.ColorCount)
         {

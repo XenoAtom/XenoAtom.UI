@@ -16,6 +16,6 @@ public enum ChartLegend
     /// <summary>The names stand in a row above the chart.</summary>
     Top,
 
-    /// <summary>The names stand at the right side, each beside the end of its line.</summary>
+    /// <summary>The names stand at the right side, each beside the end of its line. Bars have no such ends, so theirs stand above the chart.</summary>
     Ends,
 }

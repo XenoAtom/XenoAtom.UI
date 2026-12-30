@@ -12,10 +12,6 @@ public class TimbreLineCursor : ControlRenderer<LineCursor>
     private const double Sign = 9;
     private const double Ring = 2;
     private const double Gap = 12;
-    private const double SwatchRoom = 16;
-    private const double ColumnGap = 14;
-
-    private static readonly InsetsF64 s_padding = new(10, 7, 10, 8);
 
     /// <summary>Gets the renderer.</summary>
     public static TimbreLineCursor Default { get; } = new();
@@ -82,56 +78,15 @@ public class TimbreLineCursor : ControlRenderer<LineCursor>
     /// <param name="control">What follows the pointer.</param>
     /// <param name="context">What it draws with.</param>
     /// <param name="place">The place of the plate.</param>
-    protected virtual void DrawFace(LineCursor control, DrawContext context, RectF64 place)
-    {
-        var radius = context.Theme.Sizes.ControlRadius;
-        context.Shadow(place, radius, context.Theme.FloatShadow);
-        context.Surface(place, radius, ThemeColor.Float, Relief.Float);
-    }
+    protected virtual void DrawFace(LineCursor control, DrawContext context, RectF64 place) => ChartParts.DrawPlate(context, place);
 
     private void DrawValues(LineCursor control, DrawContext context, double x, double line)
     {
-        var (chart, frame, texts) = (control.Chart, control.Chart.Frame, control.Texts);
-        Span<char> text = stackalloc char[ChartAxis.MaxLength];
-        texts.Count = 0;
-        var most = frame.Plot.Width / 2;
-        texts.Add(chart, text[..chart.XAxis.WriteValue(x, chart.GetResolution(), chart.TimeZone, text)], TextKind.Caption, most);
-        var (names, values) = (0d, 0d);
-        for (var i = 0; i < chart.Series.Count; i++)
-        {
-            if (chart.FindPoint(i, x, out var point) >= 0)
-            {
-                var name = texts[texts.Add(chart, chart.Series[i].Name, i == chart.CurrentSeries ? TextKind.LabelStrong : TextKind.BodySmall, most)];
-                var length = chart.WriteValue(point.Y, text);
-                (names, values) = (Math.Max(names, name.Width), Math.Max(values, texts[texts.Add(chart, text[..length], TextKind.Numeric)].Width));
-            }
-        }
-
-        var rowHeight = texts.Count > 1 ? texts[2].Height + 2 : 0;
-        var size = new SizeF64(
-            Math.Ceiling(s_padding.Size.Width + Math.Max(texts[0].Width, SwatchRoom + names + ColumnGap + values)),
-            Math.Ceiling(s_padding.Size.Height + texts[0].Height + 3 + (texts.Count / 2 * rowHeight)));
-
+        var chart = control.Chart;
+        var size = ChartPlate.Write(chart, control.Texts, x, chart.CurrentSeries, chart.Frame.Plot.Width / 2);
         var place = FindPlace(chart, context.Bounds, size, line);
         DrawFace(control, context, place);
-        var top = place.Top + s_padding.Top;
-        texts.Draw(context, 0, place.Left + s_padding.Left, top, ThemeColor.InkFaint);
-        top += texts[0].Height + 3;
-        var index = 1;
-        for (var i = 0; i < chart.Series.Count && index < texts.Count; i++)
-        {
-            if (frame.GetSpan(i).Count == 0)
-            {
-                continue;
-            }
-
-            var middle = top + (rowHeight / 2);
-            ChartSign.Draw(context, chart.Series[i], new PointF64(place.Left + s_padding.Left + 4, middle), 8, chart.Series[i].ShownColor);
-            texts.Draw(context, index, place.Left + s_padding.Left + SwatchRoom, middle - (texts[index].Height / 2), ThemeColor.InkSoft);
-            texts.Draw(context, index + 1, place.Right - s_padding.Right - texts[index + 1].Width, middle - (texts[index + 1].Height / 2), ThemeColor.Ink);
-            index += 2;
-            top += rowHeight;
-        }
+        ChartPlate.Draw(context, chart, control.Texts, x, place);
     }
 
     /// <summary>Finds a place for the values beside the moment: at the side with more room, and away from the lines and from the texts of limits when there is such a place.</summary>

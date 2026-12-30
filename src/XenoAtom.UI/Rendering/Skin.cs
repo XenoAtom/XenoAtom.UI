@@ -440,6 +440,21 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<LineCursor> GetLineCursor(LineCursor cursor) => TimbreLineCursor.Default;
 
+    /// <summary>Gets what gives the parts of a chart with bars their places.</summary>
+    /// <param name="chart">The chart.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<BarChart> GetBarChart(BarChart chart) => TimbreBarChart.Default;
+
+    /// <summary>Gets what draws the bars, their names and the axis of a chart.</summary>
+    /// <param name="plot">The bars.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<BarPlot> GetBarPlot(BarPlot plot) => TimbreBarPlot.Default;
+
+    /// <summary>Gets what draws the item at the pointer in a chart with bars, and its values.</summary>
+    /// <param name="cursor">What follows the pointer.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<BarCursor> GetBarCursor(BarCursor cursor) => TimbreBarCursor.Default;
+
     /// <summary>Gets what draws the values of a chart as a table.</summary>
     /// <param name="table">The table.</param>
     /// <returns>The renderer.</returns>

@@ -174,10 +174,7 @@ public class TimbreLinePlot : ControlRenderer<LinePlot>
     /// <summary>Draws the lines at values that matter, with dashes and their text above them.</summary>
     private static void DrawLimits(LinePlot control, DrawContext context, RectF64 plot)
     {
-        const double dash = 6;
-        const double gap = 4;
-        var (chart, texts) = (control.Chart, control.Chart.Texts);
-        var seen = 0;
+        var (chart, texts, seen) = (control.Chart, control.Chart.Texts, 0);
         foreach (var mark in chart.Frame.Limits)
         {
             // The marks are those of the limits that are seen, in the same order.
@@ -186,12 +183,8 @@ public class TimbreLinePlot : ControlRenderer<LinePlot>
                 seen++;
             }
 
-            var color = context.GetColor(chart.IsEffectivelyEnabled ? chart.Limits[seen++].Color : ThemeColor.InkOff);
-            for (var x = plot.Left; x < plot.Right; x += dash + gap)
-            {
-                context.Recorder.FillRect(new RectF64(x, mark.Place, Math.Min(plot.Right, x + dash), mark.Place + 1.5), color, context.Transform);
-            }
-
+            ChartParts.DrawLimit(context, plot, mark.Place, isVertical: false, chart.IsEffectivelyEnabled ? chart.Limits[seen].Color : ThemeColor.InkOff);
+            seen++;
             texts.Draw(context, mark.Text, mark.Left, mark.Top, chart.IsEffectivelyEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff);
         }
     }

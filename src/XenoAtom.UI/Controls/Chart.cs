@@ -11,7 +11,7 @@ using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>What all charts have in common: one axis for values, a legend that switches a series, and limits. See <see cref="LineChart"/>.</summary>
+/// <summary>What all charts have in common: one axis for values, a legend that switches a series, and limits. See <see cref="LineChart"/> and <see cref="BarChart{T}"/>.</summary>
 /// <remarks>There is only one axis for values. Two measures with different scales are two charts.</remarks>
 public abstract partial class Chart : Control
 {
@@ -148,7 +148,8 @@ public abstract partial class Chart : Control
     /// <param name="value">The value.</param>
     /// <param name="text">Gets the text.</param>
     /// <param name="space">What stands between them. In a picture no line ends there.</param>
-    internal int WriteValue(double value, Span<char> text, char space = '\u00a0')
+    /// <param name="hasUnit">Whether the unit stands behind the value, and not only once in the chart.</param>
+    internal int WriteValue(double value, Span<char> text, char space = '\u00a0', bool hasUnit = true)
     {
         if (double.IsNaN(value))
         {
@@ -157,7 +158,7 @@ public abstract partial class Chart : Control
         }
 
         var length = ValueAxis.WriteValue(value, GetValueResolution(), TimeZone, text);
-        if (ValueAxis.Unit is { Length: > 0 } unit && length + unit.Length < text.Length)
+        if (hasUnit && ValueAxis.Unit is { Length: > 0 } unit && length + unit.Length < text.Length)
         {
             text[length++] = space;
             unit.CopyTo(text[length..]);

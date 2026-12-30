@@ -101,6 +101,15 @@ public sealed partial class NumberAxis : ChartAxis
     internal override int WriteValue(double value, double resolution, TimeZoneInfo zone, Span<char> text)
         => Write(value, Format, resolution > 0 && double.IsFinite(resolution) ? Math.Max(0, (int)Math.Ceiling(-Math.Log10(resolution))) : 2, isFixed: false, text);
 
+    /// <summary>Makes a range larger until its ends are labels, so there is no empty band above the last one. An end that the app has set stays.</summary>
+    internal (double From, double To) Extend((double From, double To) range, int step)
+    {
+        var (from, to, size) = (range.From, range.To, GetSize(step));
+        from = double.IsFinite(Minimum) ? from : GetMultiple(Math.Floor((from / size) + 1e-9), step);
+        to = double.IsFinite(Maximum) ? to : GetMultiple(Math.Ceiling((to / size) - 1e-9), step);
+        return to > from && double.IsFinite(to - from) ? (from, to) : (0, 1);
+    }
+
     /// <summary>Gets how many decimals a step has.</summary>
     private static int GetDigits(int step) => Math.Max(0, ((step & 3) == 2 ? 1 : 0) - (step >> 2));
 
