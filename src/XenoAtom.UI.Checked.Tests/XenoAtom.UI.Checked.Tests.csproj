@@ -19,6 +19,8 @@
   <ItemGroup>
     <Compile Include="..\XenoAtom.UI.Tests\**\*.cs" Exclude="..\XenoAtom.UI.Tests\bin\**;..\XenoAtom.UI.Tests\obj\**" LinkBase="Tests" />
     <None Include="..\..\artifacts\timbre\tokens\**\*.tokens.json" Link="tokens\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The test files of Unicode 18, the version of XenoAtom.Drawing.Text. The license is in the files. -->
+    <EmbeddedResource Include="..\XenoAtom.UI.Tests\Unicode\*.txt.br" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

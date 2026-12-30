@@ -23,6 +23,12 @@ public sealed partial class FloatPlate : Control
     [Bindable(Kind = PropertyKind.Content)]
     public partial InsetsF64 Padding { get; set; }
 
+    /// <summary>Gets whether it is a small one, such as a hint, with the corners of a control.</summary>
+    public bool IsSmall { get; internal init; }
+
+    /// <summary>Gets whether the renderer draws the large shadow too, because several plates stand in one layer.</summary>
+    public bool HasOwnShadow { get; internal init; }
+
     /// <inheritdoc/>
     /// <remarks>A press on its edge is not one beside it.</remarks>
     protected internal override bool IsPointerTarget => true;

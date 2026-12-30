@@ -165,6 +165,8 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         target.Sink.Input(input with { Position = new PointF64(input.Position.X - place.Left, input.Position.Y - place.Top) });
     }
 
+    public void Send(PlatformWindow window, TextInputEvent text) => Do(() => window.Sink.TextInput(text));
+
     private PlatformWindow? FindPopup(PlatformWindow window, PointF64 position)
     {
         for (var i = _popups.Count - 1; i >= 0; i--)
@@ -388,9 +390,10 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public void SetCursor(CursorShape cursor) => Cursor = cursor;
 
-        public void SetTextInput(in TextInputRequest? textRequest)
-        {
-        }
+        /// <summary>Gets where the text goes that the user writes, or <see langword="null"/>.</summary>
+        public TextInputRequest? TextInput { get; private set; }
+
+        public void SetTextInput(in TextInputRequest? textRequest) => TextInput = textRequest;
 
         /// <summary>Tells what became of the last frame, and that it is time for the next one.</summary>
         public void TellFrames()

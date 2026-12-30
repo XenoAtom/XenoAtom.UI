@@ -10,8 +10,9 @@ until_works "The X server" xdpyinfo
 openbox --sm-disable > "$XDG_RUNTIME_DIR/openbox.log" 2>&1 &
 until_works "The window manager" wmctrl -m
 
-# It comes back when windows can be transparent, and ends with the X server.
-picom --daemon --backend xrender --log-file "$XDG_RUNTIME_DIR/picom.log" || fail "The compositor"
+# It comes back when windows can be transparent, and ends with the X server. When it repaints only what has changed, a part of a menu can stay white on the
+# screen after the menu in it has closed, although its window has the right pixels.
+picom --daemon --backend xrender --no-use-damage --log-file "$XDG_RUNTIME_DIR/picom.log" || fail "The compositor"
 export CHECK_SETTINGS=$XDG_RUNTIME_DIR/xsettings
 echo "Xft/DPI 98304" > "$CHECK_SETTINGS"
 xsettingsd -c "$CHECK_SETTINGS" > /dev/null 2>&1 &

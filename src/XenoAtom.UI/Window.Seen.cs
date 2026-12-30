@@ -44,14 +44,15 @@ public partial class Window
     {
         get
         {
-            if ((Bind.ShownState.Peek() & (WindowState.Active | WindowState.Hidden | WindowState.Covered)) != WindowState.Active)
+            // The application can want it back before the system has done so.
+            if (_isHidden || (Bind.ShownState.Peek() & (WindowState.Active | WindowState.Hidden | WindowState.Covered)) != WindowState.Active)
             {
                 return false;
             }
 
             foreach (var layer in _layers)
             {
-                if (layer.IsWindowCovered)
+                if (layer.IsWindowCovered && layer.IsEffectivelyVisible)
                 {
                     return false;
                 }
@@ -90,16 +91,31 @@ public partial class Window
     /// </summary>
     internal void UpdateWatches()
     {
-        if (_watches is null || Application is not { Loop.IsFrameRequested: true } application)
+        if (_watches is null || Application is not { } application)
         {
             return;
         }
 
-        application.Frame();
-        if (_isSceneInvalid)
+        var loop = application.Loop;
+        if (loop.IsFrameRequested)
         {
-            // It waits for something, such as another size.
+            loop.RunFrames();
+        }
+
+        if (_isSceneInvalid || loop.IsFrameRequested)
+        {
+            // It waits for something, such as another size, or the windows have no end.
             LeaveContent();
+        }
+        else if (_watches is { } watches && View is not null)
+        {
+            // A name for screen readers changes no picture.
+            var (parts, canBeSeen) = _getContent!();
+            if (!watches.TrueForAll(watch => watch.IsContent(parts, canBeSeen)))
+            {
+                LeaveContent();
+                InvalidateScene();
+            }
         }
     }
 
@@ -148,7 +164,12 @@ public partial class Window
 
     private void WatchState()
     {
-        foreach (var watch in _watches ?? [])
+        if (_watches is not { } watches)
+        {
+            return;
+        }
+
+        foreach (var watch in watches)
         {
             watch.OnAttention(IsAttentive, Now);
         }

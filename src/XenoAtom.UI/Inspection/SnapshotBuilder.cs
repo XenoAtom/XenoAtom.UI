@@ -114,6 +114,11 @@ internal sealed class SnapshotBuilder
             semantics.Actions |= SemanticActions.Focus;
         }
 
+        if (semantics.Role != Role.None && visual.Input?.Tooltip?.Text is { } hint && hint != semantics.Name)
+        {
+            semantics.Help ??= hint;
+        }
+
         if (semantics.Role != Role.None && visual.Input?.Find(Visual.ContextRequestedEvent) is not null)
         {
             semantics.Actions |= SemanticActions.ShowMenu;
@@ -189,7 +194,7 @@ internal sealed class SnapshotBuilder
         for (var i = layers.Count - 1; i >= 0 && !ReferenceEquals(layers[i], root); i--)
         {
             var layer = layers[i];
-            if (layer.IsVisible && (layer.IsModal || RectF64.Intersect(GetBounds(layer.Content), part) is { Width: > 0, Height: > 0 }))
+            if (layer.IsVisible && layer.Content.IsHitTestVisible && (layer.IsModal || RectF64.Intersect(GetBounds(layer.Content), part) is { Width: > 0, Height: > 0 }))
             {
                 return layer;
             }

@@ -53,6 +53,7 @@ public partial class Window
         try
         {
             FocusedVisual = visual;
+            EndComposition(old);
             if (old is not null)
             {
                 old.IsFocused = false;
@@ -231,7 +232,11 @@ public partial class Window
             visual = group ?? visual;
             if (!isStart && (group is not null ? FindIn(group) : CanFocus(visual) ? visual : null) is { } stop)
             {
-                SetFocus(stop);
+                if (SetFocus(stop))
+                {
+                    stop.OnReachedByTab();
+                }
+
                 stop.ScrollIntoView();
                 return;
             }
@@ -384,8 +389,18 @@ public partial class Window
         }
 
         var pane = isBackwards ? before ?? last : after ?? first;
+        if (pane is null && current is not null && GetLayer(current) is { IsPassive: true } passive && passive.GiveKeyboardBack())
+        {
+            return;
+        }
+
         if (pane is not null && FindIn(pane) is { } target)
         {
+            if (GetLayer(target) is { IsPassive: true } layer && !layer.IsSelfOrAround(_focused))
+            {
+                layer.KeepLastFocused(_focused);
+            }
+
             SetFocus(target);
             target.ScrollIntoView();
         }
@@ -412,6 +427,17 @@ public partial class Window
                 }
             }
         }
+    }
+
+    private static Layer? GetLayer(Visual visual)
+    {
+        var around = visual;
+        while (around is not Layer && around.PlaceParent is { } parent)
+        {
+            around = parent;
+        }
+
+        return around as Layer;
     }
 
     private static bool HasScope(Visual visual, FocusScope scope) => visual.Input is { } input && (input.FocusScope & scope) != 0;

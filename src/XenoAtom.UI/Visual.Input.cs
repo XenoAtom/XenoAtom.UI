@@ -42,7 +42,8 @@ public partial class Visual
     public partial bool IsFocused { get; internal set; }
 
     /// <summary>
-    /// Gets whether the pointer finds this visual. When it does not, the one behind gets the pointer. By default <see langword="false"/>.
+    /// Gets whether the pointer always finds this visual. By default <see langword="false"/>: then the pointer finds it only while it has a <see cref="Cursor"/>, a
+    /// tooltip or a handler for the pointer or a context menu, and the one behind gets the pointer otherwise.
     /// </summary>
     protected internal virtual bool IsPointerTarget => false;
 
@@ -67,6 +68,23 @@ public partial class Visual
     /// <see langword="false"/>.
     /// </summary>
     protected internal virtual bool IsTextTarget => false;
+
+    /// <summary>Says where a text goes that the user writes. The visual with the keyboard is asked after each frame.</summary>
+    /// <returns>The place in the window and what the text is, or <see langword="null"/> when this visual takes no text now.</returns>
+    /// <remarks>By default a visual takes no text, and the system shows no keyboard and no input method for it.</remarks>
+    protected internal virtual TextInputRequest? GetTextInput() => null;
+
+    /// <summary>
+    /// Ends the text in work of an input method without a result, for example when the user presses somewhere else in the text. <see cref="OnTextInput"/> gets
+    /// <see cref="TextInputEventKind.Cancel"/>. Nothing happens when there is none.
+    /// </summary>
+    protected void CancelComposition()
+    {
+        if (Window is { } window && ReferenceEquals(window.FocusedVisual, this))
+        {
+            window.EndComposition();
+        }
+    }
 
     /// <summary>
     /// Gets the number by which a scene and the outside know this visual, or 0 before it was in a window. It is unique in the application, and the visual
@@ -169,6 +187,11 @@ public partial class Visual
 
     /// <summary>Called when this visual has lost the keyboard.</summary>
     protected internal virtual void OnFocusLost()
+    {
+    }
+
+    /// <summary>Called after Tab has given the keyboard to this visual, and not a click or the app. A field selects its text then.</summary>
+    internal virtual void OnReachedByTab()
     {
     }
 }

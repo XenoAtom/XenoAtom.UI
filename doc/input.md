@@ -32,6 +32,8 @@ var form = new VStack(new Button("Save"), new Button("Cancel"))
 
 ## A press
 
+The pointer finds a control such as a button, and each visual that has a handler for the pointer, a cursor, a context menu or a tooltip. It goes through all others to what is behind them. A handler for a `Preview` event does not count, because it is for what is in the visual.
+
 Who sets `IsHandled` when a button goes down gets all events until it goes up, also outside of its bounds. Others are not hovered meanwhile, and other fingers do nothing. `CapturePointer` takes the pointer later, for example when a visual finds out that the user scrolls: the one that had it gets no click.
 
 `OnPointerCanceled` ends a press without a result. It comes when the visual leaves the window, is hidden or disabled, when a dialog opens, and when the user goes to another window.
@@ -72,7 +74,7 @@ var side = new VStack(search, files).FocusScope(FocusScope.Pane);
 - **A control that goes** or is hidden gives the keyboard to its neighbor, before the next frame: to the one after it, else to the one before it, in the same group or pane. When nobody is left there, keys go to the group or pane, and Tab goes on from there.
 - **A disabled control** keeps the keyboard, but gets no keys. So a button that is off while it works has it again afterwards.
 - **The ring** around the control is there after a key such as Tab, not after a click, and not after a shortcut such as Ctrl+S.
-- **A field** overrides `IsTextTarget`. Then the arrows are for its text, and Escape leaves it.
+- **A field** overrides `IsTextTarget`. Then the arrows are for its text, and Escape leaves it. [Text input](text.md) has the rest.
 
 ## Commands
 

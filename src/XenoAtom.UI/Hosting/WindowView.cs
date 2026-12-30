@@ -95,12 +95,23 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private volatile CursorShape _cursor;
     private Action? _applyCursor;
 
+    // Where the text goes. The UI thread writes it. A structure of this size needs a lock.
+    private readonly Lock _textLock = new();
+    private (TextInputRequest? Request, int Session) _text;
+    private Action? _applyText;
+
+    // The session of the platform. Only the window thread uses it.
+    private int _shownTextSession;
+
     /// <summary>Gets or sets the window of the app. Hot reload puts another one into its place, on the UI thread.</summary>
     public Window Window
     {
         get => _window;
         set => _window = value;
     }
+
+    /// <summary>Gets the window to which this one belongs, or <see langword="null"/>.</summary>
+    public WindowView? Owner => owner;
 
     /// <summary>Gets the layer whose content is in this window, or <see langword="null"/> for all that <see cref="Window"/> has.</summary>
     public Layer? Popup => popup;
@@ -262,6 +273,31 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
     }
 
+    /// <summary>
+    /// Gets or sets a number that changes when the input method has to begin again, such as for another field. Only the UI thread uses it. A text says in which
+    /// session it was written.
+    /// </summary>
+    public int TextSession { get; set; }
+
+    /// <summary>Gets whether the platform was told where a text goes. Only the UI thread uses it.</summary>
+    public bool TakesText => _text.Request is not null;
+
+    /// <summary>Called on the UI thread, for the place of the text that the user writes, in the session of now.</summary>
+    public void SetTextInput(in TextInputRequest? textRequest)
+    {
+        lock (_textLock)
+        {
+            if (_text == (textRequest, TextSession))
+            {
+                return;
+            }
+
+            _text = (textRequest, TextSession);
+        }
+
+        windows.Post(_applyText ??= ApplyTextInput);
+    }
+
     /// <summary>Called on the UI thread.</summary>
     public void Activate() => windows.Post(() => _platformWindow?.Activate());
 
@@ -353,6 +389,14 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
+        if (popup is { IsPassive: true })
+        {
+            // The pointer goes through a hint, also when this has a window.
+            var place = _platformWindow?.Metrics?.PlaceInOwner ?? default;
+            owner!.Input(input with { Position = new PointF64(place.X + input.Position.X, place.Y + input.Position.Y) });
+            return;
+        }
+
         if (_scrollInput is null && Scenes.Shown.Scrolls.Length > 0)
         {
             _scrollInput = _window.CreateScrollInput?.Invoke(ui, this, _clock);
@@ -379,7 +423,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void TextInput(in TextInputEvent input)
     {
-        var message = new UIMessage(this, UIMessageKind.TextInput) { Text = input };
+        var message = new UIMessage(this, UIMessageKind.TextInput) { Text = input, TextSession = _shownTextSession };
         if (_isDrawing)
         {
             _waiting.Add(message);
@@ -407,6 +451,30 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         _waiting.Clear();
+    }
+
+    private void ApplyTextInput()
+    {
+        if (_platformWindow is not { } platformWindow)
+        {
+            return;
+        }
+
+        TextInputRequest? textRequest;
+        int session;
+        lock (_textLock)
+        {
+            (textRequest, session) = _text;
+        }
+
+        if (session != _shownTextSession)
+        {
+            // The input method leaves what it has in work, and what it says while it stops belongs to the old session. No key comes between the two calls.
+            platformWindow.SetTextInput(null);
+            _shownTextSession = session;
+        }
+
+        platformWindow.SetTextInput(textRequest);
     }
 
     public void CloseRequested(CloseReason reason) => ui.Post(new UIMessage(this, UIMessageKind.CloseRequested) { CloseReason = reason });
@@ -527,6 +595,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
             else
             {
+                if (_watchedFrame.FrameId == _frameId)
+                {
+                    // A later frame tells nothing about this one.
+                    _watchedFrame = default;
+                }
+
                 // Nobody has seen it, so nothing has started with it, and the pointer is still over what was there before.
                 _isScrolled = hasMoved || isMoving;
                 Motions.Restore(_clock);
@@ -708,12 +782,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _clock.Scrolls.Take(Scenes.Front, _clock.Time, ApplicationInfo.GetTime(windows.TimeProvider) - FrameInterval);
     }
 
-    /// <summary>The user sees another scene, or something in it has moved. While the pointer rests, another visual can be under it now.</summary>
+    /// <summary>The user sees another scene, or something in it has moved. While the pointer rests, another visual can be under it now. No person has moved it.</summary>
     private void OnShown(bool hasMoved)
     {
         if ((Scenes.SetShown() | hasMoved) && _hasPointer && Scenes.Shown.HitTest(_pointer.Position) is var target && target != _pointer.Target)
         {
-            _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider), Button = PointerButton.None, Scroll = default, Target = target };
+            _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider), Button = PointerButton.None, Scroll = default, Target = target, IsFromProgram = true };
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });
         }
     }

@@ -183,16 +183,27 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
         }
     }
 
-    private void Handle(in SDL.KeyboardEvent e) => Send(new InputEvent
+    private void Handle(in SDL.KeyboardEvent e)
     {
-        Kind = e.Down ? InputEventKind.KeyDown : InputEventKind.KeyUp,
-        Time = GetTime(e.Timestamp),
-        Key = SdlKeys.GetKey(e.Key, hasDigits: OperatingSystem.IsMacOS() || (e.Mod & SDL.Keymod.Num) != 0),
-        PhysicalKey = SdlKeys.GetPhysicalKey(e.Scancode),
-        Modifiers = SdlKeys.GetModifiers(e.Mod),
-        Locks = SdlKeys.GetLocks(e.Mod),
-        IsRepeat = e.Repeat,
-    });
+        var input = new InputEvent
+        {
+            Kind = e.Down ? InputEventKind.KeyDown : InputEventKind.KeyUp,
+            Time = GetTime(e.Timestamp),
+            Key = SdlKeys.GetKey(e.Key, hasDigits: OperatingSystem.IsMacOS() || (e.Mod & SDL.Keymod.Num) != 0),
+            PhysicalKey = SdlKeys.GetPhysicalKey(e.Scancode),
+            Modifiers = SdlKeys.GetModifiers(e.Mod),
+            Locks = SdlKeys.GetLocks(e.Mod),
+            IsRepeat = e.Repeat,
+        };
+        if (platform.IsX11 && e.Down && input.Modifiers == KeyModifiers.None && input.Key != Key.None)
+        {
+            // An input method with a text in work takes each such key. SDL 3.4 does not hear when IBus 1.5.29 gives a text up with Escape: its callback for
+            // the end of XIM does nothing. The field would keep the text, and wait for the input method with each key.
+            _text.Cancel(input.Time);
+        }
+
+        Send(input);
+    }
 
     private void Handle(in SDL.TouchFingerEvent e)
     {

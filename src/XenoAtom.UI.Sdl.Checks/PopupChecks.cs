@@ -7,6 +7,8 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Layout;
+using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
@@ -18,6 +20,7 @@ internal static class PopupChecks
         ("popup", OpensAPopup),
         ("popup-corner", StaysOnTheDisplay),
         ("popup-scale", KeepsItsPlaceWithAnotherScale),
+        ("popup-motion", FadesAndScrolls),
     ];
 
     private static readonly Shadow s_shadow = new() { Color = Color.Parse("#00000080"), Blur = 12, Offset = new SizeF64(0, 4) };
@@ -169,7 +172,96 @@ internal static class PopupChecks
         });
     }
 
-    private static void RequirePopups(Window window)
+    private static void FadesAndScrolls(CheckOptions options)
+    {
+        var button = new Button("Menu");
+        CheckRun.Start(options, () => new Window("Popup motion") { Width = 240, Height = 100, Content = new VStack(button).Padding(16) }, async (run, window) =>
+        {
+            RequirePopups(window);
+
+            // A picture of the screen takes some tenths of a second, so the fade is long.
+            var viewer = new ScrollViewer(new Stripes());
+            var layer = new Layer { Content = new Plate(viewer) { Height = 200, Width = 160, Padding = default }, Anchor = button, Shadow = s_shadow };
+            layer.SetTransition(Transition.Fade, new Motion(TimeSpan.FromSeconds(3)), new Motion(TimeSpan.FromSeconds(3)));
+            var alone = run.User.TakePicture(window);
+
+            // Lavapipe compiles its shaders in the first frame, and this can take longer than the fade.
+            layer.Open(button);
+            await run.Until(() => run.Platform.Get(layer) is { Frames: > 1 });
+            layer.Close();
+            await run.Settle();
+            layer.Open(button);
+            await run.Until(() => run.Platform.Get(layer) is { Frames: > 5 });
+            await Task.Delay(500);
+            var middle = await TakePopup(run, window, layer);
+            CheckRun.IsTrue(run.Platform.Get(layer)!.Frames is var early && await Grows(early), "It still fades.");
+            await run.Settle();
+            await ShowsOnTheScreen(run, window, layer);
+            if (middle is not null)
+            {
+                // The colors are strong, so a half of the fade is far from its end, and also from the white desktop and the window.
+                var end = (await TakePopup(run, window, layer))!;
+                run.Keep(middle, "middle");
+                CheckRun.IsTrue(BitmapComparison.Compare(end, middle, tolerance: 16).DifferentPixels > 160 * 200 / 2, "The fade has a middle.");
+                CheckRun.IsTrue(GetStrength(middle) is var strength && strength > GetStrength(end) / 20, $"Something is there in the middle: {strength} of {GetStrength(end)}");
+            }
+
+            // The content scrolls on the way to its place, and only its own window draws.
+            var frames = (Owner: run.Platform.GetFrames(window), Popup: run.Platform.Get(layer)!.Frames);
+            if (run.User.CanActivate)
+            {
+                run.User.Move(window, RealUser.GetCenter(viewer));
+                run.User.Wheel(3);
+            }
+            else
+            {
+                viewer.ScrollBy(0, 150, Motion.Quarter);
+            }
+
+            await run.Until(() => viewer.Offset.Y > 0);
+            await run.Until(() => run.Platform.Get(layer)!.Frames >= frames.Popup + 4);
+            await run.Settle();
+            CheckRun.IsTrue(run.Platform.GetFrames(window) <= frames.Owner + 2, $"The owner draws for its popup: {run.Platform.GetFrames(window) - frames.Owner} frames.");
+            await ShowsOnTheScreen(run, window, layer);
+
+            // The window of the popup goes at once, and the one below it never shows the picture that would fade.
+            frames.Owner = run.Platform.GetFrames(window);
+            layer.Close();
+            await Task.Delay(300);
+            var after = run.User.TakePicture(window);
+            await Task.Delay(300);
+            CheckRun.IsTrue(run.Platform.GetFrames(window) <= frames.Owner + 3, $"The owner draws for a popup that is closed: {run.Platform.GetFrames(window) - frames.Owner} frames.");
+            if (alone is not null && after is not null)
+            {
+                run.AreSame(alone, after, "owner");
+            }
+
+            async Task<bool> Grows(int count)
+            {
+                await Task.Delay(100);
+                return run.Platform.Get(layer)!.Frames > count;
+            }
+        });
+    }
+
+    /// <summary>Gets how far the colors of a picture are from gray, for all pixels together.</summary>
+    private static long GetStrength(Bitmap picture)
+    {
+        var strength = 0L;
+        for (var y = 0; y < picture.Height; y++)
+        {
+            var row = picture.GetRow(y);
+            for (var x = 0; x < picture.Width; x++)
+            {
+                var pixel = row.Slice(x * 4, 3);
+                strength += Math.Max(pixel[0], Math.Max(pixel[1], pixel[2])) - Math.Min(pixel[0], Math.Min(pixel[1], pixel[2]));
+            }
+        }
+
+        return strength;
+    }
+
+    internal static void RequirePopups(Window window)
     {
         if ((window.Application!.Features & PlatformFeatures.Popups) == 0)
         {
@@ -186,18 +278,10 @@ internal static class PopupChecks
         }
 
         var popup = run.Platform.Get(layer)!.Inner;
-        var (x, y) = await run.Platform.Do(() =>
-        {
-            SDL.GetWindowPosition(run.Platform.Get(window).Inner.NativeWindow, out var left, out var top);
-            return (left, top);
-        });
-        var place = layer.Content.GetPositionInWindow();
-        var scale = window.Scale;
-        var (left, top) = (x + (int)Math.Round(place.X * scale), y + (int)Math.Round(place.Y * scale));
-        var size = new Size32((int)Math.Round(layer.Content.Size.Width * scale), (int)Math.Round(layer.Content.Size.Height * scale));
+        var (left, top, size) = await FindOnScreen(run, window, layer);
         run.Keep(screen, "screen");
         var expected = (await AppInspector.Get(window.Application!).RenderAsync(new PictureRequest { Target = layer.Content.GetNodeRef(), Padding = 0 })).Bitmap!;
-        run.AreSame(expected, new Bitmap(size, screen.Format, screen.Alpha, screen.Pixels[((top * screen.Stride) + (left * 4))..], screen.Stride), "popup");
+        run.AreSame(expected, Cut(screen, left, top, size), "popup");
 
         // Beside the content is the white desktop, with the shadow over it where the window can be transparent. At an edge of the display it is on the left.
         var isTransparent = popup.Metrics!.Value.IsTransparent;
@@ -207,5 +291,47 @@ internal static class PopupChecks
         var (near, white) = (screen.GetRow(row).Slice(beside * 4, 3).ToArray(), screen.GetRow(row).Slice(far * 4, 3).ToArray());
         CheckRun.IsTrue(isTransparent ? near[0] is > 60 and < 250 && near[0] == near[1] : near[0] == 255, $"{(isTransparent ? "a" : "no")} shadow: {string.Join(", ", near)}");
         CheckRun.IsTrue(white[0] == 255, $"white: {string.Join(", ", white)}");
+    }
+
+    /// <summary>Takes a picture of the content of the popup from the screen, or gets <see langword="null"/> where a program cannot do it.</summary>
+    internal static async Task<Bitmap?> TakePopup(CheckRun run, Window window, Layer layer)
+    {
+        if (run.User.TakeScreen() is not { } screen)
+        {
+            return null;
+        }
+
+        var (left, top, size) = await FindOnScreen(run, window, layer);
+        return Cut(screen, left, top, size);
+    }
+
+    private static async Task<(int Left, int Top, Size32 Size)> FindOnScreen(CheckRun run, Window window, Layer layer)
+    {
+        var (x, y) = await run.Platform.Do(() =>
+        {
+            SDL.GetWindowPosition(run.Platform.Get(window).Inner.NativeWindow, out var left, out var top);
+            return (left, top);
+        });
+        var (place, size, scale) = (layer.Content.GetPositionInWindow(), layer.Content.Size, window.Scale);
+        return (x + (int)Math.Round(place.X * scale), y + (int)Math.Round(place.Y * scale), new Size32((int)Math.Round(size.Width * scale), (int)Math.Round(size.Height * scale)));
+    }
+
+    internal static Bitmap Cut(Bitmap screen, int left, int top, Size32 size)
+        => new(size, screen.Format, screen.Alpha, screen.Pixels[((top * screen.Stride) + (left * 4))..], screen.Stride);
+
+    /// <summary>Strong colors, each at another height.</summary>
+    private sealed class Stripes : Visual
+    {
+        private static readonly Color[] s_colors = [Color.Parse("#D00000"), Color.Parse("#0040D0"), Color.Parse("#008000")];
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(160, 900));
+
+        protected override void OnRender(DrawContext context)
+        {
+            for (var i = 0; i < 30; i++)
+            {
+                context.Recorder.FillRect(RectF64.FromSize(0, i * 30, context.Bounds.Width, 30), s_colors[i % s_colors.Length]);
+            }
+        }
     }
 }

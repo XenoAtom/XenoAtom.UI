@@ -31,11 +31,13 @@ internal sealed class SdlPlacements(string? folder)
         {
             try
             {
+                // On Windows, an instance that reads the file would keep another one from replacing it.
+                using var gate = folder is not null && Path.Combine(folder, FileName) is var path && File.Exists(path) ? TakeLock($"{path}.lock") : null;
                 _all = Load();
             }
             catch (Exception exception) when (IsOfDisk(exception))
             {
-                _all = [];
+                return null;
             }
         }
 

@@ -135,6 +135,36 @@ public sealed class SizeToContentTests
         Assert.AreEqual(new SizeF64(200, 100), test.Window.Frames[0].Metrics.Size);
     }
 
+    [TestMethod]
+    public void ContentThatChangesOften_GetsEachSize()
+    {
+        var content = new Probe(100, 50);
+        var window = new Window("Test") { SizeToContent = true, Content = content };
+        using var app = new TestApplication(() => window);
+        for (var i = 1; i < 15; i++)
+        {
+            content.Wanted = new SizeF64(100 + i, 50);
+            app.Turn();
+            Assert.AreEqual(content.Wanted, window.Size);
+        }
+    }
+
+    [TestMethod]
+    public void WindowThatOpensOften_HasItsSizeEachTime()
+    {
+        using var app = new TestApplication(() => new Window("Main"));
+        var content = new Probe(100, 50);
+        var window = new Window("Test") { SizeToContent = true, Content = content };
+        for (var i = 1; i < 15; i++)
+        {
+            Application.Current.Show(window);
+            app.Turn();
+            Assert.AreEqual(content.Wanted, window.Size, $"Open {i}");
+            window.Close();
+            app.Turn();
+        }
+    }
+
     private sealed class Changing(Func<double, double> getWidth) : Visual
     {
         private readonly State<Func<double, double>> _getWidth = new(getWidth);

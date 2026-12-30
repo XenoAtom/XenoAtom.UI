@@ -37,6 +37,10 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private volatile bool _isShutdownRequested;
     private volatile ExceptionDispatchInfo? _failure;
 
+    // How often the application runs after its end what it has posted meanwhile.
+    private const int MaxLastRounds = 16;
+    private bool _hasRunLast;
+
     // Since when the first message waits, whether a timer looks after it, and whether the window thread has said that the application hangs.
     private long _waitingSince;
     private WeakReference<Window>? _firstWindow;
@@ -134,6 +138,8 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                     _signal.WaitOne();
                 }
             }
+
+            RunLast();
         }
         catch (Exception exception)
         {
@@ -164,7 +170,13 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Does what is there to do, without waiting.</summary>
     public void Turn()
     {
-        if (_isShutdownRequested && !_isDone)
+        if (_isDone)
+        {
+            RunLast();
+            return;
+        }
+
+        if (_isShutdownRequested)
         {
             Application!.Shutdown();
         }
@@ -176,6 +188,42 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         _messageReasons = WakeReasons.None;
         _isFrameRequested |= _isPostponed;
         _isPostponed = false;
+        RunFrames();
+        if (_hasRun && !_isDone)
+        {
+            _hasRun = false;
+            Application!.Frames?.EndTurn(reasons);
+            Try(static loop => loop.Application!.EndTurn());
+        }
+
+        RunLast();
+    }
+
+    /// <summary>
+    /// Runs what the end of the application has posted, once: a dialog that closes with the last window gives its answer, and who waits for it goes on on this thread
+    /// and can use its controls. It has an end in each case: it waits for nothing, and what posts itself again and again does not keep the application.
+    /// </summary>
+    public void RunLast()
+    {
+        if (!_isDone || _hasRunLast)
+        {
+            return;
+        }
+
+        _hasRunLast = true;
+        _hasRun = true;
+        for (var round = 0; _hasRun && round < MaxLastRounds; round++)
+        {
+            Try(static loop => loop._hasRun = loop.RunPosted());
+        }
+    }
+
+    /// <summary>
+    /// Runs frames until nothing is new. An error of the application is told to it, and the caller goes on. When the windows change each other without an end,
+    /// <see cref="IsFrameRequested"/> stays.
+    /// </summary>
+    public void RunFrames()
+    {
         for (var round = 0; _isFrameRequested && !_isDone; round++)
         {
             _isFrameRequested = false;
@@ -189,13 +237,6 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
             _hasRun = true;
             Try(static loop => loop.Application!.Frame());
-        }
-
-        if (_hasRun && !_isDone)
-        {
-            _hasRun = false;
-            Application!.Frames?.EndTurn(reasons);
-            Try(static loop => loop.Application!.EndTurn());
         }
     }
 
@@ -392,7 +433,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private void Handle(in UIMessage message)
     {
         var window = message.View.Window;
-        if (message is { Kind: UIMessageKind.Input, Input.Kind: not InputEventKind.PointerMoved })
+        if (message is { Kind: UIMessageKind.Input, Input.Kind: not InputEventKind.PointerMoved } or { Kind: UIMessageKind.TextInput })
         {
             window.UpdateWatches();
         }
@@ -427,7 +468,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 window.HandleInput(message.View, message.Input);
                 break;
             case UIMessageKind.TextInput:
-                window.HandleText(message.Text);
+                window.HandleText(message.Text, message.TextSession);
                 break;
             case UIMessageKind.Resized:
                 message.View.MetricsVersion = message.MetricsVersion;
