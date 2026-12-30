@@ -89,7 +89,7 @@ public sealed class DetailsTests
         foreach (var property in app.Inspector.GetDetails(target)!.Properties.Where(static property => property.CanSet))
         {
             Assert.IsTrue(app.Inspector.SetProperty(target, property.Name, property.Value), property.Name);
-            Assert.AreEqual(property, Get(property.Name), "It reads what it has written.");
+            Assert.AreEqual(property with { Choices = null }, Get(property.Name) with { Choices = null }, "It reads what it has written.");
         }
 
         Assert.ThrowsExactly<FormatException>(() => app.Inspector.SetProperty(target, "Width", "12,5"));

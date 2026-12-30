@@ -131,6 +131,12 @@ internal sealed class FrameHistory(string window)
 
     private void AddFrame(FrameInfo frame)
     {
+        if (_numbers.ContainsKey(frame.Frame))
+        {
+            // Two calls were on their way at the same time, such as when somebody saves a recording.
+            return;
+        }
+
         // A popup with a window of its own has another count of scenes in the same list, so each frame says what is new in it.
         var isFirst = !frame.IsOfPopup && frame.Scene != _lastScene;
         if (isFirst)

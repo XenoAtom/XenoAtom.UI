@@ -56,7 +56,7 @@ internal sealed class InspectorWindow
             .Bottom(new Plate(CreateStatus()) { IsQuiet = true, Padding = new InsetsF64(10, 4), Margin = new InsetsF64(0, 3, 0, 0) })
             .Top(new If(() => Session.Problem is not null, CreateProblem))
             .Center(new ZStack(
-                new If(() => Session.App is null, () => new Plate(AppsPage.Create(Session)) { Padding = default }),
+                new If(() => Session.App is null, () => new Plate(AppsPage.Create(Session, OpenAsync)) { Padding = default }),
                 new If(() => Session.App is not null, () => new DockLayout()
                     .Left(new Plate(places) { IsQuiet = true, Padding = default, Margin = new InsetsF64(0, 0, 3, 0) }.Width(() => 44 * TextScale))
                     .Center(new ZStack(
@@ -84,6 +84,12 @@ internal sealed class InspectorWindow
     // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
     private async void Start(string? wanted)
     {
+        if (wanted is not null && File.Exists(wanted))
+        {
+            await Session.OpenAsync(new FileGrant(Path.GetFullPath(wanted)));
+            return;
+        }
+
         await Session.FindAppsAsync();
         var apps = Session.Apps.Where(app => wanted is null || app.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase) || app.ProcessId.ToString(CultureInfo.InvariantCulture) == wanted).ToArray();
         if (apps is [var only])
@@ -95,7 +101,13 @@ internal sealed class InspectorWindow
     private MenuBar CreateMenuBar()
     {
         var app = new MenuBarItem("App");
-        Add(app, new Command("Connect again", () => Session.ConnectAgainAsync()) { Icon = Icons.Sync, Gesture = KeyGesture.Primary(Key.R), CanExecute = () => Session.App is not null });
+        Add(app, new Command("Connect again", () => Session.ConnectAgainAsync()) { Icon = Icons.Sync, Gesture = KeyGesture.Primary(Key.R), CanExecute = () => Session.App is not null && !Session.IsRecorded });
+        app.Menu.Add(new MenuSeparator());
+        Add(app, new Command("Open a recording", OpenAsync) { Icon = Icons.FolderOpen, Gesture = KeyGesture.Primary(Key.O) });
+        Add(app, new Command("Save a recording", () => SaveDialog.ShowAsync(Session, _window)) { Icon = Icons.Save, Gesture = KeyGesture.Primary(Key.S), CanExecute = () => Session.App is not null && !Session.IsRecorded });
+        Add(app, new Command("Record frames and changes", () => Session.IsRecording = !Session.IsRecording) { Gesture = KeyGesture.Primary(Key.E), CheckedWhen = () => Session.IsRecording, CanExecute = () => Session.CanAsk && !Session.IsRecorded });
+        app.Menu.Add(new MenuSeparator());
+        Add(app, new Command("Exceptions and warnings", ShowMessagesAsync) { Icon = Icons.Warning, CanExecute = () => Session.State?.Messages > 0 });
         Add(app, new Command("Show all apps", Session.Disconnect) { Icon = Icons.List, CanExecute = () => Session.App is not null });
         var view = new MenuBarItem("View");
         foreach (var (place, key) in new[] { (InspectorPlace.Tree, Key.T), (InspectorPlace.TimeLine, Key.L) })
@@ -111,7 +123,7 @@ internal sealed class InspectorWindow
 
         view.Menu.Add(new MenuSeparator());
         Add(view, new Command("Find a node", FocusSearch) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.F), CanExecute = () => Session.App is not null });
-        Add(view, new Command("Pick with the pointer in the app", () => Session.IsPicking = !Session.IsPicking) { Icon = Icons.Target, Gesture = KeyGesture.Primary(Key.P), CheckedWhen = () => Session.IsPicking, CanExecute = () => Session.CanAsk });
+        Add(view, new Command("Pick with the pointer in the app", () => Session.IsPicking = !Session.IsPicking) { Icon = Icons.Target, Gesture = KeyGesture.Primary(Key.P), CheckedWhen = () => Session.IsPicking, CanExecute = () => Session.CanAsk && !Session.IsRecorded });
         return new MenuBar(app, view);
 
         void Add(MenuBarItem item, Command command)
@@ -124,6 +136,20 @@ internal sealed class InspectorWindow
     private static string GetName(InspectorPlace place) => place == InspectorPlace.Tree ? "Tree" : "Time line";
 
     private void Go(InspectorPlace place) => _place.Value = Session.Place = place;
+
+    private async Task OpenAsync()
+    {
+        if (await FileDialog.OpenAsync(_window, SaveDialog.Filter) is { } file)
+        {
+            await Session.OpenAsync(file);
+        }
+    }
+
+    private async Task ShowMessagesAsync()
+    {
+        var lines = await Session.ReadMessagesAsync();
+        await new Dialog("Exceptions and warnings", new ScrollViewer(new TextBlock(string.Join('\n', lines)) { Kind = TextKind.Code, IsSelectable = true }) { MaxHeight = 400 }, new DialogButton("Close")).ShowAsync(_window);
+    }
 
     private void Show(DetailTab tab)
     {
@@ -163,19 +189,19 @@ internal sealed class InspectorWindow
         new StatusItem("").Text(() => Session.Link switch
         {
             LinkState.Connecting => "Connecting",
-            LinkState.Connected => "Connected",
+            LinkState.Connected => Session.IsRecorded ? "Recorded" : Session.IsRecording ? "Recording" : "Connected",
             LinkState.Hanging => "Not answering",
             LinkState.Ended => "Ended",
             _ => "No app",
         }).Lamp(() => Session.Link switch
         {
             LinkState.Connecting => LampState.Busy,
-            LinkState.Connected => LampState.Ok,
+            LinkState.Connected => Session.IsRecorded ? LampState.Off : LampState.Ok,
             LinkState.Hanging => LampState.Caution,
             _ => LampState.Off,
         }),
-        new StatusItem("Read-only").IsVisible(() => Session.IsReadOnly && Session.App is not null)) { ShowsKeys = true }
+        new StatusItem("Read-only").IsVisible(() => Session is { IsReadOnly: true, App: not null, IsRecorded: false })) { ShowsKeys = true }
         .End(
-            new StatusItem("Process").Value(() => Session.App?.ProcessId.ToString(CultureInfo.InvariantCulture)).IsVisible(() => Session.App is not null),
+            new StatusItem("Process").Value(() => Session.App?.ProcessId.ToString(CultureInfo.InvariantCulture)).IsVisible(() => Session is { App: not null, IsRecorded: false }),
             new StatusItem("Window").Value(() => Session.State?.Windows is [{ } first, ..] ? TreeLook.GetSize(first.Width, first.Height) : null).IsVisible(() => Session.State?.Windows.Count > 0));
 }

@@ -60,6 +60,20 @@ public class ViewTests
     }
 
     [TestMethod]
+    [DataRow(nameof(DetailTab.Properties))]
+    [DataRow(nameof(DetailTab.Layout))]
+    public void ARecording(string view)
+    {
+        using var bench = new InspectorBench(new SizeF64(900, 420), Theme.Aubade);
+        bench.App.Run(() => _ = bench.Session.OpenAsync(Frames.CreateRecording()));
+        bench.WaitUntil(() => bench.Session.Tree.Roots.Count > 0 && !bench.Session.IsShowing);
+        bench.Select("TextBlock #price");
+        Open(bench, Enum.Parse<DetailTab>(view));
+        bench.App.FinishMotion();
+        bench.App.Verify(view);
+    }
+
+    [TestMethod]
     public void TheListOfApps()
     {
         using var app = new WatchedApp("Shop", Shop.Create);

@@ -19,8 +19,8 @@ internal static class LayoutView
         var lines = new VStack { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
         Add("Type", static details => details.FullType);
         Add("Place", static details => TreeLook.GetPlace(details.Node.Bounds));
-        Add("Visible part", static details => details.VisibleBounds is { Width: > 0, Height: > 0 } box ? TreeLook.GetPlace(box) : "Nothing of it can be seen");
-        Add("Wants", static details => $"{TreeLook.GetSize(details.WantedWidth, details.WantedHeight)} with its margin");
+        Add("Visible part", static details => double.IsNaN(details.WantedWidth) ? null : details.VisibleBounds is { Width: > 0, Height: > 0 } box ? TreeLook.GetPlace(box) : "Nothing of it can be seen");
+        Add("Wants", static details => double.IsNaN(details.WantedWidth) ? null : $"{TreeLook.GetSize(details.WantedWidth, details.WantedHeight)} with its margin");
         Add("Turned off by", static details => details.DisabledBy is { } node ? $"[{node}]" : null);
         Add("Covered by", static details => details.CoveredBy is { } node ? $"[{node}]" : null);
         Add("Text", static details => details.IsCutOff ? "A part of it is not shown: there is no room for it" : null);
@@ -30,7 +30,7 @@ internal static class LayoutView
         }
 
         Add("Drawn by", static details => details.Renderer);
-        Add("Theme", static details => details.Theme);
+        Add("Theme", static details => details.Theme.Length > 0 ? details.Theme : null);
         return new ScrollViewer(lines);
 
         void Add(string name, Func<DetailPage, string?> get)

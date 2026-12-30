@@ -25,7 +25,7 @@ foreach (var arg in args)
     }
     else
     {
-        Console.Error.WriteLine($"{arg} is no option.\nxenoatom-ui-inspector [app] [--software]\n  app         the name of a running app or the number of its process\n  --software  draws with the processor");
+        Console.Error.WriteLine($"{arg} is no option.\nxenoatom-ui-inspector [app | file] [--software]\n  app         the name of a running app or the number of its process\n  file        a recording\n  --software  draws with the processor");
         return 1;
     }
 }

@@ -5,6 +5,7 @@
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Inspector.Model;
 using XenoAtom.UI.Mcp;
+using Recording = XenoAtom.UI.Inspector.Model.Recording;
 
 namespace XenoAtom.UI.Inspector.Tests;
 
@@ -17,7 +18,7 @@ internal static class Frames
         => new(0, [.. scenes ?? []], [.. frames ?? []], [.. gpu ?? []], [.. shown ?? []], 0, 0, 0, 0);
 
     public static SceneInfo Scene(long scene, long end, string? input = null, long handlers = 0, long measure = 400, long arrange = 200, long record = 600)
-        => new(scene, end, measure + arrange + record + 150, measure, arrange, record, 1, 12, 5, 2, 9, 1_480, "[12]", 380, input, end - 2_000 - handlers, end - 1_500 - handlers, handlers);
+        => new(scene, end, measure + arrange + record + 150, measure, arrange, record, 1, 12, 5, 2, 9, 1_480, "12", 380, input, end - 2_000 - handlers, end - 1_500 - handlers, handlers);
 
     public static FrameInfo Frame(long frame, long scene, long end, long draw = 1_200, long present = 300)
         => new(frame, scene, end, draw, present, Interval, 0, true, DrawnPixels: 92_160, WindowPixels: 921_600, DrawCalls: 7);
@@ -62,5 +63,25 @@ internal static class Frames
             new(5, 0, nameof(ChangeKind.Scene), "Window", "1", 1, Scene: 12),
         ];
         return (history, changes);
+    }
+
+    /// <summary>Creates a recording with them and a small tree.</summary>
+    public static Recording CreateRecording()
+    {
+        var (history, changes) = CreateSecond();
+        return new Recording(
+            Recording.FormatName,
+            Recording.NewestVersion,
+            "Shop",
+            [new WindowInfo("1", 14, 420, 300, 2, true)],
+            [RecordingDraft.CreateFrames(history, RecordingFile.MaxEntries)],
+            changes,
+            ["12:00 Warning: the disk is full"],
+            [
+                new RecordedNode(1, 0, "Window", "Window", new Box(0, 0, 420, 300)),
+                new RecordedNode(9, 1, "VStack", "Group", new Box(16, 48, 388, 236), "rows"),
+                new RecordedNode(12, 9, "TextBlock", "Text", new Box(16, 76, 28, 18), "price"),
+                new RecordedNode(14, 9, "Button", "Button", new Box(16, 134, 54, 28), "add"),
+            ]);
     }
 }

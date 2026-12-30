@@ -39,6 +39,26 @@ internal sealed class InspectorTree(Func<TreeNode, CancellationToken, Task<IRead
         }
     }
 
+    /// <summary>Gets all nodes that are here, each one before those in it.</summary>
+    public List<NodeInfo> GetAll()
+    {
+        var all = new List<NodeInfo>();
+        Add(Roots);
+        return all;
+
+        void Add(BindableList<TreeNode> nodes)
+        {
+            foreach (var node in nodes)
+            {
+                all.Add(node.Info);
+                if (node.Children is { } children)
+                {
+                    Add(children.Items);
+                }
+            }
+        }
+    }
+
     /// <summary>Finds a node that is here.</summary>
     public TreeNode? Find(string key) => Find(Roots, key);
 

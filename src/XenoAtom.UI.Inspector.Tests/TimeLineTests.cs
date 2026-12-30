@@ -153,20 +153,14 @@ public class TimeLineTests
         bench.App.FinishMotion();
     }
 
-    /// <summary>Creates the window with the frames of <see cref="Frames"/>. The app has ended, so it tells nothing more.</summary>
+    /// <summary>Creates the window with the recording of <see cref="Frames"/>.</summary>
     private static InspectorBench CreateWithFrames(SizeF64 size, Theme theme)
     {
-        var app = new WatchedApp("Shop", Shop.Create);
-        var bench = new InspectorBench(size, theme, app);
-        app.Dispose();
-        bench.WaitUntil(() => bench.Session.Link == LinkState.Ended);
+        var bench = new InspectorBench(size, theme);
+        bench.App.Run(() => _ = bench.Session.OpenAsync(Frames.CreateRecording()));
+        bench.WaitUntil(() => bench.Session.Tree.Roots.Count > 0);
         Open(bench);
-        bench.App.Run(() =>
-        {
-            var (history, changes) = Frames.CreateSecond();
-            bench.Session.ShowFrames(history, changes);
-        });
-        bench.App.FinishMotion();
+        bench.WaitUntil(() => bench.Session.Frames is { Frames.Count: > 0 });
         return bench;
     }
 }

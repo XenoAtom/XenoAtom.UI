@@ -13,7 +13,7 @@ namespace XenoAtom.UI.Inspector.Views;
 /// <summary>The apps that run and can be looked at.</summary>
 internal static class AppsPage
 {
-    public static Visual Create(InspectorSession session)
+    public static Visual Create(InspectorSession session, Func<Task> open)
     {
         var list = new ListView<RunningApp, string>(session.Apps, static app => app.Instance, static app => new HStack(
             new Icon(Icons.Panel) { Color = ThemeColor.InkSoft },
@@ -32,13 +32,13 @@ internal static class AppsPage
         return new DockLayout()
             .Top(new DockLayout()
                 .Left(new TextBlock("Running apps") { Kind = TextKind.Title, VerticalAlignment = VerticalAlignment.Center })
-                .Right(new Button("Inspect") { Kind = ButtonKind.Primary }.IsVisible(() => session.Apps.Count > 0).IsEnabled(() => !list.Selection.IsEmpty).Click(async () =>
+                .Right(new HStack(new Button("Open a recording").Click(async () => await open()), new Button("Inspect") { Kind = ButtonKind.Primary }.IsVisible(() => session.Apps.Count > 0).IsEnabled(() => !list.Selection.IsEmpty).Click(async () =>
                 {
                     if (session.Apps.FirstOrDefault(app => list.Selection.Contains(app.Instance)) is { } app)
                     {
                         await session.ConnectAsync(app);
                     }
-                }))
+                })) { Spacing = 8 })
                 .Padding(new InsetsF64(12, 10, 12, 8)))
             .Center(list);
     }

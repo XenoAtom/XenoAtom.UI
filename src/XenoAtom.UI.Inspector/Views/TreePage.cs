@@ -47,8 +47,8 @@ internal sealed class TreePage
         var kind = new State<TreeKind>(session.IsVisual ? TreeKind.Visuals : TreeKind.Semantics);
         Content = new DockLayout()
             .Top(new WrapStack(
-                new SegmentedControl<TreeKind>(kind, TreeKind.Visuals, TreeKind.Semantics) { Name = "Tree of" }.OnChosen(e => session.IsVisual = e.Value == TreeKind.Visuals),
-                new Button(new Icon(Icons.Target)) { IsTool = true, Name = "Pick with the pointer in the app" }.IsChecked(() => session.IsPicking).IsEnabled(() => session.CanAsk).Click(() => session.IsPicking = !session.IsPicking),
+                new SegmentedControl<TreeKind>(kind, TreeKind.Visuals, TreeKind.Semantics) { Name = "Tree of" }.IsEnabled(() => !session.IsRecorded).OnChosen(e => session.IsVisual = e.Value == TreeKind.Visuals),
+                new Button(new Icon(Icons.Target)) { IsTool = true, Name = "Pick with the pointer in the app" }.IsChecked(() => session.IsPicking).IsEnabled(() => session.CanAsk && !session.IsRecorded).Click(() => session.IsPicking = !session.IsPicking),
                 new Button("Details") { Kind = ButtonKind.Quiet }.IsVisible(() => !hasDetails()).IsEnabled(() => session.Selected is not null).Click(showNode),
                 Search.Grow(1)) { Spacing = 8, LineSpacing = 6, Padding = new InsetsF64(10, 8) })
             .Center(Tree);

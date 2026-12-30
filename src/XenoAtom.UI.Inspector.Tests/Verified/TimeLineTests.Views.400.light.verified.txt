@@ -10,13 +10,9 @@
     Button "Maximize"
     Button "Close"
   Group
-    Status "Ended"
+    Status "Recorded"
       Status
-    Status "Process 4711"
     Status "Window 420 × 300"
-  Button "Connect again"
-  Status
-  Text "Shop has ended. What you see is its last state."
   List "Places", 2 items
     ScrollArea
       ListItem "Tree", 1 of 2
@@ -33,6 +29,7 @@
   Image "Time line"
   Grid "Frames", 40 items
     ScrollArea
+      Row "1.304, Motion, 1.65", 26 of 40
       Row "1.321, Motion, 1.80", 27 of 40
       Row "1.338, PointerPressed, 3.17, 1.95", 28 of 40
       Row "1.354, Motion, 2.10", 29 of 40
@@ -44,7 +41,7 @@
       Row "1.454, Motion, 1.50", 35 of 40
       Row "1.471, Motion, 1.65", 36 of 40
       Row "1.488, PointerPressed, 3.53, 1.80", 37 of 40
-      ScrollBar = 823 in 0..995
+      ScrollBar = 795 in 0..967
     Row
       ColumnHeader "Time", 1 of 4
       ColumnHeader "Reason", 2 of 4
@@ -77,10 +74,10 @@
     Text "Allocated"
     Text "1,480 bytes"
     Text "Groups drawn again"
+    Paragraph "TextBlock #price [12], 3 visuals, the slowest one with 0.38 ms" (ReadOnly)
+      Link "[12]" help "node:12"
     Paragraph "VStack #rows [9], 8 visuals" (ReadOnly)
       Link "[9]" help "node:9"
-    Paragraph "TextBlock #price [12], 3 visuals" (ReadOnly)
-      Link "[12]" help "node:12"
     Text "What has led to it"
     Paragraph "Scene 12 of Window [1], 0.00 ms after the first change" (ReadOnly)
       Link "[1]" help "node:1"
@@ -91,5 +88,5 @@
       Link "[12]" help "node:12"
     Paragraph "      Record of VStack #rows [9], 8 visuals" (ReadOnly)
       Link "[9]" help "node:9"
-    ScrollBar = 0 in 0..460
-  Splitter "Resize" = 0.5 in 0..0.9506172839506173
+    ScrollBar = 0 in 0..451
+  Splitter "Resize" = 0.5013192612137203 in 0..0.9577836411609498

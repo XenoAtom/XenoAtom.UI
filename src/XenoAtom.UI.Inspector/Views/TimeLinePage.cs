@@ -51,6 +51,7 @@ internal sealed class TimeLinePage
         return new WrapStack(
             new ToggleButton("Newest").Name("Follow the newest frame").IsOn(() => Line.LastTime is null).OnToggled(_ => Line.LastTime = Line.LastTime is null ? Line.GetLastTime() : null),
             new ToggleButton("Only late").IsOn(_onlyLate),
+            new ToggleButton("Record").Name("Record frames and changes").IsOn(() => _session.IsRecording).IsEnabled(() => _session.CanAsk).OnToggled(_ => _session.IsRecording = !_session.IsRecording).IsVisible(() => !_session.IsRecorded),
             new Button(new Icon(Icons.ZoomOut)) { IsTool = true, Name = "Show more time" }.Click(() => Line.Zoom(1 / 1.5, Line.Size.Width / 2)),
             new Button(new Icon(Icons.ZoomIn)) { IsTool = true, Name = "Show less time" }.Click(() => Line.Zoom(1.5, Line.Size.Width / 2)),
             new If(() => windows.Value.Count > 1, () => new Select<string?>(new Computed<string?>(() => _session.FramesWindow), window => $"Window {window}") { Name = "Window" }

@@ -185,16 +185,7 @@ partial class InspectedApp
             var oldest = entries.Count == 0 ? 0 : entries[0].Number;
             if (query.Window is not null)
             {
-                var window = Resolve(inspector, query.Window).Number;
-                var ofWindow = ChangeWriter.Select(entries, window);
-                var end = ofWindow.IndexOf(ofWindow.LastOrDefault(entry => entry.Kind == ChangeKind.Scene && entry.Scene == query.Scene));
-                var start = end;
-                while (start > 0 && ofWindow[start - 1].Kind != ChangeKind.Scene)
-                {
-                    start--;
-                }
-
-                entries = end < 0 ? [] : ofWindow[start..(end + 1)];
+                entries = ChangeWriter.SelectScene(entries, Resolve(inspector, query.Window).Number, query.Scene);
             }
 
             var changes = new List<ChangeInfo>();

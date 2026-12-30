@@ -31,7 +31,7 @@ internal static class FrameView
             steps,
             CreatePart("Groups drawn again", () => session.Causes?.Groups.Count > 0, new ForEach<(int Index, string Text), int>(() => GetGroups(session, frame.Value), static line => line.Index, line => NodeText.Create(session, () => line.Value.Text))),
             CreatePart("What has led to it", () => session.Causes is not null, new VStack(
-                new TextBlock("The app keeps only its last 1,000 changes, and those of this frame are gone.") { Color = ThemeColor.InkSoft }.IsVisible(() => session.Causes is { Changes.Count: 0 }),
+                new TextBlock("The app keeps only its last 1,000 changes, and those of this frame are gone. While you record, the inspector keeps them.") { Color = ThemeColor.InkSoft }.IsVisible(() => session.Causes is { Changes.Count: 0 }),
                 new ForEach<(int Index, string Text), int>(() => (session.Causes?.GetLines() ?? []).Index(), static line => line.Index, line => NodeText.Create(session, () => line.Value.Text).Kind(TextKind.Code))) { HorizontalAlignment = HorizontalAlignment.Stretch })) { Spacing = 16, HorizontalAlignment = HorizontalAlignment.Stretch }), () => new TextBlock("Select a frame") { Color = ThemeColor.InkSoft });
 
         void Add(ThemeColor? color, string name, Func<FrameRecord, (long? Time, string Note)?> get, bool isTime = true)

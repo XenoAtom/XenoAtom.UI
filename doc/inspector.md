@@ -5,6 +5,7 @@ The inspector is a window that shows a running app from outside: its tree, the p
 ```sh
 dnx XenoAtom.UI.Mcp.Tool inspect            # the only app that runs, or a list of them
 dnx XenoAtom.UI.Mcp.Tool inspect Counter    # by its name, or by the number of its process
+dnx XenoAtom.UI.Mcp.Tool inspect slow.xaui-recording
 ```
 
 There is no release yet. In a build of this repository, build `src/XenoAtom.UI.Mcp.Tool` and `src/XenoAtom.UI.Inspector`, and start `dotnet src/XenoAtom.UI.Mcp.Tool/bin/Release/net11.0/XenoAtom.UI.Mcp.Tool.dll inspect`.
@@ -46,8 +47,23 @@ The app needs the [endpoint for agents](agents.md#in-the-app), which belongs onl
 - **A late frame** is red. The display had to show the picture before it once more, because the drawing or the GPU took longer than the time between two pictures.
 - **To move,** drag or turn the wheel, and turn it with Ctrl to see more or less time. **Newest** follows the app again. Two lines stand for a rest that is left out.
 - **The rows below** are the same frames for the keyboard and for screen readers. **Only late** leaves out the others.
-- **The selected frame** tells its steps, the groups that were drawn again, and what has led to it. The app keeps its last 1,000 changes, so the cause of an old frame is gone.
+- **The selected frame** tells its steps, the groups that were drawn again, and what has led to it. The app keeps its last 1,000 changes, so the cause of an old frame is gone. While **Record** (Ctrl+E) is on, the inspector keeps them.
 - **The inspector keeps** the last 100,000 frames of each window, also after the app has ended.
+
+## A recording
+
+**Save a recording** (Ctrl+S) writes a file that somebody can open on another computer with **Open a recording** (Ctrl+O), for example to find out why a frame of a user is slow. Turn **Record** on before you do what is slow: then the file has up to 100,000 frames and changes, and not only the last 1,000 that the app keeps.
+
+| In the file | |
+| :--- | :--- |
+| Always | The name of the app, the size of its windows, the times of the frames, what has changed, and the type and the place of each visual |
+| As you choose | The ids of the visuals. The values that have changed, with the keys that were pressed. The exceptions and warnings |
+| Never | A secret, a picture, the names and values in the tree, and the path of the program |
+
+- **Before it is saved,** the inspector shows each text that you can choose. Only the ids are chosen at first.
+- **A value can become a secret later,** when a field for a password begins to follow it. So the inspector asks the app again right before it writes, and leaves out what the app does not tell any more. That is also why an app that has ended gives no values and no messages, and why old changes have no values.
+- **A file of somebody else** cannot do harm by its size or its content: the inspector reads at most 32 MB packed and 256 MB unpacked, and refuses a wrong file as a whole.
+- **The format** is JSON packed with gzip. It begins with `format` and `version`. An inspector refuses a newer version, and ignores a member that it does not know.
 
 ## When the app hangs or ends
 

@@ -12,6 +12,7 @@
     Status "No app"
       Status
   Text "Running apps"
+  Button "Open a recording"
   List "Running apps", 0 items
     ScrollArea
     Text "No app runs that can be inspected."

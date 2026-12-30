@@ -21,10 +21,10 @@ internal sealed class DetailsPage
     {
         _session = session;
         _tabs = new TabView(
-            new Tab("Properties", () => OrNothing(() => session.Details is not null, "Select a node in the tree", () => PropertiesView.Create(session))),
-            new Tab("Layout", () => OrNothing(() => session.Details is not null, "Select a node in the tree", () => LayoutView.Create(session))),
-            new Tab("Why", () => OrNothing(() => session.Details is not null, "Select a node in the tree", () => WhyView.Create(session))),
-            new Tab("Picture", () => OrNothing(() => session.Picture is not null, "The window has no picture now", () => new PictureView(session)))) { CanCloseTabs = false, CanMoveTabs = false };
+            new Tab("Properties", () => OrNothing(() => session is { Details: not null, IsRecorded: false }, GetNothing, () => PropertiesView.Create(session))),
+            new Tab("Layout", () => OrNothing(() => session.Details is not null, () => "Select a node in the tree", () => LayoutView.Create(session))),
+            new Tab("Why", () => OrNothing(() => session is { Details: not null, IsRecorded: false }, GetNothing, () => WhyView.Create(session))),
+            new Tab("Picture", () => OrNothing(() => session.Picture is not null, () => session.IsRecorded ? "A recording has no picture" : "The window has no picture now", () => new PictureView(session)))) { CanCloseTabs = false, CanMoveTabs = false };
         _tabs.OnSelectionChanged(_ => session.Tab = (DetailTab)Array.IndexOf([.. _tabs.Tabs], _tabs.SelectedTab));
         Content = new DockLayout()
             .Top(new HStack(
@@ -43,5 +43,7 @@ internal sealed class DetailsPage
         _session.Tab = tab;
     }
 
-    private static If OrNothing(Func<bool> condition, string nothing, Func<Visual> create) => new(condition, create, () => new TextBlock(nothing) { Color = ThemeColor.InkSoft });
+    private string GetNothing() => _session.IsRecorded ? "A recording has only the type, the place and the id of a visual" : "Select a node in the tree";
+
+    private static If OrNothing(Func<bool> condition, Func<string> nothing, Func<Visual> create) => new(condition, create, () => new TextBlock(() => nothing()) { Color = ThemeColor.InkSoft });
 }
