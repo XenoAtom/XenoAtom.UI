@@ -106,15 +106,17 @@ internal sealed partial class SdlWindow
         var units = UnitsPerPoint;
         var position = new PointF64((point.X + .5) * units, (point.Y + .5) * units);
 
-        // The system resizes a window with its own frame, and nobody resizes one that fills the display.
-        if (_isResizable && !OperatingSystem.IsMacOS() && (_state & (WindowState.Maximized | WindowState.FullScreen)) == 0
-            && FindEdge(position, _metrics.Size) is var edge && edge != WindowPart.Content)
-        {
-            return GetResult(edge);
-        }
-
-        return GetResult(FindPart(position));
+        // On macOS the system resizes a window with its own frame.
+        return GetResult(!OperatingSystem.IsMacOS() && FindOwnEdge(position) is var edge and not WindowPart.Content ? edge : FindPart(position));
     }
+
+    /// <summary>Gets whether a place is on the button that makes the window large, and the window can become large.</summary>
+    internal bool IsOnMaximizeButton(PointF64 position)
+        => _isResizable && (_state & WindowState.FullScreen) == 0 && FindOwnEdge(position) == WindowPart.Content && FindPart(position) == WindowPart.Maximize;
+
+    /// <summary>Finds the edge at which the user can resize the window now. Nobody resizes one that fills the display.</summary>
+    private WindowPart FindOwnEdge(PointF64 position)
+        => _isResizable && (_state & (WindowState.Maximized | WindowState.FullScreen)) == 0 ? FindEdge(position, _metrics.Size) : WindowPart.Content;
 
     /// <summary>Finds the edge or the corner at a place.</summary>
     internal static WindowPart FindEdge(PointF64 position, SizeF64 size)
