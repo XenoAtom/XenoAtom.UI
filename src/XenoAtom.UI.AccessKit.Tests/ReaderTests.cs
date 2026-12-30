@@ -426,25 +426,32 @@ public class ReaderTests
     }
 
     [TestMethod]
-    public void OnLinux_AComboBoxHasItsChoiceAsAnItem()
+    public void OnLinux_AComboBoxHasItsChoiceInAField()
     {
         var bridge = new ModelBridge { IsForLinux = true };
         var select = new Select<string>("48 kHz", "44.1 kHz", "48 kHz") { Name = "Sample rate", Placeholder = "No choice" };
         using var app = Create(bridge, () => select);
         app.Turn();
-        var box = bridge.Window.Model.Nodes.Single(static node => node.Label == "Sample rate");
-        Assert.IsNull(box.Description);
-        Assert.AreEqual("48 kHz", bridge.Window.Model.Nodes.Single(node => box.Children.Contains(node.Id)) is { IsSelected: true } item ? item.Label : null);
+        Assert.AreEqual("48 kHz", GetChoice());
+        Assert.IsNull(Find().Description);
         app.Run(() => select.Value = "44.1 kHz");
         app.Turn();
-        Assert.AreEqual("44.1 kHz", bridge.Window.Model.Nodes.Single(node => box.Children.Contains(node.Id)).Label);
+        Assert.AreEqual("44.1 kHz", GetChoice());
         app.Run(() => select.Value = "8 kHz");
         app.Turn();
-        box = bridge.Window.Model.Nodes.Single(static node => node.Label == "Sample rate");
-        Assert.IsEmpty(box.Children);
-        Assert.AreEqual("No choice", box.Description);
+        Assert.IsEmpty(Find().Children);
+        Assert.AreEqual("No choice", Find().Description);
         app.Run(() => select.Open());
         app.Turn();
+
+        AccessNode Find() => bridge.Window.Model.Nodes.Single(static node => node.Label == "Sample rate");
+
+        string? GetChoice()
+        {
+            var field = bridge.Window.Model[Find().Children.Single()];
+            Assert.AreEqual((accesskit_role.ACCESSKIT_ROLE_TEXT_INPUT, true), (field.Role, field.IsReadOnly));
+            return bridge.Window.Model[field.Children.Single()].Run!.Text;
+        }
     }
 
     [TestMethod]

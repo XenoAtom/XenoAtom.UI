@@ -19,7 +19,7 @@ namespace XenoAtom.UI.AccessKit;
 /// new node is in no other one.
 /// </remarks>
 /// <param name="isForLinux">
-/// Whether Orca reads it. It says the value of a combo box only from a chosen item in it, and says by itself when the description of what has the keyboard changes.
+/// Whether Orca reads it. It says the value of a combo box only from a field in it, and says by itself when the description of what has the keyboard changes.
 /// </param>
 internal sealed class AccessTree(bool isForLinux)
 {
@@ -254,9 +254,10 @@ internal sealed class AccessTree(bool isForLinux)
         var text = IsField(node.Role) ? AddText(nodes, children, node, id, isWhole) : null;
         if (isForLinux && node is { Role: Role.ComboBox, Value: { } choice })
         {
-            var item = AccessId.GetRun(id, 0);
-            children.Add(item);
-            nodes.Add(new AccessNode { Id = item, Role = accesskit_role.ACCESSKIT_ROLE_LIST_BOX_OPTION, Label = choice, IsSelected = true });
+            var (field, run) = (AccessId.GetRun(id, 0), AccessId.GetRun(id, 1));
+            children.Add(field);
+            nodes.Add(new AccessNode { Id = field, Role = accesskit_role.ACCESSKIT_ROLE_TEXT_INPUT, Children = [run], IsReadOnly = true });
+            nodes.Add(new AccessNode { Id = run, Role = accesskit_role.ACCESSKIT_ROLE_TEXT_RUN, Run = FieldText.Create(field, choice, isSecret: false).Runs[0] });
         }
 
         foreach (var child in _tree.GetChildren(node.Number))
