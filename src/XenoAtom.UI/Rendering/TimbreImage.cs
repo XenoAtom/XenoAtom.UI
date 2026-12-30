@@ -49,6 +49,18 @@ public class TimbreImage : ControlRenderer<Image>
         // The pixels can be fewer, and are rounded then. The shape of the image is not.
         var size = Image.GetSize(control.Fit, control.NaturalSize, bounds.Size);
         var place = RectF64.FromSize((bounds.Width - size.Width) / 2, (bounds.Height - size.Height) / 2, size.Width, size.Height);
+        if (image is PictureImage)
+        {
+            // Its pixels are those of the screen, so it begins at one.
+            var scale = control.Window!.Scale;
+            var pixels = Image.GetPixels(size, scale);
+            size = new SizeF64(pixels.Width / scale, pixels.Height / scale);
+            place = RectF64.FromSize(Begin(bounds.Width - size.Width), Begin(bounds.Height - size.Height), size.Width, size.Height);
+
+            // A little more, because a whole number of pixels can be rounded to less than that.
+            double Begin(double space) => Math.Floor((space / 2 * scale) + 1e-6) / scale;
+        }
+
         var options = default(ImageOptions);
         if (control.Fit == ImageFit.Cover && size.Width > 0 && size.Height > 0)
         {

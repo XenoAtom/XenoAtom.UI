@@ -79,6 +79,26 @@ var alps = new Image("photos/alps.jpg") { Name = "The Alps", Width = 240, Height
 
 It loads no address of the web.
 
+### SVG files
+
+The package `XenoAtom.Drawing.Svg` reads an SVG file into a picture made of shapes. A `PictureImage` shows it:
+
+```csharp
+var file = SvgPicture.Load("logo.svg");
+var size = new Size32((int)Math.Ceiling(file.Size.Width), (int)Math.Ceiling(file.Size.Height));
+var logo = new Image(new PictureImage(file.Picture, new RectF64(PointF64.Zero, file.Size), size) { BlendSpace = BlendSpace.EncodedSrgb })
+{
+    Name = "Logo",
+    Height = 96,
+};
+```
+
+- **It is sharp at each size.** `Image` draws a `PictureImage` with as many pixels as it covers on the screen. Its own size only counts when the image has no `Width` and no `Height`. If you want few pixels on purpose, give an image that is made of pixels, such as `picture.ToBitmap(size)`.
+- **While its place changes,** such as when somebody pulls the edge of the window, the last pixels are stretched. The sharp ones come a tenth of a second after the last change.
+- **`BlendSpace.EncodedSrgb` mixes transparent colors as a browser does.** SVG files are made for that.
+- **Read a file once** and keep it. All images and windows can share it.
+- **Fonts:** a file has only the names of its fonts. With `SvgOptions.Fonts` its texts look the same on each computer.
+
 ## Link
 
 ```csharp

@@ -7,11 +7,14 @@ using XenoAtom.UI.Phases;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>
-/// Gets the file of an <see cref="Image"/> for the size that it has. It runs after the layout, and before the picture: what is in the cache is seen in the same frame.
-/// One load runs at a time, and a new size waits for its end.
+/// Gets the pixels of an <see cref="Image"/> for the size that it has. It runs after the layout, and before the picture: what is in the cache is seen in the same frame.
+/// One load of a file runs at a time, and a new size waits for its end.
 /// </summary>
 internal sealed class ImageLoader(Image image, Window window) : Run
 {
+    // How long a size must rest before a picture is drawn for it. Each frame of a window whose edge is pulled comes sooner.
+    private static readonly TimeSpan s_rest = TimeSpan.FromMilliseconds(100);
+
     private string? _path;
 
     // What the image shows. The run writes the properties of the image, and never reads them.
@@ -24,6 +27,12 @@ internal sealed class ImageLoader(Image image, Window window) : Run
 
     // The path of the file that the app wants again, and not what the cache has.
     private string? _again;
+
+    // The picture with the pixels of its place, the scale for which it was made, and what waits for the size to rest.
+    private PictureImage? _drawn;
+    private double _scale;
+    private UITimer? _rest;
+    private bool _isResting;
 
     public override int Order => Phase.Group.GetOrder(image.Depth);
 
@@ -43,6 +52,7 @@ internal sealed class ImageLoader(Image image, Window window) : Run
     {
         Cancel();
         Show(null, null);
+        Show(null);
         Dispose();
     }
 
@@ -51,6 +61,7 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         var path = image.Source is null ? image.Path : null;
         var (fit, scale, size) = (image.Fit, window.Scale, image.Size);
         var room = new SizeF64(size.Width * scale, size.Height * scale);
+        Draw(image.Source as PictureImage, fit, scale, size);
         if (path != _path)
         {
             Cancel();
@@ -80,6 +91,53 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         {
             Load(cache, path, fit, room);
         }
+    }
+
+    /// <summary>Gives a picture as many pixels as it covers on the screen.</summary>
+    private void Draw(PictureImage? source, ImageFit fit, double scale, SizeF64 size)
+    {
+        if (source is null)
+        {
+            if (_drawn is not null)
+            {
+                Show(null);
+            }
+
+            return;
+        }
+
+        if (!image.IsEffectivelyVisible || size.Width <= 0 || size.Height <= 0)
+        {
+            // Nothing is drawn for nobody. When it comes back, it is sharp at once.
+            _rest?.Stop();
+            (_scale, _isResting) = (0, false);
+            return;
+        }
+
+        var pixels = Image.GetPixels(Image.GetSize(fit, new SizeF64(source.Size.Width, source.Size.Height), size), scale);
+        var isSame = _drawn is not null && scale == _scale && Image.IsSamePicture(source, _drawn);
+        if (isSame && _drawn!.Size == pixels)
+        {
+            _rest?.Stop();
+        }
+        else if (isSame && !_isResting)
+        {
+            // To draw a file with filters can take longer than a frame.
+            _rest ??= new UITimer(s_rest, () =>
+            {
+                _isResting = true;
+                Invalidate();
+            });
+            _rest.Start();
+        }
+        else
+        {
+            _rest?.Stop();
+            _scale = scale;
+            Show(source.Size == pixels ? source : new PictureImage(source.Picture, source.Area, pixels) { BlendSpace = source.BlendSpace });
+        }
+
+        _isResting = false;
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);
@@ -128,6 +186,17 @@ internal sealed class ImageLoader(Image image, Window window) : Run
     {
         (_loaded, _error) = (loaded, error);
         image.Show(loaded, error);
+    }
+
+    private void Show(PictureImage? drawn)
+    {
+        if (drawn is null)
+        {
+            _rest?.Stop();
+        }
+
+        _drawn = drawn;
+        image.Show(drawn);
     }
 
     private void Cancel()

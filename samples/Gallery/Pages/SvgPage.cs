@@ -22,14 +22,14 @@ internal static class SvgPage
     public static SvgDrawing[] Drawings { get; } =
     [
         new("lighthouse.svg", "Lighthouse", "Gradients, masks and a blur", new PointF64(.69, .15), 1),
-        new("tux.svg", "Tux", "By Larry Ewing and Garrett LeSage", new PointF64(.5, .12)),
+        new("tux.svg", "Tux", "By Larry Ewing and Garrett LeSage", new PointF64(.5, .24)),
         new("flowers.svg", "Flowers", "Patterns in the shape of a vase", new PointF64(.5, .74), 1),
-        new("ferris.svg", "Ferris", "By Karen Rustad T\u00F6lva", new PointF64(.42, .56)),
+        new("ferris.svg", "Ferris", "By Karen Rustad T\u00F6lva", new PointF64(.45, .53)),
         new("medal.svg", "Medal", "Light on metal, made with filters", new PointF64(.5, .65)),
         new("rocket.svg", "Rocket", "From the Fluent emoji of Microsoft", new PointF64(.62, .33)),
         new("clock.svg", "Clock", "One mark, repeated twelve times", new PointF64(.5, .5)),
-        new("parrot.svg", "Parrot", "From the Fluent emoji of Microsoft", new PointF64(.3, .15)),
-        new("visitors.svg", "Visitors", "A chart with a style sheet and texts", new PointF64(.9, .08)),
+        new("parrot.svg", "Parrot", "From the Fluent emoji of Microsoft", new PointF64(.4, .22)),
+        new("visitors.svg", "Visitors", "A chart with a style sheet and texts", new PointF64(.81, .2)),
     ];
 
     public static Example[] Examples { get; } =
@@ -37,11 +37,11 @@ internal static class SvgPage
         new("An icon in your color", "The file says currentColor, and the app decides: here the accent, and the color of the text beside it.", CreateIcons),
         new("One file, four sizes", null, static () =>
         {
-            var rocket = Array.Find(Drawings, static drawing => drawing.Name == "Rocket")!.Picture;
+            var rocket = SvgSample.CreateImage(SvgSample.Load("rocket.svg", Colors.Black));
             var row = new HStack { Spacing = 20 };
             foreach (var size in new[] { 16, 24, 48, 96 })
             {
-                row.Add(new Image { Name = $"A rocket, {size} units", Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center }.Use(new SvgSample.SvgRenderer(rocket)));
+                row.Add(new Image(rocket) { Name = $"A rocket, {size} units", Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center });
             }
 
             return row;
@@ -55,7 +55,7 @@ internal static class SvgPage
         foreach (var drawing in Drawings)
         {
             wall.Add(new Button(new VStack(
-                new Image { HorizontalAlignment = HorizontalAlignment.Center }.MaxWidth(static () => (TileWidth - 8) * Math.Max(1, Application.Current.Theme.TextScale)).Use(new SvgPaper(drawing)),
+                new Image(drawing.CreateImage(1, hasPixels: false)) { HorizontalAlignment = HorizontalAlignment.Center }.MaxWidth(static () => (TileWidth - 8) * Math.Max(1, Application.Current.Theme.TextScale)),
                 new TextBlock(drawing.Name) { HorizontalAlignment = HorizontalAlignment.Center }).Spacing(4).HorizontalAlignment(HorizontalAlignment.Stretch))
                 .Name(drawing.Name)
                 .IsChecked(() => chosen.Value == drawing)
@@ -66,7 +66,7 @@ internal static class SvgPage
         var view = new ComputedVisual(() =>
         {
             var drawing = chosen.Value;
-            return new Image { Name = drawing.Name, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Center }.Use(new SvgPaper(drawing, zoom, hasPixels));
+            return new Image { Name = drawing.Name, HorizontalAlignment = HorizontalAlignment.Center }.Source(() => drawing.CreateImage(zoom.Value / 100, hasPixels.Value));
         }).HorizontalAlignment(HorizontalAlignment.Stretch);
 
         var slider = new Slider(zoom) { Name = "Zoom", Minimum = 100, Maximum = 800, Step = 25, DefaultValue = 100, Width = 160, Format = static value => $"{value:0} %" };
@@ -92,14 +92,75 @@ internal static class SvgPage
         return new VStack(swatches, new ComputedVisual(() =>
         {
             var row = new WrapStack(
-                new Image { Name = "A bell", Width = 32, Height = 32 }.Use(new SvgSample.SvgIconRenderer(ReadBell, ThemeColor.AccentInk)),
+                new Image { Name = "A bell", Width = 32, Height = 32 }.Use(new SvgSample.SvgIcon("bell.svg", ThemeColor.AccentInk)),
                 new Button(Label("Remind me")).Primary(),
                 new Button(Label("Remind me")),
                 Label("3 reminders")) { Spacing = 12, LineSpacing = 8 };
             return Array.Find(GalleryLook.Accents, choice => choice.Name == accent.Value).Color is { } color ? row.Use(Application.Current.Theme.WithAccent(color)) : row;
         })).Spacing(12);
 
-        static Visual Label(string text) => new HStack(new Image().Use(new SvgSample.SvgIconRenderer(ReadBell)), new TextBlock(text)) { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        static SvgPicture ReadBell(Color ink) => SvgSample.Load("bell.svg", ink);
+        static Visual Label(string text) => new HStack(new Image().Use(new SvgSample.SvgIcon("bell.svg")), new TextBlock(text)) { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+    }
+}
+
+/// <summary>
+/// A drawing on a sheet of light paper, in each theme: most files are made for it. All sheets have one size, so nothing moves when another drawing is chosen.
+/// </summary>
+/// <param name="File">The name of the file in <c>Svg</c>.</param>
+/// <param name="Name">What it is.</param>
+/// <param name="Text">What to see in it, or who has made it.</param>
+/// <param name="Focus">What stays in sight when the sheet is enlarged, from 0 to 1 in both directions.</param>
+/// <param name="Fill">How much of the paper it fills, up to 1.</param>
+internal sealed record SvgDrawing(string File, string Name, string Text, PointF64 Focus, double Fill = .86)
+{
+    // The size of the lighthouse, which covers its sheet.
+    private static readonly RectF64 s_sheet = new(0, 0, 484, 276);
+
+    // How large an image of it is where there is room.
+    private static readonly Size32 s_size = new(640, 365);
+
+    // The file is read when somebody comes to the page. It never changes, so all windows share it.
+    private readonly Lazy<Drawn> _drawn = new(() => new Drawn(DrawSheet(SvgSample.Load(File, Colors.Black), Fill)));
+
+    /// <summary>Gets the part of the sheet that is seen when it is enlarged.</summary>
+    /// <param name="zoom">How much, from 1 on.</param>
+    public RectF64 GetPart(double zoom)
+    {
+        var (width, height) = (s_sheet.Width / zoom, s_sheet.Height / zoom);
+        return RectF64.FromSize((s_sheet.Width - width) * Focus.X, (s_sheet.Height - height) * Focus.Y, width, height);
+    }
+
+    /// <summary>Creates an image of the sheet.</summary>
+    /// <param name="zoom">How much it is enlarged, from 1 on.</param>
+    /// <param name="hasPixels">Whether it shows what a file with pixels would: as many as the sheet has units, and always the same ones.</param>
+    public PictureImage CreateImage(double zoom, bool hasPixels)
+        => new(hasPixels ? _drawn.Value.Pixels : _drawn.Value.Shapes, GetPart(zoom), s_size) { BlendSpace = BlendSpace.EncodedSrgb };
+
+    private static Picture DrawSheet(SvgPicture file, double fill)
+    {
+        var scale = Math.Min(s_sheet.Width / file.Size.Width, s_sheet.Height / file.Size.Height) * fill;
+        var (width, height) = (file.Size.Width * scale, file.Size.Height * scale);
+        var place = RectF64.FromSize((s_sheet.Width - width) / 2, (s_sheet.Height - height) / 2, width, height);
+        var recorder = new PictureRecorder();
+        recorder.FillRect(s_sheet, Color.Parse("#f8f9fc"));
+        recorder.Draw(file.Picture, Matrix3x2F64.CreateFromRects(new RectF64(PointF64.Zero, file.Size), place));
+        return recorder.Finish();
+    }
+
+    /// <summary>A sheet in both forms.</summary>
+    /// <param name="shapes">The sheet with its shapes.</param>
+    private sealed class Drawn(Picture shapes)
+    {
+        public Picture Shapes => shapes;
+
+        /// <summary>Gets a picture with nothing in it but an image of the sheet.</summary>
+        public Picture Pixels { get; } = DrawPixels(shapes);
+
+        private static Picture DrawPixels(Picture shapes)
+        {
+            var recorder = new PictureRecorder();
+            recorder.DrawImage(new PictureImage(shapes, s_sheet, new Size32(484, 276)) { BlendSpace = BlendSpace.EncodedSrgb }, s_sheet);
+            return recorder.Finish();
+        }
     }
 }

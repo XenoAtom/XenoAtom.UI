@@ -16,20 +16,25 @@ internal static class SvgSample
 {
     public static Visual Create()
     {
-        var flowers = Load("flowers.svg");
+        var flowers = Load("flowers.svg", ink: Colors.Black);
         return new HStack(
-            new Image { Name = "A vase with flowers", Width = 96, Height = 96 }.Use(new SvgRenderer(flowers)),
+            new Image(CreateImage(flowers)) { Name = "A vase with flowers", Height = 96 },
             new Button(new HStack(
-                new Image().Use(new SvgIconRenderer(static ink => Load("bell.svg", ink))),
+                new Image().Use(new SvgIcon("bell.svg")),
                 new TextBlock("Remind me")).Spacing(6)).VerticalAlignment(VerticalAlignment.Center)) { Spacing = 24 };
     }
 
-    // The files are in the program. For one on the disk, write SvgPicture.Load("flowers.svg").
+    /// <summary>Creates an image that is sharp at each size, with the colors that a browser gives the file.</summary>
+    public static PictureImage CreateImage(SvgPicture file)
+    {
+        var size = new Size32((int)Math.Ceiling(file.Size.Width), (int)Math.Ceiling(file.Size.Height));
+        return new PictureImage(file.Picture, new RectF64(PointF64.Zero, file.Size), size) { BlendSpace = BlendSpace.EncodedSrgb };
+    }
+
     // With a font of the app, the texts of a file look the same on each computer.
     private static readonly FontCollection s_fonts = FontCollection.FromFaces(FontFace.Load(Open("Recursive.ttf")));
 
-    public static SvgPicture Load(string name) => Load(name, Colors.Black);
-
+    /// <summary>Reads a file that is in the program. For one on the disk, write SvgPicture.Load("flowers.svg").</summary>
     public static SvgPicture Load(string name, Color ink)
     {
         using var file = Open(name);
@@ -38,48 +43,8 @@ internal static class SvgSample
 
     private static Stream Open(string name) => typeof(SvgSample).Assembly.GetManifestResourceStream(name)!;
 
-    /// <summary>
-    /// Draws a file with as many pixels as it covers on the screen, and mixes its colors as a browser does.
-    /// It keeps the pixels until something changes: the size, the scale of the screen or the file.
-    /// </summary>
-    internal sealed class SvgImage
-    {
-        private PictureImage? _image;
-
-        public void Draw(DrawContext context, SvgPicture file, RectF64 part, RectF64 place, Size32 pixels)
-        {
-            if (_image is null || _image.Picture != file.Picture || _image.Area != part || _image.Size != pixels)
-            {
-                _image = new PictureImage(file.Picture, part, pixels) { BlendSpace = BlendSpace.EncodedSrgb };
-            }
-
-            context.Recorder.DrawImage(_image, place, context.Transform);
-        }
-
-        /// <summary>Draws the whole file in the middle, as large as there is room for. All edges are on whole pixels of the screen.</summary>
-        public void Draw(DrawContext context, SvgPicture file, double screen)
-        {
-            var (room, size) = (context.Bounds.Size, file.Size);
-            var scale = Math.Min(room.Width / size.Width, room.Height / size.Height) * screen;
-            var pixels = new Size32((int)Math.Round(size.Width * scale), (int)Math.Round(size.Height * scale));
-            if (pixels.Width > 0 && pixels.Height > 0)
-            {
-                var left = Math.Floor(((room.Width * screen) - pixels.Width) / 2) / screen;
-                var top = Math.Floor(((room.Height * screen) - pixels.Height) / 2) / screen;
-                Draw(context, file, new RectF64(PointF64.Zero, size), RectF64.FromSize(left, top, pixels.Width / screen, pixels.Height / screen), pixels);
-            }
-        }
-    }
-
-    internal sealed class SvgRenderer(SvgPicture file) : ControlRenderer<Image>
-    {
-        public override SizeHints Measure(Image control, MeasureContext context) => new SizeHints(context.RoundUp(file.Size)) { Min = default, ShrinkX = 1 };
-
-        public override void Render(Image control, DrawContext context) => Keep(control, static () => new SvgImage()).Draw(context, file, control.Window!.Scale);
-    }
-
-    /// <summary>Draws a file as an icon, in the color of the text around it or in another one.</summary>
-    internal sealed class SvgIconRenderer(Func<Color, SvgPicture> read, ThemeColor color = default) : ControlRenderer<Image>
+    /// <summary>Draws a file as an icon. What it calls currentColor is the color of the text around it, or another one.</summary>
+    internal sealed class SvgIcon(string name, ThemeColor color = default) : ControlRenderer<Image>
     {
         public override SizeHints Measure(Image control, MeasureContext context)
         {
@@ -89,22 +54,21 @@ internal static class SvgSample
 
         public override void Render(Image control, DrawContext context)
         {
-            var (kept, ink) = (Keep(control, static () => new Icon()), context.GetColor(color));
+            var (kept, ink) = (Keep(control, static () => new Kept()), context.GetColor(color));
             if (kept.File is null || kept.Ink != ink)
             {
-                (kept.Ink, kept.File) = (ink, read(ink));
+                (kept.File, kept.Ink) = (Load(name, ink), ink);
             }
 
-            kept.Image.Draw(context, kept.File, control.Window!.Scale);
+            var place = Matrix3x2F64.CreateFromRects(new RectF64(PointF64.Zero, kept.File.Size), context.Bounds);
+            context.Recorder.Draw(kept.File.Picture, place * context.Transform);
         }
 
-        private sealed class Icon
+        private sealed class Kept
         {
-            public Color Ink { get; set; }
-
             public SvgPicture? File { get; set; }
 
-            public SvgImage Image { get; } = new();
+            public Color Ink { get; set; }
         }
     }
 }
