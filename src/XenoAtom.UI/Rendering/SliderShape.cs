@@ -17,14 +17,16 @@ internal static class SliderShape
         var (length, breadth) = Slider.GetCap(context.Sizes);
         var (along, across) = (control.IsVertical ? 104 : 160, breadth + 2);
         var (natural, min) = control.IsVertical ? (new SizeF64(across, along), new SizeF64(across, 3 * length)) : (new SizeF64(along, across), new SizeF64(5 * length, across));
+        natural = context.RoundUp(natural);
         return new SizeHints
         {
-            Natural = context.RoundUp(natural),
+            Natural = natural,
             Min = context.RoundUp(min),
             GrowX = control.IsVertical ? 0 : 1,
             GrowY = control.IsVertical ? 1 : 0,
             ShrinkX = control.IsVertical ? 0 : 1,
             ShrinkY = control.IsVertical ? 1 : 0,
+            Baseline = control.IsVertical ? null : context.GetBaseline(natural.Height),
         };
     }
 
