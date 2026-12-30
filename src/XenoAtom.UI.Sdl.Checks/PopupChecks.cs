@@ -237,21 +237,22 @@ internal static class PopupChecks
                 CheckRun.IsTrue(GetStrength(middle) is var strength && strength > GetStrength(end) / 20, $"Something is there in the middle: {strength} of {GetStrength(end)}");
             }
 
-            // The content scrolls on the way to its place, and only its own window draws.
-            var frames = (Owner: run.Platform.GetFrames(window), Popup: run.Platform.Get(layer)!.Frames);
+            // The content is at its new place at once.
+            var frames = (Owner: 0, Popup: 0);
             if (run.User.CanActivate)
             {
                 run.User.Move(window, RealUser.GetCenter(viewer));
-                run.User.Wheel(3);
-            }
-            else
-            {
-                viewer.ScrollBy(0, 150, Motion.Quarter);
+                await run.Settle();
+                await Scroll();
+                CheckRun.IsTrue(run.Platform.Get(layer)!.Frames <= frames.Popup + 6, $"The content glides: {run.Platform.Get(layer)!.Frames - frames.Popup} frames for three turns of the wheel.");
+                await ShowsOnTheScreen(run, window, layer);
             }
 
-            await run.Until(() => viewer.Offset.Y > 0);
-            await run.Until(() => run.Platform.Get(layer)!.Frames >= frames.Popup + 4);
+            // With animated controls it scrolls on the way to its place, and only its own window draws.
+            window.Application!.Use(window.Application.Theme with { AnimatesControls = true });
             await run.Settle();
+            await Scroll();
+            CheckRun.IsTrue(run.Platform.Get(layer)!.Frames >= frames.Popup + 4, $"The content does not glide: {run.Platform.Get(layer)!.Frames - frames.Popup} frames.");
             CheckRun.IsTrue(run.Platform.GetFrames(window) <= frames.Owner + 2, $"The owner draws for its popup: {run.Platform.GetFrames(window) - frames.Owner} frames.");
             await ShowsOnTheScreen(run, window, layer);
 
@@ -265,6 +266,23 @@ internal static class PopupChecks
             if (alone is not null && after is not null)
             {
                 run.AreSame(alone, after, "owner");
+            }
+
+            async Task Scroll()
+            {
+                frames = (run.Platform.GetFrames(window), run.Platform.Get(layer)!.Frames);
+                var before = viewer.Offset.Y;
+                if (run.User.CanActivate)
+                {
+                    run.User.Wheel(3);
+                }
+                else
+                {
+                    viewer.ScrollBy(0, 150, Motion.Quarter);
+                }
+
+                await run.Until(() => viewer.Offset.Y > before);
+                await run.Settle();
             }
 
             async Task<bool> Grows(int count)
