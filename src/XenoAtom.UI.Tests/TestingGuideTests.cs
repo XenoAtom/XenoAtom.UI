@@ -36,6 +36,48 @@ public sealed class TestingGuideTests
     }
 
     [TestMethod]
+    public void AnApp_WithTreeAndTime()
+    {
+        var text = new State<string>("Ready");
+        using var app = new TestApplication(() => new Window("Notes")
+        {
+            Content = new VStack(new TextBlock(() => text.Value), new Button("Save").Click(async () =>
+            {
+                text.Value = "Saving…";
+                await Task.Delay(TimeSpan.FromSeconds(2), Application.Current.TimeProvider);
+                text.Value = "Saved";
+            })),
+        });
+        app.ExpectTree("""
+            Window "Notes"
+              …
+              Button "Save"
+            """);
+        app.Find(Role.Button, "Save").Click();
+        Assert.AreEqual("Saving…", app.Find(Role.Text).Name);
+        app.Advance(TimeSpan.FromSeconds(2));
+        Assert.AreEqual("Saved", app.Find(Role.Text).Name);
+    }
+
+    [TestMethod]
+    public void AnAppThatWaitsInVain_SaysForWhat()
+    {
+        var answer = new TaskCompletionSource<string>();
+        using var app = new TestApplication(() =>
+        {
+            var host = new AsyncState<string>(_ => answer.Task);
+            var line = new Computed<string>(() => host.Value.TryGetValue(out var name) ? name : "Loading…");
+            return new Window("Test") { Content = new TextBlock(() => line.Value) { Name = "Host" } };
+        });
+        var failure = Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(() => app.Exists(Role.Text, "melody"), TimeSpan.Zero));
+        Assert.Contains("These still load:\n  AsyncState<String>.Value, read by TextBlock \"Host\"", failure.Message);
+        answer.SetResult("melody");
+        app.Turn();
+        failure = Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(() => false, TimeSpan.Zero));
+        Assert.DoesNotContain("still load", failure.Message);
+    }
+
+    [TestMethod]
     public void System_ChangesWhileTheAppRuns()
     {
         var options = new TestOptions { SystemSettings = new SystemSettings { IsDark = false } };
