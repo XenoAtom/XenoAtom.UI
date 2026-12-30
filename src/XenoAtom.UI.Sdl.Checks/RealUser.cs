@@ -18,6 +18,7 @@ internal abstract class RealUser(CheckRun run)
     {
         "x11" => new X11User(run),
         "cocoa" => new MacUser(run),
+        "wayland" when OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("CHECK_PLACE") is { } place => new WaylandUser(run, place),
         _ => new NoUser(run),
     };
 
@@ -129,7 +130,7 @@ internal abstract class RealUser(CheckRun run)
 
     protected static string Text(double value) => value.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>There is no way to send input to this window system from outside, such as Wayland.</summary>
+    /// <summary>There is no way to send input to this window system from outside, such as Wayland with Weston.</summary>
     private sealed class NoUser(CheckRun run) : RealUser(run)
     {
         // A compositor without a screen has no keyboard.
