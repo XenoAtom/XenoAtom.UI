@@ -86,6 +86,46 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
         Do(() => SDL.SetWindowSize(handle, (int)size.Width, (int)size.Height));
     }
 
+    // Nobody can take a picture of a locked screen. So this reads what the system does with the layer that has the pictures.
+    public override Bitmap? TakeLarger(Window window, SizeF64? size, ColorRgba8 background)
+    {
+        Verify();
+        var handle = GetHandle(window);
+        Do(() =>
+        {
+            if (size is { } wanted)
+            {
+                SDL.SetWindowSize(handle, (int)wanted.Width, (int)wanted.Height);
+            }
+            else
+            {
+                SDL.MaximizeWindow(handle);
+            }
+        });
+        Verify();
+        return null;
+
+        unsafe void Verify()
+        {
+            var (gravity, color) = Ask(() =>
+            {
+                var layer = ((MacBackground)Run.Platform.Get(window).Inner.Background!).Layer;
+                var parts = CGColorGetComponents(SendPointer(layer, "backgroundColor", 0));
+                return (Marshal.PtrToStringUTF8(SendPointer(SendPointer(layer, "contentsGravity", 0), "UTF8String", 0)), new ColorRgba8(GetByte(parts[0]), GetByte(parts[1]), GetByte(parts[2])));
+            });
+            CheckRun.AreEqual("topLeft", gravity);
+            CheckRun.AreEqual(background.WithAlpha(255), color);
+        }
+
+        static byte GetByte(double value) => (byte)Math.Round(value * 255);
+    }
+
+    public override void Restore(Window window)
+    {
+        var handle = GetHandle(window);
+        Do(() => SDL.RestoreWindow(handle));
+    }
+
     public override void Close(Window window) => Do(() => Send(GetWindow(window), "performClose:", 0));
 
     // The system gives a program a picture of its own windows without asking the user. For all others it needs a permission.
@@ -237,6 +277,9 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
 
     [LibraryImport(CoreGraphics)]
     private static partial nint CGWindowListCreateImage(CGRect bounds, uint list, uint window, uint options);
+
+    [LibraryImport(CoreGraphics)]
+    private static unsafe partial double* CGColorGetComponents(nint color);
 
     [LibraryImport(CoreGraphics)]
     private static partial nuint CGImageGetWidth(nint image);
