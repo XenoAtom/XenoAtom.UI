@@ -80,6 +80,7 @@ ui_act { node: 4, action: "press" }
 - **`ui_look` waits until the old look has faded away**, so the next picture has the new one. A system can refuse a size, so the answer has the one that the window got. Its `reset` gives back what was there before. What the app has changed itself since then stays.
 - **`ui_explain` knows what has happened since the tool has connected.** The [log of changes](diagnostics.md#why-did-this-happen) needs about 4 KB for each update, and its numbers contain this. Measure memory without a tool.
 - **`ui_explain` tells the newest frames, and first the slowest one** when it took more than twice as long and not all have a place. While a list scrolls, the last frames are often those of the pointer that goes over a row.
+- **`ui_explain` counts the frames of the last 10 seconds**, and when the last input or action was longer ago, all since then. An agent can think as long as it wants before it asks.
 - **`ui_get` marks where a value comes from** with `←`. A property without it follows nothing, and stays as it is until code sets it. It also says when a text is cut off, which the tree does not show.
 - **When the UI thread hangs**, the answer says so after 5 seconds, which input or action the thread works on, and whether something was done. Work without an input, such as what follows an `await`, has no name.
 - **When the code of the app throws** in an action, the answer has the exception, and says that a part can be done.

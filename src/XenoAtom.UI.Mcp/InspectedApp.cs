@@ -506,7 +506,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     public Task<Explanation> ExplainAsync(ExplainQuery query, CancellationToken cancellationToken = default)
     {
-        if (query.Seconds is not (> 0 and <= 3600))
+        if (query.Seconds is not (null or (> 0 and <= 3600)))
         {
             throw new JsonRpcException(InspectedAppErrors.Refused, "The time to look back is more than 0 and at most 3600 seconds.");
         }
@@ -523,10 +523,16 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 var visual = query.Node is null ? window : inspector.GetVisual(Resolve(inspector, query.Node))!;
                 var maxLines = query.MaxLines == 0 ? DefaultExplainedLines : query.MaxLines;
                 return Limit(inspector.Read(_ => ReferenceEquals(visual, window)
-                    ? ExplanationWriter.WriteWindow(inspector, window, TimeSpan.FromSeconds(query.Seconds), maxLines)
+                    ? ExplanationWriter.WriteWindow(inspector, window, GetSpan(), maxLines)
                     : ExplanationWriter.WriteNode(inspector, visual, inspector.GetDetails(inspector.GetNode(visual))!, maxLines)));
             },
             cancellationToken);
+
+        TimeSpan GetSpan()
+        {
+            var span = TimeSpan.FromSeconds(query.Seconds ?? ExplainQuery.DefaultSeconds);
+            return query.Seconds is null && application.Changes?.TimeSinceCause is { } time && time > span ? time + span : span;
+        }
 
         static Explanation Limit(List<string> lines)
         {
@@ -556,7 +562,21 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             var result = await ChangeAsync(
                 inspector =>
                 {
-                    LookEditor.Get(application).Change(inspector, request.Node is null ? default : Resolve(inspector, request.Node), request);
+                    var target = request.Node is null ? default : Resolve(inspector, request.Node);
+                    if ((inspector.GetVisual(target) ?? application.Windows.FirstOrDefault()) is { } visual)
+                    {
+                        application.Changes?.BeginTool("Look", visual);
+                    }
+
+                    try
+                    {
+                        LookEditor.Get(application).Change(inspector, target, request);
+                    }
+                    finally
+                    {
+                        application.Changes?.EndInput();
+                    }
+
                     return true;
                 },
                 WaitForSizesAsync,

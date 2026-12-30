@@ -243,6 +243,7 @@ public sealed class ChangeLog
         // What the UI thread works on, for another thread. It has no values and no keys, so it needs no search for secrets.
         private readonly Lock _activityLock = new();
         private (ChangeEntry What, long Start)? _activity;
+        private long? _lastCause;
 
         // The write that is told now.
         private object? _old;
@@ -351,8 +352,11 @@ public sealed class ChangeLog
             }
         }
 
+        public override TimeSpan? TimeSinceCause => _lastCause is { } start ? Clock.GetElapsedTime(start) : null;
+
         private void TellCause()
         {
+            _lastCause = Clock.GetTimestamp();
             var entry = new Entry { Subject = "" };
             WriteCause(ref entry, hasKey: false);
             SetActivity(Format(entry));

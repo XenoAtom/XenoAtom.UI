@@ -159,6 +159,24 @@ public sealed class ExplainTests
         }
     }
 
+    /// <summary>An agent can think for longer than the ten seconds that are the default, and a slow computer needs them for the call alone.</summary>
+    [TestMethod]
+    [DataRow("ui_input", """{ "kind": "click", "node": "#click" }""")]
+    [DataRow("ui_act", """{ "node": "#click", "action": "press" }""")]
+    [DataRow("ui_look", """{ "theme": "Aubade" }""")]
+    public void TheFramesOfTheLastActionAreNotTooOld(string tool, string arguments)
+    {
+        using var scope = new ToolScope(ToolTests.CreateCounter);
+        scope.Call(tool, arguments);
+        scope.App.Advance(TimeSpan.FromSeconds(100));
+        Assert.Contains("groups drawn again", scope.Call("ui_explain", "{}"));
+
+        // Who says how far gets this.
+        var text = scope.Call("ui_explain", """{ "seconds": 10 }""");
+        Assert.Contains("In the last 10 seconds:", text);
+        Assert.DoesNotContain("groups drawn again", text);
+    }
+
     [TestMethod]
     public void AnInputTellsItsWay()
     {

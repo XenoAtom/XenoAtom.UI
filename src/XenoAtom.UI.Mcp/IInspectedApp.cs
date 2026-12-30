@@ -527,10 +527,16 @@ public sealed record WaitResult(bool IsMet, string Scene, NodeInfo? Node = null)
 
 /// <summary>Asks what an application did, and why.</summary>
 /// <param name="Node">The node, a window, or <see langword="null"/> for the only window.</param>
-/// <param name="Seconds">How far to look back for the frames of a window.</param>
+/// <param name="Seconds">
+/// How far to look back for the frames of a window. Without it this is <see cref="DefaultSeconds"/>, and as many before the last input or action when this was
+/// longer ago, because the reader wants to know what came of it.
+/// </param>
 /// <param name="MaxLines">The largest number of lines of what has led to the frames, or 0 for the default. The newest ones count.</param>
-public sealed record ExplainQuery(string? Node = null, double Seconds = 10, int MaxLines = 0)
+public sealed record ExplainQuery(string? Node = null, double? Seconds = null, int MaxLines = 0)
 {
+    /// <summary>The time to look back without <see cref="Seconds"/>.</summary>
+    public const double DefaultSeconds = 10;
+
     /// <summary>The largest <see cref="MaxLines"/>.</summary>
     public const int LargestMaxLines = 500;
 }
