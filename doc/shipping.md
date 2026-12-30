@@ -79,7 +79,7 @@ Tried with a window on X11 and on Wayland, in containers:
 | | Arm, native | x64, self-contained |
 | :--- | :--- | :--- |
 | Debian 13 | yes | yes, emulated |
-| Fedora 43 | yes | not tried yet |
+| Fedora 43 | yes | yes, emulated |
 
 These containers have no GPU, so `Desktop.Default` took the CPU. The icon in the menu of a real desktop was not tried.
 
