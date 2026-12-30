@@ -17,8 +17,9 @@ internal static class BasePages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Overview", Group, Icons.Overview, "XenoAtom.UI draws desktop apps in C#. Try a control, change the look at the right, and copy the code of a sample.")
+        new("Overview", Group, Icons.Overview, "XenoAtom.UI draws desktop apps in C#. Try a control, change the look, and copy the code of a sample.")
         {
+            Banner = static shelf => Banner.Create(shelf.Look),
             Body = OverviewPage.Create,
         },
         new("Looks", Group, Icons.Palette, "Seven ways to change how an app looks, from small to large. None needs what a later one knows, and none needs another control.")

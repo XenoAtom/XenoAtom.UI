@@ -42,9 +42,10 @@ internal static class PageView
             main.Add(sections);
         }
 
-        var content = Stack(new VStack(
-            new TextBlock(page.Name).Kind(TextKind.Headline),
-            new TextBlock(page.Summary).Kind(TextKind.BodyLarge).Color(ThemeColor.InkSoft).MaxWidth(static () => ReadingWidth)).Spacing(6));
+        var summary = new TextBlock(page.Summary).Kind(TextKind.BodyLarge).Color(ThemeColor.InkSoft).MaxWidth(static () => ReadingWidth);
+        var content = Stack(page.Banner is { } banner
+            ? new VStack(banner(shelf).HorizontalAlignment(HorizontalAlignment.Stretch), summary).Spacing(20).HorizontalAlignment(HorizontalAlignment.Stretch)
+            : new VStack(new TextBlock(page.Name).Kind(TextKind.Headline), summary).Spacing(6));
         content.Add(page.Sample is not { } sample ? main : new Beside(main, Section("In code", null, new VStack(
             new Plate(sample.Create()).Padding(20).HorizontalAlignment(HorizontalAlignment.Stretch).Use(FramePlate.Default),
             CodeView.Create(sample.File)).Spacing(8).HorizontalAlignment(HorizontalAlignment.Stretch))) { ColumnWidth = 420, SecondWidth = 800, Spacing = Distance });
