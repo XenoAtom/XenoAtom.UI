@@ -30,6 +30,9 @@ switch (args)
     case ["log"]:
         Log.Run();
         return;
+    case ["lists"]:
+        Lists.Run();
+        return;
 }
 
 Memory.Run();
