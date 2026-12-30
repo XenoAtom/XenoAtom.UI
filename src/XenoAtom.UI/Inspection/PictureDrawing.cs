@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Phases;
 using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI.Inspection;
@@ -128,15 +129,7 @@ internal sealed class PictureDrawing
     private static Picture Record(Window window, Scene scene, double scale, bool showNumbers, bool showSecrets)
     {
         var recorder = new PictureRecorder();
-        scene.DrawTo(recorder);
-        if (!showSecrets)
-        {
-            var cover = window.Scope!.Theme[ThemeColor.InkOff];
-            foreach (var secret in scene.Secrets ?? [])
-            {
-                recorder.FillRect(secret, cover);
-            }
-        }
+        (showSecrets ? scene : scene.Covered ?? scene).DrawTo(recorder);
 
         if (showNumbers)
         {
@@ -146,37 +139,67 @@ internal sealed class PictureDrawing
         return recorder.Finish();
     }
 
-    /// <summary>
-    /// Writes the places of all secrets into a scene that was just made. A control can show its text for a moment, and nobody should read it from a picture.
-    /// </summary>
-    public static void FindSecrets(Scene scene, Window window)
+    /// <summary>Gives a scene that was just made a second one without what is in secrets, when the window has some.</summary>
+    /// <param name="scene">A copy of the scene.</param>
+    /// <param name="window">The window.</param>
+    /// <param name="recordsAll">
+    /// Whether nothing of the scene can be used for it, because the app can have hidden or removed a secret since it was made.
+    /// </param>
+    public static void CoverSecrets(Scene scene, Window window, bool recordsAll)
     {
-        var secrets = scene.Secrets ??= [];
-        secrets.Clear();
-        Find(window, isInSecret: false);
-        foreach (var layer in window.Layers)
+        HashSet<RecordRun>? again = null;
+        if (!recordsAll)
         {
-            Find(layer, isInSecret: SnapshotBuilder.IsSecret(layer));
-        }
+            FindGroups(window, ref again);
+            foreach (var layer in window.Layers)
+            {
+                FindGroups(layer, ref again);
+            }
 
-        void Find(Visual visual, bool isInSecret)
-        {
-            // Layout gives no size to what is hidden. With one, it was hidden after the scene was made.
-            if (!visual.IsVisible && visual.Size == default)
+            if (again is null)
             {
                 return;
             }
+        }
 
-            isInSecret = isInSecret || SnapshotBuilder.Describe(visual).IsSecret;
-            if (isInSecret && visual is not Layer)
+        var covered = new Scene();
+        try
+        {
+            covered.Reset(scene.Background, scene.Metrics, scene.MetricsVersion, scene.Number);
+            window.Group!.AddCoveredTo(covered, default, IsCovered, again);
+            foreach (var layer in window.Layers)
             {
-                // What is in it can be larger than the visual itself. A layer is as large as the window, and only its content is seen.
-                secrets.Add(SnapshotBuilder.GetClippedBounds(visual));
+                layer.Group?.AddCoveredTo(covered, layer.GetPositionInWindow(), IsCovered, again);
+            }
+        }
+        catch
+        {
+            covered.Reset(default, default, 0, 0);
+            throw;
+        }
+
+        scene.Covered = covered;
+
+        static bool IsCovered(Visual visual) => visual is Layer ? SnapshotBuilder.IsSecret(visual) : SnapshotBuilder.Describe(visual).IsSecret;
+
+        static void FindGroups(Visual visual, ref HashSet<RecordRun>? groups)
+        {
+            if (IsCovered(visual))
+            {
+                for (var around = visual; around is not null; around = around is Layer ? null : around.Parent)
+                {
+                    if (around.Group is { } group)
+                    {
+                        (groups ??= []).Add(group);
+                    }
+                }
+
+                return;
             }
 
             foreach (var child in visual.UntrackedChildren)
             {
-                Find(child, isInSecret);
+                FindGroups(child, ref groups);
             }
         }
     }

@@ -9,7 +9,7 @@ namespace XenoAtom.UI.Scenes;
 /// </summary>
 internal abstract class SceneOverlay : IDisposable
 {
-    /// <summary>Gets the number of the picture. It grows with each one, so that a frame with only another picture of the overlay can be told apart.</summary>
+    /// <summary>Gets how many pictures there were until now.</summary>
     public long Version { get; protected set; }
 
     /// <summary>Adds the picture to a scene that has everything else.</summary>
@@ -17,6 +17,9 @@ internal abstract class SceneOverlay : IDisposable
 
     /// <summary>Called when the app has made a scene.</summary>
     public abstract void OnSceneMade();
+
+    /// <summary>Called when the mouse has moved over the window, or has left it.</summary>
+    public abstract void OnPointerMoved();
 
     public abstract void Dispose();
 }

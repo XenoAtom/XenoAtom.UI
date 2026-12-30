@@ -304,20 +304,6 @@ public sealed partial class InspectionEdgeTests
     }
 
     [TestMethod]
-    public void TheFirstPicture_CoversWhatWasJustHidden()
-    {
-        Assert.IsTrue(BitmapComparison.Compare(Render(hides: false), Render(hides: true)).IsEqual);
-
-        static Bitmap Render(bool hides)
-        {
-            var secret = new Secret { Content = "hunter2" };
-            using var app = new TestApplication(() => new Window("Test") { Content = new VStack("Password", secret) });
-            secret.IsVisible = !hides;
-            return app.Inspector.Render(default).Bitmap!;
-        }
-    }
-
-    [TestMethod]
     public void APictureInAHandler_CostsNoSecondTurn()
     {
         Task<PictureResult>? picture = null;

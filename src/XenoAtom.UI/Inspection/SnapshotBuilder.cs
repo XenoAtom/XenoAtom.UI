@@ -153,21 +153,28 @@ internal sealed class SnapshotBuilder
     /// <returns>The outermost secret, or <see langword="null"/>.</returns>
     public static Visual? FindSecret(Visual visual)
     {
-        Visual? found = null;
-        for (var current = visual; current is not null; current = current.Parent)
+        // A layer can stand at what is in another one, and this one at what is in the first.
+        HashSet<Layer>? seen = null;
+        return Find(visual);
+
+        Visual? Find(Visual start)
         {
-            if (Describe(current).IsSecret)
+            Visual? found = null;
+            for (var current = start; current is not null; current = current.Parent)
             {
-                found = current;
+                if (Describe(current).IsSecret)
+                {
+                    found = current;
+                }
+
+                if (current is Layer { Anchor: { } anchor } layer && (seen ??= []).Add(layer) && Find(Layer.GetContent(anchor)) is { } secret)
+                {
+                    found = secret;
+                }
             }
 
-            if (current is Layer { Anchor: { } anchor } && !current.IsSelfOrAround(anchor) && FindSecret(anchor) is { } secret)
-            {
-                found = secret;
-            }
+            return found;
         }
-
-        return found;
     }
 
     /// <summary>Gets whether the text in a visual is its name, and nothing that is there a second time.</summary>

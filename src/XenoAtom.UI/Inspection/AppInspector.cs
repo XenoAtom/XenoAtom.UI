@@ -20,6 +20,9 @@ public sealed class AppInspector
     private readonly Application _application;
     private readonly List<WaitingPicture> _waiting = [];
 
+    // The key that the overlay has used, until it goes up.
+    private Key _pressedKey;
+
     private AppInspector(Application application)
         => (_application, Frames) = (application, new FrameLog(application));
 
@@ -50,6 +53,7 @@ public sealed class AppInspector
     /// Gets or sets the key for the overlay of the window with the keyboard, usually <see cref="Key.F12"/>: first it shows the statistics, then the visual under
     /// the pointer too, and the third time it hides both. By default there is none. The app does not get this key any more.
     /// </summary>
+    /// <exception cref="ArgumentException">The key is none of F1 to F24. Others type a text or move the focus.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public Key? OverlayKey
     {
@@ -57,8 +61,13 @@ public sealed class AppInspector
         set
         {
             _application.Dispatcher.VerifyAccess();
+            if (value is not (null or (>= Key.F1 and <= Key.F12) or (>= Key.F13 and <= Key.F24)))
+            {
+                throw new ArgumentException($"{value} is a key that an app needs. Choose one from F1 to F24.", nameof(value));
+            }
+
             field = value;
-            _application.PreviewInput = PreviewInput;
+            _application.PreviewKey = PreviewKey;
         }
     }
 
@@ -202,7 +211,8 @@ public sealed class AppInspector
 
     /// <summary>
     /// Draws the last scene of a window again, with the CPU, so it needs no display. A change that has not been drawn yet is not in it:
-    /// <see cref="RenderAsync"/> waits for it.
+    /// <see cref="RenderAsync"/> waits for it. Only the first picture of a window can have one already: before it nobody has kept the scene, and what is in
+    /// the window now is recorded again, so that no secret which was just removed is in the picture.
     /// </summary>
     /// <param name="request">What to draw.</param>
     /// <returns>The picture, or why there is none.</returns>
@@ -272,7 +282,6 @@ public sealed class AppInspector
             throw new ArgumentException($"There is no content {content}.", nameof(content));
         }
 
-        _application.PreviewInput = PreviewInput;
         if (window.Overlay is StatisticsOverlay overlay)
         {
             overlay.Content = content;
@@ -321,16 +330,19 @@ public sealed class AppInspector
         }
     }
 
-    private bool PreviewInput(Window window, InputEvent input)
+    private bool PreviewKey(Window window, InputEvent input)
     {
-        if (input.Kind is not (InputEventKind.KeyDown or InputEventKind.KeyUp))
+        if (input.Kind == InputEventKind.KeyUp)
         {
-            if (input.IsPointer && window.Overlay is StatisticsOverlay overlay)
-            {
-                overlay.MovePointer(input.Kind is InputEventKind.PointerLeft or InputEventKind.PointerCanceled ? null : input.Position);
-            }
+            // Who has got the first half of a key press gets the second one too, whatever has happened to the modifiers.
+            var isOurs = _pressedKey != Key.None && input.Key == _pressedKey;
+            _pressedKey = isOurs ? Key.None : _pressedKey;
+            return isOurs;
+        }
 
-            return false;
+        if (input.IsRepeat)
+        {
+            return _pressedKey != Key.None && input.Key == _pressedKey;
         }
 
         if (OverlayKey is null || input.Key != OverlayKey || input.Modifiers != KeyModifiers.None)
@@ -338,20 +350,18 @@ public sealed class AppInspector
             return false;
         }
 
-        if (input is { Kind: InputEventKind.KeyDown, IsRepeat: false })
+        _pressedKey = input.Key;
+        switch (window.Overlay)
         {
-            switch (window.Overlay)
-            {
-                case null:
-                    ShowOverlay(window);
-                    break;
-                case StatisticsOverlay { Content: OverlayContent.Statistics }:
-                    ShowOverlay(window, OverlayContent.StatisticsAndVisual);
-                    break;
-                default:
-                    HideOverlay(window);
-                    break;
-            }
+            case null:
+                ShowOverlay(window);
+                break;
+            case StatisticsOverlay { Content: OverlayContent.Statistics }:
+                ShowOverlay(window, OverlayContent.StatisticsAndVisual);
+                break;
+            default:
+                HideOverlay(window);
+                break;
         }
 
         return true;
@@ -413,37 +423,55 @@ public sealed class AppInspector
     private PictureDrawing CreateDrawing(in PictureRequest request)
     {
         var target = FindTarget(request);
-        KeepScenes();
+        if (target?.Window is { LastScene: null } window)
+        {
+            KeepLastScene(window);
+        }
+
+        // From the first picture on, each window keeps a copy of its last scene. The recordings are shared, so it costs little.
+        _application.SceneIsMade ??= KeepScene;
         return PictureDrawing.Create(target, request);
     }
 
-    /// <summary>
-    /// From the first picture on, each window keeps a copy of its last scene, with the places of its secrets at the same moment. The recordings are shared, so
-    /// it costs little.
-    /// </summary>
-    private void KeepScenes()
+    /// <summary>Keeps a scene that was just made.</summary>
+    private static void KeepScene(Window window, Scene scene)
     {
-        if (_application.SceneIsMade is not null)
+        var copy = window.LastScene ?? new Scene();
+        window.LastScene = null;
+        copy.CopyFrom(scene);
+        try
+        {
+            PictureDrawing.CoverSecrets(copy, window, recordsAll: false);
+            window.LastScene = copy;
+        }
+        catch (Exception)
+        {
+            // Code of a visual has failed, and the app must not end because of a tool. There is no scene then, and who asks for the next picture gets the
+            // exception.
+            copy.Reset(default, default, 0, 0);
+        }
+    }
+
+    /// <summary>Makes a copy of the last scene afterwards, from what the visuals have recorded.</summary>
+    private static void KeepLastScene(Window window)
+    {
+        if (window is not { SceneNumber: > 0, Group: { } group, View: { } view })
         {
             return;
         }
 
-        _application.SceneIsMade = static (window, scene) =>
+        var scene = new Scene();
+        try
         {
-            var copy = window.LastScene ??= new Scene();
-            copy.CopyFrom(scene);
-            PictureDrawing.FindSecrets(copy, window);
-        };
-        foreach (var window in _application.Windows)
+            scene.Reset(group.Background, view.Metrics, view.MetricsVersion, window.SceneNumber);
+            window.AddTo(scene);
+            PictureDrawing.CoverSecrets(scene, window, recordsAll: true);
+            window.LastScene = scene;
+        }
+        catch
         {
-            if (window is { SceneNumber: > 0, Group: { } group, View: { } view })
-            {
-                var scene = new Scene();
-                scene.Reset(group.Background, view.Metrics, view.MetricsVersion, window.SceneNumber);
-                window.AddTo(scene);
-                PictureDrawing.FindSecrets(scene, window);
-                window.LastScene = scene;
-            }
+            scene.Reset(default, default, 0, 0);
+            throw;
         }
     }
 

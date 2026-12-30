@@ -29,8 +29,8 @@ public readonly record struct PictureRequest
     public double Scale { get; init; }
 
     /// <summary>
-    /// Gets whether the picture shows what is in a secret, see <see cref="Accessibility.Semantics.IsSecret"/>. By default it is covered, together with what lies
-    /// over it.
+    /// Gets whether the picture shows what is in a secret, see <see cref="Accessibility.Semantics.IsSecret"/>. By default there is a plain
+    /// area in its place.
     /// </summary>
     public bool ShowSecrets { get; init; }
 
