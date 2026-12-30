@@ -44,7 +44,7 @@ public sealed class AppInspector
 
     public UISnapshot Capture(in SnapshotOptions options);            // Can leave the thread
     public VisualDetails GetDetails(NodeRef target);                  // Type, layout, styles, renderer, properties
-    public IReadOnlyList<CommandInfo> GetCommands(NodeRef window);    // With plan 6: names, keys, can it run?
+    public IReadOnlyList<CommandInfo> GetCommands(NodeRef window);    // Names, keys, can it run?
     public void SetProperty(NodeRef target, string property, PropertyEdit edit);
     public bool Perform(NodeRef target, SemanticActions action, string? value, in ActionOrigin origin);
     public PictureResult Render(in PictureRequest request);           // Bitmap, frame, origin, scale

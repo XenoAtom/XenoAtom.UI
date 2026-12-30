@@ -73,6 +73,38 @@ var side = new VStack(search, files).FocusScope(FocusScope.Pane);
 - **The ring** around the control is there after a key such as Tab, not after a click, and not after a shortcut such as Ctrl+S.
 - **A field** overrides `IsTextTarget`. Then the arrows are for its text, and Escape leaves it.
 
+## Commands
+
+A command is something that the app can do: one object for a button, a menu, a shortcut, and an agent that asks what is possible.
+
+```csharp
+var save = new Command("Save", SaveAsync)
+{
+    Gesture = KeyGesture.Primary(Key.S),                        // Ctrl+S, and ⌘S on a Mac
+    Description = "Write the settings to this computer",
+    CanExecute = () => settings.IsChanged,
+};
+window.Commands.Add(save);                                      // Its keys work in the window
+var button = new Button(save);                                  // Text, and on or off
+```
+
+- **Where its keys work:** the visual with the keyboard comes first, then `Commands` of those around it, of the window, and of `Application.Current`. What is behind a dialog, or behind a modal window, gets no key. `window.GetCommands()` lists what is there now.
+- **`CanExecute`** runs again when a bindable value that it has read changes, and once more just before the command runs. `CheckedWhen` works in the same way for a command that turns something on and off.
+- **A command that is off** keeps its key from the commands around it. Otherwise the key does what it does without a command.
+- **A command with a `Task`** is off while it runs. `Cancel` cancels the token of its `CommandContext`. An exception goes to `Application.Failed`.
+- **`CommandContext.IsFromProgram`** is `false` when a person has used the button or the shortcut. `Execute()` from code is an act of a program. A control of your own passes its event on with `command.Execute(e)`.
+- **A key that is held down** runs the command once, or again and again with `IsRepeatable`.
+
+| Keys | In code | Windows and Linux | Mac |
+| :--- | :--- | :--- | :--- |
+| One | `KeyGesture.Primary(Key.S, KeyModifiers.Shift)` | `Ctrl+Shift+S` | `⇧⌘S` |
+| Two after each other | `KeyGesture.Primary(Key.K).Then(new(Key.S))` | `Ctrl+K, S` | `⌘K S` |
+
+- **Two commands with the same keys** in one place are an error that names both, also when they are only the same on another system.
+- **Keyboards:** a key counts by what is printed on it. A letter that is not Latin, and a digit with a sign on it, count by their place. `Key.Plus` is also the key with `=` and `+`.
+- **Text:** in a field, a letter without Ctrl or Command is no shortcut. A key that a command or a handler has used writes no text.
+- **`gesture.ToString(Application.Current.KeyboardStyle)`** writes the keys as the system does. A test has the style of Windows, unless `TestOptions` says otherwise.
+
 ## Events of your own
 
 ```csharp

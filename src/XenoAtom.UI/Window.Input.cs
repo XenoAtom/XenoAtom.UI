@@ -154,7 +154,7 @@ public partial class Window
         // It can have been hidden since the last frame.
         ReleaseHidden();
         FocusNeighbor();
-        if (_isKeyUsed)
+        if (_isKeyUsed && input.Kind == TextInputEventKind.Commit)
         {
             // The key with this character has done something else.
             return;
