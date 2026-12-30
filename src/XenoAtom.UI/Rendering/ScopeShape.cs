@@ -155,8 +155,9 @@ internal ref struct ScopeShape : IDisposable
     {
         var length = GetTileLength();
 
-        // The round end of a line reaches a little beyond its piece.
-        var left = (_now - _delay - _origin).TotalSeconds - _history!.Span.TotalSeconds - (Reach / _speed);
+        // The glow of a line reaches a little beyond it.
+        var reach = Reach / _speed;
+        var left = (_now - _delay - _origin).TotalSeconds - _history!.Span.TotalSeconds - reach;
 
         // The piece in which a line begins has it up to its end, so the first one is where the line at the left side begins.
         var first = FindFrom(left);
@@ -165,7 +166,9 @@ internal ref struct ScopeShape : IDisposable
             first--;
         }
 
-        return ((int)Math.Floor(Corners[first].Time / length), (int)Math.Floor(Corners[^1].Time / length));
+        // The round ends of the glow can be in the pieces beside the curve.
+        var begin = Corners[first].Time;
+        return ((int)Math.Floor((begin < left ? begin : begin - reach) / length), (int)Math.Floor((Corners[^1].Time + reach) / length));
     }
 
     /// <summary>Gets the place of a piece, from the lower edge of the plot on.</summary>
@@ -179,7 +182,8 @@ internal ref struct ScopeShape : IDisposable
     public readonly bool TryCreateLine(int tile, PathBuilder path)
     {
         var length = GetTileLength();
-        return TryCreate(FindFrom(tile * length), FindFrom((tile + 1) * length), double.NaN, path);
+        var (first, last) = (FindFrom(tile * length), FindFrom((tile + 1) * length));
+        return first < last && TryCreate(first, last, double.NaN, path);
     }
 
     /// <summary>Makes the line of a piece and of so much of its neighbors that a wide line or the ground below it has no seam in a clip of <see cref="GetTile"/>.</summary>

@@ -156,6 +156,32 @@ public sealed class ScopeTests
         }
     }
 
+    /// <summary>The curve is drawn in pieces, whose places depend on the clock. Nobody sees where one ends, also not in the glow around both ends of the curve.</summary>
+    [TestMethod]
+    public void ThePicture_IsTheSameAtEachTime()
+    {
+        Bitmap? expected = null;
+        for (var shift = 0; shift < 20; shift++)
+        {
+            LiveHistory history = null!;
+            using var app = new TestApplication(() =>
+            {
+                history = new LiveHistory(TimeSpan.FromMilliseconds(100), 40);
+                return new Window("Test") { Width = 200, Height = 100, Content = new Scope { Name = "Load", History = history, Maximum = 10, Width = 140, Height = 60 } };
+            });
+            app.Advance(TimeSpan.FromMilliseconds(shift * 100));
+            app.Run(() => history.Fill([5, 5, 5, 5, 5]));
+            app.Advance(TimeSpan.FromMilliseconds(1700));
+            app.Run(app.Window.InvalidateScene);
+            var picture = app.Capture();
+            expected ??= picture;
+
+            // The line has an end in each piece, and two that lie on each other are a little brighter at their edges.
+            var comparison = BitmapComparison.Compare(expected, picture, tolerance: 20);
+            Assert.IsTrue(comparison.IsEqual, $"{shift}: {comparison}");
+        }
+    }
+
     /// <summary>The curve holds its last value for a while. The piece before the end draws this line, and it has to stay until the end has left.</summary>
     [TestMethod]
     public void TheEndOfTheCurve_GoesOutWhole()
