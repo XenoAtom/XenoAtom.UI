@@ -321,6 +321,8 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
 
     void ITestDriver.Drag(NodeRef window, PointF64 start, PointF64 end) => Input(new InputRequest(InputKind.Drag, window.ToString(), start.X, start.Y, end.X, end.Y));
 
+    PointF64 ITestDriver.GetPlace(NodeRef window, NodeRef other, PointF64 place) => throw new TestFailedException("A test of an application that runs elsewhere drags only in one window.");
+
     void ITestDriver.Wheel(NodeRef window, PointF64 place, double x, double y) => Input(new InputRequest(InputKind.Wheel, window.ToString(), place.X, place.Y, DeltaX: x, DeltaY: y));
 
     void ITestDriver.Resize(NodeRef window, SizeF64 size)

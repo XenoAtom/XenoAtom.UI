@@ -16,6 +16,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, SDL_Windo
 {
     private readonly SdlText _text = new(handle, window.Sink);
     private PointerButtons _mouseButtons;
+    private Keep _keep;
     private (uint Pen, float Pressure) _penPressure;
     private CursorShape _cursor;
 
@@ -164,6 +165,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, SDL_Windo
 
         // Both count the bits in the same order: left, middle, right, back, forward.
         _mouseButtons = (PointerButtons)((uint)e.state & 31);
+        KeepPointer(isPress: false);
         Send(CreateMouse(InputEventKind.PointerMoved, e.timestamp, e.x, e.y));
     }
 
@@ -181,7 +183,36 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, SDL_Windo
         }
 
         _mouseButtons = e.down ? _mouseButtons | GetFlag(button) : _mouseButtons & ~GetFlag(button);
+        KeepPointer(isPress: e.down);
         Send(CreateMouse(e.down ? InputEventKind.PointerPressed : InputEventKind.PointerReleased, e.timestamp, e.x, e.y) with { Button = button });
+    }
+
+    /// <summary>A press that activates a window of an X server does not keep the pointer for it, see <see cref="X11Pointer"/>.</summary>
+    /// <param name="isPress">Whether a button goes down now.</param>
+    private void KeepPointer(bool isPress)
+    {
+        if (!platform.IsX11)
+        {
+            return;
+        }
+
+        if (_mouseButtons == PointerButtons.None)
+        {
+            if (_keep == Keep.Kept)
+            {
+                X11Pointer.Release(handle);
+            }
+
+            _keep = Keep.No;
+        }
+        else if (isPress && _keep == Keep.No && (SDL_GetWindowFlags(handle) & SDL_WindowFlags.SDL_WINDOW_INPUT_FOCUS) == 0)
+        {
+            _keep = Keep.Wanted;
+        }
+        else if (!isPress && _keep == Keep.Wanted && X11Pointer.TryKeep(handle))
+        {
+            _keep = Keep.Kept;
+        }
     }
 
     private void Handle(in SDL_MouseWheelEvent e)
@@ -278,6 +309,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, SDL_Windo
         if (_mouseButtons != PointerButtons.None)
         {
             _mouseButtons = PointerButtons.None;
+            KeepPointer(isPress: false);
             Send(new InputEvent { Kind = InputEventKind.PointerCanceled, Time = time });
         }
     }
@@ -319,5 +351,15 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, SDL_Windo
         }
 
         window.Sink.Input(input);
+    }
+
+    /// <summary>Whether a window of an X server has the pointer until all buttons are up.</summary>
+    private enum Keep : byte
+    {
+        No,
+
+        /// <summary>The window manager still has it.</summary>
+        Wanted,
+        Kept,
     }
 }

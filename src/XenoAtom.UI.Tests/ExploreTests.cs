@@ -43,6 +43,20 @@ public sealed class ExploreTests
     }
 
     [TestMethod]
+    public void AChangeByAnotherThread_IsNoForgottenUpdate()
+    {
+        // It comes in the middle of the check, which lays out everything again.
+        TestApplication.Explore(
+            static () =>
+            {
+                var (count, dispatcher) = (new State<int>(0), Application.Current.Dispatcher);
+                return new Window("Test") { Content = new VStack(new TextBlock(() => new string('a', count.Value % 40)), new Meddler(() => dispatcher.Post(() => count.Value++))) };
+            },
+            seed: 1,
+            actions: 20);
+    }
+
+    [TestMethod]
     public void AForgottenUpdate_IsFound()
     {
         // Its size and its color depend on something that no run can see.
@@ -224,6 +238,19 @@ public sealed class ExploreTests
             {
                 context.Fill(context.Bounds, ThemeColor.Signal);
             }
+        }
+    }
+
+    /// <summary>Another thread does something while this is measured.</summary>
+    private sealed class Meddler(Action act) : Visual
+    {
+        protected override SizeHints OnMeasure(MeasureContext context)
+        {
+            // The pool could run it on this thread.
+            var thread = new Thread(new ThreadStart(act));
+            thread.Start();
+            thread.Join();
+            return new SizeHints(new SizeF64(10, 10));
         }
     }
 

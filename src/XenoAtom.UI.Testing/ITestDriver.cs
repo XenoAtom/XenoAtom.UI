@@ -51,6 +51,10 @@ internal interface ITestDriver
     /// <summary>Presses the left button, moves the pointer in some steps, and lets the button go.</summary>
     void Drag(NodeRef window, PointF64 start, PointF64 end);
 
+    /// <summary>Gets where a place in another window is, seen from a window.</summary>
+    /// <exception cref="TestFailedException">Nobody knows where the windows are.</exception>
+    PointF64 GetPlace(NodeRef window, NodeRef other, PointF64 place);
+
     /// <summary>Turns the wheel.</summary>
     void Wheel(NodeRef window, PointF64 place, double x, double y);
 

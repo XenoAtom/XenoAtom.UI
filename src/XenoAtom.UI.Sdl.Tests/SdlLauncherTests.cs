@@ -38,6 +38,43 @@ public sealed class SdlLauncherTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Linux_ShowsAFileInItsFolder(bool hasProgramForFiles)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("The path is one of Linux.");
+        }
+
+        var commands = new List<string[]>();
+        var launcher = new SdlLauncher(new WindowThreadRequests(static () => { }))
+        {
+            RunProgram = command =>
+            {
+                commands.Add(command);
+                return command[0] != "dbus-send" || hasProgramForFiles;
+            },
+        };
+        Assert.IsTrue(launcher.ShowOnLinux(new FileGrant("/tmp/a, #1 100%.txt")));
+        Assert.HasCount(hasProgramForFiles ? 1 : 2, commands);
+
+        // dbus-send would take a comma as the end of the link.
+        Assert.AreEqual("array:string:file:///tmp/a%2C%20%231%20100%25.txt", commands[0][^2]);
+        if (!hasProgramForFiles)
+        {
+            CollectionAssert.AreEqual(new[] { "xdg-open", "file:///tmp" }, commands[1]);
+        }
+    }
+
+    [TestMethod]
+    public void AFileThatHasGone_IsShownNowhere()
+    {
+        var launcher = new SdlLauncher(new WindowThreadRequests(static () => { })) { RunProgram = static _ => throw new InvalidOperationException() };
+        Assert.IsFalse(launcher.ShowInFolderAsync(new FileGrant(Path.Combine(Path.GetTempPath(), "xaui-nothing"))).AsTask().GetAwaiter().GetResult());
+    }
+
+    [TestMethod]
     public void WhoWaits_GetsTheErrorOrTheEnd()
     {
         var requests = new WindowThreadRequests(static () => { });

@@ -126,6 +126,9 @@ public partial class Visual
     /// </summary>
     protected internal virtual DragDirections TouchDrag => DragDirections.None;
 
+    /// <summary>Gets whether the user does something else in this visual with a button held, such as selecting text. Then a drag of the application does not begin there.</summary>
+    internal virtual bool UsesDrag => IsTextTarget || TouchDrag != DragDirections.None;
+
     /// <summary>Gives the keyboard to this visual.</summary>
     /// <returns>Whether it has the keyboard now. It cannot when it is not in a window, not enabled or not made for it.</returns>
     public bool Focus()

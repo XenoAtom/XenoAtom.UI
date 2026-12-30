@@ -479,6 +479,7 @@ public abstract partial class Visual : DispatcherObject
         }
 
         StartBuild(window);
+        _input?.Drag?.Attach(window);
         AttachChildren(window, ref error);
 
         // Something in this visual can have taken it out meanwhile, and even back in.

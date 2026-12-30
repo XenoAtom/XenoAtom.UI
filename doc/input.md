@@ -54,6 +54,7 @@ Who sets `IsHandled` when a button goes down gets all events until it goes up, a
 - `OnKeyCanceled` comes instead of `OnKeyUp` while a control is off, and when a key has moved the keyboard to another control. A control that waits for a key to go up ends its press there.
 - A control that a finger moves overrides `TouchDrag` with its directions, such as `DragDirections.Horizontal` for a level slider. In the other direction the finger scrolls what is around it.
 - A finger finds a small control up to 22 units from its center, when no other control is there.
+- To let the user drag a visual and drop it on another one, use [`Drag` and `Drop`](drag-and-drop.md), not these events.
 
 ## The keyboard goes through a window
 

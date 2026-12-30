@@ -161,7 +161,7 @@ It stands in the lower corner of the window for eight beats of the theme, which 
 
 - The command gets a button with its keys. The toast closes when the command has run in this window, by the button, its keys or a menu. When several toasts offer the command, its keys mean the newest one, or the one that has the keyboard.
 - Anything can be in a toast, such as a lamp: `Toast.Show(list, new Lamp("The update is installed", LampState.Ok))`.
-- One for work that goes on has `StaysOpen`. Set it back to `false` when the work has ended, and the toast has its eight beats again.
+- [Long work](long-work.md) has a message of its own. Another toast that has to stay has `StaysOpen`. Set it back to `false` when the work has ended, and the toast has its eight beats again.
 - F6 goes to this button, and F6 or Escape goes back. Escape also closes the toast.
 - An error does not belong into a toast. It stays where it has happened, until the user has solved it.
 

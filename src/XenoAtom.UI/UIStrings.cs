@@ -101,6 +101,19 @@ public class UIStrings
     /// <summary>Gets what a <see cref="Controls.Link"/> says when no application opens its address. The address stands below.</summary>
     public virtual string NothingOpensLink => "No app opens this address.";
 
+    /// <summary>Gets what stands beside the pointer while the user drags several files.</summary>
+    /// <param name="count">How many, as it is written.</param>
+    /// <returns>The text.</returns>
+    public virtual string GetFileCount(string count) => $"{count} files";
+
+    /// <summary>Gets what stands beside the pointer while the user drags rows of a list, when there is no other text for them.</summary>
+    /// <param name="count">How many, as it is written.</param>
+    /// <returns>The text.</returns>
+    public virtual string GetItemCount(string count) => count == "1" ? "1 item" : $"{count} items";
+
+    /// <summary>Gets what a window says to a tool while a <see cref="FileDialog"/> is open over it.</summary>
+    public virtual string SystemDialogIsOpen => "A dialog of the system is open.";
+
     /// <summary>Gets what a screen reader says for a <see cref="Controls.Image"/> whose file cannot be shown.</summary>
     public virtual string ImageHasFailed => "This image cannot be shown.";
 
@@ -185,6 +198,44 @@ public class UIStrings
 
     /// <summary>Gets the button that makes a failed component again.</summary>
     public virtual string TryAgain => "Try again";
+
+    /// <summary>Gets what stands below a <see cref="BackgroundTask"/> that has done its work.</summary>
+    public virtual string TaskIsDone => "Done";
+
+    /// <summary>Gets what stands below a <see cref="BackgroundTask"/> that was canceled and has not ended yet.</summary>
+    public virtual string TaskIsStopping => "Stopping";
+
+    /// <summary>Gets what stands below a <see cref="BackgroundTask"/> that has ended because it was canceled.</summary>
+    public virtual string TaskIsCanceled => "Canceled";
+
+    /// <summary>Gets how long a <see cref="BackgroundTask"/> still takes. Nobody knows it exactly, so the words are not exact either.</summary>
+    /// <param name="left">The time.</param>
+    /// <returns>The text, such as "About 2 minutes left".</returns>
+    public virtual string GetTimeLeft(TimeSpan left)
+    {
+        var (seconds, minutes) = (Math.Ceiling(left.TotalSeconds / 5) * 5, Math.Round(left.TotalMinutes));
+        return seconds <= 5 ? "A few seconds left"
+            : seconds < 60 ? string.Create(CultureInfo.InvariantCulture, $"About {seconds} seconds left")
+            : minutes <= 1 ? "About 1 minute left"
+            : minutes < 90 ? string.Create(CultureInfo.InvariantCulture, $"About {minutes} minutes left")
+            : string.Create(CultureInfo.InvariantCulture, $"About {Math.Round(left.TotalHours)} hours left");
+    }
+
+    /// <summary>Gets the question of a window that the user closes while a <see cref="BackgroundTask"/> of it runs.</summary>
+    /// <param name="name">The name of the task.</param>
+    /// <returns>The text.</returns>
+    public virtual string GetRunningTask(string name) => $"“{name}” is not done";
+
+    /// <summary>Gets the same question while several tasks run.</summary>
+    /// <param name="count">How many, as it is written.</param>
+    /// <returns>The text.</returns>
+    public virtual string GetRunningTasks(string count) => $"{count} tasks are not done";
+
+    /// <summary>Gets the answer that cancels the tasks and closes the window.</summary>
+    public virtual string StopAndClose => "Stop and close";
+
+    /// <summary>Gets the answer with which the window stays open and the tasks go on.</summary>
+    public virtual string KeepRunning => "Keep open";
 
     /// <summary>Gets the text of <see cref="DialogButton.OK"/>.</summary>
     public virtual string OK => "OK";

@@ -1,0 +1,104 @@
+# Drag and drop
+
+The user takes something with the pointer and drops it on something else: a row on a list, a file of another app on a window.
+
+```csharp
+row.Drag(() => new DragData(task));
+list.Drop((DropEvent e, Task task) => Move(task, list));
+window.Drop((DropEvent e, FileList files) => Open(files));
+```
+
+The type in the function says what the visual takes. It is a type of the app, or a `FileList` or a `string`, which also come from other apps. A visual can take several types, with one `Drop` for each.
+
+## What is dragged
+
+The function of `Drag` runs when a drag begins. It returns `null` when there is nothing to drag now.
+
+```csharp
+row.Drag(() => new DragData(task, task.Name)         // two contents that say the same: a list takes the task, a field its name
+{
+    Allowed = DropEffect.Copy | DropEffect.Move,     // this is the default. What else a target asks for is not done
+    Text = task.Name,                                // beside the pointer. Or a visual: Picture = …
+    Ended = effect => …,                             // DropEffect.None when nobody has taken it
+});
+```
+
+- **A drag begins** when the pointer has moved 4 units with the left button down. The visual gets no click then. A finger rests first, because otherwise it scrolls. When it goes up again without a move, it opens the context menu.
+- **A visual in it that uses the pointer keeps it:** a slider, a field, or a text that can be selected.
+
+## Where it drops
+
+```csharp
+list.Drop(
+    over: (DropEvent e, Task? task) =>
+    {
+        e.Effect = task?.List == list ? DropEffect.None : e.Effect;
+        e.Mark = GetLineBetweenRows(e.Position);
+    },
+    drop: (DropEvent e, Task task) => list.Insert(GetIndex(e.Position), task));
+```
+
+- **`over` runs for each move.** It should be quick, and changes nothing but the event.
+- **`Effect`** is what the user wants: a move in the app, a copy from outside, or what the [keys](#keys) say. `None` refuses, and then the visual around this one is asked. The innermost visual that takes it gets the drop. A `drop` that has failed sets `None`, and `Ended` hears that.
+- **`Mark`** is the part with a line around it, by default the whole visual. A part without a height is a single line, such as the one between two rows.
+- **What comes from another app is `null` in `over`** while the system does not tell what it is. With SDL this is always so. `IsFromOutside` says where it comes from.
+- **The framework moves nothing.** `drop` is the answer of the user, and the app does the rest.
+
+While something is dragged, what is near the edge of a `ScrollViewer` or a list scrolls, the closer the faster. A tab opens after 0.7 seconds below the pointer, and so does what is closed.
+
+## The rows of a list
+
+```csharp
+new ListView<Task, int>(tasks, …)
+    .CanMoveItems()                                            // to another place in this list
+    .DragItems(items => new DragData(new TaskSet(items)))      // to something else
+    .DropBetweenItems((DropEvent e, int index, TaskSet set) => Insert(index, set))
+    .DropOnItems((e, task, files) => e.Effect = task.IsOpen ? e.Effect : DropEffect.None, (DropEvent e, Task task, FileList files) => task.Attach(files));
+```
+
+A [`DataGrid`](grids.md) has the same methods.
+
+- **What is dragged** is the row that was pressed, or all selected rows when it is one of them. So a press on one of several selected rows selects it alone only when the button goes up. The function gets the items in the order of the list.
+- **`CanMoveItems`** moves them in the `BindableList` of the app, and `Ended` hears `None`, because nobody else has taken them. With the keyboard it is Alt and an arrow: it moves the current row, or all selected ones when it is one of them. Rows that are apart come together.
+- **On a row or between two:** with both, the upper and the lower quarter of a row are for the place between two. What no row takes goes to the `Drop` of the list.
+- **A list that filters, sorts or groups** has no place between two rows that says something, so there nothing moves and nothing drops between them. The same goes for items that are loaded later. While a selected item is not loaded, no drag begins.
+
+## Keys
+
+| | Windows, Linux | macOS |
+| :--- | :--- | :--- |
+| Copy | Ctrl | Option |
+| Move | Shift | Command |
+| Link | Ctrl+Shift | Option+Command |
+| Cancel | Escape | Escape |
+
+The other mouse button cancels too.
+
+## Cut, Copy and Paste
+
+A drag needs a pointer, so the same sources and targets take Cut, Copy and Paste: Ctrl+X, Ctrl+C and Ctrl+V (Command on macOS), and also Shift+Delete, Ctrl+Insert and Shift+Insert on Windows and Linux. A key goes to the focused visual and to those around it, after the keys of their own and of the app: a field in a list keeps its own paste.
+
+- **Cut and Copy** take what `Drag` gives, and for the rows of a list the current row, or all selected ones when it is one of them. The clipboard of the system gets its text and its files for other apps. Rows without a text give the text of each row, one on each line. Cut needs `DropEffect.Move` in `Allowed`.
+- **Paste** asks the targets as a drop does, with `Move` for what was cut and `Copy` for a copy, and with nothing else: a copy of what may only move goes only to other apps. Between rows it goes after the current row, or at the end. From another app it is files, or a text, and files that were cut there move.
+- **`Ended`** hears of the paste of what was cut, once. A copy can be pasted again and again, and `Ended` hears nothing of it. What was cut and is not pasted ends with `None` when something else comes into the clipboard.
+- **The app keeps its data:** what was cut or copied stays in the app, and the clipboard has a mark of it. A paste after another app has put something there takes what that app has put.
+
+## Other windows and other apps
+
+| From | To | |
+| :--- | :--- | :--- |
+| A visual | Another window of the app | On macOS, Windows and X11. A window of another app that lies above takes nothing. With Wayland no app knows where its windows are, so there a drag stays in its window |
+| Another app | A visual | Files and texts, always as a copy |
+| A visual | Another app | Not yet |
+
+- The system offers the windows of an app only when something in one of them takes a drop. SDL then offers all of them, and shows the sign for a copy also where nothing takes it.
+- SDL leaves out the empty lines of a text.
+
+## In a test
+
+```csharp
+app.Find(Role.ListItem, "Report").DragTo(app.Find(Role.List, "Done"));   // also in another window
+
+app.System.Drag.MoveTo(app.Find(Role.List, "Files"));                    // from another app
+app.System.Drag.Drop("/tmp/a.txt", "/tmp/b.txt");
+```

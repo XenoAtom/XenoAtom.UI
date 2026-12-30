@@ -1,0 +1,229 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.DragDrop;
+
+/// <summary>
+/// Cut, Copy and Paste on the sources and targets of drag and drop. The data of the app stays here, and the clipboard of the system gets its text and its files for other
+/// applications, and a mark by which a paste knows that the clipboard has it still.
+/// </summary>
+internal sealed class KeyDrop(Application application)
+{
+    /// <summary>The format of the mark. Only this application knows it.</summary>
+    internal const string Format = "application/x-xenoatom-ui-drag";
+
+    private readonly DropEvent _event = new();
+
+    // What was cut or copied last, and its mark in the clipboard.
+    private (DragData Data, byte[] Mark, bool IsCut)? _copied;
+
+    // The mark of what was cut and has gone to another place. The clipboard keeps its text for other applications, but here it is gone.
+    private byte[]? _spent;
+
+    public enum Command
+    {
+        None,
+        Cut,
+        Copy,
+        Paste,
+    }
+
+    /// <summary>Finds the command of a key, as a field has it.</summary>
+    public static Command Find(in KeyEvent e, KeyboardStyle style)
+    {
+        var primary = style == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
+        return (e.Key, e.Modifiers) switch
+        {
+            (Key.X, var modifiers) when modifiers == primary => Command.Cut,
+            (Key.C, var modifiers) when modifiers == primary => Command.Copy,
+            (Key.V, var modifiers) when modifiers == primary => Command.Paste,
+            _ when style == KeyboardStyle.Mac => Command.None,
+            (Key.Delete, KeyModifiers.Shift) => Command.Cut,
+            (Key.Insert, KeyModifiers.Control) => Command.Copy,
+            (Key.Insert, KeyModifiers.Shift) => Command.Paste,
+            _ => Command.None,
+        };
+    }
+
+    /// <summary>Puts what a source gives into the clipboard.</summary>
+    /// <returns>Whether the source has given something.</returns>
+    public bool Copy(Window window, Func<DragData?> create, bool isCut)
+    {
+        if (window.Application?.Clipboard is not { } clipboard || create() is not { } data)
+        {
+            return false;
+        }
+
+        if (isCut && (data.Allowed & DropEffect.Move) == 0)
+        {
+            // It cannot go away from here.
+            data.Ended?.Invoke(DropEffect.None);
+            return false;
+        }
+
+        var mark = Guid.NewGuid().ToByteArray();
+        var files = data.Find<FileList>();
+        var content = new ClipboardData
+        {
+            Text = data.Find<string>() ?? data.RowsText,
+            Files = files,
+            IsCut = isCut && files is not null,
+            [Format] = mark,
+        };
+        Replace((data, mark, isCut));
+        Write(clipboard, content, mark);
+        return true;
+    }
+
+    /// <summary>Gives what is in the clipboard to the targets of a visual, or of those around it.</summary>
+    // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
+    public async void Paste(Window window, Visual start)
+    {
+        if (application.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        DragData? data;
+        DropEffect effect;
+        bool isFromOutside;
+        try
+        {
+            (data, effect, isFromOutside) = await ReadAsync(clipboard);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
+        {
+            // The system does not give it, for example because another program holds the clipboard, or the application ends.
+            return;
+        }
+
+        // The system answers later: the window can have closed, a dialog can have opened, or the visual can have gone.
+        if (data is not null && ReferenceEquals(start.Window, window) && window.Application is not null && window.CanUse(start))
+        {
+            Drop(window, start, data, effect, isFromOutside);
+        }
+    }
+
+    private async ValueTask<(DragData? Data, DropEffect Effect, bool IsFromOutside)> ReadAsync(IPlatformClipboard clipboard)
+    {
+        var mark = await clipboard.GetAsync(Format);
+        if (_copied is var (data, own, isCut))
+        {
+            if (IsSame(mark, own))
+            {
+                return (data, isCut ? DropEffect.Move : DropEffect.Copy, false);
+            }
+
+            // Another application has put something else there.
+            Replace(null);
+        }
+        else if (_spent is { } spent && IsSame(mark, spent))
+        {
+            return (null, DropEffect.None, false);
+        }
+
+        var files = await clipboard.GetFilesAsync();
+        if (files.Files.Count > 0)
+        {
+            return (new DragData(files.Files) { Allowed = files.IsCut ? DropEffect.Copy | DropEffect.Move : DropEffect.Copy }, files.IsCut ? DropEffect.Move : DropEffect.Copy, true);
+        }
+
+        return await clipboard.GetTextAsync() is { Length: > 0 } text ? (new DragData(text) { Allowed = DropEffect.Copy }, DropEffect.Copy, true) : (null, DropEffect.None, true);
+    }
+
+    /// <summary>Finds who takes it, from the visual outwards, as a drag does at the place of the pointer.</summary>
+    private void Drop(Window window, Visual start, DragData data, DropEffect effect, bool isFromOutside)
+    {
+        for (var visual = start; visual is not null; visual = visual.PlaceParent)
+        {
+            if (visual.Input?.Drag is not DragParts { Targets: { Count: > 0 } targets } || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.Window, window) || !window.CanUse(visual))
+            {
+                continue;
+            }
+
+            for (var i = 0; i < targets.Count; i++)
+            {
+                if (!targets[i].TryFind(data, out var content) || content is null)
+                {
+                    continue;
+                }
+
+                // A copy of what the source does not let others copy stays where it is, also when it may move.
+                _event.BeginPaste(visual, effect, data.Allowed, isFromOutside);
+                if (_event.Effect == DropEffect.None)
+                {
+                    continue;
+                }
+
+                targets[i].Over(_event, data, content);
+                if (_event.Effect == DropEffect.None || !ReferenceEquals(visual.Window, window))
+                {
+                    continue;
+                }
+
+                Take(targets[i], data, content);
+                return;
+            }
+        }
+    }
+
+    private void Take(DropTarget target, DragData data, object content)
+    {
+        // What was cut is somewhere else now. A copy can be pasted again.
+        var isCut = _copied is { IsCut: true } copied && ReferenceEquals(copied.Data, data);
+        if (isCut)
+        {
+            (_copied, _spent) = (null, _copied!.Value.Mark);
+        }
+
+        var effect = DropEffect.None;
+        try
+        {
+            target.Drop(_event, data, content);
+            effect = _event.Effect;
+        }
+        finally
+        {
+            _event.End();
+            if (isCut)
+            {
+                data.Ended?.Invoke(effect);
+            }
+        }
+    }
+
+    // Windows can add some zeros at the end.
+    private static bool IsSame(byte[]? mark, byte[] own) => mark is not null && mark.Length >= own.Length && own.AsSpan().SequenceEqual(mark.AsSpan(0, own.Length));
+
+    /// <summary>Puts other data in the place of the last one. What was cut and not pasted ends.</summary>
+    private void Replace((DragData Data, byte[] Mark, bool IsCut)? copied)
+    {
+        var old = _copied;
+        (_copied, _spent) = (copied, null);
+        if (old is { IsCut: true } cut)
+        {
+            cut.Data.Ended?.Invoke(DropEffect.None);
+        }
+    }
+
+    // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
+    private async void Write(IPlatformClipboard clipboard, ClipboardData content, byte[] mark)
+    {
+        try
+        {
+            await clipboard.SetAsync(content);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or OperationCanceledException)
+        {
+            // The system does not take it, so a paste would find something else.
+            if (_copied is { } copied && ReferenceEquals(copied.Mark, mark))
+            {
+                Replace(null);
+            }
+        }
+    }
+}

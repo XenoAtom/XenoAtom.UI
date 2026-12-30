@@ -179,7 +179,7 @@ internal sealed partial class SdlWindow
     }
 
     /// <summary>Gets the place of the content on the desktop, in the coordinates of SDL.</summary>
-    private (int X, int Y) GetOrigin()
+    public (int X, int Y) GetOrigin()
     {
         if (_owner is null)
         {

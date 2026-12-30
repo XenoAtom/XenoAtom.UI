@@ -67,7 +67,7 @@ var isOpen = app.Exists(Role.Dialog);
 
 | With | Methods | Is the same as |
 | :--- | :--- | :--- |
-| The pointer | `Click`, `DoubleClick`, `RightClick`, `Hover`, `DragTo`, `Wheel` | A person with a mouse. It fails when the control does not get the pointer, and says why: it is cut off, something covers it, another control or a dialog holds the pointer, or nobody can see the window. A control that is scrolled away is scrolled into view first |
+| The pointer | `Click`, `DoubleClick`, `RightClick`, `Hover`, `DragTo`, `Wheel` | A person with a mouse. It fails when the control does not get the pointer, and says why: it is cut off, something covers it, another control or a dialog holds the pointer, or nobody can see the window. A control that is scrolled away is scrolled into view first. `DragTo` goes to another window too |
 | Keys | `app.PressKey(Key.Enter)` | A person with a keyboard. With several windows the active one gets it |
 | An action | `Press`, `Focus`, `Fill`, `Toggle`, `Select`, `Increase`, `Decrease`, `Expand`, `Collapse`, `ShowMenu`, `Dismiss`, `ScrollIntoView`, `GoToItem` | A screen reader. It fails when the control does not have the action, is disabled, or refuses |
 
@@ -147,6 +147,10 @@ The test stays as it is. A turn ends when both threads rest, the clock is the sa
 app.System.IsDark = true;
 app.System.TextScale = 1.5;
 app.System.Clipboard.Text = "192.168.1.20";
+app.System.Dialogs.Answer("/pictures/sea.png");         // the user chooses a file in the dialog of the system
+app.System.Drag.MoveTo(app.Find(Role.List, "Files"));     // the user comes with something from another app
+app.System.Drag.Drop("/tmp/a.txt");
+app.System.Open("/tmp/a.txt");                            // the user opens a file with the app, see Application.Opened
 app.System.Launcher.Answer = _ => new(false);             // no app opens a link. Launcher.Links has all that were opened
 app.Resize(new SizeF64(400, 300));
 app.SetScale(2);                                          // the window moves to another display
