@@ -138,7 +138,7 @@ A driver that draws with the CPU, such as Lavapipe of Mesa, compiles a shader wh
 
 The GPU starts on another thread while the app makes its first window, and compiles there what the first frame needs. With an [`AppId`](#about-the-app), the file `pipelines.vulkan` in the folder for caches keeps this for the next run. It can be deleted at any time.
 
-When the driver loses the GPU, all windows get their last frame again on a new device, and the app does not notice it. When this fails twice, the app gets the error, or `Desktop.Default` goes on with the CPU.
+When the driver loses the GPU, all windows get their last frame again on a new device, and the app does not notice it. When this fails twice, or the window system takes the window from Vulkan three times in a row, the app gets the error, or `Desktop.Default` goes on with the CPU.
 
 `XenoAtom.UI.Vulkan` has what a window system needs to show frames with Vulkan. `VulkanGraphics` is the GPU for all windows, and `VulkanPresenter` shows the frames of one window. A compositor gives it a function that creates its own swapchain. Then the presenter never waits for an image.
 

@@ -3,8 +3,10 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.Graphics;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Sdl.Tests;
 
@@ -64,6 +66,33 @@ public sealed class DefaultSurfacesTests
         Assert.IsNotNull(meter.LastFrame);
         Assert.IsFalse(second.Meter!.IsOn);
         second.Dispose();
+        Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
+    }
+
+    [TestMethod]
+    public void AnotherGpuAfterALoss_IsTold()
+    {
+        var gpu = new PlayedGpu();
+        using var test = new Setup(gpu);
+        test.Present(test.First);
+        gpu.Name = "Another one";
+        test.Present(test.First);
+        Assert.AreEqual(new GraphicsInfo("Another one", IsCpu: false), test.Platform.Graphics);
+    }
+
+    [TestMethod]
+    public void AWindowThatCannotBeMade_LeavesNothing()
+    {
+        var gpu = new PlayedGpu();
+        using var test = new Setup(gpu);
+        test.Platform.UseScreenReaders(new FailingBridge());
+        test.Semantics = new NoSemantics();
+        Assert.ThrowsExactly<NotSupportedException>(() => test.Open());
+        Assert.AreEqual(1, gpu.Open, "The first window is still there.");
+
+        // The one that was not made is not asked to draw with the CPU.
+        gpu.Errors.Enqueue(new GraphicsDeviceLostException());
+        Assert.AreEqual(PresentResult.Again, test.Present(test.First));
         Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
     }
 
@@ -132,6 +161,8 @@ public sealed class DefaultSurfacesTests
 
         public Exception? DisposeError { get; init; }
 
+        public string Name { get; set; } = "Played";
+
         public Queue<Exception> Errors { get; } = new();
 
         public int Created { get; private set; }
@@ -153,7 +184,7 @@ public sealed class DefaultSurfacesTests
             }
 
             Open++;
-            Graphics = new GraphicsInfo("Played", IsCpu: false);
+            Graphics = new GraphicsInfo(Name, IsCpu: false);
             return new Surface(this);
         }
 
@@ -189,6 +220,7 @@ public sealed class DefaultSurfacesTests
                     throw error;
                 }
 
+                gpu.Graphics = new GraphicsInfo(gpu.Name, IsCpu: false);
                 gpu.Frames++;
                 return PresentResult.Shown;
             }
@@ -206,6 +238,20 @@ public sealed class DefaultSurfacesTests
                 }
             }
         }
+    }
+
+    private sealed class FailingBridge : IScreenReaderBridge
+    {
+        public IScreenReaderWindow? Connect(in NativeWindow window, IWindowSemantics semantics) => throw new NotSupportedException("No bridge.");
+    }
+
+    private sealed class NoSemantics : IWindowSemantics
+    {
+        public IDisposable Read(Action<SemanticUpdate> reader) => throw new NotSupportedException();
+
+        public void Perform(NodeRef target, SemanticActions actions, string? value, ActionOrigin origin) => throw new NotSupportedException();
+
+        public void SelectText(NodeRef target, SemanticSelection selection) => throw new NotSupportedException();
     }
 
     private sealed class Setup : IPlatformSink, IWindowSink, IDisposable
@@ -227,6 +273,8 @@ public sealed class DefaultSurfacesTests
         public IPlatformWindow First { get; }
 
         public int Exposed { get; set; }
+
+        public IWindowSemantics? Semantics { get; set; }
 
         public ApplicationInfo Application { get; } = new();
 

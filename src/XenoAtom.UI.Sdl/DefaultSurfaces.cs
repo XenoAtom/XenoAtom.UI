@@ -50,7 +50,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
             try
             {
                 var surface = gpu.Create(window, isTransparent);
-                Graphics = gpu.Graphics;
+                TakeGraphics();
                 return surface;
             }
             catch (Exception exception) when (exception is GraphicsException or PlatformNotSupportedException or SdlException)
@@ -61,6 +61,15 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         }
 
         return _cpu!.Create(window, isTransparent);
+    }
+
+    /// <summary>Tells which GPU draws. After a loss it can be another one.</summary>
+    private void TakeGraphics()
+    {
+        if (_cpu is null)
+        {
+            Graphics = gpu.Graphics;
+        }
     }
 
     private void FallBack(Exception exception)
@@ -130,6 +139,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
             {
                 var result = _inner.Present(frame, metrics);
                 _hasFailed &= result != PresentResult.Shown;
+                _surfaces.TakeGraphics();
                 return result;
             }
             catch (GraphicsException exception) when (_surfaces._cpu is null)
