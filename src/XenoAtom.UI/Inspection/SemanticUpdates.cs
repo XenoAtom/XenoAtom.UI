@@ -1,0 +1,274 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Runtime.ExceptionServices;
+using XenoAtom.UI.Accessibility;
+
+namespace XenoAtom.UI.Inspection;
+
+/// <summary>
+/// Tells what has changed in the semantic trees of an app, while somebody listens. A bridge to a screen reader and a tool that waits for something use it. It
+/// does not look at the whole app after each turn: each visual is described once, and again when a value has changed that its description has read.
+/// </summary>
+/// <remarks>
+/// <code>
+/// using var listening = AppInspector.Get(app).Semantics.Listen(update =>
+/// {
+///     foreach (var node in update.Nodes)
+///     {
+///         Console.WriteLine(node);
+///     }
+/// });
+/// </code>
+/// <para>
+/// So <see cref="Visual.Describe"/> reads bindable properties, a <c>State</c> or something that comes from them. A change of a plain field is not heard. While
+/// nobody listens, there is nothing of this: no run and no tree.
+/// </para>
+/// <para>All methods belong to the UI thread. An update is a value that another thread can read.</para>
+/// </remarks>
+public sealed class SemanticUpdates
+{
+    private readonly Application _application;
+    private readonly List<SemanticWindow> _windows = [];
+    private readonly List<SemanticUpdate> _updates = [];
+    private Reader[] _readers = [];
+    private bool _isTelling;
+
+    internal SemanticUpdates(Application application) => _application = application;
+
+    /// <summary>Gets the number of visuals that are described. Without a reader there is none.</summary>
+    internal int RunCount => _windows.Sum(static window => window.RunCount);
+
+    /// <summary>Starts to tell what changes.</summary>
+    /// <param name="reader">
+    /// Gets the updates on the UI thread, one window at a time: first the whole tree of each window that is open, before this method returns, and after that
+    /// what has changed, at the end of each turn in which something has. When it throws, the application hears of the exception, and the next update of
+    /// each window is whole again.
+    /// </param>
+    /// <returns>Dispose it on the UI thread to stop. The last reader ends all runs and frees the trees. Who comes back gets the whole trees again.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reader"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the application has ended.</exception>
+    public IDisposable Listen(Action<SemanticUpdate> reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        _application.Dispatcher.VerifyAccess();
+        if (_readers.Length == 0)
+        {
+            _application.TurnEnded += Tell;
+            _application.Leaving += Forget;
+            _application.Ended += Stop;
+            using (Run.Untracked())
+            {
+                Update();
+            }
+
+            _updates.Clear();
+        }
+        else
+        {
+            // The others hear of what is new until now, and then all know the same.
+            Tell();
+        }
+
+        var added = new Reader(this, reader);
+        _readers = [.. _readers, added];
+        try
+        {
+            TellAll(added);
+        }
+        catch
+        {
+            added.Dispose();
+            throw;
+        }
+
+        return added;
+    }
+
+    /// <summary>Gets what a visual says.</summary>
+    internal Semantics Get(Visual visual)
+    {
+        foreach (var window in _windows)
+        {
+            if (ReferenceEquals(window.Window, visual.Window))
+            {
+                return window.Get(visual);
+            }
+        }
+
+        // A label can be in another window.
+        return SnapshotBuilder.Describe(visual);
+    }
+
+    /// <summary>A tree is not up to date any more, so this turn has to come to its end, or another one when somebody has done this at the end.</summary>
+    internal void OnInvalidated()
+    {
+        if (_isTelling)
+        {
+            _application.Loop.RequestTurn();
+        }
+        else
+        {
+            _application.Loop.FinishTurn();
+        }
+    }
+
+    private void Tell()
+    {
+        if (_isTelling || _readers.Length == 0)
+        {
+            return;
+        }
+
+        _isTelling = true;
+        try
+        {
+            using (Run.Untracked())
+            {
+                Update();
+            }
+
+            if (_updates.Count == 0)
+            {
+                return;
+            }
+
+            // A reader can stop and start others, and change the app.
+            ExceptionDispatchInfo? error = null;
+            var updates = _updates.ToArray();
+            _updates.Clear();
+            foreach (var reader in _readers)
+            {
+                try
+                {
+                    if (reader.HasFailed)
+                    {
+                        reader.HasFailed = false;
+                        TellAll(reader);
+                        continue;
+                    }
+
+                    foreach (var update in updates)
+                    {
+                        reader.Tell(update);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    reader.HasFailed = true;
+                    error ??= ExceptionDispatchInfo.Capture(exception);
+                }
+            }
+
+            error?.Throw();
+        }
+        finally
+        {
+            _updates.Clear();
+            _isTelling = false;
+        }
+    }
+
+    private void Update()
+    {
+        var windows = _application.Windows;
+        for (var i = _windows.Count - 1; i >= 0; i--)
+        {
+            if (!ReferenceEquals(_windows[i].Window.Application, _application))
+            {
+                _updates.Add(_windows[i].CreateClosed());
+                _windows[i].Dispose();
+                _windows.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < windows.Count; i++)
+        {
+            if (Find(windows[i]) is null)
+            {
+                _windows.Add(new SemanticWindow(this, windows[i]));
+            }
+        }
+
+        foreach (var window in _windows)
+        {
+            if (window.Update() is { } update)
+            {
+                _updates.Add(update);
+            }
+        }
+    }
+
+    private void TellAll(Reader reader)
+    {
+        foreach (var window in _windows.ToArray())
+        {
+            reader.Tell(window.CreateWhole());
+        }
+    }
+
+    private SemanticWindow? Find(Window window)
+    {
+        foreach (var known in _windows)
+        {
+            if (ReferenceEquals(known.Window, window))
+            {
+                return known;
+            }
+        }
+
+        return null;
+    }
+
+    private void Forget(Visual visual) => Find(visual.Window!)?.Forget(visual);
+
+    private void Remove(Reader reader)
+    {
+        _application.Loop.Dispatcher?.VerifyAccess();
+        _readers = [.. _readers.Where(other => !ReferenceEquals(other, reader))];
+        if (_readers.Length == 0)
+        {
+            Stop();
+        }
+    }
+
+    private void Stop()
+    {
+        _application.TurnEnded -= Tell;
+        _application.Leaving -= Forget;
+        _application.Ended -= Stop;
+        _readers = [];
+        foreach (var window in _windows)
+        {
+            window.Dispose();
+        }
+
+        _windows.Clear();
+    }
+
+    private sealed class Reader(SemanticUpdates updates, Action<SemanticUpdate> tell) : IDisposable
+    {
+        private bool _hasStopped;
+
+        /// <summary>Gets or sets whether it has missed an update.</summary>
+        public bool HasFailed { get; set; }
+
+        public void Tell(SemanticUpdate update)
+        {
+            if (!_hasStopped)
+            {
+                tell(update);
+            }
+        }
+
+        public void Dispose()
+        {
+            if (!_hasStopped)
+            {
+                updates.Remove(this);
+                _hasStopped = true;
+            }
+        }
+    }
+}

@@ -99,6 +99,12 @@ public sealed class AppInspector
     public ChangeLog Changes => field ??= new ChangeLog(_application);
 
     /// <summary>
+    /// Gets what tells each change of the semantic trees. It does nothing until somebody calls <see cref="SemanticUpdates.Listen"/>. For one look, take
+    /// <see cref="Capture"/>.
+    /// </summary>
+    public SemanticUpdates Semantics => field ??= new SemanticUpdates(_application);
+
+    /// <summary>
     /// Gets or sets the key for the overlay of the window with the keyboard, usually <see cref="Key.F12"/>: first it shows the statistics, then the visual under
     /// the pointer too, and the third time it hides both. By default there is none. The app does not get this key any more.
     /// </summary>

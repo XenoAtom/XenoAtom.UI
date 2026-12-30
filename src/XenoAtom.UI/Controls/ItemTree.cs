@@ -72,7 +72,7 @@ internal static class ItemTree
 
         void Visit(Visual visual)
         {
-            foreach (var child in visual.UntrackedChildren)
+            foreach (var child in visual.PlacedChildren)
             {
                 if (child is not T own || own.IsMadeByRenderer)
                 {
