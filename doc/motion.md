@@ -5,15 +5,51 @@
 ```csharp
 new HStack(pane.Width(() => isWide.Value ? 300 : 120), details.Animate(Motion.Eighth));  // Glides to each new place
 new Plate(status).Opacity(() => isOld.Value ? .5 : 1);                                   // Fades as one picture
+new If(() => isOpen.Value, () => new Plate(details))
+    .Transition(Transition.Fade.And(Transition.Slide(0, 4)), Motion.Sixteenth);          // Comes and goes
+new ForEach<Row, int>(rows, static r => r.Id, static r => new RowView(r)).Animate(Motion.Eighth);
 ```
 
-- **`Animate`** makes a visual glide when the layout gives it another place. Its `Position` is the new one at once. A new target on the way starts from the place and the speed that the user sees.
+- **`Animate`** makes a visual glide when the layout gives it another place. Its `Position` is the new one at once. A new target on the way starts from the place and the speed that the user sees. On a `ForEach`, each row glides too.
+- **A visual that grows** shows more and more of its new picture, so a text never stretches. One that shrinks is small at once.
 - **`Opacity`** says how visible a visual with all that is in it is. A change records nothing again.
 - **The pointer finds what is seen**, not the target. A visual that glides away from under a resting pointer is not hovered any more. The inspector and pictures use the same places.
 - **The hand wins:** when the size of the window changes, its content is at the new place at once.
 - **Nobody saw it, so nothing moves:** what has changed in a hidden window, before the first frame, or for a visual that was not there, is at its place at once.
-- **Less motion:** when the system asks for it, everything is at its place at once.
+- **Less motion:** when the system asks for it, everything is at its place at once, what comes and goes only fades, and what repeats stands still.
 - **A visual without effects costs nothing.** One with effects is recorded at its own corner, and then only its place changes.
+
+## What comes and goes
+
+`Transition` belongs to what decides about its content while the app runs, such as `If` and `ForEach`. `Fade`, `Slide(x, y)` and `Grow(scale)` can be combined with `And`, and coming and leaving can take different times.
+
+- **What leaves is gone at once** for the app, the pointer, the keyboard and a screen reader, and the others take its room. Only its last picture stays until the end, below the rest.
+- **What comes back** on the way goes on from where it is seen.
+- **A picture with a secret does not stay.**
+- **What is there when the structure itself appears** comes without a transition. Otherwise a new page would come in pieces.
+
+## In a renderer
+
+A renderer draws one state, and the framework makes the change smooth.
+
+```csharp
+using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Sixteenth))
+{
+    context.Fill(RectF64.FromSize(2, 2, 14, 14), 3, ThemeColor.Ink);     // The thumb of a switch
+}
+```
+
+- **States fade by themselves.** Hover is there at once, and when it ends, the old look fades on top of the new one in a sixteenth. A control says with `FadingStates` which other states do this, one bit for each. A renderer that shows no such state is not called for it.
+- **`context.Moving(part, offset, motion)`** lets a part of a control glide. The number says which part it is in the next drawing.
+- **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp of a spinner, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change.
+
+## Each frame in the app
+
+```csharp
+new TextBlock("live").Opacity(() => .7 + .3 * Math.Sin(Clock.Seconds * 4));
+```
+
+A function that reads `Clock.Seconds` runs again in each frame, on the UI thread. It stops when nobody reads it, when its visual or the window is hidden, and when the user wants less motion. It stands still while a handler works, so use a `Pulse` for what must never stop.
 
 ## Time in note values
 

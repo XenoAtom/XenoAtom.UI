@@ -11,24 +11,50 @@ namespace XenoAtom.UI;
 /// Remembers where a visual with effects is, and brings it into the scenes. It reads the effects itself, so a visual that fades is not recorded again. Only
 /// the UI thread uses it.
 /// </summary>
-internal sealed class Mover(Window window, Visual visual, VisualEffects effects) : Run
+internal sealed class Mover(Window window, Visual visual) : Run
 {
     private readonly WindowMotions _motions = window.Motions;
-    private MovingValue _x;
-    private MovingValue _y;
+    private VisualEffects? _effects;
+
+    // What decides how the visual comes and goes: a structure around it, or the layer itself.
+    private Visual? _owner;
+    private MovingPlace _place = new(default);
     private Motion _animation;
     private double _opacity = 1;
     private double _tempo = Motion.NormalTempo;
+    private Transition _transition;
+    private Motion _coming;
+    private Motion _leaving;
 
-    // The last scene that it was in, and the one around it there. A place in another group cannot be compared.
+    // The last scene that it was in, the one around it there, and its group. A place in another group cannot be compared.
     private long _scene = -1;
     private Mover? _around;
+    private int _group;
+    private MovingPlace? _last;
 
     public override int Order => Phase.Record.GetOrder(visual.Depth);
 
     public override bool IsPure => true;
 
+    /// <summary>Gets whether it was not in the scene before. What is in it is simply there then.</summary>
+    public bool IsNew { get; private set; }
+
+    /// <summary>Gets what has left and is still seen in this one, or <see langword="null"/>.</summary>
+    public List<LeavingPicture>? Leaving { get; private set; }
+
     public override string ToString() => $"Effects of {visual}";
+
+    /// <summary>Says where the effects come from.</summary>
+    /// <param name="effects">Those of the visual, or <see langword="null"/>.</param>
+    /// <param name="owner">What decides how the visual comes and goes, or <see langword="null"/>.</param>
+    public void SetSources(VisualEffects? effects, Visual? owner)
+    {
+        if (!ReferenceEquals(_effects, effects) || !ReferenceEquals(_owner, owner))
+        {
+            (_effects, _owner) = (effects, owner);
+            Invalidate();
+        }
+    }
 
     /// <summary>Begins the group of the visual in a scene.</summary>
     /// <param name="scene">The scene.</param>
@@ -36,49 +62,130 @@ internal sealed class Mover(Window window, Visual visual, VisualEffects effects)
     /// <param name="around">The one with effects around this one, or <see langword="null"/>.</param>
     public void BeginGroup(Scene scene, PointF64 offset, Mover? around)
     {
-        // The inspector can ask for a copy of the last scene. That moves nothing.
-        if (_scene != _motions.Scene)
+        if (_motions.IsComposing)
         {
-            if (_scene != _motions.Scene - 1 || _motions.HasNoWays || !ReferenceEquals(_around, around))
-            {
-                (_x, _y) = (new MovingValue(offset.X), new MovingValue(offset.Y));
-            }
-            else if (_motions.IsResized)
-            {
-                _x.MoveTo(offset.X);
-                _y.MoveTo(offset.Y);
-            }
-            else
-            {
-                _motions.Go(ref _x, offset.X, _animation, _tempo);
-                _motions.Go(ref _y, offset.Y, _animation, _tempo);
-            }
-
-            (_scene, _around) = (_motions.Scene, around);
+            Move(offset, around);
+            (_scene, _around, _group) = (_motions.Scene, around, scene.Groups.Length);
         }
 
-        scene.BeginGroup(new SceneGroup { Number = visual.Number, Offset = offset, Opacity = _opacity });
-        _x.AddTo(scene, MovingParts.X, _motions.Clock);
-        _y.AddTo(scene, MovingParts.Y, _motions.Clock);
+        var size = visual.Bind.Size.Peek();
+        scene.BeginGroup(new SceneGroup { Number = visual.Number, Offset = offset, Opacity = _opacity, Origin = new PointF64(size.Width / 2, size.Height / 2) });
+        _place.AddTo(scene, _motions.Clock);
+        LeavingPicture.HandBack(_motions, Leaving);
+        LeavingPicture.AddTo(scene, Leaving);
     }
+
+    /// <summary>Says where the last picture of the visual is seen, before the visual comes back into a scene.</summary>
+    public void ComeBackFrom(in MovingPlace place) => _last = place;
 
     /// <summary>Gets where something in the visual is seen, when nothing around the visual moves.</summary>
     /// <param name="bounds">The place in the visual.</param>
     /// <returns>The place where it is while the visual is on its way.</returns>
     public RectF64 Move(RectF64 bounds)
-        => bounds.Offset(new SizeF64(_x.GetPoint(_motions.Clock).Position - _x.Curve.Target, _y.GetPoint(_motions.Clock).Position - _y.Curve.Target));
+    {
+        var clock = _motions.Clock;
+        var size = visual.Bind.Size.Peek();
+        var scale = _place.Scale.GetPoint(clock).Position;
+        var x = _place.X.GetPoint(clock).Position - _place.X.Curve.Target + (size.Width / 2 * (1 - scale));
+        var y = _place.Y.GetPoint(clock).Position - _place.Y.Curve.Target + (size.Height / 2 * (1 - scale));
+        return new RectF64((bounds.Left * scale) + x, (bounds.Top * scale) + y, (bounds.Right * scale) + x, (bounds.Bottom * scale) + y);
+    }
+
+    /// <summary>The visual leaves the window. Its last picture stays until it is gone, unless the user has not seen it.</summary>
+    public void Leave()
+    {
+        if (_owner is null || _transition == Transition.None || _scene != _motions.Scene || _around is { IsDisposed: true })
+        {
+            return;
+        }
+
+        var picture = new LeavingPicture(_motions, visual.Number, _group, _place, _transition, _leaving, _tempo);
+        if (_around is null)
+        {
+            _motions.Leaving.Add(picture);
+        }
+        else
+        {
+            (_around.Leaving ??= []).Add(picture);
+        }
+
+        window.InvalidateScene();
+    }
 
     protected override void Execute()
     {
         // What nobody sees does not have to be up to date.
-        if (visual.IsEffectivelyVisible)
+        if (!visual.IsEffectivelyVisible)
         {
-            var opacity = effects.Opacity;
-            _opacity = double.IsNaN(opacity) ? 1 : Math.Clamp(opacity, 0, 1);
-            (_animation, _tempo) = (effects.Animation, visual.Scope!.Theme.Tempo);
-            window.InvalidateScene();
+            return;
         }
+
+        var opacity = _effects?.Opacity ?? 1;
+        _opacity = double.IsNaN(opacity) ? 1 : Math.Clamp(opacity, 0, 1);
+        _animation = _effects?.Animation ?? default;
+        _tempo = visual.Scope!.Theme.Tempo;
+        if (_owner?.Effects is { } owner)
+        {
+            (_transition, _coming, _leaving) = (owner.Transition, owner.Coming, owner.Leaving);
+            if (_animation == Motion.None && !ReferenceEquals(_owner, visual.Parent) && !ReferenceEquals(_owner, visual))
+            {
+                // A row glides with the motion of its list.
+                _animation = owner.Animation;
+            }
+        }
+
+        window.InvalidateScene();
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);
+
+    private void Move(PointF64 offset, Mover? around)
+    {
+        IsNew = _scene != _motions.Scene - 1 || _motions.HasNoWays || !ReferenceEquals(_around, around);
+        var size = visual.Bind.Size.Peek();
+        var edges = (Right: new MovingValue(size.Width), Bottom: new MovingValue(size.Height));
+        if (!IsNew)
+        {
+            if (_motions.IsResized)
+            {
+                _place.X.MoveTo(offset.X);
+                _place.Y.MoveTo(offset.Y);
+                (_place.Right, _place.Bottom) = edges;
+            }
+            else if (_motions.IsReduced)
+            {
+                // Something can have started before the user wanted less.
+                (_place.X, _place.Y, _place.Scale) = (new MovingValue(offset.X), new MovingValue(offset.Y), new MovingValue(1));
+                (_place.Right, _place.Bottom) = edges;
+            }
+            else
+            {
+                _motions.Go(ref _place, offset, _animation, _tempo);
+                _motions.Reveal(ref _place, size, _animation, _tempo);
+            }
+
+            return;
+        }
+
+        var last = _last;
+        (_last, _place) = (null, new MovingPlace(offset) { Right = edges.Right, Bottom = edges.Bottom });
+        if (_owner is null || _transition == Transition.None || _motions.HasNoWays || around is { IsNew: true })
+        {
+            return;
+        }
+
+        if (last is { } seen)
+        {
+            _place = seen;
+            (_place.Right, _place.Bottom) = edges;
+        }
+        else
+        {
+            _place.Start(offset, _motions.Choose(_transition));
+        }
+
+        _motions.Go(ref _place, offset, _coming, _tempo);
+        _motions.Fade(ref _place.Fade, 1, _coming, _tempo);
+        _motions.Grow(ref _place.Scale, 1, _coming, _tempo);
+    }
 }

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Scenes;
 
@@ -20,6 +21,8 @@ internal sealed class WindowMotions(Window window)
     private const double Tolerance = .05;
 
     private readonly Dictionary<int, Mover> _movers = [];
+    private readonly Dictionary<int, MovingPart> _parts = [];
+    private readonly Stack<LookFade> _freeFades = new();
 
     // What the user sees now. The window thread writes it.
     private readonly Lock _lock = new();
@@ -44,8 +47,20 @@ internal sealed class WindowMotions(Window window)
     /// <summary>Gets or sets whether the user could not see what has changed for the next scene, such as in a window that was hidden.</summary>
     public bool IsUnseen { get; set; }
 
-    /// <summary>Gets whether everything in this scene is where it belongs at once: the user has seen nothing before, or wants less motion.</summary>
+    /// <summary>Gets whether everything in this scene is as it should be at once, because the user has seen nothing before.</summary>
     public bool HasNoWays { get; private set; }
+
+    /// <summary>Gets whether the user wants less motion. Then ways become fades.</summary>
+    public bool IsReduced { get; private set; }
+
+    /// <summary>Gets whether the next scene for the window is made. Otherwise somebody wants a copy of the last one for a picture, and that moves nothing.</summary>
+    public bool IsComposing { get; private set; }
+
+    /// <summary>Gets the last scene for the window. The window thread only reads it, so its pictures can be used again.</summary>
+    public Scene? LastScene { get; private set; }
+
+    /// <summary>Gets the layers that have closed and are still seen.</summary>
+    public List<LeavingPicture> Leaving { get; } = [];
 
     /// <summary>Gets whether the window has another size than before. What the user does with the hand has no motion.</summary>
     public bool IsResized { get; private set; }
@@ -56,13 +71,10 @@ internal sealed class WindowMotions(Window window)
         Scene++;
         IsResized = _metricsVersion != metricsVersion;
         _metricsVersion = metricsVersion;
-        if (IsEmpty)
-        {
-            return;
-        }
-
+        IsComposing = true;
         var application = window.Application!;
-        HasNoWays = !Refresh() || IsUnseen || application.HasReducedMotion;
+        HasNoWays = !Refresh() || IsUnseen;
+        IsReduced = application.HasReducedMotion;
         var now = ApplicationInfo.GetTime(application.TimeProvider);
 
         // The last frame can be one that the user sees in a moment.
@@ -73,9 +85,14 @@ internal sealed class WindowMotions(Window window)
         }
     }
 
+    /// <summary>Called on the UI thread when everything of the app is in the scene.</summary>
+    public void EndScene(Scene scene) => (IsComposing, LastScene) = (false, scene);
+
     /// <summary>The window closes. It can open again, and then nobody has seen it.</summary>
     public void Leave()
     {
+        LastScene = null;
+        Leaving.Clear();
         IsUnseen = false;
         lock (_lock)
         {
@@ -116,84 +133,149 @@ internal sealed class WindowMotions(Window window)
     public Mover? Find(int number) => _movers.GetValueOrDefault(number);
 
     /// <summary>Gets what remembers where a visual is, and creates it for one that begins to have effects.</summary>
-    public Mover Get(Visual visual, VisualEffects effects)
+    /// <param name="visual">The visual.</param>
+    /// <param name="owner">What decides how it comes and goes, or <see langword="null"/>.</param>
+    public Mover Get(Visual visual, Visual? owner)
     {
         if (!_movers.TryGetValue(visual.Number, out var mover))
         {
-            _movers.Add(visual.Number, mover = new Mover(window, visual, effects));
+            _movers.Add(visual.Number, mover = new Mover(window, visual));
             window.Queue.Enqueue(mover);
         }
 
+        mover.SetSources(visual.Effects, owner);
         return mover;
     }
+
+    /// <summary>Gets what remembers where a part of a visual is.</summary>
+    public MovingPart GetPart(int number, int part)
+    {
+        _parts.TryGetValue(number, out var first);
+        for (var found = first; found is not null; found = found.Next)
+        {
+            if (found.Part == part)
+            {
+                return found;
+            }
+        }
+
+        return _parts[number] = new MovingPart(this, number, part, first);
+    }
+
+    /// <summary>Gets a fade from an old look to a new one. It gives itself back.</summary>
+    public LookFade RentFade() => _freeFades.TryPop(out var fade) ? fade : new LookFade(this);
+
+    public void Return(LookFade fade) => _freeFades.Push(fade);
 
     /// <summary>A visual leaves the window.</summary>
     public void Forget(Visual visual)
     {
+        _parts.Remove(visual.Number);
         if (_movers.Remove(visual.Number, out var mover))
         {
+            if (!HasSecret(visual))
+            {
+                mover.Leave();
+            }
+
             mover.Dispose();
         }
     }
 
+    /// <summary>Gets what a transition does for this user.</summary>
+    public Transition Choose(Transition transition) => IsReduced && transition != Transition.None ? Transition.Fade : transition;
+
     /// <summary>Sends a place somewhere else, from where the user sees it, with the speed that it has there.</summary>
-    /// <param name="value">The place.</param>
+    /// <param name="place">The place.</param>
     /// <param name="target">Where it goes.</param>
     /// <param name="motion">How long it takes.</param>
     /// <param name="tempo">The tempo of the theme.</param>
-    public void Go(ref MovingValue value, double target, Motion motion, double tempo)
+    public void Go(ref MovingPlace place, PointF64 target, Motion motion, double tempo)
+    {
+        Go(ref place.X, target.X, IsReduced ? Motion.None : motion, tempo, Tolerance / window.Scale);
+        Go(ref place.Y, target.Y, IsReduced ? Motion.None : motion, tempo, Tolerance / window.Scale);
+    }
+
+    /// <summary>Shows more of a visual that has become larger. One that is smaller now has nothing more to show.</summary>
+    public void Reveal(ref MovingPlace place, SizeF64 size, Motion motion, double tempo)
+    {
+        Reveal(ref place.Right, size.Width, motion, tempo);
+        Reveal(ref place.Bottom, size.Height, motion, tempo);
+    }
+
+    private void Reveal(ref MovingValue edge, double target, Motion motion, double tempo)
+    {
+        if (IsReduced || target < edge.GetPoint(Clock).Position)
+        {
+            edge = new MovingValue(target);
+        }
+        else
+        {
+            Go(ref edge, target, motion, tempo, Tolerance / window.Scale);
+        }
+    }
+
+    /// <summary>Gives a visual another size.</summary>
+    public void Grow(ref MovingValue scale, double target, Motion motion, double tempo) => Go(ref scale, target, IsReduced ? Motion.None : motion, tempo, .0005);
+
+    /// <summary>Lets something fade. It has the same speed all the time.</summary>
+    public void Fade(ref MovingValue opacity, double target, Motion motion, double tempo)
+    {
+        if (opacity.Curve.Target == target)
+        {
+            return;
+        }
+
+        var (now, start) = GetStart(opacity);
+        _isBatchUsed = true;
+        opacity = new MovingValue(MotionCurve.Linear(now.Position, target, start, motion.GetDuration(tempo)), _batch);
+    }
+
+    private void Go(ref MovingValue value, double target, Motion motion, double tempo, double tolerance)
     {
         if (value.Curve.Target == target)
         {
             return;
         }
 
-        var duration = motion.GetDuration(tempo);
-        if (duration == TimeSpan.Zero)
-        {
-            value = new MovingValue(target);
-            return;
-        }
-
-        // What moves already goes on from the frame that the user sees, and what rests begins now.
-        var now = value.GetPoint(Clock);
-        var start = now.Speed == 0 ? _start : Clock.IsNew(value.Batch) ? value.Curve.Start : Clock.Time;
+        var (now, start) = GetStart(value);
         _isBatchUsed = true;
-        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start, duration, motion.Bounce, Tolerance / window.Scale), _batch);
+        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start, motion.GetDuration(tempo), motion.Bounce, tolerance), _batch);
     }
-}
 
-/// <summary>One number that can move: its formula, and the motions with which it has started.</summary>
-internal struct MovingValue
-{
-    public MovingValue(double target) => Curve = MotionCurve.Rest(target);
-
-    public MovingValue(in MotionCurve curve, long batch) => (Curve, Batch) = (curve, batch);
-
-    public MotionCurve Curve { get; private set; }
-
-    public long Batch { get; }
-
-    /// <summary>Gets where it is in a frame.</summary>
-    public readonly MotionPoint GetPoint(MotionClock clock) => Curve.GetPoint(clock.GetTime(Batch));
-
-    /// <summary>Puts the whole way somewhere else.</summary>
-    public void MoveTo(double target) => Curve = Curve.MoveTo(target);
-
-    /// <summary>Writes it into the group that has just begun, when it moves.</summary>
-    public void AddTo(Scene scene, MovingParts part, MotionClock clock)
+    /// <summary>Gets where a new way starts. What moves already goes on from the frame that the user sees, and what rests begins now.</summary>
+    private (MotionPoint Point, TimeSpan Time) GetStart(in MovingValue value)
     {
-        if (Curve.End == Curve.Start)
+        var now = value.GetPoint(Clock);
+        return (now, now.Speed == 0 ? _start : Clock.IsNew(value.Batch) ? value.Curve.Start : Clock.Time);
+    }
+
+    /// <summary>Gets whether nobody may see something in a visual. Then its picture does not stay for a moment when the visual has gone.</summary>
+    private static bool HasSecret(Visual visual)
+    {
+        try
         {
-            return;
+            var semantics = new Semantics();
+            visual.Describe(ref semantics);
+            if (semantics.IsSecret)
+            {
+                return true;
+            }
+        }
+        catch (Exception)
+        {
+            // Code of the app. Nobody knows what it would have said.
+            return true;
         }
 
-        if (clock.GetTime(Batch) >= Curve.End)
+        foreach (var child in visual.UntrackedChildren)
         {
-            Curve = MotionCurve.Rest(Curve.Target);
-            return;
+            if (HasSecret(child))
+            {
+                return true;
+            }
         }
 
-        scene.AddCurve(part, new SceneCurve(Curve, Batch));
+        return false;
     }
 }

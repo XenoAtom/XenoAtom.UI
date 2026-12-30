@@ -48,6 +48,7 @@ public sealed class Application
         _windowLoop = windowLoop;
         _settings = new State<SystemSettings>(windowLoop.FirstSettings);
         Queue = CreateQueue();
+        FrameClock = new FrameClock(this);
         t_current = this;
     }
 
@@ -113,6 +114,9 @@ public sealed class Application
     internal object? Inspector { get; set; }
 
     internal UILoop Loop { get; }
+
+    /// <summary>Gets what gives the time to functions that run in each frame.</summary>
+    internal FrameClock FrameClock { get; }
 
     /// <summary>Gets the queue for what goes on while a window is hidden, such as its title. All other runs are in the queue of their window.</summary>
     internal RunQueue Queue { get; }
@@ -410,6 +414,7 @@ public sealed class Application
 
     internal void EndTurn()
     {
+        FrameClock.Update();
         SceneIsReady?.Invoke();
         foreach (var handler in Delegate.EnumerateInvocationList(TurnEnded))
         {

@@ -20,11 +20,18 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     private HashSet<RecordRun>? _again;
     private List<RecordRun>? _covered;
 
+    /// <summary>The group of a pulse among the parts of a visual. Nothing remembers it.</summary>
+    private const int PulsePart = -2;
+
     // Pictures, and the groups and clips between them, in the order in which they are drawn.
     private UnsafeList<Item> _items = new();
     private Segment? _open;
     private int _count;
     private ThemeColor _ink = ThemeColor.Ink;
+
+    // The looks of the controls that have a state now or that fade, and those from the last time.
+    private UnsafeList<Look> _looks = new();
+    private UnsafeList<Look> _oldLooks = new();
 
     public Visual Root => root;
 
@@ -53,15 +60,15 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             return;
         }
 
-        if (!ReferenceEquals(visual, root) && visual.Effects is { } effects)
+        if (!ReferenceEquals(visual, root) && visual.HasMover(out var owner))
         {
             // It is recorded at its own corner, so it can move without another recording.
-            var mover = window.Motions.Get(visual, effects);
+            var mover = window.Motions.Get(visual, owner);
             _open = null;
             _items.Add(new Item(ItemKind.Mover) { Mover = mover, Offset = offset });
             RecordAt(visual, default, ink);
             _open = null;
-            _items.Add(new Item(ItemKind.EndMover));
+            _items.Add(new Item(ItemKind.EndGroup));
             return;
         }
 
@@ -110,6 +117,16 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             _items.Add(new Item(ItemKind.Clip) { Clip = RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height) });
         }
 
+        // The picture of a control with a state stays alone, so that it can fade when the state ends.
+        var control = _isCovered is null && visual.IsPointerTarget ? visual as Control : null;
+        var states = control?.GetFadingStates() ?? 0;
+        var hasLook = states != 0 || (control is not null && _oldLooks.Count > 0);
+        if (hasLook)
+        {
+            _open = null;
+        }
+
+        var first = _items.Count;
         if (visual.IsPointerTarget && _isCovered is null)
         {
             GetOpenSegment().Areas.Add(new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual)));
@@ -132,6 +149,104 @@ internal sealed class RecordRun(Window window, Visual root) : Run
                 _items.Add(new Item(ItemKind.EndClip));
             }
         }
+
+        if (hasLook)
+        {
+            KeepLook(control!, states, offset, first);
+        }
+    }
+
+    /// <summary>
+    /// Lets the look from before fade on top of the new one when a state has ended. Coming in is immediate: the user has to see at once what the pointer has found.
+    /// </summary>
+    /// <param name="control">The control that was just recorded.</param>
+    /// <param name="states">Its states, see <see cref="Control.FadingStates"/>.</param>
+    /// <param name="offset">Its place in this group.</param>
+    /// <param name="first">The first item of its look.</param>
+    private void KeepLook(Control control, int states, PointF64 offset, int first)
+    {
+        // A control with a clip or with a group in it has more than one picture.
+        var picture = states != 0 && _items.Count == first + 1 && _items.Peek().Kind == ItemKind.Picture ? _items.Peek().Segment : null;
+        LookFade? fade = null;
+        foreach (ref var old in _oldLooks.AsSpan())
+        {
+            if (old.Number != control.Number)
+            {
+                continue;
+            }
+
+            if ((states & ~old.States) == 0 && old.Size == control.Size)
+            {
+                if (old.States != states)
+                {
+                    fade = old.Picture is null ? null : StartFade(ref old);
+                }
+                else if (old.Fade is { HasEnded: false })
+                {
+                    (fade, old.Fade) = (old.Fade, null);
+                }
+            }
+
+            break;
+        }
+
+        _open = null;
+        if (fade is not null)
+        {
+            _items.Add(new Item(ItemKind.Fade) { Fade = fade, Offset = new PointF64(offset.X - fade.Offset.X, offset.Y - fade.Offset.Y), Number = control.Number });
+        }
+
+        if (picture is not null || fade is not null)
+        {
+            picture?.AddUse();
+            _looks.Add(new Look { Number = control.Number, States = states, Picture = picture, Offset = offset, Size = control.Size, Fade = fade });
+        }
+    }
+
+    /// <summary>Makes one picture of what is seen of a control.</summary>
+    private LookFade StartFade(ref Look old)
+    {
+        var picture = old.Picture!;
+        if (old.Fade is { HasEnded: false } last)
+        {
+            picture = window.Segments.Rent();
+            picture.Recorder.Draw(old.Picture!.Recorder, Matrix3x2F64.Identity);
+            using (picture.Recorder.Layer(last.Opacity))
+            {
+                picture.Recorder.Draw(last.Picture!.Recorder, Matrix3x2F64.CreateTranslation(old.Offset.X - last.Offset.X, old.Offset.Y - last.Offset.Y));
+            }
+        }
+        else
+        {
+            picture.AddUse();
+        }
+
+        var fade = window.Motions.RentFade();
+        fade.Start(picture, old.Offset);
+        return fade;
+    }
+
+    /// <summary>Begins a part of a visual that moves without another recording.</summary>
+    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion)
+    {
+        var moving = window.Motions.GetPart(visual.Number, part);
+        moving.SetTarget(offset, motion, visual.Scope!.Theme.Tempo);
+        _open = null;
+        _items.Add(new Item(ItemKind.Part) { Part = moving });
+    }
+
+    /// <summary>Begins a part of a visual whose opacity repeats.</summary>
+    public void BeginPulse(Visual visual, Pulse pulse)
+    {
+        _open = null;
+        _items.Add(new Item(ItemKind.Pulse) { Pulse = pulse, Tempo = visual.Scope!.Theme.Tempo, Number = visual.Number });
+    }
+
+    /// <summary>Ends the part that has begun last.</summary>
+    public void EndPart()
+    {
+        _open = null;
+        _items.Add(new Item(ItemKind.EndGroup));
     }
 
     /// <summary>
@@ -232,7 +347,25 @@ internal sealed class RecordRun(Window window, Visual root) : Run
                     AddTo(scene, default, item.Mover, ref next);
                     scene.EndGroup();
                     break;
-                case ItemKind.EndMover:
+                case ItemKind.Part:
+                    item.Part!.BeginGroup(scene);
+                    AddTo(scene, offset, around, ref next);
+                    scene.EndGroup();
+                    break;
+                case ItemKind.Pulse:
+                    scene.BeginGroup(new SceneGroup { Number = item.Number, Part = PulsePart, Opacity = 1 });
+                    if (!window.Motions.IsReduced)
+                    {
+                        scene.AddPulse(item.Pulse, item.Tempo);
+                    }
+
+                    AddTo(scene, offset, around, ref next);
+                    scene.EndGroup();
+                    break;
+                case ItemKind.Fade:
+                    item.Fade!.AddTo(scene, Add(offset, item.Offset), item.Number, window.Scope!.Theme.Tempo);
+                    break;
+                case ItemKind.EndGroup:
                     return;
             }
         }
@@ -247,6 +380,13 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             window.Frames?.Recorded();
         }
 
+        // The old looks keep their pictures until it is known which of them fade.
+        (_oldLooks, _looks) = (_looks, _oldLooks);
+        if (_oldLooks.Count > 0)
+        {
+            window.Motions.Refresh();
+        }
+
         ReleaseSegments();
         window.InvalidateScene();
         if (ReferenceEquals(root, window))
@@ -255,15 +395,39 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
 
         _count = 0;
-        Record(root, default, _ink);
-        _open = null;
+        try
+        {
+            Record(root, default, _ink);
+        }
+        finally
+        {
+            _open = null;
+            ReleaseLooks(ref _oldLooks);
+        }
+
         window.Frames?.EndGroup(root, _count);
         window.Application?.Changes?.Recorded(this, _count);
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);
 
-    protected override void OnDisposed() => ReleaseSegments();
+    protected override void OnDisposed()
+    {
+        ReleaseSegments();
+        ReleaseLooks(ref _looks);
+        ReleaseLooks(ref _oldLooks);
+    }
+
+    private static void ReleaseLooks(ref UnsafeList<Look> looks)
+    {
+        foreach (ref readonly var look in looks.AsSpan())
+        {
+            look.Picture?.Release();
+            look.Fade?.Release();
+        }
+
+        looks.Clear();
+    }
 
     private Segment GetOpenSegment()
     {
@@ -294,7 +458,23 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         Clip,
         EndClip,
         Mover,
-        EndMover,
+        Part,
+        Pulse,
+        Fade,
+
+        /// <summary>The end of a mover, a part or a pulse.</summary>
+        EndGroup,
+    }
+
+    /// <summary>The look of a control with a state, for the time when the state ends.</summary>
+    private struct Look
+    {
+        public int Number;
+        public int States;
+        public Segment? Picture;
+        public PointF64 Offset;
+        public SizeF64 Size;
+        public LookFade? Fade;
     }
 
     /// <summary>A step of the drawing. Which of the other values it has depends on its kind.</summary>
@@ -305,6 +485,16 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         public RecordRun? Group { get; init; }
 
         public Mover? Mover { get; init; }
+
+        public MovingPart? Part { get; init; }
+
+        public LookFade? Fade { get; init; }
+
+        public Pulse Pulse { get; init; }
+
+        public double Tempo { get; init; }
+
+        public int Number { get; init; }
 
         public RectF64 Clip { get; init; }
 
