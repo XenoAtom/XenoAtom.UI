@@ -154,7 +154,14 @@ dotnet build src/XenoAtom.UI.Sdl.Checks -c Release
 eng/windows/check-x11.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --pictures pictures
 ```
 
-In a Wayland compositor nobody can play the user. The checks `wayland-screen` and `wayland-popup` find the window in a picture of the whole screen that Weston takes, and `CHECK_SCALE=2` makes the desktop larger:
+With Wayland, only some compositors let a program play the user. Those of wlroots do, so this script starts labwc without a screen, or sway for the check whose pointer comes and goes. The user there has only a pointer:
+
+```sh
+eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll software title-default title-buttons title-presses
+CHECK_COMPOSITOR=sway eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll software title-pointers
+```
+
+All other checks run in Weston, where nobody plays the user. `wayland-screen` and `wayland-popup` find the window in a picture of the whole screen that Weston takes, and `CHECK_SCALE=2` makes the desktop larger:
 
 ```sh
 CHECK_SCALE=2 eng/windows/check-wayland.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll software wayland-screen wayland-popup --pictures pictures

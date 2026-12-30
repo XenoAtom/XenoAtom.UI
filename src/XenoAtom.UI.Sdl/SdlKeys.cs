@@ -9,6 +9,14 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>The keys of SDL.</summary>
 internal static class SdlKeys
 {
+    /// <summary>
+    /// Gets whether SDL has let go of Alt itself, because the window has just lost the keyboard. The user still holds it, such as on the way to another window with Alt and
+    /// Tab, and a press of Alt alone goes to the menu bar. The other keys come up, so that nothing stays pressed.
+    /// </summary>
+    /// <param name="e">The key.</param>
+    /// <param name="isMacOS">On macOS, no modifier has a code of the keyboard, also when the user lets go of it.</param>
+    public static bool IsAltLetGoBySdl(in SDL.KeyboardEvent e, bool isMacOS) => !isMacOS && e is { Down: false, Raw: 0, Scancode: SDL.Scancode.LAlt or SDL.Scancode.RAlt };
+
     /// <summary>Gets a key by its meaning. SDL gives the character without Shift, a digit for the upper row of a French keyboard, and a letter of ASCII for a Russian one.</summary>
     /// <param name="key">The key of SDL.</param>
     /// <param name="hasDigits">Whether the number pad writes digits: Num Lock is on, or the keyboard has none, as on a Mac.</param>

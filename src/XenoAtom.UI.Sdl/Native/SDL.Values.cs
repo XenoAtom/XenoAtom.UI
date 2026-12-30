@@ -133,6 +133,7 @@ internal static unsafe partial class SDL
 
     public static class Props
     {
+        public const string GlobalVideoWaylandWLDisplayPointer = "SDL.video.wayland.wl_display";
         public const string TextInputAutoCorrectBoolean = "SDL.textinput.autocorrect";
         public const string TextInputCapitalizationNumber = "SDL.textinput.capitalization";
         public const string TextInputMultilineBoolean = "SDL.textinput.multiline";

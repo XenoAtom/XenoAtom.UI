@@ -23,6 +23,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private int _threadId;
     private volatile bool _isStarted;
     private int _isWoken;
+    private WaylandPresses? _presses;
     private TimeSpan _clockOffset = TimeSpan.MinValue;
     private TimeSpan _clockCheck;
     private IPlatformSink? _sink;
@@ -70,13 +71,23 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     /// <summary>Gets what connects each window with the screen readers of the system, or <see langword="null"/>.</summary>
     public IScreenReaderBridge? ScreenReaders { get; private set; }
 
+    /// <summary>Gets or sets the menu bar of macOS, or <see langword="null"/> while no window has menus for it.</summary>
+    public MacMenu? Menu { get; set; }
+
+    /// <summary>
+    /// Gets or sets what hears that the user works with a window now, or that the window has gone. It is there with the <see cref="Menu"/>, which a native app without menus
+    /// does not contain: a direct call would bring it in.
+    /// </summary>
+    public Action<IWindowSink, bool>? MenuOwnerChanged { get; set; }
+
     /// <summary>Gets what is remembered of the windows of earlier runs.</summary>
     public SdlPlacements Placements { get; set; } = new(null);
 
     public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | SDL.GetCurrentVideoDriver() switch
     {
-        "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered,
-        "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges | PlatformFeatures.SilentTitle | PlatformFeatures.Covered,
+        "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered
+            | PlatformFeatures.SystemMenu,
+        "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges | PlatformFeatures.Covered | (HearsPresses ? 0 : PlatformFeatures.SilentTitle),
 
         // SDL does not know there when a window is covered.
         "windows" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts,
@@ -87,6 +98,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public bool IsWayland { get; private set; }
 
     public bool IsX11 { get; private set; }
+
+    /// <summary>Gets whether something here listens to a pointer of Wayland now, for a check.</summary>
+    internal bool HearsPointer => OperatingSystem.IsLinux() && _presses is { HasPointer: true };
+
+    /// <summary>Gets whether a press on a title comes to the application with Wayland.</summary>
+    private bool HearsPresses => OperatingSystem.IsLinux() && _presses is not null;
 
     public bool IsCocoa { get; private set; }
 
@@ -150,6 +167,22 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     }
 
     public void Remove(SdlWindow window) => _windows.Remove(window);
+
+    /// <summary>Tells the window with a surface of Wayland that the left button goes down or up there.</summary>
+    /// <param name="surface">The surface.</param>
+    /// <param name="time">When, on the clock of SDL.</param>
+    /// <param name="seat">Which pointer it is.</param>
+    /// <param name="isDown">Whether it goes down.</param>
+    public void TellPress(nint surface, ulong time, int seat, bool isDown)
+    {
+        foreach (var window in _windows)
+        {
+            if (window.TellPress(surface, time, seat, isDown))
+            {
+                return;
+            }
+        }
+    }
 
     /// <summary>Places all popups over a window again. A popup in another one comes after it.</summary>
     public void PlacePopups(SdlWindow owner)
@@ -234,6 +267,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         {
             _isStarted = false;
             SDL.RemoveEventWatch(_watch, 0);
+            if (OperatingSystem.IsLinux())
+            {
+                // SDL closes the connection below.
+                _presses?.Dispose();
+            }
+
             Cursors.Dispose();
             SDL.QuitSubSystem(SDL.InitFlags.Video);
         }
@@ -320,6 +359,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         if (OperatingSystem.IsLinux() && IsX11)
         {
             X11Errors.IgnoreEventsToDeadWindows();
+        }
+
+        if (OperatingSystem.IsLinux() && IsWayland)
+        {
+            _presses = WaylandPresses.TryStart(this);
         }
 
         TellSettings();

@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using static XenoAtom.UI.Sdl.WaylandClient;
 
 namespace XenoAtom.UI.Sdl;
 
@@ -19,17 +20,14 @@ namespace XenoAtom.UI.Sdl;
 [SupportedOSPlatform("linux")]
 internal sealed unsafe partial class WaylandMemory : IDisposable
 {
-    private const string Client = "libwayland-client.so.0";
-
     // The numbers of the requests in wayland.xml.
-    private const uint DisplayGetRegistry = 1, RegistryBind = 0, ShmCreatePool = 0, PoolCreateBuffer = 0, PoolDestroy = 1, BufferDestroy = 0;
+    private const uint ShmCreatePool = 0, PoolCreateBuffer = 0, PoolDestroy = 1, BufferDestroy = 0;
     private const uint SurfaceAttach = 1, SurfaceDamage = 2, SurfaceCommit = 6, SurfaceDamageBuffer = 9;
-    private const uint DestroyFlag = 1;
     private const uint Argb8888 = 0, Xrgb8888 = 1;
 
     // The functions that hear of events. libwayland keeps only the pointer to such a table.
     private static readonly nint* s_registryEvents = CreateTable((nint)(delegate* unmanaged[Cdecl]<uint*, nint, uint, byte*, uint, void>)&OnGlobal, (nint)(delegate* unmanaged[Cdecl]<uint*, nint, uint, void>)&OnGlobalRemoved);
-    private static readonly nint* s_bufferEvents = CreateTable((nint)(delegate* unmanaged[Cdecl]<int*, nint, void>)&OnReleased, 0);
+    private static readonly nint* s_bufferEvents = CreateTable((nint)(delegate* unmanaged[Cdecl]<int*, nint, void>)&OnReleased);
 
     private readonly nint _display;
     private readonly nint _queue;
@@ -57,8 +55,7 @@ internal sealed unsafe partial class WaylandMemory : IDisposable
         wl_proxy_add_listener(registry, s_registryEvents, &name);
         if (wl_display_roundtrip_queue(display, _queue) >= 0 && name != 0)
         {
-            // Without a type in the protocol, the request has the name and the version of what it makes.
-            _memory = Send(registry, RegistryBind, memoryType, 1, (nint)name, *(nint*)memoryType, 1, 0);
+            _memory = Bind(registry, name, memoryType, 1);
         }
 
         wl_proxy_destroy(registry);
@@ -69,30 +66,6 @@ internal sealed unsafe partial class WaylandMemory : IDisposable
     {
         wl_proxy_destroy(_memory);
         wl_event_queue_destroy(_queue);
-    }
-
-    private static nint Check(nint value) => value != 0 ? value : throw new PlatformNotSupportedException("The connection with the compositor of Wayland does not work.");
-
-    /// <summary>Sends a request.</summary>
-    private static nint Send(nint target, uint request, nint type, uint version, params ReadOnlySpan<nint> arguments)
-    {
-        // The union wl_argument is as large as a pointer, and its integers are at the beginning. All processors here have the lowest byte first.
-        // libwayland writes into them.
-        Span<nint> values = stackalloc nint[8];
-        arguments.CopyTo(values);
-        fixed (nint* first = values)
-        {
-            return wl_proxy_marshal_array_flags(target, request, type, version, 0, first);
-        }
-    }
-
-    private static void SendLast(nint target, uint request) => wl_proxy_marshal_array_flags(target, request, 0, 1, DestroyFlag, null);
-
-    private static nint* CreateTable(nint first, nint second)
-    {
-        var table = (nint*)RuntimeHelpers.AllocateTypeAssociatedMemory(typeof(WaylandMemory), 2 * sizeof(nint));
-        (table[0], table[1]) = (first, second);
-        return table;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -295,42 +268,6 @@ internal sealed unsafe partial class WaylandMemory : IDisposable
 
     private const uint CloseOnExec = 1;
     private const int ReadAndWrite = 3, MapShared = 1, Interrupted = 4;
-
-    [LibraryImport(Client)]
-    private static partial nint wl_display_create_queue(nint display);
-
-    [LibraryImport(Client)]
-    private static partial void wl_event_queue_destroy(nint queue);
-
-    [LibraryImport(Client)]
-    private static partial int wl_display_roundtrip_queue(nint display, nint queue);
-
-    [LibraryImport(Client)]
-    private static partial int wl_display_dispatch_queue_pending(nint display, nint queue);
-
-    [LibraryImport(Client)]
-    private static partial int wl_display_flush(nint display);
-
-    [LibraryImport(Client)]
-    private static partial nint wl_proxy_create_wrapper(nint proxy);
-
-    [LibraryImport(Client)]
-    private static partial void wl_proxy_wrapper_destroy(nint wrapper);
-
-    [LibraryImport(Client)]
-    private static partial void wl_proxy_set_queue(nint proxy, nint queue);
-
-    [LibraryImport(Client)]
-    private static partial uint wl_proxy_get_version(nint proxy);
-
-    [LibraryImport(Client)]
-    private static partial int wl_proxy_add_listener(nint proxy, nint* functions, void* data);
-
-    [LibraryImport(Client)]
-    private static partial void wl_proxy_destroy(nint proxy);
-
-    [LibraryImport(Client)]
-    private static partial nint wl_proxy_marshal_array_flags(nint proxy, uint request, nint type, uint version, uint flags, nint* arguments);
 
     [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8)]
     private static partial int memfd_create(string name, uint flags);

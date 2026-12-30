@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
 using XenoAtom.UI.Accessibility;
@@ -342,6 +343,17 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         windows.Post(_applyText ??= ApplyTextInput);
     }
 
+    /// <summary>Called on the UI thread, for the menus that the system shows.</summary>
+    public void SetMenu(ImmutableArray<SystemMenuItem> menus) => windows.Post(() => _platformWindow?.SetMenu(menus));
+
+    public void MenuChosen(SystemMenuItem item)
+    {
+        if (item.Chosen is { } chosen)
+        {
+            ui.Post(new UIMessage(this, UIMessageKind.Answered) { Action = chosen });
+        }
+    }
+
     /// <summary>Called on the UI thread.</summary>
     public void Activate() => windows.Post(() => _platformWindow?.Activate());
 
@@ -364,6 +376,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             // A request ends when the window is hidden.
             (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
             _scrollInput?.Cancel();
+            _scrollCause = null;
         }
 
         // What blinks has rested while nobody could see it.
@@ -462,6 +475,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void Input(in InputEvent input)
     {
+        if (!(double.IsFinite(input.Position.X) && double.IsFinite(input.Position.Y) && double.IsFinite(input.Scroll.X) && double.IsFinite(input.Scroll.Y)))
+        {
+            // A driver can be wrong, and nothing can be at such a place.
+            return;
+        }
+
         if (input.IsPointer && !IsPointerFrom(hint: null, input.Kind))
         {
             return;
@@ -473,12 +492,6 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Handles an event, or keeps a move until the next frame.</summary>
     private void TakeInput(in InputEvent input)
     {
-        if (!(double.IsFinite(input.Position.X) && double.IsFinite(input.Position.Y) && double.IsFinite(input.Scroll.X) && double.IsFinite(input.Scroll.Y)))
-        {
-            // A driver can be wrong, and nothing can be at such a place.
-            return;
-        }
-
         if (input.IsPointer && popup is { IsPassive: true })
         {
             // The pointer goes through a hint, also when this has a window. After that has gone, nobody knows where the event was.
@@ -642,13 +655,41 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
-        var pointer = input with { Target = isOver ? Scenes.Shown.HitTest(input.Position, input.PointerKind == PointerKind.Touch) : 0 };
+        var pointer = input with { Target = isOver ? FindTarget(input) : 0 };
         PostInput(new UIMessage(this, UIMessageKind.Input) { Input = pointer });
         if (input.PointerKind == PointerKind.Mouse)
         {
             (_hasPointer, _pointer) = (isOver, pointer);
         }
     }
+
+    /// <summary>
+    /// Finds what is under the pointer. While a button is down, the system gives each event to the window in which it was pressed, also over a popup that lies above it. So
+    /// a user who holds the button on the way into a menu is over an item of it.
+    /// </summary>
+    private int FindTarget(in InputEvent input)
+    {
+        var isTouch = input.PointerKind == PointerKind.Touch;
+        return (input.HeldButtons != 0 || input.Kind == InputEventKind.PointerReleased) && windows.FindPopup(this, input.Position) is var (popupView, position)
+            && !ReferenceEquals(popupView, this) && popupView.Scenes.Shown.HitTest(position, isTouch) is not 0 and var target ? target : Scenes.Shown.HitTest(input.Position, isTouch);
+    }
+
+    /// <summary>Gets the window that is no popup, and the place of this one in it.</summary>
+    public (WindowView Root, PointF64 Place) GetPlace()
+    {
+        if (popup is null || owner is null)
+        {
+            return (this, default);
+        }
+
+        var (root, place) = owner.GetPlace();
+        var own = _platformWindow?.Metrics?.PlaceInOwner ?? default;
+        return (root, new PointF64(place.X + own.X, place.Y + own.Y));
+    }
+
+    /// <summary>Gets whether the pointer finds something in this window of a popup.</summary>
+    public bool IsOver(PointF64 position)
+        => popup is { IsPassive: false } && !_isHidden && _platformWindow?.Metrics is { } metrics && new RectF64(0, 0, metrics.Size.Width, metrics.Size.Height).Contains(position);
 
     public void TextInput(in TextInputEvent input)
     {
@@ -674,6 +715,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             {
                 // From which window it comes was clear when it came.
                 HandleInput(message.Input);
+            }
+            else if (message.Kind == UIMessageKind.CloseRequested)
+            {
+                ui.Post(message);
             }
             else
             {
@@ -711,7 +756,15 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public void CloseRequested(CloseReason reason)
     {
         windows.Holder?.ReleaseMove();
-        ui.Post(new UIMessage(this, UIMessageKind.CloseRequested) { CloseReason = reason });
+        var message = new UIMessage(this, UIMessageKind.CloseRequested) { CloseReason = reason };
+        if (_isDrawing)
+        {
+            _waiting.Add(message);
+        }
+        else
+        {
+            ui.Post(message);
+        }
     }
 
     public void Exposed()

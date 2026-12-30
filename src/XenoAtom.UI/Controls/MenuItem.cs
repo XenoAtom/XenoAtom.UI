@@ -64,6 +64,15 @@ public sealed partial class MenuItem : Control
         Submenu = new Menu(items);
     }
 
+    /// <summary>Initializes a new instance of the <see cref="MenuItem"/> class for a menu that is also somewhere else.</summary>
+    internal MenuItem(string text, Menu submenu)
+    {
+        _text = text;
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        AddChild(_label = new TextBlock(text));
+        Submenu = submenu;
+    }
+
     /// <summary>Gets what the item does, or <see langword="null"/> for one with a <see cref="Submenu"/>.</summary>
     public Command? Command { get; }
 
@@ -100,6 +109,16 @@ public sealed partial class MenuItem : Control
     /// <summary>Gets whether <see cref="Submenu"/> is open.</summary>
     [Bindable]
     public partial bool IsSubmenuOpen { get; internal set; }
+
+    /// <summary>Takes <see cref="Submenu"/> into the tree, so that what makes items in it runs. This is for a menu that the system shows, which never opens here.</summary>
+    internal void HoldSubmenu()
+    {
+        using var untracked = Reactive.Run.Untracked();
+        if (Submenu is { Parent: null } submenu)
+        {
+            AddChild(submenu);
+        }
+    }
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;

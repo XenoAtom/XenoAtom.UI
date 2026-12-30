@@ -15,7 +15,12 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
 
     public override void MoveOnScreen(int x, int y) => Execute("xdotool", "mousemove", Text(x), Text(y));
 
-    public override void Press(PointerButton button) => Execute("xdotool", "mousedown", GetButton(button));
+    public override void Press(PointerButton button)
+    {
+        // SDL takes a press within 10 ms after the window has got the keyboard for the one that has activated it, and drops it. No person is so quick.
+        Thread.Sleep(20);
+        Execute("xdotool", "mousedown", GetButton(button));
+    }
 
     public override void Release(PointerButton button) => Execute("xdotool", "mouseup", GetButton(button));
 
@@ -36,6 +41,9 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
         _ => key.ToString(),
     });
 
+    /// <summary>Presses Alt, or lets it go.</summary>
+    public void HoldAlt(bool isDown) => Execute("xdotool", isDown ? "keydown" : "keyup", "Alt_L");
+
     // The program that gives a text stays there in the background. So it must not keep the output open.
     public override string Clipboard
     {
@@ -48,6 +56,39 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
 
     public override void Resize(Window window, SizeF64 size)
         => Execute("xdotool", "windowsize", GetId(window), Text(Math.Round(size.Width * window.Scale)), Text(Math.Round(size.Height * window.Scale)));
+
+    public override Bitmap? TakeLarger(Window window, SizeF64? size, ColorRgba8 background)
+    {
+        var (id, before, scale) = (GetId(window), TakePicture(window)!.Size, window.Scale);
+
+        // The window thread waits for this, so no frame can come.
+        return Ask(() =>
+        {
+            if (size is { } wanted)
+            {
+                Execute("xdotool", "windowsize", id, Text(Math.Round(wanted.Width * scale)), Text(Math.Round(wanted.Height * scale)));
+            }
+            else
+            {
+                Execute("wmctrl", "-i", "-r", id, "-b", "add,maximized_vert,maximized_horz");
+            }
+
+            for (var i = 0; i < 100; i++)
+            {
+                var picture = Bitmap.Decode(Execute("import", "-silent", "-window", id, "png:-"));
+                if (picture.Size != before)
+                {
+                    return picture;
+                }
+
+                Thread.Sleep(20);
+            }
+
+            throw new CheckFailedException("The window does not become larger.");
+        });
+    }
+
+    public override void Restore(Window window) => Execute("wmctrl", "-i", "-r", GetId(window), "-b", "remove,maximized_vert,maximized_horz");
 
     // xsettingsd gives its file to all programs, as the settings of a desktop do. The unit is 1/1024 of a dot per inch.
     public override void SetScale(double scale)

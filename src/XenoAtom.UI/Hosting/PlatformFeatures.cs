@@ -51,8 +51,11 @@ public enum PlatformFeatures
     PlainEdges = 1024,
 
     /// <summary>
-    /// With <see cref="WindowParts"/>: the platform cannot tell a press on a <see cref="WindowPart.Title"/>, as SDL with Wayland. Then the window has no such part while a
+    /// With <see cref="WindowParts"/>: the platform cannot tell a press on a <see cref="WindowPart.Title"/>, as SDL with Wayland on a system that is too old. Then the window has no such part while a
     /// menu or something else is open that closes with a press beside it. So the first press closes it, and the next one moves the window.
     /// </summary>
     SilentTitle = 2048,
+
+    /// <summary>The system shows the menus of a <see cref="Controls.MenuBar"/> itself, see <see cref="IPlatformWindow.SetMenu"/>, as macOS does at the top of the screen.</summary>
+    SystemMenu = 4096,
 }

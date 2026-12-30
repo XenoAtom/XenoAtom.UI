@@ -128,6 +128,14 @@ internal sealed partial class Layer : Visual
 
     protected internal override bool IsPointerTarget => IsModal || (IsDismissedOutside && !IsInner);
 
+    protected internal override void OnPointerMoved(ref Input.PointerEvent e)
+    {
+        if (ReferenceEquals(e.Source, this))
+        {
+            (Content as IHearsOutside)?.OnPointerMovedOutside(e.Position);
+        }
+    }
+
     // The user can still move the window below it.
     protected internal override WindowPart? WindowPart => null;
 

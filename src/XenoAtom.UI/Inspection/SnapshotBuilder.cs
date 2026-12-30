@@ -400,7 +400,7 @@ internal sealed class SnapshotBuilder
         foreach (var child in visual.UntrackedChildren)
         {
             // Nobody perceives what is not visible, but it is a part of the tree.
-            if (child.IsVisible || _tree == SnapshotTree.Visual)
+            if (child.IsPresent || _tree == SnapshotTree.Visual)
             {
                 Add(child, parent, limit);
             }
@@ -607,7 +607,7 @@ internal sealed class SnapshotBuilder
         Visual? Find(Visual visual)
         {
             var isInside = GetBounds(visual).Contains(position);
-            if (!visual.IsVisible || (visual.ClipToBounds && !isInside) || (visual.ScrolledBy is { } scroller && !GetViewport(visual, scroller, isAtRest: false).Contains(position)))
+            if (!visual.IsPresent || (visual.ClipToBounds && !isInside) || (visual.ScrolledBy is { } scroller && !GetViewport(visual, scroller, isAtRest: false).Contains(position)))
             {
                 return null;
             }

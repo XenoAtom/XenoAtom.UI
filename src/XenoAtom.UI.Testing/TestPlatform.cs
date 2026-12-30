@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Immutable;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -483,6 +484,11 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         public TextInputRequest? TextInput { get; private set; }
 
         public void SetTextInput(in TextInputRequest? textRequest) => TextInput = textRequest;
+
+        /// <summary>Gets the menus that the system would show, with <see cref="PlatformFeatures.SystemMenu"/>.</summary>
+        public ImmutableArray<SystemMenuItem> Menus { get; private set; } = [];
+
+        public void SetMenu(ImmutableArray<SystemMenuItem> menus) => Menus = menus;
 
         /// <summary>Tells what became of the last frame, and that it is time for the next one.</summary>
         public void TellFrames()
