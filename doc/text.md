@@ -55,7 +55,7 @@ The texts can change while something is selected. Each end of the selection is a
 | The text of an end leaves the area or is hidden | Nothing is selected any more |
 | A text between the ends comes, goes or changes | It is selected whole while it is there |
 
-Rows of a `ListView` and a `DataGrid` are not selected this way: only those in the view exist. They have a selection of their own.
+Rows of a `ListView` and a `DataGrid` are not selected this way: only those in the view exist. They have a selection of their own. For a long page to read there is [`DocumentFlow`](pages.md).
 
 ## Fields
 

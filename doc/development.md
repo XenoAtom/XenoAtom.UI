@@ -94,6 +94,16 @@ Most of these visuals are outside of the window, and a frame leaves them out. In
 
 The text library remembers each text that it sees for the first time. So a new label on an axis allocates once, and nothing else does.
 
+**A long page and a canvas**, with `-- pages`:
+
+| Change | All |
+| :--- | ---: |
+| A page of 100,000 parts: one step of the wheel | 29 µs |
+| A page of 100,000 parts: somewhere else | 0.5 ms |
+| A page of 100,000 parts: a text at its end grows | 50 µs |
+| A canvas with 500 nodes: one moves | 0.18 ms |
+| A canvas with 500 nodes: a zoom | 0.7 ms |
+
 **Bars** in a chart of 900 x 520. A value that changes measures all of them again, because the axis is the one of all items:
 
 | Change | 20 bars | 10,000 bars |
