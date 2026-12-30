@@ -210,13 +210,13 @@ internal sealed class WindowMotions(Window window)
             return;
         }
 
-        if (visual.Effects is null)
+        if (visual.Effects is null && visual.ScrolledBy is null)
         {
             mover.Dispose();
             return;
         }
 
-        // A row in a list shows another item in each frame of a scroll, and its effects stay.
+        // A row in a list shows another item in each frame of a scroll. Its effects stay, and what goes with a scroll viewer still does.
         mover.Renew();
         _movers.Add(visual.Number, mover);
     }

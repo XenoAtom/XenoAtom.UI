@@ -48,6 +48,9 @@ internal sealed class Scroller : Run
     /// <summary>Gets the place in the scroll viewer in which the content is seen.</summary>
     public RectF64 Viewport => _viewer.Viewport;
 
+    /// <summary>Gets in which directions the content goes. One of a grid lets only its cells go to the side.</summary>
+    public SizeF64 ContentFactor => new(_viewer.GetWidthAcross is null ? 1 : 0, 1);
+
     /// <summary>Gets the scroll viewer for a scene.</summary>
     public ref readonly SceneScroll Scroll => ref _scroll;
 
@@ -165,15 +168,17 @@ internal sealed class Scroller : Run
     /// <param name="part">The part, in the scroll viewer when nothing is scrolled.</param>
     /// <param name="room">The room around it.</param>
     /// <param name="motion">How long it takes.</param>
+    /// <param name="viewport">Where the part has to be then.</param>
+    /// <param name="factor">0 for a direction in which it cannot be scrolled, otherwise 1.</param>
     /// <returns>How far the content is moved then.</returns>
-    public SizeF64 ScrollTo(RectF64 part, double room, Motion motion)
+    public SizeF64 ScrollTo(RectF64 part, double room, Motion motion, RectF64 viewport, SizeF64 factor)
     {
         using var untracked = Untracked();
-        var (viewport, max, offset) = (_viewer.Viewport, _viewer.MaxOffset, _viewer.Offset);
-        var x = _viewer.IsRightToLeft
+        var (max, offset) = (_viewer.MaxOffset, _viewer.Offset);
+        var x = factor.Width == 0 ? offset.X : _viewer.IsRightToLeft
             ? Find(viewport.Right - part.Right, viewport.Right - part.Left, offset.X, viewport.Width, max.X)
             : Find(part.Left - viewport.Left, part.Right - viewport.Left, offset.X, viewport.Width, max.X);
-        var wanted = new PointF64(x, Find(part.Top - viewport.Top - _viewer.CoveredTop, part.Bottom - viewport.Top, offset.Y, viewport.Height, max.Y));
+        var wanted = new PointF64(x, factor.Height == 0 ? offset.Y : Find(part.Top - viewport.Top - _viewer.CoveredTop, part.Bottom - viewport.Top, offset.Y, viewport.Height, max.Y));
         if (wanted != offset && _viewer.CanWriteOffset)
         {
             _viewer.ScrollTo(wanted, motion);

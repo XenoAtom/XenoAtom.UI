@@ -139,6 +139,12 @@ public sealed partial class ScrollViewer : Control
     [Bindable(Kind = PropertyKind.Content)]
     internal partial double NeededWidth { get; set; }
 
+    /// <summary>
+    /// Gets or sets what says how wide the content is when it has a width, or <see langword="null"/>. Then the content is only as wide as the viewport, and does not go to the side itself: it has parts that
+    /// follow the scroll, and others that stay.
+    /// </summary>
+    internal Func<double, double>? GetWidthAcross { get; set; }
+
     /// <summary>Gets or sets how much of the viewport is covered at the top by something that stays there. What is scrolled into view comes below it.</summary>
     internal double CoveredTop { get; set; }
 
@@ -203,8 +209,8 @@ public sealed partial class ScrollViewer : Control
         var (isHorizontal, isVertical) = ((Directions & ScrollDirections.Horizontal) != 0, (Directions & ScrollDirections.Vertical) != 0);
         var room = new SizeF64(context.Constraints.MaxWidth, context.Constraints.MaxHeight);
         var hints = context.Measure(_content, GetConstraints(new SizeF64(GetFirstWidth(room, isHorizontal, context.Round(barSize)), room.Height), isHorizontal, isVertical));
-        var bars = FindBars(room, hints.Natural, isHorizontal, isVertical, context.Round(barSize));
-        if (bars != default && !(isHorizontal && isVertical))
+        var bars = FindBars(room, GetSize(hints.Natural, GetWidthBeside(room, hints.Natural, isVertical, context.Round(barSize))), isHorizontal, isVertical, context.Round(barSize));
+        if (bars != default && NeedsRoom(isHorizontal, isVertical))
         {
             hints = context.Measure(_content, GetConstraints(new SizeF64(room.Width - bars.Width, room.Height - bars.Height), isHorizontal, isVertical));
         }
@@ -238,17 +244,18 @@ public sealed partial class ScrollViewer : Control
         {
             var (isHorizontal, isVertical) = ((Directions & ScrollDirections.Horizontal) != 0, (Directions & ScrollDirections.Vertical) != 0);
             var natural = context.Measure(_content, GetConstraints(new SizeF64(GetFirstWidth(room, isHorizontal, context.Round(barSize)), room.Height), isHorizontal, isVertical)).Natural;
-            bars = FindBars(room, natural, isHorizontal, isVertical, context.Round(barSize));
+            bars = FindBars(room, GetSize(natural, GetWidthBeside(room, natural, isVertical, context.Round(barSize))), isHorizontal, isVertical, context.Round(barSize));
             viewport = new SizeF64(room.Width - bars.Width, room.Height - bars.Height);
-            if (bars != default && !(isHorizontal && isVertical))
+            if (bars != default && NeedsRoom(isHorizontal, isVertical))
             {
                 natural = context.Measure(_content, GetConstraints(viewport, isHorizontal, isVertical)).Natural;
             }
 
+            natural = GetSize(natural, viewport.Width);
             extent = new SizeF64(
                 isHorizontal ? Math.Max(natural.Width, viewport.Width) : viewport.Width,
                 isVertical ? Math.Max(natural.Height, viewport.Height) : viewport.Height);
-            context.Arrange(_content, new RectF64(default, extent), HorizontalAlignment.Stretch, VerticalAlignment.Top);
+            context.Arrange(_content, RectF64.FromSize(0, 0, GetWidthAcross is null ? extent.Width : viewport.Width, extent.Height), HorizontalAlignment.Stretch, VerticalAlignment.Top);
         }
 
         // As in each layout, the bar stands where a line ends.
@@ -403,12 +410,23 @@ public sealed partial class ScrollViewer : Control
         return MaxOffset;
     }
 
-    private static LayoutConstraints GetConstraints(SizeF64 room, bool isHorizontal, bool isVertical)
-        => new(isHorizontal ? double.PositiveInfinity : Math.Max(0, room.Width), isVertical ? double.PositiveInfinity : Math.Max(0, room.Height));
+    private LayoutConstraints GetConstraints(SizeF64 room, bool isHorizontal, bool isVertical)
+        => new(isHorizontal && GetWidthAcross is null ? double.PositiveInfinity : Math.Max(0, room.Width), isVertical ? double.PositiveInfinity : Math.Max(0, room.Height));
+
+    /// <summary>Gets whether the size of the content depends on the room beside the bars.</summary>
+    private bool NeedsRoom(bool isHorizontal, bool isVertical) => GetWidthAcross is not null || !(isHorizontal && isVertical);
+
+    /// <summary>Gets the width beside the bar that the height of the content makes necessary.</summary>
+    private static double GetWidthBeside(SizeF64 room, SizeF64 content, bool isVertical, double barSize) => room.Width - (isVertical && content.Height > room.Height ? Math.Min(barSize, room.Width) : 0);
+
+    /// <summary>Gets the size of all that can be scrolled.</summary>
+    /// <param name="content">The size that the content wants.</param>
+    /// <param name="width">The width that it has.</param>
+    private SizeF64 GetSize(SizeF64 content, double width) => GetWidthAcross is { } get ? new SizeF64(get(width), content.Height) : content;
 
     /// <summary>Gets the width for the first question to the content. When it is known to be much higher than the room, there is a bar in any case.</summary>
     private double GetFirstWidth(SizeF64 room, bool isHorizontal, double barSize)
-        => !isHorizontal && KnownHeight > 2 * room.Height ? room.Width - Math.Min(barSize, room.Width) : room.Width;
+        => (!isHorizontal || GetWidthAcross is not null) && KnownHeight > 2 * room.Height ? room.Width - Math.Min(barSize, room.Width) : room.Width;
 
     /// <summary>Finds the room for the bars. One of them can make the other one necessary.</summary>
     private static SizeF64 FindBars(SizeF64 room, SizeF64 content, bool isHorizontal, bool isVertical, double size)

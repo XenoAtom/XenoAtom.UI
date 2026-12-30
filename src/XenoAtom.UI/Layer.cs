@@ -411,7 +411,7 @@ internal sealed partial class Layer : Visual
     /// <param name="visual">Gets where to go on. It begins with <see langword="null"/>.</param>
     /// <param name="factor">Gets how much of the way this layer goes with it: 1, or 0 where the edge of the window holds it.</param>
     /// <returns>The next one from inside to outside, or <see langword="null"/>.</returns>
-    internal Scroller? NextScroller(ref Visual? visual, ref SizeF64 factor)
+    internal ScrollLink? NextScroller(ref Visual? visual, ref SizeF64 factor)
     {
         if (visual is null)
         {
@@ -451,8 +451,8 @@ internal sealed partial class Layer : Visual
         var factor = default(SizeF64);
         while (NextScroller(ref visual, ref factor) is { } scroller)
         {
-            var (seen, target) = (scroller.GetSeenShift(clock, isElastic: false), scroller.ShiftInScene);
-            shift = new SizeF64(shift.Width + ((seen.Width - target.Width) * factor.Width), shift.Height + ((seen.Height - target.Height) * factor.Height));
+            var (seen, target) = (scroller.Scroller.GetSeenShift(clock, isElastic: false), scroller.Scroller.ShiftInScene);
+            shift = new SizeF64(shift.Width + ((seen.Width - target.Width) * factor.Width * scroller.Factor.Width), shift.Height + ((seen.Height - target.Height) * factor.Height * scroller.Factor.Height));
         }
 
         return shift;

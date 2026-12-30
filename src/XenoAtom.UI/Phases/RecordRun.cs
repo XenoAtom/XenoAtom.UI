@@ -101,7 +101,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
             Close();
             if (scroller is not null)
             {
-                var (place, position) = (scroller.Viewport, visual.Position);
+                var (place, position) = (scroller.GetValueOrDefault().Viewport, visual.Position);
                 _items.Add(new Item(ItemKind.Clip) { Clip = place.Offset(new SizeF64(offset.X - position.X, offset.Y - position.Y)) });
             }
 

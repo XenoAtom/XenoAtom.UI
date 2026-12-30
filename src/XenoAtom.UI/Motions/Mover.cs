@@ -76,10 +76,14 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
 
         var size = visual.Bind.Size.Peek();
         var group = new SceneGroup { Number = visual.Number, Offset = offset, Opacity = _opacity, Origin = new PointF64(size.Width / 2, size.Height / 2) };
-        if (visual.ScrolledBy is { } scroller)
+        if (visual.ScrolledBy is { } link)
         {
-            ref readonly var scroll = ref scroller.Scroll;
-            (group.Scroll, group.IsScrolled, group.ScrollFactor) = (scene.AddScroll(scroll with { IsEnabled = scroll.IsEnabled && window.CanScroll(visual) }), true, new SizeF64(scroll.IsRightToLeft ? 1 : -1, -1));
+            ref readonly var scroll = ref link.Scroller.Scroll;
+            group.ScrollFactor = new SizeF64(scroll.IsRightToLeft ? link.Factor.Width : -link.Factor.Width, -link.Factor.Height);
+            group.IsScrolled = link.IsContent;
+
+            // What only goes with it comes after the content.
+            group.Scroll = link.IsContent ? scene.AddScroll(scroll with { IsEnabled = scroll.IsEnabled && window.CanScroll(visual) }) : scene.FindScroll(scroll.Number);
         }
 
         scene.BeginGroup(group);
