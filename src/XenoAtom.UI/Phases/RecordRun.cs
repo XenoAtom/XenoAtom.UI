@@ -27,6 +27,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     /// <summary>The group of a pulse among the parts of a visual. Nothing remembers it.</summary>
     private const int PulsePart = -2;
 
+    /// <summary>The group of what goes the same way again and again among the parts of a visual.</summary>
+    private const int LoopPart = -4;
+
+    /// <summary>The group of what is seen through an opening among the parts of a visual.</summary>
+    private const int OpeningPart = -5;
+
     /// <summary>The group of the thumb among the parts of a scroll bar.</summary>
     private const int ThumbPart = -3;
 
@@ -364,12 +370,32 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     }
 
     /// <summary>Begins a part of a visual that moves without another recording.</summary>
-    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion)
+    /// <param name="visual">The visual.</param>
+    /// <param name="part">The number of the part.</param>
+    /// <param name="offset">Where it is now.</param>
+    /// <param name="motion">How long a way takes.</param>
+    /// <param name="isEven">Whether it follows a value that comes in steps, always with the same speed. Otherwise it goes like a spring.</param>
+    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven)
     {
         var moving = window.Motions.GetPart(visual.Number, part);
-        moving.SetTarget(offset, motion, visual.Scope!.Theme.Tempo);
+        moving.SetTarget(offset, motion, visual.Scope!.Theme.Tempo, isEven);
         Close();
         _items.Add(new Item(ItemKind.Part) { Part = moving });
+    }
+
+    /// <summary>Begins a part of a visual that goes the same way again and again.</summary>
+    public void BeginLoop(Visual visual, PointF64 from, PointF64 to, Motion period)
+    {
+        Close();
+        var way = new PointF64(to.X - from.X, to.Y - from.Y);
+        _items.Add(new Item(ItemKind.Loop) { Offset = from, Way = way, Period = period.GetDuration(visual.Scope!.Theme.Tempo), Number = visual.Number });
+    }
+
+    /// <summary>Begins a part of a visual that is seen only in a place.</summary>
+    public void BeginOpening(Visual visual, RectF64 rect, double lean)
+    {
+        Close();
+        _items.Add(new Item(ItemKind.Opening) { Clip = rect, Way = new PointF64(lean, 0), Number = visual.Number });
     }
 
     /// <summary>Begins a part of a visual whose opacity repeats.</summary>
@@ -514,6 +540,30 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
 
                     AddTo(scene, offset, around, ref next);
                     scene.EndGroup();
+                    break;
+                case ItemKind.Loop:
+                    var loop = new SceneLoop(item.Offset, item.Way, item.Period);
+                    scene.BeginGroup(new SceneGroup { Number = item.Number, Part = LoopPart, Offset = loop.GetOffset(.5), Opacity = 1 });
+                    if (!window.Motions.IsReduced)
+                    {
+                        scene.AddLoop(loop);
+                    }
+
+                    AddTo(scene, offset, around, ref next);
+                    scene.EndGroup();
+                    break;
+                case ItemKind.Opening:
+                    var opening = new SceneOpening(item.Clip.Offset(new SizeF64(offset.X, offset.Y)), item.Way.X);
+                    scene.PushClip(opening.Lean == 0 ? opening.Rect : opening.GetBounds());
+                    scene.BeginGroup(new SceneGroup { Number = item.Number, Part = OpeningPart, Opacity = 1 });
+                    if (opening.Lean != 0)
+                    {
+                        scene.AddOpening(opening);
+                    }
+
+                    AddTo(scene, offset, around, ref next);
+                    scene.EndGroup();
+                    scene.PopClip();
                     break;
                 case ItemKind.Fade:
                     item.Fade!.AddTo(scene, Add(offset, item.Offset), item.Number, window.Scope!.Theme.Tempo);
@@ -670,10 +720,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         Mover,
         Part,
         Pulse,
+        Loop,
+        Opening,
         Thumb,
         Fade,
 
-        /// <summary>The end of a mover, a part or a pulse.</summary>
+        /// <summary>The end of a group.</summary>
         EndGroup,
     }
 
@@ -714,5 +766,10 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         public RectF64 Clip { get; init; }
 
         public PointF64 Offset { get; init; }
+
+        /// <summary>Gets how far a loop goes from its <see cref="Offset"/>, or how far an opening leans.</summary>
+        public PointF64 Way { get; init; }
+
+        public TimeSpan Period { get; init; }
     }
 }

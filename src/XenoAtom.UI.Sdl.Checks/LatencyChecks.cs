@@ -16,12 +16,19 @@ internal static class LatencyChecks
 {
     private const int Moves = 1000;
 
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("drag-slider", DragsASlider), ("drag-splitter", DragsASplitter), ("drag-scrollbar", DragsAScrollBar)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("drag-slider", static options => DragsASlider(options, bar: null)), ("drag-beside-progress", static options => DragsASlider(options, new ProgressBar { Name = "Copying", Value = 0 })), ("drag-splitter", DragsASplitter), ("drag-scrollbar", DragsAScrollBar)];
 
-    private static void DragsASlider(CheckOptions options)
+    /// <summary>A bar without a value asks for a frame in each refresh. That must not let the frames of the drag wait.</summary>
+    private static void DragsASlider(CheckOptions options, ProgressBar? bar)
     {
         var slider = new Slider { Maximum = 1000, Name = "Volume", Width = 500 };
-        Drag(options, new VStack(slider, new TextBlock(() => string.Create(CultureInfo.InvariantCulture, $"{slider.Value:0}"))), () => new PointF64(20, RealUser.GetCenter(slider).Y), 500, isAtEnd: () => slider.Value == slider.Maximum);
+        var content = new VStack(slider, new TextBlock(() => string.Create(CultureInfo.InvariantCulture, $"{slider.Value:0}")));
+        if (bar is not null)
+        {
+            content.Add(bar);
+        }
+
+        Drag(options, content, () => new PointF64(20, RealUser.GetCenter(slider).Y), 500, isAtEnd: () => slider.Value == slider.Maximum, bar: bar);
     }
 
     private static void DragsASplitter(CheckOptions options)
@@ -51,7 +58,7 @@ internal static class LatencyChecks
     }
 
     /// <summary>Drags to and fro for a second, and then to the end.</summary>
-    private static void Drag(CheckOptions options, Visual content, Func<PointF64> getStart, int way, Func<bool> isAtEnd, bool isDown = false)
+    private static void Drag(CheckOptions options, Visual content, Func<PointF64> getStart, int way, Func<bool> isAtEnd, bool isDown = false, ProgressBar? bar = null)
         => CheckRun.Start(options, () => new Window("Drag") { Width = 560, Height = 320, Content = content }, async (run, window) =>
         {
             var log = AppInspector.Get(Application.Current).Frames;
@@ -61,6 +68,7 @@ internal static class LatencyChecks
             var units = inner.UnitsPerPoint;
             var number = inner.Id;
             await run.Settle();
+            bar?.Value = null;
             var frames = inner.FrameCount;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             await Task.Run(() =>
@@ -82,6 +90,7 @@ internal static class LatencyChecks
             });
             await run.Until(isAtEnd, "The end of the drag counts.");
             var statistics = log.GetStatistics(window, watch.Elapsed);
+            bar?.Value = 0;
             await run.Settle();
             var drawn = inner.FrameCount - frames;
             Console.WriteLine(string.Create(

@@ -151,7 +151,7 @@ public sealed class Application
             Dispatcher.VerifyAccess();
             var hadReducedMotion = HasReducedMotion;
             _reducesMotion.Value = value;
-            StopMotions(hadReducedMotion);
+            UpdateMotions(hadReducedMotion);
         }
     }
 
@@ -684,14 +684,14 @@ public sealed class Application
         var hadReducedMotion = HasReducedMotion;
         _settings.Value = settings;
         UpdateTheme();
-        StopMotions(hadReducedMotion);
+        UpdateMotions(hadReducedMotion);
     }
 
-    private void StopMotions(bool hadReducedMotion)
+    private void UpdateMotions(bool hadReducedMotion)
     {
-        if (HasReducedMotion && !hadReducedMotion)
+        if (HasReducedMotion != hadReducedMotion)
         {
-            // What moves now stops too.
+            // What moves now stops too, and what repeats runs again.
             foreach (var window in _windows)
             {
                 window.InvalidateScene();
