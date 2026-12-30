@@ -197,6 +197,24 @@ public sealed class KeyDropTests
         Assert.AreEqual("b", app.System.Clipboard.Data?.Text);
     }
 
+    [TestMethod]
+    public void Cut_DoesNothing_WhileAFilterHidesWhatIsSelected()
+    {
+        var (items, term) = (new BindableList<string>(["a", "b", "c"]), new State<string>(""));
+        using var app = Show(KeyboardStyle.Windows, Create("List", items).Filter(() => term.Value is var text ? item => text.Length == 0 || item == text : null));
+        var list = Find<string>(app, "List");
+        app.Find(Role.ListItem, "a").Click();
+        app.Run(() => term.Value = "b");
+        app.PressKey(Key.Down, KeyModifiers.Control);
+        Assert.AreEqual(0, list.CurrentIndex);
+        Assert.IsTrue(list.Selection.Contains("a"), "A filter takes nothing out of the selection.");
+        app.PressKey(Key.X, KeyModifiers.Control);
+        Assert.IsNull(app.System.Clipboard.Data, "Nobody has selected b.");
+        app.Run(() => term.Value = "");
+        app.PressKey(Key.X, KeyModifiers.Control);
+        Assert.AreEqual("a", app.System.Clipboard.Data?.Text);
+    }
+
     private ListView<string, string> Create(string name, BindableList<string> items, DropEffect allowed = DropEffect.Move)
         => new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { Name = name, ItemText = static item => item, SelectionMode = SelectionMode.Several }
             .DragItems(rows => new DragData(new Rows(rows, items))

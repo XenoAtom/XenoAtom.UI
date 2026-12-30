@@ -78,7 +78,7 @@ The other mouse button cancels too.
 
 A drag needs a pointer, so the same sources and targets take Cut, Copy and Paste: Ctrl+X, Ctrl+C and Ctrl+V (Command on macOS), and also Shift+Delete, Ctrl+Insert and Shift+Insert on Windows and Linux. A key goes to the focused visual and to those around it, after all keys of their own and all commands of the app: a field in a list keeps its own paste.
 
-- **Cut and Copy** take what `Drag` gives, and for a list its selected rows, or the current row when none is selected. The clipboard of the system gets its text and its files for other apps. Rows without a text give the text of each row, one on each line. Cut needs `DropEffect.Move` in `Allowed`.
+- **Cut and Copy** take what `Drag` gives, and for a list its selected rows, or the current row when none is selected. While a filter hides all that is selected, they do nothing. The clipboard of the system gets its text and its files for other apps. Rows without a text give the text of each row, one on each line. Cut needs `DropEffect.Move` in `Allowed`.
 - **Paste** asks the targets as a drop does, and `IsPaste` of the event says so. The effect is `Move` for what was cut and `Copy` for a copy, and nothing else: a copy never moves anything, and a copy of what may only move goes only to other apps. Between rows it goes after the current row, or at the end. From another app it is files, or a text, and files that were cut there move.
 - **`Ended`** hears of the paste of what was cut, once. A copy can be pasted again and again, and `Ended` hears nothing of it. What was cut and is not pasted ends with `None` when something else comes into the clipboard.
 - **From a menu:** `list.CutToClipboard()`, `CopyToClipboard()` and `PasteFromClipboard()` do what the keys do.
