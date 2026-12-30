@@ -20,7 +20,7 @@ namespace XenoAtom.UI.Sdl;
 internal sealed partial class WindowsFrame : IDisposable
 {
     internal const uint NcHitTest = 0x0084, NcMouseMove = 0x00A0, NcLeftDown = 0x00A1, NcLeftUp = 0x00A2, NcLeftDoubleClick = 0x00A3, NcMouseLeave = 0x02A2, MouseMove = 0x0200, MouseLeave = 0x02A3;
-    internal const nint MaximizeButton = 9;
+    internal const nint Caption = 2, MaximizeButton = 9;
     private const uint NcCalcSize = 0x0083, SysCommand = 0x0112;
     private const nint KeyMenu = 0xF100;
     private const int WindowProcedure = -4;
@@ -68,6 +68,9 @@ internal sealed partial class WindowsFrame : IDisposable
 
         /// <summary>SDL hears that the pointer has left the content, and tells the application that it has left the window. It is still on the button.</summary>
         MoveAgain = 128,
+
+        /// <summary>The user presses the title. Windows moves the window then, in a loop of its own that ends with the press.</summary>
+        PressTitle = 256,
     }
 
     /// <summary>What the application knows of the pointer.</summary>
@@ -113,6 +116,7 @@ internal sealed partial class WindowsFrame : IDisposable
         // The second press of two fast ones has a message of its own. The first message can also be a press, such as with a finger.
         (NcLeftDown or NcLeftDoubleClick, true) => (new State(IsOver: true, IsPressed: true), Steps.Press | Steps.Take | (state.IsOver ? 0 : Steps.Track)),
         (NcLeftUp, true) => (state with { IsPressed = false }, (state.IsPressed ? Steps.Release : 0) | Steps.Take),
+        (NcLeftDown or NcLeftDoubleClick, _) when part == Caption => (state, Steps.PressTitle),
         _ => (state, Steps.None),
     };
 
@@ -195,6 +199,12 @@ internal sealed partial class WindowsFrame : IDisposable
             // The message that the pointer has left has no place, and needs none.
             var (x, y) = GetPlace(@long);
             Push(_window.Id, steps, _state.IsPressed, x, y);
+            if ((steps & Steps.PressTitle) != 0)
+            {
+                // Not as an event of SDL: nobody would take it before the loop of Windows ends.
+                _window.PressTitle(x, y);
+            }
+
             if ((steps & Steps.Take) != 0)
             {
                 return 0;

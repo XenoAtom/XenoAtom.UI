@@ -170,6 +170,15 @@ internal static class TitleChecks
             await ClickTwice();
             await run.Until(() => (window.State & WindowState.Maximized) == 0 && window.Size == size);
             await run.ShowsItsScene(window);
+            // The system takes a press on the title, and what closes with a press beside it closes.
+            var popup = new Popup(new TextBlock("Closes"));
+            popup.Open(window.Content!);
+            await run.Settle();
+            CheckRun.IsTrue(popup.IsOpen);
+            run.User.Click(window, title);
+            await run.Until(() => !popup.IsOpen);
+            CheckRun.AreEqual(size, window.Size);
+            await Task.Delay(600);
             if (OperatingSystem.IsMacOS())
             {
                 return;

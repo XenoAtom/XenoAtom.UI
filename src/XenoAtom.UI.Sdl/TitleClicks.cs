@@ -24,18 +24,19 @@ internal struct TitleClicks
     /// <param name="time">When it came.</param>
     /// <param name="point">Where it is.</param>
     /// <param name="isOnTitle">Whether it is on the title. A press somewhere else ends a pair.</param>
-    public void Press(TimeSpan time, SDL.Point point, bool isOnTitle)
+    /// <returns>Whether it is a new press. SDL tells one twice on X11 when the window manager looks at it first.</returns>
+    public bool Press(TimeSpan time, SDL.Point point, bool isOnTitle)
     {
         if (IsHeld)
         {
-            // SDL tells a press twice on X11 when the window manager looks at it first.
-            return;
+            return false;
         }
 
         IsHeld = true;
         var isSecond = isOnTitle && _first is var (last, place) && time - last <= s_longest && IsNear(point, place);
         _second = isSecond ? point : null;
         _first = isOnTitle && !isSecond ? (time, point) : null;
+        return true;
     }
 
     /// <summary>The pointer has come back to the window.</summary>

@@ -22,12 +22,12 @@ internal static partial class MacFrame
         Send(window, sel_registerName("setTitleVisibility:"), 1);
     }
 
-    /// <summary>Gets whether the event that the system handles now is the second press of a double click.</summary>
-    public static bool IsDoubleClick()
+    /// <summary>Gets which press of several fast ones the event is that the system handles now: 2 for the second one of a double click, and 0 when it is no press.</summary>
+    public static int GetClicks()
     {
         const nuint LeftMouseDown = 1;
         var e = SendPointer(SendPointer(objc_getClass("NSApplication"), sel_registerName("sharedApplication"), 0), sel_registerName("currentEvent"), 0);
-        return e != 0 && Get(e, sel_registerName("type")) == LeftMouseDown && Get(e, sel_registerName("clickCount")) == 2;
+        return e != 0 && Get(e, sel_registerName("type")) == LeftMouseDown ? (int)Get(e, sel_registerName("clickCount")) : 0;
     }
 
     /// <summary>Does what the user has chosen in the settings of the system for a double click on a title: to make the window large, to put it into the Dock, or nothing.</summary>

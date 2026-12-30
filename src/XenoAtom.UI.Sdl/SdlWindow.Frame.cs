@@ -26,7 +26,7 @@ internal sealed partial class SdlWindow
     // Where SDL has asked last, and the presses on the title.
     private (WindowPart Part, SDL.Point Point) _asked;
     private TitleClicks _titleClicks;
-    private bool _isMacDoubleClick;
+    private (int Clicks, SDL.Point Point) _macPress;
     private bool _isMenuPressed;
 
     /// <summary>Gets the flags for a new window. On macOS the system keeps the frame, with its round corners and its three buttons.</summary>
@@ -122,7 +122,10 @@ internal sealed partial class SdlWindow
         if (OperatingSystem.IsMacOS())
         {
             // SDL asks inside of the event, and tells the press later.
-            _isMacDoubleClick |= part == WindowPart.Title && MacFrame.IsDoubleClick();
+            if (part == WindowPart.Title && MacFrame.GetClicks() is > 0 and var clicks)
+            {
+                _macPress = (clicks, point);
+            }
         }
         else if (!OperatingSystem.IsWindows())
         {
@@ -148,17 +151,24 @@ internal sealed partial class SdlWindow
     }
 
     /// <summary>
-    /// The user has pressed where the system moves or resizes the window. The second click of two on the title makes the window large, or not any more. Windows does this
-    /// itself. SDL does not tell the count of the clicks.
+    /// The user has pressed where the system moves or resizes the window. The application hears of a press on the title. The second click of two there makes the window
+    /// large, or not any more. SDL does not tell the count of the clicks.
     /// </summary>
     /// <param name="e">The event of SDL, or the one of <see cref="Asked"/>.</param>
     private void OnFramePressed(in SDL.WindowEvent e)
     {
         if (OperatingSystem.IsMacOS())
         {
-            if (_isMacDoubleClick)
+            // SDL tells each move over the title too.
+            var (clicks, point) = _macPress;
+            _macPress = default;
+            if (clicks > 0)
             {
-                _isMacDoubleClick = false;
+                PressTitle(point.X, point.Y);
+            }
+
+            if (clicks == 2)
+            {
                 MacFrame.UseDoubleClick(SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowCocoaWindowPointer, 0));
             }
 
@@ -167,13 +177,18 @@ internal sealed partial class SdlWindow
 
         if (OperatingSystem.IsWindows())
         {
-            // There SDL also tells each move of the pointer over the title.
+            // There SDL also tells each move of the pointer over the title. WindowsFrame finds the presses, and Windows makes the window large itself.
             return;
         }
 
         if (e.Data1 == 0)
         {
-            _titleClicks.Press(Now, _asked.Point, _asked.Part == WindowPart.Title);
+            var isOnTitle = _asked.Part == WindowPart.Title;
+            if (_titleClicks.Press(Now, _asked.Point, isOnTitle) && isOnTitle)
+            {
+                PressTitle(_asked.Point.X, _asked.Point.Y);
+            }
+
             return;
         }
 
@@ -183,6 +198,9 @@ internal sealed partial class SdlWindow
             SetState((_state & WindowState.Maximized) != 0 ? WindowState.None : WindowState.Maximized);
         }
     }
+
+    /// <summary>Tells the application that the user has pressed the title.</summary>
+    internal void PressTitle(int x, int y) => Input.PressTitle(Now, x, y);
 
     /// <summary>Shows the menu of the system for the window when the user releases the right button on the title. On macOS there is none.</summary>
     /// <param name="isDown">Whether the button goes down.</param>
