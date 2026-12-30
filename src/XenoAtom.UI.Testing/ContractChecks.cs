@@ -587,7 +587,8 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             }
         }
 
-        // The room at the left and at the right of each visual, in the one around it. A part that always goes from left to right is not mirrored.
+        // The room at the left and at the right of each visual, in the one around it. A part that always goes from left to right is not mirrored,
+        // and a link in a text is where its words are.
         static Dictionary<Visual, (double Left, double Right)> GetPlaces(Visual control, bool isRightToLeft)
         {
             var places = new Dictionary<Visual, (double, double)>();
@@ -598,7 +599,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             {
                 foreach (var child in around.UntrackedChildren)
                 {
-                    if (child.IsVisible && around.IsRightToLeft == isRightToLeft)
+                    if (child.IsVisible && child is not ParagraphLink && around.IsRightToLeft == isRightToLeft)
                     {
                         places.Add(child, (child.Position.X, around.Size.Width - child.Position.X - child.Size.Width));
                         Visit(child);

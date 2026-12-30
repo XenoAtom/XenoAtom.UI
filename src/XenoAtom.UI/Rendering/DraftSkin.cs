@@ -64,6 +64,15 @@ public class DraftSkin : Skin
     public override ControlRenderer<BreadcrumbPart> GetBreadcrumbPart(BreadcrumbPart part) => DraftBreadcrumbPart.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Paragraph> GetParagraph(Paragraph paragraph) => DraftParagraph.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<ParagraphLink> GetParagraphLink(ParagraphLink link) => DraftParagraphLink.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<TextSelectionArea> GetTextSelectionArea(TextSelectionArea area) => DraftTextSelectionArea.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<PropertyRow> GetPropertyRow(PropertyRow row) => DraftPropertyRow.Default;
 
     /// <inheritdoc/>

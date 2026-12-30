@@ -116,6 +116,19 @@ public sealed class ExploreControlsTests
                 return Task.FromResult<string?>(null);
             },
         }.OnChosen(_ => count.Value++);
+        var article = new TextSelectionArea(new VStack(
+            new Paragraph("Title") { Kind = TextKind.Heading },
+            new Paragraph().Runs(() =>
+            [
+                "Words ",
+                new TextRun($"and a link {count.Value} that is long") { Link = new Uri(count.Value % 3 == 0 ? "https://example.com" : "file:///nothing") },
+                new TextRun(" code ") { IsCode = true, IsStruck = count.Value % 2 == 1 },
+                .. count.Value % 4 == 1 ? new TextRun[] { "and ", new("another") { Link = new Uri("mailto:somebody@example.com"), IsStrong = true } } : [],
+            ]).OnLinkOpened(e => e.IsHandled = count.Value++ % 5 == 0),
+            new HStack(new Paragraph("One"), new Paragraph("Two").IsVisible(() => count.Value % 3 != 2)),
+            new Grid().Columns(Track.Auto, Track.Auto).Cell(0, 1, new TextBlock(() => $"Cell {count.Value}")).Cell(0, 0, new TextBlock("Row")),
+            new TextBlock("Alone") { IsSelectable = true },
+            new Paragraph("Alone too").IsSelectable(true)));
         var picked = new ItemSelection<int>();
         var checks = new SelectionList<int, int>(rows, static row => row) { Name = "Checks", Checked = picked, ItemText = static row => $"Check {row}", Width = 170, Height = 110 }
             .ShowsAll(() => count.Value % 3 != 2).OnCheckedChanged(_ => count.Value++);
@@ -171,6 +184,7 @@ public sealed class ExploreControlsTests
                 new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 380)),
                 breadcrumb.Width(() => 30 + (count.Value * 61 % 240)),
                 new Button("Go in").Click(() => folder.Value = folder.Value is { Length: < 30 } path ? $"{path}/{count.Value}" : "one"),
+                article.Width(() => 60 + (count.Value * 43 % 180)),
                 accordion.Width(() => 60 + (count.Value * 43 % 280)),
                 new WrapStack(split, checks, new Button("Check none").Click(picked.Clear)) { Spacing = 6 },
                 combos,

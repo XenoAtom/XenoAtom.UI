@@ -285,6 +285,21 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<BreadcrumbPart> GetBreadcrumbPart(BreadcrumbPart part) => TimbreBreadcrumbPart.Default;
 
+    /// <summary>Gets what draws a paragraph.</summary>
+    /// <param name="paragraph">The paragraph.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Paragraph> GetParagraph(Paragraph paragraph) => TimbreParagraph.Default;
+
+    /// <summary>Gets what draws a link in a paragraph.</summary>
+    /// <param name="link">The link.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ParagraphLink> GetParagraphLink(ParagraphLink link) => TimbreParagraphLink.Default;
+
+    /// <summary>Gets what draws an area for selecting over several texts.</summary>
+    /// <param name="area">The area.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<TextSelectionArea> GetTextSelectionArea(TextSelectionArea area) => TimbreTextSelectionArea.Default;
+
     /// <summary>Gets what draws a row of a tree.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>
