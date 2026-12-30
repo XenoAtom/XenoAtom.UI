@@ -115,6 +115,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ListRow> GetListRow(ListRow row) => TimbreListRow.Default;
 
+    /// <summary>Gets what draws a meter.</summary>
+    /// <param name="meter">The meter.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Meter> GetMeter(Meter meter) => TimbreMeter.Default;
+
     /// <summary>Gets what draws a plate.</summary>
     /// <param name="plate">The plate.</param>
     /// <returns>The renderer.</returns>
@@ -134,6 +139,11 @@ public class Skin
     /// <param name="rule">The rule.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Rule> GetRule(Rule rule) => TimbreRule.Default;
+
+    /// <summary>Gets what draws a scope.</summary>
+    /// <param name="scope">The scope.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Scope> GetScope(Scope scope) => TimbreScope.Default;
 
     /// <summary>Gets what draws a segment of a <see cref="SegmentedControl"/>.</summary>
     /// <param name="segment">The segment.</param>
@@ -159,6 +169,11 @@ public class Skin
     /// <param name="slider">The slider.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Slider> GetSlider(Slider slider) => TimbreSlider.Default;
+
+    /// <summary>Gets what draws a sparkline.</summary>
+    /// <param name="sparkline">The sparkline.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Sparkline> GetSparkline(Sparkline sparkline) => TimbreSparkline.Default;
 
     /// <summary>Gets what draws a spinner.</summary>
     /// <param name="spinner">The spinner.</param>
