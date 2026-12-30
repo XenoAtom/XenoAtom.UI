@@ -86,6 +86,36 @@ public class ReaderTests
     }
 
     [TestMethod]
+    [DataRow(1, 3, "axb")]
+    [DataRow(3, 1, "axb")]
+    [DataRow(0, 1, "x\U0001F600e\u0301b")]
+    [DataRow(4, 4, "a\U0001F600e\u0301bx")]
+    public void InAPassword_AReaderSelectsTheDots(int anchor, int focus, string expected)
+    {
+        // Two of the four dots stand for two UTF-16 units each.
+        var bridge = new ModelBridge();
+        var box = new PasswordBox { Name = "Password" };
+        box.Set("a\U0001F600e\u0301b");
+        using var app = Create(bridge, () => box);
+        app.PressKey(Key.Tab);
+        app.Turn();
+        var field = bridge.Window.Model.Find("Password");
+        Assert.AreEqual("••••", bridge.Window.Model[field.Children[0]].Run!.Text);
+        bridge.Window.Reader!.Act(new ReaderAction(field.Id, SemanticActions.None, Selection: new accesskit_text_selection
+        {
+            anchor = new accesskit_text_position { node = field.Children[0], character_index = (nuint)anchor },
+            focus = new accesskit_text_position { node = field.Children[0], character_index = (nuint)focus },
+        }));
+        app.Turn();
+
+        // Nobody hears where the caret is. It would say something about the password.
+        Assert.AreEqual((nuint)4, bridge.Window.Model.Find("Password").Selection!.Value.focus.character_index);
+        app.Type("x");
+        app.Turn();
+        Assert.IsTrue(box.Use(characters => characters.SequenceEqual(expected)));
+    }
+
+    [TestMethod]
     public void AText_IsSentOnlyWhereItChanges()
     {
         var bridge = new ModelBridge();
