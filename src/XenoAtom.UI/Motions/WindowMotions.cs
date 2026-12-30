@@ -73,6 +73,9 @@ internal sealed class WindowMotions(Window window)
         }
     }
 
+    /// <summary>Takes the place of another window. The numbers of its motions are still known on the window thread.</summary>
+    public void GoOnFrom(WindowMotions other) => (_batch, Scene, _metricsVersion) = (other._batch + 1, other.Scene, other._metricsVersion);
+
     /// <summary>The window closes. It can open again, and then nobody has seen it.</summary>
     public void Leave()
     {

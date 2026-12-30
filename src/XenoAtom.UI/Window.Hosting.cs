@@ -15,6 +15,7 @@ public partial class Window
     // What the system has said last, and not what the application has asked for: a system can refuse to minimize a window.
     private bool _isHidden;
     private bool _isAsking;
+    private Window? _owner;
 
     /// <summary>
     /// Called when the user or the system wants to close the window, but not after <see cref="Close"/>. It can say no, also after an <c>await</c>.
@@ -53,7 +54,7 @@ public partial class Window
     /// <exception cref="ArgumentException">The value belongs to this window.</exception>
     public Window? Owner
     {
-        get;
+        get => _owner;
         set
         {
             VerifyIsClosed();
@@ -65,7 +66,7 @@ public partial class Window
                 }
             }
 
-            field = value;
+            _owner = value;
         }
     }
 

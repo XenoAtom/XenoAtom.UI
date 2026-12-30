@@ -178,3 +178,30 @@ public sealed partial class ServiceRow : Component
 ```
 
 `Build` runs once, when the component comes into a window for the first time.
+
+## Change the code while the app runs
+
+With `dotnet watch`, or in a debugger with hot reload, the window shows new code as soon as you save the file:
+
+```sh
+dotnet watch --non-interactive
+```
+
+The app runs the function that creates its first window again. The new content takes the place of the old one in the same window of the system, which keeps its size and its place.
+
+- **State that must stay belongs outside of this function**, such as in a field of a class. What the function creates starts again:
+
+  ```csharp
+  var count = new State<int>(0);
+  Application.Run(Desktop.Vulkan, () => new Window("Counter")
+  {
+      Content = new TextBlock(() => $"Clicked {count.Value} times"),
+  });
+  ```
+
+- **The keyboard stays** where it was: at the visual with the same `Id`, or at the same place in the tree.
+- **When the new code fails**, the window stays as it was, and the error is in the console. Save again when it is right.
+- **What the function does beside the window is done again**, such as `Application.Current.Failed += …` or another window that it opens.
+- **Other windows** show the new code when they open again.
+
+An app that you publish contains nothing of this.

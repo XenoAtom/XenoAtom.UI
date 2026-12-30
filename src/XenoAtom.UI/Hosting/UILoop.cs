@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
+using System.Reflection.Metadata;
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
 using XenoAtom.UI.Inspection;
@@ -53,6 +54,12 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
     /// <summary>Gets the application, from its start on.</summary>
     public Application? Application { get; private set; }
+
+    /// <summary>Gets what creates the first window.</summary>
+    public Func<Window> Create => _create;
+
+    /// <summary>Gets or sets the first window. It can be closed.</summary>
+    public Window? FirstWindow { get; set; }
 
     /// <summary>Gets whether the application has ended.</summary>
     public bool IsDone => _isDone;
@@ -135,7 +142,13 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     {
         Start();
         Application = new Application(this, _windows);
-        Application.Show(_create() ?? throw new InvalidOperationException("The application has created no window."));
+        FirstWindow = _create() ?? throw new InvalidOperationException("The application has created no window.");
+        Application.Show(FirstWindow);
+        if (MetadataUpdater.IsSupported)
+        {
+            // Only during development. Otherwise the compiler leaves it out.
+            HotReload.Watch(Application);
+        }
     }
 
     /// <summary>Does what is there to do, without waiting.</summary>

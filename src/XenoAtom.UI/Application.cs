@@ -323,6 +323,35 @@ public sealed class Application
         error?.Throw();
     }
 
+    /// <summary>Puts a window that is not open into the place of an open one. The caller lets the old one leave.</summary>
+    /// <remarks>When the new window fails, nothing has changed.</remarks>
+    internal void Replace(Window old, Window window)
+    {
+        if (window.Application is not null || old.IsOpening || old.IsClosing)
+        {
+            throw new InvalidOperationException($"{window} cannot take the place of {old} now.");
+        }
+
+        window.OpenInPlaceOf(old);
+        var index = _windows.IndexOf(old);
+        if (index < 0)
+        {
+            // Code in the new window has closed the old one.
+            window.Leave();
+            throw new InvalidOperationException($"{old} was closed meanwhile.");
+        }
+
+        _windows[index] = window;
+        window.View!.Window = window;
+        foreach (var other in _windows)
+        {
+            if (ReferenceEquals(other.Owner, old))
+            {
+                other.ChangeOwner(window);
+            }
+        }
+    }
+
     /// <summary>Closes the windows that belong to another one, the last one first.</summary>
     /// <returns>The first error.</returns>
     private ExceptionDispatchInfo? RemoveOwned(Window window)
