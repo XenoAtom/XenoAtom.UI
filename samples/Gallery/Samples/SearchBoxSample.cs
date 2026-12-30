@@ -28,6 +28,6 @@ internal static class SearchBoxSample
         });
 
         search.ResultCount(() => list.ItemCount).TotalCount(() => trees.Count).Results = list;
-        return new VStack(search, list) { Spacing = 8, Width = 260 };
+        return new VStack(search, list) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 }

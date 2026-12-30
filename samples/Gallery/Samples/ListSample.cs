@@ -47,6 +47,6 @@ internal static class ListSample
             new Plate(list) { Padding = new InsetsF64(4) },
             new HStack(
                 new Button("Remove").IsEnabled(() => !selected.IsEmpty && files.Count > 0).Click(RemoveSelected),
-                new TextBlock(() => $"{files.Count} takes").Color(ThemeColor.InkSoft)) { Spacing = 12 }) { Spacing = 8, Width = 280 };
+                new TextBlock(() => $"{files.Count} takes").Color(ThemeColor.InkSoft)) { Spacing = 12 }) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 }
