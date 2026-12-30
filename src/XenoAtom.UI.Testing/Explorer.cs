@@ -463,7 +463,7 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
             }
         }
 
-        (int Wakes, int LiveRuns) CountOthers() => (app.Platform.WakesByOthers, app.Application.Loop.LiveRuns);
+        (int Posts, int LiveRuns) CountOthers() => (app.Application.Loop.OtherPosts, app.Application.Loop.LiveRuns);
     }
 
     /// <summary>Compares the windows with what they are after a new layout.</summary>

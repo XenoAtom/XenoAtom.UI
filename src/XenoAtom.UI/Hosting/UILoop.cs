@@ -67,6 +67,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private UnsafeList<PostedAction> _live = new();
     private long _liveTime;
     private bool _hasLive;
+    private int _otherPosts;
     private bool _hasTicked;
     private bool _isLiveAsked;
     private ITimer? _liveTimer;
@@ -93,7 +94,10 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         set => _firstWindow = value is null ? null : new WeakReference<Window>(value);
     }
 
-    /// <summary>Gets how often live values have changed. A test wants to know whether another thread was in between.</summary>
+    /// <summary>Gets how often another thread has posted something. A test wants to know whether one was in between.</summary>
+    public int OtherPosts => Volatile.Read(ref _otherPosts);
+
+    /// <summary>Gets how often live values have changed, which come from other threads too.</summary>
     public int LiveRuns { get; private set; }
 
     /// <summary>Gets whether the application has ended.</summary>
@@ -123,7 +127,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             _messages.Add(message);
         }
 
-        Wake();
+        WakeLoop();
     }
 
     /// <summary>Runs something for a tool, unless its window is closed. Any thread can call this. The log does not count it as work of the app.</summary>
@@ -136,7 +140,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     public void RequestTurn()
     {
         FinishTurn();
-        Wake();
+        WakeLoop();
     }
 
     /// <summary>Does the same without a wake. This is for a change in a turn, or in a test between two turns.</summary>
@@ -149,7 +153,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     public void RequestShutdown()
     {
         _isShutdownRequested = true;
-        Wake();
+        WakeLoop();
     }
 
     /// <summary>The whole life of the UI thread.</summary>
@@ -416,7 +420,18 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         return _signal.WaitOne((int)Math.Min(Math.Ceiling(timeout.TotalMilliseconds), int.MaxValue));
     }
 
+    /// <summary>Something was posted to the dispatcher.</summary>
     protected override void Wake()
+    {
+        if (Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+        {
+            Interlocked.Increment(ref _otherPosts);
+        }
+
+        WakeLoop();
+    }
+
+    private void WakeLoop()
     {
         if (_windows.SingleThreadLoop is null)
         {
