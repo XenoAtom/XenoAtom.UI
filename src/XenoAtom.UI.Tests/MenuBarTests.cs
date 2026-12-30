@@ -325,6 +325,28 @@ public sealed class MenuBarTests
     }
 
     [TestMethod]
+    public void MenuWithoutRoom_FollowsItsNameWhileTheListIsOpen()
+    {
+        using var app = Show(hasWindows: false, content: new VStack(new HStack(_bar) { Width = 60 }, _box));
+        app.Find(Role.MenuItem, "More").Click();
+        app.Turn();
+        Assert.AreEqual("More, File, Edit, Off, Find", GetNames());
+        app.Find(Role.MenuItem, "Edit").Click();
+        Assert.IsTrue(app.Exists(Role.MenuItem, "Copy"));
+
+        // Nobody can use what is in it any more.
+        _edit.IsEnabled = false;
+        _find.Text = "Search";
+        _file.IsVisible = false;
+        app.Turn();
+        app.Find(Role.MenuItem, "Copy").Click();
+        Assert.IsEmpty(_log);
+        Assert.AreEqual("More, Edit, Copy, Off, Search", GetNames());
+
+        string GetNames() => string.Join(", ", app.FindAll(Role.MenuItem).Select(static item => item.Name));
+    }
+
+    [TestMethod]
     public void WindowThatLosesTheKeyboard_LeavesTheBar()
     {
         using var app = Show(hasWindows: false);

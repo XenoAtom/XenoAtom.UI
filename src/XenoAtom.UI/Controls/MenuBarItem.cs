@@ -130,7 +130,15 @@ public sealed partial class MenuBarItem : Control
     }
 
     /// <inheritdoc/>
-    protected override void OnDetached() => (Bar, Menu.Host) = (null, null);
+    protected override void OnDetached()
+    {
+        (Bar, Menu.Host) = (null, null);
+        if (ReferenceEquals(Menu.Parent, this))
+        {
+            // The next window can have no menu bar of the system, and then the menu opens there.
+            RemoveChild(Menu);
+        }
+    }
 
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)

@@ -140,12 +140,8 @@ public sealed partial class MenuBar : Control, IMenuHost
     protected override void OnDetached()
     {
         var window = Window!;
-        if (_systemMenu is { } systemMenu)
-        {
-            systemMenu.Dispose();
-            _systemMenu = null;
-            window.View?.SetMenu([]);
-        }
+        _systemMenu?.End();
+        _systemMenu = null;
 
         window.PreviewKeyDown -= OnPreviewKey;
         window.KeyDown -= OnWindowKey;
@@ -216,8 +212,17 @@ public sealed partial class MenuBar : Control, IMenuHost
     /// <summary>Runs the command of an item that the user has chosen in the menu of the system.</summary>
     internal void UseFromSystem(MenuItem item)
     {
-        // What the user saw can have changed meanwhile, and nobody goes past a dialog.
-        if (Window is not { Application: { } application } window || !ReferenceEquals(item.Window, window) || !item.IsVisible || !item.IsEffectivelyEnabled || !window.CanUse(this))
+        // Nobody goes past a dialog.
+        if (Window is not { Application: { } application } window || !window.CanUse(this))
+        {
+            return;
+        }
+
+        // The command is for what is behind an open menu or popup, as with a press beside it.
+        window.DismissLayers();
+
+        // What the user saw can have changed meanwhile.
+        if (!ReferenceEquals(item.Window, window) || !IsOffered(item) || !item.IsEffectivelyEnabled)
         {
             return;
         }
@@ -232,6 +237,20 @@ public sealed partial class MenuBar : Control, IMenuHost
         {
             window.PersonActedAt = actedAt;
         }
+    }
+
+    /// <summary>Gets whether an item is in the menus of the system: neither it nor a menu around it is hidden, and the bar is not.</summary>
+    private bool IsOffered(MenuItem item)
+    {
+        for (Visual? visual = item; visual is not null && !ReferenceEquals(visual, this); visual = visual.Parent)
+        {
+            if (!visual.IsVisible)
+            {
+                return false;
+            }
+        }
+
+        return IsEffectivelyVisible;
     }
 
     /// <summary>Opens the menu with a letter.</summary>
@@ -486,7 +505,8 @@ public sealed partial class MenuBar : Control, IMenuHost
         {
             if (child is MenuBarItem { IsVisible: true, IsEffectivelyVisible: false } item)
             {
-                menu.Add(new MenuItem(item.Text, item.Menu) { IsEnabled = item.IsEnabled });
+                // The name can change, or the menu be turned off, while the list is open.
+                menu.Add(new MenuItem(() => item.Text, item.Menu).IsEnabled(() => item.IsEnabled).IsVisible(() => item.IsVisible));
             }
         }
     }
