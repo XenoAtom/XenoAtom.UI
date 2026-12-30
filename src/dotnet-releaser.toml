@@ -8,6 +8,8 @@ user = "XenoAtom"
 repo = "XenoAtom.UI"
 [changelog]
 publish = false # The CI is faster without it
+[coverage]
+enable = false # Nobody reads it, and the CI is faster without it
 [nuget]
 user = "xoofx"
 trusted_publishing = true

@@ -136,24 +136,38 @@ internal static class EditPages
             Keys = [("Up, Down", "Changes the hour or the minute with the caret"), ("Alt+Down", "Opens the list"), ("Digits", "Go to a time in the list"), ("Enter", "Chooses the time"), ("Esc", "Closes the list")],
             Doc = "doc/pickers.md",
         },
-        new("Color picker", Group, Icons.Palette, "A color from faders for lightness, chroma and hue, or from its text. It shows what the screen cannot, and which text can be read on it.")
+        new("Color picker", Group, Icons.Palette, "A color from an area, faders, numbers or a text, in RGB, HSL, HSV and OKLCH. Paste a web color such as #4BB6FF with Ctrl+V, also while the panel is closed.")
         {
             Stage = static () =>
             {
-                var picker = new ColorPicker { Name = "Accent", Value = Color.FromSrgb(0x4B, 0xB6, 0xFF) };
+                var picker = new ColorPicker { Name = "Accent", Value = Color.FromSrgb(0x4B, 0xB6, 0xFF, 0xCC) };
                 return new Stage(
                     picker,
                     Knob.Value("Value", () => $"{picker.Value}"),
+                    Knob.Choice("Model", picker.Bind.Model, ("RGB", ColorModel.Rgb), ("HSL", ColorModel.Hsl), ("HSV", ColorModel.Hsv), ("OKLCH", ColorModel.Oklch)),
+                    Knob.Choice("TextFormat", picker.Bind.TextFormat),
                     Knob.Switch("HasAlpha", picker.Bind.HasAlpha),
                     Knob.Value("IsOpen", () => picker.IsOpen),
                     Knob.Switch("IsEnabled", picker.Bind.IsEnabled));
             },
             Examples =
             [
-                new("Panel", "The same without the button, for a window with room.", static () => new ColorPanel { Name = "Ground", Value = Color.FromSrgb(0xC2, 0x5B, 0x3F, 0xCC), HasAlpha = true }),
+                new("Panel", "The same without the button, for a window with room. The app gives it colors that are one press away.", static () => new ColorPanel
+                {
+                    Name = "Ground",
+                    Value = Color.FromSrgb(0xC2, 0x5B, 0x3F),
+                    Swatches = [Color.FromSrgb(0xC2, 0x5B, 0x3F), Color.FromSrgb(0xE0, 0xA0, 0x30), Color.FromSrgb(0x3F, 0x8F, 0x5B), Color.FromSrgb(0x4B, 0xB6, 0xFF), Color.FromSrgb(0x7A, 0x5C, 0xC8)],
+                }),
+                new("Opaque", "Without alpha, and with one model only. A text with an alpha is taken without it.", static () => new ColorPicker
+                {
+                    Name = "Opaque",
+                    Value = Color.FromSrgb(0x3F, 0x8F, 0x5B),
+                    HasAlpha = false,
+                    Models = [ColorModel.Oklch],
+                }),
             ],
             Sample = ("ColorSample.cs", ColorSample.Create),
-            Keys = [("Enter, Space, Down", "Opens the panel"), ("Tab", "Goes from the text to the faders"), ("Left, Right", "Moves the fader a little"), ("Page Up, Page Down", "Moves it ten times as far"), ("Esc", "Takes a drag back, else closes the panel")],
+            Keys = [("Enter, Space, Down", "Opens the panel"), ("Ctrl+V, Ctrl+C", "Pastes a color such as #4BB6FF, and copies it"), ("Tab", "Goes from the text to the area, the faders and the numbers"), ("Arrows", "Move the handle or the fader a little"), ("Page Up, Page Down", "Move it ten times as far"), ("Esc", "Takes a drag back, else closes the panel")],
             Doc = "doc/pickers.md",
         },
         new("Field", Group, Icons.List, "A label, a control, and below it what helps or what is wrong. In a form all labels have one width.")
