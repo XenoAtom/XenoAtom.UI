@@ -140,6 +140,23 @@ public sealed class ScopeTests
     }
 
     [TestMethod]
+    public void WhatWasDrawnBefore_IsAsIfItWereDrawnNow()
+    {
+        // Also at the left side, where a piece goes out: the round end of its line leaves after the piece.
+        using var app = Show(out var scope, 1);
+        for (var i = 0; i < 150; i++)
+        {
+            app.Advance(TimeSpan.FromMilliseconds(17));
+            app.Run(app.Window.InvalidateScene);
+            var before = app.Capture();
+            app.Run(() => scope.Maximum = 99);
+            app.Run(() => scope.Maximum = 100);
+            var comparison = BitmapComparison.Compare(before, app.Capture());
+            Assert.IsTrue(comparison.IsEqual, $"{i}: {comparison}");
+        }
+    }
+
+    [TestMethod]
     public void OnlyTheEndOfTheCurve_IsDrawnAgain()
     {
         using var app = Show(out var scope, 1);

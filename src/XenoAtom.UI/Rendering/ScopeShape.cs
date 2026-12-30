@@ -148,7 +148,9 @@ internal ref struct ScopeShape : IDisposable
     public readonly (int First, int Last) GetTiles()
     {
         var length = GetTileLength();
-        var left = (_now - _delay - _origin).TotalSeconds - _history!.Span.TotalSeconds;
+
+        // The round end of a line reaches a little beyond its piece.
+        var left = (_now - _delay - _origin).TotalSeconds - _history!.Span.TotalSeconds - (Reach / _speed);
         return ((int)Math.Floor(Math.Max(left, Corners[0].Time) / length), (int)Math.Floor(Corners[^1].Time / length));
     }
 
