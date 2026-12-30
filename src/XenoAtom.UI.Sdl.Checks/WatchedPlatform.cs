@@ -196,6 +196,9 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public ConcurrentQueue<TextInputEvent> Texts { get; } = new();
 
+        /// <summary>Gets what has come from the drag of another program, in its order.</summary>
+        public ConcurrentQueue<InputEvent> Drags { get; } = new();
+
         /// <summary>Gets what the window system knows about the text, after it has answered.</summary>
         public StrongBox<TextInputRequest>? TextRequest => Volatile.Read(ref _textRequest);
 
@@ -221,6 +224,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         {
             var found = Inner.FindWindow(position, out place);
             return platform._windows.Values.FirstOrDefault(window => ReferenceEquals(window.Inner, found));
+        }
+
+        public bool DragOut(DropContent content)
+        {
+            Count(details: $"{content.Files} {content.Text}");
+            return Inner.DragOut(content);
         }
 
         public PresentResult Present(in WindowFrame frame)
@@ -301,7 +310,14 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         public void Drag(in InputEvent input, DropContent? content)
         {
             Count(details: $"{input.Kind} {input.Position} {content?.Files} {content?.Text}");
+            Drags.Enqueue(input);
             sink.Drag(input, content);
+        }
+
+        public void DragOutEnded(DropEffect effect)
+        {
+            Count(details: $"{effect}");
+            sink.DragOutEnded(effect);
         }
 
         public void TextInput(in TextInputEvent input)

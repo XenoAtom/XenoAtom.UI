@@ -91,6 +91,9 @@ A drag needs a pointer, so the same sources and targets take Cut, Copy and Paste
 | Another app | A visual | Files and texts, always as a copy |
 | A visual | Another app | The files with a path and the text of `DragData`, on macOS and Windows. When the pointer leaves all windows of the app, the system drags them on with its own picture, and `Ended` hears what the other app has done. Back over a window of the app, it is again what the app drags. With Linux a drag stays in the app |
 
+- The text goes out only when no file does. Otherwise the Finder would make a file of it beside the others, and some programs would take the text and leave the files.
+- A file that the other app has moved itself, as the Explorer on one disk or the trash, is a `Move` for the source: it has gone from its place.
+
 - The system offers the windows of an app only when something in one of them takes a drop. SDL then offers all of them, and shows the sign for a copy also where nothing takes it.
 - SDL leaves out the empty lines of a text.
 

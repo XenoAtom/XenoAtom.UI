@@ -101,11 +101,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | PlatformFeatures.DragAndDrop | SDL_GetCurrentVideoDriver() switch
     {
         "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered
-            | PlatformFeatures.SystemMenu,
+            | PlatformFeatures.SystemMenu | PlatformFeatures.DragOut,
         "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges | PlatformFeatures.Covered | (HearsPresses ? 0 : PlatformFeatures.SilentTitle),
 
         // SDL does not know there when a window is covered.
-        "windows" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts,
+        "windows" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.DragOut,
         "x11" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges,
         _ => 0,
     };
@@ -134,6 +134,13 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public IPlatformDialogs Dialogs => field ??= new SdlDialogs(Requests, Wake);
 
     public IPlatformTrash? Trash => field ??= SystemTrash.Create();
+
+    /// <summary>Runs something on the window thread in its next turn, after the events that SDL has now.</summary>
+    internal void RunLater(Action action) => _ = Requests.Ask(() =>
+    {
+        action();
+        return true;
+    }, CancellationToken.None);
 
     /// <summary>Gets what waits for the window thread. It is made for the first one who asks.</summary>
     private WindowThreadRequests Requests

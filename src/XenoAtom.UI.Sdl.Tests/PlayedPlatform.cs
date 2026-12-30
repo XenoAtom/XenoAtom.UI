@@ -178,6 +178,8 @@ internal sealed class PlayedPlatform : IWindowPlatform
             return platform._played.Find(window => ReferenceEquals(window.Inner, found));
         }
 
+        public bool DragOut(DropContent content) => inner.DragOut(content);
+
         public void Activate() => inner.Activate();
 
         public void RequestFrame() => inner.RequestFrame();

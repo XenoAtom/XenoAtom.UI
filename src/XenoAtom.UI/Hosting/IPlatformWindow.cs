@@ -75,7 +75,8 @@ public interface IPlatformWindow : IDisposable
 
     /// <summary>
     /// Begins a drag of the system, while the user drags something of the application and the pointer has left all its windows. It comes with <see cref="PlatformFeatures.DragOut"/>, on the
-    /// window thread, during the event of the pointer that has left. The end comes with <see cref="IWindowSink.DragOutEnded"/>. By default there is none.
+    /// window thread, during the event of the pointer that has left. The end comes with <see cref="IWindowSink.DragOutEnded"/>, after the call has returned, also when the drag of the system
+    /// runs inside of it, and after what the system has dropped meanwhile on a window of the application. By default there is none.
     /// </summary>
     /// <param name="content">What other applications can take: files with a path, a text, and what the source allows.</param>
     /// <returns>Whether it has begun. Otherwise the drag stays in the application.</returns>

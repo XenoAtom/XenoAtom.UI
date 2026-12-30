@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Runtime.Versioning;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -225,6 +226,17 @@ internal sealed partial class SdlWindow : IPlatformWindow
     }
 
     public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place) => _platform.FindWindow(this, position, out place);
+
+    public bool DragOut(DropContent content)
+        => _platform.IsCocoa ? MacDragOut.Start(GetPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER), content, Sink) : OperatingSystem.IsWindows() && DragOutOfWindows(content);
+
+    [SupportedOSPlatform("windows")]
+    private bool DragOutOfWindows(DropContent content)
+    {
+        // The drag runs inside of the call. The end comes after what it has dropped on a window of the application, which SDL tells in this turn.
+        var sink = Sink;
+        return WindowsDragOut.Start(GetPointer(_handle, SDL_PROP_WINDOW_WIN32_HWND_POINTER), content, effect => _platform.RunLater(() => sink.DragOutEnded(effect)));
+    }
 
     public void SetSize(SizeF64 size)
     {
