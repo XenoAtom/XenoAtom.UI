@@ -1,0 +1,100 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Gallery.Samples;
+using Gallery.Shell;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
+
+namespace Gallery.Pages;
+
+/// <summary>What the person presses.</summary>
+internal static class ActPages
+{
+    private const string Group = "Act";
+
+    public static GalleryPage[] All { get; } =
+    [
+        new("Button", Group, Icons.Cursor, "Does something at once. One main key in a view says what most people want next.")
+        {
+            Stage = static () =>
+            {
+                var text = new State<string>("Save");
+                var button = new Button(new TextBlock(() => text.Value));
+                return new Stage(
+                    button,
+                    Knob.Text("Content", text),
+                    Knob.Choice("Kind", button.Bind.Kind),
+                    Knob.Choice("IsChecked", button.Bind.IsChecked, ("null", null), ("false", false), ("true", true)),
+                    Knob.Switch("IsEnabled", button.Bind.IsEnabled),
+                    Knob.Value("IsPressed", () => button.IsPressed ? "true" : "false"));
+            },
+            Examples =
+            [
+                new("Kinds", "The main key once in a view. Quiet keys stand in bars. A danger names what is lost.", static () => new WrapStack(
+                    new Button("Main").Primary(),
+                    new Button("Standard"),
+                    new Button("Quiet").Kind(ButtonKind.Quiet),
+                    new Button("Remove…").Kind(ButtonKind.Danger)) { Spacing = 8, LineSpacing = 8 }),
+                new("Off", "A key without a body cannot be pressed.", static () => new WrapStack(
+                    new Button("Main").Primary().IsEnabled(false),
+                    new Button("Standard").IsEnabled(false),
+                    new Button("Quiet").Kind(ButtonKind.Quiet).IsEnabled(false)) { Spacing = 8, LineSpacing = 8 }),
+                new("Held", "It acts again and again while it is held.", static () =>
+                {
+                    var count = new State<int>(0);
+                    return new HStack(new Button("Forward") { IsRepeating = true }.Click(() => count.Value++), new TextBlock(() => $"{count.Value} steps")).Spacing(8);
+                }),
+            ],
+            Sample = ("ButtonSample.cs", ButtonSample.Create),
+            Keys = [("Enter, Space", "Presses the button"), ("Tab", "Goes to the next one")],
+            Doc = "doc/controls.md",
+        },
+        new("Command", Group, Icons.Bolt, "An action with its name, its icon and its keys. Buttons and menus show it, and it is off everywhere at once.")
+        {
+            Examples =
+            [
+                new("With an icon", null, static () => new WrapStack(
+                    new Button(new Command("Save", static () => { }) { Icon = Icons.Save }).Primary(),
+                    new Button(new Command("Print", static () => { }) { Icon = Icons.Print }),
+                    new Button(new Command("Share", static () => { }) { Icon = Icons.Share }).Kind(ButtonKind.Quiet)) { Spacing = 8, LineSpacing = 8 }),
+                new("Only the icon", "The hint has the name and the keys.", static () => new HStack(
+                    Button.IconOnly(new Command("Undo", static () => { }) { Icon = Icons.Undo, Gesture = KeyGesture.Primary(Key.Z) }).Kind(ButtonKind.Quiet),
+                    Button.IconOnly(new Command("Redo", static () => { }) { Icon = Icons.Redo, Gesture = KeyGesture.Primary(Key.Z, KeyModifiers.Shift) }).Kind(ButtonKind.Quiet),
+                    Button.IconOnly(new Command("Print", static () => { }) { Icon = Icons.Print }).Kind(ButtonKind.Quiet).IsEnabled(false)).Spacing(2)),
+                new("While it runs", "A second press waits until the first one has ended.", static () => new Button(new Command("Sync", static () => Task.Delay(2000)) { Icon = Icons.Sync })),
+            ],
+            Sample = ("CommandSample.cs", CommandSample.Create),
+            Doc = "doc/input.md",
+        },
+        new("Menu", Group, Icons.Menu, "What can be done here, one below the other. It opens from a button or with the right button of the mouse.")
+        {
+            Examples =
+            [
+                new("Icons, keys, marks", null, static () =>
+                {
+                    var isShown = new State<bool>(true);
+                    return Opener("Open the menu", new Menu(
+                        new MenuItem(new Command("Save", static () => { }) { Icon = Icons.Save, Gesture = KeyGesture.Primary(Key.S) }),
+                        new MenuItem(new Command("Print", static () => { }) { Icon = Icons.Print, CanExecute = static () => false }),
+                        new MenuSeparator(),
+                        new MenuItem(new Command("Show the list", () => isShown.Value = !isShown.Value) { CheckedWhen = () => isShown.Value }),
+                        new MenuItem("More", new MenuItem("One", static () => { }), new MenuItem("Two", static () => { })),
+                        new MenuSeparator(),
+                        new MenuItem("Remove…", static () => { }) { IsDanger = true }));
+                }),
+            ],
+            Sample = ("MenuSample.cs", MenuSample.Create),
+            Keys = [("Up, Down", "Goes to another entry"), ("Right, Left", "Opens and closes a menu in the menu"), ("Enter, Space", "Does what the entry says"), ("Esc", "Closes it"), ("A letter", "Goes to the next entry that begins with it")],
+            Doc = "doc/popups.md",
+        },
+    ];
+
+    private static Visual Opener(string text, Menu menu)
+    {
+        var button = new Button(text);
+        return button.Click(() => menu.Open(button));
+    }
+}

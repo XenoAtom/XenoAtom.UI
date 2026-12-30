@@ -48,7 +48,7 @@ var save = new Command("Save", Save) { CanExecute = () => host.Error is null && 
 
 - **`Error`** is a value: the field has a red ring, a screen reader and a test read it, and a command can depend on it. Nothing keeps the user from writing such a text.
 - **`TextBox<T>`** is a field for a value that is no text. `TextBox.For<T>()` makes one for each type of .NET that can be parsed and formatted, in the culture of the user. A date that the calendar of the user does not have is shown in the one of .NET. Give the constructor your own functions for another type.
-- **`Value`** changes with each key that makes a valid text. While the text is not valid, it stays what it was, and `Error` is the `InvalidText`. When the user has finished, the text is written again as the value is: `007` becomes `7`.
+- **`Value`** changes with each key that makes a valid text. While the text is not valid, it stays what it was, and `Error` is the `InvalidText`, or a general word of [`UIStrings`](languages.md). When the user has finished, the text is written again as the value is: `007` becomes `7`.
 
 A letter is on its way to the screen before the app gets the new text, so slow code of the app does not hold it back. The next letter waits until this code has ended.
 

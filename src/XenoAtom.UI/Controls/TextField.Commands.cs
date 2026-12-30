@@ -255,45 +255,51 @@ public abstract partial class TextField
     {
         public EditCommands(TextField field, KeyboardStyle style)
         {
-            Undo = new Command("Undo", field.Undo)
+            Undo = new Command(UIStrings.English.Undo, field.Undo)
             {
                 Gesture = KeyGesture.Primary(Key.Z),
                 IsRepeatable = true,
                 IsDefault = true,
                 CanExecute = () => Look(field) is { Text.CanUndo: true } && field.CanEdit,
             };
-            Redo = new Command("Redo", field.Redo)
+            Redo = new Command(UIStrings.English.Redo, field.Redo)
             {
                 Gesture = style == KeyboardStyle.Windows ? KeyGesture.Primary(Key.Y) : KeyGesture.Primary(Key.Z, KeyModifiers.Shift),
                 IsRepeatable = true,
                 IsDefault = true,
                 CanExecute = () => Look(field) is { Text.CanRedo: true } && field.CanEdit,
             };
-            Cut = new Command("Cut", field.Cut)
+            Cut = new Command(UIStrings.English.Cut, field.Cut)
             {
                 Gesture = KeyGesture.Primary(Key.X),
                 IsDefault = true,
                 CanExecute = () => CanCopy(field) && field.CanEdit,
             };
-            Copy = new Command("Copy", field.Copy)
+            Copy = new Command(UIStrings.English.Copy, field.Copy)
             {
                 Gesture = KeyGesture.Primary(Key.C),
                 IsDefault = true,
                 CanExecute = () => CanCopy(field),
             };
-            Paste = new Command("Paste", field.Paste)
+            Paste = new Command(UIStrings.English.Paste, field.Paste)
             {
                 Gesture = KeyGesture.Primary(Key.V),
                 IsRepeatable = true,
                 IsDefault = true,
                 CanExecute = () => field.CanEdit && field.Clipboard is not null,
             };
-            SelectAll = new Command("Select all", field.SelectAll)
+            SelectAll = new Command(UIStrings.English.SelectAll, field.SelectAll)
             {
                 Gesture = KeyGesture.Primary(Key.A),
                 IsDefault = true,
                 CanExecute = () => Look(field).Text.Length > 0,
             };
+            Undo.Bind.Text.BindTo(EditWords.Undo.For(field));
+            Redo.Bind.Text.BindTo(EditWords.Redo.For(field));
+            Cut.Bind.Text.BindTo(EditWords.Cut.For(field));
+            Copy.Bind.Text.BindTo(EditWords.Copy.For(field));
+            Paste.Bind.Text.BindTo(EditWords.Paste.For(field));
+            SelectAll.Bind.Text.BindTo(EditWords.SelectAll.For(field));
         }
 
         public Command Undo { get; }

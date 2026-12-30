@@ -113,7 +113,7 @@ internal sealed class DialogPanel : Visual
 
     private Button CreateKey(DialogButton answer)
     {
-        var key = new Button(answer.Text) { Kind = answer.Kind, MinWidth = 82 };
+        var key = new Button(answer.HasWord ? new TextBlock().Text(() => answer.GetText(this)) : answer.Text) { Kind = answer.Kind, MinWidth = 82 };
         key.Clicked += (_, e) => _choose(answer, !e.IsFromProgram);
         if (answer.CanChoose is { } canChoose && !ReferenceEquals(answer, _safe))
         {

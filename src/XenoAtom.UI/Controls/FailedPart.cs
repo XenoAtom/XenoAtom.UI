@@ -10,9 +10,9 @@ namespace XenoAtom.UI.Controls;
 internal sealed class FailedPart : Structure
 {
     public FailedPart(Component component, Exception exception) => SetContent(new Plate(new VStack(
-        new TextBlock("This part has failed") { Kind = TextKind.Subheading },
+        new TextBlock { Kind = TextKind.Subheading }.Text(() => UIStrings.Of(component).PartHasFailed),
         new TextBlock(exception.Message) { Color = ThemeColor.InkSoft },
-        new Button("Try again").Click(component.BuildAgain)).Spacing(8))
+        new Button(new TextBlock().Text(() => UIStrings.Of(component).TryAgain)).Click(component.BuildAgain)).Spacing(8))
     {
         // As large as it needs to be: a plate fills its place otherwise.
         HorizontalAlignment = HorizontalAlignment.Auto,

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using Gallery.Shell;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
@@ -26,6 +27,40 @@ public sealed partial class NewControlPageTests
     private static readonly ControlState s_on = new("On", static (app, lever) => lever.Toggle());
 
     private static readonly ControlState[] s_more = [ControlState.Hovered, ControlState.Pressed, ControlState.Focused, ControlState.Disabled];
+
+    [TestMethod]
+    public void Lever_HasItsPageInTheGallery()
+    {
+        var page = s_pages[0];
+        ControlContract.Verify(() => page.Stage!().Control);
+        var stage = page.Stage!();
+        using var app = new TestApplication(() => new Window("Gallery") { Content = new HStack([stage.Control, .. stage.Knobs.Select(static knob => knob.Editor)]) });
+        app.Find(Role.Switch, "IsOn").Click();
+        Assert.IsTrue(((Lever)stage.Control).IsOn);
+    }
+
+    private static readonly GalleryPage[] s_pages =
+    [
+        new("Lever", Group, Icons.Power, "Turns something on or off, and shows it from far away.")
+        {
+            Stage = static () =>
+            {
+                var lever = new Lever { Name = "Pump" };
+                return new Stage(lever, Knob.Switch("IsOn", lever.Bind.IsOn), Knob.Switch("IsEnabled", lever.Bind.IsEnabled));
+            },
+            Examples = [new("Off", "A lever without a body cannot be moved.", static () => new Lever { Name = "Locked", IsEnabled = false })],
+            Sample = ("LeverSample.cs", LeverSample.Create),
+            Keys = [("Space", "Moves the lever")],
+            Doc = "doc/levers.md",
+        },
+    ];
+
+    private const string Group = "Choose";
+
+    private static class LeverSample
+    {
+        public static Visual Create() => new Lever { Name = "Sample" };
+    }
 
     [TestMethod]
     public void Page_HasThisCode()

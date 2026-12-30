@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Buffers;
+using System.Globalization;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Hosting;
@@ -64,6 +65,21 @@ public sealed record ApplicationInfo
 
     /// <summary>Gets the main modifier key for shortcuts, and how keys are written. By default those of the system.</summary>
     public KeyboardStyle KeyboardStyle { get; init; } = OperatingSystem.IsMacOS() ? KeyboardStyle.Mac : OperatingSystem.IsLinux() ? KeyboardStyle.Linux : KeyboardStyle.Windows;
+
+    /// <summary>
+    /// Gets how numbers, dates and times are written and read. By default as the user has chosen it for the system. The application makes it the
+    /// <see cref="CultureInfo.CurrentCulture"/> of the UI thread, so your code writes them in the same way.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public CultureInfo Culture
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value;
+        }
+    } = CultureInfo.CurrentCulture;
 
     /// <summary>Gets the time of a clock since a start that never changes while the program runs.</summary>
     /// <param name="provider">The clock.</param>

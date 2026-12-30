@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -65,6 +66,21 @@ public sealed record TestOptions
     /// same result everywhere.
     /// </summary>
     public KeyboardStyle KeyboardStyle { get; init; } = KeyboardStyle.Windows;
+
+    /// <summary>
+    /// Gets how numbers, dates and times are written and read. By default <see cref="CultureInfo.InvariantCulture"/> on each system, so a test gives the
+    /// same result everywhere. On one thread the test itself has this culture too, until the application is disposed.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public CultureInfo Culture
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value;
+        }
+    } = CultureInfo.InvariantCulture;
 
     /// <summary>Gets what the user has chosen for all applications, before this one starts. <see cref="TestApplication.System"/> changes it later.</summary>
     public SystemSettings SystemSettings { get; init; }

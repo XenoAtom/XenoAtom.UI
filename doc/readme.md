@@ -10,6 +10,7 @@
 | [Input](input.md) | Events, the way of the keyboard through a window, commands and shortcuts |
 | [Display](display.md) | What only shows something: plates, groups, lamps, progress |
 | [Text](text.md) | Text to read and to select, fields, the keys in them, input methods and passwords |
+| [Languages](languages.md) | The words of the framework in another language, numbers and dates, the direction |
 | [Popups, menus, dialogs and hints](popups.md) | What floats above a window: popups, menus, the menu of the right button, dialogs, tooltips and toasts |
 | [Motion](motion.md) | What moves, how long, and the formula behind it |
 | [Scrolling](scrolling.md) | `ScrollViewer`, which scrolls while the app works |

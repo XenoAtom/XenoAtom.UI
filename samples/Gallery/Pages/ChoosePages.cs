@@ -1,0 +1,88 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Gallery.Samples;
+using Gallery.Shell;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+
+namespace Gallery.Pages;
+
+/// <summary>What is on or off, or one of a few.</summary>
+internal static class ChoosePages
+{
+    private const string Group = "Choose";
+
+    private const string Doc = "doc/values.md";
+
+    public static GalleryPage[] All { get; } =
+    [
+        new("Check box", Group, Icons.Checklist, "A part of a form that is on or off. It counts when the form is applied.")
+        {
+            Stage = static () =>
+            {
+                var box = new CheckBox("Keep a full log") { IsOn = true };
+                return new Stage(box, Knob.Switch("IsOn", box.Bind.IsOn), Knob.Switch("IsMixed", box.Bind.IsMixed), Knob.Switch("IsEnabled", box.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("States", null, static () => new WrapStack(
+                    new CheckBox("Off"),
+                    new CheckBox("On") { IsOn = true },
+                    new CheckBox("Some") { IsMixed = true },
+                    new CheckBox("Not now") { IsOn = true, IsEnabled = false }) { Spacing = 20, LineSpacing = 8 }),
+            ],
+            Sample = ("CheckBoxSample.cs", CheckBoxSample.Create),
+            Keys = [("Space", "Turns it on or off")],
+            Doc = Doc,
+        },
+        new("Switch", Group, Icons.Power, "Something that is on or off, and counts at once. No key has to be pressed after it.")
+        {
+            Stage = static () =>
+            {
+                var control = new Switch("Share with this network") { IsOn = true };
+                return new Stage(control, Knob.Switch("IsOn", control.Bind.IsOn), Knob.Switch("IsEnabled", control.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("States", null, static () => new WrapStack(
+                    new Switch("Off"),
+                    new Switch("On") { IsOn = true },
+                    new Switch("Not now") { IsEnabled = false }) { Spacing = 20, LineSpacing = 8 }),
+            ],
+            Sample = ("SwitchSample.cs", SwitchSample.Create),
+            Keys = [("Space", "Turns it on or off")],
+            Doc = Doc,
+        },
+        new("Toggle button", Group, Icons.Underline, "A key that stays down. It shows a state of the view, often in a bar of tools.")
+        {
+            Stage = static () =>
+            {
+                var button = new ToggleButton("Follow") { IsOn = true };
+                return new Stage(button, Knob.Switch("IsOn", button.Bind.IsOn), Knob.Switch("IsEnabled", button.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Only the icon", "It needs a name for a screen reader.", static () => new HStack(
+                    new ToggleButton(new Icon(Icons.Bold)) { Name = "Bold", IsOn = true },
+                    new ToggleButton(new Icon(Icons.Italic)) { Name = "Italic" },
+                    new ToggleButton(new Icon(Icons.Underline)) { Name = "Underline" }).Spacing(2)),
+            ],
+            Sample = ("ToggleSample.cs", ToggleSample.Create),
+            Keys = [("Space", "Turns it on or off")],
+            Doc = Doc,
+        },
+        new("Radio group", Group, Icons.Target, "One of two to five. All of them stay in sight, each with room for a line that explains it.")
+        {
+            Stage = static () =>
+            {
+                var group = new RadioGroup<int>(new RadioButton<int>(1, "Mono"), new RadioButton<int>(2, "Stereo"), new RadioButton<int>(6, "Surround")) { Name = "Channels", Value = 2, Spacing = 8 };
+                return new Stage(group, Knob.Value("Value", () => $"{group.Value}"), Knob.Number("Spacing", group.Bind.Spacing, 0, 40), Knob.Switch("IsEnabled", group.Bind.IsEnabled));
+            },
+            Sample = ("RadioSample.cs", RadioSample.Create),
+            Keys = [("Arrows", "Choose the next one"), ("Tab", "Goes to the one that is chosen"), ("Space", "Chooses, when none is chosen yet")],
+            Doc = Doc,
+        },
+    ];
+}

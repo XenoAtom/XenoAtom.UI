@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
+using System.Globalization;
 using System.Reflection.Metadata;
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
@@ -156,6 +157,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     public void Open()
     {
         Start();
+
+        // An await goes on with it too: it belongs to what flows from the one method to the next.
+        CultureInfo.CurrentCulture = _windows.Application.Culture;
         Application = new Application(this, _windows);
         var window = _create() ?? throw new InvalidOperationException("The application has created no window.");
         FirstWindow = window;

@@ -7,30 +7,30 @@ using XenoAtom.UI.Controls;
 namespace XenoAtom.UI;
 
 /// <summary>An answer to a <see cref="Dialog"/>. A verb says more than a yes: "Remove", "Keep".</summary>
-/// <remarks>Two with the same values are equal, so <c>answer == DialogButton.Save</c> works. The texts here are English: make your own for other languages.</remarks>
+/// <remarks>Two with the same values are equal, so <c>answer == DialogButton.Save</c> works. The texts of the buttons here come from <see cref="UIStrings"/>.</remarks>
 /// <param name="Text">What a user reads.</param>
 public sealed record DialogButton(string Text)
 {
     /// <summary>Gets "OK", the main answer.</summary>
-    public static DialogButton OK { get; } = new("OK") { IsMain = true };
+    public static DialogButton OK { get; } = new("OK") { Word = static strings => strings.OK, IsMain = true };
 
     /// <summary>Gets "Cancel", the safe answer.</summary>
-    public static DialogButton Cancel { get; } = new("Cancel") { IsSafe = true };
+    public static DialogButton Cancel { get; } = new("Cancel") { Word = static strings => strings.Cancel, IsSafe = true };
 
     /// <summary>Gets "Save", the main answer.</summary>
-    public static DialogButton Save { get; } = new("Save") { IsMain = true };
+    public static DialogButton Save { get; } = new("Save") { Word = static strings => strings.Save, IsMain = true };
 
     /// <summary>Gets "Discard", which destroys something.</summary>
-    public static DialogButton Discard { get; } = new("Discard") { IsDangerous = true };
+    public static DialogButton Discard { get; } = new("Discard") { Word = static strings => strings.Discard, IsDangerous = true };
 
     /// <summary>Gets "Yes", the main answer.</summary>
-    public static DialogButton Yes { get; } = new("Yes") { IsMain = true };
+    public static DialogButton Yes { get; } = new("Yes") { Word = static strings => strings.Yes, IsMain = true };
 
     /// <summary>Gets "No", the safe answer.</summary>
-    public static DialogButton No { get; } = new("No") { IsSafe = true };
+    public static DialogButton No { get; } = new("No") { Word = static strings => strings.No, IsSafe = true };
 
     /// <summary>Gets "Close", the safe answer.</summary>
-    public static DialogButton Close { get; } = new("Close") { IsSafe = true };
+    public static DialogButton Close { get; } = new("Close") { Word = static strings => strings.Close, IsSafe = true };
 
     /// <summary>Gets whether it is what most users want. Enter chooses it when the control with the keyboard does not use this key.</summary>
     public bool IsMain { get; init; }
@@ -49,6 +49,24 @@ public sealed record DialogButton(string Text)
     /// after a change of a bindable value that it has read. It does not count for the safe answer: a dialog can always be left.
     /// </summary>
     public Func<bool>? CanChoose { get; init; }
+
+    /// <summary>Gets from where the text of a button here comes.</summary>
+    private Func<UIStrings, string>? Word { get; init; }
+
+    /// <summary>Gets whether the text is a word of the framework. It is none after a change of the text of a button here.</summary>
+    internal bool HasWord => Word is not null && Word(UIStrings.English) == Text;
+
+    /// <summary>Gets the text for a visual.</summary>
+    internal string GetText(Visual visual) => HasWord ? Word!(UIStrings.Of(visual)) : Text;
+
+    /// <summary>Gets whether two buttons have the same values.</summary>
+    /// <param name="other">The other one.</param>
+    /// <returns>Whether they have. From where the text comes does not count.</returns>
+    public bool Equals(DialogButton? other)
+        => other is not null && Text == other.Text && IsMain == other.IsMain && IsSafe == other.IsSafe && IsDangerous == other.IsDangerous && CanChoose == other.CanChoose;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Text, IsMain, IsSafe, IsDangerous, CanChoose);
 
     internal ButtonKind Kind => IsDangerous ? ButtonKind.Danger : IsMain ? ButtonKind.Primary : ButtonKind.Normal;
 }
