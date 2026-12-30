@@ -212,7 +212,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         var viewer = list.ScrollPart;
         var (seen, y) = (e.GetPosition(viewer), e.GetPosition(list.Rows).Y);
         var viewport = viewer.Bind.Viewport.Peek();
-        if (seen.X < viewport.Left || seen.X > viewport.Right || seen.Y < viewport.Top + viewer.CoveredTop || seen.Y > viewport.Bottom)
+        if (seen.X < viewport.Left || seen.X > viewport.Right || seen.Y < viewport.Top + list.Rows.CoveredTop || seen.Y > viewport.Bottom)
         {
             return -1;
         }

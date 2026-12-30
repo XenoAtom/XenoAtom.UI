@@ -6,6 +6,8 @@ The main thread of the program is the window thread: it takes the events of the 
 
 The UI thread gives a finished scene to the window thread, and never waits for a display. The window thread always draws the newest scene. It knows from the scene what is below the pointer, so an event is for what the user has seen.
 
+On Windows, the window thread becomes a single-threaded apartment of COM when the app starts, because drag and drop with other programs needs one. So `Main` needs no `[STAThread]`.
+
 Both threads wait without using the CPU while nothing happens.
 
 ## Windows of an app
