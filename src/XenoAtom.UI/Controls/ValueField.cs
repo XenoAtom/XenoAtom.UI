@@ -31,6 +31,9 @@ public abstract partial class ValueField<T> : TextField
     {
     }
 
+    /// <summary>Gets the last value of the app that the text stands for.</summary>
+    private protected T? KnownValue => _known;
+
     /// <summary>Gets the text with the steps of Undo.</summary>
     private protected TextDocument Document => (TextDocument)Editor.Text;
 
