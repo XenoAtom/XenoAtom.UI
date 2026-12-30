@@ -33,6 +33,9 @@ public abstract partial class DataGridCells : Control
 
     // The lines of each text, by the place of its column. Their memory is used again for another item.
     private TextLines?[] _lines = [];
+
+    // The second lines, only for the columns that have some.
+    private TextLines?[] _details = [];
     private int _version;
 
     // The cell that is measured or drawn now: the index of its column, and the room in it that is left.
@@ -343,6 +346,45 @@ public abstract partial class DataGridCells : Control
         _room.Start = left + lines.Width + unitWidth + LampGap;
     }
 
+    /// <summary>Tells how wide a text and the line below it are.</summary>
+    internal void AddText(ReadOnlySpan<char> text, TextKind kind, ReadOnlySpan<char> detail)
+    {
+        _needed += _needed > 0 ? LampGap : 0;
+        _needed += Math.Max(GetLines(text, kind, double.PositiveInfinity).Width, detail.IsEmpty ? 0 : GetDetail(detail, double.PositiveInfinity).Width);
+    }
+
+    /// <summary>Draws a text and the line below it. Both together are in the middle of the row.</summary>
+    internal void DrawText(DrawContext context, ReadOnlySpan<char> text, TextKind kind, ThemeColor color, ReadOnlySpan<char> detail)
+    {
+        var room = _room.End - _room.Start;
+        if (detail.IsEmpty || room <= 0)
+        {
+            DrawText(context, text, kind, unit: null, color);
+            return;
+        }
+
+        var (first, second) = (GetLines(text, kind, room), GetDetail(detail, room));
+        if (first.Height + second.Height > Bounds.Height)
+        {
+            DrawText(context, text, kind, unit: null, color);
+            return;
+        }
+
+        var align = Columns.Bind.Places.Peek()!.Items[_index].Column.ShownAlign;
+        var top = (Bounds.Height - first.Height - second.Height) / 2;
+        var isOff = !IsEffectivelyEnabled;
+        DrawLines(context, first, GetLeft(first), top, isOff ? ThemeColor.InkOff : color);
+        DrawLines(context, second, GetLeft(second), top + first.Height, isOff ? ThemeColor.InkOff : Row.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
+        _room.Start += Math.Max(first.Width, second.Width) + LampGap;
+
+        double GetLeft(TextLines lines) => _room.Start + (Math.Max(0, room - lines.Width) * (align switch
+        {
+            TextAlign.End => 1,
+            TextAlign.Center => .5,
+            _ => 0,
+        }));
+    }
+
     private void DrawLines(DrawContext context, TextLines lines, double left, double top, ThemeColor color)
     {
         // One line alone always starts at 0, also from right to left.
@@ -376,6 +418,16 @@ public abstract partial class DataGridCells : Control
         }
 
         return Fill(ref _lines[_index], text, kind, maxWidth);
+    }
+
+    private TextLines GetDetail(ReadOnlySpan<char> text, double maxWidth)
+    {
+        if (_index >= _details.Length)
+        {
+            Array.Resize(ref _details, Math.Max(_index + 1, Columns.Bind.Places.Peek()!.Items.Length));
+        }
+
+        return Fill(ref _details[_index], text, TextKind.Caption, maxWidth);
     }
 
     private TextLines GetUnit(string unit)

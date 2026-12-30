@@ -89,7 +89,7 @@ app.ExpectTree("""
 
 ## Time
 
-The clock of the app, `Application.TimeProvider`, stands still until the test moves it. So a test of two seconds takes no time:
+The clock of the app, `Application.TimeProvider`, stands still until the test moves it. It begins on 2026-01-01 at 00:00, or at `TestOptions.Start`. So a test of two seconds takes no time:
 
 ```csharp
 app.Find(Role.Button, "Save").Click();                    // await Task.Delay(TimeSpan.FromSeconds(2), application.TimeProvider)

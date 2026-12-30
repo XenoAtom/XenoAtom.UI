@@ -59,6 +59,11 @@ internal abstract class ItemLayout
     /// <param name="height">Its height.</param>
     public abstract void Measured(ItemRow row, int index, int height);
 
+    /// <summary>The app says how high an item is, which nobody has measured.</summary>
+    /// <param name="index">The item.</param>
+    /// <param name="height">Its height.</param>
+    public virtual void SetKnown(int index, int height) => throw new NotSupportedException();
+
     /// <summary>Takes what is known from a layout for another width, as the best that is known until the rows are measured again.</summary>
     public abstract void StartFrom(ItemLayout other, ReadOnlySpan<ItemRow> rows);
 

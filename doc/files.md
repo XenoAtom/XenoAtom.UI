@@ -113,6 +113,7 @@ foreach (var (file, error) in await Application.Current.Trash!.MoveAsync(files))
 - **Each file has its own result,** and one that fails stays where it was and does not stop the others.
 - **Nothing is deleted** because the trash cannot take it, with one exception that the user decides: Windows asks before it destroys what the recycle bin cannot take, such as a file of the network.
 - **`CancellationToken`** ends the work between two files.
+- **It comes back** with `RestoreAsync(result)`, for an undo. This never replaces what has the name now. It needs `Place` of the result, where the file is in the trash. Windows does not tell it, so there the user takes the file out of the recycle bin.
 - Nothing here empties a trash.
 
 | | Where it goes |
@@ -121,7 +122,7 @@ foreach (var (file, error) in await Application.Current.Trash!.MoveAsync(files))
 | Windows | The recycle bin |
 | Linux | The trash of [freedesktop.org](https://specifications.freedesktop.org/trash-spec/latest/): in the home folder, or on the disk of the file. A disk on which the user cannot make one keeps the file |
 
-In a test nothing moves: `app.System.Trash.Files` has what the app has put there, and `Answer` gives an error for a file. `app.System.Launcher` has `Files` and `ShownFiles`.
+In a test nothing moves: `app.System.Trash.Files` has what the app has put there, `Restored` what it has brought back, and `Answer` gives an error for a file. `app.System.Launcher` has `Files` and `ShownFiles`.
 
 ## Icons for files
 

@@ -8,13 +8,13 @@ namespace XenoAtom.UI.Testing;
 /// <remarks>Any thread can read it and create a timer. Only the thread of the test moves it and runs timers.</remarks>
 internal sealed class TestClock : TimeProvider
 {
-    // The same in each run, so a picture with a date is too.
-    private static readonly DateTimeOffset s_start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
     private readonly Lock _lock = new();
     private readonly List<TestTimer> _timers = [];
     private long _now;
     private long _lastOrder;
+
+    /// <summary>Gets when the test begins. It is the same in each run, so a picture with a date is too.</summary>
+    public DateTimeOffset Start { get; init; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     /// <summary>Called on any thread when a timer is due at once, so nobody would look after it.</summary>
     public Action? TimerIsDue { get; set; }
@@ -42,7 +42,7 @@ internal sealed class TestClock : TimeProvider
 
     public override long GetTimestamp() => Interlocked.Read(ref _now);
 
-    public override DateTimeOffset GetUtcNow() => s_start + Now;
+    public override DateTimeOffset GetUtcNow() => Start + Now;
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {

@@ -242,6 +242,9 @@ public partial class Visual
         }
     }
 
+    /// <summary>Gets whether an answer counts for the room of its question only, also when it would fit into less.</summary>
+    internal virtual bool IsMeasuredForRoom => false;
+
     /// <summary>Asks for the size with the margin.</summary>
     /// <param name="constraints">The room for it.</param>
     /// <param name="text">The kind for a text that has none of its own, or <see langword="null"/> for the one of the last question.</param>

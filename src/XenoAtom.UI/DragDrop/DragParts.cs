@@ -77,27 +77,45 @@ internal sealed class DragParts : DragPart
 
     public override void OnKeyDown(Visual visual, ref KeyEvent e)
     {
-        if (visual.Window is not { Application.Drags: DragSession session } window || !visual.IsEffectivelyEnabled)
+        if (visual.Window?.Application is { } application && KeyDrop.Find(e, application.KeyboardStyle) is not KeyDrop.Command.None and var command)
         {
-            return;
+            // A key that stays down does it once.
+            e.IsHandled = e.IsRepeat ? Has(command) && visual.IsEffectivelyEnabled : TryUse(visual, command);
+        }
+    }
+
+    /// <summary>Does what a key does, for a visual or the first one around it that can.</summary>
+    /// <returns>Whether one of them has done it.</returns>
+    public static bool Use(Visual visual, KeyDrop.Command command)
+    {
+        visual.VerifyAccess();
+        for (var part = visual; part is not null; part = part.PlaceParent)
+        {
+            if (part.Input?.Drag is DragParts parts && parts.TryUse(part, command))
+            {
+                return true;
+            }
         }
 
-        var command = KeyDrop.Find(e, window.Application!.KeyboardStyle);
-        switch (command)
-        {
-            case KeyDrop.Command.Cut or KeyDrop.Command.Copy when KeySource is { } create:
-                // A key that stays down does it once.
-                e.IsHandled = e.IsRepeat || session.Keys.Copy(window, create, isCut: command == KeyDrop.Command.Cut);
-                break;
-            case KeyDrop.Command.Paste when Targets.Count > 0:
-                e.IsHandled = true;
-                if (!e.IsRepeat)
-                {
-                    session.Keys.Paste(window, visual);
-                }
+        return false;
+    }
 
-                break;
+    private bool Has(KeyDrop.Command command) => command == KeyDrop.Command.Paste ? Targets.Count > 0 : KeySource is not null;
+
+    private bool TryUse(Visual visual, KeyDrop.Command command)
+    {
+        if (visual.Window is not { Application.Drags: DragSession session } window || !visual.IsEffectivelyEnabled || !Has(command))
+        {
+            return false;
         }
+
+        if (command != KeyDrop.Command.Paste)
+        {
+            return session.Keys.Copy(window, KeySource!, isCut: command == KeyDrop.Command.Cut);
+        }
+
+        session.Keys.Paste(window, visual);
+        return true;
     }
 
     private void AttachNow(Visual visual)
