@@ -239,6 +239,8 @@ The application fails after 3 actions of the seed 1: Three times
 
 It presses each button that it finds. Give the app a fake model, and never real files or a real network. The function has to make a new model each time. `MinSize` of the window tells how small a person can make it.
 
+With one thread, the same seed always does the same. With [two threads](#two-threads), it can go another way each time: while a list scrolls, the app sees more or fewer steps of it, and keeps other rows. So a failure can need a few runs of its seed to come back. `Explore` plays the actions a few times itself, and says when they do not fail each time.
+
 ## Controls of your own
 
 `ControlContract` checks what each control must do, whatever it is for. It serves the controls of the library and yours:

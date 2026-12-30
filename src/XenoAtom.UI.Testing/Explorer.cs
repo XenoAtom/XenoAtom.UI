@@ -21,6 +21,9 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
     // A test that has failed can take longer, but not without an end.
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(20);
 
+    // With two threads the same actions can go another way: the application sees more or fewer steps of something that scrolls, and a list keeps other rows.
+    private const int TriesWithTwoThreads = 6;
+
     private static readonly Key[] s_keys =
     [
         Key.Tab, Key.Tab, Key.Tab, Key.Enter, Key.Space, Key.Escape, Key.Left, Key.Right, Key.Up, Key.Down, Key.Home, Key.End, Key.PageUp, Key.PageDown, Key.Backspace, Key.Delete,
@@ -53,21 +56,27 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
         // It is quicker with one check at the end. But a new layout in between can be a part of the failure.
         var stepsPerCheck = int.MaxValue;
         var isShort = true;
+        var tries = 1;
         var isRepeated = Fails(actions, options);
         if (!isRepeated)
         {
             stepsPerCheck = StepsPerCheck;
             isRepeated = Fails(actions, options);
+            if (!isRepeated && options.Threads == TestThreads.Two)
+            {
+                tries = TriesWithTwoThreads;
+                isRepeated = FailsSometimes(actions, options);
+            }
         }
 
         if (isRepeated)
         {
-            actions = RandomAction.Shorten(actions, fewer => Stopwatch.GetElapsedTime(start) < s_patience && Fails(fewer, options));
+            actions = RandomAction.Shorten(actions, fewer => Stopwatch.GetElapsedTime(start) < s_patience && FailsSometimes(fewer, options));
             isShort = Stopwatch.GetElapsedTime(start) < s_patience;
             if (options.RecordFolder is not null)
             {
                 // The last time with all that a record can have.
-                Fails(actions, options with { RecordsChanges = true });
+                FailsSometimes(actions, options with { RecordsChanges = true });
             }
         }
 
@@ -75,7 +84,13 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
         text.Append(CultureInfo.InvariantCulture, $"The application fails after {failure.Steps.Count} actions of the seed {seed}: {failure.Exception.Message}");
         if (!isRepeated)
         {
-            text.Append("\nA new application does not fail after the same actions, so the list is not made shorter. Does the function that creates the window use something from the run before, or another thread?");
+            text.Append("\nA new application does not fail after the same actions, so the list is not made shorter. ");
+            text.Append(options.Threads == TestThreads.Two ? "With two threads they can go another way each time: play this seed several times. If that does not help, does the function" : "Does the function")
+                .Append(" that creates the window use something from the run before, or another thread?");
+        }
+        else if (tries > 1)
+        {
+            text.Append("\nWith two threads it does not fail each time, so some of the actions may not be necessary.");
         }
 
         if (!isShort)
@@ -94,6 +109,19 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
         }
 
         throw new TestFailedException(text.ToString(), failure.Exception);
+
+        bool FailsSometimes(List<RandomAction> list, TestOptions how)
+        {
+            for (var i = 0; i < tries && (i == 0 || Stopwatch.GetElapsedTime(start) < s_patience); i++)
+            {
+                if (Fails(list, how))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         // Without some actions, another failure can come. It is not the one to tell.
         bool Fails(List<RandomAction> list, TestOptions how)
