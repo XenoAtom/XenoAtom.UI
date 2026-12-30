@@ -143,6 +143,7 @@ The test stays as it is. A turn ends when both threads rest, the clock is the sa
 ```csharp
 app.System.IsDark = true;
 app.System.TextScale = 1.5;
+app.System.Clipboard.Text = "192.168.1.20";
 app.Resize(new SizeF64(400, 300));
 app.SetScale(2);                                          // the window moves to another display
 app.RequestClose();                                       // the user closes the window
@@ -186,6 +187,43 @@ var bounds = button.Bounds;
 var mask = Rect32.FromSize((int)bounds.Left, (int)bounds.Top, (int)bounds.Width, (int)bounds.Height);
 Assert.IsTrue(BitmapComparison.Compare(before, app.Capture(), tolerance: 0, mask).IsEqual);
 ```
+
+## Explore an app
+
+`Explore` uses an app as somebody does who tries everything. It clicks, drags, scrolls, writes, presses keys, acts as a screen reader, changes the window, and lets time go by:
+
+```csharp
+TestApplication.Explore(() => CreateWindow(new FakeNetwork()), seed: 1, actions: 500);
+```
+
+After the actions no exception has come, the app rests, the layout and the picture are those of a new window, and Tab has only gone to what can be seen. When something is wrong, the message has the shortest list of actions that still shows it, so you can write a test from it:
+
+```text
+The application fails after 3 actions of the seed 1: Three times
+  1. click at Button "Bad" [6], 24,60
+  2. Press as a screen reader, on Button "Bad" [6] (Focused)
+  3. click at Button "Bad" [6] (Focused), 24,60
+```
+
+It presses each button that it finds. Give the app a fake model, and never real files or a real network. The function has to make a new model each time. `MinSize` of the window tells how small a person can make it.
+
+## When a test fails
+
+A failed test can leave a record: a folder with the last actions, the tree and a picture of each window. Name the folder in the project of the tests, and let your CI keep it:
+
+```xml
+<ItemGroup>
+  <RuntimeHostConfigurationOption Include="XenoAtom.UI.Testing.RecordFolder" Value="TestRecords" />
+</ItemGroup>
+```
+
+It is written when an exception leaves the `using` statement of the app, so it works with each test framework, and the output of the test has its path. To see why something has changed, run the test again with an environment variable. Then the record also has the tree before the last action, and the [change log](inspection.md):
+
+```sh
+XENOATOM_UI_RECORD=/tmp/records dotnet test --filter Counter_Counts
+```
+
+`app.SaveRecord(folder)` writes one at any time. What is secret is in no file: a key that goes to a password is only "a key in a secret". The message of the exception is not in the record either, because nobody knows what is in it.
 
 ## Keep trees and pictures in files
 

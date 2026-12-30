@@ -42,6 +42,8 @@ XAUI_RANDOM=100000,7 dotnet test XenoAtom.UI.Tests -c Release --filter RandomTes
 
 A new panel, structure or property belongs into `RandomWorld.cs`.
 
+`ExploreControlsTests` uses the controls instead, with clicks and keys, in a window that has all of them. The same variable makes it longer: 300,000 actions take half a minute on an Apple M4 Pro. A new control belongs into its window.
+
 ## Two threads
 
 `XenoAtom.UI.Tests` runs an app on one thread, and `XenoAtom.UI.Checked.Tests` runs the same tests with a [window thread of its own](testing.md#two-threads). There a turn still waits for the frame. `RestlessTests` does not: the app goes on while the window thread draws, scrolls and moves, as in a real app. So its result can depend on the moment. A fault that it finds needs a test of its own, which shows it each time. For a long run it has the same variable as the random test.

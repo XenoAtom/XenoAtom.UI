@@ -15,8 +15,7 @@ namespace XenoAtom.UI.Tests;
 /// has kept something, and a place that depends on what was there before.
 /// </summary>
 /// <remarks>
-/// An action is four numbers that mean something in each tree, so any part of a list of actions can be played too. When a comparison fails, the test
-/// uses this to make the list as short as possible. The variable <c>XAUI_RANDOM</c> sets the number of actions and a seed for a long run.
+/// When a comparison fails, the test makes the list of actions as short as possible. The variable <c>XAUI_RANDOM</c> sets the number of actions and a seed for a long run.
 /// </remarks>
 [TestClass]
 public sealed class RandomTests
@@ -42,16 +41,17 @@ public sealed class RandomTests
         for (var life = 0; life * 3 * ActionsPerLife < Settings.Actions; life++)
         {
             var random = new Random(unchecked((seed * 1_000_003) + life));
-            var actions = Enumerable.Range(0, ActionsPerLife).Select(_ => new RandomAction(random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20))).ToList();
+            var all = RandomAction.Create(random, ActionsPerLife);
             var start = random.Next(ActionsPerLife / 2);
-            if (FindFailure(start, actions, scale, hasPopups, StepsPerCheck) is not { } failure)
+            var actions = all.Select((action, i) => (action, i < start)).ToList();
+            if (FindFailure(actions, scale, hasPopups, StepsPerCheck) is not { } failure)
             {
                 continue;
             }
 
-            actions = Shorten(ref start, actions[..failure.Actions], scale, hasPopups);
-            failure = FindFailure(start, actions, scale, hasPopups, actions.Count) ?? failure;
-            Assert.Fail($"Seed {seed}, scale {scale}, life {life}: {actions.Count} actions, the first {start} before the start.\n{Describe(start, actions)}\n{failure.Message}");
+            actions = RandomAction.Shorten(actions[..failure.Actions], fewer => FindFailure(fewer, scale, hasPopups, int.MaxValue) is not null);
+            failure = FindFailure(actions, scale, hasPopups, int.MaxValue) ?? failure;
+            Assert.Fail($"Seed {seed}, scale {scale}, life {life}: {actions.Count} actions, some before the start.\n{Describe(actions)}\n{failure.Message}");
         }
     }
 
@@ -59,10 +59,11 @@ public sealed class RandomTests
 
     /// <summary>Plays the actions, and compares what is there after some of them with new applications.</summary>
     /// <returns>The number of actions after which something was different, or <see langword="null"/>.</returns>
-    private static (int Actions, string Message)? FindFailure(int start, List<RandomAction> actions, double scale, bool hasPopups, int stepsPerCheck)
+    private static (int Actions, string Message)? FindFailure(List<(RandomAction Action, bool IsBefore)> actions, double scale, bool hasPopups, int stepsPerCheck)
     {
         var world = new RandomWorld { Scale = scale };
-        foreach (var action in actions.Take(start))
+        var start = actions.Count(static item => item.IsBefore);
+        foreach (var (action, _) in actions.Take(start))
         {
             world.Apply(action, app: null);
         }
@@ -76,7 +77,7 @@ public sealed class RandomTests
             app.Turn();
             for (var i = start; i < actions.Count; i++)
             {
-                world.Apply(actions[i], app);
+                world.Apply(actions[i].Action, app);
                 app.Turn();
                 if (hasPopups)
                 {
@@ -115,35 +116,12 @@ public sealed class RandomTests
     private static TestApplication CreateApplication(RandomWorld world, bool hasPopups)
         => new(world.CreateWindow, new TestOptions { Scale = world.Scale, Features = new TestOptions().Features & ~(hasPopups ? PlatformFeatures.None : PlatformFeatures.Popups) });
 
-    /// <summary>Leaves out actions as long as the rest still fails, first many at once and then one by one.</summary>
-    private static List<RandomAction> Shorten(ref int start, List<RandomAction> actions, double scale, bool hasPopups)
-    {
-        for (var size = actions.Count / 2; size > 0; size /= 2)
-        {
-            for (var i = 0; i + size <= actions.Count;)
-            {
-                var fewer = actions.ToList();
-                fewer.RemoveRange(i, size);
-                var newStart = start - Math.Clamp(start - i, 0, size);
-                if (FindFailure(newStart, fewer, scale, hasPopups, int.MaxValue) is null)
-                {
-                    i += size;
-                    continue;
-                }
-
-                (start, actions) = (newStart, fewer);
-            }
-        }
-
-        return actions;
-    }
-
-    private static string Describe(int start, List<RandomAction> actions)
+    private static string Describe(List<(RandomAction Action, bool IsBefore)> actions)
     {
         var (world, text) = (new RandomWorld(), new StringBuilder());
-        for (var i = 0; i < actions.Count; i++)
+        foreach (var (action, isBefore) in actions)
         {
-            text.Append(i < start ? "  before " : "  then ").AppendLine(world.Apply(actions[i], app: null));
+            text.Append(isBefore ? "  before " : "  then ").AppendLine(world.Apply(action, app: null));
         }
 
         return text.ToString();

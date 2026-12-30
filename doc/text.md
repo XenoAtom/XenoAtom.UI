@@ -13,9 +13,24 @@ A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees.
 - **`Text`** changes with each key. A `State<string>` gets a new `string` each time. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
 - **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count.
 - **`MaxLength`** counts characters of .NET, and limits the user, not the app.
-- **`Prefix` and `Suffix`** are visuals beside the text, such as an icon or a unit.
+- **`Prefix` and `Suffix`** are visuals beside the text, such as an icon or a unit. `IsClearable(true)` shows a cross at the end that deletes the text.
 - **`IsReadOnly`** lets the user select, and change nothing.
 - **Size:** a field is 200 units wide, or what the layout gives it. It does not grow with its text: a long text goes to the side, so that the caret is seen.
+
+## Errors and values
+
+```csharp
+var host = new TextBox().Name("Host").Validate(text => text.Contains(' ') ? "A host name has no spaces." : null);
+var port = TextBox.For<int>().Name("Port").Value(settings.Bind.Port).InvalidText("Use a number.")
+    .Validate(port => port is > 0 and < 65536 ? null : "Use a number from 1 to 65535.");
+var save = new Command("Save", Save) { CanExecute = () => host.Error is null && port.Error is null };
+```
+
+- **`Error`** is a value: the field has a red ring, a screen reader and a test read it, and a command can depend on it. Nothing keeps the user from writing such a text.
+- **`TextBox<T>`** is a field for a value that is no text. `TextBox.For<T>()` makes one for each type of .NET that can be parsed and formatted, in the culture of the user. Give the constructor your own functions for another type.
+- **`Value`** changes with each key that makes a valid text. While the text is not valid, it stays what it was, and `Error` is the `InvalidText`. When the user has finished, the text is written again as the value is: `007` becomes `7`.
+
+A letter is on its way to the screen before the app gets the new text, so slow code of the app does not hold it back. The next letter waits until this code has ended.
 
 ## Keys
 
@@ -28,12 +43,30 @@ A field has the keys of the system. `TestOptions.KeyboardStyle` gives a test tho
 | Delete a word | Ctrl+Backspace, Ctrl+Delete | ⌥⌫ |
 | Delete to the start | | ⌘⌫ |
 | Of Emacs | | Ctrl with A, E, B, F, H, D and K |
+| Undo | Ctrl+Z | ⌘Z |
+| Redo | Ctrl+Y on Windows, Ctrl+Shift+Z on Linux. Each has the other one too | ⇧⌘Z |
+| Cut, copy, paste | Ctrl with X, C and V. Shift+Delete, Ctrl+Insert and Shift+Insert | ⌘ with X, C and V |
+| Select all | Ctrl+A | ⌘A |
 
 - With Shift, each move selects. A double click selects a word, and a third click all. Then the pointer goes on by words.
 - Ctrl+Right stops at the start of the next word on Windows, and at the end of a word elsewhere.
 - Arrows go over the screen, also in a text from right to left.
 - A character is what a person sees: Backspace deletes a flag or a family as one. In a script such as Hindi or Thai it deletes only the last sign, as people expect there.
 - Tab into a field selects all of its text.
+
+The last four are commands of the field, and stand in its menu for the right button. `box.ContextMenu(...)` puts another menu in its place, and a command of yours in `box.Commands` with the same keys takes the place of one.
+
+## Clipboard
+
+`Application.Current.Clipboard` is the clipboard of the system, or `null` where a window system has none:
+
+```csharp
+await Application.Current.Clipboard!.SetTextAsync(address);
+```
+
+It never blocks. On Linux another program gives the text itself, so the answer can take a while. A paste keeps its place meanwhile: what somebody writes after it stays behind it. The paste is dropped when the keyboard leaves the field, or after an undo. When the system refuses, because another program holds the clipboard, the task fails with an `InvalidOperationException`, and a field does nothing.
+
+On Linux, the text is gone when the app ends, except when the desktop keeps it.
 
 ## Input methods
 
@@ -52,7 +85,7 @@ password.Use(characters => client.SignIn(name.Text, characters));     // ReadOnl
 password.Clear();
 ```
 
-The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. There is no undo. Tools see a bullet for each character, and logs nothing.
+The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. After hot reload a `TextBox` still has what somebody has typed, and a `PasswordBox` is empty. There is no undo, and nothing can be cut or copied. A text that is pasted was in the clipboard before, where other programs can read it. Tools see a bullet for each character, and logs nothing.
 
 What the box cannot promise: each letter comes from the system as a text of its own, which stays in memory for a while. An input method of the system can remember what somebody writes: SDL 3.4 says only on Wayland that a field is for a password.
 
@@ -64,6 +97,8 @@ app.Type("cedar-studio");
 app.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "とう", Caret = 2 });
 app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "東" });
 ```
+
+`app.System.Clipboard` is a clipboard for this test alone. `IsBusy` lets the answers wait, and `Fails` lets the system refuse.
 
 `app.TextInput` is what the control with the keyboard has told the system: where the caret is, and what kind of text it wants.
 

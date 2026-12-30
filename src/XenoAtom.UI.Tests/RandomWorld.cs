@@ -8,9 +8,6 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>A change of a <see cref="RandomWorld"/>. Each number is taken modulo what is possible, so it means something in each world.</summary>
-internal readonly record struct RandomAction(int Kind, int Target, int What, int Value);
-
 /// <summary>Says what a window contains, and changes this together with a window that shows it.</summary>
 internal sealed class RandomWorld
 {

@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>Text that a person writes into a field, through the window system and its input method.</summary>
 internal static class TextChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("input-method", InputMethodWrites)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("clipboard", ClipboardIsShared), ("input-method", InputMethodWrites)];
 
     private static void KeysWrite(CheckOptions options)
     {
@@ -33,6 +33,45 @@ internal static class TextChecks
             run.User.Type(Key.E);
             await Has(run, second, "e");
             CheckRun.AreEqual("ab d", first.Text);
+        });
+    }
+
+    // Another program takes what the field has copied, and the other way around.
+    private static void ClipboardIsShared(CheckOptions options)
+    {
+        var (first, second) = (new TextBox().Text("Gr\u00FC\u00DFe \u4F60\u597D"), new TextBox());
+        CheckRun.Start(options, () => CreateWindow(first, second), async (run, window) =>
+        {
+            await Activate(run, window);
+            run.User.Click(first);
+            await run.Until(() => first.IsFocused);
+            await run.Settle();
+            run.User.Type(Key.A, KeyModifiers.Control);
+            run.User.Type(Key.C, KeyModifiers.Control);
+            await run.Until(() => first.Editor.Selection.Length == first.Text.Length);
+            await run.Settle();
+            CheckRun.AreEqual(first.Text, run.User.Clipboard);
+
+            // From this program to itself.
+            run.User.Type(Key.Tab);
+            run.User.Type(Key.V, KeyModifiers.Control);
+            await Has(run, second, first.Text);
+
+            run.User.Clipboard = "from outside";
+            run.User.Type(Key.A, KeyModifiers.Control);
+            run.User.Type(Key.V, KeyModifiers.Control);
+            await Has(run, second, "from outside");
+            run.User.Type(Key.Z, KeyModifiers.Control);
+            await Has(run, second, first.Text);
+
+            // The menu of the right button is a window of its own.
+            run.User.Move(window, RealUser.GetCenter(second));
+            run.User.Press(PointerButton.Right);
+            run.User.Release(PointerButton.Right);
+            await run.Until(() => window.FocusedVisual is Menu or MenuItem);
+            await run.Settle();
+            run.User.Type(Key.Escape);
+            await run.Until(() => second.IsFocused);
         });
     }
 

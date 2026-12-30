@@ -25,6 +25,13 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private TimeSpan _clockCheck;
     private IPlatformSink? _sink;
 
+    // The clipboard through delegates, so that NativeAOT leaves it out of an app that never asks for it.
+    private readonly Lock _clipboardLock = new();
+    private IPlatformClipboard? _clipboard;
+    private volatile Action? _runClipboard;
+    private Action? _closeClipboard;
+    private bool _isClipboardClosed;
+
     public SdlPlatform(WindowSurfaces surfaces)
     {
         Surfaces = surfaces;
@@ -61,6 +68,31 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public AppIdentity? Identity => _sink?.Application.AppId is { } id ? SdlFolders.GetIdentity(id) : null;
 
     public IPlatformLauncher Launcher { get; } = new SdlLauncher();
+
+    /// <summary>Gets the clipboard, which is made for the first one who asks.</summary>
+    public IPlatformClipboard Clipboard
+    {
+        get
+        {
+            lock (_clipboardLock)
+            {
+                if (_clipboard is null)
+                {
+                    var clipboard = new SdlClipboard(Wake);
+                    if (_isClipboardClosed)
+                    {
+                        clipboard.Close();
+                    }
+
+                    _clipboard = clipboard;
+                    _closeClipboard = clipboard.Close;
+                    _runClipboard = clipboard.Run;
+                }
+
+                return _clipboard;
+            }
+        }
+    }
 
     /// <summary>Gets when an event happened, on the clock of the application. SDL counts nanoseconds since its own start.</summary>
     public TimeSpan GetTime(ulong timestamp)
@@ -117,6 +149,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             Handle(next);
         }
 
+        _runClipboard?.Invoke();
         foreach (var window in _windows)
         {
             window.TellFrameDue();
@@ -144,6 +177,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         while (_windows.Count > 0)
         {
             _windows[^1].Dispose();
+        }
+
+        lock (_clipboardLock)
+        {
+            _isClipboardClosed = true;
+            _closeClipboard?.Invoke();
         }
 
         Surfaces.Dispose();

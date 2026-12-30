@@ -13,7 +13,14 @@ public sealed class TestSystem
     private readonly TestApplication _app;
     private readonly TestPlatform _platform;
 
-    internal TestSystem(TestApplication app, TestPlatform platform) => (_app, _platform) = (app, platform);
+    internal TestSystem(TestApplication app, TestPlatform platform)
+    {
+        (_app, _platform) = (app, platform);
+        platform.Clipboard = Clipboard = new TestClipboard(app);
+    }
+
+    /// <summary>Gets the clipboard. It is only for this application, and not the one of the computer.</summary>
+    public TestClipboard Clipboard { get; }
 
     /// <summary>Gets or sets whether the user wants dark colors.</summary>
     public bool? IsDark
@@ -53,12 +60,14 @@ public sealed class TestSystem
     /// <summary>Ends the application, as the system does when the user logs out. No window is asked.</summary>
     public void Stop()
     {
+        _app.Record("end the application by the system");
         _platform.Do(_platform.Sink.Stopping);
         _app.Turn();
     }
 
     private void Change(in SystemSettings settings)
     {
+        _app.Record($"the settings of the system are {settings}");
         _platform.ChangeSettings(settings);
         _app.Turn();
     }

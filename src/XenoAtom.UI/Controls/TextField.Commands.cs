@@ -1,0 +1,283 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Text;
+
+namespace XenoAtom.UI.Controls;
+
+public abstract partial class TextField
+{
+    private static readonly EventHandler<ContextRequestedEventArgs> s_openMenu = OpenMenu;
+
+    // Only a field that somebody uses has them.
+    private EditCommands? _editCommands;
+
+    // While it is open, the keyboard is there and comes back.
+    private Menu? _menu;
+
+    // It counts how often the keyboard has left. A text of the clipboard that comes after that is not wanted any more.
+    private int _leftCount;
+
+    private IPlatformClipboard? Clipboard => Window?.Application?.Clipboard;
+
+    internal override void OnFocusGot() => GetEditCommands();
+
+    /// <summary>Shows the menu of the field, except when the app has a handler of its own here.</summary>
+    private static void OpenMenu(object? sender, ContextRequestedEventArgs e)
+    {
+        var field = (TextField)sender!;
+        if (!ReferenceEquals(field.Input!.Find(ContextRequestedEvent), s_openMenu))
+        {
+            return;
+        }
+
+        e.IsHandled = true;
+        var commands = field.GetEditCommands();
+        var menu = field.Editor.IsSecret
+            ? new Menu(new MenuItem(commands.Paste), new MenuSeparator(), new MenuItem(commands.SelectAll))
+            : new Menu(
+                new MenuItem(commands.Undo),
+                new MenuItem(commands.Redo),
+                new MenuSeparator(),
+                new MenuItem(commands.Cut),
+                new MenuItem(commands.Copy),
+                new MenuItem(commands.Paste),
+                new MenuSeparator(),
+                new MenuItem(commands.SelectAll));
+
+        field._menu = menu;
+        menu.Closed += (_, _) => field.OnMenuClosed();
+        if (field is { Editor.IsSecret: true, Parent: { } parent })
+        {
+            // What stands at a secret is hidden from tools. This menu says nothing about it, so it stands at what is around the field.
+            var place = field.GetPositionInWindow();
+            menu.Open(parent, parent, e.Position ?? new PointF64(place.X, place.Y + field.Size.Height));
+        }
+        else
+        {
+            menu.Open(field, field, e.Position);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetached() => _menu?.Close();
+
+    private void OnMenuClosed()
+    {
+        _menu = null;
+        if (!IsFocused)
+        {
+            Leave();
+        }
+    }
+
+    private void Leave()
+    {
+        _leftCount++;
+
+        // The start of a long text is seen again.
+        _view.InvalidateArrange();
+        Commit(isEnter: false);
+    }
+
+    private EditCommands GetEditCommands()
+    {
+        if (_editCommands is null)
+        {
+            _editCommands = new EditCommands(this, Window!.Application!.KeyboardStyle);
+            foreach (var command in _editCommands.All)
+            {
+                Commands.Add(command);
+            }
+        }
+
+        return _editCommands;
+    }
+
+    /// <summary>Runs a command with its second keys. A menu shows only the first ones.</summary>
+    private bool PressSecondKeys(in KeyEvent e, KeyboardStyle style)
+    {
+        var command = (e.Key, e.Modifiers, style) switch
+        {
+            (_, _, KeyboardStyle.Mac) => null,
+            (Key.Delete, KeyModifiers.Shift, _) => GetEditCommands().Cut,
+            (Key.Insert, KeyModifiers.Control, _) => GetEditCommands().Copy,
+            (Key.Insert, KeyModifiers.Shift, _) => GetEditCommands().Paste,
+            (Key.Z, KeyModifiers.Control | KeyModifiers.Shift, KeyboardStyle.Windows) => GetEditCommands().Redo,
+            (Key.Y, KeyModifiers.Control, KeyboardStyle.Linux) => GetEditCommands().Redo,
+            _ => null,
+        };
+        if (command is not null && (command.IsRepeatable || !e.IsRepeat))
+        {
+            command.Run(this, e.IsFromProgram);
+        }
+
+        return command is not null;
+    }
+
+    private void Undo()
+    {
+        PrepareCommand();
+        Edit(CanEdit && Editor.Undo());
+    }
+
+    private void Redo()
+    {
+        PrepareCommand();
+        Edit(CanEdit && Editor.Redo());
+    }
+
+    private void Cut()
+    {
+        PrepareCommand();
+        if (CanEdit && !Editor.IsSecret && !Editor.Selection.IsEmpty)
+        {
+            PutIntoClipboard(Editor.GetSelectedText());
+            Edit(Editor.Delete(CaretMove.Left, GetTime()));
+        }
+    }
+
+    private void Copy()
+    {
+        PrepareCommand();
+        if (!Editor.IsSecret && !Editor.Selection.IsEmpty)
+        {
+            PutIntoClipboard(Editor.GetSelectedText());
+        }
+    }
+
+    // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
+    private async void Paste()
+    {
+        PrepareCommand();
+        if (!CanEdit || Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        // The answer can take a while, because another program gives it. What somebody writes until then stays behind the text.
+        var mark = Editor.Mark();
+        var leftCount = _leftCount;
+        try
+        {
+            string? text;
+            try
+            {
+                text = await clipboard.GetTextAsync();
+            }
+            catch (InvalidOperationException)
+            {
+                // The system does not give it, for example because another program holds the clipboard.
+                return;
+            }
+
+            BeginEdit();
+            if (text is { Length: > 0 } && leftCount == _leftCount && CanEdit && IsEffectivelyEnabled)
+            {
+                var time = GetTime();
+                Edit(Editor.Insert(mark, text, time), time);
+            }
+        }
+        finally
+        {
+            Editor.Remove(mark);
+        }
+    }
+
+    // See Paste.
+    private async void PutIntoClipboard(string text)
+    {
+        if (Clipboard is { } clipboard)
+        {
+            try
+            {
+                await clipboard.SetTextAsync(text);
+            }
+            catch (InvalidOperationException)
+            {
+                // The system does not take it. Undo brings back what was cut.
+            }
+        }
+    }
+
+    /// <summary>A text in work of an input method ends without a result, because the command is about the text without it.</summary>
+    private void PrepareCommand()
+    {
+        VerifyAccess();
+        CancelComposition();
+        BeginEdit();
+    }
+
+    /// <summary>What somebody can do with the text, for keys and menus.</summary>
+    private sealed class EditCommands
+    {
+        public EditCommands(TextField field, KeyboardStyle style)
+        {
+            Undo = new Command("Undo", field.Undo)
+            {
+                Gesture = KeyGesture.Primary(Key.Z),
+                IsRepeatable = true,
+                IsDefault = true,
+                CanExecute = () => Look(field) is { Text.CanUndo: true } && field.CanEdit,
+            };
+            Redo = new Command("Redo", field.Redo)
+            {
+                Gesture = style == KeyboardStyle.Windows ? KeyGesture.Primary(Key.Y) : KeyGesture.Primary(Key.Z, KeyModifiers.Shift),
+                IsRepeatable = true,
+                IsDefault = true,
+                CanExecute = () => Look(field) is { Text.CanRedo: true } && field.CanEdit,
+            };
+            Cut = new Command("Cut", field.Cut)
+            {
+                Gesture = KeyGesture.Primary(Key.X),
+                IsDefault = true,
+                CanExecute = () => CanCopy(field) && field.CanEdit,
+            };
+            Copy = new Command("Copy", field.Copy)
+            {
+                Gesture = KeyGesture.Primary(Key.C),
+                IsDefault = true,
+                CanExecute = () => CanCopy(field),
+            };
+            Paste = new Command("Paste", field.Paste)
+            {
+                Gesture = KeyGesture.Primary(Key.V),
+                IsRepeatable = true,
+                IsDefault = true,
+                CanExecute = () => field.CanEdit && field.Clipboard is not null,
+            };
+            SelectAll = new Command("Select all", field.SelectAll)
+            {
+                Gesture = KeyGesture.Primary(Key.A),
+                IsDefault = true,
+                CanExecute = () => Look(field).Text.Length > 0,
+            };
+        }
+
+        public Command Undo { get; }
+
+        public Command Redo { get; }
+
+        public Command Cut { get; }
+
+        public Command Copy { get; }
+
+        public Command Paste { get; }
+
+        public Command SelectAll { get; }
+
+        public ReadOnlySpan<Command> All => new[] { Undo, Redo, Cut, Copy, Paste, SelectAll };
+
+        /// <summary>Gets the editor. The function that asks runs again after each change of what is seen.</summary>
+        private static TextEditor Look(TextField field)
+        {
+            _ = field._view.Shown;
+            return field.Editor;
+        }
+
+        private static bool CanCopy(TextField field) => Look(field) is { IsSecret: false, Selection.IsEmpty: false } && field.Clipboard is not null;
+    }
+}

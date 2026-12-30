@@ -575,6 +575,18 @@ public abstract partial class Visual : DispatcherObject
     }
 
     /// <summary>What was read from the scopes around is not all that counts now, so everything runs again.</summary>
+    /// <summary>
+    /// Measures, arranges and draws this visual and all in it again, although nothing has changed. The result has to be the same. A test does this to find an
+    /// update that was forgotten.
+    /// </summary>
+    internal void LayOutAgain()
+    {
+        if (Scope is { } scope)
+        {
+            SetScope(scope);
+        }
+    }
+
     private void SetScope(StyleScope scope)
     {
         Scope = scope;

@@ -31,6 +31,8 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
     public PlatformFeatures Features => options.Features;
 
+    public IPlatformClipboard? Clipboard { get; set; }
+
     public int FrameCount { get; private set; }
 
     /// <summary>Gets the windows in the order in which they were created.</summary>
@@ -261,6 +263,10 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
             Monitor.PulseAll(_lock);
         }
     }
+
+    /// <summary>Waits a while until no other thread works on the windows.</summary>
+    /// <returns>Whether this thread can look at them now.</returns>
+    public bool CanLook(TimeSpan patience) => options.Threads == TestThreads.One || SpinWait.SpinUntil(() => IsResting, patience);
 
     /// <summary>The window thread has ended.</summary>
     public void End()

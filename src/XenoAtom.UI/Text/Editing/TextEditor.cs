@@ -31,6 +31,15 @@ internal enum CaretMove
     TextEnd,
 }
 
+/// <summary>The place for a text that comes later, such as the one of the clipboard. Changes before it move it.</summary>
+internal sealed class TextMark(TextRange range)
+{
+    public TextRange Range { get; set; } = range;
+
+    /// <summary>Gets or sets whether the place is gone, because somebody has gone back to an earlier text.</summary>
+    public bool IsLost { get; set; }
+}
+
 /// <summary>How a text to edit looks.</summary>
 internal readonly record struct EditorLook(TextService Texts, ThemeText Style, double MaxWidth, bool IsAtRight);
 
@@ -59,6 +68,9 @@ internal sealed class TextEditor(EditorText text)
     private string _composition = "";
     private TextInputEvent _compositionEvent;
     private int _compositionVersion;
+
+    // In the order in which they were asked for.
+    private List<TextMark>? _marks;
 
     public EditorText Text => text;
 
@@ -250,6 +262,10 @@ internal sealed class TextEditor(EditorText text)
         SetSelection(new EditorSelection(anchor, caret));
     }
 
+    /// <summary>Gets a copy of what is selected. A secret gives nothing.</summary>
+    public string GetSelectedText()
+        => IsSecret ? "" : string.Create(_selection.Length, (text, _selection.Start), static (destination, from) => from.text.CopyTo(from.Start, destination));
+
     public void SelectAll() => Select(0, new TextPosition(text.Length));
 
     /// <summary>Selects the word at a place in <see cref="Layout"/>, as a double click does.</summary>
@@ -414,15 +430,59 @@ internal sealed class TextEditor(EditorText text)
         _selection = new EditorSelection(Clamp(_selection.Anchor), new TextPosition(Clamp(_selection.Caret.Index)));
         _column = double.NaN;
         Version++;
+        foreach (var mark in _marks ?? [])
+        {
+            mark.Range = new TextRange(_selection.Start, _selection.End);
+        }
 
         int Clamp(int index) => FindCharacterStart(Math.Min(index, text.Length));
     }
 
     /// <summary>Writes a text in the place of the selection.</summary>
     /// <returns>Whether the text has changed.</returns>
-    public bool Insert(ReadOnlySpan<char> added, EditKind kind, TimeSpan time)
+    public bool Insert(ReadOnlySpan<char> added, EditKind kind, TimeSpan time) => Insert(new TextRange(_selection.Start, _selection.End), added, kind, time);
+
+    /// <summary>Remembers the selection as the place for a text that comes later. <see cref="Insert(TextMark, ReadOnlySpan{char}, TimeSpan)"/> or <see cref="Remove"/> ends it.</summary>
+    public TextMark Mark()
     {
-        var room = MaxLength > 0 ? Math.Max(0, MaxLength - (text.Length - _selection.Length)) : int.MaxValue;
+        var mark = new TextMark(new TextRange(_selection.Start, _selection.End));
+        (_marks ??= []).Add(mark);
+        return mark;
+    }
+
+    public void Remove(TextMark mark) => _marks?.Remove(mark);
+
+    /// <summary>Writes a text at the place where the selection was. What somebody has written since then stays behind it.</summary>
+    /// <returns>Whether the text has changed.</returns>
+    public bool Insert(TextMark mark, ReadOnlySpan<char> added, TimeSpan time)
+    {
+        Remove(mark);
+        if (mark.IsLost)
+        {
+            return false;
+        }
+
+        var (start, length) = (mark.Range.Start, text.Length - mark.Range.Length);
+        if (!Insert(mark.Range, added, EditKind.Other, time))
+        {
+            return false;
+        }
+
+        // Who has asked later gets the place behind it.
+        foreach (var later in _marks ?? [])
+        {
+            if (later.Range.Start == start)
+            {
+                later.Range = Offset(later.Range, text.Length - length);
+            }
+        }
+
+        return true;
+    }
+
+    private bool Insert(TextRange range, ReadOnlySpan<char> added, EditKind kind, TimeSpan time)
+    {
+        var room = MaxLength > 0 ? Math.Max(0, MaxLength - (text.Length - range.Length)) : int.MaxValue;
         using var buffer = new PooledBuffer<char>(added.Length);
         var length = Clean(added, buffer.Span);
         var clean = buffer.Span[..length];
@@ -431,7 +491,7 @@ internal sealed class TextEditor(EditorText text)
             clean = clean[..FindEnd(clean, room)];
         }
 
-        var isChanged = Replace(_selection.Start, _selection.Length, clean, kind, time);
+        var isChanged = Replace(range.Start, range.Length, clean, kind, time, isElsewhere: range != new TextRange(_selection.Start, _selection.End));
         if (IsSecret)
         {
             SecretText.Wipe(buffer.Span[..length]);
@@ -505,10 +565,8 @@ internal sealed class TextEditor(EditorText text)
         }
 
         // What is selected stays, and the input method replaces it later.
-        var (selection, length) = (_selection, _selection.Start - start);
-        var isChanged = Replace(_selection.End, end - _selection.End, default, EditKind.Other, time) | Replace(start, length, default, EditKind.Other, time);
-        SetSelection(new EditorSelection(selection.Anchor - length, new TextPosition(selection.Caret.Index - length)));
-        return isChanged;
+        return Replace(_selection.End, end - _selection.End, default, EditKind.Other, time, isElsewhere: true)
+            | Replace(start, _selection.Start - start, default, EditKind.Other, time, isElsewhere: true);
     }
 
     public bool Undo() => text.CanUndo && Restore(text.Undo());
@@ -545,28 +603,58 @@ internal sealed class TextEditor(EditorText text)
 
     public void EndComposition() => Compose(default);
 
+    private static TextRange Offset(TextRange range, int distance) => new(range.Start + distance, range.End + distance);
+
     private bool Restore(EditorSelection selection)
     {
         _selection = selection;
         _column = double.NaN;
         Version++;
+        foreach (var mark in _marks ?? [])
+        {
+            mark.IsLost = true;
+        }
+
         return true;
     }
 
-    private bool Replace(int start, int length, ReadOnlySpan<char> added, EditKind kind, TimeSpan time)
+    /// <param name="start">The start of what goes.</param>
+    /// <param name="length">The length of what goes.</param>
+    /// <param name="added">What comes there.</param>
+    /// <param name="kind">Why, for undo.</param>
+    /// <param name="time">When, for undo.</param>
+    /// <param name="isElsewhere">Whether the caret and the selection stay at their characters. Otherwise the caret goes behind the new text.</param>
+    private bool Replace(int start, int length, ReadOnlySpan<char> added, EditKind kind, TimeSpan time, bool isElsewhere = false)
     {
         if (length == 0 && added.IsEmpty)
         {
             return false;
         }
 
+        var (end, change) = (start + length, added.Length - length);
         var caret = start + added.Length;
         var after = new EditorSelection(caret, new TextPosition(caret) { IsAfterPrevious = added.Length > 0 });
+        if (isElsewhere)
+        {
+            after = new EditorSelection(Move(_selection.Anchor), _selection.Caret with { Index = Move(_selection.Caret.Index) });
+        }
+
+        foreach (var mark in _marks ?? [])
+        {
+            var range = mark.Range;
+            if (range.End > start)
+            {
+                mark.Range = range.Start >= end ? Offset(range, change) : new TextRange(Math.Min(range.Start, start), Math.Min(range.Start, start));
+            }
+        }
+
         text.Replace(start, length, added, kind, _selection, after, time);
         _selection = after;
         _column = double.NaN;
         Version++;
         return true;
+
+        int Move(int index) => index >= end ? index + change : Math.Min(index, start);
     }
 
     /// <summary>Leaves out what no keyboard writes. In one line, a line break becomes a space.</summary>

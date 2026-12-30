@@ -13,4 +13,11 @@ public sealed class TestFailedException : Exception
     public TestFailedException(string message) : base(message)
     {
     }
+
+    /// <summary>Initializes a new instance of the <see cref="TestFailedException"/> class with the exception that has caused it.</summary>
+    /// <param name="message">What is wrong, and what is there.</param>
+    /// <param name="innerException">The cause.</param>
+    public TestFailedException(string message, Exception? innerException) : base(message, innerException)
+    {
+    }
 }
