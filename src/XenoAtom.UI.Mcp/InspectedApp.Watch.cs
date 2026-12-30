@@ -13,6 +13,7 @@ partial class InspectedApp
 {
     // A person does not read faster, and an app that changes all the time has other work.
     private static readonly TimeSpan s_timeBetweenStates = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan s_timeBetweenLiveStates = TimeSpan.FromMilliseconds(40);
 
     // A scene has about 400 bytes in JSON, a frame 300 and a time 40. A page has at most as many of each.
     private const int MaxFrameEntries = 60;
@@ -31,7 +32,7 @@ partial class InspectedApp
                     yield return last = state;
                 }
 
-                await Task.Delay(s_timeBetweenStates, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(request.IsLive ? s_timeBetweenLiveStates : s_timeBetweenStates, cancellationToken).ConfigureAwait(false);
                 if (isListening)
                 {
                     await watcher.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -48,7 +49,7 @@ partial class InspectedApp
                 if (before is { Activity: null } && !watcher.TakeChange())
                 {
                     // Only the window thread has done something, and the UI thread can rest.
-                    return before with { Frames = CountFrames() };
+                    return before with { Frames = CountFrames(), Agents = _desk.Changes };
                 }
 
                 // When the UI thread is found hanging, there is no reason to wait for the whole patience.
@@ -68,7 +69,7 @@ partial class InspectedApp
                             return watcher.Read(inspector);
                         },
                         asking.Token).ConfigureAwait(false);
-                    return state with { Frames = CountFrames() };
+                    return state with { Frames = CountFrames(), Agents = _desk.Changes };
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {

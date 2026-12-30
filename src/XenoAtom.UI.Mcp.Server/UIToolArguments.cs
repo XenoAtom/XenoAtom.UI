@@ -11,6 +11,7 @@ namespace XenoAtom.UI.Mcp.Server;
 public sealed class UIToolArguments
 {
     private readonly IEnumerable<KeyValuePair<string, JsonElement>> _values;
+    private readonly JsonElement _schema;
 
     /// <summary>Creates the arguments of a call.</summary>
     /// <param name="schema">The input schema of the tool.</param>
@@ -19,6 +20,7 @@ public sealed class UIToolArguments
     public UIToolArguments(JsonElement schema, IEnumerable<KeyValuePair<string, JsonElement>>? values)
     {
         _values = values ?? [];
+        _schema = schema;
         var properties = schema.GetProperty("properties");
         foreach (var (name, _) in _values)
         {
@@ -105,6 +107,26 @@ public sealed class UIToolArguments
         return value.ValueKind == JsonValueKind.Array && value.EnumerateArray().All(static item => item.ValueKind == JsonValueKind.String)
             ? value.EnumerateArray().Select(static item => item.GetString()!).ToArray()
             : throw new UIToolException($"\"{name}\" must be a list of texts.");
+    }
+
+    /// <summary>Gets a list of objects. The schema of the tool says what an object can have.</summary>
+    /// <param name="name">The name of the argument.</param>
+    /// <returns>The objects. It is empty when the argument is missing.</returns>
+    /// <exception cref="UIToolException">It is something else, or an object has something that the schema does not have.</exception>
+    public IReadOnlyList<UIToolArguments> GetObjects(string name)
+    {
+        if (Get(name) is not { } value)
+        {
+            return [];
+        }
+
+        if (value.ValueKind != JsonValueKind.Array || !value.EnumerateArray().All(static item => item.ValueKind == JsonValueKind.Object))
+        {
+            throw new UIToolException($"\"{name}\" must be a list of objects.");
+        }
+
+        var schema = _schema.GetProperty("properties").GetProperty(name).GetProperty("items");
+        return [.. value.EnumerateArray().Select(item => new UIToolArguments(schema, item.EnumerateObject().Select(static property => KeyValuePair.Create(property.Name, property.Value))))];
     }
 
     /// <summary>Gets whether an argument is there, also an empty one.</summary>

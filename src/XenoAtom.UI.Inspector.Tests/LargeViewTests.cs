@@ -7,6 +7,7 @@ using SystemApp.Sources;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspector.Model;
+using XenoAtom.UI.Mcp;
 using XenoAtom.UI.Testing;
 using XenoAtom.UI.Tests;
 
@@ -48,6 +49,45 @@ public class LargeViewTests
         bench.App.Run(() => bench.Inspector.TimeLine.Select(134));
         bench.WaitUntil(() => bench.Session.Causes is not null);
         bench.App.Verify(isDark ? "dark" : "light");
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    [Timeout(60_000)]
+    public async Task TwoAgentsInARealApp(bool isDark)
+    {
+        using var app = new WatchedApp("System", CreateSystem);
+        await using var one = app.Connect();
+        await using var two = app.Connect();
+        using var bench = new InspectorBench(s_size, isDark ? Theme.Nocturne : Theme.Aubade, app);
+        var (claude, codex) = (one.GetClient<IInspectedApp>(), two.GetClient<IInspectedApp>());
+        Ask(claude.IntroduceAsync(new AgentRequest("Claude: the services")));
+        Ask(codex.IntroduceAsync(new AgentRequest("Codex: the charts")));
+        var filter = app.Do(static test => test.Find(Accessibility.Role.SearchBox).Number);
+        Ask(claude.ActAsync(new ActRequest($"{filter}", "SetValue", "melody")));
+        var row = app.Do(static test => test.FindAll(Accessibility.Role.Row)[4].Number);
+        Ask(claude.InputAsync(new InputRequest(InputKind.Click, $"{row}")));
+        var chart = app.Do(static test => test.Find(Accessibility.Role.Chart, "Processor").Number);
+        Ask(codex.InputAsync(new InputRequest(InputKind.Hover, $"{chart}")));
+        bench.App.Run(() => _ = bench.Session.RevealAsync($"{row}"));
+        bench.WaitForDetails();
+        bench.WaitUntil(() => bench.Session.Agents is { Connected.Count: 2, Work.Count: 3 } agents && agents.Work.All(static work => work.Step.End is not null) && agents.Connected.All(static entry => entry.Steps is [.., { End: not null }]));
+
+        bench.WaitForPicture(app);
+
+        // All is done, so the picture that this asks for is the last one.
+        var before = bench.Read(static session => session.Picture);
+        bench.App.Find(Accessibility.Role.Switch, "Agents").Click();
+        bench.WaitUntil(() => bench.Session.Picture is { } picture && !ReferenceEquals(picture, before));
+        bench.App.FinishMotion();
+        bench.App.Verify(isDark ? "dark" : "light");
+
+        void Ask<T>(Task<T> task)
+        {
+            bench.WaitUntil(() => task.IsCompleted);
+            _ = task.GetAwaiter().GetResult();
+        }
     }
 
     private static Window CreateSystem()

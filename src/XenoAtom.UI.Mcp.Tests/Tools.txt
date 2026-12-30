@@ -1,8 +1,13 @@
 # app_list (reads)
-Lists the running apps that can be seen with their windows, and the projects here that can be started. Begin here.
+Lists the running apps that can be seen with their windows, and the projects here that can be started. It also tells who else is connected, and what the user sees of you. Begin here.
 {
   "type": "object",
-  "properties": {},
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "What the user reads beside your pointer in the app, up to 40 characters, such as Claude: checks the dialog. Without it, it is the name of your program."
+    }
+  },
   "required": [],
   "additionalProperties": false
 }
@@ -26,6 +31,28 @@ Starts an app and waits for its first picture. A project is built first. When it
     "configuration": {
       "type": "string",
       "description": "Of a project: Debug or Release."
+    },
+    "offline": {
+      "type": "boolean",
+      "description": "Runs it without a window, also where there is no display. All tools work as with a window, and a gesture takes no time."
+    },
+    "size": {
+      "type": "string",
+      "description": "Offline: the size of the first window, such as 1280x800."
+    },
+    "scale": {
+      "type": "number",
+      "description": "Offline: the pixels in one unit. The default is 1."
+    },
+    "theme": {
+      "type": "string",
+      "enum": [
+        "light",
+        "dark",
+        "high-contrast",
+        "high-contrast-dark"
+      ],
+      "description": "Offline: what the user has chosen for the system. An app with a theme of its own keeps it."
     },
     "timeout": {
       "type": "integer",
@@ -185,6 +212,10 @@ Takes a picture of a window, a node or a region. Give a scale of 2 to 4 for a sm
       "type": "boolean",
       "description": "Draws a frame with its number around each node."
     },
+    "pointers": {
+      "type": "boolean",
+      "description": "Draws the pointers of the agents too. The mouse of the user is never in it."
+    },
     "keep": {
       "type": "string",
       "description": "A name under which this picture is kept."
@@ -203,7 +234,7 @@ Takes a picture of a window, a node or a region. Give a scale of 2 to 4 for a sm
 }
 
 # ui_act (changes)
-Does something with a node, as a screen reader does, and tells what has changed in the tree. ui_get lists the actions of a node.
+Does something with a node, and tells what has changed in the tree. To press, toggle, select and fill it uses the pointer and the keyboard as a person does, and the user sees it. For another action, or when the pointer does not reach the node, the control does it itself, and the answer says so. ui_get lists the actions of a node.
 {
   "type": "object",
   "properties": {
@@ -222,6 +253,23 @@ Does something with a node, as a screen reader does, and tells what has changed 
     "value": {
       "type": "string",
       "description": "The value for fill."
+    },
+    "way": {
+      "type": "string",
+      "enum": [
+        "pointer",
+        "direct"
+      ],
+      "description": "With direct the control does it itself, as for a screen reader. This is the way to test accessibility. The default is pointer."
+    },
+    "pace": {
+      "type": "string",
+      "enum": [
+        "person",
+        "fast",
+        "now"
+      ],
+      "description": "person is slow enough for somebody who watches, about half a second for a click, and the default. now is at once."
     }
   },
   "required": [
@@ -268,7 +316,7 @@ Changes a property of a node while the app runs, to try something out before you
 }
 
 # ui_input (changes)
-Uses the pointer, the wheel or the keyboard as a person does, and tells what has changed in the tree. Prefer ui_act to press a button or to fill a field. Use this to test hover, scrolling, dragging, shortcuts and what happens while somebody writes.
+Uses the pointer, the wheel or the keyboard as a person does, and tells what has changed in the tree. Prefer ui_act to press a button or to fill a field. Use this to test hover, scrolling, dragging, shortcuts and what happens while somebody writes. For everything else that a hand can do, such as to select an area or a text, to hold Shift, or to stop a drag over something, give steps. A button or a key that is still down at the end stays down for your next call, so that you can look in between, at most 10 seconds.
 {
   "type": "object",
   "properties": {
@@ -284,7 +332,9 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
         "drag",
         "wheel",
         "key",
-        "text"
+        "text",
+        "steps",
+        "files"
       ]
     },
     "node": {
@@ -298,9 +348,13 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
     "y": {
       "type": "number"
     },
+    "to": {
+      "type": "string",
+      "description": "The node over whose center a drag ends."
+    },
     "to_x": {
       "type": "number",
-      "description": "With to_y: the place in the window where a drag ends."
+      "description": "With to_y: the place in the window where a drag ends, instead of a node."
     },
     "to_y": {
       "type": "number"
@@ -319,11 +373,11 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
     },
     "key": {
       "type": "string",
-      "description": "Such as Enter, Tab, Escape, Down or A."
+      "description": "Such as Enter, Tab, Escape, Down, A or Ctrl+C."
     },
     "modifiers": {
       "type": "string",
-      "description": "Such as Control, Shift. The Command key of macOS is System."
+      "description": "Such as Control, Shift. The Command key of macOS is System, and an app there has it in its shortcuts instead of Control."
     },
     "text": {
       "type": "string",
@@ -332,6 +386,100 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
     "button": {
       "type": "string",
       "description": "Left, Right or Middle."
+    },
+    "steps": {
+      "type": "array",
+      "description": "For the kind steps, one after the other, at most 200, such as press at a node, move to another one, release.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "move",
+              "press",
+              "release",
+              "click",
+              "key_down",
+              "key_up",
+              "key",
+              "text",
+              "wheel",
+              "wait"
+            ]
+          },
+          "node": {
+            "type": "string",
+            "description": "The place is its center, or that of x and y from its left top, or of index. Without a node, x and y are a place in the window, and without a place the pointer stays."
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "index": {
+            "type": "integer",
+            "description": "The place before this character of the text of the node, from 0."
+          },
+          "button": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "description": "Also Shift, Control, Alt or System, to hold it with key_down."
+          },
+          "modifiers": {
+            "type": "string",
+            "description": "For this step only."
+          },
+          "text": {
+            "type": "string"
+          },
+          "delta_x": {
+            "type": "number"
+          },
+          "delta_y": {
+            "type": "number"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "number",
+            "description": "For wait, at most 5."
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "For the kind files: with a node they are dropped on it. Without one they answer the dialog for files of an app that runs offline, and an empty list cancels it."
+    },
+    "pointer": {
+      "type": "string",
+      "enum": [
+        "mouse",
+        "touch",
+        "pen"
+      ],
+      "description": "The default is mouse."
+    },
+    "pace": {
+      "type": "string",
+      "enum": [
+        "person",
+        "fast",
+        "now"
+      ],
+      "description": "person is slow enough for somebody who watches, about half a second for a click, and the default. now is at once."
     }
   },
   "required": [
@@ -504,7 +652,7 @@ Tells what went wrong in an app: its last exceptions with the place in the code,
 }
 
 # ui_record (changes)
-Records what an app does, for somebody who looks at it later or on another computer, and opens such a file. start keeps all frames and changes from then on, and not only the last 1000. save writes a file, with the tree without names and values, and ends the recording. It also works without start, with what the app still knows. texts tells before which texts of the app a file would have: show them to the user before you give the file to others. A secret is never in it. open makes a file an app of app_list, for ui_tree, ui_find, ui_get, ui_explain and ui_messages. close ends a recording without a file, or closes an open one.
+Records what an app does, for somebody who looks at it later or on another computer, and opens such a file. start keeps all frames and changes from then on, and not only the last 1000. save writes a file, with the tree without names and values, and ends the recording. It also works without start, with what the app still knows. texts tells before which texts of the app a file would have: show them to the user before you give the file to others. A secret is never in it. open makes a file an app of app_list, for ui_tree, ui_find, ui_get, ui_explain and ui_messages. close ends a recording or a film without a file, or closes an open one. film takes pictures of a window from then on, with the pointers of the agents, and save with a path that ends with .png makes one animated picture of them, for example for a pull request. A film shows the texts of the app as they are, except secrets.
 {
   "type": "object",
   "properties": {
@@ -516,6 +664,7 @@ Records what an app does, for somebody who looks at it later or on another compu
       "type": "string",
       "enum": [
         "start",
+        "film",
         "texts",
         "save",
         "open",
@@ -524,7 +673,7 @@ Records what an app does, for somebody who looks at it later or on another compu
     },
     "path": {
       "type": "string",
-      "description": "For save and open: the path of the file. Its name should end with .xaui-recording. Its folder must be there."
+      "description": "For save and open: the path of the file. Its name should end with .xaui-recording, and that of a film with .png. Its folder must be there."
     },
     "overwrite": {
       "type": "boolean",
@@ -545,6 +694,14 @@ Records what an app does, for somebody who looks at it later or on another compu
     "lines": {
       "type": "integer",
       "description": "For texts: the largest number of lines of each kind. The default is 100."
+    },
+    "node": {
+      "type": "string",
+      "description": "For film: a window or a node, when it is not the first window."
+    },
+    "scale": {
+      "type": "number",
+      "description": "For film: the pixels in one unit. The default is 1."
     }
   },
   "required": [

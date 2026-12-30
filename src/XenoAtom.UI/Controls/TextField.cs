@@ -620,6 +620,9 @@ public abstract partial class TextField : Control
         }
     }
 
+    /// <summary>Ends what somebody has written, as the field does when it loses the keyboard. For a tool that has written with keys.</summary>
+    internal void CommitEdit() => Commit(isEnter: false);
+
     private void MarkEdited()
     {
         _isEdited = _wasEdited = true;

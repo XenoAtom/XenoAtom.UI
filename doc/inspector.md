@@ -31,16 +31,25 @@ At the top is the way from the window to the node, and a press on a part of it g
 | Properties | What follows a value, with orange names, what is set, with blue names, and the rest. The name of a property tells its type and its default when the pointer rests on it |
 | Layout | Its margin, its padding and its size as boxes, its place, the part that can be seen, the size that it wants, and what turns it off or covers it |
 | Why | Where each value comes from, what the layout has read, and what has led to its last runs. A number such as `[12]` goes to this node, and a place such as `MainWindow.cs:42` is copied, for the search of your editor |
-| Picture | The window with a frame around the node. A click selects what is there. In a wide window it is beside the details all the time, and needs no tab |
+| Picture | The window with a frame around the node. A click selects what is there. In a wide window it is beside the details all the time, and needs no tab. **Agents** there shows the [pointers of the agents](#agents) |
 
 - **To change a property,** write a value and press Enter. It is set as code does, and a `State` that it follows gets the value too. A property that follows a function gets another value for a while, and the dot at its name ends this.
 - **When the app refuses a value,** the row says why.
 - **An app with `IsReadOnly`** can only be looked at.
 - **A secret** is never shown, and a picture covers it.
 
+## Agents
+
+An agent and you can use the inspector on the same app, and see each other.
+
+- **Who is connected** stands below the picture, with the name and the color of each [agent](agents.md#the-user-sees-the-agent) and the last three things that it has done. A press on a node there selects it. In a smaller window and in the time line, the button with the drops in the title bar opens the same list.
+- **Agents** at the picture shows their pointers. The picture then follows them as they move, and goes to the window in which one of them works. This also works with an app that [runs without a window](agents.md#without-a-window): it is the way to watch an agent there.
+- **The time line** gets a fifth row with what each agent did, in its color, and a selected frame tells it with the name.
+- **What an agent has written** is in no list, only that it has.
+
 ## The time line
 
-**Time line** (Ctrl+L) has the frames that the app has drawn since the inspector is connected, and **Tree** (Ctrl+T) goes back. At the top are the numbers of the last 300 frames, each one the time in the middle. Below them, each frame is a bar as high as its work, and a line that a frame should not reach: the time between two pictures of the display. A bar with a gap at its top goes on above it. Then come the frames in four rows:
+**Time line** (Ctrl+L) has the frames that the app has drawn since the inspector is connected, and **Tree** (Ctrl+T) goes back. At the top are the numbers of the last 300 frames, each one the time in the middle. Below them, each frame is a bar as high as its work, and a line that a frame should not reach: the time between two pictures of the display. A bar with a gap at its top goes on above it. Then come the frames in four rows, and a fifth one when [agents](#agents) use the app:
 
 | Row | Shows |
 | :--- | :--- |
@@ -81,6 +90,7 @@ The last state stays, and a line above it says what is wrong. When the UI thread
 
 - **An app at rest stays at rest.** The app tells when something has changed, at most four times a second, and nothing asks it again and again.
 - **A look at the tree** costs what is open in the inspector, and not the whole tree. After each look the inspector waits 19 times as long as the look took, so it takes at most a twentieth of the time. What you select is read at once.
-- **The picture** is only asked for while it is shown: in its tab, or beside the details in a wide window. In a smaller window the app draws none for the inspector.
+- **The picture** is only asked for while it is shown: in its tab, or beside the details in a wide window. In a smaller window the app draws none for the inspector. With **Agents** on, and only while one of them does something, it is asked for up to 25 times a second.
 - **The frames** are only asked for while the time line is open, and this does not need the UI thread of the app.
+- **The list of the agents** does not need the UI thread either, and is asked for when one of them has done something.
 - **The [log of changes](diagnostics.md#why-did-this-happen)** is on while the inspector is connected, as with an agent. Measure memory without it.

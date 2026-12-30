@@ -25,7 +25,7 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     public async Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken)
     {
         var running = await FindRunningAsync(key: null, cancellationToken).ConfigureAwait(false);
-        return running.Select(app => new InspectedAppEntry(GetKey(app), app.Name, Program: app.Program, Arguments: FindStarted(app)?.Arguments, IsStartedHere: FindStarted(app) is not null)).ToArray();
+        return running.Select(app => new InspectedAppEntry(GetKey(app), app.Name, Program: app.Program, Arguments: FindStarted(app)?.Arguments, IsStartedHere: FindStarted(app) is not null, Offline: app.Offline)).ToArray();
     }
 
     public async Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken)
@@ -48,7 +48,7 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     }
 
     /// <summary>Starts a program or a project, and waits for its first picture.</summary>
-    public async Task<string> StartAsync(string path, IReadOnlyList<string> arguments, string? configuration, TimeSpan timeout, CancellationToken cancellationToken)
+    public async Task<string> StartAsync(string path, IReadOnlyList<string> arguments, string? configuration, OfflineOptions? offline, TimeSpan timeout, CancellationToken cancellationToken)
     {
         // The end of the tool waits for each start, so no process is left behind. It is known before its process is there: either the end sees it, or it sees the end.
         var starting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -56,7 +56,7 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         try
         {
             using var end = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _end.Token);
-            return await StartProcessAsync(path, arguments, configuration, timeout, end.Token).ConfigureAwait(false);
+            return await StartProcessAsync(path, arguments, configuration, offline, timeout, end.Token).ConfigureAwait(false);
         }
         finally
         {
@@ -65,12 +65,12 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         }
     }
 
-    private async Task<string> StartProcessAsync(string path, IReadOnlyList<string> arguments, string? configuration, TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task<string> StartProcessAsync(string path, IReadOnlyList<string> arguments, string? configuration, OfflineOptions? offline, TimeSpan timeout, CancellationToken cancellationToken)
     {
         AppProcess started;
         try
         {
-            started = await AppProcess.StartAsync(folder, path, arguments, configuration, timeout, ConnectAsync, cancellationToken).ConfigureAwait(false);
+            started = await AppProcess.StartAsync(folder, path, arguments, configuration, offline, timeout, ConnectAsync, cancellationToken).ConfigureAwait(false);
         }
         catch (AppStartException exception)
         {
@@ -79,7 +79,7 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
 
         var key = GetKey(started.App);
         _started[key] = started;
-        return $"{started.App.Name} runs, app: \"{key}\". It has drawn its first picture.";
+        return $"{started.App.Name} runs{(offline is null ? "" : " without a window")}, app: \"{key}\". It has drawn its first picture.";
     }
 
     /// <summary>Connects to an application that starts. It can be gone at this moment.</summary>

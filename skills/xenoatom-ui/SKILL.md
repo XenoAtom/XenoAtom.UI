@@ -11,9 +11,9 @@ The docs are in [doc/readme.md](../../doc/readme.md). Read the page that you nee
 
 The tools `app_…` and `ui_…` come from the MCP server [`xenoatom-ui-mcp`](../../doc/agents.md). The app has to call `McpEndpoint.Start(Application.Current)` in a Debug build.
 
-1. `app_list` tells what runs and what can be started. `app_start` with the path of the `.csproj` builds and starts it.
+1. `app_list` tells what runs and what can be started. Give it your `name` with your task, such as `Claude: tests of the dialog`: the user sees your pointer in the app with the part before the colon. `app_start` with the path of the `.csproj` builds and starts it. With `offline: true` it needs no display and opens no window in front of the user, and gestures take no time.
 2. `ui_screenshot` first, then `ui_tree`. The picture shows what looks wrong, and the tree has the numbers of the nodes.
-3. Do what a person does with `ui_input`: click, type, turn the wheel. `ui_act` is the way of a screen reader, and does not notice that a button is covered or cut off.
+3. Do what a person does: `ui_act` to press and fill, `ui_input` for the rest, such as a drag or a selection as a list of `steps`. When the answer of `ui_act` says that the control did it itself, a person cannot do it like that: the node is covered or cut off.
 4. After a change of the code: `app_stop`, `app_start`, and the same steps again. `ui_screenshot` with `keep` before and `compare` after tells what is different, also after a restart.
 
 A person who wants to look for themselves opens the [inspector](../../doc/inspector.md) with `inspect`. It works beside you on the same app, so a value can change that you have not set.
@@ -24,6 +24,7 @@ A person who wants to look for themselves opens the [inspector](../../doc/inspec
 | A text or a control is cut off | `ui_get` says so of a text, and has the width, the height and the lines that are set |
 | It is slow, jumps, or is never at rest | Do the slow thing with `ui_input`, then `ui_explain`: without a node for what the frames cost and what has led to them, with a node for why this one ran and what it reads. `Again:` is a layout that repeats, and `ui_messages` has a warning about it. The number of groups drawn again says more than the milliseconds. `frames: "late"` lists the frames that came too late, and `frame` tells all about one |
 | A user has sent a `.xaui-recording`, or somebody else shall look at it | `ui_record` with `open` makes the file an app for `ui_tree` and `ui_explain`. `start`, then `save` writes one. Show the user what `texts` lists before you add `values` or `messages` |
+| The user wants to see what you did, or a pull request needs it | `ui_record` with `film`, then your gestures, then `save` with a path that ends in `.png` |
 | The user says "this one" | `ui_find` with `under_pointer` and a `timeout` |
 | A color is hard to read | Only `ui_screenshot` shows it, in each theme of `ui_look` |
 | It does nothing, or is gone | `ui_messages`: exceptions, warnings, the last output |

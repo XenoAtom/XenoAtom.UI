@@ -33,7 +33,7 @@ public partial class Window
 
         // The focus can have been hidden since the last frame. This ends its text in work, so it comes before the question whose text this is, and before the logs
         // ask whether the text is a secret.
-        if (!SettleFocus() || (writer is not null && !ReferenceEquals(writer, _focused)))
+        if (!SettleFocus() || (writer is not null && !ReferenceEquals(writer, _focused)) || (input.Target != 0 && input.Target != _focused?.Number))
         {
             return;
         }

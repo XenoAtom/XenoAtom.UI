@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using System.Reflection;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
@@ -45,7 +46,7 @@ internal static class ToolServer
             "app_start",
             "Starts an app and waits for its first picture. A project is built first. When it fails, you get the last lines of its output.",
             isReadOnly: false,
-            """{ "path": { "type": "string", "description": "The path of a .csproj, a program or a .dll." }, "arguments": { "type": "array", "items": { "type": "string" }, "description": "The arguments of the app." }, "configuration": { "type": "string", "description": "Of a project: Debug or Release." }, "timeout": { "type": "integer", "description": "The seconds to wait at most, with the build. The default is 120." } }""",
+            """{ "path": { "type": "string", "description": "The path of a .csproj, a program or a .dll." }, "arguments": { "type": "array", "items": { "type": "string" }, "description": "The arguments of the app." }, "configuration": { "type": "string", "description": "Of a project: Debug or Release." }, "offline": { "type": "boolean", "description": "Runs it without a window, also where there is no display. All tools work as with a window, and a gesture takes no time." }, "size": { "type": "string", "description": "Offline: the size of the first window, such as 1280x800." }, "scale": { "type": "number", "description": "Offline: the pixels in one unit. The default is 1." }, "theme": { "type": "string", "enum": ["light", "dark", "high-contrast", "high-contrast-dark"], "description": "Offline: what the user has chosen for the system. An app with a theme of its own keeps it." }, "timeout": { "type": "integer", "description": "The seconds to wait at most, with the build. The default is 120." } }""",
             "path"),
         UITools.Create(
             "app_stop",
@@ -62,7 +63,11 @@ internal static class ToolServer
         Handlers = new McpServerHandlers
         {
             ListToolsHandler = static (_, _) => ValueTask.FromResult(new ListToolsResult { Tools = [.. Tools] }),
-            CallToolHandler = async (request, cancellationToken) => await CallAsync(apps, tools, request.Params!, cancellationToken).ConfigureAwait(false),
+            CallToolHandler = async (request, cancellationToken) =>
+            {
+                tools.ClientName = request.Server.ClientInfo is { } client ? client.Title ?? client.Name : null;
+                return await CallAsync(apps, tools, request.Params!, cancellationToken).ConfigureAwait(false);
+            },
         },
     };
 
@@ -79,11 +84,46 @@ internal static class ToolServer
             var arguments = new UIToolArguments(Tools.First(tool => tool.Name == call.Name).InputSchema, call.Arguments);
             return UITools.CreateAnswer(call.Name == "app_stop"
                 ? await apps.StopAsync(arguments.GetText("app")).ConfigureAwait(false)
-                : await apps.StartAsync(arguments.GetRequiredText("path"), arguments.GetTexts("arguments"), arguments.GetText("configuration"), TimeSpan.FromSeconds(arguments.GetCount("timeout", DefaultSeconds, 3600)), cancellationToken).ConfigureAwait(false));
+                : await apps.StartAsync(arguments.GetRequiredText("path"), arguments.GetTexts("arguments"), arguments.GetText("configuration"), GetOffline(arguments), TimeSpan.FromSeconds(arguments.GetCount("timeout", DefaultSeconds, 3600)), cancellationToken).ConfigureAwait(false));
         }
         catch (UIToolException exception)
         {
             return UITools.CreateError(exception.Message);
         }
     }
+
+    private static OfflineOptions? GetOffline(UIToolArguments arguments)
+    {
+        if (!arguments.GetFlag("offline"))
+        {
+            return new[] { "size", "scale", "theme" }.FirstOrDefault(arguments.Has) is { } name
+                ? throw new UIToolException($"\"{name}\" is only for \"offline\": true. A window on a screen has what the user has chosen.")
+                : null;
+        }
+
+        var (width, height) = arguments.GetText("size") is { } size ? ReadSize(size) : default;
+        var theme = arguments.GetText("theme");
+        try
+        {
+            return new OfflineOptions
+            {
+                Width = width,
+                Height = height,
+                Scale = arguments.GetNumber("scale") ?? 1,
+                IsDark = theme is null ? null : theme.EndsWith("dark", StringComparison.Ordinal),
+                IsHighContrast = theme is not null && theme.StartsWith("high-contrast", StringComparison.Ordinal),
+            };
+        }
+        catch (ArgumentOutOfRangeException exception)
+        {
+            throw new UIToolException(exception.Message);
+        }
+    }
+
+    private static (double? Width, double? Height) ReadSize(string text)
+        => text.Split('x') is [var width, var height]
+            && double.TryParse(width, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var one)
+            && double.TryParse(height, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var two)
+                ? (one, two)
+                : throw new UIToolException($"\"size\" is a width and a height, such as 1280x800, and not \"{text}\".");
 }

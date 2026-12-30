@@ -28,13 +28,13 @@ internal static class TestWriter
         nameof(Role), nameof(Key), nameof(KeyModifiers), nameof(SemanticToggle), nameof(StringComparison), nameof(PointF64), nameof(SizeF64), "RemoteApplication", "TestApplication",
     ];
 
-    public static string Write(string name, string? window, string? program, IReadOnlyList<string>? arguments, IEnumerable<TestStep> steps, IEnumerable<string> expectations)
+    public static string Write(string name, string? window, InspectedAppEntry entry, IEnumerable<TestStep> steps, IEnumerable<string> expectations)
     {
         var text = new StringBuilder();
-        text.Append("using System;\nusing XenoAtom.Drawing;\nusing XenoAtom.UI;\nusing XenoAtom.UI.Accessibility;\nusing XenoAtom.UI.Input;\nusing XenoAtom.UI.Testing;\n\n");
+        text.Append("using System;\nusing XenoAtom.Drawing;\nusing XenoAtom.UI;\nusing XenoAtom.UI.Accessibility;\nusing XenoAtom.UI.Input;\n").Append(window is null && entry.Offline is not null ? "using XenoAtom.UI.Mcp;\n" : "").Append("using XenoAtom.UI.Testing;\n\n");
         text.Append("public class ").Append(name).Append("Tests\n{\n    // Put the attribute of your test framework here, such as [TestMethod] or [Fact].\n");
         text.Append("    public void ").Append(name).Append("()\n    {\n        using var app = ");
-        text.Append(window is null ? $"RemoteApplication.Start({Quote(program!)}{(arguments is { Count: > 0 } ? $", [{string.Join(", ", arguments.Select(Quote))}]" : "")});" : $"new TestApplication(() => {window});").Append('\n');
+        text.Append(window is null ? $"RemoteApplication.Start({Quote(entry.Program!)}{WriteArguments(entry)});" : $"new TestApplication(() => {window});").Append('\n');
         foreach (var step in steps)
         {
             Append((window is null ? null : step.LocalCode) ?? step.Code);
@@ -64,6 +64,15 @@ internal static class TestWriter
         }
     }
 
+    /// <summary>Writes the arguments of the program, and how it runs without a window.</summary>
+    private static string WriteArguments(InspectedAppEntry entry)
+    {
+        var arguments = entry.Arguments is { Count: > 0 } given ? $", [{string.Join(", ", given.Select(Quote))}]" : entry.Offline is null ? "" : ", []";
+        return entry.Offline is not { } offline ? arguments : string.Create(
+            CultureInfo.InvariantCulture,
+            $"{arguments}, new OfflineOptions {{ {(offline.Width is { } width ? $"Width = {width}, " : "")}{(offline.Height is { } height ? $"Height = {height}, " : "")}Scale = {offline.Scale}{(offline.IsDark is { } isDark ? $", IsDark = {(isDark ? "true" : "false")}" : "")}{(offline.IsHighContrast ? ", IsHighContrast = true" : "")} }}");
+    }
+
     /// <summary>Writes how to find a node, or <see langword="null"/> when a test cannot find it: it has no role, and no id of its own.</summary>
     public static string? WriteFind(NodeLocator? locator)
     {
@@ -83,7 +92,7 @@ internal static class TestWriter
     /// <summary>Writes how to find a window among several, or <see langword="null"/> when it has no title of its own.</summary>
     private static string? WriteFindWindow(NodeLocator? window) => window is { Name: { } title, Count: 1 } ? $"app.FindWindow({Quote(title)})" : null;
 
-    public static TestStep WriteAction(NodeLocator? locator, string actionName, string? value, bool isSecret)
+    public static TestStep WriteAction(NodeLocator? locator, string actionName, string? value, bool isSecret, bool isClick = false)
     {
         if (!EnumNames.TryParse<SemanticActions>(actionName, out var action))
         {
@@ -98,6 +107,7 @@ internal static class TestWriter
         return action switch
         {
             SemanticActions.SetValue => new TestStep(isSecret || locator!.IsSecret ? $"{find}.Fill({Secret});{SecretNote}" : $"{find}.Fill({Quote(value ?? "")});"),
+            _ when isClick => new TestStep($"{find}.Click();"),
             SemanticActions.GoToItem => new TestStep($"{find}.GoToItem({value});"),
             _ => new TestStep($"{find}.{action}();"),
         };
@@ -113,6 +123,11 @@ internal static class TestWriter
         var locator = probe?.Locator;
         var hasSeveralWindows = probe is { WindowCount: > 1 };
         _ = EnumNames.TryParseFlags<KeyModifiers>(request.Modifiers, out var modifiers);
+        if (request.Kind == InputKind.Files)
+        {
+            return WriteFiles(request, locator);
+        }
+
         if (request.Kind is InputKind.Key or InputKind.Text)
         {
             var step = WriteKeys(request, locator, modifiers, isSecret);
@@ -134,7 +149,8 @@ internal static class TestWriter
         var place = request.X is { } x && request.Y is { } y ? $"new PointF64({Write(x)}, {Write(y)})" : null;
         if (modifiers != KeyModifiers.None)
         {
-            return CreateNote($"{request.Kind} with {modifiers} held. A test sends the events itself, with app.Send.");
+            var step = WriteInput(request with { Modifiers = null }, probe, window, isSecret);
+            return new TestStep($"app.HoldKeys({WriteFlags(modifiers)});\n{step.Code}\napp.HoldKeys(KeyModifiers.None);");
         }
 
         if (request.Kind == InputKind.Hover && place is not null)
@@ -159,8 +175,139 @@ internal static class TestWriter
             InputKind.Drag => new TestStep($"{find}.DragTo(new PointF64({Write(request.ToX ?? 0)}, {Write(request.ToY ?? 0)}));{note}"),
             _ when button == PointerButton.Left && request.Count == 2 => new TestStep($"{find}.DoubleClick();{note}"),
             _ when button is PointerButton.Left or PointerButton.Right => new TestStep(Repeat($"{find}.{(button == PointerButton.Left ? "Click" : "RightClick")}();{note}", request.Count)),
-            _ => CreateNote($"A click with the button {button}. A test sends the events itself, with app.Send."),
+            _ => new TestStep($"{find}.Hover();{note}\n{Repeat($"app.PointerDown(PointerButton.{button});\napp.PointerUp(PointerButton.{button});", request.Count)}"),
         };
+    }
+
+    /// <summary>Only a test in the same process can answer a dialog or drop files.</summary>
+    private static TestStep WriteFiles(InputRequest request, NodeLocator? locator)
+    {
+        var files = string.Join(", ", (request.Text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Quote));
+        var note = CreateNote($"Here the app got files: {(files.Length == 0 ? "none, the dialog was canceled" : files)}. Only a test with a TestApplication can do this.").Code;
+        return request.Node is null ? new TestStep(note, $"app.System.Dialogs.Answer({files});")
+            : WriteFind(locator) is { } find ? new TestStep(note, $"app.System.Drag.MoveTo({find});\napp.System.Drag.Drop({files});") : new TestStep(note);
+    }
+
+    /// <summary>Writes a gesture.</summary>
+    /// <param name="request">The gesture.</param>
+    /// <param name="locators">How to find the nodes of its steps.</param>
+    /// <param name="window">The window of places without a node, when several are open.</param>
+    /// <param name="held">The modifier keys that are down since the step before.</param>
+    /// <param name="result">What came of it, or <see langword="null"/> when nobody knows.</param>
+    public static TestStep WriteSteps(InputRequest request, IReadOnlyDictionary<string, NodeLocator?> locators, NodeLocator? window, KeyModifiers held, ActResult? result)
+    {
+        var isSecret = result?.IsSecret ?? true;
+        var (code, local) = (new List<string>(), new List<string>());
+        var now = held;
+        if (request.Pointer is not (null or nameof(PointerKind.Mouse)))
+        {
+            Add(CreateNote($"This was done with {request.Pointer}. The steps here use the mouse.").Code);
+        }
+
+        foreach (var step in request.Steps!.Take(result?.StepsDone ?? int.MaxValue))
+        {
+            var locator = step.Node is null ? null : locators.GetValueOrDefault(step.Node);
+            _ = EnumNames.TryParseFlags<KeyModifiers>(step.Modifiers, out var modifiers);
+            var isForKeyboard = step.Kind is InputStepKind.Key or InputStepKind.Text;
+            if (!isForKeyboard)
+            {
+                Hold(now | modifiers);
+            }
+
+            var button = EnumNames.TryParse<PointerButton>(step.Button, out var given) && given != PointerButton.Left ? $"PointerButton.{given}" : "";
+            switch (step.Kind)
+            {
+                case InputStepKind.Move:
+                    AddMove(step, locator);
+                    break;
+                case InputStepKind.Press or InputStepKind.Release:
+                    AddMove(step, locator);
+                    Add($"app.Pointer{(step.Kind == InputStepKind.Press ? "Down" : "Up")}({button});");
+                    break;
+                case InputStepKind.Click when step is { X: null, Index: null } && button.Length == 0 && WriteFind(locator) is { } clicked:
+                    Add(step.Count == 2 ? $"{clicked}.DoubleClick();" : Repeat($"{clicked}.Click();", step.Count));
+                    break;
+                case InputStepKind.Click:
+                    AddMove(step, locator);
+                    Add(Repeat($"app.PointerDown({button});\napp.PointerUp({button});", step.Count));
+                    break;
+                case InputStepKind.Wheel:
+                    Add(WriteFind(locator) is { } find
+                        ? Repeat($"{find}.Wheel({Write(step.DeltaX)}, {Write(step.DeltaY)});", step.Count)
+                        : CreateNote("Here the wheel was turned. Say over what, with app.Find(…).Wheel.").Code);
+                    break;
+                case InputStepKind.KeyDown or InputStepKind.KeyUp when EnumNames.TryParse<KeyModifiers>(step.Key, out var modifier) && modifier != KeyModifiers.None:
+                    now = step.Kind == InputStepKind.KeyDown ? now | modifier : now & ~modifier;
+                    break;
+                case InputStepKind.KeyUp:
+                    break;
+                case InputStepKind.Wait:
+                    var time = $"TimeSpan.FromSeconds({Write(step.Seconds)})";
+                    code.Add($"System.Threading.Thread.Sleep({time});");
+                    local.Add($"app.Advance({time});");
+                    break;
+                default:
+                    var keys = new InputRequest(step.Kind == InputStepKind.Text ? InputKind.Text : InputKind.Key, step.Node, Count: step.Count, Key: step.Key, Text: step.Text);
+                    Add(WriteKeys(keys, locator, modifiers, isSecret || locator?.IsSecret == true) + (step.Kind == InputStepKind.KeyDown ? " // It was held." : ""));
+                    break;
+            }
+
+            Hold(now);
+        }
+
+        if (result?.StepsDone is { } done && done < request.Steps!.Count)
+        {
+            Add(CreateNote($"{request.Steps.Count - done} more steps were not done, and what was still down was let go.").Code);
+        }
+
+        if (result?.Held is null)
+        {
+            // What was still down when it was canceled is let go.
+            now = KeyModifiers.None;
+            Hold(now);
+        }
+
+        return new TestStep(string.Join('\n', code), string.Join('\n', local), now);
+
+        void Add(string line)
+        {
+            code.Add(line);
+            local.Add(line);
+        }
+
+        void Hold(KeyModifiers wanted)
+        {
+            if (wanted != held)
+            {
+                held = wanted;
+                Add($"app.HoldKeys({(wanted == KeyModifiers.None ? "KeyModifiers.None" : WriteFlags(wanted))});");
+            }
+        }
+
+        void AddMove(InputStep step, NodeLocator? locator)
+        {
+            var place = step is { X: { } x, Y: { } y } ? $"new PointF64({Write(x)}, {Write(y)})" : null;
+            if (step.Node is null)
+            {
+                if (place is not null)
+                {
+                    Add(window is null ? $"app.MovePointer({place});"
+                        : WriteFindWindow(window) is { } around ? $"{around}.MovePointer({place});"
+                        : CreateNote("Move the pointer to a place in a window without a title of its own. Give it one, so that a test finds it.").Code);
+                }
+            }
+            else if (locator?.Role == nameof(Role.Window) && place is not null)
+            {
+                Add(WriteFindWindow(locator) is { } around ? $"{around}.MovePointer({place});" : $"app.MovePointer({place});");
+            }
+            else
+            {
+                Add(WriteFind(locator) is not { } find
+                    ? CreateNote("Move the pointer over the right control here. It has no role and no id, so a test does not find it.").Code
+                    : step.Index is { } index ? string.Create(CultureInfo.InvariantCulture, $"{find}.HoverText({index});")
+                    : $"{find}.Hover({place});");
+            }
+        }
     }
 
     private static string WriteKeys(InputRequest request, NodeLocator? locator, KeyModifiers modifiers, bool isSecret)
@@ -324,7 +471,7 @@ internal static class TestWriter
     public static TestStep AddNote(TestStep step, string note)
     {
         note = $"\n// {Flatten(note)}";
-        return new TestStep(step.Code + note, step.LocalCode is null ? null : step.LocalCode + note);
+        return step with { Code = step.Code + note, LocalCode = step.LocalCode is null ? null : step.LocalCode + note };
     }
 
     /// <summary>Gets whether a method with a name would hide a type that the test uses.</summary>
@@ -362,7 +509,7 @@ internal static class TestWriter
     }
 
     private static string Repeat(string statement, int count)
-        => count == 1 ? statement : string.Create(CultureInfo.InvariantCulture, $"for (var i = 0; i < {count}; i++)\n{{\n    {statement}\n}}");
+        => count == 1 ? statement : string.Create(CultureInfo.InvariantCulture, $"for (var i = 0; i < {count}; i++)\n{{\n    {statement.Replace("\n", "\n    ", StringComparison.Ordinal)}\n}}");
 
     private static string WriteFlags(KeyModifiers modifiers) => string.Join(" | ", modifiers.ToString().Split(", ").Select(static name => $"KeyModifiers.{name}"));
 
