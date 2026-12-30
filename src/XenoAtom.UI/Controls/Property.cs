@@ -199,6 +199,11 @@ public sealed class RemoteProperty : Property
     private readonly string? _default;
     private readonly bool _hasDefault;
 
+    // What somebody has chosen until the other side has answered, and what was wrong with it.
+    private readonly State<(string? Value, bool IsThere)> _chosen = new(default);
+    private readonly State<string?> _refused = new(null);
+    private int _writes;
+
     /// <summary>Initializes a new instance of the <see cref="RemoteProperty"/> class.</summary>
     /// <param name="name">The name.</param>
     /// <param name="read">Gets the value as text, or <see langword="null"/> when there is none. The row follows what it reads.</param>
@@ -217,6 +222,9 @@ public sealed class RemoteProperty : Property
         init => (_default, _hasDefault) = (value, true);
     }
 
+    /// <summary>Gets the texts of all values, when there are only a few. Then the row has a list of them, and otherwise a field for any text.</summary>
+    public IReadOnlyList<string>? Choices { get; init; }
+
     /// <summary>
     /// Gets what a press on the dot does, and gets what is wrong, or <see langword="null"/>. Without it the press writes the <see cref="Default"/>. The other
     /// side can have a way back that is more than a write, such as the end of an override.
@@ -234,7 +242,18 @@ public sealed class RemoteProperty : Property
 
     /// <inheritdoc/>
     /// <remarks>An error of <c>write</c> is one of its handler, as with each press of a button.</remarks>
-    public override async void Reset() => await ResetAsync();
+    public override async void Reset()
+    {
+        var write = ++_writes;
+        var refused = await ResetAsync();
+        if (write == _writes)
+        {
+            _refused.Value = refused;
+        }
+    }
+
+    /// <summary>Gets what was wrong with the last one of the <see cref="Choices"/> that somebody has chosen. A field for a text says it itself.</summary>
+    internal string? Refused => _refused.Value;
 
     /// <summary>Brings the default back.</summary>
     /// <returns>What is wrong, or <see langword="null"/>.</returns>
@@ -245,7 +264,37 @@ public sealed class RemoteProperty : Property
             : Task.FromResult<string?>(null);
 
     /// <inheritdoc/>
-    internal override Visual CreateEditor() => new RemoteBox(_read, _write!, ResetAsync);
+    internal override Visual CreateEditor()
+    {
+        if (Choices is not { } choices)
+        {
+            return new RemoteBox(_read, _write!, ResetAsync);
+        }
+
+        var select = new Select<string?>(new Computed<string?>(() => _chosen.Value is { IsThere: true } chosen ? chosen.Value : _read())) { Choices = choices };
+        select.Placeholder(() => UIStrings.Of(select).NotSet);
+        select.Chosen += (_, e) => Choose(e.Value);
+        return select;
+    }
+
+    // An error of the app is one of its handler, as with each press of a button.
+    private async void Choose(string? value)
+    {
+        var write = ++_writes;
+        (_chosen.Value, _refused.Value) = ((value, true), null);
+        string? refused = null;
+        try
+        {
+            refused = await _write!(value);
+        }
+        finally
+        {
+            if (write == _writes)
+            {
+                (_chosen.Value, _refused.Value) = (default, refused);
+            }
+        }
+    }
 
     /// <inheritdoc/>
     internal override string? GetText(UIStrings strings) => _read();

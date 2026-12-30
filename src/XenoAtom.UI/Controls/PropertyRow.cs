@@ -23,6 +23,10 @@ public sealed class PropertyRow : Field
         LabelPart.Tooltip(property.Help is { } help ? $"{property.Name}: {help}" : property.Name);
         Content = property.IsReadOnly ? CreateText(property) : property.CreateEditor();
         Action = new PropertyReset(this);
+        if (property is RemoteProperty { IsReadOnly: false, Choices: not null } remote)
+        {
+            this.Error(() => remote.Refused);
+        }
     }
 
     /// <summary>Gets the property.</summary>

@@ -56,4 +56,38 @@ public class RemotePropertyTests
         Assert.DoesNotContain("Reset Width", app.GetTree());
         CollectionAssert.AreEqual(new[] { "75" }, written);
     }
+
+    [TestMethod]
+    public void AChoiceIsShownAtOnceAndGoesBackWhenItIsRefused()
+    {
+        var value = new State<string?>("Start");
+        var answer = new TaskCompletionSource<string?>();
+        using var app = TestApplication.Show(new PropertyGrid(new RemoteProperty("Align", () => value.Value, text => answer.Task) { Choices = ["Start", "End"] }));
+        var select = app.Find(Role.ComboBox, "Align");
+        Choose(app);
+        Assert.AreEqual("End", select.Value);
+
+        app.Run(() => answer.SetResult("The app only lets you look."));
+        app.Turn();
+        Assert.AreEqual("Start", select.Value);
+        Assert.Contains("The app only lets you look.", app.GetTree());
+
+        answer = new TaskCompletionSource<string?>();
+        Choose(app);
+        app.Run(() =>
+        {
+            value.Value = "End";
+            answer.SetResult(null);
+        });
+        app.Turn();
+        Assert.AreEqual("End", select.Value);
+        Assert.DoesNotContain("The app only lets you look.", app.GetTree());
+    }
+
+    private static void Choose(TestApplication app)
+    {
+        app.Find<Select>().Click();
+        app.PressKey(Key.End);
+        app.PressKey(Key.Enter);
+    }
 }

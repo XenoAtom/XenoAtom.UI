@@ -206,4 +206,4 @@ A `RemoteProperty` is for a value in another process. It reads a text, and write
 var width = new RemoteProperty("Width", () => values.Value["Width"], text => WriteAsync("Width", text)) { Default = "100" };
 ```
 
-The dot writes the `Default` again, and the field says why when the other side refuses. When the way back is more than a write, such as the end of an override, `GoBack` is this way and `ChangedWhen` says when the dot is there.
+With `Choices`, the row has a list of these texts and not a field. The dot writes the `Default` again, and the row says why when the other side refuses. When the way back is more than a write, such as the end of an override, `GoBack` is this way and `ChangedWhen` says when the dot is there.
