@@ -40,6 +40,8 @@ internal sealed class ArrangeRun(Visual visual) : Run
             catch (Exception exception) when (FailedParts.TryShow(visual, exception))
             {
             }
+
+            visual.Window?.Application?.Changes?.Arranged(visual);
         }
     }
 

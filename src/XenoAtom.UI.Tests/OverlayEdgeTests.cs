@@ -35,7 +35,7 @@ public sealed class OverlayEdgeTests
         app.Advance(TimeSpan.FromSeconds(1));
         failing.Fails = false;
         Assert.IsTrue(app.IsRunning);
-        Assert.AreEqual((panel, version + 2), (CountPictures(app), app.Window.Overlay.Version), "The panel is there, and no mark. The second picture tells that code has run.");
+        Assert.AreEqual((panel + 1, version + 2), (CountPictures(app), app.Window.Overlay.Version), "The panel is there, and the place of the visual, as of a secret. The second picture tells that code has run.");
     }
 
     [TestMethod]

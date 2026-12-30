@@ -31,6 +31,9 @@ internal abstract class ChangeRecorder
     /// <param name="now">The size now.</param>
     public abstract void Measured(Run run, Visual visual, SizeF64? old, SizeF64 now);
 
+    /// <summary>Called when a visual has given their places to those in it.</summary>
+    public abstract void Arranged(Visual visual);
+
     /// <summary>Called when a group has been recorded.</summary>
     /// <param name="run">The run.</param>
     /// <param name="visuals">The number of visuals in the group.</param>

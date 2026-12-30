@@ -41,7 +41,16 @@ internal static class Secrets
     private static bool IsSecret(Visual visual)
     {
         var semantics = default(Semantics);
-        visual.Describe(ref semantics);
+        try
+        {
+            visual.Describe(ref semantics);
+        }
+        catch (Exception)
+        {
+            // Nobody knows what it is. A tool asks in the middle of a frame, and the app must not fail because of it.
+            return true;
+        }
+
         return semantics.IsSecret;
     }
 }

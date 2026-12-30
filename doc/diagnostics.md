@@ -57,7 +57,7 @@ Scene 4 of Window [1], 0.42 ms after the first change
 - **`Again:`** is before a run that comes a second time for the same scene, because something later has written a value that it reads. This is a layout that repeats, and the line above tells the value and who has written it.
 - **Names help:** `new State<int>(0) { Name = "count" }`.
 - **`GetEntries`** has the same as values, for a tool. The log keeps the last 1,000 while somebody listens.
-- **Secrets:** the value of a secret visual is not told, and neither is the one of a `State` or an object that it follows or has read, also in the text of another label. A value that the app copies out of one is not known: give it to no `State` that something else shows.
+- **Secrets:** the value of a secret visual is not told, and neither is the one of a `State` or an object that it follows or has read, also in the text of another label, before and after the change. All that is read directly while a group with a secret in it is drawn counts too, because nobody knows which visual has read it. A value that the app copies out of one is not known: give it to no `State` that something else shows.
 
 ## What a frame costs
 

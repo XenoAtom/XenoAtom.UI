@@ -23,6 +23,9 @@ internal sealed class SourceReader(SecretValues secrets)
     private readonly HashSet<Binding> _seen = [];
     private int _count;
 
+    /// <summary>Gets whether a value must not be told. The secret can be further away than what <see cref="Read(Binding)"/> describes.</summary>
+    public bool IsSecret(Binding value) => secrets.IsMadeFromOne(value);
+
     /// <summary>Describes a value and all that is behind it.</summary>
     public ValueSource Read(Binding value)
     {
@@ -102,12 +105,7 @@ internal sealed class SourceReader(SecretValues secrets)
     {
         _count++;
         var origin = ReactiveInspector.GetOrigin(value);
-        Binding[] next = !origin.Source.IsEmpty ? [origin.Source] : value.Owner switch
-        {
-            PropertyOverride { Source: { IsEmpty: false } source } => [source],
-            ReactiveValue owner => ReactiveInspector.GetReads(owner),
-            _ => [],
-        };
+        var next = SecretValues.GetSources(value);
 
         // A function can have read a property that follows it.
         var isCut = !_seen.Add(value) || depth >= MaxDepth;
@@ -126,11 +124,8 @@ internal sealed class SourceReader(SecretValues secrets)
             }
         }
 
-        // A property that follows a secret shows its value, and a text that a function makes from one can have it in it. A number or whether a button can be
-        // used tells it not.
-        var isMadeFromSecret = sources.Any(static source => source.IsSecret);
+        var isSecret = IsSecret(value);
         var hasValue = ReactiveInspector.TryGetValue(value, out var now);
-        var isSecret = secrets.Contains(value) || (isMadeFromSecret && (!origin.Source.IsEmpty || now is string or ShownText));
         var visual = value.Owner as Visual;
         return new ValueSource
         {
