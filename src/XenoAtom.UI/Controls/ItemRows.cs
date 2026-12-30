@@ -930,13 +930,15 @@ internal sealed partial class ItemRows : Visual
         }
 
         var (offset, target, max) = (scroller.GetOffsetOnWay().Y, Viewer.Bind.Offset.Peek().Y, Viewer.PeekMaxOffset().Y);
-        if (offset <= 0 && target <= 0)
+        if (Fits(offset, 0) && Fits(target, 0))
         {
             return;
         }
 
-        _isAnchorAtEnd = mayBeEnd && offset >= max && target >= max;
-        _endTarget = target >= max && offset < max ? target : double.NaN;
+        // A list that is there is not on its way, also when its place differs from the end by a very small part of a pixel.
+        var (isAtEnd, goesToEnd) = (Fits(max, offset), Fits(max, target));
+        _isAnchorAtEnd = mayBeEnd && isAtEnd && goesToEnd;
+        _endTarget = goesToEnd && !isAtEnd ? target : double.NaN;
         var index = _isAnchorAtEnd ? Count : FindIndex(offset);
         _anchor = (index, GetPlace(index).Top);
     }
