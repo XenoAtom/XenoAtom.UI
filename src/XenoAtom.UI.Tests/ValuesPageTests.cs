@@ -80,6 +80,37 @@ public sealed class ValuesPageTests
         Assert.AreEqual(Update.Never, update.Value);
     }
 
+    private enum View
+    {
+        List,
+        Grid,
+        Details,
+    }
+
+    [TestMethod]
+    public void Views()
+    {
+        var view = new State<View>(View.List);
+
+        var views = new SegmentedControl<View>(view, View.List, View.Grid, View.Details);
+        var icons = new SegmentedControl<View>(view, static view => new Icon(view switch
+        {
+            View.List => Icons.List,
+            View.Grid => Icons.Grid,
+            _ => Icons.Sidebar,
+        }).Name($"{view}"), View.List, View.Grid, View.Details);
+
+        var hasDetails = new State<bool>(false);
+        views.Segments[2].IsEnabled(() => hasDetails.Value);
+        using var app = TestApplication.Show(new VStack(views.Name("Text"), icons.Name("Icons")));
+        app.Find(Role.RadioGroup, "Icons").Find(Role.RadioButton, "Grid").Click();
+        Assert.AreEqual(View.Grid, view.Value);
+        Assert.IsTrue(app.Find(Role.RadioGroup, "Text").Find(Role.RadioButton, "Grid").IsSelected);
+        app.Window.FocusedVisual!.Focus();
+        app.PressKey(Input.Key.Right);
+        Assert.AreEqual(View.Details, view.Value);
+    }
+
     [TestMethod]
     public void Page_HasThisCode()
     {

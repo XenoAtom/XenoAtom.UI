@@ -67,3 +67,22 @@ var updates = new RadioGroup<Update>(update,
 - **Keys:** the group is one stop for Tab, which goes to the chosen button. The arrows go to the next button and choose it. After the last one comes the first one. Space chooses the button with the keyboard, when none is chosen yet.
 - **Layout:** the buttons are below each other. They can also be in other visuals in the group, such as a `Grid`, or beside a field that belongs to one of them.
 - **A value that follows a function** is left to the app, as for `IsOn`.
+
+When a word is enough for each choice, a `SegmentedControl` is shorter:
+
+```csharp
+var view = new State<View>(View.List);
+
+var views = new SegmentedControl<View>(view, View.List, View.Grid, View.Details);
+var icons = new SegmentedControl<View>(view, static view => new Icon(view switch
+{
+    View.List => Icons.List,
+    View.Grid => Icons.Grid,
+    _ => Icons.Sidebar,
+}).Name($"{view}"), View.List, View.Grid, View.Details);
+```
+
+- **Text:** a segment has the text of its value. A function makes other texts, or icons with a `Name`.
+- **Keys:** it is one stop for Tab. The arrows at its sides, Home and End choose. At its end, an arrow goes on to what is beside it in a bar of tools.
+- **Room:** each segment is as wide as its text. When the control is stretched, they share the rest.
+- **One that is disabled:** `views.Segments[2].IsEnabled(() => hasDetails.Value)`.

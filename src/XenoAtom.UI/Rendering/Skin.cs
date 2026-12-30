@@ -77,6 +77,16 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<RadioButton> GetRadioButton(RadioButton button) => TimbreRadioButton.Default;
 
+    /// <summary>Gets what draws a segment of a <see cref="SegmentedControl"/>.</summary>
+    /// <param name="segment">The segment.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SegmentButton> GetSegmentButton(SegmentButton segment) => TimbreSegmentButton.Default;
+
+    /// <summary>Gets what draws a segmented control, below its segments.</summary>
+    /// <param name="control">The control.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SegmentedControl> GetSegmentedControl(SegmentedControl control) => TimbreSegmentedControl.Default;
+
     /// <summary>Gets what draws a switch.</summary>
     /// <param name="control">The switch.</param>
     /// <returns>The renderer.</returns>

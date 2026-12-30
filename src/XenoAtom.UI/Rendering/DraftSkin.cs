@@ -25,6 +25,12 @@ public class DraftSkin : Skin
     public override ControlRenderer<RadioButton> GetRadioButton(RadioButton button) => DraftRadioButton.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<SegmentButton> GetSegmentButton(SegmentButton segment) => DraftSegmentButton.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<SegmentedControl> GetSegmentedControl(SegmentedControl control) => DraftSegmentedControl.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;
 
     /// <inheritdoc/>
