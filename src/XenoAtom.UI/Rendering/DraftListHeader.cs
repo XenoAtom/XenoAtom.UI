@@ -15,6 +15,17 @@ public class DraftListHeader : TimbreListHeader
     /// <inheritdoc/>
     protected override void DrawFace(ListHeader control, DrawContext context)
     {
+        ArgumentNullException.ThrowIfNull(control);
+        if (control.Look > ListHeaderKind.Float)
+        {
+            if (control.Look == ListHeaderKind.Line)
+            {
+                DrawLine(control, context, ThemeColor.LineStrong);
+            }
+
+            return;
+        }
+
         var bounds = context.Bounds;
         context.Fill(bounds, ThemeColor.PlateLow);
         context.Fill(new RectF64(0, 0, bounds.Width, 1), ThemeColor.LineStrong);

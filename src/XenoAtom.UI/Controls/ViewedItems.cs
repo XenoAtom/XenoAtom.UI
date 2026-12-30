@@ -246,6 +246,20 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
             }
         }
 
+        return _query.GroupOrder is null || AreGroupsInOrder();
+    }
+
+    /// <summary>Gets whether the groups are still in order. It can come from the items themselves, so one that comes or goes can change it for all.</summary>
+    private bool AreGroupsInOrder()
+    {
+        for (var i = 1; i < _groups.Count; i++)
+        {
+            if (CompareNames(_groups[i - 1].Name, _groups[i].Name) >= 0)
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 

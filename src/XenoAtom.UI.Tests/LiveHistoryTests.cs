@@ -40,6 +40,36 @@ public sealed class LiveHistoryTests
         Assert.IsTrue(ways.All(way => way == expected), string.Join(" ", ways));
     }
 
+    /// <summary>Live values change with a frame. Until then the number, the curve and its side are those that the readers know, so nothing shows a half of the next frame.</summary>
+    [TestMethod]
+    public void AValueBeforeTheNextFrame_IsNotThereForAnybody()
+    {
+        LiveHistory history = null!;
+        var other = new LiveState<int>(0);
+        using var app = new TestApplication(() =>
+        {
+            history = new LiveHistory(s_interval, 10);
+            history.Fill([1, 1, 5, 5]);
+            return new Window("Test") { Content = new VStack(new TextBlock(() => $"{other.Value}"), new Sparkline { Name = "Load", History = history }) };
+        });
+        app.Advance(TimeSpan.FromSeconds(1));
+        app.Run(() => other.Set(1));
+        app.Run(() => history.Add(-20));
+        app.Run(() =>
+        {
+            Assert.AreEqual(5, history.Value);
+            Assert.AreSequenceEqual([1d, 1, 5, 5], Get(history).Select(static point => point.Value));
+            Assert.AreEqual(ValueTrend.Rising, history.GetTrend(.1));
+        });
+        app.Advance(TimeSpan.FromMilliseconds(20));
+        app.Run(() =>
+        {
+            Assert.AreEqual(-20, history.Value);
+            Assert.AreSequenceEqual([1d, 1, 5, 5, -20], Get(history).Select(static point => point.Value));
+            Assert.AreEqual(ValueTrend.Falling, history.GetTrend(.1));
+        });
+    }
+
     [TestMethod]
     public void ValuesThatComeOften_AreAMean()
     {

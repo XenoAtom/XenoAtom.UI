@@ -1,0 +1,34 @@
+﻿Window "melody.printing"
+  TitleBar
+    Text "melody.printing"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Status
+  Text "melody.printing"
+  Text "Printers"
+  Separator
+  Text "Load"
+  Text "–"
+  Text "%"
+  Text "60 s"
+  Chart "Load" = "No signal"
+    Text "No signal"
+  Text "State"
+  Text "Failed"
+  Text "Memory"
+  Text "–"
+  Text "Runs for"
+  Text "–"
+  Text "Started"
+  Text "–"
+  Text "Process"
+  Text "–"
+  Button "Start"
+  Button "End…" (Disabled) help "End…"
+  Button "End at once…" (Disabled)
+  Group "Log"
+    Text "Log"
+    Log "Log of melody.printing", 1 items
+      ScrollArea
+        ListItem "Error: Stopped after 3 tries: no printer answers., 00:00:00.000", 1 of 1

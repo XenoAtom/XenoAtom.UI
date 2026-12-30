@@ -124,6 +124,10 @@ internal sealed class TabBody(TabView view) : Structure
         {
             SetContent(null);
             _shown = null;
+            if (!tab.Bind.KeepsContent.Peek())
+            {
+                tab.Page.Drop();
+            }
         }
     }
 

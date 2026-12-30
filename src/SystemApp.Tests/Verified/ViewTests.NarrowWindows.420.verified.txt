@@ -1,0 +1,48 @@
+﻿Window "System"
+  TitleBar
+    Text "System"
+    Text "CEDAR"
+    MenuBar
+      MenuItem "Process" (Collapsed)
+      MenuItem "View" (Collapsed)
+    Button "Search or run a command"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "46 running"
+      Status
+    Status "1 failed"
+      Status
+    Status "CPU 12.7 %"
+    Status "MEM 3.3 GiB"
+  List "Places", 4 items
+    ScrollArea
+      Heading
+      ListItem "Overview", 1 of 4
+      ListItem "Services" = "48", 2 of 4 (Selected)
+      ListItem "Storage" = "1", 3 of 4
+      Heading
+      ListItem "Log" = "1", 4 of 4
+  RadioGroup "Show"
+    RadioButton "All", 1 of 3 (Selected)
+    RadioButton "Running", 2 of 3
+    RadioButton "Stopped", 3 of 3
+  SearchBox "Filter" = ""
+  Grid "Services", 48 items (Focused)
+    ScrollArea
+      Row "melody.display, 1.2, 14.4, 4 d 07 h", 1 of 48
+      Row "melody.audio, 0.5, 10.7, 4 d 07 h" = "Load: 0.5", 2 of 48 (Selected)
+      Row "melody.network, 0.5, 25.7, 4 d 07 h", 3 of 48
+      Row "melody.packages, 1.0, 22.8, 4 d 07 h", 4 of 48
+      Row "melody.input, 1.2, 9.6, 4 d 07 h", 5 of 48
+      Row "melody.time, 1.0, 8.0, 4 d 07 h", 6 of 48
+      Row "melody.bluetooth, –", 7 of 48
+      Row "melody.printing, –", 8 of 48
+      Row "melody.session, 0.3, 11.7, 4 d 07 h", 9 of 48
+      ScrollBar = 0 in 0..1185
+    Row
+      ColumnHeader "Name", 1 of 4
+      ColumnHeader "Load", 2 of 4
+      ColumnHeader "Memory", 3 of 4
+      ColumnHeader "Runs for", 4 of 4

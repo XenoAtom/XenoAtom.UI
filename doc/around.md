@@ -15,6 +15,32 @@ Each array is a group, and a line stands between two groups. A command with an i
 - **A press leaves the keyboard** where it is. So who writes in a field goes on writing after a press on "Bold".
 - **The keys:** Tab goes to the bar and leaves it. The arrows, Home and End go through it. A button that loses its room while it has the keyboard gives it to the menu at the end.
 
+## NavigationList
+
+```csharp
+var place = new State<Page>(overview);
+var list = new NavigationList<Page>(place, overview, services, updates)
+{
+    Name = "Places",
+    ItemText = static page => page.Title,
+    ItemIcon = static page => page.Icon,
+    ItemGroup = static page => page.Group,
+    ItemNumber = static page => page.Waiting.Value,
+    UrgentWhen = static page => page.IsUrgent,
+}.ShowsNames(() => window.Size.Width > 700);
+```
+
+It has the places of an app, and one of them is open. `Value` is this place, and `Chosen` tells when a person goes to another one. It is a [list](lists.md), so it has its filter, its groups and its search by letters too.
+
+- **In a narrow window** `ShowsNames = false` makes it a strip of icons. A name comes as a tooltip, a place without an icon shows its first letter, a group is a line, and an urgent number is a dot. The app decides when, and how wide the list is.
+- **The number** at the end of a row changes when what the function reads changes. `UrgentWhen` gives it the color of a signal. A screen reader says the number after the name.
+- **Places in places:** `ItemLevel` says how deep one is, and its row begins later.
+- **The groups** come in the order of their first places. `GroupOrder` chooses another one.
+- **The keys:** the arrows, Home, End and letters open a place at once. The keyboard stays in the list.
+- **A place that is not in the list**, or that the filter hides, stays open, and no row is chosen.
+
+`ListView` is for things that somebody selects and works with, and `TabView` for documents that somebody closes.
+
 ## TabView
 
 ```csharp
@@ -45,7 +71,7 @@ new StatusBar(
 
 At its start stands what goes on, and at its end what was measured. An item with a command runs it when somebody presses it.
 
-- **`ShowsKeys`** adds what the keys do now: the commands with `CommandImportance.High` and a gesture that can run at the place with the keyboard. They change when somebody goes to another part of the window.
+- **`ShowsKeys`** adds what the keys do now: the commands with `CommandImportance.High` and a gesture that can run at the place with the keyboard. A command whose keys mean something else there is not shown. They change when somebody goes to another part of the window.
 - **What has no room** goes: first the keys, then the items at the end, then those at the start. Of each part the last one goes first.
 - **The color of a light is never alone.** The text of the item has to say the state too.
 - Values change without an announcement, because a reader would never be silent. Use `Window.Announce` for what a person must hear.
@@ -60,4 +86,4 @@ It shows <kbd>Ctrl</kbd> <kbd>K</kbd> then <kbd>S</kbd> on Windows and Linux, an
 
 ## How they look
 
-`Skin.GetToolBar`, `GetTabView`, `GetTab`, `GetStatusBar`, `GetStatusItem` and `GetKeyCap` give the renderers, see [Looks](looks.md). The buttons of a tool bar are quiet buttons, so `GetButton` draws them.
+`Skin.GetToolBar`, `GetNavigationRow`, `GetTabView`, `GetTab`, `GetStatusBar`, `GetStatusItem` and `GetKeyCap` give the renderers, see [Looks](looks.md). The buttons of a tool bar are quiet buttons, so `GetButton` draws them.

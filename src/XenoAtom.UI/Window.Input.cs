@@ -259,6 +259,16 @@ public partial class Window
             IsFocusVisible = true;
         }
 
+        if (input.Key == Key.Escape && _press.IsDragging && _captured is { IsEffectivelyEnabled: true } held && !held.IsSelfOrAround(KeySource))
+        {
+            // The hand holds something, and Escape means this, wherever the keyboard is.
+            held.OnKeyDown(ref e);
+            if (e.IsHandled)
+            {
+                return;
+            }
+        }
+
         SendKey(KeySource, isDown: true, ref e);
         if (!e.IsHandled && Application is not null)
         {

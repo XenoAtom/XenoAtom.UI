@@ -116,7 +116,9 @@ public sealed class InstantTests
                 break;
             default:
                 app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = PageList.All[^1].Name, Skin = isDraft ? SkinChoice.Draft : SkinChoice.Timbre }));
-                getRows = () => [.. PageList.All.Take(10).Select(page => app.FindAll<Button>().First(button => button.Visual.Content is HStack { Children: [_, TextBlock { Text: var text }] } && text == page.Name).Visual)];
+                
+                // The page that is open is the last one, so the list is at its end. The upper row can be cut off, and the last one is lit.
+                getRows = () => [.. app.FindAll<NavigationRow>().Select(static row => row.Visual).OrderBy(static row => row.GetPositionInWindow().Y).TakeLast(11).Take(10)];
                 break;
         }
 

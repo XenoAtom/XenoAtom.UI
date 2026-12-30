@@ -35,7 +35,7 @@ internal static class SparklineSample
             Height = 180,
         };
 
-        return new Measuring(TimeSpan.FromSeconds(1), Measure, new Plate(list) { Padding = new InsetsF64(4), Width = 280 });
+        return new Measuring(TimeSpan.FromSeconds(1), Measure, new Plate(list) { Padding = new InsetsF64(4), HorizontalAlignment = HorizontalAlignment.Stretch });
 
         void Measure()
         {

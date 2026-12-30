@@ -141,6 +141,16 @@ public sealed class GalleryTests
         }
     }
 
+    /// <summary>Opens a page as somebody does who knows its name.</summary>
+    internal static void OpenPage(TestApplication app, string page)
+    {
+        app.Find(Role.List, "Pages").Focus();
+        app.Type(page);
+        app.FinishMotion();
+        app.Advance(TimeSpan.FromSeconds(3));
+        Assert.IsTrue(app.Find(Role.ListItem, page).IsSelected);
+    }
+
     /// <summary>Finds what scrolls the page.</summary>
     internal static ScrollViewer FindBody(TestApplication app)
     {
@@ -169,7 +179,7 @@ public sealed class GalleryTests
     public void EachControl_HasAPage()
     {
         // What stands for a type of its own on another page, or is only a part of one.
-        HashSet<string> others = [nameof(ScrollBar), nameof(FloatPlate), nameof(MenuItem), nameof(MenuSeparator), nameof(SelectItem), nameof(WaitingRow)];
+        HashSet<string> others = [nameof(ScrollBar), nameof(FloatPlate), nameof(MenuItem), nameof(CommandRow), nameof(NavigationRow), nameof(MenuSeparator), nameof(SelectItem), nameof(WaitingRow)];
         var shown = new HashSet<string>(others);
         foreach (var page in PageList.All)
         {
@@ -261,7 +271,7 @@ public sealed class GalleryTests
         app.Type("toa");
         app.PressKey(Key.Enter);
         Assert.AreEqual("Toast", app.Find<TextBlock>(static text => text.Kind == TextKind.Headline).Name);
-        Assert.IsFalse(app.Exists(Role.ToggleButton, "Password box"));
+        Assert.IsFalse(app.Exists(Role.ListItem, "Password box"));
     }
 
     [TestMethod]
@@ -329,14 +339,14 @@ public sealed class GalleryTests
         using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = page }));
         app.System.Clipboard.IsBusy = true;
         app.Find(Role.Button, button).Click();
-        app.Find(Role.ToggleButton, "Colors").Click();
+        OpenPage(app, "Colors");
         app.FinishMotion();
         app.System.Clipboard.Fails = fails;
         app.System.Clipboard.IsBusy = false;
         Assert.IsFalse(app.Exists<ToastPanel>());
 
         // On a page that is still there it says it.
-        app.Find(Role.ToggleButton, page).Click();
+        OpenPage(app, page);
         app.Find(Role.Button, button).Click();
         Assert.IsTrue(app.Exists<ToastPanel>());
     }
@@ -381,8 +391,18 @@ public sealed class GalleryTests
         app.Resize(new SizeF64(500, 700));
         Assert.IsFalse(app.Exists(Role.TextBox, "Find a page"));
         app.Find(Role.Button, "Button").Click();
-        app.Find(Role.ToggleButton, "Toast").Click();
+        OpenPage(app, "Toast");
+        app.PressKey(Key.Enter);
         app.FinishMotion();
+        Assert.IsFalse(app.Exists(Role.List, "Pages"));
+        app.Find(Role.Button, "Toast").Click();
+        app.Find(Role.ListItem, "Dialog").Click();
+        app.FinishMotion();
+        Assert.IsFalse(app.Exists(Role.List, "Pages"));
+        Assert.AreEqual("Dialog", app.Find<TextBlock>(static text => text.Kind == TextKind.Headline).Name);
+        app.Find(Role.Button, "Dialog").Click();
+        OpenPage(app, "Toast");
+        app.PressKey(Key.Enter);
         Assert.AreEqual("Toast", app.Find<TextBlock>(static text => text.Kind == TextKind.Headline).Name);
 
         app.Resize(new SizeF64(1180, 780));

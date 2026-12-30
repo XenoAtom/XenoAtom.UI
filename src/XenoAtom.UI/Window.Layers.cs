@@ -38,7 +38,7 @@ public partial class Window
     internal int IndexOf(Layer layer) => _layers.IndexOf(layer);
 
     /// <summary>Gets the layer that keeps everything behind it from being used.</summary>
-    private Layer? ModalLayer => _layers.FindLast(static layer => layer.IsModal);
+    internal Layer? ModalLayer => _layers.FindLast(static layer => layer.IsModal);
 
     /// <summary>
     /// Gets whether a visual cannot be used, because a dialog has to be answered first. The buttons of the window can be: a dialog in a window does not keep its user from

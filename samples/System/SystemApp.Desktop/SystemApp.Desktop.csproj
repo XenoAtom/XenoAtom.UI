@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+    <!-- Not "system": .NET takes the file system.dll for its own System.dll, and the app does not start. -->
+    <AssemblyName>system-app</AssemblyName>
+    <RootNamespace>SystemApp.Desktop</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <ProjectReference Include="..\SystemApp.Views\SystemApp.Views.csproj" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
+  </ItemGroup>
+
+  <!-- An agent can see and drive the app during development. What users get does not have it. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
+  </ItemGroup>
+</Project>

@@ -156,6 +156,62 @@ public sealed class ScopeTests
         }
     }
 
+    /// <summary>The curve is drawn in pieces, whose places depend on the clock. Nobody sees where one ends, also not in the glow around both ends of the curve.</summary>
+    [TestMethod]
+    public void ThePicture_IsTheSameAtEachTime()
+    {
+        Bitmap? expected = null;
+        for (var shift = 0; shift < 20; shift++)
+        {
+            LiveHistory history = null!;
+            using var app = new TestApplication(() =>
+            {
+                history = new LiveHistory(TimeSpan.FromMilliseconds(100), 40);
+                return new Window("Test") { Width = 200, Height = 100, Content = new Scope { Name = "Load", History = history, Maximum = 10, Width = 140, Height = 60 } };
+            });
+            app.Advance(TimeSpan.FromMilliseconds(shift * 100));
+            app.Run(() => history.Fill([5, 5, 5, 5, 5]));
+            app.Advance(TimeSpan.FromMilliseconds(1700));
+            app.Run(app.Window.InvalidateScene);
+            var picture = app.Capture();
+            expected ??= picture;
+
+            // The line has an end in each piece, and two that lie on each other are a little brighter at their edges.
+            var comparison = BitmapComparison.Compare(expected, picture, tolerance: 20);
+            Assert.IsTrue(comparison.IsEqual, $"{shift}: {comparison}");
+        }
+    }
+
+    /// <summary>The curve holds its last value for a while. The piece before the end draws this line, and it has to stay until the end has left.</summary>
+    [TestMethod]
+    public void TheEndOfTheCurve_GoesOutWhole()
+    {
+        // Each of these begins at another part of a piece.
+        for (var shift = 0; shift < 800; shift += 50)
+        {
+            LiveHistory history = null!;
+            Scope scope = null!;
+            using var app = new TestApplication(() =>
+            {
+                history = new LiveHistory(TimeSpan.FromMilliseconds(100), 40);
+                return new Window("Test") { Width = 200, Height = 100, Content = scope = new Scope { Name = "Load", History = history, Maximum = 10, Width = 140, Height = 60 } };
+            });
+            app.Advance(TimeSpan.FromMilliseconds(shift));
+            app.Run(() => history.Fill([3, 1, 4, 1, 5]));
+            app.Advance(TimeSpan.FromMilliseconds(4300));
+            for (var i = 0; i < 60; i++)
+            {
+                app.Advance(TimeSpan.FromMilliseconds(7));
+                app.Run(app.Window.InvalidateScene);
+                var before = app.Capture();
+                app.Run(() => scope.Maximum = 9);
+                app.Run(() => scope.Maximum = 10);
+                var comparison = BitmapComparison.Compare(before, app.Capture());
+                Assert.IsTrue(comparison.IsEqual, $"{shift} ms, {i}: {comparison}");
+            }
+        }
+    }
+
     [TestMethod]
     public void OnlyTheEndOfTheCurve_IsDrawnAgain()
     {
@@ -355,6 +411,27 @@ public sealed class ScopeTests
         app.System.HasReducedMotion = false;
         app.Turn();
         Assert.IsGreaterThan(30, app.CountWork(() => app.Advance(TimeSpan.FromMilliseconds(600))).Frames);
+    }
+
+    /// <summary>The computer has slept, or the window was hidden: when it is drawn again, the last value is hours old.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AfterALongTimeWithoutAFrame_ThereIsNoSignal(bool isHidden)
+    {
+        using var app = Show(out var scope, 1);
+        if (isHidden)
+        {
+            app.ChangeState(WindowState.Hidden);
+        }
+
+        app.Advance(TimeSpan.FromHours(3));
+        app.ChangeState(WindowState.Active);
+        app.Run(() => scope.Unit = "W");
+        Assert.IsFalse(scope.HasSignal);
+        app.Run(() => scope.History!.Add(20));
+        app.Advance(TimeSpan.FromMilliseconds(300));
+        Assert.IsTrue(scope.HasSignal);
     }
 
     [TestMethod]
