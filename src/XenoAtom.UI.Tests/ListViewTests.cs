@@ -474,6 +474,7 @@ public sealed class ListViewTests
     {
         var items = new BindableList<string>(s_names);
         var list = Create(items);
+        list.RowMotion = Motion.Eighth;
         using var app = Show(list);
         app.FinishMotion();
         items.RemoveAt(1);

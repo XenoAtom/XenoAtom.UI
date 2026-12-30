@@ -63,11 +63,11 @@ public abstract partial class ItemsView : Control, IItemList
     public partial double RowHeight { get; set; } = double.NaN;
 
     /// <summary>
-    /// Gets or sets how the rows that can be seen go to another place when a few items come, go or move. By default an eighth. After many changes at once, and while the list is scrolled,
-    /// they are there at once.
+    /// Gets or sets how the rows that can be seen go to another place when a few items come, go or move. By default <see cref="Motion.None"/>: they are there at once. So they are in any
+    /// case after many changes at once, and while the list is scrolled.
     /// </summary>
     [Bindable]
-    public partial Motion RowMotion { get; set; } = Motion.Eighth;
+    public partial Motion RowMotion { get; set; }
 
     /// <summary>
     /// Gets or sets what makes the visual that the list shows while it has no items, or <see langword="null"/>. It says what belongs here, and has the action that brings it.
@@ -374,7 +374,7 @@ public abstract partial class ItemsView : Control, IItemList
         {
             // Who comes with the keyboard sees where the keys go: to the row where they were, or to the first one in view.
             var current = Bind.CurrentIndex.Peek();
-            SetCurrent(current >= 0 ? current : FindUsable(Math.Max(0, _rows.FindIndex(ScrollPart.Bind.Offset.Peek().Y))), Motion.Eighth);
+            SetCurrent(current >= 0 ? current : FindUsable(Math.Max(0, _rows.FindIndex(ScrollPart.Bind.Offset.Peek().Y))), GetControlMotion(Motion.Eighth));
         }
     }
 
@@ -555,7 +555,7 @@ public abstract partial class ItemsView : Control, IItemList
             Focus();
         }
 
-        SetCurrent(index, Motion.Eighth);
+        SetCurrent(index, GetControlMotion(Motion.Eighth));
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
         {
             _rangeStart = from >= 0 ? from : index;
@@ -571,7 +571,7 @@ public abstract partial class ItemsView : Control, IItemList
     private void Press(int index, KeyModifiers modifiers, int clicks)
     {
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
-        SetCurrent(index, Motion.Eighth);
+        SetCurrent(index, GetControlMotion(Motion.Eighth));
         var isPrimary = (modifiers & PrimaryKey) != 0;
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
         {
