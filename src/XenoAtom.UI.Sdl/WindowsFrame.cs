@@ -19,7 +19,7 @@ namespace XenoAtom.UI.Sdl;
 /// </remarks>
 internal sealed partial class WindowsFrame : IDisposable
 {
-    internal const uint NcHitTest = 0x0084, NcMouseMove = 0x00A0, NcLeftDown = 0x00A1, NcLeftUp = 0x00A2, NcLeftDoubleClick = 0x00A3, NcMouseLeave = 0x02A2;
+    internal const uint NcHitTest = 0x0084, NcMouseMove = 0x00A0, NcLeftDown = 0x00A1, NcLeftUp = 0x00A2, NcLeftDoubleClick = 0x00A3, NcMouseLeave = 0x02A2, MouseMove = 0x0200, MouseLeave = 0x02A3;
     internal const nint MaximizeButton = 9;
     private const int WindowProcedure = -4;
     private const uint TrackLeave = 0x0002, TrackNonClient = 0x0010;
@@ -31,6 +31,7 @@ internal sealed partial class WindowsFrame : IDisposable
     // Windows keeps only a pointer to it.
     private readonly Procedure _procedure;
     private State _state;
+    private (int X, int Y) _place;
     private bool _isDisposed;
 
     public WindowsFrame(SdlWindow window)
@@ -61,6 +62,9 @@ internal sealed partial class WindowsFrame : IDisposable
 
         /// <summary>Windows must not get the message. It would draw an old button of its own over the content.</summary>
         Take = 64,
+
+        /// <summary>SDL hears that the pointer has left the content, and tells the application that it has left the window. It is still on the button.</summary>
+        MoveAgain = 128,
     }
 
     /// <summary>What the application knows of the pointer.</summary>
@@ -84,8 +88,13 @@ internal sealed partial class WindowsFrame : IDisposable
         (NcMouseMove, true) => (state with { IsOver = true }, Steps.Move | (state.IsOver ? 0 : Steps.Track)),
         (NcMouseMove or NcMouseLeave, _) when state != default => (default, (state.IsPressed ? Steps.ReleaseOutside : 0) | Steps.Leave),
 
-        // The second press of two fast ones has a message of its own.
-        (NcLeftDown or NcLeftDoubleClick, true) => (state with { IsPressed = true }, Steps.Press | Steps.Take),
+        (MouseLeave, _) when state.IsOver => (state, Steps.MoveAgain),
+
+        // It is in the content now, and SDL tells where. That it has left the title comes later, and must not take it away again.
+        (MouseMove, _) when state != default => (default, state.IsPressed ? Steps.ReleaseOutside : 0),
+
+        // The second press of two fast ones has a message of its own. The first message can also be a press, such as with a finger.
+        (NcLeftDown or NcLeftDoubleClick, true) => (new State(IsOver: true, IsPressed: true), Steps.Press | Steps.Take | (state.IsOver ? 0 : Steps.Track)),
         (NcLeftUp, true) => (state with { IsPressed = false }, (state.IsPressed ? Steps.Release : 0) | Steps.Take),
         _ => (state, Steps.None),
     };
@@ -133,13 +142,25 @@ internal sealed partial class WindowsFrame : IDisposable
                 return MaximizeButton;
             }
         }
-        else if (message is NcMouseMove or NcLeftDown or NcLeftUp or NcLeftDoubleClick or NcMouseLeave)
+        else if (message is NcMouseMove or NcLeftDown or NcLeftUp or NcLeftDoubleClick or NcMouseLeave or MouseMove or MouseLeave)
         {
             (_state, var steps) = Handle(_state, message, wide);
             if ((steps & Steps.Track) != 0)
             {
                 var track = new TrackRequest { Size = (uint)Marshal.SizeOf<TrackRequest>(), Flags = TrackLeave | TrackNonClient, Window = _native };
                 TrackMouseEvent(ref track);
+            }
+
+            if ((steps & Steps.MoveAgain) != 0)
+            {
+                var result = CallWindowProcW(_next, window, message, wide, @long);
+                Push(_window.Id, Steps.Move, _state.IsPressed, _place.X, _place.Y);
+                return result;
+            }
+
+            if ((steps & (Steps.Move | Steps.Press)) != 0)
+            {
+                _place = GetPlace(@long);
             }
 
             // The message that the pointer has left has no place, and needs none.

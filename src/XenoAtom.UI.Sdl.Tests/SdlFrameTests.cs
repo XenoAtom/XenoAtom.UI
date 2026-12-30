@@ -231,6 +231,19 @@ public sealed class SdlFrameTests
         Assert.Fail("Waited 1200 ms for the same size.");
     }
 
+    [TestMethod]
+    public void SizeBelowTheMinimum_DoesNotDelayTheFirstFrame()
+    {
+        var request = new WindowRequest("Test", new SizeF64(200, 200)) { SizeToContent = true, MinSize = new SizeF64(200, 200) };
+        using var test = new Setup(new ManualTime(), new ApplicationInfo(), request);
+        test.Window.Update(request with { Size = new SizeF64(100, 100) });
+        Assert.AreEqual(new SizeF64(200, 200), test.Window.Metrics!.Value.Size);
+
+        // Even though the frame matches the actual clamped Metrics (200, 200), AwaitsFirstSize stalls returning Later for 500ms!
+        var result = test.Window.Present(new WindowFrame { Picture = new PictureRecorder(), Metrics = test.Window.Metrics!.Value });
+        Assert.AreEqual(PresentResult.Shown, result, "Present should not stall with Later when window is already at MinSize.");
+    }
+
     internal sealed class Setup : IPlatformSink, IWindowSink, IDisposable
     {
         public Setup() : this(new ManualTime(), new ApplicationInfo())
