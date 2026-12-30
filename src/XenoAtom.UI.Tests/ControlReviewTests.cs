@@ -712,6 +712,29 @@ public sealed class ControlReviewTests
         Assert.AreEqual(2, typed.OnText(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "a", Time = TimeSpan.FromSeconds(1) }, list, 0));
     }
 
+    [TestMethod]
+    public void Menu_ThatComesBelowARestingPointer_LeavesTheChoice()
+    {
+        // The menu is at a place of the page, and goes with it.
+        var viewer = new ScrollViewer(new Plate { Height = 1000 }.ContextMenu(new Menu(new MenuItem("One"), new MenuItem("Two"), new MenuItem("Three"))));
+        var options = new TestOptions();
+        using var app = new TestApplication(() => new Window("Menu") { Width = 300, Height = 400, Content = viewer }, options with { Features = options.Features & ~PlatformFeatures.Popups });
+        var window = app.Application.Windows[0];
+        app.MovePointer(new PointF64(50, 200));
+        app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = new PointF64(50, 200), Button = PointerButton.Right, HeldButtons = PointerButtons.Right });
+        app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = new PointF64(50, 200), Button = PointerButton.Right });
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsInstanceOfType<Menu>(window.FocusedVisual);
+
+        app.MovePointer(new PointF64(70, 170));
+        viewer.ScrollTo(new PointF64(0, 50), Motion.Eighth);
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsInstanceOfType<Menu>(window.FocusedVisual);
+
+        app.MovePointer(new PointF64(71, 170));
+        Assert.IsInstanceOfType<MenuItem>(window.FocusedVisual);
+    }
+
     private sealed class Items(params string[] names) : IItemList
     {
         public CultureInfo Language => CultureInfo.InvariantCulture;

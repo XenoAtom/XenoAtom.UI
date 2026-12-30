@@ -270,7 +270,7 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
         var row = FindRow(position);
 
         // Where it was is not known when another popup has just closed below it. Then the first event only tells the place to somebody who uses the keyboard.
-        var hasMoved = position != _pointer && !(_pointer is null && Window!.IsFocusVisible);
+        var hasMoved = position != _pointer && !Window!.IsPointerResting && !(_pointer is null && Window.IsFocusVisible);
         _pointer = position;
         if (hasMoved && _select.CanChoose(row) && row != Current)
         {

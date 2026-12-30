@@ -28,6 +28,9 @@ public partial class Window
     /// <summary>Gets where the mouse is, or <see langword="null"/> when it is not over the window.</summary>
     internal PointF64? PointerPosition { get; private set; }
 
+    /// <summary>Gets whether the mouse is still where it was at the event before. An event says so when something else has come below it.</summary>
+    internal bool IsPointerResting { get; private set; }
+
     /// <summary>Gets whether the keyboard goes to a visual because of a press, which the visual hears next.</summary>
     internal bool IsPressing { get; private set; }
 

@@ -94,7 +94,8 @@ public partial class Window
 
         if (input is { IsPointer: true, PointerKind: PointerKind.Mouse })
         {
-            PointerPosition = input.Kind is InputEventKind.PointerLeft or InputEventKind.PointerCanceled ? null : input.Position;
+            PointF64? position = input.Kind is InputEventKind.PointerLeft or InputEventKind.PointerCanceled ? null : input.Position;
+            (IsPointerResting, PointerPosition) = (position is not null && position == PointerPosition, position);
             Overlay?.OnPointerMoved();
         }
         else if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && Application?.PreviewKey?.Invoke(this, input) == true)
