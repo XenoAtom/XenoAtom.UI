@@ -302,6 +302,23 @@ public sealed class ProgressTests
     }
 
     [TestMethod]
+    public void WhatRepeats_GoesOn_WhenTheUserWantsMotionAgain()
+    {
+        // Nothing else changes, so only the setting can start it again.
+        var blinking = new Track(static context => context.Pulsing(Pulse.Blink(Motion.Quarter)));
+        foreach (var content in new Visual[] { new ProgressBar { Width = 100 }, blinking })
+        {
+            using var app = Show(content);
+            app.System.HasReducedMotion = true;
+            app.Turn();
+            AssertRests(app);
+            app.System.HasReducedMotion = false;
+            app.Turn();
+            Assert.IsGreaterThan(2, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(1))).Frames);
+        }
+    }
+
+    [TestMethod]
     public void WhatNeverEnds_DoesNotHoldFinishMotion()
     {
         var pane = new Probe(20, 20) { HorizontalAlignment = HorizontalAlignment.Start }.Animate(Motion.Eighth);
