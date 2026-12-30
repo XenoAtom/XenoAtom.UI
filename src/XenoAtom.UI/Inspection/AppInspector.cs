@@ -432,6 +432,7 @@ public sealed class AppInspector
         {
             var copy = window.LastScene ??= new Scene();
             copy.CopyFrom(scene);
+            window.AddPopupsTo(copy);
             PictureDrawing.FindSecrets(copy, window);
         };
         foreach (var window in _application.Windows)
@@ -441,6 +442,7 @@ public sealed class AppInspector
                 var scene = new Scene();
                 scene.Reset(group.Background, view.Metrics, view.MetricsVersion, window.SceneNumber);
                 window.AddTo(scene);
+                window.AddPopupsTo(scene);
                 PictureDrawing.FindSecrets(scene, window);
                 window.LastScene = scene;
             }

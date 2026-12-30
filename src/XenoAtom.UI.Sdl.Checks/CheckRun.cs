@@ -58,6 +58,10 @@ internal sealed class CheckRun
                 catch (Exception exception)
                 {
                     failure = exception;
+                    if (exception is not CheckSkippedException)
+                    {
+                        run.Platform.WriteEvents();
+                    }
                 }
 
                 if (application.Windows.Count > 0)

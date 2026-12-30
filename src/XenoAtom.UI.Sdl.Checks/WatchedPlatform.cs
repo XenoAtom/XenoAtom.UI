@@ -13,6 +13,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 {
     private readonly ConcurrentQueue<Action> _posted = new();
     private readonly ConcurrentDictionary<IWindowSink, WatchedWindow> _windows = new();
+    private readonly ConcurrentQueue<string> _events = new();
     private long _activity;
 
     /// <summary>Gets a number that grows with each frame and each event.</summary>
@@ -37,6 +38,15 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     public WatchedWindow Get(Window window) => _windows[window.View!];
 
     public int GetFrames(Window window) => _windows.TryGetValue(window.View!, out var watched) ? watched.Frames : 0;
+
+    /// <summary>Writes the last events of all windows, to find out why a check has failed.</summary>
+    public void WriteEvents()
+    {
+        foreach (var text in _events.TakeLast(30))
+        {
+            Console.WriteLine($"         {text}");
+        }
+    }
 
     /// <summary>Runs something on the window thread, and waits for it.</summary>
     public Task<T> Do<T>(Func<T> action)
@@ -100,7 +110,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
                 Interlocked.Increment(ref _frames);
             }
 
-            Count();
+            Count(details: $"{result}");
             return result;
         }
 
@@ -116,13 +126,13 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void Resized(in WindowMetrics metrics)
         {
-            Count();
+            Count(details: $"{metrics}");
             sink.Resized(metrics);
         }
 
         public void StateChanged(WindowState state)
         {
-            Count();
+            Count(details: $"{state}");
             sink.StateChanged(state);
         }
 
@@ -132,7 +142,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void Input(in InputEvent input)
         {
-            Count();
+            Count(details: $"{input.Kind} {input.Position} {input.Button} {input.Key}");
             Inputs.Enqueue(input);
             sink.Input(input);
         }
@@ -158,6 +168,10 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void DrawNow() => sink.DrawNow();
 
-        private void Count() => Interlocked.Increment(ref platform._activity);
+        private void Count([System.Runtime.CompilerServices.CallerMemberName] string name = "", string? details = null)
+        {
+            Interlocked.Increment(ref platform._activity);
+            platform._events.Enqueue($"{Inner?.Id}: {name} {details}");
+        }
     }
 }

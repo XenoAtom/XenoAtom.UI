@@ -228,6 +228,11 @@ public sealed partial class Window : Visual
                 // The frame itself has hidden it, such as with another item in a list.
                 Queue.Flush();
             }
+
+            if (UpdatePopups())
+            {
+                Queue.Flush();
+            }
         }
         finally
         {
@@ -262,6 +267,11 @@ public sealed partial class Window : Visual
         view.Publish();
         if (isNew)
         {
+            foreach (var layer in _layers)
+            {
+                layer.PublishWindow(SceneNumber);
+            }
+
             Frames?.Published(SceneNumber);
             Overlay?.OnSceneMade();
         }

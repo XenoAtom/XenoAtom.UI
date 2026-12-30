@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Hosting;
 /// <summary>
 /// The side of a window that lives on the window thread. It draws the newest scene, and says what is under the pointer in the scene that the user sees.
 /// </summary>
-internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, WindowRequest request, WindowView? owner) : IWindowSink
+internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, WindowRequest request, WindowView? owner, Layer? popup = null) : IWindowSink
 {
     // How long a window that is resized waits for its content. This is the time of a frame at 60 Hz.
     private static readonly TimeSpan s_resizePatience = TimeSpan.FromMilliseconds(16);
@@ -51,6 +51,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _hasPointer;
 
     public Window Window => window;
+
+    /// <summary>Gets the layer whose content is in this window, or <see langword="null"/> for all that <see cref="Window"/> has.</summary>
+    public Layer? Popup => popup;
 
     public SceneBuffers Scenes { get; } = new();
 
@@ -97,7 +100,17 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
         catch (Exception exception)
         {
-            ui.Post(() => window.FailToOpen(this, exception));
+            ui.Post(() =>
+            {
+                if (popup is not null)
+                {
+                    popup.OnWindowFailed(this);
+                }
+                else
+                {
+                    window.FailToOpen(this, exception);
+                }
+            });
             return;
         }
 
@@ -259,7 +272,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         try
         {
             var scene = Scenes.Front;
-            var frames = window.Frames;
+            var frames = popup is null ? window.Frames : null;
             frames?.BeginFrame(scene.Number, isOfOverlay: scene.Number == _shownScene && scene.OverlayVersion != _shownOverlay, Timing.Interval);
             _frame.Clear();
             scene.DrawTo(_frame);

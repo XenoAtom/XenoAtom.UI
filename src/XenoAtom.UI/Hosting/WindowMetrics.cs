@@ -18,4 +18,10 @@ public readonly record struct WindowMetrics(SizeF64 Size, Size32 Pixels, double 
 
     /// <summary>Gets where the platform has put a popup, from the upper left corner of the content of its owner, in units.</summary>
     public PointF64 PlaceInOwner { get; init; }
+
+    /// <summary>
+    /// Gets whether what is behind the window is seen where a frame is transparent. A popup without this has no room for a shadow:
+    /// <see cref="WindowRequest.Insets"/> is not in its size.
+    /// </summary>
+    public bool IsTransparent { get; init; }
 }

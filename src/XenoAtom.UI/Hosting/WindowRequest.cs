@@ -44,6 +44,12 @@ public readonly record struct WindowRequest(string Title, SizeF64 Size)
 
     /// <summary>Gets where a popup wants to be.</summary>
     public PopupPlacement Placement { get; init; }
+
+    /// <summary>
+    /// Gets the edges of a popup that are only for its shadow. They are in <see cref="Size"/>, and do not count for the place: they can lie over the
+    /// anchor and outside of the display. A platform that cannot make the popup transparent leaves them away, see <see cref="WindowMetrics.IsTransparent"/>.
+    /// </summary>
+    public InsetsF64 Insets { get; init; }
 }
 
 /// <summary>What a window is for.</summary>
@@ -75,12 +81,25 @@ public enum WindowFrameKind
 /// <param name="Changes">What can happen when there is no room.</param>
 public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, PopupChanges Changes)
 {
+    /// <summary>
+    /// Gets whether the text of the owner runs from right to left. Then a popup starts at the right end of the anchor, and <see cref="PopupSide.Right"/> is
+    /// at the left.
+    /// </summary>
+    public bool IsRightToLeft { get; init; }
+
     /// <summary>Finds the place, for a platform or a layer that has to do it itself.</summary>
     /// <param name="size">The size that the popup wants.</param>
     /// <param name="room">Where a popup can be, in the same coordinates as <see cref="Anchor"/>: the window, or the display without its bars.</param>
     /// <returns>The place. It can be outside of the room when <see cref="Changes"/> does not allow enough.</returns>
     public RectF64 Find(SizeF64 size, RectF64 room)
     {
+        if (IsRightToLeft)
+        {
+            // The same calculation in a mirror.
+            var place = (this with { IsRightToLeft = false, Anchor = Mirror(Anchor) }).Find(size, Mirror(room));
+            return Mirror(place);
+        }
+
         var isVertical = Side is PopupSide.Bottom or PopupSide.Top;
         var isAfter = Side is PopupSide.Bottom or PopupSide.Right;
 
@@ -111,6 +130,8 @@ public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, Pop
         var position = isAfter ? anchorEnd : anchorStart - along;
         return isVertical ? RectF64.FromSize(start, position, across, along) : RectF64.FromSize(position, start, along, across);
     }
+
+    private static RectF64 Mirror(RectF64 rect) => new(-rect.Right, rect.Top, -rect.Left, rect.Bottom);
 }
 
 /// <summary>A side of the anchor of a popup.</summary>

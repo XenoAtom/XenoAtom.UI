@@ -12,6 +12,7 @@ public partial class Window
     private readonly Dictionary<int, Visual> _targets = [];
     private Visual? _focused;
     private Visual? _hovered;
+    private WindowView? _pointerView;
     private Visual? _captured;
     private PointerButton _capturedButton;
     private PointerButton _pressedButton;
@@ -30,8 +31,21 @@ public partial class Window
     public partial bool IsFocusVisible { get; private set; }
 
     /// <summary>Handles an event of the window system.</summary>
-    internal void Dispatch(in InputEvent input)
+    /// <param name="view">The window that tells it: this one, or the one of a popup.</param>
+    /// <param name="input">The event, with a place in this window.</param>
+    internal void Dispatch(WindowView view, in InputEvent input)
     {
+        if (input.IsPointer)
+        {
+            if (input.Kind is InputEventKind.PointerLeft && !ReferenceEquals(view, _pointerView))
+            {
+                // The pointer has gone into a popup, or back, and the other window says so later.
+                return;
+            }
+
+            _pointerView = view;
+        }
+
         if (Application?.PreviewInput?.Invoke(this, input) == true)
         {
             return;
