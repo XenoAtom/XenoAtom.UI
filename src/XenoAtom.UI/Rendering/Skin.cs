@@ -62,15 +62,35 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Button> GetButton(Button button) => TimbreButton.Default;
 
+    /// <summary>Gets what draws a check box.</summary>
+    /// <param name="box">The check box.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<CheckBox> GetCheckBox(CheckBox box) => TimbreCheckBox.Default;
+
     /// <summary>Gets what draws a plate.</summary>
     /// <param name="plate">The plate.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Plate> GetPlate(Plate plate) => TimbrePlate.Default;
 
+    /// <summary>Gets what draws a radio button.</summary>
+    /// <param name="button">The radio button.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<RadioButton> GetRadioButton(RadioButton button) => TimbreRadioButton.Default;
+
+    /// <summary>Gets what draws a switch.</summary>
+    /// <param name="control">The switch.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Switch> GetSwitch(Switch control) => TimbreSwitch.Default;
+
     /// <summary>Gets what draws a field for text, such as a <see cref="TextBox"/>.</summary>
     /// <param name="field">The field.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<TextField> GetTextField(TextField field) => TimbreTextField.Default;
+
+    /// <summary>Gets what draws a button that stays down.</summary>
+    /// <param name="button">The button.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ToggleButton> GetToggleButton(ToggleButton button) => TimbreToggleButton.Default;
 
     /// <summary>Gets what draws a scroll viewer.</summary>
     /// <param name="viewer">The scroll viewer.</param>

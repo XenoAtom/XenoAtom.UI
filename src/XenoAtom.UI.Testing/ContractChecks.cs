@@ -301,6 +301,8 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             Expect((stage.Node.States & SemanticStates.Expanded) == 0, "After Collapse of a screen reader it says that it is open.");
         }
 
+        VerifyChoices(stage);
+
         void Send(InputEventKind kind, Key key, bool isRepeat) => app.Send(new InputEvent { Kind = kind, Key = key, IsRepeat = isRepeat });
 
         void ExpectOnce(string what, Action act)
@@ -325,6 +327,41 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             var before = stage.Node.Range?.Value ?? 0;
             act();
             return (stage.Node.Range?.Value ?? 0) - before;
+        }
+    }
+
+    /// <summary>One of several can be chosen, such as in a group of radio buttons or in a list.</summary>
+    private void VerifyChoices(Stage stage)
+    {
+        var (app, probe) = (stage.App, stage.Probe);
+        if (stage.GetChoices() is not [var first, var second, ..])
+        {
+            return;
+        }
+
+        // Each begins at another one, because what is chosen already does not have to act.
+        Choose(first);
+        ExpectChoice("Select of a screen reader", () => Choose(second), second.Target);
+        ExpectChoice("a click", () => stage.Click(first), first.Target);
+        Expect(stage.FocusByTab(), "No key can choose something, because it cannot have the keyboard.");
+        ExpectChoice("an arrow", () =>
+        {
+            app.PressKey(Key.Down);
+            if (stage.GetChosen() == first.Target)
+            {
+                app.PressKey(Key.Right);
+            }
+        }, target: null);
+
+        void Choose(UINode choice) => Expect(((ITestDriver)app).Perform(choice.Target, SemanticActions.Select, value: null), $"{choice} refuses Select of a screen reader.");
+
+        void ExpectChoice(string what, Action act, NodeRef? target)
+        {
+            var (chosen, count) = (stage.GetChosen(), probe.Count);
+            act();
+            var now = stage.GetChosen();
+            Expect(now is not null && now != chosen && (target is null || now == target), $"After {what} it has not chosen another one.");
+            Expect(!hasProbe || probe.Count == count + 1, $"After {what} it has acted {probe.Count - count} times, and not once.");
         }
     }
 
@@ -367,12 +404,13 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
     private void VerifyDisabled()
     {
         using var stage = Open();
-        if ((stage.Node.Actions & Uses) == 0 || !stage.CanSee)
+        var choices = stage.GetChoices();
+        if (((stage.Node.Actions & Uses) == 0 && choices.Count == 0) || !stage.CanSee)
         {
             return;
         }
 
-        var hasFocus = stage.FocusByTab();
+        var (hasFocus, chosen) = (stage.FocusByTab(), stage.GetChosen());
         stage.Control.IsEnabled = false;
         stage.App.Turn();
         var before = stage.Node;
@@ -381,6 +419,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         stage.App.PressKey(Key.Enter);
         stage.App.PressKey(Key.Space);
         stage.App.PressKey(Key.Up);
+        stage.App.PressKey(Key.Down);
         stage.Subject.Click();
         foreach (var action in Enum.GetValues<SemanticActions>())
         {
@@ -390,7 +429,13 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             }
         }
 
+        foreach (var choice in choices)
+        {
+            Expect(!((ITestDriver)stage.App).Perform(choice.Target, SemanticActions.Select, value: null), "It does Select for a screen reader although it is disabled.");
+        }
+
         var after = stage.Node;
+        Expect(stage.GetChosen() == chosen, "Something else is chosen although it is disabled.");
         Expect(stage.Probe.Count == 0, "It acts although it is disabled.");
         Expect((after.Toggle, after.Value, after.Range) == (before.Toggle, before.Value, before.Range), "Its value changes although it is disabled.");
     }
@@ -398,8 +443,25 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
     private void VerifyWhoActs()
     {
         using var stage = Open();
+        if (!stage.CanCount || !stage.CanSee)
+        {
+            return;
+        }
+
+        if (stage.GetChoices() is [var first, var second, ..])
+        {
+            var driver = (ITestDriver)stage.App;
+            driver.Perform(first.Target, SemanticActions.Select, value: null);
+            stage.Click(second);
+            Expect(stage.Probe.IsFromProgram is null or false, "After a click of a person its event says that a program has acted.");
+            var hasEvent = stage.Probe.IsFromProgram is not null;
+            driver.Perform(first.Target, SemanticActions.Select, value: null);
+            Expect(!hasEvent || stage.Probe.IsFromProgram == true, "After the action of a program its event says that a person has acted.");
+            return;
+        }
+
         var action = stage.Node.Actions & (SemanticActions.Press | SemanticActions.Toggle);
-        if (action == 0 || !stage.CanCount || !stage.CanSee)
+        if (action == 0)
         {
             return;
         }
@@ -645,6 +707,11 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             {
                 app.PressKey(Key.Up);
             }
+            else if (stage.GetChoices().Count > 1)
+            {
+                app.PressKey(Key.Down);
+                app.PressKey(Key.Right);
+            }
             else if ((stage.Node.Actions & SemanticActions.Press) == 0)
             {
                 app.PressKey(Key.PageDown);
@@ -810,6 +877,34 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             App.PressKey(Key.Tab);
             return Holder.IsSelfOrAround(App.Window.FocusedVisual) && App.Window.FocusedVisual != Holder;
         }
+
+        /// <summary>Gets what can be chosen in the control now.</summary>
+        public List<UINode> GetChoices() => [.. GetNodes().Where(static node => (node.Actions & SemanticActions.Select) != 0 && (node.States & SemanticStates.Disabled) == 0)];
+
+        /// <summary>Gets what is chosen in the control, or <see langword="null"/>.</summary>
+        public NodeRef? GetChosen()
+        {
+            foreach (var node in GetNodes())
+            {
+                if ((node.Actions & SemanticActions.Select) != 0 && (node.States & SemanticStates.Selected) != 0)
+                {
+                    return node.Target;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Clicks on something in the control as a person does.</summary>
+        public void Click(UINode node)
+        {
+            var center = node.Bounds.Center;
+            App.MovePointer(center);
+            App.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = center, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+            App.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = center, Button = PointerButton.Left });
+        }
+
+        private IEnumerable<UINode> GetNodes() => App.Inspector.Capture(new SnapshotOptions { Target = Subject.Target }).Nodes;
 
         public Bitmap? Capture() => CanSee ? Subject.Capture(new CaptureOptions { ShowSecrets = true }) : null;
 

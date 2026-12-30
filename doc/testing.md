@@ -243,7 +243,7 @@ ControlContract.Verify(probe => new Button("Save").OnClicked(probe.Acted));     
 | `Meaning` | has a role, a name, and the states and actions of its role |
 | `Tab`, `FocusIsSeen` | is one stop for Tab, forth and back, and shows that it has the keyboard |
 | `FreeKeys` | leaves Tab, F6, Shift+F10, unknown keys with Ctrl and, when nothing is open, Escape to those around it. Enter too, unless it is a button |
-| `Actions`, `WhoActs` | does with a key and for a screen reader what it does for the pointer, each once, and says who it was |
+| `Actions`, `WhoActs` | does with a key and for a screen reader what it does for the pointer, each once, and says who it was. That is a press, a turn on or off, a step of a number, or a choice of one of several |
 | `CanceledPress`, `Disabled` | does nothing after a press that something has ended, or while it is disabled |
 | `RightToLeft`, `Scales` | has mirrored places for what is in it, and the same size on each display. For what it draws itself, look at a `StateSheet` of one with `FlowDirection.RightToLeft` |
 | `Looks` | can be read and used in a high contrast, with texts of 200 % and in the skin Draft |

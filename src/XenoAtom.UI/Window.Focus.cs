@@ -264,6 +264,11 @@ public partial class Window
     /// <summary>Finds the control in a scope to which the keyboard comes back, or the first one.</summary>
     private Visual? FindIn(Visual scope)
     {
+        if (scope.FocusEntry is { } entry && CanFocus(entry))
+        {
+            return entry;
+        }
+
         if (scope.Input?.LastFocused is { } last && IsInPlace(scope, last) && CanFocus(last))
         {
             return last;
