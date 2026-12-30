@@ -42,7 +42,7 @@ public abstract partial class ItemsView : Control, IItemList
         _rows = new ItemRows(this);
         ScrollPart = new ScrollViewer(_rows) { LeavesKeys = true };
         AddChild(ScrollPart);
-        EmptyPart = new If(() => ItemCount == 0 && EmptyContent is not null, () => EmptyContent!());
+        EmptyPart = new If(() => ItemCount == 0 && (EmptyContent is not null || HasEmptyState), CreateEmpty);
         AddChild(EmptyPart);
     }
 
@@ -76,7 +76,7 @@ public abstract partial class ItemsView : Control, IItemList
 
     /// <summary>Gets the index of the item to which the keys have gone, or -1.</summary>
     [Bindable]
-    public partial int CurrentIndex { get; private set; } = -1;
+    public partial int CurrentIndex { get; private protected set; } = -1;
 
     /// <summary>Gets the number of items that the list shows, also of those without a visual.</summary>
     [Bindable]
@@ -179,6 +179,21 @@ public abstract partial class ItemsView : Control, IItemList
 
     /// <summary>Gets whether a row is the header of a group.</summary>
     internal abstract bool IsHeader(int index);
+
+    /// <summary>Gets what a row has to be for what it shows.</summary>
+    internal abstract RowKind GetKind(int index);
+
+    /// <summary>Tells where the items come from which ones are needed.</summary>
+    internal abstract void TellNeed(ReadOnlySpan<ItemRow> rows, bool isShown);
+
+    /// <summary>Gets whether there is something to say about a list without items, such as that they are on their way.</summary>
+    private protected abstract bool HasEmptyState { get; }
+
+    /// <summary>Makes what stands in a list without items.</summary>
+    private protected abstract Visual CreateEmpty();
+
+    /// <summary>Gets whether the item of a row could not be loaded.</summary>
+    private protected abstract bool HasFailed(int index);
 
     /// <summary>Gets the rows of a group with its header, or <see langword="null"/> without groups.</summary>
     internal abstract (int First, int End)? FindGroup(int index);
@@ -337,6 +352,11 @@ public abstract partial class ItemsView : Control, IItemList
             var index = row.Bind.Index.Peek();
             row.IsCurrent = index == current;
             row.ItemNumber = GetItemsBefore(index);
+            if (row is WaitingRow waiting)
+            {
+                waiting.HasFailed = HasFailed(index);
+            }
+
             row.IsSelected = !row.IsHeader && SelectionMode != SelectionMode.None && IsItemSelected(index);
         }
 

@@ -53,6 +53,12 @@ public class UIStrings
     /// <summary>Gets the name of the button that empties a field. A screen reader says it.</summary>
     public virtual string Clear => "Clear";
 
+    /// <summary>Gets what a screen reader says for a row of a list whose item is on its way.</summary>
+    public virtual string Loading => "Loading";
+
+    /// <summary>Gets what a screen reader says for a row of a list whose item could not be loaded.</summary>
+    public virtual string ItemHasFailed => "Not loaded";
+
     /// <summary>Gets what an empty <see cref="Controls.SearchBox"/> shows.</summary>
     public virtual string Search => "Search";
 

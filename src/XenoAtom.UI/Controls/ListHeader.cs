@@ -18,7 +18,7 @@ public sealed class ListHeader : ItemRow
     }
 
     /// <inheritdoc/>
-    internal override bool IsHeader => true;
+    internal override RowKind Kind => RowKind.Header;
 
     /// <inheritdoc/>
     internal override bool HasTabStops => true;

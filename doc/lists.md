@@ -20,7 +20,7 @@ A list has rows only for what can be seen, and for half of its height above and 
 
 - **The key** says which item is which: a name or a number that no other item has. The selection and the current row belong to it, so they stay with the item when the list is sorted or gets all items again. With the same key twice both rows are there and are selected together, and what somebody has written into one of them can go to the other after a change.
 - **The app changes the `BindableList`**, and the list follows. The first row in view keeps its place when something changes above it. Only at the very start new items push the others down, so that they can be seen.
-- **Some items that come, go or move** glide to their place. With more than eight nobody could follow, so the rows are just there. `RowMotion` changes this.
+- **`RowMotion`** lets items that come, go or move glide to their place. Without it, and with more than eight at once, the rows are just there.
 - **`EmptyContent`** is what the list shows without items: say what is missing, and what to do about it.
 - **The list has no background.** Put it on a `Plate` when it needs one.
 
@@ -64,6 +64,28 @@ Items with the same name of a group come together under a header. The header of 
 - **`GroupHeader`** makes another header than the name and the number of the items. It gets a `ListGroup` that changes, as a row gets its item: read it in functions. A button in a header can be used.
 - **A header is a row, and no item.** The keys go past it, and it cannot be selected. `CurrentIndex`, `IndexOf`, `GoTo` and `ScrollTo` count it. `RowCount` is the number of rows, and `ItemCount` the one of the items.
 - With `RowHeight` the headers have the same height as the rows.
+
+## Items that are not here
+
+```csharp
+var customers = new PagedItems<Customer>(() =>
+{
+    var term = search.Term;                     // Runs again when it changes
+    return (request, token) => server.FindAsync(term, request.Start, request.Count, token);
+});
+
+new ListView<Customer, int>(customers, static c => c.Id, CreateRow);
+```
+
+`PagedItems<T>` is for very many items of a server or a database. The function gets a `PageRequest` and gives back a `Page<T>`: the items, and how many there are at all. The list asks for a page when somebody looks at it, and shows an empty row for each item until then.
+
+- **The function filters and sorts**, because the list does not have all items. So `Filter`, `Order` and `GroupBy` cannot be used with it. When something that it reads has changed, it is another question.
+- **After another question** the list shows the former items until the new ones for the same place are there. What still comes for the former question is thrown away. `Reload()` asks the same question again.
+- **`Count`, `IsLoading` and `Error`** tell the app what goes on. A list without items shows by itself that it waits, or what went wrong with "Try again". What has failed is asked for again after `Retry()`, `Reload()` or another question, and not by itself.
+- **At most three requests** run at once, and one that nobody needs any more is canceled. `PageSize` is 100, and `KeptPages` says how many pages stay after somebody has looked at them, 50 by default.
+- **The current row and the selection** belong to the keys, as in each list. When the current item is not among those that are here after another question, there is no current one until its page comes.
+- **A range** over items that are not here asks for all of them with one request, to know their keys. After ⌘A no key is needed, see `HasAll` below.
+- **Letters and `IndexOf`** find only what is here.
 
 ## The row goes to another item
 

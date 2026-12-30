@@ -44,6 +44,17 @@ public sealed partial class ListView<T, TKey> : ItemsView<T, TKey>
         _create = create;
     }
 
+    /// <summary>Initializes a new instance of the <see cref="ListView{T, TKey}"/> class for items that are loaded when somebody looks at them.</summary>
+    /// <param name="items">The items. Where they come from has to filter and sort them, so <see cref="ItemFilter"/>, <see cref="ItemOrder"/> and <see cref="ItemGroup"/> cannot be used.</param>
+    /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
+    /// <param name="create">Makes the visual of an item.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public ListView(PagedItems<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create) : base(new PagedSource<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        _create = create;
+    }
+
     /// <summary>Gets or sets what says whether the list shows an item, or <see langword="null"/> for all. <see cref="Filter(Func{Func{T, bool}})"/> binds it.</summary>
     /// <remarks>
     /// What the filter reads of an item is no dependency. An item that is written again into the <see cref="BindableList{T}"/> is looked at again, and <see cref="Refresh"/> looks at all.

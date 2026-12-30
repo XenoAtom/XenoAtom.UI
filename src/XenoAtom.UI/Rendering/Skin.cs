@@ -105,6 +105,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ListHeader> GetListHeader(ListHeader header) => TimbreListHeader.Default;
 
+    /// <summary>Gets what draws a row of a list whose item is not here yet.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<WaitingRow> GetWaitingRow(WaitingRow row) => TimbreWaitingRow.Default;
+
     /// <summary>Gets what draws a row of a list.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>

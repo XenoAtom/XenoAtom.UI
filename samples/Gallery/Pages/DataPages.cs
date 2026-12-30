@@ -55,6 +55,11 @@ internal static class DataPages
                         ItemGroup = static number => s_months[(number - 1) / 90],
                         GroupOrder = static (a, b) => Array.IndexOf(s_months, a).CompareTo(Array.IndexOf(s_months, b)),
                     }),
+                new("Items of a server", "The list asks for a page when somebody looks at it. Until then its rows are empty.", static () => new ListView<int, int>(
+                    new PagedItems<int>(LoadAsync),
+                    static number => number,
+                    static number => new TextBlock(() => $"Customer {number.Value:N0}"))
+                    { Name = "Customers", Width = 280, Height = 180, ItemText = static number => $"Customer {number:N0}" }),
                 new("Nothing there", "It says what is missing, and what to do about it.", static () => new ListView<string, string>(new BindableList<string>(), static text => text, static text => new TextBlock(() => text.Value))
                 {
                     Name = "Projects",
@@ -75,6 +80,18 @@ internal static class DataPages
             Doc = Doc,
         },
     ];
+
+    /// <summary>A server that needs half a second for each page after the first one.</summary>
+    private static async Task<Page<int>> LoadAsync(PageRequest request, CancellationToken cancellationToken)
+    {
+        const int total = 100_000;
+        if (request.Start > 0)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(.5), Application.Current.TimeProvider, cancellationToken);
+        }
+
+        return new Page<int>([.. Enumerable.Range(request.Start + 1, Math.Clamp(total - request.Start, 0, request.Count))], total);
+    }
 
     private static ListView<int, int> CreateNumbers(int count) => new(
         new BindableList<int>(Enumerable.Range(1, count)),

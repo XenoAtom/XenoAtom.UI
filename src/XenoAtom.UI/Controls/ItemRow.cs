@@ -25,8 +25,11 @@ public abstract partial class ItemRow : Control
     [Bindable]
     internal partial int ItemNumber { get; set; }
 
+    /// <summary>Gets what the row is.</summary>
+    internal virtual RowKind Kind => RowKind.Item;
+
     /// <summary>Gets whether the row has no item, but is the header of some.</summary>
-    internal virtual bool IsHeader => false;
+    internal bool IsHeader => Kind == RowKind.Header;
 
     /// <summary>Gets whether the item is selected.</summary>
     [Bindable]

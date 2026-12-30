@@ -52,6 +52,7 @@ internal sealed partial class ItemRows : Visual
     private WidthHeights _heights = new();
     private WidthHeights _others = new();
     private double _scale = 1;
+    private ThemeSizes? _sizes;
     private int _fixedHeight;
     private RealizeRun? _run;
 
@@ -368,12 +369,19 @@ internal sealed partial class ItemRows : Visual
         _run?.Dispose();
         _run = null;
         (_anchor, _way) = (null, null);
+        _owner.TellNeed([], isShown: false);
     }
 
     private LayoutConstraints GetConstraints(double width) => new(width, _fixedHeight > 0 ? _fixedHeight / _scale : double.PositiveInfinity);
 
     private void SetHeight(WidthHeights heights, ItemRow row, in SizeHints hints)
     {
+        if (row.Kind == RowKind.Waiting && heights.Items.HasEstimate)
+        {
+            // It is as high as the others are expected to be. What it says about itself is no height of an item.
+            return;
+        }
+
         heights.Widest = Math.Max(heights.Widest, hints.Natural.Width);
         var height = _fixedHeight > 0 ? _fixedHeight : (int)Math.Max(1, Math.Round(hints.Natural.Height * _scale));
         var index = row.Bind.Index.Peek();
@@ -393,10 +401,11 @@ internal sealed partial class ItemRows : Visual
         var version = Bind.Version.Peek();
         var scale = window.Scale;
         var fixedHeight = _owner.RowHeight is > 0 and < 1e6 and var height ? (int)Math.Max(1, Math.Round(height * scale)) : 0;
-        if (scale != _scale || fixedHeight != _fixedHeight)
+        var sizes = Scope!.Sizes;
+        if (scale != _scale || fixedHeight != _fixedHeight || sizes != _sizes)
         {
             KeepAnchor(mayBeEnd: true);
-            (_scale, _fixedHeight) = (scale, fixedHeight);
+            (_scale, _fixedHeight, _sizes) = (scale, fixedHeight, sizes);
             _heights.Items.Reset(Count, fixedHeight);
             _others.Items.Reset(Count, fixedHeight);
             OnRowsChanged();
@@ -441,6 +450,7 @@ internal sealed partial class ItemRows : Visual
         }
 
         _owner.UpdateRows();
+        _owner.TellNeed(CollectionsMarshal.AsSpan(_rows), isShown: viewport > 0);
     }
 
     /// <summary>Finds the items that need a row: those in the viewport and around it, and those that come into it while the list is scrolled.</summary>
@@ -599,7 +609,7 @@ internal sealed partial class ItemRows : Visual
     /// <summary>Gives a row that is free to an item, or makes one.</summary>
     private ItemRow Make(int index)
     {
-        if (TakeFree(_owner.IsHeader(index)) is { } row)
+        if (TakeFree(_owner.GetKind(index)) is { } row)
         {
             try
             {
@@ -634,14 +644,14 @@ internal sealed partial class ItemRows : Visual
         return made;
     }
 
-    /// <summary>Gets a row without an item. A header has another look, so it stays one.</summary>
-    private ItemRow? TakeFree(bool isHeader) => TakeFrom(_free, isHeader) ?? TakeFrom(_spare, isHeader);
+    /// <summary>Gets a row without an item.</summary>
+    private ItemRow? TakeFree(RowKind kind) => TakeFrom(_free, kind) ?? TakeFrom(_spare, kind);
 
-    private static ItemRow? TakeFrom(List<ItemRow> rows, bool isHeader)
+    private static ItemRow? TakeFrom(List<ItemRow> rows, RowKind kind)
     {
         for (var i = rows.Count - 1; i >= 0; i--)
         {
-            if (rows[i].IsHeader == isHeader)
+            if (rows[i].Kind == kind)
             {
                 var row = rows[i];
                 rows.RemoveAt(i);

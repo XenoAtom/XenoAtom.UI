@@ -31,6 +31,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<Link> GetLink(Link link) => DraftLink.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<WaitingRow> GetWaitingRow(WaitingRow row) => DraftWaitingRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<ListHeader> GetListHeader(ListHeader header) => DraftListHeader.Default;
 
     /// <inheritdoc/>

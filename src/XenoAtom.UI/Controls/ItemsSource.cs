@@ -29,6 +29,41 @@ internal abstract class ItemsSource<T>
     /// <summary>Gets the row of an item by its number among all items.</summary>
     public virtual int GetRow(int item) => item;
 
+    /// <summary>Gets whether items are not here before somebody needs them. Then nobody can look at all of them.</summary>
+    public virtual bool IsPaged => false;
+
+    /// <summary>Gets whether the item of a row is here.</summary>
+    public virtual bool IsLoaded(int index) => true;
+
+    /// <summary>Makes a row for an item that is not here.</summary>
+    public virtual ItemRow CreateWaitingRow(ItemsView list) => throw new NotSupportedException();
+
+    /// <summary>Gets whether the item of a row could not be loaded.</summary>
+    public virtual bool HasFailed(int index) => false;
+
+    /// <summary>Finds the first row from an index on whose item is here, or the number of rows.</summary>
+    public virtual int FindLoaded(int index) => index;
+
+    /// <summary>Hears which rows the list has now.</summary>
+    /// <param name="rows">The rows in their order.</param>
+    /// <param name="isShown">Whether the list can be seen, also without a row.</param>
+    public virtual void Need(ReadOnlySpan<ItemRow> rows, bool isShown)
+    {
+    }
+
+    /// <summary>Gets items that are not here, without keeping them.</summary>
+    /// <returns>The items, or <see langword="null"/> when that was not possible.</returns>
+    public virtual Task<IReadOnlyList<T>?> LoadRangeAsync(int start, int count, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    /// <summary>Gets whether a list without items has something to say about where they are.</summary>
+    public virtual bool HasState => false;
+
+    /// <summary>Makes the visual that says it, and shows the usual one when there are no items.</summary>
+    public virtual Visual CreateState(Func<Func<Visual>?> getEmpty) => throw new NotSupportedException();
+
+    /// <summary>Gets or sets what is called when other items are here, outside of a layout.</summary>
+    public Action? Changed { get; set; }
+
     /// <summary>Gets what has changed. A run that calls this runs again after the next change.</summary>
     /// <param name="position">Up to where the list knows the changes. It is another one afterwards when there was one.</param>
     /// <param name="changes">The changes in the order in which they have happened. They are there until the next call.</param>
