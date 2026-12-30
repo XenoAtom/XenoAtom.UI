@@ -6,6 +6,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -20,8 +21,17 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     private long _activity;
     private volatile bool _isPresenting;
 
+    // What SDL gives back with an event.
+    private GCHandle<WatchedPlatform> _self;
+
+    /// <summary>Gets each size in pixels that a window has got from the system, and each frame with the size of its layout.</summary>
+    public ConcurrentQueue<(long Time, Size32 Size, bool IsFrame)> Sizes { get; } = new();
+
     /// <summary>Gets whether a frame is drawn now. A driver that draws with the CPU can take seconds for the first ones.</summary>
     public bool IsPresenting => _isPresenting;
+
+    /// <summary>Gets or sets what runs on the window thread in each frame, before the window system gets it.</summary>
+    public Action? Presenting { get; set; }
 
     /// <summary>Gets a number that grows with each frame and each event.</summary>
     public long Activity => Interlocked.Read(ref _activity);
@@ -45,6 +55,13 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     {
         inner.Start(sink);
         Driver = SDL_GetCurrentVideoDriver();
+
+        // Before the platform itself hears of the size, also while the system does not come back.
+        _self = new GCHandle<WatchedPlatform>(this);
+        unsafe
+        {
+            SdlException.Check(SDL_AddEventWatch(new(&Watch), (void*)GCHandle<WatchedPlatform>.ToIntPtr(_self)));
+        }
     }
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
@@ -70,6 +87,24 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
             Console.WriteLine($"         {text}");
         }
     }
+
+    /// <summary>Runs something on the window thread, and lets no frame come inside of an event of the system.</summary>
+    public T WithoutFrames<T>(Func<T> action)
+    {
+        var drawsInEvents = inner.DrawsInEvents;
+        inner.DrawsInEvents = false;
+        try
+        {
+            return action();
+        }
+        finally
+        {
+            inner.DrawsInEvents = drawsInEvents;
+        }
+    }
+
+    /// <summary>Gets whether a frame comes inside of the event with a new size.</summary>
+    public bool DrawsInEvents => inner.DrawsInEvents;
 
     /// <summary>Runs something on the window thread, and waits for it.</summary>
     public Task<T> Do<T>(Func<T> action)
@@ -103,7 +138,31 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
     public void UseScreenReaders(IScreenReaderBridge bridge) => inner.UseScreenReaders(bridge);
 
-    public void Dispose() => inner.Dispose();
+    public void Dispose()
+    {
+        if (_self.IsAllocated)
+        {
+            unsafe
+            {
+                SDL_RemoveEventWatch(new(&Watch), (void*)GCHandle<WatchedPlatform>.ToIntPtr(_self));
+            }
+
+            _self.Dispose();
+        }
+
+        inner.Dispose();
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static unsafe byte Watch(void* data, SDL_Event* e)
+    {
+        if (e->type == SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
+        {
+            GCHandle<WatchedPlatform>.FromIntPtr((nint)data).Target.Sizes.Enqueue((Stopwatch.GetTimestamp(), new Size32(e->window.data1, e->window.data2), false));
+        }
+
+        return 1;
+    }
 
     internal sealed class WatchedWindow(WatchedPlatform platform, IWindowSink sink) : IPlatformWindow, IWindowSink
     {
@@ -156,6 +215,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
             platform._isPresenting = true;
             try
             {
+                platform.Presenting?.Invoke();
                 result = Inner.Present(frame);
             }
             finally
@@ -166,6 +226,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
             if (result == PresentResult.Shown)
             {
                 FirstFrame ??= frame.Metrics.Size;
+                platform.Sizes.Enqueue((Stopwatch.GetTimestamp(), frame.Metrics.Pixels, true));
                 Interlocked.Increment(ref _frames);
             }
 

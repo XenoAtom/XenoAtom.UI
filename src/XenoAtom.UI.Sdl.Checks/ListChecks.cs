@@ -164,6 +164,7 @@ internal static class ListChecks
             await run.Until(() => window.IsActive);
             run.User.Click(search);
             await run.Until(() => search.IsFocused);
+
             foreach (var key in new[] { Key.C, Key.E, Key.D })
             {
                 run.User.Type(key);

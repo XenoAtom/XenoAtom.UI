@@ -28,6 +28,9 @@ internal sealed record GalleryPage(string Name, string Group, IconData Icon, str
     /// <summary>Gets the file under <c>doc/</c> that says more.</summary>
     public string? Doc { get; init; }
 
+    /// <summary>Gets what stands at the top instead of the name.</summary>
+    public Func<Shelf, Visual>? Banner { get; init; }
+
     /// <summary>Gets what a page shows that is not about one control.</summary>
     public Func<Shelf, Visual>? Body { get; init; }
 }

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Text;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Sdl;
@@ -127,6 +128,80 @@ internal static class SdlKeys
         SDL_Scancode.SDL_SCANCODE_APPLICATION or SDL_Scancode.SDL_SCANCODE_MENU => PhysicalKey.Menu,
         _ => PhysicalKey.None,
     };
+
+    /// <summary>Gets the character that a key writes, as far as the layout alone says it, or 0. An accent that waits for its letter is not known here.</summary>
+    /// <param name="e">The key.</param>
+    /// <param name="isMacOS">On macOS, Option writes characters too, and the number pad always writes digits.</param>
+    public static Rune GetCharacter(in SDL_KeyboardEvent e, bool isMacOS)
+    {
+        var modifiers = FindAltGr(e);
+        if ((modifiers & SDL_Keymod.SDL_KMOD_MODE) != 0)
+        {
+            // Some systems tell the key itself too.
+            modifiers &= ~SDL_Keymod.SDL_KMOD_RALT;
+        }
+
+        if ((modifiers & (SDL_Keymod.SDL_KMOD_CTRL | SDL_Keymod.SDL_KMOD_GUI | (isMacOS ? 0 : SDL_Keymod.SDL_KMOD_ALT))) != 0)
+        {
+            return default;
+        }
+
+        var key = SDL_GetKeyFromScancode(e.scancode, modifiers, false);
+        return GetCharacter(key switch
+        {
+            >= SDL_Keycode.SDLK_KP_1 and <= SDL_Keycode.SDLK_KP_PERIOD when !isMacOS && (modifiers & (SDL_Keymod.SDL_KMOD_NUM | SDL_Keymod.SDL_KMOD_SHIFT)) != SDL_Keymod.SDL_KMOD_NUM => 0,
+            >= SDL_Keycode.SDLK_KP_1 and <= SDL_Keycode.SDLK_KP_9 => '1' + (int)(key - SDL_Keycode.SDLK_KP_1),
+            SDL_Keycode.SDLK_KP_0 => '0',
+            SDL_Keycode.SDLK_KP_PERIOD => '.',
+            SDL_Keycode.SDLK_KP_COMMA => ',',
+            SDL_Keycode.SDLK_KP_PLUS => '+',
+            SDL_Keycode.SDLK_KP_MINUS => '-',
+            SDL_Keycode.SDLK_KP_MULTIPLY => '*',
+            SDL_Keycode.SDLK_KP_DIVIDE => '/',
+            SDL_Keycode.SDLK_KP_EQUALS => '=',
+            _ => (int)key,
+        });
+    }
+
+    // A key without a character has a number beyond Unicode, and one that writes several of them the replacement character.
+    private static Rune GetCharacter(int code) => Rune.TryCreate(code, out var rune) && !Rune.IsControl(rune) && rune != Rune.ReplacementChar ? rune : default;
+
+    /// <summary>Gets the modifiers of a key, with AltGr where it is one.</summary>
+    public static SDL_Keymod FindAltGr(in SDL_KeyboardEvent e)
+        => OperatingSystem.IsWindows() && (e.mod & SDL_Keymod.SDL_KMOD_RALT) != 0
+            ? FindAltGr(e.mod, isWindows: true, HasAltGr(static (code, modifiers) => SDL_GetKeyFromScancode(code, modifiers, false)))
+            : e.mod;
+
+    /// <summary>Gets whether the right Alt is AltGr in a layout: some key writes something else with it, alone or with Shift.</summary>
+    /// <param name="layout">Gets the key of a layout for a place on the keyboard and modifiers.</param>
+    internal static bool HasAltGr(Func<SDL_Scancode, SDL_Keymod, SDL_Keycode> layout)
+    {
+        for (var code = SDL_Scancode.SDL_SCANCODE_A; code <= SDL_Scancode.SDL_SCANCODE_SLASH; code++)
+        {
+            if (Writes(code, SDL_Keymod.SDL_KMOD_NONE) || Writes(code, SDL_Keymod.SDL_KMOD_SHIFT))
+            {
+                return true;
+            }
+        }
+
+        return false;
+
+        // Several characters are the replacement character here, and they count too. Without an entry for AltGr, SDL gives the key without it.
+        bool Writes(SDL_Scancode code, SDL_Keymod shift)
+            => layout(code, SDL_Keymod.SDL_KMOD_MODE | shift) is var key && Rune.TryCreate((int)key, out var rune) && !Rune.IsControl(rune) && key != layout(code, shift);
+    }
+
+    /// <summary>
+    /// Finds AltGr on Windows. The system sends the left Control before it, which SDL leaves out in most cases. What stays is the right Alt, and only the layout tells
+    /// the two apart.
+    /// </summary>
+    /// <param name="modifiers">The modifiers of SDL.</param>
+    /// <param name="isWindows">Whether this is Windows.</param>
+    /// <param name="hasAltGr">Whether the right Alt is AltGr in the layout.</param>
+    internal static SDL_Keymod FindAltGr(SDL_Keymod modifiers, bool isWindows, bool hasAltGr)
+        => isWindows && hasAltGr && (modifiers & (SDL_Keymod.SDL_KMOD_ALT | SDL_Keymod.SDL_KMOD_RCTRL)) == SDL_Keymod.SDL_KMOD_RALT
+            ? (modifiers & ~(SDL_Keymod.SDL_KMOD_RALT | SDL_Keymod.SDL_KMOD_LCTRL)) | SDL_Keymod.SDL_KMOD_MODE
+            : modifiers;
 
     public static KeyModifiers GetModifiers(SDL_Keymod modifiers) => GetModifiers(modifiers, OperatingSystem.IsWindows());
 

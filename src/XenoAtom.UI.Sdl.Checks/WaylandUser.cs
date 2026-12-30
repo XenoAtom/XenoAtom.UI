@@ -134,8 +134,8 @@ internal sealed unsafe partial class WaylandUser : RealUser
 
     public override void MoveOnScreen(int x, int y) => MoveOnScreen((double)x, y);
 
-    // In halves of a pixel.
-    private void MoveOnScreen(double x, double y) => SendInput(MotionAbsolute, (nint)(x * 2), (nint)(y * 2), Width * 2, Height * 2);
+    // In halves of a pixel. A pointer stops at the edge of the screen, and the protocol reads a negative place as a huge one.
+    private void MoveOnScreen(double x, double y) => SendInput(MotionAbsolute, (nint)(Math.Clamp(x, 0, Width - 1) * 2), (nint)(Math.Clamp(y, 0, Height - 1) * 2), Width * 2, Height * 2);
 
     /// <summary>Gets where a window opens on the screen.</summary>
     public PointF64 Place => _place;
@@ -167,6 +167,8 @@ internal sealed unsafe partial class WaylandUser : RealUser
         PressKey(number, 0);
         Hold(KeyModifiers.None);
     }
+
+    public override void Hold(Key key, bool isDown) => PressKey(GetNumber(key), isDown ? 1 : 0);
 
     public override bool CanHoldAlt => true;
 

@@ -48,6 +48,9 @@ internal sealed class CheckRun
 
     public WatchedPlatform Platform { get; }
 
+    /// <summary>Gets whether the CPU draws the frames.</summary>
+    public bool IsSoftware => _options.IsSoftware;
+
     public RealUser User { get; private set; } = null!;
 
     /// <summary>Says that the script has nothing more to check than the end of the application, which can come before its own.</summary>
@@ -131,6 +134,18 @@ internal sealed class CheckRun
 
             await Task.Delay(5);
         }
+    }
+
+    /// <summary>Gets where a window is on the screen, in pixels. Wayland tells nobody, so there it is the place where the compositor of the checks opens each one.</summary>
+    public async Task<(int X, int Y)> FindOnScreen(Window window)
+    {
+        if (OperatingSystem.IsLinux() && User is WaylandUser user)
+        {
+            return ((int)user.Place.X, (int)user.Place.Y);
+        }
+
+        var handle = Platform.Get(window).Inner.NativeWindow;
+        return await Platform.Do(() => SDL_GetWindowPosition(handle, out var x, out var y) ? (x, y) : default);
     }
 
     /// <summary>Waits until no frame and no event of a window has come for a while. An animation of the window system can take some tenths of a second.</summary>

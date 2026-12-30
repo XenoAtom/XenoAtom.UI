@@ -23,6 +23,7 @@ internal abstract class RealUser(CheckRun run) : IDisposable
     {
         "x11" => new X11User(run),
         "cocoa" => new MacUser(run),
+        "windows" => new WindowsUser(run),
         "wayland" when OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("CHECK_PLACE") is { } place => new WaylandUser(run, place),
         _ => new NoUser(run),
     };
@@ -48,6 +49,9 @@ internal abstract class RealUser(CheckRun run) : IDisposable
 
     /// <summary>Presses a key together with Shift or Control.</summary>
     public virtual void Type(Key key, KeyModifiers modifiers) => throw new CheckSkippedException("No program presses a key with a modifier here.");
+
+    /// <summary>Presses a key and holds it, or lets it go.</summary>
+    public virtual void Hold(Key key, bool isDown) => throw new CheckSkippedException("No program holds a key here.");
 
     /// <summary>Gets whether <see cref="HoldAlt"/> works.</summary>
     public virtual bool CanHoldAlt => false;
@@ -149,31 +153,31 @@ internal abstract class RealUser(CheckRun run) : IDisposable
     }
 
     protected static string Text(double value) => value.ToString(CultureInfo.InvariantCulture);
+}
 
-    /// <summary>There is no way to send input to this window system from outside, such as Wayland with Weston.</summary>
-    private sealed class NoUser(CheckRun run) : RealUser(run)
-    {
-        // A compositor without a screen has no keyboard.
-        public override bool CanActivate => false;
+/// <summary>There is no way to send input to this window system from outside, such as Wayland with Weston, or nobody has written it.</summary>
+internal class NoUser(CheckRun run) : RealUser(run)
+{
+    // A compositor without a screen has no keyboard.
+    public override bool CanActivate => false;
 
-        public override bool CanRestore => false;
+    public override bool CanRestore => false;
 
-        public override void Move(Window window, PointF64 position) => throw Skip();
+    public override void Move(Window window, PointF64 position) => throw Skip();
 
-        public override void Press(PointerButton button) => throw Skip();
+    public override void Press(PointerButton button) => throw Skip();
 
-        public override void Release(PointerButton button) => throw Skip();
+    public override void Release(PointerButton button) => throw Skip();
 
-        public override void Wheel(int steps) => throw Skip();
+    public override void Wheel(int steps) => throw Skip();
 
-        public override void Type(Key key) => throw Skip();
+    public override void Type(Key key) => throw Skip();
 
-        public override void Resize(Window window, SizeF64 size) => throw Skip();
+    public override void Resize(Window window, SizeF64 size) => throw Skip();
 
-        public override void Close(Window window) => throw Skip();
+    public override void Close(Window window) => throw Skip();
 
-        public override Bitmap? TakePicture(Window window) => null;
+    public override Bitmap? TakePicture(Window window) => null;
 
-        private CheckSkippedException Skip() => new($"No program can play the user with {Run.Platform.Driver}.");
-    }
+    private CheckSkippedException Skip() => new($"No program can play the user with {Run.Platform.Driver}.");
 }
