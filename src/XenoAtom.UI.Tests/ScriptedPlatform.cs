@@ -133,11 +133,14 @@ internal sealed class ScriptedWindow(ScriptedPlatform platform, WindowRequest re
     }
 
     /// <summary>Tells that it is time for the frame that was asked for.</summary>
-    public void TellFrame(double milliseconds)
+    public void TellFrame(double milliseconds) => TellFrame(milliseconds, 8);
+
+    /// <summary>Tells that it is time for the frame that was asked for, on a display with an interval in milliseconds.</summary>
+    public void TellFrame(double milliseconds, double interval)
     {
         Assert.IsTrue(IsFrameWanted, "Nobody has asked for a frame.");
         IsFrameWanted = false;
-        sink.FrameDue(new FrameTiming(TimeSpan.FromMilliseconds(milliseconds), TimeSpan.FromMilliseconds(8)));
+        sink.FrameDue(new FrameTiming(TimeSpan.FromMilliseconds(milliseconds), TimeSpan.FromMilliseconds(interval)));
     }
 
     public void SetCursor(CursorShape cursor)

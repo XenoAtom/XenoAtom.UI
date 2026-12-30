@@ -51,7 +51,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private readonly FramePace _pace = new();
 
     // The last frames, by their number in the surface: what the display shows comes later.
-    private readonly (long Frame, long Id, TimeSpan Time)[] _presented = new (long, long, TimeSpan)[8];
+    private readonly (long Frame, long Id, TimeSpan Time, int Refreshes)[] _presented = new (long, long, TimeSpan, int)[8];
 
     // Only for a window that is not transparent.
     private WindowBackground? _background;
@@ -337,6 +337,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>Tells that it is time for a frame, when it is.</summary>
     public void TellFrameDue()
     {
+        _pace.EndTurn();
         if (FrameDueAt is not { } due || due > Now)
         {
             return;
@@ -419,7 +420,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public PresentResult Present(in WindowFrame frame)
     {
-        var presented = _surface.FrameCount;
+        var (presented, given) = (_surface.FrameCount, Now);
         SetBackground(frame.Background);
         var wasChanging = _isChanging;
         _isChanging = true;
@@ -440,8 +441,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _background?.OnPresented();
             _pictureSize = frame.Metrics.Pixels;
             var now = Now;
-            _pace.OnPresented(now, _surface.LastWait);
-            _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now);
+            _pace.OnPresented(given, now, _surface.LastWait);
+            _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now, _pace.Refreshes);
         }
         else if (result != PresentResult.Later)
         {
@@ -477,7 +478,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             if (number > 0 && _presented[number % _presented.Length] is var frame && frame.Frame == number)
             {
                 var now = Now;
-                _pace.OnShown(frame.Time, now - age, now);
+                _pace.OnShown(number, (int)(_surface.FrameCount - number), frame.Refreshes, frame.Time, now - age, now);
                 Sink.FrameShown(frame.Id, new FrameTiming(now - age, _pace.Interval));
             }
         }
