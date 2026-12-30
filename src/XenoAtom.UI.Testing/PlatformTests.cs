@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Diagnostics;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -95,22 +94,36 @@ public static class PlatformTests
 
     private static bool WakeEndsAWait(PlatformTest test)
     {
+        // A test cannot end a wait that goes on after Wake. So it hangs with such a platform.
         test.Open();
 
         // It came before, so this does not wait.
         test.Platform.Wake();
         test.Platform.Wait(mayBlock: true);
-        var start = Stopwatch.GetTimestamp();
-        var waker = new Thread(() =>
+
+        // An event of the system can end a wait too, but not in each round.
+        var fewest = int.MaxValue;
+        for (var round = 0; round < 3; round++)
         {
-            Thread.Sleep(50);
-            test.Platform.Wake();
-        }) { IsBackground = true };
-        waker.Start();
-        test.Platform.Wait(mayBlock: true);
-        waker.Join();
-        test.Platform.Wait(mayBlock: false);
-        test.IsTrue(Stopwatch.GetElapsedTime(start) < PlatformTest.Patience, "A wait ends after a call of Wake from another thread.");
+            var (isWoken, waits) = (false, 0);
+            var waker = new Thread(() =>
+            {
+                Thread.Sleep(30);
+                Volatile.Write(ref isWoken, true);
+                test.Platform.Wake();
+            }) { IsBackground = true };
+            waker.Start();
+            for (; !Volatile.Read(ref isWoken); waits++)
+            {
+                test.Platform.Wait(mayBlock: true);
+            }
+
+            waker.Join();
+            test.Platform.Wait(mayBlock: false);
+            fewest = Math.Min(fewest, waits);
+        }
+
+        test.IsTrue(fewest <= 5, $"A wait lasts until something happens. It has ended {fewest} times in 30 ms.");
         return true;
     }
 
@@ -160,32 +173,49 @@ public static class PlatformTests
     private static bool HiddenWindowGetsNoFrame(PlatformTest test)
     {
         var window = test.Open();
+        window.Window.RequestFrame();
         window.Window.SetState(WindowState.Hidden);
-        if (!test.TryUntil(() => (window.State & WindowState.Hidden) != 0, TimeSpan.FromSeconds(2)))
+        if (!test.TryUntil(IsHidden, TimeSpan.FromSeconds(2)))
         {
             // The system has refused it.
             return false;
         }
 
-        window.Frames.Clear();
         test.WaitAWhile();
-        test.AreEqual(0, window.Frames.Count, "The calls of FrameDue of a hidden window");
+        test.AreEqual(0, window.HiddenFrames, "The calls of FrameDue of a hidden window");
+        window.Frames.Clear();
         window.Window.SetState(WindowState.None);
         window.Window.Activate();
         if (test.TryUntil(() => (window.State & WindowState.Hidden) == 0, TimeSpan.FromSeconds(2)))
         {
+            test.WaitAWhile();
+            test.AreEqual(0, window.Frames.Count, "The calls of FrameDue for a request from before the window was hidden");
             window.Window.RequestFrame();
             test.Until(() => window.Frames.Count > 0, "FrameDue comes again when the window is back.");
         }
 
         return true;
+
+        bool IsHidden()
+        {
+            if ((window.State & WindowState.Hidden) != 0)
+            {
+                return true;
+            }
+
+            // The system can take its time. So there is always a request that has to end.
+            window.Window.RequestFrame();
+            return false;
+        }
     }
 
     private static bool WindowIsAsLargeAsItsContent(PlatformTest test)
     {
         var request = new WindowRequest("Content", new SizeF64(200, 120)) { SizeToContent = true };
-        var window = test.Open(request);
-        foreach (var size in new[] { new SizeF64(320, 180), new SizeF64(160, 100) })
+
+        // The framework measures the content of a new window, and shows no frame before the window has this size.
+        var window = test.Create(request);
+        foreach (var size in new[] { new SizeF64(240, 140), new SizeF64(320, 180), new SizeF64(160, 100) })
         {
             window.Window.Update(request with { Size = size });
             test.Until(() => window.Window.Metrics is { } metrics && IsNear(metrics.Size, size), () => $"The window gets the size {size}. It has {window.Window.Metrics?.Size}.");
@@ -247,7 +277,9 @@ public static class PlatformTests
         popup.Window.Update(request with { Placement = request.Placement with { Anchor = RectF64.FromSize(40, 30, 60, 20) } });
         test.Until(() => popup.Window.Metrics is { } metrics && metrics.PlaceInOwner.X > 24, "The popup moves with its anchor.");
         Verify(new PointF64(40, 50));
+        popup.Present();
         popup.Close();
+        owner.Frames.Clear();
         owner.Window.RequestFrame();
         test.Until(() => owner.Frames.Count > 0, "The owner goes on after the end of its popup.");
         return true;
@@ -268,22 +300,41 @@ public static class PlatformTests
     {
         var window = test.Open();
         window.Shown.Clear();
-
-        // The picture is the same as before. It is shown again, because somebody asks for it.
-        var id = window.Present(wantsShown: true);
         if (!test.Has(PlatformFeatures.FrameShown))
         {
+            window.Present(wantsShown: true);
             test.WaitAWhile();
             test.AreEqual(0, window.Shown.Count, "The calls of FrameShown without PlatformFeatures.FrameShown");
             return false;
         }
 
+        // The picture is the same as before. It is shown again, because somebody asks for it.
+        var presented = TimeSpan.Zero;
+        if (!test.TryUntil(TryPresent, TimeSpan.FromSeconds(2)))
+        {
+            // Nobody can see a window now, such as with a locked screen.
+            return false;
+        }
+
         test.Until(() => window.Shown.Count > 0, "FrameShown comes for a frame with WantsShown.");
-        test.AreEqual(id, window.Shown[0], "The number of the frame that was shown");
+        var (id, time, told) = window.Shown[0];
+        test.AreEqual(window.FrameId, id, "The number of the frame that was shown");
+
+        // The clock of the display is not exactly the one of the application.
+        var tolerance = TimeSpan.FromMilliseconds(50);
+        test.IsTrue(
+            time >= presented - tolerance && time <= told + tolerance,
+            $"A frame was seen at {time}, between Present at {presented} and FrameShown at {told}. The clock is the one of the application.");
         window.Present();
         test.WaitAWhile();
         test.AreEqual(1, window.Shown.Count, "The calls of FrameShown, with one frame that wants it");
         return true;
+
+        bool TryPresent()
+        {
+            presented = test.Now;
+            return window.Present(wantsShown: true) == PresentResult.Shown;
+        }
     }
 
     private static bool CursorsAndTextFailNever(PlatformTest test)

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using SDL3;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Sdl.Checks;
@@ -52,11 +53,7 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
 
     public override Bitmap? TakeScreen() => Bitmap.Decode(Execute("import", "-silent", "-window", "root", "png:-"));
 
-    private string GetId(Window window)
-    {
-        var properties = SDL3.SDL.GetWindowProperties(GetHandle(window));
-        return Text(SDL3.SDL.GetNumberProperty(properties, SDL3.SDL.Props.WindowX11WindowNumber, 0));
-    }
+    private string GetId(Window window) => Text(Ask(() => SDL.GetNumberProperty(SDL.GetWindowProperties(GetHandle(window)), SDL.Props.WindowX11WindowNumber, 0)));
 
     private static string GetButton(PointerButton button) => button switch
     {
