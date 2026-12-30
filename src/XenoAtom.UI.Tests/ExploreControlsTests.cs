@@ -245,6 +245,16 @@ public sealed class ExploreControlsTests
                     }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
                     new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Numbers", RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
                     new ListView<int, int>(pages, static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Pages", ItemText = static row => $"{row}", Width = 80, Height = 100, EmptyContent = static () => new TextBlock("None") }.SelectionMode(() => (SelectionMode)((count.Value + 1) % 3))),
+                new HStack(
+                    new TileView<int, int>(rows, static row => row, row => new Button(new TextBlock(() => $"Tile {row.Value}")).Click(() => count.Value++))
+                    {
+                        Name = "Tiles",
+                        ItemText = static row => $"Tile {row}",
+                        TileWidth = 60,
+                        Width = 180,
+                        Height = 100,
+                    }.CanMoveItems().GroupBy(() => isOn.Value ? static row => $"{row % 3}" : null).ShapeBy(() => isOpen.Value ? static row => .5 + (row % 4) : null).SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
+                    new TileView<int, int>(pages, static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Tiles of pages", TileWidth = 30, ItemText = static row => $"{row}", Width = 110, Height = 100 }),
                 new DataGrid<int, int>(rows, static row => row)
                 {
                     Name = "Grid",

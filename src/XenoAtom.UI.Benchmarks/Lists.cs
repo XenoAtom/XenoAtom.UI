@@ -43,6 +43,14 @@ internal static class Lists
             });
         }
 
+        foreach (var isWall in new[] { false, true })
+        {
+            var name = isWall ? "Wall" : "Tiles";
+            RunTiles($"{name}: a line further", isWall, static (tiles, i) => tiles.ScrollPart.ScrollTo(new PointF64(0, i % 10_000 * 130), Motion.None));
+            RunTiles($"{name}: a page further, so all tiles are other ones", isWall, static (tiles, i) => tiles.ScrollPart.ScrollTo(new PointF64(0, i % 800 * 1080), Motion.None));
+            RunTiles($"{name}: another size of all tiles", isWall, static (tiles, i) => (tiles.TileWidth, tiles.RowHeight) = (120 + (i % 100), 120 + (i % 100)));
+        }
+
         Benchmark.Run("Grid: ten rows further and to the side", 1000, s_size, static () =>
         {
             var (view, _) = Create(isGrid: true, columns: 40);
@@ -98,6 +106,14 @@ internal static class Lists
             view.ScrollPart.ScrollTo(new PointF64(0, offset), Motion.None);
         });
     }, drawsPixels);
+
+    private static void RunTiles(string name, bool isWall, Action<TileView<Service, int>, int> change) => Benchmark.Run(name, 500, s_size, () =>
+    {
+        var items = new BindableList<Service>(Enumerable.Range(0, Count).Select(static i => new Service(i, string.Create(CultureInfo.InvariantCulture, $"service {i}"), new State<int>(i), i % 5 == 0)));
+        var tiles = new TileView<Service, int>(items, static item => item.Key, static item => new TextBlock(() => item.Value.Name)) { TileWidth = 120, RowHeight = 120, ItemShape = isWall ? static item => .6 + (item.Key % 7 * .2) : null };
+        var i = 0;
+        return (tiles, _ => change(tiles, ++i));
+    });
 
     private static (ItemsView<Service, int> View, BindableList<Service> Items) Create(bool isGrid, int columns = 0)
     {
