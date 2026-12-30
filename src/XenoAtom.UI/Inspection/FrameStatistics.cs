@@ -21,7 +21,8 @@ public readonly record struct FrameStatistics
     public TimeSpan? RefreshInterval { get; init; }
 
     /// <summary>
-    /// Gets the number of frames that took longer than <see cref="RefreshInterval"/>, or <see langword="null"/> when it is not known.
+    /// Gets the number of frames that took longer than the display waits between two frames, or <see langword="null"/> when nobody knows it. When the display
+    /// has changed meanwhile, each frame counts with the time that was right for it.
     /// </summary>
     public int? LateFrames { get; init; }
 

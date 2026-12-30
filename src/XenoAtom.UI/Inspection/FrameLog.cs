@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Helpers;
 using System.Diagnostics;
+using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -70,8 +71,22 @@ public sealed class FrameLog
     }
 
     /// <summary>Copies the times of the last frames of a window that were shown.</summary>
+    /// <param name="window">The window.</param>
+    /// <param name="span">How far to look back from now.</param>
+    /// <param name="times">Room for the times.</param>
     /// <returns>How many there are. The newest one is the last.</returns>
-    internal int CopyFrameTimes(Window window, Span<TimeSpan> times) => window.Frames is WindowRecorder recorder ? recorder.CopyFrameTimes(times) : 0;
+    internal int CopyFrameTimes(Window window, TimeSpan span, Span<TimeSpan> times) => window.Frames is WindowRecorder recorder ? recorder.CopyFrameTimes(span, times) : 0;
+
+    /// <summary>Gets the number of frames of a window since the start of the log.</summary>
+    internal long GetFrameCount(Window window) => window.Frames is WindowRecorder recorder ? recorder.FrameCount : 0;
+
+    /// <summary>Starts to listen also for a window that is about to open, and which the application does not know yet.</summary>
+    internal IDisposable ListenTo(Window window)
+    {
+        var listening = Listen();
+        window.Frames ??= _recorder!.Open(window);
+        return listening;
+    }
 
     private void Leave()
     {
@@ -115,11 +130,13 @@ public sealed class FrameLog
         // One clock for the whole log, so that all its times can be compared.
         public TimeProvider Clock { get; } = application.TimeProvider;
 
-        public override WindowFrameRecorder Open(Window window) => new WindowRecorder(this);
+        public override WindowFrameRecorder Open(Window window) => new WindowRecorder(this, window.View!);
     }
 
-    private sealed class WindowRecorder(Recorder owner) : WindowFrameRecorder
+    private sealed class WindowRecorder(Recorder owner, WindowView view) : WindowFrameRecorder(view)
     {
+        private Action? _frameCame;
+
         private readonly FrameRing<SceneEntry> _scenes = new();
         private readonly FrameRing<FrameEntry> _frames = new();
 
@@ -230,6 +247,13 @@ public sealed class FrameLog
             _drawStart = owner.Clock.GetTimestamp();
         }
 
+        public override Action? FrameCame
+        {
+            set => Interlocked.Exchange(ref _frameCame, value);
+        }
+
+        public long FrameCount => _frames.Count;
+
         public override void BeginPresent() => _presentStart = owner.Clock.GetTimestamp();
 
         public override void EndFrame(bool isShown)
@@ -240,6 +264,10 @@ public sealed class FrameLog
             {
                 _frames.Add(new FrameEntry(
                     _scene, end, owner.Clock.GetElapsedTime(_drawStart, _presentStart), owner.Clock.GetElapsedTime(_presentStart, end), _interval, allocated, isShown));
+                if (Volatile.Read(ref _frameCame) is not null)
+                {
+                    Interlocked.Exchange(ref _frameCame, null)?.Invoke();
+                }
             }
         }
 
@@ -265,10 +293,10 @@ public sealed class FrameLog
             {
                 allocatedByFrames += frame.AllocatedBytes;
                 shown += frame.IsShown ? 1 : 0;
-                if (frame.Interval > TimeSpan.Zero)
+                if (frame.IsShown && frame.Interval > TimeSpan.Zero)
                 {
                     interval = frame.Interval;
-                    late += frame.IsShown && frame.DrawTime + frame.PresentTime > interval ? 1 : 0;
+                    late += frame.DrawTime + frame.PresentTime > interval ? 1 : 0;
                 }
             }
 
@@ -325,10 +353,11 @@ public sealed class FrameLog
 
         /// <summary>Copies the times of the last frames that were shown.</summary>
         /// <returns>How many there are. The newest one is the last.</returns>
-        public int CopyFrameTimes(Span<TimeSpan> times)
+        public int CopyFrameTimes(TimeSpan span, Span<TimeSpan> times)
         {
             using var buffer = new PooledBuffer<FrameEntry>(FrameRing<FrameEntry>.Capacity);
             var frames = _frames.CopyTo(buffer.Span, out _);
+            frames = frames[GetStart(frames, static (in FrameEntry entry) => entry.End, owner.Clock.GetTimestamp(), span)..];
             var start = times.Length;
             for (var i = frames.Length - 1; i >= 0 && start > 0; i--)
             {

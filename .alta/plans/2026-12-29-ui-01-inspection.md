@@ -152,7 +152,7 @@ Nobody calls it but the inspector. So NativeAOT removes the method of each contr
 - [x] `SetProperty` writes to the source of a property, as in code. A source that can only be read, and a setter that is not public, refuse it. It takes a text. `PropertyEdit` comes with the override, because one kind of edit needs no type.
 - [ ] A property of the type `T?` with `where T : IParsable<T>` alone cannot be set to `null` by name, because the generator does not know whether `T` is a class.
 - [ ] `GetDetails` tells the range and the default of a property where the generator knows them, and "can be set" is also `false` for a source that can only be read.
-- [ ] **To check first:** a popup that stands at a secret field, such as a list of suggestions. Its text is probably in the tree and in a picture, because a layer is no child of its anchor. Found by reading the code during plan 8, and not tried yet.
+- [x] A popup that belongs to a secret field or stands at one, such as a list of suggestions, is as secret as the field: in both trees, in pictures, in details and in the overlay.
 - [ ] An override is for a property that follows a function. The reset gives the function back. XenoAtom.Reactive must first be able to save and restore a source, because `Unbind` loses it. The override ends when the app binds the property again or the visual goes.
 - [ ] XenoAtom.Reactive tells which values a run has read. It has the links already, but no public way to list them. Add it there, with a test that it changes nothing for others.
 - [ ] "Where from" goes on through each `Computed` and `Command.CanExecute`, up to the values that somebody has written. Two answers find many faults: "the function reads nothing that can change", and "the command is still running".
@@ -228,8 +228,10 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 - [ ] What the control under the pointer reads. Needs `ReactiveInspector.GetReads` of XenoAtom.Reactive.
 - [ ] The lines that wait: from a click to the image, the share of the pixels, GPU memory and caches, the wakes at rest. They are left out until they are measured. The refresh time is only known after `FrameDue`, so an app without motion has no line `Late` yet.
 - [ ] The own cost of the overlay, shown apart.
-- [ ] With plan 5: motion draws frames without a scene, and the overlay only hears of scenes. It then says "at rest" and shows no new numbers.
-- [ ] A review of the overlay. The next session starts with it: `StatisticsOverlay`, `SceneOverlay`, `Window.Publish`, the shown scene in `WindowView`, and `AppInspector.OverlayKey`. It was built on 2026-12-29 after both reviews of this plan.
+- [x] A frame without a scene, such as one of the motion of plan 5, wakes the overlay. It says "at rest" only when neither the app nor the window has done something.
+- [x] A review of the overlay by two models, on 2026-12-30: 22 and 17 findings, many of them the same. Not taken, with the reason:
+  - The visual under the pointer is the last child at this place. When a control draws its children in another order, it can be the wrong one: only what is recorded knows the order.
+  - A change of the content comes at once, and so does not count for "four times a second". Somebody has just pressed a key for it.
 - [x] **It does not count itself.** Its numbers change at most four times a second and once more when the app comes to rest, so it does not keep the app awake.
 - [ ] `ShowRedraws` colors the pixels that the last frame drew, and outlines each group that was recorded, with a count. So needless work is seen without reading a number.
 

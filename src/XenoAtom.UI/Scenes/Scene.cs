@@ -45,11 +45,10 @@ internal sealed class Scene
     /// <summary>Gets the number of this scene in its window. The next scene has the next number.</summary>
     public long Number { get; private set; }
 
-    /// <summary>Gets or sets the number of the picture of the overlay in this scene, or 0 without one. See <see cref="SceneOverlay.Version"/>.</summary>
-    public long OverlayVersion { get; set; }
-
-    /// <summary>Gets the places that a picture must not show, when somebody has looked for them. Only a copy for pictures has them.</summary>
-    public List<SceneArea>? Secrets { get; set; }
+    /// <summary>
+    /// Gets or sets the same scene without what is in secrets, or <see langword="null"/> when there are none. Only a copy for pictures has one.
+    /// </summary>
+    public Scene? Covered { get; set; }
 
     /// <summary>Gets the pictures in the order in which they are drawn.</summary>
     public ReadOnlySpan<SceneNode> Nodes => _nodes.AsSpan();
@@ -70,7 +69,8 @@ internal sealed class Scene
         _curves.Clear();
         _places.Clear();
         _shownPlaces.Clear();
-        Secrets?.Clear();
+        Covered?.Reset(default, default, 0, 0);
+        Covered = null;
         _clips.Clear();
         _open.Clear();
         Background = background;
@@ -209,22 +209,16 @@ internal sealed class Scene
         return 0;
     }
 
-    /// <summary>Gets where something is in the window, in the frame for which <see cref="Resolve(MotionClock)"/> was called.</summary>
-    /// <returns>The place without what is cut off, which can be empty.</returns>
-    public RectF64 GetBounds(in SceneArea area) => GetBounds(area, _places.AsSpan());
-
     /// <summary>Gets where something is in the last frame that the user has seen.</summary>
     /// <returns>The place without what is cut off, which can be empty.</returns>
-    public RectF64 GetShownBounds(in SceneArea area) => GetBounds(area, _shownPlaces.AsSpan());
-
-    private static RectF64 GetBounds(in SceneArea area, ReadOnlySpan<ScenePlace> places)
+    public RectF64 GetShownBounds(in SceneArea area)
     {
         if (area.Group < 0)
         {
             return area.Bounds;
         }
 
-        ref readonly var place = ref places[area.Group];
+        ref readonly var place = ref _shownPlaces.AsSpan()[area.Group];
         return !place.IsVisible ? default : place.IsClipped ? Intersect(place.Transform(area.Bounds), place.Clip) : place.Transform(area.Bounds);
     }
 

@@ -317,6 +317,22 @@ public sealed class MotionTests
     }
 
     [TestMethod]
+    public void SecretOnTheWay_IsCoveredWhereItIsSeen()
+    {
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 20, Content = new HStack(_room, new Secret(_moving).Animate(Motion.Quarter)) { Spacing = 0 } }, scale: 1);
+        _ = app.Inspector.Render(default);
+        _room.Wanted = new SizeF64(200, 10);
+        app.Turn();
+        app.Advance(TimeSpan.FromMilliseconds(150));
+        var place = _moving.GetSeenBounds();
+        Assert.IsTrue(place.Left is > 20 and < 180, $"{place}");
+        var (open, covered) = (app.Inspector.Render(new PictureRequest { ShowSecrets = true }).Bitmap!, app.Inspector.Render(default).Bitmap!);
+        Assert.IsTrue(BitmapComparison.Compare(app.Capture(), covered).IsEqual);
+        var bounds = BitmapComparison.Compare(open, covered).Bounds;
+        Assert.AreEqual((Math.Floor(place.Left), Math.Ceiling(place.Right)), (bounds.Left, bounds.Right));
+    }
+
+    [TestMethod]
     public void Opacity_FadesAsOnePicture_AndRecordsNothing()
     {
         var opacity = new State<double>(1);
@@ -482,5 +498,12 @@ public sealed class MotionTests
 
         Assert.IsFalse(test.Window.IsFrameWanted);
         Assert.AreEqual(x, Seen);
+    }
+
+    private sealed class Secret(Visual content) : Component
+    {
+        protected override Visual Build() => content;
+
+        protected internal override void Describe(ref Semantics semantics) => semantics.IsSecret = true;
     }
 }
