@@ -1,9 +1,11 @@
 ﻿Window "הגדרות"
   TitleBar
     Text "הגדרות"
-    Text
     Button "ביטול פעולה" (Disabled)
     Button "ביצוע מחדש" (Disabled)
+    Button "מזעור"
+    Button "הגדלה"
+    Button "סגירה"
   Button "כל הדפים"
   ScrollArea
     Text "גלריה"

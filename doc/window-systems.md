@@ -46,31 +46,39 @@ allow.Click(() =>
 - **What it does not notice:** a picture without a name, something that the app draws over the question, a color that nobody can read, and a text of which a part is cut off. It compares the content before each answer, so do not change the question in a handler of the same key or click that answers it.
 - **What the system cannot tell:** `MissingFeatures` says it. SDL never tells when a frame was on the display, so there the time starts when the system has got the frame. On Windows and X11 it also does not tell that another window lies over the question. An app that has to be sure asks in another way then.
 
-## A title bar of your own
+## The title bar
 
-`FrameKind = WindowFrameKind.Content` gives the whole window to the app, and `TitleBar` is its title:
+The app draws the title of a window, so it has the colors, the font and the language of the app, and looks the same on each system. No code is needed: a window that says nothing gets a `TitleBar` with its `Title`, its `Icon` and its buttons when it opens. The app can put more on it:
 
 ```csharp
 var window = new Window("Letters")
 {
-    FrameKind = WindowFrameKind.Content,
-    Content = new DockLayout()
-        .Top(new TitleBar { Icon = new Icon(Icons.Message), Subtitle = "Inbox", Content = search })
-        .Center(letters),
+    TitleBar = new TitleBar { Icon = new Icon(Icons.Message), Subtitle = "Inbox", Content = search },
+    Content = letters,
 };
 ```
 
 - **The title** is the one of the window, or the `Title` of the bar. When the window gets narrow, the `Subtitle` goes first.
 - **The controls** in `Content` have the room between the title and the buttons. They stay controls, and the system moves the window with the rest of the bar. When they cannot get smaller, the title gives them its room.
+- **The size:** the bar belongs to the content of the window. `Width`, `Height`, `MinSize`, `MaxSize` and `Size` have it in them, as all that the app draws. `SizeToContent` adds it, and makes the window at least as wide as its title. A frame of the system is never in a size.
 - **The keyboard** never goes to the buttons of the window. Each system has keys of its own for them.
+- **A dialog** in the window does not block these buttons, as it does not block those of a system. A window with a modal window above it is blocked completely.
+- **The mouse** does what people know: a drag moves the window, two clicks make it large or do what the settings of macOS say, and on Windows and Linux the right button opens the menu of the system, when the window manager has one.
 
-| | The buttons |
+| | The buttons and the edges |
 | :--- | :--- |
-| macOS | The system draws them. The bar leaves their place free, has no icon, and is as high as they need, so it belongs at the upper edge without a margin |
-| Windows and Linux | The bar has those that the window can use. One with an `Owner` cannot be minimized. One with `SizeToContent` or a `MaxSize` cannot fill the display. On Windows 11, the button for the size shows the snap layouts. This part is written by the docs of Microsoft and was not tried yet |
-| A window system without `PlatformFeatures.WindowParts` | It draws its own title with its buttons, and the bar has none |
+| macOS | The system draws the buttons, the shadow and the round corners. The bar leaves the place of the buttons free, has no icon, and is as high as they need |
+| Windows | The bar has the buttons that the window can use. One with an `Owner` cannot be minimized. One with `SizeToContent` or a `MaxSize` cannot fill the display. The system draws the shadow and the round corners, and shows the snap layouts of Windows 11. This part is written by the docs of Microsoft and was not tried on a computer with Windows yet |
+| Linux | The same buttons. No system draws a shadow, so the window has a thin line around it (`PlatformFeatures.PlainEdges`) |
+| A window system without `PlatformFeatures.WindowParts` | It draws its own title |
 
-A visual of your own can be the title too. It says so with `WindowPart`, and `Window.SystemButtons` is the place that the system needs:
+### The title of the system
+
+`FrameKind = WindowFrameKind.System` brings the frame of the system back. Then the window makes no bar. When the app has set one, only its `Content` and `Subtitle` are there, below the title of the system, so nobody loses the controls on it. The same happens where the window system cannot leave the title to the app.
+
+### A title of your own
+
+With `TitleBar = null` the content has the whole window, and nothing moves it or closes it. Put a `TitleBar` somewhere into the content, or a visual of your own that says with `WindowPart` what it is. `Window.SystemButtons` is the place that the system needs:
 
 ```csharp
 public sealed class PlainTitle : Visual

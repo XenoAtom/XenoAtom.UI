@@ -18,6 +18,8 @@ namespace Settings.Tests;
 /// <summary>The window of the app with a computer and a machine in memory.</summary>
 internal sealed class ViewBench : IDisposable
 {
+    // The window draws its title, as on each desktop.
+    private static readonly TestOptions s_desktop = new() { Features = new TestOptions().Features | PlatformFeatures.WindowParts };
     private static readonly FontCollection s_fonts = CreateFonts();
 
     public ViewBench(string? page = null, SizeF64? size = null, SettingsLook? look = null, TestThreads threads = TestThreads.One, Action<PracticeSettings>? prepare = null)
@@ -28,7 +30,7 @@ internal sealed class ViewBench : IDisposable
             var window = CreateWindow(page, size, look, prepare, out view, out var computer, out var machine);
             (Computer, Machine) = (computer, machine);
             return window;
-        }, new TestOptions { Threads = threads });
+        }, s_desktop with { Threads = threads });
         App.Activate();
         View = view;
         if (prepare is null)

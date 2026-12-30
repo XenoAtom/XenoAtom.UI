@@ -37,8 +37,11 @@ public partial class Window
     /// <summary>Gets the layer that keeps everything behind it from being used.</summary>
     private Layer? ModalLayer => _layers.FindLast(static layer => layer.IsModal);
 
-    /// <summary>Gets whether a visual cannot be used, because a dialog has to be answered first.</summary>
-    internal bool IsBehindModalLayer(Visual visual) => ModalLayer?.IsSelfOrAround(visual) == false;
+    /// <summary>
+    /// Gets whether a visual cannot be used, because a dialog has to be answered first. The buttons of the window can be: a dialog in a window does not keep its user from
+    /// putting the window away, as with a title of the system.
+    /// </summary>
+    internal bool IsBehindModalLayer(Visual visual) => ModalLayer?.IsSelfOrAround(visual) == false && visual is not Controls.WindowButton;
 
     /// <summary>Gets whether the user can come to a visual, and no dialog is over it, in this window or as a window of its own.</summary>
     internal bool CanUse(Visual visual) => !_isBlocked && !IsBehindModalLayer(visual);

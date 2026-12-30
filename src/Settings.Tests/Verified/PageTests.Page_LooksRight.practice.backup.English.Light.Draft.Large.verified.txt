@@ -1,9 +1,11 @@
 ﻿Window "Settings"
   TitleBar
     Text "Settings"
-    Text
     Button "Undo" (Disabled)
     Button "Redo" (Disabled)
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
   Button "All pages"
   Text ""
   Button "Discard" (Disabled)

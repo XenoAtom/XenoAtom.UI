@@ -7,6 +7,7 @@ using Gallery.Pages;
 using Gallery.Shell;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
@@ -17,6 +18,9 @@ namespace XenoAtom.UI.Tests;
 [TestClass]
 public sealed class GalleryTests
 {
+    /// <summary>The window draws its title, as on each desktop.</summary>
+    internal static readonly TestOptions WithTitle = new() { Features = TestPlatform.AllFeatures | PlatformFeatures.WindowParts };
+
     // The colors fade from one look to the other, and a picture is made at the end.
     private static readonly TestOptions s_light = new() { SystemSettings = new() { IsDark = false } };
 
@@ -90,7 +94,8 @@ public sealed class GalleryTests
     public void Window_LooksRight(string name, string args)
     {
         Assert.IsTrue(GalleryOptions.TryParse(args.Split(' ', StringSplitOptions.RemoveEmptyEntries), out var options, out var error), error);
-        using var app = new TestApplication(() => MainWindow.Create(options, s_pages));
+        using var app = new TestApplication(() => MainWindow.Create(options, s_pages), WithTitle);
+        app.Activate();
         app.FinishMotion();
         app.Capture().Verify(name);
     }
