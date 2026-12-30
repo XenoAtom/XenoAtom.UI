@@ -64,7 +64,7 @@ internal sealed class PageMessages(GroupEditor group, Action<Setting> focus) : C
     }
 
     private Plate CreateQuestion() => CreateMessage(MessagePlate.Signal, Icons.Timer, ThemeColor.SignalInk,
-        new VStack(new TextBlock(() => Words.TrialQuestion), new TextBlock(() => Words.GetTimeLeft(group.SecondsLeft)) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkSoft)),
+        new VStack(new TextBlock(() => Words.TrialQuestion), new TextBlock(() => group.IsAnswerRejected ? $"{Words.LookFirst} {Words.GetTimeLeft(group.SecondsLeft)}" : Words.GetTimeLeft(group.SecondsLeft)) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkSoft)),
         CreateKey(() => Words.KeepSettings, () => _ = group.ConfirmAsync()).Kind(ButtonKind.Primary));
 
 }

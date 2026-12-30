@@ -50,6 +50,9 @@ public sealed partial class SettingsSession : IDisposable
     /// <summary>Occurs when the source has said what counts for a group now.</summary>
     public event Action<GroupEditor>? StateChanged;
 
+    /// <summary>Gets or sets who decides whether the answer to a question counts, at the moment when it is given. By default each one does.</summary>
+    public Func<bool>? AcceptsAnswer { get; set; }
+
     /// <summary>Gets the source.</summary>
     public ISettingsSource Source { get; }
 

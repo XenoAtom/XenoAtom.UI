@@ -269,6 +269,8 @@ public sealed class HebrewWords : SettingsWords
 
     public override string GetTimeLeft(int seconds) => $"הישנות יחזרו בעוד {seconds} שניות";
 
+    public override string LookFirst => "יש להסתכל על השאלה שנייה אחת, ואז לענות.";
+
     public override string KeepSettings => "להשאיר אותן";
 
     public override string CloseQuestion => "לשמור את השינויים לפני הסגירה?";

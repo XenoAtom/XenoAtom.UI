@@ -130,6 +130,8 @@ public class SettingsWords : UIStrings
 
     public virtual string GetTimeLeft(int seconds) => $"The old ones come back in {seconds} seconds";
 
+    public virtual string LookFirst => "Look at the question for a second, and then answer.";
+
     public virtual string KeepSettings => "Keep them";
 
     // Closing

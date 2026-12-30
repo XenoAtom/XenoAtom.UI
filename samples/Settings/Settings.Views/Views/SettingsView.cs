@@ -20,6 +20,12 @@ public sealed record SettingsViewOptions
     /// <summary>Gets the icons of the groups, by their names.</summary>
     public IReadOnlyDictionary<string, IconData> Icons { get; init; } = new Dictionary<string, IconData>();
 
+    /// <summary>
+    /// Gets whether only a person can keep values that are tried, who has seen the question for a second, and whether a password that is not saved goes away when
+    /// the user goes to another window. This is for the settings of a system, where another program must not answer.
+    /// </summary>
+    public bool NeedsPerson { get; init; }
+
     /// <summary>Gets the name of the group that is shown first, or <see langword="null"/> for the first one.</summary>
     public string? FirstGroup { get; init; }
 }
@@ -31,12 +37,16 @@ public sealed partial class SettingsView : Component
     // In units with texts of 100 %. Below, the list is a popup, and one plate has the whole window.
     private const double RoomForList = 640;
 
+    // How long somebody has to see a question before the answer counts.
+    private static readonly TimeSpan s_seenTime = TimeSpan.FromSeconds(1);
+
     private readonly SettingsViewOptions _options;
     private readonly Dictionary<GroupEditor, SettingsPage> _pages = [];
     private readonly BindableList<GroupEditor> _opened = [];
     private readonly State<string> _filter = new("");
     private readonly TextBox _search;
     private Popup? _popup;
+    private (Window Window, SeenWatch Watch)? _seen;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsView"/> class.</summary>
     /// <param name="session">The settings. All work with the source ends when the view leaves its window.</param>
@@ -144,6 +154,13 @@ public sealed partial class SettingsView : Component
         base.OnAttached();
         Session.Saved += OnSaved;
         Session.NoticeGiven += OnNoticeGiven;
+        if (_options.NeedsPerson)
+        {
+            var seen = Window!.WatchSeen();
+            _seen = (Window, seen);
+            Session.AcceptsAnswer = () => seen.IsAnsweredByPerson(s_seenTime);
+            Window.StateChanged += OnWindowStateChanged;
+        }
     }
 
     /// <inheritdoc/>
@@ -151,6 +168,13 @@ public sealed partial class SettingsView : Component
     {
         Session.Saved -= OnSaved;
         Session.NoticeGiven -= OnNoticeGiven;
+        if (_seen is { } seen)
+        {
+            seen.Window.StateChanged -= OnWindowStateChanged;
+            seen.Watch.Dispose();
+            _seen = null;
+        }
+
         Session.Dispose();
         base.OnDetached();
     }
@@ -231,6 +255,17 @@ public sealed partial class SettingsView : Component
         if (!step.Group.SavesAtOnce)
         {
             Toast.Show(this, Words.SavedTitle, Session.NextUndo == step ? UndoCommand : null);
+        }
+    }
+
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        if (!((Window)sender!).IsActive)
+        {
+            foreach (var group in Session.Groups)
+            {
+                group.ForgetPasswords();
+            }
         }
     }
 
