@@ -201,6 +201,8 @@ The check `settings` changes the settings of a desktop while an app runs, with a
 eng/windows/check-x11.sh eng/windows/with-portal.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll settings
 ```
 
+The check `pipette` takes a color of the screen from a portal. `eng/windows/portal.py` plays it, because the one of a real desktop needs a person. It runs in the same way, with the bus of `with-portal.sh`.
+
 The checks `reader`, `reader-popup` and `reader-windows` read and use a window as a [screen reader](screen-readers.md) does. On Linux another process does it through AT-SPI, on macOS the program asks its own window:
 
 ```sh

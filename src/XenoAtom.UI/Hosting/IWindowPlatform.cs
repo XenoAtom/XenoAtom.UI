@@ -28,6 +28,9 @@ public interface IWindowPlatform : IDisposable
     /// <summary>Gets the trash, or <see langword="null"/> when there is none.</summary>
     IPlatformTrash? Trash => null;
 
+    /// <summary>Gets the pipette that takes a color from the screen, or <see langword="null"/> when there is none.</summary>
+    IPlatformColorSampler? ColorSampler => null;
+
     /// <summary>
     /// Gets the id and the folders of the application, where the system gives them, or <see langword="null"/>. It is read once, after <see cref="Start"/>.
     /// </summary>

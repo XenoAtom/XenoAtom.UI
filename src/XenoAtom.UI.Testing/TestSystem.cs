@@ -20,6 +20,7 @@ public sealed class TestSystem
         platform.Launcher = Launcher = new TestLauncher();
         platform.Dialogs = Dialogs = new TestDialogs(app);
         platform.Trash = Trash = new TestTrash();
+        platform.ColorSampler = ColorSampler = new TestColorSampler(app);
         Drag = new TestDrag(app, platform);
     }
 
@@ -34,6 +35,9 @@ public sealed class TestSystem
 
     /// <summary>Gets the trash. It only writes down what goes into it.</summary>
     public TestTrash Trash { get; }
+
+    /// <summary>Gets the pipette for a color of the screen. The test answers it.</summary>
+    public TestColorSampler ColorSampler { get; }
 
     /// <summary>Gets what the user drags from another application.</summary>
     public TestDrag Drag { get; }

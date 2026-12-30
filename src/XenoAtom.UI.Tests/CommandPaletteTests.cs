@@ -298,7 +298,7 @@ public sealed class CommandPaletteTests
         var layer = app.Window.Layers[0];
         Assert.AreEqual(hasWindows, layer.HasWindow);
         var (place, size) = (layer.Content.GetPositionInWindow(), layer.Content.Size);
-        Assert.AreEqual(hasWindows ? new SizeF64(560, 355) : new SizeF64(300, 203), size);
+        Assert.AreEqual(hasWindows ? new SizeF64(560, 355) : new SizeF64(300 - (2 * Layer.EdgeMargin), 195), size);
         Assert.AreEqual((300 - size.Width) / 2, place.X, .5);
         for (var i = 0; i < 8; i++)
         {

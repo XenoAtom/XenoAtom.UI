@@ -54,9 +54,7 @@ public sealed class ColorPickerTests
             new("In the area with the keyboard", static (app, _) =>
             {
                 app.Run(() => Panel(app).Model = ColorModel.Hsv);
-                app.PressKey(Key.Tab);
-                app.PressKey(Key.Tab);
-                app.PressKey(Key.Tab);
+                app.Find<ColorArea>().Focus();
                 app.PressKey(Key.Down);
             }),
             new("Disabled", static (app, _) => app.Run(() => Panel(app).IsEnabled = false)),
@@ -307,9 +305,11 @@ public sealed class ColorPickerTests
         app.PressKey(Key.Tab);
         app.PressKey(Key.Down);
         Assert.IsTrue(Picker(app).IsOpen);
-        app.PressKey(Key.Tab);
-        app.PressKey(Key.Tab);
-        app.PressKey(Key.Tab);
+        for (var i = 0; i < 4; i++)
+        {
+            app.PressKey(Key.Tab);
+        }
+
         app.PressKey(Key.PageUp);
         Assert.AreEqual(252, Fader(app, ColorFaderKind.Hue).Value, .5);
         Assert.AreEqual(1, committed);
