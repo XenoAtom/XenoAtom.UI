@@ -24,7 +24,7 @@ public sealed class RandomTests
     private const int StepsPerCheck = 8;
 
     // "100000,7" are 100,000 actions, others than with "100000,6".
-    private static (int Actions, int Seed) Settings { get; } = Environment.GetEnvironmentVariable("XAUI_RANDOM") is { } text
+    internal static (int Actions, int Seed) Settings { get; } = Environment.GetEnvironmentVariable("XAUI_RANDOM") is { } text
         ? text.Split(',') is [var actions, var seed] ? (Parse(actions), Parse(seed)) : (Parse(text), 0)
         : (5000, 0);
 

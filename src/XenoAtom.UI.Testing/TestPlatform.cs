@@ -16,7 +16,8 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     internal const PlatformFeatures AllFeatures = PlatformFeatures.SeveralWindows | PlatformFeatures.Popups | PlatformFeatures.Transparency
         | PlatformFeatures.TextInput | PlatformFeatures.TextAroundCaret | PlatformFeatures.FrameShown | PlatformFeatures.Covered;
 
-    private readonly Queue<(PlatformWindow Window, InputEvent Input, TextInputEvent? Text)> _events = new();
+    // What the test does. The window thread does it, as the one of a real system.
+    private readonly Queue<(PlatformWindow? Window, InputEvent Input, Action? Action)> _events = new();
     private readonly List<PlatformWindow> _windows = [];
     private readonly List<PlatformWindow> _popups = [];
     private readonly object _lock = new();
@@ -25,6 +26,8 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     private PlatformWindow? _pointerWindow;
     private bool _isHeld;
     private bool _isWoken;
+    private bool _isWaiting;
+    private bool _hasEnded;
 
     public PlatformFeatures Features => options.Features;
 
@@ -43,31 +46,28 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         {
             lock (_lock)
             {
-                if (_isWoken)
-                {
-                    return true;
-                }
+                return HasWorkNow();
             }
-
-            foreach (var window in _windows)
-            {
-                if (window.HasNews)
-                {
-                    return true;
-                }
-            }
-
-            foreach (var popup in _popups)
-            {
-                if (popup.HasNews)
-                {
-                    return true;
-                }
-            }
-
-            return _events.Count > 0;
         }
     }
+
+    /// <summary>Gets whether another thread waits in <see cref="Wait"/>, and has nothing to do. Until the next event or wake it does not go on.</summary>
+    public bool IsResting
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _hasEnded || (_isWaiting && !HasWorkNow());
+            }
+        }
+    }
+
+    /// <summary>Gets or sets what the window thread calls each time before it waits.</summary>
+    public Action? Rests { get; set; }
+
+    /// <summary>Gets the bytes that the window thread had allocated when it began to wait.</summary>
+    public long AllocatedByItsThread { get; private set; }
 
     /// <summary>Gets when a window gets its next frame, or <see langword="null"/> when none has asked for one.</summary>
     public TimeSpan? NextFrame
@@ -109,10 +109,20 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         sink.SettingsChanged(Settings);
     }
 
-    public void ChangeSettings(in SystemSettings settings)
+    public void ChangeSettings(SystemSettings settings) => Do(() =>
     {
         Settings = settings;
         Sink.SettingsChanged(settings);
+    });
+
+    /// <summary>Runs something on the window thread before the next turn ends.</summary>
+    public void Do(Action action)
+    {
+        lock (_lock)
+        {
+            _events.Enqueue((null, default, action));
+            Monitor.PulseAll(_lock);
+        }
     }
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
@@ -124,28 +134,38 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
     public void Send(PlatformWindow window, in InputEvent input)
     {
-        if (input.Kind is >= InputEventKind.PointerMoved and <= InputEventKind.PointerCanceled)
+        lock (_lock)
         {
-            // A popup lies over its window, and beside it. The place in the event is the one in the window.
-            var target = _isHeld && _pointerWindow?.Root == window ? _pointerWindow : FindPopup(window, input.Position) ?? window;
+            _events.Enqueue((window, input, null));
+            Monitor.PulseAll(_lock);
+        }
+    }
 
-            // There is one pointer. It leaves a window when it comes to another one.
-            if (_pointerWindow is { } old && old != target)
-            {
-                _events.Enqueue((old, new InputEvent { Kind = InputEventKind.PointerLeft, Time = input.Time }, null));
-            }
-
-            _pointerWindow = target;
-            _isHeld = input.Kind == InputEventKind.PointerPressed || (_isHeld && input.Kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled);
-            var place = target.Place;
-            _events.Enqueue((target, input with { Position = new PointF64(input.Position.X - place.Left, input.Position.Y - place.Top) }, null));
+    /// <summary>Gives an event to the window or the popup that gets it.</summary>
+    private void Handle(PlatformWindow window, in InputEvent input)
+    {
+        if (input.Kind is not (>= InputEventKind.PointerMoved and <= InputEventKind.PointerCanceled))
+        {
+            window.Sink.Input(input);
             return;
         }
 
-        _events.Enqueue((window, input, null));
+        // A popup lies over its window, and beside it. The place in the event is the one in the window.
+        var target = _isHeld && _pointerWindow?.Root == window ? _pointerWindow : FindPopup(window, input.Position) ?? window;
+
+        // There is one pointer. It leaves a window when it comes to another one.
+        if (_pointerWindow is { } old && old != target)
+        {
+            old.Sink.Input(new InputEvent { Kind = InputEventKind.PointerLeft, Time = input.Time });
+        }
+
+        _pointerWindow = target;
+        _isHeld = input.Kind == InputEventKind.PointerPressed || (_isHeld && input.Kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled);
+        var place = target.Place;
+        target.Sink.Input(input with { Position = new PointF64(input.Position.X - place.Left, input.Position.Y - place.Top) });
     }
 
-    public void Send(PlatformWindow window, in TextInputEvent text) => _events.Enqueue((window, default, text));
+    public void Send(PlatformWindow window, TextInputEvent text) => Do(() => window.Sink.TextInput(text));
 
     private PlatformWindow? FindPopup(PlatformWindow window, PointF64 position)
     {
@@ -162,25 +182,28 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
     public void Wait(bool mayBlock)
     {
-        if (mayBlock && !HasWork)
-        {
-            WaitForWake(Timeout.InfiniteTimeSpan);
-        }
-
         lock (_lock)
         {
-            _isWoken = false;
+            while (mayBlock && !HasWorkNow())
+            {
+                _isWaiting = true;
+                AllocatedByItsThread = GC.GetAllocatedBytesForCurrentThread();
+                Rests?.Invoke();
+                Monitor.Wait(_lock);
+            }
+
+            _isWaiting = _isWoken = false;
         }
 
-        while (_events.TryDequeue(out var item))
+        while (TakeEvent() is { } item)
         {
-            if (item.Text is { } text)
+            if (item.Window is { } target)
             {
-                item.Window.Sink.TextInput(text);
+                Handle(target, item.Input);
             }
             else
             {
-                item.Window.Sink.Input(item.Input);
+                item.Action!();
             }
         }
 
@@ -192,6 +215,59 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         foreach (var popup in _popups)
         {
             popup.TellFrames();
+        }
+    }
+
+    private (PlatformWindow? Window, InputEvent Input, Action? Action)? TakeEvent()
+    {
+        lock (_lock)
+        {
+            return _events.TryDequeue(out var item) ? item : null;
+        }
+    }
+
+    /// <summary>The windows belong to the thread in <see cref="Wait"/>. Another one asks only while it waits there.</summary>
+    private bool HasWorkNow()
+    {
+        if (_isWoken || _events.Count > 0)
+        {
+            return true;
+        }
+
+        foreach (var window in _windows)
+        {
+            if (window.HasNews)
+            {
+                return true;
+            }
+        }
+
+        foreach (var popup in _popups)
+        {
+            if (popup.HasNews)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Lets a window thread that waits see that the clock was moved.</summary>
+    public void LookAgain()
+    {
+        lock (_lock)
+        {
+            Monitor.PulseAll(_lock);
+        }
+    }
+
+    /// <summary>The window thread has ended.</summary>
+    public void End()
+    {
+        lock (_lock)
+        {
+            _hasEnded = true;
         }
     }
 

@@ -23,6 +23,9 @@ public sealed class AppInspector
     private readonly Application _application;
     private readonly List<WaitingPicture> _waiting = [];
 
+    // From the first picture on.
+    private bool _keepsScenes;
+
     // The key that the overlay has used, until it goes up.
     private Key _pressedKey;
 
@@ -632,7 +635,12 @@ public sealed class AppInspector
         }
 
         // From the first picture on, each window keeps a copy of its last scene. The recordings are shared, so it costs little.
-        _application.SceneIsMade ??= KeepScene;
+        if (!_keepsScenes)
+        {
+            _keepsScenes = true;
+            _application.SceneIsMade += KeepScene;
+        }
+
         return PictureDrawing.Create(target, request);
     }
 
