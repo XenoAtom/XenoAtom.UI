@@ -31,6 +31,7 @@ public static class FileIcons
             ".mp4" or ".mov" or ".mkv" or ".avi" or ".webm" or ".m4v" or ".mpg" or ".mpeg" or ".wmv" => Icons.Video,
             ".zip" or ".7z" or ".rar" or ".tar" or ".gz" or ".tgz" or ".bz2" or ".xz" or ".zst" or ".nupkg" or ".jar" => Icons.Archive,
             ".csv" or ".tsv" or ".xls" or ".xlsx" or ".ods" or ".numbers" => Icons.Table,
+            ".ppt" or ".pptx" or ".odp" => Icons.Display,
             ".ttf" or ".otf" or ".ttc" or ".woff" or ".woff2" => Icons.Text,
             ".exe" or ".msi" or ".bat" or ".cmd" or ".ps1" or ".sh" or ".zsh" or ".app" or ".com" or ".deb" or ".rpm" or ".pkg" or ".appimage" => Icons.Terminal,
             ".dmg" or ".iso" or ".img" or ".vhdx" or ".db" or ".sqlite" => Icons.Storage,

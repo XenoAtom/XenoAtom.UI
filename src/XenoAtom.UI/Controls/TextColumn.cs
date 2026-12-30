@@ -26,6 +26,25 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
     /// <summary>Gets what gets the state of a lamp before the text, or <see langword="null"/> for none.</summary>
     public Func<T, LampState>? Lamp { get; init; }
 
+    /// <summary>Gets what gets the icon before the text, or <see langword="null"/> without icons. For an item without one it returns <see langword="null"/>, and the text begins at the start.</summary>
+    public Func<T, IconData?>? Icon { get; init; }
+
+    /// <summary>
+    /// Gets what gets a second line below the text, or <see langword="null"/> without one. It is quiet and says more about the item, such as the kind of a file. Give the grid a
+    /// <see cref="ItemsView.RowHeight"/> with room for both, because a lower row shows only the text. A screen reader reads it after the text.
+    /// </summary>
+    public Func<T, string?>? Detail { get; init; }
+
+    /// <summary>Gets the style of the text.</summary>
+    [System.ComponentModel.DefaultValue(TextKind.Body)]
+    public TextKind Kind { get; init; } = TextKind.Body;
+
+    /// <summary>
+    /// Gets how many characters of a text are selected when somebody begins to write in its cell, or <see langword="null"/> for all of them. The name of a file keeps its ending with
+    /// <c>static (_, name) => Path.GetFileNameWithoutExtension(name).Length</c>.
+    /// </summary>
+    public Func<T, string, int>? GetSelected { get; init; }
+
     private protected override bool HasOrder => true;
 
     private protected override bool HasFilter => true;
@@ -38,11 +57,30 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
             cell.Lamp(lamp(item));
         }
 
-        cell.Text(Get(item), Color?.Invoke(item) ?? ThemeColor.Inherited);
+        var color = Color?.Invoke(item) ?? ThemeColor.Inherited;
+        if (Icon?.Invoke(item) is { } icon)
+        {
+            cell.Icon(icon, color);
+        }
+
+        cell.Text(Get(item), color, Kind, Detail?.Invoke(item));
+    }
+
+    /// <inheritdoc/>
+    internal override void SelectForEdit(T item, Visual editor)
+    {
+        if (GetSelected is { } get && editor is TextField field)
+        {
+            var text = Get(item);
+            field.Select(new Accessibility.SemanticSelection(0, Math.Clamp(get(item, text), 0, text.Length)));
+        }
     }
 
     /// <inheritdoc/>
     protected internal override string GetText(T item) => Get(item);
+
+    /// <inheritdoc/>
+    internal override string? GetDetail(T item) => Detail?.Invoke(item);
 
     /// <inheritdoc/>
     internal override Comparison<T> GetOrder(CultureInfo language)

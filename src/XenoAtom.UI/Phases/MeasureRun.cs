@@ -63,7 +63,7 @@ internal sealed class MeasureRun(Visual visual, int index) : Run, IVisualRun
     /// Gets whether this answer is right for less room too. It is when the visual does not need what is missing, see <see cref="Visual.OnMeasure"/>.
     /// </summary>
     public bool IsRightFor(in LayoutConstraints constraints, TextKind text)
-        => HasResult && !IsInvalid && text == Text
+        => HasResult && !IsInvalid && text == Text && !Visual.IsMeasuredForRoom
             && Constraints.MaxWidth >= constraints.MaxWidth && Result.Natural.Width <= constraints.MaxWidth
             && Constraints.MaxHeight >= constraints.MaxHeight && Result.Natural.Height <= constraints.MaxHeight;
 

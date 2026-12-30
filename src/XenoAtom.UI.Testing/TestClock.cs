@@ -10,16 +10,16 @@ namespace XenoAtom.UI.Testing;
 /// <remarks>Only the thread of the test moves it and runs timers.</remarks>
 internal sealed class TestClock : PlayedClock
 {
-    // The same in each run, so a picture with a date is too.
-    private static readonly DateTimeOffset s_start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
     private long _now;
+
+    /// <summary>Gets when the test begins. It is the same in each run, so a picture with a date is too.</summary>
+    public DateTimeOffset Start { get; init; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     public override TimeSpan Now => new(Interlocked.Read(ref _now));
 
     public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
 
-    public override DateTimeOffset GetUtcNow() => s_start + Now;
+    public override DateTimeOffset GetUtcNow() => Start + Now;
 
     /// <summary>Sets the time. The timers until then have run already.</summary>
     public void MoveTo(TimeSpan time) => Interlocked.Exchange(ref _now, time.Ticks);

@@ -88,6 +88,20 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     [Bindable]
     public partial bool ShowsFilters { get; set; }
 
+    /// <summary>
+    /// Gets or sets whether the grid puts its items into the order of <see cref="Sorts"/>. With <see langword="false"/> the app does it, for example on another thread because there are very many:
+    /// it reads <see cref="Sorts"/>, and changes the order in its <see cref="BindableList{T}"/>. The titles show the sorts in both cases.
+    /// </summary>
+    [Bindable]
+    public partial bool SortsItems { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets whether Enter and a double click on a cell let somebody write in it. With <see langword="false"/> they are for the item, as in a column that nobody can write in, and only F2 and
+    /// <see cref="BeginEdit"/> open the cell.
+    /// </summary>
+    [Bindable]
+    public partial bool EditsWithEnter { get; set; } = true;
+
     /// <summary>Gets or sets the column to which the keys have gone, or <see langword="null"/>. Left and Right change it, and a press on a cell.</summary>
     [Bindable]
     public partial DataGridColumn? CurrentColumn { get; set; }
@@ -110,7 +124,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
             }
 
             var (own, filter) = (query.Filter, _columns.Filter);
-            return query with { Filter = filter is null ? own : own is null ? filter : Join(own, filter), Order = _columns.Order ?? query.Order };
+            return query with { Filter = filter is null ? own : own is null ? filter : Join(own, filter), Order = (SortsItems ? _columns.Order : null) ?? query.Order };
         }
     }
 
@@ -284,7 +298,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     /// <inheritdoc/>
     string? IDataGrid.GetCurrentCellText(DataGridRow row)
         => _columns.Current is DataGridColumn<T> column && _columns.Places?.IndexOf(column) >= 0 && row.ScrolledPart is DataGridCells<T> cells
-            ? $"{column.ShownTitle}: {column.GetText(cells.Item, UIStrings.Of(this))}"
+            ? $"{column.ShownTitle}: {column.GetText(cells.Item, UIStrings.Of(this))}{(column.GetDetail(cells.Item) is { Length: > 0 } detail ? $", {detail}" : "")}"
             : null;
 
     /// <inheritdoc/>
@@ -320,7 +334,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
             return true;
         }
 
-        return e.ClickCount == 2 && column.CanEdit && row.Bind.Index.Peek() == Bind.CurrentIndex.Peek() && Begin(column);
+        return e.ClickCount == 2 && EditsWithEnter && column.CanEdit && row.Bind.Index.Peek() == Bind.CurrentIndex.Peek() && Begin(column);
     }
 
     /// <inheritdoc/>
@@ -359,7 +373,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
             case Key.F2 when modifiers == KeyModifiers.None:
                 e.IsHandled = BeginEdit();
                 break;
-            case Key.Enter when modifiers == KeyModifiers.None && column is { CanEdit: true } && !e.IsRepeat:
+            case Key.Enter when modifiers == KeyModifiers.None && EditsWithEnter && column is { CanEdit: true } && !e.IsRepeat:
                 e.IsHandled = Begin(column);
                 break;
             case Key.Space when modifiers == KeyModifiers.None && column is { IsToggle: true } && TryPeekCurrent(out var item):
@@ -443,7 +457,8 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
         _columns.Current = column;
         _columns.Show(column);
         ScrollTo(current, Motion.None);
-        var editor = ((DataGridColumn<T>)column).CreateEditor(cells.PeekItem());
+        var item = cells.PeekItem();
+        var editor = ((DataGridColumn<T>)column).CreateEditor(item);
         if (editor.Visual.Name is null)
         {
             editor.Visual.Name = column.ShownTitle;
@@ -455,6 +470,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
         {
             // As a field to which Tab has come: what somebody writes takes the place of all of it.
             Window!.FocusedVisual?.OnReachedByTab();
+            ((DataGridColumn<T>)column).SelectForEdit(item, editor.Visual);
         }
 
         return true;
@@ -555,6 +571,11 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
             if (((DataGridColumn<T>)place.Column).GetText(item, words) is { Length: > 0 } cell)
             {
                 text.Append(text.Length > 0 ? ", " : "").Append(cell);
+            }
+
+            if (((DataGridColumn<T>)place.Column).GetDetail(item) is { Length: > 0 } detail)
+            {
+                text.Append(text.Length > 0 ? ", " : "").Append(detail);
             }
         }
 

@@ -1,0 +1,75 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    Text "Files"
+    Group "Open folders"
+      TabList
+        Tab "Documents", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  RadioGroup "Side bar" (Focused)
+    RadioButton "Places", 1 of 2
+    RadioButton "Folders", 2 of 2 (Selected)
+  Tree "Folders", 9 items
+    ScrollArea
+      TreeItem "Ada", 1 of 3, level 1 (Expanded)
+      TreeItem "Desktop", 1 of 6, level 2 (Collapsed)
+      TreeItem "Documents", 2 of 6, level 2 (Selected, Collapsed)
+      TreeItem "Downloads", 3 of 6, level 2 (Collapsed)
+      TreeItem "Films", 4 of 6, level 2 (Collapsed)
+      TreeItem "Music", 5 of 6, level 2 (Collapsed)
+      TreeItem "Pictures", 6 of 6, level 2 (Collapsed)
+      TreeItem "Practice disk", 2 of 3, level 1 (Collapsed)
+      TreeItem "Stick", 3 of 3, level 1 (Collapsed)
+  TabPanel "Documents"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Ada"
+      Link "Documents" (Selected)
+    Text "Documents"
+    Text "10 items   41.6 MB   newest: Yesterday 21:18"
+    Button "New folder" help "New folder"
+    Button "Sort: By name"
+    SearchBox "Search" = ""
+    Button "View options"
+    Group "Filters"
+      ToggleButton "All" = on = "10 items"
+      ToggleButton "Folders" = off = "3 items"
+      ToggleButton "Documents" = off = "7 items"
+      ToggleButton "Last 7 days" = off = "5 items"
+      ToggleButton "Above 1 MB" = off = "2 items"
+    Grid "Files", 10 items
+      ScrollArea
+        Row "Invoices, Folder, June 27", 1 of 10
+        Row "Kettle, Folder, Today 13:20", 2 of 10
+        Row "Letters, Folder, July 07", 3 of 10
+        Row "Birthdays.csv, Document, CSV, 54 B, May 09", 4 of 10
+        Row "Books to read.md, Document, MD, 82 B, June 06", 5 of 10
+        Row "Budget.xlsx, Document, XLSX, 48.6 KB, Yesterday 21:18", 6 of 10
+        Row "Manual of the camera.pdf, Document, PDF, 22.7 MB, 11/11/2025", 7 of 10
+        Row "Recipe for bread.txt, Document, TXT, 151 B, June 23", 8 of 10
+        Row "Talk about kettles.pptx, Document, PPTX, 18.4 MB, July 05", 9 of 10
+        Row "Travel plan.docx, Document, DOCX, 386 KB, July 03", 10 of 10
+        ScrollBar = 0 in 0..6
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name" = "Sorted ascending", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed", 4 of 4
+  ScrollArea "Preview"
+    Text "Documents"
+    Text "In it"
+    Text "10 items"
+    Text "Size"
+    Text "41.6 MB"
+    Text "Newest"
+    Text "Yesterday 21:18"
+    Text "Free"
+    Text "154 GB of 250 GB"
+    Text "WHAT TAKES THE ROOM"
+    Text "Documents"
+    Text "41.6 MB"

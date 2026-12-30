@@ -42,7 +42,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private static readonly TimeSpan s_longestMotion = TimeSpan.FromSeconds(10);
 
     private readonly int _threadId = Environment.CurrentManagedThreadId;
-    private readonly TestClock _clock = new();
+    private readonly TestClock _clock;
     private readonly TestPlatform _platform;
     private readonly TestThreads _threads;
     private readonly ITestRunner _runner;
@@ -97,6 +97,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     {
         ArgumentNullException.ThrowIfNull(create);
         ArgumentNullException.ThrowIfNull(options);
+        _clock = new TestClock { Start = options.Start };
         _platform = new TestPlatform(options, _clock);
         System = new TestSystem(this, _platform);
         var outer = SynchronizationContext.Current;

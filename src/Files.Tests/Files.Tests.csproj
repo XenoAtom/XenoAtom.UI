@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The tests of the sample Files. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Files.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- A test that fails leaves a record there, and CI keeps it. -->
+    <RuntimeHostConfigurationOption Include="XenoAtom.UI.Testing.RecordFolder" Value="TestRecords" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+    <PackageReference Include="Verify" />
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Using Include="XenoAtom.Drawing" />
+    <Using Include="XenoAtom.Reactive" />
+    <Compile Include="..\XenoAtom.UI.Tests\Snapshots.cs" Link="Snapshots.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\samples\Files\Files.Views\Files.Views.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

@@ -151,5 +151,8 @@ internal sealed class OfflinePlatform : PlayedPlatform
             platform.Tell($"The app moves {files} to the trash. It runs without a window, so nothing was moved, and the app was told so.");
             return new([.. files.Select(static file => new TrashResult(file, new IOException("An app without a window has no trash.")))]);
         }
+
+        public ValueTask RestoreAsync(TrashResult moved, CancellationToken cancellationToken = default)
+            => throw new ArgumentException("This is not in the trash: an app without a window has none.", nameof(moved));
     }
 }

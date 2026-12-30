@@ -1,0 +1,42 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    Text "Files"
+    Group "Open folders"
+      TabList
+        Tab "Empty", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  RadioGroup "Side bar"
+    RadioButton "Places", 1 of 2 (Selected)
+    RadioButton "Folders", 2 of 2
+  List "Places", 1 items
+    ScrollArea
+      Heading "DISKS"
+      ListItem "Practice disk", 1 of 1
+  TabPanel "Empty"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Practice disk"
+      Link "Empty" (Selected)
+    Text "Empty"
+    ToggleButton "Pin this folder" = off
+    Text "0 items"
+    Button "New folder" help "New folder"
+    Button "Sort: By name"
+    SearchBox "Search" = ""
+    Button "View options"
+    Grid "Files", 0 items (Focused)
+      ScrollArea
+      Text "This folder is empty"
+      Text "Drop files here, or make a folder."
+      Button "New folder" help "New folder"
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name" = "Sorted ascending", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed", 4 of 4

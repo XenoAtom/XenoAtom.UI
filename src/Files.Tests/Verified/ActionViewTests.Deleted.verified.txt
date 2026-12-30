@@ -1,0 +1,61 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    Text "Files"
+    Group "Open folders"
+      TabList
+        Tab "Letters", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  RadioGroup "Side bar"
+    RadioButton "Places", 1 of 2 (Selected)
+    RadioButton "Folders", 2 of 2
+  List "Places", 1 items
+    ScrollArea
+      Heading "DISKS"
+      ListItem "Practice disk", 1 of 1
+  TabPanel "Letters"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Practice disk"
+      Link "Letters" (Selected)
+    Text "Letters"
+    ToggleButton "Pin this folder" = off
+    Text "2 documents   184 KB   newest: March 14"
+    Button "New folder" help "New folder"
+    Button "Sort: By name"
+    SearchBox "Search" = "" help "Search Letters"
+    RadioGroup "View"
+      RadioButton "Tiles", 1 of 3
+      RadioButton "Wall", 2 of 3
+      RadioButton "List", 3 of 3 (Selected)
+    Button "View options"
+    Group "Filters"
+      ToggleButton "All" = on = "2 items"
+      ToggleButton "Documents" = off = "2 items"
+    Grid "Files", 2 items (Focused)
+      ScrollArea
+        Row "Contract.pdf, Document, PDF, 184 KB, March 14", 1 of 2
+        Row "To the school.txt, Document, TXT, 70 B, March 11" = "Name: To the school.txt, Document, TXT", 2 of 2
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name" = "Sorted ascending", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed", 4 of 4
+  ScrollArea "Preview"
+    Text "Letters"
+    Text "In it"
+    Text "2 items"
+    Text "Size"
+    Text "184 KB"
+    Text "Newest"
+    Text "March 14"
+    Text "WHAT TAKES THE ROOM"
+    Text "Documents"
+    Text "184 KB"
+  Status "1 item is in the trash" (Live)
+    Button "Undo: Delete Garden.txt"
