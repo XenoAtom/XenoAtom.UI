@@ -144,8 +144,9 @@ public sealed class TextFieldEdgeTests
     [TestMethod]
     public void DateThatTheCalendarOfTheUserDoesNotHave_IsShownInAnotherOne()
     {
+        // It begins in 1868. Which calendar a culture has by default differs from computer to computer.
         var before = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ar-SA");
+        CultureInfo.CurrentCulture = new CultureInfo("ja-JP") { DateTimeFormat = { Calendar = new JapaneseCalendar() } };
         try
         {
             var box = TextBox.For<DateTime>().Value(new DateTime(1800, 1, 1));
