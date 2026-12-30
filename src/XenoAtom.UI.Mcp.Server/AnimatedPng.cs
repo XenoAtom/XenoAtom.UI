@@ -16,20 +16,27 @@ internal sealed class AnimatedPng
 {
     private const int BytesPerPixel = 3;
 
+    // What the file has beside the pictures, and each picture beside its data.
+    private const int HeaderLength = 78;
+    private const int FirstFrameLength = 50;
+    private const int FrameLength = 54;
+
     private static readonly uint[] s_checks = CreateChecks();
 
     private readonly List<Frame> _frames = [];
     private readonly Size32 _size;
+    private readonly long _maxLength;
     private byte[] _last = [];
 
     /// <param name="size">The size of all pictures.</param>
-    public AnimatedPng(Size32 size) => _size = size;
+    /// <param name="maxLength">How many bytes the file has at most, except when the first picture alone has more.</param>
+    public AnimatedPng(Size32 size, long maxLength = long.MaxValue) => (_size, _maxLength) = (size, maxLength);
 
     /// <summary>Gets how many different pictures there are.</summary>
     public int Count => _frames.Count;
 
-    /// <summary>Gets how many bytes the pictures have.</summary>
-    public long Length { get; private set; }
+    /// <summary>Gets how many bytes the file has.</summary>
+    public long Length { get; private set; } = HeaderLength;
 
     /// <summary>Gets how long all pictures take.</summary>
     public TimeSpan Duration { get; private set; }
@@ -37,28 +44,30 @@ internal sealed class AnimatedPng
     /// <summary>Adds a picture. Another size than that of the first one is cut, or filled with black.</summary>
     /// <param name="bitmap">The picture.</param>
     /// <param name="duration">How long it is there.</param>
-    public void Add(Bitmap bitmap, TimeSpan duration)
+    /// <returns>Whether there was room for it. Otherwise nothing has changed.</returns>
+    public bool Add(Bitmap bitmap, TimeSpan duration)
     {
         var pixels = GetPixels(bitmap);
+        var isFirst = _frames.Count == 0;
+        if ((isFirst ? Rect32.FromSize(0, 0, _size.Width, _size.Height) : FindChange(_last, pixels)) is not { } change)
+        {
+            _frames[^1] = _frames[^1] with { Duration = _frames[^1].Duration + duration };
+            Duration += duration;
+            return true;
+        }
+
+        var data = Pack(pixels, change);
+        var length = data.Length + (isFirst ? FirstFrameLength : FrameLength);
+        if (!isFirst && Length + length > _maxLength)
+        {
+            return false;
+        }
+
+        _frames.Add(new Frame(change, data, duration));
+        Length += length;
         Duration += duration;
-        if (_frames.Count > 0)
-        {
-            if (FindChange(_last, pixels) is not { } change)
-            {
-                _frames[^1] = _frames[^1] with { Duration = _frames[^1].Duration + duration };
-                return;
-            }
-
-            _frames.Add(new Frame(change, Pack(pixels, change), duration));
-        }
-        else
-        {
-            var all = Rect32.FromSize(0, 0, _size.Width, _size.Height);
-            _frames.Add(new Frame(all, Pack(pixels, all), duration));
-        }
-
-        Length += _frames[^1].Data.Length;
         _last = pixels;
+        return true;
     }
 
     /// <summary>Writes the file.</summary>

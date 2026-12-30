@@ -19,13 +19,7 @@ partial class UITools
     private async Task<string> StartFilmAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
         var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
-        lock (_lock)
-        {
-            if (_films.Exists(film => film.Entry.Key == entry.Key) || _films.Count >= MaxFilms)
-            {
-                throw new UIToolException(_films.Count >= MaxFilms ? $"{MaxFilms} films run already. End one with save or close." : $"A film of {entry.Name} runs already. save with a path that ends with .png writes it, and close ends it without a file.");
-            }
-        }
+        VerifyHasRoom();
 
         var window = (await app.ProbeAsync(new ProbeRequest(arguments.GetText("node")), cancellationToken).ConfigureAwait(false)).Window ?? throw new UIToolException("There is no window.");
         var film = await Film.StartAsync(
@@ -33,7 +27,7 @@ partial class UITools
             cancellationToken).ConfigureAwait(false);
         lock (_lock)
         {
-            if (!_films.Exists(other => other.Entry.Key == entry.Key))
+            if (!IsRunning() && _films.Count < MaxFilms)
             {
                 _films.Add(film);
                 return $"{entry.Name} is filmed now, with the pointers of the agents. Do what it shall show, then call ui_record with save and a path that ends with .png. Pauses are cut to {Film.LongestStill.TotalSeconds.ToString(CultureInfo.InvariantCulture)} second.";
@@ -42,7 +36,23 @@ partial class UITools
 
         // Another call was faster.
         await film.StopAsync().ConfigureAwait(false);
-        throw new UIToolException($"A film of {entry.Name} runs already.");
+        VerifyHasRoom();
+        throw new UIToolException("Another film has just ended. Call this again.");
+
+        bool IsRunning() => _films.Exists(other => other.Entry.Key == entry.Key);
+
+        void VerifyHasRoom()
+        {
+            lock (_lock)
+            {
+                if (IsRunning() || _films.Count >= MaxFilms)
+                {
+                    throw new UIToolException(IsRunning()
+                        ? $"A film of {entry.Name} runs already. save with a path that ends with .png writes it, and close ends it without a file."
+                        : $"{MaxFilms} films run already. End one with save or close.");
+                }
+            }
+        }
     }
 
     private async Task<string> SaveFilmAsync(UIToolArguments arguments, string path, CancellationToken cancellationToken)
@@ -50,18 +60,15 @@ partial class UITools
         var film = FindFilm(arguments.GetText("app")) ?? throw new UIToolException("No film runs. Begin with the action film. The file of a recording ends with .xaui-recording.");
         var overwrite = arguments.GetFlag("overwrite");
         VerifyIsNew(path, overwrite, "and the film goes on");
-        lock (_lock)
-        {
-            if (!_films.Remove(film))
-            {
-                throw new UIToolException("Another call has just saved this film.");
-            }
-        }
-
         var pictures = await film.FinishAsync().ConfigureAwait(false);
         using var file = new MemoryStream();
         pictures.Write(file);
-        await WriteFileAsync(path, file.GetBuffer().AsMemory(0, (int)file.Length), overwrite, "and the film is lost").ConfigureAwait(false);
+        await WriteFileAsync(path, file.GetBuffer().AsMemory(0, (int)file.Length), overwrite, "and the film has ended, but is kept for another path").ConfigureAwait(false);
+        lock (_lock)
+        {
+            _films.Remove(film);
+        }
+
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"Saved {pictures.Count} pictures of {pictures.Duration.TotalSeconds:0.0} seconds into {path}, {(file.Length + 1023) / 1024} KB. It is an animated PNG, which a browser plays.");
         return text.Append(film.End is { } end ? $"\n{end}" : "").ToString();
@@ -97,6 +104,10 @@ partial class UITools
         catch (IOException) when (!overwrite && File.Exists(path))
         {
             VerifyIsNew(path, overwrite, goesOn);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new UIToolException($"{path} could not be written, {goesOn}. {exception.Message}");
         }
     }
 }

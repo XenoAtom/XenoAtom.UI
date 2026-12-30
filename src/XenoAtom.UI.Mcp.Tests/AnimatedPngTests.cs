@@ -66,6 +66,24 @@ public sealed class AnimatedPngTests
     }
 
     [TestMethod]
+    public void TheFileIsNeverLongerThanItMayBe()
+    {
+        var animation = new AnimatedPng(s_size);
+        animation.Add(Create(0, 0), TimeSpan.FromMilliseconds(40));
+        Assert.HasCount((int)animation.Length, Write(animation));
+        animation.Add(Create(3, 5), TimeSpan.FromMilliseconds(40));
+        Assert.HasCount((int)animation.Length, Write(animation));
+
+        // One byte less, and the second picture has no room.
+        var small = new AnimatedPng(s_size, animation.Length - 1);
+        Assert.IsTrue(small.Add(Create(0, 0), TimeSpan.FromMilliseconds(40)));
+        Assert.IsFalse(small.Add(Create(3, 5), TimeSpan.FromMilliseconds(40)));
+        Assert.AreEqual(1, small.Count);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(40), small.Duration);
+        Assert.HasCount((int)small.Length, Write(small));
+    }
+
+    [TestMethod]
     public void WithoutAPictureThereIsNoFile() => Assert.ThrowsExactly<InvalidOperationException>(() => Write(new AnimatedPng(s_size)));
 
     /// <summary>A gray picture with one other pixel.</summary>

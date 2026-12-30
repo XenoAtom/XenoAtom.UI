@@ -35,6 +35,8 @@ internal sealed class Film
     private Bitmap? _last;
     private long _lastTime;
     private string? _reason;
+    private Task<AnimatedPng>? _finished;
+    private volatile bool _isDeaf;
 
     private Film(InspectedAppEntry entry, IInspectedApp app, CaptureRequest request) => (Entry, _app, _request) = (entry, app, request);
 
@@ -62,9 +64,17 @@ internal sealed class Film
         return film;
     }
 
-    /// <summary>Takes the last picture and ends.</summary>
+    /// <summary>Takes the last picture and ends. Another call gets the same pictures.</summary>
     /// <returns>All pictures.</returns>
-    public async Task<AnimatedPng> FinishAsync()
+    public Task<AnimatedPng> FinishAsync()
+    {
+        lock (_lock)
+        {
+            return _finished ??= Task.Run(FinishOnceAsync);
+        }
+    }
+
+    private async Task<AnimatedPng> FinishOnceAsync()
     {
         await StopAsync().ConfigureAwait(false);
         if (End is null)
@@ -82,7 +92,7 @@ internal sealed class Film
         if (_last is not null)
         {
             // It stays for a moment before all begins again.
-            _pictures!.Add(_last, LongestStill);
+            AddLast(LongestStill);
             _last = null;
         }
 
@@ -105,9 +115,14 @@ internal sealed class Film
             {
                 await _changed.WaitAsync(_end.Token).ConfigureAwait(false);
                 await TakeAsync(_end.Token).ConfigureAwait(false);
-                if (_pictures!.Duration >= MaxTime || _pictures.Length >= MaxBytes)
+                if (End is not null)
                 {
-                    Tell(string.Create(CultureInfo.InvariantCulture, $"It has ended by itself: a film has at most {MaxTime.TotalSeconds} seconds and {MaxBytes / 1_000_000} MB."));
+                    return;
+                }
+
+                if (_isDeaf)
+                {
+                    Tell("It has ended by itself: the app does not tell of its changes any more.");
                     return;
                 }
 
@@ -143,7 +158,8 @@ internal sealed class Film
         }
         finally
         {
-            // The next picture says what is wrong with the app.
+            // The next picture says what is wrong with the app, or is the last one.
+            _isDeaf = true;
             Hurry();
         }
 
@@ -163,12 +179,22 @@ internal sealed class Film
         var picture = Bitmap.Decode(data);
         if (_last is not null)
         {
-            var time = Stopwatch.GetElapsedTime(_lastTime, now);
-            _pictures!.Add(_last, time < LongestStill ? time : LongestStill);
+            AddLast(Stopwatch.GetElapsedTime(_lastTime, now));
         }
 
-        _pictures ??= new AnimatedPng(picture.Size);
-        (_last, _lastTime) = (picture, now);
+        _pictures ??= new AnimatedPng(picture.Size, MaxBytes);
+        (_last, _lastTime) = (End is null ? picture : null, now);
+    }
+
+    /// <summary>Adds the last picture. When the film is full, this ends it.</summary>
+    private void AddLast(TimeSpan time)
+    {
+        var rest = MaxTime - _pictures!.Duration;
+        time = time < LongestStill ? time : LongestStill;
+        if (!_pictures.Add(_last!, time < rest ? time : rest) || time >= rest)
+        {
+            Tell(string.Create(CultureInfo.InvariantCulture, $"It has ended by itself: a film has at most {MaxTime.TotalSeconds} seconds and {MaxBytes / 1_000_000} MB."));
+        }
     }
 
     private void Tell(string reason)
