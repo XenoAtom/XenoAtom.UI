@@ -24,7 +24,6 @@ internal static class CodeView
         // Code goes from left to right in each language.
         return new Plate(new DockLayout()
             .Right(button)
-            .Center(new ScrollViewer(text) { Directions = ScrollDirections.Horizontal, HorizontalAlignment = HorizontalAlignment.Stretch }.FlowDirection(FlowDirection.LeftToRight))
-            .HorizontalAlignment(HorizontalAlignment.Stretch)) { Padding = default }.HorizontalAlignment(HorizontalAlignment.Stretch).Use(CodePlate.Default);
+            .Center(new ScrollViewer(text) { Directions = ScrollDirections.Horizontal, HorizontalAlignment = HorizontalAlignment.Stretch }.FlowDirection(FlowDirection.LeftToRight))) { Padding = default }.HorizontalAlignment(HorizontalAlignment.Stretch).Use(CodePlate.Default);
     }
 }

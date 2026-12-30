@@ -31,7 +31,7 @@ internal static class DataPages
                     list,
                     Knob.Choice("SelectionMode", list.Bind.SelectionMode),
                     Knob.Number("RowHeight", list.Bind.RowHeight, 20, 80),
-                    Knob.Value("CurrentIndex", () => $"{list.CurrentIndex}"),
+                    Knob.Index("CurrentIndex", () => list.CurrentIndex),
                     Knob.Switch("IsEnabled", list.Bind.IsEnabled)) { FillsWidth = true };
             },
             Examples =

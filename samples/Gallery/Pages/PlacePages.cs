@@ -33,7 +33,7 @@ internal static class PlacePages
             Stage = static () =>
             {
                 var group = new Group("Sound", new CheckBox("Play a sound for a message"));
-                return new Stage(group, Knob.Choice("Title", group.Bind.Title, ("null", null), ("Sound", "Sound"), ("Messages", "Messages")));
+                return new Stage(group, Knob.Choice("Title", group.Bind.Title, (Knob.NotSet, null), ("Sound", "Sound"), ("Messages", "Messages")));
             },
             Sample = ("GroupSample.cs", GroupSample.Create),
             Doc = "doc/display.md",
@@ -131,7 +131,7 @@ internal static class PlacePages
                 tools.BeginGroup();
                 tools.Add(new Command("Find", static () => { }) { Icon = Icons.Search }, showsText: true);
                 var place = new Plate(tools) { Padding = new InsetsF64(5), Width = 280 };
-                return new Stage(place, Knob.Number("Width", place.Bind.Width, 60, 360), Knob.Switch("IsEnabled", tools.Bind.IsEnabled), Knob.Value("HasMore", () => tools.HasMore ? "true" : "false"));
+                return new Stage(place, Knob.Number("Width", place.Bind.Width, 60, 360), Knob.Switch("IsEnabled", tools.Bind.IsEnabled), Knob.Value("HasMore", () => tools.HasMore));
             },
             Sample = ("ToolBarSample.cs", ToolBarSample.Create),
             Keys = [("Tab", "Goes to the bar and leaves it"), ("Left, Right", "Goes to the button beside it"), ("Home, End", "The first and the last one")],
@@ -164,7 +164,7 @@ internal static class PlacePages
                 var state = new StatusItem("45 running") { Lamp = LampState.Ok };
                 var value = new StatusItem("MEM") { Value = "412", Unit = "MiB" };
                 var bar = new StatusBar(state, new StatusItem(new Command("1 failed", static () => { })) { Lamp = LampState.Fault }) { Width = 280 }.End(value);
-                return new Stage(bar, Knob.Number("Width", bar.Bind.Width, 40, 420), Knob.Choice("Lamp", state.Bind.Lamp, ("null", null), ("Ok", LampState.Ok), ("Busy", LampState.Busy), ("Fault", LampState.Fault)));
+                return new Stage(bar, Knob.Number("Width", bar.Bind.Width, 40, 420), Knob.Choice("Lamp", state.Bind.Lamp, (Knob.NotSet, null), ("Ok", LampState.Ok), ("Busy", LampState.Busy), ("Fault", LampState.Fault)));
             },
             Sample = ("StatusBarSample.cs", StatusBarSample.Create),
             Keys = [("Tab", "Goes to the first item with a command"), ("Left, Right", "Goes to the one beside it"), ("Enter, Space", "Runs the command")],

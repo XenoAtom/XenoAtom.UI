@@ -211,6 +211,7 @@ new("Lever", Group, Icons.Power, "Turns something on or off, and shows it from f
 ```
 
 - **`Stage`** is one live control, with the properties that a person changes to understand it. A list or another control that takes the whole width sets `FillsWidth = true`.
+- **Values are words.** A person reads `Not set` (`Knob.NotSet`), or what an empty value means there, such as `Automatic`. `null`, `NaN` and `true` belong into the code of the sample, and `GalleryTests` fails when a page shows them.
 - **`Examples`** show its kinds and its states.
 - **`Sample`** is a file in `Samples/`. It compiles, and the page shows its text, so write it as an app would.
 - **`GalleryTests`** draws the page in all themes, densities, skins and directions, uses it at random, and checks the contract of the stage. It fails for a control without a page.

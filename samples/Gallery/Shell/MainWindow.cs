@@ -51,8 +51,8 @@ internal static class MainWindow
         window.Content = new DockLayout()
             .Left(new If(() => showsList.Value, () => new Plate(CreateList(pages, page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(0, 0, 3, 0) }.Width(() => 208 * look.TextScale)) { KeepsContent = true })
             .Right(new If(() => showsLook.Value && hasRoomForLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(3, 0, 0, 0) }.Width(() => 276 * look.TextScale)))
-            .Center(new Plate(new DockLayout().Top(CreateBar(window, look, pages, page, showsList, Open)).Center(new ZStack(body, lookInstead)).HorizontalAlignment(HorizontalAlignment.Stretch)) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
-            .Padding(3).VerticalAlignment(VerticalAlignment.Stretch).HorizontalAlignment(HorizontalAlignment.Stretch);
+            .Center(new Plate(new DockLayout().Top(CreateBar(window, look, pages, page, showsList, Open)).Center(new ZStack(body, lookInstead))) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+            .Padding(3);
         return window;
 
         void Open(GalleryPage next)
@@ -88,8 +88,7 @@ internal static class MainWindow
         rows.Add(new TextBlock("No page has this name").Color(ThemeColor.InkFaint).Margin(8).IsVisible(() => !Array.Exists(pages, other => Matches(other, filter.Value))));
         return new DockLayout()
             .Top(new VStack(search) { Padding = new InsetsF64(8, 8, 8, 4), HorizontalAlignment = HorizontalAlignment.Stretch })
-            .Center(new ScrollViewer(rows))
-            .HorizontalAlignment(HorizontalAlignment.Stretch);
+            .Center(new ScrollViewer(rows));
     }
 
     private static VStack CreateRows(GalleryPage[] pages, State<GalleryPage> page, State<string> filter, Action<GalleryPage> open)
@@ -140,7 +139,7 @@ internal static class MainWindow
                     })) { MaxHeight = 420 }.Width(() => Math.Min(208 * look.TextScale, window.Size.Width - 36)));
                     return button.Click(() => popup.Open(button));
                 })))
-            .Padding(new InsetsF64(16, 8, 8, 0)).HorizontalAlignment(HorizontalAlignment.Stretch);
+            .Padding(new InsetsF64(16, 8, 8, 0));
     }
 
     private static bool Matches(GalleryPage page, string filter)

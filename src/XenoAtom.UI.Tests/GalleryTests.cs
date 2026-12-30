@@ -100,6 +100,29 @@ public sealed class GalleryTests
         app.Capture().Verify(name);
     }
 
+    /// <summary>A page tells the values of a property in words. What C# writes for them belongs into the code of the sample.</summary>
+    [TestMethod]
+    [DynamicData(nameof(Stages))]
+    public void Values_AreWords(string name)
+    {
+        string[] code = ["null", "NaN", "true", "false", "True", "False", "-1"];
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = name }));
+        Visit(FindBody(app));
+
+        void Visit(Visual visual)
+        {
+            if (visual is TextBlock { Text: { } text })
+            {
+                CollectionAssert.DoesNotContain(code, text);
+            }
+
+            foreach (var child in visual.Children)
+            {
+                Visit(child);
+            }
+        }
+    }
+
     [TestMethod]
     public void EachPage_FillsTheRoomBesideTheList()
     {
