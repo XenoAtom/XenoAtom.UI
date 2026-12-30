@@ -30,8 +30,8 @@ internal sealed class TextService : IDisposable
     /// <summary>What stands for a part that is not shown.</summary>
     public const string Ellipsis = "\u2026";
 
-    // Many texts have the same width, and one that changes in a column of its own size comes back to the same few.
-    private const int MaxOptions = 256;
+    // Many texts have the same width, and one that changes in a column of its own size comes back to the same few. An app has some tens of styles.
+    private const int MaxRemembered = 256;
     private readonly Dictionary<(ThemeText Style, double MaxWidth, TextRules Rules), TextLayoutOptions> _options = [];
 
     /// <summary>Gets how a text is broken into lines.</summary>
@@ -47,12 +47,6 @@ internal sealed class TextService : IDisposable
 
         if (!_options.TryGetValue((style, maxWidth, rules), out var options))
         {
-            // A window whose size changes leaves widths behind that nobody needs again.
-            if (_options.Count == MaxOptions)
-            {
-                _options.Clear();
-            }
-
             options = GetStyle(style).Options with
             {
                 MaxWidth = maxWidth,
@@ -66,7 +60,7 @@ internal sealed class TextService : IDisposable
                 MaxLines = rules.MaxLines > 0 ? rules.MaxLines : int.MaxValue,
                 Ellipsis = rules.CanTrim ? Ellipsis : null,
             };
-            _options.Add((style, maxWidth, rules), options);
+            Remember(_options, (style, maxWidth, rules), options);
         }
 
         return options;
@@ -196,7 +190,7 @@ internal sealed class TextService : IDisposable
         if (!_spanStyles.TryGetValue((style, span.Decorations, number), out var found))
         {
             found = GetStyle(style).Style with { Color = SpanColors.FromNumber(number), Decorations = span.Decorations };
-            _spanStyles.Add((style, span.Decorations, number), found);
+            Remember(_spanStyles, (style, span.Decorations, number), found);
         }
 
         return found;
@@ -207,10 +201,21 @@ internal sealed class TextService : IDisposable
         if (!_styles.TryGetValue(style, out var found))
         {
             found = (CreateStyle(style), new TextLayoutOptions { LineHeight = style.LineHeight, Alignment = TextAlignment.Left });
-            _styles.Add(style, found);
+            Remember(_styles, style, found);
         }
 
         return found;
+    }
+
+    /// <summary>A window or a text whose size changes leaves values behind that nobody needs again.</summary>
+    private static void Remember<TKey, TValue>(Dictionary<TKey, TValue> values, TKey key, TValue value) where TKey : notnull
+    {
+        if (values.Count == MaxRemembered)
+        {
+            values.Clear();
+        }
+
+        values.Add(key, value);
     }
 
     private TextStyle CreateStyle(in ThemeText style) => new(CreateFont(style)) { LetterSpacing = style.LetterSpacing };

@@ -36,8 +36,15 @@ internal sealed class TextSelection
     {
         get
         {
-            var (range, length) = (_range.Value, _owner.Shown?.Text.Length ?? 0);
-            return new TextRange(Math.Min(range.Start, length), Math.Min(range.End, length));
+            var range = _range.Value;
+            var text = _owner.Shown is { } lines ? lines.Text : default;
+            return new TextRange(Clamp(range.Start, text), Clamp(range.End, text));
+
+            // The place can be in the middle of a pair now.
+            static int Clamp(int index, ReadOnlySpan<char> text)
+                => index >= text.Length ? text.Length
+                : index > 0 && char.IsLowSurrogate(text[index]) && char.IsHighSurrogate(text[index - 1]) ? index - 1
+                : index;
         }
     }
 
@@ -179,20 +186,20 @@ internal sealed class TextSelection
     private TextRange GetUnit(TextLines lines, in PointerEvent e)
     {
         var point = e.GetPosition(_owner);
-        var hit = lines.HitTest(new PointF64(point.X - _owner.GetLeft(lines), point.Y));
+        var place = new PointF64(point.X - _owner.GetLeft(lines), point.Y);
+        var hit = lines.HitTest(place);
         switch (_dragUnit)
         {
             case 1:
-                var index = lines.GetWholeIndex(hit.Position.Index);
+                var index = lines.GetWholeIndex(hit, place);
                 return new TextRange(index, index);
             case 2:
-                var word = lines.GetWord(hit.Character.Start);
-                return new TextRange(lines.GetWholeIndex(word.Start), lines.GetWholeIndex(word.End));
+                return lines.GetWholeWord(hit.Character.Start);
             default:
                 var text = lines.Text;
-                var place = lines.GetWholeIndex(hit.Character.Start);
-                var length = text[place..].IndexOf('\n');
-                return new TextRange(text[..place].LastIndexOf('\n') + 1, length < 0 ? text.Length : place + length);
+                var start = lines.GetWholeIndex(hit.Character.Start);
+                var length = text[start..].IndexOf('\n');
+                return new TextRange(text[..start].LastIndexOf('\n') + 1, length < 0 ? text.Length : start + length);
         }
     }
 }

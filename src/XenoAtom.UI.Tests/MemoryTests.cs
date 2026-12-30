@@ -34,7 +34,9 @@ public sealed class MemoryTests
 
         // What the first ones need for all does not count, such as glyphs and pools.
         _ = Measure(create);
-        var bytes = Measure(create);
+
+        // Other threads of the process can allocate meanwhile, and 8 KB of them are 16 bytes for each visual.
+        var bytes = Math.Min(Measure(create), Measure(create));
         Assert.IsTrue(bytes <= budget, $"{name} takes {bytes} bytes, and {budget} are planned.");
         Assert.IsTrue(bytes > budget / 2, $"{name} takes {bytes} bytes. Lower the budget of {budget}.");
     }

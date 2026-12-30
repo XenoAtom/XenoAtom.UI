@@ -13,7 +13,7 @@ new TextBlock(error.Message).IsSelectable(true)
 - **`TextAlign`** moves the lines inside of the text block. `Start` is left, also for Hebrew and Arabic: it belongs to the layout, and not to the text.
 - **`Spans`** give parts of the text a color, a weight, the font for code or a line below. They are in the order of the text. A new look needs a new list. A color of the theme follows the theme.
 
-`IsSelectable(true)` lets the user select a part with the pointer and copy it, with the keys of a field or with the menu. A double click selects a word, a third click a paragraph. A part that is behind the `…` is copied too. Tab does not stop at such a text. One text of a window has a selection at a time, and loses it with the keyboard.
+`IsSelectable(true)` lets the user select a part with the pointer and copy it, with the keys of a field or with the menu. A double click selects a word, a third click a paragraph. A part that is behind the `…` is copied too. The copied text is the one that is seen, so an `Overline` gives capitals. Tab does not stop at such a text. One text of a window has a selection at a time, and loses it with the keyboard.
 
 [Looks](looks.md#fonts) has the fonts, and how an app brings its own.
 
@@ -32,6 +32,7 @@ A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees.
 - **`Text`** changes with each key. A `State<string>` gets a new `string` each time. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
 - **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count.
 - **`MaxLength`** counts characters of .NET, and limits the user, not the app.
+- **Line breaks** of a pasted text become spaces, so the user never writes one into a field. A text of the app keeps its own, and they are seen as spaces.
 - **`Prefix` and `Suffix`** are visuals beside the text, such as an icon or a unit. `IsClearable(true)` shows a cross at the end that deletes the text.
 - **`IsReadOnly`** lets the user select, and change nothing.
 - **Size:** a field is 200 units wide, or what the layout gives it. It does not grow with its text: a long text goes to the side, so that the caret is seen.
@@ -46,7 +47,7 @@ var save = new Command("Save", Save) { CanExecute = () => host.Error is null && 
 ```
 
 - **`Error`** is a value: the field has a red ring, a screen reader and a test read it, and a command can depend on it. Nothing keeps the user from writing such a text.
-- **`TextBox<T>`** is a field for a value that is no text. `TextBox.For<T>()` makes one for each type of .NET that can be parsed and formatted, in the culture of the user. Give the constructor your own functions for another type.
+- **`TextBox<T>`** is a field for a value that is no text. `TextBox.For<T>()` makes one for each type of .NET that can be parsed and formatted, in the culture of the user. A date that the calendar of the user does not have is shown in the one of .NET. Give the constructor your own functions for another type.
 - **`Value`** changes with each key that makes a valid text. While the text is not valid, it stays what it was, and `Error` is the `InvalidText`. When the user has finished, the text is written again as the value is: `007` becomes `7`.
 
 A letter is on its way to the screen before the app gets the new text, so slow code of the app does not hold it back. The next letter waits until this code has ended.
@@ -83,7 +84,7 @@ The last four are commands of the field, and stand in its menu for the right but
 await Application.Current.Clipboard!.SetTextAsync(address);
 ```
 
-It never blocks. On Linux another program gives the text itself, so the answer can take a while. A paste keeps its place meanwhile: what somebody writes after it stays behind it. The paste is dropped when the keyboard leaves the field, or after an undo. When the system refuses, because another program holds the clipboard, the task fails with an `InvalidOperationException`, and a field does nothing.
+It never blocks. On Linux another program gives the text itself, so the answer can take a while. A paste keeps its place meanwhile: what somebody writes after it stays behind it. The paste is dropped when the keyboard leaves the field, after an undo, and when the app sets or clears a password. When the system refuses, because another program holds the clipboard, the task fails with an `InvalidOperationException`, and when the app ends, with an `OperationCanceledException`. A field does nothing then.
 
 On Linux, the text is gone when the app ends, except when the desktop keeps it.
 
@@ -92,7 +93,7 @@ On Linux, the text is gone when the app ends, except when the desktop keeps it.
 Somebody who writes Japanese, Chinese or Korean, or a letter with an accent, first makes a text in work. It stands in the line, with a line below it, and `Text` does not have it yet.
 
 - While there is a text in work, no key reaches a command or the field. Enter only confirms the text.
-- It ends without a result when the keyboard goes to another control or window, when the field is disabled or hidden, and when the user presses somewhere in it.
+- It ends without a result when the keyboard goes to another control or window, when a window opens that must be closed first, when the field is disabled or hidden, and when the user presses somewhere in it.
 - The list of candidates is a window of the system. It stands beside the caret.
 - On X11, a letter that comes while the caret moves can be seen only with the next key. No letter is lost. This is in Xlib: it keeps back what the input method says meanwhile.
 
@@ -105,7 +106,7 @@ password.Use(characters => client.SignIn(name.Text, characters));     // ReadOnl
 password.Clear();
 ```
 
-The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. After hot reload a `TextBox` still has what somebody has typed, and a `PasswordBox` is empty. There is no undo, and nothing can be cut or copied. A text that is pasted was in the clipboard before, where other programs can read it. Tools see a bullet for each character, and logs nothing.
+The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. After hot reload a `TextBox` still has what somebody has typed, and a `PasswordBox` is empty. There is no undo, and nothing can be cut or copied. A text that is pasted was in the clipboard before, where other programs can read it. Tools see a bullet for each character, and logs nothing. An error or a placeholder that has the password in it is `•••` for them as a whole, because the words around it could tell it.
 
 What the box cannot promise: each letter comes from the system as a text of its own, which stays in memory for a while. An input method of the system can remember what somebody writes: SDL 3.4 says only on Wayland that a field is for a password.
 

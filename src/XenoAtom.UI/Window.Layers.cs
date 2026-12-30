@@ -233,9 +233,6 @@ public partial class Window
                 var target = message.Input.Target == 0 ? GetNumber(layer) : message.Input.Target;
                 HandleInput(message.View, message.Input with { Position = new PointF64(place.Left + position.X, place.Top + position.Y), Target = target });
                 break;
-            case UIMessageKind.TextInput:
-                HandleText(message.Text);
-                break;
             case UIMessageKind.Scrolled:
                 message.View.Motions.Hear(this);
                 break;

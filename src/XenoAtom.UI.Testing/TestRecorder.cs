@@ -157,7 +157,8 @@ internal sealed class TestRecorder(TestApplication app, TestPlatform platform, T
     {
         foreach (var window in app.IsRunning ? app.Application.Windows : [])
         {
-            if (window.FocusedVisual is { } visual && SnapshotBuilder.IsSecret(visual))
+            // The next one to get the keyboard can be a secret.
+            if (window.IsFocusMoving || (window.FocusedVisual is { } visual && SnapshotBuilder.IsSecret(visual)))
             {
                 return true;
             }
