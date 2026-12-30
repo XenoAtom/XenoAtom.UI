@@ -5,6 +5,8 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Layout;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -273,9 +275,49 @@ public sealed class LineChartTests
             var ends = chart.Frame.Ends.ToArray().Order().ToArray();
             for (var i = 1; i < ends.Length; i++)
             {
-                Assert.IsGreaterThanOrEqualTo(chart.Keys.Largest.Height - .01, ends[i] - ends[i - 1], $"{width}");
+                Assert.IsGreaterThanOrEqualTo(chart.Keys.Items[0].Size.Height - .01, ends[i] - ends[i - 1], $"{width}");
             }
         }
+    }
+
+    /// <summary>A layout around it can ask how large it is with little room, and then give it much. The names get the room that they need there.</summary>
+    [TestMethod]
+    public void NamesAtTheEnds_DoNotKeepTheSizeOfAnotherWidth()
+    {
+        Assert.AreEqual(GetWidth(isAskedTwice: false), GetWidth(isAskedTwice: true));
+
+        static double GetWidth(bool isAskedTwice)
+        {
+            var chart = Create();
+            (chart.Legend, chart.Width) = (ChartLegend.Ends, double.NaN);
+            using var app = TestApplication.Show(new AsksTwice(chart, isAskedTwice));
+            Assert.IsGreaterThan(20, chart.Keys.Items[0].Size.Width);
+            return chart.Keys.Items[0].Size.Width;
+        }
+    }
+
+    private sealed class AsksTwice : Visual
+    {
+        private readonly bool _asksTwice;
+
+        public AsksTwice(Visual child, bool asksTwice)
+        {
+            _asksTwice = asksTwice;
+            AddChild(child);
+        }
+
+        protected override SizeHints OnMeasure(MeasureContext context)
+        {
+            var hints = context.Measure(Children[0], context.Constraints);
+            if (_asksTwice)
+            {
+                context.Measure(Children[0], new LayoutConstraints(30, double.PositiveInfinity));
+            }
+
+            return hints;
+        }
+
+        protected override void OnArrange(ArrangeContext context) => context.Arrange(Children[0], context.Bounds);
     }
 
     /// <summary>The steady state: new points, a pointer that moves and a zoom need no memory.</summary>
