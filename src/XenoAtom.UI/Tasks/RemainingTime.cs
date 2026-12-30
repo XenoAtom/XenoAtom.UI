@@ -10,6 +10,10 @@ internal sealed class RemainingTime
     // Ten seconds, and one place more for their start.
     private const int Count = 21;
 
+    // A hundred years in seconds. More would be too long for the type at some time.
+    private const double Most = 100 * 365.25 * 24 * 3600;
+
+    private static readonly TimeSpan s_span = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_step = TimeSpan.FromSeconds(.5);
 
     // Nobody can say anything after less than this.
@@ -45,14 +49,26 @@ internal sealed class RemainingTime
 
         if (_count == Count)
         {
-            _first = (_first + 1) % Count;
-            _count--;
+            RemoveFirst();
         }
 
         _marks[(_first + _count) % Count] = (now, done);
         _count++;
+
+        // Work that says something less often is as fast as since the last time before that.
+        while (_count > 2 && now - _marks[(_first + 1) % Count].Time >= s_span)
+        {
+            RemoveFirst();
+        }
+
         var (time, gain) = (now - _marks[_first].Time, done - _marks[_first].Progress);
-        Left = time < s_least || gain <= 0 ? null : time * Math.Min((1 - done) / gain, 1e6);
+        Left = time < s_least || gain <= 0 ? null : TimeSpan.FromSeconds(Math.Min(time.TotalSeconds * (1 - done) / gain, Most));
+    }
+
+    private void RemoveFirst()
+    {
+        _first = (_first + 1) % Count;
+        _count--;
     }
 
     /// <summary>The work begins again.</summary>

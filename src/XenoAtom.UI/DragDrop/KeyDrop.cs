@@ -18,8 +18,14 @@ internal sealed class KeyDrop(Application application)
 
     private readonly DropEvent _event = new();
 
-    // What was cut or copied last, and its mark in the clipboard.
-    private (DragData Data, byte[] Mark, bool IsCut)? _copied;
+    // What the user has cut or copied last. The clipboard may still refuse it, and then the one before it counts again.
+    private Entry? _copied;
+
+    // What the clipboard has taken last.
+    private Entry? _taken;
+
+    // How often something was cut or copied.
+    private int _copies;
 
     // The mark of what was cut and has gone to another place. The clipboard keeps its text for other applications, but here it is gone.
     private byte[]? _spent;
@@ -74,8 +80,9 @@ internal sealed class KeyDrop(Application application)
             IsCut = isCut && files is not null,
             [Format] = mark,
         };
-        Replace((data, mark, isCut));
-        Write(clipboard, content, mark);
+        _copies++;
+        _copied = new Entry(data, mark, isCut);
+        Write(clipboard, content, _copied);
         return true;
     }
 
@@ -110,26 +117,42 @@ internal sealed class KeyDrop(Application application)
 
     private async ValueTask<(DragData? Data, DropEffect Effect, bool IsFromOutside)> ReadAsync(IPlatformClipboard clipboard)
     {
+        // The system answers later, and until then the user can cut or copy something else.
+        var (asked, copies) = (_copied, _copies);
         var mark = await clipboard.GetAsync(Format);
-        if (_copied is var (data, own, isCut))
-        {
-            if (IsSame(mark, own))
-            {
-                return (data, isCut ? DropEffect.Move : DropEffect.Copy, false);
-            }
-
-            // Another application has put something else there.
-            Replace(null);
-        }
-        else if (_spent is { } spent && IsSame(mark, spent))
+        if (IsSame(mark, _spent))
         {
             return (null, DropEffect.None, false);
         }
 
+        if (_copied is { } copied && IsSame(mark, copied.Mark))
+        {
+            return (copied.Data, copied.IsCut ? DropEffect.Move : DropEffect.Copy, false);
+        }
+
+        if (asked is { } old && IsSame(mark, old.Mark))
+        {
+            // It is what the user saw when they pressed the key. A cut has ended with the next one.
+            return (old.IsCut ? null : old.Data, DropEffect.Copy, false);
+        }
+
+        if (copies != _copies)
+        {
+            // It was of another application, and what comes now is what the user has cut or copied after the key. That would move twice.
+            return (null, DropEffect.None, false);
+        }
+
+        // Another application has put something else there.
+        Forget();
         var files = await clipboard.GetFilesAsync();
         if (files.Files.Count > 0)
         {
             return (new DragData(files.Files) { Allowed = files.IsCut ? DropEffect.Copy | DropEffect.Move : DropEffect.Copy }, files.IsCut ? DropEffect.Move : DropEffect.Copy, true);
+        }
+
+        if (copies != _copies)
+        {
+            return (null, DropEffect.None, false);
         }
 
         return await clipboard.GetTextAsync() is { Length: > 0 } text ? (new DragData(text) { Allowed = DropEffect.Copy }, DropEffect.Copy, true) : (null, DropEffect.None, true);
@@ -169,15 +192,17 @@ internal sealed class KeyDrop(Application application)
                 return;
             }
         }
+
+        _event.End();
     }
 
     private void Take(DropTarget target, DragData data, object content)
     {
         // What was cut is somewhere else now. A copy can be pasted again.
-        var isCut = _copied is { IsCut: true } copied && ReferenceEquals(copied.Data, data);
-        if (isCut)
+        var cut = _copied is { IsCut: true } copied && ReferenceEquals(copied.Data, data) ? copied : null;
+        if (cut is not null)
         {
-            (_copied, _spent) = (null, _copied!.Value.Mark);
+            (_copied, _taken, _spent) = (null, null, cut.Mark);
         }
 
         var effect = DropEffect.None;
@@ -189,29 +214,30 @@ internal sealed class KeyDrop(Application application)
         finally
         {
             _event.End();
-            if (isCut)
-            {
-                data.Ended?.Invoke(effect);
-            }
+            cut?.End(effect);
         }
     }
 
     // Windows can add some zeros at the end.
-    private static bool IsSame(byte[]? mark, byte[] own) => mark is not null && mark.Length >= own.Length && own.AsSpan().SequenceEqual(mark.AsSpan(0, own.Length));
+    private static bool IsSame(byte[]? mark, byte[]? own) => mark is not null && own is not null && mark.Length >= own.Length && own.AsSpan().SequenceEqual(mark.AsSpan(0, own.Length));
 
-    /// <summary>Puts other data in the place of the last one. What was cut and not pasted ends.</summary>
-    private void Replace((DragData Data, byte[] Mark, bool IsCut)? copied)
+    /// <summary>The clipboard has nothing of this application any more. What was cut and not pasted ends.</summary>
+    private void Forget()
     {
-        var old = _copied;
-        (_copied, _spent) = (copied, null);
-        if (old is { IsCut: true } cut)
+        var (copied, taken) = (_copied, _taken);
+        (_copied, _taken) = (null, null);
+        try
         {
-            cut.Data.Ended?.Invoke(DropEffect.None);
+            taken?.End(DropEffect.None);
+        }
+        finally
+        {
+            copied?.End(DropEffect.None);
         }
     }
 
     // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
-    private async void Write(IPlatformClipboard clipboard, ClipboardData content, byte[] mark)
+    private async void Write(IPlatformClipboard clipboard, ClipboardData content, Entry entry)
     {
         try
         {
@@ -219,10 +245,43 @@ internal sealed class KeyDrop(Application application)
         }
         catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or OperationCanceledException)
         {
-            // The system does not take it, so a paste would find something else.
-            if (_copied is { } copied && ReferenceEquals(copied.Mark, mark))
+            // The system does not take it, so the clipboard has what it had before.
+            if (ReferenceEquals(_copied, entry))
             {
-                Replace(null);
+                _copied = _taken;
+            }
+
+            entry.End(DropEffect.None);
+            return;
+        }
+
+        // What was cut before cannot be pasted any more.
+        var last = _taken;
+        _taken = entry;
+        last?.End(DropEffect.None);
+    }
+
+    /// <summary>What was cut or copied.</summary>
+    /// <param name="data">What it is.</param>
+    /// <param name="mark">Its mark in the clipboard.</param>
+    /// <param name="isCut">Whether it goes away from its place. Only then its source hears of the end.</param>
+    private sealed class Entry(DragData data, byte[] mark, bool isCut)
+    {
+        private bool _hasEnded;
+
+        public DragData Data => data;
+
+        public byte[] Mark => mark;
+
+        public bool IsCut => isCut;
+
+        /// <summary>Tells the source of a cut the end, once.</summary>
+        public void End(DropEffect effect)
+        {
+            if (isCut && !_hasEnded)
+            {
+                _hasEnded = true;
+                data.Ended?.Invoke(effect);
             }
         }
     }

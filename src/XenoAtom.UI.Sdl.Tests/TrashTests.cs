@@ -72,6 +72,18 @@ public sealed class TrashTests
     }
 
     [TestMethod]
+    public void ARename_NeverReplacesWhatIsThere()
+    {
+        // As when another program puts a file there between the look and the move.
+        var (from, to) = (Write("from", "mine"), Write("to", "not mine"));
+        Assert.AreEqual(17, FolderTrash.Rename(from, to));
+        Assert.AreEqual("mine", File.ReadAllText(from));
+        Assert.AreEqual("not mine", File.ReadAllText(to));
+        Assert.AreEqual(0, FolderTrash.Rename(from, to + "2"));
+        Assert.AreEqual("mine", File.ReadAllText(to + "2"));
+    }
+
+    [TestMethod]
     public void AFolder_AndALink_GoThemselves()
     {
         var file = Write("folder/inside.txt", "stays inside");

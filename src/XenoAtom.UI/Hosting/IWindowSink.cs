@@ -45,6 +45,12 @@ public interface IWindowSink
     {
     }
 
+    /// <summary>A drag of the system that <see cref="IPlatformWindow.DragOut"/> has begun has ended.</summary>
+    /// <param name="effect">What the other application has done, or <see cref="DropEffect.None"/> when the user has canceled or nobody has taken it.</param>
+    void DragOutEnded(DropEffect effect)
+    {
+    }
+
     /// <summary>
     /// The user has written a text. The platform must copy it out of memory that the system uses again. It comes to the window that got
     /// <see cref="IPlatformWindow.SetTextInput"/>. A popup never does, because its owner keeps the keyboard.

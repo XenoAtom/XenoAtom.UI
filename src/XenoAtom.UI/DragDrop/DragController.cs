@@ -27,6 +27,15 @@ internal abstract class DragController
     /// <param name="content">What it is, or <see langword="null"/> when the system does not tell it.</param>
     public abstract void HandleOutside(Window window, in InputEvent input, DropContent? content);
 
+    /// <summary>The drag of the application that began in the window goes on as a drag of the system. Its events do not come any more.</summary>
+    /// <param name="window">The window of the press.</param>
+    public abstract void DraggedOut(Window window);
+
+    /// <summary>The drag of the system has ended.</summary>
+    /// <param name="window">The window of the press.</param>
+    /// <param name="effect">What the other application has done.</param>
+    public abstract void DragOutEnded(Window window, DropEffect effect);
+
     /// <summary>The pointer or the window goes away. The drag ends without a drop.</summary>
     /// <param name="window">The window.</param>
     /// <param name="isClosing">Whether it closes, so that nothing can be over it.</param>

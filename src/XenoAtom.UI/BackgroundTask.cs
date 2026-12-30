@@ -42,6 +42,10 @@ public sealed class BackgroundTask
     private (double? Progress, string? Detail) _said;
     private bool _isWorking;
 
+    // How the work has ended, and whether the application has, so that no UI thread takes this.
+    private BackgroundTaskState _end;
+    private bool _hasLeft;
+
     private CancellationTokenSource _cancel = new();
     private TaskCompletionSource<BackgroundTaskState> _completion = CreateCompletion();
 
@@ -97,6 +101,9 @@ public sealed class BackgroundTask
 
     /// <summary>Gets whether the work has not ended yet.</summary>
     internal bool IsWorking => _state.Peek().State is BackgroundTaskState.Running or BackgroundTaskState.Canceling;
+
+    /// <summary>Gets or sets whether its window has waited for its end in vain, so that the application does not wait once more.</summary>
+    internal bool HadItsTime { get; set; }
 
     /// <summary>Gets the work itself, which ends without an error.</summary>
     internal Task Work { get; private set; } = Task.CompletedTask;
@@ -170,7 +177,7 @@ public sealed class BackgroundTask
             throw new InvalidOperationException($"The window of {this} has closed.");
         }
 
-        (_cancel, _completion) = (new CancellationTokenSource(), CreateCompletion());
+        (_cancel, _completion, HadItsTime) = (new CancellationTokenSource(), CreateCompletion(), false);
         _board.Add(this);
         _state.Value = (BackgroundTaskState.Running, null);
         Begin();
@@ -185,7 +192,7 @@ public sealed class BackgroundTask
         if (!IsWorking)
         {
             _board.Remove(this);
-            _toast?.Close();
+            CloseToast();
         }
     }
 
@@ -194,6 +201,21 @@ public sealed class BackgroundTask
 
     /// <summary>Asks the work to end, without the UI thread. What listens to the token runs on another one.</summary>
     internal void CancelWork() => _ = _cancel.CancelAsync();
+
+    /// <summary>The application ends, so the UI thread does not hear of the end of the work any more. Who waits for it still does.</summary>
+    internal void LeaveApplication()
+    {
+        lock (_lock)
+        {
+            _hasLeft = true;
+            if (_isWorking)
+            {
+                return;
+            }
+        }
+
+        _completion.TrySetResult(_end);
+    }
 
     /// <summary>The window has closed.</summary>
     internal void Leave()
@@ -222,9 +244,7 @@ public sealed class BackgroundTask
         };
         if (!isWanted)
         {
-            var toast = _toast;
-            _toast = null;
-            toast?.Close();
+            CloseToast();
         }
         else if (_toast is null)
         {
@@ -238,6 +258,14 @@ public sealed class BackgroundTask
         {
             _toast.StaysOpen = state != BackgroundTaskState.Done;
         }
+    }
+
+    private void CloseToast()
+    {
+        // Forgotten first, so that it does not count as closed by the user.
+        var toast = _toast;
+        _toast = null;
+        toast?.Close();
     }
 
     private static TaskCompletionSource<BackgroundTaskState> CreateCompletion() => new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -307,9 +335,10 @@ public sealed class BackgroundTask
             (state, error) = (BackgroundTaskState.Failed, exception);
         }
 
+        bool hasLeft;
         lock (_lock)
         {
-            _isWorking = false;
+            (_isWorking, _end, hasLeft) = (false, state, _hasLeft);
             if (state == BackgroundTaskState.Done)
             {
                 _live.Set((1, null, null));
@@ -320,13 +349,20 @@ public sealed class BackgroundTask
             }
         }
 
+        if (hasLeft)
+        {
+            _completion.TrySetResult(state);
+            return;
+        }
+
         try
         {
             _board.Application.Dispatcher.Post(static end => end.Task.End(end.State, end.Error), (Task: this, State: state, Error: error));
         }
         catch (InvalidOperationException)
         {
-            // The app has ended, and nobody looks any more.
+            // The app has ended without this work.
+            _completion.TrySetResult(state);
         }
     }
 

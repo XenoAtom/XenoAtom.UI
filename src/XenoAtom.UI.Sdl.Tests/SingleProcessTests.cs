@@ -92,6 +92,36 @@ public sealed class SingleProcessTests
         Assert.AreEqual(0, count);
     }
 
+    /// <summary>The time of each start begins when it comes, also when the first process still answers another one.</summary>
+    [TestMethod]
+    [Timeout(Timeout)]
+    public void TwoStartsAtOnce_AreHeardAtOnce()
+    {
+        var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var count = 0;
+        using var first = new SingleProcess { Patience = TimeSpan.FromSeconds(10) };
+        Assert.IsFalse(first.GiveAway(_folder, async (_, cancellationToken) =>
+        {
+            if (Interlocked.Increment(ref count) == 2)
+            {
+                both.SetResult();
+            }
+
+            // No answer goes out before both are here.
+            await both.Task.WaitAsync(cancellationToken);
+        }));
+        var starts = Enumerable.Range(0, 2).Select(_ => Task.Factory.StartNew(
+            () =>
+            {
+                using var next = new SingleProcess { Patience = TimeSpan.FromSeconds(10) };
+                return next.GiveAway(_folder, Fail);
+            },
+            TaskCreationOptions.LongRunning)).ToArray();
+        Task.WaitAll(starts);
+        Assert.IsTrue(Array.TrueForAll(starts, static start => start.Result));
+        Assert.AreEqual(2, count);
+    }
+
     [TestMethod]
     [Timeout(Timeout)]
     public void WhatTheFirstOneHasBegun_IsNotOpenedByTheSecond()
@@ -142,6 +172,7 @@ public sealed class SingleProcessTests
         var pipe = SingleProcess.GetWindowsPipe(@"C:\Users\ada\AppData\Local\com.example.notes\Cache", "start-1");
         Assert.AreNotEqual(pipe, SingleProcess.GetWindowsPipe(@"C:\Users\ada\AppData\Local\com.example.mail\Cache", "start-1"));
         Assert.AreNotEqual(pipe, SingleProcess.GetWindowsPipe(@"C:\Users\bob\AppData\Local\com.example.notes\Cache", "start-1"));
+        Assert.AreNotEqual(SingleProcess.GetWindowsPipe(@"C:\a" + new string('x', 194) + @"\Cache", "start-1"), SingleProcess.GetWindowsPipe(@"C:\b" + new string('x', 194) + @"\Cache", "start-1"));
         Assert.IsFalse(pipe.AsSpan().ContainsAny(@"\/:"));
         Assert.IsLessThan(256, SingleProcess.GetWindowsPipe(@"C:\" + new string('a', 400), "start-1").Length);
     }

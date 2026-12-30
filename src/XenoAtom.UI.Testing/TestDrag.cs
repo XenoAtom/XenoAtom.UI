@@ -71,6 +71,24 @@ public sealed class TestDrag
         Send(TakeWindow(), InputEventKind.Dropped, content);
     }
 
+    /// <summary>
+    /// Gets what the user drags from the application to another one, after the pointer has left all windows of the application with something that other applications know, or
+    /// <see langword="null"/>. <see cref="EndOut"/> says what the other application does with it.
+    /// </summary>
+    public DropContent? Out => _platform.PeekDraggedOut()?.Content;
+
+    /// <summary>Ends a drag to another application.</summary>
+    /// <param name="effect">What the other application has done, or <see cref="DropEffect.None"/> when the user has canceled.</param>
+    /// <exception cref="InvalidOperationException">Nothing is dragged to another application.</exception>
+    public void EndOut(DropEffect effect)
+    {
+        _app.Turn();
+        var dragged = _platform.TakeDraggedOut() ?? throw new InvalidOperationException("Nothing is dragged to another application. The pointer leaves all windows of the application first.");
+        _app.Record($"Another application ends the drag with {effect}");
+        _platform.Do(() => dragged.Window.Sink.DragOutEnded(effect));
+        _app.Turn();
+    }
+
     /// <summary>Moves the pointer out of the window, or cancels the drag.</summary>
     /// <exception cref="InvalidOperationException">The pointer is over no window.</exception>
     public void Leave() => Send(TakeWindow(), InputEventKind.DragLeft, null);
