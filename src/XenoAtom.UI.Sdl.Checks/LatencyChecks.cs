@@ -71,12 +71,12 @@ internal static class LatencyChecks
 
             // What is new on the screen, such as a pressed slider, can take longer than the whole drag when it is drawn for the first time. This is not what the drag measures.
             var before = inner.FrameCount;
-            Send(SDL.EventType.MouseButtonDown, 0);
-            Send(SDL.EventType.MouseMotion, way / 2);
+            Send(SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN, 0);
+            Send(SDL_EventType.SDL_EVENT_MOUSE_MOTION, way / 2);
             await run.UntilFirstDrawn(() => inner.FrameCount > before);
             await run.Settle();
-            Send(SDL.EventType.MouseMotion, 0);
-            Send(SDL.EventType.MouseButtonUp, 0);
+            Send(SDL_EventType.SDL_EVENT_MOUSE_MOTION, 0);
+            Send(SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP, 0);
             await run.Settle();
             if (bar is not null)
             {
@@ -89,20 +89,20 @@ internal static class LatencyChecks
             var watch = System.Diagnostics.Stopwatch.StartNew();
             await Task.Run(() =>
             {
-                Send(SDL.EventType.MouseButtonDown, 0);
+                Send(SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN, 0);
                 for (var i = 1; i <= Moves; i++)
                 {
                     // The clock says where the pointer is. So a thread that sleeps too long leaves moves out, and is not slower.
                     var place = (int)(watch.Elapsed.TotalMilliseconds * way / 250) % (2 * way);
-                    Send(SDL.EventType.MouseMotion, place < way ? place : (2 * way) - place);
+                    Send(SDL_EventType.SDL_EVENT_MOUSE_MOTION, place < way ? place : (2 * way) - place);
                     while (watch.Elapsed.TotalMilliseconds < i)
                     {
                         Thread.Yield();
                     }
                 }
 
-                Send(SDL.EventType.MouseMotion, way);
-                Send(SDL.EventType.MouseButtonUp, way);
+                Send(SDL_EventType.SDL_EVENT_MOUSE_MOTION, way);
+                Send(SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP, way);
             });
             await run.Until(isAtEnd, "The end of the drag counts.");
             var statistics = log.GetStatistics(window, watch.Elapsed);
@@ -123,20 +123,20 @@ internal static class LatencyChecks
             await Task.Delay(100);
             CheckRun.AreEqual(frames, inner.FrameCount);
 
-            void Send(SDL.EventType type, double way)
+            void Send(SDL_EventType type, double way)
             {
                 var (x, y) = ((float)((start.X + (isDown ? 0 : way)) / units), (float)((start.Y + (isDown ? way : 0)) / units));
-                var e = default(SDL.Event);
-                if (type == SDL.EventType.MouseMotion)
+                var e = default(SDL_Event);
+                if (type == SDL_EventType.SDL_EVENT_MOUSE_MOTION)
                 {
-                    (e.Motion.Type, e.Motion.Timestamp, e.Motion.WindowID, e.Motion.State, e.Motion.X, e.Motion.Y) = (type, SDL.GetTicksNS(), number, (SDL.MouseButtonFlags)1, x, y);
+                    (e.motion.type, e.motion.timestamp, e.motion.windowID, e.motion.state, e.motion.x, e.motion.y) = (type, SDL_GetTicksNS(), number, (SDL_MouseButtonFlags)1, x, y);
                 }
                 else
                 {
-                    (e.Button.Type, e.Button.Timestamp, e.Button.WindowID, e.Button.Button, e.Button.Down, e.Button.Clicks, e.Button.X, e.Button.Y) = (type, SDL.GetTicksNS(), number, 1, type == SDL.EventType.MouseButtonDown, 1, x, y);
+                    (e.button.type, e.button.timestamp, e.button.windowID, e.button.button, e.button.down, e.button.clicks, e.button.x, e.button.y) = (type, SDL_GetTicksNS(), number, 1, type == SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN, 1, x, y);
                 }
 
-                SDL.PushEvent(ref e);
+                SDL_PushEvent(ref e);
             }
         });
 

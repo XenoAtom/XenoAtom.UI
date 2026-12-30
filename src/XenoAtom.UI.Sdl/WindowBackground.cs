@@ -14,7 +14,7 @@ internal abstract class WindowBackground : IDisposable
     /// <summary>Takes over the background of a window that is not transparent.</summary>
     /// <param name="window">The window of SDL.</param>
     /// <returns>The background, or <see langword="null"/> when the window system needs none.</returns>
-    public static WindowBackground? Create(nint window) => SDL.GetCurrentVideoDriver() switch
+    public static WindowBackground? Create(SDL_Window window) => SDL_GetCurrentVideoDriver() switch
     {
         "windows" when OperatingSystem.IsWindows() => new WindowsBackground(window),
         "cocoa" when OperatingSystem.IsMacOS() => new MacBackground(window),

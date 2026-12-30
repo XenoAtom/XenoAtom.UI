@@ -83,7 +83,7 @@ eng/ship/linux.sh samples/Gallery/bin/Release/net11.0/linux-x64/publish out \
 A user unpacks it with `tar -xzf gallery-0.1.0-linux-x64.tar.gz -C ~/.local`, and an administrator into `/usr/local`. Then the app is in the menu, and `gallery` is a command. Both need the folder `bin` in the `PATH`: many systems add `~/.local/bin` only at the next login, and some never do.
 
 - **Windows belong to the icon** by the `AppId`: Wayland compares it with the name of the `.desktop` file, and X11 with `StartupWMClass`.
-- **The system** needs glibc 2.38 or later, because of the package of SDL: Debian 13, Ubuntu 24.04, Fedora 39. The bridge to the screen readers needs 2.39 on x64. A native program can also need the glibc of the computer that has built it, so build it on the oldest system that you support.
+- **The system** needs glibc 2.27 or later, for .NET and for SDL. The bridge to the screen readers needs 2.34 on x64, and [without it the app still runs](screen-readers.md). A native program can also need the glibc of the computer that has built it, so build it on the oldest system that you support.
 - **The libraries of the desktop** such as `libX11` and `libwayland-client` are there on each desktop, but not in a container.
 
 Tried with a window on X11 and on Wayland, in containers:
@@ -105,7 +105,7 @@ The native [Counter](../samples/Counter) for macOS on Arm, in bytes:
 | `Desktop.Vulkan` | 7,725,224 |
 | `Desktop.Default`, with both | 8,222,472 |
 
-Beside the program are SDL with 2.9 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 22.6 MB, and the archive of the gallery for Linux on Arm about 9 MB.
+Beside the program are SDL with 2.4 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 24.5 MB, and the archive of the gallery for Linux on Arm 9.0 MB.
 
 This is in the program with `Desktop.Vulkan`:
 

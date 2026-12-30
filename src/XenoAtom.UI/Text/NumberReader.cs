@@ -237,7 +237,7 @@ internal ref struct NumberReader
             {
                 count++;
             }
-            else if (whole < 0 && IsDecimalSeparator(character))
+            else if (whole < 0 && IsDecimalSeparator(character) && !IsBeforeDecimalSeparator(character))
             {
                 (whole, character) = (count, '.');
             }
@@ -341,6 +341,23 @@ internal ref struct NumberReader
     private readonly bool IsGroupSeparator(char character)
         => _format.NumberGroupSeparator is [var separator]
             && (character == separator || (IsSpace(character) && IsSpace(separator)) || (character == '\'' && separator == '\u2019'));
+
+    /// <summary>Gets whether the separator here is one of groups in a culture that has the same for decimals: another one is after the next digits.</summary>
+    private readonly bool IsBeforeDecimalSeparator(char character)
+    {
+        if (!IsGroupSeparator(character))
+        {
+            return false;
+        }
+
+        var next = _position + 1;
+        while (next < _text.Length && char.IsAsciiDigit(_text[next]))
+        {
+            next++;
+        }
+
+        return next < _text.Length && IsDecimalSeparator(_text[next]);
+    }
 
     // The groups of French have a narrow space that no keyboard writes.
     private static bool IsSpace(char character) => character is ' ' or '\u00A0' or '\u202F';

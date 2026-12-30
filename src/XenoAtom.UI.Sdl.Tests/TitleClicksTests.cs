@@ -115,7 +115,7 @@ public sealed class TitleClicksTests
 
     private static TimeSpan At(double time) => TimeSpan.FromMilliseconds(time);
 
-    private static SDL.Point At(int x) => new() { X = x, Y = 10 };
+    private static SDL_Point At(int x) => new() { x = x, y = 10 };
 
     private bool Press(int time, int x = 20, bool isOnTitle = true, int seat = 0) => _clicks.Press(At((double)time), At(x), isOnTitle, seat);
 

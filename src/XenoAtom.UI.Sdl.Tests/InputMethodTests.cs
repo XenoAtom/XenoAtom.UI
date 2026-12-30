@@ -26,19 +26,19 @@ public sealed class InputMethodTests
     public void Mac_JapaneseWithCandidates()
     {
         using var session = new Session();
-        session.Edit("ｔ", 1).KeyUp(SDL.Keycode.T);
-        session.Edit("と", 1).KeyUp(SDL.Keycode.O);
+        session.Edit("ｔ", 1).KeyUp(SDL_Keycode.SDLK_T);
+        session.Edit("と", 1).KeyUp(SDL_Keycode.SDLK_O);
         session.Edit("とう", 2).Edit("とうｋ", 3).Edit("とうきょ", 4).Edit("とうきょう", 5);
         session.Expect("");
 
         // Space shows the candidates. The part that is chosen is the selection.
-        session.Edit("東京", 0, 2).KeyUp(SDL.Keycode.Space);
+        session.Edit("東京", 0, 2).KeyUp(SDL_Keycode.SDLK_SPACE);
         session.Edit("とうきょう", 0, 5).Edit("東京", 0, 2).Expect("");
-        session.EndEdit().Text("東京").KeyUp(SDL.Keycode.Return);
+        session.EndEdit().Text("東京").KeyUp(SDL_Keycode.SDLK_RETURN);
         session.Expect("東京", committed: 0);
 
         // The next Enter is for the field.
-        session.Key(SDL.Keycode.Return).Expect("東京", committed: 1);
+        session.Key(SDL_Keycode.SDLK_RETURN).Expect("東京", committed: 1);
     }
 
     [TestMethod]
@@ -46,10 +46,10 @@ public sealed class InputMethodTests
     public void Mac_DeadKey()
     {
         using var session = new Session();
-        session.KeyWithText(SDL.Keycode.C, "c");
-        session.Edit("´", 1).KeyUp(SDL.Keycode.E);
+        session.KeyWithText(SDL_Keycode.SDLK_C, "c");
+        session.Edit("´", 1).KeyUp(SDL_Keycode.SDLK_E);
         session.Expect("c");
-        session.EndEdit().Text("é").KeyUp(SDL.Keycode.E);
+        session.EndEdit().Text("é").KeyUp(SDL_Keycode.SDLK_E);
         session.Expect("cé");
     }
 
@@ -59,8 +59,8 @@ public sealed class InputMethodTests
     public void Mac_LetterIsCorrectedByHoldingTheKey()
     {
         using var session = new Session();
-        session.KeyWithText(SDL.Keycode.C, "c").KeyWithText(SDL.Keycode.E, "e");
-        session.Key(SDL.Keycode.Backspace).Text("è").KeyUp(SDL.Keycode.Alpha1);
+        session.KeyWithText(SDL_Keycode.SDLK_C, "c").KeyWithText(SDL_Keycode.SDLK_E, "e");
+        session.Key(SDL_Keycode.SDLK_BACKSPACE).Text("è").KeyUp(SDL_Keycode.SDLK_1);
         session.Expect("cè");
     }
 
@@ -79,11 +79,11 @@ public sealed class InputMethodTests
     public void Mac_EscapeLeavesTheTextInWork()
     {
         using var session = new Session();
-        session.Edit("蚊", 0, 1).Edit("か", 1).KeyUp(SDL.Keycode.Escape);
-        session.EndEdit().KeyUp(SDL.Keycode.Escape);
+        session.Edit("蚊", 0, 1).Edit("か", 1).KeyUp(SDL_Keycode.SDLK_ESCAPE);
+        session.EndEdit().KeyUp(SDL_Keycode.SDLK_ESCAPE);
         session.Expect("");
         Assert.IsTrue(session.HasKeyboard);
-        session.Key(SDL.Keycode.Escape);
+        session.Key(SDL_Keycode.SDLK_ESCAPE);
         Assert.IsFalse(session.HasKeyboard);
     }
 
@@ -93,9 +93,9 @@ public sealed class InputMethodTests
     public void Windows_JapaneseWithTwoParts()
     {
         using var session = new Session();
-        session.Edit("ｋ", 1).KeyUp(SDL.Keycode.K).Edit("きょう", 3).Edit("きょうは", 4);
+        session.Edit("ｋ", 1).KeyUp(SDL_Keycode.SDLK_K).Edit("きょう", 3).Edit("きょうは", 4);
         session.Edit("今日は", 0, 3).Edit("今日は", 0, 2).Edit("京は", 0, 1).Expect("");
-        session.EndEdit().Text("京は").KeyUp(SDL.Keycode.Return);
+        session.EndEdit().Text("京は").KeyUp(SDL_Keycode.SDLK_RETURN);
         session.Expect("京は", committed: 0);
     }
 
@@ -110,7 +110,7 @@ public sealed class InputMethodTests
         session.Edit("그", 0).Edit("글", 0).Expect("한");
 
         // The key that ends a syllable without belonging to it comes after the result.
-        session.EndEdit().Text("글").KeyWithText(SDL.Keycode.Space, " ");
+        session.EndEdit().Text("글").KeyWithText(SDL_Keycode.SDLK_SPACE, " ");
         session.Expect("한글 ");
     }
 
@@ -120,7 +120,7 @@ public sealed class InputMethodTests
     public void Windows_DeadKey()
     {
         using var session = new Session();
-        session.Key(SDL.Keycode.LeftBracket).KeyWithText(SDL.Keycode.E, "ê").Expect("ê");
+        session.Key(SDL_Keycode.SDLK_LEFTBRACKET).KeyWithText(SDL_Keycode.SDLK_E, "ê").Expect("ê");
     }
 
     // The window for emoji sends each character of Unicode alone.
@@ -130,7 +130,7 @@ public sealed class InputMethodTests
     {
         using var session = new Session();
         session.Text("👨").Text("\u200D").Text("👩").Text("\u200D").Text("👧").Expect("👨‍👩‍👧");
-        session.Key(SDL.Keycode.Backspace).Expect("");
+        session.Key(SDL_Keycode.SDLK_BACKSPACE).Expect("");
     }
 
     // A recording: IBus 1.5.34 with Anthy 1.5.18 on Ubuntu 26.04 with X11, typed with xdotool on 2026-12-30. SDL speaks XIM there, so no key of
@@ -143,7 +143,7 @@ public sealed class InputMethodTests
         session.Edit("n", 1).Edit("に", 1).Edit("にh", 2).Edit("にほ", 2).Edit("にほn", 3).Edit("にほんg", 4).Edit("にほんご", 4).Expect("");
         session.Edit("日本語", 0, 3).Expect("");
         session.EndEdit().Text("日本語").Expect("日本語", committed: 0);
-        session.Key(SDL.Keycode.Return).Expect("日本語", committed: 1);
+        session.Key(SDL_Keycode.SDLK_RETURN).Expect("日本語", committed: 1);
         session.Edit("k", 1).Edit("か", 1);
         session.App.ChangeState(WindowState.None);
         session.Expect("日本語", committed: 1);
@@ -213,7 +213,7 @@ public sealed class InputMethodTests
 
         public Session Edit(string text, int start, int length = 0)
         {
-            _window.PushText(SDL.EventType.TextEditing, text, start, length);
+            _window.PushText(SDL_EventType.SDL_EVENT_TEXT_EDITING, text, start, length);
             return Play();
         }
 
@@ -221,17 +221,17 @@ public sealed class InputMethodTests
 
         public Session Text(string text)
         {
-            _window.PushText(SDL.EventType.TextInput, text);
+            _window.PushText(SDL_EventType.SDL_EVENT_TEXT_INPUT, text);
             return Play();
         }
 
-        public Session KeyDown(SDL.Keycode key) => Push(SDL.EventType.KeyDown, key);
+        public Session KeyDown(SDL_Keycode key) => Push(SDL_EventType.SDL_EVENT_KEY_DOWN, key);
 
-        public Session KeyUp(SDL.Keycode key) => Push(SDL.EventType.KeyUp, key);
+        public Session KeyUp(SDL_Keycode key) => Push(SDL_EventType.SDL_EVENT_KEY_UP, key);
 
-        public Session Key(SDL.Keycode key) => KeyDown(key).KeyUp(key);
+        public Session Key(SDL_Keycode key) => KeyDown(key).KeyUp(key);
 
-        public Session KeyWithText(SDL.Keycode key, string text) => KeyDown(key).Text(text).KeyUp(key);
+        public Session KeyWithText(SDL_Keycode key, string text) => KeyDown(key).Text(text).KeyUp(key);
 
         public void Expect(string text, int committed = 0)
         {
@@ -245,9 +245,9 @@ public sealed class InputMethodTests
             _window.Dispose();
         }
 
-        private Session Push(SDL.EventType type, SDL.Keycode key)
+        private Session Push(SDL_EventType type, SDL_Keycode key)
         {
-            _window.Push(_window.CreateKey(type, SDL.Scancode.Unknown, key));
+            _window.Push(_window.CreateKey(type, SDL_Scancode.SDL_SCANCODE_UNKNOWN, key));
             return Play();
         }
 

@@ -11,13 +11,13 @@ namespace XenoAtom.UI.Sdl;
 internal sealed class SdlClipboard(WindowThreadRequests requests) : IPlatformClipboard
 {
     public ValueTask<string?> GetTextAsync(CancellationToken cancellationToken = default)
-        => new(requests.Ask(static () => SDL.HasClipboardText() ? SDL.GetClipboardText() : null, cancellationToken));
+        => new(requests.Ask(static () => SDL_HasClipboardText() ? SDL_GetClipboardText() : null, cancellationToken));
 
     public ValueTask SetTextAsync(string text, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(text);
         return new ValueTask(requests.Ask(
-            () => SDL.SetClipboardText(text) ? true : throw new InvalidOperationException($"The clipboard does not take the text: {SDL.GetError()}"),
+            () => SDL_SetClipboardText(text) ? true : throw new InvalidOperationException($"The clipboard does not take the text: {SDL_GetError()}"),
             cancellationToken));
     }
 }

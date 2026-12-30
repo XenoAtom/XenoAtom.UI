@@ -23,11 +23,10 @@ internal sealed unsafe partial class X11Background : WindowBackground
     private readonly nuint _blue;
     private readonly bool _isKnown;
 
-    public X11Background(nint window)
+    public X11Background(SDL_Window window)
     {
-        var properties = SDL.GetWindowProperties(window);
-        _display = SDL.GetPointerProperty(properties, SDL.Props.WindowX11DisplayPointer, 0);
-        _window = (nuint)SDL.GetNumberProperty(properties, SDL.Props.WindowX11WindowNumber, 0);
+        _display = SdlWindow.FindPointer(window, SDL_PROP_WINDOW_X11_DISPLAY_POINTER);
+        _window = (nuint)SDL_GetNumberProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
         WindowAttributes attributes;
         if (_display != 0 && XGetWindowAttributes(_display, _window, &attributes) != 0 && attributes.Visual is not null)
         {

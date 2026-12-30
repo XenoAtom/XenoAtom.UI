@@ -194,11 +194,11 @@ internal static class DriverChecks
             set => _beforeFrame = value;
         }
 
-        public override SDL.WindowFlags WindowFlags => inner.WindowFlags;
+        public override SDL_WindowFlags WindowFlags => inner.WindowFlags;
 
         public override void Start(string? cacheFolder) => inner.Start(cacheFolder);
 
-        public override WindowSurface Create(nint window, bool isTransparent)
+        public override WindowSurface Create(SDL_Window window, bool isTransparent)
         {
             var surface = inner.Create(window, isTransparent);
             TakeGraphics();

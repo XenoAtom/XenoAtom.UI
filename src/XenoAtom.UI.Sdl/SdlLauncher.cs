@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Sdl;
 internal sealed class SdlLauncher(WindowThreadRequests requests) : IPlatformLauncher
 {
     /// <summary>Gets how SDL opens a link. A test has another way.</summary>
-    internal Func<string, bool> OpenUrl { get; init; } = SDL.OpenURL;
+    internal Func<string, bool> OpenUrl { get; init; } = static link => SDL_OpenURL(link);
 
     public ValueTask<bool> OpenAsync(Uri link, CancellationToken cancellationToken = default)
     {
@@ -48,19 +48,19 @@ internal sealed class SdlLauncher(WindowThreadRequests requests) : IPlatformLaun
     /// <summary>Runs the program of the desktop for links until it ends. It gets the link as one argument, and no shell reads it.</summary>
     private static bool Run(string link)
     {
-        var process = SDL.CreateProcess(["xdg-open", link, null], false);
-        if (process == 0)
+        var process = SDL_CreateProcess(["xdg-open", link], false);
+        if (process == default)
         {
             return false;
         }
 
         try
         {
-            return SDL.WaitProcess(process, true, out var code) && code == 0;
+            return SDL_WaitProcess(process, true, out var code) && code == 0;
         }
         finally
         {
-            SDL.DestroyProcess(process);
+            SDL_DestroyProcess(process);
         }
     }
 }

@@ -67,7 +67,7 @@ public sealed class SdlFrameTests
     {
         using var test = new Setup();
         test.Window.RequestFrame();
-        test.Push(SDL.EventType.WindowMinimized);
+        test.Push(SDL_EventType.SDL_EVENT_WINDOW_MINIMIZED);
         test.Platform.Wait(false);
         test.Time.Advance(TimeSpan.FromSeconds(1));
         test.Platform.Wait(false);
@@ -100,9 +100,9 @@ public sealed class SdlFrameTests
         using var test = new Setup();
         foreach (var type in new[]
         {
-            SDL.EventType.WindowFocusGained, SDL.EventType.WindowFocusGained, SDL.EventType.WindowOccluded, SDL.EventType.WindowExposed,
-            SDL.EventType.WindowMaximized, SDL.EventType.WindowMinimized, SDL.EventType.WindowFocusLost, SDL.EventType.WindowRestored,
-            SDL.EventType.WindowEnterFullscreen, SDL.EventType.WindowLeaveFullscreen,
+            SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED, SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED, SDL_EventType.SDL_EVENT_WINDOW_OCCLUDED, SDL_EventType.SDL_EVENT_WINDOW_EXPOSED,
+            SDL_EventType.SDL_EVENT_WINDOW_MAXIMIZED, SDL_EventType.SDL_EVENT_WINDOW_MINIMIZED, SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST, SDL_EventType.SDL_EVENT_WINDOW_RESTORED,
+            SDL_EventType.SDL_EVENT_WINDOW_ENTER_FULLSCREEN, SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN,
         })
         {
             test.Push(type);
@@ -125,10 +125,10 @@ public sealed class SdlFrameTests
     {
         using var test = new Setup(TimeProvider.System, new ApplicationInfo { AppId = "com.example.test" });
         test.Window.Update(new WindowRequest("Other", new SizeF64(100, 100)) { MinSize = new SizeF64(50, 40), MaxSize = new SizeF64(500, 400), Icon = new Bitmap(new Size32(16, 16), BitmapFormat.Rgba8Srgb, BitmapAlpha.Straight, new byte[16 * 16 * 4]) });
-        Assert.AreEqual("Other", SDL.GetWindowTitle(test.Handle));
-        SDL.GetWindowMinimumSize(test.Handle, out var width, out var height);
+        Assert.AreEqual("Other", SDL_GetWindowTitle(test.Handle));
+        SDL_GetWindowMinimumSize(test.Handle, out var width, out var height);
         Assert.AreEqual((50, 40), (width, height));
-        SDL.GetWindowMaximumSize(test.Handle, out width, out height);
+        SDL_GetWindowMaximumSize(test.Handle, out width, out height);
         Assert.AreEqual((500, 400), (width, height));
         Assert.AreEqual("com.example.test", test.Platform.Identity?.AppId);
         Assert.EndsWith("com.example.test", test.Platform.Identity!.SettingsFolder!);
@@ -157,10 +157,10 @@ public sealed class SdlFrameTests
         var window = (SdlWindow)test.Window;
         WindowPartArea[] title = [new(RectF64.FromSize(0, 0, 50, 50), WindowPart.Title)];
         Assert.AreEqual(PresentResult.Shown, Present([]));
-        SDL.HideWindow(window.NativeWindow);
+        SDL_HideWindow(window.NativeWindow);
         Assert.AreEqual(PresentResult.Hidden, Present(title));
         Assert.AreEqual(WindowPart.Content, window.FindPart(new PointF64(10, 10)));
-        SDL.ShowWindow(window.NativeWindow);
+        SDL_ShowWindow(window.NativeWindow);
         Assert.AreEqual(PresentResult.Shown, Present(title));
         Assert.AreEqual(WindowPart.Title, window.FindPart(new PointF64(10, 10)));
 
@@ -174,12 +174,12 @@ public sealed class SdlFrameTests
         var request = new WindowRequest("Test", new SizeF64(100, 100)) { MaxSize = new SizeF64(200, 200) };
         test.Window.Update(request);
         test.Window.Update(request with { MinSize = new SizeF64(300, 300), MaxSize = new SizeF64(400, 400) });
-        SDL.GetWindowMinimumSize(test.Handle, out var width, out var height);
+        SDL_GetWindowMinimumSize(test.Handle, out var width, out var height);
         Assert.AreEqual((300, 300), (width, height));
     }
 
     [TestMethod]
-    public void RepeatedFrameRequestsAllocateNothing()
+    public unsafe void RepeatedFrameRequestsAllocateNothing()
     {
         using var test = new Setup();
         test.Frames.EnsureCapacity(300);
@@ -187,9 +187,9 @@ public sealed class SdlFrameTests
         var start = GC.GetAllocatedBytesForCurrentThread();
         var requests = Run();
         var total = GC.GetAllocatedBytesForCurrentThread() - start;
-        var display = SDL.GetDisplayForWindow(test.Handle);
+        var display = SDL_GetDisplayForWindow(test.Handle);
         start = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++) _ = SDL.GetCurrentDisplayMode(display);
+        for (var i = 0; i < 100; i++) SDL_GetCurrentDisplayMode(display);
         var modes = GC.GetAllocatedBytesForCurrentThread() - start;
         Assert.AreEqual(0, total, $"RequestFrame {requests} bytes, GetCurrentDisplayMode alone {modes} bytes");
 
@@ -274,7 +274,7 @@ public sealed class SdlFrameTests
 
         public Setup(TimeProvider time, ApplicationInfo info, WindowRequest request)
         {
-            SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
+            SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
             (TimeProvider, Application) = (time, info);
             Platform = Desktop.Software;
             Platform.Start(this);
@@ -289,7 +289,7 @@ public sealed class SdlFrameTests
 
         public IPlatformWindow Window { get; }
 
-        public nint Handle { get; }
+        public SDL_Window Handle { get; }
 
         public List<FrameTiming> Frames { get; } = [];
 
@@ -303,17 +303,17 @@ public sealed class SdlFrameTests
 
         public TimeSpan Now => ApplicationInfo.GetTime(TimeProvider);
 
-        public void Push(SDL.EventType type)
+        public void Push(SDL_EventType type)
         {
-            var e = default(SDL.Event);
-            (e.Window.Type, e.Window.WindowID) = (type, SDL.GetWindowID(Handle));
+            var e = default(SDL_Event);
+            (e.window.type, e.window.windowID) = (type, SDL_GetWindowID(Handle));
             PlayedPlatform.Push(e);
         }
 
         public void Dispose()
         {
             Platform.Dispose();
-            SDL.ResetHint(SDL.Hints.VideoDriver);
+            SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
         }
 
         public void StateChanged(WindowState state) => States.Add(state);

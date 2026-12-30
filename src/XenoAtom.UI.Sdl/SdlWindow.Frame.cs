@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Sdl;
@@ -20,24 +22,24 @@ internal sealed partial class SdlWindow
     private const int ButtonUp = -1;
     private const int IsStillDown = 0x100;
 
-    // SDL keeps only a pointer to it.
-    private SDL.HitTest? _hitTest;
+    // What SDL gives back when it asks what is at a place. It exists only while the application draws the title.
+    private GCHandle<SdlWindow> _self;
     private WindowPartArea[] _parts = [];
     private int _partCount;
     private bool _isResizable;
     private WindowsFrame? _windowsFrame;
 
     // Where SDL has asked last, and the presses on the title.
-    private (WindowPart Part, SDL.Point Point) _asked;
+    private (WindowPart Part, SDL_Point Point) _asked;
     private TitleClicks _titleClicks;
-    private (int Clicks, SDL.Point Point) _macPress;
+    private (int Clicks, SDL_Point Point) _macPress;
     private bool _isMenuPressed;
 
     /// <summary>Gets the flags for a new window. On macOS the system keeps the frame, with its round corners and its three buttons.</summary>
-    private static SDL.WindowFlags GetFrameFlags(WindowFrameKind frame) => frame switch
+    private static SDL_WindowFlags GetFrameFlags(WindowFrameKind frame) => frame switch
     {
-        WindowFrameKind.None => SDL.WindowFlags.Borderless,
-        WindowFrameKind.Content when !OperatingSystem.IsMacOS() => SDL.WindowFlags.Borderless,
+        WindowFrameKind.None => SDL_WindowFlags.SDL_WINDOW_BORDERLESS,
+        WindowFrameKind.Content when !OperatingSystem.IsMacOS() => SDL_WindowFlags.SDL_WINDOW_BORDERLESS,
         _ => 0,
     };
 
@@ -50,16 +52,16 @@ internal sealed partial class SdlWindow
         }
 
         _isResizable = !request.SizeToContent;
-        _hitTest = HitTest;
-        if (!SDL.SetWindowHitTest(_handle, _hitTest, 0))
+        _self = new GCHandle<SdlWindow>(this);
+        if (!SetHitTest())
         {
             // Nobody could move the window. The system draws its frame then.
-            _hitTest = null;
-            SDL.SetWindowBordered(_handle, true);
+            _self.Dispose();
+            SDL_SetWindowBordered(_handle, true);
             return;
         }
 
-        switch (SDL.GetCurrentVideoDriver())
+        switch (SDL_GetCurrentVideoDriver())
         {
             case "cocoa":
                 ApplyMacFrame();
@@ -70,6 +72,8 @@ internal sealed partial class SdlWindow
                 break;
         }
     }
+
+    private unsafe bool SetHitTest() => SDL_SetWindowHitTest(_handle, new(&HitTest), (void*)GCHandle<SdlWindow>.ToIntPtr(_self));
 
     /// <summary>Gets the smallest size of a window. As a system does with its own title, one with a title of the application leaves room for the buttons in it.</summary>
     internal static SizeF64 GetLeastSize(in WindowRequest request)
@@ -86,17 +90,17 @@ internal sealed partial class SdlWindow
 
     private void ApplyMacFrame()
     {
-        SDL.GetWindowSize(_handle, out var width, out var height);
-        MacFrame.Apply(SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowCocoaWindowPointer, 0));
+        SDL_GetWindowSize(_handle, out var width, out var height);
+        MacFrame.Apply(FindPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER));
 
         // The title of the system was above the content, and is in it now.
-        SDL.SetWindowSize(_handle, width, height);
+        SDL_SetWindowSize(_handle, width, height);
     }
 
     /// <summary>Gets where the system draws its buttons over the content.</summary>
-    private RectF64 GetSystemButtons() => _hitTest is null || !_platform.IsCocoa
+    private RectF64 GetSystemButtons() => !_self.IsAllocated || !_platform.IsCocoa
         ? default
-        : MacFrame.GetButtons(SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowCocoaWindowPointer, 0));
+        : MacFrame.GetButtons(FindPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER));
 
     /// <summary>Keeps the parts of a frame, which lives only during its call.</summary>
     private void KeepParts(ReadOnlySpan<WindowPartArea> parts)
@@ -124,10 +128,13 @@ internal sealed partial class SdlWindow
         return WindowPart.Content;
     }
 
-    private SDL.HitTestResult HitTest(nint window, in SDL.Point point, nint data)
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static unsafe SDL_HitTestResult HitTest(SDL_Window window, SDL_Point* point, void* data) => GCHandle<SdlWindow>.FromIntPtr((nint)data).Target.HitTest(*point);
+
+    private SDL_HitTestResult HitTest(SDL_Point point)
     {
         var units = UnitsPerPoint;
-        var position = new PointF64((point.X + .5) * units, (point.Y + .5) * units);
+        var position = new PointF64((point.x + .5) * units, (point.y + .5) * units);
 
         // On macOS the system resizes a window with its own frame.
         var part = !OperatingSystem.IsMacOS() && FindOwnEdge(position) is var edge and not WindowPart.Content ? edge : FindPart(position);
@@ -154,20 +161,20 @@ internal sealed partial class SdlWindow
     }
 
     /// <summary>Keeps where SDL has asked last. After a press this comes as an event, because the one of the press can still wait in the queue.</summary>
-    private void Asked(WindowPart part, SDL.Point point)
+    private void Asked(WindowPart part, SDL_Point point)
     {
-        const uint Press = (uint)SDL.EventType.WindowHitTest;
-        if (!_titleClicks.IsHeld && !SDL.HasEvents(Press, Press))
+        const SDL_EventType Press = SDL_EventType.SDL_EVENT_WINDOW_HIT_TEST;
+        if (!_titleClicks.IsHeld && !SDL_HasEvents(Press, Press))
         {
             _asked = (part, point);
             return;
         }
 
         // The pointer can move before the window manager has taken it. Later the button can be down again.
-        var isDown = (SDL.GetGlobalMouseState(out _, out _) & SDL.MouseButtonFlags.Left) != 0;
-        var e = default(SDL.Event);
-        e.Window = new SDL.WindowEvent { Type = SDL.EventType.WindowHitTest, WindowID = Id, Data1 = (1 + (int)part) | (isDown ? IsStillDown : 0), Data2 = (point.X & 0xFFFF) | (point.Y << 16) };
-        SDL.PushEvent(ref e);
+        var isDown = (SDL_GetGlobalMouseState(out _, out _) & SDL_MouseButtonFlags.SDL_BUTTON_LMASK) != 0;
+        var e = default(SDL_Event);
+        e.window = new SDL_WindowEvent { type = SDL_EventType.SDL_EVENT_WINDOW_HIT_TEST, windowID = Id, data1 = (1 + (int)part) | (isDown ? IsStillDown : 0), data2 = (point.x & 0xFFFF) | (point.y << 16) };
+        SDL_PushEvent(ref e);
     }
 
     /// <summary>Keeps as an event that the left button goes down or up, as SDL does it with X11. SDL can still have moves before it that it has not told.</summary>
@@ -178,14 +185,14 @@ internal sealed partial class SdlWindow
     /// <returns>Whether the surface belongs to this window.</returns>
     public bool TellPress(nint surface, ulong time, int seat, bool isDown)
     {
-        if (_hitTest is null || SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowWaylandSurfacePointer, 0) != surface)
+        if (!_self.IsAllocated || FindPointer(_handle, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER) != surface)
         {
             return false;
         }
 
-        var e = default(SDL.Event);
-        e.Window = new SDL.WindowEvent { Type = SDL.EventType.WindowHitTest, Timestamp = time, WindowID = Id, Data1 = isDown ? 0 : ButtonUp, Data2 = seat };
-        SDL.PushEvent(ref e);
+        var e = default(SDL_Event);
+        e.window = new SDL_WindowEvent { type = SDL_EventType.SDL_EVENT_WINDOW_HIT_TEST, timestamp = time, windowID = Id, data1 = isDown ? 0 : ButtonUp, data2 = seat };
+        SDL_PushEvent(ref e);
         return true;
     }
 
@@ -194,7 +201,7 @@ internal sealed partial class SdlWindow
     /// large, or not any more. SDL does not tell the count of the clicks.
     /// </summary>
     /// <param name="e">The event of SDL, or the one of <see cref="Asked"/> or <see cref="TellPress"/>.</param>
-    private void OnFramePressed(in SDL.WindowEvent e)
+    private void OnFramePressed(in SDL_WindowEvent e)
     {
         if (OperatingSystem.IsMacOS())
         {
@@ -203,14 +210,14 @@ internal sealed partial class SdlWindow
             _macPress = default;
             if (clicks > 0)
             {
-                PressTitle(_platform.GetTime(e.Timestamp), point.X, point.Y);
+                PressTitle(_platform.GetTime(e.timestamp), point.x, point.y);
             }
 
             // It acts at the press. SDL does not tell when the button goes up.
             if (clicks == 2)
             {
                 // A window that has its own size stays as it is, or the system would beep.
-                MacFrame.UseDoubleClick(SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowCocoaWindowPointer, 0), _isResizable);
+                MacFrame.UseDoubleClick(FindPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER), _isResizable);
             }
 
             return;
@@ -222,8 +229,8 @@ internal sealed partial class SdlWindow
             return;
         }
 
-        var time = _platform.GetTime(e.Timestamp);
-        if (e.Data1 == 0)
+        var time = _platform.GetTime(e.timestamp);
+        if (e.data1 == 0)
         {
             if (_asked.Part == WindowPart.Content)
             {
@@ -233,20 +240,20 @@ internal sealed partial class SdlWindow
             }
 
             var isOnTitle = _asked.Part == WindowPart.Title;
-            if (_titleClicks.Press(time, _asked.Point, isOnTitle, _platform.IsWayland ? e.Data2 : 0) && isOnTitle)
+            if (_titleClicks.Press(time, _asked.Point, isOnTitle, _platform.IsWayland ? e.data2 : 0) && isOnTitle)
             {
-                PressTitle(time, _asked.Point.X, _asked.Point.Y);
+                PressTitle(time, _asked.Point.x, _asked.Point.y);
             }
 
             return;
         }
 
-        if (e.Data1 != ButtonUp)
+        if (e.data1 != ButtonUp)
         {
-            _asked = ((WindowPart)((e.Data1 & ~IsStillDown) - 1), new SDL.Point { X = (short)e.Data2, Y = (short)(e.Data2 >> 16) });
+            _asked = ((WindowPart)((e.data1 & ~IsStillDown) - 1), new SDL_Point { x = (short)e.data2, y = (short)(e.data2 >> 16) });
         }
 
-        if ((e.Data1 == ButtonUp || (e.Data1 & IsStillDown) == 0) && _titleClicks.Release(time, _asked.Point) && CanBeLarge)
+        if ((e.data1 == ButtonUp || (e.data1 & IsStillDown) == 0) && _titleClicks.Release(time, _asked.Point) && CanBeLarge)
         {
             SetState((_state & WindowState.Maximized) != 0 ? WindowState.None : WindowState.Maximized);
         }
@@ -265,7 +272,7 @@ internal sealed partial class SdlWindow
     /// <returns>Whether the button was for the menu, so that the application does not hear of it.</returns>
     public bool TakesMenuOfTitle(bool isDown, float x, float y)
     {
-        if (_hitTest is null || OperatingSystem.IsMacOS())
+        if (!_self.IsAllocated || OperatingSystem.IsMacOS())
         {
             return false;
         }
@@ -279,7 +286,7 @@ internal sealed partial class SdlWindow
         _isMenuPressed = isDown && isOnTitle;
         if (_platform.IsWayland ? _isMenuPressed : !isDown && wasPressed && isOnTitle)
         {
-            SDL.ShowWindowSystemMenu(_handle, (int)x, (int)y);
+            SDL_ShowWindowSystemMenu(_handle, (int)x, (int)y);
         }
 
         return isDown ? isOnTitle : wasPressed;
@@ -294,7 +301,7 @@ internal sealed partial class SdlWindow
             bottom = _parts[i].Part == WindowPart.Title ? Math.Max(bottom, _parts[i].Bounds.Bottom) : bottom;
         }
 
-        SDL.ShowWindowSystemMenu(_handle, 0, (int)(bottom / UnitsPerPoint));
+        SDL_ShowWindowSystemMenu(_handle, 0, (int)(bottom / UnitsPerPoint));
     }
 
     /// <summary>Gets whether the user can make the window as large as the display: not one with a size of its own or with a limit.</summary>
@@ -335,17 +342,17 @@ internal sealed partial class SdlWindow
         };
     }
 
-    private static SDL.HitTestResult GetResult(WindowPart part) => part switch
+    private static SDL_HitTestResult GetResult(WindowPart part) => part switch
     {
-        WindowPart.Title => SDL.HitTestResult.Draggable,
-        WindowPart.Top => SDL.HitTestResult.ResizeTop,
-        WindowPart.TopRight => SDL.HitTestResult.ResizeTopRight,
-        WindowPart.Right => SDL.HitTestResult.ResizeRight,
-        WindowPart.BottomRight => SDL.HitTestResult.ResizeBottomRight,
-        WindowPart.Bottom => SDL.HitTestResult.ResizeBottom,
-        WindowPart.BottomLeft => SDL.HitTestResult.ResizeBottomLeft,
-        WindowPart.Left => SDL.HitTestResult.ResizeLeft,
-        WindowPart.TopLeft => SDL.HitTestResult.ResizeTopLeft,
-        _ => SDL.HitTestResult.Normal,
+        WindowPart.Title => SDL_HitTestResult.SDL_HITTEST_DRAGGABLE,
+        WindowPart.Top => SDL_HitTestResult.SDL_HITTEST_RESIZE_TOP,
+        WindowPart.TopRight => SDL_HitTestResult.SDL_HITTEST_RESIZE_TOPRIGHT,
+        WindowPart.Right => SDL_HitTestResult.SDL_HITTEST_RESIZE_RIGHT,
+        WindowPart.BottomRight => SDL_HitTestResult.SDL_HITTEST_RESIZE_BOTTOMRIGHT,
+        WindowPart.Bottom => SDL_HitTestResult.SDL_HITTEST_RESIZE_BOTTOM,
+        WindowPart.BottomLeft => SDL_HitTestResult.SDL_HITTEST_RESIZE_BOTTOMLEFT,
+        WindowPart.Left => SDL_HitTestResult.SDL_HITTEST_RESIZE_LEFT,
+        WindowPart.TopLeft => SDL_HitTestResult.SDL_HITTEST_RESIZE_TOPLEFT,
+        _ => SDL_HitTestResult.SDL_HITTEST_NORMAL,
     };
 }

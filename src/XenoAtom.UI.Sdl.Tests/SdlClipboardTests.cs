@@ -24,16 +24,16 @@ public sealed class SdlClipboardTests
             WakeAfter(platform, set);
             yield return () => set.IsCompleted;
             set.GetAwaiter().GetResult();
-            Assert.AreEqual("Gr\u00FC\u00DFe\n\u4F60\u597D", SDL.GetClipboardText());
+            Assert.AreEqual("Gr\u00FC\u00DFe\n\u4F60\u597D", SDL_GetClipboardText());
 
-            Assert.IsTrue(SDL.SetClipboardText("other"));
+            Assert.IsTrue(SDL_SetClipboardText("other"));
             var get = clipboard.GetTextAsync().AsTask();
             Assert.IsFalse(get.IsCompleted);
             WakeAfter(platform, get);
             yield return () => get.IsCompleted;
             Assert.AreEqual("other", get.Result);
 
-            Assert.IsTrue(SDL.ClearClipboardData());
+            Assert.IsTrue(SDL_ClearClipboardData());
             var nothing = clipboard.GetTextAsync().AsTask();
             WakeAfter(platform, nothing);
             yield return () => nothing.IsCompleted;

@@ -5,9 +5,6 @@ set -euo pipefail
 source "$(dirname "$0")/start.sh"
 unset DISPLAY WAYLAND_DISPLAY SWAYSOCK
 
-# See check-wayland.sh.
-export SDL_VIDEO_WAYLAND_ALLOW_LIBDECOR=0
-
 # With Wayland nobody knows where a window is, so each one opens at this place. The only display has 1280 × 720 pixels.
 export CHECK_PLACE=100,100
 x=${CHECK_PLACE%,*} y=${CHECK_PLACE#*,}
