@@ -43,6 +43,12 @@ public class DraftSkin : Skin
     public override ControlRenderer<MenuItem> GetMenuItem(MenuItem item) => DraftMenuItem.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<MenuBar> GetMenuBar(MenuBar bar) => DraftMenuBar.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<MenuBarItem> GetMenuBarItem(MenuBarItem item) => DraftMenuBarItem.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Plate> GetPlate(Plate plate) => DraftPlate.Default;
 
     /// <inheritdoc/>

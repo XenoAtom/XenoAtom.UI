@@ -104,6 +104,9 @@ public class UIStrings
     /// <summary>Gets the name of the same button while the window fills the display.</summary>
     public virtual string Restore => "Restore";
 
+    /// <summary>Gets the name of the button for what has no room, such as in a <see cref="Controls.MenuBar"/>. A screen reader says it.</summary>
+    public virtual string More => "More";
+
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";
 

@@ -215,6 +215,16 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<MenuItem> GetMenuItem(MenuItem item) => TimbreMenuItem.Default;
 
+    /// <summary>Gets what draws a bar with menus.</summary>
+    /// <param name="bar">The bar.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<MenuBar> GetMenuBar(MenuBar bar) => TimbreMenuBar.Default;
+
+    /// <summary>Gets what draws a name in a bar with menus.</summary>
+    /// <param name="item">The item.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<MenuBarItem> GetMenuBarItem(MenuBarItem item) => TimbreMenuBarItem.Default;
+
     /// <summary>Gets what draws the line between two groups of a menu.</summary>
     /// <param name="separator">The line.</param>
     /// <returns>The renderer.</returns>

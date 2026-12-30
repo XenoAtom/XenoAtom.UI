@@ -64,6 +64,15 @@ public sealed partial class MenuItem : Control
         Submenu = new Menu(items);
     }
 
+    /// <summary>Initializes a new instance of the <see cref="MenuItem"/> class for a menu that is also somewhere else.</summary>
+    internal MenuItem(string text, Menu submenu)
+    {
+        _text = text;
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        AddChild(_label = new TextBlock(text));
+        Submenu = submenu;
+    }
+
     /// <summary>Gets what the item does, or <see langword="null"/> for one with a <see cref="Submenu"/>.</summary>
     public Command? Command { get; }
 

@@ -406,6 +406,11 @@ public partial class Window
             return false;
         }
 
+        if (target is Layer { Content: IHearsOutside content } && content.OnPressedOutside(position))
+        {
+            return true;
+        }
+
         // The one that a handler opens for the one that closes stays.
         var last = _lastLayer;
         ExceptionDispatchInfo? error = null;
