@@ -1,0 +1,134 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Text;
+
+/// <summary>Finds the words, texts and numbers in the lines of a language, so that an editor can color them.</summary>
+/// <remarks>
+/// <para>
+/// It looks at one line at a time. What a line begins for the next one, such as a comment of several lines, is the state: a number whose meaning only the colorizer knows. After a change the
+/// editor goes on with the next line only while the state at its start is another one than before.
+/// </para>
+/// <para>
+/// The editor calls it on other threads, and several at the same time. So it keeps nothing between two calls, or protects what it keeps.
+/// </para>
+/// </remarks>
+/// <example>
+/// <code>
+/// // Marks the comments of a script.
+/// internal sealed class ScriptColorizer : ITextColorizer
+/// {
+///     public bool IsQuick =&gt; true;
+///
+///     public int ColorLine(ReadOnlySpan&lt;char&gt; line, int state, TextColorSpans colors)
+///     {
+///         var start = line.IndexOf('#');
+///         if (start &gt;= 0)
+///         {
+///             colors.Add(start, line.Length - start, TextColorKind.Comment);
+///         }
+///
+///         return state;
+///     }
+/// }
+///
+/// new CodeEditor(document) { Colorizer = new ScriptColorizer() }
+/// </code>
+/// </example>
+public interface ITextColorizer
+{
+    /// <summary>
+    /// Gets whether a line of usual length takes only some microseconds and no memory. The editor then also calls it on the UI thread, so a letter has its color in the frame that shows it.
+    /// By default <see langword="false"/>: the colors come from another thread a moment later, and the old ones move with the text until then.
+    /// </summary>
+    bool IsQuick => false;
+
+    /// <summary>Finds what is in a line.</summary>
+    /// <param name="line">The line, without its line break.</param>
+    /// <param name="state">What the line before has returned. For the first line it is 0.</param>
+    /// <param name="colors">Gets the parts of the line that are something, in their order.</param>
+    /// <returns>The state for the next line.</returns>
+    int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors);
+}
+
+/// <summary>What a part of a line of code is. The renderer of the editor says which color it has, so that it can be read in each theme.</summary>
+public enum TextColorKind
+{
+    /// <summary>Text of no special kind.</summary>
+    Plain,
+
+    /// <summary>A word of the language, such as <c>return</c>, or the name of a tag.</summary>
+    Keyword,
+
+    /// <summary>A text or a character in quotes.</summary>
+    String,
+
+    /// <summary>A number.</summary>
+    Number,
+
+    /// <summary>A comment.</summary>
+    Comment,
+
+    /// <summary>The name of a type.</summary>
+    Type,
+
+    /// <summary>The name of a member, a property or an attribute.</summary>
+    Name,
+
+    /// <summary>A bracket, an operator or another sign.</summary>
+    Sign,
+
+    /// <summary>Something for the compiler and not for the program, such as <c>#if</c>.</summary>
+    Directive,
+
+    /// <summary>Something that is not allowed there.</summary>
+    Error,
+}
+
+/// <summary>Takes the parts of a line that an <see cref="ITextColorizer"/> has found.</summary>
+public readonly struct TextColorSpans
+{
+    private readonly List<TextColorSpan>? _spans;
+
+    /// <summary>Initializes a new instance of the <see cref="TextColorSpans"/> struct, for who calls a colorizer without an editor, such as a test.</summary>
+    /// <param name="spans">Gets the parts of a line. It is <see langword="null"/> when only the state for the next line is wanted.</param>
+    public TextColorSpans(List<TextColorSpan>? spans) => _spans = spans;
+
+    /// <summary>Adds a part. What is between two parts is <see cref="TextColorKind.Plain"/>.</summary>
+    /// <param name="start">Where it begins in the line.</param>
+    /// <param name="length">Its length. A part that is empty is left out.</param>
+    /// <param name="kind">What it is.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative, or the part begins before the end of the last one.</exception>
+    public void Add(int start, int length, TextColorKind kind)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        if (_spans is not { } spans || length == 0 || kind == TextColorKind.Plain)
+        {
+            return;
+        }
+
+        if (spans is [.., var last])
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(start, last.End);
+            if (last.Kind == kind && last.End == start)
+            {
+                spans[^1] = last with { Length = last.Length + length };
+                return;
+            }
+        }
+
+        spans.Add(new TextColorSpan(start, length, kind));
+    }
+}
+
+/// <summary>A part of a line that an <see cref="ITextColorizer"/> has found.</summary>
+/// <param name="Start">Where it begins in the line.</param>
+/// <param name="Length">Its length.</param>
+/// <param name="Kind">What it is.</param>
+public readonly record struct TextColorSpan(int Start, int Length, TextColorKind Kind)
+{
+    /// <summary>Gets where it ends.</summary>
+    public int End => Start + Length;
+}

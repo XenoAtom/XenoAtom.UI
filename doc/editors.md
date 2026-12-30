@@ -1,0 +1,113 @@
+# Editors
+
+A `CodeEditor` shows a [`TextDocument`](documents.md) of any size, and somebody writes in it. Only the lines that are seen are read and drawn, so a file of 100 MB opens at once, and a letter takes as long there as in ten lines.
+
+```csharp
+var document = TextDocument.Open(file);
+var editor = new CodeEditor(document) { Name = "Code" };
+
+new DockLayout()
+    .Bottom(new TextBlock(() => $"Line {editor.Line}, column {editor.Column}"))
+    .Center(new Plate(editor) { Padding = default })
+```
+
+- **The text is the document.** Read it, change it and save it there. The editor follows, and so does a second one that shows the same document: each has its own carets.
+- **While a file is read**, its first page is there already and can be scrolled and copied. It can be written when all of it is there.
+- `WrapsLines` continues a long line in the next row. Lines that nobody has seen have an estimated height, so the scroll bar can move a little; the text in view stays where it is.
+- `TabSize`, `Placeholder`, `IsReadOnly`, `ShowsLineNumbers` are properties like any other.
+- **An editor has no face of its own.** Put it on a `Plate`, or let it fill a window. It takes the room that it gets.
+
+## Carets
+
+There is always one caret, and there can be more. What somebody writes goes to all of them, and is one step of undo.
+
+| Keys | |
+| :--- | :--- |
+| Alt + click | Adds a caret, or takes one away |
+| Shift + Alt + drag | Selects a block: a part of each line |
+| Esc | Goes back to one caret |
+| Double click, triple click | A word, a line. A drag goes on by words or lines |
+| Home | The first letter of the line, then its start. In a wrapped line first the start of the row |
+
+The other keys are those of a [field](text.md), with the ones of the system. When as many lines are pasted as there are carets, each caret gets one.
+
+```csharp
+editor.GoTo(line: 120, column: 5);        // as in the message of a compiler: from 1
+editor.Select(10, 25);                    // from the anchor to the caret, in characters: from 0
+editor.Select([new EditorCaret(4), new EditorCaret(30, 35)], main: 1);
+var text = editor.GetSelectedText();
+
+// Several changes at once are one step of undo, and the carets go with the text.
+editor.Edit([new TextEdit(0, 0, "// "), new TextEdit(40, 3, "")]);
+```
+
+## Code
+
+What a `CodeEditor` knows about a language are a few properties:
+
+```csharp
+new CodeEditor(document) { Name = "Code", Colorizer = CSharpColorizer.Default, LineComment = "//", IndentsWithTabs = false, TabSize = 4 }
+```
+
+- **Brackets and quotes close themselves.** Who writes the closing one goes over it, Backspace between them deletes both, and with a selection they go around it. `Brackets` and `Quotes` say which ones there are.
+- **Enter keeps the indent**, and adds one after an open bracket.
+- **Tab indents.** Esc and then Tab leaves the editor. In a dialog Esc closes the dialog, so set `AcceptsTab = false` there, and Tab goes to the next control.
+
+| Keys (⌘ in place of Ctrl on macOS) | |
+| :--- | :--- |
+| Tab, Shift + Tab | Indents the lines, or takes an indent away |
+| Ctrl + / | Makes the lines a comment, or takes the comment away |
+| Alt + Up, Alt + Down | Moves the lines. With Shift it copies them |
+| Ctrl + Shift + K | Deletes the lines |
+| Ctrl + Enter, Ctrl + Shift + Enter | Begins a new line below or above |
+| Ctrl + L | Selects the lines |
+| Ctrl + Alt + Up, Ctrl + Alt + Down | Adds a caret above or below |
+| Ctrl + D | Selects the word, and then the next one like it |
+| Ctrl + Shift + L | Selects all of them |
+| Ctrl + Shift + \ | Goes to the other bracket |
+
+### Colors
+
+The library knows no language. An `ITextColorizer` gets one line at a time, with a number that says how the line before has ended, such as in a comment, and it returns this number for the next line:
+
+```csharp
+internal sealed class IniColorizer : ITextColorizer
+{
+    public bool IsQuick => true;
+
+    public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+    {
+        if (line.StartsWith(';'))
+        {
+            colors.Add(0, line.Length, TextColorKind.Comment);
+        }
+        else if (line.IndexOf('=') is > 0 and var end)
+        {
+            colors.Add(0, end, TextColorKind.Name);
+        }
+
+        return 0;
+    }
+}
+```
+
+- **It says what a part is, and not how it looks.** The theme gives the colors.
+- **It is called by several threads**, so it keeps nothing between two calls. An error in it turns the colors off, and the application hears of it.
+- `IsQuick` says that a line takes a few microseconds. Then a letter has its color in the same frame. Without it, another thread finds the colors, and they come a moment later.
+- After a change, only the lines whose number is another one are read again.
+
+The [gallery](../samples/Gallery/Code/) has colorizers for C#, JSON and XML to begin with.
+
+## An editor of your own
+
+Derive from `DocumentEditor`. It has the document, the carets, the keys, the clipboard, input methods and the view. A class of yours changes what a key means:
+
+| Override | Called |
+| :--- | :--- |
+| `OnTyped` | Before a character is written, for example to write a pair of brackets |
+| `OnEnter`, `OnTab` | For these keys |
+| `OnPasting` | With the text of the clipboard, before it is written |
+| `OnDocumentChanged` | After each change, with what has changed |
+| `OnSelectionChanged` | After a caret has moved |
+
+`Write` writes a text at each caret as a person does, and `Edit` changes any part.

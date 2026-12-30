@@ -25,7 +25,14 @@ internal static class InspectorChecks
         using var app = RemoteApplication.Start(typeof(InspectorChecks).Assembly.Location, options.IsSoftware ? [RemoteChecks.AppArgument, "software"] : [RemoteChecks.AppArgument]);
         var info = RunningApp.Find(RunningApp.DefaultFolder).First(other => !before.Contains(other.Instance));
         InspectorWindow inspector = null!;
-        CheckRun.Start(options, () => (inspector = new InspectorWindow(new LocalAppSource(RunningApp.DefaultFolder), info.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture))).Window, async (run, window) =>
+        CheckRun.Start(options, () =>
+        {
+            inspector = new InspectorWindow(new LocalAppSource(RunningApp.DefaultFolder), info.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+            // The whole window has to be on the screen of check-wayland-user.sh to be compared with it.
+            inspector.Window.Height = 640;
+            return inspector.Window;
+        }, async (run, window) =>
         {
             if (!run.User.CanActivate)
             {

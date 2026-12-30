@@ -8,7 +8,7 @@ using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
-public abstract partial class TextField
+public abstract partial class TextField : IEditTarget
 {
     private static readonly EventHandler<ContextRequestedEventArgs> s_openMenu = OpenMenu;
 
@@ -47,16 +47,7 @@ public abstract partial class TextField
         var commands = field.GetEditCommands();
         var menu = field.Editor.IsSecret
             ? new Menu(new MenuItem(commands.Paste), new MenuSeparator(), new MenuItem(commands.SelectAll))
-            : new Menu(
-                new MenuItem(commands.Undo),
-                new MenuItem(commands.Redo),
-                new MenuSeparator(),
-                new MenuItem(commands.Cut),
-                new MenuItem(commands.Copy),
-                new MenuItem(commands.Paste),
-                new MenuSeparator(),
-                new MenuItem(commands.SelectAll));
-
+            : commands.CreateMenu();
         field._menu = menu;
 
         // Who opens it from code need not give the keyboard to the field, and its caret is seen from now on.
@@ -104,50 +95,50 @@ public abstract partial class TextField
     {
         if (_editCommands is null)
         {
-            _editCommands = new EditCommands(this, Window!.Application!.KeyboardStyle);
-            foreach (var command in _editCommands.All)
-            {
-                Commands.Add(command);
-            }
+            _editCommands = new EditCommands(this, this, Window!.Application!.KeyboardStyle);
+            _editCommands.AddTo(this);
         }
 
         return _editCommands;
     }
 
-    /// <summary>Runs a command with its second keys. A menu shows only the first ones.</summary>
-    private bool PressSecondKeys(in KeyEvent e, KeyboardStyle style)
+    /// <summary>Gets the editor. A command that asks for it asks again after each change of what is seen.</summary>
+    private TextEditor SeenEditor
     {
-        var command = (e.Key, e.Modifiers, style) switch
+        get
         {
-            (_, _, KeyboardStyle.Mac) => null,
-            (Key.Delete, KeyModifiers.Shift, _) => GetEditCommands().Cut,
-            (Key.Insert, KeyModifiers.Control, _) => GetEditCommands().Copy,
-            (Key.Insert, KeyModifiers.Shift, _) => GetEditCommands().Paste,
-            (Key.Z, KeyModifiers.Control | KeyModifiers.Shift, KeyboardStyle.Windows) => GetEditCommands().Redo,
-            (Key.Y, KeyModifiers.Control, KeyboardStyle.Linux) => GetEditCommands().Redo,
-            _ => null,
-        };
-        if (command is not null && (command.IsRepeatable || !e.IsRepeat))
-        {
-            command.Run(this, e.IsFromProgram);
+            _ = _view.Shown;
+            return Editor;
         }
-
-        return command is not null;
     }
 
-    private void Undo()
+    bool IEditTarget.CanUndo => SeenEditor.Text.CanUndo && CanEdit;
+
+    bool IEditTarget.CanRedo => SeenEditor.Text.CanRedo && CanEdit;
+
+    bool IEditTarget.CanCut => CanCopy && CanEdit;
+
+    bool IEditTarget.CanCopy => CanCopy;
+
+    bool IEditTarget.CanPaste => CanEdit && Clipboard is not null;
+
+    bool IEditTarget.CanSelectAll => SeenEditor.Text.Length > 0;
+
+    private bool CanCopy => SeenEditor is { IsSecret: false, Selection.IsEmpty: false } && Clipboard is not null;
+
+    void IEditTarget.Undo()
     {
         PrepareCommand();
         Edit(CanEdit && Editor.Undo(), GetTime(), isUndone: true);
     }
 
-    private void Redo()
+    void IEditTarget.Redo()
     {
         PrepareCommand();
         Edit(CanEdit && Editor.Redo(), GetTime(), isUndone: true);
     }
 
-    private void Cut()
+    void IEditTarget.Cut()
     {
         PrepareCommand();
         if (CanEdit && !Editor.IsSecret && !Editor.Selection.IsEmpty)
@@ -158,7 +149,7 @@ public abstract partial class TextField
         }
     }
 
-    private void Copy()
+    void IEditTarget.Copy()
     {
         PrepareCommand();
         if (!Editor.IsSecret && !Editor.Selection.IsEmpty)
@@ -167,7 +158,7 @@ public abstract partial class TextField
         }
     }
 
-    private void Paste()
+    void IEditTarget.Paste()
     {
         PrepareCommand();
         if (!CanEdit || Clipboard is not { } clipboard)
@@ -269,81 +260,5 @@ public abstract partial class TextField
         public TextField? Field { get; set; } = field;
 
         public TextMark Mark { get; } = mark;
-    }
-
-    /// <summary>What somebody can do with the text, for keys and menus.</summary>
-    private sealed class EditCommands
-    {
-        public EditCommands(TextField field, KeyboardStyle style)
-        {
-            Undo = new Command(UIStrings.English.Undo, field.Undo)
-            {
-                Gesture = KeyGesture.Primary(Key.Z),
-                IsRepeatable = true,
-                IsDefault = true,
-                CanExecute = () => Look(field) is { Text.CanUndo: true } && field.CanEdit,
-            };
-            Redo = new Command(UIStrings.English.Redo, field.Redo)
-            {
-                Gesture = style == KeyboardStyle.Windows ? KeyGesture.Primary(Key.Y) : KeyGesture.Primary(Key.Z, KeyModifiers.Shift),
-                IsRepeatable = true,
-                IsDefault = true,
-                CanExecute = () => Look(field) is { Text.CanRedo: true } && field.CanEdit,
-            };
-            Cut = new Command(UIStrings.English.Cut, field.Cut)
-            {
-                Gesture = KeyGesture.Primary(Key.X),
-                IsDefault = true,
-                CanExecute = () => CanCopy(field) && field.CanEdit,
-            };
-            Copy = new Command(UIStrings.English.Copy, field.Copy)
-            {
-                Gesture = KeyGesture.Primary(Key.C),
-                IsDefault = true,
-                CanExecute = () => CanCopy(field),
-            };
-            Paste = new Command(UIStrings.English.Paste, field.Paste)
-            {
-                Gesture = KeyGesture.Primary(Key.V),
-                IsRepeatable = true,
-                IsDefault = true,
-                CanExecute = () => field.CanEdit && field.Clipboard is not null,
-            };
-            SelectAll = new Command(UIStrings.English.SelectAll, field.SelectAll)
-            {
-                Gesture = KeyGesture.Primary(Key.A),
-                IsDefault = true,
-                CanExecute = () => Look(field).Text.Length > 0,
-            };
-            Undo.Bind.Text.BindTo(EditWords.Undo.For(field));
-            Redo.Bind.Text.BindTo(EditWords.Redo.For(field));
-            Cut.Bind.Text.BindTo(EditWords.Cut.For(field));
-            Copy.Bind.Text.BindTo(EditWords.Copy.For(field));
-            Paste.Bind.Text.BindTo(EditWords.Paste.For(field));
-            SelectAll.Bind.Text.BindTo(EditWords.SelectAll.For(field));
-        }
-
-        public Command Undo { get; }
-
-        public Command Redo { get; }
-
-        public Command Cut { get; }
-
-        public Command Copy { get; }
-
-        public Command Paste { get; }
-
-        public Command SelectAll { get; }
-
-        public ReadOnlySpan<Command> All => new[] { Undo, Redo, Cut, Copy, Paste, SelectAll };
-
-        /// <summary>Gets the editor. The function that asks runs again after each change of what is seen.</summary>
-        private static TextEditor Look(TextField field)
-        {
-            _ = field._view.Shown;
-            return field.Editor;
-        }
-
-        private static bool CanCopy(TextField field) => Look(field) is { IsSecret: false, Selection.IsEmpty: false } && field.Clipboard is not null;
     }
 }

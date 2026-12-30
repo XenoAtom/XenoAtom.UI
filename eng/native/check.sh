@@ -304,6 +304,18 @@ unused_by_counter=(
   BarShape
   ChartPlate
   ChartParts
+  DocumentEditor
+  CodeEditor
+  EditorSurface
+  EditorLines
+  EditorCarets
+  EditorPart
+  EditorMargin
+  CaretShape
+  EditorColors
+  ColorStates
+  CaretEdits
+  TextSearch
 )
 lacks Counter "${unused_by_counter[@]}"
 

@@ -147,7 +147,7 @@ public sealed partial class ContrastTests
     private static Color Round(Color color) => (ColorRgba8)color;
 
     /// <summary>Lays a translucent color on an opaque one, as a frame does: in linear light.</summary>
-    private static Color Over(Color color, Color ground)
+    internal static Color Over(Color color, Color ground)
     {
         var (top, below) = (color.ToLinear(), ground.ToLinear());
         return Color.FromLinear(Mix(top.X, below.X), Mix(top.Y, below.Y), Mix(top.Z, below.Z));
