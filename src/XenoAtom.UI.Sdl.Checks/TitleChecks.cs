@@ -22,6 +22,7 @@ internal static class TitleChecks
         CheckRun.Start(options, () => new Window("Title") { Width = 320, Height = 160, FrameKind = WindowFrameKind.Content, Content = new TitleBar(button) }, async (run, window) =>
         {
             var handle = run.Platform.Get(window).Inner.NativeWindow;
+            CheckRun.IsTrue((window.Application!.Features & PlatformFeatures.WindowParts) != 0);
             CheckRun.AreEqual(new SizeF64(320, 160), window.Size);
             await run.ShowsItsScene(window);
             var isMac = OperatingSystem.IsMacOS();

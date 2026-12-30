@@ -136,8 +136,7 @@ internal sealed class PictureDrawing
     {
         var recorder = new PictureRecorder();
         var seen = showSecrets ? scene : scene.Covered ?? scene;
-        window.Motions.Refresh();
-        seen.Resolve(window.Motions.Clock);
+        seen.Resolve(window.Motions.LookAtAll());
         seen.DrawTo(recorder);
 
         if (showNumbers)
@@ -215,21 +214,9 @@ internal sealed class PictureDrawing
         try
         {
             covered.Reset(scene.Background, scene.Metrics, scene.MetricsVersion, scene.Number);
-            window.Group!.AddCoveredTo(covered, default, IsCovered, again);
-            foreach (var layer in window.Layers)
-            {
-                layer.Group?.AddCoveredTo(covered, layer.GetPositionInWindow(), IsCovered, again);
-            }
-
-            LeavingPicture.AddTo(covered, window.Motions.Leaving);
-            foreach (var layer in window.Layers)
-            {
-                if (layer.WindowPlace is not null)
-                {
-                    layer.Frame.Group?.AddCoveredTo(covered, layer.Frame.GetPositionInWindow(), IsCovered, again);
-                }
-            }
-
+            var cover = new SecretCover(IsCovered, again);
+            window.AddTo(covered, cover);
+            window.AddPopupsTo(covered, cover);
             return covered;
         }
         catch

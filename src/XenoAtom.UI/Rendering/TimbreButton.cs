@@ -18,7 +18,7 @@ public class TimbreButton : ControlRenderer<Button>
         ArgumentNullException.ThrowIfNull(control);
         var height = GetHeight(context);
         var kind = control.Kind == ButtonKind.Primary ? TextKind.LabelStrong : TextKind.Label;
-        return context.Content(control, new InsetsF64(context.Sizes.ControlPadding, 0), kind).AtLeast(new SizeF64(height, Math.Max(height, context.MinSize.Height))) with { ShrinkX = 0 };
+        return context.Content(control, new InsetsF64(context.Sizes.ControlPadding, 0), kind).AtLeast(context.RoundUp(new SizeF64(height, Math.Max(height, context.MinSize.Height)))) with { ShrinkX = 0 };
 
         static double GetHeight(MeasureContext context) => context.Style(static (ButtonStyle style) => style.Height) ?? context.Sizes.Control;
     }

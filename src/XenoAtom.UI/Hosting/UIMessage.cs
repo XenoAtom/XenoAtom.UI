@@ -23,6 +23,8 @@ internal readonly record struct UIMessage(WindowView View, UIMessageKind Kind)
 
     public TimeSpan Time { get; init; }
 
+    public long SceneNumber { get; init; }
+
     /// <summary>Gets what runs, for an answer and for a tool.</summary>
     public Action? Action { get; init; }
 }
@@ -35,7 +37,9 @@ internal enum UIMessageKind
     StateChanged,
     CloseRequested,
     Tick,
+    SceneSeen,
     Answered,
+    Scrolled,
 
     /// <summary>A tool such as the overlay does something. This is no work of the app.</summary>
     Tool,

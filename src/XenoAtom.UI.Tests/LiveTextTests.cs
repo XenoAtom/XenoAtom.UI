@@ -98,4 +98,27 @@ public sealed class LiveTextTests
     }
 
     private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 260, Height = 160, Content = content });
+
+    [TestMethod]
+    [DoNotParallelize]
+    [DataRow(FlowDirection.LeftToRight)]
+    [DataRow(FlowDirection.RightToLeft)]
+    public void TextWhoseColumnChanges_AllocatesNothing(FlowDirection direction)
+    {
+        var state = new State<int>(0);
+        var words = Enumerable.Range(2, 8).Select(i => string.Concat(Enumerable.Repeat("Long text that wraps with words. ", i))).ToArray();
+        var grid = new Grid().Cell(0, 0, new TextBlock(() => $"{words[state.Value % 8]}")).Cell(0, 1, new Probe(150, 10) { Shrink = 1 });
+        using var app = new TestApplication(() => new Window("Test") { Content = grid, Width = 300, Height = 100, FlowDirection = direction });
+        Cycle();
+        Assert.AreEqual(0L, app.Allocations(Cycle));
+
+        void Cycle()
+        {
+            for (var i = 0; i < 8; i++)
+            {
+                state.Value++;
+                app.Turn();
+            }
+        }
+    }
 }

@@ -28,7 +28,7 @@ Application.Run(Desktop.Vulkan, static () =>
 
 A project needs the package `XenoAtom.UI.Sdl` and `net11.0`. With `ImplicitUsings`, `XenoAtom.Reactive` is a global using, so `State<T>`, `Computed<T>` and `[Bindable]` need no `using`.
 
-The [samples](../samples) are complete projects: `Counter` is this app, and `Looks` shows one window with six [looks](looks.md).
+The [samples](../samples) are complete projects: `Counter` is this app, `Looks` shows one window with six [looks](looks.md), and `Windows` opens each kind of [window](window-systems.md).
 
 ## Values
 
@@ -116,6 +116,7 @@ var form = new Grid { ColumnSpacing = 12, RowSpacing = 8 }
 - The first lines of all texts in a row stand on one line, also those in buttons, as in an `HStack`.
 - Otherwise a visual stands at the start and at the top of its cell. Use `Stretch` as its alignment to fill the cell.
 - `Cell` with a visual that is in the grid already moves it.
+- A `WrapStack` with columns gets the height that the other rows leave. A panel of your own that needs more width when it is lower sets `WidthDependsOnHeight` in its `SizeHints`. All others hear no height, as in a stack.
 
 `DockLayout` is the frame of a window: bars at its edges, and the rest in the middle.
 
@@ -200,7 +201,7 @@ The app runs the function that creates its first window again. The new content t
   });
   ```
 
-- **The keyboard stays** where it was: at the visual with the same `Id`, or at the same place in the tree.
+- **The keyboard stays** where it was: at the visual with the same `Id`, or at the same place in the tree. A `ScrollViewer` stays where you have scrolled it. A control of your own does the same with `OnReloaded`.
 - **When the new code fails**, the window stays as it was, and the error is in the console. Save again when it is right.
 - **What the function does beside the window is done again**, such as `Application.Current.Failed += …` or another window that it opens.
 - **Other windows** show the new code when they open again.

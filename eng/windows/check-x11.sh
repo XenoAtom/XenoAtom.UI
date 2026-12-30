@@ -9,15 +9,16 @@ unset WAYLAND_DISPLAY
 until_works() { # what it is, a command
   for _ in $(seq 100); do "${@:2}" > /dev/null 2>&1 && return; sleep .1; done
   echo "error: $1 does not start"
+  tail -n 20 "$XDG_RUNTIME_DIR"/*.log
   exit 1
 }
 
-Xvfb "$DISPLAY" -screen 0 1280x800x24 -nolisten tcp > /dev/null 2>&1 &
+Xvfb "$DISPLAY" -screen 0 1280x800x24 -nolisten tcp -noreset > "$XDG_RUNTIME_DIR/xvfb.log" 2>&1 &
 trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
 until_works "The X server" xdpyinfo
-openbox --sm-disable > /dev/null 2>&1 &
+openbox --sm-disable > "$XDG_RUNTIME_DIR/openbox.log" 2>&1 &
 until_works "The window manager" wmctrl -m
-picom --backend xrender > /dev/null 2>&1 &
+picom --backend xrender > "$XDG_RUNTIME_DIR/picom.log" 2>&1 &
 until_works "The compositor" sh -c 'xprop -root | grep -q _NET_WM_CM_S0 || xdotool search --name picom'
 export CHECK_SETTINGS=$XDG_RUNTIME_DIR/xsettings
 echo "Xft/DPI 98304" > "$CHECK_SETTINGS"

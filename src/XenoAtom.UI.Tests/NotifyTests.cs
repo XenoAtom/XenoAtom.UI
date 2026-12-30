@@ -4,6 +4,7 @@
 
 using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
@@ -177,6 +178,49 @@ public sealed partial class NotifyTests
             base.OnMeasure(context);
             return new SizeHints(new SizeF64(double.IsNaN(watched.Width) ? 10 : watched.Width, 10));
         }
+    }
+
+    /// <summary>What a group has recorded is still right when something around it hides it, and is shown again later.</summary>
+    [TestMethod]
+    public void GroupInAHiddenPanel_IsNotRecordedAgain()
+    {
+        var inner = new VStack([.. Enumerable.Range(0, 24).Select(static _ => new Probe(10, 5))]);
+        var outer = new VStack(inner);
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 300, Content = outer });
+        var group = inner.Group!;
+        Assert.AreSame(inner, group.Root);
+        Assert.IsFalse(ReactiveInspector.GetReads(group).Any(static read => read.ToString().Contains(nameof(Visual.IsVisible), StringComparison.Ordinal)));
+
+        var woken = new List<Run>();
+        using (new Runs(woken))
+        {
+            outer.IsVisible = false;
+            app.Turn();
+            outer.IsVisible = true;
+            app.Turn();
+        }
+
+        CollectionAssert.DoesNotContain(woken, group);
+    }
+
+    [TestMethod]
+    public void HiddenPopup_ShowsNothingInItsWindow()
+    {
+        var anchor = new Probe(40, 20);
+        using var app = new TestApplication(() => new Window("Test") { Width = 100, Height = 100, Content = anchor });
+        var layer = new Layer { Content = new VStack(new TextBlock("Popup")) { Width = 150, Height = 150 }, Anchor = anchor, Side = PopupSide.Bottom };
+        layer.Open(anchor);
+        app.Turn();
+        Assert.IsTrue(layer.HasWindow);
+        Assert.AreNotEqual(0, layer.View!.Scenes.Front.Nodes.Length);
+
+        layer.IsVisible = false;
+        app.Turn();
+        Assert.AreEqual(0, layer.View!.Scenes.Front.Nodes.Length);
+
+        layer.IsVisible = true;
+        app.Turn();
+        Assert.AreNotEqual(0, layer.View!.Scenes.Front.Nodes.Length);
     }
 
     private sealed class Runs : ChangeListener, IDisposable

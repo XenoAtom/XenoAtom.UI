@@ -109,3 +109,5 @@ These rules are for everything that draws with `MotionCurve`, such as a composit
 - **A frame that was not shown did not happen.** Its batches have not started, and the time of the last frame is that of the one before.
 - **A new target starts from the last frame that was shown**, at the time of that frame. When more frames of the old scene were shown meanwhile, the new way has the same place and speed there, so nothing jumps back.
 - **Nothing remembers a motion in a visual.** The window has a table for those with effects.
+- **Only a [scroll](scrolling.md) belongs to the window thread.** The scene has its ends and what the app has written last, with a number. The window thread tells where the content goes, together with the number that it knows. So a place from before a write is ignored, and none comes back as a new target.
+- **Each window of the system has its own time**, also a popup.

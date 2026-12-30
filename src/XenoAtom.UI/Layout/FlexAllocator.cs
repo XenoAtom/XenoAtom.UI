@@ -16,7 +16,7 @@ internal static class FlexAllocator
 
     /// <summary>
     /// Gets the room for the items, without the gaps between them. Gaps can be negative, so that the items overlap, such as pictures of persons. When they
-    /// take more than there is, the items keep their natural lengths: they must not grow to fill what the gaps take.
+    /// take more than there is, a panel asks for no room at all. The items keep their natural lengths then: they must not grow to fill what the gaps take.
     /// </summary>
     public static double WithoutGaps(double room, double gaps, ReadOnlySpan<FlexItem> items)
     {
@@ -31,8 +31,11 @@ internal static class FlexAllocator
             natural += item.Natural;
         }
 
-        return room + Math.Min(-gaps, natural);
+        return WithoutGaps(room, gaps, natural);
     }
+
+    /// <inheritdoc cref="WithoutGaps(double, double, ReadOnlySpan{FlexItem})"/>
+    public static double WithoutGaps(double room, double gaps, double natural) => room > 0 ? room - gaps : Math.Min(-gaps, natural);
 
     /// <summary>Gives each item its length.</summary>
     /// <param name="available">The room for all. When it is infinite, each one gets its natural length.</param>

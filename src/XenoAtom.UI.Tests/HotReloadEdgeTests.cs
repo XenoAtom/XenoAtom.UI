@@ -192,7 +192,7 @@ public sealed class HotReloadEdgeTests
             app.Screen.Sink.Exposed();
             app.Window.View!.Draw();
             Assert.AreNotSame(old, app.Window);
-            Assert.IsFalse(app.Window.Motions.Refresh(), "Nobody has seen anything of it.");
+            Assert.IsFalse(app.Window.Motions.Main.Refresh(), "Nobody has seen anything of it.");
         }
         else
         {
@@ -207,7 +207,7 @@ public sealed class HotReloadEdgeTests
         static TimeSpan GetTime(Window window)
         {
             var clock = new MotionClock();
-            window.Motions.Restore(clock);
+            window.Motions.Main.Restore(clock);
             return clock.Time;
         }
     }

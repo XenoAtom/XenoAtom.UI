@@ -138,8 +138,9 @@ public partial class Visual
         for (var visual = this; visual is not null; visual = visual.PlaceParent)
         {
             var position = visual.Bind.Position.Peek();
-            x += position.X;
-            y += position.Y;
+            var shift = visual.ScrolledBy?.PeekShift() ?? default;
+            x += position.X + shift.Width;
+            y += position.Y + shift.Height;
         }
 
         return new PointF64(x, y);
@@ -329,8 +330,8 @@ public partial class Visual
             ShrinkX = hasWidth ? 0 : hints.ShrinkX,
             ShrinkY = hasHeight ? 0 : hints.ShrinkY,
             Baseline = hints.Baseline is { } baseline ? context.Round(baseline) : null,
+            WidthDependsOnHeight = !hasHeight && hints.WidthDependsOnHeight,
         }.Inflate(margin);
-
     }
 
     // A value that is not a number is like one that nobody has set.

@@ -120,8 +120,11 @@ public readonly ref struct MeasureContext
     /// <returns>The nearest one on pixels.</returns>
     public InsetsF64 Round(InsetsF64 insets) => Visual.Round(insets, _visual.Window!.Scale);
 
-    /// <summary>Makes a size a little larger, so that it ends on a pixel.</summary>
-    internal SizeF64 RoundUp(SizeF64 size)
+    /// <summary>Makes a size a little larger, so that it ends on a pixel. The size of a visual does this at the end.</summary>
+    /// <param name="size">The size.</param>
+    /// <returns>The next one on pixels.</returns>
+    /// <remarks>Use it for a size in which something is in the middle, such as with <see cref="SizeHints.AtLeast"/>. Then a text stands where the answer says.</remarks>
+    public SizeF64 RoundUp(SizeF64 size)
     {
         var scale = _visual.Window!.Scale;
         return new SizeF64(Visual.RoundUp(size.Width, scale), Visual.RoundUp(size.Height, scale));

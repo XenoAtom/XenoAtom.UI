@@ -1,0 +1,322 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Diagnostics;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.Testing;
+
+/// <summary>What each <see cref="IWindowPlatform"/> has to do, whatever its features are. A window system runs them in its own tests.</summary>
+/// <remarks>
+/// <code>
+/// [TestMethod]
+/// [DynamicData(nameof(Names))]
+/// public void Platform_DoesWhatItMust(string name) => PlatformTests.Run(name, () => new MyPlatform());
+///
+/// private static IEnumerable&lt;string&gt; Names => PlatformTests.Names;
+/// </code>
+/// They use only the interfaces, so they do not know what a window shows on the display.
+/// </remarks>
+public static class PlatformTests
+{
+    private static readonly (string Name, Func<PlatformTest, bool> Run)[] s_tests =
+    [
+        ("Features stay the same", FeaturesStay),
+        ("Wake ends a wait", WakeEndsAWait),
+        ("A window has a size", WindowHasASize),
+        ("One request is one frame", OneRequestIsOneFrame),
+        ("Frames go on in time", FramesGoOnInTime),
+        ("A hidden window gets no frame", HiddenWindowGetsNoFrame),
+        ("A window can be as large as its content", WindowIsAsLargeAsItsContent),
+        ("Nothing comes after the end of a window", NothingComesAfterTheEnd),
+        ("Several windows live on their own", SeveralWindowsLiveOnTheirOwn),
+        ("A popup is at its anchor", PopupIsAtItsAnchor),
+        ("A frame was shown", FrameWasShown),
+        ("Cursors and text fail never", CursorsAndTextFailNever),
+        ("Parts of a title are taken or left out", PartsAreTakenOrLeftOut),
+    ];
+
+    /// <summary>Gets the names of all tests.</summary>
+    public static IEnumerable<string> Names
+    {
+        get
+        {
+            foreach (var (name, _) in s_tests)
+            {
+                yield return name;
+            }
+        }
+    }
+
+    /// <summary>Runs a test on this thread, which is the window thread for it. A platform that needs the main thread of the program gets it from the caller.</summary>
+    /// <param name="name">One of <see cref="Names"/>.</param>
+    /// <param name="create">Creates the platform, which was not started. The test disposes it.</param>
+    /// <returns>Whether the test has found something to check. It has not when the platform has no such feature, or the system refuses a state.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">No test has this name.</exception>
+    /// <exception cref="TestFailedException">The platform does something else.</exception>
+    public static bool Run(string name, Func<IWindowPlatform> create) => Run(name, create, TimeProvider.System, advance: null);
+
+    /// <summary>Runs a test with a clock that the caller moves.</summary>
+    /// <param name="name">One of <see cref="Names"/>.</param>
+    /// <param name="create">Creates the platform, which was not started. The test disposes it.</param>
+    /// <param name="timeProvider">The clock of the application.</param>
+    /// <param name="advance">Moves the clock, or <see langword="null"/> when it runs by itself.</param>
+    /// <returns>Whether the test has found something to check.</returns>
+    /// <exception cref="ArgumentNullException">An argument other than <paramref name="advance"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">No test has this name.</exception>
+    /// <exception cref="TestFailedException">The platform does something else.</exception>
+    public static bool Run(string name, Func<IWindowPlatform> create, TimeProvider timeProvider, Action<TimeSpan>? advance)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(create);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        foreach (var (other, run) in s_tests)
+        {
+            if (other == name)
+            {
+                using var test = new PlatformTest(create(), timeProvider, advance);
+                return run(test);
+            }
+        }
+
+        throw new ArgumentException($"There is no test \"{name}\".", nameof(name));
+    }
+
+    private static bool FeaturesStay(PlatformTest test)
+    {
+        var features = test.Platform.Features;
+        test.Open();
+        test.AreEqual(features, test.Platform.Features, "Features");
+        return true;
+    }
+
+    private static bool WakeEndsAWait(PlatformTest test)
+    {
+        test.Open();
+
+        // It came before, so this does not wait.
+        test.Platform.Wake();
+        test.Platform.Wait(mayBlock: true);
+        var start = Stopwatch.GetTimestamp();
+        var waker = new Thread(() =>
+        {
+            Thread.Sleep(50);
+            test.Platform.Wake();
+        }) { IsBackground = true };
+        waker.Start();
+        test.Platform.Wait(mayBlock: true);
+        waker.Join();
+        test.Platform.Wait(mayBlock: false);
+        test.IsTrue(Stopwatch.GetElapsedTime(start) < PlatformTest.Patience, "A wait ends after a call of Wake from another thread.");
+        return true;
+    }
+
+    private static bool WindowHasASize(PlatformTest test)
+    {
+        var window = test.Open();
+        window.Verify(window.Window.Metrics!.Value);
+        foreach (var metrics in window.Sizes)
+        {
+            window.Verify(metrics);
+        }
+
+        return true;
+    }
+
+    private static bool OneRequestIsOneFrame(PlatformTest test)
+    {
+        var window = test.Open();
+        window.Frames.Clear();
+        window.Window.RequestFrame();
+        window.Window.RequestFrame();
+        test.Until(() => window.Frames.Count > 0, "FrameDue comes after RequestFrame.");
+        test.WaitAWhile();
+        test.AreEqual(1, window.Frames.Count, "The calls of FrameDue after two requests, and none later");
+        return true;
+    }
+
+    private static bool FramesGoOnInTime(PlatformTest test)
+    {
+        var window = test.Open();
+        window.Frames.Clear();
+        for (var i = 0; i < 5; i++)
+        {
+            var now = ApplicationInfo.GetTime(test.TimeProvider);
+            window.Window.RequestFrame();
+            test.Until(() => window.Frames.Count > i, "FrameDue comes after each request.");
+            var (timing, last) = (window.Frames[i], i > 0 ? window.Frames[i - 1].Time : TimeSpan.MinValue);
+            test.IsTrue(timing.Interval > TimeSpan.Zero, $"The interval of a display is positive, and not {timing.Interval}.");
+            test.IsTrue(timing.Time >= now, $"A frame is seen at {timing.Time}, before it was asked for at {now}. The clock is the one of the application.");
+            test.IsTrue(timing.Time > last, $"A frame is seen at {timing.Time}, and the one before at {last}.");
+            window.Present();
+        }
+
+        return true;
+    }
+
+    private static bool HiddenWindowGetsNoFrame(PlatformTest test)
+    {
+        var window = test.Open();
+        window.Window.SetState(WindowState.Hidden);
+        if (!test.TryUntil(() => (window.State & WindowState.Hidden) != 0, TimeSpan.FromSeconds(2)))
+        {
+            // The system has refused it.
+            return false;
+        }
+
+        window.Frames.Clear();
+        test.WaitAWhile();
+        test.AreEqual(0, window.Frames.Count, "The calls of FrameDue of a hidden window");
+        window.Window.SetState(WindowState.None);
+        window.Window.Activate();
+        if (test.TryUntil(() => (window.State & WindowState.Hidden) == 0, TimeSpan.FromSeconds(2)))
+        {
+            window.Window.RequestFrame();
+            test.Until(() => window.Frames.Count > 0, "FrameDue comes again when the window is back.");
+        }
+
+        return true;
+    }
+
+    private static bool WindowIsAsLargeAsItsContent(PlatformTest test)
+    {
+        var request = new WindowRequest("Content", new SizeF64(200, 120)) { SizeToContent = true };
+        var window = test.Open(request);
+        foreach (var size in new[] { new SizeF64(320, 180), new SizeF64(160, 100) })
+        {
+            window.Window.Update(request with { Size = size });
+            test.Until(() => window.Window.Metrics is { } metrics && IsNear(metrics.Size, size), () => $"The window gets the size {size}. It has {window.Window.Metrics?.Size}.");
+            window.Present();
+        }
+
+        return true;
+    }
+
+    private static bool NothingComesAfterTheEnd(PlatformTest test)
+    {
+        var window = test.Open();
+        window.Window.RequestFrame();
+        window.Close();
+        test.WaitAWhile();
+        test.Open();
+        return true;
+    }
+
+    private static bool SeveralWindowsLiveOnTheirOwn(PlatformTest test)
+    {
+        if (!test.Has(PlatformFeatures.SeveralWindows))
+        {
+            return false;
+        }
+
+        var first = test.Open();
+        var second = test.Open(new WindowRequest("Second", new SizeF64(200, 100)) { Owner = first.Window });
+        first.Frames.Clear();
+        second.Frames.Clear();
+        second.Window.RequestFrame();
+        test.Until(() => second.Frames.Count > 0, "FrameDue comes for the second window.");
+        test.AreEqual(0, first.Frames.Count, "The calls of FrameDue of a window that has not asked");
+        second.Close();
+        first.Window.RequestFrame();
+        test.Until(() => first.Frames.Count > 0, "FrameDue comes for the first window after the end of the second one.");
+        return true;
+    }
+
+    private static bool PopupIsAtItsAnchor(PlatformTest test)
+    {
+        if (!test.Has(PlatformFeatures.Popups))
+        {
+            return false;
+        }
+
+        var owner = test.Open();
+        var request = new WindowRequest("", new SizeF64(120, 80))
+        {
+            Kind = WindowKind.Popup,
+            Owner = owner.Window,
+            Placement = new PopupPlacement(RectF64.FromSize(20, 10, 60, 20), PopupSide.Bottom, PopupChanges.None),
+            Insets = new InsetsF64(8),
+        };
+        var popup = test.Open(request);
+        Verify(new PointF64(20, 30));
+
+        // The anchor moves, such as with a row that is scrolled.
+        popup.Window.Update(request with { Placement = request.Placement with { Anchor = RectF64.FromSize(40, 30, 60, 20) } });
+        test.Until(() => popup.Window.Metrics is { } metrics && metrics.PlaceInOwner.X > 24, "The popup moves with its anchor.");
+        Verify(new PointF64(40, 50));
+        popup.Close();
+        owner.Window.RequestFrame();
+        test.Until(() => owner.Frames.Count > 0, "The owner goes on after the end of its popup.");
+        return true;
+
+        void Verify(PointF64 place)
+        {
+            var metrics = popup.Window.Metrics!.Value;
+            var inset = metrics.IsTransparent ? 8 : 0;
+            test.IsTrue(test.Has(PlatformFeatures.Transparency) || !metrics.IsTransparent, "A popup is transparent only with PlatformFeatures.Transparency.");
+            test.IsTrue(IsNear(metrics.Size, new SizeF64(104 + (2 * inset), 64 + (2 * inset))), $"The edges for the shadow are in the size of a transparent popup only: {metrics}.");
+            test.IsTrue(
+                Math.Abs(metrics.PlaceInOwner.X + inset - place.X) <= 1.5 && Math.Abs(metrics.PlaceInOwner.Y + inset - place.Y) <= 1.5,
+                $"The content of the popup is below its anchor, at {place}: {metrics}.");
+        }
+    }
+
+    private static bool FrameWasShown(PlatformTest test)
+    {
+        var window = test.Open();
+        window.Shown.Clear();
+
+        // The picture is the same as before. It is shown again, because somebody asks for it.
+        var id = window.Present(wantsShown: true);
+        if (!test.Has(PlatformFeatures.FrameShown))
+        {
+            test.WaitAWhile();
+            test.AreEqual(0, window.Shown.Count, "The calls of FrameShown without PlatformFeatures.FrameShown");
+            return false;
+        }
+
+        test.Until(() => window.Shown.Count > 0, "FrameShown comes for a frame with WantsShown.");
+        test.AreEqual(id, window.Shown[0], "The number of the frame that was shown");
+        window.Present();
+        test.WaitAWhile();
+        test.AreEqual(1, window.Shown.Count, "The calls of FrameShown, with one frame that wants it");
+        return true;
+    }
+
+    private static bool CursorsAndTextFailNever(PlatformTest test)
+    {
+        var window = test.Open();
+        foreach (var cursor in Enum.GetValues<CursorShape>())
+        {
+            window.Window.SetCursor(cursor);
+            test.Platform.Wait(mayBlock: false);
+        }
+
+        var request = new TextInputRequest { Area = RectF64.FromSize(10, 10, 100, 20) };
+        window.Window.SetTextInput(request);
+        window.Window.SetTextInput(request with { Area = RectF64.FromSize(20, 10, 100, 20) });
+        test.Platform.Wait(mayBlock: false);
+        window.Window.SetTextInput(null);
+        window.Window.SetTextInput(null);
+        window.Window.SetResponding(false);
+        window.Window.SetResponding(true);
+        test.WaitAWhile();
+        return true;
+    }
+
+    private static bool PartsAreTakenOrLeftOut(PlatformTest test)
+    {
+        var window = test.Open(new WindowRequest("Title", new SizeF64(300, 200)) { Frame = WindowFrameKind.Content });
+        window.Present(parts: [new WindowPartArea(RectF64.FromSize(0, 0, 300, 30), WindowPart.Title), new WindowPartArea(RectF64.FromSize(260, 0, 40, 30), WindowPart.Close)]);
+        test.WaitAWhile();
+        window.Present();
+        var buttons = window.Window.Metrics!.Value.SystemButtons;
+        test.IsTrue(buttons == default || test.Has(PlatformFeatures.WindowParts), "The system has buttons over the content only with PlatformFeatures.WindowParts.");
+        return test.Has(PlatformFeatures.WindowParts);
+    }
+
+    private static bool IsNear(SizeF64 size, SizeF64 other) => Math.Abs(size.Width - other.Width) <= 1.5 && Math.Abs(size.Height - other.Height) <= 1.5;
+}

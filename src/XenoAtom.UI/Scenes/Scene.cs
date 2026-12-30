@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Scenes;
 /// </summary>
 /// <remarks>
 /// What moves is in it as a formula of the time. So one scene gives many frames: <see cref="Resolve(MotionClock)"/> finds the places for one moment, and
-/// <see cref="DrawTo"/> and <see cref="HitTest"/> use them.
+/// <see cref="DrawTo"/> and <see cref="HitTest(PointF64)"/> use them.
 /// </remarks>
 internal sealed class Scene
 {
@@ -22,6 +22,7 @@ internal sealed class Scene
     private UnsafeList<SceneGroup> _groups = new();
     private UnsafeList<SceneCurve> _curves = new();
     private UnsafeList<(Pulse Pulse, double Tempo)> _pulses = new();
+    private UnsafeList<SceneScroll> _scrolls = new();
 
     // The groups for one frame, and for the last one that the user has seen.
     private UnsafeList<ScenePlace> _places = new();
@@ -69,6 +70,9 @@ internal sealed class Scene
     /// <summary>Gets the groups that can move, those around first.</summary>
     public ReadOnlySpan<SceneGroup> Groups => _groups.AsSpan();
 
+    /// <summary>Gets everything that scrolls.</summary>
+    public ReadOnlySpan<SceneScroll> Scrolls => _scrolls.AsSpan();
+
     /// <summary>Starts a new scene in the memory of an old one.</summary>
     public void Reset(Color background, in WindowMetrics metrics, long metricsVersion, long number)
     {
@@ -81,6 +85,7 @@ internal sealed class Scene
         _groups.Clear();
         _curves.Clear();
         _pulses.Clear();
+        _scrolls.Clear();
         _places.Clear();
         _shownPlaces.Clear();
         Covered?.Reset(default, default, 0, 0);
@@ -125,6 +130,11 @@ internal sealed class Scene
         foreach (ref readonly var pulse in other._pulses.AsSpan())
         {
             _pulses.Add(pulse);
+        }
+
+        foreach (ref readonly var scroll in other._scrolls.AsSpan())
+        {
+            _scrolls.Add(scroll);
         }
     }
 
@@ -176,6 +186,35 @@ internal sealed class Scene
         _groups.UnsafeGetRefAt(_groups.Count - 1).Pulse = _pulses.Count;
     }
 
+    /// <summary>Says how something scrolls.</summary>
+    /// <returns>Its number in the scene, for <see cref="SceneGroup.Scroll"/>.</returns>
+    public int AddScroll(in SceneScroll scroll)
+    {
+        if (FindScroll(scroll.Number) is not 0 and var found)
+        {
+            return found;
+        }
+
+        _scrolls.Add(scroll);
+        return _scrolls.Count;
+    }
+
+    /// <summary>Finds a scroll viewer by its number.</summary>
+    /// <returns>Its number in the scene, or 0.</returns>
+    public int FindScroll(int number)
+    {
+        var scrolls = _scrolls.AsSpan();
+        for (var i = 0; i < scrolls.Length; i++)
+        {
+            if (scrolls[i].Number == number)
+            {
+                return i + 1;
+            }
+        }
+
+        return 0;
+    }
+
     public void EndGroup()
     {
         ref var group = ref _groups.UnsafeGetRefAt(_open.Pop().Group);
@@ -200,6 +239,7 @@ internal sealed class Scene
                 NextGroup = nested.NextGroup - firstGroup + parent + 1,
                 FirstCurve = _curves.Count,
                 Pulse = nested.Pulse == 0 ? 0 : _pulses.Count + 1,
+                Scroll = nested.Scroll == 0 ? 0 : AddScroll(other._scrolls.AsSpan()[nested.Scroll - 1]),
             });
             if (nested.Pulse != 0)
             {
@@ -301,7 +341,11 @@ internal sealed class Scene
 
     /// <summary>Finds the visual at a place of the window, in the last frame that the user has seen.</summary>
     /// <returns>The number of the visual on top, or 0.</returns>
-    public int HitTest(PointF64 position)
+    public int HitTest(PointF64 position) => HitTest(position, out _);
+
+    /// <summary>Finds the visual at a place of the window, and where it was hit.</summary>
+    /// <returns>The number of the visual on top, or 0.</returns>
+    public int HitTest(PointF64 position, out SceneHit hit)
     {
         var nodes = _nodes.AsSpan();
         var places = _shownPlaces.AsSpan();
@@ -331,13 +375,57 @@ internal sealed class Scene
             {
                 if (areas[j].Bounds.Contains(local))
                 {
+                    hit = new SceneHit(
+                        node.Group,
+                        new PointF64(local.X - areas[j].Bounds.Left, local.Y - areas[j].Bounds.Top),
+                        node.Group < 0 ? 1 : places[node.Group].Scale,
+                        areas[j].TakesScroll);
                     return areas[j].Visual;
                 }
             }
         }
 
+        hit = default;
         return 0;
     }
+
+    /// <summary>Finds what can scroll at a place of the window, in the last frame that the user has seen.</summary>
+    /// <param name="position">The place.</param>
+    /// <param name="found">Gets the numbers of the scroll viewers, the inner one first. More than this do not scroll.</param>
+    /// <returns>How many there are. There is none at a visual that wants the wheel itself.</returns>
+    public int FindScrolls(PointF64 position, Span<int> found)
+    {
+        var visual = HitTest(position, out var hit);
+        if (visual == 0 || hit.TakesScroll)
+        {
+            return 0;
+        }
+
+        var count = 0;
+        foreach (ref readonly var scroll in _scrolls.AsSpan())
+        {
+            // The place beside the content, or a bar.
+            if (scroll.Number == visual || scroll.Vertical.Number == visual || scroll.Horizontal.Number == visual)
+            {
+                found[count++] = scroll.Number;
+                break;
+            }
+        }
+
+        for (var group = hit.Group; group >= 0 && count < found.Length; group = _groups.AsSpan()[group].Parent)
+        {
+            ref readonly var around = ref _groups.AsSpan()[group];
+            if (around.IsScrolled && _scrolls.AsSpan()[around.Scroll - 1].Number is var number && !found[..count].Contains(number))
+            {
+                found[count++] = number;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>Gets where a group is in the last frame that the user has seen.</summary>
+    public ScenePlace GetShownPlace(int group) => _shownPlaces.AsSpan()[group];
 
     /// <summary>Gets where something is in the last frame that the user has seen.</summary>
     /// <returns>The place without what is cut off, which can be empty.</returns>
@@ -348,7 +436,7 @@ internal sealed class Scene
             return area.Bounds;
         }
 
-        ref readonly var place = ref _shownPlaces.AsSpan()[area.Group];
+        var place = GetShownPlace(area.Group);
         return !place.IsVisible ? default : place.IsClipped ? Intersect(place.Transform(area.Bounds), place.Clip) : place.Transform(area.Bounds);
     }
 
@@ -409,6 +497,15 @@ internal sealed class Scene
             }
 
             isMoving |= moves;
+            if (group.Scroll != 0)
+            {
+                ref readonly var scroll = ref _scrolls.AsSpan()[group.Scroll - 1];
+                var at = clock.Scrolls.GetOffset(scroll, clock.Time, out var isScrolling);
+                at = group.IsScrolled ? at : new PointF64(Math.Clamp(at.X, 0, scroll.Max.X), Math.Clamp(at.Y, 0, scroll.Max.Y));
+                offset = new PointF64(offset.X + (at.X * group.ScrollFactor.Width), offset.Y + (at.Y * group.ScrollFactor.Height));
+                isMoving |= isScrolling;
+            }
+
             var place = new ScenePlace
             {
                 Scale = around.Scale * scale,
@@ -520,6 +617,13 @@ internal sealed class Scene
         return new RectF64(left, top, Math.Max(left, Math.Min(a.Right, b.Right)), Math.Max(top, Math.Min(a.Bottom, b.Bottom)));
     }
 }
+
+/// <summary>Where the pointer hits a visual.</summary>
+/// <param name="Group">The group in which it is, or -1.</param>
+/// <param name="Position">The place in the visual.</param>
+/// <param name="Scale">How much larger the visual is seen than it is.</param>
+/// <param name="TakesScroll">Whether it wants the wheel itself.</param>
+internal readonly record struct SceneHit(int Group, PointF64 Position, double Scale, bool TakesScroll);
 
 /// <summary>A picture and its place.</summary>
 /// <param name="Segment">The picture.</param>

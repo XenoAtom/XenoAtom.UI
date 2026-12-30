@@ -40,12 +40,16 @@ public partial class Window
         var application = Application!;
         application.Changes?.BeginInput(this, input);
         Frames?.BeginInput(input.Kind, input.Time);
+        var actedAt = PersonActedAt;
+        PersonActedAt = input.IsFromProgram ? null : input.Time;
         try
         {
             Dispatch(view, input);
         }
         finally
         {
+            PersonActedAt = actedAt;
+
             // Also after a handler that has failed: what comes later is not because of this input.
             Frames?.EndInput();
             application.Changes?.EndInput();
@@ -344,6 +348,7 @@ public partial class Window
             visual = isBackwards ? GetPrevious(visual) : GetNext(visual, root);
             if (SetFocus(visual))
             {
+                visual.ScrollIntoView();
                 return;
             }
         }

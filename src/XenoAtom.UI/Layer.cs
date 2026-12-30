@@ -219,6 +219,45 @@ internal sealed partial class Layer : Visual
         }
     }
 
+    /// <summary>Finds what scrolls the <see cref="Anchor"/>, also when it is in another layer that stands at something.</summary>
+    /// <param name="visual">Gets where to go on. It begins with <see langword="null"/>.</param>
+    /// <returns>The next one from inside to outside, or <see langword="null"/>.</returns>
+    internal Scroller? NextScroller(ref Visual? visual)
+    {
+        visual ??= this;
+        while (true)
+        {
+            // The platform has put a window of its own to where the anchor will be.
+            visual = visual is Layer layer ? layer.View is null ? layer.GetAnchorBelow() : null : visual.PlaceParent;
+            if (visual?.ScrolledBy is { } scroller)
+            {
+                return scroller;
+            }
+
+            if (visual is null)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>Gets the content of the <see cref="Anchor"/> when it is not in a layer above this one. So layers that stand at each other are no circle.</summary>
+    private Visual? GetAnchorBelow()
+    {
+        if (Anchor is not { Window: { } window } anchor)
+        {
+            return null;
+        }
+
+        var around = anchor;
+        while (around.PlaceParent is { } parent)
+        {
+            around = parent;
+        }
+
+        return around is Layer layer && window.IndexOf(layer) >= window.IndexOf(this) ? null : GetContent(anchor);
+    }
+
     /// <summary>Gets the visual at which a layer stands: for a structure what is in it.</summary>
     internal static Visual GetContent(Visual anchor)
     {
@@ -239,8 +278,9 @@ internal sealed partial class Layer : Visual
         for (var visual = anchor; visual is not null; visual = visual.PlaceParent)
         {
             var position = visual.Position;
-            x += position.X;
-            y += position.Y;
+            var shift = visual.ScrolledBy?.GetShift() ?? default;
+            x += position.X + shift.Width;
+            y += position.Y + shift.Height;
         }
 
         return RectF64.FromSize(x, y, anchor.Size.Width, anchor.Size.Height);

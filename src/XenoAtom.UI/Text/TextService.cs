@@ -24,6 +24,10 @@ internal sealed class TextService : IDisposable
     private readonly TextLayoutBuilder _builderOfChanges = new(cacheBudget: 0);
     private readonly Dictionary<ThemeText, (TextStyle Style, TextLayoutOptions Options)> _styles = [];
 
+    // Many texts have the same width, and one that changes in a column of its own size comes back to the same few.
+    private const int MaxOptions = 256;
+    private readonly Dictionary<(ThemeText Style, double MaxWidth, bool IsAtRight), TextLayoutOptions> _options = [];
+
     /// <summary>Gets how a text is broken into lines.</summary>
     /// <param name="style">How the text looks.</param>
     /// <param name="maxWidth">The width of a line. It can be infinite.</param>
@@ -32,10 +36,24 @@ internal sealed class TextService : IDisposable
     /// </param>
     public TextLayoutOptions GetOptions(in ThemeText style, double maxWidth, bool isAtRight)
     {
-        var options = GetStyle(style).Options;
-        return double.IsPositiveInfinity(maxWidth) && !isAtRight
-            ? options
-            : options with { MaxWidth = maxWidth, Alignment = isAtRight ? TextAlignment.Right : TextAlignment.Left };
+        if (double.IsPositiveInfinity(maxWidth) && !isAtRight)
+        {
+            return GetStyle(style).Options;
+        }
+
+        if (!_options.TryGetValue((style, maxWidth, isAtRight), out var options))
+        {
+            // A window whose size changes leaves widths behind that nobody needs again.
+            if (_options.Count == MaxOptions)
+            {
+                _options.Clear();
+            }
+
+            options = GetStyle(style).Options with { MaxWidth = maxWidth, Alignment = isAtRight ? TextAlignment.Right : TextAlignment.Left };
+            _options.Add((style, maxWidth, isAtRight), options);
+        }
+
+        return options;
     }
 
     /// <summary>Makes the glyphs of a text that stays.</summary>

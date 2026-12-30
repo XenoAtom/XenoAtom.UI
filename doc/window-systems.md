@@ -25,6 +25,23 @@ Application.Current.Show(editor);
 - **Place:** with a `PlacementKey` and an `AppId`, a window opens where it was closed, with its size. The app never learns the place. SDL keeps it in `windows.txt` in the folder for settings. A window whose display is gone opens on another one. With Wayland only the size comes back.
 - **Errors:** a window that cannot be created, or a frame that cannot be drawn, is an error of the app like others: `Application.Failed` gets it, or `Application.Run` throws it.
 
+## A question that matters
+
+"May this program read your files?" needs an answer of a person who has seen the question. `Window.WatchSeen` watches this:
+
+```csharp
+var seen = window.WatchSeen();
+allow.Click(() =>
+{
+    var isAllowed = seen.IsAnsweredByPerson(TimeSpan.FromSeconds(0.5));
+    window.Close();
+});
+```
+
+- **Who:** a test, an agent and code that calls `Press` are no person. A screen reader is one when the window system vouches for the key. A program that sends keys through the system looks like a person.
+- **How long:** the time counts while the display shows the question and the window is active and not covered. Another text, control, place or value starts it again.
+- **What the system cannot tell:** `MissingFeatures` says it. SDL never tells when a frame was on the display, so there the time starts when the system has got the frame. On Windows and X11 it also does not tell that another window lies over the question. An app that has to be sure asks in another way then.
+
 ## A title bar of your own
 
 `FrameKind = WindowFrameKind.Content` gives the whole window to the app. A visual says that it is the title, and the system moves the window there. What takes the pointer above it, such as a button, stays a button.
@@ -109,6 +126,15 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 | `IWindowSink` | What it tells about a window: input, another size or state, a request to close, the time for a frame |
 
 Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
+
+`PlatformTests` in `XenoAtom.UI.Testing` has what each window system must do, with the features that it says. Run them in your own tests:
+
+```csharp
+foreach (var name in PlatformTests.Names)
+{
+    PlatformTests.Run(name, () => new MyPlatform());
+}
+```
 
 ### What a window system can do
 

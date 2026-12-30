@@ -256,6 +256,11 @@ public sealed partial class Window : Visual
                 Queue.Flush();
             }
 
+            if (ScrollNow() | CloseScrolledLayers())
+            {
+                Queue.Flush();
+            }
+
             if (UpdatePopups())
             {
                 Queue.Flush();
@@ -288,23 +293,33 @@ public sealed partial class Window : Visual
         (_isSceneInvalid, _isOverlayInvalid) = (false, false);
         var scene = view.Scenes.Back;
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
-        Motions.BeginScene(view.MetricsVersion);
+        Motions.BeginScene(Motions.Main, view.MetricsVersion);
         AddTo(scene);
         Motions.EndScene(scene);
         if (isNew)
         {
+            foreach (var layer in _layers)
+            {
+                layer.MakeScene(SceneNumber);
+            }
+
             // From here on nothing is work of the app, and the window thread can draw the scene before this thread goes on.
             Frames?.Finished(SceneNumber);
             Application!.SceneIsMade?.Invoke(this, scene);
         }
 
         Overlay?.AddTo(scene);
+        if (isNew)
+        {
+            WatchScene(view);
+        }
+
         view.Publish();
         if (isNew)
         {
             foreach (var layer in _layers)
             {
-                layer.PublishWindow(SceneNumber);
+                layer.PublishScene();
             }
 
             Application!.Changes?.Published(this, SceneNumber);

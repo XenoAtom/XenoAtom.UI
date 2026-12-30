@@ -5,6 +5,7 @@
 using System.Runtime.CompilerServices;
 using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Scenes;
 
@@ -218,15 +219,20 @@ public sealed class AppInspector
         }
 
         _application.Changes?.BeginTool(action.ToString(), visual);
+        var window = visual.Window!;
+        var actedAt = window.PersonActedAt;
+        window.PersonActedAt = origin.IsFromProgram ? null : ApplicationInfo.GetTime(_application.TimeProvider);
         try
         {
             return visual.OnAction(new SemanticRequest(action, value, origin));
         }
         finally
         {
+            window.PersonActedAt = actedAt;
             _application.Changes?.EndInput();
         }
     }
+
     /// <summary>Tells what a developer asks about one visual.</summary>
     /// <param name="target">The visual.</param>
     /// <returns>The details, or <see langword="null"/> when the visual has left its window.</returns>

@@ -315,7 +315,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public PresentResult Present(in WindowFrame frame)
         {
-            _shownFrame = frame.WantsShown ? frame.FrameId : 0;
+            _shownFrame = frame.WantsShown && (platform.Features & PlatformFeatures.FrameShown) != 0 ? frame.FrameId : 0;
             platform.Options.Presenting?.Invoke();
             platform.FrameCount++;
             FrameCount++;

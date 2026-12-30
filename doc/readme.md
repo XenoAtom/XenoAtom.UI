@@ -6,6 +6,7 @@
 | [Looks](looks.md) | Themes, skins, styles, and renderers from outside of a control |
 | [Controls](controls.md) | A visual or a control of your own |
 | [Motion](motion.md) | What moves, how long, and the formula behind it |
+| [Scrolling](scrolling.md) | `ScrollViewer`, which scrolls while the app works |
 | [Analyzers](analyzers.md) | The warnings of the compiler for mistakes with visuals and renderers |
 | [Testing](testing.md) | An app in a test, without a window |
 | [Inspection](inspection.md) | What is in a running app, for tests, agents and screen readers |
@@ -41,4 +42,4 @@ An app builds its tree of visuals once. After that nothing is built again and no
 | Theme | The colors and the sizes |
 | Scene | What the UI thread gives to the window thread to draw |
 
-The project has only a few controls: `Window`, `Plate`, `Button` and `TextBlock`, and the panels. More controls, scrolling, text input, popups and animations come next. The [proposal](../artifacts/ui-framework/) has the roadmap.
+The project has only a few controls: `Window`, `Plate`, `Button`, `TextBlock` and `ScrollViewer`, and the panels. More controls, text input and popups come next. The [proposal](../artifacts/ui-framework/) has the roadmap.

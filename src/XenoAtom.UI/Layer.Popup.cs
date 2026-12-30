@@ -15,6 +15,7 @@ internal sealed partial class Layer
     private WindowRequest _sentRequest;
     private bool _wantsWindow;
     private bool _hasFailed;
+    private bool _hasScene;
 
     /// <summary>Gets the window of the content on the other side, or <see langword="null"/> while the content is in the window of the owner.</summary>
     public WindowView? View { get; private set; }
@@ -105,18 +106,34 @@ internal sealed partial class Layer
         Window.InvalidateScene();
     }
 
-    /// <summary>Gives the pictures of the content to the window thread.</summary>
-    internal void PublishWindow(long number)
+    /// <summary>Makes the scene for the window of the content.</summary>
+    internal void MakeScene(long number)
     {
-        if (View is not { MetricsVersion: not 0 } view || Frame.Group is not { } group)
+        if (View is not { MetricsVersion: not 0 } view || Frame.Group is null)
         {
             return;
         }
 
-        var scene = view.Scenes.Back;
-        scene.Reset(view.Metrics.IsTransparent ? default : Window!.Group!.Background, view.Metrics, view.MetricsVersion, number);
-        group.AddTo(scene, default, around: null);
-        view.Publish();
+        var (window, scene) = (Window!, view.Scenes.Back);
+        scene.Reset(view.Metrics.IsTransparent ? default : window.Group!.Background, view.Metrics, view.MetricsVersion, number);
+        window.Motions.BeginScene(view.Motions, view.MetricsVersion);
+        if (IsEffectivelyVisible)
+        {
+            window.AddPopupTo(scene, this, cover: null);
+        }
+
+        window.Motions.EndScene(scene);
+        _hasScene = true;
+    }
+
+    /// <summary>Gives the scene to the window thread.</summary>
+    internal void PublishScene()
+    {
+        if (_hasScene)
+        {
+            _hasScene = false;
+            View?.Publish();
+        }
     }
 
     internal void CloseWindow()
@@ -130,7 +147,7 @@ internal sealed partial class Layer
             Window?.Application?.WindowLoop.Post(view.Destroy);
         }
 
-        _wantsWindow = false;
+        (_wantsWindow, _hasScene) = (false, false);
     }
 
     /// <summary>Finds the layer with a window in which this one was opened.</summary>
