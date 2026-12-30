@@ -41,6 +41,29 @@ public sealed class TextBoxSourceTests
         Assert.AreEqual("oak", app.Find(Role.TextBox).Value);
     }
 
+    [TestMethod]
+    public void SourceThatMakesNewStrings_LosesNothingOfFastKeys()
+    {
+        var characters = new State<char[]>([.. "cedar"]);
+        var box = new TextBox();
+        box.Bind.Text.BindTo(new Binding<string>(characters, CharactersAccessor.Default));
+        using var app = TestApplication.Show(box);
+        app.Activate();
+        box.Focus();
+        app.PressKey(Key.Home);
+
+        // Each letter is on its way to the screen before the source has it, and the layout still waits for the letter before.
+        app.Run(() =>
+        {
+            foreach (var letter in "red ")
+            {
+                box.Window!.HandleText(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = letter.ToString() });
+            }
+        });
+        Assert.AreEqual("red cedar", new string(characters.Value));
+        Assert.AreEqual("red cedar", app.Find(Role.TextBox).Value);
+    }
+
     private sealed class CharactersAccessor() : BindingAccessor<string>("Characters", isReadOnly: false, isCorrected: true)
     {
         public static readonly CharactersAccessor Default = new();

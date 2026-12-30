@@ -26,7 +26,13 @@ public abstract partial class SegmentedControl : ChoiceControl
     }
 
     /// <inheritdoc/>
-    protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.RadioGroup;
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        semantics.Role = Role.RadioGroup;
+
+        // The control has the keyboard, and a reader says the choice.
+        semantics.ActiveItem = ChosenIndex is var chosen and >= 0 && chosen < Children.Length ? Children[chosen] : null;
+    }
 
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)

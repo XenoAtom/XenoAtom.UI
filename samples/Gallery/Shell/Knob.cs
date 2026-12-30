@@ -19,10 +19,10 @@ internal sealed record Knob(string Name, Visual Editor)
 
     public static Knob Choice<T>(string name, Binding<T> property)
         where T : struct, Enum
-        => new(name, Segments.Create(() => property.GetValue(), value => property.SetValue(value), [.. Enum.GetValues<T>().Select(static value => (value.ToString(), value))]));
+        => Choice(name, property, [.. Enum.GetValues<T>().Select(static value => (value.ToString(), value))]);
 
     public static Knob Choice<T>(string name, Binding<T> property, params (string, T)[] values)
-        => new(name, Segments.Create(() => property.GetValue(), value => property.SetValue(value), values));
+        => new(name, Segments.Create(() => property.GetValue(), value => property.SetValue(value), values).Name(name));
 
     public static Knob Text(string name, Binding<string> property) => new(name, new TextBox { Name = name, Width = 200 }.Text(property));
 

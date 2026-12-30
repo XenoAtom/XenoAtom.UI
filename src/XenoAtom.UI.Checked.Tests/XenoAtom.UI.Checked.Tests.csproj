@@ -45,6 +45,7 @@
   <ItemGroup>
     <!-- The pages of the gallery are tests too: no page without a picture. -->
     <Compile Include="..\..\samples\Gallery\*\*.cs" Exclude="..\..\samples\Gallery\bin\**;..\..\samples\Gallery\obj\**" Link="Gallery\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\samples\Settings\Settings.Views\Sources\Schemas\gallery.json" LogicalName="Settings.gallery.json" />
     <EmbeddedResource Include="..\..\samples\Gallery\Samples\*.cs" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 

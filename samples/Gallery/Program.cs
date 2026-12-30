@@ -28,6 +28,6 @@ Application.Run((options.IsSoftware ? Desktop.Software : Desktop.Default).WithSc
     McpEndpoint.Start(Application.Current);
     AppInspector.Get(Application.Current).OverlayKey = Key.F12;
 #endif
-    return MainWindow.Create(options);
+    return MainWindow.Create(GallerySettings.Read(args, options));
 });
 return 0;
