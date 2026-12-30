@@ -5,6 +5,7 @@
 using System.Globalization;
 using System.Text;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -68,7 +69,7 @@ public sealed class RandomTests
         var states = new List<(int Actions, RandomWorld World, Seen Seen)>();
         try
         {
-            using var app = new TestApplication(world.CreateWindow, world.Scale);
+            using var app = CreateApplication(world);
             world.OpenLayers();
             app.Turn();
             for (var i = start; i < actions.Count; i++)
@@ -88,7 +89,7 @@ public sealed class RandomTests
 
         foreach (var (count, copy, state) in states)
         {
-            using var app = new TestApplication(copy.CreateWindow, copy.Scale);
+            using var app = CreateApplication(copy);
             copy.OpenLayers();
             app.Turn();
             if (Seen.Create(app, copy).Compare(state) is { } message)
@@ -99,6 +100,12 @@ public sealed class RandomTests
 
         return null;
     }
+
+    /// <summary>
+    /// Starts an application whose layers all stay in its window. A layer that has once got a window of its own keeps it, so its place says what was before.
+    /// </summary>
+    private static TestApplication CreateApplication(RandomWorld world)
+        => new(world.CreateWindow, new TestOptions { Scale = world.Scale, Features = new TestOptions().Features & ~PlatformFeatures.Popups });
 
     /// <summary>Leaves out actions as long as the rest still fails, first many at once and then one by one.</summary>
     private static List<RandomAction> Shorten(ref int start, List<RandomAction> actions, double scale)
