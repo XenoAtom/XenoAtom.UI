@@ -109,6 +109,16 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
         }
     }
 
+    /// <summary>The user has pressed the title. The system keeps the pointer then, so the press ends at once. The application closes its menus with it.</summary>
+    /// <param name="time">When it was.</param>
+    /// <param name="x">The place in the coordinates of SDL.</param>
+    /// <param name="y">The same from above.</param>
+    public void PressTitle(TimeSpan time, float x, float y)
+    {
+        Send(new InputEvent { Kind = InputEventKind.PointerPressed, Time = time, Position = GetPosition(x, y), Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+        Send(new InputEvent { Kind = InputEventKind.PointerCanceled, Time = time });
+    }
+
     public void SetCursor(CursorShape cursor)
     {
         _cursor = cursor;
