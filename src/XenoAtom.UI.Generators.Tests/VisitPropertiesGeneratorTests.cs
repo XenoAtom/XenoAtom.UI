@@ -214,6 +214,12 @@ public sealed class VisitPropertiesGeneratorTests
     [DataRow("T", " = default!", "default", DisplayName = "Default of a type parameter")]
     [DataRow("object", " = new()", null, DisplayName = "New object")]
     [DataRow("double", " = Math.Sqrt(2)", null, DisplayName = "Call")]
+    [DataRow("string", " = Settings.Name", null, DisplayName = "Code of the app")]
+    [DataRow("int", " = Settings.Count", null, DisplayName = "Field of the app")]
+    [DataRow("string", " = string.Empty", "string.@Empty", DisplayName = "Empty text")]
+    [DataRow("object", " = 1L", "(long)(1)", DisplayName = "Number as an object")]
+    [DataRow("int?", " = default(int?)", "default(int?)", DisplayName = "Default of a type")]
+    [DataRow("DateTime", " = default(DateTime)", "default(global::System.DateTime)", DisplayName = "Default of another type")]
     public void Default_IsWrittenAsCode(string type, string initializer, string? expected)
     {
         var project = new TestProject($$"""
@@ -221,6 +227,11 @@ public sealed class VisitPropertiesGeneratorTests
             {
                 private const double Limit = .75;
                 [Bindable] public partial {{type}} Value { get; set; }{{initializer}}{{(initializer.Length > 0 ? ";" : "")}}
+            }
+            file static class Settings
+            {
+                public static readonly int Count = 3;
+                public static string Name => "Name";
             }
             """);
         Assert.AreEqual("", string.Join("\n", project.GetProblems()));
@@ -250,6 +261,36 @@ public sealed class VisitPropertiesGeneratorTests
         var code = string.Concat(GetGenerated(project));
         Assert.Contains(".WithDefault(double.NaN));", code);
         Assert.Contains(".WithDefault((global::System.DayOfWeek)(5)));", code);
+    }
+
+    [TestMethod]
+    [DataRow("DayOfWeek", "1", "unchecked((global::System.DayOfWeek)(1))")]
+    [DataRow("DayOfWeek?", "1", "unchecked((global::System.DayOfWeek?)(1))")]
+    [DataRow("float", "1.5", "unchecked((float)(1.5D))")]
+    [DataRow("byte", "7", "unchecked((byte)(7))")]
+    [DataRow("double", "7", "7")]
+    [DataRow("string?", "null", "null")]
+    [DataRow("int", "\"seven\"", null)]
+    [DataRow("int", "null", null)]
+    [DataRow("int", "typeof(int), \"77\"", null)]
+    public void Default_OfAnAttribute_FitsTheProperty(string type, string value, string? expected)
+    {
+        var project = new TestProject($$"""
+            public partial class Dial : Visual
+            {
+                [Bindable, System.ComponentModel.DefaultValue({{value}})] public partial {{type}} Value { get; set; }
+            }
+            """);
+        Assert.AreEqual("", string.Join("\n", project.GetProblems()));
+        var code = string.Concat(GetGenerated(project));
+        if (expected is null)
+        {
+            Assert.DoesNotContain("WithDefault", code);
+        }
+        else
+        {
+            Assert.Contains($".WithDefault({expected}));", code);
+        }
     }
 
     [TestMethod]

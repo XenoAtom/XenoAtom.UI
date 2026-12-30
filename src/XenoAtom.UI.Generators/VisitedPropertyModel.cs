@@ -64,9 +64,11 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
     {
         // The constructor can set it, where the declaration has no value for the compiler.
         if (property.GetAttributes().FirstOrDefault(static attribute => attribute.AttributeClass is { Name: "DefaultValueAttribute" } type && type.ContainingNamespace.ToDisplayString() == "System.ComponentModel")
-            is { ConstructorArguments: { Length: 1 } stated } && stated[0].Kind != TypedConstantKind.Array)
+            is { } attribute)
         {
-            return WriteConstant(stated[0].Value, stated[0].Type);
+            return attribute.ConstructorArguments is { Length: 1 } stated && stated[0].Kind != TypedConstantKind.Array
+                ? WriteStated(stated[0].Value, stated[0].Type, property.Type, semantics.Compilation)
+                : null;
         }
 
         if (property.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken) is not PropertyDeclarationSyntax syntax)
@@ -87,7 +89,16 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
 
         if (semantics.GetConstantValue(value, cancellationToken) is { HasValue: true, Value: var constant })
         {
-            return WriteConstant(constant, semantics.GetTypeInfo(value, cancellationToken).Type);
+            var type = semantics.GetTypeInfo(value, cancellationToken).Type;
+            var written = WriteConstant(constant, type);
+
+            // In an object, 1L is another value than 1.
+            return constant is not null && type is { IsValueType: true, TypeKind: not TypeKind.Enum } && property.Type.IsReferenceType ? $"({type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})({written})" : written;
+        }
+
+        if (value is DefaultExpressionSyntax { Type: var named } && semantics.GetTypeInfo(named, cancellationToken).Type is { } itself)
+        {
+            return $"default({itself.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})";
         }
 
         // Such as ThemeColor.Accent or T.MaxValue: a value that a type has of itself. Another member can have a secret of the app, or another value later. And
@@ -107,6 +118,22 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
         }
 
         return $"{owner.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.@{member.Name}";
+    }
+
+    /// <summary>Writes the value of an attribute, for which nobody has checked that it fits the property.</summary>
+    private static string? WriteStated(object? value, ITypeSymbol? type, ITypeSymbol propertyType, Compilation compilation)
+    {
+        if (value is null || type is null)
+        {
+            return propertyType.IsReferenceType || propertyType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ? "null" : null;
+        }
+
+        var written = WriteConstant(value, type);
+        var conversion = compilation.ClassifyCommonConversion(type, propertyType);
+        return written is null || !conversion.Exists || conversion.IsUserDefined ? null
+            : conversion.IsImplicit ? written
+            : type.IsValueType && propertyType.IsValueType ? $"unchecked(({propertyType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})({written}))"
+            : null;
     }
 
     private static string? WriteConstant(object? value, ITypeSymbol? type) => value switch
