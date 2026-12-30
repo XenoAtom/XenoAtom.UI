@@ -40,7 +40,7 @@ public readonly record struct ChangeEntry
     /// <summary>Gets the value after it, as text, or for a measured visual its size.</summary>
     public string? NewValue { get; init; }
 
-    /// <summary>Gets whether the values are those of a secret, so nobody tells them.</summary>
+    /// <summary>Gets whether the values are those of a secret, or of a visual that is in no window and could be one, so nobody tells them.</summary>
     public bool IsSecret { get; init; }
 
     /// <summary>Gets what runs again.</summary>
