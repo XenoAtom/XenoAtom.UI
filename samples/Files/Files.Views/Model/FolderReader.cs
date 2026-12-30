@@ -179,7 +179,16 @@ internal sealed class FolderReader : IDisposable
                 return;
             }
 
-            Take(reading);
+            if (reading.Error is null || path == _path)
+            {
+                Take(reading);
+            }
+            else
+            {
+                // The folder has got another name meanwhile, and is read at its new place next. That it is not at the old one is no news.
+                Take(reading with { IsComplete = false, Error = null });
+            }
+
             var (last, rest) = (_nextReading, _time.GetElapsedTime(begin));
             _nextReading = new TaskCompletionSource();
             last.SetResult();
@@ -266,9 +275,15 @@ internal sealed class FolderReader : IDisposable
         }
         catch (Exception exception) when (DiskThread.IsFromDisk(exception))
         {
+            _isWatchLost = true;
+            if (path != Volatile.Read(ref _path))
+            {
+                // The same files are in it at its new place.
+                return new FolderReading { Change = _table.TakeChange(), Error = exception };
+            }
+
             // What was there says nothing any more.
             _table.Clear();
-            _isWatchLost = true;
             return new FolderReading { IsComplete = true, Change = _table.TakeChange(), All = [], Error = exception, Stamp = stamp };
         }
     }

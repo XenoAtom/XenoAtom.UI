@@ -17,6 +17,7 @@ public sealed class FolderView
 
     private readonly IFileSource _source;
     private readonly State<int> _totalCount = new(0);
+    private readonly State<FolderSummary> _summary = new(FolderSummary.Empty);
     private readonly State<bool> _isReading = new(false);
     private readonly State<bool> _isSearching = new(false);
     private readonly State<bool> _hasMore = new(false);
@@ -26,8 +27,9 @@ public sealed class FolderView
     private readonly State<bool> _searchesBelow = new(true);
     private readonly HashSet<string> _wanted = new(StringComparer.Ordinal);
 
-    // The files that show a name that the disk may not have yet. The one with this name comes as another file.
-    private readonly HashSet<long> _renamed = [];
+    // The files that show a name that the disk may not have yet, with the one that it had. The one with this name comes as another file.
+    private readonly Dictionary<long, string> _renamed = [];
+    private bool _isFilled;
     private FolderReader? _reader;
     private Work _work = new();
     private Search? _search;
@@ -47,6 +49,9 @@ public sealed class FolderView
 
     /// <summary>Gets how many files there are, with those that are not shown.</summary>
     public int TotalCount => _totalCount.Value;
+
+    /// <summary>Gets what is in the folder by type, date and size. It counts what has the right name, also when a choice of the user hides it.</summary>
+    public FolderSummary Summary => _summary.Value;
 
     /// <summary>Gets whether the folder is read for the first time.</summary>
     public bool IsReading => _isReading.Value;
@@ -101,6 +106,9 @@ public sealed class FolderView
         }
     }
 
+    /// <summary>The first files of the open folder are there, or it is known that it has none.</summary>
+    internal event Action? Filled;
+
     /// <summary>Called when what is wanted by <see cref="SelectWhenThere"/> is there. It gets the first one.</summary>
     internal event Action<FileEntry>? Arrived;
 
@@ -128,7 +136,6 @@ public sealed class FolderView
     /// <param name="name">The name.</param>
     internal void ShowName(long id, string name)
     {
-        _renamed.Add(id);
         if (Selection.Contains(id))
         {
             _wanted.Add(name);
@@ -138,14 +145,81 @@ public sealed class FolderView
         {
             if (Items[i].Id == id)
             {
+                _renamed.TryAdd(id, Items[i].Name);
                 Items[i] = Items[i] with { Name = name };
                 return;
             }
         }
     }
 
+    /// <summary>
+    /// Works have ended, so the disk knows by now which names are true. A name that was changed and is back before the folder was read is no change for the disk, and nobody else would write it again.
+    /// </summary>
+    internal async void SettleNames()
+    {
+        if (_renamed.Count == 0 || _reader is not { } reader)
+        {
+            return;
+        }
+
+        var (names, work) = (_renamed.ToArray(), _work);
+        try
+        {
+            await reader.ReadAgainAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        while (work.IsBusy)
+        {
+            // The names of a large folder are sorted on another thread, and are not in the list yet.
+            await work.Idle.Task;
+        }
+
+        if (work != _work)
+        {
+            return;
+        }
+
+        foreach (var (id, name) in names)
+        {
+            _renamed.Remove(id);
+            for (var i = 0; i < Items.Count; i++)
+            {
+                // One that the disk has with another name has gone from the list with this reading.
+                if (Items[i].Id == id && Items[i].Name != name)
+                {
+                    Items[i] = Items[i] with { Name = name };
+                }
+            }
+        }
+
+        if (_wanted.Count > 0)
+        {
+            SelectWanted(Items);
+        }
+    }
+
     /// <summary>Shows another folder.</summary>
     internal void Show(FolderReader reader)
+    {
+        Leave();
+        _reader = reader;
+        _wanted.Clear();
+        _renamed.Clear();
+        Selection.Clear();
+        Items.Clear();
+        _work.Changes.AddRange(reader.Changes);
+        (_totalCount.Value, _isReading.Value, _error.Value, _summary.Value) = (0, reader.Last is null, reader.Last?.Error, FolderSummary.Empty);
+        reader.Read += Take;
+        SearchAgain();
+        Arrange();
+    }
+
+    /// <summary>Searches the folders below once more, because their files are not watched.</summary>
+    internal void Leave()
     {
         if (_reader is not null)
         {
@@ -153,16 +227,7 @@ public sealed class FolderView
         }
 
         _search?.Cancel();
-        (_reader, _work, _search) = (reader, new Work(), null);
-        _wanted.Clear();
-        _renamed.Clear();
-        Selection.Clear();
-        Items.Clear();
-        _work.Changes.AddRange(reader.Changes);
-        (_totalCount.Value, _isReading.Value, _error.Value) = (0, reader.Last is null, reader.Last?.Error);
-        reader.Read += Take;
-        SearchAgain();
-        Arrange();
+        (_reader, _work, _search, _isFilled) = (null, new Work(), null, false);
     }
 
     /// <summary>Searches the folders below once more, because their files are not watched.</summary>
@@ -257,12 +322,20 @@ public sealed class FolderView
             Apply(changes, update);
         }
         while (work.IsAsked);
+        work.Idle.TrySetResult();
+        work.Idle = new TaskCompletionSource();
     }
 
     private void Apply(List<EntryChange> changes, EntryUpdate update)
     {
         update.Apply(Items);
-        _totalCount.Value = update.TotalCount;
+        (_totalCount.Value, _summary.Value) = (update.TotalCount, update.Summary);
+        if (!_isFilled && (update.TotalCount > 0 || !_isReading.Peek()))
+        {
+            _isFilled = true;
+            Filled?.Invoke();
+        }
+
         if (!Selection.IsEmpty)
         {
             // One that has only another size keeps its number, and stays selected.
@@ -292,7 +365,7 @@ public sealed class FolderView
         FileEntry? first = null;
         foreach (var entry in entries)
         {
-            if (entry.Folder == _reader?.Path && (_renamed.Contains(entry.Id) ? _wanted.Contains(entry.Name) : _wanted.Remove(entry.Name)))
+            if (entry.Folder == _reader?.Path && (_renamed.ContainsKey(entry.Id) ? _wanted.Contains(entry.Name) : _wanted.Remove(entry.Name)))
             {
                 Selection.Add(entry.Id);
                 first ??= entry;
@@ -315,6 +388,9 @@ public sealed class FolderView
         public bool IsBusy { get; set; }
 
         public bool IsAsked { get; set; }
+
+        /// <summary>Gets or sets what ends when all changes until now are in the list.</summary>
+        public TaskCompletionSource Idle { get; set; } = new();
     }
 
     /// <summary>One search in the folders below another one.</summary>
@@ -356,7 +432,7 @@ public sealed class FolderView
                             folders.Enqueue((entry.Path, false));
                         }
 
-                        if (!folder.IsOpen && filter.Matches(entry))
+                        if (!folder.IsOpen && filter.MatchesName(entry))
                         {
                             found.Add(entry);
                             count++;

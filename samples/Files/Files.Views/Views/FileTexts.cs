@@ -39,13 +39,31 @@ internal static class FileTexts
     /// <summary>Gets a size as a text.</summary>
     public static string GetSize(long size) => WriteSize(size, stackalloc char[Longest]).ToString();
 
-    /// <summary>Writes a date in the language of the app and the time zone of the computer.</summary>
-    /// <returns>The text, which is in the buffer.</returns>
-    public static ReadOnlySpan<char> WriteDate(DateTime date, TimeZoneInfo zone, Span<char> buffer)
-        => TimeZoneInfo.ConvertTimeFromUtc(date, zone).TryFormat(buffer, out var length, "g", CultureInfo.CurrentCulture) ? buffer[..length] : default;
+    /// <summary>Writes a date as people say it: "Today 13:46", "Yesterday 9:10", "19 June", or a date with its year.</summary>
+    /// <param name="date">The date in UTC.</param>
+    /// <param name="dates">Says what today is.</param>
+    /// <param name="zone">The time zone of the user.</param>
+    /// <param name="buffer">Gets the text.</param>
+    public static ReadOnlySpan<char> WriteDate(DateTime date, DateSteps dates, TimeZoneInfo zone, Span<char> buffer)
+    {
+        var local = TimeZoneInfo.ConvertTimeFromUtc(date, zone);
+        var group = dates.GetGroup(date);
+        if (group is not (DateSteps.TodayGroup or DateSteps.YesterdayGroup))
+        {
+            return local.TryFormat(buffer, out var length, group is > DateSteps.YesterdayGroup and < DateSteps.Years ? "m" : "d", CultureInfo.CurrentCulture) ? buffer[..length] : default;
+        }
 
-    /// <summary>Gets a date as a text.</summary>
-    public static string GetDate(DateTime date, TimeZoneInfo zone) => WriteDate(date, zone, stackalloc char[Longest]).ToString();
+        ReadOnlySpan<char> day = dates.GetName(group);
+        day.CopyTo(buffer);
+        buffer[day.Length] = ' ';
+        return local.TryFormat(buffer[(day.Length + 1)..], out var time, "t", CultureInfo.CurrentCulture) ? buffer[..(day.Length + 1 + time)] : day;
+    }
+
+    /// <summary>Gets a date as people say it.</summary>
+    public static string GetDate(DateTime date, DateSteps dates, TimeZoneInfo zone) => WriteDate(date, dates, zone, stackalloc char[Longest]).ToString();
+
+    /// <summary>Gets a date with its year and its time, for the question which one of two files is newer.</summary>
+    public static string GetWholeDate(DateTime date, TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(date, zone).ToString("g", CultureInfo.CurrentCulture);
 
     /// <summary>Gets what a file is, by the ending of its name.</summary>
     public static string GetKind(FileEntry entry)
@@ -63,7 +81,9 @@ internal static class FileTexts
         }
 
         var ending = Path.GetExtension(entry.Name.AsSpan());
-        return ending.Length is < 2 or > 12 ? "File" : s_kindsBySpan.TryGetValue(ending, out var known) ? known : s_kinds.GetOrAdd(ending.ToString(), static ending => $"{ending[1..].ToUpperInvariant()} file");
+        return ending.Length is < 2 or > 12 ? "File"
+            : s_kindsBySpan.TryGetValue(ending, out var known) ? known
+            : s_kinds.GetOrAdd(ending.ToString(), static ending => FileTypes.Get($"x{ending}", FileKind.File) is not FileType.Other and var type ? $"{FileTypes.GetSingleName(type)}, {ending[1..].ToUpperInvariant()}" : $"{ending[1..].ToUpperInvariant()} file");
     }
 
     /// <summary>Gets a number of things as a text.</summary>

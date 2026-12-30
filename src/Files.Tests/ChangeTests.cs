@@ -24,23 +24,55 @@ public class ChangeTests
         bench.Disk.Write("Letters/A new one.txt", "x");
         bench.Disk.Remove("Letters/Contract.pdf");
         bench.PassUntil(() => bench.Names is ["A new one.txt", "Garden.txt", "To the school.txt"]);
-        Assert.AreEqual("Garden.txt", bench.Session.View.GetSelected().Single().Name);
+        Assert.AreEqual("Garden.txt", bench.View.GetSelected().Single().Name);
     }
 
     [TestMethod]
     public void AFolderWithAnotherName_StaysOpen()
     {
         using var bench = new FilesBench();
+        bench.ShowTree();
         bench.App.Find(Role.TreeItem, "Films").Expand();
         bench.PassUntil(() => bench.App.FindAll(Role.TreeItem, static node => node.Name == "Old").Count > 0);
         bench.Open("Films/Old");
-        var folder = bench.Session.Current;
+        var folder = bench.Pane.Current;
         bench.Disk.Move("Films", "Movies");
-        bench.PassUntil(() => bench.Session.Current!.Path.EndsWith("Old", StringComparison.Ordinal) && bench.Session.Current.Parent!.Name == "Movies");
-        Assert.AreSame(folder, bench.Session.Current);
+        bench.PassUntil(() => bench.Pane.Current!.Path.EndsWith("Old", StringComparison.Ordinal) && bench.Pane.Current.Parent!.Name == "Movies");
+        Assert.AreSame(folder, bench.Pane.Current);
         Assert.IsNotEmpty(bench.App.FindAll(Role.TreeItem, static node => node.Name == "Old"));
         bench.Disk.Write("Movies/Old/New.mp4", "x");
-        bench.PassUntil(() => bench.Names.Length == 2 && bench.Session.View.Items[0].Path.Contains("Movies", StringComparison.Ordinal));
+        bench.PassUntil(() => bench.Names.Length == 2 && bench.View.Items[0].Path.Contains("Movies", StringComparison.Ordinal));
+    }
+
+    /// <summary>What was read at the old place comes late, and says that nothing is there. It is no reason to leave the folder.</summary>
+    [TestMethod]
+    public void AFolderWithAnotherName_StaysOpen_WhileItIsRead()
+    {
+        using var bench = new FilesBench();
+        bench.ShowTree();
+        bench.Open("Letters");
+        bench.WaitForFiles();
+        var (folder, path) = (bench.Pane.Current!, bench.Path("Letters"));
+        using var gate = new ManualResetEventSlim();
+        using var isReading = new ManualResetEventSlim();
+        bench.Disk.OnStep = (step, asked) =>
+        {
+            if (step == "Look" && asked == path)
+            {
+                isReading.Set();
+                gate.Wait();
+            }
+        };
+        bench.App.Run(bench.Session.Readers[folder].Hint);
+        bench.PassUntil(() => isReading.IsSet);
+        bench.Disk.Move("Letters", "Mail");
+        bench.PassUntil(() => folder.Name == "Mail");
+        gate.Set();
+        bench.Pass(3);
+        bench.WaitForFiles();
+        Assert.AreSame(folder, bench.Pane.Current);
+        Assert.HasCount(3, bench.Names);
+        Assert.DoesNotContain("not there any more", bench.App.GetTree());
     }
 
     [TestMethod]
@@ -49,7 +81,7 @@ public class ChangeTests
         using var bench = new FilesBench();
         bench.Open("Films/Old");
         bench.Disk.Remove("Films");
-        bench.PassUntil(() => bench.Session.Current == bench.Session.Places[0]);
+        bench.PassUntil(() => bench.Pane.Current == bench.Session.Places[0]);
         Assert.Contains("Old is not there any more.", bench.App.GetTree());
         Assert.DoesNotContain("Films", bench.Names);
     }
@@ -60,7 +92,7 @@ public class ChangeTests
         using var bench = new FilesBench();
         bench.Disk.SetNode("Code", isUnreadable: true);
         bench.Row("Code").DoubleClick();
-        bench.PassUntil(() => bench.Session.View.Error is not null);
+        bench.PassUntil(() => bench.View.Error is not null);
         Assert.IsEmpty(bench.Names);
         Assert.Contains("You may not read this folder: Code", bench.App.GetTree());
         bench.Disk.SetNode("Code", isUnreadable: false);
@@ -73,10 +105,11 @@ public class ChangeTests
     public void ADiskThatIsAway_ComesBack()
     {
         using var bench = new FilesBench();
+        bench.ShowTree();
         bench.Open("Code");
         bench.Disk.IsAway = true;
-        bench.PassUntil(() => bench.Session.View.Error is not null);
-        Assert.AreEqual("Code", bench.Session.Current!.Name);
+        bench.PassUntil(() => bench.View.Error is not null);
+        Assert.AreEqual("Code", bench.Pane.Current!.Name);
         Assert.IsEmpty(bench.Names);
         bench.Disk.IsAway = false;
         bench.PassUntil(() => bench.Names.Length == 4);
@@ -88,6 +121,7 @@ public class ChangeTests
     public void ADiskThatHangs_StopsNothing()
     {
         using var bench = new FilesBench();
+        bench.ShowTree();
         bench.Open("Sound");
         using var gate = new ManualResetEventSlim();
         bench.Disk.Gate = gate;
@@ -114,18 +148,19 @@ public class ChangeTests
         bench.Disk.LosesHints = true;
         bench.Disk.SetNode("Letters/Garden.txt", modified: DateTime.UnixEpoch);
         bench.Disk.Overflow(isLost);
-        bench.PassUntil(() => bench.Session.View.Items.Any(static entry => entry.Modified == DateTime.UnixEpoch));
+        bench.PassUntil(() => bench.View.Items.Any(static entry => entry.Modified == DateTime.UnixEpoch));
 
         // Another watch has taken the place of one that has ended.
         bench.Disk.LosesHints = false;
         bench.Disk.SetNode("Letters/Garden.txt", modified: DateTime.UnixEpoch.AddDays(1));
-        bench.PassUntil(() => bench.Session.View.Items.Any(static entry => entry.Modified == DateTime.UnixEpoch.AddDays(1)));
+        bench.PassUntil(() => bench.View.Items.Any(static entry => entry.Modified == DateTime.UnixEpoch.AddDays(1)));
     }
 
     [TestMethod]
     public void WhatNobodyLooksAt_IsNotWatched()
     {
         using var bench = new FilesBench();
+        bench.ShowTree();
         bench.App.Find(Role.TreeItem, "Films").Expand();
         bench.Open("Code");
         bench.PassUntil(() => bench.Disk.WatchCount == 3);
@@ -147,9 +182,9 @@ public class ChangeTests
         CollectionAssert.AreEqual((string[])["b", "a.txt"], bench.Names);
         File.Move(temp.Get("a.txt"), temp.Get("z.txt"));
         temp.Write("m.txt", "longer");
-        bench.PassUntil(() => bench.Names is ["b", "m.txt", "z.txt"] && bench.Session.View.Items[1].Size == 6);
+        bench.PassUntil(() => bench.Names is ["b", "m.txt", "z.txt"] && bench.View.Items[1].Size == 6);
         bench.Open("b");
         Directory.Move(temp.Get("b"), temp.Get("d"));
-        bench.PassUntil(() => bench.Session.Current!.Name == "d");
+        bench.PassUntil(() => bench.Pane.Current!.Name == "d");
     }
 }

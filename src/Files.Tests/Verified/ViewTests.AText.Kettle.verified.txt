@@ -1,0 +1,79 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    Text "Files"
+    Group "Open folders"
+      TabList
+        Tab "Kettle", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  RadioGroup "Side bar"
+    RadioButton "Places", 1 of 2 (Selected)
+    RadioButton "Folders", 2 of 2
+  List "Places", 9 items
+    ScrollArea
+      Heading "YOURS"
+      ListItem "Ada", 1 of 9
+      ListItem "Desktop", 2 of 9
+      ListItem "Documents", 3 of 9
+      ListItem "Downloads", 4 of 9
+      ListItem "Pictures", 5 of 9
+      ListItem "Music", 6 of 9
+      ListItem "Films", 7 of 9
+      Heading "DISKS"
+      ListItem "154 GB free Practice disk", 8 of 9
+      ListItem "5.7 GB free Stick", 9 of 9
+  ScrollArea "Preview"
+    Text "Text"
+    Text "Program.cs"
+    Text "Size"
+    Text "155 B"
+    Text "Kind"
+    Text "Code, CS"
+    Text "Changed"
+    Text "July 07"
+    Text "Place"
+    Text "Kettle"
+    Button "Open"
+    Button "Copy" help "Copy"
+    Button "Copy path" help "Copy path"
+    Button "Move to trash" help "Move to trash"
+  TabPanel "Kettle"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Ada"
+      Link "Documents"
+      Link "Kettle" (Selected)
+    Text "Kettle"
+    ToggleButton "Pin this folder" = off
+    Text "7 items   6.1 MB   newest: Today 13:20"
+    Button "New folder" help "New folder"
+    Button "Sort: By name"
+    Button "View options"
+    SearchBox "Search" = ""
+    Group "Filters"
+      ToggleButton "All" = on = "7 items"
+      ToggleButton "Pictures" = off = "1 item"
+      ToggleButton "Documents" = off = "1 item"
+      ToggleButton "Code" = off = "4 items"
+      ToggleButton "Archives" = off = "1 item"
+      ToggleButton "Last 7 days" = off = "4 items"
+      ToggleButton "Above 1 MB" = off = "2 items"
+    Grid "Files", 7 items (Focused)
+      ScrollArea
+        Row "kettle 2.1.zip, Archive, ZIP, 3.0 MB, Yesterday 17:17", 1 of 7
+        Row "Kettle.cs, Code, CS, 365 B, Today 13:20", 2 of 7
+        Row "Kettle.csproj, Code, CSPROJ, 162 B, May 30", 3 of 7
+        Row "limits.json, Code, JSON, 72 B, June 18", 4 of 7
+        Row "Logo.png, 1200 × 1200, 3.1 MB, June 18", 5 of 7
+        Row "Program.cs, Code, CS, 155 B, July 07" = "Name: Program.cs, Code, CS", 6 of 7 (Selected)
+        Row "readme.md, Document, MD, 157 B, July 03", 7 of 7
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name" = "Sorted ascending", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed", 4 of 4

@@ -24,19 +24,6 @@ public class ActionViewTests
     }
 
     [TestMethod]
-    [DataRow("File")]
-    [DataRow("Edit")]
-    public void AMenuOfTheWindow(string name)
-    {
-        using var bench = new FilesBench(theme: Theme.Aubade);
-        bench.Open("Letters");
-        bench.Row("Garden.txt").Click();
-        bench.App.Find(Role.MenuItem, name).Click();
-        bench.App.FinishMotion();
-        bench.App.Verify(name);
-    }
-
-    [TestMethod]
     [DataRow(1200, 752, true)]
     [DataRow(420, 420, false)]
     public void AQuestion(int width, int height, bool isDark)

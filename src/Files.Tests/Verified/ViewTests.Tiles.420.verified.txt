@@ -1,0 +1,44 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    ToggleButton "Show places" = off
+    Group "Open folders"
+      TabList
+        Tab "Pictures", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  TabPanel "Pictures"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Ada"
+      Link "Pictures" (Selected)
+    Text "Pictures"
+    Text "21 items   560 MB   newest: Today 12:07"
+    Button "New folder"
+    Button "Sort: Newest first"
+    Button "View options"
+    SearchBox "Search" = ""
+    Group "Selected"
+      ToggleButton "Show preview" = off
+      Button "Copy"
+      Button "Rename"
+      Button "Move to trash"
+      Button "Select nothing"
+      Text "1 selected"
+    List "Files", 21 items (Focused)
+      ScrollArea
+        Heading "Folders 2"
+        ListItem "Summer by the sea", 1 of 21
+        ListItem "Winter in the hut", 2 of 21
+        Heading "Today 7"
+        ListItem "First light.png 2.4 MB", 3 of 21 (Selected)
+        ListItem "Lake in the morning.png 3.6 MB", 4 of 21
+        ListItem "Balloons over the valley.mp4 412 MB", 5 of 21
+        ListItem "Red dunes.png 3.4 MB", 6 of 21
+        ListItem "City at ten.png 2.9 MB", 7 of 21
+        ListItem "Fog in the forest.png 2.4 MB", 8 of 21
+        ScrollBar = 5 in 0..1819

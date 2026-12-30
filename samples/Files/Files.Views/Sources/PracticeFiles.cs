@@ -77,18 +77,51 @@ public sealed partial class PracticeFiles : IFileSource
     public static PracticeFiles CreateSample(TimeProvider time)
     {
         var disk = new PracticeFiles(time);
-        SampleFiles.Fill(disk);
+        SampleFiles.Fill(disk, time);
         return disk;
     }
 
+    /// <summary>Gets where somebody can begin. By default only the disk itself.</summary>
+    internal List<FilePlace> Places { get; } = [new FilePlace(Root, "Practice disk", PlaceKind.Disk)];
+
     /// <inheritdoc/>
-    public IReadOnlyList<FilePlace> ReadPlaces() => [new FilePlace(Root, "Practice disk", PlaceKind.Disk)];
+    public IReadOnlyList<FilePlace> ReadPlaces() => [.. Places];
+
+    /// <inheritdoc/>
+    public DiskSpace? ReadSpace(string path)
+    {
+        Wait(path: path);
+        lock (_lock)
+        {
+            if (Follow(Find(path)) is not { } node || node.Disk.Capacity == long.MaxValue)
+            {
+                return null;
+            }
+
+            // In memory it takes no time to look at all files.
+            var types = new long[FileTypes.Count];
+            Add(node.Disk == Main ? _root : node);
+            return new DiskSpace(node.Disk.Capacity, node.Disk.Capacity - node.Disk.Used, types);
+
+            void Add(Node part)
+            {
+                if (part.Disk == node.Disk)
+                {
+                    types[(int)FileTypes.Get(part.Name, part.Kind)] += part.Length;
+                    foreach (var child in part.Children?.Values ?? Enumerable.Empty<Node>())
+                    {
+                        Add(child);
+                    }
+                }
+            }
+        }
+    }
 
     /// <inheritdoc/>
     public IEnumerable<FileEntry> Read(string folder, EntryTable table)
     {
         ArgumentNullException.ThrowIfNull(table);
-        Wait();
+        Wait(path: folder);
         Interlocked.Increment(ref _readCount);
         (string Name, FileKind Kind, long Size, DateTime Modified, FileMarks Marks)[] all;
         lock (_lock)
@@ -116,7 +149,7 @@ public sealed partial class PracticeFiles : IFileSource
     /// <inheritdoc/>
     public FileStamp? Look(string path)
     {
-        Wait();
+        Wait(path: path);
         lock (_lock)
         {
             return Find(path) is { } node ? GetStamp(node) : null;
@@ -126,13 +159,14 @@ public sealed partial class PracticeFiles : IFileSource
     /// <inheritdoc/>
     public Stream OpenRead(string path)
     {
-        Wait();
+        Wait(path: path);
         lock (_lock)
         {
             var node = Follow(Find(path)) ?? throw new FileNotFoundException("The file is not there any more.");
             return node.IsUnreadable ? throw new UnauthorizedAccessException($"You may not read this file: {node.Name}")
                 : node.Kind != FileKind.File ? throw new IOException($"This has no content: {node.Name}")
-                : new MemoryStream(node.Content ?? new byte[node.Length], writable: false);
+                : node.Content is { } content ? new MemoryStream(content, writable: false)
+                : new SampleStream(node.Length, node.Sample);
         }
     }
 
@@ -183,6 +217,12 @@ public sealed partial class PracticeFiles : IFileSource
     /// <param name="size">The number of bytes.</param>
     /// <param name="modified">The date, or <see langword="null"/> for now.</param>
     public void AddFile(string path, long size, DateTime? modified = null) => Change(path, node => (node.Content, node.Length, node.Modified) = (null, size, modified ?? node.Modified), FileKind.File);
+
+    /// <summary>Creates a file whose content is made each time when somebody reads it.</summary>
+    /// <param name="path">The path.</param>
+    /// <param name="size">The number of bytes.</param>
+    /// <param name="sample">Fills a part of the content, from a place on.</param>
+    internal void AddFile(string path, long size, SampleContent sample) => Change(path, node => (node.Content, node.Length, node.Sample) = (null, size, sample), FileKind.File);
 
     /// <summary>Creates a link.</summary>
     /// <param name="path">The path of the link.</param>
@@ -387,6 +427,9 @@ public sealed partial class PracticeFiles : IFileSource
         public long Length { get; set; }
 
         public byte[]? Content { get; set; }
+
+        /// <summary>Gets or sets what makes the content, when it is not in memory. Without it there are zeros.</summary>
+        public SampleContent? Sample { get; set; }
 
         public DateTime Modified { get; set; }
 

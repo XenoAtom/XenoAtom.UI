@@ -1,0 +1,110 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    Text "Files"
+    Group "Open folders"
+      TabList
+        Tab "Pictures", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  RadioGroup "Side bar"
+    RadioButton "Places", 1 of 2 (Selected)
+    RadioButton "Folders", 2 of 2
+  List "Places", 9 items
+    ScrollArea
+      Heading "YOURS"
+      ListItem "Ada", 1 of 9
+      ListItem "Desktop", 2 of 9
+      ListItem "Documents", 3 of 9
+      ListItem "Downloads", 4 of 9
+      ListItem "Pictures", 5 of 9 (Selected)
+      ListItem "Music", 6 of 9
+      ListItem "Films", 7 of 9
+      Heading "DISKS"
+      ListItem "154 GB free Practice disk", 8 of 9
+      ListItem "5.7 GB free Stick", 9 of 9
+  TabPanel "Pictures"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Ada"
+      Link "Pictures" (Selected)
+    Text "Pictures"
+    Text "21 items   560 MB   newest: Today 12:07"
+    Button "New folder" help "New folder"
+    Button "Sort: Newest first"
+    Button "View options"
+      ScrollArea
+        RadioButton "Tiles" (Focused)
+        RadioButton "Wall"
+        RadioButton "List" (Selected)
+        Text "Rows"
+        RadioGroup "Rows"
+          RadioButton "High", 1 of 2 (Selected)
+          RadioButton "Compact", 2 of 2
+        Text "Sort by"
+        RadioGroup "Sort by"
+          RadioButton "Name", 1 of 4
+          RadioButton "Date", 2 of 4 (Selected)
+          RadioButton "Size", 3 of 4
+          RadioButton "Kind", 4 of 4
+        Text "Group by"
+        RadioGroup "Group by"
+          RadioButton "None", 1 of 3
+          RadioButton "Date", 2 of 3 (Selected)
+          RadioButton "Kind", 3 of 3
+        Text "Columns"
+        ToggleButton "Size" = on
+        ToggleButton "Kind" = off
+        ToggleButton "Date" = on
+        Text "Color"
+        RadioButton "Blue"
+        RadioButton "Green"
+        RadioButton "Yellow"
+        RadioButton "Orange"
+        RadioButton "Rose"
+        RadioButton "Violet" (Selected)
+        Separator
+        Switch "Two folders beside each other" = off
+        Text "Two folders beside each other"
+        Switch "Preview" = off
+        Text "Preview"
+        Switch "Hidden files" = off
+        Text "Hidden files"
+    SearchBox "Search" = ""
+    Group "Filters"
+      ToggleButton "All" = on = "21 items"
+      ToggleButton "Folders" = off = "2 items"
+      ToggleButton "Pictures" = off = "17 items"
+      ToggleButton "Films" = off = "2 items"
+      ToggleButton "Last 7 days" = off = "15 items"
+      ToggleButton "Above 1 MB" = off = "19 items"
+    Grid "Files", 21 items
+      ScrollArea
+        Heading "Folders 2"
+        Row "Summer by the sea, Folder, 12/14/2025", 1 of 21
+        Row "Winter in the hut, Folder, 10/09/2025", 2 of 21
+        Heading "Today 7"
+        Row "First light.png, 1500 × 1000, 2.4 MB, Today 12:07", 3 of 21
+        Row "Lake in the morning.png, 1500 × 1000, 3.6 MB, Today 11:16", 4 of 21
+        Row "Balloons over the valley.mp4, Film, MP4, 412 MB, Today 10:31", 5 of 21
+        Row "Red dunes.png, 1600 × 1000, 3.4 MB, Today 10:25", 6 of 21
+        Row "City at ten.png, 1500 × 1000, 2.9 MB, Today 09:34", 7 of 21
+        Row "Fog in the forest.png, 1000 × 1400, 2.4 MB, Today 08:43", 8 of 21
+        Row "Northern light.png, 1600 × 1000, 4.0 MB, Today 07:52", 9 of 21
+        Heading "Yesterday 3"
+        Row "Balloons.png, 1500 × 1000, 3.4 MB, Yesterday 12:18", 10 of 21
+        Row "Poppy.png, 1200 × 1200, 2.9 MB, Yesterday 11:31", 11 of 21
+        Row "Sails at noon.png, 1500 × 1000, 2.7 MB, Yesterday 10:44", 12 of 21
+        Heading "This week 2"
+        Row "Night over the hut.png, 1400 × 1000, 2.2 MB, July 06", 13 of 21
+        Row "Rain on the window.png, 1400 × 1000, 3.3 MB, July 05", 14 of 21
+        ScrollBar = 0 in 0..768
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed" = "Sorted descending", 4 of 4

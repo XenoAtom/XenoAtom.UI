@@ -46,6 +46,9 @@ Application.Run((isSoftware ? Desktop.Software : Desktop.Default).WithScreenRead
     AppInspector.Get(application).OverlayKey = Key.F12;
 #endif
     IFileSource source = isPractice ? PracticeFiles.CreateSample(application.TimeProvider) : new ComputerFiles(application.Trash, folder);
-    return FilesWindow.Create(source);
+
+    // The practice disk is a new one with each start, so there is nothing to remember.
+    var store = !isPractice && application.Identity?.SettingsFolder is { } own ? new FileStore(Path.Combine(own, "files.json")) : null;
+    return FilesWindow.Create(source, store, folder);
 });
 return 0;

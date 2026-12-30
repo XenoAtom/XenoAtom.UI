@@ -1,28 +1,30 @@
 ﻿Window "Files"
   TitleBar
-    Text "Files"
-    Text "Practice disk"
-    MenuBar
-      MenuItem "File" (Collapsed)
-      MenuItem "Edit" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Text ""
+    ToggleButton "Show places" = off
+    Group "Open folders"
+      TabList
+        Tab "Downloads", 1 of 1 (Selected)
+      Button "New tab"
     Button "Minimize"
     Button "Maximize"
     Button "Close"
-  Button "Back" (Disabled)
-  Button "Forward" (Disabled)
-  Button "Up" (Disabled)
-  SearchBox "Search" = ""
-  Navigation "Way"
-    Link "Practice disk" (Selected)
-  Group
-    Status "10 items"
-    Status "1 is selected, 164 B"
-    Button "Search"
-  Text "Read me.txt"
-  Text "TXT file, 164 B\nChanged 03/05/2026 08:47"
-  Log "Preview", 3 items (Focused)
-    ScrollArea
-      ListItem "This disk is only played. It is in memory, and all that you do with it is gone when the app ends.", 1 of 3
-      ListItem "", 2 of 3
-      ListItem "Try to copy, to move and to delete, and take it back with Ctrl+Z.", 3 of 3
+  Button "Back to the files" (Focused)
+  ScrollArea "Preview"
+    Text "Wallpaper.png"
+    Text "Size"
+    Text "4.0 MB"
+    Text "Dimensions"
+    Text "1600 × 1000"
+    Text "Kind"
+    Text "Picture, PNG"
+    Text "Changed"
+    Text "Yesterday 20:55"
+    Text "Place"
+    Text "Downloads"
+    Text "COLORS IN IT"
+    Button "Open"
+    Button "Copy" help "Copy"
+    Button "Copy path" help "Copy path"
+    Button "Move to trash" help "Move to trash"
+    ScrollBar = 0 in 0..33

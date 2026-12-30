@@ -57,6 +57,22 @@ internal static class SamplePictures
         return sketch.Recorder.Finish();
     }
 
+    /// <summary>Gets the number of bytes of the file with a picture. It is a little more than what each encoder needs, so nobody has to draw it to know it.</summary>
+    public static long GetFileSize(int index) => (long)(s_scenes[index].Width * s_scenes[index].Height * (1.6 + (index * 7 % 9 * .11)));
+
+    /// <summary>Gets what makes the file with a picture. It is drawn when somebody reads the file for the first time, and what is behind the end of the PNG in it is empty.</summary>
+    public static SampleContent CreateFile(int index)
+    {
+        var file = new Lazy<byte[]>(() => Draw(index).ToBitmap(GetSize(index)).Encode(new PngEncodeOptions()));
+        return (position, part) =>
+        {
+            if (position < file.Value.Length)
+            {
+                file.Value.AsSpan((int)position, (int)Math.Min(part.Length, file.Value.Length - position)).CopyTo(part);
+            }
+        };
+    }
+
     private static void Mountains(Sketch s, int top, int middle, int low, int far, int near, double sun, int seed)
     {
         s.Sky(top, middle, low, .72);

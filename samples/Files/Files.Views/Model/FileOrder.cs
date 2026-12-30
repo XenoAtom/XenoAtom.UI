@@ -33,6 +33,38 @@ public sealed record FileOrder(FileColumn Column, bool IsDescending, CompareInfo
     private const CompareOptions Options = CompareOptions.IgnoreCase | CompareOptions.NumericOrdering;
 
     /// <summary>Compares two names. Only the same name is equal, so the order never depends on the disk.</summary>
+    /// <summary>Gets what the files with a header together have in common. The folders are always the first group.</summary>
+    public FileGroup Group { get; init; }
+
+    /// <summary>Gets the borders between the groups by date.</summary>
+    public DateSteps? Dates { get; init; }
+
+    /// <summary>Gets the name of the group of a file.</summary>
+    /// <param name="entry">The file.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entry"/> is <see langword="null"/>.</exception>
+    public string GetGroupName(FileEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.IsFolder ? FileTypes.GetName(FileType.Folder) : Group == FileGroup.Date ? Dates!.GetName(GetGroup(entry)) : FileTypes.GetName((FileType)GetGroup(entry));
+    }
+
+    /// <summary>Compares the names of two groups, as the files in them are compared.</summary>
+    /// <param name="x">The name of a group.</param>
+    /// <param name="y">The name of another group.</param>
+    public int CompareGroupNames(string x, string y)
+    {
+        var folders = FileTypes.GetName(FileType.Folder);
+        if (x == folders || y == folders)
+        {
+            return x == y ? 0 : x == folders ? -1 : 1;
+        }
+
+        var result = Group == FileGroup.Date ? Dates!.FindGroup(x).CompareTo(Dates.FindGroup(y)) : FileTypes.Find(x).CompareTo(FileTypes.Find(y));
+        return Group == FileGroup.Date && Column == FileColumn.Modified && !IsDescending ? -result : result;
+    }
+
+    private int GetGroup(FileEntry entry) => Group == FileGroup.Date ? Dates!.GetGroup(entry.Modified) : (int)FileTypes.Get(entry);
+
     internal static int CompareNames(string x, string y, CompareInfo language)
         => language.Compare(x, y, Options) is not 0 and var result ? result : string.CompareOrdinal(x, y);
 
@@ -49,10 +81,15 @@ public sealed record FileOrder(FileColumn Column, bool IsDescending, CompareInfo
 
     private int Compare(FileEntry x, FileEntry y, byte[]? keyX, byte[]? keyY)
     {
-
         if (x.IsFolder != y.IsFolder)
         {
             return x.IsFolder ? -1 : 1;
+        }
+
+        if (Group != FileGroup.None && GetGroup(x).CompareTo(GetGroup(y)) is not 0 and var byGroup)
+        {
+            // The oldest first turns the groups around, too.
+            return Group == FileGroup.Date && Column == FileColumn.Modified && !IsDescending ? -byGroup : byGroup;
         }
 
         var result = Column switch

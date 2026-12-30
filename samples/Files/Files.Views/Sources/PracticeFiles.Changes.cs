@@ -149,7 +149,7 @@ public sealed partial class PracticeFiles
         {
             if (Find(from) is { } source)
             {
-                (copy.Content, copy.Modified, copy.Marks) = (source.Content is { } content && content.Length >= length ? content[..(int)length] : null, source.Modified, source.Marks);
+                (copy.Content, copy.Sample, copy.Modified, copy.Marks) = (source.Content is { } content && content.Length >= length ? content[..(int)length] : null, source.Sample, source.Modified, source.Marks);
             }
         }
 

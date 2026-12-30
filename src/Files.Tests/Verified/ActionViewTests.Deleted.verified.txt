@@ -1,45 +1,61 @@
 ﻿Window "Files"
   TitleBar
+    Text ""
     Text "Files"
-    Text "Practice disk"
-    MenuBar
-      MenuItem "File" (Collapsed)
-      MenuItem "Edit" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Group "Open folders"
+      TabList
+        Tab "Letters", 1 of 1 (Selected)
+      Button "New tab"
     Button "Minimize"
     Button "Maximize"
     Button "Close"
-  Button "Back"
-  Button "Forward" (Disabled)
-  Button "Up"
-  SearchBox "Search" = ""
-  Navigation "Way"
-    Link "Practice disk"
-    Link "Letters" (Selected)
-  Group
-    Status "2 items"
-    Button "Search"
-  Tree "Folders", 8 items
+  RadioGroup "Side bar"
+    RadioButton "Places", 1 of 2 (Selected)
+    RadioButton "Folders", 2 of 2
+  List "Places", 1 items
     ScrollArea
-      TreeItem "Practice disk", 1 of 1, level 1 (Expanded)
-      TreeItem "Code", 1 of 7, level 2 (Collapsed)
-      TreeItem "Empty", 2 of 7, level 2 (Collapsed)
-      TreeItem "Films", 3 of 7, level 2 (Collapsed)
-      TreeItem "Letters", 4 of 7, level 2 (Selected, Collapsed)
-      TreeItem "Pictures", 5 of 7, level 2 (Collapsed)
-      TreeItem "Songs", 6 of 7, level 2 (Collapsed)
-      TreeItem "Sound", 7 of 7, level 2 (Collapsed)
-  Grid "Files", 2 items (Focused)
-    ScrollArea
-      Row "Contract.pdf, 184 KB, PDF file, 03/14/2026 11:08", 1 of 2
-      Row "To the school.txt, 70 B, TXT file, 03/11/2026 10:21" = "Name: To the school.txt", 2 of 2
-    Row
-      ColumnHeader "Name" = "Sorted ascending", 1 of 4
-      ColumnHeader "Size", 2 of 4
-      ColumnHeader "Kind", 3 of 4
-      ColumnHeader "Changed", 4 of 4
-  Text "Select a file to see what is in it"
-  Splitter "Resize" = 0.72 in 0..0.8105263157894737
-  Splitter "Resize" = 0.1998320738874895 in 0.11754827875734676..0.8463476070528967
+      Heading "DISKS"
+      ListItem "Practice disk", 1 of 1
+  ScrollArea "Preview"
+    Text "Letters"
+    Text "In it"
+    Text "2 items"
+    Text "Size"
+    Text "184 KB"
+    Text "Newest"
+    Text "March 14"
+    Text "WHAT TAKES THE ROOM"
+    Text "Documents"
+    Text "184 KB"
+  TabPanel "Letters"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Practice disk"
+      Link "Letters" (Selected)
+    Text "Letters"
+    ToggleButton "Pin this folder" = off
+    Text "2 documents   184 KB   newest: March 14"
+    Button "New folder" help "New folder"
+    Button "Sort: By name"
+    RadioGroup "View"
+      RadioButton "Tiles", 1 of 3
+      RadioButton "Wall", 2 of 3
+      RadioButton "List", 3 of 3 (Selected)
+    Button "View options"
+    SearchBox "Search" = "" help "Search Letters"
+    Group "Filters"
+      ToggleButton "All" = on = "2 items"
+      ToggleButton "Documents" = off = "2 items"
+    Grid "Files", 2 items (Focused)
+      ScrollArea
+        Row "Contract.pdf, Document, PDF, 184 KB, March 14", 1 of 2
+        Row "To the school.txt, Document, TXT, 70 B, March 11" = "Name: To the school.txt, Document, TXT", 2 of 2
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name" = "Sorted ascending", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed", 4 of 4
   Status "1 item is in the trash" (Live)
     Button "Undo: Delete Garden.txt"

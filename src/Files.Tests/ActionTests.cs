@@ -20,14 +20,14 @@ public sealed class ActionTests
         using var bench = new FilesBench();
         bench.Open("Letters");
         bench.App.PressKey(Key.N, KeyModifiers.Control | KeyModifiers.Shift);
-        bench.PassUntil(() => bench.Files.Grid.IsEditing, "Nobody can write the name of the new folder.");
+        bench.PassUntil(() => bench.Files.Active.List.Grid.IsEditing, "Nobody can write the name of the new folder.");
         bench.App.Type("Old ones");
         bench.App.PressKey(Key.Enter);
-        bench.PassUntil(() => bench.Names is ["Old ones", ..] && bench.Session.View.GetSelected() is [{ Name: "Old ones" }]);
+        bench.PassUntil(() => bench.Names is ["Old ones", ..] && bench.View.GetSelected() is [{ Name: "Old ones" }]);
         Assert.IsNotNull(bench.Source.Look(bench.Path("Letters/Old ones")));
 
         // The tree has it too, and both steps go back.
-        bench.PassUntil(() => bench.Session.Current!.Children.Items is [{ Name: "Old ones" }] || !bench.Session.Current.Children.IsLoaded);
+        bench.PassUntil(() => bench.Pane.Current!.Children.Items is [{ Name: "Old ones" }] || !bench.Pane.Current.Children.IsLoaded);
         bench.Undo();
         bench.PassUntil(() => bench.Names is ["New folder", ..]);
         bench.Undo();
@@ -44,7 +44,7 @@ public sealed class ActionTests
         bench.App.Type("Zoo");
         bench.App.PressKey(Key.Enter);
         CollectionAssert.Contains(bench.Names, "Zoo.txt", "The new name is there at once.");
-        bench.PassUntil(() => bench.Names is ["Contract.pdf", "To the school.txt", "Zoo.txt"] && bench.Session.View.GetSelected() is [{ Name: "Zoo.txt" }]);
+        bench.PassUntil(() => bench.Names is ["Contract.pdf", "To the school.txt", "Zoo.txt"] && bench.View.GetSelected() is [{ Name: "Zoo.txt" }]);
 
         // One that is there already stays, and so does the old name.
         bench.App.PressKey(Key.F2);
@@ -82,6 +82,33 @@ public sealed class ActionTests
         CollectionAssert.AreEquivalent((string[])["Garden.txt", "To the school.txt"], bench.Disk.GetNames("Letters").ToArray());
     }
 
+    /// <summary>The rename and its undo are over before the folder was read once. For the disk nothing has changed, and the list has shown the new name already.</summary>
+    [TestMethod]
+    public void AQuickUndoOfARename_BringsTheNameBack()
+    {
+        using var bench = new FilesBench();
+        bench.Open("Letters");
+        bench.Pass(3);
+        var letters = bench.Path("Letters");
+        using var gate = new ManualResetEventSlim();
+        bench.Disk.OnStep = (step, path) =>
+        {
+            if (step == "Read" && path == letters)
+            {
+                gate.Wait();
+            }
+        };
+        bench.Row("Garden.txt").Click();
+        bench.App.PressKey(Key.F2);
+        bench.App.Type("Zoo");
+        bench.App.PressKey(Key.Enter);
+        bench.PassUntil(() => bench.Disk.GetNames("Letters").Contains("Zoo.txt") && bench.Files.Changes.UndoName == "Rename Garden.txt");
+        CollectionAssert.Contains(bench.Names, "Zoo.txt");
+        bench.Undo();
+        gate.Set();
+        bench.PassUntil(() => bench.Names is ["Contract.pdf", "Garden.txt", "To the school.txt"] && bench.View.GetSelected() is [{ Name: "Garden.txt" }]);
+    }
+
     [TestMethod]
     public void Delete_IsTheTrash_AndTheMessageHasUndo()
     {
@@ -93,7 +120,7 @@ public sealed class ActionTests
         bench.PassUntil(() => bench.Names is ["Contract.pdf"]);
         CollectionAssert.AreEquivalent((string[])["Garden.txt", "To the school.txt"], bench.Disk.Trash.ToArray());
         bench.App.Find(Role.Button, "Undo: Delete 2 items").Click();
-        bench.PassUntil(() => bench.Names.Length == 3 && bench.Session.View.GetSelected().Count == 2);
+        bench.PassUntil(() => bench.Names.Length == 3 && bench.View.GetSelected().Count == 2);
         Assert.IsEmpty(bench.Disk.Trash);
     }
 
@@ -107,7 +134,7 @@ public sealed class ActionTests
         bench.Open("Code");
         bench.App.Find(Role.Grid, "Files").Focus();
         bench.App.PressKey(Key.V, KeyModifiers.Control);
-        bench.PassUntil(() => bench.Names.Contains("Garden.txt") && bench.Session.View.GetSelected() is [{ Name: "Garden.txt" }]);
+        bench.PassUntil(() => bench.Names.Contains("Garden.txt") && bench.View.GetSelected() is [{ Name: "Garden.txt" }]);
         Assert.IsNull(bench.Source.Look(bench.Path("Letters/Garden.txt")));
 
         // In the same folder a copy gets another name.
@@ -125,6 +152,7 @@ public sealed class ActionTests
     public void ADrag_GoesToAFolder_InTheListInTheTreeAndInTheWay()
     {
         using var bench = new FilesBench();
+        bench.ShowTree();
         bench.Open("Code");
         bench.Row("readme.md").DragTo(bench.Row("data"));
         bench.PassUntil(() => bench.Source.Look(bench.Path("Code/data/readme.md")) is not null && bench.Names.Length == 3);
@@ -143,6 +171,7 @@ public sealed class ActionTests
     public void AnotherDisk_GetsACopy()
     {
         using var bench = new FilesBench();
+        bench.ShowTree();
         bench.Disk.AddDisk("Stick");
         bench.App.PressKey(Key.F5);
         bench.PassUntil(() => bench.Names.Contains("Stick"));
@@ -157,6 +186,7 @@ public sealed class ActionTests
     public void AQuestion_IsForTheWholeWork_OrForOneFile()
     {
         using var bench = new FilesBench();
+        bench.ShowTree();
         bench.Disk.Write("Code/Garden.txt", "another");
         bench.Disk.Write("Code/Contract.pdf", "another");
         bench.Open("Letters");
@@ -279,14 +309,15 @@ public sealed class ActionTests
     public void AFolderInTheTree_GetsAnotherName_AndGoesIntoTheTrash()
     {
         using var bench = new FilesBench();
+        bench.ShowTree();
         bench.App.Find(Role.TreeItem, "Letters").Click();
-        bench.PassUntil(() => bench.Session.Current!.Name == "Letters");
+        bench.PassUntil(() => bench.Pane.Current!.Name == "Letters");
         bench.App.PressKey(Key.F2);
         bench.App.Type("Mail");
         bench.App.PressKey(Key.Enter);
-        bench.PassUntil(() => bench.Session.Current!.Name == "Mail" && bench.Names.Length == 3);
+        bench.PassUntil(() => bench.Pane.Current!.Name == "Mail" && bench.Names.Length == 3);
         bench.App.PressKey(Key.Delete);
-        bench.PassUntil(() => bench.Session.Current!.Name == "Practice disk" && !bench.Names.Contains("Mail"));
+        bench.PassUntil(() => bench.Pane.Current!.Name == "Practice disk" && !bench.Names.Contains("Mail"));
 
         // The disk itself has no other name here, and nobody deletes it.
         bench.App.Find(Role.TreeItem, "Practice disk").Click();
@@ -308,7 +339,7 @@ public sealed class ActionTests
         bench.App.Find(Role.MenuItem, "Paste").Click();
         bench.PassUntil(() => bench.Names.Contains("Garden 2.txt"));
         bench.Row("Contract.pdf").RightClick();
-        bench.App.Find(Role.MenuItem, "Delete").Click();
+        bench.App.Find(Role.MenuItem, "Move to trash").Click();
         bench.PassUntil(() => bench.Names is ["Garden.txt", "Garden 2.txt", "To the school.txt"] or ["Garden 2.txt", "Garden.txt", "To the school.txt"]);
     }
 

@@ -64,7 +64,7 @@ internal sealed class FileQuestions(Window window, TimeZoneInfo zone, Background
 
     private string GetDetails(FileStamp stamp, FileStamp other)
         => stamp.Kind == FileKind.File
-            ? $"{FileTexts.GetSize(stamp.Size)}, changed {FileTexts.GetDate(stamp.Modified, zone)}{(other.Kind == FileKind.File && stamp.Modified > other.Modified ? ", newer" : "")}"
+            ? $"{FileTexts.GetSize(stamp.Size)}, changed {FileTexts.GetWholeDate(stamp.Modified, zone)}{(other.Kind == FileKind.File && stamp.Modified > other.Modified ? ", newer" : "")}"
             : stamp.Kind == FileKind.Folder ? "a folder" : "a link";
 
     /// <summary>Shows a dialog. "Cancel" is for the whole work, and a work that ends takes its question away.</summary>

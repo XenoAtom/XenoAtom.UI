@@ -11,6 +11,8 @@ public sealed class Folder
 {
     private readonly string _root;
     private readonly State<string> _name;
+    private readonly State<FolderColor?> _color = new(null);
+    private readonly State<DiskSpace?> _space = new(null);
 
     internal Folder(Folder? parent, string name, string root, PlaceKind? place, Func<Folder, CancellationToken, Task<IReadOnlyList<Folder>>> read)
     {
@@ -24,8 +26,8 @@ public sealed class Folder
     /// <summary>Gets the folder around it, or <see langword="null"/> for a place where somebody can begin.</summary>
     public Folder? Parent { get; }
 
-    /// <summary>Gets what it is when somebody can begin here, and otherwise <see langword="null"/>.</summary>
-    public PlaceKind? Place { get; }
+    /// <summary>Gets what it is when each system has it, such as a disk or the folder for pictures, and otherwise <see langword="null"/>.</summary>
+    public PlaceKind? Place { get; internal set; }
 
     /// <summary>Gets the name that the user reads.</summary>
     public string Name
@@ -37,6 +39,25 @@ public sealed class Folder
     /// <summary>Gets the full path.</summary>
     public string Path => Parent is null ? _root : System.IO.Path.Join(Parent.Path, Name);
 
+    /// <summary>Gets whether <see cref="Path"/> is a path, without making it.</summary>
+    /// <param name="path">The path.</param>
+    public bool IsAt(ReadOnlySpan<char> path)
+    {
+        if (Parent is null)
+        {
+            return path.SequenceEqual(_root);
+        }
+
+        if (!path.EndsWith(Name, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // The path of a disk can end with a separator itself.
+        var around = path[..^Name.Length];
+        return System.IO.Path.EndsInDirectorySeparator(around) && (Parent.IsAt(around[..^1]) || Parent.IsAt(around));
+    }
+
     /// <summary>Gets whether it is a link to a folder.</summary>
     public bool IsLink { get; internal set; }
 
@@ -45,6 +66,34 @@ public sealed class Folder
 
     /// <summary>Gets the folders in it. They are read when somebody opens it in the tree.</summary>
     public LazyItems<Folder> Children { get; }
+
+    /// <summary>Gets the color that somebody has given it, or <see langword="null"/>.</summary>
+    public FolderColor? OwnColor
+    {
+        get => _color.Value;
+        internal set => _color.Value = value;
+    }
+
+    /// <summary>Gets its color. A folder without one of its own has that of the place around it, so all in Pictures is violet.</summary>
+    public FolderColor Color => OwnColor ?? Place switch
+    {
+        PlaceKind.Pictures => FolderColor.Violet,
+        PlaceKind.Films => FolderColor.Rose,
+        PlaceKind.Music => FolderColor.Orange,
+        PlaceKind.Downloads or PlaceKind.Desktop => FolderColor.Green,
+        null when Parent is { } parent => parent.Color,
+        _ => FolderColor.Blue,
+    };
+
+    /// <summary>Gets how much room is on this disk, or <see langword="null"/> when nobody knows.</summary>
+    public DiskSpace? Space
+    {
+        get => _space.Value;
+        internal set => _space.Value = value;
+    }
+
+    /// <summary>Gets or sets how somebody wants to see it, or <see langword="null"/> when the app chooses.</summary>
+    internal FolderLook? Look { get; set; }
 
     /// <summary>Gets the number that the system gives it, by which it is found when it has another name.</summary>
     internal FileNumber? Number { get; set; }

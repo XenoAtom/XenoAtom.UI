@@ -1,54 +1,61 @@
 ﻿Window "Files"
   TitleBar
+    Text ""
     Text "Files"
-    Text "Practice disk"
-    MenuBar
-      MenuItem "File" (Collapsed)
-      MenuItem "Edit" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Group "Open folders"
+      TabList
+        Tab "Letters", 1 of 1 (Selected)
+      Button "New tab"
     Button "Minimize"
     Button "Maximize"
     Button "Close"
-  Button "Back"
-  Button "Forward" (Disabled)
-  Button "Up"
-  SearchBox "Search" = ""
-  Navigation "Way"
-    Link "Practice disk"
-    Link "Letters" (Selected)
-  Group
-    Status "3 items"
-    Status "1 is selected, 91 B"
-    Button "Search"
-  Tree "Folders", 8 items
+  RadioGroup "Side bar"
+    RadioButton "Places", 1 of 2 (Selected)
+    RadioButton "Folders", 2 of 2
+  List "Places", 1 items
     ScrollArea
-      TreeItem "Practice disk", 1 of 1, level 1 (Expanded)
-      TreeItem "Code", 1 of 7, level 2 (Collapsed)
-      TreeItem "Empty", 2 of 7, level 2 (Collapsed)
-      TreeItem "Films", 3 of 7, level 2 (Collapsed)
-      TreeItem "Letters", 4 of 7, level 2 (Selected, Collapsed)
-      TreeItem "Pictures", 5 of 7, level 2 (Collapsed)
-      TreeItem "Songs", 6 of 7, level 2 (Collapsed)
-      TreeItem "Sound", 7 of 7, level 2 (Collapsed)
-  Grid "Files", 3 items
-    ScrollArea
-      Row "Contract.pdf, 184 KB, PDF file, 03/14/2026 11:08", 1 of 3
-      Row "Garden.txt, 91 B, TXT file, 03/08/2026 09:34" = "Name: Garden.txt", 2 of 3 (Selected)
-        TextBox "Name" = "a/b" (Focused, Invalid) error "A name has no / in it."
-      Row "To the school.txt, 70 B, TXT file, 03/11/2026 10:21", 3 of 3
-    Row
-      ColumnHeader "Name" = "Sorted ascending", 1 of 4
-      ColumnHeader "Size", 2 of 4
-      ColumnHeader "Kind", 3 of 4
-      ColumnHeader "Changed", 4 of 4
-  Text "Garden.txt"
-  Text "TXT file, 91 B\nChanged 03/08/2026 09:34"
-  Log "Preview", 5 items
-    ScrollArea
-      ListItem "Dear Ada,", 1 of 5
-      ListItem "", 2 of 5
-      ListItem "the tomatoes are red at last. Come on Sunday, and bring a basket.", 3 of 5
-      ListItem "", 4 of 5
-      ListItem "Yours, Grace", 5 of 5
-  Splitter "Resize" = 0.72 in 0..0.8105263157894737
-  Splitter "Resize" = 0.1998320738874895 in 0.11754827875734676..0.8463476070528967
+      Heading "DISKS"
+      ListItem "Practice disk", 1 of 1
+  ScrollArea "Preview"
+    Text "Text"
+    Text "Garden.txt"
+    Text "Size"
+    Text "91 B"
+    Text "Kind"
+    Text "Document, TXT"
+    Text "Changed"
+    Text "March 08"
+    Text "Place"
+    Text "Letters"
+    Button "Open"
+    Button "Copy" help "Copy"
+    Button "Copy path" help "Copy path"
+    Button "Move to trash" help "Move to trash"
+  TabPanel "Letters"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Practice disk"
+      Link "Letters" (Selected)
+    Text "Letters"
+    ToggleButton "Pin this folder" = off
+    Text "3 documents   184 KB   newest: March 14"
+    Button "New folder" help "New folder"
+    Button "Sort: By name"
+    Button "View options"
+    SearchBox "Search" = ""
+    Group "Filters"
+      ToggleButton "All" = on = "3 items"
+      ToggleButton "Documents" = off = "3 items"
+    Grid "Files", 3 items
+      ScrollArea
+        Row "Contract.pdf, Document, PDF, 184 KB, March 14", 1 of 3
+        Row "Garden.txt, Document, TXT, 91 B, March 08" = "Name: Garden.txt, Document, TXT", 2 of 3 (Selected)
+          TextBox "Name" = "a/b" (Focused, Invalid) error "A name has no / in it."
+        Row "To the school.txt, Document, TXT, 70 B, March 11", 3 of 3
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name" = "Sorted ascending", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed", 4 of 4

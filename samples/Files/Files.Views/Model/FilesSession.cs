@@ -7,19 +7,27 @@ using System.Globalization;
 
 namespace Files.Model;
 
-/// <summary>What the app knows of a disk: the places, the folders that somebody looks at, and which one is open. All of it belongs to the UI thread.</summary>
+/// <summary>What the app knows of a disk: the places, the folders that somebody looks at, and the panes with an open one. All of it belongs to the UI thread.</summary>
 public sealed class FilesSession : IDisposable
 {
     private static readonly TimeSpan s_step = TimeSpan.FromSeconds(1);
 
     private readonly TimeProvider _time;
+    private readonly CultureInfo _culture;
     private readonly CompareInfo _language;
     private readonly CancellationTokenSource _end = new();
     private readonly Dictionary<Folder, FolderReader> _readers = [];
     private readonly HashSet<Folder> _loading = [];
-    private readonly State<Folder?> _current = new(null);
-    private readonly BindableList<Visit> _back = [];
-    private readonly BindableList<Visit> _forward = [];
+    private readonly BindableList<FolderPane> _panes = [];
+    private readonly BindableList<Folder> _pins = [];
+    private readonly State<FilesOptions> _options = new(new FilesOptions());
+    private readonly State<int> _version = new(0);
+    private readonly State<DateSteps> _dates;
+
+    // The folders that have a color or a look of their own, and what is known of those that nobody has met yet.
+    private readonly HashSet<Folder> _marked = [];
+    private readonly Dictionary<string, KnownFolder> _known = new(StringComparer.Ordinal);
+    private DateOnly _day;
     private HashSet<Folder> _open = [];
     private bool _isWatched;
     private bool _isStepping;
@@ -33,30 +41,52 @@ public sealed class FilesSession : IDisposable
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(language);
-        (Source, _time, _language) = (source, time, language.CompareInfo);
-        View = new FolderView(source, _language);
+        (Source, _time, _culture, _language) = (source, time, language, language.CompareInfo);
+        _dates = new State<DateSteps>(new DateSteps(_day = GetToday(), time.LocalTimeZone, language));
     }
 
     /// <summary>Gets where the files are.</summary>
     public IFileSource Source { get; }
 
-    /// <summary>Gets the places where somebody can begin.</summary>
+    /// <summary>Gets the folder of the user and the disks. The tree begins with them.</summary>
     public BindableList<Folder> Places { get; } = [];
 
-    /// <summary>Gets the open folder, or <see langword="null"/> before the first one.</summary>
-    public Folder? Current => _current.Value;
+    /// <summary>Gets the folders that each system has, such as the one for pictures.</summary>
+    public BindableList<Folder> Shortcuts { get; } = [];
 
-    /// <summary>Gets the files of the open folder.</summary>
-    public FolderView View { get; }
+    /// <summary>Gets the panes, each with an open folder.</summary>
+    public BindableList<FolderPane> Panes => _panes;
 
-    /// <summary>Gets whether there is a folder to go back to.</summary>
-    public bool CanGoBack => _back.Count > 0;
+    /// <summary>Gets the groups by date. They change at midnight, while somebody can see the window.</summary>
+    public DateSteps Dates => _dates.Value;
 
-    /// <summary>Gets whether somebody has gone back.</summary>
-    public bool CanGoForward => _forward.Count > 0;
+    /// <summary>Gets the folders that somebody has pinned, in their order.</summary>
+    public BindableList<Folder> Pins => _pins;
 
-    /// <summary>Gets whether there is a folder around the open one.</summary>
-    public bool CanGoUp => _current.Value is { } folder && (folder.Parent is not null || (Path.GetDirectoryName(folder.Path) is { Length: > 0 } path && Places.Any(place => IsIn(path, place.Path))));
+    /// <summary>Gets or sets what is the same for all folders.</summary>
+    public FilesOptions Options
+    {
+        get => _options.Value;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            var hadHidden = _options.Peek().ShowsHidden;
+            _options.Value = value;
+            if (value.ShowsHidden != hadHidden)
+            {
+                foreach (var pane in _panes)
+                {
+                    pane.View.Filter = pane.View.Filter with { ShowsHidden = value.ShowsHidden };
+                }
+            }
+        }
+    }
+
+    /// <summary>Gets a number that changes when a folder has got another color or look.</summary>
+    public int Version => _version.Value;
+
+    /// <summary>Gets the time zone of the computer.</summary>
+    public TimeZoneInfo Zone => _time.LocalTimeZone;
 
     /// <summary>Called when the app has something to say that nobody has asked for, such as that the open folder has gone.</summary>
     public event Action<string>? Told;
@@ -80,7 +110,7 @@ public sealed class FilesSession : IDisposable
     /// <summary>Gets the folders that are followed.</summary>
     internal IReadOnlyDictionary<Folder, FolderReader> Readers => _readers;
 
-    /// <summary>Reads the places and opens the first one.</summary>
+    /// <summary>Reads the places.</summary>
     public async Task StartAsync()
     {
         var places = await DiskThread.Run(Source.ReadPlaces);
@@ -89,94 +119,126 @@ public sealed class FilesSession : IDisposable
             return;
         }
 
-        foreach (var place in places)
+        foreach (var place in places.Where(static place => place.Kind is PlaceKind.Home or PlaceKind.Disk))
         {
-            Places.Add(new Folder(null, place.Name, place.Path, place.Kind, ReadChildrenAsync));
+            Places.Add(Recall(new Folder(null, place.Name, place.Path, place.Kind, ReadChildrenAsync)));
         }
 
-        if (_current.Peek() is null && Places.Count > 0)
+        foreach (var place in places.Where(static place => place.Kind is not (PlaceKind.Home or PlaceKind.Disk)))
         {
-            Open(Places[0]);
+            if (Find(place.Path) is { } folder)
+            {
+                (folder.Place, folder.IsHidden) = (place.Kind, false);
+                Shortcuts.Add(folder);
+            }
+        }
+
+        ReadSpaces();
+    }
+
+    /// <summary>Takes what was kept from the last time. The places have to be there.</summary>
+    /// <param name="memory">What was kept.</param>
+    public void Recall(FilesMemory memory)
+    {
+        ArgumentNullException.ThrowIfNull(memory);
+        Options = memory.Options;
+        foreach (var known in memory.Folders)
+        {
+            _known[known.Path] = known;
+        }
+
+        foreach (var place in Places.Concat(Shortcuts))
+        {
+            Recall(place);
+        }
+
+        foreach (var path in memory.Pins)
+        {
+            if (Find(path) is { Place: null } folder && !_pins.Contains(folder))
+            {
+                _pins.Add(folder);
+            }
         }
     }
 
-    /// <summary>Opens a folder.</summary>
+    /// <summary>Gets the folders that have a color or a look of their own.</summary>
+    internal IReadOnlyList<KnownFolder> GetKnownFolders()
+        => [.. _marked.Where(static folder => folder.OwnColor is not null || folder.Look is not null).Select(static folder => new KnownFolder(folder.Path, folder.OwnColor, folder.Look)).Concat(_known.Values).DistinctBy(static known => known.Path).OrderBy(static known => known.Path, StringComparer.Ordinal)];
+
+    /// <summary>Gives a folder a color of its own, or the usual one.</summary>
     /// <param name="folder">The folder.</param>
-    public void Open(Folder folder)
+    /// <param name="color">The color, or <see langword="null"/>.</param>
+    public void SetColor(Folder folder, FolderColor? color)
     {
         ArgumentNullException.ThrowIfNull(folder);
-        if (folder != _current.Peek())
+        folder.OwnColor = color;
+        Mark(folder);
+    }
+
+    /// <summary>Pins a folder, or takes it away again.</summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="isPinned">Whether it is pinned from now on.</param>
+    public void SetPinned(Folder folder, bool isPinned)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        if (!isPinned)
         {
-            Remember(_back);
-            _forward.Clear();
-            Show(folder, []);
+            _pins.Remove(folder);
+        }
+        else if (folder.Place is null && !_pins.Contains(folder))
+        {
+            _pins.Add(folder);
         }
     }
 
-    /// <summary>Opens the folder from before.</summary>
-    public void GoBack() => Go(_back, _forward);
-
-    /// <summary>Opens the folder from which somebody has gone back.</summary>
-    public void GoForward() => Go(_forward, _back);
-
-    /// <summary>Opens the folder around the open one, and selects this one in it.</summary>
-    public async Task GoUpAsync()
+    /// <summary>Asks each disk how much room it has.</summary>
+    internal void ReadSpaces()
     {
-        if (_current.Peek() is not { } folder)
+        foreach (var disk in Places.Where(static place => place.Place == PlaceKind.Disk).ToArray())
         {
-            return;
+            // A disk that does not answer is not in the way of the others.
+            _ = ReadAsync(disk);
         }
 
-        var name = Path.GetFileName(folder.Path);
-        if (folder.Parent is { } parent)
+        async Task ReadAsync(Folder disk)
         {
-            Open(parent);
+            var path = disk.Path;
+            disk.Space = await DiskThread.Run(() =>
+            {
+                try
+                {
+                    return Source.ReadSpace(path);
+                }
+                catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+                {
+                    return null;
+                }
+            });
         }
-        else if (Path.GetDirectoryName(folder.Path) is { Length: > 0 } path)
-        {
-            // The folder of the user is a place of its own, and there is still something around it.
-            await GoToAsync(path);
-        }
-
-        View.SelectWhenThere([name]);
     }
 
-    /// <summary>Opens a folder by its path.</summary>
-    /// <param name="path">What somebody has written.</param>
-    /// <returns>What is wrong with it, or <see langword="null"/>.</returns>
-    public async Task<string?> GoToAsync(string path)
+    internal void SetLook(Folder folder, FolderLook? look)
     {
-        ArgumentNullException.ThrowIfNull(path);
-        path = path.Trim();
-        var home = Places.FirstOrDefault(static place => place.Place == PlaceKind.Home);
-        if (path == "~" || path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith("~\\", StringComparison.Ordinal))
+        folder.Look = look;
+        Mark(folder);
+    }
+
+    private void Mark(Folder folder)
+    {
+        _marked.Add(folder);
+        _version.Value = _version.Peek() + 1;
+    }
+
+    /// <summary>Gives a folder that the app meets for the first time what it has had the last time.</summary>
+    private Folder Recall(Folder folder)
+    {
+        if (_known.Count > 0 && _known.Remove(folder.Path, out var known))
         {
-            path = home is null ? path : Path.Join(home.Path, path.AsSpan(1));
+            (folder.OwnColor, folder.Look) = (known.Color, known.Look);
+            _marked.Add(folder);
         }
 
-        if (!Path.IsPathRooted(path))
-        {
-            return "Write the whole path, from the disk on.";
-        }
-
-        path = Path.GetFullPath(path);
-        try
-        {
-            // It can be a link to a folder. So the reading says whether it is one.
-            await DiskThread.Run(() => Source.Read(path, new EntryTable(path)).Any());
-        }
-        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
-        {
-            return exception.Message;
-        }
-
-        if (Find(path) is not { } folder)
-        {
-            return "This belongs to no disk that the app knows.";
-        }
-
-        Open(folder);
-        return null;
+        return folder;
     }
 
     /// <summary>Gets the folder of a file in the list, when it is one.</summary>
@@ -196,7 +258,11 @@ public sealed class FilesSession : IDisposable
             reader.Hint();
         }
 
-        View.SearchAgain();
+        foreach (var pane in _panes)
+        {
+            pane.View.SearchAgain();
+            pane.View.SettleNames();
+        }
     }
 
     /// <summary>Says which folders the tree shows open, so that they are followed.</summary>
@@ -220,10 +286,26 @@ public sealed class FilesSession : IDisposable
         _readers.Clear();
     }
 
+    /// <summary>Finds a folder that is there, by its path.</summary>
+    /// <returns>The folder, or <see langword="null"/> when nobody can read it.</returns>
+    internal async Task<Folder?> FindAsync(string path)
+        => await DiskThread.Run(() =>
+        {
+            try
+            {
+                return Source.Read(path, new EntryTable(path)).Any() || Source.Look(path)?.Kind == FileKind.Folder;
+            }
+            catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+            {
+                return false;
+            }
+        }) ? Find(path) : null;
+
     /// <summary>Finds a folder by its path, from the nearest place around it.</summary>
     internal Folder? Find(string path)
     {
-        if (_current.Peek() is { } current && current.Path == path)
+        // One that has gone has no place in the tree any more, and is still open.
+        if (_panes.FirstOrDefault(pane => pane.OpenFolder?.Path == path) is { OpenFolder: { } current })
         {
             return current;
         }
@@ -250,7 +332,7 @@ public sealed class FilesSession : IDisposable
         return folder;
     }
 
-    private static bool IsIn(string path, string folder)
+    internal static bool IsIn(string path, string folder)
         => path.StartsWith(folder, StringComparison.Ordinal) && (path.Length == folder.Length || Path.EndsInDirectorySeparator(folder) || path[folder.Length] is '/' or '\\');
 
     /// <summary>Gets a folder in another one, also before somebody has read it.</summary>
@@ -258,40 +340,40 @@ public sealed class FilesSession : IDisposable
     {
         if (!parent.Known.TryGetValue(name, out var folder))
         {
-            parent.Known.Add(name, folder = new Folder(parent, name, "", null, ReadChildrenAsync));
+            parent.Known.Add(name, folder = Recall(new Folder(parent, name, "", null, ReadChildrenAsync)));
         }
 
         (folder.IsLink, folder.IsHidden) = (isLink ?? folder.IsLink, isHidden ?? folder.IsHidden);
         return folder;
     }
 
-    private void Go(BindableList<Visit> from, BindableList<Visit> to)
+    /// <summary>Gets a pane that shows nothing yet.</summary>
+    public FolderPane CreatePane()
     {
-        if (from.Count == 0)
-        {
-            return;
-        }
-
-        var visit = from[^1];
-        from.RemoveAt(from.Count - 1);
-        Remember(to);
-        Show(visit.Folder, visit.Selected);
+        var pane = new FolderPane(this, new FolderView(Source, _language));
+        pane.View.Filter = pane.View.Filter with { ShowsHidden = _options.Peek().ShowsHidden };
+        pane.UpdateDates();
+        _panes.Add(pane);
+        return pane;
     }
 
-    private void Remember(BindableList<Visit> visits)
+    /// <summary>Ends a pane. Nobody reads its folder any more, unless another one shows it.</summary>
+    /// <param name="pane">The pane.</param>
+    public void Close(FolderPane pane)
     {
-        if (_current.Peek() is { } folder)
+        ArgumentNullException.ThrowIfNull(pane);
+        if (_panes.Remove(pane))
         {
-            visits.Add(new Visit(folder, [.. View.GetSelected().Select(static entry => entry.Name)]));
+            pane.View.Leave();
+            UpdateReaders();
         }
     }
 
-    private void Show(Folder folder, ImmutableArray<string> selected)
+    /// <summary>Gets what reads the folder of a pane, from now on.</summary>
+    internal FolderReader Follow(FolderPane pane)
     {
-        _current.Value = folder;
         UpdateReaders();
-        View.Show(_readers[folder]);
-        View.SelectWhenThere(selected);
+        return Follow(pane.OpenFolder!);
     }
 
     /// <summary>Follows what somebody looks at, and nothing else.</summary>
@@ -311,9 +393,12 @@ public sealed class FilesSession : IDisposable
             }
         }
 
-        if (_current.Peek() is { } current)
+        foreach (var pane in _panes)
         {
-            Follow(current);
+            if (pane.OpenFolder is { } current)
+            {
+                Follow(current);
+            }
         }
 
         foreach (var folder in _open)
@@ -327,7 +412,20 @@ public sealed class FilesSession : IDisposable
         }
     }
 
-    private bool IsNeeded(Folder folder) => folder == _current.Peek() || _open.Contains(folder) || _loading.Contains(folder);
+    private bool IsNeeded(Folder folder) => _open.Contains(folder) || _loading.Contains(folder) || IsShown(folder);
+
+    private bool IsShown(Folder folder)
+    {
+        foreach (var pane in _panes)
+        {
+            if (pane.OpenFolder == folder)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private FolderReader Follow(Folder folder)
     {
@@ -384,7 +482,7 @@ public sealed class FilesSession : IDisposable
                 _ = folder.Children.ReloadAsync();
             }
 
-            if (reading.Error is DirectoryNotFoundException && folder == _current.Peek())
+            if (reading.Error is DirectoryNotFoundException && IsShown(folder))
             {
                 Leave(folder);
             }
@@ -432,7 +530,7 @@ public sealed class FilesSession : IDisposable
             if (!next.TryGetValue(sub.Name, out var folder))
             {
                 // One that somebody has deleted and made again is the same for the user.
-                folder = parent.Known.TryGetValue(sub.Name, out var same) && taken.Add(same) ? same : new Folder(parent, sub.Name, "", null, ReadChildrenAsync);
+                folder = parent.Known.TryGetValue(sub.Name, out var same) && taken.Add(same) ? same : Recall(new Folder(parent, sub.Name, "", null, ReadChildrenAsync));
                 next.Add(sub.Name, folder);
             }
 
@@ -443,7 +541,7 @@ public sealed class FilesSession : IDisposable
         // The open folder can have gone. It stays known until its own reading says so.
         foreach (var (name, folder) in parent.Known)
         {
-            if (!taken.Contains(folder) && folder.IsAround(_current.Peek()))
+            if (!taken.Contains(folder) && _panes.Any(pane => folder.IsAround(pane.OpenFolder)))
             {
                 next.TryAdd(name, folder);
             }
@@ -547,7 +645,7 @@ public sealed class FilesSession : IDisposable
             }
 
             UpdateReaders();
-            if (folder != _current.Peek() || folder.Path != path)
+            if (!IsShown(folder) || folder.Path != path)
             {
                 // Somebody has gone somewhere else, or it is there again.
                 return;
@@ -556,16 +654,9 @@ public sealed class FilesSession : IDisposable
             if (reading.Error is null)
             {
                 Told?.Invoke($"{folder.Name} is not there any more.");
-                Show(around, []);
-                foreach (var visits in (BindableList<Visit>[])[_back, _forward])
+                foreach (var pane in _panes.Where(pane => pane.OpenFolder == folder).ToArray())
                 {
-                    for (var i = visits.Count - 1; i >= 0; i--)
-                    {
-                        if (folder.IsAround(visits[i].Folder) || visits[i].Folder == around)
-                        {
-                            visits.RemoveAt(i);
-                        }
-                    }
+                    pane.Leave(folder, around);
                 }
 
                 return;
@@ -593,6 +684,16 @@ public sealed class FilesSession : IDisposable
                 break;
             }
 
+            if (GetToday() is var day && day != _day)
+            {
+                _day = day;
+                _dates.Value = new DateSteps(day, Zone, _culture);
+                foreach (var pane in _panes)
+                {
+                    pane.UpdateDates();
+                }
+            }
+
             foreach (var reader in _readers.Values)
             {
                 reader.Check();
@@ -602,6 +703,5 @@ public sealed class FilesSession : IDisposable
         _isStepping = false;
     }
 
-    /// <summary>A folder that was open, and what was selected in it.</summary>
-    private readonly record struct Visit(Folder Folder, ImmutableArray<string> Selected);
+    private DateOnly GetToday() => DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
 }

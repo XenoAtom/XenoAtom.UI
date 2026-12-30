@@ -1,0 +1,82 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    Text "Files"
+    Group "Open folders"
+      TabList
+        Tab "Pictures", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  RadioGroup "Side bar"
+    RadioButton "Places", 1 of 2 (Selected)
+    RadioButton "Folders", 2 of 2
+  List "Places", 9 items
+    ScrollArea
+      Heading "YOURS"
+      ListItem "Ada", 1 of 9
+      ListItem "Desktop", 2 of 9
+      ListItem "Documents", 3 of 9
+      ListItem "Downloads", 4 of 9
+      ListItem "Pictures", 5 of 9 (Selected)
+      ListItem "Music", 6 of 9
+      ListItem "Films", 7 of 9
+      Heading "DISKS"
+      ListItem "154 GB free Practice disk", 8 of 9
+      ListItem "5.7 GB free Stick", 9 of 9
+  ScrollArea "Preview"
+    Text "First light.png"
+    Text "Size"
+    Text "2.4 MB"
+    Text "Dimensions"
+    Text "1500 × 1000"
+    Text "Kind"
+    Text "Picture, PNG"
+    Text "Changed"
+    Text "Today 12:07"
+    Text "Place"
+    Text "Pictures"
+    Text "COLORS IN IT"
+    Button "Open"
+    Button "Copy" help "Copy"
+    Button "Copy path" help "Copy path"
+    Button "Move to trash" help "Move to trash"
+  TabPanel "Pictures"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Ada"
+      Link "Pictures" (Selected)
+    Text "Pictures"
+    Text "21 items   560 MB   newest: Today 12:07"
+    Button "New folder" help "New folder"
+    Button "Sort: Newest first"
+    Button "View options"
+    SearchBox "Search" = ""
+    Group "Filters"
+      ToggleButton "All" = on = "21 items"
+      ToggleButton "Folders" = off = "2 items"
+      ToggleButton "Pictures" = off = "17 items"
+      ToggleButton "Films" = off = "2 items"
+      ToggleButton "Last 7 days" = off = "15 items"
+      ToggleButton "Above 1 MB" = off = "19 items"
+    List "Files", 21 items (Focused)
+      ScrollArea
+        Heading "Folders 2"
+        ListItem "Summer by the sea", 1 of 21
+        ListItem "Winter in the hut", 2 of 21
+        Heading "Today 7"
+        ListItem "First light.png 2.4 MB", 3 of 21 (Selected)
+        ListItem "Lake in the morning.png 3.6 MB", 4 of 21
+        ListItem "Balloons over the valley.mp4 412 MB", 5 of 21
+        ListItem "Red dunes.png 3.4 MB", 6 of 21
+        ListItem "City at ten.png 2.9 MB", 7 of 21
+        ListItem "Fog in the forest.png 2.4 MB", 8 of 21
+        ListItem "Northern light.png 4.0 MB", 9 of 21
+        Heading "Yesterday 3"
+        ListItem "Balloons.png 3.4 MB", 10 of 21
+        ListItem "Poppy.png 2.9 MB", 11 of 21
+        ListItem "Sails at noon.png 2.7 MB", 12 of 21
+        ScrollBar = 0 in 0..1335

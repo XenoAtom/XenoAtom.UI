@@ -17,6 +17,16 @@ public sealed class ComputerFiles : IFileSource
 
     private static readonly EnumerationOptions s_all = new() { AttributesToSkip = 0, IgnoreInaccessible = false, RecurseSubdirectories = false, ReturnSpecialDirectories = false };
 
+    private static readonly (PlaceKind Kind, Environment.SpecialFolder? Folder, string Name)[] s_folders =
+    [
+        (PlaceKind.Desktop, Environment.SpecialFolder.DesktopDirectory, "Desktop"),
+        (PlaceKind.Documents, Environment.SpecialFolder.MyDocuments, "Documents"),
+        (PlaceKind.Downloads, null, "Downloads"),
+        (PlaceKind.Pictures, Environment.SpecialFolder.MyPictures, "Pictures"),
+        (PlaceKind.Music, Environment.SpecialFolder.MyMusic, "Music"),
+        (PlaceKind.Films, Environment.SpecialFolder.MyVideos, OperatingSystem.IsMacOS() ? "Movies" : "Videos"),
+    ];
+
     private const string NoteStart = "._";
 
     private readonly string? _home;
@@ -38,6 +48,15 @@ public sealed class ComputerFiles : IFileSource
         if (home.Length > 0)
         {
             places.Add(new FilePlace(home, Path.GetFileName(Path.TrimEndingDirectorySeparator(home)), PlaceKind.Home));
+            foreach (var (kind, folder, name) in s_folders)
+            {
+                // The user can have moved them to another place, and only the system knows where. It has no name for the last one.
+                var path = _home is null && folder is { } known ? Environment.GetFolderPath(known) : Path.Join(home, name);
+                if (path.Length > 0 && path != home && Directory.Exists(path))
+                {
+                    places.Add(new FilePlace(path, Path.GetFileName(Path.TrimEndingDirectorySeparator(path)), kind));
+                }
+            }
         }
 
         foreach (var drive in DriveInfo.GetDrives())
@@ -51,6 +70,21 @@ public sealed class ComputerFiles : IFileSource
         }
 
         return places;
+    }
+
+    /// <inheritdoc/>
+    public DiskSpace? ReadSpace(string path)
+    {
+        try
+        {
+            var drive = new DriveInfo(path);
+            return new DiskSpace(drive.TotalSize, drive.AvailableFreeSpace);
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception) || exception is ArgumentException)
+        {
+            // Such as a drive without a disk in it.
+            return null;
+        }
     }
 
     /// <inheritdoc/>

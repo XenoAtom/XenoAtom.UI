@@ -1,0 +1,68 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    ToggleButton "Show places" = off
+    Group "Open folders"
+      TabList
+        Tab "Downloads", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  List "Places", 9 items
+    ScrollArea
+      Heading
+      ListItem, 1 of 9
+      ListItem, 2 of 9
+      ListItem, 3 of 9
+      ListItem, 4 of 9 (Selected)
+      ListItem, 5 of 9
+      ListItem, 6 of 9
+      ListItem, 7 of 9
+      Heading
+      ListItem, 8 of 9
+      ListItem, 9 of 9
+  TabPanel "Downloads"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Ada"
+      Link "Downloads" (Selected)
+    Text "Downloads"
+    Text "9 items   1.2 GB   newest: Today 09:12"
+    Button "New folder" help "New folder"
+    Button "Sort: Newest first"
+    Button "View options"
+    SearchBox "Search" = ""
+    Group "Filters"
+      ToggleButton "All" = on = "9 items"
+      ToggleButton "Pictures" = off = "1 item"
+      ToggleButton "Films" = off = "1 item"
+      ToggleButton "Documents" = off = "3 items"
+      ToggleButton "Archives" = off = "3 items"
+      ToggleButton "Other files" = off = "1 item"
+      ToggleButton "Last 7 days" = off = "6 items"
+      ToggleButton "Above 1 MB" = off = "8 items"
+    Grid "Files", 9 items
+      ScrollArea
+        Heading "Today 2"
+        Row "Kettle 2.1.dmg, Archive, DMG, 84.2 MB, Today 09:12", 1 of 9
+        Row "Ticket for the concert.pdf, Document, PDF, 157 KB, Today 08:40", 2 of 9
+        Heading "Yesterday 2"
+        Row "Wallpaper.png, 1600 × 1000, 4.0 MB, Yesterday 20:55", 3 of 9
+        Row "Fonts for the poster.zip, Archive, ZIP, 12.1 MB, Yesterday 14:31", 4 of 9
+        Heading "This week 1"
+        Row "Talk on type.mp4, Film, MP4, 734 MB, July 05", 5 of 9
+        Heading "This month 1"
+        Row "Sheet music.pdf, Document, PDF, 2.5 MB, July 04", 6 of 9
+        Heading "This year 3"
+        Row "Weather of ten years.csv, Document, CSV, 38.5 MB, June 26", 7 of 9
+        Row "Map of the lake.zip, Archive, ZIP, 210 MB, June 05", 8 of 9
+        Row "Setup of the printer.pkg, PKG file, 147 MB, April 12", 9 of 9
+        ScrollBar = 0 in 0..228
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed" = "Sorted descending", 4 of 4

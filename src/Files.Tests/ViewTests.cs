@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using Files.Model;
+using Files.Sources;
 using XenoAtom.UI;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
@@ -9,68 +11,189 @@ using XenoAtom.UI.Tests;
 
 namespace Files.Tests;
 
-/// <summary>How the app looks. Each picture was looked at before it was accepted.</summary>
+/// <summary>How the app looks with the practice disk. Each picture was looked at before it was accepted.</summary>
 [TestClass]
 public class ViewTests
 {
     [TestMethod]
-    public void TheDisk()
+    [DataRow(1500, 900, true)]
+    [DataRow(1100, 760, false)]
+    [DataRow(900, 640, true)]
+    [DataRow(620, 700, false)]
+    [DataRow(420, 640, true)]
+    public void Tiles(int width, int height, bool isDark)
     {
-        using var bench = new FilesBench();
-        bench.App.Verify();
-    }
-
-    [TestMethod]
-    [DataRow(1500, 800, true)]
-    [DataRow(1200, 752, false)]
-    [DataRow(900, 560, true)]
-    [DataRow(620, 480, true)]
-    [DataRow(420, 320, false)]
-    public void APicture(int width, int height, bool isDark)
-    {
-        using var bench = new FilesBench(new SizeF64(width, height), isDark ? Theme.Nocturne : Theme.Aubade);
+        using var bench = Create(width, height, isDark ? Theme.Nocturne : Theme.Aubade);
         bench.Open("Pictures");
-        bench.Row("Lake.png").Click();
-        bench.PassUntil(() => bench.Files.Preview.Content is not null);
+        bench.Row("First light.png").Click();
+        Settle(bench);
         bench.App.Verify($"{width}");
     }
 
     [TestMethod]
-    public void AText()
+    [DataRow(1500, 900, false)]
+    [DataRow(620, 700, true)]
+    [DataRow(420, 640, false)]
+    public void AList(int width, int height, bool isDark)
     {
-        using var bench = new FilesBench();
-        bench.Open("Code");
-        bench.Row("kettle.cs").Click();
-        bench.PassUntil(() => bench.Files.Preview.Content is not null);
+        using var bench = Create(width, height, isDark ? Theme.Nocturne : Theme.Aubade);
+        bench.Open("Downloads");
+        Settle(bench);
+        bench.App.Verify($"{width}");
+    }
+
+    [TestMethod]
+    public void AWall()
+    {
+        using var bench = Create(1200, 760, Theme.Nocturne);
+        bench.Open("Pictures");
+        bench.Show(FilesView.Wall);
+        bench.Row("Red dunes.png").Click();
+        Settle(bench);
         bench.App.Verify();
     }
 
     [TestMethod]
-    [DataRow(Key.B, "Folders")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void TwoFolders(bool isDark)
+    {
+        using var bench = Create(1500, 760, isDark ? Theme.Nocturne : Theme.Marcato);
+        bench.Open("Pictures");
+        bench.App.PressKey(Key.D, KeyModifiers.Control);
+        bench.Open("Music");
+        Settle(bench);
+        bench.App.Verify(isDark ? "Nocturne" : "Marcato");
+    }
+
+    [TestMethod]
+    public void Several()
+    {
+        using var bench = Create(1500, 760, Theme.Aubade);
+        bench.Open("Pictures");
+        bench.Row("First light.png").Click();
+        bench.App.PressKey(Key.Right, KeyModifiers.Shift);
+        bench.App.PressKey(Key.Right, KeyModifiers.Shift);
+        Settle(bench);
+        bench.App.Verify();
+    }
+
+    [TestMethod]
+    [DataRow(1500, 900, FilesView.Tiles)]
+    [DataRow(1000, 800, FilesView.List)]
+    public void TheOptions(int width, int height, FilesView view)
+    {
+        using var bench = Create(width, height, Theme.Nocturne);
+        bench.Open("Pictures");
+        bench.Show(view);
+        bench.App.Find(Role.Button, "View options").Click();
+        Settle(bench);
+        bench.App.Verify($"{view}");
+    }
+
+    [TestMethod]
+    [DataRow("Letters", "Garden.txt")]
+    [DataRow("Kettle", "Program.cs")]
+    public void AText(string folder, string name)
+    {
+        using var bench = Create(1200, 760, Theme.Nocturne);
+        bench.Open($"Documents/{folder}");
+        bench.Row(name).Click();
+        Settle(bench);
+        bench.App.Verify(folder);
+    }
+
+    [TestMethod]
+    public void ASound()
+    {
+        using var bench = Create(1200, 760, Theme.Aubade);
+        bench.Open("Music/Night train");
+        bench.Row("02 Rails.wav").Click();
+        Settle(bench);
+        bench.App.Verify();
+    }
+
+    [TestMethod]
+    [DataRow(Key.B, "Places")]
     [DataRow(Key.P, "Preview")]
     public void ASideInASmallWindow(Key key, string name)
     {
-        using var bench = new FilesBench(new SizeF64(420, 420));
-        bench.Row("Read me.txt").Click();
-        bench.PassUntil(() => bench.Files.Preview.Content is not null);
+        using var bench = Create(420, 640, Theme.Nocturne);
+        bench.Open("Downloads");
+        bench.Row("Wallpaper.png").Click();
+        Settle(bench);
         bench.App.PressKey(key, KeyModifiers.Control);
-        bench.App.FinishMotion();
+        Settle(bench);
         bench.App.Verify(name);
+    }
+
+    [TestMethod]
+    public void TheTree()
+    {
+        using var bench = Create(1200, 760, Theme.Aubade);
+        bench.ShowTree();
+        bench.Open("Documents");
+        Settle(bench);
+        bench.App.Verify();
     }
 
     [TestMethod]
     public void ASearch()
     {
-        using var bench = new FilesBench();
-        bench.App.Find(Role.SearchBox, "Search").Fill("we");
-        bench.PassUntil(() => bench.Session.View is { Filter.Term: "we", IsSearching: false });
+        using var bench = Create(1200, 760, Theme.Nocturne);
+        Settle(bench);
+        bench.App.Find(Role.SearchBox, "Search").Fill("in");
+        bench.PassUntil(() => bench.View is { Filter.Term: "in", IsSearching: false });
+        Settle(bench);
         bench.App.Verify();
     }
 
     [TestMethod]
-    public void LargeTexts()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void NothingIsThere(bool isAway)
     {
-        using var bench = new FilesBench(theme: Theme.Aubade with { TextScale = 1.5 });
-        bench.App.Verify();
+        using var bench = new FilesBench(new SizeF64(1000, 640));
+        if (isAway)
+        {
+            bench.Open("Letters");
+            bench.Disk.IsAway = true;
+            bench.PassUntil(() => bench.View.Error is not null);
+        }
+        else
+        {
+            bench.Open("Empty");
+        }
+
+        bench.App.FinishMotion();
+        bench.App.Verify(isAway ? "Away" : "Empty");
+    }
+
+    [TestMethod]
+    [DataRow(1500, 900)]
+    [DataRow(620, 700)]
+    public void LargeTexts(int width, int height)
+    {
+        using var bench = Create(width, height, Theme.Aubade with { TextScale = 2 });
+        bench.Open("Downloads");
+        bench.Row("Kettle 2.1.dmg").Click();
+        Settle(bench);
+        bench.App.Verify($"{width}");
+    }
+
+    private static FilesBench Create(int width, int height, Theme theme) => new(new SizeF64(width, height), theme, PracticeFiles.CreateSample);
+
+    /// <summary>Waits for the small pictures and for what the preview reads.</summary>
+    private static void Settle(FilesBench bench)
+    {
+        // A picture that has come can make room for the next one, which is asked for when it is drawn.
+        for (var i = 0; i < 5; i++)
+        {
+            bench.App.FinishMotion();
+            bench.PassUntil(() => bench.Files.Context.Contents.Waiting == 0 && !bench.View.IsReading && (bench.Files.Preview.Entry is null || bench.Files.Preview.Content is not null));
+            bench.Pass(.1);
+        }
+
+        bench.App.FinishMotion();
     }
 }

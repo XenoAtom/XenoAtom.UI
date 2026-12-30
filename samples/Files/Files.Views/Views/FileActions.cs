@@ -15,87 +15,148 @@ internal sealed class FileActions
     private readonly Application _application = Application.Current;
     private readonly FilesSession _session;
     private readonly Window _window;
-    private readonly Command _undo;
-    private readonly Command _newFolder;
-    private readonly Command _rename;
-    private readonly Command _delete;
-    private readonly Command _cut;
-    private readonly Command _copy;
-    private readonly Command _paste;
-    private readonly Command _show;
-    private FileGrid _files = null!;
+    private readonly Func<PaneView> _getView;
+    private readonly Action<Folder, bool> _open;
 
     // Creates the folder whose name the user writes next.
     private BackgroundTask? _namesNext;
 
-    public FileActions(FilesSession session, Window window, TimeZoneInfo zone)
+    /// <summary>Initializes a new instance of the <see cref="FileActions"/> class.</summary>
+    /// <param name="session">The disk.</param>
+    /// <param name="window">The window.</param>
+    /// <param name="getView">Gets the pane in which the keys work.</param>
+    /// <param name="open">Opens a folder, and says whether in a new tab.</param>
+    public FileActions(FilesSession session, Window window, Func<PaneView> getView, Action<Folder, bool> open)
     {
-        (_session, _window) = (session, window);
-        Changes = new FileChanges(session.Source, window, task => new FileQuestions(window, zone, task));
+        (_session, _window, _getView, _open) = (session, window, getView, open);
+        Changes = new FileChanges(session.Source, window, task => new FileQuestions(window, session.Zone, task));
         Changes.Ended += OnEnded;
-        _undo = new Command("Undo", () => { Changes.Undo(); }) { Icon = Icons.Undo, Gesture = KeyGesture.Primary(Key.Z), CanExecute = () => Changes.UndoName is not null };
-        _undo.Bind.Text.BindTo(new Computed<string>(() => Changes.UndoName is { } name ? $"Undo: {name}" : "Undo"));
-        _newFolder = new Command("New folder", CreateFolder) { Icon = Icons.FolderPlus, Gesture = KeyGesture.Primary(Key.N, KeyModifiers.Shift), CanExecute = () => session.Current is not null };
-        _rename = new Command("Rename", () => _files.BeginRename()) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = () => session.View.Selection.Keys.Count == 1 };
+        Undo = new Command("Undo", () => { Changes.Undo(); }) { Icon = Icons.Undo, Gesture = KeyGesture.Primary(Key.Z), CanExecute = () => Changes.UndoName is not null };
+        Undo.Bind.Text.BindTo(new Computed<string>(() => Changes.UndoName is { } name ? $"Undo: {name}" : "Undo"));
+        NewFolder = new Command("New folder", CreateFolder) { Icon = Icons.FolderPlus, Gesture = KeyGesture.Primary(Key.N, KeyModifiers.Shift), CanExecute = () => Current is not null, Importance = CommandImportance.High };
+        Rename = new Command("Rename", () => _getView().List.BeginRename()) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = HasOne };
 
         // Without another key a Mac would delete a file with the key that goes back in other apps.
         var deletes = _application.KeyboardStyle == KeyboardStyle.Mac ? KeyGesture.Primary(Key.Backspace) : new KeyGesture(Key.Delete);
-        _delete = new Command("Delete", () => Delete([.. session.View.GetSelected().Select(static entry => entry.Path)])) { Icon = Icons.Trash, Gesture = deletes, CanExecute = HasSelected };
+        Delete = new Command("Move to trash", () => DeleteAll([.. View.GetSelected().Select(static entry => entry.Path)])) { Icon = Icons.Trash, Gesture = deletes, CanExecute = HasSelected };
 
-        // The keys of these three go to the visual with the keyboard, which knows them already. So the commands are only for the menus.
-        _cut = new Command("Cut", () => { _files.Grid.CutToClipboard(); }) { Icon = Icons.Cut, Gesture = KeyGesture.Primary(Key.X), CanExecute = HasSelected };
-        _copy = new Command("Copy", () => { _files.Grid.CopyToClipboard(); }) { Icon = Icons.Copy, Gesture = KeyGesture.Primary(Key.C), CanExecute = HasSelected };
-        _paste = new Command("Paste", () => { _files.Grid.PasteFromClipboard(); }) { Icon = Icons.Paste, Gesture = KeyGesture.Primary(Key.V), CanExecute = () => session.Current is not null };
-        _show = new Command("Show in the file manager of the system", ShowInFolder) { Icon = Icons.External, CanExecute = () => session.View.Selection.Keys.Count == 1 };
+        // The keys of these three go to the visual with the keyboard, which knows them already. So the commands are only for the menus and the buttons.
+        Cut = new Command("Cut", () => { _getView().List.Current.CutToClipboard(); }) { Icon = Icons.Cut, Gesture = KeyGesture.Primary(Key.X), CanExecute = HasSelected };
+        Copy = new Command("Copy", () => { _getView().List.Current.CopyToClipboard(); }) { Icon = Icons.Copy, Gesture = KeyGesture.Primary(Key.C), CanExecute = HasSelected };
+        Paste = new Command("Paste", () => { _getView().List.Current.PasteFromClipboard(); }) { Icon = Icons.Paste, Gesture = KeyGesture.Primary(Key.V), CanExecute = () => Current is not null };
+        CopyPath = new Command("Copy path", CopyPaths) { Icon = Icons.Link, Gesture = KeyGesture.Primary(Key.C, KeyModifiers.Shift), CanExecute = HasSelected };
+        Open = new Command("Open", () => OpenSelected(isApart: false)) { Icon = Icons.External, CanExecute = HasOne };
+        OpenApart = new Command("Open in a new tab", () => OpenSelected(isApart: true)) { Icon = Icons.Plus, CanExecute = () => View.GetSelected() is [{ IsFolder: true }] };
+        ShowInSystem = new Command("Show in the file manager of the system", ShowInFolder) { Icon = Icons.External, CanExecute = HasOne };
+        foreach (var command in (Command[])[Undo, NewFolder, CopyPath])
+        {
+            window.Commands.Add(command);
+        }
     }
 
     public FileChanges Changes { get; }
 
-    /// <summary>Connects what shows files with the commands, the menus and the drags.</summary>
-    public void Attach(FileGrid files, TreeView<Folder, long> tree, Breadcrumb<Folder> way)
-    {
-        _files = files;
-        _window.Commands.Add(_undo);
-        _window.Commands.Add(_newFolder);
-        files.Grid.Commands.Add(_delete);
-        files.Grid.ContextMenu(CreateMenu);
-        files.Grid.DragItems(CreateDrag);
-        files.Grid.DropOnItems<FileSet>((e, entry, set) => Over(e, GetTarget(e, entry), set), (e, entry, set) => Drop(e, _session.GetFolder(entry), set));
-        files.Grid.DropOnItems<FileList>((e, entry, list) => Over(e, GetTarget(e, entry), list), (e, entry, list) => Drop(e, _session.GetFolder(entry), list));
-        files.Grid.Drop((DropEvent e, FileSet? set) => Over(e, _session.Current, set), (DropEvent e, FileSet set) => Drop(e, _session.Current, set));
-        files.Grid.Drop((DropEvent e, FileList? list) => Over(e, _session.Current, list), (DropEvent e, FileList list) => Drop(e, _session.Current, list));
+    public Command Undo { get; }
 
-        tree.Rename = new TreeRename<Folder>(static folder => folder.Parent is null ? null : folder.Name, (folder, name) => Rename(folder, name)) { Check = static (_, name) => FileNames.Check(name) };
+    public Command NewFolder { get; }
+
+    public Command Rename { get; }
+
+    public Command Delete { get; }
+
+    public Command Cut { get; }
+
+    public Command Copy { get; }
+
+    public Command Paste { get; }
+
+    public Command CopyPath { get; }
+
+    public Command Open { get; }
+
+    public Command OpenApart { get; }
+
+    public Command ShowInSystem { get; }
+
+    /// <summary>Gets all commands for files, for the list of commands.</summary>
+    public IEnumerable<Command> All => [Open, OpenApart, NewFolder, Rename, Cut, Copy, CopyPath, Paste, Delete, Undo, ShowInSystem];
+
+    private FolderView View => _getView().Pane.View;
+
+    private Folder? Current => _getView().Pane.Current;
+
+    /// <summary>Connects the lists of a pane with the commands, the menus and the drags.</summary>
+    public void Attach(PaneView view)
+    {
+        var pane = view.Pane;
+        foreach (var list in view.List.All)
+        {
+            list.Commands.Add(Rename);
+            list.Commands.Add(Delete);
+            list.ContextMenu(() => CreateMenu(pane));
+            list.Drop((DropEvent e, FileSet? set) => Over(e, pane.Current, set), (DropEvent e, FileSet set) => Drop(e, pane.Current, set));
+            list.Drop((DropEvent e, FileList? files) => Over(e, pane.Current, files), (DropEvent e, FileList files) => Drop(e, pane.Current, files));
+        }
+
+        view.List.Grid.DragItems(entries => CreateDrag(pane, entries));
+        view.List.Grid.DropOnItems<FileSet>((e, entry, set) => Over(e, GetTarget(e, entry), set), (e, entry, set) => Drop(e, _session.GetFolder(entry), set));
+        view.List.Grid.DropOnItems<FileList>((e, entry, list) => Over(e, GetTarget(e, entry), list), (e, entry, list) => Drop(e, _session.GetFolder(entry), list));
+        foreach (var tiles in (TileView<FileEntry, long>[])[view.List.Tiles, view.List.Wall])
+        {
+            tiles.DragItems(entries => CreateDrag(pane, entries));
+            tiles.DropOnItems<FileSet>((e, entry, set) => Over(e, GetTarget(e, entry), set), (e, entry, set) => Drop(e, _session.GetFolder(entry), set));
+            tiles.DropOnItems<FileList>((e, entry, list) => Over(e, GetTarget(e, entry), list), (e, entry, list) => Drop(e, _session.GetFolder(entry), list));
+        }
+
+        var way = view.Head.Way;
+        way.DropOnItems<FileSet>((e, folder, set) => Over(e, folder, set), (e, folder, set) => Drop(e, folder, set));
+        way.DropOnItems<FileList>((e, folder, list) => Over(e, folder, list), (e, folder, list) => Drop(e, folder, list));
+    }
+
+    /// <summary>Connects the tree.</summary>
+    public void Attach(TreeView<Folder, long> tree)
+    {
+        tree.Rename = new TreeRename<Folder>(static folder => folder.Parent is null ? null : folder.Name, (folder, name) => FollowRename(Changes.Rename(folder.Path, name), static () => { })) { Check = static (_, name) => FileNames.Check(name) };
         tree.DragItems(CreateDrag);
         tree.DropOnItems<FileSet>((e, folder, set) => Over(e, folder, set), (e, folder, set) => Drop(e, folder, set));
         tree.DropOnItems<FileList>((e, folder, list) => Over(e, folder, list), (e, folder, list) => Drop(e, folder, list));
-        var renameFolder = new Command("Rename", () => { tree.BeginRename(); }) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = HasFolder };
-        var deleteFolder = new Command("Delete", () =>
+        var rename = new Command("Rename", () => { tree.BeginRename(); }) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = HasFolder };
+        var delete = new Command("Move to trash", () =>
         {
-            if (_session.Current is { Parent: not null } folder)
+            if (Current is { Parent: not null } folder)
             {
-                Delete([folder.Path]);
+                DeleteAll([folder.Path]);
             }
-        }) { Icon = Icons.Trash, Gesture = _delete.Gesture, CanExecute = HasFolder };
-        tree.Commands.Add(deleteFolder);
-        tree.ContextMenu(() => new Menu(new MenuItem(_newFolder), new MenuSeparator(), new MenuItem(renameFolder), new MenuItem(deleteFolder)));
+        }) { Icon = Icons.Trash, Gesture = Delete.Gesture, CanExecute = HasFolder };
+        tree.Commands.Add(delete);
+        tree.ContextMenu(() => tree.TryGetCurrent(out var folder)
+            ? CreateMenu(folder, new MenuItem(NewFolder), new MenuItem(rename), new MenuItem(delete) { IsDanger = true })
+            : new Menu(new MenuItem(NewFolder)));
 
-        way.DropOnItems<FileSet>((e, folder, set) => Over(e, folder, set), (e, folder, set) => Drop(e, folder, set));
-        way.DropOnItems<FileList>((e, folder, list) => Over(e, folder, list), (e, folder, list) => Drop(e, folder, list));
-
-        bool HasFolder() => _session.Current is { Parent: not null };
+        bool HasFolder() => Current is { Parent: not null };
     }
 
-    public MenuBarItem CreateFileMenu() => new("File", new MenuItem(_newFolder), new MenuSeparator(), new MenuItem(_rename), new MenuItem(_delete), new MenuSeparator(), new MenuItem(_show));
+    /// <summary>Connects the places of the side bar.</summary>
+    public void Attach(ListView<SideBar.SidePlace, long> places)
+    {
+        places.DropOnItems<FileSet>((e, place, set) => Over(e, place.Folder, set), (e, place, set) => Drop(e, place.Folder, set));
+        places.DropOnItems<FileList>((e, place, list) => Over(e, place.Folder, list), (e, place, list) => Drop(e, place.Folder, list));
+        places.ContextMenu(() => places.TryGetCurrent(out var place) ? CreateMenu(place.Folder) : null);
+    }
 
-    public MenuBarItem CreateEditMenu() => new("Edit", new MenuItem(_undo), new MenuSeparator(), new MenuItem(_cut), new MenuItem(_copy), new MenuItem(_paste));
+    /// <summary>Lets files fall on something that stands for a folder, such as a tab.</summary>
+    public void AttachDrop(Visual visual, Func<Folder?> get)
+    {
+        visual.Drop((DropEvent e, FileSet? set) => Over(e, get(), set), (DropEvent e, FileSet set) => Drop(e, get(), set));
+        visual.Drop((DropEvent e, FileList? files) => Over(e, get(), files), (DropEvent e, FileList files) => Drop(e, get(), files));
+    }
 
     /// <summary>The user has written another name for a file in the list.</summary>
-    public void Rename(FileEntry entry, string name)
+    public void RenameFile(FolderView view, FileEntry entry, string name)
     {
         // The new name is there at once. Before the disk has it, nobody can tell the two apart but when it fails.
-        _session.View.ShowName(entry.Id, name);
-        FollowRename(Changes.Rename(entry.Path, name), () => _session.View.ShowName(entry.Id, entry.Name));
+        view.ShowName(entry.Id, name);
+        FollowRename(Changes.Rename(entry.Path, name), () => view.ShowName(entry.Id, entry.Name));
     }
 
     private static async void FollowRename(BackgroundTask task, Action giveBack)
@@ -106,23 +167,90 @@ internal sealed class FileActions
         }
     }
 
-    private bool HasSelected() => !_session.View.Selection.IsEmpty;
+    private bool HasSelected() => !View.Selection.IsEmpty;
 
-    private Menu CreateMenu() => HasSelected()
-        ? new Menu(new MenuItem(_cut), new MenuItem(_copy), new MenuItem(_paste), new MenuSeparator(), new MenuItem(_rename), new MenuItem(_delete), new MenuSeparator(), new MenuItem(_newFolder), new MenuItem(_show))
-        : new Menu(new MenuItem(_newFolder), new MenuItem(_paste));
+    private bool HasOne() => View.Selection.Keys.Count == 1;
+
+    /// <summary>Makes the menu for the selected files, or for the open folder when none is selected.</summary>
+    private Menu? CreateMenu(FolderPane pane)
+    {
+        if (pane.View.GetSelected() is not { Count: > 0 } selected)
+        {
+            return pane.Current is { } open ? CreateMenu(open, new MenuItem(NewFolder), new MenuItem(Paste)) : null;
+        }
+
+        var menu = new Menu(new MenuItem(Open));
+        if (selected is [{ IsFolder: true } entry] && _session.GetFolder(entry) is { } folder)
+        {
+            menu.Add(new MenuItem(OpenApart));
+            menu.Add(new MenuSeparator());
+            AddLooks(menu, folder);
+        }
+
+        foreach (var item in (Visual[])[new MenuSeparator(), new MenuItem(Cut), new MenuItem(Copy), new MenuItem(CopyPath), new MenuItem(Paste), new MenuSeparator(), new MenuItem(Rename), new MenuItem(NewFolder), new MenuItem(ShowInSystem), new MenuSeparator(), new MenuItem(Delete) { IsDanger = true }])
+        {
+            menu.Add(item);
+        }
+
+        return menu;
+    }
+
+    /// <summary>Makes the menu of a folder in the side bar.</summary>
+    private Menu CreateMenu(Folder folder, params ReadOnlySpan<Visual> more)
+    {
+        var menu = new Menu(new MenuItem(new Command("Open in a new tab", () => _open(folder, true)) { Icon = Icons.Plus }), new MenuSeparator());
+        AddLooks(menu, folder);
+        if (more.Length > 0)
+        {
+            menu.Add(new MenuSeparator());
+            foreach (var item in more)
+            {
+                menu.Add(item);
+            }
+        }
+
+        return menu;
+    }
+
+    private void AddLooks(Menu menu, Folder folder)
+    {
+        if (folder.Place is null)
+        {
+            var isPinned = _session.Pins.Contains(folder);
+            menu.Add(new MenuItem(new Command(isPinned ? "Take the pin away" : "Pin to the side bar", () => _session.SetPinned(folder, !isPinned)) { Icon = Icons.Pin }));
+        }
+
+        var colors = new MenuItem("Color", [.. Enum.GetValues<FolderColor>().Select(color => new MenuItem(new Command($"{color}", () => _session.SetColor(folder, color)) { CheckedWhen = () => folder.Color == color }))]) { Icon = Icons.Palette };
+        menu.Add(colors);
+    }
+
+    private void OpenSelected(bool isApart)
+    {
+        if (View.GetSelected() is [var entry])
+        {
+            _getView().Open(entry, isApart);
+        }
+    }
+
+    private async void CopyPaths()
+    {
+        var paths = View.GetSelected().Select(static entry => entry.Path).ToArray();
+        if (paths.Length > 0 && _application.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(string.Join('\n', paths));
+            Toast.Show(_window, paths.Length == 1 ? "The path is on the clipboard" : $"{paths.Length} paths are on the clipboard");
+        }
+    }
 
     private void CreateFolder()
     {
-        if (_session.Current is { } folder)
+        if (Current is { } folder)
         {
             _namesNext = Changes.CreateFolder(folder.Path);
         }
     }
 
-    private void Rename(Folder folder, string name) => FollowRename(Changes.Rename(folder.Path, name), static () => { });
-
-    private void Delete(IReadOnlyList<string> paths)
+    private void DeleteAll(IReadOnlyList<string> paths)
     {
         if (paths.Count > 0)
         {
@@ -132,7 +260,7 @@ internal sealed class FileActions
 
     private async void ShowInFolder()
     {
-        if (_session.View.GetSelected() is not [var entry])
+        if (View.GetSelected() is not [var entry])
         {
             return;
         }
@@ -151,14 +279,16 @@ internal sealed class FileActions
     private void OnEnded(WorkRun run, BackgroundTask task)
     {
         _session.RefreshAll();
-        var names = run.Placed.Where(path => Path.GetDirectoryName(path) == _session.Current?.Path).Select(static path => Path.GetFileName(path)!).ToArray();
+        _session.ReadSpaces();
+        var view = _getView();
+        var names = run.Placed.Where(path => Path.GetDirectoryName(path) == view.Pane.OpenFolder?.Path).Select(static path => Path.GetFileName(path)!).ToArray();
         if (task == _namesNext && names is [var name])
         {
-            _files.RenameWhenThere(name);
+            view.List.RenameWhenThere(name);
         }
         else if (names.Length > 0)
         {
-            _session.View.SelectWhenThere(names);
+            view.Pane.View.SelectWhenThere(names);
         }
 
         var trashed = run.Steps.Count(static step => step is UndoStep.Trashed);
@@ -168,11 +298,11 @@ internal sealed class FileActions
         }
         else if (trashed > 0 && run.Placed.Count == 0)
         {
-            Toast.Show(_window, $"{FileTexts.GetCount(trashed, "item is", "items are")} in the trash", _undo);
+            Toast.Show(_window, $"{FileTexts.GetCount(trashed, "item is", "items are")} in the trash", Undo);
         }
     }
 
-    private DragData? CreateDrag(IReadOnlyList<FileEntry> entries) => CreateDrag([.. entries.Select(static entry => entry.Path)], _session.Current);
+    private DragData? CreateDrag(FolderPane pane, IReadOnlyList<FileEntry> entries) => CreateDrag([.. entries.Select(static entry => entry.Path)], pane.OpenFolder);
 
     private DragData? CreateDrag(IReadOnlyList<Folder> folders)
         => folders.Any(static folder => folder.Parent is null) ? null : CreateDrag([.. folders.Select(static folder => folder.Path)], folders is [var folder] ? folder.Parent : null);

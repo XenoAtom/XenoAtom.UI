@@ -28,7 +28,7 @@ public class EntryTests
         var files = new Dictionary<string, (FileKind Kind, long Size)>();
         var (order, filter) = (new FileOrder(FileColumn.Name, false, s_language), new FileFilter("", false, s_language));
         var edits = 0;
-        for (var round = 0; round < 400; round++)
+        for (var round = 0; round < 1200; round++)
         {
             for (var i = random.Next(random.Next(10) == 0 ? 200 : 5); i > 0; i--)
             {
@@ -50,7 +50,7 @@ public class EntryTests
 
             if (random.Next(6) == 0)
             {
-                filter = filter with { Term = random.Next(2) == 0 ? "" : ((char)('a' + random.Next(4))).ToString(), ShowsHidden = random.Next(2) == 0 };
+                filter = filter with { Term = random.Next(2) == 0 ? "" : ((char)('a' + random.Next(4))).ToString(), ShowsHidden = random.Next(2) == 0, Type = random.Next(4) == 0 ? (FileType)random.Next(FileTypes.Count) : null, IsLarge = random.Next(4) == 0 };
             }
 
             table.Begin("/x");
@@ -63,7 +63,7 @@ public class EntryTests
             var update = arranged.Update(table.TakeChange() is { } change ? [change] : [], order, filter);
             Apply(items, update);
             edits += update.Edits is { Length: > 0 } ? 1 : 0;
-            var expected = table.All.Where(filter.Matches).Order(order).ToArray();
+            var expected = table.All.Where(entry => filter.MatchesName(entry) && filter.MatchesChoice(entry, FileTypes.Get(entry))).Order(order).ToArray();
             CollectionAssert.AreEqual(expected, items);
             Assert.AreEqual(files.Count, update.TotalCount);
         }

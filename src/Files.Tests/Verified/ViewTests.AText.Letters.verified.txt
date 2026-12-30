@@ -1,0 +1,72 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    Text "Files"
+    Group "Open folders"
+      TabList
+        Tab "Letters", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  RadioGroup "Side bar"
+    RadioButton "Places", 1 of 2 (Selected)
+    RadioButton "Folders", 2 of 2
+  List "Places", 9 items
+    ScrollArea
+      Heading "YOURS"
+      ListItem "Ada", 1 of 9
+      ListItem "Desktop", 2 of 9
+      ListItem "Documents", 3 of 9
+      ListItem "Downloads", 4 of 9
+      ListItem "Pictures", 5 of 9
+      ListItem "Music", 6 of 9
+      ListItem "Films", 7 of 9
+      Heading "DISKS"
+      ListItem "154 GB free Practice disk", 8 of 9
+      ListItem "5.7 GB free Stick", 9 of 9
+  ScrollArea "Preview"
+    Text "Text"
+    Text "Garden.txt"
+    Text "Size"
+    Text "229 B"
+    Text "Kind"
+    Text "Document, TXT"
+    Text "Changed"
+    Text "July 07"
+    Text "Place"
+    Text "Letters"
+    Button "Open"
+    Button "Copy" help "Copy"
+    Button "Copy path" help "Copy path"
+    Button "Move to trash" help "Move to trash"
+  TabPanel "Letters"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Ada"
+      Link "Documents"
+      Link "Letters" (Selected)
+    Text "Letters"
+    ToggleButton "Pin this folder" = off
+    Text "3 documents   1.8 MB   newest: July 07"
+    Button "New folder" help "New folder"
+    Button "Sort: By name"
+    Button "View options"
+    SearchBox "Search" = ""
+    Group "Filters"
+      ToggleButton "All" = on = "3 items"
+      ToggleButton "Documents" = off = "3 items"
+      ToggleButton "Last 7 days" = off = "1 item"
+      ToggleButton "Above 1 MB" = off = "1 item"
+    Grid "Files", 3 items (Focused)
+      ScrollArea
+        Row "Contract of the flat.pdf, Document, PDF, 1.8 MB, March 13", 1 of 3
+        Row "Garden.txt, Document, TXT, 229 B, July 07" = "Name: Garden.txt, Document, TXT", 2 of 3 (Selected)
+        Row "To the school.txt, Document, TXT, 87 B, June 30", 3 of 3
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name" = "Sorted ascending", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed", 4 of 4

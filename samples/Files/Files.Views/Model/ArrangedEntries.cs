@@ -51,8 +51,23 @@ internal sealed class ArrangedEntries
 
         (_order, _filter) = (order, filter);
         var before = _shown;
-        _shown = Array.FindAll(_sorted, filter.Matches);
-        return new EntryUpdate(_shown, isSame ? FindEdits(before, _shown) : null, _sorted.Length);
+        var shown = new List<FileEntry>(isSame ? before.Length + fresh.Length : _sorted.Length);
+        var summary = new FolderSummary();
+        foreach (var entry in _sorted)
+        {
+            if (filter.MatchesName(entry))
+            {
+                var type = FileTypes.Get(entry);
+                summary.Add(entry, type, filter.Recent);
+                if (filter.MatchesChoice(entry, type))
+                {
+                    shown.Add(entry);
+                }
+            }
+        }
+
+        _shown = [.. shown];
+        return new EntryUpdate(_shown, isSame ? FindEdits(before, _shown) : null, _sorted.Length, summary);
     }
 
     private static FileEntry[] Merge(FileEntry[] rest, FileEntry[] added, FileOrder order)
@@ -133,7 +148,7 @@ internal sealed class ArrangedEntries
 /// <param name="Shown">All files that it shows after it.</param>
 /// <param name="Edits">The changes one after the other, or <see langword="null"/> when there are many.</param>
 /// <param name="TotalCount">How many files there are with those that are not shown.</param>
-internal sealed record EntryUpdate(FileEntry[] Shown, EntryEdit[]? Edits, int TotalCount)
+internal sealed record EntryUpdate(FileEntry[] Shown, EntryEdit[]? Edits, int TotalCount, FolderSummary Summary)
 {
     /// <summary>Changes a list on the UI thread.</summary>
     public void Apply(BindableList<FileEntry> items)

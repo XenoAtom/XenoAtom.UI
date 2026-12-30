@@ -1,0 +1,95 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    Text "Files"
+    Group "Open folders"
+      TabList
+        Tab "Downloads", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  RadioGroup "Side bar"
+    RadioButton "Places", 1 of 2 (Selected)
+    RadioButton "Folders", 2 of 2
+  List "Places", 9 items
+    ScrollArea
+      Heading "YOURS"
+      ListItem "Ada", 1 of 9
+      ListItem "Desktop", 2 of 9
+      ListItem "Documents", 3 of 9
+      ListItem "Downloads", 4 of 9 (Selected)
+      ListItem "Pictures", 5 of 9
+      ListItem "Music", 6 of 9
+      ListItem "Films", 7 of 9
+      Heading "DISKS"
+      ListItem "154 GB free Practice disk", 8 of 9
+      ListItem "5.7 GB free Stick", 9 of 9
+  ScrollArea "Preview"
+    Text "Downloads"
+    Text "In it"
+    Text "9 items"
+    Text "Size"
+    Text "1.2 GB"
+    Text "Newest"
+    Text "Today 09:12"
+    Text "Free"
+    Text "154 GB of 250 GB"
+    Text "WHAT TAKES THE ROOM"
+    Text "Films"
+    Text "734 MB"
+    Text "Archives"
+    Text "306 MB"
+    Text "Other files"
+    Text "147 MB"
+    Text "Documents"
+    Text "41.1 MB"
+    Text "Pictures"
+    Text "4.0 MB"
+  TabPanel "Downloads"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Ada"
+      Link "Downloads" (Selected)
+    Text "Downloads"
+    Text "9 items   1.2 GB   newest: Today 09:12"
+    Button "New folder" help "New folder"
+    Button "Sort: Newest first"
+    RadioGroup "View"
+      RadioButton "Tiles", 1 of 3
+      RadioButton "Wall", 2 of 3
+      RadioButton "List", 3 of 3 (Selected)
+    Button "View options"
+    SearchBox "Search" = "" help "Search Downloads"
+    Group "Filters"
+      ToggleButton "All" = on = "9 items"
+      ToggleButton "Pictures" = off = "1 item"
+      ToggleButton "Films" = off = "1 item"
+      ToggleButton "Documents" = off = "3 items"
+      ToggleButton "Archives" = off = "3 items"
+      ToggleButton "Other files" = off = "1 item"
+      ToggleButton "Last 7 days" = off = "6 items"
+      ToggleButton "Above 1 MB" = off = "8 items"
+    Grid "Files", 9 items
+      ScrollArea
+        Heading "Today 2"
+        Row "Kettle 2.1.dmg, Archive, DMG, 84.2 MB, Today 09:12", 1 of 9
+        Row "Ticket for the concert.pdf, Document, PDF, 157 KB, Today 08:40", 2 of 9
+        Heading "Yesterday 2"
+        Row "Wallpaper.png, 1600 × 1000, 4.0 MB, Yesterday 20:55", 3 of 9
+        Row "Fonts for the poster.zip, Archive, ZIP, 12.1 MB, Yesterday 14:31", 4 of 9
+        Heading "This week 1"
+        Row "Talk on type.mp4, Film, MP4, 734 MB, July 05", 5 of 9
+        Heading "This month 1"
+        Row "Sheet music.pdf, Document, PDF, 2.5 MB, July 04", 6 of 9
+        Heading "This year 3"
+        Row "Weather of ten years.csv, Document, CSV, 38.5 MB, June 26", 7 of 9
+        Row "Map of the lake.zip, Archive, ZIP, 210 MB, June 05", 8 of 9
+        Row "Setup of the printer.pkg, PKG file, 147 MB, April 12", 9 of 9
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed" = "Sorted descending", 4 of 4

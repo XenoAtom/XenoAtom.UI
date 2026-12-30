@@ -14,9 +14,14 @@ public interface IFileSource
     /// <summary>Gets the name of the computer or the disk.</summary>
     string Name { get; }
 
-    /// <summary>Gets where somebody can begin: the folder of the user and the disks.</summary>
+    /// <summary>Gets where somebody can begin: the folder of the user, the disks, and the folders that each system has, such as the one for pictures.</summary>
     /// <returns>The places, in the order in which they are shown.</returns>
     IReadOnlyList<FilePlace> ReadPlaces();
+
+    /// <summary>Gets how much is on a disk.</summary>
+    /// <param name="path">The path of a folder on it.</param>
+    /// <returns>The numbers, or <see langword="null"/> when the disk does not tell.</returns>
+    DiskSpace? ReadSpace(string path);
 
     /// <summary>Reads what is in a folder, one name after the other, in the order of the disk.</summary>
     /// <param name="folder">The path of the folder.</param>
@@ -116,7 +121,13 @@ public sealed record TrashedFile(string? Place, object? Token);
 /// <param name="Kind">What it is.</param>
 public sealed record FilePlace(string Path, string Name, PlaceKind Kind);
 
-/// <summary>What a place is.</summary>
+/// <summary>How much is on a disk.</summary>
+/// <param name="Total">The number of bytes that it can have.</param>
+/// <param name="Free">The number of bytes that are free for this user.</param>
+/// <param name="ByType">How many bytes the files of each type have, by the number of the <see cref="FileType"/>, or <see langword="null"/> when nobody has counted: on a real disk this takes minutes.</param>
+public sealed record DiskSpace(long Total, long Free, IReadOnlyList<long>? ByType = null);
+
+/// <summary>What a place is. The tree begins with the first two, and the others are folders in them.</summary>
 public enum PlaceKind
 {
     /// <summary>The folder of the user.</summary>
@@ -124,4 +135,22 @@ public enum PlaceKind
 
     /// <summary>A disk.</summary>
     Disk,
+
+    /// <summary>What lies on the desktop.</summary>
+    Desktop,
+
+    /// <summary>The folder for documents.</summary>
+    Documents,
+
+    /// <summary>The folder for what comes from the internet.</summary>
+    Downloads,
+
+    /// <summary>The folder for pictures.</summary>
+    Pictures,
+
+    /// <summary>The folder for music.</summary>
+    Music,
+
+    /// <summary>The folder for films.</summary>
+    Films,
 }

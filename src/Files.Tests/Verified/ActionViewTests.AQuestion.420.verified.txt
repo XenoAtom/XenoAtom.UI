@@ -1,39 +1,42 @@
 ﻿Window "Files"
   TitleBar
-    Text "Files"
-    Text "Practice disk"
-    MenuBar
-      MenuItem "File" (Collapsed)
-      MenuItem "Edit" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Text ""
+    ToggleButton "Show places" = off
+    Group "Open folders"
+      TabList
+        Tab "Code", 1 of 1 (Selected)
+      Button "New tab"
     Button "Minimize"
     Button "Maximize"
     Button "Close"
-  Button "Back"
-  Button "Forward" (Disabled)
-  Button "Up"
-  SearchBox "Search" = ""
-  Navigation "Way"
-    Link "Practice disk"
-    Link "Code" (Selected)
-  Group
-    Status "6 items"
-  Grid "Files", 6 items
-    ScrollArea
-      Row "data, 03/29/2026 15:03", 1 of 6
-      Row "Contract.pdf, 7 B, 01/01/2026 00:00", 2 of 6
-      Row "Garden.txt, 7 B, 01/01/2026 00:00", 3 of 6
-      Row "kettle.cs, 78 B, 03/23/2026 13:29", 4 of 6
-      Row "kettle.zip, 48.1 KB, 04/04/2026 16:37", 5 of 6
-      Row "readme.md, 58 B, 03/20/2026 12:42", 6 of 6
-    Row
-      ColumnHeader "Name" = "Sorted ascending", 1 of 3
-      ColumnHeader "Size", 2 of 3
-      ColumnHeader "Changed", 3 of 3
+  TabPanel "Code"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Practice disk"
+      Link "Code" (Selected)
+    Button "New folder"
+    Button "Sort: By name"
+    Button "View options"
+    SearchBox "Search" = ""
+    Grid "Files", 6 items
+      ScrollArea
+        Row "data, Folder", 1 of 6
+        Row "Contract.pdf, Document, PDF, 7 B", 2 of 6
+        Row "Garden.txt, Document, TXT, 7 B", 3 of 6
+        Row "kettle.cs, Code, CS, 78 B", 4 of 6
+        Row "kettle.zip, Archive, ZIP, 48.1 KB", 5 of 6
+        Row "readme.md, Document, MD, 58 B", 6 of 6
+        ScrollBar = 0 in 0..44
+      Row
+        ColumnHeader "Picture", 1 of 3
+        ColumnHeader "Name" = "Sorted ascending", 2 of 3
+        ColumnHeader "Size", 3 of 3
   Dialog "Contract.pdf is in Code already" (Modal)
     ScrollArea
       Text "Contract.pdf is in Code already"
-      Text "New: 184 KB, changed 03/14/2026 11:08, newer\nThere: 7 B, changed 01/01/2026 00:00"
+      Text "New: 184 KB, changed 03/14/2026 11:08\nThere: 7 B, changed 07/09/2026 16:20, newer"
       CheckBox "Do the same for all others like this" = off (Focused)
     Button "Keep both"
     Button "Replace"

@@ -19,11 +19,12 @@ public sealed class FilePreview
     private static readonly Size32 s_pictureSize = new(1024, 1024);
 
     private readonly IFileSource _source;
+    private readonly Func<FileEntry, bool> _mayLookInside;
     private readonly State<FileEntry?> _entry = new(null);
     private readonly State<PreviewContent?> _content = new(null);
     private CancellationTokenSource? _work;
 
-    internal FilePreview(IFileSource source) => _source = source;
+    internal FilePreview(IFileSource source, Func<FileEntry, bool> mayLookInside) => (_source, _mayLookInside) = (source, mayLookInside);
 
     /// <summary>Gets the file, or <see langword="null"/>.</summary>
     public FileEntry? Entry => _entry.Value;
@@ -56,7 +57,8 @@ public sealed class FilePreview
         }
 
         var work = _work = new CancellationTokenSource();
-        var content = await DiskThread.Run(() => Read(entry, work.Token));
+        var mayLookInside = entry.Kind == FileKind.Folder && _mayLookInside(entry);
+        var content = await DiskThread.Run(() => Read(entry, mayLookInside, work.Token));
         if (work == _work)
         {
             _content.Value = content;
@@ -88,7 +90,7 @@ public sealed class FilePreview
         return System.Text.Unicode.Utf8.IsValid(bytes) ? Encoding.UTF8.GetString(bytes) : null;
     }
 
-    private PreviewContent Read(FileEntry entry, CancellationToken cancellationToken)
+    private PreviewContent Read(FileEntry entry, bool mayLookInside, CancellationToken cancellationToken)
     {
         try
         {
@@ -96,7 +98,7 @@ public sealed class FilePreview
             var stamp = _source.Look(entry.Path) ?? throw new FileNotFoundException("The file is not there any more.");
             if (entry.IsFolder || stamp.Kind is FileKind.Folder)
             {
-                return new PreviewContent();
+                return mayLookInside && stamp.Kind == FileKind.Folder ? new PreviewContent { Folder = FolderDigest.Read(_source, entry.Path, cancellationToken) } : new PreviewContent();
             }
 
             if (stamp.Kind == FileKind.Link)
@@ -115,7 +117,7 @@ public sealed class FilePreview
             }
 
             using var stream = _source.OpenRead(entry.Path);
-            if (IsPicture(entry.Name))
+            if (FileContentReader.IsPicture(entry.Name))
             {
                 return stamp.Size > LargestPicture
                     ? new PreviewContent { Note = "This picture is too large for a preview." }
@@ -126,7 +128,7 @@ public sealed class FilePreview
             var bytes = new byte[Math.Min(LongestText, stamp.Size)];
             var count = stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
             var isWhole = stream.ReadByte() < 0;
-            return GetText(bytes.AsSpan(0, count), isWhole) is { } text ? new PreviewContent { Text = text, IsCut = !isWhole } : new PreviewContent { Note = "There is no preview for this kind of file." };
+            return GetText(bytes.AsSpan(0, count), isWhole) is { } text ? new PreviewContent { Text = text, IsCut = !isWhole } : new PreviewContent();
         }
         catch (BitmapDecodeException)
         {
@@ -140,20 +142,6 @@ public sealed class FilePreview
         {
             return new PreviewContent { Note = exception.Message };
         }
-    }
-
-    private static bool IsPicture(string name)
-    {
-        var ending = Path.GetExtension(name.AsSpan());
-        foreach (var known in (ReadOnlySpan<string>)[".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".ico"])
-        {
-            if (ending.Equals(known, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
 
@@ -171,4 +159,7 @@ public sealed record PreviewContent
 
     /// <summary>Gets why there is neither.</summary>
     public string? Note { get; init; }
+
+    /// <summary>Gets what is in the folder, or <see langword="null"/>.</summary>
+    public FolderDigest? Folder { get; init; }
 }

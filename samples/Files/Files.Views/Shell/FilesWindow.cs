@@ -12,141 +12,245 @@ using XenoAtom.UI.Input;
 
 namespace Files.Shell;
 
-/// <summary>The window of the app: the folders at the left, the files of one in the middle, and what is in the selected one at the right.</summary>
+/// <summary>The window of the app: tabs in the title, the places at the left, the files of a folder in the middle, and what is in the selected one at the right.</summary>
 public sealed class FilesWindow
 {
-    // In units with texts of 100 %. Below, the preview goes first and then the tree.
-    private const double RoomForPreview = 1000;
-    private const double RoomForTree = 700;
-    private const double RoomForNames = 860;
+    // In units with texts of 100 %. A smaller window loses the preview first, then the names of the places, and then the bar with their signs.
+    private const double RoomForPreview = 1040;
+    private const double RoomForNames = 820;
+    private const double RoomForRail = 520;
+    private const double RoomForTwo = 760;
+    private const double SideWidth = 244;
+    private const double RailWidth = 54;
+    private const double Seam = 3;
+
+    private static readonly TimeSpan s_saveDelay = TimeSpan.FromSeconds(1);
 
     private readonly Application _application = Application.Current;
     private readonly FilesSession _session;
+    private readonly FilesContext _context;
+    private readonly IFilesStore? _store;
     private readonly Window _window;
+    private readonly TabView _tabs;
+    private readonly BindableList<OpenTab> _open = [];
+    private readonly List<Folder> _closed = [];
     private readonly State<Side> _shown = new(Side.None);
-    private readonly State<bool> _hidesTree = new(false);
-    private readonly State<bool> _hidesPreview = new(false);
-    private readonly FilePreview _preview;
+    private readonly Computed<double> _room;
+    private readonly PreviewPane _preview;
     private readonly FileActions _actions;
-    private readonly FileGrid _files;
+    private readonly SideBar _side;
     private readonly FolderTree _tree;
-    private readonly SearchBox _search;
-    private readonly Breadcrumb<Folder> _way;
+    private Command _places = null!;
     private readonly CommandPalette _palette = new();
+    private string? _saved;
+    private bool _isSaving;
+    private bool _isReady;
 
-    private FilesWindow(IFileSource source)
+    private FilesWindow(IFileSource source, IFilesStore? store, string? folder)
     {
-        var zone = _application.TimeProvider.LocalTimeZone;
+        _store = store;
         _session = new FilesSession(source, _application.TimeProvider, CultureInfo.CurrentCulture);
-        _preview = new FilePreview(source);
-        _window = new Window("Files") { Width = 1200, Height = 752, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
-        var view = _session.View;
-        _actions = new FileActions(_session, _window, zone);
-        _files = new FileGrid(_session, zone, Open, _actions.Rename) { TryAgain = Refresh };
-        _tree = new FolderTree(_session, () => _shown.Value = Side.None);
-        _way = new Breadcrumb<Folder>(new Computed<Folder?>(() => _session.Current), static folder => folder.Parent, static folder => folder.Name)
-        {
-            Name = "Way",
-            ItemIcon = static folder => folder.Place is null ? null : FolderTree.GetIcon(folder),
-            PathText = static folder => folder.Path,
-            GoToPath = _session.GoToAsync,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        _way.OnChosen(e => _session.Open(e.Value));
-        _actions.Attach(_files, _tree.Tree, _way);
-        _search = new SearchBox { Name = "Search", Placeholder = "Search" }.Width(() => Math.Clamp(_window.Size.Width * .22, 120 * TextScale, 260 * TextScale));
-        _search.ResultCount(() => _search.Term.Length > 0 && !view.IsSearching ? view.Items.Count : null);
-        _ = new Follower<string>(() => _search.Term, term => view.Filter = view.Filter with { Term = term }).Start();
-        _ = new Follower<FileEntry?>(() => view.Selection.Keys.Count == 1 && view.GetSelected() is [var entry] ? entry : null, _preview.Show).Start();
-        _ = new Follower<Folder?>(() => _session.Current, _ => _search.Text = "").Start();
+        _window = new Window("Files") { Width = 1500, Height = 900, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
+        _context = new FilesContext(_session, _window);
+        _room = new Computed<double>(() => _window.Size.Width / _context.TextScale);
+        _actions = new FileActions(_session, _window, () => Active, OpenFolder);
+        var newTab = new Command("New tab", () => OpenTabOf(GetStart())) { Icon = Icons.Plus, Gesture = KeyGesture.Primary(Key.T) };
+        _tabs = new TabView { HasContentApart = true, Padding = default, NewTabCommand = newTab, Name = "Open folders" };
+        AddCommands(newTab);
+        AddTab();
 
-        var hasRoomForTree = new Computed<bool>(() => _window.Size.Width >= RoomForTree * TextScale);
-        var hasRoomForPreview = new Computed<bool>(() => _window.Size.Width >= RoomForPreview * TextScale);
-        var hasTree = new Computed<bool>(() => hasRoomForTree.Value && !_hidesTree.Value);
-        var hasPreview = new Computed<bool>(() => hasRoomForPreview.Value && !_hidesPreview.Value);
+        _tree = new FolderTree(_context, () => Active.Pane, OpenFolder);
+        _side = new SideBar(_context, () => Active.Pane, _tree, OpenFolder, () => IsRail);
+        _preview = new PreviewPane(_context, () => Active.Pane, _actions);
+        _actions.Attach(_tree.Tree);
+        _actions.Attach(_side.Places);
 
-        // In a small window one side takes the place of the files.
-        var side = new Computed<Side>(() => _shown.Value switch
-        {
-            Side.Tree when !hasRoomForTree.Value => Side.Tree,
-            Side.Preview when !hasRoomForPreview.Value => Side.Preview,
-            _ => Side.None,
-        });
-        var showTree = new Command("Show folders", () => Toggle(Side.Tree, hasRoomForTree.Value, _hidesTree)) { Icon = Icons.Sidebar, Gesture = KeyGesture.Primary(Key.B), CheckedWhen = () => hasTree.Value || side.Value == Side.Tree };
-        var showPreview = new Command("Show preview", () => Toggle(Side.Preview, hasRoomForPreview.Value, _hidesPreview)) { Icon = Icons.Eye, Gesture = KeyGesture.Primary(Key.P), CheckedWhen = () => hasPreview.Value || side.Value == Side.Preview };
-        var bar = CreateMenuBar(showTree, showPreview);
-
-        var tree = new ContentSlot(_tree.Tree);
-        var preview = new ContentSlot(PreviewPane.Create(_session, _preview, zone).Margin(new InsetsF64(16, 12)));
-        var center = new Splitter(
-            new Plate(new ZStack(
-                _files.Grid.IsVisible(() => side.Value == Side.None),
-                new If(() => side.Value == Side.Tree, tree.Take),
-                new If(() => side.Value == Side.Preview, preview.Take))) { Padding = default },
-            new If(hasPreview, () => new Plate(preview.Take()) { Padding = default, MinWidth = 180 })) { Share = .72 };
+        var back = new Command("Back to the files", () => _shown.Value = Side.None) { Icon = Icons.Left };
+        var side = new ContentSlot(_side.Visual);
+        var preview = new ContentSlot(_preview.Visual);
         var body = new DockLayout()
-            .Top(new Plate(CreateTop()) { IsQuiet = true, Padding = new InsetsF64(6, 4), Margin = new InsetsF64(0, 0, 0, 3) })
-            .Bottom(new Plate(CreateStatus()) { IsQuiet = true, Padding = new InsetsF64(10, 4), Margin = new InsetsF64(0, 3, 0, 0) })
-            .Center(new Splitter(new If(hasTree, () => new Plate(tree.Take()) { IsQuiet = true, Padding = default, MinWidth = 140 }), center) { Share = .2 });
-        _window.TitleBar = new TitleBar { Icon = new Icon(Icons.Folder), Subtitle = source.Name, Content = bar };
-        _window.Content = new FilesContent(body.Margin(new InsetsF64(3, 0, 3, 3)), _session.Dispose);
+            .Left(new If(() => HasSide, () => new Plate(side.Take()) { IsQuiet = true, Padding = default, Margin = new InsetsF64(0, 0, Seam, 0) }.Width(() => SideRoom)))
+            .Right(new If(() => HasPreview, () => new Plate(preview.Take()) { Padding = default, Margin = new InsetsF64(Seam, 0, 0, 0) }.Width(() => Math.Clamp(_window.Size.Width * .23, 260 * _context.TextScale, 360 * _context.TextScale))))
+            .Center(new ZStack(
+                _tabs.ContentPart.IsVisible(() => Front == Side.None || (Front == Side.Places && HasSide)),
+                new If(() => Front == Side.Places && !HasSide, () => new Plate(side.Take()) { IsQuiet = true, Padding = default }),
+                new If(() => Front == Side.Preview, () => new Plate(new DockLayout().Top(new Button(back) { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, Margin = new InsetsF64(8) }).Center(preview.Take())) { Padding = default })));
+
+        // The tabs begin where the open folder does, so the open one is a piece of it.
+        var bar = new TitleBar { Title = "", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var start = new Computed<double>(() => bar.SystemButtons.Width is > 0 and var system ? system + 4 : 12);
+        // A window without room for the names of the places has a button for them.
+        var places = new If(() => _room.Value < RoomForNames, () => Button.IconOnly(_places).Kind(ButtonKind.Quiet), () => new Drawing(_context, new SizeF64(22, 22), static (draw, place) => draw.DrawChip(place, ThemeColor.Accent, Icons.Folder)));
+        var sign = new HStack(places, new TextBlock("Files") { Kind = TextKind.Subheading }.IsVisible(() => HasSide && !IsRail)) { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        bar.Content = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+            .Left(new ZStack(sign.IsVisible(() => !IsRail || !HasSide || bar.SystemButtons.Width <= 0)).Width(() => Math.Max(0, (HasSide ? SideRoom + (2 * Seam) - start.Value : 40 * _context.TextScale))))
+            .Center(_tabs);
+        _window.TitleBar = bar;
+        _window.Content = new FilesContent(body.Margin(new InsetsF64(Seam, 0, Seam, Seam)), End);
         _session.Told += text => Toast.Show(_window, text);
         _window.StateChanged += (_, _) => Watch();
         Watch();
-        Start();
+        Start(folder);
+    }
+
+    /// <summary>What a small window shows in the place of the files.</summary>
+    private enum Side
+    {
+        None,
+        Places,
+        Preview,
     }
 
     internal FilesSession Session => _session;
 
+    internal FilesContext Context => _context;
+
     internal FileChanges Changes => _actions.Changes;
 
-    internal DataGrid<FileEntry, long> Grid => _files.Grid;
+    internal FileActions Actions => _actions;
+
+    internal TabView Tabs => _tabs;
+
+    internal SideBar SideBar => _side;
+
+    internal FilePreview Preview => _preview.Preview;
 
     internal TreeView<Folder, long> Tree => _tree.Tree;
 
-    internal SearchBox Search => _search;
+    /// <summary>Gets the pane in which the keys work.</summary>
+    internal PaneView Active => (_open.FirstOrDefault(static tab => tab.Tab.IsSelected) ?? _open[0]).Active;
 
-    internal FilePreview Preview => _preview;
+    private bool IsRail => _room.Value < RoomForNames && Front != Side.Places;
 
-    private double TextScale => _application.Theme.TextScale;
+    private bool HasSide => _room.Value >= RoomForRail;
+
+    private double SideRoom => (IsRail ? RailWidth : SideWidth) * _context.TextScale;
+
+    private bool HasPreview => _room.Value >= RoomForPreview && _session.Options.ShowsPreview;
+
+    private Side Front => _shown.Value switch
+    {
+        Side.Places when _room.Value < RoomForNames => Side.Places,
+        Side.Preview when !HasPreview => Side.Preview,
+        _ => Side.None,
+    };
 
     /// <summary>Creates the window.</summary>
     /// <param name="source">Where the files are.</param>
+    /// <param name="store">Keeps the open tabs and the looks of the folders for the next start, or <see langword="null"/>.</param>
+    /// <param name="folder">The folder that opens, or <see langword="null"/> for those of the last time.</param>
     /// <returns>The window.</returns>
-    public static Window Create(IFileSource source) => Create(source, out _);
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
+    public static Window Create(IFileSource source, IFilesStore? store, string? folder) => Create(source, store, folder, out _);
 
-    internal static Window Create(IFileSource source, out FilesWindow files)
+    internal static Window Create(IFileSource source, IFilesStore? store, string? folder, out FilesWindow files)
     {
         ArgumentNullException.ThrowIfNull(source);
-        files = new FilesWindow(source);
+        files = new FilesWindow(source, store, folder);
         return files._window;
     }
 
-    // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
-    private async void Start() => await _session.StartAsync();
-
-    /// <summary>Looks for changes only while somebody can see the window.</summary>
-    private void Watch() => _session.IsWatched = (_window.State & (WindowState.Hidden | WindowState.Covered)) == 0;
-
-    private void Refresh() => _session.RefreshAll();
-
-    private void Toggle(Side side, bool hasRoom, State<bool> hides)
+    /// <summary>Opens a folder in a tab of its own.</summary>
+    internal void OpenTabOf(Folder? folder)
     {
-        if (hasRoom)
+        if (folder is not null)
         {
-            hides.Value = !hides.Value;
-        }
-        else
-        {
-            _shown.Value = _shown.Value == side ? Side.None : side;
+            var tab = AddTab();
+            tab.Active.Pane.Open(folder);
+            _tabs.SelectedTab = tab.Tab;
         }
     }
 
-    private async void Open(FileEntry entry)
+    /// <summary>Shows a second folder beside the open one, or takes it away.</summary>
+    internal void ToggleTwo()
+    {
+        var tab = _open.First(static tab => tab.Tab.IsSelected);
+        if (tab.Second is { } second)
+        {
+            tab.Second = null;
+            tab.SetActive(tab.First);
+            _session.Close(second.Pane);
+        }
+        else if (tab.First.Pane.OpenFolder is { } folder)
+        {
+            tab.Second = CreatePane(tab);
+            tab.Second.Pane.Open(folder);
+            tab.SetActive(tab.Second);
+        }
+    }
+
+    private Folder? GetStart() => _session.Places.FirstOrDefault(static place => place.Place == PlaceKind.Home) ?? _session.Places.FirstOrDefault();
+
+    private OpenTab AddTab()
+    {
+        var tab = new OpenTab();
+        tab.First = CreatePane(tab);
+        tab.SetActive(tab.First);
+        var isTwo = new Computed<bool>(() => tab.Second is not null);
+        var hasRoom = new Computed<bool>(() => _tabs.ContentPart.Size.Width >= RoomForTwo * _context.TextScale);
+        var second = new ComputedVisual(() => tab.Second?.Visual);
+        var content = new Splitter(
+            new ZStack(tab.First.Visual).IsVisible(() => hasRoom.Value || tab.Active == tab.First),
+            new If(() => isTwo.Value && (hasRoom.Value || tab.Active == tab.Second), () => second) { KeepsContent = true });
+        tab.Tab = new Tab("", content) { Mark = new HStack(Drawing.ForFolder(_context, () => tab.First.Pane.Current, 17), new If(() => isTwo.Value, () => Drawing.ForFolder(_context, () => tab.Second?.Pane.Current, 17))) { Spacing = 3 } };
+        tab.Tab.Text(() => tab.Second?.Pane.Current is { } beside ? $"{tab.First.Pane.Current?.Name} | {beside.Name}" : tab.First.Pane.Current?.Name ?? "Files");
+        tab.Tab.Tint(() => FileHues.Get(tab.First.Pane.Current?.Color ?? FolderColor.Blue));
+        tab.Tab.CanClose(() => _open.Count > 1);
+        tab.Tab.Closed += (_, _) => Close(tab);
+        _actions.AttachDrop(tab.Tab, () => tab.Active.Pane.Current);
+        _open.Add(tab);
+        _tabs.Add(tab.Tab);
+        return tab;
+    }
+
+    private PaneView CreatePane(OpenTab tab)
+    {
+        PaneView? view = null;
+        view = new PaneView(
+            _context,
+            _session.CreatePane(),
+            _actions,
+            Open,
+            () => tab.SetActive(view!),
+            () => HasPreview,
+            () => view == tab.First && _tabs.Tabs is [var first, ..] && first == tab.Tab && HasSide,
+            () => tab.Second is null ? null : tab.Active == view);
+        return view;
+    }
+
+    private void Close(OpenTab tab)
+    {
+        if (tab.First.Pane.OpenFolder is { } folder)
+        {
+            _closed.Add(folder);
+        }
+
+        _open.Remove(tab);
+        _session.Close(tab.First.Pane);
+        if (tab.Second is { } second)
+        {
+            _session.Close(second.Pane);
+        }
+    }
+
+    private void OpenFolder(Folder folder, bool isApart)
+    {
+        _shown.Value = Side.None;
+        if (isApart)
+        {
+            OpenTabOf(folder);
+        }
+        else
+        {
+            Active.Pane.Open(folder);
+        }
+    }
+
+    private async void Open(FileEntry entry, bool isApart)
     {
         if (_session.GetFolder(entry) is { } folder)
         {
-            _session.Open(folder);
+            OpenFolder(folder, isApart);
         }
         else if (_session.Source.GetLocalPath(entry.Path) is { } path && _application.Launcher is { } launcher)
         {
@@ -161,60 +265,167 @@ public sealed class FilesWindow
         }
     }
 
-    private Visual CreateTop()
+    private void AddCommands(Command newTab)
     {
-        var back = new Command("Back", _session.GoBack) { Icon = Icons.Left, Gesture = new KeyGesture(Key.Left, KeyModifiers.Alt), CanExecute = () => _session.CanGoBack };
-        var forward = new Command("Forward", _session.GoForward) { Icon = Icons.Right, Gesture = new KeyGesture(Key.Right, KeyModifiers.Alt), CanExecute = () => _session.CanGoForward };
-        var up = new Command("Up", _ => _session.GoUpAsync()) { Icon = Icons.Up, Gesture = new KeyGesture(Key.Up, KeyModifiers.Alt), CanExecute = () => _session.CanGoUp };
-        foreach (var command in (Command[])[back, forward, up])
+        var again = new Command("Open the closed tab again", () =>
+        {
+            OpenTabOf(_closed[^1]);
+            _closed.RemoveAt(_closed.Count - 1);
+        }) { Icon = Icons.History, Gesture = KeyGesture.Primary(Key.T, KeyModifiers.Shift), CanExecute = () => _open.Count > 0 && _closed.Count > 0 };
+        var two = _context.TwoFolders = new Command("Two folders beside each other", ToggleTwo) { Icon = Icons.Columns, Gesture = KeyGesture.Primary(Key.D), CheckedWhen = () => _open.Any(static tab => tab.Tab.IsSelected && tab.Second is not null) };
+        var other = new Command("Go to the other folder", () =>
+        {
+            var tab = _open.First(static tab => tab.Tab.IsSelected);
+            tab.SetActive(tab.Active == tab.First ? tab.Second! : tab.First);
+            tab.Active.List.Current.FocusFirst();
+        }) { Gesture = new KeyGesture(Key.F6), CanExecute = () => _open.Any(static tab => tab.Tab.IsSelected && tab.Second is not null) };
+        var back = new Command("Back", () => Active.Pane.GoBack()) { Icon = Icons.Left, Gesture = new KeyGesture(Key.Left, KeyModifiers.Alt), CanExecute = () => Active.Pane.CanGoBack };
+        var forward = new Command("Forward", () => Active.Pane.GoForward()) { Icon = Icons.Right, Gesture = new KeyGesture(Key.Right, KeyModifiers.Alt), CanExecute = () => Active.Pane.CanGoForward };
+        var up = new Command("Up", _ => Active.Pane.GoUpAsync()) { Icon = Icons.Up, Gesture = new KeyGesture(Key.Up, KeyModifiers.Alt), CanExecute = () => Active.Pane.CanGoUp };
+        var search = new Command("Search", () => Active.Head.Search.Focus()) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.F), Importance = CommandImportance.High };
+        var goTo = new Command("Go to a path", () => Active.Head.Way.BeginEdit()) { Gesture = KeyGesture.Primary(Key.L) };
+        var places = _places = new Command("Show places", () => _shown.Value = _shown.Value == Side.Places ? Side.None : Side.Places) { Icon = Icons.Sidebar, Gesture = KeyGesture.Primary(Key.B), CanExecute = () => _room.Value < RoomForNames, CheckedWhen = () => Front == Side.Places };
+        var preview = _context.Preview = new Command("Show preview", TogglePreview) { Icon = Icons.Eye, Gesture = KeyGesture.Primary(Key.P), CheckedWhen = () => HasPreview || Front == Side.Preview };
+        var hidden = new Command("Show hidden files", () => _session.Options = _session.Options with { ShowsHidden = !_session.Options.ShowsHidden }) { Gesture = KeyGesture.Primary(Key.H), CheckedWhen = () => _session.Options.ShowsHidden };
+        var tiles = CreateLook("Show as tiles", FilesView.Tiles, Icons.Grid, Key.D1);
+        var wall = CreateLook("Show as a wall of pictures", FilesView.Wall, Icons.Image, Key.D2);
+        var list = CreateLook("Show as a list", FilesView.List, Icons.List, Key.D3);
+        var refresh = new Command("Read again", _session.RefreshAll) { Icon = Icons.Sync, Gesture = new KeyGesture(Key.F5) };
+        Command[] all = [newTab, again, two, other, back, forward, up, search, goTo, places, preview, hidden, tiles, wall, list, refresh];
+        foreach (var command in all)
         {
             _window.Commands.Add(command);
         }
 
-        return new DockLayout()
-            .Left(new HStack(Button.IconOnly(back).Kind(ButtonKind.Quiet), Button.IconOnly(forward).Kind(ButtonKind.Quiet), Button.IconOnly(up).Kind(ButtonKind.Quiet)) { Spacing = 2, Margin = new InsetsF64(0, 0, 6, 0) })
-            .Right(_search.Margin(new InsetsF64(6, 0, 0, 0)))
-            .Center(_way);
+        _window.Commands.Add(new Command("Run a command", () => _palette.Open(_window)) { Gesture = KeyGesture.Primary(Key.K) });
+        _palette.Add("Files", () => _actions.All);
+        _palette.Add("View", () => all);
+
+        Command CreateLook(string text, FilesView view, IconData icon, Key key)
+            => new(text, () => Active.Pane.Look = Active.Pane.Look with { View = view }) { Icon = icon, Gesture = KeyGesture.Primary(key), CheckedWhen = () => Active.Pane.Look.View == view };
     }
 
-    private MenuBar CreateMenuBar(Command showTree, Command showPreview)
+    private void TogglePreview()
     {
-        var view = _session.View;
-        var hidden = new Command("Show hidden files", () => view.Filter = view.Filter with { ShowsHidden = !view.Filter.ShowsHidden }) { Gesture = KeyGesture.Primary(Key.H), CheckedWhen = () => view.Filter.ShowsHidden };
-        var refresh = new Command("Read again", Refresh) { Icon = Icons.Sync, Gesture = new KeyGesture(Key.F5) };
-        var search = new Command("Search", () => _search.Focus()) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.F), Importance = CommandImportance.High };
-        var goTo = new Command("Go to a path", () => _way.BeginEdit()) { Gesture = KeyGesture.Primary(Key.L) };
-        var menu = new MenuBarItem("View");
-        foreach (var command in (Command[])[search, goTo, showTree, showPreview, hidden, refresh])
+        if (_room.Value >= RoomForPreview)
         {
-            _window.Commands.Add(command);
-            menu.Menu.Add(new MenuItem(command));
+            _session.Options = _session.Options with { ShowsPreview = !_session.Options.ShowsPreview };
+        }
+        else
+        {
+            _shown.Value = _shown.Value == Side.Preview ? Side.None : Side.Preview;
+        }
+    }
+
+    // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
+    private async void Start(string? folder)
+    {
+        await _session.StartAsync();
+        var memory = FilesMemory.Read(_store is null ? null : await DiskThread.Run(_store.Read));
+        _session.Recall(memory);
+        var pane = Active.Pane;
+        if (folder is not null)
+        {
+            await pane.GoToAsync(folder);
+        }
+        else
+        {
+            var tab = _open[0];
+            for (var i = 0; i < memory.Tabs.Count; i++)
+            {
+                // A folder that has gone since then has no tab any more.
+                var known = memory.Tabs[i];
+                if (await _session.FindAsync(known.Path) is not { } first)
+                {
+                    continue;
+                }
+
+                tab = tab.First.Pane.OpenFolder is null ? tab : AddTab();
+                tab.First.Pane.Open(first);
+                if (known.Second is { } path && await _session.FindAsync(path) is { } second)
+                {
+                    tab.Second = CreatePane(tab);
+                    tab.Second.Pane.Open(second);
+                }
+
+                if (i == memory.SelectedTab)
+                {
+                    _tabs.SelectedTab = tab.Tab;
+                }
+            }
         }
 
-        var bar = new MenuBar(_actions.CreateFileMenu(), _actions.CreateEditMenu(), menu);
-        var find = new Command("Run a command", () => _palette.Open(_window)) { Gesture = KeyGesture.Primary(Key.K) };
-        _window.Commands.Add(find);
-        _palette.Add(bar);
-        return bar;
-    }
-
-    private StatusBar CreateStatus()
-    {
-        var view = _session.View;
-        var selected = new Computed<(int Count, long Size)>(() =>
+        if (pane.OpenFolder is null && GetStart() is { } start)
         {
-            var entries = view.GetSelected();
-            return (entries.Count, entries.Sum(static entry => entry.Size));
-        });
-        return new StatusBar(
-            new StatusItem("").Text(() => GetCount(view)),
-            new StatusItem("").Text(() => selected.Value is var (count, size) && size > 0 ? $"{FileTexts.GetCount(count, "is selected", "are selected")}, {FileTexts.GetSize(size)}" : FileTexts.GetCount(selected.Value.Count, "is selected", "are selected")).IsVisible(() => selected.Value.Count > 0),
-            new StatusItem("").Text("Searching…").IsVisible(() => view.IsSearching)) { ShowsKeys = true };
+            pane.Open(start);
+        }
+
+        _isReady = true;
+        if (_store is not null)
+        {
+            _ = new Follower<string>(() => GetMemory().Write(), Save).Start();
+        }
     }
 
-    private static string GetCount(FolderView view) => view.Filter.Term.Length > 0
-        ? $"{FileTexts.GetCount(view.Items.Count, "item", "items")} found{(view.HasMore ? ". There are more" : "")}"
-        : FileTexts.GetCount(view.Items.Count, "item", "items");
+    private FilesMemory GetMemory()
+    {
+        _ = _session.Version;
+        var tabs = _tabs.Tabs.Select(tab => _open.FirstOrDefault(open => open.Tab == tab)).OfType<OpenTab>().Where(static tab => tab.First.Pane.Current is not null).ToArray();
+        return new FilesMemory
+        {
+            Options = _session.Options,
+            Pins = [.. _session.Pins.Select(static folder => folder.Path)],
+            Folders = _session.GetKnownFolders(),
+            Tabs = [.. tabs.Select(static tab => new KnownTab(tab.First.Pane.Current!.Path, tab.Second?.Pane.Current?.Path))],
+            SelectedTab = Math.Max(0, Array.FindIndex(tabs, static tab => tab.Tab.IsSelected)),
+        };
+    }
+
+    /// <summary>Writes what the app knows a moment after the last change, so that a slider does not write with each step.</summary>
+    private async void Save(string text)
+    {
+        if (_isSaving)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        await Task.Delay(s_saveDelay, _application.TimeProvider);
+        _isSaving = false;
+        await WriteAsync();
+    }
+
+    private async Task WriteAsync()
+    {
+        using var untracked = Run.Untracked();
+        if (_isReady && _store is { } store && GetMemory().Write() is var text && text != _saved)
+        {
+            _saved = text;
+            await DiskThread.Run(() =>
+            {
+                try
+                {
+                    store.Write(text);
+                }
+                catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+                {
+                    // The next start is as the last one. Nothing of the user is lost.
+                }
+
+                return true;
+            });
+        }
+    }
+
+    /// <summary>Looks for changes only while somebody can see the window.</summary>
+    private void Watch() => _session.IsWatched = (_window.State & (WindowState.Hidden | WindowState.Covered)) == 0;
+
+    private void End()
+    {
+        _ = WriteAsync();
+        _session.Dispose();
+        _context.Contents.Dispose();
+    }
 
     /// <summary>All in the window. When it goes, nobody reads the disk any more. A window that closes can still stay, because the user wants to wait for a copy.</summary>
     private sealed class FilesContent(Visual content, Action left) : Component
@@ -228,11 +439,24 @@ public sealed class FilesWindow
         }
     }
 
-    /// <summary>What a small window shows in place of the files.</summary>
-    private enum Side
+    /// <summary>A tab with one folder, or with two beside each other.</summary>
+    private sealed class OpenTab
     {
-        None,
-        Tree,
-        Preview,
+        private readonly State<PaneView?> _second = new(null);
+        private readonly State<PaneView?> _active = new(null);
+
+        public Tab Tab { get; set; } = null!;
+
+        public PaneView First { get; set; } = null!;
+
+        public PaneView? Second
+        {
+            get => _second.Value;
+            set => _second.Value = value;
+        }
+
+        public PaneView Active => _active.Value!;
+
+        public void SetActive(PaneView view) => _active.Value = view;
     }
 }
