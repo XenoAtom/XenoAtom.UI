@@ -173,7 +173,7 @@ public sealed partial class GroupEditor : IDisposable
             HasTriedToSave = true;
             if (GetAll().Any(static setting => setting.Problem is not null))
             {
-                Notice = new GroupNotice(GroupNoticeKind.CheckValues);
+                Give(new GroupNotice(GroupNoticeKind.CheckValues));
                 return;
             }
         }
@@ -365,7 +365,7 @@ public sealed partial class GroupEditor : IDisposable
         => edits.All(edit => edit.Kind != SettingEditKind.Set || edit.Value!.StartsWith('{') || _values?.Get(edit.Path)?.Value == edit.Value);
 
     /// <summary>Says that a change cannot be taken back any more.</summary>
-    internal void TellOutdated() => Notice ??= new GroupNotice(GroupNoticeKind.Failed, Words.CannotUndo);
+    internal void TellOutdated() => Give(Notice ?? new GroupNotice(GroupNoticeKind.Failed, Words.CannotUndo));
 
     private static string CreateId() => Guid.NewGuid().ToString("N");
 
@@ -402,7 +402,7 @@ public sealed partial class GroupEditor : IDisposable
         void Fail(string? reason)
         {
             // What a save says is more important. Its button tries both again.
-            Notice ??= new GroupNotice(GroupNoticeKind.Unreachable, reason);
+            Give(Notice ?? new GroupNotice(GroupNoticeKind.Unreachable, reason));
             _newState?.TrySetResult();
         }
     }
@@ -425,7 +425,7 @@ public sealed partial class GroupEditor : IDisposable
 
             if (Notice is null && GetAll().Any(static setting => setting.IsConflict))
             {
-                Notice = new GroupNotice(GroupNoticeKind.Conflict);
+                Give(new GroupNotice(GroupNoticeKind.Conflict));
             }
             else if (Notice?.Kind == GroupNoticeKind.Conflict && !GetAll().Any(static setting => setting.IsConflict))
             {
@@ -437,13 +437,33 @@ public sealed partial class GroupEditor : IDisposable
         _newState?.TrySetResult();
     }
 
+    private void Give(GroupNotice notice)
+    {
+        if (notice == Notice)
+        {
+            return;
+        }
+
+        Notice = notice;
+        var text = notice.Kind switch
+        {
+            GroupNoticeKind.CheckValues => Words.GetErrorCount(GetErrors().Count()),
+            GroupNoticeKind.Conflict => Words.ConflictText,
+            GroupNoticeKind.Lost => Words.SaveLost,
+            GroupNoticeKind.Undone => Words.SaveUndone,
+            GroupNoticeKind.Unreachable => Words.SourceIsAway,
+            _ => Words.SaveFailed,
+        };
+        _session.Tell(notice.Reason is { } reason ? Words.GetReason(text, reason) : text);
+    }
+
     private async Task SaveChangesAsync()
     {
         for (var attempt = 1; ; attempt++)
         {
             if (GetAll().Any(static setting => setting.IsConflict))
             {
-                Notice = new GroupNotice(GroupNoticeKind.Conflict);
+                Give(new GroupNotice(GroupNoticeKind.Conflict));
                 return;
             }
 
@@ -473,7 +493,7 @@ public sealed partial class GroupEditor : IDisposable
                     continue;
                 case Outcome.Conflict:
                     CloseOpen();
-                    Notice ??= new GroupNotice(GroupNoticeKind.Failed, Words.SourceChangesTooOften);
+                    Give(Notice ?? new GroupNotice(GroupNoticeKind.Failed, Words.SourceChangesTooOften));
                     return;
                 default:
                     return;
@@ -499,6 +519,11 @@ public sealed partial class GroupEditor : IDisposable
                         break;
                     case SaveStage.NeedsConfirmation:
                         _confirmId = request.Id;
+                        if (Progress != SaveProgress.NeedsConfirmation)
+                        {
+                            _session.Tell($"{Words.TrialQuestion} {Words.KeepSettings}");
+                        }
+
                         SecondsLeft = (int)Math.Ceiling(step.Left.TotalSeconds / SecondsStep) * SecondsStep;
                         Progress = SaveProgress.NeedsConfirmation;
                         break;
@@ -509,7 +534,7 @@ public sealed partial class GroupEditor : IDisposable
                         return Outcome.Saved;
                     case SaveStage.Undone:
                         CloseOpen();
-                        Notice = new GroupNotice(GroupNoticeKind.Undone, step.Message);
+                        Give(new GroupNotice(GroupNoticeKind.Undone, step.Message));
                         return Outcome.Failed;
                     case SaveStage.Refused:
                         CloseOpen();
@@ -518,7 +543,7 @@ public sealed partial class GroupEditor : IDisposable
                 }
             }
 
-            Notice = new GroupNotice(GroupNoticeKind.Lost);
+            Give(new GroupNotice(GroupNoticeKind.Lost));
             return Outcome.Failed;
         }
         catch (OperationCanceledException) when (_end.IsCancellationRequested)
@@ -531,13 +556,13 @@ public sealed partial class GroupEditor : IDisposable
         }
         catch (SettingsException exception) when (exception.Failure == SettingsFailure.Lost)
         {
-            Notice = new GroupNotice(GroupNoticeKind.Lost, exception.Message);
+            Give(new GroupNotice(GroupNoticeKind.Lost, exception.Message));
             return Outcome.Failed;
         }
         catch (SettingsException exception)
         {
             CloseOpen();
-            Notice = new GroupNotice(GroupNoticeKind.Failed, exception.Message);
+            Give(new GroupNotice(GroupNoticeKind.Failed, exception.Message));
             return Outcome.Failed;
         }
         finally
@@ -590,7 +615,7 @@ public sealed partial class GroupEditor : IDisposable
             rest.Add(message);
         }
 
-        Notice = rest.Count == 0 && problems.Count > 0 ? new GroupNotice(GroupNoticeKind.CheckValues) : new GroupNotice(GroupNoticeKind.Failed, rest.Count == 0 ? null : string.Join(' ', rest));
+        Give(rest.Count == 0 && problems.Count > 0 ? new GroupNotice(GroupNoticeKind.CheckValues) : new GroupNotice(GroupNoticeKind.Failed, rest.Count == 0 ? null : string.Join(' ', rest)));
     }
 
     private async Task<bool> WaitForNewStateAsync(string view)

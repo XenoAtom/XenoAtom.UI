@@ -1,0 +1,84 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Settings.Model;
+using Settings.Words;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+
+namespace Settings.Views;
+
+/// <summary>The page of a group: its title, its fields, and at the end what somebody has to know and how to save.</summary>
+/// <remarks>
+/// By itself it shows all settings in the order of the schema. A page that is written by hand overrides <see cref="BuildContent"/>, calls <see cref="Edit"/> for
+/// each setting where it belongs, and adds what it wants:
+/// <code>
+/// sealed class DisplayPage(GroupEditor group) : SettingsPage(group)
+/// {
+///     protected override Visual BuildContent() => new Form(Edit("scale"), new Group("Light", Edit("brightness")));
+/// }
+/// </code>
+/// </remarks>
+public class SettingsPage : Component
+{
+    private readonly SettingFields _fields = new();
+
+    /// <summary>Initializes a new instance of the <see cref="SettingsPage"/> class.</summary>
+    /// <param name="group">The group.</param>
+    public SettingsPage(GroupEditor group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        Group = group;
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        VerticalAlignment = VerticalAlignment.Stretch;
+    }
+
+    /// <summary>Gets the group.</summary>
+    public GroupEditor Group { get; }
+
+    /// <summary>Gets the words.</summary>
+    protected SettingsWords Words => Group.Words;
+
+    /// <summary>Gives the keyboard to a setting, and brings it into view.</summary>
+    /// <param name="setting">The setting. When it is <see langword="null"/>, the first one gets it.</param>
+    public void Focus(Setting? setting)
+    {
+        if ((setting ?? Group.Settings.FirstOrDefault(static setting => setting.CanChange)) is { } target)
+        {
+            _fields.Focus(target);
+        }
+    }
+
+    /// <summary>Creates the field of a setting. Each setting can be on the page once.</summary>
+    /// <param name="path">The path of the setting, such as <c>theme</c>.</param>
+    /// <returns>The field: a label, the control that fits, the help or what is wrong, and the way back to the default.</returns>
+    /// <exception cref="ArgumentException">The group has no such setting.</exception>
+    protected Visual Edit(string path) => _fields.Create(Group.Find(path) ?? throw new ArgumentException($"The group {Group.Name} has no setting {path}.", nameof(path)));
+
+    /// <summary>Creates what stands below the title. It is called once, when the values are there.</summary>
+    /// <returns>The content.</returns>
+    protected virtual Visual BuildContent()
+    {
+        var form = new Form();
+        foreach (var setting in Group.Settings)
+        {
+            form.Add(Edit(setting.Path));
+        }
+
+        return form;
+    }
+
+    /// <inheritdoc/>
+    protected sealed override Visual Build()
+    {
+        var head = new VStack(
+            new TextBlock(() => Words.GetGroupTitle(Group)) { Kind = TextKind.Headline },
+            new TextBlock(() => Words.GetGroupHelp(Group)).Color(ThemeColor.InkSoft).IsVisible(() => Words.GetGroupHelp(Group) is not null),
+            new TextBlock(() => Group.SavesAtOnce ? Words.CountsAtOnce : Words.CountsAfterSave) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkFaint).IsVisible(() => Group.IsReady)) { Spacing = 4 };
+        var content = new If(() => Group.IsReady, BuildContent, () => new TextBlock(() => Group.Notice is null ? Words.Loading : "").Color(ThemeColor.InkFaint)) { KeepsContent = true };
+        return new DockLayout()
+            .Bottom(new PageFooter(Group, Focus))
+            .Center(new ScrollViewer(new VStack(head, content) { Spacing = 20, Padding = new InsetsF64(20, 16), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Stretch }) { VerticalAlignment = VerticalAlignment.Stretch });
+    }
+}

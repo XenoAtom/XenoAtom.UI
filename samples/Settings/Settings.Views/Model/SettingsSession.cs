@@ -44,6 +44,9 @@ public sealed partial class SettingsSession : IDisposable
     /// <summary>Occurs when a change is saved that somebody can take back.</summary>
     public event Action<UndoStep>? Saved;
 
+    /// <summary>Occurs with a text that somebody has to know at once, also who does not see the page.</summary>
+    public event Action<string>? NoticeGiven;
+
     /// <summary>Gets the source.</summary>
     public ISettingsSource Source { get; }
 
@@ -173,6 +176,8 @@ public sealed partial class SettingsSession : IDisposable
             group.Dispose();
         }
     }
+
+    internal void Tell(string text) => NoticeGiven?.Invoke(text);
 
     internal void AddUndo(UndoStep step)
     {
