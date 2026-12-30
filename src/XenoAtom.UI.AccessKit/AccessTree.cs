@@ -18,7 +18,10 @@ namespace XenoAtom.UI.AccessKit;
 /// AccessKit ends the process when an update is wrong: when a node names one that nobody knows, or the same one twice, when the focus is not in the tree, or when a
 /// new node is in no other one.
 /// </remarks>
-internal sealed class AccessTree
+/// <param name="isForLinux">
+/// Whether Orca reads it. It says the value of a combo box only from a chosen item in it, and says by itself when the description of what has the keyboard changes.
+/// </param>
+internal sealed class AccessTree(bool isForLinux)
 {
     /// <summary>How many milliseconds an announcement stays in the tree. Windows reads its text only after the event.</summary>
     public const int AnnouncementTime = 5000;
@@ -82,7 +85,7 @@ internal sealed class AccessTree
                     // It has another number for AccessKit, so the node around it names another one.
                     _changed.Add(node.Parent);
                 }
-                else if (node.Error is { } error && error != before.Error && !IsHidden(error))
+                else if (node.Error is { } error && error != before.Error && !IsHidden(error) && !(isForLinux && node.Target == update.Window.Focus))
                 {
                     // The user hears of it although the keyboard can be elsewhere already.
                     Announce(update, new SemanticAnnouncement(node.Name is { } name ? $"{name}: {error}" : error, IsUrgent: false), time);
@@ -219,6 +222,13 @@ internal sealed class AccessTree
         var id = AccessId.Get(node.Target);
         var children = ImmutableArray.CreateBuilder<ulong>();
         var text = IsField(node.Role) ? AddText(nodes, children, node, id, isWhole) : null;
+        if (isForLinux && node is { Role: Role.ComboBox, Value: { } choice })
+        {
+            var item = AccessId.GetRun(id, 0);
+            children.Add(item);
+            nodes.Add(new AccessNode { Id = item, Role = accesskit_role.ACCESSKIT_ROLE_LIST_BOX_OPTION, Label = choice, IsSelected = true });
+        }
+
         foreach (var child in _tree.GetChildren(node.Number))
         {
             if (_tree.TryGet(child, out var inside))

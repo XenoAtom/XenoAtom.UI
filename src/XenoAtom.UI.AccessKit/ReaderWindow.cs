@@ -21,7 +21,7 @@ internal sealed class ReaderWindow : IScreenReaderWindow
     private readonly nint _number = Interlocked.Increment(ref s_lastNumber);
     private readonly IWindowSemantics _semantics;
     private readonly SystemAdapter _adapter;
-    private readonly AccessTree _tree = new();
+    private readonly AccessTree _tree;
 
     // Any thread changes these.
     private readonly Lock _lock = new();
@@ -33,8 +33,10 @@ internal sealed class ReaderWindow : IScreenReaderWindow
     /// <summary>Initializes a new instance of the <see cref="ReaderWindow"/> class.</summary>
     /// <param name="semantics">What is in the window.</param>
     /// <param name="createAdapter">Creates the adapter from the number of this window. A reader can ask before it returns.</param>
-    public ReaderWindow(IWindowSemantics semantics, Func<nint, SystemAdapter> createAdapter)
+    /// <param name="isForLinux">Whether the reader is one of Linux. See <see cref="AccessTree"/>.</param>
+    public ReaderWindow(IWindowSemantics semantics, Func<nint, SystemAdapter> createAdapter, bool isForLinux = false)
     {
+        _tree = new AccessTree(isForLinux);
         _semantics = semantics;
         s_windows[_number] = this;
         try

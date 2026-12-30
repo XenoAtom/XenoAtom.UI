@@ -9,7 +9,7 @@ namespace XenoAtom.UI.AccessKit;
 /// <summary>
 /// The numbers of the nodes for AccessKit. One says which visual it is and which time that this visual is in a window, so a request that comes late finds nobody else.
 /// </summary>
-/// <remarks>Bits 0 to 30 have the number of the visual, 31 to 50 the version, 51 to 62 the part of a text plus one, and bit 63 is set for an announcement.</remarks>
+/// <remarks>Bits 0 to 30 have the number of the visual, 31 to 50 the version, 51 to 62 the part of a text, or the choice of a combo box, plus one, and bit 63 is set for an announcement.</remarks>
 internal static class AccessId
 {
     /// <summary>The largest number of parts that a text can have.</summary>

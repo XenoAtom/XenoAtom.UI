@@ -299,7 +299,7 @@ public class ReaderTests
         var name = new State<string>("a");
         using var app = Create(bridge, () => new Button("Go").Name(() => name.Value));
         app.Turn();
-        var tree = new AccessTree();
+        var tree = new AccessTree(isForLinux: false);
         var updates = new List<Inspection.SemanticUpdate>();
         using var listening = app.Inspector.Semantics.Listen(updates.Add);
         app.Application.Windows[0].Announce("Saved");
@@ -315,6 +315,49 @@ public class ReaderTests
         tree.Apply(updates[2], AccessTree.AnnouncementTime + 1);
         model.Apply(tree.Take(isWhole: false));
         Assert.IsFalse(model.Nodes.Any(static node => node.Live is not null));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AnError_IsSaidOnce(bool isForLinux)
+    {
+        // Orca says the new description of what has the keyboard by itself.
+        var bridge = new ModelBridge { IsForLinux = isForLinux };
+        var (first, second) = (new State<string?>(null), new State<string?>(null));
+        var box = new TextBox();
+        using var app = Create(bridge, () => new VStack(new Field("Host", box).Error(() => first.Value), new Field("Port", new TextBox()).Error(() => second.Value)));
+        app.Run(() => box.Focus());
+        app.Turn();
+        first.Value = "Nobody is there";
+        app.Turn();
+        CollectionAssert.AreEqual(isForLinux ? [] : new[] { "Host: Nobody is there" }, bridge.Window.Model.Said);
+        bridge.Window.Model.Said.Clear();
+        second.Value = "Use a number";
+        app.Turn();
+        CollectionAssert.AreEqual(new[] { "Port: Use a number" }, bridge.Window.Model.Said);
+    }
+
+    [TestMethod]
+    public void OnLinux_AComboBoxHasItsChoiceAsAnItem()
+    {
+        var bridge = new ModelBridge { IsForLinux = true };
+        var select = new Select<string>("48 kHz", "44.1 kHz", "48 kHz") { Name = "Sample rate", Placeholder = "No choice" };
+        using var app = Create(bridge, () => select);
+        app.Turn();
+        var box = bridge.Window.Model.Nodes.Single(static node => node.Label == "Sample rate");
+        Assert.IsNull(box.Description);
+        Assert.AreEqual("48 kHz", bridge.Window.Model.Nodes.Single(node => box.Children.Contains(node.Id)) is { IsSelected: true } item ? item.Label : null);
+        app.Run(() => select.Value = "44.1 kHz");
+        app.Turn();
+        Assert.AreEqual("44.1 kHz", bridge.Window.Model.Nodes.Single(node => box.Children.Contains(node.Id)).Label);
+        app.Run(() => select.Value = "8 kHz");
+        app.Turn();
+        box = bridge.Window.Model.Nodes.Single(static node => node.Label == "Sample rate");
+        Assert.IsEmpty(box.Children);
+        Assert.AreEqual("No choice", box.Description);
+        app.Run(() => select.Open());
+        app.Turn();
     }
 
     [TestMethod]
