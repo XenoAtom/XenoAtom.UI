@@ -145,7 +145,7 @@ public sealed class ScrollFrameTests
 
     private ScriptedRun Start()
     {
-        var run = new ScriptedRun(new ScriptedPlatform(), new Window("Test") { Width = 200, Height = 150, Content = new VStack(_viewer) }, _time);
+        var run = new ScriptedRun(new ScriptedPlatform(), new Window("Test") { Width = 200, Height = 150, Content = new VStack(_viewer) }.WithAnimatedControls(), _time);
         run.Turn();
         return run;
     }

@@ -89,7 +89,7 @@ var icons = new SegmentedControl<View>(view, static view => new Icon(view switch
 
 - **Text:** a segment has the text of its value. A function makes other texts, or icons with a `Name`. Each value can be there once.
 - **Keys:** it is one stop for Tab. The arrows at its sides, Home and End choose. At its end, an arrow goes on to what is beside it in a bar of tools.
-- **Room:** each segment is as wide as its text. When the control is stretched, they share the rest. In less room they share what there is, and their words break. Take a `Select` where this can happen, such as in a narrow window with large texts.
+- **Room:** each segment is as wide as its text. When the control is stretched, they share the rest. In less room, such as with texts of 200 %, the segments go into two or more rows, so each choice can still be seen.
 - **One that is disabled:** `views.Segments[2].IsEnabled(() => hasDetails.Value)`.
 
 For more choices, or long ones, a `Select` shows the one that is chosen, and opens a list over it:

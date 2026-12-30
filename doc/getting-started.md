@@ -68,6 +68,21 @@ var dispatcher = Application.Current.Dispatcher;
 _ = Task.Run(() => dispatcher.Post(() => status.Value = "From another thread"));
 ```
 
+For a value that another thread writes again and again, such as a level or a progress, take a `LiveState<T>`:
+
+```csharp
+var level = new LiveState<double>(0);
+var meter = new TextBlock(() => $"{level.Value:0.0} dB") { Width = 64, TextAlign = TextAlign.End };
+
+// On any thread, as often as it likes.
+level.Set(peak);
+```
+
+- **One update for each frame:** the app shows the last value with the next frame of the display, however often it was written. After a rest, a new value is shown at once.
+- **What is posted after a value** finds it: `level.Set(1)` and then `dispatcher.Post(ShowEnd)` is safe.
+- **Give its text a width.** Then a new value changes only the text, and nothing around it is measured or moved. It also allocates nothing.
+- **When no frame comes**, because the window is behind another one, the value changes about ten times a second. When the window is hidden, nothing runs for it.
+
 `Application.Failed` tells about exceptions of handlers. Without a handler for it, an exception ends the app, and `Application.Run` throws it.
 
 ## Layout

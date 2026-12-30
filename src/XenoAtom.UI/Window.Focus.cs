@@ -179,6 +179,14 @@ public partial class Window
             return true;
         }
 
+        for (var around = parent; around is not null; around = around.PlaceParent)
+        {
+            if (around.KeepsFocus && SetFocus(around))
+            {
+                return true;
+            }
+        }
+
         var scope = parent;
         while (scope is { Input: null or { FocusScope: FocusScope.None }, PlaceParent: { } around })
         {

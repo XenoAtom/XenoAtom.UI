@@ -8,6 +8,8 @@ export WAYLAND_DISPLAY=xenoatom-ui SDL_VIDEO_DRIVER=wayland
 # comes without a screen. Remove the line with SDL 3.4.22. The windows have no frame here in both cases.
 export SDL_VIDEO_WAYLAND_ALLOW_LIBDECOR=0
 unset DISPLAY
-weston --backend=headless --renderer=pixman --socket=$WAYLAND_DISPLAY --width=1280 --height=800 --idle-time=0 > "$XDG_RUNTIME_DIR/weston.log" 2>&1 &
+
+# With --debug, weston-screenshooter can take a picture. CHECK_SCALE is how large the desktop shows everything.
+weston --debug --scale="${CHECK_SCALE:-1}" --backend=headless --renderer=pixman --socket=$WAYLAND_DISPLAY --width=1280 --height=800 --idle-time=0 > "$XDG_RUNTIME_DIR/weston.log" 2>&1 &
 until_works "The compositor" test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 "$@"

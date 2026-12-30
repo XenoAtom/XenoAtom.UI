@@ -197,7 +197,7 @@ public sealed class FollowTests
     }
 
     private static TestApplication Show(Visual content)
-        => new(() => new Window("Test") { Width = 200, Height = 120, Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Stretch } }, scale: 1);
+        => new(() => new Window("Test") { Width = 200, Height = 120, Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Stretch } }.WithAnimatedControls(), scale: 1);
 
     private static void Wheel(TestApplication app, double y, ScrollSource source, ScrollPhase phase = ScrollPhase.Unknown)
         => app.Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(10, 10), Scroll = new ScrollDelta(0, y) { Source = source, Phase = phase } });

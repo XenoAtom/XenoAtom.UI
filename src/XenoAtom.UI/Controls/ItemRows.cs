@@ -45,6 +45,9 @@ internal sealed partial class ItemRows : Visual
     private readonly List<ItemRow> _free = [];
     private readonly List<ItemRow> _next = [];
 
+    // Rows whose item has gone while somebody works in them. They are hidden until the window has taken the keyboard and the pointer away, which can run code of the app.
+    private readonly List<ItemRow> _leaving = [];
+
     // The heights for the width of the last layout, and for another one that was asked for: a scroll viewer asks for the size with and without a bar.
     private WidthHeights _heights = new();
     private WidthHeights _others = new();
@@ -56,11 +59,17 @@ internal sealed partial class ItemRows : Visual
     private (int Index, double Top)? _anchor;
     private bool _isAnchorAtEnd;
 
+    // Where the list was going when this was its end, or NaN.
+    private double _endTarget = double.NaN;
+
     // How many items have come, gone or moved since the user has seen the rows, or -1 when nothing glides.
     private int _changes = -1;
 
     // The items that have got a row in the last update, without those that are held far away.
     private (int First, int Last) _made;
+
+    // Whether the rows can have another order than the children.
+    private bool _isOrderOld;
 
     // Whether a row has got another height since the rows were found.
     private bool _hasOtherHeights;
@@ -102,13 +111,17 @@ internal sealed partial class ItemRows : Visual
 
     /// <summary>Gets how far an item is from the top of the content, and how high it is.</summary>
     public (double Top, double Height) GetPlace(int index)
-        => (Padding.Top + (_heights.Items.GetTop(index) / _scale), index < Count ? _heights.Items.GetHeight(index) / _scale : 0);
+        => (Top + (_heights.Items.GetTop(index) / _scale), index < Count ? _heights.Items.GetHeight(index) / _scale : 0);
 
     /// <summary>Gets whether the height of an item is not only expected.</summary>
     public bool IsKnown(int index) => _heights.Items.IsKnown(index);
 
     /// <summary>Finds the item at a distance from the top of the content. Without items it is -1.</summary>
-    public int FindIndex(double top) => _heights.Items.Find((long)Math.Floor((top - Padding.Top) * _scale));
+    /// <remarks>A place that was calculated can be a very small part of a pixel before the item that begins there.</remarks>
+    public int FindIndex(double top) => _heights.Items.Find((long)Math.Floor(((top - Top) * _scale) + .001));
+
+    /// <summary>Gets how far the first item is from the top, on a whole pixel as in the layout.</summary>
+    private double Top => Visual.Round(Padding, _scale).Top;
 
     /// <summary>Scrolls as little as necessary to show an item.</summary>
     public void GoTo(int index, Motion motion)
@@ -120,35 +133,40 @@ internal sealed partial class ItemRows : Visual
     /// <summary>Finds the rows again before the next frame.</summary>
     public void Invalidate() => _run?.Invalidate();
 
-    /// <summary>All items can be other ones. The rows have the indices that they get now, or -1.</summary>
+    /// <summary>All items can be other ones.</summary>
     /// <param name="count">The number of items.</param>
-    /// <param name="anchor">The item that keeps its place on the screen, by its index now, and where its top was in the content. Without one the list stays where it is.</param>
-    public void Reset(int count, (int Index, double Top)? anchor)
+    public void Reset(int count)
     {
-        var offset = _run is null ? 0 : Viewer.Scroller?.GetOffsetOnWay().Y ?? 0;
         _heights.Items.Reset(count, _fixedHeight);
         _others.Items.Reset(count, _fixedHeight);
         (_anchor, _isAnchorAtEnd, _way, _changes) = (null, false, null, -1);
         Viewer.NeededWidth = 0;
-        if (anchor is var (index, top) && offset > 0)
+    }
+
+    /// <summary>All changes were told, and the rows have the indices of their items now. One without an index has lost its item.</summary>
+    /// <param name="anchor">An item that keeps its place on the screen, by its index now, and where its top was in the content. Without one it is what was seen first.</param>
+    public void FinishChanges((int Index, double Top)? anchor)
+    {
+        if (anchor is not null && _run is not null && Viewer.Scroller?.GetOffsetOnWay().Y > 0)
         {
-            _anchor = (index, top);
+            (_anchor, _isAnchorAtEnd) = (anchor, false);
         }
 
+        _rows.Sort(static (a, b) => a.Bind.Index.Peek().CompareTo(b.Bind.Index.Peek()));
         for (var i = _rows.Count - 1; i >= 0; i--)
         {
-            if (_rows[i].Index < 0)
+            // Two items with the same key can have found the same place.
+            var index = _rows[i].Bind.Index.Peek();
+            if (index < 0 || (i > 0 && _rows[i - 1].Bind.Index.Peek() == index))
             {
                 Release(i);
             }
         }
 
-        SortRows();
+        _isOrderOld = true;
+        OnRowsChanged();
         Invalidate();
     }
-
-    /// <summary>Another item has taken the place of the one in a row, so it needs another row.</summary>
-    public void Release(ItemRow row) => Release(_rows.IndexOf(row));
 
     /// <summary>Takes a change of the items.</summary>
     public void Apply(in ListChange change)
@@ -256,7 +274,8 @@ internal sealed partial class ItemRows : Visual
 
         foreach (var row in _rows)
         {
-            var (top, height) = GetPlace(row.Index);
+            // The version tells when a row has another index. With a dependency on each one, a row that comes back would need a new list of readers.
+            var (top, height) = GetPlace(row.Bind.Index.Peek());
             context.Arrange(row, RectF64.FromSize(padding.Left, top, width, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
@@ -286,13 +305,14 @@ internal sealed partial class ItemRows : Visual
     {
         heights.Widest = Math.Max(heights.Widest, hints.Natural.Width);
         var height = _fixedHeight > 0 ? _fixedHeight : (int)Math.Max(1, Math.Round(hints.Natural.Height * _scale));
-        if (heights.Items.GetHeight(row.Index) != height)
+        var index = row.Bind.Index.Peek();
+        if (heights.Items.GetHeight(index) != height)
         {
-            KeepAnchor(mayBeEnd: !heights.Items.IsKnown(row.Index));
+            KeepAnchor(mayBeEnd: !heights.Items.IsKnown(index));
             _hasOtherHeights = true;
         }
 
-        heights.Items.Set(row.Index, height);
+        heights.Items.Set(index, height);
     }
 
     /// <summary>Gives the rows that can be seen their items.</summary>
@@ -356,9 +376,9 @@ internal sealed partial class ItemRows : Visual
             return (0, -1);
         }
 
-        if (viewport <= 0)
+        if (viewport <= 0 || !_heights.Items.HasEstimate)
         {
-            // Nobody knows the size of the list yet. One row tells how high the others are.
+            // Nobody knows the size of the list yet, or that of a row. One row tells how high the others are.
             return (0, 0);
         }
 
@@ -404,7 +424,17 @@ internal sealed partial class ItemRows : Visual
     private void SetRows(Window window, int first, int last)
     {
         var current = _owner.Bind.CurrentIndex.Peek();
-        var hasChanged = _free.Count > 0;
+        var hasChanged = _free.Count > 0 || _isOrderOld;
+        _isOrderOld = false;
+        for (var i = _leaving.Count - 1; i >= 0; i--)
+        {
+            if (!window.IsUsing(_leaving[i]))
+            {
+                RemoveChild(_leaving[i]);
+                _leaving.RemoveAt(i);
+            }
+        }
+
         for (var i = _rows.Count - 1; i >= 0; i--)
         {
             var row = _rows[i];
@@ -511,7 +541,17 @@ internal sealed partial class ItemRows : Visual
 
         var made = _owner.CreateRow(index);
         made.Index = index;
-        AddChild(made);
+        try
+        {
+            AddChild(made);
+        }
+        catch
+        {
+            // Something in it cannot live in a window. The list does not know a half of it.
+            RemoveChild(made);
+            throw;
+        }
+
         return made;
     }
 
@@ -520,20 +560,28 @@ internal sealed partial class ItemRows : Visual
     {
         var row = _rows[place];
         _rows.RemoveAt(place);
-        if (!row.HasBeenUsed)
+
+        // Who still knows the row does not find another item by it.
+        row.Index = -1;
+        if (Window is not { } window)
         {
-            // From here on nobody finds the item by it any more.
+            RemoveChild(row);
+        }
+        else if (window.IsUsing(row))
+        {
+            row.IsVisible = false;
+            _leaving.Add(row);
+        }
+        else if (row.HasBeenUsed)
+        {
+            RemoveChild(row);
+        }
+        else
+        {
+            row.EndGlide();
             row.Renew();
             _free.Add(row);
-            return;
         }
-
-        if (Window is { } window && window.HasFocusPlaceIn(row))
-        {
-            _owner.Focus();
-        }
-
-        RemoveChild(row);
     }
 
     private void Insert(int index, int count)
@@ -554,7 +602,8 @@ internal sealed partial class ItemRows : Visual
         MoveRows(new ListChange(ListChangeKind.Remove, index, count, index));
         if (_anchor is var (anchor, top))
         {
-            _anchor = anchor >= index + count ? (anchor - count, top) : anchor >= index ? (index, top) : (anchor, top);
+            // After an item that has gone comes the next one. When there is none, what comes there has nothing to do with it.
+            _anchor = anchor >= index + count ? (anchor - count, top) : anchor < index ? (anchor, top) : index < Count ? (index, top) : null;
         }
     }
 
@@ -576,38 +625,16 @@ internal sealed partial class ItemRows : Visual
 
     private void MoveRows(in ListChange change)
     {
-        for (var i = _rows.Count - 1; i >= 0; i--)
+        foreach (var row in _rows)
         {
-            var row = _rows[i];
-            var index = MoveIndex(row.Bind.Index.Peek(), change);
-            if (index < 0)
-            {
-                Release(i);
-            }
-            else
-            {
-                row.Index = index;
-            }
+            row.Index = MoveIndex(row.Bind.Index.Peek(), change);
         }
-
-        if (change.Kind == ListChangeKind.Move)
-        {
-            SortRows();
-        }
-
-        OnRowsChanged();
-    }
-
-    private void SortRows()
-    {
-        _rows.Sort(static (a, b) => a.Bind.Index.Peek().CompareTo(b.Bind.Index.Peek()));
-        OnRowsChanged();
     }
 
     /// <summary>A screen reader and the Tab key go through the rows in the order of the items.</summary>
     private void SortChildren()
     {
-        var children = ArrayPool<Visual>.Shared.Rent(_rows.Count + _spare.Count);
+        var children = ArrayPool<Visual>.Shared.Rent(_rows.Count + _spare.Count + _leaving.Count);
         var count = 0;
         foreach (var row in _rows)
         {
@@ -615,6 +642,11 @@ internal sealed partial class ItemRows : Visual
         }
 
         foreach (var row in _spare)
+        {
+            children[count++] = row;
+        }
+
+        foreach (var row in _leaving)
         {
             children[count++] = row;
         }
@@ -676,6 +708,7 @@ internal sealed partial class ItemRows : Visual
         }
 
         _isAnchorAtEnd = mayBeEnd && offset >= max && target >= max;
+        _endTarget = target >= max && offset < max ? target : double.NaN;
         var index = _isAnchorAtEnd ? Count : FindIndex(offset);
         _anchor = (index, GetPlace(index).Top);
     }
@@ -748,6 +781,12 @@ internal sealed partial class ItemRows : Visual
         }
 
         _anchor = null;
+        if (!Viewer.CanWriteOffset)
+        {
+            // The app calculates it, and hears of the change by itself.
+            return;
+        }
+
         var by = GetPlace(Math.Min(index, Count)).Top - top;
         if (Math.Abs(by) * _scale < .5)
         {
@@ -755,9 +794,9 @@ internal sealed partial class ItemRows : Visual
         }
 
         // What goes to the start or to the end still does so.
-        var (seen, target, max) = (scroller.GetOffsetOnWay().Y, Viewer.Bind.Offset.Peek().Y, Viewer.PeekMaxOffset().Y);
-        var next = target <= 0 && seen > 0 ? 0 : target >= max && seen < max ? Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height) : target + by;
-        Viewer.MoveOrigin(by, next);
+        var (seen, target) = (scroller.GetOffsetOnWay().Y, Viewer.Bind.Offset.Peek().Y);
+        var next = target <= 0 && seen > 0 ? 0 : target == _endTarget ? Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height) : target + by;
+        Viewer.MoveOrigin(by, Math.Clamp(next, 0, Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height)));
 
         // The user sees other items than expected while the list is on its way, also when it goes to the same offset as before.
         Invalidate();
@@ -771,7 +810,7 @@ internal sealed partial class ItemRows : Visual
             return;
         }
 
-        if (index >= Count)
+        if (index >= Count || !Viewer.CanWriteOffset)
         {
             _way = null;
             return;
@@ -804,12 +843,13 @@ internal sealed partial class ItemRows : Visual
 
         if (_others.Width != width)
         {
-            _others.Items.Reset(Count, _fixedHeight > 0 ? _fixedHeight : _heights.Items.Estimate);
+            _others.Items.Reset(Count, _fixedHeight > 0 ? _fixedHeight : _heights.Items.HasEstimate ? _heights.Items.Estimate : 0);
             (_others.Width, _others.Widest) = (width, 0);
             foreach (var row in _rows)
             {
                 // The rows were measured for another width. Until they are again, this is the best that is known.
-                _others.Items.Set(row.Index, _heights.Items.GetHeight(row.Index));
+                var index = row.Bind.Index.Peek();
+                _others.Items.Set(index, _heights.Items.GetHeight(index));
             }
         }
 

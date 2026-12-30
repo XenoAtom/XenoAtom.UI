@@ -7,8 +7,10 @@ using XenoAtom.UI.Controls;
 namespace XenoAtom.UI.Phases;
 
 /// <summary>Gives a control the visuals of its renderer, once. The control asks for it when it is measured and has another renderer than before.</summary>
-internal sealed class ComposeRun(Control control) : Run
+internal sealed class ComposeRun(Control control) : Run, IVisualRun
 {
+    public Visual Visual => control;
+
     public override int Order => Phase.Build.GetOrder(control.Depth);
 
     public override string ToString() => $"Compose {control}";

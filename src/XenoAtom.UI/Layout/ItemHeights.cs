@@ -39,6 +39,9 @@ internal sealed class ItemHeights
     /// <summary>Gets the height of an item that nobody has measured.</summary>
     public int Estimate { get; private set; } = 1;
 
+    /// <summary>Gets whether <see cref="Estimate"/> comes from somewhere. Before the first item was measured, it can be far too low.</summary>
+    public bool HasEstimate { get; private set; }
+
     /// <summary>Gets the height of all items.</summary>
     public long Total => _knownTotal + ((Count - _knownCount) * Estimate);
 
@@ -54,6 +57,7 @@ internal sealed class ItemHeights
         _parts.Clear();
         (Count, _knownCount, _knownTotal, _estimateCount) = (count, 0, 0, 0);
         Estimate = estimate > 0 ? estimate : Estimate;
+        HasEstimate |= estimate > 0;
         if (count > 0)
         {
             _parts.Add(new Part { Count = count });
@@ -69,6 +73,7 @@ internal sealed class ItemHeights
         if (_knownCount >= 2 * _estimateCount && _knownCount > 0)
         {
             _estimateCount = _knownCount;
+            HasEstimate = true;
             Estimate = (int)Math.Max(1, (_knownTotal + (_knownCount / 2)) / _knownCount);
         }
     }
@@ -116,6 +121,11 @@ internal sealed class ItemHeights
     /// <remarks>An item without a height is at no place, except when all are so.</remarks>
     public int Find(long y)
     {
+        if (y < 0)
+        {
+            return Count > 0 ? 0 : -1;
+        }
+
         var first = 0;
         foreach (ref readonly var part in CollectionsMarshal.AsSpan(_parts))
         {
@@ -124,7 +134,7 @@ internal sealed class ItemHeights
             {
                 if (part.Heights is null)
                 {
-                    return first + (int)(Math.Max(y, 0) / GetRunHeight(part));
+                    return first + (int)(y / GetRunHeight(part));
                 }
 
                 foreach (var one in part.Heights.AsSpan(0, part.Count))
@@ -240,6 +250,7 @@ internal sealed class ItemHeights
         }
 
         Count -= count;
+        _estimateCount = Math.Min(_estimateCount, _knownCount);
     }
 
     private void Forget(ref Part part, int inside, int count)

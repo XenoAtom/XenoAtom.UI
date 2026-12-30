@@ -24,12 +24,12 @@ internal static class LookPanel
                     Picture(look, ThemeChoice.Marcato, Theme.Marcato)).FocusScope(FocusScope.Group),
                 new Button("As the system").IsChecked(() => look.Theme.Value == ThemeChoice.System).Click(() => Set(look, look.Theme, ThemeChoice.System)).HorizontalAlignment(HorizontalAlignment.Stretch)).Spacing(6)),
             Row("Accent", CreateAccents(look)),
-            Row("Density", Choices(look, look.Density, ("Compact", Density.Compact), ("Regular", Density.Regular), ("Touch", Density.Touch))),
-            Row("Text size", Choices(look, look.TextSize, ("100", 100), ("125", 125), ("150", 150), ("200", 200))),
-            Row("Skin", Choices(look, look.Skin, ("Timbre", SkinChoice.Timbre), ("Draft", SkinChoice.Draft))),
-            Row("Direction", Choices(look, look.IsRightToLeft, ("Left to right", false), ("Right to left", true))),
-            Row("Tempo", Choices(look, look.Tempo, ("60", 60), ("90", 90), ("120", 120), ("144", 144))),
-            Row("Motion", Choices(look, look.Motion, ("System", MotionChoice.System), ("Full", MotionChoice.Full), ("Less", MotionChoice.Less))))
+            Row("Density", Choices(look, look.Density, Density.Compact, Density.Regular, Density.Touch)),
+            Row("Text size", Choices(look, look.TextSize, 100, 125, 150, 200)),
+            Row("Skin", Choices(look, look.Skin, SkinChoice.Timbre, SkinChoice.Draft)),
+            Row("Direction", Choices(look, new SegmentedControl<bool>(look.IsRightToLeft, static value => value ? "Right to left" : "Left to right", false, true))),
+            Row("Tempo", Choices(look, look.Tempo, 60, 90, 120, 144)),
+            Row("Motion", Choices(look, look.Motion, MotionChoice.System, MotionChoice.Full, MotionChoice.Less)))
         {
             Spacing = 16,
             Padding = new InsetsF64(16),
@@ -40,8 +40,9 @@ internal static class LookPanel
     private static Visual Row(string title, Visual editor)
         => new VStack(new TextBlock(title).Kind(TextKind.Overline).Color(ThemeColor.InkFaint), editor).Spacing(6).HorizontalAlignment(HorizontalAlignment.Stretch);
 
-    private static Visual Choices<T>(GalleryLook look, State<T> state, params ReadOnlySpan<(string, T)> values)
-        => Segments.Create(() => state.Value, value => Set(look, state, value), values).HorizontalAlignment(HorizontalAlignment.Stretch);
+    private static Visual Choices<T>(GalleryLook look, State<T> state, params ReadOnlySpan<T> values) => Choices(look, new SegmentedControl<T>(state, values));
+
+    private static Visual Choices<T>(GalleryLook look, SegmentedControl<T> choices) => choices.OnChosen(_ => look.Apply()).HorizontalAlignment(HorizontalAlignment.Stretch);
 
     private static Visual Picture(GalleryLook look, ThemeChoice choice, Theme theme)
         => new Button(new VStack(new ThemePicture().Use(theme), new TextBlock(theme.Name)).Spacing(4))

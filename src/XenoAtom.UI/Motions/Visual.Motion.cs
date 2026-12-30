@@ -103,10 +103,10 @@ public partial class Visual
 
     /// <summary>
     /// Scrolls all that is around this visual as far as necessary, until the user can see it with some room around it. It happens after the next layout, so a
-    /// visual that was just added is found.
+    /// visual that was just added is found. The content is there at once, or after an eighth with <see cref="Theme.AnimatesControls"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public void ScrollIntoView() => ScrollIntoView(Motion.Eighth);
+    public void ScrollIntoView() => ScrollIntoView(GetControlMotion(Motion.Eighth));
 
     /// <summary>Scrolls all that is around this visual as far as necessary, until the user can see it with some room around it.</summary>
     /// <param name="motion">How long it takes.</param>
@@ -122,6 +122,47 @@ public partial class Visual
                 return;
             }
         }
+    }
+
+    /// <summary>Gets the motion of something that a control does by itself, as the theme here wants it.</summary>
+    internal Motion GetControlMotion(Motion motion) => Scope?.Theme.GetControlMotion(motion) ?? Motion.None;
+
+    /// <summary>
+    /// Gets whether no scroll viewer around this visual hides it, now or on the way to where its content goes. The window can still be behind another one, and the visual behind something else.
+    /// </summary>
+    internal bool CanBeSeen()
+    {
+        if (Window is not { } window || !IsEffectivelyVisible)
+        {
+            return false;
+        }
+
+        // Something without a size can get one when it runs, so it counts as long as its place can be seen.
+        var bounds = new RectF64(default, Bind.Size.Peek());
+        for (var visual = this; visual is not null; visual = visual.PlaceParent)
+        {
+            if (window.Motions.Find(visual.Number) is { } mover)
+            {
+                bounds = Union(bounds, mover.Move(bounds));
+            }
+
+            var position = visual.Bind.Position.Peek();
+            bounds = bounds.Offset(new SizeF64(position.X, position.Y));
+            if (visual.ScrolledBy is { } scroller)
+            {
+                var viewport = scroller.Viewport;
+                bounds = Union(bounds.Offset(scroller.PeekShift()), bounds.Offset(scroller.GetShift(scroller.GetOffsetOnWay())));
+                bounds = new RectF64(Math.Max(bounds.Left, viewport.Left), Math.Max(bounds.Top, viewport.Top), Math.Min(bounds.Right, viewport.Right), Math.Min(bounds.Bottom, viewport.Bottom));
+                if (bounds.Right < bounds.Left || bounds.Bottom < bounds.Top)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+
+        static RectF64 Union(RectF64 a, RectF64 b) => new(Math.Min(a.Left, b.Left), Math.Min(a.Top, b.Top), Math.Max(a.Right, b.Right), Math.Max(a.Bottom, b.Bottom));
     }
 
     /// <summary>Gets where this visual is in the last frame that the user has seen. Something that moves is not at its place in the layout yet.</summary>

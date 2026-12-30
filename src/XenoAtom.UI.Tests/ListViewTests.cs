@@ -339,7 +339,7 @@ public sealed class ListViewTests
         Assert.AreSequenceEqual((bool[])[true, false, true, false], list.Rows.Rows.ToArray().Select(static row => row.IsSelected));
         app.Run(() => Sort(items));
         app.Turn();
-        Assert.AreEqual(0, list.CurrentIndex, "Nobody knows which one it was, so it is the first one.");
+        Assert.AreEqual("A", items[list.CurrentIndex], "Nobody knows which one it was.");
         Assert.AreSequenceEqual((bool[])[true, true, false, false], list.Rows.Rows.ToArray().Select(static row => row.IsSelected));
         items.AddRange(Enumerable.Repeat("A", 40));
         items.Insert(0, "A");
@@ -442,6 +442,23 @@ public sealed class ListViewTests
     }
 
     [TestMethod]
+    public void AScreenReader_GoesFromRowToRow_PastTheLastOneThatIsThere()
+    {
+        var list = Create(100_000);
+        using var app = Show(list);
+        for (var i = 0; i < 200; i++)
+        {
+            // It asks for the row to be seen, and finds the next one behind it in the order of the tree.
+            app.Find(Role.ListItem, $"Item {i}").ScrollIntoView();
+            AssertIsSeen(list, i);
+            var rows = app.Window.GetSemanticTree().Nodes.Where(static node => node.Role == Role.ListItem).Select(static node => node.Name).ToList();
+            Assert.AreEqual($"Item {i + 1}", rows[rows.IndexOf($"Item {i}") + 1]);
+        }
+
+        Assert.IsTrue(list.Selection.IsEmpty);
+    }
+
+    [TestMethod]
     public void AWidthOfItsOwn_WrapsTheTexts_AndTheFirstRowStays()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 2000));
@@ -474,6 +491,7 @@ public sealed class ListViewTests
     {
         var items = new BindableList<string>(s_names);
         var list = Create(items);
+        list.RowMotion = Motion.Eighth;
         using var app = Show(list);
         app.FinishMotion();
         items.RemoveAt(1);
@@ -587,6 +605,10 @@ public sealed class ListViewTests
         }) { RowHeight = isUniform ? 28 : double.NaN };
         using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 600, Content = list }, new TestOptions { Threads = TestThreads.Two });
         var step = 0;
+
+        // While the list goes to another place, it can have the rows of both, and how often this is so depends on the two threads. A higher window has needed more than that.
+        app.Resize(new SizeF64(400, 800));
+        app.Resize(new SizeF64(400, 600));
         app.Allocations(Scroll);
         var before = made;
         var bytes = app.AllocationsByThread(Scroll);

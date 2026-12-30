@@ -241,7 +241,7 @@ public sealed class FadePictureTests
 
     private static TestApplication Show(Visual[] visuals) => Show(new WrapStack([.. visuals]));
 
-    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 1200, Height = 900, Content = content }, scale: 1);
+    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 1200, Height = 900, Content = content }.WithAnimatedControls(), scale: 1);
 
     private static int Count(TestApplication app) => app.Window.View!.Scenes.Front.Nodes.Length;
 

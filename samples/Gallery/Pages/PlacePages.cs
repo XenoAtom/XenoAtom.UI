@@ -87,7 +87,7 @@ internal static class PlacePages
         {
             Stage = static () =>
             {
-                var splitter = new Splitter(new Plate("Files") { MinWidth = 60, MinHeight = 40 }, new Plate("Text") { MinWidth = 60, MinHeight = 40 }) { Width = 320, Height = 160 };
+                var splitter = new Splitter(new Plate("Files") { MinWidth = 60, MinHeight = 40 }, new Plate("Text") { MinWidth = 60, MinHeight = 40 }) { Width = 280, Height = 160 };
                 return new Stage(splitter, Knob.Number("Share", splitter.Bind.Share, 0, 1), Knob.Switch("IsVertical", splitter.Bind.IsVertical), Knob.Switch("IsEnabled", splitter.Bind.IsEnabled));
             },
             Sample = ("SplitterSample.cs", SplitterSample.Create),
@@ -98,7 +98,7 @@ internal static class PlacePages
         {
             Stage = static () =>
             {
-                var bar = new TitleBar { Title = "Letters", Subtitle = "Inbox", Icon = new Icon(Icons.Message), Content = new Button("Write").Kind(ButtonKind.Quiet), Width = 360 };
+                var bar = new TitleBar { Title = "Letters", Subtitle = "Inbox", Icon = new Icon(Icons.Message), Content = new Button(new Icon(Icons.Edit)) { Name = "Write" }.Kind(ButtonKind.Quiet), Width = 280 };
                 return new Stage(bar, Knob.Number("Width", bar.Bind.Width, 120, 360));
             },
             Sample = ("TitleBarSample.cs", TitleBarSample.Create),

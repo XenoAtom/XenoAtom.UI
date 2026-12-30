@@ -617,11 +617,18 @@ public abstract partial class Visual : DispatcherObject
     /// </summary>
     internal void Renew()
     {
-        var window = Window!;
+        if (Window is not { } window)
+        {
+            // Nobody outside knows a visual without a window.
+            return;
+        }
+
         window.Application?.OnLeaving(this);
         window.Renew(this);
         NodeVersion++;
+        var old = Number;
         Number = window.Application!.TakeNumber();
+        window.Motions.Renew(this, old);
         Scroller?.Renew();
         Group?.Invalidate();
         foreach (var child in UntrackedChildren)
