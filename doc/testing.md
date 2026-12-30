@@ -187,6 +187,25 @@ var mask = Rect32.FromSize((int)bounds.Left, (int)bounds.Top, (int)bounds.Width,
 Assert.IsTrue(BitmapComparison.Compare(before, app.Capture(), tolerance: 0, mask).IsEqual);
 ```
 
+## Explore an app
+
+`Explore` uses an app as somebody does who tries everything. It clicks, drags, scrolls, writes, presses keys, acts as a screen reader, changes the window, and lets time go by:
+
+```csharp
+TestApplication.Explore(() => CreateWindow(new FakeNetwork()), seed: 1, actions: 500);
+```
+
+After the actions no exception has come, the app rests, the layout and the picture are those of a new window, and Tab has only gone to what can be seen. When something is wrong, the message has the shortest list of actions that still shows it, so you can write a test from it:
+
+```text
+The application fails after 3 actions of the seed 1: Three times
+  1. click at Button "Bad" [6], 24,60
+  2. Press as a screen reader, on Button "Bad" [6] (Focused)
+  3. click at Button "Bad" [6] (Focused), 24,60
+```
+
+It presses each button that it finds. Give the app a fake model, and never real files or a real network. The function has to make a new model each time. `MinSize` of the window tells how small a person can make it.
+
 ## When a test fails
 
 A failed test can leave a record: a folder with the last actions, the tree and a picture of each window. Name the folder in the project of the tests, and let your CI keep it:

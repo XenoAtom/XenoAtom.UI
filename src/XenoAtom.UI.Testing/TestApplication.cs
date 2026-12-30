@@ -158,6 +158,37 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return new TestApplication(() => new Window("Test") { Content = content });
     }
 
+    /// <summary>Uses an application at random, as a person does who tries everything, and looks for what is wrong in each application.</summary>
+    /// <param name="create">Creates the window, each time with a new model. Give it one without real files or a real network.</param>
+    /// <param name="seed">Chooses the actions. The same number gives the same ones.</param>
+    /// <param name="actions">The number of actions.</param>
+    /// <remarks>
+    /// It clicks, drags, scrolls, writes, presses keys, acts as a screen reader, changes the window and lets time go by. After it, no exception has come, the
+    /// application rests, the layout and the picture are those of a new window, and Tab has only gone to what can be seen. When something fails, the message
+    /// has the shortest list of actions that still shows it.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="create"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="actions"/> is negative.</exception>
+    /// <exception cref="TestFailedException">Something is wrong. The inner exception is the first one.</exception>
+    public static void Explore(Func<Window> create, int seed, int actions) => Explore(create, seed, actions, new TestOptions());
+
+    /// <summary>Uses an application at random, with options for how it runs.</summary>
+    /// <param name="create">Creates the window, each time with a new model. Give it one without real files or a real network.</param>
+    /// <param name="seed">Chooses the actions. The same number gives the same ones.</param>
+    /// <param name="actions">The number of actions.</param>
+    /// <param name="options">How it runs. With <see cref="TestOptions.RecordFolder"/>, the shortest list leaves a record.</param>
+    /// <inheritdoc cref="Explore(Func{Window}, int, int)" path="/remarks"/>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="actions"/> is negative.</exception>
+    /// <exception cref="TestFailedException">Something is wrong. The inner exception is the first one.</exception>
+    public static void Explore(Func<Window> create, int seed, int actions, TestOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentOutOfRangeException.ThrowIfNegative(actions);
+        Explorer.Run(create, options, seed, actions);
+    }
+
     /// <summary>Finds the only window with a title.</summary>
     /// <param name="title">The title, or the <see cref="Visual.Name"/> when the window has one.</param>
     /// <returns>The window.</returns>

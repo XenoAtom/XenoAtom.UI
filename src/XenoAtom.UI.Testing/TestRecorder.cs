@@ -21,6 +21,7 @@ internal sealed class TestRecorder(TestApplication app, TestPlatform platform, T
     // One folder for each run of the tests, so the records of an earlier one are not mixed with it, and nobody has to delete them.
     private static readonly string s_run = string.Create(CultureInfo.InvariantCulture, $"{DateTime.Now:yyyy-MM-dd-HHmmss}-{Environment.ProcessId}");
     private static readonly Lock s_lock = new();
+    private static readonly string[] s_frameworks = ["System.", "Microsoft.", "MSTest", "xunit", "nunit", "TUnit"];
 
     private readonly Queue<(TimeSpan Time, string? Text, InputEvent Input, bool IsSecret)> _actions = new();
     private readonly IDisposable? _listening = recordsChanges ? app.Inspector.Changes.Listen() : null;
@@ -174,13 +175,17 @@ internal sealed class TestRecorder(TestApplication app, TestPlatform platform, T
         }
     }
 
+    /// <summary>A failure that a test expects comes through the methods of its framework.</summary>
+    private static bool IsTestFramework(string? assembly)
+        => assembly is null || s_frameworks.Any(prefix => assembly.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Finds the method that has the application. A native program does not know it.</summary>
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Without the method, the record has another name.")]
     private static string GetTestName()
     {
         foreach (var frame in new StackTrace().GetFrames())
         {
-            if (frame.GetMethod() is { DeclaringType: { } type } method && type.Assembly != typeof(TestRecorder).Assembly)
+            if (frame.GetMethod() is { DeclaringType: { } type } method && type.Assembly != typeof(TestRecorder).Assembly && !IsTestFramework(type.Assembly.GetName().Name))
             {
                 // A local function or a lambda has the name of its method in angle brackets.
                 var name = method.Name is ['<', ..] && method.Name.IndexOf('>') is > 1 and var end ? method.Name[1..end] : method.Name;

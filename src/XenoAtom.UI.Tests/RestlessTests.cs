@@ -111,7 +111,7 @@ public sealed class RestlessTests
                 Assert.IsNull(message, $"seed {seed} life {life}");
             }
 
-            RandomAction Next() => new(random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20));
+            RandomAction Next() => RandomAction.Next(random);
         }
     }
 
