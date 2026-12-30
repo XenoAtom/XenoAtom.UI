@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Phases;
 /// A visual has as many of them as its parent has questions, and each one is a run of its own. With a single one, a value that was read only for the
 /// first question would be forgotten with the second one.
 /// </remarks>
-internal sealed class MeasureRun(Visual visual, int index) : Run
+internal sealed class MeasureRun(Visual visual, int index) : Run, IVisualRun
 {
     /// <summary>The bit in <see cref="Askers"/> for the arrange run of the parent. The bits below are for its answers.</summary>
     public const int ArrangeAsker = 31;

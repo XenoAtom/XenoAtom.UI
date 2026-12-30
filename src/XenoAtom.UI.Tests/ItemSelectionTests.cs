@@ -2,7 +2,9 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
@@ -91,5 +93,22 @@ public sealed class ItemSelectionTests
     {
         Assert.ThrowsExactly<ArgumentNullException>(() => _selection.Set(null!));
         Assert.ThrowsExactly<ArgumentNullException>(() => _selection.Add((IEnumerable<string>)null!));
+    }
+
+    [TestMethod]
+    public void TheComparer_CountsForTheListToo()
+    {
+        var items = new BindableList<string> { "Alpha", "Beta", "Gamma" };
+        var selection = new ItemSelection<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new ListView<string, string>(items, static name => name, static item => new TextBlock(() => item.Value)) { SelectionMode = SelectionMode.Several, Selection = selection };
+        using var app = TestApplication.Show(list);
+        app.Find(Role.List).GoToItem(1);
+        app.Run(() => selection.Add("beta"));
+        Assert.AreEqual(1, list.IndexOf("BETA"));
+
+        // The app sorts the list, and writes the same keys in another way.
+        app.Run(() => (items[0], items[1]) = ("BETA", "ALPHA"));
+        Assert.AreEqual(0, list.CurrentIndex);
+        Assert.IsTrue(selection.Contains(items[0]));
     }
 }

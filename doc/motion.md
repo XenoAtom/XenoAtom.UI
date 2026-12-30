@@ -83,7 +83,7 @@ using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Si
 new TextBlock("live").Opacity(() => .7 + .3 * Math.Sin(Clock.Seconds * 4));
 ```
 
-A function that reads `Clock.Seconds` runs again in each frame, on the UI thread. It stops when nobody reads it, when its visual or the window is hidden, and when the user wants less motion. It stands still while a handler works, so use a `Pulse` for what must never stop.
+A function that reads `Clock.Seconds` runs again in each frame, on the UI thread. It stops when nobody reads it, when its visual is scrolled away, when the visual or the window is hidden, and when the user wants less motion. A color is an exception: some visuals next to each other share a picture, and it goes on while any part of this can be seen. It stands still while a handler works, so use a `Pulse` for what must never stop.
 
 ## Time in note values
 

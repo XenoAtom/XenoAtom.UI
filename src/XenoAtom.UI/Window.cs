@@ -462,7 +462,11 @@ public sealed partial class Window : Visual
         CloseLayersOf(visual);
         ForgetInput(visual);
         ForgetNumber(visual);
-        Motions.Renew(visual);
+        if (_scrollsTo is var (wanted, _) && ReferenceEquals(wanted, visual))
+        {
+            // Somebody wanted to see the item before.
+            _scrollsTo = null;
+        }
     }
 
     /// <summary>Gets whether a person works with something in a visual, or a layer of it is open. Then it has to stay.</summary>

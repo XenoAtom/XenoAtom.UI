@@ -7,7 +7,7 @@ using XenoAtom.UI.Rendering;
 namespace XenoAtom.UI.Phases;
 
 /// <summary>Gives the children of a visual their places.</summary>
-internal sealed class ArrangeRun(Visual visual) : Run
+internal sealed class ArrangeRun(Visual visual) : Run, IVisualRun
 {
     private bool _isStarted;
 
