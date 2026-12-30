@@ -179,8 +179,16 @@ internal static class TextChecks
         {
             // As fast as a person at most: the input method answers each key by a message.
             var version = box.Editor.Version;
+            await KnowsThePlace(run, box);
             run.User.Type(key);
             await run.Until(() => box.Editor.Version != version);
         }
     }
+
+    /// <summary>
+    /// Waits until the window system knows where the caret is now. Xlib asks the input method for this, and what the input method says about a letter during this
+    /// question is only shown with its next message. A user can see a letter one key too late then, and a check that waits for it would wait for ever.
+    /// </summary>
+    private static Task KnowsThePlace(CheckRun run, TextBox box)
+        => run.Until(() => run.Platform.Get(box.Window!).TextRequest is { Value: var told } && told == box.GetTextInput(), "the window system knows the place of the text");
 }

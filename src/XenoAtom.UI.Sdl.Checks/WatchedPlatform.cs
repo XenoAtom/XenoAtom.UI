@@ -4,6 +4,7 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using SDL3;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -102,6 +103,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     {
         private int _frames;
         private int _updates;
+        private StrongBox<TextInputRequest>? _textRequest;
 
         public SdlWindow Inner { get; set; } = null!;
 
@@ -118,6 +120,9 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         public ConcurrentQueue<InputEvent> Inputs { get; } = new();
 
         public ConcurrentQueue<TextInputEvent> Texts { get; } = new();
+
+        /// <summary>Gets what the window system knows about the text, after it has answered.</summary>
+        public StrongBox<TextInputRequest>? TextRequest => Volatile.Read(ref _textRequest);
 
         public WindowMetrics? Metrics => Inner.Metrics;
 
@@ -162,7 +167,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void SetCursor(CursorShape cursor) => Inner.SetCursor(cursor);
 
-        public void SetTextInput(in TextInputRequest? request) => Inner.SetTextInput(request);
+        public void SetTextInput(in TextInputRequest? request)
+        {
+            Inner.SetTextInput(request);
+            Count(details: request is { } text ? $"{text.Kind} {text.Area} {text.Caret}" : "none");
+            Volatile.Write(ref _textRequest, request is { } next ? new StrongBox<TextInputRequest>(next) : null);
+        }
 
         public void SetResponding(bool isResponding) => ((IPlatformWindow)Inner).SetResponding(isResponding);
 
@@ -212,7 +222,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void DrawNow() => sink.DrawNow();
 
-        private void Count([System.Runtime.CompilerServices.CallerMemberName] string name = "", string? details = null)
+        private void Count([CallerMemberName] string name = "", string? details = null)
         {
             Interlocked.Increment(ref platform._activity);
             platform._events.Enqueue($"{ApplicationInfo.GetTime(TimeProvider.System).TotalMilliseconds % 100000:F0} {Inner?.Id}: {name} {details}");

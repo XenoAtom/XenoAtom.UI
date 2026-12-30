@@ -5,7 +5,7 @@
 namespace XenoAtom.UI;
 
 /// <summary>
-/// Colors by role, sizes and a tempo. It knows no control: a renderer asks for <see cref="ThemeColor.Accent"/>, and not for the color of a button.
+/// Colors by role, sizes, fonts and a tempo. It knows no control: a renderer asks for <see cref="ThemeColor.Accent"/>, and not for the color of a button.
 /// </summary>
 /// <remarks>
 /// <code>
@@ -38,7 +38,24 @@ public sealed record Theme
     public ThemeMode Mode { get; }
 
     /// <summary>Gets how much room controls take.</summary>
-    public Density Density { get; init; } = Density.Regular;
+    /// <exception cref="ArgumentOutOfRangeException">The value is not one of the densities.</exception>
+    public Density Density
+    {
+        get;
+        init => (field, Sizes) = (value, CreateSizes(value, Fonts));
+    } = Density.Regular;
+
+    /// <summary>Gets the fonts. By default <see cref="ThemeFonts.Default"/>.</summary>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public ThemeFonts Fonts
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            (field, Sizes) = (value, CreateSizes(Density, value));
+        }
+    } = ThemeFonts.Default;
 
     /// <summary>Gets the beats per minute that all motions follow.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not a positive number.</exception>
@@ -48,8 +65,8 @@ public sealed record Theme
         init => field = value > 0 && double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A tempo is a positive number.");
     } = 120;
 
-    /// <summary>Gets the sizes of <see cref="Density"/>.</summary>
-    public ThemeSizes Sizes => ThemeSizes.Get(Density);
+    /// <summary>Gets the sizes of <see cref="Density"/>, and the texts with the <see cref="Fonts"/>.</summary>
+    public ThemeSizes Sizes { get; private init; } = ThemeSizes.Get(Density.Regular);
 
     /// <summary>Gets the width of the lines around controls. Only a theme with a high contrast has them.</summary>
     public double Outline => Mode == ThemeMode.HighContrast ? 1 : 0;
@@ -115,6 +132,12 @@ public sealed record Theme
     /// <returns>The new theme. The one with a high contrast stays as it is.</returns>
     public Theme WithAccent(Color accent)
         => Mode == ThemeMode.HighContrast ? this : this with { Colors = ThemeColors.Create(Mode == ThemeMode.Dark, accent, Colors[ColorRole.Signal]) };
+
+    private static ThemeSizes CreateSizes(Density density, ThemeFonts fonts)
+    {
+        var sizes = ThemeSizes.Get(density);
+        return fonts == ThemeFonts.Default ? sizes : sizes with { Fonts = fonts };
+    }
 
     private Color FloatColor(double dark, double light) => Mode == ThemeMode.Dark ? Drawing.Colors.Black.WithAlpha(dark) : Color.FromSrgb(0x27, 0x39, 0x52).WithAlpha(light);
 }
