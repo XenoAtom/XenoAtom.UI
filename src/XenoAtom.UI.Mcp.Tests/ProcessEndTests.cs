@@ -84,18 +84,30 @@ public sealed class ProcessEndTests
         Assert.AreSequenceEqual(keys, (await apps.GetOutputsAsync(TestContext.CancellationToken)).Select(static output => output.Key));
     }
 
-    /// <summary>The first app needs a time to end, and who asks for the other one does not wait for it.</summary>
+    /// <summary>The first app ends only after the other one has answered, so who asks for the other one does not wait for it.</summary>
     [TestMethod]
     [Timeout(60_000)]
     public async Task AnAppThatIsEndingDoesNotHoldUpOthers()
     {
-        await using var apps = new LocalApps(_folder);
-        var ending = await StartAsync(apps, "linger", "2500");
+        var isAnswered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var apps = new LocalApps(_folder)
+        {
+            WaitForEndAsync = async (id, _) =>
+            {
+                await isAnswered.Task;
+                using var process = Process.GetProcessById(id);
+                process.Kill();
+                process.WaitForExit();
+                return true;
+            },
+        };
+        var ending = await StartAsync(apps, "linger", "30000");
         var other = await StartAsync(apps);
         await PressCrashAsync(apps, ending);
         var list = apps.ListAsync(TestContext.CancellationToken);
         await (await apps.ConnectAsync(other, TestContext.CancellationToken)).GetInfoAsync(TestContext.CancellationToken);
-        Assert.IsFalse(list.IsCompleted, "The list has waited for the end of the first app, and the call to the other one has not.");
+        Assert.IsFalse(list.IsCompleted, "The list waits for the end of the first app, and the call to the other one does not.");
+        isAnswered.SetResult();
         Assert.AreEqual(other, (await list).Single().Key);
     }
 
