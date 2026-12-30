@@ -272,6 +272,12 @@ public sealed partial class VulkanTests
         /// <summary>Whether the window is in use after the disposal, as when the device was lost before it.</summary>
         public bool KeepsWindow { get; set; }
 
+        /// <summary>What happens after a frame was compared with the one before, and before it is drawn.</summary>
+        public Action? Acquiring { get; set; }
+
+        /// <summary>Gets or sets what gets a copy of each frame, so that a test can read it.</summary>
+        public Texture? Copy { get; set; }
+
         public TimeSpan LastTimeout { get; private set; }
 
         public int Presents { get; private set; }
@@ -279,8 +285,17 @@ public sealed partial class VulkanTests
         protected override SwapchainStatus AcquireCore(TimeSpan timeout, out SwapchainAcquisition acquisition)
         {
             LastTimeout = timeout;
+            Acquiring?.Invoke();
             acquisition = new SwapchainAcquisition(0) { IsContentKept = true };
             return AcquireStatus;
+        }
+
+        protected override void RecordPresentCore(int imageIndex)
+        {
+            if (Copy is not null)
+            {
+                GetPresentCommandBuffer().CopyTexture(GetImage(imageIndex), Copy);
+            }
         }
 
         protected override SwapchainStatus PresentCore(int imageIndex, SubmissionToken submission)
@@ -300,7 +315,7 @@ public sealed partial class VulkanTests
         protected override void ResizeCore(uint width, uint height)
         {
             LastSubmission.Wait();
-            var texture = Device.CreateTexture(TextureDescription.Texture2D(width, height, 1, 1, PixelFormat.R8_G8_B8_A8_UNorm_SRgb, TextureUsage.RenderTarget));
+            var texture = Device.CreateTexture(TextureDescription.Texture2D(width, height, 1, 1, PixelFormat.R8_G8_B8_A8_UNorm_SRgb, TextureUsage.RenderTarget | TextureUsage.TransferSource));
             Device.Flush().Wait();
             SetImages([new SwapchainImage(texture)], PixelFormat.R32_Float, null);
         }
