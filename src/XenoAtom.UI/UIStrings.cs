@@ -398,6 +398,12 @@ public class UIStrings
     /// <summary>Gets the text of <see cref="DialogButton.Close"/>, and the name of the button of a <see cref="Controls.TitleBar"/> that closes the window.</summary>
     public virtual string Close => "Close";
 
+    /// <summary>Gets the name of the button of a <see cref="Controls.LineChart"/> that shows all points again.</summary>
+    public virtual string ShowAll => "Show all";
+
+    /// <summary>Gets what a chart shows while it has no points.</summary>
+    public virtual string NoData => "No data yet";
+
     /// <summary>Gets what takes a log to its newest line, beside <see cref="GetNewLines"/>.</summary>
     public virtual string ToTheEnd => "to the end";
 

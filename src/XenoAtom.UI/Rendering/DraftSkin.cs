@@ -197,4 +197,13 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<WindowButton> GetWindowButton(WindowButton button) => DraftWindowButton.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<LinePlot> GetLinePlot(LinePlot plot) => DraftLinePlot.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<LineCursor> GetLineCursor(LineCursor cursor) => DraftLineCursor.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<ChartKey> GetChartKey(ChartKey key) => DraftChartKey.Default;
 }

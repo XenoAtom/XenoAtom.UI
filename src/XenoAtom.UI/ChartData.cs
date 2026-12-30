@@ -8,7 +8,7 @@ using XenoAtom.UI.Helpers;
 
 namespace XenoAtom.UI;
 
-/// <summary>The points of a curve, from a few to some millions. Any thread adds to it, and a <c>LineChart</c> shows it.</summary>
+/// <summary>The points of a curve, from a few to some millions. Any thread adds to it, and a <see cref="LineChart"/> shows it.</summary>
 /// <remarks>
 /// <code>
 /// var memory = new ChartData(capacity: 3600);        // The last hour, with one value each second

@@ -210,6 +210,11 @@ public partial class Visual
     {
     }
 
+    /// <summary>Called when the pointer is no longer over this visual or over one in it.</summary>
+    internal virtual void OnPointerLeft()
+    {
+    }
+
     /// <summary>
     /// Called instead of <see cref="OnPointerReleased"/> when the button will not go up for this visual, which holds the pointer: it leaves the window, is
     /// hidden or disabled, another visual takes the pointer, or the system does.
