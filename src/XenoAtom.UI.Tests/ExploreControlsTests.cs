@@ -53,7 +53,7 @@ public sealed class ExploreControlsTests
         var popup = new Popup(new VStack(new TextBlock("Name"), new TextBox { Name = "Name" }, new Button("Add").Click(() => count.Value++)));
         owner.Click(() => popup.Open(owner));
         var menuOwner = new Button("Menu");
-        var toggle = new Command("Open", () => isOpen.Value = !isOpen.Value) { CheckedWhen = () => isOpen.Value, Gesture = KeyGesture.Primary(Key.S), Icon = Icons.Sidebar };
+        var toggle = new Command("Open", () => isOpen.Value = !isOpen.Value) { CheckedWhen = () => isOpen.Value, Gesture = KeyGesture.Primary(Key.S), Icon = Icons.Sidebar, Importance = CommandImportance.High };
         var menu = new Menu(
             new MenuItem(toggle),
             new MenuItem("More", new ForEach<int, int>(rows, static row => row, row => new MenuItem($"Row {row.Value}", () => count.Value = row.Value).Icon(() => count.Value % 2 == 0 ? Icons.Star : null))),
@@ -65,6 +65,12 @@ public sealed class ExploreControlsTests
             new MenuBarItem("Edit", new MenuItem("Remove", () => count.Value--)).IsVisible(() => count.Value % 3 != 2),
             new MenuBarItem("Off", new MenuItem("Never", static () => { })).IsEnabled(() => isOpen.Value),
             new MenuBarItem("", new MenuItem("Ask", () => _ = new Dialog("Really?", "It cannot be undone.").ShowAsync(owner))).Text(() => $"View {count.Value}"));
+        var tools = new ToolBar([toggle, new Command("Count", () => count.Value++) { Icon = Icons.Star, Importance = CommandImportance.High }], [new Command("Less", () => count.Value--) { Icon = Icons.Cut, CanExecute = () => count.Value > 0 }]);
+        tools.BeginGroup();
+        tools.Add(new Command("Text", () => count.Value = 0) { Importance = CommandImportance.Low }, showsText: true);
+        tools.Add(new TextBox { Name = "Of the tools", Width = 40 });
+        var status = new StatusBar(new StatusItem("Count").Value(() => $"{count.Value}").Lamp(() => count.Value % 2 == 0 ? null : LampState.Ok), new StatusItem(new Command("Again", () => count.Value++))).End(new StatusItem("MEM") { Unit = "MiB" }.Value(() => count.Value % 3 == 0 ? null : "4"), new KeyCap(KeyGesture.Primary(Key.K).Then(new KeyGesture(Key.S))));
+        status.ShowsKeys = true;
         var ask = new Button("Ask");
         ask.Click(async () => log.Text = $"{(await new Dialog("Really?", "It cannot be undone.").ShowAsync(ask))?.GetType().Name}");
         var window = new Window("Everything")
@@ -76,6 +82,8 @@ public sealed class ExploreControlsTests
             MinSize = new SizeF64(300, 240),
             Content = new ScrollViewer(new VStack(
                 new HStack(menuBar).Width(() => 60 + (count.Value * 37 % 200)),
+                new HStack(tools).Width(() => 30 + (count.Value * 53 % 260)),
+                new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 380)),
                 new WrapStack(owner, menuOwner, ask, new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
                 new Group(null, new VStack(new HStack(new Lamp().Text(() => $"Lamp {count.Value}").State(() => (LampState)(count.Value % 5)), new Rule { IsVertical = true }, new If(() => count.Value % 2 == 1, static () => new Spinner())) { Spacing = 6 }, new Rule(), new ProgressBar { Name = "Progress" }.Value(() => count.Value % 4 == 3 ? null : count.Value / 12d).IsFailed(() => isOpen.Value)) { Spacing = 6 }).Title(() => count.Value % 3 == 0 ? null : "Group"),

@@ -46,6 +46,12 @@ public class DraftSkin : Skin
     public override ControlRenderer<MenuBar> GetMenuBar(MenuBar bar) => DraftMenuBar.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<KeyCap> GetKeyCap(KeyCap keys) => DraftKeyCap.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<StatusBar> GetStatusBar(StatusBar bar) => DraftStatusBar.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<MenuBarItem> GetMenuBarItem(MenuBarItem item) => DraftMenuBarItem.Default;
 
     /// <inheritdoc/>
