@@ -10,8 +10,10 @@ namespace XenoAtom.UI.Inspection;
 /// <summary>Makes <see cref="VisualDetails"/>.</summary>
 internal static class DetailsReader
 {
-    public static VisualDetails Read(Visual visual)
+    public static VisualDetails Read(Visual visual, SecretValues secrets)
     {
+        var isSecret = SnapshotBuilder.IsSecret(visual);
+        var sources = new SourceReader(secrets);
         var node = SnapshotBuilder.Create([visual], new SnapshotOptions { Tree = SnapshotTree.Visual, MaxNodes = 1 }).Nodes[0] with { IsCut = false };
         var visible = SnapshotBuilder.GetVisibleBounds(visual);
         var theme = visual.Scope!.Theme;
@@ -30,7 +32,9 @@ internal static class DetailsReader
                 .Where(static role => role is not (ColorRole.None or ColorRole.Inherited))
                 .Select(static role => new ThemeColor(role))
                 .Select(color => new RoleColor(color, theme[color]))],
-            Properties = SnapshotBuilder.IsSecret(visual) ? [] : PropertyReader.Read(visual),
+            Properties = isSecret ? [] : PropertyReader.Read(visual, sources),
+            Group = visual.Group?.Root.GetNodeRef() ?? default,
+            Reads = isSecret ? [] : sources.ReadRuns(visual),
         };
     }
 

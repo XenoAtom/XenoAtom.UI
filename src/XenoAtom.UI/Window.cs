@@ -218,6 +218,7 @@ public sealed partial class Window : Visual
     {
         var frames = Frames;
         frames?.BeginUpdate();
+        Application!.Changes?.BeginUpdate();
         ReleaseHidden();
         _isInFrame = true;
         try
@@ -262,6 +263,7 @@ public sealed partial class Window : Visual
         if (isNew)
         {
             Frames?.Published(SceneNumber);
+            Application!.Changes?.Published(this, SceneNumber);
             Overlay?.OnSceneMade();
         }
     }
@@ -290,6 +292,9 @@ public sealed partial class Window : Visual
         _targets.TryAdd(visual.Number, visual);
         return visual.Number;
     }
+
+    /// <summary>Finds the visual to which the window thread sends an event of the pointer.</summary>
+    internal Visual? FindTarget(int number) => _targets.GetValueOrDefault(number);
 
     /// <summary>Finds a visual that is still where it was when the outside heard of it.</summary>
     internal Visual? FindVisual(NodeRef target)

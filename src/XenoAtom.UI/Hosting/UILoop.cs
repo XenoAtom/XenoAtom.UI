@@ -350,7 +350,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         switch (message.Kind)
         {
             case UIMessageKind.Input:
+                Application!.Changes?.BeginInput(window, message.Input);
                 window.Dispatch(message.Input);
+                Application.Changes?.EndInput();
                 break;
             case UIMessageKind.TextInput:
                 window.Dispatch(message.Text);

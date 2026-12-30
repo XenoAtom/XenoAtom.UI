@@ -9,8 +9,27 @@ namespace XenoAtom.UI.Inspection;
 /// <param name="Type">The name of the type as in C#, such as <c>double</c>.</param>
 /// <param name="Value">The value as text, or <see langword="null"/> when it is <see langword="null"/>.</param>
 /// <param name="CanSet">
-/// Whether <see cref="AppInspector.SetProperty"/> can try to set it: it has a public setter, and a text can become a value of its type. A property that
-/// follows a function still refuses.
+/// Whether <see cref="AppInspector.SetProperty"/> can set it: it has a public setter, a text can become a value of its type, and it does not follow a function
+/// or another value that can only be read.
 /// </param>
 /// <param name="IsBound">Whether it follows another value.</param>
-public readonly record struct PropertyDetails(string Name, string Type, string? Value, bool CanSet, bool IsBound);
+public readonly record struct PropertyDetails(string Name, string Type, string? Value, bool CanSet, bool IsBound)
+{
+    /// <summary>
+    /// Gets whether <see cref="AppInspector.OverrideProperty"/> can give it another value. It can for a property that follows a function, and
+    /// <see cref="CanSet"/> is <see langword="false"/> there.
+    /// </summary>
+    public bool CanOverride { get; init; }
+
+    /// <summary>Gets whether it has the value of an override. <see cref="AppInspector.ResetProperty"/> ends it.</summary>
+    public bool IsOverridden { get; init; }
+
+    /// <summary>Gets whether it follows a secret, such as the text of a password box. Then its value is not told.</summary>
+    public bool IsSecret { get; init; }
+
+    /// <summary>Gets what the function that the property follows has thrown, or <see langword="null"/>. Then there is no value.</summary>
+    public string? Error { get; init; }
+
+    /// <summary>Gets where the value comes from, or <see langword="null"/> for a value of its own.</summary>
+    public ValueSource? Origin { get; init; }
+}

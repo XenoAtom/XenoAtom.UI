@@ -1,0 +1,41 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.Inspection;
+
+/// <summary>
+/// Who writes down why something changes. The core only knows this class, so an application that never asks for a <see cref="ChangeLog"/> does not contain
+/// one. The UI thread calls all methods.
+/// </summary>
+internal abstract class ChangeRecorder
+{
+    /// <summary>Called before a window handles an event.</summary>
+    public abstract void BeginInput(Window window, in InputEvent input);
+
+    /// <summary>Called before a tool does something with a visual.</summary>
+    public abstract void BeginTool(string name, Visual visual);
+
+    /// <summary>Called after both, unless a handler has failed.</summary>
+    public abstract void EndInput();
+
+    /// <summary>Called before the runs of a window.</summary>
+    public abstract void BeginUpdate();
+
+    /// <summary>Called when a visual has been measured.</summary>
+    /// <param name="run">The run.</param>
+    /// <param name="visual">The visual.</param>
+    /// <param name="old">The size before, or <see langword="null"/> for the first time.</param>
+    /// <param name="now">The size now.</param>
+    public abstract void Measured(Run run, Visual visual, SizeF64? old, SizeF64 now);
+
+    /// <summary>Called when a group has been recorded.</summary>
+    /// <param name="run">The run.</param>
+    /// <param name="visuals">The number of visuals in the group.</param>
+    public abstract void Recorded(Run run, int visuals);
+
+    /// <summary>Called when the window thread has got a scene.</summary>
+    public abstract void Published(Window window, long scene);
+}

@@ -1,0 +1,178 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Reactive.Inspection;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Testing;
+
+namespace XenoAtom.UI.Tests;
+
+[TestClass]
+public sealed partial class ChangeLogTests
+{
+    [TestMethod]
+    public void AClick_IsToldFromTheInputToTheScene()
+    {
+        var count = new State<int>(2) { Name = "count" };
+        var button = new Button("Click").Id("go").Click(() => count.Value++);
+        var text = new TextBlock(() => $"Clicked {count.Value} times");
+        using var app = Create(new VStack(text, button));
+        app.Find("go").Hover();
+        using var listening = app.Inspector.Changes.Listen();
+        app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = app.Find("go").Bounds.Center, Button = PointerButton.Left });
+        app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = app.Find("go").Bounds.Center, Button = PointerButton.Left });
+        var (window, stack, label, click) = (Number(app, app.Window), Number(app, app.Window.Content!), Number(app, text), Number(app, button));
+        var size = FormattableString.Invariant($"{text.Size.Width:0.##} × {text.Size.Height:0.##}");
+        var log = WithoutTimes(app.Inspector.Changes.ToString());
+        Assert.Contains($"""
+              PointerReleased on Button #go [{click}]
+                Button #go [{click}].IsPressed: True → False
+                  Record of Window [{window}], 5 visuals
+                State<Int32> "count".Value: 2 → 3
+                  Measure of TextBlock [{label}], same size
+            """.ReplaceLineEndings("\n"), log);
+        Assert.Contains($"""
+                  Measure of TextBlock [{label}], same size {size}
+                    Arrange of TextBlock [{label}]
+                      TextBlock [{label}].Layout: "Clicked 2 times" → "Clicked 3 times", by the arrange of [{label}]
+            """.ReplaceLineEndings("\n"), log);
+        Assert.Contains($"Scene {app.Window.SceneNumber} of Window [{window}]", log);
+        Assert.IsGreaterThan(0, stack);
+    }
+
+    [TestMethod]
+    public void NobodyListens_NothingIsWritten()
+    {
+        using var app = Create(new Button("Go"));
+        Assert.IsEmpty(app.Inspector.Changes.GetEntries());
+        Assert.AreEqual("", app.Inspector.Changes.ToString());
+        var first = app.Inspector.Changes.Listen();
+        var second = app.Inspector.Changes.Listen();
+        first.Dispose();
+        first.Dispose();
+        app.Find(Role.Button).Hover();
+        Assert.IsNotEmpty(app.Inspector.Changes.GetEntries());
+        second.Dispose();
+        Assert.IsEmpty(app.Inspector.Changes.GetEntries());
+        Assert.IsNull(app.Application.Changes);
+
+        // The thread can have another listener again, and the end of the app ends the log.
+        app.Inspector.Changes.Listen();
+        app.Dispose();
+        using var other = Create(new Button("Go"));
+        using var listening = other.Inspector.Changes.Listen();
+    }
+
+    [TestMethod]
+    public void Causes_AreToldForToolsAndCode()
+    {
+        var probe = new Probe(50, 20);
+        var button = new Button("Go").Click(() => probe.Wanted = new SizeF64(60, 20));
+        using var app = Create(new VStack(probe, button));
+        using var listening = app.Inspector.Changes.Listen();
+        app.Find(Role.Button).Press();
+        app.Inspector.SetProperty(app.Inspector.GetNode(probe), "Wanted", "70, 20");
+        app.Turn();
+        app.Application.Dispatcher.Post(() => probe.Wanted = new SizeF64(80, 20));
+        app.Turn();
+        var writes = app.Inspector.Changes.GetEntries().Where(static entry => entry is { Kind: ChangeKind.Write, Name: "Wanted" }).ToArray();
+        var causes = writes.Select(write => app.Inspector.Changes.GetEntries().FirstOrDefault(entry => entry.Number == write.Cause)).ToArray();
+        CollectionAssert.AreEqual(new[] { "Press", "SetProperty Wanted", null }, causes.Select(static cause => cause.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { "50 × 20", "60 × 20", "70 × 20" }, writes.Select(static write => write.OldValue).ToArray());
+        Assert.AreEqual("80 × 20", writes[^1].NewValue);
+        var measure = app.Inspector.Changes.GetEntries().Last(entry => entry is { Kind: ChangeKind.Run, Run: RunKind.Measure } && entry.Cause == writes[^1].Number);
+        Assert.AreEqual(("70 × 20", "80 × 20"), (measure.OldValue, measure.NewValue));
+    }
+
+    [TestMethod]
+    public void Explain_TellsOnlyWhatLedToAVisual()
+    {
+        var (left, right) = (new Probe(50, 20), new Probe(50, 20));
+        using var app = Create(new VStack(left, right));
+        using var listening = app.Inspector.Changes.Listen();
+        left.Wanted = new SizeF64(60, 20);
+        right.Wanted = new SizeF64(70, 20);
+        app.Turn();
+        var entries = app.Inspector.Changes.Explain(app.Inspector.GetNode(left));
+        Assert.IsTrue(entries.Any(static entry => entry is { Kind: ChangeKind.Write, NewValue: "60 × 20" }));
+        Assert.IsFalse(entries.Any(static entry => entry is { Kind: ChangeKind.Write, NewValue: "70 × 20" }));
+    }
+
+    [TestMethod]
+    public void ALayoutThatRepeats_IsTold()
+    {
+        var probe = new Probe(10, 10);
+        var follower = new Follower(probe);
+        using var app = Create(new VStack(follower, probe));
+        using var listening = app.Inspector.Changes.Listen();
+        probe.Wanted = new SizeF64(10, 30);
+        app.Turn();
+        var again = app.Inspector.Changes.GetEntries().Where(static entry => entry.IsRepeat).ToArray();
+        Assert.IsTrue(again.Any(entry => entry.Target == app.Inspector.GetNode(follower) && entry.Run == RunKind.Measure));
+        var write = app.Inspector.Changes.GetEntries().Single(entry => entry.Number == again[0].Cause);
+        Assert.AreEqual((ChangeKind.Write, "Size", RunKind.Arrange), (write.Kind, write.Name, write.Writer));
+        Assert.Contains("Again: Measure of Follower", app.Inspector.Changes.ToString());
+    }
+
+    [TestMethod]
+    public void TheLog_KeepsTheLastEntries()
+    {
+        var probe = new Probe(50, 20);
+        using var app = Create(probe);
+        using var listening = app.Inspector.Changes.Listen();
+        for (var i = 0; i < 700; i++)
+        {
+            probe.Fill = probe.Fill == ThemeColor.Accent ? ThemeColor.Ink : ThemeColor.Accent;
+            app.Turn();
+        }
+
+        var entries = app.Inspector.Changes.GetEntries();
+        Assert.HasCount(1000, entries);
+        CollectionAssert.AreEqual(Enumerable.Range(0, 1000).Select(i => entries[0].Number + i).ToArray(), entries.Select(static entry => entry.Number).ToArray());
+        Assert.HasCount(10, app.Inspector.Changes.GetEntries(entries[^11].Number));
+        Assert.IsEmpty(app.Inspector.Changes.GetEntries(entries[^1].Number));
+        Assert.IsNotEmpty(app.Inspector.Changes.ToString());
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void Hover_AllocatesNothing()
+    {
+        using var app = Create(new VStack(new Button("Go"), new Button("Other")));
+        var place = app.Find(Role.Button, "Go").Bounds.Center;
+        using var listening = app.Inspector.Changes.Listen();
+        Assert.AreEqual(0, app.Allocations(() =>
+        {
+            app.MovePointer(place);
+            app.LeavePointer();
+        }));
+        Assert.IsNotEmpty(app.Inspector.Changes.GetEntries());
+    }
+
+    [TestMethod]
+    public void Functions_HaveTheirPlace()
+    {
+        var count = new State<int>(1);
+        var twice = new Computed<int>(() => count.Value * 2);
+        using var app = Create(new Button("Go").Width(new Computed<double>(() => twice.Value)));
+        app.Turn();
+        var origin = app.Inspector.GetDetails(app.Inspector.GetNode(app.Window.Content!))!.Properties.Single(static property => property.Name == "Width").Origin!;
+        Assert.Contains("function in ChangeLogTests.cs:", origin.ToString());
+        Assert.Contains("State<Int32>", origin.ToString());
+    }
+
+    internal static string WithoutTimes(string log) => System.Text.RegularExpressions.Regex.Replace(log, @", [\d.]+ ms after the first change", "");
+
+    private static int Number(TestApplication app, Visual visual) => app.Inspector.GetNode(visual).Number;
+
+    private static TestApplication Create(Visual content) => new(() => new Window("Test") { Width = 400, Height = 200, Content = content });
+
+    private sealed class Follower(Visual other) : Visual
+    {
+        protected override SizeHints OnMeasure(Rendering.MeasureContext context) => new(new SizeF64(10, other.Size.Height));
+    }
+}
