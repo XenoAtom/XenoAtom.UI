@@ -62,6 +62,9 @@ public sealed class ExploreControlsTests
                 new WrapStack(owner, menuOwner, ask, new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
                 new Group(null, new VStack(new HStack(new Lamp().Text(() => $"Lamp {count.Value}").State(() => (LampState)(count.Value % 5)), new Rule { IsVertical = true }, new If(() => count.Value % 2 == 1, static () => new Spinner())) { Spacing = 6 }, new Rule(), new ProgressBar { Name = "Progress" }.Value(() => count.Value % 4 == 3 ? null : count.Value / 12d).IsFailed(() => isOpen.Value)) { Spacing = 6 }).Title(() => count.Value % 3 == 0 ? null : "Group"),
+
+                // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
+                new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),
                 new HStack(new Link("Page", new Uri("https://example.com")), new Link("File", new Uri("file:///nothing")), new Link().Text(() => $"Link {count.Value}").Click(() => count.Value++)) { Spacing = 6 },
                 new TextBox { Name = "Host", IsClearable = true },
                 TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),

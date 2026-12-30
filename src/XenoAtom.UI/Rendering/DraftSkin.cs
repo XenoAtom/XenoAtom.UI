@@ -19,6 +19,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<Group> GetGroup(Group group) => DraftGroup.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Image> GetImage(Image image) => DraftImage.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Lamp> GetLamp(Lamp lamp) => DraftLamp.Default;
 
     /// <inheritdoc/>

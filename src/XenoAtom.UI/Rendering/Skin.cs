@@ -72,6 +72,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Group> GetGroup(Group group) => TimbreGroup.Default;
 
+    /// <summary>Gets what draws an image.</summary>
+    /// <param name="image">The image.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Image> GetImage(Image image) => TimbreImage.Default;
+
     /// <summary>Gets what draws a lamp.</summary>
     /// <param name="lamp">The lamp.</param>
     /// <returns>The renderer.</returns>

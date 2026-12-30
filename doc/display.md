@@ -19,6 +19,7 @@ var services = new Plate(new VStack(
 | `Lamp` | A state, as a light and a word |
 | `ProgressBar` | How far something is, or that nobody knows |
 | `Spinner` | That something goes on |
+| `Image` | A file with an image, or one that the app has made |
 | `Link` | A text that leads somewhere |
 
 ## Plate and group
@@ -59,6 +60,21 @@ var packages = new If(() => isLoading.Value, () => new HStack(new Spinner(), "Re
 ```
 
 Both move in steps and on the window thread: the app draws nothing again for them. They cost no frame while they are hidden or scrolled away. With reduced motion they stand still.
+
+## Image
+
+```csharp
+var alps = new Image("photos/alps.jpg") { Name = "The Alps", Width = 240, Height = 160, Fit = ImageFit.Cover };
+```
+
+- **Files:** PNG, JPEG, WebP, GIF, BMP and ICO. A path that is not complete begins in the folder of the app. For an image in memory, such as a `Bitmap`, use `Source`.
+- **Size:** set `Width` and `Height` when you know them, and nothing moves when the file is there. With one of them, the other one follows. `Fit` says what happens when the shapes differ.
+- **Loading:** other threads read and decode the file, for the size in which it is shown: a small image of a large photo needs little memory. A cache of 64 MB keeps the last ones, so an image that comes again is there in the same frame. A hidden image loads nothing.
+- **Errors:** a file that is missing or damaged leaves a quiet field with an icon, and `Error` says why. A file with more than 64 million pixels is refused, and so is one that promises far more pixels than its length can have.
+- **Changes of the file:** `Reload` reads it again. An image that comes back into the window looks at the file by itself.
+- **Name:** a screen reader says it. An image that is only decoration has none.
+
+It loads no address of the web.
 
 ## Link
 

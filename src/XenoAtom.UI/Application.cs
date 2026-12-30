@@ -49,6 +49,7 @@ public sealed class Application
     private Theme _darkTheme = Theme.Nocturne;
     private int _lastNumber;
     private TimerQueue? _timers;
+    private Controls.ImageCache? _images;
 
     internal Application(UILoop loop, WindowLoop windowLoop)
     {
@@ -154,6 +155,9 @@ public sealed class Application
             return (CommandCollection)(OwnCommands ??= new CommandCollection());
         }
     }
+
+    /// <summary>Gets the images of files. An application that shows none has no such cache.</summary>
+    internal Controls.ImageCache Images => _images ??= new Controls.ImageCache();
 
     /// <summary>Gets the timers that run.</summary>
     internal TimerQueue Timers => _timers ??= new TimerQueue(this);

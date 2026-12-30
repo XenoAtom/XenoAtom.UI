@@ -70,6 +70,16 @@ public sealed class DisplayPageTests
     }
 
     [TestMethod]
+    public void Photo()
+    {
+        var alps = new Image("photos/alps.jpg") { Name = "The Alps", Width = 240, Height = 160, Fit = ImageFit.Cover };
+
+        using var app = TestApplication.Show(alps);
+        app.WaitUntil(() => alps.Error is not null);
+        Assert.AreEqual(new SizeF64(240, 160), alps.Size);
+    }
+
+    [TestMethod]
     public void Links()
     {
         var isLogShown = new State<bool>(false);

@@ -51,6 +51,9 @@ public class UIStrings
     /// <summary>Gets what a <see cref="Controls.Link"/> says when no application opens its address. The address stands below.</summary>
     public virtual string NothingOpensLink => "No app opens this address.";
 
+    /// <summary>Gets what a screen reader says for a <see cref="Controls.Image"/> whose file cannot be shown.</summary>
+    public virtual string ImageHasFailed => "This image cannot be shown.";
+
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";
 
