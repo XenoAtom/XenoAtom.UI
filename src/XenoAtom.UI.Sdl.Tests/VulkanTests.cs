@@ -130,6 +130,76 @@ public sealed class VulkanTests
         Assert.Fail($"The same frame failed four times, with {restarts} device restarts and no error.");
     }
 
+    [TestMethod]
+    public void Frames_AllocateNothing()
+    {
+        using var graphics = CreateGraphics();
+        graphics.Prepare();
+        using var window = new FakeWindow(graphics);
+        Color[] colors = [Color.Parse("#ff0000"), Color.Parse("#00ff00")];
+        Run(200);
+        var presents = window.Swapchain.Presents;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Run(100);
+        Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.AreEqual(100, window.Swapchain.Presents - presents, "Each frame is another one.");
+
+        void Run(int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                window.Color = colors[i % 2];
+                window.Present();
+            }
+        }
+    }
+
+    [TestMethod]
+    public void PipelineCache_IsWrittenOnce_AndAnErrorOfTheDiskIsNone()
+    {
+        CreateGraphics().Dispose();
+        var folder = Path.Combine(Path.GetTempPath(), $"XenoAtom.UI.{Guid.NewGuid():N}");
+        var file = Path.Combine(folder, "new", "pipelines");
+        try
+        {
+            Run(file);
+            var data = File.ReadAllBytes(file);
+            Assert.IsNotEmpty(data);
+            var time = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(file, time);
+            Run(file);
+            Assert.AreEqual(time, File.GetLastWriteTimeUtc(file), "Nothing is new.");
+
+            // A file that is cut, or changed in the middle, is written again.
+            File.WriteAllBytes(file, data[..(data.Length / 2)]);
+            Run(file);
+            var whole = File.ReadAllBytes(file);
+            Assert.IsGreaterThan(data.Length * 9 / 10, whole.Length);
+            whole[whole.Length / 2] ^= 1;
+            File.WriteAllBytes(file, whole);
+            File.SetLastWriteTimeUtc(file, time);
+            Run(file);
+            Assert.AreNotEqual(time, File.GetLastWriteTimeUtc(file));
+            Assert.HasCount(1, Directory.GetFiles(Path.GetDirectoryName(file)!), "No temporary file is left.");
+
+            // The path is a folder, and then below a file.
+            Run(folder);
+            Run(Path.Combine(file, "below"));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static void Run(string path)
+        {
+            using var graphics = new VulkanGraphics(path);
+            graphics.Prepare();
+            using var window = new FakeWindow(graphics);
+            Assert.AreEqual(PresentResult.Shown, window.Present());
+        }
+    }
+
     private static VulkanGraphics CreateGraphics()
     {
         try
