@@ -19,7 +19,6 @@ public sealed class DisplayWatchTests
     {
         using var driver = new Driver();
         using var watch = new DisplayWatch(driver.Wait);
-        Assert.IsFalse(watch.IsStarted);
         var start = Stopwatch.GetTimestamp();
         watch.Add(null!, 11, 1);
         watch.Add(null!, 12, 2);

@@ -26,9 +26,6 @@ internal sealed class DisplayWatch(Func<Swapchain, ulong, bool> wait) : IDisposa
     private int _generation;
     private bool _isDisposed;
 
-    /// <summary>Gets whether the thread runs.</summary>
-    public bool IsStarted => _thread is not null;
-
     /// <summary>The window system has got a frame.</summary>
     /// <param name="swapchain">The swapchain with the frame.</param>
     /// <param name="presentId">The number of the frame in it.</param>
@@ -76,7 +73,7 @@ internal sealed class DisplayWatch(Func<Swapchain, ulong, bool> wait) : IDisposa
         }
     }
 
-    /// <summary>Ends the thread. It does not wait for it: the swapchain does so when it is disposed.</summary>
+    /// <summary>Ends the thread. It does not wait for it: the swapchain ends the wait when it is disposed, which takes some milliseconds.</summary>
     public void Dispose()
     {
         lock (_lock)
