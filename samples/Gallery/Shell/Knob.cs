@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using System.Globalization;
-using Gallery.Looks;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 
@@ -15,14 +14,14 @@ namespace Gallery.Shell;
 internal sealed record Knob(string Name, Visual Editor)
 {
     public static Knob Switch(string name, Binding<bool> property)
-        => new(name, new Switch { Name = name }.IsOn(property));
+        => new(name, new Switch { Name = name, HorizontalAlignment = HorizontalAlignment.Start }.IsOn(property));
 
     public static Knob Choice<T>(string name, Binding<T> property)
         where T : struct, Enum
-        => Choice(name, property, [.. Enum.GetValues<T>().Select(static value => (value.ToString(), value))]);
+        => new(name, new SegmentedControl<T>(property, Enum.GetValues<T>()) { Name = name });
 
     public static Knob Choice<T>(string name, Binding<T> property, params (string, T)[] values)
-        => new(name, Segments.Create(() => property.GetValue(), value => property.SetValue(value), values).Name(name));
+        => new(name, new SegmentedControl<T>(property, value => Array.Find(values, choice => EqualityComparer<T>.Default.Equals(choice.Item2, value)).Item1, Array.ConvertAll(values, static choice => choice.Item2)) { Name = name });
 
     public static Knob Text(string name, Binding<string> property) => new(name, new TextBox { Name = name, Width = 200 }.Text(property));
 

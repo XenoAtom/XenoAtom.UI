@@ -97,6 +97,13 @@ internal static class WrapLayout
         }
     }
 
+    /// <summary>Gets whether all visuals fit into one line.</summary>
+    public static bool IsOneLine(ArrangeContext context, ReadOnlySpan<Visual> children, double room, double spacing, bool isVertical)
+    {
+        var sizes = new ChildSizes(context);
+        return FindLine(sizes, children, 0, room, sizes.Round(spacing), isVertical).End == children.Length;
+    }
+
     /// <summary>Finds the visuals that fit into a line. There is at least one, unless none is visible.</summary>
     private static Line FindLine(ChildSizes sizes, ReadOnlySpan<Visual> children, int start, double room, double spacing, bool isVertical)
     {

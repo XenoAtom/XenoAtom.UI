@@ -51,9 +51,9 @@ internal static class OverviewPage
                 new TextBlock("Recorder").Kind(TextKind.Title),
                 new ZStack().Grow(1),
                 new If(() => isRecording.Value, static () => new Lamp("Records", LampState.Busy)).Transition(Transition.Fade, Motion.Eighth)).HorizontalAlignment(HorizontalAlignment.Stretch),
-            new HStack(
+            new WrapStack(
                 new TextBox { Name = "Name of the take", Placeholder = "Name of the take", Width = 220 }.Text(name).IsEnabled(() => !isRecording.Value),
-                record).Spacing(8),
+                record) { Spacing = 8, LineSpacing = 8 },
             new VStack(
                 new ForEach<string, string>(takes, static take => take, take => new HStack(
                     new Icon(Icons.Wave).Color(ThemeColor.InkFaint),
