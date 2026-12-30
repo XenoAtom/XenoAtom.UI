@@ -857,13 +857,13 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         return found.Count == 1
             ? (found[0], await apps.ConnectAsync(found[0].Key, cancellationToken).ConfigureAwait(false))
             : throw new UIToolException(found.Count == 0
-                ? $"{(name is not null ? $"No app \"{name}\" runs. " : await HasEndedAsync(cancellationToken).ConfigureAwait(false) ? "The app that was started here has ended. Another one needs \"app\".\n" : "")}{await ListAsync(cancellationToken).ConfigureAwait(false)}"
+                ? $"{(name is not null ? $"No app \"{name}\" runs. " : await HasStartedAsync(cancellationToken).ConfigureAwait(false) ? "The app that was started here has ended, or has closed its endpoint. Another one needs \"app\".\n" : "")}{await ListAsync(cancellationToken).ConfigureAwait(false)}"
                 : $"Several apps fit. Say which one with \"app\": {string.Join(", ", found.Select(static entry => $"\"{entry.Key}\" ({entry.Name})"))}.");
     }
 
     /// <summary>
     /// Finds the running apps that a call can mean. A key counts before a name. Without a name it is the app that was started here: on a computer that several people or agents use,
-    /// a click must not go to the app of somebody else, also not when the own one has just ended.
+    /// a click must not go to the app of somebody else, also not when the own one cannot be reached any more.
     /// </summary>
     private async Task<IReadOnlyList<InspectedAppEntry>> FindAsync(string? name, CancellationToken cancellationToken)
     {
@@ -871,16 +871,16 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         if (name is null)
         {
             var own = entries.Where(static entry => entry.IsStartedHere).ToArray();
-            return own.Length > 0 ? own : await HasEndedAsync(cancellationToken).ConfigureAwait(false) ? [] : entries;
+            return own.Length > 0 ? own : await HasStartedAsync(cancellationToken).ConfigureAwait(false) ? [] : entries;
         }
 
         var found = entries.Where(entry => entry.Key == name).ToArray();
         return found.Length > 0 ? found : entries.Where(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
     }
 
-    /// <summary>Gets whether an app that was started here has ended. It counts until it is stopped or started again.</summary>
-    private async Task<bool> HasEndedAsync(CancellationToken cancellationToken)
-        => (await apps.GetOutputsAsync(cancellationToken).ConfigureAwait(false)).Any(static output => output.HasEnded);
+    /// <summary>Gets whether an app was started here. It counts until it is stopped, also when it has ended or its process goes on without its endpoint.</summary>
+    private async Task<bool> HasStartedAsync(CancellationToken cancellationToken)
+        => (await apps.GetOutputsAsync(cancellationToken).ConfigureAwait(false)).Count > 0;
 
     private static string Write(ActResult result, string done, string refused)
     {

@@ -530,7 +530,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         catch (TimeoutException)
         {
-            return await CallAsync(Check, cancellationToken).ConfigureAwait(false);
+            // It can have come true since the last look.
+            return await CallAsync(inspector => Check(inspector) with { HasWaited = true }, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
