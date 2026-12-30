@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.Drawing;
+using XenoAtom.Reactive;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
@@ -52,6 +53,75 @@ public sealed class FollowTests
         app.Run(layer.Close);
         app.Turn();
         Assert.AreEqual(seen, GetDrawnTop(app), 1);
+    }
+
+    [TestMethod]
+    public void PopupThatClosesWithAnotherOffset_FadesWhereItWasSeen()
+    {
+        _menu.Wanted = new SizeF64(30, 10);
+        var viewer = new ScrollViewer(new VStack(new Probe(50, 70), _anchor, new Probe(50, 500)) { Spacing = 0 }) { Height = 100 };
+        using var app = Show(viewer);
+        var layer = Open(app, new Motion(TimeSpan.FromSeconds(1)));
+        app.FinishMotion();
+        var seen = GetDrawnTop(app);
+        app.Run(() =>
+        {
+            viewer.Offset = new PointF64(0, 24);
+            layer.Close();
+        });
+        app.Turn();
+        Assert.AreEqual(seen, GetDrawnTop(app), 1);
+    }
+
+    [TestMethod]
+    public void PopupAtAnotherPopup_FadesWhereItIsSeen()
+    {
+        _menu.Wanted = new SizeF64(30, 10);
+        var viewer = new ScrollViewer(new VStack(new Probe(50, 60), _anchor, new Probe(50, 500)) { Spacing = 0 }) { Height = 100 };
+        using var app = Show(viewer);
+        var item = new Probe(40, 10);
+        app.Run(() => new Layer { Content = item, Anchor = _anchor }.Open(_anchor));
+        app.Turn();
+        var layer = new Layer { Content = _menu, Anchor = item };
+        layer.SetTransition(Transition.Fade, Motion.None, new Motion(TimeSpan.FromSeconds(1)));
+        app.Run(() => layer.Open(item));
+        app.Turn();
+        app.FinishMotion();
+        Wheel(app, 1, ScrollSource.Wheel);
+        app.Advance(TimeSpan.FromMilliseconds(20));
+        var seen = _menu.GetSeenBounds().Top;
+        Assert.AreNotEqual(_menu.GetPositionInWindow().Y, seen, 5);
+        app.Run(layer.Close);
+        app.Turn();
+        Assert.AreEqual(seen, GetDrawnTop(app), 1);
+    }
+
+    [TestMethod]
+    public void PopupAtACalculatedOffset_IsAtItsAnchor()
+    {
+        _menu.Wanted = new SizeF64(30, 10);
+        var viewer = new ScrollViewer(new VStack(new Probe(50, 950), _anchor, new Probe(50, 30)) { Spacing = 0 }) { Height = 100 };
+        viewer.Bind.Offset.BindTo(new Computed<PointF64>(static () => new PointF64(0, 930)));
+        using var app = Show(viewer);
+        Open(app);
+        Assert.AreEqual(50, _anchor.GetSeenBounds().Top);
+        Assert.AreEqual((50, 50), (_menu.GetSeenBounds().Top, GetDrawnTop(app)));
+    }
+
+    [TestMethod]
+    public void PopupOnTheOtherSideOfItsAnchor_GoesWithIt()
+    {
+        var viewer = new ScrollViewer(new VStack(new Probe(50, 80), _anchor, new Probe(50, 500)) { Spacing = 0 }) { Height = 100, Offset = new PointF64(0, 20) };
+        using var app = Show(viewer);
+        app.Run(() => new Layer { Content = _menu, Anchor = _anchor, Side = PopupSide.Bottom }.Open(_anchor));
+        app.Turn();
+        Assert.AreEqual((60, 0), (_anchor.GetSeenBounds().Top, GetDrawnTop(app)));
+
+        // The window thread draws a frame, and the app has not heard of the scroll.
+        var view = app.Window.View!;
+        view.Input(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(10, 10), Scroll = new ScrollDelta(0, -10 / 54.0) { Source = ScrollSource.Fingers, Phase = ScrollPhase.Touching } });
+        view.Draw();
+        Assert.AreEqual((20, 10), (viewer.Offset.Y, GetDrawnTop(app)));
     }
 
     [TestMethod]

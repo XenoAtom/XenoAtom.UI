@@ -23,6 +23,9 @@ public partial class Window
     // Something was scrolled since the last frame.
     private bool _hasScrolled;
 
+    // The number of the layer that was opened last.
+    private long _lastLayer;
+
     internal IReadOnlyList<Layer> Layers => _layers;
 
     /// <summary>Gets how far above the content of the window a layer is.</summary>
@@ -264,6 +267,7 @@ public partial class Window
     internal void OnLayerOpened(Layer layer)
     {
         layer.Size = Size;
+        layer.Order = ++_lastLayer;
         _layers.Add(layer);
         if (layer.Effects is not null)
         {
