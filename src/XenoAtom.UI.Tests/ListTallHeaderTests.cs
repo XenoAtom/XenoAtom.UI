@@ -378,6 +378,34 @@ public sealed class ListTallHeaderTests
         Assert.AreEqual(13808, list.ScrollPart.Offset.Y);
     }
 
+    /// <summary>The next frame asks for the rows of a list on its way. A layout between two frames does not.</summary>
+    [TestMethod]
+    public void OnTheWayToARow_AnotherLayout_ChangesNoRows()
+    {
+        var list = new NavigationList<int>(new State<int>(0), new BindableList<int>(Enumerable.Range(0, 12))) { Width = 200, Height = 90, RowHeight = 28, ItemGroup = GetGroup };
+        using var app = Show(list);
+        app.Run(() => list.ScrollPart.Offset = new PointF64(0, 110));
+        app.FinishMotion();
+        app.Run(() => list.ScrollTo(0, Motion.Quarter));
+        var numbers = new HashSet<int>();
+        while (app.Platform.IsMoving(app.Window))
+        {
+            app.Advance(TimeSpan.FromMilliseconds(1));
+            app.Window.InvalidateScene();
+            app.Turn();
+            var rows = GetRows();
+            app.Window.LayOutAgain();
+            app.Turn();
+            CollectionAssert.AreEqual(rows, GetRows());
+            numbers.Add(rows.Length);
+        }
+
+        Assert.IsGreaterThan(1, numbers.Count, "The list needs fewer rows on its way.");
+        Assert.AreEqual(0, list.ScrollPart.Offset.Y);
+
+        int[] GetRows() => [.. list.Rows.Children.ToArray().OfType<ItemRow>().Where(static row => row.IsVisible).Select(static row => row.Index)];
+    }
+
     [TestMethod]
     public void AButtonInAHeaderThatStays_LeavesTheListWhereItIs_AtEachOffset()
     {

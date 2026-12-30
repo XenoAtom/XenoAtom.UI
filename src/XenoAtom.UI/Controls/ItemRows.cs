@@ -963,7 +963,7 @@ internal sealed partial class ItemRows : Visual
     /// <param name="height">The height of the content now.</param>
     private void Settle(double height)
     {
-        if (_way is not null || _hasOtherHeights || _changes >= 0 || height - Viewer.Bind.Viewport.Peek().Height > _cutAt)
+        if (_way is { Offset: double.NaN } || _hasOtherHeights || _changes >= 0 || height - Viewer.Bind.Viewport.Peek().Height > _cutAt)
         {
             // The items can be somewhere else than it was expected, and there can be room for more rows, or for the offset of the app.
             _hasOtherHeights = false;
