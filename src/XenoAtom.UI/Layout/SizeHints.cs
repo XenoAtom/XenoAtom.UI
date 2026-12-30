@@ -89,6 +89,13 @@ public readonly record struct SizeHints
         init => _baseline = value is { } line ? Encode(double.IsNaN(line) ? throw new ArgumentException("A baseline is a number.", nameof(value)) : line, double.NaN) : 0;
     }
 
+    /// <summary>Gets whether the visual can need more width when it gets less height, such as a <see cref="Controls.WrapStack"/> with columns.</summary>
+    /// <remarks>
+    /// Most visuals do not, and are not told how high they can be when a panel does not know it yet. A <see cref="Controls.Grid"/> finds out for this one
+    /// how high its rows will be, and asks it with that. A panel sets it when it gives the height that it has to a visual with it.
+    /// </remarks>
+    public bool WidthDependsOnHeight { get; init; }
+
     /// <summary>Gets the size below which a panel does not go: a visual that does not shrink keeps its natural size.</summary>
     internal SizeF64 Smallest => new(ShrinkX > 0 ? Min.Width : Natural.Width, ShrinkY > 0 ? Min.Height : Natural.Height);
 
@@ -104,7 +111,7 @@ public readonly record struct SizeHints
     };
 
     /// <summary>Makes the size at least as large as another one. What was there stays in the middle of the height.</summary>
-    /// <param name="size">The smallest size.</param>
+    /// <param name="size">The smallest size. It should be on pixels, see <see cref="Rendering.MeasureContext.RoundUp(SizeF64)"/>.</param>
     /// <returns>The size.</returns>
     public SizeHints AtLeast(SizeF64 size) => this with
     {
@@ -124,6 +131,7 @@ public readonly record struct SizeHints
         ShrinkX = Math.Max(ShrinkX, other.ShrinkX),
         ShrinkY = Math.Max(ShrinkY, other.ShrinkY),
         Baseline = Baseline ?? other.Baseline,
+        WidthDependsOnHeight = WidthDependsOnHeight || other.WidthDependsOnHeight,
     };
 
     private static SizeF64 Add(SizeF64 size, InsetsF64 insets)
@@ -135,8 +143,8 @@ public readonly record struct SizeHints
     private static double VerifyShare(double value)
         => value >= 0 && double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A share is 0 or a positive number.");
 
-    /// <summary>Gets the bits of a value so that 0 stands for the default one.</summary>
-    private static long Encode(double value, double other) => BitConverter.DoubleToInt64Bits(value) ^ BitConverter.DoubleToInt64Bits(other);
+    /// <summary>Gets the bits of a value so that 0 stands for the default one. The sum makes 0 of -0, which has other bits.</summary>
+    private static long Encode(double value, double other) => BitConverter.DoubleToInt64Bits(value + 0d) ^ BitConverter.DoubleToInt64Bits(other);
 
     private static double Decode(long bits, double other) => BitConverter.Int64BitsToDouble(bits ^ BitConverter.DoubleToInt64Bits(other));
 }
