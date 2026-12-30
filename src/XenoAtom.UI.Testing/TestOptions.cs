@@ -11,6 +11,9 @@ namespace XenoAtom.UI.Testing;
 public sealed record TestOptions
 {
     private static readonly TestThreads s_defaultThreads = AppContext.TryGetSwitch("XenoAtom.UI.Testing.TwoThreads", out var isOn) && isOn ? TestThreads.Two : TestThreads.One;
+    private static readonly string? s_detailFolder = Environment.GetEnvironmentVariable("XENOATOM_UI_RECORD") is { Length: > 0 } path ? Path.GetFullPath(path) : null;
+
+    private static readonly string? s_projectFolder = AppContext.GetData("XenoAtom.UI.Testing.RecordFolder") is string { Length: > 0 } folder ? Path.Combine(AppContext.BaseDirectory, folder) : null;
 
     /// <summary>Gets the pixels of the display in one unit. By default 1.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not a positive number.</exception>
@@ -26,6 +29,24 @@ public sealed record TestOptions
 
     /// <summary>Gets what the window system can do. By default all that <c>XenoAtom.UI.Testing</c> knows.</summary>
     public PlatformFeatures Features { get; init; } = TestPlatform.AllFeatures;
+
+    /// <summary>
+    /// Gets the folder for the record of a test that fails, or <see langword="null"/> for none. By default it is the one that the project names with a
+    /// <c>RuntimeHostConfigurationOption</c> for <c>XenoAtom.UI.Testing.RecordFolder</c>, relative to the folder of the program, or the one of the
+    /// environment variable <c>XENOATOM_UI_RECORD</c>.
+    /// </summary>
+    /// <remarks>
+    /// A record has the last actions, the tree and a picture of each window. It is written when an exception leaves the <see langword="using"/> statement
+    /// of the application, and until then it costs nothing worth mentioning.
+    /// </remarks>
+    public string? RecordFolder { get; init; } = s_detailFolder ?? s_projectFolder;
+
+    /// <summary>
+    /// Gets whether a record also has the tree before the last action, and the change log, which says why something has changed. By default this is so with
+    /// the environment variable <c>XENOATOM_UI_RECORD</c>, to run one test again that has failed.
+    /// </summary>
+    /// <remarks>It makes each action slower, and the application allocates more.</remarks>
+    public bool RecordsChanges { get; init; } = s_detailFolder is not null;
 
     /// <summary>
     /// Gets on which threads the application runs. By default <see cref="TestThreads.One"/>, or <see cref="TestThreads.Two"/> in a project that sets

@@ -264,6 +264,10 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         }
     }
 
+    /// <summary>Waits a while until no other thread works on the windows.</summary>
+    /// <returns>Whether this thread can look at them now.</returns>
+    public bool CanLook(TimeSpan patience) => options.Threads == TestThreads.One || SpinWait.SpinUntil(() => IsResting, patience);
+
     /// <summary>The window thread has ended.</summary>
     public void End()
     {

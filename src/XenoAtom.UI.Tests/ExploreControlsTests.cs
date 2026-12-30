@@ -1,0 +1,82 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Testing;
+
+namespace XenoAtom.UI.Tests;
+
+/// <summary>A window with everything that the framework has, used at random. The variable <c>XAUI_RANDOM</c> makes the run longer.</summary>
+[TestClass]
+public sealed class ExploreControlsTests
+{
+    private const int ActionsPerLife = 200;
+
+    public static IEnumerable<object[]> Seeds
+    {
+        get
+        {
+            var (actions, first) = RandomTests.Settings;
+            return Enumerable.Range(first * 10_000, Math.Max(1, actions / ActionsPerLife)).Select(static seed => new object[] { seed });
+        }
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Seeds))]
+    public void EveryControl_IsRightAfterEachAction(int seed)
+        => TestApplication.Explore(CreateWindow, seed, ActionsPerLife, new TestOptions { Features = new TestOptions().Features & ~(seed % 2 == 0 ? PlatformFeatures.None : PlatformFeatures.Popups) });
+
+    private static Window CreateWindow()
+    {
+        var count = new State<int>(0);
+        var isOpen = new State<bool>(false);
+        var rows = new BindableList<int>(Enumerable.Range(0, 12));
+        var next = 12;
+        var log = new TextBlock();
+        var owner = new Button("Popup").Tooltip("Opens something");
+        var popup = new Popup(new VStack(new TextBlock("Name"), new TextBox { Name = "Name" }, new Button("Add").Click(() => count.Value++)));
+        owner.Click(() => popup.Open(owner));
+        var menuOwner = new Button("Menu");
+        var toggle = new Command("Open", () => isOpen.Value = !isOpen.Value) { CheckedWhen = () => isOpen.Value, Gesture = KeyGesture.Primary(Key.S) };
+        var menu = new Menu(
+            new MenuItem(toggle),
+            new MenuItem("More", new ForEach<int, int>(rows, static row => row, row => new MenuItem($"Row {row.Value}", () => count.Value = row.Value))),
+            new MenuSeparator(),
+            new MenuItem(new Command("Off", static () => { }) { CanExecute = static () => false }));
+        menuOwner.Click(() => menu.Open(menuOwner));
+        var ask = new Button("Ask");
+        ask.Click(async () => log.Text = $"{(await new Dialog("Really?", "It cannot be undone.").ShowAsync(ask))?.GetType().Name}");
+        var window = new Window("Everything")
+        {
+            Width = 420,
+            Height = 380,
+
+            // In less room, a popup and a dialog in the window have to cut something off.
+            MinSize = new SizeF64(300, 240),
+            Content = new ScrollViewer(new VStack(
+                new HStack(owner, menuOwner, ask, new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}"))) { Spacing = 6 }.FocusScope(FocusScope.Group),
+                new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
+                new TextBox { Name = "Host" },
+                new PasswordBox { Name = "Password" },
+                new TextBlock(() => $"Count {count.Value}"),
+                log,
+                new WrapStack(new Button("Insert").Click(() => rows.Insert(count.Value % (rows.Count + 1), next++)), new Button("Remove").Click(() =>
+                {
+                    if (rows.Count > 0)
+                    {
+                        rows.RemoveAt(count.Value % rows.Count);
+                    }
+                }), new Button("Off") { IsEnabled = false }) { Spacing = 6 },
+                new ScrollViewer(new VStack(new ForEach<int, int>(rows, static row => row, row => new Button($"Row {row.Value}").Click(() => count.Value++).Animate(Motion.Sixteenth)).Transition(Transition.Fade, Motion.Eighth))) { Height = 110 })
+            {
+                Spacing = 6,
+                Padding = new InsetsF64(10),
+            }.ContextMenu(menu)),
+        };
+        window.Commands.Add(toggle);
+        return window;
+    }
+}
