@@ -23,12 +23,13 @@ namespace XenoAtom.UI.Controls;
 public abstract partial class ItemsView : Control, IItemList
 {
     // How many rows it wants to show without a reason for more.
-    private const int NaturalRows = 10;
+    internal const int NaturalRows = 10;
 
     private readonly ItemRows _rows;
     private readonly TypeToFind _typed = new();
 
     private int _rangeStart = -1;
+    private int _ways;
 
     private Visual? _lastFocused;
 
@@ -46,7 +47,7 @@ public abstract partial class ItemsView : Control, IItemList
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
         _rows = new ItemRows(this);
-        ScrollPart = new ScrollViewer(_rows) { LeavesKeys = true };
+        ScrollPart = new ScrollViewer(_rows) { LeavesKeys = true, TellsMinHeight = true };
         AddChild(ScrollPart);
         EmptyPart = new If(() => ItemCount == 0 && (EmptyContent is not null || HasEmptyState), CreateEmpty);
         AddChild(EmptyPart);
@@ -160,13 +161,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         _rows.Padding = padding;
         var hints = context.Measure(ScrollPart, context.Constraints);
-        var height = hints.Natural.Height;
-        if (_rows.Count > NaturalRows)
-        {
-            height = Math.Min(height, context.RoundUp(new SizeF64(0, _rows.GetPlace(NaturalRows).Top + padding.Bottom)).Height);
-        }
-
-        return hints with { Natural = new SizeF64(hints.Natural.Width, height), GrowX = 1, GrowY = 1, ShrinkX = 1, ShrinkY = 1 };
+        return hints with { Min = new SizeF64(hints.Min.Width, 0), Natural = new SizeF64(hints.Natural.Width, hints.Min.Height), GrowX = 1, GrowY = 1, ShrinkX = 1, ShrinkY = 1 };
     }
 
     int IItemList.ItemCount => RowCount;
@@ -499,9 +494,7 @@ public abstract partial class ItemsView : Control, IItemList
         Sync();
         var row = FindRow(e.Source);
         var index = row?.Bind.Index.Peek() ?? -1;
-        var isRow = index >= 0 && CanUse(index);
-        RowDrag?.Press(isRow && e.Button == PointerButton.Left ? index : -1);
-        if (!isRow)
+        if (index < 0 || !CanUse(index))
         {
             return;
         }
@@ -621,6 +614,9 @@ public abstract partial class ItemsView : Control, IItemList
         }
     }
 
+    /// <summary>Gets whether somebody is writing a text that finds an item. Then a space belongs to it.</summary>
+    private protected bool IsTyping(TimeSpan time) => _typed.IsTyping(time);
+
     /// <summary>Gets whether Enter does something here. Otherwise it belongs to what is around the list, such as the main button of a dialog.</summary>
     private protected abstract bool HasActivation { get; }
 
@@ -640,6 +636,14 @@ public abstract partial class ItemsView : Control, IItemList
     {
         using var untracked = Run.Untracked();
         return IsItemSelected(index);
+    }
+
+    /// <summary>Finds the row in which something was pressed.</summary>
+    /// <returns>The index of the row, or -1 when nobody can use it.</returns>
+    internal int FindPressed(Visual? pressed)
+    {
+        Sync();
+        return FindRow(pressed)?.Bind.Index.Peek() is >= 0 and var index && CanUse(index) ? index : -1;
     }
 
     /// <summary>Finds the row around a visual.</summary>
@@ -688,6 +692,9 @@ public abstract partial class ItemsView : Control, IItemList
         return found >= 0 ? found : ItemWay.Find(this, index, -1);
     }
 
+    /// <summary>Gets how often somebody has gone to an item with a key or a press.</summary>
+    private protected int Ways => _ways;
+
     /// <summary>Goes to an item with a key.</summary>
     private protected void Go(int index, KeyModifiers modifiers)
     {
@@ -696,6 +703,7 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
+        _ways++;
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
         SetCurrent(index, GetControlMotion(Motion.Eighth));
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
@@ -718,6 +726,7 @@ public abstract partial class ItemsView : Control, IItemList
 
     private void Press(ItemRow row, int index, in PointerEvent e)
     {
+        _ways++;
         var (modifiers, clicks) = (e.Modifiers, e.ClickCount);
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
 

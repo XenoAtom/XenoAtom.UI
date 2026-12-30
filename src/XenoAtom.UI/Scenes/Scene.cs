@@ -84,6 +84,12 @@ internal sealed class Scene
     /// </summary>
     public TimeSpan NextPulse { get; private set; } = TimeSpan.MaxValue;
 
+    /// <summary>
+    /// Gets until when the next frame has to be there for the ways that go with the refreshes of the display, or <see cref="TimeSpan.MaxValue"/> when there is none. A slow one does
+    /// not need each refresh.
+    /// </summary>
+    public TimeSpan NextStep { get; private set; } = TimeSpan.MaxValue;
+
     /// <summary>Gets whether something passes places at their moments.</summary>
     public bool HasWays => _points.Count > 0;
 
@@ -637,7 +643,7 @@ internal sealed class Scene
     {
         _places.Clear();
         var isMoving = false;
-        NextPulse = TimeSpan.MaxValue;
+        (NextPulse, NextStep) = (TimeSpan.MaxValue, TimeSpan.MaxValue);
         var window = GetWindowPlace();
         foreach (ref readonly var group in _groups.AsSpan())
         {
@@ -759,10 +765,10 @@ internal sealed class Scene
             if (group.PointCount != 0)
             {
                 var pixels = Metrics.Scale * (group.Parent < 0 ? 1 : _places.AsSpan()[group.Parent].Scale);
-                var change = SceneWay.GetNextChange(GetPoints(group), time, pixels);
-                if (change < NextPulse && IsWayInView(i, time))
+                var change = SceneWay.GetNextChange(GetPoints(group), time, pixels, out var isInStep);
+                if (change < (isInStep ? NextStep : NextPulse) && IsWayInView(i, time))
                 {
-                    NextPulse = change;
+                    (NextPulse, NextStep) = isInStep ? (NextPulse, change) : (change, NextStep);
                 }
             }
 

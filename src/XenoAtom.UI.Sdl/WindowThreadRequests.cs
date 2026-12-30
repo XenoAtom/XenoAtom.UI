@@ -29,14 +29,20 @@ internal sealed class WindowThreadRequests(Action wake)
         }
 
         var request = new Request<T>(work, cancellationToken);
+        var isClosed = false;
         lock (_requests)
         {
-            if (_isClosed)
+            isClosed = _isClosed;
+            if (!isClosed)
             {
-                return Task.FromCanceled<T>(new CancellationToken(canceled: true));
+                _requests.Enqueue(request);
             }
+        }
 
-            _requests.Enqueue(request);
+        if (isClosed)
+        {
+            request.Cancel();
+            return request.Task;
         }
 
         wake();
@@ -110,6 +116,8 @@ internal sealed class WindowThreadRequests(Action wake)
         {
             if (Interlocked.Exchange(ref _isTaken, 1) == 0)
             {
+                // The token can live longer than the application.
+                _cancellation.Unregister();
                 TrySetCanceled();
             }
         }

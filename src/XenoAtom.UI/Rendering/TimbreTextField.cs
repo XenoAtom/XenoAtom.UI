@@ -16,6 +16,7 @@ public class TimbreTextField : ControlRenderer<TextField>
     // A usual line, such as a name or an address, and a usual number. A form gives a field the width that it wants.
     private const double UsualWidth = 200;
     private const double NumberWidth = 112;
+    private const double CodeWidth = 148;
 
     /// <summary>Gets the renderer that all fields share.</summary>
     public static TimbreTextField Default { get; } = new();
@@ -43,10 +44,11 @@ public class TimbreTextField : ControlRenderer<TextField>
         parts += control.Error is null ? 0 : context.Sizes.SmallIcon + Gap;
         var height = Math.Max(context.Sizes.Control, context.MinSize.Height);
         var min = parts + text.Natural.Width;
+        var usual = control.IsNumeric ? NumberWidth : control.IsCode ? CodeWidth : 0;
         return new SizeHints
         {
             Min = new SizeF64(min, height),
-            Natural = new SizeF64(Math.Max(control.IsNumeric ? context.RoundUp(new SizeF64(NumberWidth * context.Sizes.TextScale, 0)).Width : UsualWidth, min), height),
+            Natural = new SizeF64(Math.Max(usual > 0 ? context.RoundUp(new SizeF64(usual * context.Sizes.TextScale, 0)).Width : UsualWidth, min), height),
             ShrinkX = 1,
             Baseline = text.Baseline + ((height - text.Natural.Height) / 2),
         };

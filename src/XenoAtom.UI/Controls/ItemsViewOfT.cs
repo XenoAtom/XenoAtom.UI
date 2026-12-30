@@ -649,7 +649,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     });
 
     /// <inheritdoc/>
-    private protected sealed override void SelectAll()
+    private protected override void SelectAll()
     {
         EndLater();
         Select(0, static (selection, _) => selection.SetAll());
@@ -682,7 +682,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     }
 
     /// <summary>Gets whether nobody has changed the selection since it had a version.</summary>
-    private bool IsStill(ItemSelection<TKey> selection, int version) => ReferenceEquals(selection, Bind.Selection.Peek()) && selection.Version == version;
+    private protected bool IsStill(ItemSelection<TKey> selection, int version) => ReferenceEquals(selection, Bind.Selection.Peek()) && selection.Version == version;
 
     /// <inheritdoc/>
     protected override void OnDetached()

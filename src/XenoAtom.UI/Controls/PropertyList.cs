@@ -90,6 +90,34 @@ internal sealed class VisualProperty<T>(Binding<T> property, PropertyText<T> tex
             return new NumberBox<int>(As<int>());
         }
 
+        if (typeof(T) == typeof(DateOnly))
+        {
+            return new DatePicker(As<DateOnly>());
+        }
+
+        if (typeof(T) == typeof(DateOnly?))
+        {
+            var date = new DatePicker(As<DateOnly?>()) { IsOptional = true };
+            return date.Placeholder(() => UIStrings.Of(date).NotSet);
+        }
+
+        if (typeof(T) == typeof(TimeOnly))
+        {
+            return new TimePicker(As<TimeOnly>());
+        }
+
+        if (typeof(T) == typeof(TimeOnly?))
+        {
+            var time = new TimePicker(As<TimeOnly?>()) { IsOptional = true };
+            return time.Placeholder(() => UIStrings.Of(time).NotSet);
+        }
+
+        if (typeof(T) == typeof(Color))
+        {
+            // The control says nowhere whether it wants an alpha.
+            return new ColorPicker(As<Color>());
+        }
+
         return text.Names is { } names ? CreateSelect(names) : CreateTextBox();
     }
 

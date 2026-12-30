@@ -10,6 +10,11 @@ using XenoAtom.UI.Mcp;
 using XenoAtom.UI.Mcp.Server;
 using XenoAtom.UI.Mcp.Tool;
 
+if (args is [InspectCommand.Name, .. var arguments])
+{
+    return await InspectCommand.RunAsync(arguments).ConfigureAwait(false);
+}
+
 await using var apps = new LocalApps(RunningApp.DefaultFolder);
 var pictures = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.pictures-" + Guid.NewGuid().ToString("N"));
 var options = ToolServer.CreateOptions(apps, new UITools(apps, pictures));
@@ -24,6 +29,8 @@ await using (transport.ConfigureAwait(false))
         await server.RunAsync().ConfigureAwait(false);
     }
 }
+
+return 0;
 
 /// <summary>The MCP server: the tools for all applications, and those that start and stop one here.</summary>
 internal static class ToolServer

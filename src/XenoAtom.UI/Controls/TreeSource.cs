@@ -32,6 +32,9 @@ internal interface ITreeOwner<T, TKey>
 
     /// <summary>An item has another key now, and is still the same.</summary>
     void OnKeyChanged(TKey old, TKey key);
+
+    /// <summary>An item closes, and these rows of what is in it go. Nothing can be changed now.</summary>
+    void OnHiding(int row, int count);
 }
 
 /// <summary>
@@ -264,7 +267,7 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
     {
         foreach (var branch in _branches)
         {
-            branch.Dispose();
+            branch.End();
         }
 
         _branches.Clear();
@@ -328,6 +331,7 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
         }
         else
         {
+            _owner.OnHiding(row + 1, node.Size - 1);
             Close(node, row);
         }
     }
@@ -729,7 +733,7 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
 
     private void End(Branch branch)
     {
-        branch.Dispose();
+        branch.End();
         _branches.Remove(branch);
     }
 
@@ -832,6 +836,10 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
         private readonly TreeSource<T, TKey> _tree;
         private long _position;
 
+        // What this tree shows, so that nobody cancels it.
+        private LazyItems<T>? _seen;
+        private bool _hasAsked;
+
         public Branch(TreeSource<T, TKey> tree, Node node)
         {
             (_tree, Node) = (tree, node);
@@ -848,6 +856,11 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
             }
 
             tree._branches.Add(this);
+            if (tree._isLive && node.Children.Lazy is { } lazy)
+            {
+                _seen = lazy;
+                lazy.ViewerCount++;
+            }
         }
 
         public Node Node { get; }
@@ -865,6 +878,16 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
         public bool IsKnown { get; private set; }
 
         public bool HasFailed { get; private set; }
+
+        public void End()
+        {
+            Dispose();
+            if (_seen is { } lazy)
+            {
+                _seen = null;
+                lazy.ViewerCount--;
+            }
+        }
 
         public override string ToString() => $"Items in {Node.Item} of {_tree._owner}";
 
@@ -891,8 +914,11 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
             if (Node.Children.Lazy is { } lazy)
             {
                 HasFailed = lazy.Error is not null;
-                if (lazy is { IsLoaded: false, IsLoading: false, Error: null } && _tree._isLive)
+                if (lazy is { IsLoaded: false, IsLoading: false, Error: null } && _tree._isLive && !_hasAsked)
                 {
+                    // Once. When the app cancels it, this must not begin again until somebody opens the item again.
+                    _hasAsked = true;
+
                     // It is code of the app, which has no place in the middle of a layout.
                     lazy.Items.Dispatcher.Post(static state => _ = ((LazyItems<T>)state!).LoadAsync(), lazy);
                 }

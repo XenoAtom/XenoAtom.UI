@@ -61,6 +61,7 @@ It does not come from the system, because only the app knows what it is written 
 var info = new ApplicationInfo { Name = "Counter", Culture = CultureInfo.GetCultureInfo("de-DE") };
 ```
 
+- **The calendar** comes with it: a [`DatePicker`](pickers.md#calendars) in Bangkok shows the year 2570.
 - **It stays the same while the app runs.** One app has one culture, because the code of .NET knows only one for a thread.
 - **`InvariantGlobalization`** in the project file makes a program smaller, and takes the cultures away: each user then reads `1,234.5`, and `CultureInfo.GetCultureInfo("tr")` fails. Without it, a program needs the library ICU on Linux, which desktops have.
 - **A test** has the invariant culture on each computer. `TestOptions.Culture` gives it another one.

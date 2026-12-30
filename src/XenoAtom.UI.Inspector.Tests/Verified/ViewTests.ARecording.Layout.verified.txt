@@ -1,0 +1,48 @@
+﻿Window "Inspector"
+  TitleBar
+    Text "Inspector"
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
+    Button "Run a command"
+    Button "Exceptions and warnings"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Recorded"
+      Status
+    Status "Window 420 × 300"
+  RadioGroup "Tree of" (Disabled)
+    RadioButton "Visuals", 1 of 2 (Disabled, Selected)
+    RadioButton "Semantics", 2 of 2 (Disabled)
+  ToggleButton "Pick with the pointer in the app" = off (Disabled)
+  SearchBox "Find a node" = "" help "Find"
+  Tree "Tree", 4 items (Focused)
+    ScrollArea
+      TreeItem "Window", 1 of 1, level 1 (Expanded)
+      TreeItem "VStack #rows", 1 of 1, level 2 (Expanded)
+      TreeItem "TextBlock #price", 1 of 2, level 3 (Selected)
+      TreeItem "Button #add", 2 of 2, level 3
+  Text "TextBlock"
+  Text "#price"
+  Text "Text, 28 × 18 at 16, 76"
+  Navigation "Way to the node"
+    Link "Window"
+    Link "VStack"
+    Link "TextBlock" (Selected)
+  Group
+    TabList
+      Tab "Properties", 1 of 4
+      Tab "Layout", 2 of 4 (Selected)
+      Tab "Why", 3 of 4
+      Tab "Picture", 4 of 4
+    TabPanel "Layout"
+      ScrollArea
+        Text "Type"
+        Text "TextBlock" (ReadOnly)
+        Text "Place"
+        Text "28 × 18 at 16, 76" (ReadOnly)
+  Splitter "Resize" = 0.41975308641975306 in 0.37037037037037035..0.813692480359147

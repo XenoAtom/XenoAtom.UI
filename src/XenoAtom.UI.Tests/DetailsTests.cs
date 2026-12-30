@@ -73,7 +73,9 @@ public sealed class DetailsTests
         var button = new Button("Save");
         using var app = new TestApplication(() => new Window("Test") { Content = button });
         var target = app.Inspector.GetNode(button);
-        Assert.AreEqual(new PropertyDetails("Kind", "ButtonKind", "Normal", CanSet: true, IsBound: false) { CanOverride = true, Default = "Normal", IsDefault = true }, Get("Kind"));
+        var kind = Get("Kind");
+        Assert.AreEqual(new PropertyDetails("Kind", "ButtonKind", "Normal", CanSet: true, IsBound: false) { CanOverride = true, Default = "Normal", IsDefault = true }, kind with { Choices = null });
+        CollectionAssert.AreEqual(Enum.GetNames<ButtonKind>(), kind.Choices!.ToArray());
         Assert.AreEqual("NaN", Get("Width").Value);
         Assert.IsNull(Get("Name").Value);
         Assert.IsFalse(Get("IsPressed").CanSet);
@@ -87,7 +89,7 @@ public sealed class DetailsTests
         foreach (var property in app.Inspector.GetDetails(target)!.Properties.Where(static property => property.CanSet))
         {
             Assert.IsTrue(app.Inspector.SetProperty(target, property.Name, property.Value), property.Name);
-            Assert.AreEqual(property, Get(property.Name), "It reads what it has written.");
+            Assert.AreEqual(property with { Choices = null }, Get(property.Name) with { Choices = null }, "It reads what it has written.");
         }
 
         Assert.ThrowsExactly<FormatException>(() => app.Inspector.SetProperty(target, "Width", "12,5"));

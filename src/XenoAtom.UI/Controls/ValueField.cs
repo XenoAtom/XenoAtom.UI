@@ -8,7 +8,7 @@ using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>A line of text that stands for a value: <see cref="TextBox{T}"/> and <see cref="NumberBox{T}"/>.</summary>
+/// <summary>A line of text that stands for a value: <see cref="TextBox{T}"/>, <see cref="NumberBox{T}"/> and <see cref="PickerField{T}"/>.</summary>
 /// <typeparam name="T">The type of the value.</typeparam>
 /// <remarks>
 /// The value changes with each key that makes a valid text. Otherwise it stays what it was, and <see cref="TextField.Error"/> says so. When somebody has
@@ -16,6 +16,8 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public abstract partial class ValueField<T> : TextField
 {
+    private const int ShortLength = Text.ColorText.MaxLength;
+
     private Func<T, string?>? _check;
 
     // The last value of the app that the text stands for.
@@ -28,6 +30,9 @@ public abstract partial class ValueField<T> : TextField
     private protected ValueField() : base(new TextDocument(), isSecret: false)
     {
     }
+
+    /// <summary>Gets the last value of the app that the text stands for.</summary>
+    private protected T? KnownValue => _known;
 
     /// <summary>Gets the text with the steps of Undo.</summary>
     private protected TextDocument Document => (TextDocument)Editor.Text;
@@ -57,6 +62,12 @@ public abstract partial class ValueField<T> : TextField
 
     /// <summary>Makes the text of a value.</summary>
     private protected abstract string Write(T value);
+
+    /// <summary>Makes the text of a value without a string, for a field that follows what somebody drags. It is the one of <see cref="Write"/>.</summary>
+    /// <param name="value">The value.</param>
+    /// <param name="destination">Where to write, with room for <see cref="ShortLength"/> characters.</param>
+    /// <returns>The length, or -1 when the field does not do this.</returns>
+    private protected virtual int WriteShort(T value, Span<char> destination) => -1;
 
     /// <summary>Gets what <see cref="TextField.Error"/> says while the text stands for no value.</summary>
     private protected abstract string GetInvalidText();
@@ -131,6 +142,8 @@ public abstract partial class ValueField<T> : TextField
     /// <inheritdoc/>
     private protected override void FinishText()
     {
+        // What was finished is a step of its own for Undo, also while a key is still down.
+        _stepsBefore = null;
         using var untracked = Run.Untracked();
         if (!IsValid)
         {
@@ -192,6 +205,21 @@ public abstract partial class ValueField<T> : TextField
     {
         (_known, _isKnown) = (value, true);
         IsValid = true;
+        Span<char> memory = stackalloc char[ShortLength];
+        if (WriteShort(value, memory) is >= 0 and var length)
+        {
+            if (!Document.IsText(memory[..length]))
+            {
+                Editor.Load(memory[..length]);
+                _exact?.Clear();
+            }
+
+            // Whether the text says less would need a string.
+            ForgetExact();
+            (_exact ??= []).Add((Document.LastStep, value));
+            return;
+        }
+
         var text = Write(value) ?? "";
         if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()))
         {

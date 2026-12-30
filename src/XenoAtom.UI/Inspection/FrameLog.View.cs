@@ -9,7 +9,7 @@ namespace XenoAtom.UI.Inspection;
 partial class FrameLog
 {
     /// <summary>What the window thread did for a frame.</summary>
-    private readonly record struct FrameEntry(long Scene, long End, TimeSpan DrawTime, TimeSpan PresentTime, TimeSpan Interval, long AllocatedBytes, bool IsShown)
+    internal readonly record struct FrameEntry(long Scene, long End, TimeSpan DrawTime, TimeSpan PresentTime, TimeSpan Interval, long AllocatedBytes, bool IsShown)
     {
         // In the frames of popups the upper bits have the number of the popup, because each window counts its frames itself.
         public const int ViewShift = 40;
@@ -23,6 +23,9 @@ partial class FrameLog
         // When it will be seen, and whether another one should follow directly.
         public TimeSpan Time { get; init; }
         public bool IsMoving { get; init; }
+
+        // How many refreshes since the frame before needed none.
+        public int LeftOut { get; init; }
 
         // Whether a list was scrolled to where it had no rows yet.
         public bool MissesRows { get; init; }
@@ -43,7 +46,7 @@ partial class FrameLog
     }
 
     /// <summary>When the display has shown a frame, or how long the GPU took for it.</summary>
-    private readonly record struct TimeEntry(long Frame, TimeSpan Time);
+    internal readonly record struct TimeEntry(long Frame, TimeSpan Time);
 
     /// <summary>The part of the window thread. A window has one view, and one more for each popup with a window of its own.</summary>
     private sealed partial class WindowRecorder
@@ -66,6 +69,8 @@ partial class FrameLog
         public long FrameCount => _frames.Count;
 
         public override ViewFrameRecorder OpenView(WindowView view) => new ViewRecorder(this, ReferenceEquals(view, View) ? 0 : ++_popups);
+
+        private void TellFrame() => owner.TellFrame();
 
         private void AddDrawing(in DrawStatistics drawing)
         {
@@ -110,7 +115,7 @@ partial class FrameLog
 
         /// <summary>
         /// Counts the pictures of the display that came again while something moved. What the display has told counts more than the plan. Each window has frames
-        /// of its own.
+        /// of its own. When the display has changed between two frames, nobody knows which of its pictures needed one.
         /// </summary>
         private static int CountMissed(ReadOnlySpan<FrameEntry> frames, ReadOnlySpan<TimeEntry> shown)
         {
@@ -129,10 +134,10 @@ partial class FrameLog
                     if (frame.IsShown)
                     {
                         var seen = FindTime(shown, frame.Frame);
-                        if (last.IsMoving && frame.Interval > TimeSpan.Zero && !isAfterPause)
+                        if (last.IsMoving && frame.Interval > TimeSpan.Zero && frame.Interval == last.Interval && !isAfterPause)
                         {
                             var time = seen is { } to && lastSeen is { } from ? to - from : frame.Time - last.Time;
-                            missed += Math.Max(0, (int)Math.Round(time / frame.Interval) - 1);
+                            missed += Math.Max(0, (int)Math.Round(time / frame.Interval) - 1 - frame.LeftOut);
                         }
 
                         (last, lastSeen, isAfterPause) = (frame, seen, false);
@@ -186,6 +191,11 @@ partial class FrameLog
             private ulong _framesOfOverlay;
             private TimeSpan _time;
             private bool _isMoving;
+
+            // The refreshes before the frame that needed none, and the ones up to the last frame that was only for the overlay.
+            private int _leftOut;
+            private int _overlayRefreshes;
+            private TimeSpan _shownTime;
             private bool _missesRows;
 
             // Whether nobody has seen the window since the last frame, and before the one that is drawn.
@@ -221,11 +231,11 @@ partial class FrameLog
 
             public override void AddInput(in FrameInput input) => _input = input;
 
-            public override void BeginPresent(long frame, TimeSpan time, bool isMoving, bool missesRows)
+            public override void BeginPresent(long frame, TimeSpan time, int leftOut, bool isMoving, bool missesRows)
             {
                 var passed = frame - _frame;
                 _framesOfOverlay = (passed < 64 ? _framesOfOverlay << (int)passed : 0) | (_overlay == OverlayPart.All ? 1UL : 0);
-                (_frame, _time, _isMoving, _missesRows) = (frame, time, isMoving, missesRows);
+                (_frame, _time, _leftOut, _isMoving, _missesRows) = (frame, time, leftOut, isMoving, missesRows);
                 _presentStart = _clock.GetTimestamp();
             }
 
@@ -241,6 +251,7 @@ partial class FrameLog
                         Frame = GetKey(_frame),
                         Time = _time,
                         IsMoving = _isMoving,
+                        LeftOut = _leftOut + _overlayRefreshes,
                         MissesRows = _missesRows,
                         IsAfterPause = _startsAfterPause,
                         IsFirstOfScene = _scene != _shownScene,
@@ -254,12 +265,26 @@ partial class FrameLog
                     {
                         Interlocked.Exchange(ref owner._frameCame, null)?.Invoke();
                     }
+
+                    owner.TellFrame();
                 }
 
                 if (_overlay == OverlayPart.All)
                 {
+                    if (isShown && _interval > TimeSpan.Zero)
+                    {
+                        // What moves has gone on in this one too.
+                        _overlayRefreshes += (int)Math.Round((_time - _shownTime) / _interval);
+                        _shownTime = _time;
+                    }
+
                     // Nobody wants its time. The call for a frame of the app before it still comes.
                     return false;
+                }
+
+                if (isShown)
+                {
+                    (_overlayRefreshes, _shownTime) = (0, _time);
                 }
 
                 _tries = 0;

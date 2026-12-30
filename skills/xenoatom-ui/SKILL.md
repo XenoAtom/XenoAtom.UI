@@ -16,6 +16,8 @@ The tools `app_…` and `ui_…` come from the MCP server [`xenoatom-ui-mcp`](..
 3. Do what a person does with `ui_input`: click, type, turn the wheel. `ui_act` is the way of a screen reader, and does not notice that a button is covered or cut off.
 4. After a change of the code: `app_stop`, `app_start`, and the same steps again. `ui_screenshot` with `keep` before and `compare` after tells what is different, also after a restart.
 
+A person who wants to look for themselves opens the [inspector](../../doc/inspector.md) with `inspect`. It works beside you on the same app, so a value can change that you have not set.
+
 | What is wrong | Ask |
 | :--- | :--- |
 | Something does not update, or stays disabled | `ui_get` of the node: a value without `←` follows nothing. `ui_set` with the mode `override` shows whether the rest works, and `reset` ends it |

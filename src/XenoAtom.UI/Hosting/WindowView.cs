@@ -86,6 +86,14 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _isDestroyed;
     private Action? _changePulse;
 
+    // Until when the next frame has to be there while something moves. The refreshes of the display before it need none.
+    private TimeSpan _nextStep;
+
+    // When the next frame is needed at the latest, also for a pulse, and how many refreshes since the last one needed none. The first try for a frame says it, because from then on
+    // somebody wants one.
+    private TimeSpan _nextNeed = TimeSpan.MaxValue;
+    private int? _leftOut;
+
     // What the user has done while a frame was shown. It comes after it.
     private UnsafeList<UIMessage> _waiting = new();
 
@@ -124,6 +132,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     // The last event of the pointer. While the pointer rests, another visual can come under it.
     private InputEvent _pointer;
     private bool _hasPointer;
+
+    // When a button of the mouse went down or up last, in this window or a popup of it.
+    private TimeSpan _buttonTime;
 
     // The last event of something from another application that is over the window, for the same reason.
     private InputEvent _outsideDrag;
@@ -420,7 +431,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         // What blinks has rested while nobody could see it.
-        _isStale |= _isHidden && !isHidden && Scenes.Front.NextPulse < TimeSpan.MaxValue;
+        _isStale |= _isHidden && !isHidden && Scenes.Front is var scene && (scene.NextPulse < TimeSpan.MaxValue || scene.NextStep < TimeSpan.MaxValue);
         (_isHidden, _isRefused, _hasNews) = (isHidden, false, true);
         if (isHidden)
         {
@@ -442,10 +453,13 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
         Timing = timing;
         _due = timing.Time;
-        _isStale |= IsMoving;
-        _isFrameOfApp |= IsMoving;
+
+        // What a move changes comes with the next frame, so one that has waited for this refresh gets it.
+        var isLeftOut = IsMoving && !_isStale && !_awaitsAnswer && !ReferenceEquals(windows.Holder, this) && CanLeaveOut(timing);
+        _isStale |= IsMoving && !isLeftOut;
+        _isFrameOfApp |= IsMoving && !isLeftOut;
         ReleaseMove();
-        if (_recorder?.FrameDue() == true)
+        if (_recorder?.FrameDue() == true || isLeftOut)
         {
             RequestFrame();
         }
@@ -459,6 +473,21 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var number = _awaitsAnswer ? ++_sentInput : 0;
             ui.Post(new UIMessage(this, UIMessageKind.Tick) { Time = timing.Time > now ? timing.Time : now, InputNumber = number });
         }
+    }
+
+    /// <summary>
+    /// Gets whether what moves can wait for the next refresh of the display. A timer would drift against the display, so the window asks for each refresh, and draws nothing in this one.
+    /// </summary>
+    private bool CanLeaveOut(in FrameTiming timing)
+        => timing.Interval > TimeSpan.Zero && Scenes.Front.NextPulse > timing.Time && timing.Time + timing.Interval <= _nextStep;
+
+    /// <summary>Gets how many refreshes needed no frame between the last one and a time at which somebody wants the next one.</summary>
+    private int CountLeftOut(TimeSpan time)
+    {
+        var (interval, last) = (Timing.Interval, _clock.Time);
+        return interval > TimeSpan.Zero && _nextNeed < TimeSpan.MaxValue
+            ? Math.Max(0, (int)Math.Min(Math.Round((time - last) / interval), Math.Floor((_nextNeed - last) / interval)) - 1)
+            : 0;
     }
 
     public void FrameShown(long frameId, in FrameTiming timing)
@@ -535,7 +564,18 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// </summary>
     public bool IsDragging
     {
-        get => Volatile.Read(ref field);
+        // The button can have gone down in a popup, whose events come to that one.
+        get => popup is not null && owner is not null ? owner.IsDragging : Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
+    }
+
+    /// <summary>
+    /// Gets or sets what other applications can take of what is dragged, or <see langword="null"/>. When the pointer leaves all windows of the application, a drag of the system goes on
+    /// with it. The UI thread sets it before <see cref="IsDragging"/>.
+    /// </summary>
+    public DragOutRequest? DragOutContent
+    {
+        get => popup is not null && owner is not null ? owner.DragOutContent : Volatile.Read(ref field);
         set => Volatile.Write(ref field, value);
     }
 
@@ -718,6 +758,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
+        if (input is { PointerKind: PointerKind.Mouse, Kind: InputEventKind.PointerPressed or InputEventKind.PointerReleased })
+        {
+            GetPlace().Root._buttonTime = input.Time;
+        }
+
         if (_scrollInput is null && Scenes.Shown.Scrolls.Length > 0)
         {
             _scrollInput = _window.CreateScrollInput?.Invoke(ui, this, _clock);
@@ -741,6 +786,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
         var pointer = !isOver ? input with { Target = 0 } : IsDragging ? FindDropTarget(input) : input with { Target = FindTarget(input) };
+        if (pointer is { TargetWindow: -1, Kind: InputEventKind.PointerMoved, PointerKind: PointerKind.Mouse, HeldButtons: not 0 } && IsDragging && DragOutContent is { } request && TryDragOut(request))
+        {
+            return;
+        }
+
         PostInput(new UIMessage(this, UIMessageKind.Input) { Input = pointer });
         if (input.PointerKind == PointerKind.Mouse)
         {
@@ -780,6 +830,35 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             ? input with { Target = target, TargetWindow = 0 }
             : input with { Target = target, TargetWindow = root.Number, TargetPosition = inRoot };
     }
+
+    /// <summary>The pointer has left all windows of the application: the system can go on with the drag, during the event of the pointer, as it wants.</summary>
+    private bool TryDragOut(DragOutRequest request)
+    {
+        // The popup of the press can close before the end, and the window hears of it.
+        var root = GetPlace().Root;
+        if (_platformWindow is not { } platformWindow || request.Time < root._buttonTime || !request.TryTake())
+        {
+            return false;
+        }
+
+        if (!request.TryStart(platformWindow))
+        {
+            if (request.Refuse())
+            {
+                DragOutEnded(DropEffect.None);
+            }
+
+            return false;
+        }
+
+        // The events of the pointer go to the system now.
+        root.IsDragging = false;
+        _hasPointer = false;
+        root.PostInput(new UIMessage(root, UIMessageKind.DraggedOut));
+        return true;
+    }
+
+    public void DragOutEnded(DropEffect effect) => ui.Post(new UIMessage(GetPlace().Root, UIMessageKind.DragOutEnded) { Effect = effect });
 
     /// <summary>Gets whether this is the window of the platform.</summary>
     public bool IsOf(IPlatformWindow platformWindow) => ReferenceEquals(platformWindow, _platformWindow);
@@ -979,7 +1058,17 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         if (_awaitsAnswer && !isUrgent && windows.SingleThreadLoop is null)
         {
             WaitForAnswer();
+            if (!ReferenceEquals(platformWindow, _platformWindow))
+            {
+                return;
+            }
+
+            // Windows can handle a message of the window while its thread waits, and the frame for that one has been drawn already.
             TakeScene();
+            if (!NeedsFrame)
+            {
+                return;
+            }
         }
 
         _awaitsAnswer = false;
@@ -1003,6 +1092,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var hasMoved = IsMoving || _isScrolled;
             (_isScrolled, _scrollCause) = (false, null);
             var frameTime = GetFrameTime();
+            var leftOut = _leftOut ??= CountLeftOut(frameTime);
             _clock.Scrolls.BeginFrame(frameTime - FrameInterval);
             _look.Begin(scene, ref _frame, frameTime - FrameInterval, _frameBackground);
             _frame.Clear();
@@ -1015,7 +1105,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             // What asks for a frame from here on wants another one than this.
             (_isStale, _hasNews, _isFrameOfApp) = (false, false, false);
             _isLastWayDone = !isMoving;
-            IsMoving = isMoving || scene.NextPulse <= _clock.Time;
+            _nextStep = isMoving || scene.NextPulse <= _clock.Time ? _clock.Time : scene.NextStep;
+            IsMoving = _nextStep < TimeSpan.MaxValue;
+            _nextNeed = _nextStep < scene.NextPulse ? _nextStep : scene.NextPulse;
             var time = _clock.Time;
             if (frames is not null && !_hasAskedInterval)
             {
@@ -1024,7 +1116,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 RequestFrame();
             }
 
-            frames?.BeginPresent(_frameId + 1, time, IsMoving, scene.MissesRows(_clock));
+            frames?.BeginPresent(_frameId + 1, time, leftOut, IsMoving, scene.MissesRows(_clock));
             var watched = Volatile.Read(ref _watchedScene);
             var isAwaited = watched != 0 && watched != _toldScene && scene.Number >= watched && !isMoving;
             var canTellShown = (windows.Features & PlatformFeatures.FrameShown) != 0;
@@ -1054,7 +1146,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
             if (result == PresentResult.Shown)
             {
-                (_shownScene, _shownOverlay) = (scene.Number, scene.OverlayVersion);
+                (_shownScene, _shownOverlay, _leftOut) = (scene.Number, scene.OverlayVersion, null);
                 scene.MarkShown();
                 _look.MarkShown();
 

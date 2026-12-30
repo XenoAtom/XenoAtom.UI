@@ -75,6 +75,8 @@ public sealed partial class ComboBox : TextBox, IComboField
 
     bool IComboField.TakesOnlyChoices => false;
 
+    string IComboField.ValueText => Text ?? "";
+
     /// <summary>Opens the list with all choices. It does nothing when it is open, without choices, or while nobody can write.</summary>
     /// <exception cref="InvalidOperationException">The control is not in a window, or this is not the UI thread.</exception>
     public void Open()

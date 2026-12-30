@@ -45,6 +45,14 @@ internal sealed class SecretValues
     /// <summary>Gets whether a value is one, or can have one in it because it follows one or is made from it.</summary>
     public bool IsMadeFromOne(Binding value) => Contains(value) || GetBehind(value).Exists(Contains);
 
+    /// <summary>Gets whether a property of a visual is one, or is made from one, such as the text of a field that shares its value with a secret one.</summary>
+    public bool IsMadeFromOne(Visual visual)
+    {
+        var properties = new BindingReader();
+        visual.VisitProperties(properties);
+        return IsSecret(visual) || properties.Bindings.Exists(IsMadeFromOne);
+    }
+
     /// <summary>Gets all values that can be in another one: what it follows, and what its function has read, also through other functions.</summary>
     public static List<Binding> GetBehind(Binding value)
     {

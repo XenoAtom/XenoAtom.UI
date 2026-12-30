@@ -21,6 +21,9 @@ public sealed class CollapsibleTests
         new ContractOptions { Change = static control => ((Collapsible)control).IsExpanded = !((Collapsible)control).IsExpanded }.Skip(ContractCheck.Allocations, "The content comes into the tree and leaves it."));
 
     [TestMethod]
+    public void Accordion_KeepsTheContract() => ControlContract.Verify(static () => new Accordion(new Collapsible("One", new TextBlock("First")), new Collapsible("Two", new TextBlock("Second"))));
+
+    [TestMethod]
     public void Accordion_LooksLikeTimbre() => StateSheet.Capture(static () => new CollapsibleSheet(), new StateSheetOptions
     {
         Scale = 1,

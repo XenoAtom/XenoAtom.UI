@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Hosting;
 
-/// <summary>What the user drags from another application into a window, see <see cref="IWindowSink.Drag"/>.</summary>
+/// <summary>What the user drags between a window and another application, see <see cref="IWindowSink.Drag"/> and <see cref="IPlatformWindow.DragOut"/>.</summary>
 public sealed class DropContent
 {
     /// <summary>Gets the files, or <see langword="null"/>.</summary>
@@ -13,6 +13,6 @@ public sealed class DropContent
     /// <summary>Gets the text, or <see langword="null"/>.</summary>
     public string? Text { get; init; }
 
-    /// <summary>Gets what the other application allows. By default only a copy.</summary>
+    /// <summary>Gets what the source allows. By default only a copy.</summary>
     public DropEffect Allowed { get; init; } = DropEffect.Copy;
 }

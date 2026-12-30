@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Sdl.Tests;
@@ -22,13 +23,13 @@ internal sealed class LatencyModel : TimeProvider
 
     // The pointer begins again at the left edge after so many pixels, and goes one of them in a millisecond.
     private const int Way = 500;
-    private static readonly TimeSpan s_start = TimeSpan.FromMilliseconds(200);
 
     private readonly Actor _windowThread = new("window");
     private readonly Actor _uiThread = new("UI");
     private readonly Queue<(int Place, TimeSpan Ready)> _queue = new();
     private readonly Queue<(int? Place, long Frame)> _composed = new();
     private readonly Queue<(long Frame, TimeSpan Time)> _shown = new();
+    private readonly Queue<(long Frame, TimeSpan Time)> _presents = new();
     private long _taken;
     private readonly List<double> _ages = [];
     private long _now = TimeSpan.FromSeconds(1).Ticks;
@@ -71,6 +72,18 @@ internal sealed class LatencyModel : TimeProvider
     /// <summary>Gets whether something else in the window moves all the time.</summary>
     public bool HasMotion { get; init; }
 
+    /// <summary>Gets whether something in the window moves by 24 pixels in a second, as the curve of a scope does.</summary>
+    public bool HasSlowWay { get; init; }
+
+    /// <summary>Gets how long the pointer rests at first. The ages count from its first move.</summary>
+    public TimeSpan Rest { get; init; }
+
+    /// <summary>Gets the time after the first move that does not count.</summary>
+    public TimeSpan Skipped { get; init; } = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>Gets whether somebody reads the log of the frames, with a GPU whose times come late.</summary>
+    public bool HasLog { get; init; }
+
     /// <summary>Gets how long the UI thread works for a move.</summary>
     public TimeSpan UpdateTime { get; init; } = TimeSpan.FromMilliseconds(.4);
 
@@ -87,6 +100,18 @@ internal sealed class LatencyModel : TimeProvider
     /// Gets whether the driver always says that an image is free, and waits for it while it takes the frame. MoltenVK does so, and others do when their queue is full.
     /// </summary>
     public bool WaitsInPresent { get; init; }
+
+    /// <summary>Gets the frames for which there is no image at the first try, counted from 1.</summary>
+    public int[] Refused { get; init; } = [];
+
+    /// <summary>Gets the frames that the display does not tell about. No driver has to.</summary>
+    public int[] Untold { get; init; } = [];
+
+    /// <summary>Gets the frames after which the window thread wakes one refresh too late.</summary>
+    public int[] LateAfter { get; init; } = [];
+
+    private int _lastRefused;
+    private long _lastLate;
 
     private TimeSpan LastWait { get; set; }
 
@@ -115,7 +140,7 @@ internal sealed class LatencyModel : TimeProvider
     private TimeSpan Now => new(Interlocked.Read(ref _now));
 
     // The model begins after a second, because a time of 0 means nothing in some places.
-    private TimeSpan MoveStart => TimeSpan.FromSeconds(1) + (Interval * (2 + Phase));
+    private TimeSpan MoveStart => TimeSpan.FromSeconds(1) + Rest + (Interval * (2 + Phase));
 
     public LatencyResult Run()
     {
@@ -154,12 +179,18 @@ internal sealed class LatencyModel : TimeProvider
     /// <summary>Gets the longest time in which the window thread has waited for an image, and taken no event.</summary>
     public TimeSpan LongestWait { get; private set; }
 
-    private Window CreateWindow() => new("Test")
+    private Window CreateWindow()
     {
-        Width = Width,
-        Height = Height,
-        Content = HasMotion ? new VStack(new Bar(this), new Breath()) : new Bar(this),
-    };
+        if (HasLog)
+        {
+            // It listens until the model ends.
+            _ = AppInspector.Get(Application.Current).Frames.Listen();
+        }
+
+        return new Window("Test") { Width = Width, Height = Height, Content = CreateContent() };
+    }
+
+    private Visual CreateContent() => HasMotion ? new VStack(new Bar(this), new Breath()) : HasSlowWay ? new VStack(new Bar(this), new Drift()) : new Bar(this);
 
     private void RunWindows(ModelPlatform platform, WindowLoop windows)
     {
@@ -173,6 +204,12 @@ internal sealed class LatencyModel : TimeProvider
                 if (!windows.HasWork())
                 {
                     var due = _window?.FrameDueAt ?? TimeSpan.MaxValue;
+                    if (due < TimeSpan.MaxValue && _window!.FrameCount is var count && count != _lastLate && LateAfter.Contains((int)count))
+                    {
+                        _lastLate = count;
+                        due += TimeSpan.FromSeconds(1 / Rate);
+                    }
+
                     Wait(_windowThread, static () => SDL_HasEvents(SDL_EventType.SDL_EVENT_FIRST, SDL_EventType.SDL_EVENT_LAST), due);
                 }
             }
@@ -282,14 +319,14 @@ internal sealed class LatencyModel : TimeProvider
         if (_composed.Count > Compositor && _composed.Dequeue() is { Place: { } place } frame)
         {
             (_place, hasNew) = (place, true);
-            if (TellsShown)
+            if (TellsShown && !Untold.Contains((int)frame.Frame))
             {
                 _shown.Enqueue((frame.Frame, Now));
             }
         }
 
         var time = Now - MoveStart;
-        if (time >= s_start && time < Length)
+        if (time >= Skipped && time < Length)
         {
             _ages.Add((time.TotalMilliseconds - _place + Way) % Way);
             _repeats += hasNew ? 0 : 1;
@@ -374,6 +411,24 @@ internal sealed class LatencyModel : TimeProvider
         }
     }
 
+    /// <summary>Something that moves slowly, without the app.</summary>
+    private sealed class Drift : Visual
+    {
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(LatencyModel.Width, 16));
+
+        protected override void OnRender(DrawContext context)
+        {
+            using (context.Clipping(context.Bounds))
+            using (context.Passing(new WayPoint(default, default), new(TimeSpan.FromSeconds(1000), new PointF64(24_000, 0))))
+            {
+                for (var i = -50; i < 20; i++)
+                {
+                    context.Fill(RectF64.FromSize(i * 26, 0, 13, 16), Color.Parse("#0000ff"));
+                }
+            }
+        }
+    }
+
     /// <summary>The images of the display.</summary>
     private sealed class DisplayImages(LatencyModel model) : WindowPixels
     {
@@ -388,6 +443,13 @@ internal sealed class LatencyModel : TimeProvider
         public override bool TryGet(Size32 size, out WindowImage image)
         {
             image = new WindowImage(_pixels, size.Width * 4, BitmapFormat.Bgra8Srgb, IsTransparent: false, Age: 0);
+            var frame = (int)model._window!.FrameCount + 1;
+            if (model._lastRefused != frame && model.Refused.Contains(frame))
+            {
+                model._lastRefused = frame;
+                return false;
+            }
+
             if (IsFree() || model.WaitsInPresent)
             {
                 return true;
@@ -436,13 +498,22 @@ internal sealed class LatencyModel : TimeProvider
 
     private sealed class ModelSurface(LatencyModel model, WindowSurface inner) : WindowSurface
     {
-        public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics) => inner.Present(frame, metrics);
+        public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
+        {
+            var (count, result) = (inner.FrameCount, inner.Present(frame, metrics));
+            if (model.HasLog && inner.FrameCount != count)
+            {
+                model._presents.Enqueue((inner.FrameCount, model.Now));
+            }
+
+            return result;
+        }
 
         public override long FrameCount => inner.FrameCount;
 
         public override bool? IsTransparent => inner.IsTransparent;
 
-        public override IFrameMeter Meter => inner.Meter;
+        public override IFrameMeter Meter { get; } = model.HasLog ? new LateMeter(model) : inner.Meter;
 
         public override TimeSpan LastWait => model.LastWait;
 
@@ -456,6 +527,26 @@ internal sealed class LatencyModel : TimeProvider
         public override void Invalidate() => inner.Invalidate();
 
         public override void Dispose() => inner.Dispose();
+    }
+
+    /// <summary>A GPU that tells the time for a frame more than two refreshes later.</summary>
+    private sealed class LateMeter(LatencyModel model) : IFrameMeter
+    {
+        private long _told;
+
+        public bool IsOn { get; set; }
+
+        public RenderStatistics? LastFrame => null;
+
+        public PixelArea LastChanges => default;
+
+        public bool AwaitsGpuTimes => IsOn && _told < model._window!.FrameCount;
+
+        public int ReadGpuTimes(Span<FrameGpuTime> times)
+        {
+            _told = model._presents.TryPeek(out var first) && model.Now - first.Time > TimeSpan.FromSeconds(2.2 / model.Rate) ? model._presents.Dequeue().Frame : _told;
+            return 0;
+        }
     }
 
     /// <summary>The platform of SDL, whose window the model asks when it wants a frame.</summary>

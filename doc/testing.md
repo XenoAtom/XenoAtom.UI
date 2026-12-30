@@ -148,8 +148,10 @@ app.System.IsDark = true;
 app.System.TextScale = 1.5;
 app.System.Clipboard.Text = "192.168.1.20";
 app.System.Dialogs.Answer("/pictures/sea.png");         // the user chooses a file in the dialog of the system
+app.System.ColorSampler.Answer(Color.FromSrgb(75, 182, 255)); // the user takes a color from the screen
 app.System.Drag.MoveTo(app.Find(Role.List, "Files"));     // the user comes with something from another app
 app.System.Drag.Drop("/tmp/a.txt");
+app.System.Drag.EndOut(DropEffect.Move);                  // another app takes what the user has dragged out of the windows, Drag.Out
 app.System.Open("/tmp/a.txt");                            // the user opens a file with the app, see Application.Opened
 app.System.Launcher.Answer = _ => new(false);             // no app opens a link. Launcher.Links has all that were opened
 app.Resize(new SizeF64(400, 300));
@@ -237,6 +239,8 @@ The application fails after 3 actions of the seed 1: Three times
 ```
 
 It presses each button that it finds. Give the app a fake model, and never real files or a real network. The function has to make a new model each time. `MinSize` of the window tells how small a person can make it.
+
+With one thread, the same seed always does the same. With [two threads](#two-threads), it can go another way each time: while a list scrolls, the app sees more or fewer steps of it, and keeps other rows. So a failure can need a few runs of its seed to come back. `Explore` plays the actions a few times itself, and says when they do not fail each time.
 
 ## Controls of your own
 

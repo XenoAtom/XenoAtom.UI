@@ -129,6 +129,11 @@ public sealed partial class ScrollViewer : Control
     internal bool LeavesKeys { get; init; }
 
     /// <summary>
+    /// Gets whether its smallest height is the one of its content, and not 0, for a list that is as high as its first rows. It can still be smaller.
+    /// </summary>
+    internal bool TellsMinHeight { get; init; }
+
+    /// <summary>
     /// Gets or sets how high the content is known to be before it is measured, for a list that makes only some of its rows. So these are measured once, with the room beside the scroll bar.
     /// </summary>
     internal double KnownHeight { get; set; }
@@ -220,7 +225,7 @@ public sealed partial class ScrollViewer : Control
         hints = hints.Inflate(new InsetsF64(0, 0, bars.Width, bars.Height));
         return new SizeHints
         {
-            Min = new SizeF64(isHorizontal ? 0 : hints.Smallest.Width, isVertical ? 0 : hints.Smallest.Height),
+            Min = new SizeF64(isHorizontal ? 0 : hints.Smallest.Width, isVertical ? TellsMinHeight ? hints.Min.Height : 0 : hints.Smallest.Height),
             Natural = hints.Natural,
             GrowX = hints.GrowX,
             GrowY = hints.GrowY,

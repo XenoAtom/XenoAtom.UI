@@ -34,7 +34,15 @@ public sealed class PropertyReset : Pressable
             _row.Control?.Focus();
         }
 
-        _row.Property.Reset();
+        if (_row.Control is RemoteBox box)
+        {
+            // It says what is wrong, when the other side refuses.
+            box.Reset();
+        }
+        else
+        {
+            _row.Property.Reset();
+        }
     }
 
     /// <inheritdoc/>

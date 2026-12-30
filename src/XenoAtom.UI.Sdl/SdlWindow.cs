@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Runtime.Versioning;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -51,7 +52,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private readonly FramePace _pace = new();
 
     // The last frames, by their number in the surface: what the display shows comes later.
-    private readonly (long Frame, long Id, TimeSpan Time)[] _presented = new (long, long, TimeSpan)[8];
+    private readonly (long Frame, long Id, TimeSpan Time, int Refreshes)[] _presented = new (long, long, TimeSpan, int)[8];
 
     // Only for a window that is not transparent.
     private WindowBackground? _background;
@@ -226,6 +227,39 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place) => _platform.FindWindow(this, position, out place);
 
+    public bool DragOut(DropContent content)
+        => _platform.IsCocoa ? DragOutOfMacOS(content) : OperatingSystem.IsWindows() && DragOutOfWindows(content);
+
+    private bool DragOutOfMacOS(DropContent content)
+    {
+        if (!MacDragOut.Start(GetPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER), content, OnEnded))
+        {
+            return false;
+        }
+
+        _platform.Drops?.ReadModifiers = static () => MacDragOut.GetModifiers();
+        return true;
+
+        // AppKit can tell the end before SDL has told what was dropped on a window of the application, and that is the same drag.
+        void OnEnded(DropEffect effect) => _platform.AfterDrops(() =>
+        {
+            _platform.Drops?.EndOwn();
+            Sink.DragOutEnded(effect);
+        });
+    }
+
+    [SupportedOSPlatform("windows")]
+    private bool DragOutOfWindows(DropContent content)
+    {
+        if (WindowsDragOut.Prepare(GetPointer(_handle, SDL_PROP_WINDOW_WIN32_HWND_POINTER), content, Sink) is not { } drag)
+        {
+            return false;
+        }
+
+        _platform.DragLater(drag);
+        return true;
+    }
+
     public void SetSize(SizeF64 size)
     {
         if (!IsPopup && !_request.SizeToContent && GetSizeState() == 0)
@@ -337,6 +371,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>Tells that it is time for a frame, when it is.</summary>
     public void TellFrameDue()
     {
+        _pace.EndTurn();
         if (FrameDueAt is not { } due || due > Now)
         {
             return;
@@ -419,7 +454,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public PresentResult Present(in WindowFrame frame)
     {
-        var presented = _surface.FrameCount;
+        var (presented, given) = (_surface.FrameCount, Now);
         SetBackground(frame.Background);
         var wasChanging = _isChanging;
         _isChanging = true;
@@ -440,8 +475,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _background?.OnPresented();
             _pictureSize = frame.Metrics.Pixels;
             var now = Now;
-            _pace.OnPresented(now, _surface.LastWait);
-            _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now);
+            _pace.OnPresented(given, now, _surface.LastWait);
+            _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now, _pace.Refreshes);
         }
         else if (result != PresentResult.Later)
         {
@@ -477,7 +512,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             if (number > 0 && _presented[number % _presented.Length] is var frame && frame.Frame == number)
             {
                 var now = Now;
-                _pace.OnShown(frame.Time, now - age, now);
+                _pace.OnShown(number, (int)(_surface.FrameCount - number), frame.Refreshes, frame.Time, now - age, now);
                 Sink.FrameShown(frame.Id, new FrameTiming(now - age, _pace.Interval));
             }
         }
@@ -617,6 +652,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
             if (hasDialog)
             {
                 // SDL writes into the window when the dialog ends. The window that nobody sees is lost, and this is better than a crash.
+                SDL_HideWindow(_handle);
+            }
+            else if (_platform.DestroyAfterDrag(DestroyNativeWindow))
+            {
                 SDL_HideWindow(_handle);
             }
             else

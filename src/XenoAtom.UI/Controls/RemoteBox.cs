@@ -12,11 +12,16 @@ namespace XenoAtom.UI.Controls;
 internal sealed partial class RemoteBox : ValueField<string?>
 {
     private readonly Func<string?, Task<string?>> _write;
+    private readonly Func<Task<string?>> _reset;
     private int _writes;
 
-    public RemoteBox(Func<string?> read, Func<string?, Task<string?>> write)
+    // The text that was sent last, until the field shows a value again. The other side can still be thinking about it.
+    private string? _sent;
+    private bool _isWaiting;
+
+    public RemoteBox(Func<string?> read, Func<string?, Task<string?>> write, Func<Task<string?>> reset)
     {
-        _write = write;
+        (_write, _reset) = (write, reset);
         this.Value(read);
         this.Placeholder(() => Value is null ? UIStrings.Of(this).NotSet : null);
     }
@@ -60,24 +65,77 @@ internal sealed partial class RemoteBox : ValueField<string?>
     private protected override void TellUndone() => IsValid = true;
 
     /// <inheritdoc/>
+    /// <remarks>A value that comes while somebody writes, or before the answer to what they have written, does not take their text away.</remarks>
+    internal override void ReadText()
+    {
+        var value = Value;
+        if (IsEdited || _isWaiting)
+        {
+            return;
+        }
+
+        _sent = value == KnownValue ? _sent : null;
+        base.ReadText();
+    }
+
+    /// <inheritdoc/>
     private protected override void FinishText()
     {
         using var untracked = Run.Untracked();
         var text = Editor.Text.ToString()!;
-        if (IsValid && text != Write(Value))
+        if (!IsValid)
+        {
+            return;
+        }
+
+        if (text != (_sent ?? Write(KnownValue)))
         {
             Send(text);
         }
+        else
+        {
+            // Nothing is new here, but the value can be.
+            ReadText();
+            ShowText();
+        }
     }
 
+    /// <summary>Brings the default back. When the other side refuses, the field says why, as for a text.</summary>
+    internal void Reset() => Send(Editor.Text.ToString()!, _reset());
+
+    private void Send(string text) => Send(text, _write(text));
+
     // An error of the app is one of its handler, as with each press of a button.
-    private async void Send(string text)
+    private async void Send(string text, Task<string?> answer)
     {
         var write = ++_writes;
-        var refused = await _write(text);
+        (_sent, _isWaiting) = (text, true);
+        string? refused = null;
+        try
+        {
+            refused = await answer;
+        }
+        finally
+        {
+            _isWaiting &= write != _writes;
+        }
+
+        if (write != _writes)
+        {
+            return;
+        }
+
+        if (refused is null)
+        {
+            using var untracked = Run.Untracked();
+            ReadText();
+            ShowText();
+            return;
+        }
 
         // Somebody can have written another text while the other side was thinking.
-        if (write == _writes && refused is not null && Editor.Text.ToString() == text)
+        _sent = null;
+        if (Editor.Text.ToString() == text)
         {
             (Refused, IsValid) = (refused, false);
         }

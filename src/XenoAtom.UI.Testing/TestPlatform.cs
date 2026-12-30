@@ -15,7 +15,19 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     private const int FramesPerSecond = 60;
 
     internal const PlatformFeatures AllFeatures = PlatformFeatures.SeveralWindows | PlatformFeatures.Popups | PlatformFeatures.Transparency
-        | PlatformFeatures.TextInput | PlatformFeatures.TextAroundCaret | PlatformFeatures.FrameShown | PlatformFeatures.Covered | PlatformFeatures.DragAndDrop;
+        | PlatformFeatures.TextInput | PlatformFeatures.TextAroundCaret | PlatformFeatures.FrameShown | PlatformFeatures.Covered | PlatformFeatures.DragAndDrop | PlatformFeatures.DragOut;
+
+    /// <summary>What the system drags to another application now, from <see cref="IPlatformWindow.DragOut"/>.</summary>
+    internal sealed record DraggedOut(PlatformWindow Window, DropContent Content);
+
+    /// <summary>Takes what the system drags to another application now.</summary>
+    internal DraggedOut? TakeDraggedOut() => Interlocked.Exchange(ref _draggedOut, null);
+
+    /// <summary>Gets or sets what runs on the window thread when a drag to other applications begins, and says whether the system takes it.</summary>
+    internal Func<bool>? DraggingOut { get; set; }
+
+    /// <summary>Gets what the system drags to another application now.</summary>
+    internal DraggedOut? PeekDraggedOut() => Volatile.Read(ref _draggedOut);
 
     // What the test does. The window thread does it, as the one of a real system.
     private readonly Queue<(PlatformWindow? Window, InputEvent Input, Action? Action)> _events = new();
@@ -31,6 +43,10 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     private bool _isWaiting;
     private bool _hasEnded;
     private int _created;
+    private DraggedOut? _draggedOut;
+
+    // The window of the application over which the system drags what has gone out, on the window thread.
+    private PlatformWindow? _outOver;
 
     public PlatformFeatures Features => options.Features;
 
@@ -46,6 +62,8 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     public IPlatformDialogs? Dialogs { get; set; }
 
     public IPlatformTrash? Trash { get; set; }
+
+    public IPlatformColorSampler? ColorSampler { get; set; }
 
     public int FrameCount { get; private set; }
 
@@ -169,6 +187,12 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     /// <summary>Gives an event to the window or the popup that gets it.</summary>
     private void Handle(PlatformWindow window, in InputEvent input)
     {
+        if (input.Kind is InputEventKind.PointerMoved or InputEventKind.PointerReleased && Volatile.Read(ref _draggedOut) is { } dragged)
+        {
+            DragAsSystem(window, input, dragged);
+            return;
+        }
+
         if (input.Kind is not (>= InputEventKind.PointerMoved and <= InputEventKind.PointerCanceled))
         {
             window.Sink.Input(input);
@@ -188,6 +212,39 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         _isHeld = input.Kind == InputEventKind.PointerPressed || (_isHeld && input.Kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled);
         var place = target.Place;
         target.Sink.Input(input with { Position = new PointF64(input.Position.X - place.Left, input.Position.Y - place.Top) });
+    }
+
+    /// <summary>
+    /// The system has the pointer, as with SDL after <see cref="IPlatformWindow.DragOut"/>: it drags over the windows that take drops, and tells what it is only at the drop, which it
+    /// takes as a copy. A drop over no window of the application is for another one, and waits for <see cref="TestDrag.EndOut"/>.
+    /// </summary>
+    private void DragAsSystem(PlatformWindow window, in InputEvent input, DraggedOut dragged)
+    {
+        var over = window.FindWindow(input.Position, out var place) is PlatformWindow { TakesDrops: true } found ? found : null;
+        if (_outOver is { } old && old != over)
+        {
+            _outOver = null;
+            old.Sink.Drag(new InputEvent { Kind = InputEventKind.DragLeft, Time = input.Time }, null);
+        }
+
+        if (over is null)
+        {
+            return;
+        }
+
+        var drag = new InputEvent { Position = place, Modifiers = input.Modifiers, Time = input.Time };
+        if (input.Kind == InputEventKind.PointerReleased)
+        {
+            _outOver = null;
+            Interlocked.CompareExchange(ref _draggedOut, null, dragged);
+            over.Sink.Drag(drag with { Kind = InputEventKind.Dropped }, dragged.Content);
+            dragged.Window.Sink.DragOutEnded(DropEffect.Copy);
+            return;
+        }
+
+        var kind = _outOver is null ? InputEventKind.DragEntered : InputEventKind.DragMoved;
+        _outOver = over;
+        over.Sink.Drag(drag with { Kind = kind }, null);
     }
 
     public void Send(PlatformWindow window, TextInputEvent text) => Do(() => window.Sink.TextInput(text));
@@ -386,6 +443,17 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         /// <summary>Gets where the left edge of the window is on the desk. The windows stand side by side, with much room between them.</summary>
         public double Left { get; } = request.Kind == WindowKind.Popup ? 0 : 10_000d * platform._created++;
+
+        public bool DragOut(DropContent content)
+        {
+            if ((platform.Features & PlatformFeatures.DragOut) == 0 || platform.DraggingOut?.Invoke() == false)
+            {
+                return false;
+            }
+
+            Volatile.Write(ref platform._draggedOut, new DraggedOut(this, content));
+            return true;
+        }
 
         public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place)
         {

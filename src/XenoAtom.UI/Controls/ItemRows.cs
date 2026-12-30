@@ -264,7 +264,8 @@ internal sealed partial class ItemRows : Visual
         // The answer is right for this width only, because the rows that nobody has measured are as high as those of this width in the middle. So it says that it needs all of it.
         Viewer.NeededWidth = Math.Max(Viewer.Bind.NeededWidth.Peek(), heights.Widest + padding.Size.Width);
         var natural = new SizeF64(double.IsPositiveInfinity(width) ? heights.Widest : width, heights.Items.Total / _scale);
-        var hints = new SizeHints { Natural = natural, ShrinkX = 1 }.Inflate(padding);
+        var first = heights.Items.GetTop(Math.Min(Count, ItemsView.NaturalRows)) / _scale;
+        var hints = new SizeHints { Natural = natural, Min = new SizeF64(0, first), ShrinkX = 1 }.Inflate(padding);
         Viewer.KnownHeight = hints.Natural.Height;
         return hints;
     }
@@ -289,6 +290,12 @@ internal sealed partial class ItemRows : Visual
             foreach (var row in _rows)
             {
                 SetHeight(_heights, row, context.Measure(row, GetConstraints(width)));
+            }
+
+            if (_fixedHeight == 0)
+            {
+                // The heights for a width that the list had forgotten begin with the estimate of the other one.
+                _heights.Items.Improve();
             }
 
             if (Math.Abs((_heights.Items.Total / _scale) + padding.Size.Height - context.Bounds.Height) * _scale >= .5)

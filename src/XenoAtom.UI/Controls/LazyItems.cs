@@ -48,13 +48,16 @@ public sealed class LazyItems<T>
     /// <summary>Gets why they could not be read the last time, or <see langword="null"/>.</summary>
     public Exception? Error => _error.Value;
 
+    /// <summary>Gets or sets how many trees show the items, or wait for them.</summary>
+    internal int ViewerCount { get; set; }
+
     /// <summary>Reads the items when they are not here, also after an error. A tree does it for each item that somebody opens.</summary>
     /// <returns>A task that ends when they are here, or when that was not possible. It does not fail: <see cref="Error"/> has the reason.</returns>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public Task LoadAsync()
     {
         _isLoaded.VerifyAccess();
-        return _isLoaded.Peek() || _isLoading.Peek() ? _loading : ReloadAsync();
+        return _isLoading.Peek() || (_isLoaded.Peek() && _error.Peek() is null) ? _loading : ReloadAsync();
     }
 
     /// <summary>Reads the items again. Those that are here stay until the new ones come, and after an error.</summary>
@@ -77,6 +80,15 @@ public sealed class LazyItems<T>
             _work = null;
             _isLoading.Value = false;
             work.Cancel();
+        }
+    }
+
+    /// <summary>A tree has closed the item. It does not wait any more when no other tree does.</summary>
+    internal void CancelUnseen()
+    {
+        if (ViewerCount == 0)
+        {
+            Cancel();
         }
     }
 

@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Sdl;
 internal static unsafe partial class WindowsClipboard
 {
     private const uint BitmapFormat = 8, TextFormat = 13, FilesFormat = 15;
-    private const uint Movable = 2;
+    private const uint Movable = 2, ZeroInit = 0x40;
     private const int BitmapHeader = 40, FileHeader = 14, FilesHeader = 20;
 
     /// <summary>The name under which Office and the browsers have a picture as PNG.</summary>
@@ -68,11 +68,13 @@ internal static unsafe partial class WindowsClipboard
 
             foreach (var (format, bytes) in formats)
             {
-                var memory = GlobalAlloc(Movable, (nuint)Math.Max(1, bytes.Length));
+                var memory = GlobalAlloc(Movable | ZeroInit, (nuint)Math.Max(1, bytes.Length));
                 var start = memory == 0 ? null : GlobalLock(memory);
                 if (start == null)
                 {
-                    throw CreateError();
+                    var error = CreateError();
+                    GlobalFree(memory);
+                    throw error;
                 }
 
                 bytes.CopyTo(new Span<byte>(start, bytes.Length));
@@ -103,9 +105,26 @@ internal static unsafe partial class WindowsClipboard
 
     /// <summary>Gets the files.</summary>
     public static ClipboardFiles GetFiles()
-        => Read([FilesFormat]) is { } bytes && ReadFiles(bytes) is { Count: > 0 } files
-            ? new ClipboardFiles(files, Read([Register(EffectName)]) is [var effect, ..] && (effect & 2) != 0)
-            : ClipboardFiles.None;
+    {
+        var effectFormat = Register(EffectName);
+        if (IsClipboardFormatAvailable(FilesFormat) == 0)
+        {
+            return ClipboardFiles.None;
+        }
+
+        // Both at once: another program can put other files there after it is closed, and a copy must not become a move.
+        Open();
+        try
+        {
+            return ReadOpen(FilesFormat) is { } bytes && ReadFiles(bytes) is { Count: > 0 } files
+                ? new ClipboardFiles(files, ReadOpen(effectFormat) is [var effect, ..] && (effect & 2) != 0)
+                : ClipboardFiles.None;
+        }
+        finally
+        {
+            CloseClipboard();
+        }
+    }
 
     /// <summary>Makes a PNG from a picture without the header of a file.</summary>
     internal static byte[]? ToPng(ReadOnlySpan<byte> bitmap)
@@ -118,6 +137,11 @@ internal static unsafe partial class WindowsClipboard
         // The colors come after the header: three masks for a header that has no room for them, and a table for few colors.
         var header = BinaryPrimitives.ReadInt32LittleEndian(bitmap);
         var (bits, compression, used) = (BinaryPrimitives.ReadInt16LittleEndian(bitmap[14..]), BinaryPrimitives.ReadInt32LittleEndian(bitmap[16..]), BinaryPrimitives.ReadInt32LittleEndian(bitmap[32..]));
+        if (bits <= 0 || used < 0)
+        {
+            return null;
+        }
+
         var colors = bits <= 8 ? 4L * (used == 0 ? 1 << bits : used) : header == BitmapHeader && compression == 3 ? 12 : 0;
         var start = FileHeader + header + colors;
         if (header < BitmapHeader || start < 0 || start > FileHeader + bitmap.Length)
@@ -221,25 +245,31 @@ internal static unsafe partial class WindowsClipboard
         Open();
         try
         {
-            var memory = GetClipboardData(format);
-            var start = memory == 0 ? null : GlobalLock(memory);
-            if (start == null)
-            {
-                return null;
-            }
-
-            try
-            {
-                return new ReadOnlySpan<byte>(start, checked((int)GlobalSize(memory))).ToArray();
-            }
-            finally
-            {
-                GlobalUnlock(memory);
-            }
+            return ReadOpen(format);
         }
         finally
         {
             CloseClipboard();
+        }
+    }
+
+    /// <summary>Reads a format while this thread has the clipboard.</summary>
+    private static byte[]? ReadOpen(uint format)
+    {
+        var memory = GetClipboardData(format);
+        var start = memory == 0 ? null : GlobalLock(memory);
+        if (start == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return new ReadOnlySpan<byte>(start, checked((int)GlobalSize(memory))).ToArray();
+        }
+        finally
+        {
+            GlobalUnlock(memory);
         }
     }
 

@@ -41,6 +41,12 @@ public sealed class ChangeLog
     /// <summary>Gets who writes, while somebody listens.</summary>
     internal ChangeRecorder? CurrentRecorder => _recorder;
 
+    /// <summary>Gets the number of the newest entry, or 0. It can become smaller by one, when nobody needs this entry.</summary>
+    internal long LastNumber => _recorder?.LastNumber ?? 0;
+
+    /// <summary>Called on the UI thread when it begins to work on an input, an action of a tool or a window. Who listens must not throw.</summary>
+    internal event Action? WorkBegan;
+
     /// <summary>Starts the log, unless somebody listens already.</summary>
     /// <returns>Dispose it on the UI thread to stop listening. The last one ends the log and frees its memory.</returns>
     /// <exception cref="InvalidOperationException">
@@ -51,7 +57,7 @@ public sealed class ChangeLog
         _application.Dispatcher.VerifyAccess();
         if (_listeners == 0)
         {
-            var recorder = new Recorder(_application);
+            var recorder = new Recorder(this, _application);
             recorder.Start();
             _application.Changes = _recorder = recorder;
             _application.Ended += Stop;
@@ -209,7 +215,7 @@ public sealed class ChangeLog
         public TimeSpan Time;
     }
 
-    private sealed class Recorder(Application application) : ChangeRecorder
+    private sealed class Recorder(ChangeLog log, Application application) : ChangeRecorder
     {
         private static readonly object s_same = new();
 
@@ -259,6 +265,8 @@ public sealed class ChangeLog
         private bool _hasScene;
 
         private TimeProvider Clock => application.TimeProvider;
+
+        public long LastNumber => _last;
 
         public void Start()
         {
@@ -359,6 +367,11 @@ public sealed class ChangeLog
             {
                 _activity = what is { } value ? (value, Clock.GetTimestamp()) : null;
             }
+
+            if (what is not null)
+            {
+                log.WorkBegan?.Invoke();
+            }
         }
 
         public override TimeSpan? GetTimeSinceCause(Window window)
@@ -415,6 +428,7 @@ public sealed class ChangeLog
             if (run is RecordRun group && _secrets.AddGroup(group.Root))
             {
                 HideSecrets();
+                HideKeys();
             }
         }
 
@@ -434,6 +448,7 @@ public sealed class ChangeLog
             if (writer is null && SecretValues.CanTell(value) && _secrets.AddKnown())
             {
                 HideSecrets();
+                HideKeys();
             }
 
             _hasOld = ReactiveInspector.TryGetValue(value, out _old);
@@ -549,7 +564,11 @@ public sealed class ChangeLog
         {
             // What a secret has begun to follow since the last look.
             DropWrite();
-            _secrets.Find(application);
+            if (_secrets.Find(application))
+            {
+                HideKeys();
+            }
+
             HideSecrets();
             var first = Math.Max(Math.Max(after, 0), _last - Capacity) + 1;
             if (first > _last)
@@ -705,6 +724,7 @@ public sealed class ChangeLog
             if (SnapshotBuilder.IsSecret(visual) && _secrets.Add(visual))
             {
                 HideSecrets();
+                HideKeys();
             }
         }
 
@@ -717,6 +737,20 @@ public sealed class ChangeLog
                 if (!entry.IsSecret && entry.Behind is { } behind && IsAnySecret(behind))
                 {
                     (entry.Old, entry.New, entry.HasOld, entry.IsSecret) = (null, null, false, true);
+                }
+            }
+        }
+
+        /// <summary>Takes the keys out of the log that went to a visual whose value has become a secret. When the visual is gone, nobody knows what was typed there.</summary>
+        private void HideKeys()
+        {
+            for (var number = Math.Max(1, _last - Capacity + 1); number <= _last; number++)
+            {
+                ref var entry = ref _entries[number % Capacity];
+                if (entry.Kind == ChangeKind.Input && entry.Name?.IndexOf(' ', StringComparison.Ordinal) is > 0 and var end
+                    && (AppInspector.Get(application).GetVisual(entry.Target) is not { } visual || _secrets.IsMadeFromOne(visual)))
+                {
+                    entry.Name = entry.Name[..end];
                 }
             }
         }

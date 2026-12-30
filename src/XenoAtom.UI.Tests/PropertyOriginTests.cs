@@ -38,6 +38,17 @@ public sealed partial class PropertyOriginTests
     }
 
     [TestMethod]
+    public void APlaceOfAnotherBuild_IsNotTold()
+    {
+        var method = ((Func<double>)(() => 1)).Method;
+        var (path, id) = (method.Module.Assembly.Location, method.Module.ModuleVersionId);
+        Assert.StartsWith("PropertyOriginTests.cs:", FunctionPlace.Read(path, id, method.MetadataToken));
+
+        // Somebody has built again while the app runs.
+        Assert.IsNull(FunctionPlace.Read(path, Guid.NewGuid(), method.MetadataToken));
+    }
+
+    [TestMethod]
     public void AFunctionThatReadsNothing_IsTold()
     {
         // The analyzer of XenoAtom.Reactive finds the simple cases, and here it cannot look into the function.

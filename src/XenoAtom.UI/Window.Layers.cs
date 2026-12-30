@@ -26,9 +26,6 @@ public partial class Window
     /// <summary>Gets or sets what tells the menus of this window to the system, or <see langword="null"/>. A dialog turns them off.</summary>
     internal Run? MenuOwner { get; set; }
 
-    // Something was scrolled since the last frame.
-    private bool _hasScrolled;
-
     // The number of the layer that was opened last.
     private long _lastLayer;
 
@@ -179,16 +176,15 @@ public partial class Window
         return count;
     }
 
-    /// <summary>Closes the layers whose anchor the user has scrolled away, and the hint of what has moved under the mouse.</summary>
+    /// <summary>Closes the layers whose anchor is scrolled out of sight, by the user or by a layout that has moved it there, and the hint of what has moved under the mouse.</summary>
     /// <returns>Whether there was one.</returns>
     private bool CloseScrolledLayers()
     {
-        if (!_hasScrolled)
+        if (_layers.Count == 0 && !_hasScrolledTooltip)
         {
             return false;
         }
 
-        _hasScrolled = false;
         var count = _layers.Count;
         if (_hasScrolledTooltip)
         {

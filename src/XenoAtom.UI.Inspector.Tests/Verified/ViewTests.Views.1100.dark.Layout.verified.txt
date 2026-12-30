@@ -1,0 +1,70 @@
+﻿Window "Inspector"
+  TitleBar
+    Text "Inspector"
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
+    Button "Run a command"
+    ToggleButton "Record frames and changes" = off
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Connected"
+      Status
+    Status "Process 4711"
+    Status "Window 420 × 300"
+  RadioGroup "Tree of"
+    RadioButton "Visuals", 1 of 2 (Selected)
+    RadioButton "Semantics", 2 of 2
+  ToggleButton "Pick with the pointer in the app" = off
+  SearchBox "Find a node" = "" help "Find"
+  Tree "Tree", 8 items (Focused)
+    ScrollArea
+      TreeItem "Window Shop", 1 of 1, level 1 (Expanded)
+      TreeItem "VStack", 1 of 1, level 2 (Expanded)
+      TreeItem "TextBlock Your basket", 1 of 6, level 3
+      TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
+      TreeItem "TextBlock #price 36 €", 3 of 6, level 3 (Selected)
+      TreeItem "PasswordBox #code Code", 4 of 6, level 3
+      TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
+      TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
+  Text "TextBlock"
+  Text "#price"
+  Text "Text, 28 × 18 at 16, 76"
+  Navigation "Way to the node"
+    Link "Window"
+    Link "VStack"
+    Link "TextBlock" (Selected)
+  Group
+    TabList
+      Tab "Properties", 1 of 4
+      Tab "Layout", 2 of 4 (Selected)
+      Tab "Why", 3 of 4
+      Tab "Picture", 4 of 4
+    TabPanel "Layout"
+      ScrollArea
+        Text "Margin"
+        Text "–"
+        Text "–"
+        Text "–"
+        Text "–"
+        Text "Padding"
+        Text "–"
+        Text "–"
+        Text "–"
+        Text "–"
+        Text "28 × 18"
+        Text "Type"
+        Text "XenoAtom.UI.Controls.TextBlock" (ReadOnly)
+        Text "Place"
+        Text "28 × 18 at 16, 76" (ReadOnly)
+        Text "Visible part"
+        Text "28 × 18 at 16, 76" (ReadOnly)
+        Text "Wants"
+        Text "28 × 18 with its margin" (ReadOnly)
+        Text "Theme"
+        Text "Nocturne" (ReadOnly)
+  Splitter "Resize" = 0.41979835013748856 in 0.30247479376718606..0.8350137488542622

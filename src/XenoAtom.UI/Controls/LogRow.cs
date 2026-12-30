@@ -193,18 +193,7 @@ public sealed partial class LogRow : ItemRow
         => time.TryFormat(memory, out var length, TimeFormat, CultureInfo.CurrentCulture) ? memory[..length] : default;
 
     /// <summary>Writes a number into words that have a place for it.</summary>
-    internal static UIText FormatWords(string words, long number)
-    {
-        const string Place = "{0}";
-        var index = words.IndexOf(Place, StringComparison.Ordinal);
-        if (index < 0)
-        {
-            return $"{words}";
-        }
-
-        // Not with "?:", which makes a string first.
-        return $"{words.AsSpan(0, index)}{number:N0}{words.AsSpan(index + Place.Length)}";
-    }
+    internal static UIText FormatWords(string words, long number) => UIText.Fill(words, number, "N0");
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

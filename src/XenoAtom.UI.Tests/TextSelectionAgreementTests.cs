@@ -105,7 +105,7 @@ public sealed class TextSelectionAgreementTests
                 isThere &= all.Any(text => text.Visual == anchor) && all.Any(text => text.Visual == active);
                 var expected = isThere ? GetCopy(all, anchor, anchorIndex, active, activeIndex) : "";
                 Assert.AreEqual(expected, area.GetSelectedText(), $"seed {seed}, round {round}: {GetText(anchor)}|{anchorIndex} to {GetText(active)}|{activeIndex} in {string.Join(", ", all.Select(static text => (text.IsInRow ? "+" : "") + GetText(text.Visual)))} {history}");
-                foreach (var (text, _) in all)
+                foreach (var (text, _, _) in all)
                 {
                     var range = ((ISelectableText)text).Selection?.Range ?? default;
                     Assert.IsTrue(range.Length == 0 || expected.Contains(GetText(text)[range.Start..range.End]), $"seed {seed}, round {round}: {GetText(text)}");
@@ -147,20 +147,21 @@ public sealed class TextSelectionAgreementTests
                 }
             }
 
-            List<(Visual Visual, bool IsInRow)> Read()
+            List<(Visual Visual, bool IsInRow, int Tabs)> Read()
             {
-                var texts = new List<(Visual, bool)>();
+                var texts = new List<(Visual, bool, int)>();
                 foreach (var child in stack.Children)
                 {
                     if (child is TextBlock)
                     {
-                        texts.Add((child, false));
+                        texts.Add((child, false, 0));
                         continue;
                     }
 
+                    var columns = GetColumns(grid.Children.ToArray().Select(child => grid.GetCell(child).Column));
                     foreach (var row in grid.Children.ToArray().GroupBy(grid.GetCell).GroupBy(static cell => cell.Key.Row).OrderBy(static row => row.Key))
                     {
-                        texts.AddRange(row.OrderBy(static cell => cell.Key.Column).SelectMany(static cell => cell).Select(static (text, i) => (text, i > 0)));
+                        AddRow(texts, [.. row.OrderBy(static cell => cell.Key.Column).SelectMany(cell => cell.Select(text => (text, columns.IndexOf(cell.Key.Column))))]);
                     }
                 }
 
@@ -174,7 +175,7 @@ public sealed class TextSelectionAgreementTests
     }
 
     /// <summary>The rule for a copy, in the simplest words: rows, and in them the parts of the texts.</summary>
-    private static string GetCopy(List<(Visual Visual, bool IsInRow)> texts, Visual from, int fromIndex, Visual to, int toIndex)
+    private static string GetCopy(List<(Visual Visual, bool IsInRow, int Tabs)> texts, Visual from, int fromIndex, Visual to, int toIndex)
     {
         var (first, last) = (texts.FindIndex(text => text.Visual == from), texts.FindIndex(text => text.Visual == to));
         if (first > last || (first == last && fromIndex > toIndex))
@@ -197,10 +198,26 @@ public sealed class TextSelectionAgreementTests
                 rows.Add([]);
             }
 
+            for (var tabs = i == first || (rows.Count == 1 && rows[0].Count == 0 && texts[i].IsInRow) ? 0 : texts[i].Tabs - (texts[i].IsInRow ? 1 : 0); tabs > 0; tabs--)
+            {
+                rows[^1].Add("");
+            }
+
             rows[^1].Add(text[start..end]);
         }
 
         return string.Join('\n', rows.Select(static row => string.Join('\t', row).TrimEnd('\t')).Where(static row => row.Length > 0));
+    }
+
+    /// <summary>The columns in which something stands. All others are none for a copy.</summary>
+    private static List<int> GetColumns(IEnumerable<int> columns) => [.. columns.Distinct().Order()];
+
+    private static void AddRow(List<(Visual, bool, int)> texts, ReadOnlySpan<(Visual Text, int Column)> row)
+    {
+        for (var i = 0; i < row.Length; i++)
+        {
+            texts.Add((row[i].Text, i > 0, i > 0 ? Math.Max(1, row[i].Column - row[i - 1].Column) : row[i].Column));
+        }
     }
 
     private static string GetText(Visual text) => text is TextBlock block ? block.Text! : string.Concat(((Paragraph)text).Runs!.Select(static run => run.Text));
@@ -218,10 +235,10 @@ public sealed class TextSelectionAgreementTests
     /// <summary>Makes stacks and grids in each other. It knows the texts in their order, because it has put them there.</summary>
     private sealed class Model(Random random)
     {
-        private readonly List<(Visual, bool)> _texts = [];
+        private readonly List<(Visual Text, bool IsInRow, int Tabs)> _texts = [];
         private int _number;
 
-        public List<(Visual Visual, bool IsInRow)> Read() => [.. _texts];
+        public List<(Visual Visual, bool IsInRow, int Tabs)> Read() => [.. _texts];
 
         public Visual Create(int depth)
         {
@@ -229,7 +246,7 @@ public sealed class TextSelectionAgreementTests
             {
                 case 0 or 1:
                     var text = CreateText();
-                    _texts.Add((text, false));
+                    _texts.Add((text, false, 0));
                     return text;
                 case 2 or 3:
                     return new VStack([.. CreateMany(depth)]) { Spacing = random.Next(3) * 8 };
@@ -261,9 +278,9 @@ public sealed class TextSelectionAgreementTests
         {
             var grid = new Grid { ColumnSpacing = 12, RowSpacing = 4 }.Columns(Track.Auto, Track.Auto, Track.Auto);
             var cells = new List<(int Row, int Column, Visual Content)>();
+            var firsts = new List<(int Row, int Column, int Text)>();
             for (var row = 0; row < 3; row++)
             {
-                var hasText = false;
                 for (var column = 0; column < 3; column++)
                 {
                     if (random.Next(5) == 0)
@@ -275,10 +292,17 @@ public sealed class TextSelectionAgreementTests
                     cells.Add((row, column, random.Next(3) == 0 ? Create(depth - 1) : Create(0)));
                     if (_texts.Count > first)
                     {
-                        _texts[first] = (_texts[first].Item1, hasText);
-                        hasText = true;
+                        firsts.Add((row, column, first));
                     }
                 }
+            }
+
+            var columns = GetColumns(firsts.Select(static cell => cell.Column));
+            for (var i = 0; i < firsts.Count; i++)
+            {
+                var (row, column, text) = firsts[i];
+                var isInRow = i > 0 && firsts[i - 1].Row == row;
+                _texts[text] = (_texts[text].Text, isInRow, _texts[text].Tabs + columns.IndexOf(column) - (isInRow ? columns.IndexOf(firsts[i - 1].Column) : 0));
             }
 
             foreach (var (row, column, content) in cells.OrderBy(_ => random.Next()).ToArray())

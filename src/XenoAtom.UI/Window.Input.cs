@@ -82,6 +82,19 @@ public partial class Window
         return View is not null;
     }
 
+    /// <summary>A drag of the application has gone on as a drag of the system, or that has ended.</summary>
+    internal void HandleDragOut(in UIMessage message)
+    {
+        if (message.Kind == UIMessageKind.DraggedOut)
+        {
+            Application?.Drags?.DraggedOut(this);
+        }
+        else
+        {
+            Application?.Drags?.DragOutEnded(this, message.Effect);
+        }
+    }
+
     /// <summary>Handles what the window system tells about something from another application.</summary>
     /// <param name="input">The event, with a place in this window.</param>
     /// <param name="content">What it is, or <see langword="null"/>.</param>
@@ -250,7 +263,10 @@ public partial class Window
 
         HideTooltip();
         _focused?.OnFocusLost();
-        DismissLayers();
+        if (Application?.ColorRequest is null)
+        {
+            DismissLayers();
+        }
     }
 
     private void DispatchKey(in InputEvent input)
@@ -379,17 +395,20 @@ public partial class Window
             {
                 (visual.Input?.Find(Visual.KeyDownEvent) as KeyEventHandler)?.Invoke(visual, ref e);
             }
-
-            if (!e.IsHandled && i < route.OwnCount && visual.Input?.Drag is { } drag)
-            {
-                // Cut, Copy and Paste of what is dragged, after the keys of the app.
-                drag.OnKeyDown(visual, ref e);
-            }
         }
 
         if (!e.IsHandled && Application is { OwnCommands: { } commands } && HasCommandsOfApplication(route) && !IsBlocked(this))
         {
             Press(commands, ref e);
+        }
+
+        // Cut, Copy and Paste of what is dragged, after all keys and commands of the app.
+        for (var i = 0; i < route.OwnCount && !e.IsHandled && Application is not null; i++)
+        {
+            if (route[i] is { IsEffectivelyEnabled: true, Input.Drag: { } drag } visual && !IsBlocked(visual))
+            {
+                drag.OnKeyDown(visual, ref e);
+            }
         }
 
         if (!e.IsHandled && Application is not null && ReferenceEquals(route[route.Count - 1], this) && !IsBlocked(this))
@@ -475,7 +494,7 @@ public partial class Window
         // The menu of a button that nobody sees.
         isReleased |= CloseLayers(static layer => layer.Parent is { IsEffectivelyVisible: false } || layer.Anchor is { IsEffectivelyVisible: false });
 
-        isReleased |= CloseLayers(static layer => layer.Content is ILiesOver { HasReason: false });
+        isReleased |= CloseLayers(static layer => layer.Content is ILiesOver { HasReason: false } || layer.HasReason?.Invoke() == false);
         return isReleased;
     }
 

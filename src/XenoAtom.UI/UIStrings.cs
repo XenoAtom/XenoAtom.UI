@@ -115,6 +115,123 @@ public class UIStrings
         _ => $"Use a number from {minimum} to {maximum}.",
     };
 
+    /// <summary>Gets what a <see cref="Controls.DatePicker"/> says while its text is no date.</summary>
+    /// <param name="example">The date of today as it is written.</param>
+    /// <returns>What works.</returns>
+    public virtual string GetInvalidDate(string example) => $"Use a date, such as {example}.";
+
+    /// <summary>Gets what a <see cref="Controls.DatePicker"/> says while the date is outside of its limits.</summary>
+    /// <param name="first">The first date, as it is written, or <see langword="null"/> when there is none.</param>
+    /// <param name="last">The last one, or <see langword="null"/>.</param>
+    /// <returns>What works.</returns>
+    public virtual string GetDateRange(string? first, string? last) => (first, last) switch
+    {
+        (null, null) => InvalidValue,
+        (null, _) => $"Use {last} or an earlier date.",
+        (_, null) => $"Use {first} or a later date.",
+        _ => $"Use a date from {first} to {last}.",
+    };
+
+    /// <summary>Gets what a <see cref="Controls.TimePicker"/> says while its text is no time.</summary>
+    /// <param name="example">A time as it is written.</param>
+    /// <returns>What works.</returns>
+    public virtual string GetInvalidTime(string example) => $"Use a time, such as {example}.";
+
+    /// <summary>Gets what a <see cref="Controls.TimePicker"/> says while the time is outside of its limits.</summary>
+    /// <param name="first">The first time, as it is written, or <see langword="null"/> when there is none.</param>
+    /// <param name="last">The last one, or <see langword="null"/>.</param>
+    /// <returns>What works.</returns>
+    public virtual string GetTimeRange(string? first, string? last) => (first, last) switch
+    {
+        (null, null) => InvalidValue,
+        (null, _) => $"Use {last} or an earlier time.",
+        (_, null) => $"Use {first} or a later time.",
+        _ => $"Use a time from {first} to {last}.",
+    };
+
+    /// <summary>Gets what the field of a <see cref="Controls.ColorPanel"/> says while its text is no color.</summary>
+    public virtual string InvalidColor => "Use a color, such as #4BB6FF.";
+
+    /// <summary>Gets the name of the field with the text of a color. A screen reader says it.</summary>
+    public virtual string ColorText => "Color";
+
+    /// <summary>Gets the name of the fader for the lightness of a color.</summary>
+    public virtual string Lightness => "Lightness";
+
+    /// <summary>Gets the name of the fader for the strength of a color.</summary>
+    public virtual string Chroma => "Chroma";
+
+    /// <summary>Gets the name of the fader for the hue of a color.</summary>
+    public virtual string Hue => "Hue";
+
+    /// <summary>Gets the name of the fader for the alpha of a color.</summary>
+    public virtual string Alpha => "Opacity";
+
+    /// <summary>Gets the name of the strip with all hues beside the area of a color.</summary>
+    public virtual string HueStrip => "Hue strip";
+
+    /// <summary>Gets the name of the fader and of the number for the red of a color.</summary>
+    public virtual string Red => "Red";
+
+    /// <summary>Gets the name of the fader and of the number for the green of a color.</summary>
+    public virtual string Green => "Green";
+
+    /// <summary>Gets the name of the fader and of the number for the blue of a color.</summary>
+    public virtual string Blue => "Blue";
+
+    /// <summary>Gets the name of the fader and of the number for the saturation of a color.</summary>
+    public virtual string Saturation => "Saturation";
+
+    /// <summary>Gets the name of the fader and of the number for the brightness of a color, which HSV calls its value.</summary>
+    public virtual string Brightness => "Brightness";
+
+    /// <summary>Gets the name of the area in which somebody chooses the saturation and the brightness of a color.</summary>
+    public virtual string SaturationAndBrightness => "Saturation and brightness";
+
+    /// <summary>Gets the name of the area in which somebody chooses the chroma and the lightness of a color.</summary>
+    public virtual string ChromaAndLightness => "Chroma and lightness";
+
+    /// <summary>Gets the name of the choice between RGB, HSL, HSV and OKLCH.</summary>
+    public virtual string ColorModel => "Color model";
+
+    /// <summary>Gets the name of the button that takes a color from the screen, with the pipette of the system.</summary>
+    public virtual string PickColor => "Pick a color from the screen";
+
+    /// <summary>Gets what a press on the label of the text of a color does. The other form stands at <c>{0}</c>, such as "RGB".</summary>
+    public virtual string ShowColorAs => "Show it as {0}";
+
+    /// <summary>Gets the name of the color from before. Its text stands at <c>{0}</c>.</summary>
+    public virtual string ColorBefore => "Back to {0}";
+
+    /// <summary>Gets how well black text can be read on a color. The contrast stands at <c>{0}</c>.</summary>
+    public virtual string BlackTextContrast => "Black {0}:1";
+
+    /// <summary>Gets how well white text can be read on a color. The contrast stands at <c>{0}</c>.</summary>
+    public virtual string WhiteTextContrast => "White {0}:1";
+
+    /// <summary>Gets what stands there in the place of a contrast when something can be seen through the color.</summary>
+    public virtual string ContrastDepends => "Contrast depends on the background";
+
+    /// <summary>Gets what a screen reader says about text on a color.</summary>
+    /// <param name="isBlack">Whether black text can be read.</param>
+    /// <param name="isWhite">Whether white text can be read.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetReadableText(bool isBlack, bool isWhite) => (isBlack, isWhite) switch
+    {
+        (true, true) => "Black and white text can be read on it.",
+        (true, _) => "Black text can be read on it, white text cannot.",
+        _ => "White text can be read on it, black text cannot.",
+    };
+
+    /// <summary>Gets the name of the button of a <see cref="Controls.DatePicker"/> that shows the month before.</summary>
+    public virtual string PreviousMonth => "Previous month";
+
+    /// <summary>Gets the name of the button of a <see cref="Controls.DatePicker"/> that shows the month after.</summary>
+    public virtual string NextMonth => "Next month";
+
+    /// <summary>Gets what a screen reader says about the day of now in a <see cref="Controls.DatePicker"/>.</summary>
+    public virtual string Today => "Today";
+
     /// <summary>Gets what a <see cref="Controls.Link"/> says when no application opens its address. The address stands below.</summary>
     public virtual string NothingOpensLink => "No app opens this address.";
 

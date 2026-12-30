@@ -58,4 +58,7 @@ public enum PlatformFeatures
 
     /// <summary>The system shows the menus of a <see cref="Controls.MenuBar"/> itself, see <see cref="IPlatformWindow.SetMenu"/>, as macOS does at the top of the screen.</summary>
     SystemMenu = 4096,
+
+    /// <summary>What the user drags out of the windows of the application goes on as a drag of the system, to another application, see <see cref="IPlatformWindow.DragOut"/>.</summary>
+    DragOut = 8192,
 }

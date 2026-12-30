@@ -44,13 +44,6 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     // The rest of a step, of the hand or of a wheel that goes finer than its steps.
     private double _rest;
 
-    // The key that changes the value while it is down.
-    private HeldKey _key;
-
-    // Steps without an end between them are one for Undo: how many it had before them, and the text after the last one.
-    private int? _stepsBefore;
-    private int _stepsVersion;
-
     /// <summary>Initializes a new instance of the <see cref="NumberBox{T}"/> class.</summary>
     public NumberBox()
     {
@@ -204,28 +197,8 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
             return;
         }
 
-        (e.IsHandled, _key) = (true, new HeldKey(e));
+        HoldKey(ref e);
         StepBy(way);
-    }
-
-    /// <inheritdoc/>
-    protected internal override void OnKeyUp(ref KeyEvent e)
-    {
-        if (_key.IsOf(e))
-        {
-            // A key that is held changes the value again and again, and this is one change. Another key does not end it.
-            e.IsHandled = true;
-            EndSteps();
-        }
-    }
-
-    /// <inheritdoc/>
-    protected internal override void OnKeyCanceled()
-    {
-        if (_key.IsDown)
-        {
-            EndSteps();
-        }
     }
 
     /// <inheritdoc/>
@@ -311,14 +284,14 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     /// <inheritdoc/>
     protected internal override void OnFocusLost()
     {
-        (_key, _rest, _stepsBefore) = (default, 0, null);
+        _rest = 0;
         base.OnFocusLost();
     }
 
     /// <inheritdoc/>
     protected override void OnDetached()
     {
-        (_isHeld, _key, _rest, _stepsBefore) = (false, default, 0, null);
+        (_isHeld, _rest) = (false, 0);
         base.OnDetached();
     }
 
@@ -334,6 +307,9 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
         base.ReadText();
     }
 
+    /// <summary>Gets whether a text is a number that the field takes.</summary>
+    internal bool CanRead(string text) => TryRead(text, out _);
+
     /// <inheritdoc/>
     private protected override TextInputKind GetKind() => TextInputKind.Number;
 
@@ -342,6 +318,9 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
 
     /// <inheritdoc/>
     private protected override string Write(T value) => value.ToString(Format, CultureInfo.CurrentCulture);
+
+    /// <inheritdoc/>
+    private protected override int WriteShort(T value, Span<char> destination) => value.TryFormat(destination, out var length, Format, CultureInfo.CurrentCulture) ? length : -1;
 
     /// <inheritdoc/>
     private protected override string GetInvalidText()
@@ -371,18 +350,11 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
 
     void IStepped.EndSteps() => EndSteps();
 
-    private void EndSteps()
-    {
-        (_key, _rest, _stepsBefore) = (default, 0, null);
-        Commit(isEnter: false);
-    }
-
     /// <inheritdoc/>
-    private protected override void FinishText()
+    private protected override void EndSteps()
     {
-        // What was finished is a step of its own for Undo, also while a key is still down.
-        _stepsBefore = null;
-        base.FinishText();
+        _rest = 0;
+        base.EndSteps();
     }
 
     /// <summary>Goes a part of a step. The value changes when it is a whole one.</summary>
@@ -407,35 +379,11 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
         }
     }
 
-    /// <summary>Writes a value as somebody would do. The text is written after it, because the source can make another one of it.</summary>
-    private void Change(T value)
-    {
-        CancelComposition();
-        Take(value);
-        if (_stepsBefore is null || Document.Version != _stepsVersion)
-        {
-            _stepsBefore = Document.UndoCount;
-        }
-
-        TakeStepsBack();
-        ReplaceText(Write(Value));
-        KeepExact(Value);
-        _stepsVersion = Document.Version;
-    }
-
-    /// <summary>Takes the texts of the steps back that have not ended.</summary>
-    private void TakeStepsBack()
-    {
-        while (Document.UndoCount > _stepsBefore && Editor.Undo())
-        {
-        }
-    }
-
     /// <summary>Ends a drag, and the value is the one before it.</summary>
     private void GoBack()
     {
         _isHeld = false;
-        if (CanEdit && _stepsBefore is not null && Document.Version == _stepsVersion)
+        if (CanEdit && IsTextOfSteps)
         {
             CancelComposition();
             Take(_before);
@@ -450,7 +398,7 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
             Change(_before);
         }
 
-        _stepsBefore = null;
+        ForgetSteps();
         ForgetEdit();
     }
 

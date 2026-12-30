@@ -68,8 +68,7 @@ internal sealed class SecretText : EditorText
         Load(text.AsSpan());
     }
 
-    /// <summary>Replaces the whole text.</summary>
-    public void Load(ReadOnlySpan<char> text) => Replace(0, _length, text);
+    public override void Load(ReadOnlySpan<char> text) => Replace(0, _length, text);
 
     /// <summary>A control that nobody cares for any more has not wiped it.</summary>
     ~SecretText() => Wipe(_characters);

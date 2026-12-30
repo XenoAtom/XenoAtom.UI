@@ -164,7 +164,7 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 | `IPlatformSink` | What the platform tells about the app: settings of the user, or that the system ends it. `Turn` runs the window thread while the system has a loop of its own |
 | `IWindowSink` | What it tells about a window: input, another size or state, a request to close, the time for a frame |
 
-Everything runs on the window thread, except `Wake`, `IWindowSemantics`, and the services that answer later: `IPlatformClipboard`, `IPlatformLauncher` and `IPlatformTrash`. `IPlatformDialogs` is called on the window thread, with the window that asks, and answers later on any thread. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
+Everything runs on the window thread, except `Wake`, `IWindowSemantics`, and the services that answer later: `IPlatformClipboard`, `IPlatformLauncher`, `IPlatformTrash` and `IPlatformColorSampler`. `IPlatformDialogs` is called on the window thread, with the window that asks, and answers later on any thread. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
 
 `PlatformTests` in `XenoAtom.UI.Testing` has what each window system must do, with the features that it says. Run them in your own tests:
 
@@ -195,6 +195,8 @@ A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor
 
 With `PlatformFeatures.DragAndDrop`, a window with `WindowRequest.TakesDrops` hears of what the user drags from another app: `IWindowSink.Drag` with `DragEntered`, `DragMoved` for each move, and `DragLeft` or `Dropped` at the end. The content can be `null` until the drop. For a [drag](drag-and-drop.md) from one window of the app to another one, `IPlatformWindow.FindWindow` says which window lies on top at a place outside of the one with the press, and no window when one of another app covers the place. Without an own implementation, a drag stays in its window.
 
+With `PlatformFeatures.DragOut`, what the user drags out of all windows of the app goes on as a drag of the system. The window thread calls `IPlatformWindow.DragOut` during the move of the pointer that has left them, with the files that have a path, the text, and what the source allows. A platform that starts a drag, now or at the end of its turn, returns `true`, and tells the end with `IWindowSink.DragOutEnded`. Until then the system has the pointer: what it drags over a window of the app comes with `IWindowSink.Drag`, and the app knows that it is its own.
+
 ### A menu bar of the system
 
 With `PlatformFeatures.SystemMenu`, a window gives the menus of its [`MenuBar`](popups.md#a-bar-with-menus) to `IPlatformWindow.SetMenu`, again after each change, and shows no bar. The platform shows those of the window that the user works with, and calls `IWindowSink.MenuChosen` with the item that was chosen. A key goes to the active window too. When the system chooses an item because of a shortcut that a window has got, the platform says nothing, or the command would run twice.
@@ -214,7 +216,7 @@ The bridge reads the tree with `IWindowSemantics.Read`. The [updates](inspection
 
 ### Frames
 
-A change is drawn at once, when the display has room for it. While something moves, the window asks for one frame at a time with `RequestFrame`. The platform calls `FrameDue` when it is time to draw, and says when the frame will be seen. When nothing moves, nobody asks, and both threads sleep.
+A change is drawn at once, when the display has room for it. While something moves, the window asks for one frame at a time with `RequestFrame`. The platform calls `FrameDue` when it is time to draw, and says when the frame will be seen. The window can ask again without a frame, because something slow does not need each refresh: a timer would drift against the display. When nothing moves, nobody asks, and both threads sleep.
 
 `Present` answers what became of a frame:
 

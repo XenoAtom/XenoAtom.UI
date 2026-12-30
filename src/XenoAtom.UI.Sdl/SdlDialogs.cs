@@ -31,6 +31,12 @@ internal sealed unsafe class SdlDialogs(WindowThreadRequests requests, Action wa
             throw new ArgumentException("A dialog needs a window of this platform.", nameof(request));
         }
 
+        if (OperatingSystem.IsWindows() && s_open.Values.Any(question => question.IsOf(owner)))
+        {
+            // SDL cannot close a dialog there, so one that was canceled is still open. The window takes no input until the user has closed it.
+            return new ValueTask<FileList>(FileList.Empty);
+        }
+
         var question = new Question(requests, wake, owner, request.Filters);
         var number = (nint)Interlocked.Increment(ref s_lastNumber);
         s_open[number] = question;
@@ -133,6 +139,9 @@ internal sealed unsafe class SdlDialogs(WindowThreadRequests requests, Action wa
 
         public SDL_DialogFileFilter* Filters { get; }
 
+        /// <summary>Gets whether a window shows this dialog.</summary>
+        public bool IsOf(SdlWindow window) => ReferenceEquals(window, _owner);
+
         /// <summary>SDL has shown the dialog, and can have the answer already.</summary>
         public void Begin(CancellationToken cancellationToken)
         {
@@ -162,6 +171,12 @@ internal sealed unsafe class SdlDialogs(WindowThreadRequests requests, Action wa
                     _ = _requests.Ask(CloseOnMacOS, CancellationToken.None);
                 }
 
+                lock (_lock)
+                {
+                    // Nobody waits any more. The portal of Linux can keep its answer forever.
+                    _timer?.Dispose();
+                }
+
                 TrySetCanceled(cancellationToken);
             });
             lock (_lock)
@@ -179,13 +194,15 @@ internal sealed unsafe class SdlDialogs(WindowThreadRequests requests, Action wa
         public void Answer(byte** files)
         {
             var error = files is null ? SDL_GetError() : null;
+            CancellationTokenRegistration cancellation;
             lock (_lock)
             {
                 _isAnswered = true;
                 _timer?.Dispose();
+                cancellation = _cancellation;
             }
 
-            _cancellation.Unregister();
+            cancellation.Unregister();
             for (var i = 0; i < _filterCount; i++)
             {
                 Marshal.FreeCoTaskMem((nint)Filters[i].name);

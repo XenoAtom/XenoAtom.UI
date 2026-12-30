@@ -143,6 +143,9 @@ internal sealed class PlayedPlatform : IWindowPlatform
             if (!_script.MoveNext())
             {
                 _isAtEnd = true;
+
+                // A window can have gone later than its application has closed it.
+                Windows = SDL_GetWindows()!;
                 PushWindowEvent(SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED);
             }
         }
@@ -177,6 +180,8 @@ internal sealed class PlayedPlatform : IWindowPlatform
             var found = inner.FindWindow(position, out place);
             return platform._played.Find(window => ReferenceEquals(window.Inner, found));
         }
+
+        public bool DragOut(DropContent content) => inner.DragOut(content);
 
         public void Activate() => inner.Activate();
 

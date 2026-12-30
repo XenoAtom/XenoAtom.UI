@@ -154,5 +154,6 @@ public sealed partial class TextSelectionArea : Control, ITextRegion
         return true;
     }
 
+    /// <inheritdoc/>
     internal override void OnFocusGot() => Selector.GetFocus();
 }

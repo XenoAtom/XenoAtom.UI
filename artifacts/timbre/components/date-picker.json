@@ -3,7 +3,7 @@
   "id": "date-picker",
   "name": "DatePicker",
   "category": "Edit",
-  "description": "A month on a small plate. The day that you choose is azure. Today is a mark of ember, because the machine says it. TimePicker has the same shape with two columns.",
+  "description": "A month on a small plate, below the field with the date. The day that you choose is azure. Today is a mark of ember, because the machine says it. The names, the first day of the week and the calendar are those of the culture. TimePicker is the same field with a list of times.",
   "states": [
     "today",
     "chosen",
