@@ -79,18 +79,29 @@ public sealed class ThreadTests
         var isRight = false;
         for (var i = 0; i < 100 && !isRight; i++)
         {
-            // On a busy computer the layout can come too late. Then the window shows the old one, and does not wait longer.
+            // On a busy computer the layout can come too late. Then the window shows the old one, and does not wait for the application again before it has answered.
             var size = new SizeF64(200 + i, 100);
             app.Do(window =>
             {
                 window.Resize(size);
                 window.Sink.DrawNow();
-                var row = window.Capture().GetRow(50);
-                isRight = row[^4..].SequenceEqual(row[..4]);
+                isRight = IsCovered(window);
+            });
+            app.Until(() =>
+            {
+                var hasCome = false;
+                app.Do(window => hasCome = IsCovered(window));
+                return hasCome;
             });
         }
 
         Assert.IsTrue(isRight);
+
+        static bool IsCovered(ThreadedWindow window)
+        {
+            var row = window.Capture().GetRow(50);
+            return row[^4..].SequenceEqual(row[..4]);
+        }
     }
 
     [TestMethod]
