@@ -428,7 +428,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 window.HandleInput(message.View, message.Input);
                 break;
             case UIMessageKind.TextInput:
-                window.HandleText(message.Text);
+                window.HandleText(message.Text, message.TextSession);
                 break;
             case UIMessageKind.Resized:
                 message.View.MetricsVersion = message.MetricsVersion;
