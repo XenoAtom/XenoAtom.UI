@@ -24,6 +24,8 @@ A list has rows only for what can be seen, and for half of its height above and 
 - **`EmptyContent`** is what the list shows without items: say what is missing, and what to do about it.
 - **The list has no background.** Put it on a `Plate` when it needs one.
 
+For the output of a program, use a [`LogView`](logs.md). It is such a list too, and it takes its lines from any thread.
+
 ## Only some items, in another order
 
 ```csharp
