@@ -25,8 +25,8 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
     {
         ArgumentNullException.ThrowIfNull(control);
         var bounds = context.Bounds;
-        var start = TreeShape.GetStart(control.Level, control.DeepestLevel, bounds.Width);
-        control.ArrowPlace = TreeShape.GetArrowTarget(start, bounds.Height);
+        var start = TreeShape.GetStart(control.Level, control.DeepestLevel, bounds.Width, context.Sizes);
+        control.ArrowPlace = TreeShape.GetArrowTarget(start, bounds.Height, context.Sizes);
         var place = bounds.Deflate(context.Round(GetPadding(control, context.Sizes, bounds.Width)));
         if (control.Editor is { } editor)
         {
@@ -40,7 +40,8 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
 
         if (control.SpinnerPart is { } spinner)
         {
-            context.Arrange(spinner, TreeShape.GetArrowPlace(start, bounds.Height), HorizontalAlignment.Center, VerticalAlignment.Center);
+            // It is wider than the arrow.
+            context.Arrange(spinner, control.ArrowPlace, HorizontalAlignment.Center, VerticalAlignment.Center);
         }
     }
 
@@ -51,20 +52,20 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
         DrawFace(control, context);
         var bounds = context.Bounds;
         var isEnabled = control.IsEffectivelyEnabled;
-        var start = TreeShape.GetStart(control.Level, control.DeepestLevel, bounds.Width);
+        var start = TreeShape.GetStart(control.Level, control.DeepestLevel, bounds.Width, context.Theme.Sizes);
         if (control.SpinnerPart is { IsShown: true } spinner)
         {
             context.Draw(spinner);
         }
         else if (control.HasChildren)
         {
-            DrawArrow(control, context, TreeShape.Mirror(TreeShape.GetArrowPlace(start, bounds.Height), bounds.Width, control.IsRightToLeft));
+            DrawArrow(control, context, TreeShape.Mirror(TreeShape.GetArrowPlace(start, bounds.Height, context.Theme.Sizes), bounds.Width, control.IsRightToLeft));
         }
 
         if (control.Icon is { } icon)
         {
             var size = context.Theme.Sizes.Icon;
-            var place = RectF64.FromSize(TreeShape.GetIconStart(start), (bounds.Height - size) / 2, size, size);
+            var place = RectF64.FromSize(TreeShape.GetIconStart(start, context.Theme.Sizes), (bounds.Height - size) / 2, size, size);
             context.Icon(icon, TreeShape.Mirror(place, bounds.Width, control.IsRightToLeft), !isEnabled ? ThemeColor.InkOff : control.IsSelected ? ThemeColor.Ink : ThemeColor.InkSoft);
         }
 
@@ -124,5 +125,5 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
     }
 
     private static InsetsF64 GetPadding(TreeRow control, ThemeSizes sizes, double width)
-        => new(TreeShape.GetContentStart(TreeShape.GetStart(control.Level, control.DeepestLevel, width), control.HasIconRoom, sizes), 0, RowShape.Side, 0);
+        => new(TreeShape.GetContentStart(TreeShape.GetStart(control.Level, control.DeepestLevel, width, sizes), control.HasIconRoom, sizes), 0, RowShape.Side, 0);
 }

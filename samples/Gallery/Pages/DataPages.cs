@@ -79,6 +79,53 @@ internal static class DataPages
             ],
             Doc = Doc,
         },
+        new("Tree", Group, Icons.Folder, "Items with others in them. Somebody opens an item to see them, and they can be read only then.")
+        {
+            Stage = static () =>
+            {
+                var tree = CreateFolders();
+                tree.Height = 230;
+                return new Stage(
+                    tree,
+                    Knob.Choice("SelectionMode", tree.Bind.SelectionMode),
+                    Knob.Number("RowHeight", tree.Bind.RowHeight, 20, 80),
+                    Knob.Index("CurrentIndex", () => tree.CurrentIndex),
+                    Knob.Switch("IsEnabled", tree.Bind.IsEnabled)) { FillsWidth = true };
+            },
+            Examples =
+            [
+                new("Another name", "F2 writes it in the row. For a file only the part before the ending is selected.", static () =>
+                {
+                    var tree = CreateFolders();
+                    tree.Height = 150;
+                    tree.Expanded.Add("Projects");
+                    return new VStack(tree, new Button("Rename").IsEnabled(() => tree.CurrentIndex >= 0 && !tree.IsRenaming).Click(() => tree.BeginRename())) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+                }),
+                new("Very deep", "The levels are nearer to each other, so that there is room for the names.", static () =>
+                {
+                    Entry? inner = null;
+                    for (var i = 30; i > 0; i--)
+                    {
+                        inner = inner is null ? new Entry($"Level {i}") : new Entry($"Level {i}", inner);
+                    }
+
+                    var tree = CreateTree("Levels", new BindableList<Entry>([inner!]));
+                    tree.Height = 150;
+                    tree.Expanded.SetAll();
+                    return tree;
+                }),
+            ],
+            Sample = ("TreeSample.cs", TreeSample.Create),
+            Keys =
+            [
+                ("Right", "Opens the item, or goes to the first one in it"),
+                ("Left", "Closes the item, or goes to the one around it"),
+                ("Alt with Right or Left", "Opens or closes all in it, too"),
+                ("F2", "Writes another name, when it can have one"),
+                ("Enter", "Opens what the item stands for"),
+            ],
+            Doc = "doc/trees.md",
+        },
         new("Data grid", Group, Icons.Grid, "Items in rows, with a column for each value. Somebody sorts and filters them, changes the columns, and writes in the cells.")
         {
             Stage = static () =>
@@ -236,6 +283,30 @@ internal static class DataPages
         return new LogView(log) { Name = "Messages" };
     }
 
+    private static TreeView<Entry, string> CreateFolders()
+    {
+        var tree = CreateTree("Files", new BindableList<Entry>(
+        [
+            new("Projects", new Entry("Melody", new Entry("apps", new Entry("player.cs", null)), new Entry("drivers", new Entry("midi.cs", null)), new Entry("readme.md", null)), new Entry("Drawing", new Entry("fonts.md", null))),
+            new("Music", new Entry("Takes", new Entry("take-1.wav", null), new Entry("take-2.wav", null))),
+            new("notes.txt", null),
+        ]));
+        tree.Rename = new TreeRename<Entry>(static entry => entry.Name.Value, static (entry, name) => entry.Name.Value = name)
+        {
+            Check = static (_, name) => name.Trim().Length == 0 ? "A file needs a name." : null,
+            GetSelected = static (_, name) => Path.GetFileNameWithoutExtension(name).Length,
+        };
+        return tree;
+    }
+
+    private static TreeView<Entry, string> CreateTree(string name, BindableList<Entry> entries) => new(entries, static entry => entry.Key, static entry => entry.Children)
+    {
+        Name = name,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        ItemText = static entry => entry.Name.Value,
+        ItemIcon = static entry => entry.Children is null ? Icons.File : Icons.Folder,
+    };
+
     private static ListView<int, int> CreateNumbers(int count) => new(
         new BindableList<int>(Enumerable.Range(1, count)),
         static number => number,
@@ -245,4 +316,13 @@ internal static class DataPages
         RowHeight = 28,
         ItemText = static number => number.ToString(CultureInfo.InvariantCulture),
     };
+
+    private sealed class Entry(string name, params Entry[]? children)
+    {
+        public string Key { get; } = name;
+
+        public State<string> Name { get; } = new(name);
+
+        public BindableList<Entry>? Children { get; } = children is null ? null : new BindableList<Entry>(children);
+    }
 }

@@ -40,7 +40,7 @@ public class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
         ArgumentNullException.ThrowIfNull(control);
         DrawFace(control, context);
         var (bounds, size, isEnabled) = (context.Bounds, context.Theme.Sizes.SmallIcon, control.IsEffectivelyEnabled);
-        var start = TreeShape.GetIconStart(TreeShape.GetStart(control.Level, control.DeepestLevel, bounds.Width));
+        var start = TreeShape.GetIconStart(TreeShape.GetStart(control.Level, control.DeepestLevel, bounds.Width, context.Theme.Sizes), context.Theme.Sizes);
         var place = RectF64.FromSize(start, (bounds.Height - size) / 2, size, size);
         context.Icon(Icons.Warning, TreeShape.Mirror(place, bounds.Width, control.IsRightToLeft), isEnabled ? ThemeColor.CautionInk : ThemeColor.InkOff);
         context.Draw(control.Label, isEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff);
@@ -71,5 +71,5 @@ public class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
     }
 
     private static InsetsF64 GetPadding(TreeFailureRow control, ThemeSizes sizes, double width, double button)
-        => new(TreeShape.GetIconStart(TreeShape.GetStart(control.Level, control.DeepestLevel, width)) + sizes.SmallIcon + RowShape.Gap, 0, button + RowShape.Gap, 0);
+        => new(TreeShape.GetIconStart(TreeShape.GetStart(control.Level, control.DeepestLevel, width, sizes), sizes) + sizes.SmallIcon + RowShape.Gap, 0, button + RowShape.Gap, 0);
 }

@@ -59,6 +59,45 @@ public sealed class TreeViewTests
     }).Verify();
 
     [TestMethod]
+    public void WhatIsReadLater_LooksLikeTimbre() => StateSheet.Capture(static () =>
+    {
+        var never = new TaskCompletionSource<IReadOnlyList<Node>>();
+        var tree = new TreeView<Node, string>(
+        [
+            new("Slow", new LazyItems<Node>(_ => never.Task)),
+            new("Broken", new LazyItems<Node>(static _ => Task.FromException<IReadOnlyList<Node>>(new IOException("The server does not answer")))),
+            new("Trash", null),
+        ], static node => node.Name, static node => node.Children) { Name = "Tree", ItemText = static node => node.Name, ItemIcon = static _ => Icons.Folder, Width = 300, Height = 190 };
+        tree.Expanded.Add(["Slow", "Broken"]);
+        return tree;
+    }, new StateSheetOptions
+    {
+        Scale = 1,
+        Skins = [Skin.Default, new DraftSkin()],
+        States =
+        [
+            new("After a moment", static (app, _) =>
+            {
+                app.WaitUntil(() => app.Exists(Role.Button, "Try again"));
+                app.Advance(TimeSpan.FromSeconds(1.2));
+            }),
+            new("With the keyboard", static (app, tree) =>
+            {
+                app.WaitUntil(() => app.Exists(Role.Button, "Try again"));
+                tree.Focus();
+                app.PressKey(Key.Home);
+                app.PressKey(Key.Down);
+                app.PressKey(Key.Down);
+            }),
+            new("From right to left", static (app, _) =>
+            {
+                app.Window.FlowDirection = FlowDirection.RightToLeft;
+                app.WaitUntil(() => app.Exists(Role.Button, "Try again"));
+            }),
+        ],
+    }).Verify();
+
+    [TestMethod]
     public void Arrow_OpensAndCloses_WithoutSelecting()
     {
         var tree = Create();

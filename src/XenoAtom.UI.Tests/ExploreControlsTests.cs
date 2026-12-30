@@ -89,6 +89,17 @@ public sealed class ExploreControlsTests
             UrgentWhen = _ => count.Value % 2 == 1,
             ItemLevel = static row => row % 2,
         }.ShowsNames(() => !isOpen.Value);
+        var twigs = new BindableList<Twig>([new Twig(1, count), new Twig(2, count), new Twig(3, count)]);
+        var tree = new TreeView<Twig, int>(twigs, static twig => twig.Key, static twig => twig.Children)
+        {
+            Name = "Twigs",
+            Width = 180,
+            Height = 110,
+            ItemText = static twig => $"Twig {twig.Key}",
+            ItemIcon = static twig => twig.Key % 3 == 0 ? null : Icons.Folder,
+            Rename = new TreeRename<Twig>(static twig => twig.Key % 4 == 1 ? null : $"Twig {twig.Key}", (_, name) => log.Text = name) { Check = static (_, name) => name.Length > 9 ? "Too long" : null },
+        }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
+        tree.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 3 ? static twig => twig.Key % 5 != 2 : null));
         var tabs = new TabView(
             new Tab("One", new TextBox { Name = "Of the first tab" }).IsChanged(() => count.Value % 2 == 1),
             new Tab("", static () => new Button("Of the second tab")) { KeepsContent = false }.Text(() => $"Tab {count.Value}"),
@@ -176,6 +187,11 @@ public sealed class ExploreControlsTests
                         new VisualColumn<int>("Act", row => new Button("Add").Name(() => $"Add {row.Value}").Click(() => count.Value++), static _ => "") { Priority = 1 },
                     },
                 }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).SelectionMode(() => (SelectionMode)(count.Value % 3)),
+                new HStack(
+                    tree,
+                    new Button("Graft").Click(() => (twigs[0].Children is { IsLoaded: true } inner ? inner.Items : twigs).Insert(0, new Twig(1000 + next++, count))),
+                    new Button("Prune").IsEnabled(() => twigs.Count > 1).Click(() => twigs.RemoveAt(count.Value % twigs.Count)),
+                    new Button("Read again").Click(() => _ = twigs[0].Children?.ReloadAsync())) { Spacing = 6 },
                 new WrapStack(
                     new Button("Write").Click(() => LogViewTests.AddLines(lines, 20, "\e[1mLine\e[0m")),
                     new Button("Clear the log").Click(lines.Clear),
@@ -195,5 +211,15 @@ public sealed class ExploreControlsTests
         };
         window.Commands.Add(toggle);
         return isAnimated ? window.WithAnimatedControls() : window;
+    }
+
+    /// <summary>An item of a tree with three others, which sometimes cannot be read.</summary>
+    private sealed class Twig(int key, State<int> count)
+    {
+        public int Key { get; } = key;
+
+        public LazyItems<Twig>? Children { get; } = key > 200 ? null : new LazyItems<Twig>(_ => count.Peek() % 5 == 4
+            ? Task.FromException<IReadOnlyList<Twig>>(new IOException("Not now"))
+            : Task.FromResult<IReadOnlyList<Twig>>([.. Enumerable.Range(0, key % 4).Select(i => new Twig((key * 5) + i, count))]));
     }
 }
