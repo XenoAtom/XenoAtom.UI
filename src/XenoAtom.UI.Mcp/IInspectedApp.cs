@@ -413,6 +413,7 @@ public sealed record DetailPage(
 /// <param name="Error">What the function has thrown from which it gets its value.</param>
 /// <param name="Origin">Where its value comes from: one source in each line, with what is behind it below, two spaces further to the right.</param>
 /// <param name="Default">The value of its declaration when it has another one now that nothing gives it, and <c>null</c> as a text for the value <see langword="null"/>.</param>
+/// <param name="Choices">The texts of all values, when there are only a few, such as the names of an enum.</param>
 public sealed record PropertyInfo(
     string Name,
     string Type,
@@ -424,7 +425,12 @@ public sealed record PropertyInfo(
     string? Value = null,
     string? Error = null,
     string? Origin = null,
-    string? Default = null);
+    string? Default = null,
+    IReadOnlyList<string>? Choices = null)
+{
+    /// <summary>The largest number of <see cref="Choices"/>. A type with more values does not tell them.</summary>
+    public const int MaxChoices = 64;
+}
 
 /// <summary>Asks for a picture.</summary>
 /// <param name="Node">The window or the node, or <see langword="null"/> for the only window.</param>

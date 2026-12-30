@@ -2039,6 +2039,14 @@
             "description": "The value of its declaration when it has another one now that nothing gives it, and null as a text for the value null.",
             "type": ["string", "null"],
             "default": null
+          },
+          "choices": {
+            "description": "The texts of all values, when there are only a few, such as the names of an enum.",
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "default": null
           }
         },
         "required": [
@@ -2052,7 +2060,8 @@
           "value",
           "error",
           "origin",
-          "default"
+          "default",
+          "choices"
         ]
       },
       "PropertyRequest": {

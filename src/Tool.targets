@@ -1,0 +1,8 @@
+<Project>
+  <!-- What the packages with a program have in common. The debug files of HarfBuzz for Windows are 92 MB, and nobody debugs it here. -->
+  <Target Name="RemoveNativeDebugFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'libHarfBuzzSharp.pdb'" />
+    </ItemGroup>
+  </Target>
+</Project>

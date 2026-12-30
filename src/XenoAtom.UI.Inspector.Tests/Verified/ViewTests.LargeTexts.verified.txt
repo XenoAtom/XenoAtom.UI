@@ -1,0 +1,80 @@
+﻿Window "Inspector"
+  TitleBar
+    Text "Inspector"
+    Text "Shop"
+    MenuBar
+      MenuItem "App" (Collapsed)
+      MenuItem "View" (Collapsed)
+    Button "Run a command"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Connected"
+      Status
+    Status "Process 4711"
+    Status "Window 420 × 300"
+  RadioGroup "Tree of"
+    RadioButton "Visuals", 1 of 2 (Selected)
+    RadioButton "Semantics", 2 of 2
+  ToggleButton "Pick with the pointer in the app" = off
+  SearchBox "Find a node" = "" help "Find"
+  Tree "Tree", 8 items (Focused)
+    ScrollArea
+      TreeItem "Window Shop", 1 of 1, level 1 (Expanded)
+      TreeItem "VStack", 1 of 1, level 2 (Expanded)
+      TreeItem "TextBlock Your basket", 1 of 6, level 3
+      TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
+      TreeItem "TextBlock #price 36 €", 3 of 6, level 3 (Selected)
+      TreeItem "PasswordBox #code Code", 4 of 6, level 3
+      TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
+      TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
+  Text "TextBlock"
+  Text "#price"
+  Group
+    TabList
+      Tab "Properties", 1 of 4 (Selected)
+      Tab "Layout", 2 of 4
+      Tab "Why", 3 of 4
+      Tab "Picture", 4 of 4
+    TabPanel "Properties"
+      Group
+        SearchBox = "" help "Search"
+        ScrollArea
+          Group "Follow a value"
+            Button "Follow a value" (Expanded)
+            TextBox "Text" = "" help "Not set"
+            Text "function in WindowTests.cs:186" help "This value cannot be changed here."
+          Group "By default"
+            Button "By default" (Expanded)
+            TextBox "Name" = "" help "Not set"
+            ComboBox "IsEnabled" = "True" (Collapsed)
+            Text "False" help "This value cannot be changed here."
+            Text "False" help "This value cannot be changed here."
+            TextBox "Margin" = "0, 0, 0, 0"
+            ComboBox "HorizontalAlignment" = "Auto" (Collapsed)
+            ComboBox "VerticalAlignment" = "Auto" (Collapsed)
+            TextBox "Width" = "" help "Not set"
+            TextBox "Height" = "" help "Not set"
+            TextBox "MinWidth" = "0"
+            TextBox "MaxWidth" = "Infinity"
+            TextBox "MinHeight" = "0"
+            TextBox "MaxHeight" = "Infinity"
+            TextBox "Grow" = "" help "Not set"
+            TextBox "Shrink" = "" help "Not set"
+            ComboBox "IsVisible" = "True" (Collapsed)
+            ComboBox "ClipToBounds" = "False" (Collapsed)
+            ComboBox "FlowDirection" = "Inherited" (Collapsed)
+            Text "False" help "This value cannot be changed here."
+            Text "28, 18" help "This value cannot be changed here."
+            Text "16, 76" help "This value cannot be changed here."
+            ComboBox "Kind" = "Inherited" (Collapsed)
+            TextBox "Color" = "Inherited"
+            Text "Not set" help "This value cannot be changed here."
+            ComboBox "Wrapping" = "Wrap" (Collapsed)
+            TextBox "MaxLines" = "0"
+            ComboBox "Trimming" = "End" (Collapsed)
+            ComboBox "TextAlign" = "Start" (Collapsed)
+          Splitter "Resize" = 0.41940217391304346 in 0.1691123188405797..0.8559782608695652
+          ScrollBar = 0 in 0..1034
+  Splitter "Resize" = 0.4537121906507791 in 0.4537121906507791..0.9349220898258478

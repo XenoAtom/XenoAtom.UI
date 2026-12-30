@@ -1,0 +1,27 @@
+﻿Window "Inspector"
+  TitleBar
+    Text "Inspector"
+    Text "Shop"
+    MenuBar
+      MenuItem "App" (Collapsed)
+      MenuItem "View" (Collapsed)
+    Button "Run a command"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Connected"
+      Status
+    Status "Process 4711"
+    Status "Window 420 × 300"
+  Button "Back to the tree" (Focused)
+  Text "TextBlock"
+  Text "#price"
+  Group
+    TabList
+      Tab "Properties", 1 of 4
+      Tab "Layout", 2 of 4
+      Tab "Why", 3 of 4
+      Tab "Picture", 4 of 4 (Selected)
+    TabPanel "Picture"
+      Image "Picture of the window"
