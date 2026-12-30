@@ -109,6 +109,37 @@ public sealed class FramePaceTests
         }
     }
 
+    [TestMethod]
+    [DataRow(3, DisplayName = "A little late")]
+    [DataRow(8, DisplayName = "Nearly a refresh late")]
+    public void ADisplayThatIsLateForAMoment_GetsEachFrameAgain(double later)
+    {
+        // Each frame is on the screen 25 ms after it was given, and once some come later and later. From then on the display shows what the window gives it.
+        var pace = new FramePace { Interval = s_interval };
+        var (now, frames, delay, shown) = (TimeSpan.Zero, 0, Ms(25), new Queue<(long Frame, int Refreshes, TimeSpan Presented, TimeSpan Shown)>());
+        while (now < Ms(20_000))
+        {
+            var due = pace.GetNext(now);
+            now = due > now ? due : now;
+            pace.Begin(due, now);
+            while (shown.TryPeek(out var first) && first.Shown <= now)
+            {
+                shown.Dequeue();
+                pace.OnShown(first.Frame, first.Refreshes, first.Presented, first.Shown, now);
+            }
+
+            if (pace.CanPresent(now))
+            {
+                pace.OnPresented(now, now, TimeSpan.Zero);
+                frames++;
+                delay = frames is > 100 and <= 105 ? delay + Ms(later) : frames == 200 ? Ms(25) : delay;
+                shown.Enqueue((frames, pace.Refreshes, now, now + delay));
+            }
+        }
+
+        Assert.IsGreaterThan(1900, frames);
+    }
+
     private static TimeSpan Ms(double time) => TimeSpan.FromMilliseconds(time);
 
     private static int Run(TimeSpan length, Func<int, double> getWait)

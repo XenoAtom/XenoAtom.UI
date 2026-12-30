@@ -61,6 +61,15 @@ internal sealed class FramePace
     private int _slowFrames;
     private TimeSpan _slowest;
 
+    // How much later these frames were shown than the window has given them, and when the last one was given.
+    private TimeSpan _behind;
+    private TimeSpan _shownPresented;
+
+    // Frames that follow a measured rate are shown at this rate, also when it was wrong. So it ends, and the next frames measure it again. A rate that is right is found again at once, and
+    // then holds for longer and longer.
+    private TimeSpan _slowEnd;
+    private TimeSpan _slowPause = s_slowTime;
+
     // What a frame needs that waits for no other one. With a compositor this can be more than one refresh.
     private TimeSpan _usual;
 
@@ -69,7 +78,7 @@ internal sealed class FramePace
 
     // When the next refresh can be left out because the driver waits. Some drivers wait as long after it: then it comes less and less often, because a motion shows it.
     private const int MinFramesWithoutWait = 5;
-    private static readonly TimeSpan s_maxCatchUpPause = TimeSpan.FromSeconds(64);
+    private static readonly TimeSpan s_maxPause = TimeSpan.FromSeconds(64);
     private TimeSpan _nextCatchUp;
     private TimeSpan _catchUpPause = s_slowTime;
     private int _framesSinceCatchUp = MinFramesWithoutWait;
@@ -83,7 +92,7 @@ internal sealed class FramePace
             if (value != field)
             {
                 field = value;
-                (_slowUntil, _slowFrames, _shown, _lastWaited) = (default, 0, null, null);
+                (_slowUntil, _slowEnd, _slowPause, _slowFrames, _shown, _lastWaited) = (default, default, s_slowTime, 0, null, null);
                 (_nextCatchUp, _catchUpPause, _framesSinceCatchUp) = (default, s_slowTime, MinFramesWithoutWait);
                 _next = _last is { } last ? last + value : default;
             }
@@ -146,7 +155,7 @@ internal sealed class FramePace
             // left out.
             if (_framesSinceCatchUp < MinFramesWithoutWait)
             {
-                _catchUpPause = _catchUpPause * 2 < s_maxCatchUpPause ? _catchUpPause * 2 : s_maxCatchUpPause;
+                _catchUpPause = GetLongerPause(_catchUpPause);
                 (_nextCatchUp, _framesSinceCatchUp) = (now + _catchUpPause, MinFramesWithoutWait);
             }
 
@@ -154,7 +163,7 @@ internal sealed class FramePace
             {
                 if (time > Interval * MinSlowness)
                 {
-                    (_slowInterval, _slowUntil) = (time, now + s_slowTime);
+                    FollowRate(time, now);
                 }
 
                 (_lastWaited, _nextCatchUp, _framesSinceCatchUp) = (null, now + s_slowTime, 0);
@@ -172,7 +181,8 @@ internal sealed class FramePace
             if (_lastWaited is { } waited && now - waited is var time && time > Interval && time < Interval * MaxSlowness)
             {
                 // All images wait. One refresh without a new one, and one less waits from then on.
-                (_slowInterval, _slowUntil, _lastWaited) = (time, now + s_slowTime, null);
+                FollowRate(time, now);
+                _lastWaited = null;
                 next = time * 2;
             }
             else
@@ -218,7 +228,8 @@ internal sealed class FramePace
     public void OnShown(long frame, int refreshes, TimeSpan presented, TimeSpan shown, TimeSpan now)
     {
         var (last, delay, isNext) = (_shown, shown - presented, frame == _shownFrame + 1);
-        (_shown, _shownFrame) = (shown, frame);
+        var given = presented - _shownPresented;
+        (_shown, _shownFrame, _shownPresented) = (shown, frame, presented);
         if (last is not { } before || presented - before > Interval * 1.5)
         {
             // After a rest nothing waits.
@@ -235,7 +246,7 @@ internal sealed class FramePace
         }
 
         // This one was there when the display showed the one before. So the time between them is the one of the display.
-        _slowest = _slowFrames++ == 0 || time < _slowest ? time : _slowest;
+        (_slowest, _behind) = _slowFrames++ == 0 ? (time, time - given) : (time < _slowest ? time : _slowest, _behind + time - given);
         if (_slowFrames < MinSlowFrames)
         {
             return;
@@ -243,12 +254,33 @@ internal sealed class FramePace
 
         if (now >= _slowUntil)
         {
+            // An uneven display shows some frames late, but a slow one falls behind.
+            if (_behind < Interval)
+            {
+                return;
+            }
+
             // It was not known. Some refreshes without a new frame, and nothing waits any more.
             _next = Max(_next, (_last ?? now) + (_slowest * (1 + Math.Clamp((int)Math.Round((delay - _usual) / _slowest), 0, 3))));
         }
 
-        (_slowInterval, _slowUntil, _slowFrames) = (_slowest, now + s_slowTime, 0);
+        FollowRate(_slowest, now);
+        _slowFrames = 0;
     }
+
+    /// <summary>Follows a measured rate for a time. The same one again makes this longer, until it is time to measure without it.</summary>
+    private void FollowRate(TimeSpan interval, TimeSpan now)
+    {
+        if (now >= _slowUntil)
+        {
+            _slowPause = now - _slowEnd < s_slowTime ? GetLongerPause(_slowPause) : s_slowTime;
+            _slowEnd = now + _slowPause;
+        }
+
+        (_slowInterval, _slowUntil) = (interval, now + s_slowTime < _slowEnd ? now + s_slowTime : _slowEnd);
+    }
+
+    private static TimeSpan GetLongerPause(TimeSpan pause) => pause * 2 < s_maxPause ? pause * 2 : s_maxPause;
 
     private TimeSpan GetInterval(TimeSpan now) => now < _slowUntil ? _slowInterval : Interval;
 
