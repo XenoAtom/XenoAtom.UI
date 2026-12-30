@@ -43,6 +43,26 @@ public sealed class FileServiceTests
     }
 
     [TestMethod]
+    public void WhatIsInTheTrash_ComesBack()
+    {
+        using var app = TestApplication.Show(new TextBlock("x"));
+        var trash = app.Application.Trash!;
+        IReadOnlyList<TrashResult> results = [];
+        app.Run(async () => results = await trash.MoveAsync(new FileList(["/x/a", "/x/b"])));
+        Task? again = null;
+        app.Run(async () =>
+        {
+            await trash.RestoreAsync(results[0]);
+            again = trash.RestoreAsync(results[0]).AsTask();
+        });
+        Assert.AreEqual("b", app.System.Trash.Files.Single().Name);
+        Assert.AreEqual("a", app.System.Trash.Restored.Single().Name);
+        Assert.IsInstanceOfType<IOException>(again!.Exception!.InnerException);
+        Assert.ThrowsExactly<NotSupportedException>(() => trash.RestoreAsync(results[1] with { Place = null }));
+        Assert.ThrowsExactly<ArgumentException>(() => trash.RestoreAsync(default));
+    }
+
+    [TestMethod]
     public void TheTrash_OfATest_TouchesNoFile()
     {
         using var app = new TestApplication(static () => new Window("Test") { Content = new TextBlock("Files") });

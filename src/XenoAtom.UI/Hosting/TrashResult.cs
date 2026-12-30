@@ -9,6 +9,11 @@ namespace XenoAtom.UI.Hosting;
 /// <param name="Error">Why it is still where it was, or <see langword="null"/> when it is in the trash.</param>
 public readonly record struct TrashResult(FileGrant File, Exception? Error)
 {
+    /// <summary>
+    /// Gets the path that it has in the trash, or <see langword="null"/> when the system does not tell it, as Windows. With it <see cref="IPlatformTrash.RestoreAsync"/> can bring the file back.
+    /// </summary>
+    public string? Place { get; init; }
+
     /// <summary>Gets whether the file is in the trash.</summary>
     public bool IsMoved => Error is null;
 }

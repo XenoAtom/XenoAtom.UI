@@ -204,7 +204,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     {
         depth = 0;
         list.UpdateNow();
-        if (e.IsByKeys)
+        if (e.IsPaste)
         {
             // A paste goes after the current row, or at the end.
             var current = list.CurrentIndex;
@@ -287,7 +287,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     }
 
     /// <summary>Gets whether own rows go to another place: not with a key for a copy or a link, and not when they were copied. A source that lets others move nothing means its own list.</summary>
-    private static bool WouldMove(DropEvent e) => e.Effect == DropEffect.Move || (!e.IsByKeys && (e.Allowed & DropEffect.Move) == 0);
+    private static bool WouldMove(DropEvent e) => e.Effect == DropEffect.Move || (!e.IsPaste && (e.Allowed & DropEffect.Move) == 0);
 
     private bool IsOwn(DragData? data) => data?.Rows is DraggedRows rows && ReferenceEquals(rows.Source, this);
 

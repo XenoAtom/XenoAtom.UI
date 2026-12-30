@@ -51,11 +51,20 @@ internal static class TrashChecks
         {
             var path = Path.Combine(disk, "a é.txt");
             File.WriteAllText(path, "one");
-            MacTrash.Move(path);
+            var place = MacTrash.Move(path);
             CheckRun.IsTrue(!File.Exists(path));
             var there = Path.Combine(disk, ".Trashes", Environment.GetEnvironmentVariable("UID") ?? Execute("id", "-u").Trim(), "a é.txt");
             CheckRun.AreEqual("one", File.ReadAllText(there));
             CheckRun.IsTrue(GetError(() => MacTrash.Move(path)) is IOException { Message.Length: > 10 });
+            CheckRun.AreEqual("one", File.ReadAllText(place!));
+
+            // It comes back, and not over another file.
+            File.WriteAllText(path, "two");
+            CheckRun.IsTrue(GetError(() => MacTrash.Restore(place!, path)) is IOException);
+            CheckRun.AreEqual("two", File.ReadAllText(path));
+            File.Delete(path);
+            MacTrash.Restore(place!, path);
+            CheckRun.AreEqual("one", File.ReadAllText(path));
         }
         finally
         {
@@ -86,11 +95,15 @@ internal static class TrashChecks
         {
             path = Path.Combine(other, "b é.txt");
             File.WriteAllText(path, "two");
-            trash.Move(path);
+            var place = trash.Move(path);
             CheckRun.IsTrue(!File.Exists(path));
             CheckRun.AreEqual("two", File.ReadAllText(Path.Combine(own, "files", "b é.txt")));
             CheckRun.IsTrue(File.ReadAllText(Path.Combine(own, "info", "b é.txt.trashinfo")).Contains($"\nPath={Path.GetFileName(other)}/b%20%C3%A9.txt\n", StringComparison.Ordinal));
             CheckRun.AreEqual(1, Directory.GetFileSystemEntries(Path.Combine(trash.Home, "info")).Length);
+
+            FolderTrash.Restore(place, path);
+            CheckRun.AreEqual("two", File.ReadAllText(path));
+            CheckRun.AreEqual(0, Directory.GetFileSystemEntries(Path.Combine(own, "info")).Length);
 
             // Nobody can make a trash there, so the file stays.
             Directory.Delete(own, recursive: true);
