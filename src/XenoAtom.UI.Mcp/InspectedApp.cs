@@ -651,7 +651,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     public Task<Explanation> GetMessagesAsync(CancellationToken cancellationToken = default) => CallAsync(
         inspector =>
         {
-            var lines = MessageLog.Get(application).Write(inspector);
+            var (lines, omitted) = MessageLog.Get(application).Write(inspector);
 
             // The newest ones say what is wrong now.
             var first = lines.Count;
@@ -659,7 +659,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             {
             }
 
-            return new Explanation(first == 0 ? lines : [string.Create(CultureInfo.InvariantCulture, $"… {first} older ones"), .. lines.Skip(first)]);
+            omitted += first;
+            return new Explanation(omitted == 0 ? lines : [string.Create(CultureInfo.InvariantCulture, $"… {omitted} older ones"), .. lines.Skip(first)]);
         },
         cancellationToken);
 

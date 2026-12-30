@@ -38,30 +38,27 @@ internal sealed class MessageLog
     /// <summary>Gets the log of an application, which begins with the first call.</summary>
     public static MessageLog Get(Application application) => s_logs.GetValue(application, static application => new MessageLog(application));
 
-    /// <summary>Writes the messages, the oldest one first. What has become a secret since then is not told.</summary>
-    public List<string> Write(AppInspector inspector) => inspector.Read(_ =>
+    /// <summary>Writes the messages, the oldest one first, and tells how many older ones are not kept. What has become a secret since then is not told.</summary>
+    public (List<string> Lines, int Omitted) Write(AppInspector inspector) => inspector.Read(_ =>
     {
         var lines = new List<string>();
-        if (_omitted > 0)
-        {
-            lines.Add(string.Create(CultureInfo.InvariantCulture, $"… {_omitted} older ones"));
-        }
-
         foreach (var message in _messages)
         {
             var count = message.Count == 1 ? "" : string.Create(CultureInfo.InvariantCulture, $" ({message.Count} times)");
             lines.Add($"{message.Time.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}{count} {(inspector.QuotesSecret(message.Text) ? message.WithoutTexts : message.Text)}");
         }
 
-        return lines;
+        return (lines, _omitted);
     });
 
     private void Add(string? text, Exception? exception)
     {
-        var withoutTexts = Describe(text is null || exception is null ? null : "A part of a window has failed. ", exception, hasTexts: false);
+        // To write an exception runs its code, which can fail. Its type can always be told.
+        var withoutTexts = $"{exception?.GetType().FullName ?? "Warning"}. Nothing else of it can be written.";
         string all;
         try
         {
+            withoutTexts = Describe(text is null || exception is null ? null : "A part of a window has failed. ", exception, hasTexts: false);
             all = Describe(exception is null ? $"Warning: {text}" : text is null ? null : $"{text} has failed. ", exception, hasTexts: true);
 
             // What is cut off can end in the middle of a secret, so the whole text counts.

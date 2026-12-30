@@ -202,14 +202,14 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     {
         // One can end between the two questions. What is told last counts.
         var running = await apps.ListAsync(cancellationToken).ConfigureAwait(false);
-        var ended = (await apps.GetOutputsAsync(cancellationToken).ConfigureAwait(false)).Where(static output => output.ExitCode is not null).ToArray();
+        var ended = (await apps.GetOutputsAsync(cancellationToken).ConfigureAwait(false)).Where(static output => output.HasEnded).ToArray();
         var entries = running.Where(entry => !ended.Any(output => output.Key == entry.Key)).ToArray();
         var text = new StringBuilder(entries.Length == 0
             ? "No app runs that can be seen. app_start starts one, by the path of a project or of a program. It has to call McpEndpoint.Start."
             : string.Join('\n', await Task.WhenAll(entries.Select(entry => DescribeAsync(entry, cancellationToken))).ConfigureAwait(false)));
         foreach (var output in ended)
         {
-            text.Append(CultureInfo.InvariantCulture, $"\n{output.Name}, app: \"{output.Key}\", has ended with the code {output.ExitCode}. ui_messages tells its last lines.");
+            text.Append(CultureInfo.InvariantCulture, $"\n{output.Name}, app: \"{output.Key}\", {WriteCode(output)} ui_messages tells its last lines.");
         }
 
         var projects = apps.FindProjects(cancellationToken);
@@ -234,8 +234,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         try
         {
             var app = await apps.ConnectAsync(entry.Key, end.Token).ConfigureAwait(false);
-            var windows = await app.GetTreeAsync(new TreeQuery(Filter: new NodeFilter(nameof(Role.Window)), MaxNodes: MaxSearchedNodes), end.Token).ConfigureAwait(false);
-            return string.Concat([text, .. windows.Nodes.Select(static window => $"\n  {window.Line}, {Write(window.Bounds)}")]);
+            var (_, windows) = await app.ReadTreeAsync(new TreeQuery(Filter: new NodeFilter(nameof(Role.Window)), MaxNodes: MaxSearchedNodes), end.Token).ConfigureAwait(false);
+            return string.Concat([text, .. windows.Select(static window => $"\n  {window.Line}, {Write(window.Bounds)}")]);
         }
         catch (Exception exception) when (exception is JsonRpcException or UIToolException || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
@@ -307,7 +307,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         var running = await FindAsync(name, cancellationToken).ConfigureAwait(false);
         var outputs = await apps.GetOutputsAsync(cancellationToken).ConfigureAwait(false);
         if (running.Count == 0
-            && outputs.LastOrDefault(output => output.ExitCode is not null && (name is null || output.Key == name || output.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) is { } last)
+            && outputs.LastOrDefault(output => output.HasEnded && (name is null || output.Key == name || output.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) is { } last)
         {
             return WriteEnd(last);
         }
@@ -316,7 +316,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         string messages;
         try
         {
-            var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
+            // Another app can have started since the question.
+            var app = await (running is [var one] ? apps.ConnectAsync(one.Key, cancellationToken) : ConnectAsync(arguments, cancellationToken)).ConfigureAwait(false);
             var lines = (await app.GetMessagesAsync(cancellationToken).ConfigureAwait(false)).Lines;
             messages = lines.Count == 0 ? "No exception and no warning since the app has started its endpoint." : string.Join('\n', lines);
         }
@@ -324,7 +325,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         {
             // What it has written can say why it does not answer. It can also have ended just now.
             output = (await apps.GetOutputsAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(now => now.Key == output.Key) ?? output;
-            if (output.ExitCode is not null)
+            if (output.HasEnded)
             {
                 return WriteEnd(output);
             }
@@ -336,7 +337,11 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     }
 
     private static string WriteEnd(InspectedAppOutput output)
-        => string.Create(CultureInfo.InvariantCulture, $"{output.Name} (\"{output.Key}\") has ended with the code {output.ExitCode}. {WriteOutput(output)}");
+        => $"{output.Name} (\"{output.Key}\") {WriteCode(output)} {WriteOutput(output)}";
+
+    private static string WriteCode(InspectedAppOutput output) => output.ExitCode is { } code
+        ? string.Create(CultureInfo.InvariantCulture, $"has ended with the code {code}.")
+        : "has ended. Nobody knows the code, because the program that has started it was gone before.";
 
     private static string WriteOutput(InspectedAppOutput output) => output.Text.Length == 0 ? "It has written nothing." : $"The last lines that it has written:\n{output.Text}";
 

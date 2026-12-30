@@ -20,8 +20,8 @@ public interface IInspectedApps
     Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Gets what the applications have written that this source has started, also of those that have ended. For one that has just ended it waits until the
-    /// code and the last lines are there. By default there is none.
+    /// Gets what the applications have written that this source has started, also of those that have ended, in the order in which they have started. For one that
+    /// has just ended it waits until the code and the last lines are there. By default there is none.
     /// </summary>
     /// <param name="cancellationToken">Ends the call.</param>
     /// <returns>The outputs.</returns>
@@ -45,8 +45,9 @@ public sealed record InspectedAppEntry(string Key, string Name, string? Descript
 /// <param name="Key">The <see cref="InspectedAppEntry.Key"/> of the application.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="Text">The last lines, or an empty text.</param>
-/// <param name="ExitCode">The code with which it has ended, or <see langword="null"/> while it runs.</param>
-public sealed record InspectedAppOutput(string Key, string Name, string Text, int? ExitCode);
+/// <param name="HasEnded">Whether it has ended.</param>
+/// <param name="ExitCode">The code with which it has ended, or <see langword="null"/> while it runs, and when nobody knows the code.</param>
+public sealed record InspectedAppOutput(string Key, string Name, string Text, bool HasEnded = false, int? ExitCode = null);
 
 /// <summary>A project of an application that can be started.</summary>
 /// <param name="Path">The path of the project.</param>

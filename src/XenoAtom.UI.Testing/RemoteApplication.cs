@@ -480,29 +480,30 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
         }
         catch (TestFailedException exception) when (GetCode(exception) == JsonRpcErrorCodes.Unavailable && _connection.Closed.IsCancellationRequested)
         {
-            VerifyEnd();
+            // It has not said that it ends. Without a code this can be a crash.
+            VerifyEnd(hasTold: false);
             return true;
         }
 
         if (result.HasEnded)
         {
-            VerifyEnd();
+            VerifyEnd(hasTold: true);
         }
 
         return result.IsDone;
     }
 
-    private void VerifyEnd()
+    private void VerifyEnd(bool hasTold)
     {
         _hasEnded = true;
-        if (GetExitCode() is not (null or 0))
+        if (_process is not null && FindEnd() is { } end && (end.Code ?? (hasTold ? 0 : -1)) != 0)
         {
             throw CreateEnded(innerException: null);
         }
     }
 
-    /// <summary>Gets the code of the process that has ended, or <see langword="null"/> when nobody knows it. The connection ends before the process.</summary>
-    private int? GetExitCode()
+    /// <summary>Gets the end of the process, or <see langword="null"/> when it goes on or somebody else has started it. The connection ends before the process.</summary>
+    private AppEnd? FindEnd()
     {
         if (_process is null)
         {
@@ -510,16 +511,17 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
         }
 
         Wait(() => AppProcess.WaitForEndAsync(_process.App.ProcessId, CancellationToken.None));
-        return Wait(() => _process.FindExitCodeAsync(CancellationToken.None));
+        return Wait(() => _process.FindEndAsync(CancellationToken.None));
     }
 
-    private TestFailedException CreateEnded(Exception? innerException)
-    {
-        var code = GetExitCode();
-        return new TestFailedException(
-            code is null ? "The application has ended." : string.Create(CultureInfo.InvariantCulture, $"The application has ended with the code {code}. Its last lines:\n{_process!.GetOutput()}"),
-            innerException);
-    }
+    private TestFailedException CreateEnded(Exception? innerException) => new(
+        FindEnd() switch
+        {
+            null => "The application has ended.",
+            { Code: { } code } => string.Create(CultureInfo.InvariantCulture, $"The application has ended with the code {code}. Its last lines:\n{_process!.GetOutput()}"),
+            _ => $"The application has ended, and nobody knows with which code, because the program that has started it was gone before. Its last lines:\n{_process!.GetOutput()}",
+        },
+        innerException);
 
     private T Call<T>(Func<IInspectedApp, Task<T>> call)
     {
