@@ -1,6 +1,6 @@
 ---
 title: "UI 11: screen readers"
-status: in-progress
+status: done
 created: 2026-12-29
 summary: A bridge from the semantic tree to the screen readers of Windows, macOS and Linux through AccessKit, in a package of its own. It works when somebody listens and costs nothing otherwise.
 ---
