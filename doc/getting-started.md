@@ -141,7 +141,7 @@ var panes = new Splitter(
 ```
 
 - **`Share`** is what the first part has of the room, from 0 to 1. It stays the same when the window gets larger. The user changes it, so an app can save it.
-- **No part gets smaller** than its `MinWidth` and what its content needs. Put a long content into a `ScrollViewer`.
+- **No part gets smaller** than its `MinWidth` and what its content needs. Put a long content into a `ScrollViewer`. When the window has no room for both, they are cut off, and the share comes back with the room.
 - **`IsVertical`** puts one part below the other.
 - **A part that is not visible** leaves its room to the other one. A share that follows a function belongs to the app, and nobody can take the seam then.
 - **Keys:** Tab comes to the seam, and the arrows, Home and End move it. A press with the pointer leaves the keyboard where it is.
