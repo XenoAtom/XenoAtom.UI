@@ -1414,7 +1414,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 node.ItemCount,
                 help,
                 error,
-                GetText(node.LabeledBy)),
+                GetText(node.LabeledBy),
+                node.Level),
             node.IsCut);
 
         string? Fit(string? text)
