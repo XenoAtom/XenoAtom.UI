@@ -68,7 +68,7 @@ eng/ship/linux.sh samples/Gallery/bin/Release/net11.0/linux-x64/publish out \
   --icon img/XenoAtom.UI.svg --icon img/XenoAtom.UI.png --categories Development --license license.txt
 ```
 
-A user unpacks it with `tar -xzf gallery-0.1.0-linux-x64.tar.gz -C ~/.local`, and an administrator into `/usr/local`. Then the app is in the menu, and `gallery` is a command where `bin` is in the `PATH`.
+A user unpacks it with `tar -xzf gallery-0.1.0-linux-x64.tar.gz -C ~/.local`, and an administrator into `/usr/local`. Then the app is in the menu, and `gallery` is a command. Both need the folder `bin` in the `PATH`: many systems add `~/.local/bin` only at the next login, and some never do.
 
 - **Windows belong to the icon** by the `AppId`: Wayland compares it with the name of the `.desktop` file, and X11 with `StartupWMClass`.
 - **The system** needs glibc 2.38 or later, because of the package of SDL: Debian 13, Ubuntu 24.04, Fedora 39. The bridge to the screen readers needs 2.39 on x64. A native program can also need the glibc of the computer that has built it, so build it on the oldest system that you support.

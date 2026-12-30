@@ -108,7 +108,11 @@ done
 
 if [ ${#licenses[@]} -gt 0 ]; then
   mkdir -p "$root/share/licenses/$program"
-  cp "${licenses[@]}" "$root/share/licenses/$program/"
+  for license in "${licenses[@]}"; do
+    copy=$root/share/licenses/$program/$(basename "$license")
+    [ ! -e "$copy" ] || fail "two licenses have the file name $(basename "$license")"
+    cp "$license" "$copy"
+  done
 fi
 
 find "$root" -type d -exec chmod 755 {} +

@@ -99,7 +99,11 @@ for size in 16 32 128 256 512; do
   if [ $((size * 2)) -le "$width" ]; then sips -z $((size * 2)) $((size * 2)) "$icon" --out "$iconset/icon_${size}x$size@2x.png" > /dev/null; fi
 done
 iconutil -c icns "$iconset" -o "$resources/icon.icns"
-for license in ${licenses[@]+"${licenses[@]}"}; do cp "$license" "$resources/Licenses/"; done
+for license in ${licenses[@]+"${licenses[@]}"}; do
+  copy=$resources/Licenses/$(basename "$license")
+  [ ! -e "$copy" ] || fail "two licenses have the file name $(basename "$license")"
+  cp "$license" "$copy"
+done
 
 # The system starts the app only from the version on that the program and all its libraries know.
 minimum=$(for file in "$bin/$program" "$bin"/*.dylib; do vtool -show-build "$file" | awk '$1 == "minos" { print $2 }'; done | sort -V | tail -1)
