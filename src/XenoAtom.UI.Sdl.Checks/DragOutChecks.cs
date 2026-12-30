@@ -101,10 +101,6 @@ internal static class DragOutChecks
                 CheckRun.IsTrue(await WaitFor(() => Has(heard, "shown"), 30), "The other program shows no window.");
                 await run.Settle();
 
-                // The other program has taken the activation, and SDL gives the press that activates a window to nobody.
-                window.Activate();
-                await run.Until(() => window.IsActive);
-
                 // As a hand does: a program begins a drag only after a few moves.
                 var from = RealUser.GetCenter(source);
                 run.User.Move(window, from);
