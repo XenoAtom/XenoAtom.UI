@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using SDL3;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -11,6 +12,9 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>A window of SDL.</summary>
 internal sealed partial class SdlWindow : IPlatformWindow
 {
+    // A busy computer can need long, and a size that never comes must not keep the window closed.
+    private static readonly TimeSpan s_sizePatience = TimeSpan.FromMilliseconds(500);
+
     private readonly SdlPlatform _platform;
     private readonly nint _handle;
     private readonly WindowSurface _surface;
@@ -149,8 +153,32 @@ internal sealed partial class SdlWindow : IPlatformWindow
         if (request.SizeToContent)
         {
             var units = UnitsPerPoint;
-            SDL.SetWindowSize(_handle, (int)Math.Ceiling((request.Size.Width / units) - .001), (int)Math.Ceiling((request.Size.Height / units) - .001));
+            var (width, height) = ((int)Math.Ceiling((request.Size.Width / units) - .001), (int)Math.Ceiling((request.Size.Height / units) - .001));
+            SDL.SetWindowSize(_handle, width, height);
+            if (!_isShown)
+            {
+                WaitForSize(width, height);
+            }
+
             UpdateMetrics();
+        }
+    }
+
+    /// <summary>With X11 a size comes later, and the first frame must have it. No window manager has to agree while the window is hidden.</summary>
+    private void WaitForSize(int width, int height)
+    {
+        // What SyncWindow answers does not say whether the size is there.
+        for (var start = Stopwatch.GetTimestamp(); Stopwatch.GetElapsedTime(start) < s_sizePatience;)
+        {
+            SDL.SyncWindow(_handle);
+            if (!SDL.GetWindowSize(_handle, out var currentWidth, out var currentHeight) || (currentWidth, currentHeight) == (width, height))
+            {
+                return;
+            }
+
+            // Rarely SDL never hears of the first change, on a busy computer. Then a second one is needed.
+            Thread.Sleep(1);
+            SDL.SetWindowSize(_handle, width, height);
         }
     }
 

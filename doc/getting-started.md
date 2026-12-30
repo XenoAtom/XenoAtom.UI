@@ -28,7 +28,7 @@ Application.Run(Desktop.Vulkan, static () =>
 
 A project needs the package `XenoAtom.UI.Sdl` and `net11.0`. With `ImplicitUsings`, `XenoAtom.Reactive` is a global using, so `State<T>`, `Computed<T>` and `[Bindable]` need no `using`.
 
-The [samples](../samples) are complete projects: `Counter` is this app, and `Looks` shows one window with six [looks](looks.md).
+The [samples](../samples) are complete projects: `Counter` is this app, `Looks` shows one window with six [looks](looks.md), and `Windows` opens each kind of [window](window-systems.md).
 
 ## Values
 
