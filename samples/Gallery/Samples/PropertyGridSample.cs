@@ -18,6 +18,6 @@ internal static class PropertyGridSample
             new NumberProperty<int>("Memory", memory) { Group = "Limits", Unit = "MiB", Minimum = 16, Default = 64 },
             new SwitchProperty("Restart", restarts) { Group = "Start", Default = true },
             new ChoiceProperty<string>("Log level", level, "Error", "Info", "Debug") { Group = "Start", Default = "Info" },
-            new Property<double>("Share", new State<double>(.5), static share => new Slider(share)) { Group = "Start", Default = .5 }) { Width = 320, Height = 220 };
+            new Property<double>("Share", new State<double>(.5), static share => new Slider(share)) { Group = "Start", Default = .5 }) { Width = 300, Height = 240 };
     }
 }

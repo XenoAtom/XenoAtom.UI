@@ -117,7 +117,7 @@ internal static class EditPages
                     new NumberProperty<int>("Processor", processor) { Group = "Limits", Unit = "%", Minimum = 1, Maximum = 100, Default = 62 },
                     new SwitchProperty("Restart", restarts) { Group = "Start", Default = true },
                     new ChoiceProperty<string>("Log level", level, "Error", "Info", "Debug") { Group = "Start", Default = "Info" },
-                    new Property<string>("Process", new Computed<string>(() => restarts.Value ? "4182" : "None"), static _ => new TextBlock()) { Group = "Start" }) { Width = 340, Height = 300 };
+                    new Property<string>("Process", new Computed<string>(() => restarts.Value ? "4182" : "None"), static _ => new TextBlock()) { Group = "Start" }) { Width = 300, Height = 300 };
                 return new Stage(
                     control,
                     Knob.Switch("ShowsSearch", control.Bind.ShowsSearch),
@@ -129,7 +129,7 @@ internal static class EditPages
                 new("Of a control", "PropertyList.Of has the public properties of any visual, in a group for each class. The button changes while you write.", static () =>
                 {
                     var button = new Button("Save") { Kind = ButtonKind.Primary };
-                    return new VStack(button, new PropertyGrid(PropertyList.Of(button)) { ShowsSearch = true, Width = 340, Height = 320 }) { Spacing = 12 };
+                    return new VStack(button, new PropertyGrid(PropertyList.Of(button)) { ShowsSearch = true, Width = 320, Height = 320 }) { Spacing = 12 };
                 }),
             ],
             Sample = ("PropertyGridSample.cs", PropertyGridSample.Create),
