@@ -22,6 +22,24 @@ internal static partial class MacFrame
         Send(window, sel_registerName("setTitleVisibility:"), 1);
     }
 
+    /// <summary>Offers a window for files and texts that the user drags from another application, or not. SDL offers each new one.</summary>
+    public static void SetDrops(nint window, bool isEnabled)
+    {
+        if (!isEnabled)
+        {
+            Send(window, sel_registerName("unregisterDraggedTypes"), 0);
+            return;
+        }
+
+        // The same ones as SDL.
+        var pool = objc_autoreleasePoolPush();
+        var types = SendPointer(objc_getClass("NSMutableArray"), sel_registerName("array"), 0);
+        Send(types, sel_registerName("addObject:"), (nuint)GetText("public.file-url"));
+        Send(types, sel_registerName("addObject:"), (nuint)GetText("public.utf8-plain-text"));
+        Send(window, sel_registerName("registerForDraggedTypes:"), (nuint)types);
+        objc_autoreleasePoolPop(pool);
+    }
+
     /// <summary>Gets which press of several fast ones the event is that the system handles now: 2 for the second one of a double click, and 0 when it is no press.</summary>
     public static int GetClicks()
     {
@@ -58,14 +76,6 @@ internal static partial class MacFrame
         return isChosen;
 
         bool IsText(string text) => action != 0 && (SendPointer(action, sel_registerName("isEqualToString:"), (nuint)GetText(text)) & 0xFF) != 0;
-
-        static unsafe nint GetText(string text)
-        {
-            fixed (byte* bytes = System.Text.Encoding.UTF8.GetBytes(text + "\0"))
-            {
-                return SendPointer(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), (nuint)bytes);
-            }
-        }
     }
 
     /// <summary>Gets the place that the buttons need, with the same room on each side, in points from the upper left corner of the content.</summary>
@@ -125,6 +135,14 @@ internal static partial class MacFrame
 
     [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint sel_registerName(string name);
+
+    private static unsafe nint GetText(string text)
+    {
+        fixed (byte* bytes = System.Text.Encoding.UTF8.GetBytes(text + "\0"))
+        {
+            return SendPointer(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), (nuint)bytes);
+        }
+    }
 
     [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint objc_getClass(string name);

@@ -243,6 +243,10 @@ public partial class Window
                 var target = message.Input.Target == 0 ? GetNumber(layer) : message.Input.Target;
                 HandleInput(message.View, message.Input with { Position = new PointF64(place.Left + position.X, place.Top + position.Y), Target = target });
                 break;
+            case UIMessageKind.Drag:
+                var origin = layer.WindowPlace ?? default;
+                HandleDrag(message.Input with { Position = new PointF64(origin.Left + message.Input.Position.X, origin.Top + message.Input.Position.Y) }, message.Dropped);
+                break;
             case UIMessageKind.Scrolled:
                 message.View.Motions.Hear(this);
                 break;

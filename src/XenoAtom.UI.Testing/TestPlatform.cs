@@ -15,7 +15,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     private const int FramesPerSecond = 60;
 
     internal const PlatformFeatures AllFeatures = PlatformFeatures.SeveralWindows | PlatformFeatures.Popups | PlatformFeatures.Transparency
-        | PlatformFeatures.TextInput | PlatformFeatures.TextAroundCaret | PlatformFeatures.FrameShown | PlatformFeatures.Covered;
+        | PlatformFeatures.TextInput | PlatformFeatures.TextAroundCaret | PlatformFeatures.FrameShown | PlatformFeatures.Covered | PlatformFeatures.DragAndDrop;
 
     // What the test does. The window thread does it, as the one of a real system.
     private readonly Queue<(PlatformWindow? Window, InputEvent Input, Action? Action)> _events = new();
@@ -30,6 +30,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     private bool _isWoken;
     private bool _isWaiting;
     private bool _hasEnded;
+    private int _created;
 
     public PlatformFeatures Features => options.Features;
 
@@ -41,6 +42,10 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     public IPlatformClipboard? Clipboard { get; set; }
 
     public IPlatformLauncher? Launcher { get; set; }
+
+    public IPlatformDialogs? Dialogs { get; set; }
+
+    public IPlatformTrash? Trash { get; set; }
 
     public int FrameCount { get; private set; }
 
@@ -376,6 +381,37 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         /// <summary>Gets the window to which a popup belongs, also over other popups.</summary>
         public PlatformWindow Root => _isPopup && _owner is not null ? _owner.Root : this;
 
+        /// <summary>Gets whether something from another application can be dropped on the window.</summary>
+        public bool TakesDrops => _request.TakesDrops && (platform.Features & PlatformFeatures.DragAndDrop) != 0;
+
+        /// <summary>Gets where the left edge of the window is on the desk. The windows stand side by side, with much room between them.</summary>
+        public double Left { get; } = request.Kind == WindowKind.Popup ? 0 : 10_000d * platform._created++;
+
+        public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place)
+        {
+            // Without functions, because a test counts what a move allocates.
+            var onDesk = new PointF64(Root.Left + Place.Left + position.X, Place.Top + position.Y);
+            PlatformWindow? over = null;
+            foreach (var window in platform._windows)
+            {
+                if ((window.State & WindowState.Hidden) == 0 && RectF64.FromSize(window.Left, 0, window._metrics.Size.Width, window._metrics.Size.Height).Contains(onDesk))
+                {
+                    over = window;
+                }
+            }
+
+            foreach (var popup in platform._popups)
+            {
+                if (popup.Place.Contains(new PointF64(onDesk.X - popup.Root.Left, onDesk.Y)))
+                {
+                    over = popup;
+                }
+            }
+
+            place = over is null ? position : new PointF64(onDesk.X - over.Root.Left - over.Place.Left, onDesk.Y - over.Place.Top);
+            return over;
+        }
+
         /// <summary>Gets the place in the coordinates of the <see cref="Root"/>.</summary>
         public RectF64 Place
         {
@@ -489,6 +525,11 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         public ImmutableArray<SystemMenuItem> Menus { get; private set; } = [];
 
         public void SetMenu(ImmutableArray<SystemMenuItem> menus) => Menus = menus;
+
+        /// <summary>Gets what the button in the task bar would show.</summary>
+        public WindowProgress Progress { get; private set; }
+
+        public void SetProgress(WindowProgress progress) => Progress = progress;
 
         /// <summary>Tells what became of the last frame, and that it is time for the next one.</summary>
         public void TellFrames()

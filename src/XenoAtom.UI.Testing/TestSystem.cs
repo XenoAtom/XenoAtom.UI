@@ -18,13 +18,25 @@ public sealed class TestSystem
         (_app, _platform) = (app, platform);
         platform.Clipboard = Clipboard = new TestClipboard(app);
         platform.Launcher = Launcher = new TestLauncher();
+        platform.Dialogs = Dialogs = new TestDialogs(app);
+        platform.Trash = Trash = new TestTrash();
+        Drag = new TestDrag(app, platform);
     }
 
     /// <summary>Gets the clipboard. It is only for this application, and not the one of the computer.</summary>
     public TestClipboard Clipboard { get; }
 
-    /// <summary>Gets what opens links. It only writes them down.</summary>
+    /// <summary>Gets what opens links and files. It only writes them down.</summary>
     public TestLauncher Launcher { get; }
+
+    /// <summary>Gets the dialogs for files. The test answers them.</summary>
+    public TestDialogs Dialogs { get; }
+
+    /// <summary>Gets the trash. It only writes down what goes into it.</summary>
+    public TestTrash Trash { get; }
+
+    /// <summary>Gets what the user drags from another application.</summary>
+    public TestDrag Drag { get; }
 
     /// <summary>Gets or sets whether the user wants dark colors.</summary>
     public bool? IsDark
@@ -87,6 +99,20 @@ public sealed class TestSystem
     {
         _app.Record("end the application by the system");
         _platform.Do(_platform.Sink.Stopping);
+        _app.Turn();
+    }
+
+    /// <summary>The user opens files with the application, while it runs.</summary>
+    /// <param name="paths">The files, or none for a second start.</param>
+    /// <exception cref="ArgumentException">A path is empty.</exception>
+    public void Open(params IReadOnlyList<string> paths) => Open(new ActivationRequest { Files = new FileList(paths), Arguments = [.. paths] });
+
+    /// <summary>The user opens something with the application, while it runs.</summary>
+    /// <param name="request">What the system tells.</param>
+    public void Open(ActivationRequest request)
+    {
+        _app.Record($"open {string.Join(", ", request.Arguments)} with the application");
+        _platform.Do(() => _platform.Sink.Activated(request));
         _app.Turn();
     }
 

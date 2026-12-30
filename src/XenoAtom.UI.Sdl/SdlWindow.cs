@@ -79,6 +79,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 _metrics = GetMetrics();
                 _surface = platform.Surfaces.Create(_handle, _isTransparent);
                 _background = _isTransparent ? null : WindowBackground.Create(_handle);
+                OfferDrops();
             }
             catch
             {
@@ -109,6 +110,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             }
 
             _request = request;
+            OfferDrops();
             _background = WindowBackground.Create(_handle);
             StartFrame(request);
             SetLimits(request);
@@ -154,6 +156,15 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public IWindowSink Sink { get; }
 
+    /// <summary>Gets whether the window has gone.</summary>
+    public bool IsDisposed => _isDisposed;
+
+    /// <summary>Gets or sets what closes the dialog of the system over this window, and says whether it has ended. A window that never had one has none.</summary>
+    public Func<bool>? SystemDialog { get; set; }
+
+    /// <summary>Gets whether something in the window, or in the one below a popup, takes what the user drops from another application.</summary>
+    public bool TakesDrops => Root._request.TakesDrops;
+
     /// <summary>Gets the pointer, the keys and the text of this window.</summary>
     public SdlInput Input { get; }
 
@@ -185,7 +196,13 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
+        var isOther = request.TakesDrops != _request.TakesDrops;
         _request = request;
+        if (isOther)
+        {
+            OfferDrops();
+        }
+
         SdlException.Check(SDL_SetWindowTitle(_handle, request.Title));
         _isChanging = true;
         SetLimits(request);
@@ -196,6 +213,18 @@ internal sealed partial class SdlWindow : IPlatformWindow
             ChangeSize(request.Size);
         }
     }
+
+    /// <summary>Offers the window for what the user drags from another application, or not. Only on macOS each window can say it for itself.</summary>
+    private void OfferDrops()
+    {
+        _platform.OfferDrops(_request);
+        if (_platform.IsCocoa)
+        {
+            MacFrame.SetDrops(GetPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER), TakesDrops);
+        }
+    }
+
+    public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place) => _platform.FindWindow(this, position, out place);
 
     public void SetSize(SizeF64 size)
     {
@@ -344,6 +373,25 @@ internal sealed partial class SdlWindow : IPlatformWindow
             }
 
             menu.Set(Sink, menus, (_state & WindowState.Active) != 0);
+        }
+    }
+
+    /// <remarks>SDL shows it on Windows, and with Linux on a desktop that knows the interface of Unity. On macOS it does nothing.</remarks>
+    public void SetProgress(WindowProgress progress)
+    {
+        var state = progress.Kind switch
+        {
+            WindowProgressKind.Unknown => SDL_ProgressState.SDL_PROGRESS_STATE_INDETERMINATE,
+            WindowProgressKind.Known => SDL_ProgressState.SDL_PROGRESS_STATE_NORMAL,
+            WindowProgressKind.Failed => SDL_ProgressState.SDL_PROGRESS_STATE_ERROR,
+            _ => SDL_ProgressState.SDL_PROGRESS_STATE_NONE,
+        };
+
+        // Each call goes to the system. An error changes nothing: the window shows the progress too.
+        SDL_SetWindowProgressValue(_handle, (float)progress.Value);
+        if (SDL_GetWindowProgressState(_handle) != state)
+        {
+            SDL_SetWindowProgressState(_handle, state);
         }
     }
 
@@ -557,6 +605,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     {
         if (!_isDisposed)
         {
+            var hasDialog = SystemDialog?.Invoke() == false;
             _isDisposed = true;
             _platform.Remove(this);
             _platform.Menus?.OnOwnerChanged(Sink, false);
@@ -565,7 +614,15 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _windowsFrame?.Dispose();
             _background?.Dispose();
             _surface.Dispose();
-            DestroyNativeWindow();
+            if (hasDialog)
+            {
+                // SDL writes into the window when the dialog ends. The window that nobody sees is lost, and this is better than a crash.
+                SDL_HideWindow(_handle);
+            }
+            else
+            {
+                DestroyNativeWindow();
+            }
         }
     }
 

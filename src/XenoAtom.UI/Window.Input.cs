@@ -82,6 +82,28 @@ public partial class Window
         return View is not null;
     }
 
+    /// <summary>Handles what the window system tells about something from another application.</summary>
+    /// <param name="input">The event, with a place in this window.</param>
+    /// <param name="content">What it is, or <see langword="null"/>.</param>
+    internal void HandleDrag(in InputEvent input, DropContent? content)
+    {
+        var application = Application!;
+        application.Changes?.BeginInput(this, input);
+        Frames?.BeginInput(input.Kind, input.Time, input.Time);
+        var actedAt = PersonActedAt;
+        PersonActedAt = input.IsFromProgram ? null : input.Time;
+        try
+        {
+            application.Drags?.HandleOutside(this, input, content);
+        }
+        finally
+        {
+            PersonActedAt = actedAt;
+            Frames?.EndInput();
+            application.Changes?.EndInput();
+        }
+    }
+
     /// <summary>Handles an event of the window system.</summary>
     /// <param name="view">The window that tells it: this one, or the one of a popup.</param>
     /// <param name="input">The event, with a place in this window.</param>
@@ -96,6 +118,16 @@ public partial class Window
             }
 
             _pointerView = view;
+        }
+
+        if (Application?.Drags?.Handle(this, input) == true)
+        {
+            if (input.IsPointer)
+            {
+                UpdateCursor();
+            }
+
+            return;
         }
 
         // It can have been hidden since the last frame. For a key, this was done before.
@@ -346,6 +378,12 @@ public partial class Window
             if (!e.IsHandled)
             {
                 (visual.Input?.Find(Visual.KeyDownEvent) as KeyEventHandler)?.Invoke(visual, ref e);
+            }
+
+            if (!e.IsHandled && i < route.OwnCount && visual.Input?.Drag is { } drag)
+            {
+                // Cut, Copy and Paste of what is dragged, after the keys of the app.
+                drag.OnKeyDown(visual, ref e);
             }
         }
 

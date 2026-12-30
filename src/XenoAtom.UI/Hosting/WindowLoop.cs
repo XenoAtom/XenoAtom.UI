@@ -14,6 +14,7 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     private bool _isResponding = true;
     private bool _isStarted;
     private volatile bool _isDone;
+    private int _lastNumber;
 
     public IWindowPlatform Platform => platform;
 
@@ -123,6 +124,23 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
         }
     }
 
+    /// <summary>Gives a window its number. The UI thread calls it.</summary>
+    public int TakeNumber() => ++_lastNumber;
+
+    /// <summary>Finds the view of a window of the platform.</summary>
+    public WindowView? Find(IPlatformWindow window)
+    {
+        foreach (var view in _views)
+        {
+            if (view.IsOf(window))
+            {
+                return view;
+            }
+        }
+
+        return null;
+    }
+
     public void Remove(WindowView view) => _views.Remove(view);
 
     /// <summary>Finds what is at a place in the popups of one window, the one on top first. Around what a popup shows is room for its shadow, and there the next one counts.</summary>
@@ -172,6 +190,13 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
 
         var copy = settings;
         UI.Post(() => UI.Application?.ChangeSettings(copy));
+    }
+
+    void IPlatformSink.Activated(in ActivationRequest request)
+    {
+        // It can come before the application is there. It runs then after the first window has opened.
+        var copy = request;
+        UI.Post(() => UI.Application?.Open(copy));
     }
 
     bool IPlatformSink.Turn()

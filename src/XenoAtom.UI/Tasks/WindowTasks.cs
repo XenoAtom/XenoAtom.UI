@@ -1,0 +1,129 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Globalization;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Phases;
+
+namespace XenoAtom.UI.Tasks;
+
+/// <summary>What a window has to do with its tasks: it asks before it closes, and its button in the task bar shows how far they are.</summary>
+internal sealed class WindowTasks : Run
+{
+    private readonly TaskBoard _board;
+    private readonly Window _window;
+    private WindowProgress _shown;
+
+    public WindowTasks(TaskBoard board, Window window)
+    {
+        (_board, _window) = (board, window);
+        window.Closing += OnClosing;
+
+        // Also while the window is minimized: this is when the user looks at the task bar.
+        board.Application.Queue.Enqueue(this);
+    }
+
+    /// <inheritdoc/>
+    public override int Order => Phase.Record.GetOrder(0);
+
+    /// <inheritdoc/>
+    public override string ToString() => $"Progress of {_window}";
+
+    /// <inheritdoc/>
+    protected override void Execute()
+    {
+        var (working, known, failed, sum) = (0, 0, 0, 0.0);
+        foreach (var task in _board.All)
+        {
+            if (!ReferenceEquals(task.Window, _window))
+            {
+                continue;
+            }
+
+            switch (task.State)
+            {
+                case BackgroundTaskState.Failed:
+                    failed++;
+                    break;
+                case BackgroundTaskState.Running or BackgroundTaskState.Canceling:
+                    working++;
+                    if (task.Progress is { } progress)
+                    {
+                        known++;
+                        sum += progress;
+                    }
+
+                    break;
+            }
+        }
+
+        // The bar is as wide as a button, so a hundredth is enough.
+        var value = known == 0 ? 0 : Math.Round(sum / working, 2);
+        var kind = failed > 0 ? WindowProgressKind.Failed : known > 0 ? WindowProgressKind.Known : working > 0 ? WindowProgressKind.Unknown : WindowProgressKind.None;
+        var shown = new WindowProgress(kind, kind == WindowProgressKind.Failed && known == 0 ? 1 : value);
+        if (shown != _shown)
+        {
+            _shown = shown;
+            _window.View?.SetProgress(shown);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnInvalidated(in RunInvalidation invalidation) => _board.Application.Queue.Enqueue(this, invalidation);
+
+    private async ValueTask OnClosing(WindowClosingEvent e)
+    {
+        // The app can start more while the user thinks.
+        while (_board.GetWorking(_window) is { Count: > 0 } tasks)
+        {
+            var strings = UIStrings.Of(_window);
+            var ends = Task.WhenAll(tasks.Select(static task => task.Completion));
+            var stop = new DialogButton(strings.StopAndClose) { IsDangerous = true };
+            var goOn = new DialogButton(strings.KeepRunning) { IsSafe = true };
+            var dialog = new Dialog(tasks.Count == 1 ? strings.GetRunningTask(tasks[0].Name) : strings.GetRunningTasks(tasks.Count.ToString(CultureInfo.CurrentCulture)), null, stop, goOn);
+            var answer = dialog.ShowAsync(_window);
+            await Task.WhenAny(answer, ends).ConfigureAwait(true);
+            if (!answer.IsCompleted)
+            {
+                dialog.Close();
+                if (Array.Exists(await ends.ConfigureAwait(true), static state => state == BackgroundTaskState.Failed))
+                {
+                    // The user has to hear of the error first.
+                    e.IsCanceled = true;
+                    return;
+                }
+
+                continue;
+            }
+
+            if (await answer.ConfigureAwait(true) != stop)
+            {
+                e.IsCanceled = true;
+                return;
+            }
+
+            foreach (var task in tasks)
+            {
+                task.Cancel();
+            }
+
+            try
+            {
+                await ends.WaitAsync(TaskBoard.Patience, _board.Application.TimeProvider).ConfigureAwait(true);
+            }
+            catch (TimeoutException)
+            {
+                // Work that does not listen cannot hold the window.
+                return;
+            }
+        }
+    }
+
+    /// <summary>The window has closed.</summary>
+    public new void Dispose()
+    {
+        base.Dispose();
+        _window.Closing -= OnClosing;
+    }
+}

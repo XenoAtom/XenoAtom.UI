@@ -56,6 +56,17 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
         set => Execute("bash", "-c", "printf %s \"$1\" | xclip -selection clipboard -in >/dev/null 2>&1", "copy", value);
     }
 
+    public override byte[] GetClipboard(string format) => Execute("xclip", "-selection", "clipboard", "-out", "-target", format);
+
+    public override void SetClipboard(string format, byte[] bytes)
+    {
+        // It is too long for an argument.
+        var path = Path.GetTempFileName();
+        File.WriteAllBytes(path, bytes);
+        Execute("bash", "-c", "xclip -selection clipboard -in -target \"$2\" < \"$1\" >/dev/null 2>&1", "copy", path, format);
+        File.Delete(path);
+    }
+
     private static string GetModifiers(KeyModifiers modifiers)
         => ((modifiers & KeyModifiers.Control) != 0 ? "ctrl+" : "") + ((modifiers & KeyModifiers.Shift) != 0 ? "shift+" : "") + ((modifiers & KeyModifiers.Alt) != 0 ? "alt+" : "");
 
@@ -113,6 +124,16 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
     public override Bitmap? TakePicture(Window window) => Bitmap.Decode(Execute("import", "-silent", "-window", GetId(window), "png:-"));
 
     public override Bitmap? TakeScreen() => Bitmap.Decode(Execute("import", "-silent", "-window", "root", "png:-"));
+
+    /// <summary>Gets whether a window with a title is there, such as one of another program that belongs to this one.</summary>
+    public static bool HasWindow(string title)
+    {
+        // xdotool gives an error when it finds none.
+        return Encoding.UTF8.GetString(Execute("bash", "-c", "xdotool search --onlyvisible --name \"$1\" || true", "search", title)).Length > 0;
+    }
+
+    /// <summary>Writes a text with the keyboard, into the window that has it.</summary>
+    public static void Write(string text) => Execute("xdotool", "type", "--delay", "20", text);
 
     private string GetId(Window window) => Text(Ask(() => SDL_GetNumberProperty(SDL_GetWindowProperties(GetHandle(window)), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)));
 

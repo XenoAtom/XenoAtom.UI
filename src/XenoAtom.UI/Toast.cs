@@ -170,6 +170,9 @@ public sealed class Toast
         }
     }
 
+    /// <summary>Sets what a screen reader says instead of the texts in the message, when these change all the time.</summary>
+    internal void SetName(Func<string?> getName) => _panel.Name(getName);
+
     /// <summary>Finds the message in which a visual is.</summary>
     internal static ToastPanel? FindPanel(Visual? visual)
     {

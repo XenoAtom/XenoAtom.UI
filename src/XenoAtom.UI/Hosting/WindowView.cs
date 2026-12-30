@@ -125,6 +125,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private InputEvent _pointer;
     private bool _hasPointer;
 
+    // The last event of something from another application that is over the window, for the same reason.
+    private InputEvent _outsideDrag;
+
     // The hint with a window of its own over which the pointer is.
     private WindowView? _pointerHint;
 
@@ -350,11 +353,41 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Called on the UI thread, for the menus that the system shows.</summary>
     public void SetMenu(ImmutableArray<SystemMenuItem> menus) => windows.Post(() => _platformWindow?.SetMenu(menus));
 
+    /// <summary>Called on the UI thread, for the button of the window in the task bar.</summary>
+    public void SetProgress(WindowProgress progress) => windows.Post(() => _platformWindow?.SetProgress(progress));
+
     public void MenuChosen(SystemMenuItem item)
     {
         if (item.Chosen is { } chosen)
         {
             ui.Post(new UIMessage(this, UIMessageKind.Answered) { Action = chosen });
+        }
+    }
+
+    /// <summary>Called on the UI thread, for a dialog of the system.</summary>
+    /// <returns>The files. The platform can answer on any thread, and what waits runs there at once.</returns>
+    public Task<FileList> ShowAsync(IPlatformDialogs dialogs, FileDialogRequest dialog, CancellationToken cancellationToken)
+    {
+        var answer = new TaskCompletionSource<FileList>();
+        windows.Post(() => _ = ShowAsync(dialogs, dialog, answer, cancellationToken));
+        return answer.Task;
+    }
+
+    private async Task ShowAsync(IPlatformDialogs dialogs, FileDialogRequest dialog, TaskCompletionSource<FileList> answer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var files = _platformWindow is { } owner && !cancellationToken.IsCancellationRequested
+                ? await dialogs.ShowAsync(dialog with { Owner = owner }, cancellationToken).ConfigureAwait(false) : FileList.Empty;
+            answer.TrySetResult(files);
+        }
+        catch (OperationCanceledException)
+        {
+            answer.TrySetCanceled(cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            answer.TrySetException(exception);
         }
     }
 
@@ -491,6 +524,44 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         TakeInput(input);
+    }
+
+    /// <summary>
+    /// Gets or sets whether the user drags something of the application, and the button went down in this window. Then each event says which window is below the pointer, and nothing scrolls with a
+    /// finger. The UI thread sets it.
+    /// </summary>
+    public bool IsDragging
+    {
+        get => Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
+    }
+
+    /// <summary>Gets the number by which the UI thread knows the window in <see cref="InputEvent.TargetWindow"/>.</summary>
+    public int Number { get; } = windows.TakeNumber();
+
+    public void Drag(in InputEvent input, DropContent? content)
+    {
+        if (!(double.IsFinite(input.Position.X) && double.IsFinite(input.Position.Y)))
+        {
+            return;
+        }
+
+        windows.Holder?.ReleaseMove();
+        HandleDrag(new UIMessage(this, UIMessageKind.Drag) { Input = input, Dropped = content });
+    }
+
+    private void HandleDrag(in UIMessage message)
+    {
+        if (_isDrawing)
+        {
+            _waiting.Add(message);
+            return;
+        }
+
+        var isOver = message.Input.Kind != InputEventKind.DragLeft;
+        var input = message.Input with { Target = isOver ? Scenes.Shown.HitTest(message.Input.Position) : 0 };
+        _outsideDrag = input.Kind is InputEventKind.DragEntered or InputEventKind.DragMoved ? input : default;
+        PostInput(message with { Input = input });
     }
 
     /// <summary>Handles an event, or keeps a move until the next frame.</summary>
@@ -654,6 +725,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             // Only the window that must be closed first scrolls.
             _scrollInput?.Cancel();
         }
+        else if (IsDragging && input.Kind != InputEventKind.PointerScrolled)
+        {
+            // The finger moves what is dragged.
+            _scrollInput?.Cancel();
+        }
         else if (_scrollInput?.Handle(input, ApplicationInfo.GetTime(windows.TimeProvider)) == true)
         {
             _scrollCause = !_isScrolled ? null : _scrollCause is { } cause ? cause with { Newest = input.Time } : new FrameInput(input.Kind, input.FirstTime ?? input.Time, input.Time);
@@ -661,7 +737,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
-        var pointer = input with { Target = isOver ? FindTarget(input) : 0 };
+        var pointer = !isOver ? input with { Target = 0 } : IsDragging ? FindDropTarget(input) : input with { Target = FindTarget(input) };
         PostInput(new UIMessage(this, UIMessageKind.Input) { Input = pointer });
         if (input.PointerKind == PointerKind.Mouse)
         {
@@ -679,6 +755,31 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         return (input.HeldButtons != 0 || input.Kind == InputEventKind.PointerReleased) && windows.HitTestPopups(this, input.Position, isTouch) is not 0 and var target
             ? target : Scenes.Shown.HitTest(input.Position, isTouch);
     }
+
+    /// <summary>Finds the window of the application that is on top below the pointer, and what is there in it.</summary>
+    private InputEvent FindDropTarget(in InputEvent input)
+    {
+        if (_platformWindow?.FindWindow(input.Position, out var position) is not { } found || windows.Find(found) is not { } view)
+        {
+            return input with { Target = 0, TargetWindow = -1 };
+        }
+
+        var (root, place) = view.GetPlace();
+        var inRoot = new PointF64(place.X + position.X, place.Y + position.Y);
+        var target = view.FindTarget(input with { Position = position });
+        if (target == 0 && !ReferenceEquals(view, root))
+        {
+            // The room for the shadow of a popup is over the window.
+            target = root.Scenes.Shown.HitTest(inRoot);
+        }
+
+        return ReferenceEquals(root, GetPlace().Root)
+            ? input with { Target = target, TargetWindow = 0 }
+            : input with { Target = target, TargetWindow = root.Number, TargetPosition = inRoot };
+    }
+
+    /// <summary>Gets whether this is the window of the platform.</summary>
+    public bool IsOf(IPlatformWindow platformWindow) => ReferenceEquals(platformWindow, _platformWindow);
 
     /// <summary>Gets the window that is no popup, and the place of this one in it.</summary>
     public (WindowView Root, PointF64 Place) GetPlace()
@@ -721,6 +822,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             {
                 // From which window it comes was clear when it came.
                 HandleInput(message.Input);
+            }
+            else if (message.Kind == UIMessageKind.Drag)
+            {
+                HandleDrag(message);
             }
             else if (message.Kind == UIMessageKind.CloseRequested)
             {
@@ -1158,7 +1263,19 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private void OnShown(bool hasMoved)
     {
         // While a button is down, the events go to who has taken the press, also when it moves with the pointer. The next event looks again.
-        if ((Scenes.SetShown() | hasMoved) && _hasPointer && _pointer.HeldButtons == 0 && Scenes.Shown.HitTest(_pointer.Position) is var target && target != _pointer.Target)
+        var isNew = Scenes.SetShown() | hasMoved;
+        if (isNew && _outsideDrag.Kind != InputEventKind.None && Scenes.Shown.HitTest(_outsideDrag.Position) != _outsideDrag.Target)
+        {
+            HandleDrag(new UIMessage(this, UIMessageKind.Drag) { Input = _outsideDrag with { Kind = InputEventKind.DragMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider) } });
+        }
+
+        if (isNew && _hasPointer && IsDragging && FindDropTarget(_pointer) is var next && next.Target != _pointer.Target)
+        {
+            _pointer = next with { Kind = InputEventKind.PointerMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider), Button = PointerButton.None, Scroll = default };
+            ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });
+        }
+
+        if (isNew && _hasPointer && _pointer.HeldButtons == 0 && Scenes.Shown.HitTest(_pointer.Position) is var target && target != _pointer.Target)
         {
             _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider), Button = PointerButton.None, Scroll = default, Target = target, IsFromProgram = true, FirstTime = null };
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });

@@ -67,7 +67,7 @@ public sealed class ExploreControlsTests
         menuOwner.Click(() => menu.Open(menuOwner));
         var menuBar = new MenuBar(
             new MenuBarItem("File", new MenuItem(toggle), new MenuItem("Recent", new ForEach<int, int>(rows, static row => row, row => new MenuItem($"Row {row.Value}", () => count.Value = row.Value))), new MenuSeparator(), new MenuItem("Add", () => count.Value++)),
-            new MenuBarItem("Edit", new MenuItem("Remove", () => count.Value--)).IsVisible(() => count.Value % 3 != 2),
+            new MenuBarItem("Edit", new MenuItem("Remove", () => count.Value = Math.Max(0, count.Value - 1))).IsVisible(() => count.Value % 3 != 2),
             new MenuBarItem("Off", new MenuItem("Never", static () => { })).IsEnabled(() => isOpen.Value),
             new MenuBarItem("", new MenuItem("Ask", () => _ = new Dialog("Really?", "It cannot be undone.").ShowAsync(owner))).Text(() => $"View {count.Value}"));
         var palette = new CommandPalette { Width = 300 }.Add(menuBar).Add("Rows", () => rows.Select(row => new Command($"Row {row}", () => count.Value = row)).ToArray()).Add("More", () => [new Command("Never", static () => { }) { CanExecute = static () => false }, toggle]);
@@ -184,6 +184,9 @@ public sealed class ExploreControlsTests
                         var rest = count.Value % 3;
                         return line => line.Number % 3 != rest;
                     })) { Spacing = 6 },
+
+                // Without a task: another thread decides when one ends, and the same actions could not be played again.
+                new If(() => isOpen.Value, static () => new TaskList()),
                 new ScrollViewer(new VStack(new ForEach<int, int>(rows, static row => row, row => new Button($"Row {row.Value}").Click(() => count.Value++).Animate(Motion.Sixteenth)).Transition(Transition.Fade, Motion.Eighth))) { Height = 110 })
             {
                 Spacing = 6,
