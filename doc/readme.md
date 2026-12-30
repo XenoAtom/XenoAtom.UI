@@ -18,6 +18,7 @@
 | [Testing](testing.md) | An app in a test, without a window |
 | [Inspection](inspection.md) | What is in a running app, for tests, agents and screen readers |
 | [Screen readers](screen-readers.md) | An app for people who do not see it: names, announcements, and what works on which system |
+| [Ten tasks with a screen reader](screen-reader-tasks.md) | For a person who tries the gallery without looking at it |
 | [Diagnostics](diagnostics.md) | Why something changed, what each frame costs, and F12 |
 | [Agents](agents.md) | An agent sees and drives a running app through MCP |
 | [Window systems](window-systems.md) | The two threads of an app, SDL, Vulkan, and a window system of your own |
