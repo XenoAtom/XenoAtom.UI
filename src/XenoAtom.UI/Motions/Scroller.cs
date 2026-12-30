@@ -169,18 +169,19 @@ internal sealed class Scroller : Run
     /// <summary>Scrolls as little as necessary to show a part of the content.</summary>
     /// <param name="part">The part, in the scroll viewer when nothing is scrolled.</param>
     /// <param name="room">The room around it.</param>
+    /// <param name="covered">How much of the viewport is covered at the top, see <see cref="Visual.GetCovered"/>. The part comes below it.</param>
     /// <param name="motion">How long it takes.</param>
     /// <param name="viewport">Where the part has to be then.</param>
     /// <param name="factor">0 for a direction in which it cannot be scrolled, otherwise 1.</param>
     /// <returns>How far the content is moved then.</returns>
-    public SizeF64 ScrollTo(RectF64 part, double room, Motion motion, RectF64 viewport, SizeF64 factor)
+    public SizeF64 ScrollTo(RectF64 part, double room, double covered, Motion motion, RectF64 viewport, SizeF64 factor)
     {
         using var untracked = Untracked();
         var (max, offset) = (_viewer.MaxOffset, _viewer.Offset);
         var x = factor.Width == 0 ? offset.X : _viewer.IsRightToLeft
             ? Find(viewport.Right - part.Right, viewport.Right - part.Left, offset.X, viewport.Width, max.X)
             : Find(part.Left - viewport.Left, part.Right - viewport.Left, offset.X, viewport.Width, max.X);
-        var wanted = new PointF64(x, factor.Height == 0 ? offset.Y : Find(part.Top - viewport.Top - _viewer.CoveredTop, part.Bottom - viewport.Top, offset.Y, viewport.Height, max.Y));
+        var wanted = new PointF64(x, factor.Height == 0 ? offset.Y : Find(part.Top - viewport.Top - covered, part.Bottom - viewport.Top, offset.Y, viewport.Height, max.Y));
         if (wanted != offset && _viewer.CanWriteOffset)
         {
             _viewer.ScrollTo(wanted, motion);

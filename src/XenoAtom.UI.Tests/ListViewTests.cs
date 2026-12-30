@@ -18,6 +18,29 @@ public sealed class ListViewTests
 {
     private static readonly string[] s_names = ["Alder", "Birch", "Cedar", "Douglas fir", "Elm", "Fir", "Ginkgo", "Hazel", "Juniper", "Larch", "Maple", "Oak"];
 
+    /// <summary>The list remembers how high the rows are in each of two widths. When it comes back to one, no height is new, but other rows are seen.</summary>
+    [TestMethod]
+    public void AWidthFromBefore_ShowsAllRowsThatFit()
+    {
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 200)), static i => i, static i => new TextBlock(() => $"The row {i.Value} has a text of some words, and it needs many lines when the list is narrow")) { Width = 900, Height = 400 };
+        using var app = new TestApplication(() => new Window("Test") { Width = 1000, Height = 500, Content = new VStack(list) });
+        app.FinishMotion();
+        var rows = GetSeen();
+        app.Run(() => list.Width = 70);
+        app.FinishMotion();
+        Assert.IsLessThan(rows / 3, GetSeen(), "The rows are much higher.");
+        for (var i = 0; i < 2; i++)
+        {
+            app.Run(() => list.Width = 900);
+            app.FinishMotion();
+            Assert.AreEqual(rows, GetSeen());
+            app.Run(() => list.Width = 70);
+            app.FinishMotion();
+        }
+
+        int GetSeen() => list.Rows.Children.ToArray().Count(row => row.IsVisible && row.Position.Y < list.ScrollPart.Viewport.Height);
+    }
+
     [TestMethod]
     public void ListView_KeepsTheContract()
         => ControlContract.Verify(
