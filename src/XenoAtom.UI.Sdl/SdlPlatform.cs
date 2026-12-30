@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>Windows and events of SDL.</summary>
 internal sealed partial class SdlPlatform : IWindowPlatform
 {
-    // How long the window thread sleeps at first, in milliseconds.
+    // How long the window thread sleeps at first with X11, in milliseconds.
     private const int SecondLook = 50;
 
     private readonly List<SdlWindow> _windows = [];
@@ -109,6 +109,9 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private bool HearsPresses => OperatingSystem.IsLinux() && _presses is not null;
 
     public bool IsCocoa { get; private set; }
+
+    /// <summary>Gets or sets whether the system can keep the window thread in an event while the user drags an edge, so that a frame is drawn there.</summary>
+    internal bool DrawsInEvents { get; set; }
 
     public AppIdentity? Identity => _sink?.Application.AppId is { } id ? SdlFolders.GetIdentity(id) : null;
 
@@ -267,8 +270,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     private void PushWake()
     {
+        // Not with PushEvent: it calls the watches, and SDL holds a lock for as long as one runs. The window thread draws in a watch while the user pulls an edge, and
+        // waits for the application there, which can be the one that calls this.
         var wake = new SDL_Event { type = (SDL_EventType)_wakeEvent };
-        SDL_PushEvent(ref wake);
+        SDL_PeepEvents(new Span<SDL_Event>(ref wake), SDL_EventAction.SDL_ADDEVENT, SDL_EventType.SDL_EVENT_FIRST, SDL_EventType.SDL_EVENT_LAST);
     }
 
     /// <summary>
@@ -362,9 +367,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     {
         if (GetFrameDue() is not { } time)
         {
-            // SDL sleeps through an event that another thread pushes after its last look at the queue, and before it notes which window to wake. The application
-            // answers soon after an event, so a second look finds such an answer. Without it, the window would not show it until the user moves the pointer.
-            if (!WaitForEvent(SecondLook, out var e))
+            // With X11, Vulkan reads from the connection of SDL while it waits until the display has a frame, and can take the event with it that would wake SDL. The
+            // application answers soon after an event, so a second look finds such an answer. Without it, SDL looks again only after three seconds. The driver reads nothing
+            // while the window rests. This can go when SDL listens for its wake on a connection of its own.
+            SDL_Event e;
+            if (!IsX11 || !WaitForEvent(SecondLook, out e))
             {
                 SdlException.Check(WaitForEvent(-1, out e));
             }
@@ -457,6 +464,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         _signals[1] = PosixSignalRegistration.Create(PosixSignal.SIGINT, HandleSignal);
         var driver = SDL_GetCurrentVideoDriver();
         (IsWayland, IsX11, IsCocoa) = (driver == "wayland", driver == "x11", driver == "cocoa");
+        DrawsInEvents = driver is "windows" or "cocoa";
         if (OperatingSystem.IsMacOS() && IsCocoa)
         {
             _macLoop = new MacLoop(TurnInMenu, PushWake);
@@ -574,19 +582,31 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     /// <summary>
     /// SDL calls this method when an event happens, and not only when <see cref="Wait"/> takes it. Windows and macOS do not come back from an event while the user drags the edge
-    /// of a window, so this draws inside of the drag.
+    /// of a window, so this draws inside of the drag: for each new size, before the system goes on, and sometimes between them.
     /// </summary>
     private void Watch(in SDL_Event e)
     {
-        if (e.type == SDL_EventType.SDL_EVENT_WINDOW_EXPOSED && e.window.data1 == 1 && _nativeFailure is null && Environment.CurrentManagedThreadId == _threadId)
+        // SDL sends several events for a new size. Only at this one, the last, it has also dropped the old pixels of the window.
+        var isNewSize = e.type == SDL_EventType.SDL_EVENT_WINDOW_SAFE_AREA_CHANGED && DrawsInEvents;
+        if ((isNewSize || (e.type == SDL_EventType.SDL_EVENT_WINDOW_EXPOSED && e.window.data1 == 1)) && _nativeFailure is null && Environment.CurrentManagedThreadId == _threadId)
         {
+            // A window can get its new size while a menu is open. Then its frame and the turn of the menu do not run inside of each other.
+            var wasPumping = _isPumping;
+            _isPumping = false;
             try
             {
-                Find(e.window.windowID)?.DrawInDrag();
+                Find(e.window.windowID)?.DrawInEvent(isNewSize);
             }
             catch (Exception exception)
             {
                 FailLater(exception);
+            }
+
+            _isPumping = wasPumping;
+            if (OperatingSystem.IsMacOS() && _macLoop is { IsRunning: true } loop)
+            {
+                // A turn that came meanwhile was refused, and this is the next one.
+                loop.Wake();
             }
         }
         else if (e.type == SDL_EventType.SDL_EVENT_KEY_DOWN && e.key.windowID != 0)

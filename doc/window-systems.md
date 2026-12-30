@@ -258,12 +258,23 @@ The user pulls an edge, and the system makes the window larger at once. Its next
 
 | | |
 | :--- | :--- |
-| Windows | The answer to `WM_ERASEBKGND`, which comes before the window hears of its size. Nobody has looked at it on Windows yet |
+| Windows | The answer to `WM_ERASEBKGND`, which comes before the window hears of its size. This was tried with Wine, and not on Windows yet |
 | macOS | The background of the layer with the pictures. Without it, macOS would stretch the last picture |
 | X11 | The background of the window, and its gravity: the server would drop the last picture |
 | Wayland | Nothing: a window is as large as its picture |
 
 A popup that is transparent has no such color. For a window system of your own, `WindowFrame.Background` has it with each frame.
+
+**The new part is there only for a moment.** Windows and macOS do not come back from an event while the user pulls an edge. So the platform draws inside of the event: it calls `Resized` and then `DrawNow`, which waits up to 16 ms for the layout. The system goes on after that. An app that is slower keeps its last picture, and is not waited for again until it has answered, so the edge always follows the pointer. On Windows the platform then waits for the compositor (`DwmFlush`), usually less than one refresh: the next size and its picture have a whole refresh to come to the screen together, and no more sizes are drawn than the screen can show. With X11 the sizes come through the queue, and only the last one gets a frame.
+
+A model of the loop of Windows (`ResizeTests`) has a layout of 2 ms and a drawing of 1 ms. The numbers are the milliseconds from a new size to its picture:
+
+| Moves a second | Drawn by a timer, middle | Worst | Drawn in the event, middle | Worst |
+| ---: | ---: | ---: | ---: | ---: |
+| 125 | 12.3 | 18.6 | 3.0 | 3.0 |
+| 1,000 | 11.2 | 18.6 | 3.0 | 3.0 |
+
+`XenoAtom.UI.Sdl.Checks` measures it in real windows with `size-event` and `pull-edge`. On a Mac with an M-series processor, an event with its picture takes 2 to 3 ms.
 
 #### What a platform tells
 

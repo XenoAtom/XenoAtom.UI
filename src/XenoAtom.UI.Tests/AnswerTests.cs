@@ -100,6 +100,68 @@ public sealed class AnswerTests
         app.CanGoOn.Release(100);
     }
 
+    /// <summary>The system waits for a frame with each new size while the user pulls an edge.</summary>
+    [TestMethod]
+    public void AnAppThatIsTooSlow_DoesNotHoldUpTheEdge()
+    {
+        using var app = new Shown();
+        app.Type();
+        app.Entered.Wait(s_timeout);
+        var waits = 0;
+        var frames = app.Screen.Frames.Count;
+        for (var i = 1; i <= 16; i++)
+        {
+            Draw(100 + i);
+        }
+
+        Assert.AreEqual(1, waits, "The app is still busy with the first size.");
+        Assert.HasCount(frames + 16, app.Screen.Frames);
+        app.CanGoOn.Release(100);
+        app.UntilAtRest();
+        Draw(200);
+        Assert.AreEqual(2, waits, "It has its answer, and can be asked again.");
+
+        void Draw(int width)
+        {
+            app.Waiting = Count;
+            app.Screen.Resize(width, 100);
+            app.Screen.Sink.DrawNow();
+        }
+
+        void Count(Func<bool> isReady)
+        {
+            waits++;
+            app.Waiting = Count;
+        }
+    }
+
+    /// <summary>The images are too old for the new size. Nothing else draws before the user releases the edge.</summary>
+    [TestMethod]
+    public void ANewSizeWithOldImages_IsDrawnAgainAtOnce()
+    {
+        using var app = new Shown();
+        app.Waiting = isReady => Assert.IsTrue(SpinWait.SpinUntil(isReady, s_timeout));
+        app.Screen.Answers.Enqueue(PresentResult.Again);
+        app.Screen.Resize(200, 100);
+        var frames = app.Screen.Frames.Count;
+        app.Screen.Sink.DrawNow();
+        Assert.HasCount(frames + 2, app.Screen.Frames);
+        Assert.AreEqual(200, app.Screen.Frames[^1].Metrics.Pixels.Width);
+    }
+
+    [TestMethod]
+    public void AHiddenWindowWithANewSize_DoesNotWait()
+    {
+        using var app = new Shown();
+        app.Screen.Sink.StateChanged(WindowState.Hidden);
+        app.UntilAtRest();
+        var waits = 0;
+        app.Waiting = _ => waits++;
+        app.Screen.Resize(200, 100);
+        app.Screen.Sink.DrawNow();
+        Assert.AreEqual(0, waits);
+    }
+
     private sealed class Shown : IDisposable
     {
         private readonly ScriptedPlatform _platform = new();

@@ -10,24 +10,21 @@ namespace XenoAtom.UI.Sdl;
 /// The background of a window on Windows. When a window becomes larger, Windows asks it to erase the new part, before the window hears of its size. SDL 3.4 paints
 /// that black for the first window of a program, and not at all later, so that it is black too. Windows lets this class paint only the new part.
 /// </summary>
-/// <remarks>Written by the documentation of Microsoft and the source of SDL 3.4. Nobody has looked at it on a computer with Windows yet.</remarks>
+/// <remarks>Written by the documentation of Microsoft and the source of SDL 3.4. The check <c>new-strip</c> has run with Wine. Nobody has looked at it on a computer with Windows yet.</remarks>
 internal sealed partial class WindowsBackground : WindowBackground
 {
     private const uint EraseBackground = 0x0014;
 
-    private readonly nint _native;
     private readonly nint _next;
 
     // Windows keeps only a pointer to it.
     private readonly WindowsFrame.Procedure _procedure;
     private nint _brush;
-    private bool _isDisposed;
 
     public WindowsBackground(SDL_Window window)
     {
         _procedure = Handle;
-        _native = SdlWindow.FindPointer(window, SDL_PROP_WINDOW_WIN32_HWND_POINTER);
-        _next = WindowsFrame.SetProcedure(_native, Marshal.GetFunctionPointerForDelegate(_procedure));
+        _next = WindowsFrame.SetProcedure(SdlWindow.FindPointer(window, SDL_PROP_WINDOW_WIN32_HWND_POINTER), Marshal.GetFunctionPointerForDelegate(_procedure));
     }
 
     public override void SetColor(ColorRgba8 color)
@@ -40,12 +37,15 @@ internal sealed partial class WindowsBackground : WindowBackground
         }
     }
 
+    // So the next size and its picture have a whole refresh to come to the screen together, and no more sizes are drawn than the screen can show. Each one
+    // needs new images of the driver. Flutter does the same.
+    public override void WaitForScreen() => DwmFlush();
+
+    /// <summary>Lets all messages go on. The procedure stays: <see cref="WindowsFrame"/> or another program has put one of its own before it, and the window ends right after this.</summary>
     public override void Dispose()
     {
-        if (!_isDisposed)
+        if (_brush != 0)
         {
-            _isDisposed = true;
-            WindowsFrame.SetProcedure(_native, _next);
             DeleteObject(_brush);
             _brush = 0;
         }
@@ -61,6 +61,9 @@ internal sealed partial class WindowsBackground : WindowBackground
 
         return WindowsFrame.CallWindowProcW(_next, window, message, wide, @long);
     }
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmFlush();
 
     [LibraryImport("gdi32.dll")]
     private static partial nint CreateSolidBrush(uint color);
