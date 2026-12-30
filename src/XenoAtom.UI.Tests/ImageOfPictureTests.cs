@@ -77,6 +77,24 @@ public sealed class ImageOfPictureTests
         AssertLine(app, image, 2, 16, 24);
     }
 
+    /// <summary>Only a place that changes can do so in each frame. All other changes are seen at once.</summary>
+    [TestMethod]
+    public void AnotherFitOrShape_IsSharpInTheSameFrame()
+    {
+        var image = new Image(CreateLine(20, 10)) { Width = 40, Height = 40 };
+        using var app = Show(image, 1);
+        app.Run(() => image.Fit = ImageFit.Cover);
+        app.Turn();
+        Assert.AreEqual(new Size32(80, 40), image.Shown!.Size);
+        app.Run(() =>
+        {
+            var source = (PictureImage)image.Source!;
+            image.Source = new PictureImage(source.Picture, source.Area, new Size32(30, 10)) { BlendSpace = source.BlendSpace };
+        });
+        app.Turn();
+        Assert.AreEqual(new Size32(120, 40), image.Shown!.Size);
+    }
+
     [TestMethod]
     public void WhileNothingChanges_ItIsTheSameImage()
     {
@@ -262,6 +280,19 @@ public sealed class ImageOfPictureTests
         app.Run(() => image.IsVisible = true);
         app.Turn();
         Assert.AreEqual(new Size32(80, 80), image.Shown!.Size);
+    }
+
+    [TestMethod]
+    public void AHiddenImage_ThatComesBackWithTheSameSize_NeedsNoNewPixels()
+    {
+        var image = new Image(CreateLine(10, 10)) { Width = 40, Height = 40 };
+        using var app = Show(image, 1);
+        var shown = image.Shown;
+        app.Run(() => image.IsVisible = false);
+        app.Turn();
+        app.Run(() => image.IsVisible = true);
+        app.Turn();
+        Assert.AreSame(shown, image.Shown);
     }
 
     /// <summary>The timer of an image that has left the window does nothing any more, and the window shows it sharp when it comes back.</summary>

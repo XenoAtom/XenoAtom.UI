@@ -28,12 +28,14 @@ internal sealed class ImageLoader(Image image, Window window) : Run
     // The path of the file that the app wants again, and not what the cache has.
     private string? _again;
 
-    // The picture with the pixels of its place, the scale for which it was made, and what waits for the size to rest, with the pixels that it waits for.
+    // The picture with the pixels of its place, and what it was made for.
     private PictureImage? _drawn;
-    private double _scale;
+    private (Size32 Size, ImageFit Fit, double Scale) _drawnFor;
+
+    // What waits for the size to rest, with the pixels that it waits for, and whether the next pixels wait for nothing.
     private UITimer? _rest;
     private Size32? _next;
-    private bool _isResting;
+    private bool _isAtOnce;
 
     public override int Order => Phase.Group.GetOrder(image.Depth);
 
@@ -111,17 +113,17 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         {
             // Nothing is drawn for nobody. When it comes back, it is sharp at once.
             EndRest();
-            (_scale, _isResting) = (0, false);
+            _isAtOnce = true;
             return;
         }
 
         var pixels = Image.GetPixels(Image.GetSize(fit, new SizeF64(source.Size.Width, source.Size.Height), size), scale);
-        var isSame = _drawn is not null && scale == _scale && Image.IsSamePicture(source, _drawn);
+        var isSame = _drawn is not null && _drawnFor == (source.Size, fit, scale) && Image.IsSamePicture(source, _drawn);
         if (isSame && _drawn!.Size == pixels)
         {
             EndRest();
         }
-        else if (isSame && !_isResting)
+        else if (isSame && !_isAtOnce)
         {
             // To draw a file with filters can take longer than a frame. What changes without other pixels does not begin the wait again.
             if (_next != pixels)
@@ -129,7 +131,7 @@ internal sealed class ImageLoader(Image image, Window window) : Run
                 _next = pixels;
                 _rest ??= new UITimer(s_rest, () =>
                 {
-                    _isResting = true;
+                    _isAtOnce = true;
                     Invalidate();
                 });
                 _rest.Start();
@@ -138,11 +140,11 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         else
         {
             EndRest();
-            _scale = scale;
+            _drawnFor = (source.Size, fit, scale);
             Show(source.Size == pixels ? source : new PictureImage(source.Picture, source.Area, pixels) { BlendSpace = source.BlendSpace });
         }
 
-        _isResting = false;
+        _isAtOnce = false;
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);

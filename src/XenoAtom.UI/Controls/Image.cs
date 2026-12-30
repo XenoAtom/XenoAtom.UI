@@ -37,8 +37,8 @@ public sealed partial class Image : Control
     /// <summary>Gets or sets an image that is in memory. It wins over <see cref="Path"/>.</summary>
     /// <remarks>
     /// A <see cref="PictureImage"/> is drawn with as many pixels as it covers on the screen, so its shapes are sharp at each size. Its own <see cref="ImageSource.Size"/>
-    /// only says how large it is without a <see cref="Visual.Width"/> and a <see cref="Visual.Height"/>. While its place changes in each frame, such as when somebody pulls the edge of the
-    /// window, the last pixels are stretched, and the sharp ones come when it rests.
+    /// only gives its shape, and says how large it is without a <see cref="Visual.Width"/> and a <see cref="Visual.Height"/>. While its place changes in each frame, such as
+    /// when somebody pulls the edge of the window, the last pixels are stretched, and the sharp ones come when it rests.
     /// </remarks>
     [Bindable(Kind = PropertyKind.Content)]
     public partial ImageSource? Source { get; set; }

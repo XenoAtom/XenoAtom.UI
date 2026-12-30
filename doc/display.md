@@ -93,7 +93,7 @@ var logo = new Image(new PictureImage(file.Picture, new RectF64(PointF64.Zero, f
 };
 ```
 
-- **It is sharp at each size.** `Image` draws a `PictureImage` with as many pixels as it covers on the screen. Its own size only counts when the image has no `Width` and no `Height`. If you want few pixels on purpose, give an image that is made of pixels, such as `picture.ToBitmap(size)`.
+- **It is sharp at each size.** `Image` draws a `PictureImage` with as many pixels as it covers on the screen. Its own size only gives its shape, and says how large it is when the image has no `Width` and no `Height`. If you want few pixels on purpose, give an image that is made of pixels, such as `picture.ToBitmap(size)`.
 - **While its place changes,** such as when somebody pulls the edge of the window, the last pixels are stretched. The sharp ones come a tenth of a second after the last change.
 - **`BlendSpace.EncodedSrgb` mixes transparent colors as a browser does.** SVG files are made for that.
 - **Read a file once** and keep it. All images and windows can share it.
