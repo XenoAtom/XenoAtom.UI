@@ -124,7 +124,7 @@ public class EntryTests
         File.CreateSymbolicLink(temp.Get("link"), temp.Get("a.txt"));
         File.CreateSymbolicLink(temp.Get("lost link"), temp.Get("nothing"));
         Directory.CreateSymbolicLink(temp.Get("folder link"), temp.Get("folder"));
-        var source = new ComputerFiles(temp.Path);
+        var source = new ComputerFiles(null, temp.Path);
         var table = new EntryTable(temp.Path);
         var entries = source.Read(temp.Path, table).ToDictionary(static entry => entry.Name);
         Assert.HasCount(6, entries);
@@ -148,7 +148,7 @@ public class EntryTests
     public void TheNumber_StaysWithTheFile()
     {
         using var temp = new TempFolder();
-        var source = new ComputerFiles(temp.Path);
+        var source = new ComputerFiles(null, temp.Path);
         var number = source.Look(temp.Write("a.txt", "x"))!.Value.Number;
         File.Move(temp.Get("a.txt"), temp.Get("b.txt"));
         Assert.AreEqual(number, source.Look(temp.Get("b.txt"))!.Value.Number);
@@ -164,7 +164,7 @@ public class EntryTests
         using var temp = new TempFolder();
         using var process = System.Diagnostics.Process.Start("mkfifo", [temp.Get("pipe")]);
         process.WaitForExit();
-        Assert.AreEqual(FileKind.Other, new ComputerFiles(temp.Path).Look(temp.Get("pipe"))!.Value.Kind);
+        Assert.AreEqual(FileKind.Other, new ComputerFiles(null, temp.Path).Look(temp.Get("pipe"))!.Value.Kind);
     }
 
     [TestMethod]

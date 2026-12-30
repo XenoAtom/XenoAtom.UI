@@ -48,6 +48,9 @@ internal static unsafe partial class NativeFiles
     {
         const uint HiddenFlag = 0x8000;
         const uint DatalessFlag = 0x40000000;
+
+        // On exFAT and FAT an empty file has no place that could give it a number, so the system makes one up, and another one each time.
+        const ulong FirstMadeUp = 1UL << 63;
         MacStat stat;
         if ((RuntimeInformation.ProcessArchitecture == Architecture.X64 ? lstat64(path, &stat) : lstat(path, &stat)) != 0)
         {
@@ -56,7 +59,7 @@ internal static unsafe partial class NativeFiles
 
         var marks = GetMarks(path, stat.Mode) | ((stat.Flags & HiddenFlag) != 0 ? FileMarks.Hidden : 0) | ((stat.Flags & DatalessFlag) != 0 ? FileMarks.Remote : 0);
         var kind = GetKind(stat.Mode);
-        return new FileStamp(new FileNumber((uint)stat.Device, stat.Number), kind, kind == FileKind.Folder ? 0 : stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), marks);
+        return new FileStamp(new FileNumber((uint)stat.Device, stat.Number >= FirstMadeUp ? 0 : stat.Number), kind, kind == FileKind.Folder ? 0 : stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), marks);
     }
 
     [SupportedOSPlatform("linux")]

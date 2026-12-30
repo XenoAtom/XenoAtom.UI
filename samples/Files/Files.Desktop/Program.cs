@@ -45,7 +45,7 @@ Application.Run((isSoftware ? Desktop.Software : Desktop.Default).WithScreenRead
     McpEndpoint.Start(application);
     AppInspector.Get(application).OverlayKey = Key.F12;
 #endif
-    IFileSource source = isPractice ? PracticeFiles.CreateSample(application.TimeProvider) : new ComputerFiles(folder);
+    IFileSource source = isPractice ? PracticeFiles.CreateSample(application.TimeProvider) : new ComputerFiles(application.Trash, folder);
     return FilesWindow.Create(source);
 });
 return 0;

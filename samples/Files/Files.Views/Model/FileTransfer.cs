@@ -1,0 +1,538 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace Files.Model;
+
+/// <summary>Copies or moves files into a folder. It asks its questions before the long part, and goes on with what is missing when it runs once more.</summary>
+internal sealed class FileTransfer
+{
+    // A copy that is moved to another disk is read twice more to compare it.
+    private const int MoveCost = 3;
+
+    private readonly bool _isMove;
+    private readonly List<Item> _items = [];
+    
+    // By whether the new one and the old one are folders: nobody who replaces files wants to replace a folder by a file.
+    private readonly Dictionary<(bool, bool), ConflictChoice> _forAll = [];
+    private readonly Dictionary<string, IReadOnlyList<FileNumber>> _around = new(StringComparer.Ordinal);
+    private long _done;
+    private long _total;
+
+    /// <summary>Initializes a new instance of the <see cref="FileTransfer"/> class.</summary>
+    /// <param name="paths">What is copied or moved.</param>
+    /// <param name="folder">The folder that gets it.</param>
+    /// <param name="isMove">Whether it goes from its old place.</param>
+    public FileTransfer(IEnumerable<string> paths, string folder, bool isMove)
+    {
+        _isMove = isMove;
+
+        // What is in another one of them goes with it.
+        var all = paths.Select(Path.TrimEndingDirectorySeparator).ToHashSet(StringComparer.Ordinal);
+        foreach (var path in all)
+        {
+            var around = Path.GetDirectoryName(path);
+            while (around is not null && !all.Contains(around))
+            {
+                around = Path.GetDirectoryName(around);
+            }
+
+            if (around is null)
+            {
+                _items.Add(new Item(path, folder, Path.GetFileName(path), around: null));
+            }
+        }
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="FileTransfer"/> class for one that goes back to its old place.</summary>
+    public FileTransfer(string path, string target)
+        => (_isMove, _items) = (true, [new Item(path, Path.GetDirectoryName(target)!, Path.GetFileName(target), around: null)]);
+
+    /// <summary>Does what is not done yet.</summary>
+    /// <exception cref="FileException">Something has gone wrong with one of them or several. The others are done.</exception>
+    public void Run(WorkRun run)
+    {
+        _forAll.Clear();
+        _around.Clear();
+        try
+        {
+            // Two folders that come together give more of them.
+            for (var i = 0; i < _items.Count;)
+            {
+                var (first, end) = (i, _items.Count);
+                for (; i < end; i++)
+                {
+                    run.CancellationToken.ThrowIfCancellationRequested();
+                    var item = _items[i];
+                    (item.NeedsCopy, item.HasMore) = (false, i < _items.Count - 1);
+                    if (!item.IsDone)
+                    {
+                        run.Report(double.NaN, item.Name);
+                        run.Try(() => Prepare(run, item));
+                    }
+                }
+
+                (_done, _total) = (0, 0);
+                for (var j = first; j < end; j++)
+                {
+                    if (_items[j].NeedsCopy)
+                    {
+                        run.Try(() => _total += Measure(run, _items[j].From));
+                    }
+                }
+
+                for (var j = first; j < end; j++)
+                {
+                    run.CancellationToken.ThrowIfCancellationRequested();
+                    if (_items[j] is { NeedsCopy: true, IsDone: false } item)
+                    {
+                        run.Try(() => Copy(run, item));
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException) when (run.HasLeftovers)
+        {
+            // The user has to hear of what is left, also after a cancel.
+        }
+
+        run.ThrowProblems();
+    }
+
+    /// <summary>Finds out what happens with one of them, and does it when it takes no time.</summary>
+    private void Prepare(WorkRun run, Item item)
+    {
+        var stamp = run.Look(item.From);
+        if (item.Around is null)
+        {
+            var target = GetAround(run, item.Folder);
+            if (stamp.Kind == FileKind.Folder && target.Contains(stamp.Number))
+            {
+                throw new FileException($"{item.Name} cannot go into itself.");
+            }
+
+            var parent = GetAround(run, Path.GetDirectoryName(item.From) ?? throw new FileException($"{item.From} is a whole disk."))[0];
+            if (_isMove && stamp.Kind == FileKind.Folder && stamp.Number.Disk != parent.Disk)
+            {
+                throw new FileException($"{item.Name} is a disk of its own. It cannot move, but it can be copied.");
+            }
+
+            if (parent == target[0])
+            {
+                if (_isMove && Path.GetFileName(item.From) == item.Name)
+                {
+                    // It is there already.
+                    item.IsDone = true;
+                    return;
+                }
+
+                item.KeepsBoth = true;
+            }
+        }
+
+        if (!Resolve(run, item, stamp))
+        {
+            return;
+        }
+
+        if (_isMove && stamp.Number.Disk == GetAround(run, item.Folder)[0].Disk)
+        {
+            try
+            {
+                if (Put(run, item, item.From, stamp) is { } target)
+                {
+                    // Another name changes nothing of the file, so nobody has to look, which could fail.
+                    run.Steps.Add(new UndoStep.Renamed(item.From, target, stamp));
+                    Finish(run, item, target);
+                }
+
+                return;
+            }
+            catch (FileException exception) when (exception.Error == FileError.OtherDisk)
+            {
+                // Two parts of one disk can be like two disks.
+            }
+        }
+
+        item.NeedsCopy = true;
+    }
+
+    /// <summary>Copies one of them, and deletes it at its old place when it moves.</summary>
+    private void Copy(WorkRun run, Item item)
+    {
+        var stamp = run.Look(item.From);
+        var copy = new FileCopy(run, _isMove, (count, detail) =>
+        {
+            _done += count;
+            run.Report(_total > 0 ? Math.Min(1, (double)_done / _total) : double.NaN, detail);
+        });
+        string? target;
+        try
+        {
+            copy.Make(item.From, item.Folder);
+            target = Put(run, item, copy.Place, stamp);
+        }
+        catch (Exception)
+        {
+            copy.Discard();
+            throw;
+        }
+
+        if (target is null)
+        {
+            // The user wants it no more, or what is in it goes to a folder that has come meanwhile.
+            copy.Discard();
+            return;
+        }
+
+        var tree = copy.GetTree(target);
+        if (_isMove)
+        {
+            var (gone, kept) = copy.DeleteSource(target);
+            run.Steps.Add(kept == 0 ? new UndoStep.MovedAcross(item.From, tree) : gone == 0 ? new UndoStep.Created(tree) : new UndoStep.Impossible($"A part of {item.Name} is still at its old place."));
+            if (kept > 0)
+            {
+                // The copy is complete, so another try has nothing to do.
+                run.AddProblem($"{item.Name} was copied, but {(gone == 0 ? "it is" : "a part of it is")} still at its old place too: it has changed meanwhile, or nobody may delete it.");
+            }
+        }
+        else
+        {
+            run.Steps.Add(new UndoStep.Created(tree));
+        }
+
+        Finish(run, item, target);
+    }
+
+    /// <summary>Gives a complete file its name. It asks once more when something has come there meanwhile.</summary>
+    /// <param name="run">The run.</param>
+    /// <param name="item">What it is.</param>
+    /// <param name="ready">Where it is now, on the same disk.</param>
+    /// <param name="stamp">What it was at its old place.</param>
+    /// <returns>Its new path, or <see langword="null"/> when it does not go there.</returns>
+    private string? Put(WorkRun run, Item item, string ready, FileStamp stamp)
+    {
+        const int MostTries = 100;
+        for (var i = 0; ; i++)
+        {
+            if (!Resolve(run, item, stamp))
+            {
+                return null;
+            }
+
+            var target = item.Target;
+            try
+            {
+                if (item.Replaced is { } old && run.Source.Look(target) is { } there && there.IsSame(old))
+                {
+                    if (!Replace(run, item, ready, target, there))
+                    {
+                        item.IsDone = true;
+                        return null;
+                    }
+                }
+                else
+                {
+                    run.Source.Rename(ready, target);
+                }
+
+                return target;
+            }
+            catch (FileException exception) when (exception.Error == FileError.NameTaken && i < MostTries)
+            {
+                // Something has come since the last look.
+                item.Replaced = null;
+            }
+            catch (FileException exception) when (exception.Error == FileError.NameNotAllowed)
+            {
+                if (run.AskName(item.Name, item.Folder, exception) is not { } name)
+                {
+                    item.IsDone = true;
+                    return null;
+                }
+
+                item.Name = item.Wanted = name;
+            }
+        }
+    }
+
+    /// <summary>Puts a file in the place of an old one, which goes into the trash.</summary>
+    /// <returns><see langword="false"/> when the user wants to keep the old one.</returns>
+    private static bool Replace(WorkRun run, Item item, string ready, string target, FileStamp old)
+    {
+        TrashedFile trashed;
+        try
+        {
+            trashed = run.Source.MoveToTrash(target);
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        {
+            if (run.Source.Look(target) is not { } there || !there.IsSame(old))
+            {
+                throw;
+            }
+
+            return run.Questions.AskDelete([target], exception.Message, isReplaced: true, run.CancellationToken) && ReplaceForGood(run, item, ready, target, old);
+        }
+
+        var step = new UndoStep.Trashed(target, old, trashed);
+        run.Steps.Add(step);
+        try
+        {
+            run.Source.Rename(ready, target);
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        {
+            // The old one comes back, unless something else has come there. Then it stays in the trash, and undo knows of it.
+            try
+            {
+                run.Source.Restore(trashed, target);
+                run.Steps.Remove(step);
+            }
+            catch (Exception other) when (DiskThread.IsFromDisk(other))
+            {
+                run.AddProblem($"The {item.Name} that was there before is in the trash.");
+            }
+
+            throw;
+        }
+
+        return true;
+    }
+
+    private static bool ReplaceForGood(WorkRun run, Item item, string ready, string target, FileStamp old)
+    {
+        // The old one goes only when the new one has its name.
+        var aside = Path.Join(item.Folder, FileNames.GetPart());
+        run.Source.Rename(target, aside);
+        try
+        {
+            if (!run.Look(aside).IsSame(old))
+            {
+                throw new FileException($"{item.Name} has changed meanwhile, so it stays.");
+            }
+
+            run.Source.Rename(ready, target);
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        {
+            BringBack(run, aside, target);
+            throw;
+        }
+
+        run.Steps.Add(new UndoStep.Impossible($"The {item.Name} that was there before was deleted for good."));
+        try
+        {
+            run.DeleteForGood(aside, old);
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception) || exception is OperationCanceledException)
+        {
+            run.HasLeftovers = true;
+            run.AddProblem($"The {item.Name} that was there before could not be deleted. It is in {item.Folder} and is called {Path.GetFileName(aside)}.");
+        }
+
+        return true;
+    }
+
+    /// <summary>Gives something its name again after a step that has failed.</summary>
+    internal static void BringBack(WorkRun run, string aside, string target)
+    {
+        try
+        {
+            run.Source.Rename(aside, target);
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        {
+            run.HasLeftovers = true;
+            run.AddProblem($"{Path.GetFileName(target)} has another name now. It is in {Path.GetDirectoryName(target)} and is called {Path.GetFileName(aside)}.");
+        }
+    }
+
+    /// <summary>Asks the user when something has the name already.</summary>
+    /// <returns>Whether the file goes there.</returns>
+    private bool Resolve(WorkRun run, Item item, FileStamp stamp)
+    {
+        while (run.Source.Look(item.Target) is { } there)
+        {
+            if (item.Replaced is { } old && old.IsSame(there))
+            {
+                return true;
+            }
+
+            if (item.KeepsBoth)
+            {
+                item.Name = run.GetFreeName(item.Folder, item.Wanted, stamp.Kind == FileKind.Folder);
+                continue;
+            }
+
+            // An old one with the new one in it cannot go away.
+            var isAround = GetAround(run, Path.GetDirectoryName(item.From)!).Contains(there.Number);
+            var conflict = new FileConflict(item.From, stamp, item.Target, there, !isAround && !there.Number.IsSameFile(stamp.Number), item.HasMore);
+            var kinds = (stamp.Kind == FileKind.Folder, there.Kind == FileKind.Folder);
+            if (!_forAll.TryGetValue(kinds, out var choice) || (choice == ConflictChoice.Replace && !conflict.CanReplace))
+            {
+                (choice, var isForAll) = run.Questions.AskConflict(conflict, run.CancellationToken);
+                if (isForAll)
+                {
+                    _forAll[kinds] = choice;
+                }
+            }
+
+            switch (choice)
+            {
+                case ConflictChoice.KeepBoth:
+                    item.KeepsBoth = true;
+                    break;
+                case ConflictChoice.Replace when conflict.CanReplace:
+                    // What the user has seen, and nothing else.
+                    item.Replaced = there;
+                    return true;
+                case ConflictChoice.PutTogether when conflict.AreFolders:
+                    PutTogether(run, item, stamp);
+                    return false;
+                default:
+                    item.IsDone = true;
+                    return false;
+            }
+        }
+
+        item.Replaced = null;
+        return true;
+    }
+
+    /// <summary>What is in a folder goes into another one, each for itself.</summary>
+    private void PutTogether(WorkRun run, Item item, FileStamp stamp)
+    {
+        var (target, count) = (item.Target, _items.Count);
+        foreach (var entry in run.Source.Read(item.From, new EntryTable(item.From)))
+        {
+            _items.Add(new Item(entry.Path, target, entry.Name, item));
+        }
+
+        if (item.Around is null)
+        {
+            run.Placed.Add(target);
+        }
+
+        (item.IsDone, item.Left, item.Stamp) = (true, _items.Count - count, stamp);
+        if (item.Left == 0)
+        {
+            RemoveEmpty(run, item);
+        }
+    }
+
+    private void Finish(WorkRun run, Item item, string target)
+    {
+        item.IsDone = true;
+        if (item.Around is not { } around)
+        {
+            run.Placed.Add(target);
+        }
+        else if (--around.Left == 0)
+        {
+            RemoveEmpty(run, around);
+        }
+    }
+
+    /// <summary>All in a folder has moved to another one, so it goes.</summary>
+    private void RemoveEmpty(WorkRun run, Item item)
+    {
+        if (_isMove && run.Source.Look(item.From) is { } now && now.IsSame(item.Stamp))
+        {
+            try
+            {
+                run.Source.Delete(item.From, FileKind.Folder);
+                run.Steps.Add(new UndoStep.RemovedFolder(item.From));
+            }
+            catch (FileException exception) when (exception.Error == FileError.NotEmpty)
+            {
+                // Something has come meanwhile.
+                return;
+            }
+        }
+
+        if (item.Around is { } around && --around.Left == 0)
+        {
+            RemoveEmpty(run, around);
+        }
+    }
+
+    private IReadOnlyList<FileNumber> GetAround(WorkRun run, string folder)
+    {
+        if (!_around.TryGetValue(folder, out var numbers))
+        {
+            _around.Add(folder, numbers = run.Source.GetNumbersAround(folder));
+        }
+
+        return numbers;
+    }
+
+    /// <summary>Gets how much work a copy is.</summary>
+    private long Measure(WorkRun run, string path)
+    {
+        run.CancellationToken.ThrowIfCancellationRequested();
+        if (run.Source.Look(path) is not { } stamp)
+        {
+            return 0;
+        }
+
+        var cost = FileCopy.FileCost + (stamp.Kind == FileKind.File ? stamp.Size * (_isMove ? MoveCost : 1) : 0);
+        if (stamp.Kind != FileKind.Folder)
+        {
+            return cost;
+        }
+
+        var open = new Stack<string>([path]);
+        while (open.TryPop(out var folder))
+        {
+            foreach (var entry in run.Source.Read(folder, new EntryTable(folder)))
+            {
+                run.CancellationToken.ThrowIfCancellationRequested();
+                cost += FileCopy.FileCost + (entry.Kind == FileKind.File ? entry.Size * (_isMove ? MoveCost : 1) : 0);
+                if (entry.Kind == FileKind.Folder)
+                {
+                    open.Push(entry.Path);
+                }
+            }
+        }
+
+        return cost;
+    }
+
+    /// <summary>One of the files.</summary>
+    private sealed class Item(string from, string folder, string name, Item? around)
+    {
+        /// <summary>Gets or sets the name that it gets.</summary>
+        public string Name { get; set; } = name;
+
+        /// <summary>Gets or sets the name that it would get when nobody had it.</summary>
+        public string Wanted { get; set; } = name;
+
+        public string From => from;
+
+        public string Folder => folder;
+
+        /// <summary>Gets the folder in which it was, when this one comes together with another one.</summary>
+        public Item? Around => around;
+
+        public string Target => Path.Join(Folder, Name);
+
+        public bool IsDone { get; set; }
+
+        public bool NeedsCopy { get; set; }
+
+        /// <summary>Gets or sets whether it gets another name when something is there.</summary>
+        public bool KeepsBoth { get; set; }
+
+        /// <summary>Gets or sets what the user wants to replace, as they have seen it.</summary>
+        public FileStamp? Replaced { get; set; }
+
+        public bool HasMore { get; set; }
+
+        /// <summary>Gets or sets how many of those in it are not done, when it comes together with another folder.</summary>
+        public int Left { get; set; }
+
+        /// <summary>Gets or sets what the folder was then.</summary>
+        public FileStamp Stamp { get; set; }
+    }
+}

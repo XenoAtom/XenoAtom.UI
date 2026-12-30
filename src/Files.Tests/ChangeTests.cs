@@ -143,7 +143,7 @@ public class ChangeTests
         using var temp = new TempFolder();
         temp.Write("a.txt", "x");
         temp.Write("b/c.txt", "x");
-        using var bench = new FilesBench(create: _ => new Sources.ComputerFiles(temp.Path));
+        using var bench = new FilesBench(create: _ => new Sources.ComputerFiles(null, temp.Path));
         CollectionAssert.AreEqual((string[])["b", "a.txt"], bench.Names);
         File.Move(temp.Get("a.txt"), temp.Get("z.txt"));
         temp.Write("m.txt", "longer");

@@ -61,7 +61,7 @@ public class LargeTests
             Parallel.For(0, Count, i => File.Create(temp.Get($"Many/File {i * 7919 % Count}.txt")).Dispose());
         }
 
-        using var bench = temp is null ? CreatePractice() : new FilesBench(create: _ => new ComputerFiles(temp.Path));
+        using var bench = temp is null ? CreatePractice() : new FilesBench(create: _ => new ComputerFiles(null, temp.Path));
         var begin = Stopwatch.GetTimestamp();
         var longest = TimeSpan.Zero;
         bench.App.Run(() => bench.Session.Open(bench.Session.Find(Path.Join(bench.Session.Places[0].Path, "Many"))!));

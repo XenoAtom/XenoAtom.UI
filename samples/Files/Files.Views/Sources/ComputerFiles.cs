@@ -4,6 +4,8 @@
 
 using System.IO.Enumeration;
 using Files.Model;
+using XenoAtom.UI;
+using XenoAtom.UI.Hosting;
 
 namespace Files.Sources;
 
@@ -15,11 +17,15 @@ public sealed class ComputerFiles : IFileSource
 
     private static readonly EnumerationOptions s_all = new() { AttributesToSkip = 0, IgnoreInaccessible = false, RecurseSubdirectories = false, ReturnSpecialDirectories = false };
 
+    private const string NoteStart = "._";
+
     private readonly string? _home;
+    private readonly IPlatformTrash? _trash;
 
     /// <summary>Initializes a new instance of the <see cref="ComputerFiles"/> class.</summary>
+    /// <param name="trash">The trash of the system, or <see langword="null"/> when there is none.</param>
     /// <param name="home">Where the app begins, or <see langword="null"/> for the folder of the user.</param>
-    public ComputerFiles(string? home = null) => _home = home is null ? null : Path.GetFullPath(home);
+    public ComputerFiles(IPlatformTrash? trash, string? home = null) => (_trash, _home) = (trash, home is null ? null : Path.GetFullPath(home));
 
     /// <inheritdoc/>
     public string Name { get; } = Environment.MachineName;
@@ -52,12 +58,18 @@ public sealed class ComputerFiles : IFileSource
     {
         ArgumentNullException.ThrowIfNull(table);
 
+        // On a disk that keeps only the content of files, macOS writes the rest into a second file and takes both away together. So this is a part of the file, and no file of the user.
+        var hasNotes = OperatingSystem.IsMacOS() && new DriveInfo(folder).DriveFormat is "exfat" or "msdos";
+
         // The enumeration looks at each file by itself, so a file that goes meanwhile is one with nothing in it, and no error.
         return new FileSystemEnumerable<FileEntry>(folder, (ref entry) =>
         {
             var kind = GetKind(entry.Attributes, entry.IsDirectory);
-            return table.Take(entry.FileName, kind, kind == FileKind.File ? entry.Length : 0, entry.LastWriteTimeUtc.UtcDateTime, GetMarks(entry.Attributes));
-        }, s_all);
+            return table.Take(entry.FileName, kind, kind == FileKind.File ? entry.Length : 0, entry.LastWriteTimeUtc.UtcDateTime, GetMarks(entry.Attributes) | (FileNames.IsPart(entry.FileName) ? FileMarks.Hidden : 0));
+        }, s_all)
+        {
+            ShouldIncludePredicate = (ref entry) => !hasNotes || !entry.FileName.StartsWith(NoteStart, StringComparison.Ordinal) || Look(Path.Join(folder, entry.FileName[NoteStart.Length..])) is null,
+        };
     }
 
     /// <inheritdoc/>
@@ -95,6 +107,63 @@ public sealed class ComputerFiles : IFileSource
 
     /// <inheritdoc/>
     public string? GetLocalPath(string path) => path;
+
+    /// <inheritdoc/>
+    public string? GetPath(string localPath) => Path.IsPathFullyQualified(localPath) ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(localPath)) : null;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<FileNumber> GetNumbersAround(string folder) => NativeFiles.GetNumbersAround(folder);
+
+    /// <inheritdoc/>
+    public void CreateFolder(string path, bool isPrivate) => NativeFiles.CreateFolder(path, isPrivate);
+
+    /// <inheritdoc/>
+    public void Rename(string from, string to) => NativeFiles.Rename(from, to);
+
+    /// <inheritdoc/>
+    public void CopyFile(string from, string to, Action<long> report, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        NativeFiles.CopyFile(from, to, report, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public void CopyLink(string from, string to) => NativeFiles.CopyLink(from, to);
+
+    /// <inheritdoc/>
+    public void FinishFolder(string from, string to) => NativeFiles.FinishFolder(from, to);
+
+    /// <inheritdoc/>
+    public void Flush(string path) => NativeFiles.Flush(path);
+
+    /// <inheritdoc/>
+    public void Delete(string path, FileKind kind) => NativeFiles.Delete(path, kind);
+
+    /// <inheritdoc/>
+    public TrashedFile MoveToTrash(string path)
+    {
+        // This is a thread of its own, so it can wait.
+        var trash = _trash ?? throw new FileException("This system has no trash.");
+        var result = trash.MoveAsync(new FileList([path])).AsTask().GetAwaiter().GetResult()[0];
+        return result.Error switch
+        {
+            null => new TrashedFile(result.Place, result),
+            var error when DiskThread.IsFromDisk(error) => throw error,
+            var error => throw new IOException(error.Message, error),
+        };
+    }
+
+    /// <inheritdoc/>
+    public void Restore(TrashedFile file, string path)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (_trash is not { } trash || file.Token is not TrashResult result)
+        {
+            throw new FileException("This system does not tell where a file is in its trash.");
+        }
+
+        trash.RestoreAsync(result).AsTask().GetAwaiter().GetResult();
+    }
 
     internal static FileKind GetKind(FileAttributes attributes, bool isFolder)
     {

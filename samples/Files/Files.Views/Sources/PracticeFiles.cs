@@ -7,8 +7,11 @@ using Files.Model;
 
 namespace Files.Sources;
 
-/// <summary>A disk that is only played, in memory. It can be slow, not readable or away, and lose its notifications. Any thread can use it.</summary>
-public sealed class PracticeFiles : IFileSource
+/// <summary>
+/// A disk that is only played, in memory. It can be slow, full, not readable or away, make no difference between <c>a</c> and <c>A</c>, have no trash, and lose its notifications. Folders in it can be
+/// disks of their own. Any thread can use it.
+/// </summary>
+public sealed partial class PracticeFiles : IFileSource
 {
     private static readonly char[] s_separators = ['/', '\\'];
 
@@ -16,7 +19,6 @@ public sealed class PracticeFiles : IFileSource
     private readonly TimeProvider _time;
     private readonly Node _root;
     private readonly Dictionary<string, List<Watcher>> _watchers = new(StringComparer.Ordinal);
-    private readonly StringComparer _names;
     private ulong _lastNumber;
     private long _readCount;
 
@@ -27,12 +29,14 @@ public sealed class PracticeFiles : IFileSource
     {
         ArgumentNullException.ThrowIfNull(time);
         _time = time;
-        _names = isCaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
-        _root = Create("", FileKind.Folder);
+        Main = new PracticeDisk(1, isCaseSensitive);
+        _root = Create("", FileKind.Folder, Main);
     }
 
     /// <summary>Gets where the files begin. Each computer has such a path.</summary>
     public static string Root { get; } = Path.GetFullPath(OperatingSystem.IsWindows() ? @"P:\" : "/practice");
+
+    private static string TrashRoot { get; } = Path.TrimEndingDirectorySeparator(Root) + "-trash";
 
     /// <inheritdoc/>
     public string Name => "Practice disk";
@@ -42,6 +46,9 @@ public sealed class PracticeFiles : IFileSource
 
     /// <summary>Gets or sets whether the disk does not answer: each step fails.</summary>
     public bool IsAway { get; set; }
+
+    /// <summary>Gets what the disk can do. A folder can be a disk of its own, see <see cref="AddDisk"/>.</summary>
+    internal PracticeDisk Main { get; }
 
     /// <summary>Gets or sets whether nothing tells of changes.</summary>
     public bool LosesHints { get; set; }
@@ -112,7 +119,7 @@ public sealed class PracticeFiles : IFileSource
         Wait();
         lock (_lock)
         {
-            return Find(path) is { } node ? new FileStamp(new FileNumber(1, node.Number), node.Kind, node.Length, node.Modified, node.Marks) : null;
+            return Find(path) is { } node ? GetStamp(node) : null;
         }
     }
 
@@ -154,6 +161,9 @@ public sealed class PracticeFiles : IFileSource
     /// <inheritdoc/>
     public string? GetLocalPath(string path) => null;
 
+    /// <inheritdoc/>
+    public string? GetPath(string localPath) => null;
+
     /// <summary>Creates a folder and those around it, as another program would.</summary>
     /// <param name="path">The path, from the root on or from the start of the computer.</param>
     public void AddFolder(string path) => Change(path, static _ => { }, FileKind.Folder);
@@ -192,10 +202,7 @@ public sealed class PracticeFiles : IFileSource
         {
             var (oldParent, node) = (FindParent(from), Find(from) ?? throw new FileNotFoundException(from));
             var newParent = FindParent(to);
-            oldParent.Children!.Remove(node.Name);
-            node.Name = GetName(to);
-            newParent.Children![node.Name] = node;
-            oldParent.Modified = newParent.Modified = GetNow();
+            Put(oldParent, node, newParent, GetName(to));
         }
 
         Tell(from);
@@ -209,7 +216,11 @@ public sealed class PracticeFiles : IFileSource
         lock (_lock)
         {
             var parent = FindParent(path);
-            parent.Children!.Remove(GetName(path));
+            if (parent.Children!.Remove(GetName(path), out var node))
+            {
+                node.Disk.Used -= GetSize(node);
+            }
+
             parent.Modified = GetNow();
         }
 
@@ -250,7 +261,8 @@ public sealed class PracticeFiles : IFileSource
                 var children = node.Children ?? throw new IOException($"This is no folder: {node.Name}");
                 if (!children.TryGetValue(names[i], out var child))
                 {
-                    child = Create(names[i], i < names.Length - 1 ? FileKind.Folder : kind ?? throw new FileNotFoundException(path));
+                    child = Create(names[i], i < names.Length - 1 ? FileKind.Folder : kind ?? throw new FileNotFoundException(path), node.Disk);
+                    child.Parent = node;
                     children.Add(child.Name, child);
                     node.Modified = child.Modified;
                 }
@@ -263,17 +275,19 @@ public sealed class PracticeFiles : IFileSource
                 node.Modified = GetNow();
             }
 
+            var size = node.Length;
             change(node);
+            node.Disk.Used += node.Length - size;
         }
 
         Tell(path);
     }
 
-    private Node Create(string name, FileKind kind) => new(name, ++_lastNumber, kind)
+    private Node Create(string name, FileKind kind, PracticeDisk disk) => new(name, ++_lastNumber, kind, disk)
     {
         Modified = GetNow(),
         Marks = name.StartsWith('.') ? FileMarks.Hidden : 0,
-        Children = kind == FileKind.Folder ? new Dictionary<string, Node>(_names) : null,
+        Children = kind == FileKind.Folder ? new Dictionary<string, Node>(disk.Names) : null,
     };
 
     private void Tell(string path)
@@ -295,8 +309,14 @@ public sealed class PracticeFiles : IFileSource
         }
     }
 
-    private void Wait()
+    private static FileStamp GetStamp(Node node) => new(new FileNumber(node.Disk.Number, node.Number), node.Kind, node.Length, node.Modified, node.Marks);
+
+    /// <summary>Waits as the disk does, and fails when it is away or a test wants it.</summary>
+    /// <param name="step">What somebody does.</param>
+    /// <param name="path">With what.</param>
+    private void Wait([System.Runtime.CompilerServices.CallerMemberName] string step = "", string path = "")
     {
+        OnStep?.Invoke(step, path);
         Gate?.Wait();
         if (Delay > TimeSpan.Zero)
         {
@@ -313,6 +333,11 @@ public sealed class PracticeFiles : IFileSource
 
     private Node? Find(string path)
     {
+        if (path.StartsWith(TrashRoot, StringComparison.Ordinal))
+        {
+            return _trash.GetValueOrDefault(path);
+        }
+
         path = GetFull(path);
         if (!path.StartsWith(Path.TrimEndingDirectorySeparator(Root), StringComparison.Ordinal))
         {
@@ -323,6 +348,11 @@ public sealed class PracticeFiles : IFileSource
         foreach (var name in path[Math.Min(path.Length, Root.Length)..].Split(s_separators, StringSplitOptions.RemoveEmptyEntries))
         {
             node = Follow(node)?.Children?.GetValueOrDefault(name);
+            if (node is { Disk.IsAway: true })
+            {
+                // Nobody finds a disk that somebody has pulled out.
+                return null;
+            }
         }
 
         return node;
@@ -341,8 +371,13 @@ public sealed class PracticeFiles : IFileSource
 
     private FileKind GetKind(Node node) => node.Kind == FileKind.Link && Follow(node)?.Kind == FileKind.Folder ? FileKind.FolderLink : node.Kind;
 
-    private sealed class Node(string name, ulong number, FileKind kind)
+    private sealed class Node(string name, ulong number, FileKind kind, PracticeDisk disk)
     {
+        public PracticeDisk Disk { get; set; } = disk;
+
+        /// <summary>Gets or sets the folder with it.</summary>
+        public Node? Parent { get; set; }
+
         public string Name { get; set; } = name;
 
         public ulong Number => number;
