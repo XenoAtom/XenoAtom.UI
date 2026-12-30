@@ -22,7 +22,7 @@
       RadioButton "English", 1 of 2
       RadioButton "עברית", 2 of 2 (Selected)
     Button "חזרה לברירת המחדל: שפה"
-    ComboBox "ערכת צבעים" = "בהיר" (Collapsed) help "לא הוגדר"
+    ComboBox "ערכת צבעים" = "בהיר" (Collapsed)
     Button "חזרה לברירת המחדל: ערכת צבעים"
     RadioGroup "סגנון"
       RadioButton "Timbre", 1 of 2 (Selected)
