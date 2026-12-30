@@ -51,7 +51,7 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
         {
             DrawMarks(control, context, 0, count, ThemeColor.Fault);
         }
-        else if (control.Window!.Application!.SystemSettings.HasReducedMotion == true)
+        else if (control.Window!.Application!.TracksReducedMotion)
         {
             // All marks would look as if it was done.
             DrawMarks(control, context, count * 2 / 5, count - (count * 2 / 5), ThemeColor.Signal);

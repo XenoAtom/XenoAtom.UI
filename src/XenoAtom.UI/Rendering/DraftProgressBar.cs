@@ -38,7 +38,7 @@ public class DraftProgressBar : ControlRenderer<ProgressBar>
         {
             DrawPart(control, context, 0, 1, 3, ThemeColor.Fault);
         }
-        else if (control.Window!.Application!.SystemSettings.HasReducedMotion == true)
+        else if (control.Window!.Application!.TracksReducedMotion)
         {
             DrawPart(control, context, .4, .6, 3, ThemeColor.Signal);
         }

@@ -27,6 +27,23 @@ internal static class PlacePages
             Sample = ("PlateSample.cs", PlateSample.Create),
             Doc = "doc/looks.md",
         },
+        new("Group", Group, Icons.List, "Controls that belong together, below a title.")
+        {
+            Stage = static () =>
+            {
+                var group = new Group("Sound", new CheckBox("Play a sound for a message"));
+                return new Stage(group, Knob.Choice("Title", group.Bind.Title, ("null", null), ("Sound", "Sound"), ("Messages", "Messages")));
+            },
+            Sample = ("GroupSample.cs", GroupSample.Create),
+            Doc = "doc/display.md",
+        },
+        new("Rule", Group, Icons.Minus, "A thin line between two groups.")
+        {
+            Stage = static () => new Stage(new Rule { Width = 200 }),
+            Examples = [new("IsVertical", "Between visuals that stand side by side.", static () => new HStack("Left", new Rule { IsVertical = true }, "Right") { Spacing = 8 })],
+            Sample = ("RuleSample.cs", RuleSample.Create),
+            Doc = "doc/display.md",
+        },
         new("Stacks", Group, Icons.List, "Things in a row, in a column, in lines, or on top of each other.")
         {
             Stage = static () =>

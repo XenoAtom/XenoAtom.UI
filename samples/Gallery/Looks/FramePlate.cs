@@ -24,13 +24,3 @@ internal sealed class CodePlate : TimbrePlate
     protected override void DrawFace(Plate control, DrawContext context)
         => context.Surface(context.Bounds, context.Theme.Sizes.PlateRadius, ThemeColor.Well, Relief.Well);
 }
-
-/// <summary>A line between two parts of a plate.</summary>
-internal sealed class Rule : Visual
-{
-    public Rule() => HorizontalAlignment = HorizontalAlignment.Stretch;
-
-    protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(0, 1));
-
-    protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, ThemeColor.Line);
-}
