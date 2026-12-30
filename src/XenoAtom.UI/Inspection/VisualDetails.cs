@@ -24,7 +24,12 @@ public sealed record VisualDetails
     /// <summary>Gets the part of <see cref="UINode.Bounds"/> that can be seen. It is empty when there is none.</summary>
     public required RectF64 VisibleBounds { get; init; }
 
-    /// <summary>Gets whether it can be used.</summary>
+    /// <summary>
+    /// Gets the topmost popup or dialog that lies over the part that can be seen, or none. A dialog counts everywhere, because nothing behind it can be used.
+    /// </summary>
+    public required NodeRef CoveredBy { get; init; }
+
+    /// <summary>Gets whether neither it nor a visual around it is turned off. A dialog can still be in the way, see <see cref="CoveredBy"/>.</summary>
     public bool IsEffectivelyEnabled => DisabledBy.IsNone;
 
     /// <summary>Gets the nearest visual with <see cref="Visual.IsEnabled"/> <see langword="false"/>: this one or one around it, or none.</summary>

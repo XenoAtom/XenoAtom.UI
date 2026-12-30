@@ -35,4 +35,10 @@ public sealed class PictureResult
 
     /// <summary>Gets whether a part of the target, or of the region, cannot be seen, because it is outside of the window or cut off by something around it.</summary>
     public bool IsCut { get; internal init; }
+
+    /// <summary>
+    /// Gets the topmost popup or dialog that lies over what was asked for, or none. It is in the picture. A dialog counts everywhere, because nothing behind
+    /// it can be used.
+    /// </summary>
+    public NodeRef CoveredBy { get; internal init; }
 }

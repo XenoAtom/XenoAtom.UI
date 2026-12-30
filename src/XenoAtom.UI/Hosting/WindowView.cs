@@ -72,7 +72,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private InputEvent _pointer;
     private bool _hasPointer;
 
-    public Window Window => window;
+    /// <summary>Gets or sets the window of the app. Hot reload puts another one into its place, on the UI thread.</summary>
+    public Window Window
+    {
+        get => window;
+        set => window = value;
+    }
 
     /// <summary>Gets the layer whose content is in this window, or <see langword="null"/> for all that <see cref="Window"/> has.</summary>
     public Layer? Popup => popup;

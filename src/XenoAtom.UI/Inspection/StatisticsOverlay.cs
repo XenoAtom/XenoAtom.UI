@@ -5,6 +5,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using XenoAtom.Drawing.Text;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI.Inspection;
@@ -351,7 +352,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
         }
 
         found ??= Find(_window);
-        return found is null ? null : SnapshotBuilder.FindSecret(found) ?? found;
+        return found is null ? null : Secrets.Find(found) ?? found;
 
         Visual? Find(Visual visual)
         {

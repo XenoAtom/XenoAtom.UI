@@ -52,7 +52,7 @@ internal sealed class SnapshotBuilder
                 window.IsActive,
                 window.FocusedVisual?.GetNodeRef() ?? default));
             builder._ids.Clear();
-            builder._isInSecret = FindSecret(root) is { } secret && !ReferenceEquals(secret, root);
+            builder._isInSecret = Secrets.Find(root) is { } secret && !ReferenceEquals(secret, root);
             builder.Add(root, parent: 0, builder._maxNodes);
         }
 
@@ -146,6 +146,29 @@ internal sealed class SnapshotBuilder
         return bounds;
     }
 
+    /// <summary>Finds what lies over a part of the window that shows a visual: a popup, or a dialog, which keeps everything behind it from being used.</summary>
+    /// <returns>The topmost one, or <see langword="null"/>. Visuals of the same layer that are drawn over each other are not looked at.</returns>
+    public static Layer? FindOver(Visual visual, RectF64 part)
+    {
+        var root = visual;
+        while (root is not Layer && root.Parent is { } parent)
+        {
+            root = parent;
+        }
+
+        var layers = visual.Window!.Layers;
+        for (var i = layers.Count - 1; i >= 0 && !ReferenceEquals(layers[i], root); i--)
+        {
+            var layer = layers[i];
+            if (layer.IsVisible && (layer.IsModal || RectF64.Intersect(GetBounds(layer.Content), part) is { Width: > 0, Height: > 0 }))
+            {
+                return layer;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Gets the part of the coordinates of a window that is seen in one piece: the window, or a popup that has a window of its own.</summary>
     public static RectF64 GetSurface(Visual visual)
     {
@@ -164,38 +187,7 @@ internal sealed class SnapshotBuilder
     public static RectF64 GetBounds(Visual visual) => visual.GetSeenBounds();
 
     /// <summary>Gets whether nobody may read a visual.</summary>
-    public static bool IsSecret(Visual visual) => FindSecret(visual) is not null;
-
-    /// <summary>
-    /// Finds the secret to which a visual belongs: itself, one around it, or the one at which its layer stands, such as a list of suggestions for a
-    /// password.
-    /// </summary>
-    /// <returns>The outermost secret, or <see langword="null"/>.</returns>
-    public static Visual? FindSecret(Visual visual)
-    {
-        // A layer can stand at what is in another one, and this one at what is in the first.
-        HashSet<Layer>? seen = null;
-        return Find(visual);
-
-        Visual? Find(Visual start)
-        {
-            Visual? found = null;
-            for (var current = start; current is not null; current = current.Parent)
-            {
-                if (Describe(current).IsSecret)
-                {
-                    found = current;
-                }
-
-                if (current is Layer { Anchor: { } anchor } layer && (seen ??= []).Add(layer) && Find(Layer.GetContent(anchor)) is { } secret)
-                {
-                    found = secret;
-                }
-            }
-
-            return found;
-        }
-    }
+    public static bool IsSecret(Visual visual) => Secrets.Find(visual) is not null;
 
     /// <summary>Gets whether the text in a visual is its name, and nothing that is there a second time.</summary>
     private static bool IsNamedByContent(Role role) => role is Role.Button or Role.ToggleButton or Role.Link or Role.Heading or Role.Status or Role.CheckBox

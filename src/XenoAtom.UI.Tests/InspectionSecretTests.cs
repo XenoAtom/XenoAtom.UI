@@ -160,7 +160,7 @@ public sealed class InspectionSecretTests
             second.Open(app.Window);
         });
         app.Turn();
-        Assert.IsNull(SnapshotBuilder.FindSecret(one));
+        Assert.IsNull(Secrets.Find(one));
 
         // Each layer is asked once, however often it is reached.
         var counting = new Counting();
@@ -174,7 +174,7 @@ public sealed class InspectionSecretTests
         }
 
         counting.Count = 0;
-        SnapshotBuilder.FindSecret(owner);
+        Secrets.Find(owner);
         Assert.IsLessThan(20, counting.Count);
     }
 

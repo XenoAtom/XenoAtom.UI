@@ -16,6 +16,7 @@ public partial class Window
     // What the system has said last, and not what the application has asked for: a system can refuse to minimize a window.
     private bool _isHidden;
     private bool _isAsking;
+    private Window? _owner;
 
     // What the content needs, and the size for which the platform has not answered yet.
     private SizeF64 _contentSize;
@@ -58,7 +59,7 @@ public partial class Window
     /// <exception cref="ArgumentException">The value belongs to this window.</exception>
     public Window? Owner
     {
-        get;
+        get => _owner;
         set
         {
             VerifyIsClosed();
@@ -70,7 +71,7 @@ public partial class Window
                 }
             }
 
-            field = value;
+            _owner = value;
         }
     }
 
@@ -165,10 +166,10 @@ public partial class Window
     /// <summary>Gets or sets whether the visuals leave the window at this moment.</summary>
     internal bool IsClosing { get; set; }
 
-    /// <summary>Gets whether there is a size, and somebody who can see the window.</summary>
     /// <summary>Gets whether nobody can see the window.</summary>
     internal bool IsHidden => _isHidden;
 
+    /// <summary>Gets whether there is a size, and somebody who can see the window.</summary>
     private bool CanFrame => View is { MetricsVersion: not 0 } && !_isHidden;
 
     /// <summary>

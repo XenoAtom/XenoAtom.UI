@@ -61,6 +61,13 @@ public static class PropertyText
     /// <exception cref="ArgumentNullException"><paramref name="typeName"/> is <see langword="null"/>.</exception>
     public static PropertyText<T> Parsable<T>(string typeName) where T : IParsable<T> => new ParsableText<T>(typeName);
 
+    /// <summary>Creates the text of a type parameter with <c>?</c> that can stand for a class or for a value type. Only a class can be <see langword="null"/>.</summary>
+    /// <typeparam name="T">The type without <c>?</c>.</typeparam>
+    /// <param name="typeName">The name of the type as in C#, without <c>?</c>.</param>
+    /// <returns>The text.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="typeName"/> is <see langword="null"/>.</exception>
+    public static PropertyText<T?> NullableParsable<T>(string typeName) where T : IParsable<T> => new NullableParsableText<T>(new ParsableText<T>(typeName));
+
     /// <summary>Creates the text of any other type. It can be shown and not read.</summary>
     /// <typeparam name="T">The type.</typeparam>
     /// <param name="typeName">The name of the type as in C#.</param>
@@ -151,6 +158,17 @@ public static class PropertyText
             }
 
             return T.TryParse(text, CultureInfo.InvariantCulture, out value);
+        }
+    }
+
+    private sealed class NullableParsableText<T>(PropertyText<T> text) : PropertyText<T?>(default(T) is null ? text.TypeName + "?" : text.TypeName) where T : IParsable<T>
+    {
+        public override string? Format(T? value) => value is null ? null : text.Format(value);
+
+        public override bool TryParse(string? input, out T? value)
+        {
+            value = default;
+            return input is null ? value is null : text.TryParse(input, out value);
         }
     }
 
