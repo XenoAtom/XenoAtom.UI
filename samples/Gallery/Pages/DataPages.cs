@@ -26,13 +26,13 @@ internal static class DataPages
             Stage = static () =>
             {
                 var list = CreateNumbers(100_000);
-                (list.Width, list.Height) = (280, 200);
+                list.Height = 200;
                 return new Stage(
                     list,
                     Knob.Choice("SelectionMode", list.Bind.SelectionMode),
                     Knob.Number("RowHeight", list.Bind.RowHeight, 20, 80),
                     Knob.Value("CurrentIndex", () => $"{list.CurrentIndex}"),
-                    Knob.Switch("IsEnabled", list.Bind.IsEnabled));
+                    Knob.Switch("IsEnabled", list.Bind.IsEnabled)) { FillsWidth = true };
             },
             Examples =
             [
@@ -42,14 +42,14 @@ internal static class DataPages
                     static number => new VStack(
                         new TextBlock(() => $"Note {number.Value}"),
                         new TextBlock(() => string.Join(' ', Enumerable.Repeat("and more to say", 1 + (number.Value * 7 % 5)))).Color(ThemeColor.InkSoft)))
-                    { Name = "Notes", Width = 280, Height = 180, ItemText = static number => $"Note {number}" }),
+                    { Name = "Notes", HorizontalAlignment = HorizontalAlignment.Stretch, Height = 180, ItemText = static number => $"Note {number}" }),
                 new("Groups", "The header of the group stays at the top until the next one pushes it away.", static () => new ListView<int, int>(
                     new BindableList<int>(Enumerable.Range(1, 1000)),
                     static number => number,
                     static number => new TextBlock(() => $"Note {number.Value}"))
                     {
                         Name = "Notes in groups",
-                        Width = 280,
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
                         Height = 180,
                         ItemText = static number => $"Note {number}",
                         ItemGroup = static number => s_months[(number - 1) / 90],
@@ -59,11 +59,11 @@ internal static class DataPages
                     new PagedItems<int>(LoadAsync),
                     static number => number,
                     static number => new TextBlock(() => $"Customer {number.Value:N0}"))
-                    { Name = "Customers", Width = 280, Height = 180, ItemText = static number => $"Customer {number:N0}" }),
+                    { Name = "Customers", HorizontalAlignment = HorizontalAlignment.Stretch, Height = 180, ItemText = static number => $"Customer {number:N0}" }),
                 new("Nothing there", "It says what is missing, and what to do about it.", static () => new ListView<string, string>(new BindableList<string>(), static text => text, static text => new TextBlock(() => text.Value))
                 {
                     Name = "Projects",
-                    Width = 280,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
                     Height = 120,
                     EmptyContent = static () => new VStack(new TextBlock("No projects yet").Color(ThemeColor.InkSoft), new Button("New project")) { Spacing = 8 },
                 }),

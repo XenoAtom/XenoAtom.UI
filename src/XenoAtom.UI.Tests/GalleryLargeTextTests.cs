@@ -174,7 +174,8 @@ public sealed class GalleryLargeTextTests
         Assert.IsLessThanOrEqualTo(GetPlace(viewers[1]).Left + viewers[1].Viewport.Width, GetPlace(viewers[0]).Right + 12);
     }
 
-    private static void VerifySides(TestApplication app, string how)
+    /// <summary>Verifies that no side of the window or of a scroll viewer cuts a control off.</summary>
+    internal static void VerifySides(TestApplication app, string how)
     {
         var cut = new List<string>();
         Visit(app.Window.Content!, app.Window.Bounds, isScrolled: false);
