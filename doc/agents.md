@@ -55,7 +55,7 @@ There is no release yet, so use a build of this repository:
 | `ui_act` | Press, focus, fill and more, as a screen reader does |
 | `ui_input` | The pointer, the wheel, keys and text, as a person does. A text goes key by key, and `ui_act` with `fill` sets it at once |
 | `ui_set` | Sets a property while the app runs, as code does. `override` gives it another value whatever it follows, and `reset` ends this |
-| `ui_look` | Shows the app or a node in another look for a while: theme, accent, density, text scale, tempo, direction, reduced motion. Without a change it tells the look now |
+| `ui_look` | Shows the app or a node in another look for a while: theme, accent, density, text scale, tempo, direction, reduced motion, and the size of a window. Without a change it tells the look now |
 | `ui_wait` | Waits for a node, until one is gone, or until the app is at rest |
 | `ui_explain` | What the last frames have cost, and what has led to them. For a node: why it was measured or drawn, and what it reads |
 | `ui_messages` | What went wrong: exceptions with their place in the code, warnings of the framework, and the last output of an app that `app_start` has started, also after it has ended |
@@ -77,7 +77,7 @@ ui_act { node: 4, action: "press" }
 - **A node** is a number, or the `Id` of a visual with `#`, such as `#save`. A number holds as long as the visual is there, and an old one is refused. An `Id` is the same after a restart.
 - **After an action** the answer tells what has changed in the tree: `+` is new, `-` is gone, `~` is different. The app had up to one second to come to rest. For longer work there is `ui_wait`.
 - **`ui_set` writes to the state** when the property follows one. A `reset` does not undo this, only an `override`.
-- **`ui_look` waits until the old look has faded away**, so the next picture has the new one. Its `reset` gives back what was there before. What the app has changed itself since then stays.
+- **`ui_look` waits until the old look has faded away**, so the next picture has the new one. A system can refuse a size, so the answer has the one that the window got. Its `reset` gives back what was there before. What the app has changed itself since then stays.
 - **`ui_explain` knows what has happened since the tool has connected.** The [log of changes](diagnostics.md#why-did-this-happen) needs about 4 KB for each update, and its numbers contain this. Measure memory without a tool.
 - **When the UI thread hangs**, the answer says so after 5 seconds, and whether something was done.
 - **When the code of the app throws** in an action, the answer has the exception, and says that a part can be done.

@@ -276,6 +276,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Called on the UI thread.</summary>
     public void SetState(WindowState state) => windows.Post(() => _platformWindow?.SetState(state));
 
+    /// <summary>Asks for another size.</summary>
+    public void SetSize(SizeF64 size) => windows.Post(() => _platformWindow?.SetSize(size));
+
     /// <summary>Called on the UI thread, for the picture of the pointer over this window.</summary>
     public void SetCursor(CursorShape cursor)
     {

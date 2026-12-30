@@ -30,6 +30,7 @@ public static class PlatformTests
         ("Frames go on in time", FramesGoOnInTime),
         ("A hidden window gets no frame", HiddenWindowGetsNoFrame),
         ("A window can be as large as its content", WindowIsAsLargeAsItsContent),
+        ("A window gets another size or keeps its own", WindowGetsAnotherSize),
         ("Nothing comes after the end of a window", NothingComesAfterTheEnd),
         ("Several windows live on their own", SeveralWindowsLiveOnTheirOwn),
         ("A popup is at its anchor", PopupIsAtItsAnchor),
@@ -242,6 +243,25 @@ public static class PlatformTests
         }
 
         return true;
+    }
+
+    private static bool WindowGetsAnotherSize(PlatformTest test)
+    {
+        var window = test.Open();
+        var isDone = false;
+        foreach (var size in new[] { new SizeF64(340, 260), new SizeF64(260, 180) })
+        {
+            window.Window.SetSize(size);
+            isDone |= test.TryUntil(() => window.Window.Metrics is { } metrics && IsNear(metrics.Size, size), TimeSpan.FromSeconds(2));
+            window.Present();
+        }
+
+        var content = test.Create(new WindowRequest("Content", new SizeF64(200, 120)) { SizeToContent = true });
+        content.Window.SetSize(new SizeF64(300, 220));
+        content.Present();
+        test.WaitAWhile();
+        test.IsTrue(content.Window.Metrics is not { } kept || IsNear(kept.Size, new SizeF64(200, 120)), $"A window that is as large as its content keeps its size. It has {content.Window.Metrics?.Size}.");
+        return isDone;
     }
 
     private static bool NothingComesAfterTheEnd(PlatformTest test)
