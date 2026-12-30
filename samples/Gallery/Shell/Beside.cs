@@ -40,7 +40,7 @@ internal sealed partial class Beside : Flow
     {
         var spacing = context.Round(Spacing);
         var scale = Math.Max(1, context.Sizes.TextScale);
-        var room = double.IsInfinity(context.Constraints.MaxWidth) ? (2 * ColumnWidth * scale) + spacing : context.Constraints.MaxWidth;
+        var room = Clean(double.IsInfinity(context.Constraints.MaxWidth) ? (2 * ColumnWidth * scale) + spacing : context.Constraints.MaxWidth);
         var second = context.Round(FindSecond(room, spacing, scale));
         var a = context.Measure(_first, new LayoutConstraints(second > 0 ? room - spacing - second : room, double.PositiveInfinity));
         var b = context.Measure(_second, new LayoutConstraints(second > 0 ? second : room, double.PositiveInfinity));
@@ -53,7 +53,7 @@ internal sealed partial class Beside : Flow
 
     protected override void OnArrange(ArrangeContext context)
     {
-        var (spacing, size) = (context.Round(Spacing), context.Bounds.Size);
+        var (spacing, size) = (context.Round(Spacing), new SizeF64(Clean(context.Bounds.Width), context.Bounds.Height));
         var second = context.Round(FindSecond(size.Width, spacing, Math.Max(1, context.Sizes.TextScale)));
         FlowInto(second > 0 ? 2 : 1);
         if (second > 0)
@@ -86,5 +86,5 @@ internal sealed partial class Beside : Flow
 
     /// <summary>Gets the width of the second one, or 0 when it stands below.</summary>
     private double FindSecond(double room, double spacing, double scale)
-        => room < (2 * ColumnWidth * scale) + spacing ? 0 : Math.Min((room - spacing) / 2, SecondWidth * scale);
+        => room < Clean((2 * ColumnWidth * scale) + spacing) ? 0 : Math.Min((room - spacing) / 2, SecondWidth * scale);
 }

@@ -29,4 +29,11 @@ internal abstract class Flow : Panel
 
         _columns = columns;
     }
+
+    /// <summary>
+    /// Gets a width without the noise in its last digits. A panel gets its width once when it measures, and once as the distance of two edges. With a scale of 1.25 or 1.5 both can
+    /// differ a little, and the panel would find another number of columns for the same width.
+    /// </summary>
+    /// <param name="width">The width.</param>
+    protected static double Clean(double width) => Math.Round(width, 6);
 }

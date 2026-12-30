@@ -9,6 +9,7 @@ using System.Xml.Linq;
 using Gallery.Looks;
 using Gallery.Shell;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -92,6 +93,36 @@ public sealed partial class GalleryBannerTests
                     Assert.IsFalse(bands.StrokeContains(new(x, letters.Top), stroke) || bands.StrokeContains(new(x, letters.Bottom), stroke), message);
                 }
             }
+        }
+    }
+
+    /// <summary>The ground goes to the lower edge, also where the height is not a whole number of pixels.</summary>
+    [TestMethod]
+    [DataRow(1.25)]
+    [DataRow(1.5)]
+    public void TheGround_FillsAllPixels(double scale)
+    {
+        Image? banner = null;
+        using var app = new TestApplication(() =>
+        {
+            var window = new Window("Banner");
+            banner = Banner.Create(new GalleryLook(Application.Current, window, new GalleryOptions { Theme = ThemeChoice.Nocturne }));
+            window.Content = new VStack(banner);
+            return window;
+        }, scale);
+        for (var width = 80d; width < 120; width += 8 / scale)
+        {
+            app.Resize(new SizeF64(width, 200));
+            var rows = new List<byte[]>();
+            foreach (var background in new[] { ThemeColor.Plate, ThemeColor.Accent })
+            {
+                app.Run(() => app.Window.Background = background);
+                app.FinishMotion();
+                var picture = app.Capture();
+                rows.Add(picture.GetRow((int)Math.Round(banner!.Size.Height * scale) - 1).Slice((int)(width * scale / 2) * 4, 40).ToArray());
+            }
+
+            CollectionAssert.AreEqual(rows[0], rows[1], $"The background shines through the last row at {width} units.");
         }
     }
 

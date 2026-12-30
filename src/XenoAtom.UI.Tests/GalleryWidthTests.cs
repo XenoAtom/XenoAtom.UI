@@ -127,6 +127,93 @@ public sealed class GalleryWidthTests
         }
     }
 
+    /// <summary>A page that only gets a little wider, without another column, stays where it is.</summary>
+    [TestMethod]
+    public void WithoutOtherColumns_ThePageStays()
+    {
+        using var app = Create("Button", 700, 400);
+        var body = GalleryTests.FindBody(app);
+        app.Run(() => body.Offset = new PointF64(0, 200));
+        app.Resize(new SizeF64(701, 400));
+        Assert.AreEqual(200, body.Offset.Y);
+    }
+
+    /// <summary>Somebody pulls at the lower edge, or makes the window much lower at once.</summary>
+    [TestMethod]
+    public void ALowerWindow_KeepsTheKeyboardInSight()
+    {
+        using var app = Create("Button", 700, 1000);
+        var forward = app.Find<Button>(static button => button.Content is TextBlock { Text: "Forward" }).Visual;
+        app.Run(() => forward.Focus());
+        var body = GalleryTests.FindBody(app);
+        foreach (var height in new[] { 400d, 1000, 700, 390 })
+        {
+            app.Resize(new SizeF64(700, height));
+            var top = forward.GetPositionInWindow().Y - body.GetPositionInWindow().Y;
+            Assert.IsTrue(top >= 0 && top + forward.Size.Height <= body.Size.Height, $"{height}: the button is at {top}.");
+        }
+    }
+
+    /// <summary>What the person saw while the window was pulled is forgotten after it. They scroll on, and something else changes the columns.</summary>
+    [TestMethod]
+    public void OtherColumnsWithoutAPull_DoNotScroll()
+    {
+        var last = CreateBox(200, 40);
+        var row = new Columns { ColumnWidth = 200 };
+        row.Add(CreateBox(200, 40));
+        row.Add(last);
+        var page = new Columns();
+        page.Add(CreateBox(200, 700));
+        page.Add(row);
+        page.Add(CreateBox(200, 1500));
+        var viewer = new ScrollViewer(new PagePlace(page));
+        using var app = TestApplication.Show(viewer);
+        app.Resize(new SizeF64(700, 400));
+        app.Run(() => viewer.Offset = new PointF64(0, 100));
+        app.Resize(new SizeF64(690, 400));
+        app.Run(() => viewer.Offset = new PointF64(0, 750));
+        app.Run(() => last.IsVisible = false);
+        app.FinishMotion();
+        Assert.AreEqual(750, viewer.Offset.Y);
+    }
+
+    /// <summary>A panel finds the same columns when it measures and when it gives the places, also where a width has no exact number. Otherwise its last row is below its end.</summary>
+    [TestMethod]
+    [DataRow(1.25)]
+    [DataRow(1.5)]
+    [DataRow(1.75)]
+    public void Panels_HoldAllThatIsInThem(double scale)
+    {
+        var columns = new Columns { ColumnWidth = 92, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+        for (var i = 0; i < 5; i++)
+        {
+            columns.Add(CreateBox(20, 20));
+        }
+
+        var beside = new Beside(CreateBox(20, 20), CreateBox(20, 30)) { ColumnWidth = 340, Spacing = 1, HorizontalAlignment = HorizontalAlignment.Stretch };
+        using var app = new TestApplication(() => new Window("Panels") { Content = new VStack(columns, beside) }, scale);
+        var margins = Enumerable.Range(0, 30).Select(i => i / scale).ToArray();
+
+        // Around the widths at which the last column comes: 5 of 92 with 4 spaces, and 2 of 340 with one.
+        foreach (var pixels in new[] { 492, 681 }.SelectMany(width => Enumerable.Range((int)(width * scale) - 2, 6)))
+        {
+            foreach (var margin in margins)
+            {
+                app.Run(() => columns.Margin = beside.Margin = new InsetsF64(margin, 0, 0, 0));
+                app.Resize(new SizeF64((pixels / scale) + margin, 300));
+                foreach (var panel in new Visual[] { columns, beside })
+                {
+                    foreach (var child in panel.Children)
+                    {
+                        Assert.IsLessThanOrEqualTo(panel.Size.Height + .01, child.Position.Y + child.Size.Height, $"{panel}: {pixels} pixels behind {margin}");
+                    }
+                }
+            }
+        }
+    }
+
+    private static ZStack CreateBox(double width, double height) => new() { MinWidth = width, MinHeight = height };
+
     private static IEnumerable<double> GetWidthsOfAPull() => Enumerable.Range(0, 181).Select(static step => 2220 - (step * 10d));
 
     /// <summary>Finds what the columns of the page have in them.</summary>
