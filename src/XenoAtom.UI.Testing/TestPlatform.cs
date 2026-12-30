@@ -33,6 +33,9 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     /// <summary>Gets the windows in the order in which they were created.</summary>
     public IReadOnlyList<PlatformWindow> Windows => _windows;
 
+    /// <summary>Gets how many popups have a window of their own.</summary>
+    public int PopupCount => _popups.Count;
+
     /// <summary>Gets whether the next turn has something to do. A frame that comes later is not work for now.</summary>
     public bool HasWork
     {
@@ -208,6 +211,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         private WindowMetrics? _frameMetrics;
         private readonly PlatformWindow? _owner = request.Owner as PlatformWindow;
         private readonly bool _isPopup = request.Kind == WindowKind.Popup;
+        private WindowRequest _request = request;
         private WindowMetrics _metrics = platform.CreateMetrics(request);
         private long _shownFrame;
 
@@ -241,6 +245,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public void Update(in WindowRequest newRequest)
         {
+            _request = newRequest;
             if (_isPopup && platform.CreateMetrics(newRequest) is var metrics && metrics != _metrics)
             {
                 _metrics = metrics;
@@ -328,7 +333,17 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public void Resize(SizeF64 size) => ChangeMetrics(size, _metrics.Scale);
 
-        public void SetScale(double scale) => ChangeMetrics(_metrics.Size, scale);
+        public void SetScale(double scale)
+        {
+            ChangeMetrics(_metrics.Size, scale);
+            foreach (var popup in platform._popups)
+            {
+                if (popup.Root == this)
+                {
+                    popup.Update(popup._request);
+                }
+            }
+        }
 
         /// <summary>Draws the last frame, which can have another size than the window: a hidden one gets no new frame.</summary>
         public Bitmap Capture()
@@ -371,7 +386,11 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         var isTransparent = (options.Features & PlatformFeatures.Transparency) != 0;
         var size = new SizeF64(request.Size.Width - request.Insets.Size.Width, request.Size.Height - request.Insets.Size.Height);
         var found = request.Placement.Find(size, RectF64.FromSize(-200 - place.Left, -200 - place.Top, 1920, 1080)).Inflate(isTransparent ? request.Insets : default);
-        return PlatformWindow.CreateMetrics(found.Size, owner.Scale) with { PlaceInOwner = new PointF64(found.Left, found.Top), IsTransparent = isTransparent };
+
+        // As each system, it knows no part of a pixel. With one too few, a text would wrap.
+        var (left, top) = (Math.Round(found.Left * owner.Scale) / owner.Scale, Math.Round(found.Top * owner.Scale) / owner.Scale);
+        var pixels = new SizeF64(Math.Ceiling((found.Width * owner.Scale) - .001) / owner.Scale, Math.Ceiling((found.Height * owner.Scale) - .001) / owner.Scale);
+        return PlatformWindow.CreateMetrics(pixels, owner.Scale) with { PlaceInOwner = new PointF64(left, top), IsTransparent = isTransparent };
     }
 
     private TestOptions Options => options;

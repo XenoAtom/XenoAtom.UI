@@ -80,7 +80,10 @@ internal sealed class RandomWorld
         }
     }
 
-    public Window CreateWindow() => new("Test") { Width = _size.Width, Height = _size.Height, Content = Shown = _root.Create() };
+    /// <summary>Gets the size of the window. As each system does it, it is a number of whole pixels.</summary>
+    private SizeF64 Size => new(Math.Round(_size.Width * Scale) / Scale, Math.Round(_size.Height * Scale) / Scale);
+
+    public Window CreateWindow() => new("Test") { Width = Size.Width, Height = Size.Height, Content = Shown = _root.Create() };
 
     /// <summary>Changes the tree, and what an application shows of it.</summary>
     /// <returns>What it was.</returns>
@@ -109,7 +112,7 @@ internal sealed class RandomWorld
                 return $"remove {index} of {all.IndexOf(panel)}";
             case 5:
                 _size = new SizeF64(20 + (action.What % 380), 20 + (action.Value % 380));
-                app?.Resize(_size);
+                app?.Resize(Size);
                 return $"resize to {_size}";
             case 15:
                 var owner = all[action.Target % all.Count];
@@ -127,6 +130,7 @@ internal sealed class RandomWorld
             case 14:
                 Scale = (action.What % 5) switch { 0 => 1, 1 => 1.25, 2 => 1.5, 3 => 1.75, _ => 2 };
                 app?.FindWindow("Test").SetScale(Scale);
+                app?.Resize(Size);
                 return $"scale by {Scale}";
             case 6 or 7 when panel.Children.Count > 1:
                 var (from, to) = (action.What % panel.Children.Count, action.Value % panel.Children.Count);
