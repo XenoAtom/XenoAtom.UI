@@ -163,17 +163,38 @@ internal static class SdlKeys
 
     /// <summary>Gets the modifiers of a key, with AltGr where it is one.</summary>
     public static SDL_Keymod FindAltGr(in SDL_KeyboardEvent e)
-        => FindAltGr(e.mod, OperatingSystem.IsWindows(), OperatingSystem.IsWindows() && GetCharacter((int)SDL_GetKeyFromScancode(e.scancode, SDL_Keymod.SDL_KMOD_MODE, false)) != default);
+        => OperatingSystem.IsWindows() && (e.mod & SDL_Keymod.SDL_KMOD_RALT) != 0
+            ? FindAltGr(e.mod, isWindows: true, HasAltGr(static (code, modifiers) => SDL_GetKeyFromScancode(code, modifiers, false)))
+            : e.mod;
+
+    /// <summary>Gets whether the right Alt is AltGr in a layout: some key writes something else with it, alone or with Shift.</summary>
+    /// <param name="layout">Gets the key of a layout for a place on the keyboard and modifiers.</param>
+    internal static bool HasAltGr(Func<SDL_Scancode, SDL_Keymod, SDL_Keycode> layout)
+    {
+        for (var code = SDL_Scancode.SDL_SCANCODE_A; code <= SDL_Scancode.SDL_SCANCODE_SLASH; code++)
+        {
+            if (Writes(code, SDL_Keymod.SDL_KMOD_NONE) || Writes(code, SDL_Keymod.SDL_KMOD_SHIFT))
+            {
+                return true;
+            }
+        }
+
+        return false;
+
+        // Several characters are the replacement character here, and they count too. Without an entry for AltGr, SDL gives the key without it.
+        bool Writes(SDL_Scancode code, SDL_Keymod shift)
+            => layout(code, SDL_Keymod.SDL_KMOD_MODE | shift) is var key && Rune.TryCreate((int)key, out var rune) && !Rune.IsControl(rune) && key != layout(code, shift);
+    }
 
     /// <summary>
     /// Finds AltGr on Windows. The system sends the left Control before it, which SDL leaves out in most cases. What stays is the right Alt, and only the layout tells
-    /// the two keys apart: AltGr writes something with this key.
+    /// the two apart.
     /// </summary>
     /// <param name="modifiers">The modifiers of SDL.</param>
     /// <param name="isWindows">Whether this is Windows.</param>
-    /// <param name="canWrite">Whether the layout has a character for the key with AltGr.</param>
-    internal static SDL_Keymod FindAltGr(SDL_Keymod modifiers, bool isWindows, bool canWrite)
-        => isWindows && canWrite && (modifiers & (SDL_Keymod.SDL_KMOD_ALT | SDL_Keymod.SDL_KMOD_RCTRL)) == SDL_Keymod.SDL_KMOD_RALT
+    /// <param name="hasAltGr">Whether the right Alt is AltGr in the layout.</param>
+    internal static SDL_Keymod FindAltGr(SDL_Keymod modifiers, bool isWindows, bool hasAltGr)
+        => isWindows && hasAltGr && (modifiers & (SDL_Keymod.SDL_KMOD_ALT | SDL_Keymod.SDL_KMOD_RCTRL)) == SDL_Keymod.SDL_KMOD_RALT
             ? (modifiers & ~(SDL_Keymod.SDL_KMOD_RALT | SDL_Keymod.SDL_KMOD_LCTRL)) | SDL_Keymod.SDL_KMOD_MODE
             : modifiers;
 
