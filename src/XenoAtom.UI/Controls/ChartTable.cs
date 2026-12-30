@@ -110,7 +110,9 @@ public sealed partial class ChartTable : Control
             return false;
         }
 
+        // At once: another step of the wheel can come before the next frame.
         _from = row;
+        FindRows(Count);
         ScrollVersion++;
         return true;
     }

@@ -190,12 +190,19 @@ internal sealed class LineChartFrame(LineChart chart)
         }
 
         Whole = (from, to);
-        Range = Whole;
-        if (chart.VisibleRange is { } range && range.Length > 0 && double.IsFinite(range.Length))
+        Range = GetRange(chart.VisibleRange);
+    }
+
+    /// <summary>Gets the first and the last place of a part of the points, or of all of them.</summary>
+    public (double From, double To) GetRange(ChartRange? visible)
+    {
+        if (visible is not { } range || !(range.Length > 0) || !double.IsFinite(range.Length))
         {
-            var end = range.IsFollowing ? to : range.End;
-            Range = end - range.Length < end ? (end - range.Length, end) : Whole;
+            return Whole;
         }
+
+        var end = range.IsFollowing ? Whole.To : range.End;
+        return end - range.Length < end ? (end - range.Length, end) : Whole;
     }
 
     /// <summary>Gets the points of a series that are seen.</summary>

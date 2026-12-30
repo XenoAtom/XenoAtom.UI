@@ -113,6 +113,9 @@ public sealed partial class LineChart : Chart
     /// <summary>Gets where everything is.</summary>
     internal LineChartFrame Frame => _frame;
 
+    /// <summary>Gets what the next frame shows. Several steps of a wheel can come before it, and each of them goes on from the one before.</summary>
+    private (double From, double To) Seen => _frame.GetRange(VisibleRange);
+
     /// <inheritdoc/>
     /// <remarks>A finger moves what is seen to the side. Up and down it scrolls the page.</remarks>
     protected internal override DragDirections TouchDrag => DragDirections.Horizontal;
@@ -168,7 +171,7 @@ public sealed partial class LineChart : Chart
         VerifyAccess();
         ArgumentOutOfRangeException.ThrowIfNotEqual(factor > 0 && double.IsFinite(factor), true, nameof(factor));
         ArgumentOutOfRangeException.ThrowIfNotEqual(double.IsFinite(center), true, nameof(center));
-        var (from, to) = _frame.Range;
+        var (from, to) = Seen;
         Show(center - ((center - from) / factor), (to - from) / factor);
     }
 
@@ -277,11 +280,11 @@ public sealed partial class LineChart : Chart
         e.IsHandled = true;
         (_drag, _dragged) = (
             e.Kind == PointerKind.Touch ? VisibleRange is null ? Drag.Look : Drag.Move
-            : VisibleRange is null || (e.Modifiers & KeyModifiers.Shift) != 0 ? Drag.Choose : Drag.Move, _frame.Range);
+            : VisibleRange is null || (e.Modifiers & KeyModifiers.Shift) != 0 ? Drag.Choose : Drag.Move, Seen);
         Look(e.GetPosition(this).X);
         if (e.ClickCount == 2)
         {
-            Zoom((e.Modifiers & KeyModifiers.Shift) != 0 ? .5 : 2, _frame.GetPoint(e.GetPosition(this).X));
+            Zoom((e.Modifiers & KeyModifiers.Shift) != 0 ? .5 : 2, GetPoint(e.GetPosition(this).X));
             _drag = Drag.Look;
         }
     }
@@ -324,8 +327,8 @@ public sealed partial class LineChart : Chart
             return;
         }
 
-        var start = Math.Clamp(_frame.GetPoint(position.X - (e.Position.X - e.PressPosition.X)), from, to);
-        var end = Math.Clamp(_frame.GetPoint(position.X), from, to);
+        var start = Math.Clamp(GetPoint(position.X - (e.Position.X - e.PressPosition.X)), from, to);
+        var end = Math.Clamp(GetPoint(position.X), from, to);
         Choice = (Math.Min(start, end), Math.Max(start, end));
         Look(position.X);
     }
@@ -370,7 +373,7 @@ public sealed partial class LineChart : Chart
             return;
         }
 
-        var (from, to) = _frame.Range;
+        var (from, to) = Seen;
         if (Math.Abs(e.Scroll.X) > Math.Abs(e.Scroll.Y))
         {
             // At the end, what is around the chart can go on.
@@ -378,7 +381,7 @@ public sealed partial class LineChart : Chart
         }
         else if (e.Scroll.Y != 0)
         {
-            var (factor, center) = (Math.Pow(WheelZoom, -e.Scroll.Y), _frame.GetPoint(position.X));
+            var (factor, center) = (Math.Pow(WheelZoom, -e.Scroll.Y), GetPoint(position.X));
             e.IsHandled = Show(center - ((center - from) / factor), (to - from) / factor);
         }
     }
@@ -392,7 +395,7 @@ public sealed partial class LineChart : Chart
         }
 
         var hasShift = e.Modifiers == KeyModifiers.Shift;
-        var (from, to) = _frame.Range;
+        var (from, to) = Seen;
         var length = to - from;
         e.IsHandled = true;
         switch (e.Key)
@@ -446,6 +449,13 @@ public sealed partial class LineChart : Chart
         }
     }
 
+    /// <summary>Gets the point at a place of the pointer, in what the next frame shows.</summary>
+    private double GetPoint(double place)
+    {
+        var (from, to) = Seen;
+        return from + ((place - _frame.Plot.Left) / _frame.Plot.Width * (to - from));
+    }
+
     private bool IsInPlot(PointF64 position) => _frame.Plot.Inflate(4).Contains(position);
 
     /// <summary>Shows a part, as much of it as there is.</summary>
@@ -473,7 +483,7 @@ public sealed partial class LineChart : Chart
     /// <summary>Shows the values at a place of the pointer.</summary>
     private void Look(double place)
     {
-        var (x, distance) = (_frame.GetPoint(Math.Clamp(place, _frame.Plot.Left, _frame.Plot.Right)), double.PositiveInfinity);
+        var (x, distance) = (GetPoint(Math.Clamp(place, _frame.Plot.Left, _frame.Plot.Right)), double.PositiveInfinity);
         double? nearest = null;
         for (var i = 0; i < Series.Count; i++)
         {
@@ -497,7 +507,7 @@ public sealed partial class LineChart : Chart
 
         if (CurrentX is not { } x)
         {
-            GoTo(_frame.Range.To);
+            GoTo(Seen.To);
             return;
         }
 
@@ -524,7 +534,7 @@ public sealed partial class LineChart : Chart
 
         if (CurrentX is null)
         {
-            GoTo(_frame.Range.To);
+            GoTo(Seen.To);
         }
     }
 
@@ -538,7 +548,7 @@ public sealed partial class LineChart : Chart
         }
 
         (CurrentX, _isCursorOfPointer) = (point.X, false);
-        var (from, to) = _frame.Range;
+        var (from, to) = Seen;
         if (point.X < from || point.X > to)
         {
             Show(point.X < from ? point.X - ((to - from) / 10) : point.X - ((to - from) * .9), to - from);

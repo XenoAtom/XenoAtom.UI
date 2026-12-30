@@ -98,6 +98,36 @@ public sealed class LineChartTests
         Assert.IsNull(chart.CurrentX);
     }
 
+    /// <summary>A fast wheel sends several steps before the next frame. Each one goes on from the one before, in the picture and in the table.</summary>
+    [TestMethod]
+    public void StepsBeforeTheNextFrame_AllCount()
+    {
+        using var app = Show(Create(), out var chart);
+        var place = At(chart, 5, 10);
+        app.MovePointer(place);
+        Turn(3, -1);
+        Assert.AreEqual(10 / Math.Pow(1.25, 3), chart.VisibleRange!.Value.Length, 1e-9);
+        Assert.AreEqual(5, chart.Frame.GetPoint(chart.Frame.GetX(5)), 1e-9);
+        Assert.AreEqual(place.X, At(chart, 5, 10).X, 1e-6);
+
+        (chart.VisibleRange, chart.CurrentX, chart.ShowsTable, chart.Height) = (null, 0, true, 130);
+        app.Turn();
+        place = app.Find(Role.Grid, "Load").Bounds.Center;
+        var first = chart.Table!.Rows[0];
+        Turn(2, 1);
+        Assert.AreEqual(first + 6, chart.Table.Rows[0]);
+
+        void Turn(int steps, int way)
+        {
+            for (var i = 0; i < steps; i++)
+            {
+                app.Platform.Send(app.Platform.Windows[0], new InputEvent { Kind = InputEventKind.PointerScrolled, Position = place, Scroll = new ScrollDelta(0, way) { Source = ScrollSource.Wheel } });
+            }
+
+            app.Turn();
+        }
+    }
+
     /// <summary>The names and the labels of a very small chart leave nothing for the lines, and still everybody sees where the keyboard is.</summary>
     [TestMethod]
     public void AChartWithoutRoom_ShowsThatItHasTheKeyboard()
