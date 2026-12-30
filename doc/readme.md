@@ -6,6 +6,7 @@
 | [Looks](looks.md) | Themes, skins, styles, and renderers from outside of a control |
 | [Controls](controls.md) | A visual or a control of your own |
 | [Input](input.md) | Events, the way of the keyboard through a window, commands and shortcuts |
+| [Text input](text.md) | Fields, the keys in them, input methods and passwords |
 | [Popups and menus](popups.md) | What floats above a window: popups, menus and the menu of the right button |
 | [Motion](motion.md) | What moves, how long, and the formula behind it |
 | [Scrolling](scrolling.md) | `ScrollViewer`, which scrolls while the app works |
@@ -44,4 +45,4 @@ An app builds its tree of visuals once. After that nothing is built again and no
 | Theme | The colors and the sizes |
 | Scene | What the UI thread gives to the window thread to draw |
 
-The project has only a few controls: `Window`, `Plate`, `Button`, `TextBlock`, `ScrollViewer` and `Menu`, and the panels. More controls, text input and dialogs come next. The [proposal](../artifacts/ui-framework/) has the roadmap.
+The project has only a few controls: `Window`, `Plate`, `Button`, `TextBlock`, `TextBox`, `PasswordBox`, `ScrollViewer` and `Menu`, and the panels. More controls and dialogs come next. The [proposal](../artifacts/ui-framework/) has the roadmap.

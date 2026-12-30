@@ -1,0 +1,70 @@
+# Text input
+
+```csharp
+var host = new State<string>("");
+var form = new VStack(
+    new TextBox().Name("Host").Placeholder("db.example.com").Text(host),
+    new TextBox().Name("Port").InputKind(TextInputKind.Number).MaxLength(5),
+    new PasswordBox().Name("Password").OnCommitted(_ => Connect()));
+```
+
+A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees.
+
+- **`Text`** changes with each key. A `State<string>` gets a new `string` each time. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
+- **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count.
+- **`MaxLength`** counts characters of .NET, and limits the user, not the app.
+- **`Prefix` and `Suffix`** are visuals beside the text, such as an icon or a unit.
+- **`IsReadOnly`** lets the user select, and change nothing.
+- **Size:** a field is 200 units wide, or what the layout gives it. It does not grow with its text: a long text goes to the side, so that the caret is seen.
+
+## Keys
+
+A field has the keys of the system. `TestOptions.KeyboardStyle` gives a test those of another one.
+
+| | Windows, Linux | Mac |
+| :--- | :--- | :--- |
+| By word | Ctrl+arrow | ⌥ and an arrow |
+| To the start and the end | Home, End | ⌘ and an arrow, or up and down |
+| Delete a word | Ctrl+Backspace, Ctrl+Delete | ⌥⌫ |
+| Delete to the start | | ⌘⌫ |
+| Of Emacs | | Ctrl with A, E, B, F, H, D and K |
+
+- With Shift, each move selects. A double click selects a word, and a third click all. Then the pointer goes on by words.
+- Ctrl+Right stops at the start of the next word on Windows, and at the end of a word elsewhere.
+- Arrows go over the screen, also in a text from right to left.
+- A character is what a person sees: Backspace deletes a flag or a family as one. In a script such as Hindi or Thai it deletes only the last sign, as people expect there.
+- Tab into a field selects all of its text.
+
+## Input methods
+
+Somebody who writes Japanese, Chinese or Korean, or a letter with an accent, first makes a text in work. It stands in the line, with a line below it, and `Text` does not have it yet.
+
+- While there is a text in work, no key reaches a command or the field. Enter only confirms the text.
+- It ends without a result when the keyboard goes to another control or window, when the field is disabled or hidden, and when the user presses somewhere in it.
+- The list of candidates is a window of the system. It stands beside the caret.
+
+A visual of your own that takes text overrides `GetTextInput` and `OnTextInput`, and `IsTextTarget`. The window looks after the rules above.
+
+## Passwords
+
+```csharp
+password.Use(characters => client.SignIn(name.Text, characters));     // ReadOnlySpan<char>, only during the call
+password.Clear();
+```
+
+The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. There is no undo. Tools and logs see a secret, and not its length.
+
+What the box cannot promise: each letter comes from the system as a text of its own, which stays in memory for a while. An input method of the system can remember what somebody writes: SDL 3.4 says only on Wayland that a field is for a password.
+
+## Tests
+
+```csharp
+app.Find("Host").Click();
+app.Type("cedar-studio");
+app.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "とう", Caret = 2 });
+app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "東" });
+```
+
+`app.TextInput` is what the control with the keyboard has told the system: where the caret is, and what kind of text it wants.
+
+`eng/windows/with-ibus.sh` runs a program with a real input method, see [Development](development.md#real-windows).
