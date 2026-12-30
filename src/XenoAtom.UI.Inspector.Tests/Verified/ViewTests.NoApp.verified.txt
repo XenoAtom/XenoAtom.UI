@@ -1,0 +1,18 @@
+﻿Window "Inspector"
+  TitleBar
+    Text "Inspector"
+    Button "App and recordings"
+      Status
+    Button "Run a command"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "No app"
+      Status
+  Text "Running apps"
+  Button "Open a recording"
+  List "Running apps", 0 items
+    ScrollArea
+    Text "No app runs that can be inspected."
+    Text "An app appears here when it calls McpEndpoint.Start of the package XenoAtom.UI.Mcp, which the samples do in a debug build."

@@ -10,6 +10,8 @@ flowchart LR
 
 The MCP server is a program beside the app. So the agent keeps its connection when the app ends and starts again.
 
+The same endpoint also serves a person, who looks at the app with the [inspector](inspector.md).
+
 ## In the app
 
 ```xml

@@ -35,6 +35,30 @@ internal static class InspectedAppReader
         });
     }
 
+    /// <summary>Reads the details of a node with all pages of its properties.</summary>
+    /// <returns>The first page, with the properties of all.</returns>
+    /// <exception cref="JsonRpcException">The application has refused, or is gone.</exception>
+    public static Task<DetailPage> ReadDetailsAsync(this IInspectedApp app, string node, CancellationToken cancellationToken)
+    {
+        return ReadPagesAsync(async () =>
+        {
+            var first = await app.GetDetailsAsync(new DetailQuery(node), cancellationToken).ConfigureAwait(false);
+            var properties = new List<PropertyInfo>(first.Properties);
+            while (properties.Count < first.TotalProperties)
+            {
+                var next = await app.GetDetailsAsync(new DetailQuery(node, first.Snapshot, properties.Count), cancellationToken).ConfigureAwait(false);
+                if (next.Properties.Count == 0)
+                {
+                    break;
+                }
+
+                properties.AddRange(next.Properties);
+            }
+
+            return first with { Properties = properties };
+        });
+    }
+
     /// <summary>An app keeps only a few snapshots. When other calls at the same time push out the one that is read, it is read again.</summary>
     public static async Task<T> ReadPagesAsync<T>(Func<Task<T>> read)
     {

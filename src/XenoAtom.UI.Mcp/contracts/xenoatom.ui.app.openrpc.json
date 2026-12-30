@@ -2,7 +2,7 @@
   "openrpc": "1.4.0",
   "info": {
     "title": "xenoatom.ui.app",
-    "version": "1.0",
+    "version": "1.2",
     "description": "What a reader outside of an application can ask it and do in it. McpEndpoint serves it."
   },
   "methods": [
@@ -279,6 +279,73 @@
         }
       },
       "x-idempotent": true
+    },
+    {
+      "name": "xenoatom.ui.app/watch",
+      "description": "Tells the state of the application at once, and then each time that something of it is different, at most four times in a second. While the application rests, nothing runs and nothing comes. It also tells when the UI thread hangs.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "request",
+          "description": "What to tell beside the windows.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/WatchRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/AppState"
+        }
+      },
+      "x-stream": true,
+      "x-idempotent": true
+    },
+    {
+      "name": "xenoatom.ui.app/getFrames",
+      "description": "Gets what a window has done since the last call: its scenes and its frames as numbers, and the times that the GPU and the display have told, which come later or never. It answers also when the UI thread hangs.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "query",
+          "description": "Which window, and where the last call has ended.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/FrameQuery"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/FramePage"
+        }
+      },
+      "x-idempotent": true
+    },
+    {
+      "name": "xenoatom.ui.app/getChanges",
+      "description": "Gets what has changed and what has run because of it, with a field for each part. ExplainAsync has it as text.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "query",
+          "description": "Which changes.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ChangeQuery"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ChangePage"
+        }
+      },
+      "x-idempotent": true
     }
   ],
   "components": {
@@ -403,6 +470,60 @@
           "processId",
           "isReadOnly",
           "version"
+        ]
+      },
+      "AppState": {
+        "description": "The state of an application. What is in it is enough to know whether another look is worth it.",
+        "type": "object",
+        "properties": {
+          "windows": {
+            "description": "The windows.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WindowInfo"
+            }
+          },
+          "change": {
+            "description": "The number of the newest ChangeInfo.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "messages": {
+            "description": "The number of exceptions and warnings since the start, see GetMessagesAsync.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "frames": {
+            "description": "The number of frames of all windows since somebody is connected, when the request has asked for it.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "pointerTarget": {
+            "description": "The innermost node under the pointer, when the request has asked for it. It can be in the visual tree only.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "activity": {
+            "description": "What the UI thread works on, when it does not answer, otherwise null. The rest is then as it was before, and there are no windows when nobody has seen them yet.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "activitySeconds": {
+            "description": "For how long it has worked on this at least.",
+            "type": "number",
+            "format": "double",
+            "default": 0
+          }
+        },
+        "required": [
+          "windows",
+          "change",
+          "messages",
+          "frames",
+          "pointerTarget",
+          "activity",
+          "activitySeconds"
         ]
       },
       "Box": {
@@ -577,6 +698,178 @@
             "type": ["number", "null"],
             "format": "double",
             "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeInfo": {
+        "description": "Something that has happened, with the names of ChangeEntry.",
+        "type": "object",
+        "properties": {
+          "number": {
+            "description": "Its number.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "cause": {
+            "description": "The number of what has caused it, or 0 when nobody knows it.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "description": "A name of ChangeKind.",
+            "type": "string"
+          },
+          "subject": {
+            "description": "The type of the visual or the object, and for a value of the application its name.",
+            "type": "string"
+          },
+          "target": {
+            "description": "The node, or null for a value of the application.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "window": {
+            "description": "The number of its window, or 0.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 0
+          },
+          "id": {
+            "description": "The id of the visual.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "name": {
+            "description": "The name of the input, the action or the property.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "oldValue": {
+            "description": "The value before, or null. A long one is cut.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "newValue": {
+            "description": "The value after it.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "isSecret": {
+            "description": "Whether the values are a secret, and not told.",
+            "type": "boolean",
+            "default": false
+          },
+          "run": {
+            "description": "What runs again, a name of RunKind.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "writer": {
+            "description": "What has written the value, a name of RunKind.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "writerTarget": {
+            "description": "The node of the writer.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "isRepeat": {
+            "description": "Whether a part of the layout runs a second time.",
+            "type": "boolean",
+            "default": false
+          },
+          "visuals": {
+            "description": "The number of visuals in a group that was drawn.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 0
+          },
+          "scene": {
+            "description": "The number of the scene.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "time": {
+            "description": "For a scene the microseconds since the first change.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          }
+        },
+        "required": [
+          "number",
+          "cause",
+          "kind",
+          "subject",
+          "target",
+          "window",
+          "id",
+          "name",
+          "oldValue",
+          "newValue",
+          "isSecret",
+          "run",
+          "writer",
+          "writerTarget",
+          "isRepeat",
+          "visuals",
+          "scene",
+          "time"
+        ]
+      },
+      "ChangePage": {
+        "description": "Some changes.",
+        "type": "object",
+        "properties": {
+          "changes": {
+            "description": "The changes, the oldest one first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeInfo"
+            }
+          },
+          "oldest": {
+            "description": "The number of the oldest change that the application still has. It keeps the last 1,000.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "hasMore": {
+            "description": "Whether there are more. Ask again with the last number.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "changes",
+          "oldest",
+          "hasMore"
+        ]
+      },
+      "ChangeQuery": {
+        "description": "Asks for changes.",
+        "type": "object",
+        "properties": {
+          "after": {
+            "description": "The Number of the last one that the reader knows, or 0.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "window": {
+            "description": "The window of a scene.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "scene": {
+            "description": "With a window, the scene: the answer has what has led to it, and the scene itself. Without a window it has all changes.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         },
         "additionalProperties": false
@@ -766,6 +1059,241 @@
         },
         "required": [
           "lines"
+        ]
+      },
+      "FrameInfo": {
+        "description": "What the window thread has done for a frame.",
+        "type": "object",
+        "properties": {
+          "frame": {
+            "description": "Its number, which is only the key of its times. That of a popup with a window of its own is very large.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "scene": {
+            "description": "The scene that it shows. Several frames show the same one while something moves.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "end": {
+            "description": "When it was given to the window system.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "draw": {
+            "description": "How long the drawing took.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "present": {
+            "description": "How long it took after this until End.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "interval": {
+            "description": "The time between two pictures of the display, or 0 when nobody knows it.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "allocated": {
+            "description": "The bytes that this has allocated.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "isShown": {
+            "description": "Whether the window system has taken it. Otherwise nobody can see the window, or its size was old.",
+            "type": "boolean"
+          },
+          "isMoving": {
+            "description": "Whether something moves after it, so that the next one should come directly.",
+            "type": "boolean",
+            "default": false
+          },
+          "missesRows": {
+            "description": "Whether a list was scrolled to where it had no rows yet.",
+            "type": "boolean",
+            "default": false
+          },
+          "isOfPopup": {
+            "description": "Whether it is that of a popup with a window of its own.",
+            "type": "boolean",
+            "default": false
+          },
+          "drawnPixels": {
+            "description": "The number of pixels that were drawn, or 0 when nobody knows it.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "windowPixels": {
+            "description": "The number of pixels of the window, or 0.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "drawCalls": {
+            "description": "The number of calls to the GPU.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 0
+          }
+        },
+        "required": [
+          "frame",
+          "scene",
+          "end",
+          "draw",
+          "present",
+          "interval",
+          "allocated",
+          "isShown",
+          "isMoving",
+          "missesRows",
+          "isOfPopup",
+          "drawnPixels",
+          "windowPixels",
+          "drawCalls"
+        ]
+      },
+      "FramePage": {
+        "description": "What a window has done. All times are whole microseconds, on one clock that begins at any time.",
+        "type": "object",
+        "properties": {
+          "now": {
+            "description": "The time of the answer.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "scenes": {
+            "description": "What the UI thread has done, the oldest scene first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneInfo"
+            }
+          },
+          "frames": {
+            "description": "What the window thread has done, the oldest frame first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrameInfo"
+            }
+          },
+          "gpuTimes": {
+            "description": "How long the GPU took. The frame can be in another page, before or after this one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrameTime"
+            }
+          },
+          "shownTimes": {
+            "description": "When the display has shown a frame, in the same way.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrameTime"
+            }
+          },
+          "nextScenes": {
+            "description": "Where the next call goes on.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "nextFrames": {
+            "description": "The same for the frames.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "nextGpuTimes": {
+            "description": "The same for the GPU.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "nextShownTimes": {
+            "description": "The same for the display.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "hasMore": {
+            "description": "Whether there is more now, that has no room in this page.",
+            "type": "boolean",
+            "default": false
+          },
+          "hasLost": {
+            "description": "Whether something since the last call is not here, because the application keeps only the last 1,000 of each.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "now",
+          "scenes",
+          "frames",
+          "gpuTimes",
+          "shownTimes",
+          "nextScenes",
+          "nextFrames",
+          "nextGpuTimes",
+          "nextShownTimes",
+          "hasMore",
+          "hasLost"
+        ]
+      },
+      "FrameQuery": {
+        "description": "Asks for what a window has done. The numbers come from the page before, and are 0 for the first one.",
+        "type": "object",
+        "properties": {
+          "window": {
+            "description": "The window.",
+            "type": "string"
+          },
+          "scenes": {
+            "description": "See NextScenes.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "frames": {
+            "description": "See NextFrames.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "gpuTimes": {
+            "description": "See NextGpuTimes.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "shownTimes": {
+            "description": "See NextShownTimes.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          }
+        },
+        "required": [
+          "window"
+        ],
+        "additionalProperties": false
+      },
+      "FrameTime": {
+        "description": "A time that is known after its frame.",
+        "type": "object",
+        "properties": {
+          "frame": {
+            "description": "The Frame.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "time": {
+            "description": "The time.",
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "frame",
+          "time"
         ]
       },
       "InputRequest": {
@@ -1122,6 +1650,11 @@
               "$ref": "#/components/schemas/WindowInfo"
             },
             "default": null
+          },
+          "revealed": {
+            "description": "For Reveal the node in this tree: this one, or the nearest one around it that the tree has. Only the first page has it.",
+            "type": ["string", "null"],
+            "default": null
           }
         },
         "required": [
@@ -1130,7 +1663,8 @@
           "nodes",
           "total",
           "omitted",
-          "windows"
+          "windows",
+          "revealed"
         ]
       },
       "NodeRange": {
@@ -1250,6 +1784,13 @@
             "description": "The node of its label.",
             "type": ["string", "null"],
             "default": null
+          },
+          "level": {
+            "description": "How deep it is in other items of a tree.",
+            "type": ["integer", "null"],
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": null
           }
         },
         "required": [
@@ -1265,7 +1806,8 @@
           "itemCount",
           "help",
           "error",
-          "labeledBy"
+          "labeledBy",
+          "level"
         ]
       },
       "PickRequest": {
@@ -1497,6 +2039,14 @@
             "description": "The value of its declaration when it has another one now that nothing gives it, and null as a text for the value null.",
             "type": ["string", "null"],
             "default": null
+          },
+          "choices": {
+            "description": "The texts of all values, when there are only a few, such as the names of an enum.",
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "default": null
           }
         },
         "required": [
@@ -1510,7 +2060,8 @@
           "value",
           "error",
           "origin",
-          "default"
+          "default",
+          "choices"
         ]
       },
       "PropertyRequest": {
@@ -1541,6 +2092,131 @@
           "property"
         ],
         "additionalProperties": false
+      },
+      "SceneInfo": {
+        "description": "What the UI thread has done for a scene.",
+        "type": "object",
+        "properties": {
+          "scene": {
+            "description": "Its number.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "end": {
+            "description": "When it was given to the window thread.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "update": {
+            "description": "How long all took, without the handlers of an input.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "measure": {
+            "description": "The part of it for the sizes.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "arrange": {
+            "description": "The part of it for the places.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "record": {
+            "description": "The part of it for the drawing.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "rounds": {
+            "description": "How often the layout has started again, because something has changed during the layout.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "measured": {
+            "description": "The number of visuals that were measured.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "arranged": {
+            "description": "The number of visuals that have given places to others.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "recorded": {
+            "description": "The number of groups that were drawn again.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "groups": {
+            "description": "The number of all groups in the scene.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "allocated": {
+            "description": "The bytes that this has allocated.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "slowestGroup": {
+            "description": "The root of the group whose drawing took the longest time, or null.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "slowestTime": {
+            "description": "This time.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "input": {
+            "description": "What has led to it, a name of InputEventKind or Text, or null without an input.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "inputTime": {
+            "description": "When this input came.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "handlerStart": {
+            "description": "When its handlers began.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "handlers": {
+            "description": "How long all handlers took.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          }
+        },
+        "required": [
+          "scene",
+          "end",
+          "update",
+          "measure",
+          "arrange",
+          "record",
+          "rounds",
+          "measured",
+          "arranged",
+          "recorded",
+          "groups",
+          "allocated",
+          "slowestGroup",
+          "slowestTime",
+          "input",
+          "inputTime",
+          "handlerStart",
+          "handlers"
+        ]
       },
       "TreeQuery": {
         "description": "Asks for a page of a tree.",
@@ -1592,6 +2268,21 @@
             "description": "Whether each node has its Semantics instead of its line, and the first page the windows. This is for programs: the texts are only cut when a message could not hold them.",
             "type": "boolean",
             "default": false
+          },
+          "open": {
+            "description": "The numbers of the nodes that tell what is in them, at most MaxOpen, or null for all. Another one with something in it has IsCut. This is for a program that shows a tree in which a person opens nodes: a look then costs only what is shown.",
+            "type": ["array", "null"],
+            "items": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            "default": null
+          },
+          "reveal": {
+            "description": "A node to which the tree is opened too, or null. It counts only with Open.",
+            "type": ["string", "null"],
+            "default": null
           }
         },
         "additionalProperties": false
@@ -1662,6 +2353,23 @@
           "node",
           "hasWaited"
         ]
+      },
+      "WatchRequest": {
+        "description": "Asks for the state of an application, again and again.",
+        "type": "object",
+        "properties": {
+          "hasPointer": {
+            "description": "Whether to tell the node under the pointer, and each time that it is another one.",
+            "type": "boolean",
+            "default": false
+          },
+          "hasFrames": {
+            "description": "Whether to tell of frames that the window thread makes alone, such as those of a motion.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false
       },
       "WindowInfo": {
         "description": "A window.",
