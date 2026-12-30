@@ -28,7 +28,7 @@ Application.Run(Desktop.Vulkan, static () =>
 
 A project needs the package `XenoAtom.UI.Sdl` and `net11.0`. With `ImplicitUsings`, `XenoAtom.Reactive` is a global using, so `State<T>`, `Computed<T>` and `[Bindable]` need no `using`.
 
-The [samples](../samples) are complete projects: `Counter` is this app, `Looks` shows one window with six [looks](looks.md), and `Windows` opens each kind of [window](window-systems.md).
+The [samples](../samples) are complete projects: `Counter` is this app, `Gallery` shows [every control](#the-gallery), `Looks` shows one window with six [looks](looks.md), and `Windows` opens each kind of [window](window-systems.md).
 
 ## Values
 
@@ -207,3 +207,28 @@ The app runs the function that creates its first window again. The new content t
 - **Other windows** show the new code when they open again.
 
 An app that you publish contains nothing of this.
+
+## The gallery
+
+![The first page of the gallery](../img/gallery.png)
+
+[`samples/Gallery`](../samples/Gallery) has a page for each control: a live one with its properties, its kinds, its keys, and code to copy. The bar at the right changes the look of the whole app.
+
+```sh
+dotnet run --project samples/Gallery -- --page Button --theme Aubade --density Compact
+```
+
+| Option | Values |
+| :--- | :--- |
+| `--page` | The name of a page, with or without spaces |
+| `--theme` | `System`, `Nocturne`, `Aubade`, `Marcato` |
+| `--accent` | `Default`, `Teal`, `Green`, `Amber`, `Rose`, `Violet` |
+| `--density` | `Compact`, `Regular`, `Touch` |
+| `--text` | The size of texts in percent, such as `150` |
+| `--skin` | `Timbre`, `Draft` |
+| `--tempo` | Beats per minute, such as `120` |
+| `--motion` | `System`, `Full`, `Less` |
+| `--rtl` | From right to left |
+| `--software` | Without the GPU |
+
+<kbd>Ctrl</kbd>+<kbd>F</kbd> finds a page, and <kbd>Ctrl</kbd>+<kbd>L</kbd> shows or hides the bar. On a Mac it is <kbd>Cmd</kbd>.

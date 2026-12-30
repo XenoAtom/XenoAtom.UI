@@ -28,6 +28,8 @@ The picture shows the sample [Looks](../samples/Looks). Its code names no color 
 
 ## From small to large
 
+The page `Looks` of the [gallery](getting-started.md#the-gallery) has a switch for each way.
+
 Take the first row that does what you want. None needs what a later one knows, and none needs another control.
 
 | Change | Code |

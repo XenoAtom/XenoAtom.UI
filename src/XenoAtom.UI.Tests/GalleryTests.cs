@@ -1,0 +1,262 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Globalization;
+using Gallery.Looks;
+using Gallery.Pages;
+using Gallery.Shell;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Testing;
+
+namespace XenoAtom.UI.Tests;
+
+/// <summary>The pages of <c>samples/Gallery</c>. The pictures are made from the same data as the window, so no control has a page without a test.</summary>
+[TestClass]
+public sealed class GalleryTests
+{
+    // The colors fade from one look to the other, and a picture is made at the end.
+    private static readonly TestOptions s_light = new() { SystemSettings = new() { IsDark = false } };
+
+    private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
+
+    /// <summary>A number box writes as the person does, and the pictures are the same everywhere.</summary>
+    [TestInitialize]
+    public void UseOneCulture() => CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+    [TestCleanup]
+    public void BringTheCultureBack() => CultureInfo.CurrentCulture = _culture;
+
+    public static IEnumerable<object[]> Pages => PageList.All.Select(static page => new object[] { page.Name });
+
+    // The size of a panel is the sum of its rounded parts, so the contract is only for controls.
+    public static IEnumerable<object[]> Stages => PageList.All.Where(static page => page.Stage?.Invoke().Control is Control).Select(static page => new object[] { page.Name });
+
+    /// <summary>Each control in three themes, three densities, both directions, both skins and with larger texts. The first pages are large, and have only the themes.</summary>
+    [TestMethod]
+    [DynamicData(nameof(Pages))]
+    public void Page_LooksRight(string name)
+    {
+        var page = PageList.Find(name)!;
+        using var app = new TestApplication(() =>
+        {
+            var window = new Window("Sheet") { SizeToContent = true, Background = ThemeColor.Chassis };
+            var shelf = new Shelf(new GalleryLook(Application.Current, window, new GalleryOptions { Theme = ThemeChoice.Nocturne }), static _ => { });
+            var tiles = new Grid { ColumnSpacing = 3, RowSpacing = 3, Padding = new InsetsF64(3) }
+                .Cell(0, 0, Tile(Theme.Nocturne))
+                .Cell(0, 1, Tile(Theme.Aubade))
+                .Cell(0, 2, Tile(Theme.Marcato));
+            window.Content = page.Group == "Base" ? tiles : tiles
+                .Cell(1, 0, Tile(Theme.Nocturne with { Density = Density.Compact }))
+                .Cell(1, 1, Tile(Theme.Aubade with { Density = Density.Touch }))
+                .Cell(1, 2, Tile(Theme.Aubade with { TextScale = 1.5 }))
+                .Cell(2, 0, Tile(Theme.Nocturne).Use(new DraftSkin()))
+                .Cell(2, 1, Tile(Theme.Aubade).Use(new DraftSkin()))
+                .Cell(2, 2, Tile(Theme.Aubade).FlowDirection(FlowDirection.RightToLeft));
+            return window;
+
+            Visual Tile(Theme theme) => new Plate(CreateContent(page, shelf)) { Width = 430 }.Use(theme);
+        });
+        app.FinishMotion();
+        app.Capture(new CaptureOptions { ShowSecrets = true }).Verify(name.Replace(" ", "", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Stages))]
+    public void Control_KeepsTheContract(string name) => ControlContract.Verify(() => PageList.Find(name)!.Stage!().Control);
+
+    [TestMethod]
+    [DynamicData(nameof(Pages))]
+    public void Page_CanBeUsedAtRandom(string name)
+        => TestApplication.Explore(() => MainWindow.Create(new GalleryOptions { Page = name }), seed: name.Length, actions: 40);
+
+    [TestMethod]
+    [DataRow("Dark", "")]
+    [DataRow("Light", "--page Button --theme Aubade --accent Violet --density Compact")]
+    [DataRow("Contrast", "--page Looks --theme Marcato --rtl")]
+    [DataRow("Large", "--page TextBox --text 150 --skin Draft")]
+    public void Window_LooksRight(string name, string args)
+    {
+        Assert.IsTrue(GalleryOptions.TryParse(args.Split(' ', StringSplitOptions.RemoveEmptyEntries), out var options, out var error), error);
+        using var app = new TestApplication(() => MainWindow.Create(options));
+        app.FinishMotion();
+        app.Capture().Verify(name);
+    }
+
+    [TestMethod]
+    public void EachControl_HasAPage()
+    {
+        // What stands for a type of its own on another page, or is only a part of one.
+        HashSet<string> others = [nameof(ScrollBar), nameof(FloatPlate), nameof(MenuItem), nameof(MenuSeparator)];
+        var shown = new HashSet<string>(others);
+        foreach (var page in PageList.All)
+        {
+            using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = page.Name }));
+            Visit(app.Window.Content!);
+        }
+
+        var missing = typeof(Control).Assembly.GetExportedTypes().Where(static type => type.IsSubclassOf(typeof(Control)) && !type.IsAbstract).Select(static type => type.Name).Except(shown).ToArray();
+        Assert.IsEmpty(missing, $"No page shows {string.Join(", ", missing)}.");
+
+        void Visit(Visual visual)
+        {
+            shown.Add(visual.GetType().Name);
+            foreach (var child in visual.Children)
+            {
+                Visit(child);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void TheLook_ChangesTheWholeApp()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions()), s_light);
+        Assert.AreEqual(Theme.Aubade, GetTheme());
+        app.System.IsDark = true;
+        Assert.AreEqual(Theme.Nocturne, GetTheme());
+
+        app.Find(Role.ToggleButton, "Aubade").Click();
+        Assert.AreEqual(Theme.Aubade, GetTheme());
+        app.Find(Role.ToggleButton, "Touch").Click();
+        app.Find(Role.ToggleButton, "90").Click();
+        app.Find(Role.ToggleButton, "150").Click();
+        Assert.AreEqual(Theme.Aubade with { Density = Density.Touch, Tempo = 90, TextScale = 1.5 }, GetTheme());
+
+        Theme GetTheme() => app.Application.Scope.Theme;
+    }
+
+    [TestMethod]
+    public void TheSkin_TheDirectionAndTheMotion_Change()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions()));
+        app.Find(Role.ToggleButton, "Draft").Click();
+        Assert.IsTrue(IsDraft());
+        app.Find(Role.ToggleButton, "Less").Click();
+        Assert.IsTrue(app.Application.HasReducedMotion);
+        app.Find(Role.ToggleButton, "Right to left").Click();
+        Assert.IsTrue(app.Window.IsRightToLeft);
+        app.Find(Role.ToggleButton, "Timbre").Click();
+        app.Find(Role.ToggleButton, "System").Click();
+        app.Find(Role.ToggleButton, "Left to right").Click();
+        Assert.IsFalse(app.Window.IsRightToLeft || app.Application.HasReducedMotion || IsDraft());
+
+        bool IsDraft() => app.Application.Scope.GetOwnParts().Any(static part => part is DraftSkin);
+    }
+
+    /// <summary>The seven rows of the page change, and change back, while the app runs.</summary>
+    [TestMethod]
+    public void SevenLooks_ChangeAndComeBack()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Looks", Theme = ThemeChoice.Nocturne }));
+        var titles = new[] { "Another accent", "Another density", "The numbers of a button", "One part of a button", "The drawing of a button", "A button made of visuals", "Everything" };
+        app.FinishMotion();
+        var before = app.Capture();
+        foreach (var title in titles)
+        {
+            app.Find(Role.ToggleButton, $"Use it: {title}").Click();
+        }
+
+        app.MovePointer(new PointF64(1, 1));
+        app.FinishMotion();
+        app.Capture(app.Find<Visual>(static visual => visual is Plate { Content: DockLayout, IsQuiet: false }).Bounds).Verify();
+        foreach (var title in titles)
+        {
+            app.Find(Role.ToggleButton, $"Use it: {title}").Click();
+        }
+
+        app.MovePointer(new PointF64(1, 1));
+        app.Window.Focus();
+        app.FinishMotion();
+        Assert.IsTrue(XenoAtom.UI.Inspection.BitmapComparison.Compare(before, app.Capture()).IsEqual);
+    }
+
+    [TestMethod]
+    public void TheList_FindsAPage_AndOpensIt()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions()));
+        app.PressKey(Key.F, KeyModifiers.Control);
+        app.Type("toa");
+        app.PressKey(Key.Enter);
+        Assert.AreEqual("Toast", app.Find<TextBlock>(static text => text.Kind == TextKind.Headline).Name);
+        Assert.IsFalse(app.Exists(Role.ToggleButton, "Password box"));
+    }
+
+    [TestMethod]
+    public void ANarrowWindow_HasTheListInAPopup()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Button" }));
+        app.Resize(new SizeF64(500, 700));
+        Assert.IsFalse(app.Exists(Role.TextBox, "Find a page"));
+        app.Find(Role.Button, "Button").Click();
+        app.Find(Role.ToggleButton, "Toast").Click();
+        app.FinishMotion();
+        Assert.AreEqual("Toast", app.Find<TextBlock>(static text => text.Kind == TextKind.Headline).Name);
+    }
+
+    [TestMethod]
+    [DataRow("--page", "--page needs a value.")]
+    [DataRow("Button", "Button is no option.")]
+    [DataRow("--page Nothing", "--page Nothing is not known.")]
+    [DataRow("--theme 1", "--theme 1 is not known.")]
+    [DataRow("--text 5000", "--text 5000 is not known.")]
+    [DataRow("--color red", "--color red is not known.")]
+    public void WrongOptions_AreSaid(string args, string expected)
+    {
+        Assert.IsFalse(GalleryOptions.TryParse(args.Split(' '), out _, out var error));
+        Assert.AreEqual(expected, error);
+    }
+
+    [TestMethod]
+    public void Options_AreRead()
+    {
+        Assert.IsTrue(GalleryOptions.TryParse(["--page", "textbox", "--theme", "aubade", "--accent", "green", "--tempo", "90", "--motion", "less", "--software", "--rtl"], out var options, out _));
+        Assert.AreEqual(new GalleryOptions { Page = "Text box", Theme = ThemeChoice.Aubade, Accent = "Green", Tempo = 90, Motion = MotionChoice.Less, IsSoftware = true, IsRightToLeft = true }, options);
+    }
+
+    [TestMethod]
+    public void CodeColors_AreInTheText()
+    {
+        Assert.AreEqual("return=AccentInk 1.5=CautionInk \"a \\\" b\"=OkInk // the end=InkFaint", Describe("return x1 + 1.5 + \"a \\\" b\"; // the end"));
+        foreach (var code in new[] { "\"", "'", "\"\\", "//", "1.", "a", "" })
+        {
+            Describe(code);
+        }
+
+        static string Describe(string code) => string.Join(' ', CodeColors.Find(code).Select(span => $"{code.Substring(span.Start, span.Length)}={span.Color}"));
+    }
+
+    /// <summary>Somebody has added an icon, and has not run <c>eng/icons/generate.sh</c>.</summary>
+    [TestMethod]
+    public void IconList_HasAllIcons()
+        => CollectionAssert.AreEqual(typeof(Icons).GetProperties().Select(static property => (property.Name, (IconData)property.GetValue(null)!)).ToArray(), IconList.All);
+
+    private static Visual CreateContent(GalleryPage page, Shelf shelf)
+    {
+        var content = new VStack { Spacing = 16, HorizontalAlignment = HorizontalAlignment.Stretch };
+        if (page.Body is { } body)
+        {
+            content.Add(body(shelf));
+        }
+
+        if (page.Stage is { } stage)
+        {
+            content.Add(stage().Control);
+        }
+
+        foreach (var example in page.Examples)
+        {
+            content.Add(example.Create());
+        }
+
+        if (page.Body is null && page.Sample is { } sample)
+        {
+            content.Add(sample.Create());
+        }
+
+        return content;
+    }
+}

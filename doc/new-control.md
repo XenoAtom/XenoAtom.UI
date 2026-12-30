@@ -189,7 +189,37 @@ private static readonly ControlState[] s_more = [ControlState.Hovered, ControlSt
 - **The random window:** add the control to `ExploreControlsTests`, and run it once with `XAUI_RANDOM=300000,7`.
 - **A program without it:** add its name to the list of `eng/native/check.sh`.
 
-## 6. Before it is done
+## 6. The page in the gallery
+
+`samples/Gallery/Pages/` has the pages. A page is data, and the window and the tests make their visuals from it:
+
+```csharp
+new("Lever", Group, Icons.Power, "Turns something on or off, and shows it from far away.")
+{
+    Stage = static () =>
+    {
+        var lever = new Lever { Name = "Pump" };
+        return new Stage(lever, Knob.Switch("IsOn", lever.Bind.IsOn), Knob.Switch("IsEnabled", lever.Bind.IsEnabled));
+    },
+    Examples = [new("Off", "A lever without a body cannot be moved.", static () => new Lever { Name = "Locked", IsEnabled = false })],
+    Sample = ("LeverSample.cs", LeverSample.Create),
+    Keys = [("Space", "Moves the lever")],
+    Doc = "doc/levers.md",
+}
+```
+
+- **`Stage`** is one live control, with the properties that a person changes to understand it.
+- **`Examples`** show its kinds and its states.
+- **`Sample`** is a file in `Samples/`. It compiles, and the page shows its text, so write it as an app would.
+- **`GalleryTests`** draws the page in all themes, densities, skins and directions, uses it at random, and checks the contract of the stage. It fails for a control without a page.
+
+```sh
+dotnet run --project samples/Gallery -- --page Lever --theme Aubade
+```
+
+The [gallery](getting-started.md#the-gallery) has more options. An agent starts it with [`app_start`](agents.md).
+
+## 7. Before it is done
 
 - [ ] The sheet looks like the recipe in three themes, and right in Draft.
 - [ ] Each action works with the keyboard alone, and a screen reader says role, name and value.
