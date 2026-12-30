@@ -32,7 +32,9 @@ public sealed class RestlessTests
         get
         {
             var (actions, first) = RandomTests.Settings;
-            var count = Math.Max(1, actions / 5000);
+
+            // A life costs more here than in the other tests, so it is a fifth of the actions.
+            var count = Math.Max(1, actions / (LivesPerSeed * ActionsPerLife * 5));
             return Enumerable.Range(first * 1000, count).SelectMany(static seed => new[] { new object[] { seed, false }, new object[] { seed, true } });
         }
     }

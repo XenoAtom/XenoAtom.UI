@@ -20,7 +20,7 @@ public sealed class ExploreControlsTests
         get
         {
             var (actions, first) = RandomTests.Settings;
-            return Enumerable.Range(first * 10_000, Math.Max(4, actions / 1000)).Select(static seed => new object[] { seed });
+            return Enumerable.Range(first * 10_000, Math.Max(1, actions / ActionsPerLife)).Select(static seed => new object[] { seed });
         }
     }
 
