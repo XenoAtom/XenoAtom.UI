@@ -1,0 +1,43 @@
+﻿Window "Files"
+  TitleBar
+    Text "Files"
+    Text "Practice disk"
+    MenuBar
+      MenuItem "View" (Collapsed)
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Button "Back" (Disabled)
+  Button "Forward" (Disabled)
+  Button "Up" (Disabled)
+  SearchBox "Search" = "we"
+    Status "2" (Live)
+    Button "Clear"
+  Navigation "Way"
+    Link "Practice disk" (Selected)
+  Group
+    Status "2 items found"
+    Button "Search"
+  Tree "Folders", 8 items
+    ScrollArea
+      TreeItem "Practice disk", 1 of 1, level 1 (Selected, Expanded)
+      TreeItem "Code", 1 of 7, level 2 (Collapsed)
+      TreeItem "Empty", 2 of 7, level 2 (Collapsed)
+      TreeItem "Films", 3 of 7, level 2 (Collapsed)
+      TreeItem "Letters", 4 of 7, level 2 (Collapsed)
+      TreeItem "Pictures", 5 of 7, level 2 (Collapsed)
+      TreeItem "Songs", 6 of 7, level 2 (Collapsed)
+      TreeItem "Sound", 7 of 7, level 2 (Collapsed)
+  Grid "Files", 2 items
+    ScrollArea
+      Row "Newest letter, Link, 04/10/2026 18:11", 1 of 2
+      Row "Wedding.mp4, Films/Old, 734 MB, MP4 file, 04/22/2026 21:19", 2 of 2
+    Row
+      ColumnHeader "Name" = "Sorted ascending", 1 of 5
+      ColumnHeader "Folder", 2 of 5
+      ColumnHeader "Size", 3 of 5
+      ColumnHeader "Kind", 4 of 5
+      ColumnHeader "Changed", 5 of 5
+  Text "Select a file to see what is in it"
+  Splitter "Resize" = 0.72 in 0..0.8105263157894737
+  Splitter "Resize" = 0.1998320738874895 in 0.11754827875734676..0.8463476070528967

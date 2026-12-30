@@ -1,0 +1,46 @@
+﻿Window "Files"
+  TitleBar
+    Text "Files"
+    Text "Practice disk"
+    MenuBar
+      MenuItem "View" (Collapsed)
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Button "Back"
+  Button "Forward" (Disabled)
+  Button "Up"
+  SearchBox "Search" = ""
+  Navigation "Way"
+    Link "Practice disk"
+    Link "Pictures" (Selected)
+  Group
+    Status "4 items"
+    Status "1 is selected, 3.1 KB"
+    Button "Search"
+  Tree "Folders", 8 items
+    ScrollArea
+      TreeItem "Practice disk", 1 of 1, level 1 (Expanded)
+      TreeItem "Code", 1 of 7, level 2 (Collapsed)
+      TreeItem "Empty", 2 of 7, level 2 (Collapsed)
+      TreeItem "Films", 3 of 7, level 2 (Collapsed)
+      TreeItem "Letters", 4 of 7, level 2 (Collapsed)
+      TreeItem "Pictures", 5 of 7, level 2 (Selected, Collapsed)
+      TreeItem "Songs", 6 of 7, level 2 (Collapsed)
+      TreeItem "Sound", 7 of 7, level 2 (Collapsed)
+  Grid "Files", 4 items (Focused)
+    ScrollArea
+      Row "Evening.png, 2.9 KB, PNG file, 06/25/2026 13:46", 1 of 4
+      Row "Forest.png, 3.0 KB, PNG file, 06/22/2026 12:59", 2 of 4
+      Row "Lake.png, 3.1 KB, PNG file, 06/19/2026 12:12" = "Name: Lake.png", 3 of 4 (Selected)
+      Row "Sunrise.png, 3.0 KB, PNG file, 06/16/2026 11:25", 4 of 4
+    Row
+      ColumnHeader "Name" = "Sorted ascending", 1 of 4
+      ColumnHeader "Size", 2 of 4
+      ColumnHeader "Kind", 3 of 4
+      ColumnHeader "Changed", 4 of 4
+  Text "Lake.png"
+  Text "PNG file, 3.1 KB\nChanged 06/19/2026 12:12"
+  Image "Preview"
+  Splitter "Resize" = 0.7201680672268908 in 0..0.8487394957983193
+  Splitter "Resize" = 0.1998658618376928 in 0.09389671361502347..0.8772635814889336

@@ -1,0 +1,31 @@
+﻿Window "Files"
+  TitleBar
+    Text "Files"
+    Text "Practice disk"
+    MenuBar
+      MenuItem "View" (Collapsed)
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Button "Back"
+  Button "Forward" (Disabled)
+  Button "Up"
+  SearchBox "Search" = ""
+  Navigation "Way"
+    Link "Practice disk"
+    Link "Pictures" (Selected)
+  Group
+    Status "4 items"
+    Status "1 is selected, 3.1 KB"
+    Button "Search"
+  Grid "Files", 4 items (Focused)
+    ScrollArea
+      Row "Evening.png, 2.9 KB, PNG file, 06/25/2026 13:46", 1 of 4
+      Row "Forest.png, 3.0 KB, PNG file, 06/22/2026 12:59", 2 of 4
+      Row "Lake.png, 3.1 KB, PNG file, 06/19/2026 12:12" = "Size: 3.1 KB", 3 of 4 (Selected)
+      Row "Sunrise.png, 3.0 KB, PNG file, 06/16/2026 11:25", 4 of 4
+    Row
+      ColumnHeader "Name" = "Sorted ascending", 1 of 4
+      ColumnHeader "Size", 2 of 4
+      ColumnHeader "Kind", 3 of 4
+      ColumnHeader "Changed", 4 of 4
