@@ -35,6 +35,9 @@ public sealed class DataGridFrameTests
             Scroll();
         }
 
+        // On its way the grid can have the rows and cells of two places, and how often this is so depends on the two threads. A larger window has needed more than that.
+        app.Resize(new SizeF64(1000, 800));
+        app.Resize(new SizeF64(700, 600));
         app.Allocations(Scroll);
         var bytes = app.AllocationsByThread(Scroll);
         Assert.AreEqual((0, 0), (bytes.UIThread, bytes.WindowThread));

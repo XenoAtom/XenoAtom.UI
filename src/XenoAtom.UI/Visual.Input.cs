@@ -224,7 +224,7 @@ public partial class Visual
     {
     }
 
-    /// <summary>Called after a visual in this one has lost the keyboard.</summary>
+    /// <summary>Called after a visual in this one, or in a menu of it, has lost the keyboard.</summary>
     /// <param name="next">What has it now, or <see langword="null"/>. It can be in this visual too.</param>
     internal virtual void OnFocusLeft(Visual? next)
     {

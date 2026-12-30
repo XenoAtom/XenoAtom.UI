@@ -231,8 +231,8 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     /// <inheritdoc/>
     void IDataGrid.OnFocusLeft(DataGridCells cells, Visual? next)
     {
-        // A list that belongs to the editor can have the keyboard now.
-        if (_edit is { } edit && ReferenceEquals(edit.Cells, cells) && !(next is not null && Window.IsInPlace(edit.Editor.Visual, next)))
+        // A menu or a list that belongs to the editor can have the keyboard now.
+        if (_edit is { } edit && ReferenceEquals(edit.Cells, cells) && !(next is not null && edit.Editor.Visual.IsSelfOrAround(next)))
         {
             End(edit, edit.IsValid, takesKeyboard: false);
         }

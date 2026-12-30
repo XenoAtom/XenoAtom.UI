@@ -544,7 +544,13 @@ public sealed class DataGridUseTests
         Assert.HasCount(4, app.FindAll(Role.Heading));
         app.Find(Role.ColumnHeader, "Name").Click();
         Assert.AreEqual("melody.printing", ((DataGridCells<GridItem>)((DataGridRow)grid.Rows.Find(1)!).ScrolledPart).PeekItem().Name);
+
+        // The keys go past the headers.
+        app.Run(() => grid.Focus());
+        app.PressKey(Key.Home);
+        Assert.AreEqual(1, grid.CurrentIndex);
         app.PressKey(Key.Down);
+        Assert.AreEqual(3, grid.CurrentIndex);
     }
 
     private static (DataGrid<GridItem, string> Grid, BindableList<GridItem> Items) Create()

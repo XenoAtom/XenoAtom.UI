@@ -68,7 +68,9 @@ public partial class Window
             {
                 old.IsFocused = false;
                 old.OnFocusLost();
-                for (var around = old.PlaceParent; around is not null; around = around.PlaceParent)
+
+                // When a menu closes, nobody has the keyboard until its owner has it again. So this is no way out of the owner.
+                for (var around = visual is null ? old.PlaceParent : old.Parent; around is not null; around = visual is null ? around.PlaceParent : around.Parent)
                 {
                     around.OnFocusLeft(visual);
                 }
