@@ -154,6 +154,7 @@ internal sealed partial class Layer
 
         var (window, scene) = (Window!, view.Scenes.Back);
         scene.Reset(view.Metrics.IsTransparent ? default : window.Group!.Background, view.Metrics, view.MetricsVersion, number);
+        scene.Look = window.Look;
         window.Motions.BeginScene(view.Motions, view.MetricsVersion);
         if (IsEffectivelyVisible)
         {

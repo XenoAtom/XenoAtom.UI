@@ -174,7 +174,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
 
         var first = _items.Count;
-        if (!_isPointerOff && isTarget && _isCovered is null)
+        if (!_isPointerOff && isTarget && _isCovered is null && !visual.IsMadeByRenderer)
         {
             var bounds = RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height);
             GetOpenSegment().Areas.Add(new PointerArea(bounds, window.GetNumber(visual), isPressed ? visual.WindowPart : null, TakesScroll(visual, out var drags))

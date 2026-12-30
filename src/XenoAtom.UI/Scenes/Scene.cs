@@ -50,6 +50,12 @@ internal sealed class Scene
     public long Number { get; private set; }
 
     /// <summary>
+    /// Gets or sets how often the window has got another theme or skin, and how long the last look fades. The window thread fades when the number is another one than
+    /// in the scene before.
+    /// </summary>
+    public (long Version, TimeSpan Duration) Look { get; set; }
+
+    /// <summary>
     /// Gets or sets the same scene without what is in secrets, or <see langword="null"/> when there are none. Only a copy for pictures has one.
     /// </summary>
     public Scene? Covered { get; set; }

@@ -107,7 +107,7 @@ public partial class Window
         }
     }
 
-    private bool CanFocus(Visual visual) => visual.IsFocusable && visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible
+    private bool CanFocus(Visual visual) => visual.IsFocusable && !visual.IsMadeByRenderer && visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible
         && ReferenceEquals(visual.Window, this) && !visual.IsLeaving && !IsBehindModalLayer(visual);
 
     private (Visual Parent, int Index)? GetFocusPlace()

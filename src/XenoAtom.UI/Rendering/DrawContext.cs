@@ -182,7 +182,7 @@ public readonly ref struct DrawContext
             throw new ArgumentException($"This context draws {_visual}, and not {control}.", nameof(control));
         }
 
-        foreach (var child in control.Children)
+        foreach (var child in control.PlacedChildren)
         {
             Draw(child, ink);
         }

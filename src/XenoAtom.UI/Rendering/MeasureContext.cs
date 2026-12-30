@@ -102,7 +102,7 @@ public readonly ref struct MeasureContext
     internal SizeHints MeasureChildren(in LayoutConstraints constraints, TextKind textKind)
     {
         var result = default(SizeHints);
-        foreach (var child in _visual.Children)
+        foreach (var child in _visual.PlacedChildren)
         {
             result = result.Union(child.Measure(constraints, textKind, _index));
         }
