@@ -16,7 +16,7 @@ internal sealed class StyleScope
     private readonly State<Theme?> _theme = new(null);
     private readonly State<Skin?> _skin = new(null);
 
-    // Renderers and styles, each type once. It is replaced as a whole.
+    // Renderers, styles and words, each type once. It is replaced as a whole.
     private readonly State<object[]> _parts = new([]);
 
     // It is never made in a run: a run depends on the inputs of what it has made itself, so it would run again for each theme.
@@ -58,10 +58,15 @@ internal sealed class StyleScope
 
     public void Use(IControlStyle style) => UsePart(style, static (part, style) => part.GetType() == style.GetType());
 
+    public void Use(UIStrings strings) => UsePart(strings, static (part, _) => part is UIStrings);
+
+    /// <summary>Gets the nearest words, or <see langword="null"/> when nobody has given some.</summary>
+    public UIStrings? Strings => Find(static scope => Array.Find(scope._parts.Value, static part => part is UIStrings) as UIStrings);
+
     /// <summary>Gets whether a value tells how something looks. Each control reads such ones.</summary>
     public static bool IsStyle(ReactiveValue value) => value is State<Theme?> or State<Skin?> or State<object[]> or Computed<ThemeSizes>;
 
-    /// <summary>Gets what was set here: renderers and styles, the skin, the theme.</summary>
+    /// <summary>Gets what was set here: renderers, styles and words, the skin, the theme.</summary>
     public IEnumerable<object> GetOwnParts() => [.. _parts.Value, .. new object?[] { _skin.Value, _theme.Value }.OfType<object>()];
 
     /// <summary>Gets what draws a control: the nearest renderer or skin.</summary>

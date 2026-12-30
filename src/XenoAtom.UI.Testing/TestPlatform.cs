@@ -68,6 +68,9 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     /// <summary>Gets or sets what the window thread calls each time before it waits.</summary>
     public Action? Rests { get; set; }
 
+    /// <summary>Gets or sets whether a window keeps its size when the application asks for another one, as under a window manager that says no.</summary>
+    public bool KeepsSizes { get; set; }
+
     /// <summary>Gets the bytes that the window thread had allocated when it began to wait.</summary>
     public long AllocatedByItsThread { get; private set; }
 
@@ -391,6 +394,14 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
             else if (newRequest.SizeToContent && newRequest.Size != _metrics.Size)
             {
                 ChangeMetrics(newRequest.Size, _metrics.Scale);
+            }
+        }
+
+        public void SetSize(SizeF64 size)
+        {
+            if (!platform.KeepsSizes && !_isPopup && !_request.SizeToContent && (State & (WindowState.Maximized | WindowState.FullScreen)) == 0)
+            {
+                ChangeMetrics(size, _metrics.Scale);
             }
         }
 

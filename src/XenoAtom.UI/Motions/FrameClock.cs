@@ -19,7 +19,7 @@ internal sealed class FrameClock(Application application)
     public double Read()
     {
         // The setting is a dependency too, so everything goes on when the user wants motion again.
-        if (Run.Current is not null && application.SystemSettings.HasReducedMotion != true)
+        if (Run.Current is not null && !application.TracksReducedMotion)
         {
             _isWanted = true;
         }

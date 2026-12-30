@@ -145,18 +145,9 @@ public sealed class TextFieldEdgeTests
     public void DateThatTheCalendarOfTheUserDoesNotHave_IsShownInAnotherOne()
     {
         // It begins in 1868. Which calendar a culture has by default differs from computer to computer.
-        var before = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = new CultureInfo("ja-JP") { DateTimeFormat = { Calendar = new JapaneseCalendar() } };
-        try
-        {
-            var box = TextBox.For<DateTime>().Value(new DateTime(1800, 1, 1));
-            using var app = TextFieldTests.Start(box);
-            Assert.AreEqual("01/01/1800 00:00:00", box.Editor.Text.ToString());
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = before;
-        }
+        var box = TextBox.For<DateTime>().Value(new DateTime(1800, 1, 1));
+        using var app = TextFieldTests.Start(box, new TestOptions { Culture = new CultureInfo("ja-JP") { DateTimeFormat = { Calendar = new JapaneseCalendar() } } });
+        Assert.AreEqual("01/01/1800 00:00:00", box.Editor.Text.ToString());
     }
 
     private sealed class Limit() : BindingAccessor<int>("Limit", isReadOnly: false, isCorrected: true)
@@ -172,20 +163,11 @@ public sealed class TextFieldEdgeTests
     [DataRow("en-US")]
     public void MinusOfTheKeyboard_IsOneInEachCulture(string culture)
     {
-        var before = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
-        try
-        {
-            var box = TextBox.For<int>();
-            using var app = TextFieldTests.Start(box);
-            app.PressKey(Key.Tab);
-            app.Type("-5");
-            Assert.AreEqual((-5, null), (box.Value, box.Error));
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = before;
-        }
+        var box = TextBox.For<int>();
+        using var app = TextFieldTests.Start(box, new TestOptions { Culture = CultureInfo.GetCultureInfo(culture) });
+        app.PressKey(Key.Tab);
+        app.Type("-5");
+        Assert.AreEqual((-5, null), (box.Value, box.Error));
     }
 
     [TestMethod]

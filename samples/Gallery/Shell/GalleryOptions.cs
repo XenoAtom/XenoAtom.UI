@@ -1,0 +1,92 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using XenoAtom.UI;
+
+namespace Gallery.Shell;
+
+/// <summary>What the command line says, such as <c>gallery --page Button --theme Aubade</c>.</summary>
+internal sealed record GalleryOptions
+{
+    public const string Usage = """
+        gallery [--page Button] [--theme System|Nocturne|Aubade|Marcato] [--accent Green] [--density Compact|Regular|Touch]
+                [--text 150] [--skin Timbre|Draft] [--tempo 90] [--motion System|Full|Less] [--rtl] [--software]
+        """;
+
+    /// <summary>Gets the first page, or <see langword="null"/> for the overview.</summary>
+    public string? Page { get; init; }
+
+    public ThemeChoice Theme { get; init; }
+
+    public string Accent { get; init; } = GalleryLook.Accents[0].Name;
+
+    public Density Density { get; init; } = Density.Regular;
+
+    /// <summary>Gets the size of texts in percent.</summary>
+    public int TextSize { get; init; } = 100;
+
+    public SkinChoice Skin { get; init; }
+
+    public int Tempo { get; init; } = 120;
+
+    public MotionChoice Motion { get; init; }
+
+    public bool IsRightToLeft { get; init; }
+
+    /// <summary>Gets whether the CPU draws, and not the GPU.</summary>
+    public bool IsSoftware { get; init; }
+
+    public static bool TryParse(ReadOnlySpan<string> args, out GalleryOptions options, [NotNullWhen(false)] out string? error)
+    {
+        (options, error) = (new GalleryOptions(), null);
+        for (var i = 0; i < args.Length; i++)
+        {
+            var name = args[i];
+            if (name is "--rtl" or "--software")
+            {
+                options = name == "--rtl" ? options with { IsRightToLeft = true } : options with { IsSoftware = true };
+                continue;
+            }
+
+            if (i + 1 == args.Length)
+            {
+                error = name.StartsWith("--", StringComparison.Ordinal) ? $"{name} needs a value." : $"{name} is no option.";
+                return false;
+            }
+
+            var value = args[++i];
+            var next = name switch
+            {
+                "--page" => PageList.Find(value) is { } page ? options with { Page = page.Name } : null,
+                "--accent" => Array.Find(GalleryLook.Accents, accent => accent.Name.Equals(value, StringComparison.OrdinalIgnoreCase)) is { Name: { } accent } ? options with { Accent = accent } : null,
+                "--theme" => TryRead<ThemeChoice>(value, out var theme) ? options with { Theme = theme } : null,
+                "--density" => TryRead<Density>(value, out var density) ? options with { Density = density } : null,
+                "--skin" => TryRead<SkinChoice>(value, out var skin) ? options with { Skin = skin } : null,
+                "--motion" => TryRead<MotionChoice>(value, out var motion) ? options with { Motion = motion } : null,
+                "--text" => TryReadNumber(value, 50, 300, out var size) ? options with { TextSize = size } : null,
+                "--tempo" => TryReadNumber(value, 30, 300, out var tempo) ? options with { Tempo = tempo } : null,
+                _ => null,
+            };
+            if (next is null)
+            {
+                error = $"{name} {value} is not known.";
+                return false;
+            }
+
+            options = next;
+        }
+
+        return true;
+    }
+
+    // A number is a value of an enum for .NET, and none for a person.
+    private static bool TryRead<T>(string text, out T value)
+        where T : struct, Enum
+        => Enum.TryParse(text, ignoreCase: true, out value) && Enum.IsDefined(value) && !char.IsAsciiDigit(text[0]);
+
+    private static bool TryReadNumber(string text, int min, int max, out int value)
+        => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value >= min && value <= max;
+}

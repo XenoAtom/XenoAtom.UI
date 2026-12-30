@@ -92,18 +92,20 @@ internal sealed class TextSelection
     {
         if (_copy is null)
         {
-            _copy = new Command("Copy", Copy)
+            _copy = new Command(UIStrings.English.Copy, Copy)
             {
                 Gesture = KeyGesture.Primary(Key.C),
                 IsDefault = true,
                 CanExecute = () => Range.Length > 0 && Clipboard is not null,
             };
-            _selectAll = new Command("Select all", SelectAll)
+            _selectAll = new Command(UIStrings.English.SelectAll, SelectAll)
             {
                 Gesture = KeyGesture.Primary(Key.A),
                 IsDefault = true,
                 CanExecute = () => _owner.Shown is { Text.Length: > 0 },
             };
+            _copy.Bind.Text.BindTo(EditWords.Copy.For(_owner));
+            _selectAll.Bind.Text.BindTo(EditWords.SelectAll.For(_owner));
             _owner.Commands.Add(_copy);
             _owner.Commands.Add(_selectAll);
         }

@@ -57,6 +57,27 @@ public sealed class TestSystem
         set => Change(_platform.Settings with { TextScale = value });
     }
 
+    /// <summary>Gets or sets how high the user wants controls and rows.</summary>
+    public Density? Density
+    {
+        get => _platform.Settings.Density;
+        set => Change(_platform.Settings with { Density = value });
+    }
+
+    /// <summary>Gets or sets how soon the second click of a double click has to come.</summary>
+    public TimeSpan? DoubleClickTime
+    {
+        get => _platform.Settings.DoubleClickTime;
+        set => Change(_platform.Settings with { DoubleClickTime = value });
+    }
+
+    /// <summary>Gets or sets how long the caret in a text is shown, and then hidden.</summary>
+    public TimeSpan? CaretBlinkTime
+    {
+        get => _platform.Settings.CaretBlinkTime;
+        set => Change(_platform.Settings with { CaretBlinkTime = value });
+    }
+
     /// <summary>Ends the application, as the system does when the user logs out. No window is asked.</summary>
     public void Stop()
     {

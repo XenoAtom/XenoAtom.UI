@@ -1,6 +1,6 @@
 # Icons
 
-`generate.sh` writes `src/XenoAtom.UI/Theming/Icons.cs`, a class with one property for each icon. The result is in git, and a test fails when it is not the one of the sources:
+`generate.sh` writes `src/XenoAtom.UI/Theming/Icons.cs`, a class with one property for each icon, and the list of them that the gallery shows. The result is in git, and a test fails when it is not the one of the sources:
 
 - the 67 icons of the design system, in `artifacts/timbre/components/icon.json`
 - the others in `svg/`, one file for each

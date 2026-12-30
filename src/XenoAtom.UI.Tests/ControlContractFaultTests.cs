@@ -144,6 +144,7 @@ public sealed partial class ControlContractFaultTests
     public void FieldsAndSliders_WithLimits_AreRight()
     {
         ControlContract.Verify(static () => new TextBox { Name = "Host", Text = "melody", IsReadOnly = true });
+        ControlContract.Verify(static () => new TextBox { Name = "Host", Text = "melody" });
         ControlContract.Verify(static () => new TextBox { Name = "Drive", MaxLength = 1 });
         ControlContract.Verify(static () => new Knob(1) { Value = 10 });
     }
