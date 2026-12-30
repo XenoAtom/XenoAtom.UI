@@ -38,6 +38,10 @@ internal static class Snapshots
     public static void Verify(this TestApplication app, string? name = null, [CallerFilePath] string file = "", [CallerMemberName] string method = "")
         => Verify(GetPath(file, method, name), app.GetTree(), app.Capture());
 
+    /// <summary>Compares the tree and the picture of one of several windows.</summary>
+    public static void Verify(this TestWindow window, string? name = null, [CallerFilePath] string file = "", [CallerMemberName] string method = "")
+        => Verify(GetPath(file, method, name), window.GetTree(), window.Capture());
+
     /// <summary>Compares the tree and the picture of a control.</summary>
     public static void Verify(this TestNode node, string? name = null, [CallerFilePath] string file = "", [CallerMemberName] string method = "")
         => Verify(GetPath(file, method, name), node.GetTree(), node.Capture());

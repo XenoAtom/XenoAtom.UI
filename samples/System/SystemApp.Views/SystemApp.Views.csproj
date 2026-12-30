@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The model and the pages of the app, without a window system: the desktop has one, Melody another one, and a test none. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>SystemApp</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <InternalsVisibleTo Include="SystemApp.Tests" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI\XenoAtom.UI.csproj" />
+  </ItemGroup>
+</Project>

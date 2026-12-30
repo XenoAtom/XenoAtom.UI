@@ -1,0 +1,120 @@
+﻿Window "System"
+  TitleBar
+    Text "System"
+    Text "CEDAR"
+    MenuBar
+      MenuItem "Process" (Collapsed)
+      MenuItem "View" (Collapsed)
+    Button "Search or run a command"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "46 running"
+      Status
+    Status "1 failed"
+      Status
+    Button "End…"
+    Button "Filter"
+    Status "CPU 12.9 %"
+    Status "MEM 3.3 GiB"
+  List "Places", 4 items
+    ScrollArea
+      Heading "MACHINE"
+      ListItem "Overview", 1 of 4
+      ListItem "Services" = "48", 2 of 4 (Selected)
+      ListItem "Storage" = "1", 3 of 4
+      Heading "CARE"
+      ListItem "Log" = "1", 4 of 4
+  Button "End…" help "End…"
+  Button "End at once…"
+  Button "Open in a window" help "Open in a window"
+  ScrollArea
+    Status
+    Text "melody.network"
+    Text "Wi-Fi, Ethernet and names"
+    Separator
+    Text "Load"
+    Text "1.4"
+    Text "%"
+    Text "60 s"
+    Chart "Load" = "1.4 %, steady"
+      Text "No signal"
+    Text "State"
+    Text "Running"
+    Text "Memory"
+    Text "26.8 MiB"
+    Text "Runs for"
+    Text "4 d 07 h"
+    Text "Started"
+    Text "12/27/2025 17:00"
+    Text "Process"
+    Text "202"
+  Text "Processor"
+  Text "12.9"
+  Text "%"
+  Text "60 s"
+  Chart "Processor" = "12.9 %, steady"
+    Text "No signal"
+  Text "Services"
+  RadioGroup "Show"
+    RadioButton "All", 1 of 3 (Selected)
+    RadioButton "Running", 2 of 3
+    RadioButton "Stopped", 3 of 3
+  SearchBox "Filter" = ""
+  Grid "Processes", 48 items (Focused)
+    ScrollArea
+      Row "melody.display, Running, 0.5, 14.0, 4 d 07 h", 1 of 48
+        Chart "Load of melody.display" = "0.5 %, falling"
+      Row "melody.audio, Running, 1.1, 10.9, 4 d 07 h", 2 of 48
+        Chart "Load of melody.audio" = "1.1 %, steady"
+      Row "melody.network, Running, 1.4, 26.8, 4 d 07 h" = "Name: melody.network", 3 of 48 (Selected)
+        Chart "Load of melody.network" = "1.4 %, rising"
+      Row "melody.packages, Running, 1.0, 22.8, 4 d 07 h", 4 of 48
+        Chart "Load of melody.packages" = "1 %, steady"
+      Row "melody.input, Running, 0.5, 9.3, 4 d 07 h", 5 of 48
+        Chart "Load of melody.input" = "0.5 %, falling"
+      Row "melody.time, Running, 0.5, 7.8, 4 d 07 h", 6 of 48
+        Chart "Load of melody.time" = "0.5 %, falling"
+      Row "melody.bluetooth, Stopped, –", 7 of 48
+        Chart "Load of melody.bluetooth" = "No signal"
+      Row "melody.printing, Failed, –", 8 of 48
+        Chart "Load of melody.printing" = "No signal"
+      Row "melody.session, Running, 0.9, 12.1, 4 d 07 h", 9 of 48
+        Chart "Load of melody.session" = "0.9 %, steady"
+      Row "melody.search, Running, 1.2, 18.6, 4 d 07 h", 10 of 48
+        Chart "Load of melody.search" = "1.2 %, rising"
+      Row "melody.clipboard, Running, 0.7, 6.1, 4 d 07 h", 11 of 48
+        Chart "Load of melody.clipboard" = "0.7 %, steady"
+      Row "melody.power, Running, 0.2, 5.6, 4 d 07 h", 12 of 48
+        Chart "Load of melody.power" = "0.2 %, falling"
+      Row "melody.sensors, Running, 0.4, 7.1, 4 d 07 h", 13 of 48
+        Chart "Load of melody.sensors" = "0.4 %, falling"
+      Row "melody.files, Running, 0.9, 15.6, 4 d 07 h", 14 of 48
+        Chart "Load of melody.files" = "0.9 %, rising"
+      Row "driver.01, Running, 0.1, 2.0, 4 d 07 h", 15 of 48
+        Chart "Load of driver.01" = "0.1 %, rising"
+      Row "driver.02, Running, 0.1, 4.0, 4 d 07 h", 16 of 48
+        Chart "Load of driver.02" = "0.1 %, steady"
+      Row "driver.03, Running, 0.1, 6.1, 4 d 07 h", 17 of 48
+        Chart "Load of driver.03" = "0.1 %, falling"
+      Row "driver.04, Running, 0.1, 3.0, 4 d 07 h", 18 of 48
+        Chart "Load of driver.04" = "0.1 %, steady"
+      Row "driver.05, Running, 0.1, 4.9, 4 d 07 h", 19 of 48
+        Chart "Load of driver.05" = "0.1 %, falling"
+      Row "driver.06, Running, 0.1, 2.0, 4 d 07 h", 20 of 48
+        Chart "Load of driver.06" = "0.1 %, falling"
+      Row "driver.07, Running, 0.2, 4.1, 4 d 07 h", 21 of 48
+        Chart "Load of driver.07" = "0.2 %, rising"
+      Row "driver.08, Running, 0.2, 6.2, 4 d 07 h", 22 of 48
+        Chart "Load of driver.08" = "0.2 %, rising"
+      Row "driver.09, Running, 0.1, 3.0, 4 d 07 h", 23 of 48
+        Chart "Load of driver.09" = "0.1 %, falling"
+      ScrollBar = 0 in 0..926
+    Row
+      ColumnHeader "Name", 1 of 6
+      ColumnHeader "State", 2 of 6
+      ColumnHeader "60 s", 3 of 6
+      ColumnHeader "Load", 4 of 6
+      ColumnHeader "Memory", 5 of 6
+      ColumnHeader "Runs for", 6 of 6
