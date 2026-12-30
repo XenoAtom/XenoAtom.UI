@@ -39,7 +39,7 @@ new TextBlock(() => UIStrings.Of(this).TryAgain)
 
 ## The language of the words
 
-`UIStrings.Language` tells in which language the words are, also those that the app writes itself. Texts in capitals follow it, such as the title of a `Group`, and so does the letter that finds an item of a menu. Only few languages need it: the capital of `i` is `İ` in Turkish and Azerbaijani. By default it is the invariant culture, which has the capitals of English and of most other languages.
+`UIStrings.Language` tells in which language the words are, also those that the app writes itself. Texts in capitals follow it, such as the title of a `Group`, and so do the letters that find an item of a menu or a `Select`. Only few languages need it: the capital of `i` is `İ` in Turkish and Azerbaijani. By default it is the invariant culture, which has the capitals of English and of most other languages.
 
 ```csharp
 sealed class TurkishStrings : UIStrings

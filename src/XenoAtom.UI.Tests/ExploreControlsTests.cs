@@ -79,7 +79,7 @@ public sealed class ExploreControlsTests
                 log,
                 new WrapStack(new CheckBox("Check").IsOn(isOn), new CheckBox("Part").IsMixed(() => isOn.Value), new Switch("Switch", "Follows a function").IsOn(() => isOpen.Value).OnToggled(_ => isOpen.Value = !isOpen.Value), new ToggleButton("Toggle").IsOn(isOn)) { Spacing = 6 },
                 new RadioGroup<int>(count, new RadioButton<int>(1, "One"), new If(() => isOn.Value, static () => new RadioButton<int>(2, "Two", "Comes and goes")), new HStack(new RadioButton<int>(3, "Three"), new TextBox { Name = "Of three" })),
-                new SegmentedControl<int>(count, 1, 2, 3, 4),
+                new HStack(new SegmentedControl<int>(count, 1, 2, 3, 4), new Select<int>(count, 0, 1, 2, 3, 4, 5) { Name = "One of six", Filter = static number => number != 3 }, new Select<int>(count, static number => $"Row {number}") { Name = "Row", Choices = rows, Placeholder = "No row" }),
                 new HStack(new Slider(level) { Step = .1, DefaultValue = .5, MarkDistance = .5, Name = "Level" }, new Slider(level) { IsVertical = true, Height = 60, Name = "Fader" }, new TextBlock(() => $"{level.Value:0.00}")),
                 new WrapStack(new Button("Insert").Click(() => rows.Insert(count.Value % (rows.Count + 1), next++)), new Button("Remove").Click(() =>
                 {

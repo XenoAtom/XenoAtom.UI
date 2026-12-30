@@ -273,6 +273,8 @@ internal sealed partial class Layer : Visual
             // A window of its own can be larger than this one.
             var placement = new PopupPlacement(GetAnchorArea(anchor), Side, Changes) { IsRightToLeft = IsRightToLeft };
             var size = Measure(context, new SizeF64(double.PositiveInfinity, double.PositiveInfinity));
+            var over = Side == PopupSide.Over ? Content as ILiesOver : null;
+            placement = SetLine(placement, over, size);
             if (WantsWindow(placement, size, room))
             {
                 place = WindowPlace?.Deflate(GetInsets()) ?? placement.Find(size, room);
@@ -281,6 +283,7 @@ internal sealed partial class Layer : Visual
             else
             {
                 size = Measure(context, room.Size);
+                placement = SetLine(placement, over, size);
                 place = placement.Find(size, room);
 
                 // What the edge of the window holds does not go with its anchor. On the other side of the anchor, it does.
@@ -289,6 +292,8 @@ internal sealed partial class Layer : Visual
                     place.Left != free.Left && (place.Left == room.Left || place.Right == room.Right) ? 0 : 1,
                     place.Top != free.Top && (place.Top == room.Top || place.Bottom == room.Bottom) ? 0 : 1));
             }
+
+            over?.OnPlaced(place.Top - (placement.Anchor.Top - placement.Line));
         }
         else
         {
@@ -312,6 +317,17 @@ internal sealed partial class Layer : Visual
         }
 
         return area.Inflate(AnchorMargin);
+    }
+
+    private static PopupPlacement SetLine(in PopupPlacement placement, ILiesOver? content, SizeF64 size)
+    {
+        if (content is null)
+        {
+            return placement;
+        }
+
+        var (line, smallest) = content.GetLine(size.Height, placement.Anchor.Height);
+        return placement with { Line = line, SmallestHeight = smallest };
     }
 
     private void SetFollowing(SizeF64 following)

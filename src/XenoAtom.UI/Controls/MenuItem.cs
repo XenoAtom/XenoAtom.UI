@@ -139,6 +139,12 @@ public sealed partial class MenuItem : Control
     }
 
     /// <inheritdoc/>
+    protected internal override TextInputRequest? GetTextInput() => Menu?.GetTextInput(this);
+
+    /// <inheritdoc/>
+    protected internal override void OnTextInput(in TextInputEvent e) => Menu?.OnTextInput(e);
+
+    /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
     {
         semantics.Role = Role.MenuItem;

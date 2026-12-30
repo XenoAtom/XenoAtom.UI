@@ -69,8 +69,27 @@ public sealed class WordLanguageTests
 
         app.Run(() => button.Focus());
         app.PressKey(Key.Menu);
-        app.PressKey(Key.I);
+        app.Type("i");
         Assert.AreEqual(found, (app.Window.FocusedVisual as MenuItem)?.Text);
+    }
+
+    [TestMethod]
+    [DataRow(false, "Import")]
+    [DataRow(true, "\u0130ndir")]
+    public void TextInASelect_FindsTheWord(bool isTurkish, string found)
+    {
+        var select = new Select<string>("Exit", ["Exit", "Import", "\u0130ndir"]);
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 200, Content = new VStack(select) }, s_inTurkey);
+        if (isTurkish)
+        {
+            app.Application.Use(new Turkish());
+        }
+
+        app.Run(() => select.Focus());
+        app.PressKey(Key.Enter);
+        app.Type("i");
+        app.PressKey(Key.Enter);
+        Assert.AreEqual(found, select.Value);
     }
 
     private sealed class Turkish : UIStrings
