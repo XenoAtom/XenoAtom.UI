@@ -13,9 +13,9 @@
     Button "Cancel"
     Switch "Switch" = on
     Slider "Slider" = 0.6 in 0..1
-    ComboBox "Theme" = "System" (Collapsed) help "Not set"
+    ComboBox "Theme" = "System" (Collapsed)
     Button "Bring the default back: Theme" (Disabled)
-    ComboBox "Accent" = "Default" (Collapsed) help "Not set"
+    ComboBox "Accent" = "Default" (Collapsed)
     Button "Bring the default back: Accent" (Disabled)
     RadioGroup "Skin"
       RadioButton "Timbre", 1 of 2 (Selected)

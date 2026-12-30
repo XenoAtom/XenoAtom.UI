@@ -22,9 +22,9 @@
     Button "ביטול"
     Switch "Switch" = on
     Slider "Slider" = 0.6 in 0..1
-    ComboBox "ערכת צבעים" = "כמו המערכת" (Collapsed) help "לא הוגדר"
+    ComboBox "ערכת צבעים" = "כמו המערכת" (Collapsed)
     Button "חזרה לברירת המחדל: ערכת צבעים" (Disabled)
-    ComboBox "צבע הדגשה" = "ברירת מחדל" (Collapsed) help "לא הוגדר"
+    ComboBox "צבע הדגשה" = "ברירת מחדל" (Collapsed)
     Button "חזרה לברירת המחדל: צבע הדגשה" (Disabled)
     RadioGroup "סגנון"
       RadioButton "Timbre", 1 of 2 (Selected)
