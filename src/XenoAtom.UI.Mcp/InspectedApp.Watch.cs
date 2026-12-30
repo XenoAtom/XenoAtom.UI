@@ -96,14 +96,19 @@ partial class InspectedApp
 
         static AppState Hang(AppState state, string activity, TimeSpan time) => state with { Activity = activity, ActivitySeconds = Math.Round(time.TotalSeconds, 1) };
 
-        long CountFrames() => request.HasFrames ? AppInspector.Get(application).Frames.CountFrames() : 0;
+        long CountFrames() => request.HasFrames ? AppInspector.Find(application)?.Frames.CountFrames() ?? 0 : 0;
     }
 
     private static bool AreEqual(AppState one, AppState other) => one.Windows.SequenceEqual(other.Windows) && one with { Windows = other.Windows } == other;
 
     public Task<FramePage> GetFramesAsync(FrameQuery query, CancellationToken cancellationToken = default)
     {
-        var frames = AppInspector.Get(application).Frames;
+        // This is not the UI thread, which can hang.
+        if (AppInspector.Find(application)?.Frames is not { } frames)
+        {
+            return Task.FromResult(new FramePage(0, [], [], [], [], 0, 0, 0, 0));
+        }
+
         var after = new FrameLog.Cursor(Verify(query.Scenes), Verify(query.Frames), Verify(query.GpuTimes), Verify(query.ShownTimes));
         var now = GetMicroseconds(frames.GetTime(application.TimeProvider.GetTimestamp()));
         if (frames.Read(ParseNode(query.Window), after, MaxFrameEntries) is not { } page)

@@ -92,6 +92,28 @@ public class WatchTests
     }
 
     [TestMethod]
+    public void FramesOfAMotionAreTold()
+    {
+        using var scope = new ToolScope(CreateWindow);
+        using var watch = new Watch(scope, new WatchRequest(HasFrames: true));
+        WaitUntil(scope, () => watch.States.Count == 1);
+        var before = watch.States.Last();
+        scope.App.Resize(new SizeF64(500, 400));
+        WaitUntil(scope, () => watch.States.Last().Frames > before.Frames);
+    }
+
+    [TestMethod]
+    public void FramesAreToldOnAnotherThread()
+    {
+        // A pipe reads on a thread of the pool, and the UI thread can hang.
+        using var scope = new ToolScope(CreateWindow);
+        scope.Wait(scope.Client.GetTreeAsync(new TreeQuery()));
+        scope.App.Resize(new SizeF64(500, 400));
+        var page = Task.Run(() => scope.Client.GetFramesAsync(new FrameQuery("1"))).GetAwaiter().GetResult();
+        Assert.IsNotEmpty(page.Frames);
+    }
+
+    [TestMethod]
     public void TheNodeUnderThePointerIsTold()
     {
         using var scope = new ToolScope(CreateWindow);

@@ -138,6 +138,10 @@ public sealed class AppInspector
         return (AppInspector)(application.Inspector ??= new AppInspector(application));
     }
 
+    /// <summary>Gets the inspector on any thread, for its logs that can be read there.</summary>
+    /// <returns>The inspector, or <see langword="null"/> while nobody has asked for it on the UI thread.</returns>
+    internal static AppInspector? Find(Application application) => (AppInspector?)application.Inspector;
+
     /// <summary>Gets the bytes that the copies of the scenes for pictures have allocated. They are none of the app.</summary>
     internal long AllocatedForScenes { get; private set; }
 
