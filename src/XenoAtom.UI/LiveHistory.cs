@@ -27,7 +27,8 @@ namespace XenoAtom.UI;
 /// </remarks>
 public sealed class LiveHistory
 {
-    private readonly LiveState<long> _version = new(0);
+    // What the readers know. It can be a little older than the points: the next update waits for the next frame.
+    private readonly LiveState<(long Version, double Value)> _told = new((0, double.NaN));
     private readonly Lock _lock = new();
 
     // The rest is used under the lock. The clock of the application takes the place of one that nobody has given.
@@ -39,7 +40,6 @@ public sealed class LiveHistory
     private int _start;
     private int _count;
     private long _added;
-    private double _value = double.NaN;
 
     // What has come since the last point, and when the last point and the last value have come.
     private double _sum;
@@ -87,23 +87,13 @@ public sealed class LiveHistory
     /// Gets the last value that somebody has added, or <see cref="double.NaN"/> before the first one. It does not change more often than once in an <see cref="Interval"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the one that shows the values.</exception>
-    public double Value
-    {
-        get
-        {
-            _ = Version;
-            lock (_lock)
-            {
-                return _value;
-            }
-        }
-    }
+    public double Value => _told.Value.Value;
 
     /// <summary>Gets the number of values that it has got until now. A run that reads it runs again with the next one.</summary>
-    internal long Version => _version.Value;
+    internal long Version => _told.Value.Version;
 
     /// <summary>Gets the same number, and nothing hears of the next one.</summary>
-    internal long PeekVersion() => _version.Peek();
+    internal long PeekVersion() => _told.Peek().Version;
 
     /// <summary>Gets how long a value counts when no other one comes: four intervals. After this there is no signal.</summary>
     internal TimeSpan Patience => 4 * Interval;
@@ -114,7 +104,6 @@ public sealed class LiveHistory
     /// <param name="value">The value. One that is no finite number says that there is none, and the curve has a gap.</param>
     public void Add(double value)
     {
-        long version;
         lock (_lock)
         {
             if (double.IsFinite(value))
@@ -134,19 +123,17 @@ public sealed class LiveHistory
             }
 
             _lastPoint = now;
-            _value = value;
             Append(new HistoryPoint(now, _summed > 0 ? _sum / _summed : double.NaN));
-            version = _added;
-        }
 
-        _version.Set(version);
+            // Under the lock, so that of two threads the one with the last value is the last one here, too.
+            _told.Set((_added, value));
+        }
     }
 
     /// <summary>Takes other values in the place of all, as if they had come until now, one after each <see cref="Interval"/>. Any thread can call it.</summary>
     /// <param name="values">The values, the oldest one first. Only the last ones have room.</param>
     public void Fill(ReadOnlySpan<double> values)
     {
-        long version;
         lock (_lock)
         {
             var now = Now;
@@ -157,11 +144,8 @@ public sealed class LiveHistory
                 Append(new HistoryPoint(now - (Interval * (values.Length - 1 - i)), double.IsFinite(values[i]) ? values[i] : double.NaN));
             }
 
-            _value = values.IsEmpty ? double.NaN : values[^1];
-            version = ++_added;
+            _told.Set((++_added, values.IsEmpty ? double.NaN : values[^1]));
         }
-
-        _version.Set(version);
     }
 
     /// <summary>Copies the values.</summary>
@@ -170,11 +154,12 @@ public sealed class LiveHistory
     /// <exception cref="InvalidOperationException">The calling thread is not the one that shows the values.</exception>
     public int CopyTo(Span<HistoryPoint> destination)
     {
-        _ = Version;
+        var version = Version;
         lock (_lock)
         {
-            var count = Math.Min(_count, destination.Length);
-            var first = (_start + _count - count) % _points.Length;
+            var known = GetKnownCount(version);
+            var count = Math.Min(known, destination.Length);
+            var first = (_start + known - count) % _points.Length;
             var length = Math.Min(count, _points.Length - first);
             _points.AsSpan(first, length).CopyTo(destination);
             _points.AsSpan(0, count - length).CopyTo(destination[length..]);
@@ -188,11 +173,11 @@ public sealed class LiveHistory
     /// <exception cref="InvalidOperationException">The calling thread is not the one that shows the values.</exception>
     public ValueTrend GetTrend(double tolerance)
     {
-        _ = Version;
+        var version = Version;
         lock (_lock)
         {
-            var length = Math.Max(2, Count / 10);
-            if (_count < 2 * length)
+            var (length, known) = (Math.Max(2, Count / 10), GetKnownCount(version));
+            if (known < 2 * length)
             {
                 return ValueTrend.None;
             }
@@ -201,7 +186,7 @@ public sealed class LiveHistory
             var change = 0d;
             for (var i = 1; i <= length; i++)
             {
-                change += (GetPoint(_count - i).Value / length) - (GetPoint(_count - length - i).Value / length);
+                change += (GetPoint(known - i).Value / length) - (GetPoint(known - length - i).Value / length);
             }
 
             return !double.IsFinite(change) ? ValueTrend.None : change > tolerance ? ValueTrend.Rising : change < -tolerance ? ValueTrend.Falling : ValueTrend.Steady;
@@ -236,6 +221,9 @@ public sealed class LiveHistory
             return _count > 0 && GetPoint(_count - 1) is var last && !double.IsNaN(last.Value) ? last.Time : null;
         }
     }
+
+    /// <summary>Gets how many of the points the readers know: those that have come since are not there yet for anybody, so all that one frame shows belongs together.</summary>
+    private int GetKnownCount(long version) => (int)Math.Max(0, _count - (_added - version));
 
     private HistoryPoint GetPoint(int index) => _points[(_start + index) % _points.Length];
 
