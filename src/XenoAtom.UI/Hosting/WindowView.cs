@@ -86,6 +86,14 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _isDestroyed;
     private Action? _changePulse;
 
+    // Until when the next frame has to be there while something moves. The refreshes of the display before it need none.
+    private TimeSpan _nextStep;
+
+    // When the next frame is needed at the latest, also for a pulse, and how many refreshes since the last one needed none. The first try for a frame says it, because from then on
+    // somebody wants one.
+    private TimeSpan _nextNeed = TimeSpan.MaxValue;
+    private int? _leftOut;
+
     // What the user has done while a frame was shown. It comes after it.
     private UnsafeList<UIMessage> _waiting = new();
 
@@ -420,7 +428,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         // What blinks has rested while nobody could see it.
-        _isStale |= _isHidden && !isHidden && Scenes.Front.NextPulse < TimeSpan.MaxValue;
+        _isStale |= _isHidden && !isHidden && Scenes.Front is var scene && (scene.NextPulse < TimeSpan.MaxValue || scene.NextStep < TimeSpan.MaxValue);
         (_isHidden, _isRefused, _hasNews) = (isHidden, false, true);
         if (isHidden)
         {
@@ -442,10 +450,13 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
         Timing = timing;
         _due = timing.Time;
-        _isStale |= IsMoving;
-        _isFrameOfApp |= IsMoving;
+
+        // What a move changes comes with the next frame, so one that has waited for this refresh gets it.
+        var isLeftOut = IsMoving && !_isStale && !_awaitsAnswer && !ReferenceEquals(windows.Holder, this) && CanLeaveOut(timing);
+        _isStale |= IsMoving && !isLeftOut;
+        _isFrameOfApp |= IsMoving && !isLeftOut;
         ReleaseMove();
-        if (_recorder?.FrameDue() == true)
+        if (_recorder?.FrameDue() == true || isLeftOut)
         {
             RequestFrame();
         }
@@ -459,6 +470,21 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var number = _awaitsAnswer ? ++_sentInput : 0;
             ui.Post(new UIMessage(this, UIMessageKind.Tick) { Time = timing.Time > now ? timing.Time : now, InputNumber = number });
         }
+    }
+
+    /// <summary>
+    /// Gets whether what moves can wait for the next refresh of the display. A timer would drift against the display, so the window asks for each refresh, and draws nothing in this one.
+    /// </summary>
+    private bool CanLeaveOut(in FrameTiming timing)
+        => timing.Interval > TimeSpan.Zero && Scenes.Front.NextPulse > timing.Time && timing.Time + timing.Interval <= _nextStep;
+
+    /// <summary>Gets how many refreshes needed no frame between the last one and a time at which somebody wants the next one.</summary>
+    private int CountLeftOut(TimeSpan time)
+    {
+        var (interval, last) = (Timing.Interval, _clock.Time);
+        return interval > TimeSpan.Zero && _nextNeed < TimeSpan.MaxValue
+            ? Math.Max(0, (int)Math.Min(Math.Round((time - last) / interval), Math.Floor((_nextNeed - last) / interval)) - 1)
+            : 0;
     }
 
     public void FrameShown(long frameId, in FrameTiming timing)
@@ -1003,6 +1029,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var hasMoved = IsMoving || _isScrolled;
             (_isScrolled, _scrollCause) = (false, null);
             var frameTime = GetFrameTime();
+            var leftOut = _leftOut ??= CountLeftOut(frameTime);
             _clock.Scrolls.BeginFrame(frameTime - FrameInterval);
             _look.Begin(scene, ref _frame, frameTime - FrameInterval, _frameBackground);
             _frame.Clear();
@@ -1015,7 +1042,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             // What asks for a frame from here on wants another one than this.
             (_isStale, _hasNews, _isFrameOfApp) = (false, false, false);
             _isLastWayDone = !isMoving;
-            IsMoving = isMoving || scene.NextPulse <= _clock.Time;
+            _nextStep = isMoving || scene.NextPulse <= _clock.Time ? _clock.Time : scene.NextStep;
+            IsMoving = _nextStep < TimeSpan.MaxValue;
+            _nextNeed = _nextStep < scene.NextPulse ? _nextStep : scene.NextPulse;
             var time = _clock.Time;
             if (frames is not null && !_hasAskedInterval)
             {
@@ -1024,7 +1053,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 RequestFrame();
             }
 
-            frames?.BeginPresent(_frameId + 1, time, IsMoving, scene.MissesRows(_clock));
+            frames?.BeginPresent(_frameId + 1, time, leftOut, IsMoving, scene.MissesRows(_clock));
             var watched = Volatile.Read(ref _watchedScene);
             var isAwaited = watched != 0 && watched != _toldScene && scene.Number >= watched && !isMoving;
             var canTellShown = (windows.Features & PlatformFeatures.FrameShown) != 0;
@@ -1054,7 +1083,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
             if (result == PresentResult.Shown)
             {
-                (_shownScene, _shownOverlay) = (scene.Number, scene.OverlayVersion);
+                (_shownScene, _shownOverlay, _leftOut) = (scene.Number, scene.OverlayVersion, null);
                 scene.MarkShown();
                 _look.MarkShown();
 

@@ -36,7 +36,7 @@ internal sealed class TextOrder
     public void Add(ISelectableText text)
     {
         _nodes.Add(new Node { Text = _texts.Count, End = _nodes.Count + 1 });
-        _texts.Add(new Entry(text, false));
+        _texts.Add(new Entry(text, false, 0));
     }
 
     /// <summary>Begins a group of texts that stand together.</summary>
@@ -62,8 +62,14 @@ internal sealed class TextOrder
         CollectionsMarshal.AsSpan(_nodes)[group].End = _nodes.Count;
     }
 
-    /// <summary>Says that a text stands in one row of a table with the one before.</summary>
-    public void JoinRow(int index) => _texts[index] = _texts[index] with { IsInRow = true };
+    /// <summary>Says where a text stands in a row of a table.</summary>
+    /// <param name="index">The place of the text in the order.</param>
+    /// <param name="isInRow">Whether the one before stands in the same row.</param>
+    /// <param name="columnCount">How many columns it stands behind the one before, or behind the start of the row.</param>
+    public void SetCell(int index, bool isInRow, int columnCount) => _texts[index] = _texts[index] with { IsInRow = isInRow, ColumnCount = _texts[index].ColumnCount + columnCount };
+
+    /// <summary>Gets how many columns a text of a table stands behind the one before, or behind the start of the row.</summary>
+    public int GetColumnCount(int index) => _texts[index].ColumnCount;
 
     /// <summary>Gets whether a text stands in one row of a table with the one before.</summary>
     public bool IsInRow(int index) => _texts[index].IsInRow;
@@ -94,6 +100,32 @@ internal sealed class TextOrder
     {
         Measure();
         return Find(0, _nodes.Count, point, out inText);
+    }
+
+    /// <summary>Finds the text that is nearest to a point among those that scroll together with another one, also those that are scrolled away.</summary>
+    /// <param name="index">The place of the other text in the order.</param>
+    /// <param name="point">The point in the window.</param>
+    /// <param name="inText">The point from the corner of the text.</param>
+    /// <returns>The place of the text in the order, or -1 when nothing here scrolls the other text.</returns>
+    public int FindInView(int index, PointF64 point, out PointF64 inText)
+    {
+        Measure();
+        inText = default;
+        var nodes = CollectionsMarshal.AsSpan(_nodes);
+        var text = 0;
+        while (nodes[text].Text != index)
+        {
+            text++;
+        }
+
+        // What begins before the text and ends behind it is around it.
+        var view = text;
+        while (view >= 0 && !(nodes[view].View is not null && nodes[view].End > text))
+        {
+            view--;
+        }
+
+        return view < 0 ? -1 : Find(view + 1, nodes[view].End, point, out inText);
     }
 
     /// <summary>Finds the text above or below another one, for a key.</summary>
@@ -234,7 +266,7 @@ internal sealed class TextOrder
         }
     }
 
-    private readonly record struct Entry(ISelectableText Text, bool IsInRow);
+    private readonly record struct Entry(ISelectableText Text, bool IsInRow, int ColumnCount);
 
     /// <summary>A text, or a group around those that follow it.</summary>
     private struct Node

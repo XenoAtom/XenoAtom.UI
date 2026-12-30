@@ -73,7 +73,7 @@ public sealed partial class ColorPicker : Pressable
 
         if (_popup is null)
         {
-            _popup = new Popup(_panel) { Kind = FloatKind.List };
+            _popup = new Popup(_panel) { Kind = FloatKind.List, HasReason = () => IsEffectivelyEnabled };
             _popup.Closed += (_, _) => IsOpen = false;
         }
 

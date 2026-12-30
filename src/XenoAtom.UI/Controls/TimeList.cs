@@ -47,21 +47,31 @@ internal sealed class TimeList : ItemsView<TimeOnly, TimeOnly>
         {
             index = time <= near.Ticks ? _times.Count : index;
             _times.Add(new TimeOnly(time));
+            if (ticks > last.Ticks - time)
+            {
+                // A very long step would go beyond all numbers.
+                break;
+            }
         }
 
         Sync();
+        ShowChosen(chosen);
+        if (_times.Count > 0)
+        {
+            GoTo(index);
+        }
+    }
+
+    /// <summary>Selects the row with a time, when there is one. The current row stays.</summary>
+    public void ShowChosen(TimeOnly? chosen)
+    {
         if (chosen is { } value && _times.Contains(value))
         {
-            SelectOnly(index);
+            Selection.Set(value);
         }
         else
         {
             Selection.Clear();
-        }
-
-        if (_times.Count > 0)
-        {
-            GoTo(index);
         }
     }
 

@@ -95,6 +95,8 @@ public sealed partial class ComboBox<T> : ValueField<T>, IComboField
 
     bool IComboField.TakesOnlyChoices => true;
 
+    string IComboField.ValueText => Write(Value);
+
     /// <summary>Opens the list with all choices. It does nothing when it is open, without choices, or while nobody can write.</summary>
     /// <exception cref="InvalidOperationException">The control is not in a window, or this is not the UI thread.</exception>
     public void Open()

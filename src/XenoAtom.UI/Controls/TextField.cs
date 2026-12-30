@@ -589,6 +589,9 @@ public abstract partial class TextField : Control
         Editor.Select(Editor.FindCharacterStart(selection.Anchor), new TextPosition(Editor.FindCharacterStart(selection.Caret.Index)));
     }
 
+    /// <summary>Gets whether somebody has changed the text and has not finished yet.</summary>
+    private protected bool IsEdited => _isEdited;
+
     /// <summary>Lets nobody hear of a change that was taken back.</summary>
     private protected void ForgetEdit() => _isEdited = _isOfProgram = false;
 

@@ -119,6 +119,9 @@ public sealed partial class TimePicker : PickerField<TimeOnly>
     }
 
     /// <inheritdoc/>
+    private protected override void ShowChosen(TimeOnly? value) => _list!.ShowChosen(value);
+
+    /// <inheritdoc/>
     private protected override void TakeKeyboard() => _list!.TakeKeyboard();
 
     /// <inheritdoc/>

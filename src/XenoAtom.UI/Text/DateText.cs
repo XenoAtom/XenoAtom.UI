@@ -543,7 +543,8 @@ internal sealed class DateText
     /// <summary>Reads a number in Hebrew letters, such as <c>תשפ"ז</c>.</summary>
     private static bool TryReadHebrew(ReadOnlySpan<char> text, out int length, out int value)
     {
-        (length, value) = (0, 0);
+        // The thousands of a year can stand in front, with a sign behind them. A year is read without them.
+        (length, value) = (text is ['ה', '\'' or '\u05F3', >= 'א' and <= 'ת', ..] ? 2 : 0, 0);
         var last = int.MaxValue;
         for (; length < text.Length; length++)
         {
@@ -672,6 +673,12 @@ internal sealed class DateText
         catch (ArgumentException)
         {
             // The calendar, or its era, does not have this year or this day. There is no way to ask for it.
+            return false;
+        }
+
+        // The calendar counts on beyond the start of an era: 1 January of the first year of Reiwa was still in Heisei.
+        if (_hasEras && _calendar.GetEra(ToTime(date)) != (era == Calendar.CurrentEra ? _calendar.Eras[0] : era))
+        {
             return false;
         }
 

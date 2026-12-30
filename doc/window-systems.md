@@ -216,7 +216,7 @@ The bridge reads the tree with `IWindowSemantics.Read`. The [updates](inspection
 
 ### Frames
 
-A change is drawn at once, when the display has room for it. While something moves, the window asks for one frame at a time with `RequestFrame`. The platform calls `FrameDue` when it is time to draw, and says when the frame will be seen. When nothing moves, nobody asks, and both threads sleep.
+A change is drawn at once, when the display has room for it. While something moves, the window asks for one frame at a time with `RequestFrame`. The platform calls `FrameDue` when it is time to draw, and says when the frame will be seen. The window can ask again without a frame, because something slow does not need each refresh: a timer would drift against the display. When nothing moves, nobody asks, and both threads sleep.
 
 `Present` answers what became of a frame:
 
