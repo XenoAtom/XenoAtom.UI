@@ -22,7 +22,7 @@ namespace XenoAtom.UI.Controls;
 /// makes some.
 /// </para>
 /// </remarks>
-public sealed partial class Accordion : Panel
+public sealed partial class Accordion : Panel, IOwnItems
 {
     private const double Line = 1;
 

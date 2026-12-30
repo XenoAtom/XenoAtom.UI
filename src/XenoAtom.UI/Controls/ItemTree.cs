@@ -33,7 +33,7 @@ internal static class ItemTree
             {
                 if (child is not T item || item.IsMadeByRenderer)
                 {
-                    if (child is not IItemGroup && Find(child, ref index) is { } found)
+                    if (child is not IOwnItems && Find(child, ref index) is { } found)
                     {
                         return found;
                     }
@@ -76,7 +76,7 @@ internal static class ItemTree
             {
                 if (child is not T own || own.IsMadeByRenderer)
                 {
-                    if (child is not IItemGroup)
+                    if (child is not IOwnItems)
                     {
                         Visit(child);
                     }
@@ -98,10 +98,13 @@ internal static class ItemTree
     private static bool IsShown(Visual item) => item is { IsEffectivelyVisible: true, IsLeaving: false };
 }
 
+/// <summary>Something with items of its own, which do not belong to what is around it.</summary>
+internal interface IOwnItems;
+
 /// <summary>
-/// Something with items of its own, which do not belong to what is around it. For Tab the items are one stop, and what else is in the group has stops of its own.
+/// Something with items of its own, as one group. For Tab the items are one stop, and what else is in the group has stops of its own.
 /// </summary>
-internal interface IItemGroup
+internal interface IItemGroup : IOwnItems
 {
     /// <summary>Gets the item to which Tab goes, or <see langword="null"/> for the first one that can have the keyboard.</summary>
     Visual? Entry { get; }

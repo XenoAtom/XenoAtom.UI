@@ -16,8 +16,8 @@ internal sealed class SelectedText(ISelectableText text, TextSelector selector)
     /// <summary>Gets or sets who selects in this text alone, or <see langword="null"/> when only a visual around it does.</summary>
     public TextSelector? Own { get; set; }
 
-    /// <summary>Gets or sets who has selected here.</summary>
-    public TextSelector Selector { get; set; } = selector;
+    /// <summary>Gets or sets who has selected here. While nothing is selected, it is the <see cref="Own"/> one.</summary>
+    public TextSelector? Selector { get; set; } = selector;
 
     /// <summary>Gets or sets when the <see cref="Selector"/> has selected here, as the number of its last look at all texts.</summary>
     public int MarkNumber { get; set; } = -1;
@@ -44,7 +44,7 @@ internal sealed class SelectedText(ISelectableText text, TextSelector selector)
     {
         if (Range is { Length: > 0 } range)
         {
-            lines.FillRange(context, range, position, Selector.IsUsed ? ThemeColor.AccentSoft : ThemeColor.Choice);
+            lines.FillRange(context, range, position, Selector?.IsUsed == true ? ThemeColor.AccentSoft : ThemeColor.Choice);
         }
     }
 }

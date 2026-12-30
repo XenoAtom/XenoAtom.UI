@@ -29,10 +29,10 @@ sealed class Folder(string path)
 ```
 
 - **The function begins on the UI thread.** What takes time belongs into a `Task.Run`. The items can come from any thread.
-- **While it runs**, the arrow becomes a spinner after a moment, and the tree can be used. Somebody who closes the item cancels the token.
+- **While it runs**, the arrow becomes a spinner after a moment, and the tree can be used. Somebody who closes the item cancels the token, unless another tree still shows the same items.
 - **An error** gets a row of its own with its message and "Try again". Enter or Space on this row does it too, and so does opening the item once more.
 - **`ReloadAsync()`** reads the items again. Those that are here stay until the new ones come. After that `Items` can be changed as any list, such as after a message that a file has gone.
-- **`RevealAsync(path)`** opens one item after the other and goes to the last one. It waits for what has to be read, and gives back whether the item was found. This is the way from the path of a [breadcrumb](around.md#breadcrumb).
+- **`RevealAsync(path)`** opens one item after the other and goes to the last one. It waits for what has to be read, and gives back whether the item was found. It ends without a change when somebody goes to another item meanwhile, or when the tree leaves its window. This is the way from the path of a [breadcrumb](around.md#breadcrumb).
 
 ## Another name
 
@@ -60,7 +60,7 @@ These come in addition to the keys of a [list](lists.md#what-the-user-does). Whe
 | `+`, `-` and `*` of the number pad | Opens it, closes it, and opens all in it |
 | F2 | Writes another name, with `Rename` |
 
-An item that closes while the current one is in it becomes the current one. What is hidden is not selected any more, so Delete never takes away what nobody sees.
+An item that closes while the current one is in it becomes the current one. What is hidden is not selected any more, also when the app closes the item, so Delete never takes away what nobody sees. For the same reason Ctrl+A selects the rows that are there, and `HasAll` stays `false`.
 
 `DragItems` and `DropOnItems` are for [drag and drop](drag-and-drop.md). A closed item opens when somebody rests above it with something.
 

@@ -43,8 +43,11 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     // Items that have another key since the last look, and are still the same.
     private List<(TKey Old, TKey Key)>? _renamed;
 
-    // The last way that somebody wanted to go, see RevealAsync.
-    private int _way;
+    // Selected items that the app has hidden since the last look.
+    private List<TKey>? _hidden;
+
+    // The last call of RevealAsync.
+    private int _reveal;
 
     /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are all here.</summary>
     /// <param name="items">The items that are in no other one.</param>
@@ -147,7 +150,8 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     {
         ArgumentNullException.ThrowIfNull(path);
         VerifyAccess();
-        var way = ++_way;
+        var (reveal, ways, selection, window) = (++_reveal, Ways, Bind.Selection.Peek(), Window);
+        var version = selection.Version;
         for (var i = 0; i < path.Count; i++)
         {
             // While it waits, all rows can have moved.
@@ -169,7 +173,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
             if (lazy is { IsLoaded: false })
             {
                 await lazy.LoadAsync();
-                if (way != _way || !lazy.IsLoaded)
+                if (reveal != _reveal || ways != Ways || !IsStill(selection, version) || (window is not null && Window is null) || !lazy.IsLoaded)
                 {
                     return false;
                 }
@@ -214,10 +218,24 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     void ITreeOwner<T, TKey>.OnKeyChanged(TKey old, TKey key)
     {
         (_renamed ??= []).Add((old, key));
-        if (_renamed.Count == 1 && Window?.Application is { } application)
+        KeepLater(isFirst: _renamed.Count == 1);
+    }
+
+    void ITreeOwner<T, TKey>.OnHiding(int row, int count)
+    {
+        using var untracked = Run.Untracked();
+        if (Bind.Selection.Peek() is not { HasAll: false, IsEmpty: false } selection)
         {
-            // This can be the middle of a frame, in which nobody can change what is selected.
-            application.Loop.Post(static state => ((TreeView<T, TKey>)state!).KeepRenamed(), this);
+            return;
+        }
+
+        for (var i = row; i < row + count; i++)
+        {
+            if (_tree.IsLoaded(i) && GetKey(_tree[i]) is var key && selection.Contains(key))
+            {
+                (_hidden ??= []).Add(key);
+                KeepLater(isFirst: _hidden.Count == 1);
+            }
         }
     }
 
@@ -242,6 +260,16 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         if (_edit is { } edit && ReferenceEquals(edit.Row, row) && !(next is not null && edit.Editor.IsSelfOrAround(next)))
         {
             EndRename(keeps: true, takesKeyboard: false);
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>These are the rows. What is in a closed item is not meant, because nobody sees it.</remarks>
+    private protected override void SelectAll()
+    {
+        if (_tree.Count > 0)
+        {
+            SelectRange(0, _tree.Count - 1, keepsOthers: false);
         }
     }
 
@@ -541,7 +569,25 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     /// <summary>Gets the item that somebody renames, as it is now.</summary>
     private T GetEditedItem(T item) => _edit?.Row.Bind.Index.Peek() is >= 0 and var index && index < _tree.Count && _tree.IsLoaded(index) ? GetItem(index) : item;
 
-    /// <summary>What was open or selected with its old key is so with the new one.</summary>
+    private void KeepLater(bool isFirst)
+    {
+        if (isFirst && Window?.Application is { } application)
+        {
+            // This can be the middle of a frame, in which nobody can change what is selected.
+            application.Loop.Post(static state =>
+            {
+                var tree = (TreeView<T, TKey>)state!;
+                tree.KeepRenamed();
+                if (tree._hidden is { } hidden)
+                {
+                    tree._hidden = null;
+                    tree.Bind.Selection.Peek().Remove(hidden);
+                }
+            }, this);
+        }
+    }
+
+    /// <summary>What was open or selected with its old key is so with the new one, and what was the only closed one still is.</summary>
     private void KeepRenamed()
     {
         if (_renamed is not { Count: > 0 } renamed)
@@ -555,10 +601,11 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
             foreach (var keys in (ReadOnlySpan<ItemSelection<TKey>>)[Bind.Expanded.Peek(), Bind.Selection.Peek()])
             {
                 using var untracked = Run.Untracked();
-                if (!keys.HasAll && keys.Contains(old))
+                var isIn = keys.Contains(old);
+                if (isIn != keys.HasAll)
                 {
-                    _ = keys.Remove(old);
-                    _ = keys.Add(key);
+                    _ = isIn ? keys.Remove(old) : keys.Add(old);
+                    _ = isIn ? keys.Add(key) : keys.Remove(key);
                 }
             }
         }
@@ -617,11 +664,12 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         }
         else
         {
-            // Nobody waits for it any more.
-            _tree.GetLazy(index)?.Cancel();
+            var lazy = _tree.GetLazy(index);
             LeaveBelow(index);
             _tree.Toggles(index);
             _ = expanded.Remove(key);
+            Sync();
+            lazy?.CancelUnseen();
         }
 
         Sync();
@@ -642,9 +690,11 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         }
         else
         {
-            _tree.GetLazy(index)?.Cancel();
+            var lazy = _tree.GetLazy(index);
             LeaveBelow(index);
             Bind.Expanded.Peek().Remove(keys);
+            Sync();
+            lazy?.CancelUnseen();
         }
 
         Sync();

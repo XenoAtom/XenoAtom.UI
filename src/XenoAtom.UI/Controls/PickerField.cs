@@ -22,6 +22,9 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
     private readonly FieldButton _button;
     private Popup? _popup;
 
+    // Follows the value while the popup is open.
+    private Run? _follow;
+
     // The last text of an error with what it was made from. A field asks for it with each layout and each picture.
     private (UIStrings Strings, bool IsRange, T First, T Last, string Text)? _error;
 
@@ -63,13 +66,13 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
     [Bindable]
     private partial bool IsOutside { get; set; }
 
-    /// <summary>Opens what somebody can choose from. It does nothing when it is open, or while the field cannot be changed.</summary>
+    /// <summary>Opens what somebody can choose from. It does nothing when it is open, while the field cannot be changed, or when the limits leave nothing to choose.</summary>
     /// <exception cref="InvalidOperationException">The field is not in a window, or this is not the UI thread.</exception>
     public void Open()
     {
         VerifyAccess();
         using var untracked = Run.Untracked();
-        if (IsOpen || !CanEdit || !IsEffectivelyEnabled)
+        if (IsOpen || !CanEdit || !IsEffectivelyEnabled || !HasRange)
         {
             return;
         }
@@ -80,8 +83,13 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
         Commit(isEnter: false);
         if (_popup is null)
         {
-            _popup = new Popup(CreateChoices()) { Kind = FloatKind.List, TakesKeyboard = false, Padding = ChoicesPadding };
-            _popup.Closed += (_, _) => IsOpen = false;
+            _popup = new Popup(CreateChoices()) { Kind = FloatKind.List, TakesKeyboard = false, Padding = ChoicesPadding, HasReason = () => CanEdit && IsEffectivelyEnabled };
+            _popup.Closed += (_, _) =>
+            {
+                IsOpen = false;
+                _follow?.Dispose();
+                _follow = null;
+            };
         }
 
         ShowChoices(ValueProperty.Peek());
@@ -89,6 +97,12 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
         IsOpen = _popup.IsOpen;
         if (IsOpen)
         {
+            _follow = Window!.Queue.Add(() =>
+            {
+                var value = ValueProperty.GetValue();
+                using var untracked = Run.Untracked();
+                ShowChosen(value);
+            });
             TakeKeyboard();
         }
     }
@@ -109,6 +123,9 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
 
     /// <summary>Brings what opens to the value.</summary>
     private protected abstract void ShowChoices(T? value);
+
+    /// <summary>Marks the value in what has opened, because the app can have another one now. The keys stay where somebody is.</summary>
+    private protected abstract void ShowChosen(T? value);
 
     /// <summary>Gives the keyboard to what has opened.</summary>
     private protected abstract void TakeKeyboard();
@@ -208,7 +225,7 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
                 return;
             }
 
-            if (e.Modifiers == KeyModifiers.None && CanEdit && IsEffectivelyEnabled)
+            if (e.Modifiers == KeyModifiers.None && CanEdit && IsEffectivelyEnabled && HasRange)
             {
                 HoldKey(ref e);
                 StepBy(e.Key == Key.Up ? 1 : -1);
@@ -289,6 +306,9 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
 
         return error.Text;
     }
+
+    /// <summary>Gets whether there is a value inside of the limits. The calendar can end before the first one of the app.</summary>
+    private bool HasRange => Smallest.CompareTo(Largest) <= 0;
 
     private bool IsInRange(T value) => value.CompareTo(Smallest) >= 0 && value.CompareTo(Largest) <= 0;
 

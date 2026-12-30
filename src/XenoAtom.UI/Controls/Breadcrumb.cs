@@ -19,6 +19,9 @@ public abstract partial class Breadcrumb : Control
     // Why the app could not go to a path, and this path. For another text it says nothing.
     private readonly State<(string Path, string Reason)?> _refused = new(null);
 
+    // How often somebody has gone to a path. Only the last answer counts.
+    private int _goes;
+
     private protected Breadcrumb()
     {
         FocusScope = FocusScope.Group;
@@ -207,8 +210,9 @@ public abstract partial class Breadcrumb : Control
     // An error of the app is one of its handler, as with each press of a button.
     private async void GoTo(TextBox field, string path)
     {
+        var go = ++_goes;
         var reason = await GoAsync(path);
-        if (_edit is not { } edit || !ReferenceEquals(edit.Field, field))
+        if (go != _goes || _edit is not { } edit || !ReferenceEquals(edit.Field, field))
         {
             // Nobody waits for it any more.
             return;

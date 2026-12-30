@@ -69,6 +69,9 @@ public sealed class Popup
     /// <summary>Gets what it is for its owner. A control whose list or panel it is takes the keys that nothing in it uses away from what is behind.</summary>
     internal FloatKind Kind { get; init; } = FloatKind.Popup;
 
+    /// <summary>Gets what says whether its owner still has a use for it, or <see langword="null"/>. Otherwise it closes, such as the list of a control that was disabled.</summary>
+    internal Func<bool>? HasReason { get; init; }
+
     /// <summary>Gets whether it is open.</summary>
     public bool IsOpen => _layer?.IsOpen == true;
 
@@ -99,6 +102,7 @@ public sealed class Popup
             Layer.OpenFloat(Kind, _plate, owner, new FloatPlace(owner, Side, new InsetsF64(Distance)), IsDismissedOutside, layer =>
             {
                 _layer = layer;
+                layer.HasReason = HasReason;
                 layer.Closed += _ =>
                 {
                     // It knows its window, which this must not keep.
