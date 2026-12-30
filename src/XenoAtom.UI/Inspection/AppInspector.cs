@@ -268,36 +268,7 @@ public sealed class AppInspector
             throw new ArgumentException($"{visual} is no window.", nameof(window));
         }
 
-        var infos = new List<CommandInfo>();
-        var secrets = FindSecrets();
-        opened.FindCommands((owner, commands) =>
-        {
-            if (owner is not null && SnapshotBuilder.IsSecret(owner))
-            {
-                return;
-            }
-
-            foreach (var command in commands)
-            {
-                // A function that nobody has called yet does not know what it reads.
-                var (text, description) = (command.Text, command.Description);
-                if (!secrets.IsMadeFromOne(command.Bind.Text) && !secrets.IsMadeFromOne(command.Bind.Description))
-                {
-                    infos.Add(new CommandInfo
-                    {
-                        Text = text,
-                        Description = description,
-                        Gesture = command.Gesture.IsEmpty ? null : command.Gesture.ToString(_application.KeyboardStyle),
-                        IsEnabled = command.IsEnabled,
-                        IsRunning = command.IsRunning,
-                        IsChecked = command.IsChecked,
-                        Importance = command.Importance,
-                        Owner = owner?.GetNodeRef() ?? default,
-                    });
-                }
-            }
-        });
-        return infos;
+        return Read(secrets => ReadCommands(opened, secrets));
     }
 
     /// <summary>
@@ -512,6 +483,39 @@ public sealed class AppInspector
         }
         while (_secrets.Find(_application));
         return result;
+    }
+
+    private List<CommandInfo> ReadCommands(Window window, SecretValues secrets)
+    {
+        var infos = new List<CommandInfo>();
+        window.FindCommands((owner, commands) =>
+        {
+            if (owner is not null && SnapshotBuilder.IsSecret(owner))
+            {
+                return;
+            }
+
+            foreach (var command in commands)
+            {
+                // A function that nobody has called yet does not know what it reads.
+                var (text, description) = (command.Text, command.Description);
+                if (!secrets.IsMadeFromOne(command.Bind.Text) && !secrets.IsMadeFromOne(command.Bind.Description))
+                {
+                    infos.Add(new CommandInfo
+                    {
+                        Text = text,
+                        Description = description,
+                        Gesture = command.Gesture.IsEmpty ? null : command.Gesture.ToString(_application.KeyboardStyle),
+                        IsEnabled = command.IsEnabled,
+                        IsRunning = command.IsRunning,
+                        IsChecked = command.IsChecked,
+                        Importance = command.Importance,
+                        Owner = owner?.GetNodeRef() ?? default,
+                    });
+                }
+            }
+        });
+        return infos;
     }
 
     private void Verify(Window window)
