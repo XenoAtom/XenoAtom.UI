@@ -483,7 +483,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             {
                 if (!found.Task.IsCompleted && Check(AppInspector.Get(application)) is { IsMet: true } result)
                 {
-                    found.TrySetResult(result);
+                    found.TrySetResult(result with { HasWaited = true });
                 }
             }
             catch (Exception exception)

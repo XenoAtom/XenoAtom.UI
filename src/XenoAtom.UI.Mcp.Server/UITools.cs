@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -32,7 +33,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private static readonly string[] s_propertyChanges = [PropertyChange.Set, PropertyChange.Override, PropertyChange.Reset];
     private static readonly string[] s_inputKinds = [InputKind.Hover, InputKind.Click, InputKind.Drag, InputKind.Wheel, InputKind.Key, InputKind.Text];
 
-    private const string App = """ "app": { "type": "string", "description": "The app, by its name or its key from app_list. Leave it out when only one runs." } """;
+    private const string App = """ "app": { "type": "string", "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs." } """;
     private const string Node = """ "node": { "type": "string", "description": "The number of the node in brackets, such as 12, or its id, such as #save." } """;
 
     private const string Filter = """ "role": { "type": "string", "description": "Such as Button, Text or TextBox." }, "name": { "type": "string", "description": "A part of the name." }, "id": { "type": "string", "description": "The whole id." }, "type": { "type": "string", "description": "The name of the C# type." }, "text": { "type": "string", "description": "A part of the name or of the value." } """;
@@ -86,7 +87,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             "ui_input",
             "Uses the pointer, the wheel or the keyboard as a person does, and tells what has changed in the tree. Prefer ui_act to press a button or to fill a field. Use this to test hover, scrolling, dragging, shortcuts and what happens while somebody writes.",
             isReadOnly: false,
-            $$"""{ {{App}}, "kind": { "type": "string", "enum": ["hover", "click", "drag", "wheel", "key", "text"] }, "node": { "type": "string", "description": "The node over whose center the pointer goes, or that gets the keyboard before a key or a text. A window only says which one is meant. Without a node a key or a text goes where the keyboard is." }, "x": { "type": "number", "description": "With y: the place in the window, instead of the center of the node." }, "y": { "type": "number" }, "to_x": { "type": "number", "description": "With to_y: the place in the window where a drag ends." }, "to_y": { "type": "number" }, "delta_x": { "type": "number", "description": "The steps of the wheel to the right." }, "delta_y": { "type": "number", "description": "The steps of the wheel down." }, "count": { "type": "integer", "description": "How many clicks, turns of the wheel or keys, at most 100. The default is 1." }, "key": { "type": "string", "description": "Such as Enter, Tab, Escape, Down or A." }, "modifiers": { "type": "string", "description": "Such as Control, Shift." }, "text": { "type": "string", "description": "For the kind text: up to 1000 characters without a new line or a tab, which are keys." }, "button": { "type": "string", "description": "Left, Right or Middle." } }""",
+            $$"""{ {{App}}, "kind": { "type": "string", "enum": ["hover", "click", "drag", "wheel", "key", "text"] }, "node": { "type": "string", "description": "The node over whose center the pointer goes, or that gets the keyboard before a key or a text. A window only says which one is meant. Without a node a key or a text goes where the keyboard is." }, "x": { "type": "number", "description": "With y: the place in the window, instead of the center of the node." }, "y": { "type": "number" }, "to_x": { "type": "number", "description": "With to_y: the place in the window where a drag ends." }, "to_y": { "type": "number" }, "delta_x": { "type": "number", "description": "The steps of the wheel to the right." }, "delta_y": { "type": "number", "description": "The steps of the wheel down." }, "count": { "type": "integer", "description": "How many clicks, turns of the wheel or keys, at most 100. The default is 1." }, "key": { "type": "string", "description": "Such as Enter, Tab, Escape, Down or A." }, "modifiers": { "type": "string", "description": "Such as Control, Shift. The Command key of macOS is System." }, "text": { "type": "string", "description": "For the kind text: up to 1000 characters without a new line or a tab, which are keys." }, "button": { "type": "string", "description": "Left, Right or Middle." } }""",
             "kind"),
         Create(
             "ui_look",
@@ -700,7 +701,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
         var query = new WaitQuery(filter.IsEmpty ? null : filter, isGone, arguments.GetCount("timeout", 10, (int)WaitQuery.MaxSeconds));
         var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
+        var start = Stopwatch.GetTimestamp();
         var result = await app.WaitAsync(query, cancellationToken).ConfigureAwait(false);
+        var time = Stopwatch.GetElapsedTime(start);
         if (result.IsMet)
         {
             Record(entry, TestWriter.WriteWait(filter, isGone, result.Node));
@@ -709,13 +712,13 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         var text = (result.IsMet, filter.IsEmpty, isGone) switch
         {
             (true, true, _) => "The app is at rest.",
-            (true, _, true) => "It is gone.",
+            (true, _, true) => result.HasWaited ? "It is gone." : "Nothing matches, and nothing did when the wait began.",
             (true, _, _) => result.Node!.Line,
             (false, true, _) => "The time is over, and the app still changes or moves something. ui_explain tells what its frames cost.",
             (false, _, true) => $"The time is over, and this is still there: {result.Node!.Line}",
             _ => "The time is over, and nothing matches. ui_tree shows what is there.",
         };
-        return string.Create(CultureInfo.InvariantCulture, $"{text}\nframe {result.Scene}");
+        return string.Create(CultureInfo.InvariantCulture, $"{text}\nframe {result.Scene}, after {time.TotalSeconds:0.0} s");
     }
 
     private async Task<string> ExplainAsync(UIToolArguments arguments, CancellationToken cancellationToken)
@@ -854,22 +857,30 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         return found.Count == 1
             ? (found[0], await apps.ConnectAsync(found[0].Key, cancellationToken).ConfigureAwait(false))
             : throw new UIToolException(found.Count == 0
-                ? $"{(name is null ? "" : $"No app \"{name}\" runs. ")}{await ListAsync(cancellationToken).ConfigureAwait(false)}"
+                ? $"{(name is not null ? $"No app \"{name}\" runs. " : await HasEndedAsync(cancellationToken).ConfigureAwait(false) ? "The app that was started here has ended. Another one needs \"app\".\n" : "")}{await ListAsync(cancellationToken).ConfigureAwait(false)}"
                 : $"Several apps fit. Say which one with \"app\": {string.Join(", ", found.Select(static entry => $"\"{entry.Key}\" ({entry.Name})"))}.");
     }
 
-    /// <summary>Finds the running apps that a call can mean. A key counts before a name.</summary>
+    /// <summary>
+    /// Finds the running apps that a call can mean. A key counts before a name. Without a name it is the app that was started here: on a computer that several people or agents use,
+    /// a click must not go to the app of somebody else, also not when the own one has just ended.
+    /// </summary>
     private async Task<IReadOnlyList<InspectedAppEntry>> FindAsync(string? name, CancellationToken cancellationToken)
     {
         var entries = await apps.ListAsync(cancellationToken).ConfigureAwait(false);
         if (name is null)
         {
-            return entries;
+            var own = entries.Where(static entry => entry.IsStartedHere).ToArray();
+            return own.Length > 0 ? own : await HasEndedAsync(cancellationToken).ConfigureAwait(false) ? [] : entries;
         }
 
         var found = entries.Where(entry => entry.Key == name).ToArray();
         return found.Length > 0 ? found : entries.Where(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
     }
+
+    /// <summary>Gets whether an app that was started here has ended. It counts until it is stopped or started again.</summary>
+    private async Task<bool> HasEndedAsync(CancellationToken cancellationToken)
+        => (await apps.GetOutputsAsync(cancellationToken).ConfigureAwait(false)).Any(static output => output.HasEnded);
 
     private static string Write(ActResult result, string done, string refused)
     {

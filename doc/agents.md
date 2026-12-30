@@ -75,7 +75,8 @@ ui_act { node: 4, action: "press" }
 ```
 
 - **A node** is a number, or the `Id` of a visual with `#`, such as `#save`. A number holds as long as the visual is there, and an old one is refused. An `Id` is the same after a restart.
-- **After an action** the answer tells what has changed in the tree: `+` is new, `-` is gone, `~` is different. It also says when the app has reported an exception or a warning meanwhile, which `ui_messages` tells. The app had up to one second to come to rest. For longer work there is `ui_wait`.
+- **Without `app`** a call means the app that `app_start` has started, and otherwise the only one that runs. It never goes to the app of somebody else after the own one has ended.
+- **After an action** the answer tells what has changed in the tree: `+` is new, `-` is gone, `~` is different. It also says when the app has reported an exception or a warning meanwhile, which `ui_messages` tells. The app had up to one second to come to rest. For longer work there is `ui_wait`, whose answer also says how long it took. Send what depends on it in the next turn: many agents run calls that only read at the same time.
 - **`ui_set` writes to the state** when the property follows one. A `reset` does not undo this, only an `override`.
 - **`ui_look` waits until the old look has faded away**, so the next picture has the new one. A system can refuse a size, so the answer has the one that the window got. Its `reset` gives back what was there before, with a node only the look of this node and the size of its window. What the app has changed itself since then stays.
 - **`ui_explain` knows what has happened since the tool has connected.** The [log of changes](diagnostics.md#why-did-this-happen) needs about 4 KB for each update, and its numbers contain this. Measure memory without a tool.

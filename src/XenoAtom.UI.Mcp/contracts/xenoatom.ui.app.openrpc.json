@@ -1649,12 +1649,18 @@
               }
             ],
             "default": null
+          },
+          "hasWaited": {
+            "description": "Whether it has happened during the wait. Otherwise it was so when the wait began.",
+            "type": "boolean",
+            "default": false
           }
         },
         "required": [
           "isMet",
           "scene",
-          "node"
+          "node",
+          "hasWaited"
         ]
       },
       "WindowInfo": {
