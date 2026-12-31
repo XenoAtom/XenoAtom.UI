@@ -41,7 +41,7 @@ public sealed class ExploreControlsTests
             : Task.FromResult(new Page<int>([.. Enumerable.Range(request.Start, Math.Clamp(total - request.Start, 0, request.Count)).Select(i => question == 1 ? total - i : i + question)], total));
     };
 
-    private static Window CreateWindow(bool isAnimated)
+    internal static Window CreateWindow(bool isAnimated)
     {
         var count = new State<int>(0);
         var port = new State<int>(5432);

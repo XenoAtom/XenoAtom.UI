@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+
+    <!-- It uses the windows of the tests, and is no test itself. -->
+    <IsTestProject>false</IsTestProject>
+    <GenerateProgramFile>false</GenerateProgramFile>
+    <EnableMSTestRunner>false</EnableMSTestRunner>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Tests\XenoAtom.UI.Tests.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\samples\Files\Files.Views\Files.Views.csproj" />
+    <ProjectReference Include="..\..\samples\Settings\Settings.Views\Settings.Views.csproj" />
+    <ProjectReference Include="..\..\samples\System\SystemApp.Views\SystemApp.Views.csproj" />
+    <Using Include="XenoAtom.Drawing" />
+    <Using Include="XenoAtom.Reactive" />
+  </ItemGroup>
+</Project>

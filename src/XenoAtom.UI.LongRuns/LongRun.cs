@@ -1,0 +1,175 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using XenoAtom.UI.Inspection;
+
+namespace XenoAtom.UI.LongRuns;
+
+/// <summary>Opens windows, plays in them, closes them, and rests. Then everything has to be as before.</summary>
+internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, TextWriter writer, TextWriter? steps, bool holds)
+{
+    private static readonly TimeSpan s_sampleInterval = TimeSpan.FromMinutes(1);
+
+    private readonly Random _random = new(seed);
+    private readonly LeakWatch _leaks = new();
+    private readonly ResourceLog _log = new(writer);
+    private volatile Exception? _failure;
+    private string _world = "";
+
+    /// <summary>Remembers an exception of the app.</summary>
+    public void Fail(Exception exception) => _failure ??= exception;
+
+    /// <summary>Plays until the time is over, or something is wrong. Returns the exit code of the program.</summary>
+    public int Play(IStage stage)
+    {
+        var result = PlayUntilEnd(stage);
+        if (holds && result != 0)
+        {
+            // So that somebody can ask who holds what is in memory: dotnet-dump collect -p <id>, then gcroot.
+            Console.WriteLine($"Waiting as the process {Environment.ProcessId}.");
+            Console.Out.Flush();
+            Thread.Sleep(Timeout.Infinite);
+        }
+
+        return result;
+    }
+
+    private int PlayUntilEnd(IStage stage)
+    {
+        var start = Stopwatch.GetTimestamp();
+        var main = stage.Do(() => stage.Application.Windows[0]);
+        var player = new Player(stage, _random, main, steps);
+        var nextSample = TimeSpan.Zero;
+        var cycles = 0;
+        using var watchdog = new Watchdog(() => player.LastSteps);
+        try
+        {
+            while (Stopwatch.GetElapsedTime(start) < duration)
+            {
+                cycles++;
+                PlayWorlds(stage, player, main, watchdog);
+                var closed = Rest(stage);
+                if (closed is not null)
+                {
+                    return Report($"In memory although their windows have closed: {closed}.", player);
+                }
+
+                if (_failure is { } failure)
+                {
+                    return Report(failure.ToString(), player);
+                }
+
+                var time = Stopwatch.GetElapsedTime(start);
+                if (time >= nextSample)
+                {
+                    nextSample = time + s_sampleInterval;
+                    var (windows, visuals) = stage.Do(() => (stage.Application.Windows.Count, Count(stage.Application)));
+                    _log.Add(ResourceSample.Read(time, player.ActionCount, windows, visuals, _leaks.LiveCount));
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            return Report((_failure ?? exception).ToString(), player);
+        }
+
+        var grown = _log.FindGrowth();
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{player.ActionCount} actions in {cycles} rounds, {Stopwatch.GetElapsedTime(start).TotalMinutes:0} minutes."));
+        foreach (var line in grown)
+        {
+            Console.WriteLine($"error: grown, {line}");
+        }
+
+        return grown.Count == 0 ? 0 : 1;
+    }
+
+    private void PlayWorlds(IStage stage, Player player, Window main, Watchdog watchdog)
+    {
+        var opened = new List<(string World, Window Window)>();
+        for (var i = 0; i < 1 + _random.Next(3); i++)
+        {
+            var world = onlyWorld is null ? Worlds.All[_random.Next(Worlds.All.Length)] : Worlds.All.First(other => other.Name == onlyWorld);
+            var created = new Random(_random.Next());
+            var hasOwner = _random.Next(4) == 0;
+            _world = world.Name;
+            player.Note($"open {world.Name}");
+            opened.Add((world.Name, stage.Do(() =>
+            {
+                var window = world.Create(created);
+                window.Owner = hasOwner ? main : null;
+                stage.Application.Show(window);
+                return window;
+            })));
+            stage.Pass(TimeSpan.FromMilliseconds(100));
+        }
+
+        for (var count = 50 + _random.Next(350); count > 0 && _failure is null && player.Play(); count--)
+        {
+            watchdog.Reset();
+        }
+
+        // Also what the windows have opened themselves, such as another window of Files.
+        player.Note("close all windows");
+        stage.Do(() =>
+        {
+            foreach (var window in stage.Application.Windows.ToArray())
+            {
+                if (window != main && window.Application is not null)
+                {
+                    _leaks.Remember(stage.Application, window, opened.Find(other => other.Window == window).World ?? $"one that {_world} has opened");
+                    window.Close();
+                }
+            }
+
+            return true;
+        });
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private string? Rest(IStage stage)
+    {
+        // What ends later, such as a hint, a fade or a request of a played service.
+        stage.Pass(TimeSpan.FromSeconds(1));
+        for (var i = 0; i < 2; i++)
+        {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+        }
+
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        return _leaks.Check();
+    }
+
+    private static int Count(Application application)
+    {
+        var inspector = AppInspector.Get(application);
+        return application.Windows.Sum(window => inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, Target = inspector.GetNode(window), MaxNodes = int.MaxValue }).Nodes.Count());
+    }
+
+    private int Report(string problem, Player player)
+    {
+        Console.WriteLine($"error: with the seed {seed}, after {player.ActionCount} actions: {problem}\nThe last steps:\n{player.LastSteps}");
+        return 1;
+    }
+
+    /// <summary>Ends the program when no action has ended for two minutes. Then an app hangs, and nobody would hear of it.</summary>
+    private sealed class Watchdog : IDisposable
+    {
+        private readonly Timer _timer;
+
+        public Watchdog(Func<string> getSteps) => _timer = new Timer(_ =>
+        {
+            Console.WriteLine($"error: nothing has happened for two minutes. The last steps:\n{getSteps()}");
+            Console.Out.Flush();
+            Environment.Exit(3);
+        }, null, TimeSpan.FromMinutes(2), Timeout.InfiniteTimeSpan);
+
+        public void Reset() => _timer.Change(TimeSpan.FromMinutes(2), Timeout.InfiniteTimeSpan);
+
+        public void Dispose() => _timer.Dispose();
+    }
+}
