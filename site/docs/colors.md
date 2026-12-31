@@ -14,7 +14,7 @@ var status = new VStack(
     new TextBlock("The disk is full").Color(ThemeColor.FaultInk)).Spacing(6);
 ```
 
-![Four lines of text: a title, a gray line, a yellow line and a red line](../img/shots/colors-dark.webp)
+![Four lines of text: a title, a gray line, and a warning and an error in their colors](../img/shots/colors-light.webp)
 
 The same code works in a dark theme, a light theme and with high contrast.
 
@@ -69,7 +69,7 @@ setting.OnChosen(_ =>
 enum Look { System, Light, Dark }
 ```
 
-![Three segments: System, Light and Dark](../img/shots/colors-setting-dark.webp)
+![Three segments: System, Light and Dark](../img/shots/colors-setting-light.webp)
 
 | Your app | Still follows the system for |
 | :--- | :--- |

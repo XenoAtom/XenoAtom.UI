@@ -31,7 +31,7 @@ var settings = new VStack(
     .Spacing(12);
 ```
 
-![A switch that is on, a check box, and three radio buttons with the second one chosen](../img/shots/buttons-dark.webp)
+![A switch that is on, a check box, and three radio buttons with the second one chosen](../img/shots/buttons-light.webp)
 
 ## Which one do I use?
 
@@ -59,7 +59,7 @@ new HStack(
     new Button("More") { Kind = ButtonKind.Quiet }).Spacing(8)
 ```
 
-![Four buttons: a blue one, a normal one, a red one, and one without a background](../img/shots/buttons-kinds-dark.webp)
+![Four buttons: a blue one, a normal one, a red one, and one without a background](../img/shots/buttons-kinds-light.webp)
 
 Use one `Primary` button per window or dialog, for the action most people want. If a menu or a shortcut does the same thing, give all of them one [command](commands.md).
 
@@ -83,7 +83,7 @@ var choices = new VStack(
     }).Spacing(12);
 ```
 
-![Three segments, a drop-down with 48 kHz, and a field with Austria](../img/shots/buttons-choices-dark.webp)
+![Three segments, a drop-down with 48 kHz, and a field with Austria](../img/shots/buttons-choices-light.webp)
 
 - **The text** of a choice is its value, or what your function returns for it.
 - **`Choices`** can be a `BindableList<T>`, so the list can change while the app runs.
@@ -105,7 +105,7 @@ var fader = new Slider(gain)
 fader.Committed += (_, _) => Save(gain.Value);
 ```
 
-![A slider with a mark at its default value](../img/shots/buttons-slider-dark.webp)
+![A slider with a mark at its default value](../img/shots/buttons-slider-light.webp)
 
 - **The range** is 0 to 1 unless you set `Minimum` and `Maximum`. If the value is outside, the control shows the nearest end, and the framework warns you.
 - **The value** changes while the user drags. `Committed` is raised once at the end, so save there.

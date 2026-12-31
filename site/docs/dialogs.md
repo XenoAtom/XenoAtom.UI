@@ -24,7 +24,7 @@ if (answer == DialogButton.Save)
 }
 ```
 
-![A dialog with a question and three buttons over a dimmed window](../img/shots/dialogs-dark.webp)
+![A dialog with a question and three buttons over a dimmed window](../img/shots/dialogs-light.webp)
 
 The code continues after the answer. Until then, the window keeps drawing, but nothing behind the dialog can be used.
 
@@ -56,7 +56,7 @@ if ((await rename.ShowAsync(window)).IsMain)
 }
 ```
 
-![A dialog with a name field and the buttons Rename and Cancel](../img/shots/dialogs-form-dark.webp)
+![A dialog with a name field and the buttons Rename and Cancel](../img/shots/dialogs-form-light.webp)
 
 - **`IsMain`** is the button for <kbd>Enter</kbd>.
 - **`IsSafe`** is the button for <kbd>Esc</kbd>, where nothing happens. `DialogButton.Cancel` has it. The dialog also gives this answer when its window closes.
@@ -81,7 +81,7 @@ Touch and keyboard users never see it, so do not put anything there that they ne
 Toast.Show(list, "3 files are in the trash", undo);
 ```
 
-![A message in the corner of the window, with an Undo button](../img/shots/dialogs-toast-dark.webp)
+![A message in the corner of the window, with an Undo button](../img/shots/dialogs-toast-light.webp)
 
 A toast appears at the bottom right, above your controls, and goes away after four seconds. It waits while the mouse is over it, or while it has the focus. The first argument is a visual in the window where it appears. The last one is a command, and it is optional.
 

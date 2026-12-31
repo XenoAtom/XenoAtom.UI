@@ -19,7 +19,7 @@ var panel = new VStack(
     .Spacing(8);
 ```
 
-![A switch that is on, with a field for an address below it](../img/shots/changing-content-dark.webp)
+![A switch that is on, with a field for an address below it](../img/shots/changing-content-light.webp)
 
 Turn the switch off, and the field is gone, together with its space.
 

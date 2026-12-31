@@ -36,7 +36,7 @@ var message = new HStack(
     .IsVisible(() => problem.Value != "");
 ```
 
-![A Save button, and below it the text: Not saved. The disk is full. Beside it is a button Try again](../img/shots/errors-dark.webp)
+![A Save button, and below it the text: Not saved. The disk is full. Beside it is a button Try again](../img/shots/errors-light.webp)
 
 Tell the user what did not work, and what they can do. The message stays until saving works, unlike a [toast](dialogs.md#toasts), which goes away by itself.
 
@@ -73,7 +73,7 @@ sealed class Preview(State<string> path) : Component
 }
 ```
 
-![A window in which one part shows an error with a Try again button](../img/shots/errors-component-dark.webp)
+![A window in which one part shows an error with a Try again button](../img/shots/errors-component-light.webp)
 
 In a [test](small-app.md), such an error makes the test fail, so you do not miss it.
 

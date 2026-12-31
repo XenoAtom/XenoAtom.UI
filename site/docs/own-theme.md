@@ -18,7 +18,7 @@ Application.Current.Use(
     dark: Theme.Nocturne.WithAccent(brand));
 ```
 
-![A form with a violet main button, a violet switch and a text field](../img/shots/own-theme-dark.webp)
+![A form with a violet main button, a violet switch and a text field](../img/shots/own-theme-light.webp)
 
 The system decides which of the two is used, also when the user changes it while the app runs.
 
@@ -36,7 +36,7 @@ If one place needs exactly the color of the logo, [set it there](colors.md).
 new Button(publish).Primary().Use(new ButtonStyle { Height = 32, Radius = 16 });
 ```
 
-![A main button with round ends](../img/shots/own-theme-button-dark.webp)
+![A main button with round ends](../img/shots/own-theme-button-light.webp)
 
 Like a theme, it works on a button, on a panel, or on the whole app.
 

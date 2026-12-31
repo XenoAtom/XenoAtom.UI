@@ -28,7 +28,7 @@ var form = new Form(
 };
 ```
 
-![Three labels with their controls, and a line of help below two of them](../img/shots/forms-dark.webp)
+![Three labels with their controls, and a line of help below two of them](../img/shots/forms-light.webp)
 
 - **The labels** all get the same width. In a narrow form, they move above the fields.
 - **The label is the name** of the control for screen readers and tests, so you do not set `Name`. A control with a text of its own, such as the check box, keeps that as its name.
@@ -45,7 +45,7 @@ var host = new Field("Host", new TextBox().Validate(static text =>
     : null));
 ```
 
-![A field with a red edge, and the error below it](../img/shots/forms-error-dark.webp)
+![A field with a red edge, and the error below it](../img/shots/forms-error-light.webp)
 
 The box gets a red edge, and the `Field` shows the text below it. Nothing stops the user from typing, so they can fix things in their own order.
 
@@ -73,7 +73,7 @@ var save = new Button("Save").Click(() =>
 });
 ```
 
-![Two labels with a star, and an error below each of the empty fields](../img/shots/forms-required-dark.webp)
+![Two labels with a star, and an error below each of the empty fields](../img/shots/forms-required-light.webp)
 
 - **The label gets a star**, and a screen reader says "required".
 - **A new form is quiet.** The error waits until the user leaves the field empty, deletes its text or tries to save. `Validate` waits too.
@@ -129,7 +129,7 @@ var limits = new PropertyGrid(
     new SwitchProperty("Restart", restarts) { Group = "Start", Default = true });
 ```
 
-![Two groups, Limits and Start, with one value each](../img/shots/forms-properties-dark.webp)
+![Two groups, Limits and Start, with one value each](../img/shots/forms-properties-light.webp)
 
 ## Next step
 

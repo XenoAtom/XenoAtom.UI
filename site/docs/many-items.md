@@ -31,7 +31,7 @@ var list = new ListView<Customer, int>(
 };
 ```
 
-![A list that shows customer 100, and gray bars for the rows after it](../img/shots/many-items-dark.webp)
+![A list that shows customer 100, and gray bars for the rows after it](../img/shots/many-items-light.webp)
 
 Your function gets the start and the number of items. It returns a `Page`: the items, and how many there are in total. So the scroll bar knows how long the list is from the first page on. If rows can have different heights, it estimates those it has not seen. Set `RowHeight` if all are the same.
 

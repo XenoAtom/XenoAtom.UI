@@ -91,7 +91,7 @@ sealed partial class Battery : Visual
 }
 ```
 
-![A battery that is two thirds full](../img/shots/screen-readers-dark.webp)
+![A battery that is two thirds full](../img/shots/screen-readers-light.webp)
 
 ## Check it
 

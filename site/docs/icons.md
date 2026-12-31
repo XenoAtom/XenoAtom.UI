@@ -22,7 +22,7 @@ new HStack(
     .Spacing(12);
 ```
 
-![A button with an icon and the word Save, a button with only the icon, and a yellow warning sign](../img/shots/icons-dark.webp)
+![A button with an icon and the word Save, a button with only the icon, and a warning sign in its own color](../img/shots/icons-light.webp)
 
 Give the icon to the [command](control-parts.md), and it appears in every button and menu that shows this command. A menu item that is checked shows the check mark in its place.
 

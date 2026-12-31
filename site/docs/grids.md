@@ -32,7 +32,7 @@ var grid = new DataGrid<Service, string>(services, static s => s.Name)
 };
 ```
 
-![A grid with the columns Name, State and Memory, sorted by memory](../img/shots/grids-dark.webp)
+![A grid with the columns Name, State and Memory, sorted by memory](../img/shots/grids-light.webp)
 
 A click on a title sorts by this column, and another click turns the order around. With <kbd>Shift</kbd>, the user adds a second column. <kbd>Ctrl</kbd>+<kbd>C</kbd>, or <kbd>⌘C</kbd> on a Mac, copies the selected rows, so that a spreadsheet can read them.
 
@@ -65,7 +65,7 @@ new NumberColumn<Service, int>("Priority", static s => s.Priority)
 }
 ```
 
-![A cell with a number field in it](../img/shots/grids-edit-dark.webp)
+![A cell with a number field in it](../img/shots/grids-edit-light.webp)
 
 <kbd>Enter</kbd>, <kbd>F2</kbd> or a double-click opens the cell. <kbd>Enter</kbd> keeps the value, <kbd>Esc</kbd> does not, and <kbd>Tab</kbd> goes to the next cell that can be edited.
 

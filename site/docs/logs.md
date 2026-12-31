@@ -21,7 +21,7 @@ log.Add(LogSeverity.Warning, "build", "Panel.cs is not used");
 log.Add(LogSeverity.Error, "test", "Grid_SharesItsRoom has failed");
 ```
 
-![Three lines with a time and a source. The warning is yellow and the error is red](../img/shots/logs-dark.webp)
+![Three lines with a time and a source. The warning and the error have their own colors](../img/shots/logs-light.webp)
 
 - **The view follows** the newest line. When the user scrolls up, it stays there, and a bar says how many new lines there are.
 - **The document** keeps the lines, even when no view shows it.

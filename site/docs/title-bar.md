@@ -26,7 +26,7 @@ var window = new Window("Letters")
 };
 ```
 
-![A window with an icon, its title, Inbox and a search box in the title bar](../img/shots/title-bar-dark.webp)
+![A window with an icon, its title, Inbox and a search box in the title bar](../img/shots/title-bar-light.webp)
 
 - **The title** is the `Title` of the window.
 - **The icon** appears on Windows and Linux. No window has one on macOS.
@@ -53,7 +53,7 @@ var editor = new Window("Editor")
 };
 ```
 
-![A window with two tabs in its title bar](../img/shots/title-bar-tabs-dark.webp)
+![A window with two tabs in its title bar](../img/shots/title-bar-tabs-light.webp)
 
 ## Use the title bar of the system
 

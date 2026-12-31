@@ -28,7 +28,7 @@ search.ResultCount(() => list.ItemCount).TotalCount(() => services.Count).Result
 var view = new EdgeLayout().Top(search).Center(list);
 ```
 
-![A search field with the word audio and 2 of 4, and a list with two services](../img/shots/filter-and-group-dark.webp)
+![A search field with the word audio and 2 of 4, and a list with two services](../img/shots/filter-and-group-light.webp)
 
 - **`Filter`** takes a function that returns the test for one item. The function runs again when `search.Term` changes: 125 ms after the last key, or at once after <kbd>Enter</kbd>. `Delay` of the field sets this time.
 - **`Order`** compares two items.
@@ -57,7 +57,7 @@ new ListView<Service, string>(services, static s => s.Name, CreateRow)
     .GroupBy(static s => s.Machine)
 ```
 
-![Two groups, Server and Studio, each with two services](../img/shots/filter-and-group-groups-dark.webp)
+![Two groups, Server and Studio, each with two services](../img/shots/filter-and-group-groups-light.webp)
 
 Items with the same name of a group get one header. The header of the group you are looking at stays at the top while you scroll.
 

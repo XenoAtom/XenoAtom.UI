@@ -41,7 +41,7 @@ var view = new EdgeLayout()
     .Center(new Plate(new ComputedVisual(() => page.Value.Create())));
 ```
 
-![A list with Mail, Calendar and Settings, and the open page beside it](../img/shots/navigation-dark.webp)
+![A list with Mail, Calendar and Settings, and the open page beside it](../img/shots/navigation-light.webp)
 
 The list writes the chosen page into `page`, and the `ComputedVisual` shows it. Each visit creates the page again, so keep what must stay, such as `isOffline`, outside of the pages. The same pattern works with any control that chooses a value.
 
@@ -64,7 +64,7 @@ tab.Closing += async e => e.IsCanceled = letter.IsChanged && !await AskToSaveAsy
 var tabs = new TabView(tab, new Tab("Reply", () => CreateEditor(reply)));
 ```
 
-![Two tabs, the first one with a dot because it has changes](../img/shots/navigation-tabs-dark.webp)
+![Two tabs, the first one with a dot because it has changes](../img/shots/navigation-tabs-light.webp)
 
 - **The content** is created when the tab opens for the first time. Then it stays, with everything the user has done in it.
 - **`IsChanged`** shows a dot on the tab.
@@ -98,7 +98,7 @@ var current = new State<Folder?>(folder);
 new Breadcrumb<Folder>(current, static f => f.Parent, static f => f.Name);
 ```
 
-![Home, Photos, 2026](../img/shots/navigation-breadcrumb-dark.webp)
+![Home, Photos, 2026](../img/shots/navigation-breadcrumb-light.webp)
 
 The first function returns the parent, and the second the name. A click on a part writes it into `current`.
 

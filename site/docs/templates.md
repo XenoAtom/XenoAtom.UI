@@ -13,7 +13,7 @@ dotnet new xenoui -n Letters           # an app with a sample in it
 dotnet new xenoui -n Letters --empty   # one window that says Hello
 ```
 
-![A habit tracker with cards for eight habits, and a panel with the last two weeks](../img/shots/habits-dark.webp)
+![A habit tracker with cards for eight habits, and a panel with the last two weeks](../img/shots/habits-light.webp)
 
 Without `--empty`, you get the habit tracker in the picture. Read it, keep what you like, and delete the rest.
 
@@ -39,7 +39,7 @@ The samples are in the [repository](https://github.com/XenoAtom/XenoAtom.UI/tree
 dotnet run --project samples/Gallery
 ```
 
-![The Gallery: a list of controls on the left, the start page, and settings for the look on the right](../img/shots/gallery-dark.webp)
+![The Gallery: a list of controls on the left, the start page, and settings for the look on the right](../img/shots/gallery-light.webp)
 
 | Sample | What it shows |
 | :--- | :--- |

@@ -32,7 +32,7 @@ var button = new Button(save);      // the icon, the text and a tooltip
 var item = new MenuItem(save);      // the icon, the text and the keys
 ```
 
-![A Save button with its tooltip, which shows the description and the keys](../img/shots/commands-dark.webp)
+![A Save button with its tooltip, which shows the description and the keys](../img/shots/commands-light.webp)
 
 When nothing has changed, the button, the menu item and the shortcut are off, all together. `CanExecute` runs again when a value it has read changes.
 

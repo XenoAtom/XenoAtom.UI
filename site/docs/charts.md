@@ -36,7 +36,7 @@ packages.Add(DateTimeOffset.UtcNow, 24.3);
 images.Add(DateTimeOffset.UtcNow, 11.8);
 ```
 
-![Two lines over time, one of them filled, and a limit at 28 MiB](../img/shots/charts-dark.webp)
+![Two lines over time, one of them filled, and a limit at 28 MiB](../img/shots/charts-light.webp)
 
 - **`ChartData`** holds the points. With a `capacity`, it keeps the newest ones and never grows. Add them in the order of time: `Add` leaves out a point that is older than the last one, and returns `false`.
 - **The axes** find their range and round numbers by themselves. Set `Minimum` and `Maximum` on an axis to fix it.
@@ -77,7 +77,7 @@ var bars = new BarChart<Service>(services, static service => service.Name)
 };
 ```
 
-![Four services with two bars each, one after the other](../img/shots/charts-bars-dark.webp)
+![Four services with two bars each, one after the other](../img/shots/charts-bars-light.webp)
 
 - **`IsHorizontal`** is better for long names or more than about ten items.
 - **`IsStacked`** puts the series on top of each other, so that the user can compare the sums. Without it, they stand side by side.

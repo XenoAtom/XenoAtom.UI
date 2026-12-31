@@ -15,7 +15,7 @@ Visual drawing = new Rule();
 new ScrollViewer(new VStack(rows).Spacing(4).Padding(16))
 ```
 
-![A list of rows with a scroll bar on the right](../img/shots/scrolling-dark.webp)
+![A list of rows with a scroll bar on the right](../img/shots/scrolling-light.webp)
 
 It scrolls up and down. The scroll bar only appears when there is something to scroll, and it never covers the content. To scroll in both directions:
 

@@ -31,7 +31,7 @@ Ask your agent something like this:
 
 You can watch: the pointer of the agent moves through your window, with its name beside it.
 
-![A window with a small colored pointer named Claude over a button](../img/shots/agents-dark.webp)
+![A window with a small colored pointer named Claude over a button](../img/shots/agents-light.webp)
 
 ## What it can do
 

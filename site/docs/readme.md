@@ -25,7 +25,7 @@ Application.Run(Desktop.Default, static () =>
 });
 ```
 
-![A window with the text 40 % above a slider](../img/shots/volume-dark.webp)
+![A window with the text 40 % above a slider](../img/shots/volume-light.webp)
 
 This is a complete program. Move the slider, and the text follows. There is no event handler and no update code.
 

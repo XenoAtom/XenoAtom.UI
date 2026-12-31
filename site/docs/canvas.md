@@ -44,7 +44,7 @@ var plan = new Canvas
 };
 ```
 
-![Two cards with a line between them](../img/shots/canvas-dark.webp)
+![Two cards with a line between them](../img/shots/canvas-light.webp)
 
 - **A node** is something the user can click or move. It draws itself in `OnDraw`, and (0, 0) is its upper left corner.
 - **`Ground`** draws below the nodes, and `Overlay` above them.

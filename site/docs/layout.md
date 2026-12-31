@@ -17,7 +17,7 @@ var card = new VStack(
         new Button("Delete")).Spacing(8)).Spacing(12).Padding(16);
 ```
 
-![A title, a text and three buttons: two on the left, and Delete on the right](../img/shots/layout-dark.webp)
+![A title, a text and three buttons: two on the left, and Delete on the right](../img/shots/layout-light.webp)
 
 - **`VStack`** arranges its children from top to bottom.
 - **`HStack`** arranges them from left to right, or from right to left in [languages](languages.md) that are read this way.
@@ -48,7 +48,7 @@ new VStack(
     .Spacing(8)
 ```
 
-![Three buttons: a narrow one on the left, one in the center, one over the whole width](../img/shots/layout-alignment-dark.webp)
+![Three buttons: a narrow one on the left, one in the center, one over the whole width](../img/shots/layout-alignment-light.webp)
 
 > [!TIP]
 > `Stretch` fills the stack, and not more. If it seems to do nothing, the stack around it is narrow: stretch that one too.

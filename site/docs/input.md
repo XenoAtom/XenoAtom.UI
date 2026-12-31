@@ -23,7 +23,7 @@ pad.OnPointerMoved((sender, ref e) => place.Value = e.GetPosition(pad))
     .Cursor(CursorShape.Crosshair);
 ```
 
-![A plate with the text 3 clicks, 120 × 28](../img/shots/input-dark.webp)
+![A plate with the text 3 clicks, 120 × 28](../img/shots/input-light.webp)
 
 | Event | When |
 | :--- | :--- |

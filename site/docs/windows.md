@@ -69,7 +69,7 @@ print.Content = new VStack(
 await Application.Current.ShowAsync(print);
 ```
 
-![A small window with a number field and a Print button](../img/shots/windows-dark.webp)
+![A small window with a number field and a Print button](../img/shots/windows-light.webp)
 
 - **`Error`** says that the field shows something that is no valid number. `number` still has the last valid one then, so the button is off.
 - **`Owner`** keeps the window above another one. It closes together with its owner.

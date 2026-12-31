@@ -23,7 +23,7 @@ var basket = new Plate(new TextBlock(() => $"{done.Count} done"))
     .Drop((DropEvent e, Note note) => done.Add(note));
 ```
 
-![A card in the hand of the user, and the plate below it with an edge around it](../img/shots/drag-and-drop-dark.webp)
+![A card in the hand of the user, and the plate below it with an edge around it](../img/shots/drag-and-drop-light.webp)
 
 The type connects the two: the basket takes a `Note`, so only a `Note` can be dropped there. While the user drags, every visual that takes it gets a dashed edge.
 
@@ -46,7 +46,7 @@ new DropZone("Drop pictures here") { Hint = "JPG or PNG", Icon = Icons.Image }
     .TakeFiles(files => Add(files), new FileDialogFilter("Pictures", ["jpg", "png"]))
 ```
 
-![A dashed area with an icon, a title, and a button to choose files](../img/shots/drag-and-drop-zone-dark.webp)
+![A dashed area with an icon, a title, and a button to choose files](../img/shots/drag-and-drop-zone-light.webp)
 
 If your function returns a `Task`, the zone shows a progress bar until it ends.
 

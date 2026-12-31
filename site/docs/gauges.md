@@ -31,7 +31,7 @@ var view = new HStack(
     }.Value(memory)).Spacing(32);
 ```
 
-![A progress bar at 40 percent, a spinner with a text, and a round gauge with 12.4 GiB](../img/shots/gauges-dark.webp)
+![A progress bar at 40 percent, a spinner with a text, and a round gauge with 12.4 GiB](../img/shots/gauges-light.webp)
 
 ## Which one do I use?
 
@@ -71,7 +71,7 @@ A `Spinner` waits for a moment before it appears, so quick work does not make th
 A `Meter` is a straight line, and a `Gauge` is an arc with the number in the middle. They share most properties:
 
 - **`Minimum` and `Maximum`** are the range. `Unit` is what screen readers say after the number.
-- **`CautionFrom` and `FaultFrom`** turn the part from there on yellow and red.
+- **`CautionFrom` and `FaultFrom`** give the part from there on the color of a warning and of an error.
 - **`Target`** marks a value that you want to reach.
 - **`Colors`** gives the range colors of your own.
 
@@ -102,7 +102,7 @@ var gauges = new HStack(
     }.Value(output)).Spacing(24);
 ```
 
-![A ring with a mark at its target, and a needle over a flat arc](../img/shots/gauges-kinds-dark.webp)
+![A ring with a mark at its target, and a needle over a flat arc](../img/shots/gauges-kinds-light.webp)
 
 ## Choose a look
 
@@ -120,7 +120,7 @@ details.Use(SpinnerLooks.Dots);                         // in this part
 Application.Current.Use(ProgressBarLooks.Stripes);      // everywhere else
 ```
 
-![A bar with three steps. The second one is at work](../img/shots/gauges-looks-dark.webp)
+![A bar with three steps. The second one is at work](../img/shots/gauges-looks-light.webp)
 
 The Gallery shows all looks at work, so you can compare them. A native app only contains the ones you use.
 
@@ -165,7 +165,7 @@ sealed class StairsLook : ProgressBarLook
 }
 ```
 
-![Bars that get higher from left to right. The first half is lit](../img/shots/gauges-own-look-dark.webp)
+![Bars that get higher from left to right. The first half is lit](../img/shots/gauges-own-look-light.webp)
 
 Use it like the others: `new ProgressBar { Look = new StairsLook { Height = 24 } }`. The movement, the colors for paused and failed, and the text for screen readers stay the same. A meter works the same way with `MeterLook`.
 

@@ -50,7 +50,7 @@ public static class MainWindow
 }
 ```
 
-![A small window with the text Clicked 3 times and a blue button](../img/shots/first-app-dark.webp)
+![A small window with the text Clicked 3 times and a blue button](../img/shots/first-app-light.webp)
 
 The window now has a button. Click it, and the text counts up.
 

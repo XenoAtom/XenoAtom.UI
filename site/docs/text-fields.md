@@ -30,7 +30,7 @@ var fields = new VStack(
 fields.Commands.Add(connect);
 ```
 
-![An empty field with a gray example, a password field, and a button that is off](../img/shots/text-fields-dark.webp)
+![An empty field with a gray example, a password field, and a button that is off](../img/shots/text-fields-light.webp)
 
 - **`Text`** changes with every key. Here, the command turns on as soon as there is a host. Then the button and <kbd>Enter</kbd> work.
 - **`Submitted`** is raised only on <kbd>Enter</kbd>. Use it to send a message, add to a list or start a search. The text can be empty or wrong, so check it first.
@@ -97,7 +97,7 @@ var serial = new MaskedInput(">AAAA-AAAA-AAAA") { Name = "Serial number" };
 var phone = new MaskedInput("(000) 000-0000") { Name = "Phone" };
 ```
 
-![Two fields that show the pattern of a serial number and of a phone number](../img/shots/text-fields-masks-dark.webp)
+![Two fields that show the pattern of a serial number and of a phone number](../img/shots/text-fields-masks-light.webp)
 
 `0` stands for a digit, `9` for a digit that can be missing, `H` for a hexadecimal digit, `L` for a letter, and `A` for a letter or a digit. `>` turns the letters after it into capitals. A character after `\` and all others appear by themselves. `IsComplete` says whether anything is missing.
 

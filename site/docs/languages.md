@@ -19,7 +19,7 @@ var page = new VStack(
     new Button(Texts.Save)).Spacing(8);
 ```
 
-![A German page: the title Dateien, the size 1.234,5 MB and the button Speichern](../img/shots/languages-dark.webp)
+![A German page: the title Dateien, the size 1.234,5 MB and the button Speichern](../img/shots/languages-light.webp)
 
 `Texts` is the class that .NET generates from a resource file, `Texts.resx`, with `Texts.de.resx` beside it for German.
 
@@ -90,7 +90,7 @@ Arabic and Hebrew are written from right to left, and then the whole window is m
 window.FlowDirection(FlowDirection.RightToLeft);
 ```
 
-![The page from above in mirrored form, with the text at the right](../img/shots/languages-rtl-dark.webp)
+![The page from above in mirrored form, with the text at the right](../img/shots/languages-rtl-light.webp)
 
 - **What is first in an `HStack`** is now at the right.
 - **Icons with a direction**, such as an arrow back, are mirrored too.

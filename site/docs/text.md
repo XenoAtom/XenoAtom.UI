@@ -19,7 +19,7 @@ new VStack(
         " before you run ", new ParagraphRun("install") { IsCode = true }, ".")).Spacing(8)
 ```
 
-![A title, a gray line, and a sentence with a link and a word of code](../img/shots/text-dark.webp)
+![A title, a gray line, and a sentence with a link and a word of code](../img/shots/text-light.webp)
 
 ## Size and style
 
