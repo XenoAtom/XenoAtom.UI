@@ -285,7 +285,7 @@ dotnet run --project samples/System/SystemApp.Desktop -- --practice   # a machin
 
 ## An app with files
 
-[`samples/Files`](../samples/Files) shows a disk: a tree of its folders, a list with details, a preview of texts and pictures, and a search. All that waits for the disk runs on other threads, so a folder with 100,000 files or a disk that does not answer never stops the window.
+[`samples/Files`](../samples/Files) is a file manager: a tab for each open folder, tiles and a list, two folders side by side, filters and a preview, and copy, move, trash and other names with Undo. All that waits for the disk runs on other threads, so a folder with 100,000 files or a disk that does not answer never stops the window.
 
 ```sh
 dotnet run --project samples/Files/Files.Desktop

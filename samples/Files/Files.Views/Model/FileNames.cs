@@ -75,6 +75,20 @@ internal static class FileNames
         }
     }
 
+    /// <summary>Gets a text that is the same for two paths between which some disks see no difference.</summary>
+    public static string GetLike(string path)
+    {
+        try
+        {
+            return path.Normalize().ToUpperInvariant();
+        }
+        catch (ArgumentException)
+        {
+            // Half a letter, which some disks allow.
+            return path.ToUpperInvariant();
+        }
+    }
+
     /// <summary>Gets another hidden name for something that is not complete.</summary>
     public static string GetPart() => $"{PartStart}{Random.Shared.GetHexString(8, lowercase: true)}{PartEnd}";
 

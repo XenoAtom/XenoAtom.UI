@@ -7,15 +7,15 @@ namespace Files.Model;
 /// <summary>Copies or moves files into a folder. It asks its questions before the long part, and goes on with what is missing when it runs once more.</summary>
 internal sealed class FileTransfer
 {
-    // A copy that is moved to another disk is read twice more to compare it.
-    private const int MoveCost = 3;
+    // A file that moves to another disk is read twice more to compare the copy with it, and once more before it goes.
+    private const int MoveCost = 4;
 
     private readonly bool _isMove;
     private readonly List<Item> _items = [];
-    
+    private readonly IReadOnlyDictionary<string, string>? _names;
+
     // By whether the new one and the old one are folders: nobody who replaces files wants to replace a folder by a file.
     private readonly Dictionary<(bool, bool), ConflictChoice> _forAll = [];
-    private readonly Dictionary<string, IReadOnlyList<FileNumber>> _around = new(StringComparer.Ordinal);
     private long _done;
     private long _total;
 
@@ -45,15 +45,17 @@ internal sealed class FileTransfer
     }
 
     /// <summary>Initializes a new instance of the <see cref="FileTransfer"/> class for one that goes back to its old place.</summary>
-    public FileTransfer(string path, string target)
-        => (_isMove, _items) = (true, [new Item(path, Path.GetDirectoryName(target)!, Path.GetFileName(target), around: null)]);
+    /// <param name="path">Where it is.</param>
+    /// <param name="target">Where it was.</param>
+    /// <param name="names">The names that some files in it had there, by their paths now.</param>
+    public FileTransfer(string path, string target, IReadOnlyDictionary<string, string> names)
+        => (_isMove, _items, _names) = (true, [new Item(path, Path.GetDirectoryName(target)!, Path.GetFileName(target), around: null)], names);
 
     /// <summary>Does what is not done yet.</summary>
     /// <exception cref="FileException">Something has gone wrong with one of them or several. The others are done.</exception>
     public void Run(WorkRun run)
     {
         _forAll.Clear();
-        _around.Clear();
         try
         {
             // Two folders that come together give more of them.
@@ -102,22 +104,22 @@ internal sealed class FileTransfer
     /// <summary>Finds out what happens with one of them, and does it when it takes no time.</summary>
     private void Prepare(WorkRun run, Item item)
     {
+        CheckFolders(run, item.Around);
         var stamp = run.Look(item.From);
+        if (_isMove && stamp.Kind == FileKind.Folder && stamp.Number.Disk != (item.Around?.Stamp.Number ?? run.GetFolderOf(item.From)).Disk)
+        {
+            throw new FileException($"{item.Name} is a disk of its own. It cannot move, but it can be copied.");
+        }
+
         if (item.Around is null)
         {
-            var target = GetAround(run, item.Folder);
+            var target = run.GetAround(item.Folder);
             if (stamp.Kind == FileKind.Folder && target.Contains(stamp.Number))
             {
                 throw new FileException($"{item.Name} cannot go into itself.");
             }
 
-            var parent = GetAround(run, Path.GetDirectoryName(item.From) ?? throw new FileException($"{item.From} is a whole disk."))[0];
-            if (_isMove && stamp.Kind == FileKind.Folder && stamp.Number.Disk != parent.Disk)
-            {
-                throw new FileException($"{item.Name} is a disk of its own. It cannot move, but it can be copied.");
-            }
-
-            if (parent == target[0])
+            if (run.GetFolderOf(item.From) == target[0])
             {
                 if (_isMove && Path.GetFileName(item.From) == item.Name)
                 {
@@ -135,14 +137,15 @@ internal sealed class FileTransfer
             return;
         }
 
-        if (_isMove && stamp.Number.Disk == GetAround(run, item.Folder)[0].Disk)
+        if (_isMove && stamp.Number.Disk == run.GetAround(item.Folder)[0].Disk)
         {
+            var around = run.GetFolderOf(item.From);
             try
             {
                 if (Put(run, item, item.From, stamp) is { } target)
                 {
                     // Another name changes nothing of the file, so nobody has to look, which could fail.
-                    run.Steps.Add(new UndoStep.Renamed(item.From, target, stamp));
+                    run.Steps.Add(new UndoStep.Renamed(item.From, target, stamp, around));
                     Finish(run, item, target);
                 }
 
@@ -160,12 +163,13 @@ internal sealed class FileTransfer
     /// <summary>Copies one of them, and deletes it at its old place when it moves.</summary>
     private void Copy(WorkRun run, Item item)
     {
-        var stamp = run.Look(item.From);
+        CheckFolders(run, item.Around);
+        var (stamp, around) = (run.Look(item.From), run.GetFolderOf(item.From));
         var copy = new FileCopy(run, _isMove, (count, detail) =>
         {
             _done += count;
             run.Report(_total > 0 ? Math.Min(1, (double)_done / _total) : double.NaN, detail);
-        });
+        }, _names);
         string? target;
         try
         {
@@ -189,11 +193,13 @@ internal sealed class FileTransfer
         if (_isMove)
         {
             var (gone, kept) = copy.DeleteSource(target);
-            run.Steps.Add(kept == 0 ? new UndoStep.MovedAcross(item.From, tree) : gone == 0 ? new UndoStep.Created(tree) : new UndoStep.Impossible($"A part of {item.Name} is still at its old place."));
+            run.Steps.Add(kept == 0 ? new UndoStep.MovedAcross(item.From, tree, copy.GetOtherNames(target), around) : gone == 0 ? new UndoStep.Created(tree) : new UndoStep.Impossible($"A part of {item.Name} is still at its old place."));
             if (kept > 0)
             {
-                // The copy is complete, so another try has nothing to do.
-                run.AddProblem($"{item.Name} was copied, but {(gone == 0 ? "it is" : "a part of it is")} still at its old place too: it has changed meanwhile, or nobody may delete it.");
+                // The copy is complete, so another try has nothing to do. The user hears of it after a cancel too.
+                var isCanceled = gone == 0 && run.CancellationToken.IsCancellationRequested;
+                run.HasLeftovers |= isCanceled;
+                run.AddProblem($"{item.Name} was copied, but {(gone == 0 ? "it is" : "a part of it is")} still at its old place too: {(isCanceled ? "the move was canceled before its end." : "it has changed meanwhile, or nobody may delete it.")}");
             }
         }
         else
@@ -218,6 +224,14 @@ internal sealed class FileTransfer
             if (!Resolve(run, item, stamp))
             {
                 return null;
+            }
+
+            // The question can have taken an hour.
+            run.CancellationToken.ThrowIfCancellationRequested();
+            CheckFolders(run, item.Around);
+            if (ready == item.From && !run.Look(ready).IsSameItem(stamp))
+            {
+                throw new FileException($"{item.Name} is another file now, so it stays.");
             }
 
             var target = item.Target;
@@ -261,6 +275,7 @@ internal sealed class FileTransfer
     private static bool Replace(WorkRun run, Item item, string ready, string target, EntryStamp old)
     {
         TrashedFile trashed;
+        var around = run.GetFolderOf(target);
         try
         {
             trashed = run.Source.MoveToTrash(target);
@@ -272,10 +287,12 @@ internal sealed class FileTransfer
                 throw;
             }
 
-            return run.Questions.AskDelete([target], exception.Message, isReplaced: true, run.CancellationToken) && ReplaceForGood(run, item, ready, target, old);
+            // What the user agrees to is what is there now.
+            var tree = FileTree.Read(run.Source, target, old, run.CancellationToken);
+            return run.Questions.AskDelete([target], exception.Message, isReplaced: true, run.CancellationToken) && ReplaceForGood(run, item, ready, tree);
         }
 
-        var step = new UndoStep.Trashed(target, old, trashed);
+        var step = new UndoStep.Trashed(target, old, trashed, around);
         run.Steps.Add(step);
         try
         {
@@ -300,21 +317,22 @@ internal sealed class FileTransfer
         return true;
     }
 
-    private static bool ReplaceForGood(WorkRun run, Item item, string ready, string target, EntryStamp old)
+    private static bool ReplaceForGood(WorkRun run, Item item, string ready, FileTree old)
     {
         // The old one goes only when the new one has its name.
-        var aside = Path.Join(item.Folder, FileNames.GetPart());
+        var (target, aside) = (old.Path, Path.Join(item.Folder, FileNames.GetPart()));
         run.Source.Rename(target, aside);
+        old = old.At(aside);
         try
         {
-            if (!run.Look(aside).IsSame(old))
+            if (!old.IsSame(run.Source, run.CancellationToken))
             {
                 throw new FileException($"{item.Name} has changed meanwhile, so it stays.");
             }
 
             run.Source.Rename(ready, target);
         }
-        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        catch (Exception exception) when (exception is OperationCanceledException || DiskThread.IsFromDisk(exception))
         {
             BringBack(run, aside, target);
             throw;
@@ -323,7 +341,7 @@ internal sealed class FileTransfer
         run.Steps.Add(new UndoStep.Impossible($"The {item.Name} that was there before was deleted for good."));
         try
         {
-            run.DeleteForGood(aside, old);
+            run.DeleteForGood(old);
         }
         catch (Exception exception) when (DiskThread.IsFromDisk(exception) || exception is OperationCanceledException)
         {
@@ -366,7 +384,7 @@ internal sealed class FileTransfer
             }
 
             // An old one with the new one in it cannot go away.
-            var isAround = GetAround(run, Path.GetDirectoryName(item.From)!).Contains(there.Number);
+            var isAround = run.GetAround(Path.GetDirectoryName(item.From)!).Contains(there.Number);
             var conflict = new FileConflict(item.From, stamp, item.Target, there, !isAround && !there.Number.IsSameFile(stamp.Number), item.HasMore);
             var kinds = (stamp.Kind == FileKind.Folder, there.Kind == FileKind.Folder);
             if (!_forAll.TryGetValue(kinds, out var choice) || (choice == ConflictChoice.Replace && !conflict.CanReplace))
@@ -388,7 +406,7 @@ internal sealed class FileTransfer
                     item.Replaced = there;
                     return true;
                 case ConflictChoice.PutTogether when conflict.AreFolders:
-                    PutTogether(run, item, stamp);
+                    PutTogether(run, item, stamp, there);
                     return false;
                 default:
                     item.IsDone = true;
@@ -401,23 +419,36 @@ internal sealed class FileTransfer
     }
 
     /// <summary>What is in a folder goes into another one, each for itself.</summary>
-    private void PutTogether(WorkRun run, Item item, EntryStamp stamp)
+    private void PutTogether(WorkRun run, Item item, EntryStamp stamp, EntryStamp into)
     {
-        var (target, count) = (item.Target, _items.Count);
-        foreach (var entry in run.Source.Read(item.From, new EntryTable(item.From)))
-        {
-            _items.Add(new Item(entry.Path, target, entry.Name, item));
-        }
-
+        (item.Stamp, item.Into) = (stamp, into);
+        CheckFolders(run, item);
+        var target = item.Target;
+        Item[] all = [.. run.Source.Read(item.From, new EntryTable(item.From)).Select(entry => new Item(entry.Path, target, entry.Name, item))];
+        _items.AddRange(all);
         if (item.Around is null)
         {
             run.Placed.Add(target);
         }
 
-        (item.IsDone, item.Left, item.Stamp) = (true, _items.Count - count, stamp);
+        (item.IsDone, item.Left) = (true, all.Length);
         if (item.Left == 0)
         {
             RemoveEmpty(run, item);
+        }
+    }
+
+    /// <summary>Looks whether two folders that come together are still the ones that the user has seen. A link in the place of one leads to files of somebody else.</summary>
+    /// <param name="run">The run.</param>
+    /// <param name="item">The folder, or <see langword="null"/> for something that is in none of them. Those around it count too.</param>
+    private static void CheckFolders(WorkRun run, Item? item)
+    {
+        for (; item is not null; item = item.Around)
+        {
+            if (!run.Look(item.From).IsSame(item.Stamp) || !run.Look(item.Target).IsSame(item.Into))
+            {
+                throw new FileException($"{item.Name} is another folder now, so what is in it stays.");
+            }
         }
     }
 
@@ -439,10 +470,11 @@ internal sealed class FileTransfer
     {
         if (_isMove && run.Source.Look(item.From) is { } now && now.IsSame(item.Stamp))
         {
+            var parent = run.GetFolderOf(item.From);
             try
             {
                 run.Source.Delete(item.From, FileKind.Folder);
-                run.Steps.Add(new UndoStep.RemovedFolder(item.From));
+                run.Steps.Add(new UndoStep.RemovedFolder(item.From, parent));
             }
             catch (FileException exception) when (exception.Error == FileError.NotEmpty)
             {
@@ -455,16 +487,6 @@ internal sealed class FileTransfer
         {
             RemoveEmpty(run, around);
         }
-    }
-
-    private IReadOnlyList<FileNumber> GetAround(WorkRun run, string folder)
-    {
-        if (!_around.TryGetValue(folder, out var numbers))
-        {
-            _around.Add(folder, numbers = run.Source.GetNumbersAround(folder));
-        }
-
-        return numbers;
     }
 
     /// <summary>Gets how much work a copy is.</summary>
@@ -534,5 +556,8 @@ internal sealed class FileTransfer
 
         /// <summary>Gets or sets what the folder was then.</summary>
         public EntryStamp Stamp { get; set; }
+
+        /// <summary>Gets or sets what the other folder was then.</summary>
+        public EntryStamp Into { get; set; }
     }
 }

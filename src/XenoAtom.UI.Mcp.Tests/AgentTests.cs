@@ -29,7 +29,6 @@ public sealed class AgentTests
         scope.Call("ui_input", """{ "kind": "hover", "x": 20, "y": 20, "pace": "person" }""");
         places.Clear();
         events.Clear();
-        var start = GetTime(scope);
         scope.Call("ui_input", """{ "kind": "click", "x": 320, "y": 220, "pace": "person" }""");
         CollectionAssert.AreEqual(new[] { Pressed, Released }, events);
         Assert.IsGreaterThan(8, places.Count, "The app hears of the way.");
@@ -39,7 +38,9 @@ public sealed class AgentTests
         }
 
         Assert.AreEqual(new PointF64(320, 220), places[^1]);
-        Assert.IsLessThan(TimeSpan.FromSeconds(2), GetTime(scope) - start);
+
+        // Each frame of the way has one place. The time of the call says less: the clock runs on while the threads wait for each other.
+        Assert.IsLessThan(60, places.Count, "It takes less than a second.");
     }
 
     [TestMethod]
@@ -54,7 +55,6 @@ public sealed class AgentTests
         Assert.AreEqual(new PointF64(380, 219), places[^1]);
         Assert.IsGreaterThan(TimeSpan.FromSeconds(5), GetTime(scope) - start, "A person can follow the first ones.");
 
-        // The time of the whole call tells nothing about them: the clock runs on while the threads wait for each other, on a slow computer for long.
         var last = Enumerable.Range(100, 100).Select(static i => new PointF64(i % 2 == 0 ? 20 : 380, 20 + i)).ToArray();
         CollectionAssert.AreEqual(last, places.TakeLast(100).ToArray(), "The last ones go at once, without a way.");
     }
@@ -92,11 +92,22 @@ public sealed class AgentTests
     public void ATextComesLetterByLetter()
     {
         var texts = new List<string>();
+        var moments = new HashSet<TimeSpan>();
+        ToolScope? watched = null;
         using var scope = new ToolScope(() =>
         {
             var name = new State<string>("Old");
             var box = new TextBox().Text(name).Id("name");
-            return new Window("Test") { Width = 300, Height = 200, Content = new VStack(new Button("Other"), box, new TextBlock(() => { texts.Add(name.Value); return name.Value; })) };
+            return new Window("Test") { Width = 300, Height = 200, Content = new VStack(new Button("Other"), box, new TextBlock(() =>
+            {
+                texts.Add(name.Value);
+                if (watched is not null)
+                {
+                    moments.Add(GetTime(watched));
+                }
+
+                return name.Value;
+            })) };
         }) { RunsClock = true };
         var answer = scope.Call("ui_act", """{ "node": "#name", "action": "fill", "value": "Ada Lovelace", "pace": "person" }""");
         Assert.Contains("written with the keyboard", answer);
@@ -105,11 +116,11 @@ public sealed class AgentTests
         Assert.AreEqual("Ada Lovelace", texts[^1]);
 
         // A longer text takes no longer than a second and a half.
-        var start = GetTime(scope);
+        watched = scope;
         var text = string.Concat(Enumerable.Repeat("long ", 180)).Trim();
         scope.Call("ui_input", $$"""{ "kind": "text", "text": "{{text}}", "pace": "person" }""");
         Assert.AreEqual($"Ada Lovelace{text}", scope.App.Find("name").Value);
-        Assert.IsLessThan(TimeSpan.FromSeconds(3), GetTime(scope) - start);
+        Assert.IsLessThan(200, moments.Count, "Several of the 899 letters come at once.");
     }
 
     [TestMethod]
