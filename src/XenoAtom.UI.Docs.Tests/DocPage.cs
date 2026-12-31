@@ -39,6 +39,11 @@ internal sealed partial class DocPage
                 {
                 }
 
+                if (i == lines.Length)
+                {
+                    problems.Add($"{path}:{first}: a block of code without an end");
+                }
+
                 var code = lines[first..Math.Min(i, lines.Length)].Select(line => line.StartsWith(indent, StringComparison.Ordinal) ? line[indent.Length..] : line);
                 blocks.Add(new PageBlock(fence.Groups["language"].Value, new PageCode(first + 1, string.Join('\n', code)), marks));
                 marks = [];
@@ -53,6 +58,11 @@ internal sealed partial class DocPage
                 }
 
                 var content = string.Join('\n', lines[first..(i + 1)])[comment.Length..].TrimEnd();
+                if (content.IndexOf("-->", StringComparison.Ordinal) is var end and >= 0 && end < content.Length - 3)
+                {
+                    problems.Add($"{path}:{first + 1}: text behind a comment");
+                }
+
                 content = content.EndsWith("-->", StringComparison.Ordinal) ? content[..^3] : content;
                 var word = comment.Groups["word"].Value;
                 if (word == "given")

@@ -69,7 +69,7 @@ To go through a list that can be null, use `if (_marks is { } marks)`. An empty 
 
 ## Code in the docs
 
-`XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `doc/` and `skills/`, and each `<code>` in the XML docs of the packages, with the generators and the analyzers that an app gets. It takes some seconds:
+`XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `SECURITY.md`, `doc/` and `skills/`, and each `<code>` in the XML docs of the packages, with the generators and the analyzers that an app gets. It takes some seconds:
 
 ```sh
 dotnet test XenoAtom.UI.Docs.Tests -c Release

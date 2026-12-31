@@ -74,6 +74,11 @@ internal static class PageCompiler
 
                 if (block.Marks.TryGetValue("wrong", out var id))
                 {
+                    if (!block.Code.Text.Contains("// wrong", StringComparison.Ordinal))
+                    {
+                        problems.Add((page.Path, block.Code.Line, $"no line with '// wrong' for {id}"));
+                    }
+
                     foreach (var (offset, _) in block.Code.Text.Split('\n').Index().Where(static line => line.Item.Contains("// wrong", StringComparison.Ordinal)))
                     {
                         wrong.Add((page.Path, block.Code.Line + offset), id);
@@ -97,9 +102,11 @@ internal static class PageCompiler
         CSharpGeneratorDriver
             .Create([new BindableGenerator().AsSourceGenerator(), .. Create<IIncrementalGenerator>().Select(static generator => generator.AsSourceGenerator())], parseOptions: s_parseOptions)
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var generated);
-        var diagnostics = await output.WithAnalyzers([.. Create<DiagnosticAnalyzer>()]).GetAllDiagnosticsAsync();
+        var diagnostics = await output.WithAnalyzers([.. Create<DiagnosticAnalyzer>(), .. Create<DiagnosticAnalyzer>(typeof(BindableGenerator))]).GetAllDiagnosticsAsync();
 
-        foreach (var diagnostic in diagnostics.Concat(generated).Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning).Distinct())
+        // Some errors come only when the program is written, such as a span that is used after an await.
+        var written = output.Emit(Stream.Null).Diagnostics;
+        foreach (var diagnostic in diagnostics.Concat(generated).Concat(written).Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning).Distinct())
         {
             var place = diagnostic.Location.GetMappedLineSpan();
             var line = place.StartLinePosition.Line + 1;
@@ -240,8 +247,8 @@ internal static class PageCompiler
                select (place.Path, place.StartLinePosition.Line + 1, $"no block uses '{symbol.Name}'");
     }
 
-    private static IEnumerable<T> Create<T>()
-        => typeof(FluentGenerator).Assembly.GetTypes().Where(static type => !type.IsAbstract && type.IsAssignableTo(typeof(T))).Select(static type => (T)Activator.CreateInstance(type)!);
+    private static IEnumerable<T> Create<T>(Type? neighbor = null)
+        => (neighbor ?? typeof(FluentGenerator)).Assembly.GetTypes().Where(static type => !type.IsAbstract && type.IsAssignableTo(typeof(T))).Select(static type => (T)Activator.CreateInstance(type)!);
 
     private static ILookup<string, Type> GetTypes()
     {

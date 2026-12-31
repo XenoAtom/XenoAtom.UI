@@ -49,11 +49,17 @@ public sealed partial class CodeTests
             if (block.Marks.TryGetValue("file", out var file))
             {
                 Assert.IsTrue(Repository.Exists(file), $"{path}:{block.Code.Line}: {file} does not exist");
-                Assert.Contains(Squeeze(block.Code.Text), Squeeze(Repository.Read(file)), StringComparison.Ordinal, $"{path}:{block.Code.Line}: {file} has other code");
+                Assert.IsTrue(IsInFile(block.Code.Text, Repository.Read(file)), $"{path}:{block.Code.Line}: {file} has other code");
             }
         }
+    }
 
-        static string Squeeze(string text) => string.Concat(text.Where(static character => !char.IsWhiteSpace(character)));
+    private static bool IsInFile(string code, string file)
+    {
+        return Squeeze(file).Contains(Squeeze(code), StringComparison.Ordinal);
+
+        // The indentation and the line ends can differ, and a space has to be where it separates two words.
+        static string Squeeze(string text) => NoSpace.Replace(Space.Replace(text, " "), "");
     }
 
     [TestMethod]
@@ -109,11 +115,31 @@ public sealed partial class CodeTests
         }
     }
 
+    /// <summary>The compiler tells some errors only when it writes the program.</summary>
+    [TestMethod]
+    public async Task Problems_OfTheProgram_AreFoundToo()
+    {
+        var problems = await PageCompiler.CompileAsync([new DocPage("a.md", "```csharp\nSpan<int> counts = stackalloc int[1];\nawait Task.Yield();\nConsole.WriteLine(counts[0]);\n```")]);
+        Assert.HasCount(1, problems);
+        Assert.Contains("CS4007", problems[0]);
+    }
+
+    [TestMethod]
+    public void BlocksOfFiles_HaveTheSameWords()
+    {
+        const string File = "class A\n{\n    public sealed class B { }\n}";
+        Assert.IsTrue(IsInFile("public sealed class B\n{\n}", File));
+        Assert.IsFalse(IsInFile("publicsealed class B { }", File));
+        Assert.IsFalse(IsInFile("sealed class B { }\nclass C;", File));
+    }
+
     [TestMethod]
     public void Comments_NeedABlock()
     {
         var page = new DocPage("a.md", "<!-- in: class A -->\n\n```csharp\n```\n<!-- inn: class A -->\n<!-- A note -->\n<!-- wrong: XUI001 -->\n```csharp\nnew A();\n```");
         CollectionAssert.AreEqual(new[] { "a.md:2: no block of code right below the comment 'in'", "a.md:5: a comment with the word 'inn'" }, page.Problems.ToArray());
+        CollectionAssert.AreEqual(new[] { "a.md:1: text behind a comment" }, new DocPage("a.md", "<!-- given: int a = 1; --> [b](c.md)\n-->").Problems.ToArray());
+        CollectionAssert.AreEqual(new[] { "a.md:2: a block of code without an end" }, new DocPage("a.md", "A\n```sh\nls").Problems.ToArray());
         Assert.AreEqual("XUI001", page.Blocks[1].Marks["wrong"]);
         Assert.AreEqual(9, page.Blocks[1].Code.Line);
     }
@@ -127,6 +153,12 @@ public sealed partial class CodeTests
             Assert.Fail(string.Join('\n', all));
         }
     }
+
+    [GeneratedRegex(@" (?!\w)|(?<!\w) ")]
+    private static partial Regex NoSpace { get; }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Space { get; }
 
     // Also where the search does not look, such as behind other text
     [GeneratedRegex(@"(?:```|~~~)[ \t]*(?:csharp|cs|c#)\b", RegexOptions.IgnoreCase)]
