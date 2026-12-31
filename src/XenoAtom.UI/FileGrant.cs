@@ -87,7 +87,7 @@ public class FileGrant
     /// <returns>A task that ends when the file has its new content.</returns>
     /// <remarks>
     /// The new content comes into a file beside the old one, which then takes its place. Where an application can change the file and not its folder, all of the new content is made before the first
-    /// byte of the file changes.
+    /// byte of the file changes, and the old one is written back when the disk is full. Only a computer that stops in this moment can leave a part of both.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="write"/> is <see langword="null"/>.</exception>
     /// <exception cref="IOException">The file cannot be written.</exception>

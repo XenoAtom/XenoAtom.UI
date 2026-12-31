@@ -363,6 +363,54 @@ public sealed class EditorFoldingTests
         }
     }
 
+    /// <summary>The line of what is folded ends before the new character.</summary>
+    [TestMethod]
+    public void AFold_StaysAtItsLine_WhenTheLineBreakGetsAnotherCharacter()
+    {
+        var editor = new CodeEditor(new TextDocument("a {\n  b\n  c\n}\nd")) { FoldFinder = IndentFoldFinder.Default };
+        using var app = Start(editor);
+        app.Run(() => Assert.IsTrue(editor.Fold(1)));
+        app.Run(() => editor.Document.Insert(3, "\r"));
+        Assert.AreEqual("1 5", GetShown(app, editor));
+        app.Run(() => Assert.IsTrue(editor.Unfold(1)));
+        Assert.AreEqual("1 2 3 4 5", GetShown(app, editor));
+    }
+
+    /// <summary>What was found is for the text of before, and says nothing about the new lines.</summary>
+    [TestMethod]
+    public void AnEditWhileItLooks_IsLookedAtToo()
+    {
+        using var gate = new SemaphoreSlim(0);
+        var finder = new WaitingFinder(gate);
+        var editor = new CodeEditor(new TextDocument("a")) { FoldFinder = finder };
+        using var app = DocumentEditorTests.Start(editor);
+        app.WaitUntil(() => finder.Count == 1);
+        app.Run(() => editor.Document.Insert(1, "\n  b\n  c"));
+        gate.Release(10);
+        app.WaitUntil(() => !editor.IsFindingFolds);
+        app.Advance(TimeSpan.FromMilliseconds(300));
+        app.WaitUntil(() => editor.HasFoundFolds);
+        app.Run(() => Assert.IsTrue(editor.Fold(1)));
+    }
+
+    [TestMethod]
+    public void AnotherDocument_DoesNotWaitForTheWorkOfTheOneBefore()
+    {
+        using var gate = new SemaphoreSlim(0);
+        var finder = new WaitingFinder(gate);
+        var editor = new CodeEditor(new TextDocument("!")) { FoldFinder = finder };
+        using var app = DocumentEditorTests.Start(editor);
+        app.WaitUntil(() => finder.Count == 1);
+        app.Run(() => editor.Document = new TextDocument("a\n  b\n  c"));
+        app.WaitUntil(() => finder.Count == 2);
+
+        // The first one has an error, which has nothing to do with this text.
+        gate.Release(10);
+        app.WaitUntil(() => editor.HasFoundFolds);
+        Assert.AreSame(finder, editor.FoldFinder);
+        app.Run(() => Assert.IsTrue(editor.Fold(1)));
+    }
+
     private static CodeEditor Create() => new(new TextDocument(Code)) { FoldFinder = IndentFoldFinder.Default };
 
     private static TestApplication Start(CodeEditor editor)
@@ -386,5 +434,27 @@ public sealed class EditorFoldingTests
         public bool IsQuick => isQuick;
 
         public void FindFolds(TextSnapshot text, List<TextFold> folds, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    /// <summary>Waits before it looks, and fails for a text with a sign that it does not know.</summary>
+    private sealed class WaitingFinder(SemaphoreSlim gate) : ITextFoldFinder
+    {
+        private int _count;
+
+        public bool IsQuick => false;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public void FindFolds(TextSnapshot text, List<TextFold> folds, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _count);
+            gate.Wait(CancellationToken.None);
+            if (text.ToString().Contains('!'))
+            {
+                throw new NotSupportedException();
+            }
+
+            IndentFoldFinder.Default.FindFolds(text, folds, cancellationToken);
+        }
     }
 }

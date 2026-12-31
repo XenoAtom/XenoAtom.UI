@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -33,6 +34,38 @@ public sealed class DocumentEditorInputMethodTests
         Assert.AreEqual("日本\nthree", editor.Document.ToString());
         app.Run(() => editor.Document.Undo());
         Assert.AreEqual("one two\nthree", GetShownText(editor), "The whole result is one step.");
+    }
+
+    /// <summary>What was selected is away only while the text in work is there.</summary>
+    [TestMethod]
+    public void TextInWork_GivesTheSelectionBack_WhenTheEditorGetsAnotherDocument()
+    {
+        var (first, second) = (new TextDocument("one two\nthree"), new TextDocument("four"));
+        var editor = new CodeEditor(first);
+        using var app = Start(editor);
+        app.Run(() => editor.Select(0, 7));
+        Compose(app, "に", 1);
+        Assert.AreEqual("\nthree", first.ToString());
+        app.Run(() => editor.Document = second);
+        app.Turn();
+        Assert.AreEqual("one two\nthree", first.ToString());
+        Assert.IsFalse(first.IsModified || first.CanUndo || first.CanRedo);
+        Assert.AreEqual("four", GetShownText(editor));
+        Assert.IsFalse(second.IsModified);
+    }
+
+    [TestMethod]
+    public void TextInWork_GivesTheSelectionBack_WhenATextBesideTheEditorShowsTheDocumentToo()
+    {
+        var first = new TextDocument("one two\nthree");
+        var editor = new CodeEditor(first);
+        using var app = Start(new VStack(new TextBlock(() => string.Create(CultureInfo.InvariantCulture, $"{first.Length} {editor.CaretCount} {editor.MainCaret.Position}")), editor));
+        app.Run(() => editor.Select(0, 7));
+        Compose(app, "に", 1);
+        app.Run(() => editor.Document = new TextDocument("four"));
+        app.Turn();
+        Assert.AreEqual("one two\nthree", first.ToString());
+        Assert.IsFalse(first.IsModified || first.CanUndo || first.CanRedo);
     }
 
     [TestMethod]

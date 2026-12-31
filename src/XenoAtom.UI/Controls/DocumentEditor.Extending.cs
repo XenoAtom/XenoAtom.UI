@@ -62,7 +62,7 @@ public abstract partial class DocumentEditor
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public RectF64? GetPlaceOf(int position)
     {
-        BeginCommand();
+        Sync();
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)position, (uint)TextLength, nameof(position));
         var caret = new TextPosition(position);
         if (!HasLook || !IsShown(caret))
@@ -82,7 +82,7 @@ public abstract partial class DocumentEditor
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public int GetPositionAt(PointF64 point)
     {
-        BeginCommand();
+        Sync();
         if (!HasLook)
         {
             return 0;

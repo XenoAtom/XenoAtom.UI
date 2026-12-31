@@ -406,7 +406,7 @@ public sealed partial class EditorPart : Control
     {
         // Without a frame nobody would tell the input method that the text cannot be changed any more.
         _ = (Editor.CaretsVersion, Editor.CanEdit);
-        if (Editor.ComposedText.Text is { Length: > 0 })
+        if (Editor.ComposedText.Text is { Length: > 0 } && Editor.IsShown(Editor.CaretList.Main.Caret))
         {
             DrawComposition(context, renderer);
         }
@@ -437,6 +437,11 @@ public sealed partial class EditorPart : Control
             {
                 var caret = carets[i].Caret;
                 RectF64 place;
+                if (caret.Index < shown[0].Start || caret.Index > end || !Editor.IsShown(caret))
+                {
+                    continue;
+                }
+
                 if (i == Editor.CaretList.MainIndex && Editor.ComposedText is { Text.Length: > 0 } composition)
                 {
                     if (composition.Caret < 0)
@@ -446,10 +451,6 @@ public sealed partial class EditorPart : Control
                     }
 
                     place = Lines.GetComposedCaret(composition.Caret);
-                }
-                else if (caret.Index < shown[0].Start || caret.Index > end || !Editor.IsShown(caret))
-                {
-                    continue;
                 }
                 else
                 {

@@ -12,12 +12,12 @@ internal static class TreeShape
     private const double ArrowGap = 5;
     private const double IconGap = 8;
 
-    /// <summary>Gets where a row begins. In a deep tree the levels are nearer to each other, so that at least half of the width stays for the names.</summary>
+    /// <summary>Gets where a row begins. In a deep tree the levels are nearer to each other, so that at least two thirds of the width stay for the names.</summary>
     public static double GetStart(int level, int deepest, double width, ThemeSizes sizes)
     {
         // 18 beside an icon of 16. All of it grows with the text, as the icon does.
         var indent = sizes.Icon * 1.125;
-        var step = deepest * indent > width / 2 ? width / 2 / deepest : indent;
+        var step = Math.Min(indent, width / 3 / Math.Max(1, deepest));
         return RowShape.Side + (level * step);
     }
 

@@ -101,9 +101,10 @@ internal sealed class EditorFolds
 
     /// <summary>Goes with the text. A part in which something has changed is opened, so that nobody writes where it cannot be seen.</summary>
     /// <param name="changes">The changes, one after the other.</param>
+    /// <param name="root">The text after them.</param>
     /// <param name="isTouched">Whether a change was next to something that stays folded.</param>
     /// <returns>The parts of the new text that are not folded any more.</returns>
-    public ReadOnlySpan<TextRange> Apply(ReadOnlySpan<TextChange> changes, out bool isTouched)
+    public ReadOnlySpan<TextRange> Apply(ReadOnlySpan<TextChange> changes, TextNode? root, out bool isTouched)
     {
         MoveFound(changes);
         _opened.Clear();
@@ -139,6 +140,15 @@ internal sealed class EditorFolds
             }
 
             _closed.RemoveRange(kept, _closed.Count - kept);
+        }
+
+        if (isTouched)
+        {
+            foreach (ref var fold in CollectionsMarshal.AsSpan(_closed))
+            {
+                // The line break where it begins can have got a \r before its \n.
+                fold = fold with { Start = Math.Min(fold.Start, TextNode.GetLine(root, root is null ? 0 : TextNode.GetLineIndex(root, fold.Start)).End) };
+            }
         }
 
         return CollectionsMarshal.AsSpan(_opened);

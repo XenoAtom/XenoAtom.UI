@@ -1,0 +1,46 @@
+﻿Window "Inspector"
+  TitleBar
+    Text ""
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
+    Button "Run a command"
+    ToggleButton "Record frames and changes" = off
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Connected"
+      Status
+    Status "Process 4711"
+    Status "Window 600 × 300"
+  TabPanel "Deep"
+    RadioGroup "Tree of"
+      RadioButton "Visuals", 1 of 2 (Selected)
+      RadioButton "Semantics", 2 of 2
+    ToggleButton "Pick with the pointer in the app" = off
+    Button "Details"
+    SearchBox "Find a node" = "" help "Find"
+    Tree "Tree", 19 items
+      ScrollArea
+        TreeItem "Window Deep", 1 of 1, level 1 (Expanded)
+        TreeItem "VStack", 1 of 1, level 2 (Expanded)
+        TreeItem "VStack", 1 of 1, level 3 (Expanded)
+        TreeItem "VStack", 1 of 1, level 4 (Expanded)
+        TreeItem "VStack", 1 of 1, level 5 (Expanded)
+        TreeItem "VStack", 1 of 1, level 6 (Expanded)
+        TreeItem "VStack", 1 of 1, level 7 (Expanded)
+        TreeItem "VStack", 1 of 1, level 8 (Expanded)
+        TreeItem "VStack", 1 of 1, level 9 (Expanded)
+        TreeItem "VStack", 1 of 1, level 10 (Expanded)
+        TreeItem "VStack", 1 of 1, level 11 (Expanded)
+        TreeItem "VStack", 1 of 1, level 12 (Expanded)
+        TreeItem "VStack", 1 of 1, level 13 (Expanded)
+        TreeItem "VStack", 1 of 1, level 14 (Expanded)
+        TreeItem "VStack", 1 of 1, level 15 (Expanded)
+        TreeItem "VStack", 1 of 1, level 16 (Expanded)
+        TreeItem "TextBlock #services Services of this computer that wait for somebody who starts them", 1 of 3, level 17 (Selected)
+        TreeItem "TextBlock Services of this computer that run", 2 of 3, level 17
+        TreeItem "PasswordBox #code Code for the services of this computer", 3 of 3, level 17

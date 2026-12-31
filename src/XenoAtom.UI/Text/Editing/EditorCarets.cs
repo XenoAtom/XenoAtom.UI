@@ -9,7 +9,7 @@ namespace XenoAtom.UI.Text;
 
 /// <summary>
 /// The carets of an editor, each with its selection, in the order of the text. Those that touch each other become one. One of them is the main one: an input method writes there,
-/// and the view follows it. It knows no text and no pixel.
+/// and the view follows it. It knows no pixel.
 /// </summary>
 internal sealed class EditorCarets
 {
@@ -173,6 +173,31 @@ internal sealed class EditorCarets
 
             hasMoved |= moved != item;
             item = moved;
+        }
+
+        if (hasMoved)
+        {
+            _columns.Clear();
+            Arrange();
+            Version++;
+        }
+
+        return hasMoved;
+    }
+
+    /// <summary>Takes the carets out of the characters, after a change has made one of two parts, such as a line break of <c>\r</c> and <c>\n</c>. One beyond the end goes to the end.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>Whether a caret has another place.</returns>
+    public bool Settle<T>(T text)
+        where T : ICharacterSource
+    {
+        var hasMoved = false;
+        foreach (ref var item in CollectionsMarshal.AsSpan(_items))
+        {
+            var caret = TextCharacters.FindStart(text, item.Caret.Index);
+            var settled = new EditorSelection(item.IsEmpty ? caret : TextCharacters.FindStart(text, item.Anchor), item.Caret with { Index = caret });
+            hasMoved |= settled != item;
+            item = settled;
         }
 
         if (hasMoved)

@@ -257,6 +257,73 @@ public sealed class EditorColorsTests
         }
     }
 
+    /// <summary>The error comes while the glyphs are made, after the first characters have had their colors.</summary>
+    [TestMethod]
+    public void AColorizerWithAnErrorFarBehind_IsNotAskedAgain()
+    {
+        var errors = new ConcurrentQueue<Exception>();
+        var line = new string('a', 18_000) + "\n";
+        var editor = new CodeEditor { Colorizer = new FailingColorizer(isQuick: true) };
+        using var app = DocumentEditorTests.Start(editor);
+        app.Application.Failed += errors.Enqueue;
+        app.Run(() => editor.Document = new TextDocument(line + line + "!"));
+        app.WaitUntil(() => !errors.IsEmpty);
+        app.Type("a");
+        app.Turn();
+        Assert.HasCount(1, errors);
+        Assert.IsNull(editor.Lines.FindColors);
+    }
+
+    /// <summary>The text has the colors that it had, until the colorizer has an error. Then no part of it has some.</summary>
+    [TestMethod]
+    public void AColorizerWithAnError_LeavesNoOldColors()
+    {
+        var errors = new ConcurrentQueue<Exception>();
+        var editor = new CodeEditor(new TextDocument("one\ntwo")) { Colorizer = new FailingColorizer(isQuick: false) };
+        using var app = DocumentEditorTests.Start(editor);
+        app.Application.Failed += errors.Enqueue;
+        app.WaitUntil(() => editor.Colors.IsDone);
+        var made = editor.Lines.MadeCount;
+        app.Run(() => editor.Document.Insert(4, "!"));
+        app.WaitUntil(() => !errors.IsEmpty);
+        app.Turn();
+        Assert.IsNull(editor.Lines.FindColors);
+        foreach (var line in editor.Lines.Shown)
+        {
+            Assert.IsFalse(line.IsOld, $"line {line.Index}");
+        }
+
+        // The line with the change for its letter, and then both without colors.
+        Assert.AreEqual(3, editor.Lines.MadeCount - made);
+    }
+
+    /// <summary>A letter goes into the nodes that are there, and another thread must not read them then.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ALetter_LeavesTheTextOfTheOtherThread(bool isQuick)
+    {
+        // For a quick one, the rest of a long text is the work of another thread.
+        var colorizer = new CommentColorizer(isQuick);
+        var editor = new CodeEditor(new TextDocument("a\n" + (isQuick ? string.Concat(Enumerable.Repeat("a line of text\n", 20_000)) : ""))) { Colorizer = colorizer };
+        using var app = DocumentEditorTests.Start(editor);
+        app.WaitUntil(() => editor.Colors.IsDone);
+        app.Type(isQuick ? "(" : "a");
+        app.WaitUntil(() => editor.Colors.IsDone);
+        using (isQuick ? null : colorizer.Hold())
+        {
+            app.Type(isQuick ? ")" : "a");
+            var root = editor.Document.Root;
+            var text = new TextOfNode(root);
+            var length = text.Length;
+            app.Type("a");
+            Assert.AreEqual(length, text.Length);
+            Assert.AreEqual(length + 1, editor.Document.Length);
+        }
+
+        app.WaitUntil(() => editor.Colors.IsDone);
+    }
+
     [TestMethod]
     public void AnEditorThatComesBack_GoesOnWithItsColors()
     {
@@ -311,7 +378,7 @@ public sealed class EditorColorsTests
 
         void Update()
         {
-            editor.Colors.Update(app.Application);
+            editor.Colors.Update();
             editor.Colors.Start(app.Application);
         }
     }
@@ -334,7 +401,7 @@ public sealed class EditorColorsTests
             {
                 // The text is the same, so only the work for the colors is seen.
                 colors.Apply(document.Root, [new TextChange(0, 1, 1, i, 1, 1)]);
-                colors.Update(app.Application);
+                colors.Update();
                 colors.Start(app.Application);
             }
         }

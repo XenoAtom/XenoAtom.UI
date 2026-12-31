@@ -55,6 +55,17 @@ public sealed class PlatformFlawTests
     public void SizeThatWaitsForTheFirstFrame_IsFound() => Fails(Content, new Platform(_clock) { WantsFrameBeforeSize = true });
 
     [TestMethod]
+    public void WindowThatAlwaysFillsTheScreen_SaysIt()
+    {
+        // There is nothing to check then. A window that keeps its size and does not say why has a flaw.
+        const string Another = "A window gets another size or keeps its own";
+        Assert.IsFalse(Run(Content, new Platform(_clock) { ScreenState = WindowState.FullScreen }));
+        Assert.IsFalse(Run(Another, new Platform(_clock) { ScreenState = WindowState.Maximized }));
+        Fails(Content, new Platform(_clock) { ScreenState = WindowState.None });
+        Fails(Another, new Platform(_clock) { ScreenState = WindowState.None });
+    }
+
+    [TestMethod]
     public void FirstSizeThatComesLater_IsNone() => Assert.IsTrue(Run("A window has a size", new Platform(_clock) { HasNoScreen = true }));
 
     [TestMethod]
@@ -122,6 +133,9 @@ public sealed class PlatformFlawTests
 
         public bool WantsFrameBeforeSize { get; init; }
 
+        /// <summary>Gets the state of each window when all fill the screen, or <see langword="null"/> when they have sizes of their own.</summary>
+        public WindowState? ScreenState { get; init; }
+
         public Func<TimeSpan, TimeSpan> GetShownTime { get; init; } = static now => now;
 
         /// <summary>Gets the answer to a frame, and to whether somebody wants to know when it was shown.</summary>
@@ -178,8 +192,9 @@ public sealed class PlatformFlawTests
         private bool _isPresented;
         private long _shown;
         private WindowState _state;
+        private bool _isStateTold;
 
-        public WindowMetrics? Metrics { get; private set; } = platform.HasNoScreen ? null : ScriptedPlatform.CreateMetrics(size);
+        public WindowMetrics? Metrics { get; private set; } = platform.HasNoScreen ? null : ScriptedPlatform.CreateMetrics(platform.ScreenState is null ? size : new SizeF64(1280, 720));
 
         /// <summary>Gets whether a <see cref="IWindowSink.FrameDue"/> has come.</summary>
         public bool HasTold { get; private set; }
@@ -189,6 +204,12 @@ public sealed class PlatformFlawTests
             if (Metrics is null)
             {
                 Resize(size);
+            }
+
+            if (platform.ScreenState is { } state && !_isStateTold)
+            {
+                _isStateTold = true;
+                SetState(state);
             }
 
             if (_shown is not 0 and var id)
@@ -206,7 +227,7 @@ public sealed class PlatformFlawTests
 
         public void Update(in WindowRequest request)
         {
-            if (request.SizeToContent && request.Size != Metrics?.Size && (_isPresented || !platform.WantsFrameBeforeSize))
+            if (platform.ScreenState is null && request.SizeToContent && request.Size != Metrics?.Size && (_isPresented || !platform.WantsFrameBeforeSize))
             {
                 Resize(request.Size);
             }
