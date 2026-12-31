@@ -819,6 +819,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>Called when the compositor wants the next frame. The window can wait for it, or was not seen until now.</summary>
     internal void OnWanted()
     {
+        _pace.OnWanted(Now);
         if (_frameRequest is not null || _isUnseen)
         {
             _platform.Wake();

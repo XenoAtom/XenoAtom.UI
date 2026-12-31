@@ -32,10 +32,8 @@ internal static class CoveredChecks
 
             var application = Application.Current;
             var clicks = new State<int>(0);
-            var button = new Button("Count").Click(() => clicks.Value++);
-            var above = new Window("Above") { Width = 500, Height = 400, Content = new VStack(button, new TextBlock(() => string.Create(CultureInfo.InvariantCulture, $"Clicks {clicks.Value}"))) { Padding = new InsetsF64(20) } };
-            application.Show(above);
-            await run.Until(() => run.Platform.GetFrames(above) > 0 && above.IsActive);
+            var button = default(Button)!;
+            var above = await Cover();
             await run.Settle();
 
             // Something moves in the window that nobody sees.
@@ -43,13 +41,7 @@ internal static class CoveredChecks
             for (var i = 1; i <= 5; i++)
             {
                 count.Value = i;
-                var start = Stopwatch.GetTimestamp();
-                run.User.Click(button);
-                await run.Until(() => clicks.Value == i);
-                var frames = run.Platform.GetFrames(above);
-                await run.Until(() => run.Platform.GetFrames(above) >= frames);
-                CheckRun.IsTrue(Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(1), "A click in the window above does not wait for the one below.");
-                await Task.Delay(100);
+                await ClickAbove(i);
             }
 
             await run.ShowsItsScene(above);
@@ -64,13 +56,50 @@ internal static class CoveredChecks
             // The compositor waits for a frame with the new size, also of a window that nobody sees.
             window.Resize(new SizeF64(380, 280));
             await run.Until(() => run.Platform.Get(window).Metrics is { Size.Width: 380 } && run.Platform.GetFrames(window) == shown + 1);
-            run.User.Click(button);
-            await run.Until(() => clicks.Value == 6);
+            await ClickAbove(6);
 
-            above.Close();
-            await run.Until(() => (window.State & WindowState.Covered) == 0 && run.Platform.GetFrames(window) > shown + 2);
+            // Who sees it again sees what has changed meanwhile, and at once.
             busy.Value = 1;
             count.Value = 7;
+            shown = run.Platform.GetFrames(window);
+            var closing = Stopwatch.GetTimestamp();
+            above.Close();
+            await run.Until(() => (window.State & WindowState.Covered) == 0 && run.Platform.GetFrames(window) > shown);
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"         {options.Name}: seen again after {Stopwatch.GetElapsedTime(closing).TotalMilliseconds:0} ms"));
+            await run.ShowsItsScene(window);
+
+            // A popup that opens in a window that nobody sees is there with the window. It is higher than the window, so it has one of its own. Something moves in both, and the popup
+            // can stay in front when another window covers its owner.
+            busy.Value = null;
+            above = await Cover();
+            var popup = new Layer { Content = new VStack(new TextBlock("Popup"), new ProgressBar { Name = "Copying", Value = null }) { Width = 200, Height = 300 }, Anchor = busy };
+            count.Value = 8;
+            await run.Until(() => (window.State & WindowState.Covered) != 0);
+            popup.Open(busy);
+            await ClickAbove(7);
+            above.Close();
+            await run.Until(() => run.Platform.Get(popup) is { Frames: > 3 } && window.IsActive);
+            above = await Cover();
+            await Task.Delay(100);
+            while (!above.IsActive)
+            {
+                // sway closes the popup now, and gives the focus back to its window until somebody clicks.
+                run.User.Click(button);
+                await Task.Delay(300);
+            }
+
+            clicks.Value = 7;
+            for (var i = 8; i <= 11; i++)
+            {
+                count.Value = i;
+                await ClickAbove(i);
+            }
+
+            popup.Close();
+            await run.Until(() => run.Platform.Get(popup) is null);
+            await ClickAbove(12);
+            busy.Value = 1;
+            above.Close();
             await run.ShowsItsScene(window);
 
             // A window can close while it is covered.
@@ -84,6 +113,30 @@ internal static class CoveredChecks
             closed.Close();
             await run.Until(() => application.Windows.Count == 2);
             await run.ShowsItsScene(last);
+
+            async Task<Window> Cover()
+            {
+                // It is beside the place of the popup.
+                button = new Button("Count") { Margin = new InsetsF64(300, 0, 0, 0) }.Click(() => clicks.Value++);
+                var cover = new Window("Above")
+                {
+                    Width = 500,
+                    Height = 400,
+                    Content = new VStack(button, new TextBlock(() => string.Create(CultureInfo.InvariantCulture, $"Clicks {clicks.Value}"))) { Padding = new InsetsF64(20) },
+                };
+                application.Show(cover);
+                await run.Until(() => run.Platform.GetFrames(cover) > 0 && cover.IsActive);
+                return cover;
+            }
+
+            async Task ClickAbove(int expected)
+            {
+                var (start, frames) = (Stopwatch.GetTimestamp(), run.Platform.GetFrames(above));
+                run.User.Click(button);
+                await run.Until(() => clicks.Value == expected && run.Platform.GetFrames(above) > frames);
+                CheckRun.IsTrue(Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(1), "A click in the window above does not wait for the one below.");
+                await Task.Delay(100);
+            }
         });
     }
 }

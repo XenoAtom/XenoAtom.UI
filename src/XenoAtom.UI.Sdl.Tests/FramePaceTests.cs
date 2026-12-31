@@ -5,7 +5,7 @@
 namespace XenoAtom.UI.Sdl.Tests;
 
 [TestClass]
-public sealed class FramePaceTests
+public sealed partial class FramePaceTests
 {
     private static readonly TimeSpan s_interval = TimeSpan.FromMilliseconds(10);
 
