@@ -1,0 +1,20 @@
+﻿Window "Editor"
+  TitleBar
+    Button "Open folder"
+    Group "Open files"
+      TabList
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Text "Where do you want to work?"
+  Text "Go on in a folder of the last time, or open another one."
+  Button "Open a folder" (Disabled) help "Open a folder"
+  Button "Open a file" (Disabled) help "Open a file"
+  Button "New text" help "New text"
+  Text "Folders"
+  List "Recent folders", 3 items
+    ScrollArea
+      ListItem "Tideline /work/Tideline C# 70 % XML 30 % 38 files main", 1 of 3
+      ListItem "harbor-map /work/harbor-map JSON 70 % XML 30 % 125 files fix/tide-names", 2 of 3
+      ListItem "moon /work/moon Text 70 % XML 30 % 212 files fix/tide-names", 3 of 3
+      ScrollBar = 0 in 0..80

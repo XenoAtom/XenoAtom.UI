@@ -1,0 +1,59 @@
+﻿Window "Station.cs - Tideline"
+  TitleBar
+    Button "Open folder"
+    ToolBar
+      Button "Go to a file"
+      ToggleButton "Find in files" = off
+      Button "Run a command"
+    Group "Open files"
+      TabList
+        Tab "Station.cs", 1 of 1 (Selected)
+          Button "Close tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Text "spring-tides"
+    Button "1:1" help "Go to a line"
+    Button "4 spaces" help "Indent"
+    Button "UTF-8" help "Encoding, for the next save"
+    Button "LF" help "Ends of the lines"
+    Status "C#"
+  Group "Files and code"
+    Button "Options of the tree"
+    SearchBox "Filter files" = ""
+    Tree "Files", 17 items
+      ScrollArea
+        TreeItem "charts", 1 of 9, level 1 (Collapsed)
+        TreeItem "data", 2 of 9, level 1 (Collapsed)
+        TreeItem "eng", 3 of 9, level 1 (Collapsed)
+        TreeItem "src", 4 of 9, level 1 (Expanded)
+        TreeItem "Tideline", 1 of 3, level 2 (Expanded)
+        TreeItem "Station.cs", 1 of 5, level 3 (Selected)
+        TreeItem "StationReader.cs", 2 of 5, level 3
+        TreeItem "Tideline.csproj", 3 of 5, level 3
+        TreeItem "TideTable.cs", 4 of 5, level 3
+        TreeItem "Wave.cs", 5 of 5, level 3
+        TreeItem "Tideline.Cli", 2 of 3, level 2 (Collapsed)
+        TreeItem "Directory.Build.props", 3 of 3, level 2
+        TreeItem "tests", 5 of 9, level 1 (Collapsed)
+        TreeItem ".gitignore", 6 of 9, level 1
+        TreeItem "license.txt", 7 of 9, level 1
+        TreeItem "readme.md", 8 of 9, level 1
+        TreeItem "Tideline.slnx", 9 of 9, level 1
+        ScrollBar = 0 in 0..82
+    Group "Code and what was found"
+      TabPanel "Station.cs"
+        ToolBar
+          Button "Find in this file"
+          ToggleButton "Two sides" = off
+          Button "View"
+        Navigation "Way"
+          Link "src"
+          Link "Tideline"
+          Link "Station.cs" (Selected)
+        TextBox "Text of Station.cs" = "using System.Collections.Immutable;\n\nnamespace Tideline;\n\n/// <summary>A harbor with a gauge.</summary>\npublic sealed class Station\n{\n    public required string Id { get; init; }\n\n    public required string Name { get; init; }\n\n    public double Latitude { get; init; }\n\n    public double Longitude { get; init; }\n\n    /// <summary>Gets the height of the water without any tide, in meters.</summary>\n    public double MeanLevel { get; init; }\n\n    public ImmutableArray<Wave> Waves { get; init; } = [];\n\n    /// <summary>Gets the height of the water at some time.</summary>\n    public double GetLevel(DateTimeOffset time)\n    {\n        var start = new DateTimeOffset(time.Year, 1, 1, 0, 0, 0, TimeSpan.Zero);\n        var hours = (time - start).TotalHours;\n        var level = MeanLevel;\n        foreach (var wave in Waves)\n        {\n            level += wave.GetLift(hours);\n        }\n\n        return level;\n    }\n}\n" (Focused) help "Press Esc and then Tab to leave the editor"
+          ScrollArea
+            ScrollBar = 0 in 0..611
+            ScrollBar = 0 in 0..322
+    Splitter "Resize" = 0.2414486921529175 in 0.2414486921529175..0.5707578806170356

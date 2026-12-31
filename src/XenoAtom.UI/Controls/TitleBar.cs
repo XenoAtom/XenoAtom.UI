@@ -40,7 +40,7 @@ public sealed partial class TitleBar : Control
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         AddChild(_icon = new TitleIcon(this).IsVisible(() => _icon!.HasPicture && !HasSystemButtons && !IsBesideSystemTitle));
-        AddChild(_title = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Title ?? Host?.Title).IsVisible(() => !IsBesideSystemTitle));
+        AddChild(_title = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Title ?? Host?.Title).IsVisible(() => !IsBesideSystemTitle && !string.IsNullOrEmpty(Title ?? Host?.Title)));
         AddChild(_subtitle = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Subtitle).IsVisible(() => !string.IsNullOrEmpty(Subtitle)));
         _buttons =
         [
@@ -54,7 +54,7 @@ public sealed partial class TitleBar : Control
         }
     }
 
-    /// <summary>Gets or sets the title, or <see langword="null"/>, the default, for the <see cref="Window.Title"/>.</summary>
+    /// <summary>Gets or sets the title, or <see langword="null"/>, the default, for the <see cref="Window.Title"/>. An empty one is not there, also for a screen reader.</summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial string? Title { get; set; }
 

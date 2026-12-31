@@ -7,7 +7,8 @@ namespace XenoAtom.UI;
 /// <summary>Gives a file a new content without a moment in which it has only a part of it, see <see cref="FileGrant.ReplaceAsync"/>.</summary>
 internal static class FileReplacement
 {
-    public static async Task RunAsync(string path, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken)
+    /// <returns>The stamp of what was written. Nobody else knows the new file before it takes the place of the old one, so it is never the stamp of what another program writes after it.</returns>
+    public static async Task<FileStamp?> RunAsync(string path, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken)
     {
         // A link would become a file of its own.
         path = FindTarget(path);
@@ -32,7 +33,7 @@ internal static class FileReplacement
         if (stream is null)
         {
             await WriteInPlaceAsync(path, write, cancellationToken).ConfigureAwait(false);
-            return;
+            return GetStamp(path);
         }
 
         try
@@ -47,6 +48,7 @@ internal static class FileReplacement
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            var stamp = GetStamp(newPath);
             if (exists && OperatingSystem.IsWindows())
             {
                 // It also keeps who can read it, and other things that the system knows about the old file.
@@ -54,8 +56,11 @@ internal static class FileReplacement
             }
             else
             {
-                File.Move(newPath, path, overwrite: true);
+                // Where nothing was, another program can have made a file meanwhile. Nobody has asked for it to go.
+                File.Move(newPath, path, overwrite: exists);
             }
+
+            return stamp;
         }
         catch
         {
@@ -77,6 +82,13 @@ internal static class FileReplacement
     {
         var file = new FileInfo(path);
         return file.LinkTarget is null ? path : file.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path;
+    }
+
+    /// <summary>Gets the stamp of a file, or <see langword="null"/> when there is none.</summary>
+    public static FileStamp? GetStamp(string path)
+    {
+        var file = new FileInfo(path);
+        return file.Exists ? new FileStamp(file.Length, file.LastWriteTimeUtc) : null;
     }
 
     private static FileStream Create(string path, string? old)

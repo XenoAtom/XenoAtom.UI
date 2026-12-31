@@ -312,3 +312,12 @@ dotnet run --project samples/System/SystemApp.Desktop -- --practice   # a machin
 dotnet run --project samples/Files/Files.Desktop
 dotnet run --project samples/Files/Files.Desktop -- --practice   # a disk that is only played, in memory
 ```
+
+## An app with code
+
+[`samples/Editor`](../samples/Editor) is an editor for the code of a folder: files in tabs in the title bar, two sides, a tree, go to a file, find and replace in all files, completions, and the problems of a JSON file. What is not saved is there again after a crash, also when the process was killed.
+
+```sh
+dotnet run --project samples/Editor/Editor.Desktop -- .            # the code of this repository
+dotnet run --project samples/Editor/Editor.Desktop -- --practice   # a small project that is only played, in memory
+```

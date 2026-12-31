@@ -102,7 +102,10 @@ public abstract partial class EditorMargin : Control
     }
 }
 
-/// <summary>A line of a <see cref="DocumentEditor"/> on the screen.</summary>
+/// <summary>
+/// Says where a line of a <see cref="DocumentEditor"/> is drawn, so that a margin or an editor of an app can draw beside, behind or above it. <see cref="EditorMargin.GetShownLine"/> gives it, and
+/// <see cref="DocumentEditor.DrawBehindLine"/> and <see cref="DocumentEditor.DrawOverLine"/> get it.
+/// </summary>
 /// <param name="Line">Its number. The first one is 1.</param>
 /// <param name="Left">Where its text begins, in the visual that draws it. In a margin it is 0.</param>
 /// <param name="Top">Its top in the visual that draws it.</param>

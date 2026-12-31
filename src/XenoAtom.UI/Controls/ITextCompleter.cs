@@ -42,7 +42,7 @@ public interface ITextCompleter
 /// <param name="IsWanted">Whether somebody has asked for the list with a key, and not only written.</param>
 public sealed record TextCompletionRequest(TextSnapshot Text, int Start, int Position, bool IsWanted);
 
-/// <summary>Something that can stand at the caret of an editor.</summary>
+/// <summary>A row in the list of completions, and what is written when somebody chooses it. An <see cref="ITextCompleter"/> gives them.</summary>
 /// <param name="Text">What a user reads and looks for.</param>
 public sealed record TextCompletion(string Text)
 {
@@ -65,7 +65,7 @@ public sealed record TextCompletion(string Text)
     public ThemeColor IconColor { get; init; }
 }
 
-/// <summary>What a <see cref="TextCompletion"/> is.</summary>
+/// <summary>What the text of a <see cref="TextCompletion"/> names in a language. It decides which picture stands before the row, and in which color.</summary>
 public enum TextCompletionKind
 {
     /// <summary>Nothing special.</summary>

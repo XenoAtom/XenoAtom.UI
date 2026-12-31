@@ -93,6 +93,29 @@ public sealed class EditorFoldingTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => editor.Unfold(0));
     }
 
+    /// <summary>An editor waits after a letter before it looks again. Nobody has written what comes from a file.</summary>
+    [TestMethod]
+    public void ATextThatWasRead_HasItsFoldsWithItsFirstFrame()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"xenoatom-ui-{Guid.NewGuid():N}.cs");
+        File.WriteAllText(path, Code);
+        try
+        {
+            var editor = new CodeEditor(new TextDocument("")) { FoldFinder = IndentFoldFinder.Default };
+            using var app = Start(editor);
+            TextDocument document = null!;
+            app.Run(() => editor.Document = document = TextDocument.Open(new FileGrant(path)));
+            app.WaitUntil(() => !document.IsLoading);
+            app.Run(static () => { });
+            Assert.IsTrue(editor.HasFoundFolds);
+            app.Run(() => Assert.IsTrue(editor.Fold(5)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [TestMethod]
     public void TheMargin_FoldsWithAPress_AndTheMarkShowsTheLinesAgain()
     {

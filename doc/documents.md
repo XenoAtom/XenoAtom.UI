@@ -39,11 +39,13 @@ if (!await document.SaveAsync(file))
 ```
 
 - **`Open` returns at once.** The text comes in parts from another thread. It can be read and shown meanwhile, and be changed when `IsLoading` is `false`. When the file cannot be read to its end, `LoadError` says why, and the document stays as it is: to save it would destroy the rest.
-- **A file that nobody has changed stays the same, byte for byte.** `Format` has the encoding (UTF-8, UTF-16 or Latin-1), the byte order mark, and the line break for new lines. Mixed line breaks stay, and so do bytes that are no UTF-8.
+- **A file that nobody has changed stays the same, byte for byte.** `Format` has the encoding (UTF-8, UTF-16 or Latin-1), the byte order mark, and the line break for new lines. Another encoding makes the document modified, as another text does. When the line break changes in a step, undo brings the old one back. Mixed line breaks stay, and so do bytes that are no UTF-8.
 - **A binary file is refused** with an `InvalidDataException`.
 - **`SaveAsync` keeps the old file until the new one is complete.** It writes a new file beside the old one, which then takes its place. Only where the application may change the file and not its folder does it write into the file itself; it gives the old content back when that fails, but a computer that stops in this moment can leave a part of both. The file keeps its rights, and a link stays a link. What is changed while it writes makes `IsModified` true again, and undo comes back to the text that was saved.
-- **Changes by others:** ask `HasFileChangedAsync` when a window becomes active, and call `ReloadAsync` or not. While it reads, `IsLoading` is `true` and nobody can write, so nothing is lost that somebody writes meanwhile.
+- **Changes by others:** ask `HasFileChangedAsync` when a window becomes active, and call `ReloadAsync` or not. While it reads, `IsLoading` is `true` and nobody can write, so nothing is lost that somebody writes meanwhile. `ReloadAsync(keepsSteps: true)` makes the new text one step of undo, and carets stay where the text is the same. The one that takes a file is for a text that has none, such as one that was kept while its file was gone.
+- **When the app gives a file another name**, `MoveTo` tells the document, which goes on with its text and its steps.
 - `IsModified` compares with the text that was saved, so undo can make it `false` again.
+- **`TakeBack` is an undo without a trace:** `Redo` does not bring the step again, but what there was before it. It is for a step of the app that has failed, such as a replacement whose file cannot be written.
 
 `TextContent.ReadAsync` and `WriteAsync` do the same with a stream, on any thread and without an app.
 

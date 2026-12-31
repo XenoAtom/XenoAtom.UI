@@ -205,7 +205,7 @@ internal sealed class CompletionPart(DocumentEditor editor)
         }
 
         editor.Sync();
-        if (GetWord() is { } word && editor.IsFocused && editor.CanEdit && !editor.IsComposing)
+        if (GetWord() is { } word && editor.IsFocused && editor.CanEdit && !editor.HasComposition)
         {
             Show(word);
         }

@@ -89,7 +89,7 @@ public enum TextColorKind
     Error,
 }
 
-/// <summary>Takes the parts of a line that an <see cref="ITextColorizer"/> has found.</summary>
+/// <summary>Where an <see cref="ITextColorizer"/> puts what it finds in a line. An editor gives it one for each line and draws the parts in their colors.</summary>
 public readonly struct TextColorSpans
 {
     private readonly List<TextColorSpan>? _spans;
@@ -126,7 +126,9 @@ public readonly struct TextColorSpans
     }
 }
 
-/// <summary>A part of a line that an <see cref="ITextColorizer"/> has found.</summary>
+/// <summary>
+/// One word, text or number that an <see cref="ITextColorizer"/> has found. Who calls a colorizer without an editor, such as a test, reads them from the list of its <see cref="TextColorSpans"/>.
+/// </summary>
 /// <param name="Start">Where it begins in the line.</param>
 /// <param name="Length">Its length.</param>
 /// <param name="Kind">What it is.</param>

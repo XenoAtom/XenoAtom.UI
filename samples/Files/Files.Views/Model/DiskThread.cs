@@ -22,5 +22,9 @@ internal static class DiskThread
     }
 
     /// <summary>Gets whether an exception comes from a disk, so that it is something for the user and no fault of the app.</summary>
-    public static bool IsFromDisk(Exception exception) => exception is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException;
+    public static bool IsFromDisk(Exception exception)
+        => exception is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException
+
+            // .NET says this of a file that is longer than the disk allows, such as one of 4 GB on FAT32. A wrong argument of the app has its value with it.
+            or ArgumentOutOfRangeException { ParamName: "value", ActualValue: null };
 }
