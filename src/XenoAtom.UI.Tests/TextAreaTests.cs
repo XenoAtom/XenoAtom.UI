@@ -51,7 +51,8 @@ public sealed class TextAreaTests
             new("Wrong", static (app, _) => Get(app).Validate(static _ => "Too long").Text = Long + ". " + Long + ". " + Long + ". " + Long + "."),
             new("Read only", static (app, _) => (Get(app).IsReadOnly, Get(app).Text) = (true, Long)),
             new("Disabled", static (app, _) => (Get(app).IsEnabled, Get(app).Text) = (false, Long)),
-            new("Right to left", static (app, _) => (Get(app).FlowDirection, Get(app).Text) = (FlowDirection.RightToLeft, "שלום לכולם\nDeutsch\n" + Long)),
+            // No Hebrew here: its glyphs come from a font of the system, so the picture would differ on each one.
+            new("Right to left", static (app, _) => (Get(app).FlowDirection, Get(app).Text) = (FlowDirection.RightToLeft, "Hello all\nDeutsch\n" + Long)),
         ],
     }).Verify();
 

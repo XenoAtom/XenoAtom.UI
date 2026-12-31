@@ -103,8 +103,9 @@ public sealed partial class PracticeFiles
     }
 
     /// <inheritdoc/>
-    public void CopyFile(string from, string to, Action<long> report, CancellationToken cancellationToken)
+    public void CopyFile(string from, string to, Action<FileNumber> made, Action<long> report, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(made);
         ArgumentNullException.ThrowIfNull(report);
         Wait(path: from);
         Node copy;
@@ -120,39 +121,46 @@ public sealed partial class PracticeFiles
             (copy, length) = (Add(to, FileKind.File), source.Length);
         }
 
-        report(0);
-
-        // In parts, so that a full disk, a cancel and a disk that goes leave a part of the file.
-        const int PartCount = 4;
-        for (var i = 1; i <= PartCount; i++)
+        try
         {
-            Wait("CopyPart", from);
-            cancellationToken.ThrowIfCancellationRequested();
+            report(0);
+
+            // In parts, so that a full disk, a cancel and a disk that goes leave a part of the file.
+            const int PartCount = 4;
+            for (var i = 1; i <= PartCount; i++)
+            {
+                Wait("CopyPart", from);
+                cancellationToken.ThrowIfCancellationRequested();
+                lock (_lock)
+                {
+                    var next = length * i / PartCount;
+                    if (copy.Disk.IsAway || Find(from) is null)
+                    {
+                        throw new IOException($"The disk with {GetName(from)} is not there any more.");
+                    }
+
+                    if (copy.Disk.Used + next - copy.Length > copy.Disk.Capacity)
+                    {
+                        throw new IOException("There is no room on this disk any more.");
+                    }
+
+                    copy.Disk.Used += next - copy.Length;
+                    copy.Length = next;
+                    report(next);
+                }
+            }
+
             lock (_lock)
             {
-                var next = length * i / PartCount;
-                if (copy.Disk.IsAway || Find(from) is null)
+                if (Find(from) is { } source)
                 {
-                    throw new IOException($"The disk with {GetName(from)} is not there any more.");
+                    (copy.Content, copy.Sample, copy.Modified, copy.Marks) = (source.Content is { } content && content.Length >= length ? content[..(int)length] : null, source.Sample, source.Modified, source.Marks);
                 }
-
-                if (copy.Disk.Used + next - copy.Length > copy.Disk.Capacity)
-                {
-                    throw new IOException("There is no room on this disk any more.");
-                }
-
-                copy.Disk.Used += next - copy.Length;
-                copy.Length = next;
-                report(next);
             }
         }
-
-        lock (_lock)
+        finally
         {
-            if (Find(from) is { } source)
-            {
-                (copy.Content, copy.Sample, copy.Modified, copy.Marks) = (source.Content is { } content && content.Length >= length ? content[..(int)length] : null, source.Sample, source.Modified, source.Marks);
-            }
+            made(GetStamp(copy).Number);
         }
 
         Tell(to);

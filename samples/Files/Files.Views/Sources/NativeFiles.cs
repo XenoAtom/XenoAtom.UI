@@ -49,8 +49,6 @@ internal static unsafe partial class NativeFiles
         const uint HiddenFlag = 0x8000;
         const uint DatalessFlag = 0x40000000;
 
-        // On exFAT and FAT an empty file has no place that could give it a number, so the system makes one up, and another one each time.
-        const ulong FirstMadeUp = 1UL << 63;
         MacStat stat;
         if ((RuntimeInformation.ProcessArchitecture == Architecture.X64 ? lstat64(path, &stat) : lstat(path, &stat)) != 0)
         {
@@ -59,7 +57,34 @@ internal static unsafe partial class NativeFiles
 
         var marks = GetMarks(path, stat.Mode) | ((stat.Flags & HiddenFlag) != 0 ? FileMarks.Hidden : 0) | ((stat.Flags & DatalessFlag) != 0 ? FileMarks.Remote : 0);
         var kind = GetKind(stat.Mode);
-        return new EntryStamp(new FileNumber((uint)stat.Device, stat.Number >= FirstMadeUp ? 0 : stat.Number), kind, kind == FileKind.Folder ? 0 : stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), marks, GetDate(stat.CreatedSeconds, stat.CreatedNanoseconds));
+        return new EntryStamp(GetNumber(stat), kind, kind == FileKind.Folder ? 0 : stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), marks, GetDate(stat.CreatedSeconds, stat.CreatedNanoseconds));
+    }
+
+    /// <summary>Gets the number of a file that is open.</summary>
+    [SupportedOSPlatform("macos")]
+    private static FileNumber? LookOnMac(int file)
+    {
+        MacStat stat;
+        return (RuntimeInformation.ProcessArchitecture == Architecture.X64 ? fstat64(file, &stat) : fstat(file, &stat)) == 0 ? GetNumber(stat) : null;
+    }
+
+    private static FileNumber GetNumber(in MacStat stat)
+    {
+        // On exFAT and FAT an empty file has no place that could give it a number, so the system makes one up, and another one each time.
+        const ulong FirstMadeUp = 1UL << 63;
+        return new FileNumber((uint)stat.Device, stat.Number >= FirstMadeUp ? 0 : stat.Number);
+    }
+
+    private static FileNumber GetNumber(in LinuxStat stat) => new(((ulong)stat.DeviceMajor << 32) | stat.DeviceMinor, stat.Number);
+
+    /// <summary>Gets the number of a file that is open.</summary>
+    [SupportedOSPlatform("linux")]
+    private static FileNumber? LookOnLinux(SafeFileHandle file)
+    {
+        const int TheFileItself = 0x1000;
+        const uint Number = 0x100;
+        LinuxStat stat;
+        return statx((int)file.DangerousGetHandle(), "", TheFileItself, Number, &stat) == 0 ? GetNumber(stat) : null;
     }
 
     [SupportedOSPlatform("linux")]
@@ -76,7 +101,7 @@ internal static unsafe partial class NativeFiles
         }
 
         var kind = GetKind(stat.Mode);
-        return new EntryStamp(new FileNumber(((ulong)stat.DeviceMajor << 32) | stat.DeviceMinor, stat.Number), kind, kind == FileKind.Folder ? 0 : (long)stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), GetMarks(path, stat.Mode), (stat.Mask & Birth) != 0 ? GetDate(stat.CreatedSeconds, stat.CreatedNanoseconds) : default);
+        return new EntryStamp(GetNumber(stat), kind, kind == FileKind.Folder ? 0 : (long)stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), GetMarks(path, stat.Mode), (stat.Mask & Birth) != 0 ? GetDate(stat.CreatedSeconds, stat.CreatedNanoseconds) : default);
     }
 
     [SupportedOSPlatform("windows")]
@@ -85,7 +110,6 @@ internal static unsafe partial class NativeFiles
         const uint ReadsMarks = 0x80;
         const uint OpensLinkItself = 0x00200000;
         const uint OpensFolders = 0x02000000;
-        const int FileIdInfo = 18;
         const int NoSuchPath = 3;
         using var handle = CreateFileW(GetLongPath(path), ReadsMarks, FileShare.ReadWrite | FileShare.Delete, 0, FileMode.Open, OpensLinkItself | OpensFolders, 0);
         if (handle.IsInvalid)
@@ -94,22 +118,28 @@ internal static unsafe partial class NativeFiles
             return error is NoSuchFile or NoSuchPath ? null : throw CreateError(error, path);
         }
 
-        WindowsId id;
-        if (GetFileInformationByHandleEx(handle, FileIdInfo, &id, (uint)sizeof(WindowsId)) == 0)
-        {
-            // Some disks, such as those of the network, know only the older number.
-            WindowsOldId old;
-            if (GetFileInformationByHandle(handle, &old) == 0)
-            {
-                throw CreateError(Marshal.GetLastPInvokeError(), path);
-            }
+        var number = GetNumberOnWindows(handle) ?? throw CreateError(Marshal.GetLastPInvokeError(), path);
 
-            id = new WindowsId { Disk = old.Disk, File = new UInt128Parts { Low = ((ulong)old.FileHigh << 32) | old.FileLow } };
-        }
-
+        // NTFS counts in the number how often it was used, so it gives none twice. The day on which a file was made says less there: a file gets the one of another that had its name a moment before.
         var attributes = File.GetAttributes(handle);
         var kind = ComputerFiles.GetKind(attributes, (attributes & FileAttributes.Directory) != 0);
-        return new EntryStamp(new FileNumber(id.Disk, id.File), kind is FileKind.FolderLink ? FileKind.Link : kind, kind == FileKind.File ? RandomAccess.GetLength(handle) : 0, File.GetLastWriteTimeUtc(handle), ComputerFiles.GetMarks(attributes), File.GetCreationTimeUtc(handle));
+        return new EntryStamp(number, kind is FileKind.FolderLink ? FileKind.Link : kind, kind == FileKind.File ? RandomAccess.GetLength(handle) : 0, File.GetLastWriteTimeUtc(handle), ComputerFiles.GetMarks(attributes));
+    }
+
+    /// <summary>Gets the number of a file that is open.</summary>
+    [SupportedOSPlatform("windows")]
+    private static FileNumber? GetNumberOnWindows(SafeFileHandle handle)
+    {
+        const int FileIdInfo = 18;
+        WindowsId id;
+        if (GetFileInformationByHandleEx(handle, FileIdInfo, &id, (uint)sizeof(WindowsId)) != 0)
+        {
+            return new FileNumber(id.Disk, id.File);
+        }
+
+        // Some disks, such as those of the network, know only the older number.
+        WindowsOldId old;
+        return GetFileInformationByHandle(handle, &old) != 0 ? new FileNumber(old.Disk, ((ulong)old.FileHigh << 32) | old.FileLow) : null;
     }
 
     /// <summary>Without this, the functions of Windows take at most 260 letters.</summary>
@@ -122,6 +152,12 @@ internal static unsafe partial class NativeFiles
     // A Mac with an Intel processor has an older function with the short name, whose numbers have 32 bits.
     [LibraryImport("libc", EntryPoint = "lstat$INODE64", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int lstat64(string path, MacStat* stat);
+
+    [LibraryImport("libc", SetLastError = true)]
+    private static partial int fstat(int file, MacStat* stat);
+
+    [LibraryImport("libc", EntryPoint = "fstat$INODE64", SetLastError = true)]
+    private static partial int fstat64(int file, MacStat* stat);
 
     [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int statx(int folder, string path, int flags, uint mask, LinuxStat* stat);

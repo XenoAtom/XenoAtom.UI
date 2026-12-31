@@ -106,22 +106,22 @@ internal sealed record NameRule
 
 /// <summary>The names that are in some folders already.</summary>
 /// <param name="Paths">Their paths, as <see cref="GetLike"/> gives them.</param>
-/// <param name="SeesCase">Whether the disk sees a difference between <c>a</c> and <c>A</c>.</param>
-internal sealed record TakenNames(IReadOnlySet<string> Paths, bool SeesCase)
+/// <param name="SeesCase">The folders on disks that see a difference between <c>a</c> and <c>A</c>.</param>
+internal sealed record TakenNames(IReadOnlySet<string> Paths, IReadOnlySet<string> SeesCase)
 {
     /// <summary>What counts while nobody has asked the disk.</summary>
-    public static TakenNames None { get; } = new(new HashSet<string>(), SeesCase: false);
+    public static TakenNames None { get; } = new(new HashSet<string>(), new HashSet<string>());
 
     /// <summary>Reads what is in some folders. It asks the disk, so it does not run on the UI thread.</summary>
     public static TakenNames Read(IFileSource source, IReadOnlyList<string> folders)
     {
         var paths = folders.SelectMany(folder => source.Read(folder, new EntryTable(folder))).Select(static entry => entry.Path).ToHashSet(StringComparer.Ordinal);
-        var seesCase = folders.All(folder => SeesCaseIn(source, folder, paths));
-        return new TakenNames(paths.Select(path => FileNames.GetLike(path, seesCase)).ToHashSet(), seesCase);
+        var names = new TakenNames(new HashSet<string>(), folders.Where(folder => SeesCaseIn(source, folder, paths)).ToHashSet(StringComparer.Ordinal));
+        return names with { Paths = paths.Select(names.GetLike).ToHashSet(StringComparer.Ordinal) };
     }
 
     /// <summary>Gets the text by which two names are compared.</summary>
-    public string GetLike(string path) => FileNames.GetLike(path, SeesCase);
+    public string GetLike(string path) => FileNames.GetLike(path, Path.GetDirectoryName(path) is { } folder && SeesCase.Contains(folder));
 
     // No system says it for each folder in the same way. A file that is also there under its name in the other case says it.
     private static bool SeesCaseIn(IFileSource source, string folder, HashSet<string> paths)

@@ -23,8 +23,9 @@ public sealed class FileChanges
     // The small steps that have not ended. A later work waits for them, because its paths are those that the user sees, and these have the new names already.
     private readonly List<QuickWork> _quick = [];
 
-    // One work after the other: two of them would meet in the same folder, and nobody would know what came last.
-    private readonly SemaphoreSlim _turn = new(1);
+    // One work after the other, as the user has started them: two of them would meet in the same folder, and nobody would know what came last. This one ends with the last of them.
+    private readonly Lock _lock = new();
+    private Task _lastTurn = Task.CompletedTask;
 
     /// <summary>Initializes a new instance of the <see cref="FileChanges"/> class.</summary>
     /// <param name="source">Where the files are.</param>
@@ -50,12 +51,19 @@ public sealed class FileChanges
     /// <param name="isMove">Whether they go from their old place.</param>
     /// <returns>The work.</returns>
     public BackgroundTask Transfer(IReadOnlyList<string> paths, string folder, bool isMove)
-        => Start($"{(isMove ? "Move" : "Copy")} {GetNames(paths)}", resolve => new FileTransfer(paths.Select(resolve), resolve(folder), isMove).Run);
+    {
+        string[] files = [.. paths];
+        return Start($"{(isMove ? "Move" : "Copy")} {GetNames(files)}", resolve => new FileTransfer(files.Select(resolve), resolve(folder), isMove).Run);
+    }
 
     /// <summary>Moves files into the trash. What it does not take is deleted for good after a question.</summary>
     /// <param name="paths">The files.</param>
     /// <returns>The work.</returns>
-    public BackgroundTask Delete(IReadOnlyList<string> paths) => Start($"Delete {GetNames(paths)}", resolve => new FileRemoval(paths.Select(resolve)).Run);
+    public BackgroundTask Delete(IReadOnlyList<string> paths)
+    {
+        string[] files = [.. paths];
+        return Start($"Delete {GetNames(files)}", resolve => new FileRemoval(files.Select(resolve)).Run);
+    }
 
     /// <summary>Creates a folder with a free name.</summary>
     /// <param name="folder">The path of the folder around it.</param>
@@ -84,18 +92,22 @@ public sealed class FileChanges
         }
 
         var entry = _done[^1];
+        var task = Start($"Undo: {entry.Name}", _ => entry.Run, undone: entry);
         _isUndoing.Value = true;
-        return Start($"Undo: {entry.Name}", _ => entry.Run, undone: entry);
+        return task;
     }
 
     private static string GetNames(IReadOnlyList<string> paths) => paths.Count == 1 ? Path.GetFileName(paths[0]) : FileTexts.GetCount(paths.Count, "item", "items");
 
     private BackgroundTask Rename(string name, IReadOnlyList<(string Path, string Name)> changes, Action<WorkRun, IReadOnlyList<(string Path, string Name)>> work)
-        => Start(name, resolve =>
+    {
+        (string Path, string Name)[] all = [.. changes];
+        return Start(name, resolve =>
         {
-            (string Path, string Name)[] resolved = [.. changes.Select(change => (resolve(change.Path), change.Name))];
+            (string Path, string Name)[] resolved = [.. all.Select(change => (resolve(change.Path), change.Name))];
             return run => work(run, resolved);
-        }, [.. changes.Select(static change => (change.Path, Path.Join(Path.GetDirectoryName(change.Path), change.Name))).Where(static change => change.Item1 != change.Item2)]);
+        }, [.. all.Select(static change => (change.Path, Path.Join(Path.GetDirectoryName(change.Path), change.Name))).Where(static change => change.Item1 != change.Item2)]);
+    }
 
     /// <summary>Starts a work.</summary>
     /// <param name="name">What the user reads.</param>
@@ -114,17 +126,36 @@ public sealed class FileChanges
         {
             var (steps, end) = (new List<UndoStep>(), new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
             first = new QuickWork(new UndoEntry(name, steps) { Ended = end.Task }, steps, end, renames!);
-            Add(first.Entry);
-            _quick.Add(first);
         }
 
-        return BackgroundTask.Start(_owner, name, async task =>
+        var (added, turn) = (first, isQuick ? null : TakeTurn());
+        BackgroundTask started;
+        try
         {
-            // After "Try again" it is a work of its own.
+            started = BackgroundTask.Start(_owner, name, RunAsync);
+        }
+        catch (Exception)
+        {
+            turn?.End.SetResult();
+            throw;
+        }
+
+        if (added is not null)
+        {
+            // Its end comes over the dispatcher, so not before this.
+            Add(added.Entry);
+            _quick.Add(added);
+        }
+
+        return started;
+
+        async Task RunAsync(BackgroundTask task)
+        {
+            // After "Try again" it is a work of its own, and also a small step waits for its turn: nobody else waits for its end any more.
             var quick = Interlocked.Exchange(ref first, null);
+            var place = Interlocked.Exchange(ref turn, null) ?? (quick is null ? TakeTurn() : null);
             var token = task.CancellationToken;
             WorkRun? run = null;
-            var hasTurn = false;
             try
             {
                 if (undone is not null)
@@ -138,11 +169,10 @@ public sealed class FileChanges
                 }
 
                 work ??= create(path => Resolve(before, path));
-                if (!isQuick)
+                if (place is not null)
                 {
-                    task.Report(double.NaN, _turn.CurrentCount == 0 ? "Waits for the work before it" : null);
-                    await _turn.WaitAsync(token).ConfigureAwait(false);
-                    hasTurn = true;
+                    task.Report(double.NaN, place.Before.IsCompleted ? null : "Waits for the work before it");
+                    await place.Before.WaitAsync(token).ConfigureAwait(false);
                 }
 
                 run = new WorkRun(_source, _createQuestions(task), task.Report, token) { Steps = quick?.Steps ?? [] };
@@ -155,14 +185,21 @@ public sealed class FileChanges
             }
             finally
             {
-                if (hasTurn)
-                {
-                    _turn.Release();
-                }
-
+                place?.End.SetResult();
                 DiskThread.Tell(_dispatcher, static end => end.Changes.End(end.Run, end.Name, end.Undone, end.Quick, end.Task), (Changes: this, Run: run, Name: name, Undone: undone, Quick: quick, Task: task));
             }
-        });
+        }
+    }
+
+    /// <summary>Gets a place behind all works that have one. Who is behind this one waits for those before it too, also when this one ends early.</summary>
+    private Turn TakeTurn()
+    {
+        lock (_lock)
+        {
+            var turn = new Turn(_lastTurn, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+            _lastTurn = _lastTurn.IsCompleted ? turn.End.Task : Task.WhenAll(_lastTurn, turn.End.Task);
+            return turn;
+        }
     }
 
     private void Add(UndoEntry entry)
@@ -210,25 +247,37 @@ public sealed class FileChanges
     /// <summary>Gets where a file is that the user has seen before some renames have ended. One that has failed has left it at its old name, and its new one can be the name of another file.</summary>
     private static string Resolve(QuickWork[] before, string path)
     {
+        // Back to the name that it had before all of them, and from there through those that have worked.
         for (var i = before.Length - 1; i >= 0; i--)
         {
-            if (before[i].IsDone)
-            {
-                continue;
-            }
+            path = Follow(before[i].Renames.Select(static rename => (rename.To, rename.From)), path);
+        }
 
-            foreach (var (from, to) in before[i].Renames)
-            {
-                if (path == to || path.StartsWith(to + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                {
-                    path = from + path[to.Length..];
-                    break;
-                }
-            }
+        foreach (var work in before)
+        {
+            path = work.IsDone ? Follow(work.Renames, path) : path;
         }
 
         return path;
+
+        static string Follow(IEnumerable<(string From, string To)> renames, string path)
+        {
+            foreach (var (from, to) in renames)
+            {
+                if (path == from || path.StartsWith(from + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                {
+                    return to + path[from.Length..];
+                }
+            }
+
+            return path;
+        }
     }
+
+    /// <summary>The place of a work in the order of all.</summary>
+    /// <param name="Before">Ends with all works before it.</param>
+    /// <param name="End">Its own end.</param>
+    private sealed record Turn(Task Before, TaskCompletionSource End);
 
     /// <summary>A small step that the user can take back from its start on.</summary>
     private sealed record QuickWork(UndoEntry Entry, List<UndoStep> Steps, TaskCompletionSource End, IReadOnlyList<(string From, string To)> Renames)
