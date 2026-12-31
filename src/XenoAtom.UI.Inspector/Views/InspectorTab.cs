@@ -44,7 +44,7 @@ internal sealed class InspectorTab
         var tree = new Plate(Tree.Content) { Padding = default }.MinWidth(() => HasBoth() ? RoomForTree * TextScale : 0).IsVisible(() => HasBoth() || !_isDetail.Value);
         var details = new Plate(_details.Content) { Padding = default, VerticalAlignment = VerticalAlignment.Stretch }.IsVisible(() => HasBoth() || _isDetail.Value);
         var content = new ZStack(
-            new If(() => Session.App is null, () => new Plate(AppsPage.Create(Session, _owner.OpenAsync)) { Padding = default }),
+            new If(() => Session.App is null, () => new Plate(AppsPage.Create(Session, _owner.InspectAsync, _owner.OpenAsync)) { Padding = default }),
             new If(() => Session.App is not null, () => new ZStack(
                 new If(() => _place.Value == InspectorPlace.Tree, () => new Splitter(new Splitter(tree, details) { Share = .42 }, new If(_hasPicture, CreatePicture)) { Share = .56, VerticalAlignment = VerticalAlignment.Stretch }) { KeepsContent = true, VerticalAlignment = VerticalAlignment.Stretch },
                 new If(() => _place.Value == InspectorPlace.TimeLine, () => new Plate(TimeLine.Content) { Padding = default }) { KeepsContent = true })) { KeepsContent = true, VerticalAlignment = VerticalAlignment.Stretch }) { VerticalAlignment = VerticalAlignment.Stretch };

@@ -194,7 +194,7 @@ internal sealed class InspectorWindow
     {
         var (app, view) = (new MenuBarItem("App"), new MenuBarItem("View"));
         AddApp(new Command("Connect again", () => Session.ConnectAgainAsync()) { Icon = Icons.Sync, Gesture = KeyGesture.Primary(Key.R), CanExecute = () => Session.App is not null && !Session.IsRecorded });
-        AddApp(new Command("Show all apps", Session.Disconnect) { Icon = Icons.List, CanExecute = () => Session.App is not null });
+        AddApp(new Command("Show all apps", () => Session.Disconnect()) { Icon = Icons.List, CanExecute = () => Session.App is not null });
         AddApp(newTab);
         AddLine(app);
         AddApp(new Command("Open a recording", OpenAsync) { Icon = Icons.FolderOpen, Gesture = KeyGesture.Primary(Key.O) });

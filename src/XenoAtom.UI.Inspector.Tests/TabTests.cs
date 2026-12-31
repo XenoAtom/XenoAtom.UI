@@ -133,6 +133,60 @@ public sealed class TabTests
         Assert.IsNull(bench.Session.Problem);
     }
 
+    /// <summary>The commands are made once, with the first tab.</summary>
+    [TestMethod]
+    public void ACommandIsForTheOpenTab()
+    {
+        using var app = new WatchedApp("Shop", Shop.Create);
+        using var other = new WatchedApp("Other", Shop.Create);
+        using var bench = new InspectorBench(app, other);
+        Inspect(bench, app);
+        var shop = bench.Session;
+        bench.App.Run(() => shop.IsRecording = true);
+        Inspect(bench, other);
+        bench.App.Find(Role.Button, "App and recordings").Click();
+        bench.App.Find(Role.MenuItem, "Show all apps").Click();
+        Assert.IsNull(bench.Session.App);
+        Assert.AreEqual(app.Info, shop.App);
+        Assert.IsTrue(shop.IsRecording);
+    }
+
+    [TestMethod]
+    public void TheListGoesToTheTabThatHasTheApp()
+    {
+        using var app = new WatchedApp("Shop", Shop.Create);
+        using var other = new WatchedApp("Other", Shop.Create);
+        using var bench = new InspectorBench(app, other);
+        Inspect(bench, app);
+        var shop = bench.Session;
+        bench.App.PressKey(Key.N, KeyModifiers.Control);
+        bench.WaitUntil(() => bench.Session.Apps.Count == 2);
+        bench.App.Find(Role.ListItem, "Shop /apps/Shop Process 4711").Click();
+        bench.App.Find(Role.Button, "Inspect").Click();
+        Assert.AreSame(shop, bench.Session);
+        bench.App.PressKey(Key.Tab, KeyModifiers.Control);
+        Assert.IsNull(bench.Session.App);
+        bench.App.Find(Role.ListItem, "Shop /apps/Shop Process 4711").DoubleClick();
+        Assert.AreSame(shop, bench.Session);
+    }
+
+    [TestMethod]
+    public async Task AnAgentThatCameMeanwhileIsThere()
+    {
+        using var app = new WatchedApp("Shop", Shop.Create);
+        using var bench = new InspectorBench(app);
+        var shop = bench.Session;
+        bench.WaitUntil(() => shop.State is not null);
+        bench.App.PressKey(Key.N, KeyModifiers.Control);
+        var before = shop.State!.Agents;
+        await using var agent = app.Connect();
+        var hello = agent.GetClient<IInspectedApp>().IntroduceAsync(new AgentRequest("Claude"));
+        bench.WaitUntil(() => hello.IsCompleted && shop.State!.Agents > before);
+        bench.App.PressKey(Key.Tab, KeyModifiers.Control);
+        Assert.AreSame(shop, bench.Session);
+        bench.WaitUntil(() => shop.Agents.Connected.Any(static entry => entry.Agent.Name == "Claude"));
+    }
+
     [TestMethod]
     [DataRow(1100, true)]
     [DataRow(1100, false)]

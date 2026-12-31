@@ -86,8 +86,9 @@ internal sealed class InspectorSession : IDisposable
     private bool _isLiveOld;
     private bool _isLive;
 
-    // The connection whose agents were read. A new one of the same program can count its changes to the same number.
+    // The connection whose agents were read, and up to which change. A new one of the same program can count its changes to the same number.
     private AppRun? _agentsOf;
+    private long _agentChange;
     private int _lastPicture;
     private long _agentActed = long.MinValue / 2;
 
@@ -909,10 +910,10 @@ internal sealed class InspectorSession : IDisposable
                     KeepChanges();
                 }
 
-                var isAgent = state.Agents != before?.Agents || !ReferenceEquals(_agentsOf, run);
+                var isAgent = state.Agents != _agentChange || !ReferenceEquals(_agentsOf, run);
                 if (isAgent && IsShown)
                 {
-                    _agentsOf = run;
+                    (_agentsOf, _agentChange) = (run, state.Agents);
                     _agentActed = Environment.TickCount64;
                     ReadAgents();
                 }
