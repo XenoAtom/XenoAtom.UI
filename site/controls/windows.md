@@ -2,14 +2,12 @@
 title: "Windows"
 layout: control
 ---
-<!-- given:
-State<string> name = null!;
--->
 ```csharp
+var name = new State<string>("Harbor");
 var window = new Window("Another name")
 {
     IsModal = true,
-    Owner = Application.Current.Windows[0],
+    Owner = Application.Current.Windows[0], // It stays above this one
     SizeToContent = true,
 };
 window.Content = new VStack(

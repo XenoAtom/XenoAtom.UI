@@ -192,9 +192,17 @@ public sealed partial class TextBlock : Visual, ISelectableText, ITextRegion
         }
     }
 
+    /// <summary>Gets whether a screen reader leaves it out, or <see langword="null"/>. It is for a text of a control that is drawn before somebody sees it.</summary>
+    internal Func<bool>? IsQuiet { get; init; }
+
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
     {
+        if (IsQuiet?.Invoke() == true)
+        {
+            return;
+        }
+
         semantics.Role = Role.Text;
         semantics.Name = Source is null ? Text : Shown?.Text.ToString();
     }

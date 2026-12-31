@@ -44,20 +44,28 @@ layout: base
       {{~ if is_api ~}}
       {{ menu.render { kind: "menu", collapsible: true, depth: 6 } }}
       {{~ else ~}}
-      {{~ if page.section == "docs" ~}}
-      <p class="part-title">Start</p>
-      {{~ end ~}}
-      <ul class="page-menu">
-        {{~ for entry in entries ~}}
-        {{~ if entry.separator ~}}
-      </ul>
-      <p class="part-title">{{ entry.title }}</p>
-      <ul class="page-menu">
-        {{~ else ~}}
+      {{~ # Each part opens and closes. The one with this page is open
+      title = page.section == "docs" ? "Start" : ""
+      is_open = false
+      for entry in entries
+        if entry.separator
+          title = entry.title
+          if is_open ~}}
+      </ul>{{ if part_open != "" }}</details>{{ end }}
+          {{~ is_open = false
+          end
+        else
+          if !is_open ~}}
+      {{ if title != "" }}<details class="part"{{ if title == part_here }} open{{ end }}><summary class="part-title">{{ title }}</summary>{{ end }}<ul class="page-menu">
+          {{~ is_open = true
+            part_open = title
+          end ~}}
         <li><a href="{{ entry.page.url }}"{{ if entry.page.url == page.url }} aria-current="page"{{ end }}>{{ entry.title }}</a></li>
-        {{~ end ~}}
-        {{~ end ~}}
-      </ul>
+        {{~ end
+      end
+      if is_open ~}}
+      </ul>{{ if part_open != "" }}</details>{{ end }}
+      {{~ end ~}}
       {{~ end ~}}
     </div>
   </nav>

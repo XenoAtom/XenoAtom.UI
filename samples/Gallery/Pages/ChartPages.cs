@@ -19,7 +19,7 @@ internal static class ChartPages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Line chart", Group, Icons.ChartLine, "Shows how values change, and how they compare. It takes a few points or some millions, and can move with time.")
+        new("Line chart", Group, Icons.ChartLine, "Shows how values change, and how they compare. It takes a few points or millions of them, and can move with time.")
         {
             Stage = static () =>
             {

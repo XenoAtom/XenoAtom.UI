@@ -194,7 +194,7 @@
       },
       {
         "title": "While it runs",
-        "text": "A second press waits until the first one has ended.",
+        "text": "The command is off until it has ended.",
         "shot": "control-command-3"
       }
     ],
@@ -209,7 +209,7 @@
       },
       {
         "name": "Icon",
-        "text": "The icon that a button and a menu show beside the text, such as <code>Save</code>, or <code>null</code>."
+        "text": "The icon that a button and a menu show beside the text, such as <code>Icons.Save</code>, or <code>null</code>."
       },
       {
         "name": "Gesture",
@@ -971,7 +971,7 @@
       },
       {
         "name": "Scale",
-        "text": "Where a value is between both ends, such as <code>Logarithmic</code> for a frequency."
+        "text": "Where a value is between both ends, such as <code>ValueScale.Logarithmic</code> for a frequency."
       },
       {
         "name": "Step",
@@ -1104,7 +1104,7 @@
       },
       {
         "name": "ShowsValue",
-        "text": "Whether the number is on its face, as <code>Format</code> writes it."
+        "text": "Whether the number is on its face, as <code>RangeControl.Format</code> writes it."
       },
       {
         "name": "IsEndless",
@@ -1172,7 +1172,7 @@
     "name": "Text box",
     "slug": "text-box",
     "group": "Edit",
-    "summary": "One line of text. It says right away what is wrong and what would work.",
+    "summary": "One line of text to type. With a check, it says right away what is wrong and what would work.",
     "classes": [
       {
         "name": "TextBox",
@@ -1293,7 +1293,7 @@
         "address": "XenoAtom.UI.Controls.TextArea"
       }
     ],
-    "code": "internal static class TextAreaSample\n{\n    private const int Longest = 280;\n\n    public static Visual Create()\n    {\n        var comments = new BindableList<Comment>\n        {\n            new(\"Noor\", ThemeColor.Chart2,\n                \"The old dialog asks for the name twice.\\nCan both be one step?\"),\n            new(\"Jonas\", ThemeColor.Chart4,\n                \"Yes. The second question is only there for a folder that exists already.\"),\n        };\n        var description = new TextArea { MaxLength = Longest,\n            Text = \"Export asks where the file goes, and remembers it.\\n\\nDone when:\\n- the last folder is there again after a restart\\n- a file that exists is never lost\" };\n        description.Validate(static text => string.IsNullOrWhiteSpace(text)\n            ? \"Say in a sentence what has to change.\" : null);\n\n        var message = new TextArea { Name = \"Comment\",\n            Placeholder = \"Write a comment, and send it with Enter\", MinRows = 1,\n            MaxRows = 5, EnterCommits = true,\n            HorizontalAlignment = HorizontalAlignment.Stretch };\n        message.Committed += (_, _) =>\n        {\n            if (message.Text.Trim() is { Length: > 0 } text)\n            {\n                comments.Add(new Comment(\"You\", ThemeColor.Accent, text));\n                message.Text = \"\";\n            }\n        };\n        return new VStack(\n            new Form(\n                new Field(\"Title\", new TextBox { Text = \"One step for the export\" }),\n                new Field(\"Description\", description)\n                    .Help(() => $\"{description.Text.Length} of {Longest}\")),\n            new Rule(),\n            new ForEach<Comment, Comment>(comments, static comment => comment,\n                static comment => Show(comment.Value), new VStack { Spacing = 12 }),\n            message) { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n\n    private static HStack Show(Comment comment) => new(\n        new Icon(Icons.User) { VerticalAlignment = VerticalAlignment.Top }.Color(\n            comment.Color),\n        new VStack(\n            new TextBlock(comment.Author) { Kind = TextKind.LabelStrong },\n            new Paragraph(comment.Text)) { Spacing = 2 }.Grow(1).Shrink(1)) { Spacing = 10,\n                VerticalAlignment = VerticalAlignment.Top };\n\n    private sealed record Comment(string Author, ThemeColor Color, string Text);\n}",
+    "code": "internal static class TextAreaSample\n{\n    private const int Longest = 280;\n\n    public static Visual Create()\n    {\n        var comments = new BindableList<Comment>\n        {\n            new(\"Noor\", ThemeColor.Chart2,\n                \"The old dialog asks for the name twice.\\nCan both be one step?\"),\n            new(\"Jonas\", ThemeColor.Chart4,\n                \"Yes. The second question is only there for a folder that exists already.\"),\n        };\n        var description = new TextArea { MaxLength = Longest,\n            Text = \"Export asks where the file goes, and remembers it.\\n\\nDone when:\\n- the last folder is there again after a restart\\n- a file that exists is never lost\" };\n        description.Validate(static text => string.IsNullOrWhiteSpace(text)\n            ? \"Say in a sentence what has to change.\" : null);\n\n        var message = new TextArea { Name = \"Comment\",\n            Placeholder = \"Write a comment, and send it with Enter\", MinRows = 1,\n            MaxRows = 5, EnterCommits = true,\n            HorizontalAlignment = HorizontalAlignment.Stretch };\n        message.Submitted += (_, _) =>\n        {\n            if (message.Text.Trim() is { Length: > 0 } text)\n            {\n                comments.Add(new Comment(\"You\", ThemeColor.Accent, text));\n                message.Text = \"\";\n            }\n        };\n        return new VStack(\n            new Form(\n                new Field(\"Title\", new TextBox { Text = \"One step for the export\" }) { IsRequired = true },\n                new Field(\"Description\",\n                    description) { IsRequired = true }.Help(() =>\n                    $\"{description.Text.Length} of {Longest}\")),\n            new Rule(),\n            new ForEach<Comment, Comment>(comments, static comment => comment,\n                static comment => Show(comment.Value), new VStack { Spacing = 12 }),\n            message) { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n\n    private static HStack Show(Comment comment) => new(\n        new Icon(Icons.User) { VerticalAlignment = VerticalAlignment.Top }.Color(\n            comment.Color),\n        new VStack(\n            new TextBlock(comment.Author) { Kind = TextKind.LabelStrong },\n            new Paragraph(comment.Text)) { Spacing = 2 }.Grow(1).Shrink(1)) { Spacing = 10,\n                VerticalAlignment = VerticalAlignment.Top };\n\n    private sealed record Comment(string Author, ThemeColor Color, string Text);\n}",
     "states": [],
     "examples": [
       {
@@ -1379,7 +1379,7 @@
         "text": "Undo, copy, paste and the rest"
       }
     ],
-    "tree": "TextBox \"Title\" = \"One step for the export\"\nTextBox \"Description\" = \"Export asks where the file goes, and remembers it.\\n\\nDone when:\\n- the last folder is there again after a restart\\n- a file that exists is never lost\" help \"146 of 280\"\n  ScrollArea\nSeparator\nText \"Noor\"\nText \"The old dialog asks for the name twice.\\nCan both be one step?\"\nText \"Jonas\"\nText \"Yes. The second question is only there for a folder that exists already.\"\nTextBox \"Comment\" = \"\" help \"Write a comment, and send it with Enter\"\n  ScrollArea"
+    "tree": "TextBox \"Title\" = \"One step for the export\" (Required)\nTextBox \"Description\" = \"Export asks where the file goes, and remembers it.\\n\\nDone when:\\n- the last folder is there again after a restart\\n- a file that exists is never lost\" (Required) help \"146 of 280\"\n  ScrollArea\nSeparator\nText \"Noor\"\nText \"The old dialog asks for the name twice.\\nCan both be one step?\"\nText \"Jonas\"\nText \"Yes. The second question is only there for a folder that exists already.\"\nTextBox \"Comment\" = \"\" help \"Write a comment, and send it with Enter\"\n  ScrollArea"
   },
   {
     "name": "Search box",
@@ -1561,7 +1561,7 @@
       },
       {
         "name": "InvalidText",
-        "text": "What <code>Error</code> says while the text is no number of the range, or <code>null</code> for <code>InvalidNumber</code> and <code>GetNumberRange</code>."
+        "text": "What <code>TextField.Error</code> says while the text is no number of the range, or <code>null</code> for <code>UIStrings.InvalidNumber</code> and <code>UIStrings.GetNumberRange</code>."
       },
       {
         "name": "Placeholder",
@@ -1674,7 +1674,7 @@
       },
       {
         "name": "InvalidText",
-        "text": "What <code>Error</code> says while the text is no date, or none inside of the limits."
+        "text": "What <code>TextField.Error</code> says while the text is no date, or none inside of the limits."
       },
       {
         "name": "Placeholder",
@@ -1724,7 +1724,7 @@
         "text": "The ends of the week"
       },
       {
-        "keys": "Enter",
+        "keys": "Enter, Space",
         "text": "Chooses the day"
       },
       {
@@ -1777,7 +1777,7 @@
       },
       {
         "name": "InvalidText",
-        "text": "What <code>Error</code> says while the text is no time, or none inside of the limits."
+        "text": "What <code>TextField.Error</code> says while the text is no time, or none inside of the limits."
       },
       {
         "name": "Placeholder",
@@ -1873,27 +1873,27 @@
     "properties": [
       {
         "name": "Value",
-        "text": "The color, as <code>Value</code>."
+        "text": "The color, as <code>ColorPanel.Value</code>."
       },
       {
         "name": "HasAlpha",
-        "text": "Whether somebody can choose how much is seen through the color, as <code>HasAlpha</code>."
+        "text": "Whether somebody can choose how much is seen through the color, as <code>ColorPanel.HasAlpha</code>."
       },
       {
         "name": "Model",
-        "text": "The model that the panel shows, as <code>Model</code>."
+        "text": "The model that the panel shows, as <code>ColorPanel.Model</code>."
       },
       {
         "name": "Models",
-        "text": "The models from which the user can choose, as <code>Models</code>."
+        "text": "The models from which the user can choose, as <code>ColorPanel.Models</code>."
       },
       {
         "name": "TextFormat",
-        "text": "How the panel writes and copies the text of the color, as <code>TextFormat</code>."
+        "text": "How the panel writes and copies the text of the color, as <code>ColorPanel.TextFormat</code>."
       },
       {
         "name": "Swatches",
-        "text": "Colors of the app that somebody gets with one press, as <code>Swatches</code>."
+        "text": "Colors of the app that somebody gets with one press, as <code>ColorPanel.Swatches</code>."
       }
     ],
     "hasMoreProperties": false,
@@ -1940,7 +1940,7 @@
         "address": "XenoAtom.UI.Controls.Form"
       }
     ],
-    "code": "var (name, port, isShared) = (new State<string>(\"cedar\"), new State<int>(70000),\n    new State<bool>(true));\n\nreturn new Form(\n    new Field(\"Name\", new TextBox().Text(name)) { Help = \"Other machines see this name\" },\n    new Field(\"Port\", TextBox.For<int>().Value(port)\n        .Validate(static port => port is > 0 and < 65536 ? null\n        : \"Use a number from 1 to 65535.\"))\n    {\n        Help = \"The server listens here\",\n        Action = new Button(\"Default\").Click(() => port.Value = 5432),\n    },\n    new Field(\"Network\", new CheckBox(\"Share the library\")\n        .IsOn(isShared))) { MaxWidth = 420 };",
+    "code": "var (name, mail, port, isShared) = (new State<string>(\"\"), new State<string>(\"\"),\n    new State<int>(70000), new State<bool>(true));\n\nvar form = new Form(\n    new Field(\"Name\", new TextBox().Text(name)) { IsRequired = true,\n        Help = \"Other machines see this name\" },\n    new Field(\"E-mail\", new TextBox().Text(mail)\n        .Validate(static text => text.Contains('@') ? null\n        : \"Write an address with an @.\")) { IsRequired = true,\n        Help = \"Where a warning goes\" },\n    new Field(\"Port\", TextBox.For<int>().Value(port)\n        .Validate(static port => port is > 0 and < 65536 ? null\n        : \"Use a number from 1 to 65535.\"))\n    {\n        Help = \"The server listens here\",\n        Action = new Button(\"Default\").Click(() => port.Value = 5432),\n    },\n    new Field(\"Network\", new CheckBox(\"Share the library\").IsOn(isShared)));\n\nvar save = new Button(\"Save\") { Kind = ButtonKind.Primary };\nsave.Click(() =>\n{\n    if (form.Check())\n    {\n        Toast.Show(save, $\"{name.Value} is saved\");\n    }\n});\nvar clear = new Button(\"Clear\").Click(() =>\n{\n    (name.Value, mail.Value, port.Value) = (\"\", \"\", 5432);\n    form.BeginNew();\n});\nreturn new VStack(form, new HStack(clear, save) { Spacing = 8,\n    HorizontalAlignment = HorizontalAlignment.End }) { Spacing = 14, MaxWidth = 420,\n    HorizontalAlignment = HorizontalAlignment.Stretch };",
     "states": [],
     "examples": [
       {
@@ -1963,6 +1963,10 @@
         "text": "What is wrong, or <code>null</code>."
       },
       {
+        "name": "IsRequired",
+        "text": "Whether the control needs a value."
+      },
+      {
         "name": "Content",
         "text": "The control."
       },
@@ -1973,7 +1977,7 @@
     ],
     "hasMoreProperties": false,
     "keys": [],
-    "tree": "TextBox \"Name\" = \"cedar\" help \"Other machines see this name\"\nTextBox \"Port\" = \"70000\" (Invalid) error \"Use a number from 1 to 65535.\" help \"The server listens here\"\nButton \"Default\"\nGroup \"Network\"\n  CheckBox \"Share the library\" = on"
+    "tree": "TextBox \"Name\" = \"\" (Required) help \"Other machines see this name\"\nTextBox \"E-mail\" = \"\" (Required) help \"Where a warning goes\"\nTextBox \"Port\" = \"70000\" (Invalid) error \"Use a number from 1 to 65535.\" help \"The server listens here\"\nButton \"Default\"\nGroup \"Network\"\n  CheckBox \"Share the library\" = on\nButton \"Clear\"\nButton \"Save\""
   },
   {
     "name": "Property grid",
@@ -2043,7 +2047,7 @@
     "properties": [
       {
         "name": "KeepsSeparators",
-        "text": "Whether <code>Text</code> has the separators, as it is by default."
+        "text": "Whether <code>TextBox.Text</code> has the separators, as it is by default."
       },
       {
         "name": "Text",
@@ -2267,7 +2271,7 @@
     "name": "Text",
     "slug": "text",
     "group": "Show",
-    "summary": "Two styles of letters: one for reading, and one for numbers, code and technical names.",
+    "summary": "Shows text, in a font for reading or in one for numbers, code and technical names.",
     "classes": [
       {
         "name": "TextBlock",
@@ -2327,7 +2331,7 @@
     "name": "Icons",
     "slug": "icons",
     "group": "Show",
-    "summary": "Drawn with a line of 1.4 units on a grid of 16. An app contains only the icons it uses.",
+    "summary": "Shows an icon in the color of the text beside it. An app contains only the icons it uses.",
     "classes": [
       {
         "name": "Icon",
@@ -2340,7 +2344,7 @@
     "properties": [
       {
         "name": "Data",
-        "text": "The shape, such as <code>Save</code>."
+        "text": "The shape, such as <code>Icons.Save</code>."
       },
       {
         "name": "Color",
@@ -2588,7 +2592,7 @@
     "name": "Meter",
     "slug": "meter",
     "group": "Show",
-    "summary": "Shows a level against a limit as a bar, such as the memory in use. The colors start at fixed places, so the position alone tells as much. Choose one of the looks, or make your own.",
+    "summary": "Shows a level against a limit as a bar, such as the memory in use. The warning colors always start at the same level, so you can also read it without them. Choose one of the looks, or make your own.",
     "classes": [
       {
         "name": "Meter",
@@ -2646,7 +2650,7 @@
       },
       {
         "name": "Scale",
-        "text": "Where a value is between both ends, such as <code>Logarithmic</code> for a frequency."
+        "text": "Where a value is between both ends, such as <code>ValueScale.Logarithmic</code> for a frequency."
       },
       {
         "name": "CautionFrom",
@@ -2724,7 +2728,7 @@
       },
       {
         "name": "MarkDistance",
-        "text": "The distance between two marks of the scale, from <code>Minimum</code> on."
+        "text": "The distance between two marks of the scale, from <code>LevelControl.Minimum</code> on."
       },
       {
         "name": "Marks",
@@ -2732,7 +2736,7 @@
       },
       {
         "name": "ShowsName",
-        "text": "Whether its <code>Name</code> is written too: beside the start of the arc with <code>FromTop</code>, and otherwise below or above the number."
+        "text": "Whether its <code>Name</code> is written too: beside the start of the arc with <code>GaugeArc.FromTop</code>, and otherwise below or above the number."
       },
       {
         "name": "Content",
@@ -2823,7 +2827,7 @@
     "name": "Task list",
     "slug": "task-list",
     "group": "Show",
-    "summary": "Shows the long-running work of an app, with its progress and a button to cancel it. Without a list, each task shows a message.",
+    "summary": "Shows the long-running work of an app, with its progress and a button to cancel it. In a window without this list, each task shows a message in the corner.",
     "classes": [
       {
         "name": "TaskList",
@@ -2886,7 +2890,7 @@
     ],
     "hasMoreProperties": false,
     "keys": [],
-    "tree": "Text \"Processor\"\nText \"32 %\"\nChart \"Processor\" = \"31.7 %, rising\"\n  Text \"No signal\"\nToggleButton \"Pause\" = off"
+    "tree": "Text \"Processor\"\nText \"32 %\"\nChart \"Processor\" = \"31.7 %, rising\"\nToggleButton \"Pause\" = off"
   },
   {
     "name": "Sparkline",
@@ -2974,7 +2978,7 @@
     "name": "Line chart",
     "slug": "line-chart",
     "group": "Show",
-    "summary": "Shows how values change, and how they compare. It takes a few points or some millions, and can move with time.",
+    "summary": "Shows how values change, and how they compare. It takes a few points or millions of them, and can move with time.",
     "classes": [
       {
         "name": "LineChart",
@@ -3302,7 +3306,7 @@
       },
       {
         "name": "RowHeight",
-        "text": "The height of all rows, or <code>NaN</code>, the default, when each row is as high as its content."
+        "text": "The height of all rows, or <code>Double.NaN</code>, the default, when each row is as high as its content."
       },
       {
         "name": "RowMotion",
@@ -3408,7 +3412,7 @@
       },
       {
         "name": "RowHeight",
-        "text": "The height of all rows, or <code>NaN</code>, the default, when each row is as high as its content."
+        "text": "The height of all rows, or <code>Double.NaN</code>, the default, when each row is as high as its content."
       },
       {
         "name": "RowMotion",
@@ -3416,7 +3420,7 @@
       },
       {
         "name": "GroupHeaderHeight",
-        "text": "The height of the headers of groups, or <code>NaN</code>, the default."
+        "text": "The height of the headers of groups, or <code>Double.NaN</code>, the default."
       },
       {
         "name": "EmptyContent",
@@ -3519,7 +3523,7 @@
       },
       {
         "name": "RowHeight",
-        "text": "The height of all rows, or <code>NaN</code>, the default, when each row is as high as its content."
+        "text": "The height of all rows, or <code>Double.NaN</code>, the default, when each row is as high as its content."
       }
     ],
     "hasMoreProperties": true,
@@ -3631,7 +3635,7 @@
       },
       {
         "name": "RowHeight",
-        "text": "The height of all rows, or <code>NaN</code>, the default, when each row is as high as its content."
+        "text": "The height of all rows, or <code>Double.NaN</code>, the default, when each row is as high as its content."
       }
     ],
     "hasMoreProperties": true,
@@ -3716,7 +3720,7 @@
       },
       {
         "name": "RowHeight",
-        "text": "The height of all rows, or <code>NaN</code>, the default, when each row is as high as its content."
+        "text": "The height of all rows, or <code>Double.NaN</code>, the default, when each row is as high as its content."
       },
       {
         "name": "RowMotion",
@@ -4117,7 +4121,7 @@
     "name": "Stacks",
     "slug": "stacks",
     "group": "Place",
-    "summary": "Arrange things in a row, in a column, in wrapping lines, or on top of each other.",
+    "summary": "Arrange things in a row, in a column, in wrapping lines, on top of each other, or along the edges.",
     "classes": [
       {
         "name": "HStack",
@@ -4358,7 +4362,7 @@
     "properties": [
       {
         "name": "Title",
-        "text": "The title, or <code>null</code>, the default, for the <code>Title</code>."
+        "text": "The title, or <code>null</code>, the default, for the <code>Window.Title</code>."
       },
       {
         "name": "Subtitle",
@@ -4366,7 +4370,7 @@
       },
       {
         "name": "Icon",
-        "text": "What stands before the title, such as an <code>Icon</code> or an <code>Image</code>, or <code>null</code> for the <code>Icon</code>."
+        "text": "What stands before the title, such as an <code>Icon</code> or an <code>Image</code>, or <code>null</code> for the <code>Window.Icon</code>."
       },
       {
         "name": "Content",
@@ -4466,7 +4470,7 @@
     "name": "Window area",
     "slug": "window-area",
     "group": "Place",
-    "summary": "A place with windows inside. People can move them, resize them, put them away and bring them back, and none of them leaves it.",
+    "summary": "A place with windows inside. People can move, resize, minimize and restore them, and they always stay inside.",
     "classes": [
       {
         "name": "WindowArea",
@@ -4483,7 +4487,20 @@
       }
     ],
     "hasMoreProperties": false,
-    "keys": [],
+    "keys": [
+      {
+        "keys": "Ctrl+F6",
+        "text": "Goes to the next window, with Shift to the one before"
+      },
+      {
+        "keys": "Ctrl+F4",
+        "text": "Closes the window"
+      },
+      {
+        "keys": "Alt+-, Ctrl+- on a Mac",
+        "text": "Opens the menu of its title, which can also move and resize it"
+      }
+    ],
     "tree": "Button \"Add\"\nButton \"Side by side\"\nButton \"In steps\"\nWindow \"Sheet 1\"\n  TitleBar\n    Text \"Sheet 1\"\n    Button \"Minimize\"\n    Button \"Maximize\"\n    Button \"Close\"\n  Text \"Drag my title.\"\nWindow \"Sheet 2\"\n  TitleBar\n    Text \"Sheet 2\"\n    Button \"Minimize\"\n    Button \"Maximize\"\n    Button \"Close\"\n  Text \"Drag my title.\""
   },
   {
@@ -4567,7 +4584,7 @@
     "name": "Navigation list",
     "slug": "navigation-list",
     "group": "Place",
-    "summary": "The places in an app, one of them open. In a narrow window it becomes a strip of icons.",
+    "summary": "The places in an app, one of them open. Where there is little room, it can show only the icons.",
     "classes": [
       {
         "name": "NavigationList<T>",
@@ -4648,7 +4665,7 @@
     "name": "Breadcrumb",
     "slug": "breadcrumb",
     "group": "Place",
-    "summary": "Shows where you are and the places around it. Click a part to go there. In a narrow window the middle moves into a menu.",
+    "summary": "Shows the way to where you are. Click a part to go there. In a narrow window the middle moves into a menu.",
     "classes": [
       {
         "name": "Breadcrumb<T>",
@@ -4888,7 +4905,7 @@
     "name": "Popup",
     "slug": "popup",
     "group": "Above",
-    "summary": "Shows anything at a place in the window. Click beside it or press Esc to close it.",
+    "summary": "Shows anything at a place in the window. Click outside it or press Esc to close it.",
     "classes": [
       {
         "name": "Popup",

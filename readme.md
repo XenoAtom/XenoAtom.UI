@@ -47,7 +47,7 @@ The same app in four looks. One line at its start changes:
 
 | | |
 | :---: | :---: |
-| ![Dark](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/look-nocturne-800.webp) | ![Light](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/look-aubade-800.webp) |
+| ![Dark](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/files-dark-800.webp) | ![Light](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/files-light-800.webp) |
 | ![High contrast](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/look-marcato-800.webp) | ![Another skin](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/look-draft-800.webp) |
 
 ## 📐 Requirements

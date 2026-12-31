@@ -7,7 +7,7 @@ BindableList<Folder> folders =
     [new("Pictures", 184.2), new("Projects", 38.9), new("Mail", 21.7)];
 var chart = new BarChart<Folder>(folders, static folder => folder.Name)
 {
-    Name = "Room on the disk",
+    Name = "Disk space",
     IsHorizontal = true,
     Values = BarValues.Bars,
     ValueAxis = { Unit = "GB" },

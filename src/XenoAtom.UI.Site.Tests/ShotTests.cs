@@ -6,6 +6,9 @@ using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Shots;
 using XenoAtom.Drawing;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Site.Tests;
 
@@ -25,7 +28,7 @@ public partial class ShotTests
             var name = $"{item.shot.Name}-{item.look.Ending}";
             var now = ShotFolder.Take(item.shot, item.look);
             if (!list.TryGetValue(name, out var entry) || (entry.Width, entry.Height) != (now.Entry.Width, now.Entry.Height) || entry.Moves != now.Entry.Moves || !entry.Files.SequenceEqual(now.Entry.Files)
-                || !colors.TryGetValue(name, out var before) || !ShotColors.AreSame(ShotColors.Read(before), now.Colors))
+                || !colors.TryGetValue(name, out var before) || !ShotColors.AreSame(ShotColors.Read(before.Colors), now.Colors))
             {
                 old.Add(item.shot.Name);
             }
@@ -53,6 +56,31 @@ public partial class ShotTests
     }
 
     [TestMethod]
+    public void AnotherForm_IsFound()
+    {
+        var usual = Draw("Clicked 3 times", hasLine: true, Icons.Check);
+
+        Assert.IsFalse(ShotColors.AreSame(Draw("Clicked 5 times", hasLine: true, Icons.Check), usual), "One digit is another one.");
+        Assert.IsFalse(ShotColors.AreSame(Draw("Clicked 3 times", hasLine: false, Icons.Check), usual), "A thin line is gone.");
+        Assert.IsFalse(ShotColors.AreSame(Draw("Clicked 3 times", hasLine: true, null), usual), "A faint icon is gone.");
+
+        static byte[] Draw(string text, bool hasLine, IconData? icon)
+        {
+            Visual CreateLine() => hasLine ? new Rule { Width = 320, Height = 1 } : new VStack { Width = 320, Height = 1 };
+            using var app = new TestApplication(() => new Window("Test")
+            {
+                Width = 360,
+                Height = 120,
+                FrameKind = WindowFrameKind.None,
+                Content = new VStack(new TextBlock(text), CreateLine(), new Icon(icon) { Color = ThemeColor.InkFaint, Width = 10, Height = 10 }) { Spacing = 12 },
+                Background = Colors.White,
+            });
+            app.Window.Use(Theme.Aubade);
+            return ShotColors.Get(app.Capture());
+        }
+    }
+
+    [TestMethod]
     public void Files_AreThoseOfTheList()
     {
         var expected = s_folder.ReadList().SelectMany(static pair => ShotFolder.GetFileNames(pair.Key, pair.Value)).Order(StringComparer.Ordinal).ToArray();
@@ -60,6 +88,10 @@ public partial class ShotTests
 
         Assert.IsEmpty(expected.Except(files).ToArray(), $"Missing in site/img/shots: {string.Join(", ", expected.Except(files))}");
         Assert.IsEmpty(files.Except(expected).ToArray(), $"No shot makes these files of site/img/shots: {string.Join(", ", files.Except(expected))}");
+
+        var colors = s_folder.ReadColors();
+        var others = s_folder.ReadList().Where(pair => colors[pair.Key].Hash != s_folder.GetHash(pair.Key, pair.Value)).Select(static pair => pair.Key).ToArray();
+        Assert.IsEmpty(others, $"The program for the pictures has not written these files as they are: {string.Join(", ", others)}");
     }
 
     [TestMethod]

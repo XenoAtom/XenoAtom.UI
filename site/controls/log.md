@@ -6,7 +6,7 @@ layout: control
 var log = new LogDocument();
 var view = new LogView(log) { Name = "Build", Height = 200 };
 
-// From each thread
+// From any thread
 log.Add(LogSeverity.Info, "14 projects are up to date");
 log.Add(LogSeverity.Error, "Tide.cs(12): a value is missing");
 ```

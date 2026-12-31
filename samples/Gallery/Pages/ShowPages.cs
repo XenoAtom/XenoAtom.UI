@@ -126,7 +126,7 @@ internal static class ShowPages
             Sample = ("KeyCapSample.cs", KeyCapSample.Create),
             Doc = "doc/around.md",
         },
-        new("Meter", Group, Icons.Battery, "Shows a level against a limit as a bar, such as the memory in use. The colors start at fixed places, so the position alone tells as much. Choose one of the looks, or make your own.")
+        new("Meter", Group, Icons.Battery, "Shows a level against a limit as a bar, such as the memory in use. The warning colors always start at the same level, so you can also read it without them. Choose one of the looks, or make your own.")
         {
             Stage = MeterPage.CreateStage,
             Examples =
@@ -228,7 +228,7 @@ internal static class ShowPages
             Sample = ("ProgressBarSample.cs", ProgressBarSample.Create),
             Doc = Doc,
         },
-        new("Task list", Group, Icons.List, "Shows the long-running work of an app, with its progress and a button to cancel it. Without a list, each task shows a message.")
+        new("Task list", Group, Icons.List, "Shows the long-running work of an app, with its progress and a button to cancel it. In a window without this list, each task shows a message in the corner.")
         {
             Examples =
             [

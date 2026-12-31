@@ -34,7 +34,7 @@ layout: default
 <h2 id="another">When to use something else</h2>
 {{ others }}
 {{~ if control.states.size > 0 ~}}
-<h2 id="states">States</h2>
+<h2 id="states">Pointer and focus</h2>
 <div class="states">
 {{~ for state in control.states ~}}
 <figure>{{ include "shot.sbn-html" state.shot "" "240px" }}<figcaption>{{ state.title }}</figcaption></figure>

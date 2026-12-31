@@ -112,7 +112,7 @@ internal static class ControlList
         new("Meter", typeof(Meter)) { Card = ControlCards.Only(MeterSample.Create, 0, 1) },
         new("Gauge", typeof(Gauge)) { Card = ControlCards.Gauges },
         new("Progress bar", typeof(ProgressBar)) { Card = ControlCards.Progress },
-        new("Task list", typeof(TaskList)) { Main = ControlCards.Tasks, Steps = StartTask, Room = new SizeF64(460, 300), HasExamples = false, Card = ControlCards.Tasks, CardSteps = StartTask },
+        new("Task list", typeof(TaskList)) { Main = ControlCards.Tasks, Steps = StartTask, Room = new SizeF64(460, 300), HasExamples = false, Card = ControlCards.Tasks, CardSteps = static app => { StartTask(app); app.Advance(TimeSpan.FromSeconds(2)); } },
         new("Scope", typeof(Scope)) { Moves = static film => film.Pass(5) },
         new("Sparkline", typeof(Sparkline)),
         new("Spinner", typeof(Spinner)) { Moves = static film => film.Pass(2), Steps = static app => app.Advance(TimeSpan.FromMilliseconds(700)), Card = ControlCards.Spinners },

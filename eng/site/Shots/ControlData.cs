@@ -146,27 +146,30 @@ internal static partial class ControlData
             return "";
         }
 
-        var html = string.Concat(summary.Nodes().Select(Write));
+        var owner = member[2..member.LastIndexOf('.')];
+        var html = string.Concat(summary.Nodes().Select(node => Write(node, owner)));
         html = Space().Replace(html, " ").Trim();
         html = FirstSentence().Match(html) is { Success: true } first ? first.Value : html;
         html = Beginning().Replace(html, "");
         return html.Length == 0 ? "" : char.ToUpperInvariant(html[0]) + html[1..];
     }
 
-    private static string Write(XNode node) => node switch
+    private static string Write(XNode node, string owner) => node switch
     {
         XText text => HtmlEncoder.Default.Encode(text.Value).Replace("&#x27;", "'").Replace("&#xA;", " "),
-        XElement { Name.LocalName: "see" or "paramref" or "typeparamref" } link => $"<code>{HtmlEncoder.Default.Encode(link.Attribute("langword")?.Value ?? link.Attribute("name")?.Value ?? GetLastPart(link.Attribute("cref")?.Value ?? ""))}</code>",
+        XElement { Name.LocalName: "see" or "paramref" or "typeparamref" } link => $"<code>{HtmlEncoder.Default.Encode(link.Attribute("langword")?.Value ?? link.Attribute("name")?.Value ?? GetShortName(link.Attribute("cref")?.Value ?? "", owner))}</code>",
         XElement { Name.LocalName: "c" } code => $"<code>{HtmlEncoder.Default.Encode(code.Value)}</code>",
-        XElement other => string.Concat(other.Nodes().Select(Write)),
+        XElement other => string.Concat(other.Nodes().Select(child => Write(child, owner))),
         _ => "",
     };
 
-    private static string GetLastPart(string member)
+    /// <summary>Gets the name of a type, or of a member with the type in front when it is not the one that the text is about.</summary>
+    private static string GetShortName(string reference, string owner)
     {
-        var name = member.Split('(')[0];
-        name = name[(name.LastIndexOf('.') + 1)..];
-        return name.Split('`')[0];
+        var name = reference.Split('(')[0];
+        var last = name.LastIndexOf('.');
+        var member = name[(last + 1)..].Split('`')[0];
+        return !name.StartsWith("T:", StringComparison.Ordinal) && last > 2 && name[2..last] is var type && type != owner ? $"{type[(type.LastIndexOf('.') + 1)..].Split('`')[0]}.{member}" : member;
     }
 
     private static string GetName(Type type)

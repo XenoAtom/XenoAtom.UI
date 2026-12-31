@@ -17,7 +17,7 @@ const site = fileURLToPath(new URL("../../site/", import.meta.url));
 const docs = join(site, "docs");
 const output = join(site, ".lunet/build/www");
 
-const read = (...path) => readFileSync(join(...path), "utf8");
+const read = (...path) => readFileSync(join(...path), "utf8").replaceAll("\r\n", "\n");
 
 /** The text that a reader gets: without the front matter and the comments for the test of the code. */
 function convert(text) {

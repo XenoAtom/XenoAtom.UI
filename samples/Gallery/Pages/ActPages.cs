@@ -90,7 +90,7 @@ internal static class ActPages
                     Button.IconOnly(new Command("Undo", static () => { }) { Icon = Icons.Undo, Gesture = KeyGesture.Primary(Key.Z) }).Kind(ButtonKind.Quiet),
                     Button.IconOnly(new Command("Redo", static () => { }) { Icon = Icons.Redo, Gesture = KeyGesture.Primary(Key.Z, KeyModifiers.Shift) }).Kind(ButtonKind.Quiet),
                     Button.IconOnly(new Command("Print", static () => { }) { Icon = Icons.Print }).Kind(ButtonKind.Quiet).IsEnabled(false)).Spacing(2)),
-                new("While it runs", "A second press waits until the first one has ended.", static () => new Button(new Command("Sync", static () => Task.Delay(2000)) { Icon = Icons.Sync })),
+                new("While it runs", "The command is off until it has ended.", static () => new Button(new Command("Sync", static () => Task.Delay(2000)) { Icon = Icons.Sync })),
             ],
             Sample = ("CommandSample.cs", CommandSample.Create),
             Doc = "doc/input.md",

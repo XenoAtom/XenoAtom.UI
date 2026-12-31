@@ -19,7 +19,7 @@ internal static class EditPages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Text box", Group, Icons.Edit, "One line of text. It says right away what is wrong and what would work.")
+        new("Text box", Group, Icons.Edit, "One line of text to type. With a check, it says right away what is wrong and what would work.")
         {
             Stage = static () =>
             {
@@ -134,7 +134,7 @@ internal static class EditPages
                     new DatePicker { Name = "Off", Value = new DateOnly(2027, 1, 7), IsEnabled = false }) { Spacing = 12, LineSpacing = 12 }),
             ],
             Sample = ("DateSample.cs", DateSample.Create),
-            Keys = [("Up, Down", "Changes the day, the month or the year with the caret"), ("Alt+Down", "Opens the month"), ("Arrows", "Another day in the month"), ("Page Up, Page Down", "Another month, with Shift another year"), ("Home, End", "The ends of the week"), ("Enter", "Chooses the day"), ("Esc", "Closes the month")],
+            Keys = [("Up, Down", "Changes the day, the month or the year with the caret"), ("Alt+Down", "Opens the month"), ("Arrows", "Another day in the month"), ("Page Up, Page Down", "Another month, with Shift another year"), ("Home, End", "The ends of the week"), ("Enter, Space", "Chooses the day"), ("Esc", "Closes the month")],
             Doc = "doc/pickers.md",
         },
         new("Time picker", Group, Icons.Clock, "A time to type, change in steps, or pick from a list. Short forms such as 9 and 905 work too.")
