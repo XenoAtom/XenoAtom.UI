@@ -119,7 +119,7 @@ public abstract partial class DocumentEditor
         _completions?.Close();
         CancelComposition();
         BeginLook();
-        var point = ToText(e.PositionInWindow);
+        var point = ToText(ScrollPart.ToLayout(e.PositionInWindow));
         var hit = Lines.HitTest(point);
         if (e.Button == PointerButton.Right || (e.Button == PointerButton.Left && e.Kind == PointerKind.Touch))
         {
@@ -144,7 +144,7 @@ public abstract partial class DocumentEditor
             return;
         }
 
-        _dragPoint = e.PositionInWindow;
+        _dragPoint = ScrollPart.ToLayout(e.PositionInWindow);
         var (extends, adds) = ((e.Modifiers & KeyModifiers.Shift) != 0, (e.Modifiers & KeyModifiers.Alt) != 0);
         _dragUnit = e.Source is EditorMargin ? DragUnit.Line : (DragUnit)Math.Clamp(e.ClickCount, 1, 3);
         if (extends && adds)
@@ -200,7 +200,7 @@ public abstract partial class DocumentEditor
         e.IsHandled = true;
         if (e.IsDragging)
         {
-            _dragPoint = e.PositionInWindow;
+            _dragPoint = ScrollPart.ToLayout(e.PositionInWindow);
             Drag();
         }
     }
@@ -216,7 +216,7 @@ public abstract partial class DocumentEditor
         else if (e is { Kind: PointerKind.Touch, Button: PointerButton.Left, IsDragging: false } && HasLook && e.Source is EditorSurface)
         {
             BeginLook();
-            var hit = Lines.HitTest(ToText(e.PositionInWindow));
+            var hit = Lines.HitTest(ToText(ScrollPart.ToLayout(e.PositionInWindow)));
             SetCarets([new EditorSelection(hit.Position.Index, hit.Position)], 0);
             e.IsHandled = true;
         }

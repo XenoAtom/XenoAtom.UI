@@ -48,6 +48,9 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     /// <summary>Gets whether it was in a scene already.</summary>
     public bool HasPlace => _scene != -1;
 
+    /// <summary>Gets whether the visual opens or closes at the moment.</summary>
+    public bool IsOpening => HasPlace && !_place.Bottom.HasEnded(_motions.Clock);
+
     /// <summary>Gets what has left and is still seen in this one, or <see langword="null"/>.</summary>
     public List<LeavingPicture>? Leaving { get; private set; }
 
@@ -137,7 +140,14 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     /// <summary>The visual leaves the window. Its last picture stays until it is gone, unless the user has not seen it.</summary>
     public void Leave()
     {
-        if (_owner is null || _transition == Transition.None || _view is null || _scene != _view.Scenes.Last || _around is { IsDisposed: true })
+        if (IsInvalid && _owner is not null && window.Application is not null)
+        {
+            // The app can have other settings since a moment.
+            using var untracked = Untracked();
+            ReadEffects();
+        }
+
+        if (_owner is null || _transition == Transition.None || _leaving == Motion.None || _view is null || _scene != _view.Scenes.Last || _around is { IsDisposed: true })
         {
             return;
         }
@@ -195,6 +205,12 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
             return;
         }
 
+        ReadEffects();
+        window.InvalidateScene();
+    }
+
+    private void ReadEffects()
+    {
         var opacity = _effects?.Opacity ?? 1;
         _opacity = double.IsNaN(opacity) ? 1 : Math.Clamp(opacity, 0, 1);
         _animation = _effects?.Animation ?? default;
@@ -220,8 +236,6 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
                 _animation = owner.Animation;
             }
         }
-
-        window.InvalidateScene();
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);
@@ -260,9 +274,11 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
         {
             if (_motions.IsResized)
             {
+                // What the hand does with the edge of the window has no motion. A way that has not ended goes along, and with it the edge up to which something is seen.
                 _place.X.MoveTo(offset.X);
                 _place.Y.MoveTo(offset.Y);
-                (_place.Right, _place.Bottom) = edges;
+                _place.Right.MoveTo(size.Width);
+                _place.Bottom.MoveTo(size.Height);
             }
             else if (_motions.IsReduced)
             {

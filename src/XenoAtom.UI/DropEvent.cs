@@ -68,8 +68,8 @@ public sealed class DropEvent
     public PointF64 GetPosition(Visual visual)
     {
         ArgumentNullException.ThrowIfNull(visual);
-        var origin = visual.GetPositionInWindow();
-        return new PointF64(_position.X - origin.X, _position.Y - origin.Y);
+        var (origin, point) = (visual.GetPositionInWindow(), visual.ToLayout(_position));
+        return new PointF64(point.X - origin.X, point.Y - origin.Y);
     }
 
     /// <param name="target">The visual with the handler.</param>

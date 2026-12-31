@@ -16,7 +16,7 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
 
     private MovingPlace _place = new(default);
     private PointF64 _target;
-    private PointF64? _start;
+    private (PointF64 Place, SizeF64 Room)? _start;
     private Motion _motion;
     private double _speed = 1;
     private long _scene = -1;
@@ -37,16 +37,14 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     /// <summary>Gets another part of the same visual.</summary>
     public MovingPart? Next => next;
 
-    public void SetTarget(PointF64 target, Motion motion, double speed, bool isEven, Visual visual, PointF64? start)
+    public void SetTarget(PointF64 target, Motion motion, double speed, bool isEven, Visual visual, (PointF64 Place, SizeF64 Room)? start)
     {
         (_target, _motion, _speed, _isEven, _start) = (target, motion, speed, isEven, start);
-        if (!isEven)
-        {
-            // The picture would be made again for each change of what is read here.
-            return;
-        }
 
-        var shape = (visual.Size, visual.IsRightToLeft, visual is Control control ? visual.Scope!.GetRenderer(control) : null);
+        // Only what follows a value reads more, because the picture is made again for each change of what is read here.
+        var shape = isEven
+            ? (visual.Size, visual.IsRightToLeft, visual is Control control ? visual.Scope!.GetRenderer(control) : null)
+            : (default, visual.Bind.IsRightToLeft.Peek(), null);
         _hasNewShape |= shape != _shape;
         _shape = shape;
     }
@@ -101,8 +99,8 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
                 // A way that has not ended goes along, with its speed.
                 if (_start is { } start)
                 {
-                    _place.X.MoveTo(start.X);
-                    _place.Y.MoveTo(start.Y);
+                    Start(ref _place.X, start.Place.X, start.Room.Width);
+                    Start(ref _place.Y, start.Place.Y, start.Room.Height);
                 }
 
                 motions.Go(ref _place, _target, _motion, _speed);
@@ -114,5 +112,16 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
 
         scene.BeginGroup(new SceneGroup { Number = number, Part = part, Offset = _target, Opacity = 1, Origin = origin });
         _place.AddTo(scene, motions.Clock);
+    }
+
+    /// <summary>Puts the way somewhere else. Where it is seen then can be outside of its room, and there it stops at the edge.</summary>
+    private void Start(ref MovingValue value, double place, double room)
+    {
+        value.MoveTo(place);
+        var now = value.GetPoint(motions.Clock).Position;
+        if (now < 0 || now > room)
+        {
+            value = new MovingValue(Math.Clamp(now, 0, Math.Max(0, room)));
+        }
     }
 }

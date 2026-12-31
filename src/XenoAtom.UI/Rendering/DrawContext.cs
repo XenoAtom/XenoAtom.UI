@@ -343,7 +343,7 @@ public readonly ref struct DrawContext
     /// <param name="offset">How far to move what is drawn, now.</param>
     /// <param name="motion">How long it takes.</param>
     /// <param name="start">What <paramref name="offset"/> would have been before, for the part with its shape of now, or <see langword="null"/> when this is the same.</param>
-    internal PartScope Moving(int part, PointF64 offset, Motion motion, PointF64? start = null)
+    internal PartScope Moving(int part, PointF64 offset, Motion motion, (PointF64 Place, SizeF64 Room)? start = null)
     {
         VerifyPart(part, offset);
         _run.BeginPart(_visual, part, offset, motion, isEven: false, start);

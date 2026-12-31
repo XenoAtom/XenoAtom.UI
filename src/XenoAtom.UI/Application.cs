@@ -1098,6 +1098,7 @@ public sealed class Application
             // What moves now stops too, and what repeats runs again.
             foreach (var window in _windows)
             {
+                window.EndLookFade();
                 window.InvalidateScene();
             }
         }

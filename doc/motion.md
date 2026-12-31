@@ -51,7 +51,7 @@ app.Motions = MotionSettings.None;                              // No control mo
 ```
 
 - **It counts from the next action on.** What is on its way still arrives.
-- **`Speed`** also counts for each `Motion` of the app, and for what repeats. With 0.1 the author of a control sees each step.
+- **`Speed`** goes from 0.01 to 100. It also counts for each `Motion` of the app, and for what repeats. With 0.1 the author of a control sees each step.
 - **`MotionSettings.None`** is for controls. A visual to which the app gives a `Motion` still moves, and so does what repeats because it says something (a spinner, progress without an end, a caret), progress that the machine tells in steps, and what a finger has thrown or pulled beyond an end.
 - **To try it:** the bar at the right of the [gallery](getting-started.md#the-gallery) has the speed and each time.
 - **In a test** nothing moves unless it asks for it, see [`HasMotion`](testing.md#time).
@@ -71,7 +71,7 @@ new ForEach<Row, int>(rows, static r => r.Id, static r => new RowView(r)).Animat
 - **`Animate`** makes a visual glide when the layout gives it another place. Its `Position` is the new one at once. A new target on the way starts from the place and the speed that the user sees. On a `ForEach`, each row glides too.
 - **A visual that grows** shows more and more of its new picture, so a text never stretches. One that shrinks is small at once.
 - **`Opacity`** says how visible a visual with all that is in it is. A change records nothing again.
-- **The pointer finds what is seen**, not the target. A visual that glides away from under a resting pointer is not hovered any more. The inspector and pictures use the same places.
+- **The pointer finds what is seen**, not the target, and `GetPosition` of its events counts from there too. A visual that glides away from under a resting pointer is not hovered any more. The inspector and pictures use the same places.
 - **The hand wins:** when the size of the window changes, its content is at the new place at once.
 - **Nobody saw it, so nothing moves:** what has changed in a hidden window, before the first frame, or for a visual that was not there, is at its place at once.
 - **Less motion:** when the system asks for it, everything is at its place at once, what comes and goes only fades, and what repeats stands still.

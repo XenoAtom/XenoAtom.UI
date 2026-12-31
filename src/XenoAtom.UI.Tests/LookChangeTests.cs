@@ -50,7 +50,7 @@ public sealed class LookChangeTests
     public void SkinThatNobodyReads_DoesNotFadeALaterChange()
     {
         var probe = new Probe(100, 100);
-        using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 200, Content = probe });
+        using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 200, Content = probe }, new TestOptions { HasMotion = true });
         app.Application.Use(new DraftSkin());
         app.Turn();
         app.Advance(TimeSpan.FromSeconds(2));

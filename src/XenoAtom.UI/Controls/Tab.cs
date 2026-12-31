@@ -168,10 +168,6 @@ public sealed partial class Tab : Control
     /// <inheritdoc/>
     protected internal override DragDirections TouchDrag => View is { CanMoveTabs: true } ? DragDirections.Horizontal : DragDirections.None;
 
-    /// <inheritdoc/>
-    /// <remarks><see cref="IsSelected"/> has the bit 4. A pointer that goes along the row leaves no trail.</remarks>
-    protected override int FadingStates => IsSelected ? 4 : 0;
-
     /// <summary>Closes the tab as the user does: <see cref="Closing"/> can say no. It does nothing when the tab is in no view, or cannot be closed.</summary>
     /// <remarks>To close it without a question, use <see cref="TabView.Remove"/>.</remarks>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
@@ -272,7 +268,7 @@ public sealed partial class Tab : Control
         if (e.IsDragging && View is { } view && view.IsHeld(this))
         {
             e.IsHandled = true;
-            view.Drag(e.GetPosition(view.TabsPart).X);
+            view.Drag(e.GetHeldPosition(view.TabsPart).X);
         }
     }
 

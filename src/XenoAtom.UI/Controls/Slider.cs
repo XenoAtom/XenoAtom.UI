@@ -220,17 +220,18 @@ public partial class Slider : Control
 
         IsPressed = true;
         Begin();
-        var position = e.GetPosition(this);
-        var place = IsVertical ? position.Y : position.X;
+        var (position, held) = (e.GetPosition(this), e.GetHeldPosition(this));
+        var place = IsVertical ? held.Y : held.X;
         var isOnCap = Cap.Contains(position);
-        _grip = isOnCap ? place - GetPlace(Value) : 0;
 
+        // On its way to its place, the slider is seen away from there. The grip has this distance too.
+        _grip = place - (isOnCap ? GetPlace(Value) : IsVertical ? position.Y : position.X);
         _hand = isOnCap ? place : double.NaN;
 
         // A finger can be about to scroll, and says so with its first way.
         if (!isOnCap && e.Kind != PointerKind.Touch)
         {
-            MoveTo(position);
+            MoveTo(held);
         }
     }
 
@@ -240,7 +241,7 @@ public partial class Slider : Control
         if (IsPressed)
         {
             e.IsHandled = true;
-            MoveTo(e.GetPosition(this));
+            MoveTo(e.GetHeldPosition(this));
         }
     }
 
@@ -250,7 +251,7 @@ public partial class Slider : Control
         if (e.Button == PointerButton.Left && IsPressed)
         {
             e.IsHandled = true;
-            MoveTo(e.GetPosition(this));
+            MoveTo(e.GetHeldPosition(this));
             Commit();
         }
     }
