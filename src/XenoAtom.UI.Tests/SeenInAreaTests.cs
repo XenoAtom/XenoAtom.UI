@@ -223,6 +223,51 @@ public sealed class SeenInAreaTests
         }
     }
 
+    [TestMethod]
+    public void SeveralWindowsThatHideADrawingTogether_CoverIt()
+    {
+        // The window has only one edge left to see at first.
+        using var app = Start(_area);
+        var (left, right) = (new Window("Left") { IsAlwaysOnTop = true }, new Window("Right") { IsAlwaysOnTop = true });
+        var question = new Window("Question") { TitleBar = null, Content = new Plate() };
+        var seen = question.WatchSeen();
+        app.Run(() => Array.ForEach([left, right, question], _area.Show));
+        app.Run(() =>
+        {
+            _area.SetPlace(question, RectF64.FromSize(100, 100, 200, 120));
+            _area.SetPlace(left, RectF64.FromSize(80, 80, 130, 180));
+            _area.SetPlace(right, RectF64.FromSize(260, 80, 130, 180));
+            question.Activate();
+        });
+        Assert.AreEqual(s_second, Wait(app, seen));
+        app.Run(() => _area.SetPlace(right, RectF64.FromSize(190, 80, 130, 180)));
+        Assert.AreEqual(TimeSpan.Zero, Wait(app, seen));
+    }
+
+    [TestMethod]
+    public void AnErrorOfTheWindowAround_DoesNotLetTheTimeGoOn()
+    {
+        var clock = new TestClock();
+        var main = new Window("Main") { Content = _area };
+        using var run = new ScriptedRun(new ScriptedPlatform(), main, clock);
+        run.Turn();
+        run.Window.Sink.StateChanged(WindowState.Active);
+        run.Turn();
+        var question = CreateQuestion();
+        var seen = question.WatchSeen();
+        _area.Show(question);
+        run.Turn();
+        clock.MoveTo(clock.Now + s_second);
+        Assert.AreEqual(s_second, seen.SeenTime);
+        Application.Current.Failed += static _ => { };
+        main.StateChanged += static (_, _) => throw new InvalidOperationException("State.");
+        run.Window.Sink.StateChanged(WindowState.None);
+        run.Turn();
+        clock.MoveTo(clock.Now + s_second);
+        Assert.IsFalse(question.IsActive);
+        Assert.AreEqual(TimeSpan.Zero, seen.SeenTime);
+    }
+
     private static TestApplication Start(Visual content)
     {
         var app = new TestApplication(() => new Window("Main") { TitleBar = null, Content = content, Width = 600, Height = 400 });

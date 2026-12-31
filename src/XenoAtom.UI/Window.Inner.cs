@@ -57,8 +57,15 @@ public partial class Window
     /// <summary>The window opens, or goes on in another place.</summary>
     internal void BeginOpen() => _opening ??= new Opening(Interlocked.Increment(ref s_lastOpening));
 
-    /// <summary>The window has closed.</summary>
-    internal void EndOpen() => _opening = null;
+    /// <summary>The window has closed. When it opens again, it begins anew.</summary>
+    internal void EndOpen()
+    {
+        (_opening, _isAsking, HasToClose, Seen, Beside) = (null, false, false, null, null);
+        if (Input is { } input)
+        {
+            input.LastFocused = null;
+        }
+    }
 
     /// <summary>The window stands in an area from now on, or not any more.</summary>
     internal void SetPlace(IWindowPlace? place) => _place = place;

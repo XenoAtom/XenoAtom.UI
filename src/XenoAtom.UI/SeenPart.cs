@@ -71,7 +71,7 @@ internal readonly record struct SeenPart(Visual Visual, WindowView? View, RectF6
                 States = semantics.States & ~SemanticStates.Pressed,
             };
             parts.Add(part);
-            isSeen = part.SaysNothing || (CanBeSeen(visual) && !window.IsBelowLayer(visual, part.Bounds) && visual.SystemWindow!.Inner?.IsCovered(visual, part.Bounds) != true);
+            isSeen = part.SaysNothing || (CanBeSeen(visual) && !IsCovered(visual, part.Bounds, window.FindAbove(visual)));
         }
 
         if (!semantics.IsSecret)
@@ -92,13 +92,57 @@ internal readonly record struct SeenPart(Visual Visual, WindowView? View, RectF6
     }
 
     /// <summary>Gets whether something lies over a visual. A window can have content that says nothing, such as a drawing, so of the window itself something has to be left.</summary>
-    /// <param name="place">What lies above.</param>
     /// <param name="visual">The visual.</param>
     /// <param name="bounds">Where the visual is.</param>
-    public static bool IsCovered(RectF64 place, Visual visual, RectF64 bounds)
+    /// <param name="above">The places of what lies above.</param>
+    private static bool IsCovered(Visual visual, RectF64 bounds, List<RectF64>? above)
     {
-        var common = RectF64.Intersect(place, bounds);
-        return common is { Width: > 0, Height: > 0 } && (visual is not Window || common == bounds);
+        if (above is null)
+        {
+            return false;
+        }
+
+        if (visual is not Window)
+        {
+            return above.Exists(place => RectF64.Intersect(place, bounds) is { Width: > 0, Height: > 0 });
+        }
+
+        // Several can hide it together.
+        List<RectF64> left = [bounds];
+        foreach (var place in above)
+        {
+            List<RectF64> next = [];
+            foreach (var part in left)
+            {
+                AddRest(next, part, RectF64.Intersect(part, place));
+            }
+
+            left = next;
+        }
+
+        return left.Count == 0;
+
+        static void AddRest(List<RectF64> rest, RectF64 part, RectF64 common)
+        {
+            if (common is not { Width: > 0, Height: > 0 })
+            {
+                rest.Add(part);
+                return;
+            }
+
+            AddPart(part.Left, part.Top, part.Right, common.Top);
+            AddPart(part.Left, common.Bottom, part.Right, part.Bottom);
+            AddPart(part.Left, common.Top, common.Left, common.Bottom);
+            AddPart(common.Right, common.Top, part.Right, common.Bottom);
+
+            void AddPart(double left, double top, double right, double bottom)
+            {
+                if (right > left && bottom > top)
+                {
+                    rest.Add(RectF64.FromSize(left, top, right - left, bottom - top));
+                }
+            }
+        }
     }
 
     private bool SaysNothing => Visual is Layer || (Visual is not Window && Role is Role.None or Role.Group or Role.Text && string.IsNullOrEmpty(Name) && string.IsNullOrEmpty(Value));

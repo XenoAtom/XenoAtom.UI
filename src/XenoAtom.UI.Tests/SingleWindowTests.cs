@@ -146,8 +146,12 @@ public sealed class SingleWindowTests
         {
             Assert.AreEqual("Over it", (SnapshotBuilder.FindOver(below, Bounds(below)) as Window)?.Title);
             Assert.IsNull(SnapshotBuilder.FindOver(above, Bounds(above)));
-            Assert.IsTrue(_first.Inner!.IsCovered(below, Bounds(below)));
-            Assert.IsFalse(_first.Inner.IsCovered(above, Bounds(above)), "The window in the content lies below.");
+            List<RectF64>? places = null;
+            _first.Inner!.AddAbove(below, ref places);
+            Assert.HasCount(1, places!);
+            places = null;
+            _first.Inner.AddAbove(above, ref places);
+            Assert.IsNull(places, "The window in the content lies below.");
         });
     }
 
@@ -366,6 +370,140 @@ public sealed class SingleWindowTests
                 Application.Current.Show(window);
             }
         }
+    }
+
+    [TestMethod]
+    public void NewCode_OpensAWindowBeforeTheFirstOneOnce()
+    {
+        using var app = new TestApplication(() =>
+        {
+            Application.Current.Show(new Window("Splash") { PlacementKey = "splash" });
+            return _first = new Window("First");
+        }, Options);
+        app.Activate();
+        app.Run(() => Assert.IsTrue(HotReload.Reload(app.Application)));
+        Assert.HasCount(1, Area.Windows);
+        Assert.HasCount(2, app.Application.OpenWindows);
+    }
+
+    [TestMethod]
+    public void NewCode_LeavesWhatClosesOnTheWayClosed()
+    {
+        using var app = StartWithNewContent();
+        var old = _first;
+        old.Closed += (_, _) => _log.Add("First");
+        var sibling = new Window("Sibling");
+        sibling.Closed += (_, _) => _log.Add("Sibling");
+        Show(app, "Mine", 200, 100, new LeaveHook(() => { sibling.Close(); old.Close(); }));
+        app.Run(() => app.Application.Show(sibling));
+        app.Run(() => Assert.IsTrue(HotReload.Reload(app.Application)));
+        Assert.AreEqual("Sibling First", string.Join(" ", _log));
+        Assert.AreEqual("Mine", Area.Windows.Single().Title);
+        Assert.IsTrue(_first.IsOpen);
+        app.Find(Role.TextBox).Click();
+        app.Type("one");
+        Assert.AreEqual("one", ((TextBox)_first.Content!).Text, "The window of the system is still there.");
+    }
+
+    [TestMethod]
+    public void NewCode_ComesAlsoWhenAClosedWindowAlwaysOpensAnother()
+    {
+        using var app = new TestApplication(() => _first = new Window("First") { Content = new Hook(static () => Application.Current.Show(new Window("Tool"))) }, Options);
+        app.Activate();
+        var (old, count) = (Area, 0);
+        old.Windows[0].Closed += OpenNext;
+        app.Run(() => Assert.IsTrue(HotReload.Reload(app.Application)));
+        Assert.IsLessThan(40, count);
+        Assert.IsEmpty(old.Windows);
+        Assert.AreEqual("Tool", Area.Windows.Single().Title);
+
+        void OpenNext(object? sender, EventArgs e)
+        {
+            // Without an end the reload would have none.
+            if (++count < 40)
+            {
+                var next = new Window("Next");
+                next.Closed += OpenNext;
+                old.Show(next);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void SeveralWindowsBeforeTheFirstOne_StandOverIt_AndTheSystemShowsOne()
+    {
+        var most = 0;
+        ScriptedPlatform platform = null!;
+        platform = new ScriptedPlatform { Features = PlatformFeatures.None, Created = _ => most = Math.Max(most, platform.Windows.Count) };
+        var (next, onTheWay) = (new Window("Next"), new Window("OnTheWay"));
+        var splash = new Window("Splash") { Content = new LeaveHook(() => ShowOnce(onTheWay)) };
+        using var runner = new ApplicationRunner(platform, () =>
+        {
+            Application.Current.Show(splash);
+            Application.Current.Show(next);
+            return _first = new Window("First");
+        });
+        runner.Turn();
+        Assert.AreEqual(1, most);
+        Assert.HasCount(3, Area.Windows);
+        splash.Close();
+        runner.Turn();
+        Assert.IsTrue(next.IsOpen);
+        Assert.IsTrue(onTheWay.IsOpen);
+
+        static void ShowOnce(Window window)
+        {
+            if (!window.IsOpen)
+            {
+                Application.Current.Show(window);
+            }
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheNextFirstWindow_ThatDoesNotCome_IsNeverCreated(bool fails)
+    {
+        var platform = new ScriptedPlatform { Features = PlatformFeatures.None };
+        var area = new WindowArea();
+        var next = new Window("Next") { Content = new Hook(() => { if (fails) { throw new InvalidOperationException("On the way."); } }) };
+        _first = new Window("First")
+        {
+            Content = new LeaveHook(() =>
+            {
+                if (fails)
+                {
+                    Assert.ThrowsExactly<InvalidOperationException>(() => Application.Current.Show(next));
+                }
+                else
+                {
+                    Application.Current.Show(next);
+                    area.Show(next);
+                }
+            }),
+        };
+        using var run = new ScriptedRun(platform, _first, new TestClock());
+        run.Turn();
+        _first.Close();
+        run.Turn();
+        Assert.IsEmpty(platform.Windows);
+        Assert.AreEqual(!fails, next.IsOpen);
+    }
+
+    [TestMethod]
+    public void CtrlF6_StaysInAModalWindow()
+    {
+        using var app = Start();
+        var other = Show(app, "Other", 150, 100);
+        var yes = new Button("Yes");
+        var question = new Window("Question") { Owner = _first, IsModal = true, Width = 200, Height = 100, Content = yes };
+        app.Run(() => { app.Application.Show(question); yes.Focus(); });
+        app.PressKey(Key.F6, KeyModifiers.Control | KeyModifiers.Shift);
+        Assert.IsTrue(yes.IsFocused);
+        app.Run(other.Activate);
+        Assert.IsTrue(question.IsActive);
+        Assert.AreSame(question, Area.Windows[^1]);
     }
 
     private static TestOptions Options => new() { Features = new TestOptions().Features & ~PlatformFeatures.SeveralWindows };

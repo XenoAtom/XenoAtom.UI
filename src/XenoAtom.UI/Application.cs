@@ -58,6 +58,9 @@ public sealed class Application
 
     // How many windows of the system are about to close, and one that waits for them, where the window system shows only one.
     private int _goingViews;
+
+    // How many windows close now. Each of them can still open another one before it has gone.
+    private int _closing;
     private WindowView? _waiting;
 
     private readonly WindowLoop _windowLoop;
@@ -360,6 +363,11 @@ public sealed class Application
 
     /// <summary>Called with each visual that leaves its window, while it is still in it. Who listens must not throw.</summary>
     internal event Action<Visual>? Leaving;
+
+    /// <summary>Called with each window that has closed, before the app hears of it. Who listens must not throw.</summary>
+    internal event Action<Window>? WindowClosed;
+
+    internal void OnWindowClosed(Window window) => WindowClosed?.Invoke(window);
 
     /// <summary>Called when the application wants a screen reader to say something. While nobody listens, nobody reads the app.</summary>
     internal event Action<Window, SemanticAnnouncement>? Announced;
@@ -728,30 +736,42 @@ public sealed class Application
         }
     }
 
+    /// <summary>Gets or sets the move that brings windows to another place now.</summary>
+    internal WindowMove? Move { get; set; }
+
     /// <summary>Opens the window that the app returns at its start. Where the window system shows only one, those that the app has opened before stand over it.</summary>
     internal void OpenFirst(Window window)
     {
-        if (GetOver() is null || window.IsOpen)
+        if (window.IsOpen || GetOver() is null)
         {
             Open(window);
             return;
         }
 
-        var isOpen = false;
-        new WindowMove(this, early =>
+        var early = _windows.Find(static window => !window.IsClosing)!;
+        var others = InnerWindows.GetOver(early).Borders.ConvertAll(static border => border.ShownWindow);
+        var over = InnerWindows.GetOver(window);
+        try
         {
-            if (!isOpen)
+            // The system shows the first one until it has gone, and what opens on the way belongs into the new window.
+            _replacing = window;
+            over.Show(early);
+            foreach (var other in others)
             {
-                isOpen = true;
-                Open(window);
+                if (other.IsOpen && !ReferenceEquals((other.InnerPlace as WindowBorder)?.Area, over))
+                {
+                    over.Show(other);
+                }
             }
 
-            GetOver()!.Open(early, this);
-        }).Run(_windows[0]);
-        if (!isOpen)
-        {
             Open(window);
         }
+        finally
+        {
+            _replacing = null;
+        }
+
+        over.ActiveWindow?.Activate();
     }
 
     /// <summary>Opens a window on the screen.</summary>
@@ -784,18 +804,12 @@ public sealed class Application
             window.IsOpening = false;
             window.EndOpen();
             RemoveOwned(window);
+            WindowArea.CloseIn(window);
             _windows.Remove(window);
             RemoveOpen(window);
             _changes++;
-            view.Close();
-            if (window.HasToClose && _windows.Count == 0)
-            {
-                // Its content has asked for the end before it has failed.
-                Loop.End();
-            }
-
-            // It can open again.
-            window.HasToClose = false;
+            Drop(view);
+            EndWhenEmpty();
             throw;
         }
 
@@ -870,20 +884,38 @@ public sealed class Application
         }
         finally
         {
-            view?.Close();
+            if (view is not null)
+            {
+                Drop(view);
+            }
+
             UpdateBlocked();
+        }
+    }
+
+    /// <summary>Closes the other side of a window. When the system has never seen it, it never will.</summary>
+    private void Drop(WindowView view)
+    {
+        if (ReferenceEquals(_waiting, view))
+        {
+            _waiting = null;
+        }
+
+        view.Close();
+    }
+
+    /// <summary>Ends the application after its last window. The function that creates the first one can open and close others before.</summary>
+    private void EndWhenEmpty()
+    {
+        if (_windows.Count == 0 && _closing == 0 && Loop.FirstWindow is not null)
+        {
+            Loop.End();
         }
     }
 
     private void CloseView(WindowView view)
     {
-        if (ReferenceEquals(_waiting, view))
-        {
-            // The system has never seen it.
-            _waiting = null;
-        }
-
-        view.Close();
+        Drop(view);
         if (--_goingViews == 0 && _waiting is { } waiting)
         {
             _waiting = null;
@@ -970,6 +1002,7 @@ public sealed class Application
 
         // A visual that leaves can close other windows, or fail. The window goes in each case, and the first error comes at the end.
         window.IsClosing = true;
+        _closing++;
         var view = window.View;
         _goingViews += view is null ? 0 : 1;
         var error = RemoveOwned(window);
@@ -990,7 +1023,10 @@ public sealed class Application
         }
 
         // What has left can have opened another one that belongs to it.
-        error ??= RemoveOwned(window);
+        var late = RemoveOwned(window);
+        error ??= late;
+        late = WindowArea.CloseIn(window);
+        error ??= late;
         window.IsClosing = false;
         window.EndOpen();
         UpdateBlocked();
@@ -1008,11 +1044,8 @@ public sealed class Application
             error ??= ExceptionDispatchInfo.Capture(exception);
         }
 
-        if (_windows.Count == 0)
-        {
-            Loop.End();
-        }
-
+        _closing--;
+        EndWhenEmpty();
         error?.Throw();
     }
 
@@ -1052,6 +1085,7 @@ public sealed class Application
         catch
         {
             RemoveOwned(window);
+            WindowArea.CloseIn(window);
             window.EndOpen();
             throw;
         }
@@ -1097,6 +1131,9 @@ public sealed class Application
     internal ExceptionDispatchInfo? RemoveOwned(Window window)
     {
         ExceptionDispatchInfo? error = null;
+
+        // The application does not know those that are on their way to another place.
+        Move?.CloseOwned(window);
 
         // Each one can open another one that belongs to the window too.
         var opensLeft = _opensLeft;

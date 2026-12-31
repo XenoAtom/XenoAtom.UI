@@ -461,7 +461,10 @@ public sealed partial class WindowBorder : Control, IWindowPlace
             error ??= ExceptionDispatchInfo.Capture(exception);
         }
 
-        error ??= CloseOwned();
+        var late = CloseOwned();
+        error ??= late;
+        late = WindowArea.CloseIn(ShownWindow);
+        error ??= late;
         ShownWindow.IsClosing = false;
         ShownWindow.EndOpen();
         try

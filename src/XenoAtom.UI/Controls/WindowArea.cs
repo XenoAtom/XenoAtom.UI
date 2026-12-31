@@ -142,8 +142,8 @@ public sealed partial class WindowArea : Visual
             return;
         }
 
-        // Without an application, neither the area where it is nor this one is in a window.
-        new WindowMove(window.Application ?? application, other => Open(other, application)).Run(window);
+        // On the way, code of the app can bring this area into a window or out of it.
+        new WindowMove(window.Application ?? application ?? Application.CurrentOrNull, other => Open(other, SystemWindow?.Application)).Run(window);
     }
 
     /// <summary>Opens a window beside a visual, such as a tool beside the button that opens it. <see cref="Show(Window)"/> opens it in the middle of its owner.</summary>
@@ -219,7 +219,7 @@ public sealed partial class WindowArea : Visual
     private void ActivateNext(int step)
     {
         VerifyAccess();
-        var windows = _borders.Where(border => border.ShownWindow.IsEffectivelyVisible && Inner?.FindModal(border.ShownWindow) is null).OrderBy(static border => border.Opened).Select(static border => border.ShownWindow).ToArray();
+        var windows = _borders.Where(border => border.ShownWindow.IsEffectivelyVisible && Inner?.IsBlocked(border.ShownWindow) != true).OrderBy(static border => border.Opened).Select(static border => border.ShownWindow).ToArray();
         if (windows.Length > 0)
         {
             var index = Array.IndexOf(windows, ActiveWindow);
@@ -374,9 +374,15 @@ public sealed partial class WindowArea : Visual
                 window.ChangeOwner(next[index]);
             }
 
-            if (ReferenceEquals(next[i], window) && !ReferenceEquals((window.InnerPlace as WindowBorder)?.Area, this))
+            if (ReferenceEquals(next[i], window) && ReferenceEquals((window.InnerPlace as WindowBorder)?.Area, old))
             {
                 Show(window);
+            }
+
+            if (!IsHere(next[i]))
+            {
+                // Code of the app has closed it on the way of another one, or has shown it elsewhere.
+                continue;
             }
 
             if (place != default)
@@ -394,8 +400,13 @@ public sealed partial class WindowArea : Visual
 
         foreach (var window in next)
         {
-            Find(window).BringToFront();
+            if (IsHere(window))
+            {
+                Find(window).BringToFront();
+            }
         }
+
+        bool IsHere(Window window) => ReferenceEquals((window.InnerPlace as WindowBorder)?.Area, this);
     }
 
     /// <inheritdoc/>
@@ -469,7 +480,7 @@ public sealed partial class WindowArea : Visual
 
             application?.RemoveOpen(window);
             window.EndOpen();
-            window.HasToClose = false;
+            CloseIn(window);
             if (application is not null)
             {
                 application.RemoveOwned(window);
@@ -489,7 +500,6 @@ public sealed partial class WindowArea : Visual
             window.IsOpening = false;
             if (window.HasToClose)
             {
-                window.HasToClose = false;
                 border.Close();
             }
 
@@ -556,17 +566,39 @@ public sealed partial class WindowArea : Visual
 
     /// <summary>Closes the windows of this area that belong to another one, the last one first, while the area is in no window.</summary>
     /// <returns>The first error.</returns>
-    internal ExceptionDispatchInfo? CloseOwned(Window owner)
+    internal ExceptionDispatchInfo? CloseOwned(Window owner) => Close(border => ReferenceEquals(border.ShownWindow.Owner, owner));
+
+    /// <summary>Closes all windows in the areas of a visual, whose own window has closed. The application does not know those in an area that is in no window.</summary>
+    /// <returns>The first error.</returns>
+    internal static ExceptionDispatchInfo? CloseIn(Visual visual)
     {
+        var error = (visual as WindowArea)?.Close(static _ => true);
+        for (var i = 0; i < visual.UntrackedChildren.Length; i++)
+        {
+            var next = CloseIn(visual.UntrackedChildren[i]);
+            error ??= next;
+        }
+
+        return error;
+    }
+
+    private ExceptionDispatchInfo? Close(Predicate<WindowBorder> isWanted)
+    {
+        if (_borders.Count == 0)
+        {
+            return null;
+        }
+
+        // Each one can open another one.
         ExceptionDispatchInfo? error = null;
         var opensLeft = _opensLeft;
         _opensLeft ??= Application.MaxOpensAtEnd;
-        while (_borders.FindLast(border => ReferenceEquals(border.ShownWindow.Owner, owner) && border.ShownWindow is { IsClosing: false, IsMoving: false }) is { } owned)
+        while (_borders.FindLast(border => isWanted(border) && border.ShownWindow is { IsClosing: false, IsMoving: false }) is { } next)
         {
             try
             {
-                owned.ShownWindow.IsOpening = false;
-                owned.Close();
+                next.ShownWindow.IsOpening = false;
+                next.Close();
             }
             catch (Exception exception)
             {
