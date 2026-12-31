@@ -36,6 +36,7 @@ On a Mac it is <kbd>Cmd</kbd> in the place of <kbd>Ctrl</kbd>.
 - **`UnsavedKeeper`** writes a text that is not saved into the folder of the app, at most two seconds after the last key. Only the user can read it. A test kills the process at random moments and looks at what comes back.
 - **`FileIndex`** has the names of all files without what `.gitignore` leaves out. **`FolderSearch`** reads the files on some threads and gives the matches as it finds them, so it never uses an old list.
 - **`FolderReplacement`** searches each file again before it writes it, and takes all of it back as one step.
+- **Names from the disk** are shown with `VisibleText`, so a name cannot hide its ending or put a sentence into a question. The app works with the real name.
 - **`FileKind`** says the color, the sign, the colorizer and the pairs of a kind of file. Add one there for another language.
 - **`JsonChecker`** goes on after an error, so it finds several.
 

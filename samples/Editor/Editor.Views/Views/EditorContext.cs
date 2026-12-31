@@ -30,12 +30,13 @@ internal sealed class EditorContext(EditorSession session, Window window)
     public EditorCommands Commands { get; set; } = null!;
 
     /// <summary>Says something at the edge of the window. What has waited for a disk can come after the window has gone, and then nobody hears it.</summary>
-    /// <param name="text">The text.</param>
+    /// <param name="text">The text. It can have names from the disk as they are.</param>
     /// <param name="command">What somebody can do about it.</param>
     public void Say(string text, Command? command = null)
     {
         if (!session.HasEnded)
         {
+            text = VisibleText.Of(text);
             _ = command is null ? Toast.Show(window, text) : Toast.Show(window, text, command);
         }
     }
