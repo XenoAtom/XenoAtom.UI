@@ -655,7 +655,8 @@ internal sealed class TextEditor(EditorText text)
         var before = buffer.Span[..text.Length];
         var result = buffer.Span.Slice(text.Length, rule.MaxLength);
         text.CopyTo(0, before);
-        if (!rule.Change(before, start, length, added, result, out var resultLength, out var caret) || (MaxLength > 0 && resultLength > Math.Max(MaxLength, before.Length)))
+        var limit = MaxLength > 0 ? Math.Max(MaxLength, before.Length) : int.MaxValue;
+        if (!rule.Change(before, start, length, added, limit, result, out var resultLength, out var caret))
         {
             return false;
         }
