@@ -377,9 +377,16 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
     private static string WriteEnd(InspectedAppOutput output)
         => $"{output.Name} (\"{output.Key}\") {WriteCode(output)} {WriteOutput(output)}";
 
-    private static string WriteCode(InspectedAppOutput output) => output.ExitCode is { } code
-        ? string.Create(CultureInfo.InvariantCulture, $"has ended with the code {code}.")
-        : "has ended. Nobody knows the code, because the program that has started it was gone before.";
+    private static string WriteCode(InspectedAppOutput output)
+    {
+        var end = output.ExitCode is { } code ? string.Create(CultureInfo.InvariantCulture, $"has ended with the code {code}.") : "has ended.";
+        return (output.End, output.ExitCode) switch
+        {
+            ({ } reason, _) => $"{end} {reason}",
+            (null, null) => $"{end} Nobody knows the code, because the program that has started it was gone before.",
+            _ => end,
+        };
+    }
 
     private static string WriteOutput(InspectedAppOutput output) => output.Text.Length == 0 ? "It has written nothing." : $"The last lines that it has written:\n{output.Text}";
 
