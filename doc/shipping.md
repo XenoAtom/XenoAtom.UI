@@ -29,7 +29,7 @@ macOS has no Vulkan, so the packages bring a driver, and `dotnet publish` puts i
 dotnet publish samples/Gallery -c Release -r osx-arm64
 eng/ship/macos.sh samples/Gallery/bin/Release/net11.0/osx-arm64/publish out \
   --program gallery --name Gallery --id io.xenoatom.ui.samples.gallery --version 0.1.0 --icon img/XenoAtom.UI.png \
-  --license license.txt --license samples/Gallery/Svg/fluent-license.txt --license eng/fonts/OFL.txt
+  --license license.txt --license samples/Gallery/Svg/fluent-license.txt --license third-party-notices.txt
 ```
 
 - **The driver** is MoltenVK. The script puts its license into the app. `--driver` takes another one. An app that never draws with the GPU can leave it out: `<XenoAtomGraphicsMoltenVK>false</XenoAtomGraphicsMoltenVK>` in its project.
@@ -79,7 +79,7 @@ dotnet publish samples/Gallery -c Release -r linux-x64
 eng/ship/linux.sh samples/Gallery/bin/Release/net11.0/linux-x64/publish out \
   --program gallery --name Gallery --id io.xenoatom.ui.samples.gallery --version 0.1.0 \
   --icon img/XenoAtom.UI.svg --icon img/XenoAtom.UI.png --categories Development \
-  --license license.txt --license samples/Gallery/Svg/fluent-license.txt --license eng/fonts/OFL.txt
+  --license license.txt --license samples/Gallery/Svg/fluent-license.txt --license third-party-notices.txt
 ```
 
 A user unpacks it with `tar -xzf gallery-0.1.0-linux-x64.tar.gz -C ~/.local`, and an administrator into `/usr/local`. Then the app is in the menu, and `gallery` is a command. Both need the folder `bin` in the `PATH`: many systems add `~/.local/bin` only at the next login, and some never do.
@@ -130,7 +130,7 @@ This is in the program with `Desktop.Vulkan`:
 
 ## The licenses
 
-Your app contains the work of others. Name them, for example in the folder with your own license:
+Your app contains the work of others, and their licenses ask for their text beside it. [`third-party-notices.txt`](../third-party-notices.txt) has all of them. It is in the package `XenoAtom.UI`, too. Put it into your app with `--license`, as above, and add those of your own libraries.
 
 | | |
 | :--- | :--- |
@@ -139,5 +139,7 @@ Your app contains the work of others. Name them, for example in the folder with 
 | [SDL](https://github.com/libsdl-org/SDL/blob/main/LICENSE.txt) | zlib |
 | [HarfBuzz](https://github.com/harfbuzz/harfbuzz/blob/main/COPYING) | Old MIT |
 | [Recursive](../eng/fonts/OFL.txt), the font | SIL Open Font License 1.1 |
+| Data of [Unicode](https://www.unicode.org/license.txt), for texts | Unicode License V3 |
+| [Veldrid](https://github.com/veldrid/veldrid/blob/master/LICENSE), from which XenoAtom.Graphics comes | MIT |
 | [MoltenVK](https://github.com/KhronosGroup/MoltenVK/blob/main/LICENSE), in an app for macOS | Apache-2.0 |
 | [AccessKit](https://github.com/AccessKit/accesskit), with the bridge to the screen readers | MIT or Apache-2.0 |

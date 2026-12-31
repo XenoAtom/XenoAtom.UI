@@ -173,16 +173,21 @@ public partial class TextBox : TextField
         {
             // Before the write: the source can answer with another text.
             _known = GetText();
+            var version = Document.Version;
             Text = _known;
-            if (Bind.Text.Peek() != _known)
+            if (Bind.Text.Peek() is var answer && answer != _known)
             {
                 // When its answer is the text that it had before, nothing changes there, and nobody else would tell this field of it.
                 using var untracked = Run.Untracked();
-                var (written, caret) = (Document.ToString(), Editor.Selection.Caret.Index);
-                ReadText();
-                if (TryGetPlace(written, Document.ToString(), caret, out var place))
+                if (Document.Version == version)
                 {
-                    Editor.Select(place, new TextPosition(place));
+                    _known = answer ?? "";
+                    Editor.Answer(GetShown(_known));
+                }
+                else
+                {
+                    // Its code has written into this field too.
+                    ReadText();
                 }
 
                 ShowText();
@@ -195,13 +200,6 @@ public partial class TextBox : TextField
 
     /// <summary>Gets the text for the app.</summary>
     private protected virtual string GetText() => Document.ToString();
-
-    /// <summary>Gets where a caret of one text is in another one: after the same text, or else before the same text.</summary>
-    internal static bool TryGetPlace(ReadOnlySpan<char> from, ReadOnlySpan<char> to, int caret, out int place)
-    {
-        place = to.StartsWith(from[..caret]) ? caret : to.Length - (from.Length - caret);
-        return place == caret || to.EndsWith(from[caret..]);
-    }
 
     private bool IsOwnDocument()
     {

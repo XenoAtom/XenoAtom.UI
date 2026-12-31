@@ -192,12 +192,41 @@ public sealed class FieldDocumentTests
         secret.Replace(2, 2, "", EditKind.Other, default, default, default);
         Assert.AreEqual("medy", secret.Characters.ToString());
         Assert.AreEqual("medy" + new string('\0', 60), memory.ToString());
+        Assert.IsFalse(secret.CanUndo || secret.CanRedo, "A step would keep what was there.");
 
         // More than there is room for. The first memory has nothing any more.
         secret.Load(new string('7', 100));
         Assert.AreEqual(new string('\0', 64), memory.ToString());
         Assert.AreEqual(100, secret.Length);
         Assert.IsFalse(secret.ToString().Contains('7'));
+    }
+
+    // Each edit and each answer has a text. Undo and redo go through those that are left, and never to one that was not taken.
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void RandomAnswers_BelongToTheLastStep(int seed)
+    {
+        var document = new FieldDocument("ab");
+        var time = TimeSpan.Zero;
+        var last = -1;
+        new AnswerModel(new Random(seed), "ab")
+        {
+            Replace = (start, length, text) =>
+            {
+                // Most letters go behind the one before.
+                var kind = length == 0 && text.Length == 1 ? EditKind.Typing : length == 1 && text.Length == 0 ? (start == last ? EditKind.Delete : EditKind.Backspace) : EditKind.Other;
+                last = start;
+                time += TimeSpan.FromMilliseconds(300);
+                document.Replace(start, length, text, kind, default, new EditorSelection(start + text.Length), time);
+            },
+            Answer = (start, length, text) => document.Answer(start, length, text, new EditorSelection(start)),
+            Undo = () => document.Undo(),
+            Redo = () => document.Redo(),
+            GetText = document.ToString,
+            GetSteps = () => (document.UndoCount, document.CanRedo),
+        }.Run(20_000);
     }
 
     /// <summary>Writes letters, one after the other.</summary>

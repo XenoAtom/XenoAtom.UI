@@ -406,6 +406,71 @@ public sealed class TextDocumentTests
     }
 
     [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void RandomAnswers_BelongToTheLastStep(int seed)
+    {
+        var random = new Random(seed);
+        var document = new TextDocument("ab");
+        var kept = (Snapshot: document.CurrentSnapshot, Text: "ab");
+        var (seen, time, last) = ((document.Version, "ab"), TimeSpan.Zero, -1);
+        var model = new AnswerModel(random, "ab")
+        {
+            Replace = (start, length, text) =>
+            {
+                var kind = length == 0 && text.Length == 1 ? EditKind.Typing : length == 1 && text.Length == 0 ? (start == last ? EditKind.Delete : EditKind.Backspace) : EditKind.Other;
+                last = start;
+                time += TimeSpan.FromMilliseconds(300);
+                document.BeginStep(kind, time, default, [new TextRange(start, start + length)], text.Length);
+                if (kind == EditKind.Other && length > 1)
+                {
+                    // Two changes in one step.
+                    document.Remove(start, 1);
+                    length--;
+                }
+
+                document.Replace(start, length, text);
+                document.EndStep([new EditorSelection(start + text.Length)]);
+            },
+            Answer = (start, length, text) => document.Answer(start, length, text, [new EditorSelection(start)], 0),
+            Undo = () => Assert.IsTrue(document.Undo()),
+            Redo = () => Assert.IsTrue(document.Redo()),
+            GetText = document.ToString,
+            GetSteps = () => (document.UndoCount, document.CanRedo),
+        };
+        model.Check = text =>
+        {
+            VerifyChanges(document, ref seen, text);
+
+            // Nobody changes a text that somebody else has.
+            Assert.AreEqual(kept.Text, kept.Snapshot.ToString());
+            if (random.Next(20) == 0)
+            {
+                kept = (document.CurrentSnapshot, text);
+            }
+        };
+        model.Run(20_000);
+    }
+
+    [TestMethod]
+    public void AnAnswerThatLeavesNothing_IsTheSavedText()
+    {
+        var document = new TextDocument("one two");
+        document.Insert(7, "#");
+        document.Answer(7, 1, "", default, 0);
+        Assert.IsFalse(document.IsModified || document.CanUndo || document.CanRedo);
+        document.Insert(7, "s");
+        document.Undo();
+        document.Insert(0, "#");
+        Assert.IsFalse(document.CanRedo);
+        document.Answer(0, 1, "", default, 0);
+        Assert.IsTrue(document.CanRedo);
+        document.Redo();
+        Assert.AreEqual("one twos", document.ToString());
+    }
+
+    [TestMethod]
     public void Changes_AreForgotten_WhenThereAreTooMany()
     {
         var document = new TextDocument("text");

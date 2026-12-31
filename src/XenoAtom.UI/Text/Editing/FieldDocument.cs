@@ -26,6 +26,10 @@ internal sealed class FieldDocument : EditorText
 
     // The pieces that the steps have removed, in the order of the steps.
     private readonly List<TextPiece> _removed = [];
+
+    // What was taken back before the last step was made, with its pieces. It can be done again only when that step is gone as if it had never been.
+    private readonly List<Step> _undone = [];
+    private readonly List<TextPiece> _removedByUndone = [];
     private bool _isStepOpen;
 
     // The text as a string, until it changes.
@@ -82,16 +86,18 @@ internal sealed class FieldDocument : EditorText
     }
 
     /// <summary>Gets whether it is the same text, without making a string of it.</summary>
-    internal bool IsText(ReadOnlySpan<char> text)
+    internal bool IsText(ReadOnlySpan<char> text) => IsText(0, Length, text);
+
+    private bool IsText(int start, int length, ReadOnlySpan<char> text)
     {
-        if (text.Length != Length)
+        if (text.Length != length)
         {
             return false;
         }
 
-        using var buffer = new PooledBuffer<char>(text.Length);
-        var own = buffer.Span[..text.Length];
-        _table.CopyTo(0, own);
+        using var buffer = new PooledBuffer<char>(length);
+        var own = buffer.Span[..length];
+        _table.CopyTo(start, own);
         return own.SequenceEqual(text);
     }
 
@@ -109,10 +115,10 @@ internal sealed class FieldDocument : EditorText
             return;
         }
 
-        ForgetUndone();
         var added = text.IsEmpty ? default : _table.Add(text);
         if (!TryExtend(start, length, added, kind, after, time))
         {
+            KeepUndone();
             var first = _removed.Count;
             _table.Replace(start, length, text.IsEmpty ? default : new ReadOnlySpan<TextPiece>(in added), _removed);
             _steps.Add(new Step(++_lastStep, start, first, _removed.Count - first, length, added, kind, before, after, time));
@@ -133,7 +139,8 @@ internal sealed class FieldDocument : EditorText
         }
 
         var step = _steps[--_done];
-        _table.Replace(step.Start, step.Added.Length, CollectionsMarshal.AsSpan(_removed).Slice(step.FirstRemoved, step.RemovedCount), removed: null);
+        TakeBack(step);
+        ForgetKept();
         _isStepOpen = false;
         OnChanged();
         return step.Before;
@@ -148,9 +155,66 @@ internal sealed class FieldDocument : EditorText
 
         var step = _steps[_done++];
         _table.Replace(step.Start, step.RemovedLength, step.Added.Length == 0 ? default : new ReadOnlySpan<TextPiece>(in step.Added), removed: null);
+        ForgetKept();
         _isStepOpen = false;
         OnChanged();
         return step.After;
+    }
+
+    /// <summary>
+    /// Changes the text as a part of the step that has made it, because the source of the text has answered with another one. So neither <see cref="Undo"/> nor <see cref="Redo"/> comes to the text
+    /// that it has not taken. When nothing is left of the step, it is gone as if it had never been.
+    /// </summary>
+    /// <param name="start">Where the part begins that goes.</param>
+    /// <param name="length">Its length.</param>
+    /// <param name="text">What comes for it.</param>
+    /// <param name="after">The selection after it.</param>
+    public void Answer(int start, int length, ReadOnlySpan<char> text, EditorSelection after)
+    {
+        VerifyRange(start, length);
+
+        // What was taken back began with the text that was not taken.
+        ForgetUndone();
+        if (_done == 0)
+        {
+            // It was the first text of all.
+            var first = text.IsEmpty ? default : _table.Add(text);
+            _table.Replace(start, length, text.IsEmpty ? default : new ReadOnlySpan<TextPiece>(in first), removed: null);
+            OnChanged();
+            return;
+        }
+
+        // A step has one part. It is now the one that the step and the answer have changed.
+        ref var step = ref CollectionsMarshal.AsSpan(_steps)[_done - 1];
+        var from = Math.Min(start, step.Start);
+        var end = Math.Max(start + length, step.Start + step.Added.Length);
+        using var buffer = new PooledBuffer<char>(end - from - length + text.Length);
+        var part = buffer.Span[..(end - from - length + text.Length)];
+        _table.CopyTo(from, part[..(start - from)]);
+        text.CopyTo(part[(start - from)..]);
+        _table.CopyTo(start + length, part[(start - from + text.Length)..]);
+
+        TakeBack(step);
+        _removed.RemoveRange(step.FirstRemoved, step.RemovedCount);
+        _table.Forget(step.Added);
+        var oldLength = end - from - step.Added.Length + step.RemovedLength;
+        if (IsText(from, oldLength, part))
+        {
+            _steps.RemoveAt(--_done);
+            _isStepOpen = false;
+            _steps.AddRange(_undone);
+            _removed.AddRange(_removedByUndone);
+            ForgetKept();
+        }
+        else
+        {
+            step.Added = part.IsEmpty ? default : _table.Add(part);
+            _table.Replace(from, oldLength, part.IsEmpty ? default : new ReadOnlySpan<TextPiece>(in step.Added), _removed);
+            (step.Number, step.Start, step.After) = (++_lastStep, from, after);
+            (step.RemovedCount, step.RemovedLength) = (_removed.Count - step.FirstRemoved, oldLength);
+        }
+
+        OnChanged();
     }
 
     /// <summary>Gets the text. It is made once after a change.</summary>
@@ -160,6 +224,7 @@ internal sealed class FieldDocument : EditorText
     {
         _steps.Clear();
         _removed.Clear();
+        ForgetKept();
         (_done, _isStepOpen, _string) = (0, false, text);
         Version++;
     }
@@ -179,6 +244,28 @@ internal sealed class FieldDocument : EditorText
             _steps.RemoveRange(_done, _steps.Count - _done);
         }
     }
+
+    /// <summary>The steps that were taken back come again only when the next one is gone as if it had never been.</summary>
+    private void KeepUndone()
+    {
+        ForgetKept();
+        if (CanRedo)
+        {
+            _undone.AddRange(CollectionsMarshal.AsSpan(_steps)[_done..]);
+            _removedByUndone.AddRange(CollectionsMarshal.AsSpan(_removed)[_steps[_done].FirstRemoved..]);
+            ForgetUndone();
+        }
+    }
+
+    private void ForgetKept()
+    {
+        _undone.Clear();
+        _removedByUndone.Clear();
+    }
+
+    /// <summary>Gives the text the pieces back that a step has removed.</summary>
+    private void TakeBack(in Step step)
+        => _table.Replace(step.Start, step.Added.Length, CollectionsMarshal.AsSpan(_removed).Slice(step.FirstRemoved, step.RemovedCount), removed: null);
 
     /// <summary>Makes a change a part of the last step, when a person takes both for one.</summary>
     private bool TryExtend(int start, int length, in TextPiece added, EditKind kind, EditorSelection after, TimeSpan time)
@@ -200,7 +287,7 @@ internal sealed class FieldDocument : EditorText
                 _table.Replace(start, 0, new ReadOnlySpan<TextPiece>(in added), removed: null);
                 step.Added = step.Added with { Length = step.Added.Length + added.Length };
                 break;
-            case EditKind.Backspace when added.Length == 0 && start + length == step.Start:
+            case EditKind.Backspace when added.Length == 0 && step.Added.Length == 0 && start + length == step.Start:
                 // The new pieces come at the end of the list, and belong before those of the step.
                 var count = _removed.Count;
                 _table.Replace(start, length, default, _removed);
@@ -213,7 +300,7 @@ internal sealed class FieldDocument : EditorText
                 step.Start = start;
                 (step.RemovedCount, step.RemovedLength) = (_removed.Count - step.FirstRemoved, step.RemovedLength + length);
                 break;
-            case EditKind.Delete when added.Length == 0 && start == step.Start:
+            case EditKind.Delete when added.Length == 0 && step.Added.Length == 0 && start == step.Start:
                 var last = _removed.Count;
                 _table.Replace(start, length, default, _removed);
                 if (last > step.FirstRemoved)
@@ -234,7 +321,7 @@ internal sealed class FieldDocument : EditorText
     /// <summary>A change of the text.</summary>
     private struct Step(int number, int start, int firstRemoved, int removedCount, int removedLength, TextPiece added, EditKind kind, EditorSelection before, EditorSelection after, TimeSpan time)
     {
-        public readonly int Number = number;
+        public int Number = number;
         public int Start = start;
         public readonly int FirstRemoved = firstRemoved;
         public int RemovedCount = removedCount;

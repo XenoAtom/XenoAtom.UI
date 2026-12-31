@@ -73,6 +73,9 @@ public sealed partial class TextDocument
     private int _done;
     private bool _isStepOpen;
 
+    // What was taken back before the last step was made. It can be done again only when that step is gone as if it had never been.
+    private readonly List<Step> _undone = [];
+
     // The step that is made now.
     private int _depth;
     private bool _extends;
@@ -267,15 +270,7 @@ public sealed partial class TextDocument
 
         using (BeginStep())
         {
-            if (text.Length <= LongText)
-            {
-                var piece = Write(text);
-                Change(start, length, text.IsEmpty ? default : new ReadOnlySpan<TextEntry>(in piece));
-            }
-            else
-            {
-                Change(start, length, TextChunk.CreatePieces(text));
-            }
+            Change(start, length, text);
         }
     }
 
@@ -434,6 +429,8 @@ public sealed partial class TextDocument
         }
         else
         {
+            _undone.Clear();
+            _undone.AddRange(CollectionsMarshal.AsSpan(_steps)[_done..]);
             ForgetUndone();
             var step = _step!;
             (step.Changes, step.After) = (changes.ToArray(), new StepCarets(after.ToArray(), main));
@@ -455,21 +452,87 @@ public sealed partial class TextDocument
     /// <summary>Lets the next letter begin another step, because a caret was moved.</summary>
     internal void CloseStep() => _isStepOpen = false;
 
-    internal bool TryUndo(out StepCarets carets) => Take(isUndo: true, out carets);
+    /// <summary>
+    /// Changes the text as a part of the step that has made it, because the source of the text has answered with another one. So neither <see cref="Undo()"/> nor <see cref="Redo()"/> comes to the
+    /// text that it has not taken. When nothing is left of the step, it is gone as if it had never been.
+    /// </summary>
+    /// <param name="start">Where the part begins that goes.</param>
+    /// <param name="length">Its length.</param>
+    /// <param name="text">What comes for it.</param>
+    /// <param name="after">The carets after it, for <see cref="Redo()"/>.</param>
+    /// <param name="main">The index of the main one.</param>
+    internal void Answer(int start, int length, ReadOnlySpan<char> text, ReadOnlySpan<EditorSelection> after, int main)
+    {
+        _version.VerifyAccess();
+        VerifyIsReady();
+        TextNode.VerifyRange(_root, start, length);
+        if (_depth > 0)
+        {
+            Change(start, length, text);
+            return;
+        }
 
-    /// <summary>Undoes the last step as if it had never been: there is nothing to redo.</summary>
+        // Other steps can have the nodes of the text.
+        _owner = GetNewOwner();
+        Change(start, length, text);
+        var change = _stepChanges[0];
+        _stepChanges.Clear();
+
+        // What was taken back began with the text that was not taken.
+        ForgetUndone();
+        if (_done == 0)
+        {
+            // It was the first text of all.
+            return;
+        }
+
+        var step = _steps[_done - 1];
+        var isOne = step.Changes.Length == 1;
+        step.Changes = isOne ? [step.Changes[0].Join(change)] : [.. step.Changes, change];
+        step.After = new StepCarets(after.ToArray(), main);
+        _isStepOpen &= isOne;
+        var whole = step.Changes[0];
+        foreach (ref readonly var next in step.Changes.AsSpan(1))
+        {
+            whole = whole.Join(next);
+        }
+
+        if (whole.LengthDelta == 0 && TextNode.GetText(step.Root, whole.Start, whole.OldLength) == TextNode.GetText(_root, whole.Start, whole.NewLength))
+        {
+            // The same text. With its own nodes the document knows that it is the saved one.
+            _root = step.Root;
+            _steps.RemoveAt(--_done);
+            _isStepOpen = false;
+            BringUndoneBack();
+        }
+    }
+
+    internal bool TryUndo(out StepCarets carets)
+    {
+        var isDone = Take(isUndo: true, out carets);
+        _undone.Clear();
+        return isDone;
+    }
+
+    /// <summary>Undoes the last step as if it had never been: there is nothing to redo but what there was before it.</summary>
     internal bool TryTakeBack(out StepCarets carets)
     {
-        if (!TryUndo(out carets))
+        if (!Take(isUndo: true, out carets))
         {
             return false;
         }
 
         ForgetUndone();
+        BringUndoneBack();
         return true;
     }
 
-    internal bool TryRedo(out StepCarets carets) => Take(isUndo: false, out carets);
+    internal bool TryRedo(out StepCarets carets)
+    {
+        var isDone = Take(isUndo: false, out carets);
+        _undone.Clear();
+        return isDone;
+    }
 
     // ---- The parts
 
@@ -479,6 +542,19 @@ public sealed partial class TextDocument
     {
         _ = _version.Value;
         return _root;
+    }
+
+    private void Change(int start, int length, ReadOnlySpan<char> text)
+    {
+        if (text.Length <= LongText)
+        {
+            var piece = Write(text);
+            Change(start, length, text.IsEmpty ? default : new ReadOnlySpan<TextEntry>(in piece));
+        }
+        else
+        {
+            Change(start, length, TextChunk.CreatePieces(text));
+        }
     }
 
     private void Change(int start, int length, ReadOnlySpan<TextEntry> pieces)
@@ -614,6 +690,13 @@ public sealed partial class TextDocument
     /// <summary>The steps that were taken back cannot come again after another change.</summary>
     private void ForgetUndone() => _steps.RemoveRange(_done, _steps.Count - _done);
 
+    /// <summary>The last step is gone, so what was taken back before it can be done again.</summary>
+    private void BringUndoneBack()
+    {
+        _steps.AddRange(_undone);
+        _undone.Clear();
+    }
+
     /// <summary>After hot reload the app has made this document again, and somebody has written into the one from before. So this one goes on with its text and its steps.</summary>
     internal void TakeOver(TextDocument old)
     {
@@ -627,6 +710,7 @@ public sealed partial class TextDocument
 
         // A step changes when it is taken back, so only one document can have it.
         old._steps.Clear();
+        old._undone.Clear();
         (old._done, old._isStepOpen) = (0, false);
     }
 
@@ -649,6 +733,7 @@ public sealed partial class TextDocument
         _changes.Clear();
         _firstChange = _version.Peek();
         _steps.Clear();
+        _undone.Clear();
         (_done, _isStepOpen) = (0, false);
     }
 

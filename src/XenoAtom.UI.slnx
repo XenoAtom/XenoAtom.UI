@@ -8,6 +8,8 @@
     <File Path="../AGENTS.md" />
     <File Path="../license.txt" />
     <File Path="../readme.md" />
+    <File Path="../SECURITY.md" />
+    <File Path="../third-party-notices.txt" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Build.targets" />
     <File Path="Directory.Packages.props" />
@@ -52,6 +54,7 @@
   <Project Path="XenoAtom.UI.Sdl.Checks/XenoAtom.UI.Sdl.Checks.csproj" />
   <Project Path="XenoAtom.UI.Sdl.Tests/XenoAtom.UI.Sdl.Tests.csproj" />
   <Project Path="XenoAtom.UI.Sdl/XenoAtom.UI.Sdl.csproj" />
+  <Project Path="XenoAtom.UI.Templates/XenoAtom.UI.Templates.csproj" />
   <Project Path="XenoAtom.UI.Testing/XenoAtom.UI.Testing.csproj" />
   <Project Path="XenoAtom.UI.Tests/XenoAtom.UI.Tests.csproj" />
   <Project Path="XenoAtom.UI.Vulkan/XenoAtom.UI.Vulkan.csproj" />

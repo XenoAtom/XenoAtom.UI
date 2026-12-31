@@ -10,6 +10,7 @@ namespace XenoAtom.UI.Controls;
 // What is said about the word at the pointer.
 public abstract partial class DocumentEditor
 {
+    // Only what gives it something to say makes it, a source or a note, so an app whose editors have neither does not contain it.
     private EditorHint? _hint;
 
     // Where the view was when the hint has come, and whether one comes for the caret with the next frame.
@@ -31,7 +32,15 @@ public abstract partial class DocumentEditor
     /// };
     /// </code>
     /// </remarks>
-    public Func<int, CancellationToken, ValueTask<Visual?>>? HintSource { get; set; }
+    public Func<int, CancellationToken, ValueTask<Visual?>>? HintSource
+    {
+        get;
+        set
+        {
+            field = value;
+            _hint ??= value is null ? null : new EditorHint(this);
+        }
+    }
 
     /// <summary>Shows what there is to say about the word at the main caret, as if the pointer rested there.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
@@ -52,7 +61,7 @@ public abstract partial class DocumentEditor
     /// <summary>The pointer has moved without a button.</summary>
     private void FindHint(in PointerEvent e)
     {
-        if (e.Kind == PointerKind.Touch || !HasLook || IsComposing || _completions is { IsOpen: true } || (HintSource is null && _notes is null))
+        if (e.Kind == PointerKind.Touch || !HasLook || IsComposing || _completions is { IsOpen: true } || _hint is null)
         {
             return;
         }
@@ -74,7 +83,7 @@ public abstract partial class DocumentEditor
         void Enter(TextRange range, bool isLine)
         {
             _hintOffset = ScrollPart.Bind.Offset.Peek();
-            (_hint ??= new EditorHint(this)).Enter(range, isLine);
+            _hint!.Enter(range, isLine);
         }
     }
 
@@ -104,6 +113,6 @@ public abstract partial class DocumentEditor
         }
 
         _hintOffset = ScrollPart.Bind.Offset.Peek();
-        (_hint ??= new EditorHint(this)).Show(GetHintRange(CaretList.Main.Start));
+        _hint?.Show(GetHintRange(CaretList.Main.Start));
     }
 }

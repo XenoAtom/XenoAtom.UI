@@ -1,0 +1,21 @@
+<Project>
+  <!-- Packs what a new app needs, all at the same time: dotnet msbuild pack.proj -restore -p:PackageOutputPath=<folder> -->
+  <PropertyGroup>
+    <Common>Configuration=Release;PackageOutputPath=$(PackageOutputPath)</Common>
+  </PropertyGroup>
+  <ItemGroup>
+    <Packed Include="../../src/XenoAtom.UI.AccessKit/XenoAtom.UI.AccessKit.csproj" />
+    <Packed Include="../../src/XenoAtom.UI.Mcp/XenoAtom.UI.Mcp.csproj" />
+    <Packed Include="../../src/XenoAtom.UI.Sdl/XenoAtom.UI.Sdl.csproj" />
+    <Packed Include="../../src/XenoAtom.UI.Templates/XenoAtom.UI.Templates.csproj" />
+    <Packed Include="../../src/XenoAtom.UI.Testing/XenoAtom.UI.Testing.csproj" />
+    <Packed Include="../../src/XenoAtom.UI.Vulkan/XenoAtom.UI.Vulkan.csproj" />
+    <Packed Include="../../src/XenoAtom.UI/XenoAtom.UI.csproj" />
+  </ItemGroup>
+  <Target Name="Restore">
+    <MSBuild Projects="@(Packed)" Targets="Restore" Properties="$(Common)" />
+  </Target>
+  <Target Name="Pack">
+    <MSBuild Projects="@(Packed)" Targets="Pack" Properties="$(Common)" BuildInParallel="true" />
+  </Target>
+</Project>
