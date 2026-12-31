@@ -205,6 +205,25 @@ internal sealed class InspectorSession : IDisposable
         }
     }
 
+    /// <summary>Gets or sets whether somebody sees this. Otherwise the app is asked for nothing, except for what a recording needs.</summary>
+    public bool IsShown
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                Watch();
+                if (value)
+                {
+                    _isTreeOld = true;
+                    ReadNow();
+                }
+            }
+        }
+    } = true;
+
     /// <summary>Gets the frames of the window in <see cref="FramesWindow"/>, or <see langword="null"/> before somebody has looked at them.</summary>
     public FrameHistory? Frames => _frames.Value;
 
@@ -308,6 +327,17 @@ internal sealed class InspectorSession : IDisposable
     /// <returns>A task that ends when it is here. It does not fail: <see cref="Problem"/> says what is wrong, and what was shown before stays.</returns>
     public async Task OpenAsync(FileGrant file)
     {
+        if (await ReadAsync(file) is { } recording)
+        {
+            await OpenAsync(recording);
+        }
+    }
+
+    /// <summary>Reads a recording, which another session can show.</summary>
+    /// <param name="file">The file.</param>
+    /// <returns>The recording, or <see langword="null"/> when <see cref="Problem"/> says what is wrong, or when somebody has chosen something else meanwhile.</returns>
+    public async Task<Recording?> ReadAsync(FileGrant file)
+    {
         var chosen = ++_chosen;
         _isOpening = true;
         try
@@ -317,22 +347,28 @@ internal sealed class InspectorSession : IDisposable
                 await using var stream = await file.OpenReadAsync(_end.Token);
                 return RecordingFile.Read(stream);
             }, _end.Token);
-            if (chosen == _chosen)
-            {
-                await OpenAsync(recording);
-            }
+            return chosen == _chosen ? recording : null;
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             if (chosen == _chosen)
             {
-                _isOpening = false;
                 _problem.Value = $"{file.Name} cannot be opened. {exception.Message}";
             }
+
+            return null;
         }
         catch (OperationCanceledException)
         {
             // The window has closed.
+            return null;
+        }
+        finally
+        {
+            if (chosen == _chosen)
+            {
+                _isOpening = false;
+            }
         }
     }
 
@@ -629,7 +665,6 @@ internal sealed class InspectorSession : IDisposable
     {
         _source.Changed -= OnAppsChanged;
         _end.Cancel();
-        _source.Dispose();
     }
 
     // Deep trees in a program that shows a million of something are not for the eye.
@@ -797,9 +832,11 @@ internal sealed class InspectorSession : IDisposable
     /// Gets whether the picture follows the pointers of the agents. Then it is read as often as something moves, which costs the app more than a look now and then, and somebody
     /// has asked for that.
     /// </summary>
-    private bool HasLivePicture => _hasAgents.Peek() && _showsAgents.Peek() && _place.Peek() == InspectorPlace.Tree && (ShowsPicture || _tab.Peek() == DetailTab.Picture);
+    private bool HasLivePicture => IsShown && _hasAgents.Peek() && _showsAgents.Peek() && _place.Peek() == InspectorPlace.Tree && (ShowsPicture || _tab.Peek() == DetailTab.Picture);
 
     private bool IsFollowing => _isLive && Environment.TickCount64 - _agentActed < TimeToFollow;
+
+    private bool NeedsFrames => _isRecording.Peek() || (IsShown && _place.Peek() == InspectorPlace.TimeLine);
 
     /// <summary>Follows the app faster or slower when the picture needs it.</summary>
     private void WatchPicture()
@@ -820,7 +857,7 @@ internal sealed class InspectorSession : IDisposable
             _isHurried = true;
             _hurry?.TrySetResult();
             _watching = CancellationTokenSource.CreateLinkedTokenSource(run.Token);
-            Follow(run, new WatchRequest(_isPicking.Peek(), _place.Peek() == InspectorPlace.TimeLine || _isRecording.Peek(), _isLive), _watching.Token);
+            Follow(run, new WatchRequest(IsShown && _isPicking.Peek(), NeedsFrames, _isLive), _watching.Token);
         }
     }
 
@@ -873,7 +910,7 @@ internal sealed class InspectorSession : IDisposable
                 }
 
                 var isAgent = state.Agents != before?.Agents || !ReferenceEquals(_agentsOf, run);
-                if (isAgent)
+                if (isAgent && IsShown)
                 {
                     _agentsOf = run;
                     _agentActed = Environment.TickCount64;
@@ -999,7 +1036,7 @@ internal sealed class InspectorSession : IDisposable
         try
         {
             var hasWaited = false;
-            while ((_place.Peek() == InspectorPlace.TimeLine || _isRecording.Peek()) && run.CanAsk && _frames.Peek() is { } history && (run.HasNewFrames || (history.IsWaiting && !hasWaited)))
+            while (NeedsFrames && run.CanAsk && _frames.Peek() is { } history && (run.HasNewFrames || (history.IsWaiting && !hasWaited)))
             {
                 hasWaited = !run.HasNewFrames;
                 if (hasWaited)
@@ -1143,7 +1180,7 @@ internal sealed class InspectorSession : IDisposable
         _isReading = true;
         try
         {
-            while (_place.Peek() == InspectorPlace.Tree && (_isTreeOld || _isNodeOld) && Current is { } run)
+            while (IsShown && _place.Peek() == InspectorPlace.Tree && (_isTreeOld || _isNodeOld) && Current is { } run)
             {
                 (var isTreeOld, _isTreeOld, _isNodeOld, _isHurried) = (_isTreeOld, false, false, false);
                 var start = Stopwatch.GetTimestamp();

@@ -16,59 +16,60 @@
       Status
     Status "Process 4711"
     Status "Window 420 × 300"
-  Button "Back to the tree" (Focused)
-  Text "TextBlock"
-  Text "#price"
-  Text "Text, 28 × 18 at 16, 76"
-  Navigation "Way to the node"
-    Link "Window"
-    Link "VStack"
-    Link "TextBlock" (Selected)
-  Group
-    TabList
-      Tab "Properties", 1 of 4 (Selected)
-      Tab "Layout", 2 of 4
-      Tab "Why", 3 of 4
-      Tab "Picture", 4 of 4
-    TabPanel "Properties"
-      Text "2 follow a value"
-      Text "28 by default"
-      Group
-        SearchBox = "" help "Search"
-        ScrollArea
-          Group "Follow a value"
-            Button "Follow a value" (Expanded)
-            TextBox "Text" = "" help "Not set"
-            Text "function in Shop.cs:22" help "This value cannot be changed here."
-          Group "By default"
-            Button "By default" (Expanded)
-            TextBox "Name" = "" help "Not set"
-            ComboBox "IsEnabled" = "True" (Collapsed)
-            Text "False" help "This value cannot be changed here."
-            Text "False" help "This value cannot be changed here."
-            TextBox "Margin" = "0, 0, 0, 0"
-            ComboBox "HorizontalAlignment" = "Auto" (Collapsed)
-            ComboBox "VerticalAlignment" = "Auto" (Collapsed)
-            TextBox "Width" = "" help "Not set"
-            TextBox "Height" = "" help "Not set"
-            TextBox "MinWidth" = "0"
-            TextBox "MaxWidth" = "Infinity"
-            TextBox "MinHeight" = "0"
-            TextBox "MaxHeight" = "Infinity"
-            TextBox "Grow" = "" help "Not set"
-            TextBox "Shrink" = "" help "Not set"
-            ComboBox "IsVisible" = "True" (Collapsed)
-            ComboBox "ClipToBounds" = "False" (Collapsed)
-            ComboBox "FlowDirection" = "Inherited" (Collapsed)
-            Text "False" help "This value cannot be changed here."
-            Text "28, 18" help "This value cannot be changed here."
-            Text "16, 76" help "This value cannot be changed here."
-            ComboBox "Kind" = "Inherited" (Collapsed)
-            TextBox "Color" = "Inherited"
-            Text "Not set" help "This value cannot be changed here."
-            ComboBox "Wrapping" = "Wrap" (Collapsed)
-            TextBox "MaxLines" = "0"
-            ComboBox "Trimming" = "End" (Collapsed)
-            ComboBox "TextAlign" = "Start" (Collapsed)
-          Splitter "Resize" = 0.42040000000000005 in 0.18542857142857144..0.8371428571428572
-          ScrollBar = 0 in 0..787
+  TabPanel "Shop"
+    Button "Back to the tree" (Focused)
+    Text "TextBlock"
+    Text "#price"
+    Text "Text, 28 × 18 at 16, 76"
+    Navigation "Way to the node"
+      Link "Window"
+      Link "VStack"
+      Link "TextBlock" (Selected)
+    Group
+      TabList
+        Tab "Properties", 1 of 4 (Selected)
+        Tab "Layout", 2 of 4
+        Tab "Why", 3 of 4
+        Tab "Picture", 4 of 4
+      TabPanel "Properties"
+        Text "2 follow a value"
+        Text "28 by default"
+        Group
+          SearchBox = "" help "Search"
+          ScrollArea
+            Group "Follow a value"
+              Button "Follow a value" (Expanded)
+              TextBox "Text" = "" help "Not set"
+              Text "function in Shop.cs:22" help "This value cannot be changed here."
+            Group "By default"
+              Button "By default" (Expanded)
+              TextBox "Name" = "" help "Not set"
+              ComboBox "IsEnabled" = "True" (Collapsed)
+              Text "False" help "This value cannot be changed here."
+              Text "False" help "This value cannot be changed here."
+              TextBox "Margin" = "0, 0, 0, 0"
+              ComboBox "HorizontalAlignment" = "Auto" (Collapsed)
+              ComboBox "VerticalAlignment" = "Auto" (Collapsed)
+              TextBox "Width" = "" help "Not set"
+              TextBox "Height" = "" help "Not set"
+              TextBox "MinWidth" = "0"
+              TextBox "MaxWidth" = "Infinity"
+              TextBox "MinHeight" = "0"
+              TextBox "MaxHeight" = "Infinity"
+              TextBox "Grow" = "" help "Not set"
+              TextBox "Shrink" = "" help "Not set"
+              ComboBox "IsVisible" = "True" (Collapsed)
+              ComboBox "ClipToBounds" = "False" (Collapsed)
+              ComboBox "FlowDirection" = "Inherited" (Collapsed)
+              Text "False" help "This value cannot be changed here."
+              Text "28, 18" help "This value cannot be changed here."
+              Text "16, 76" help "This value cannot be changed here."
+              ComboBox "Kind" = "Inherited" (Collapsed)
+              TextBox "Color" = "Inherited"
+              Text "Not set" help "This value cannot be changed here."
+              ComboBox "Wrapping" = "Wrap" (Collapsed)
+              TextBox "MaxLines" = "0"
+              ComboBox "Trimming" = "End" (Collapsed)
+              ComboBox "TextAlign" = "Start" (Collapsed)
+            Splitter "Resize" = 0.42040000000000005 in 0.18542857142857144..0.8371428571428572
+            ScrollBar = 0 in 0..787

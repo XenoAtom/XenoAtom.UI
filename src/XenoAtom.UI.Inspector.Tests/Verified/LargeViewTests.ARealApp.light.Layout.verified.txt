@@ -16,71 +16,72 @@
       Status
     Status "Process 4711"
     Status "Window 1200 × 752"
-  RadioGroup "Tree of"
-    RadioButton "Visuals", 1 of 2 (Selected)
-    RadioButton "Semantics", 2 of 2
-  ToggleButton "Pick with the pointer in the app" = off
-  SearchBox "Find a node" = "" help "Find"
-  Tree "Tree", 16 items
-    ScrollArea
-      TreeItem "Window System", 1 of 1, level 1 (Expanded)
-      TreeItem "PartFrame", 1 of 2, level 2 (Expanded)
-      TreeItem "TitleBar", 1 of 1, level 3 (Expanded)
-      TreeItem "TitleIcon", 1 of 7, level 4 (Collapsed)
-      TreeItem "TextBlock System", 2 of 7, level 4
-      TreeItem "TextBlock CEDAR", 3 of 7, level 4
-      TreeItem "HStack", 4 of 7, level 4 (Expanded)
-      TreeItem "MenuBar", 1 of 5, level 5 (Collapsed)
-      TreeItem "HStack", 2 of 5, level 5
-      TreeItem "Button Search or run a command", 3 of 5, level 5 (Selected, Collapsed)
-      TreeItem "Button Search or run a command", 4 of 5, level 5 (Collapsed)
-      TreeItem "HStack", 5 of 5, level 5
-      TreeItem "WindowButton Minimize", 5 of 7, level 4
-      TreeItem "WindowButton Maximize", 6 of 7, level 4
-      TreeItem "WindowButton Close", 7 of 7, level 4
-      TreeItem "DockLayout", 2 of 2, level 2 (Collapsed)
-  Text "Button"
-  Text "Action, 300 × 28 at 534, 5"
-  Navigation "Way to the node"
-    Link "Window"
-    Link "PartFrame"
-    Link "TitleBar"
-    Link "HStack"
-    Link "Button" (Selected)
-  Group
-    TabList
-      Tab "Properties", 1 of 4
-      Tab "Layout", 2 of 4 (Selected)
-      Tab "Why", 3 of 4
-    TabPanel "Layout"
+  TabPanel "System"
+    RadioGroup "Tree of"
+      RadioButton "Visuals", 1 of 2 (Selected)
+      RadioButton "Semantics", 2 of 2
+    ToggleButton "Pick with the pointer in the app" = off
+    SearchBox "Find a node" = "" help "Find"
+    Tree "Tree", 16 items
       ScrollArea
-        Text "Margin"
-        Text "–"
-        Text "–"
-        Text "–"
-        Text "–"
-        Text "Padding"
-        Text "–"
-        Text "–"
-        Text "–"
-        Text "–"
-        Text "300 × 28"
-        Text "Type"
-        Text "XenoAtom.UI.Controls.Button" (ReadOnly)
-        Text "Place"
-        Text "300 × 28 at 534, 5" (ReadOnly)
-        Text "Visible part"
-        Text "300 × 28 at 534, 5" (ReadOnly)
-        Text "Wants"
-        Text "300 × 28 with its margin" (ReadOnly)
-        Text "Width"
-        Text "300" (ReadOnly)
-        Text "Drawn by"
-        Text "TimbreButton" (ReadOnly)
-        Text "Theme"
-        Text "Nocturne" (ReadOnly)
-  Splitter "Resize" = 0.41947115384615385 in 0.39663461538461536..0.7836538461538461
-  Text "Window 1, 1200 × 752"
-  Switch "Agents" = off help "Shows the pointers of the agents in the picture"
-  Image "Picture of the window"
-  Splitter "Resize" = 0.5600268276324615 in 0.3440643863179074..0.9450033534540577
+        TreeItem "Window System", 1 of 1, level 1 (Expanded)
+        TreeItem "PartFrame", 1 of 2, level 2 (Expanded)
+        TreeItem "TitleBar", 1 of 1, level 3 (Expanded)
+        TreeItem "TitleIcon", 1 of 7, level 4 (Collapsed)
+        TreeItem "TextBlock System", 2 of 7, level 4
+        TreeItem "TextBlock CEDAR", 3 of 7, level 4
+        TreeItem "HStack", 4 of 7, level 4 (Expanded)
+        TreeItem "MenuBar", 1 of 5, level 5 (Collapsed)
+        TreeItem "HStack", 2 of 5, level 5
+        TreeItem "Button Search or run a command", 3 of 5, level 5 (Selected, Collapsed)
+        TreeItem "Button Search or run a command", 4 of 5, level 5 (Collapsed)
+        TreeItem "HStack", 5 of 5, level 5
+        TreeItem "WindowButton Minimize", 5 of 7, level 4
+        TreeItem "WindowButton Maximize", 6 of 7, level 4
+        TreeItem "WindowButton Close", 7 of 7, level 4
+        TreeItem "DockLayout", 2 of 2, level 2 (Collapsed)
+    Text "Button"
+    Text "Action, 300 × 28 at 534, 5"
+    Navigation "Way to the node"
+      Link "Window"
+      Link "PartFrame"
+      Link "TitleBar"
+      Link "HStack"
+      Link "Button" (Selected)
+    Group
+      TabList
+        Tab "Properties", 1 of 4
+        Tab "Layout", 2 of 4 (Selected)
+        Tab "Why", 3 of 4
+      TabPanel "Layout"
+        ScrollArea
+          Text "Margin"
+          Text "–"
+          Text "–"
+          Text "–"
+          Text "–"
+          Text "Padding"
+          Text "–"
+          Text "–"
+          Text "–"
+          Text "–"
+          Text "300 × 28"
+          Text "Type"
+          Text "XenoAtom.UI.Controls.Button" (ReadOnly)
+          Text "Place"
+          Text "300 × 28 at 534, 5" (ReadOnly)
+          Text "Visible part"
+          Text "300 × 28 at 534, 5" (ReadOnly)
+          Text "Wants"
+          Text "300 × 28 with its margin" (ReadOnly)
+          Text "Width"
+          Text "300" (ReadOnly)
+          Text "Drawn by"
+          Text "TimbreButton" (ReadOnly)
+          Text "Theme"
+          Text "Nocturne" (ReadOnly)
+    Splitter "Resize" = 0.41947115384615385 in 0.39663461538461536..0.7836538461538461
+    Text "Window 1, 1200 × 752"
+    Switch "Agents" = off help "Shows the pointers of the agents in the picture"
+    Image "Picture of the window"
+    Splitter "Resize" = 0.5600268276324615 in 0.3440643863179074..0.9450033534540577

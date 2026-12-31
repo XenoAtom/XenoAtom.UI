@@ -14,6 +14,14 @@ The button with the name of the app has the menu with other apps and recordings,
 
 The app needs the same version of the packages as the inspector, and the [endpoint for agents](agents.md#in-the-app), which belongs only into a Debug build. The inspector uses the same way as an agent, with the same rules, and both can use an app at the same time.
 
+## Several apps
+
+A recording or another app opens in a tab beside the one that is there, for example to compare an app with a recording of yesterday. **New tab** (Ctrl+N) has the list of the apps. With one tab, the window has none in its title bar.
+
+- **A tab** has the color of its app, and a sign for whether the app runs, is recorded, or is a recording. Two processes of the same program have their numbers.
+- **The keys** are those of each [`TabView`](around.md#tabview): Ctrl+Tab goes to the next tab, and Ctrl+W closes the open one. It asks first when a recording would go with it.
+- **A hidden tab** asks its app for nothing. Only **Record** goes on in it.
+
 ## The tree
 
 - **Visuals** has each visual. **Semantics** has what a person perceives, as a screen reader tells it.

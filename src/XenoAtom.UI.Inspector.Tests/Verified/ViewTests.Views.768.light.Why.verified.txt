@@ -16,87 +16,88 @@
       Status
     Status "Process 4711"
     Status "Window 420 × 300"
-  RadioGroup "Tree of"
-    RadioButton "Visuals", 1 of 2 (Selected)
-    RadioButton "Semantics", 2 of 2
-  ToggleButton "Pick with the pointer in the app" = off
-  SearchBox "Find a node" = "" help "Find"
-  Tree "Tree", 8 items (Focused)
-    ScrollArea
-      TreeItem "Window Shop", 1 of 1, level 1 (Expanded)
-      TreeItem "VStack", 1 of 1, level 2 (Expanded)
-      TreeItem "TextBlock Your basket", 1 of 6, level 3
-      TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
-      TreeItem "TextBlock #price 36 €", 3 of 6, level 3 (Selected)
-      TreeItem "PasswordBox #code Code", 4 of 6, level 3
-      TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
-      TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
-  Text "TextBlock"
-  Text "#price"
-  Text "Text, 28 × 18 at 16, 76"
-  Navigation "Way to the node"
-    Link "Window"
-    Link "VStack"
-    Link "TextBlock" (Selected)
-  Group
-    TabList
-      Tab "Properties", 1 of 4
-      Tab "Layout", 2 of 4
-      Tab "Why", 3 of 4 (Selected)
-      Tab "Picture", 4 of 4
-    TabPanel "Why"
+  TabPanel "Shop"
+    RadioGroup "Tree of"
+      RadioButton "Visuals", 1 of 2 (Selected)
+      RadioButton "Semantics", 2 of 2
+    ToggleButton "Pick with the pointer in the app" = off
+    SearchBox "Find a node" = "" help "Find"
+    Tree "Tree", 8 items (Focused)
       ScrollArea
-        Text "Values"
-        Text "Text ← nothing, because the Source counts" (ReadOnly)
-        Text "Source ← this function, which the layout runs, so what the layout reads counts" (ReadOnly)
-        Text "Its layout has read"
-        Text "State<Int32> = 12" (ReadOnly)
-        Text "Set around it"
-        Text "Nocturne from the app" (ReadOnly)
-        Text "Its last runs"
-        Paragraph "Text \"36 €\" #price [5]" (ReadOnly)
-          Link "[5]" help "node:5"
-        Paragraph "It is drawn again together with the group of Window [1]." (ReadOnly)
-          Link "[1]" help "node:1"
-        Text "" (ReadOnly)
-        Text "Nothing was measured or drawn again since the tool has connected." (ReadOnly)
-        Text "Its Measure reads, and runs again when one of them changes:" (ReadOnly)
-        Text "  State<Int32> = 12" (ReadOnly)
-        Paragraph "The Record of its group [1] reads:" (ReadOnly)
-          Link "[1]" help "node:1"
-        Paragraph "  Window.Background [1] = Plate" (ReadOnly)
-          Link "[1]" help "node:1"
-        Paragraph "  PasswordBox.IsFocused [6] is a secret" (ReadOnly)
-          Link "[6]" help "node:6"
-        Paragraph "  PasswordBox.IsEnabled [6] is a secret" (ReadOnly)
-          Link "[6]" help "node:6"
-        Paragraph "  VStack.IsEnabled [2] = True" (ReadOnly)
-          Link "[2]" help "node:2"
-        Paragraph "  Window.IsEnabled [1] = True" (ReadOnly)
-          Link "[1]" help "node:1"
-        Paragraph "  Button.IsFocused [8] = False" (ReadOnly)
-          Link "[8]" help "node:8"
-        Paragraph "  Button.IsPressed [8] = False" (ReadOnly)
-          Link "[8]" help "node:8"
-        Paragraph "  Button.Kind [8] = Normal" (ReadOnly)
-          Link "[8]" help "node:8"
-        Paragraph "  Button.IsChecked [8] = null" (ReadOnly)
-          Link "[8]" help "node:8"
-        Paragraph "  Button.IsEnabled [8] = True" (ReadOnly)
-          Link "[8]" help "node:8"
-        Paragraph "  Button.IsHovered [8] = False" (ReadOnly)
-          Link "[8]" help "node:8"
-        Paragraph "  Button.IsFocused [10] = False" (ReadOnly)
-          Link "[10]" help "node:10"
-        Paragraph "  Button.IsPressed [10] = False" (ReadOnly)
-          Link "[10]" help "node:10"
-        Paragraph "  Button.Kind [10] = Normal" (ReadOnly)
-          Link "[10]" help "node:10"
-        Paragraph "  Button.IsChecked [10] = null" (ReadOnly)
-          Link "[10]" help "node:10"
-        Paragraph "  Button.IsEnabled [10] = False" (ReadOnly)
-          Link "[10]" help "node:10"
-        Paragraph "  Button.IsHovered [10] = False" (ReadOnly)
-          Link "[10]" help "node:10"
-        ScrollBar = 0 in 0..457
-  Splitter "Resize" = 0.43478260869565216 in 0.43478260869565216..0.8208168642951251
+        TreeItem "Window Shop", 1 of 1, level 1 (Expanded)
+        TreeItem "VStack", 1 of 1, level 2 (Expanded)
+        TreeItem "TextBlock Your basket", 1 of 6, level 3
+        TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
+        TreeItem "TextBlock #price 36 €", 3 of 6, level 3 (Selected)
+        TreeItem "PasswordBox #code Code", 4 of 6, level 3
+        TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
+        TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
+    Text "TextBlock"
+    Text "#price"
+    Text "Text, 28 × 18 at 16, 76"
+    Navigation "Way to the node"
+      Link "Window"
+      Link "VStack"
+      Link "TextBlock" (Selected)
+    Group
+      TabList
+        Tab "Properties", 1 of 4
+        Tab "Layout", 2 of 4
+        Tab "Why", 3 of 4 (Selected)
+        Tab "Picture", 4 of 4
+      TabPanel "Why"
+        ScrollArea
+          Text "Values"
+          Text "Text ← nothing, because the Source counts" (ReadOnly)
+          Text "Source ← this function, which the layout runs, so what the layout reads counts" (ReadOnly)
+          Text "Its layout has read"
+          Text "State<Int32> = 12" (ReadOnly)
+          Text "Set around it"
+          Text "Nocturne from the app" (ReadOnly)
+          Text "Its last runs"
+          Paragraph "Text \"36 €\" #price [5]" (ReadOnly)
+            Link "[5]" help "node:5"
+          Paragraph "It is drawn again together with the group of Window [1]." (ReadOnly)
+            Link "[1]" help "node:1"
+          Text "" (ReadOnly)
+          Text "Nothing was measured or drawn again since the tool has connected." (ReadOnly)
+          Text "Its Measure reads, and runs again when one of them changes:" (ReadOnly)
+          Text "  State<Int32> = 12" (ReadOnly)
+          Paragraph "The Record of its group [1] reads:" (ReadOnly)
+            Link "[1]" help "node:1"
+          Paragraph "  Window.Background [1] = Plate" (ReadOnly)
+            Link "[1]" help "node:1"
+          Paragraph "  PasswordBox.IsFocused [6] is a secret" (ReadOnly)
+            Link "[6]" help "node:6"
+          Paragraph "  PasswordBox.IsEnabled [6] is a secret" (ReadOnly)
+            Link "[6]" help "node:6"
+          Paragraph "  VStack.IsEnabled [2] = True" (ReadOnly)
+            Link "[2]" help "node:2"
+          Paragraph "  Window.IsEnabled [1] = True" (ReadOnly)
+            Link "[1]" help "node:1"
+          Paragraph "  Button.IsFocused [8] = False" (ReadOnly)
+            Link "[8]" help "node:8"
+          Paragraph "  Button.IsPressed [8] = False" (ReadOnly)
+            Link "[8]" help "node:8"
+          Paragraph "  Button.Kind [8] = Normal" (ReadOnly)
+            Link "[8]" help "node:8"
+          Paragraph "  Button.IsChecked [8] = null" (ReadOnly)
+            Link "[8]" help "node:8"
+          Paragraph "  Button.IsEnabled [8] = True" (ReadOnly)
+            Link "[8]" help "node:8"
+          Paragraph "  Button.IsHovered [8] = False" (ReadOnly)
+            Link "[8]" help "node:8"
+          Paragraph "  Button.IsFocused [10] = False" (ReadOnly)
+            Link "[10]" help "node:10"
+          Paragraph "  Button.IsPressed [10] = False" (ReadOnly)
+            Link "[10]" help "node:10"
+          Paragraph "  Button.Kind [10] = Normal" (ReadOnly)
+            Link "[10]" help "node:10"
+          Paragraph "  Button.IsChecked [10] = null" (ReadOnly)
+            Link "[10]" help "node:10"
+          Paragraph "  Button.IsEnabled [10] = False" (ReadOnly)
+            Link "[10]" help "node:10"
+          Paragraph "  Button.IsHovered [10] = False" (ReadOnly)
+            Link "[10]" help "node:10"
+          ScrollBar = 0 in 0..457
+    Splitter "Resize" = 0.43478260869565216 in 0.43478260869565216..0.8208168642951251

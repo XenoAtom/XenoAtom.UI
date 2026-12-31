@@ -16,32 +16,33 @@
       Status
     Status "Process 4711"
     Status "Window 420 × 300"
-  RadioGroup "Tree of"
-    RadioButton "Visuals", 1 of 2 (Selected)
-    RadioButton "Semantics", 2 of 2
-  ToggleButton "Pick with the pointer in the app" = off
-  SearchBox "Find a node" = "" help "Find"
-  Tree "Tree", 8 items
-    ScrollArea
-      TreeItem "Window Shop", 1 of 1, level 1 (Expanded)
-      TreeItem "VStack", 1 of 1, level 2 (Expanded)
-      TreeItem "TextBlock Your basket", 1 of 6, level 3
-      TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
-      TreeItem "TextBlock #price 39 €", 3 of 6, level 3
-      TreeItem "PasswordBox #code Code", 4 of 6, level 3
-      TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
-      TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
-  Text "No node"
-  Text "Select one in the tree"
-  Group
-    TabList
-      Tab "Properties", 1 of 4 (Selected)
-      Tab "Layout", 2 of 4
-      Tab "Why", 3 of 4
-      Tab "Picture", 4 of 4
-    TabPanel "Properties"
-      Text "Select a node in the tree"
-  Splitter "Resize" = 0.4394141145139814 in 0.4394141145139814..0.8934753661784287
+  TabPanel "Shop"
+    RadioGroup "Tree of"
+      RadioButton "Visuals", 1 of 2 (Selected)
+      RadioButton "Semantics", 2 of 2
+    ToggleButton "Pick with the pointer in the app" = off
+    SearchBox "Find a node" = "" help "Find"
+    Tree "Tree", 8 items
+      ScrollArea
+        TreeItem "Window Shop", 1 of 1, level 1 (Expanded)
+        TreeItem "VStack", 1 of 1, level 2 (Expanded)
+        TreeItem "TextBlock Your basket", 1 of 6, level 3
+        TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
+        TreeItem "TextBlock #price 39 €", 3 of 6, level 3
+        TreeItem "PasswordBox #code Code", 4 of 6, level 3
+        TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
+        TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
+    Text "No node"
+    Text "Select one in the tree"
+    Group
+      TabList
+        Tab "Properties", 1 of 4 (Selected)
+        Tab "Layout", 2 of 4
+        Tab "Why", 3 of 4
+        Tab "Picture", 4 of 4
+      TabPanel "Properties"
+        Text "Select a node in the tree"
+    Splitter "Resize" = 0.4394141145139814 in 0.4394141145139814..0.8934753661784287
   Dialog "Save a recording" (Modal)
     ScrollArea
       Text "Save a recording"

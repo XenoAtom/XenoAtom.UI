@@ -46,7 +46,7 @@ internal static class AppsPage
     }
 
     /// <summary>Gets a color that an app has each time, so that somebody finds it again in the list.</summary>
-    private static ThemeColor GetColor(string name)
+    public static ThemeColor GetColor(string name)
     {
         ReadOnlySpan<ThemeColor> colors = [ThemeColor.Chart1, ThemeColor.Chart2, ThemeColor.Chart3, ThemeColor.Chart4, ThemeColor.Chart5, ThemeColor.Chart6];
         var number = 0u;
