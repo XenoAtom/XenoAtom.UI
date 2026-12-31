@@ -48,7 +48,7 @@ internal sealed class InspectorTab
             new If(() => Session.App is not null, () => new ZStack(
                 new If(() => _place.Value == InspectorPlace.Tree, () => new Splitter(new Splitter(tree, details) { Share = .42 }, new If(_hasPicture, CreatePicture)) { Share = .56, VerticalAlignment = VerticalAlignment.Stretch }) { KeepsContent = true, VerticalAlignment = VerticalAlignment.Stretch },
                 new If(() => _place.Value == InspectorPlace.TimeLine, () => new Plate(TimeLine.Content) { Padding = default }) { KeepsContent = true })) { KeepsContent = true, VerticalAlignment = VerticalAlignment.Stretch }) { VerticalAlignment = VerticalAlignment.Stretch };
-        Tab = new Tab("", new DockLayout()
+        Tab = new Tab("", new EdgeLayout()
             .Top(new If(() => _owner.HasTabs, () => new Plate(CreateBar(hasTabs: true)) { IsQuiet = true, Padding = new InsetsF64(6, 4), Margin = new InsetsF64(0, 0, 0, 3) }))
             .Center(content))
         {
@@ -94,7 +94,7 @@ internal sealed class InspectorTab
 
         var title = new TextBlock(() => Session.Picture is { } picture ? $"Window {picture.Window}, {TreeLook.GetSize(picture.Info.Width / picture.Info.Scale, picture.Info.Height / picture.Info.Scale)}" : "The window has no picture now") { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center };
         var agents = new Switch(new TextBlock("Agents") { Kind = TextKind.BodySmall }) { VerticalAlignment = VerticalAlignment.Center }.IsOn(() => Session.ShowsAgents).IsVisible(() => Session.CanShowAgents).Tooltip("Shows the pointers of the agents in the picture").OnToggled(_ => Session.ShowsAgents = !Session.ShowsAgents);
-        return new Plate(new DockLayout()
+        return new Plate(new EdgeLayout()
             .Top(new HStack(title.Grow(1), agents) { Spacing = 8, Margin = new InsetsF64(0, 0, 0, 8) })
             .Bottom(new If(() => Session.Agents.Connected.Count > 0, () => new ScrollViewer(AgentsView.Create(Session)) { Margin = new InsetsF64(0, 10, 0, 0) }.MaxHeight(() => Math.Max(120, _window.Size.Height * .35))))
             .Center(new PictureView(Session, isPane: true))) { VerticalAlignment = VerticalAlignment.Stretch };

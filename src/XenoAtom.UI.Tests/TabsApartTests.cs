@@ -52,7 +52,7 @@ public sealed class TabsApartTests
             Width = 900,
             Height = 400,
             TitleBar = new TitleBar { Content = new HStack(left.Width(400), right.Width(400)) },
-            Content = new DockLayout().Bottom(beside).Center(new Splitter(left.ContentPart, right.ContentPart)),
+            Content = new EdgeLayout().Bottom(beside).Center(new Splitter(left.ContentPart, right.ContentPart)),
         });
 
         // From the content.
@@ -92,7 +92,7 @@ public sealed class TabsApartTests
             Width = 900,
             Height = 400,
             TitleBar = new TitleBar { Content = new HStack(left.Width(400), right.Width(400)) },
-            Content = new DockLayout().Bottom(beside).Center(new Splitter(left.ContentPart, right.ContentPart)),
+            Content = new EdgeLayout().Bottom(beside).Center(new Splitter(left.ContentPart, right.ContentPart)),
         });
         app.Find(Role.TextBox, "Text of Three").Focus();
         app.Find(Role.Button, "Beside").Focus();
@@ -254,7 +254,7 @@ public sealed class TabsApartTests
     }
 
     private static Window CreateWindow(TabView view) => view.HasContentApart
-        ? new Window("Test") { Width = 700, Height = 400, TitleBar = new TitleBar { Content = view }, Content = new DockLayout().Bottom(new Button("Beside")).Center(view.ContentPart) }
+        ? new Window("Test") { Width = 700, Height = 400, TitleBar = new TitleBar { Content = view }, Content = new EdgeLayout().Bottom(new Button("Beside")).Center(view.ContentPart) }
         : new Window("Test") { Width = 700, Height = 400, Content = new VStack(view) };
 
     private static string GetShown(TabView view) => string.Join(' ', view.Tabs.Where(static tab => tab.IsEffectivelyVisible).Select(static tab => tab.IsSelected ? $"[{tab.Text}]" : tab.Text));

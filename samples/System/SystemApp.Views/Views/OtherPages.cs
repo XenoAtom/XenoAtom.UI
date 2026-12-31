@@ -63,8 +63,8 @@ internal static class OtherPages
                 return line => line.Severity >= severity;
             });
         search.OnCommitted(_ => log.FindNext());
-        return new DockLayout()
-            .Top(new DockLayout()
+        return new EdgeLayout()
+            .Top(new EdgeLayout()
                 .Left(new HStack(
                     new TextBlock("Log").Kind(TextKind.Title).IsVisible(() => !isNarrow()),
                     new SegmentedControl<LogSeverity>(least, static severity => severity switch { LogSeverity.Trace => "All", LogSeverity.Warning => "Warnings", _ => "Errors" }, LogSeverity.Trace, LogSeverity.Warning, LogSeverity.Error) { Name = "Show" }) { Spacing = 16, VerticalAlignment = VerticalAlignment.Center })

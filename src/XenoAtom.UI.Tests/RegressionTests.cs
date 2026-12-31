@@ -479,9 +479,9 @@ public sealed class RegressionTests
     }
 
     [TestMethod]
-    public void EdgeOfADockLayout_ShrinksInARow()
+    public void EdgeOfAEdgeLayout_ShrinksInARow()
     {
-        var dock = new DockLayout().Left(new TextBlock("A very long sidebar label that should wrap when room is tight"));
+        var dock = new EdgeLayout().Left(new TextBlock("A very long sidebar label that should wrap when room is tight"));
         var button = new Button("OK");
         using var app = Show(new HStack(dock, button));
         Assert.AreEqual(200, button.Position.X + button.Size.Width);

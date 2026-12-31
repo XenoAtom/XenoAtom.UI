@@ -81,7 +81,7 @@ public sealed class FilesWindow
             .Cell(0, 1, new ZStack(
                 _tabs.ContentPart.IsVisible(() => Front == Side.None || (Front == Side.Places && HasSide)),
                 new If(() => Front == Side.Places && !HasSide, () => new Plate(side.Take()) { IsQuiet = true, Padding = default }),
-                new If(() => Front == Side.Preview, () => new Plate(new DockLayout().Top(new Button(back) { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, Margin = new InsetsF64(8) }).Center(preview.Take())) { Padding = default })) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+                new If(() => Front == Side.Preview, () => new Plate(new EdgeLayout().Top(new Button(back) { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, Margin = new InsetsF64(8) }).Center(preview.Take())) { Padding = default })) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
             .Cell(0, 2, new If(() => HasPreview, () => new Plate(preview.Take()) { Padding = default, Margin = new InsetsF64(Seam, 0, 0, 0) }.Width(() => Math.Clamp(_window.Size.Width * .23, 260 * _context.TextScale, 360 * _context.TextScale))));
         (body.HorizontalAlignment, body.VerticalAlignment) = (HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
 
@@ -91,7 +91,7 @@ public sealed class FilesWindow
         // A window without room for the names of the places has a button for them.
         var places = new If(() => !HasNames, () => Button.IconOnly(_places).Kind(ButtonKind.Quiet), () => new Drawing(_context, new SizeF64(22, 22), static (draw, place) => draw.DrawChip(place, ThemeColor.Accent, Icons.Folder)));
         var sign = new HStack(places, new TextBlock("Files") { Kind = TextKind.Subheading }.IsVisible(() => HasSide && !IsRail)) { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        bar.Content = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+        bar.Content = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Left(new ZStack(sign.IsVisible(() => !IsRail || !HasSide || bar.SystemButtons.Width <= 0)).Width(() => Math.Max(0, (HasSide ? SideRoom + (2 * Seam) - start.Value : 40 * _context.TextScale))))
             .Center(_tabs);
         _window.TitleBar = bar;

@@ -91,14 +91,14 @@ public sealed class SystemWindow
                 _application.Dispatcher.Post(SeeErrors);
                 return OtherPages.CreateLog(_session, IsNarrow);
             }),
-            new If(() => showsOnlyDetails.Value, () => new DockLayout()
+            new If(() => showsOnlyDetails.Value, () => new EdgeLayout()
                 .Top(new HStack(new Button(new HStack(new Icon(Icons.Left), "Back") { Spacing = 6 }).Kind(ButtonKind.Quiet).Click(() => _isInline.Value = false)))
                 .Center(CreateDetails()).Padding(new InsetsF64(16, 8, 16, 16))));
-        var body = new DockLayout()
+        var body = new EdgeLayout()
             .Bottom(new Plate(CreateStatus()) { IsQuiet = true, Padding = new InsetsF64(10, 4), Margin = new InsetsF64(0, 3, 0, 0) })
             .Left(new Plate(places) { IsQuiet = true, Padding = default, Margin = new InsetsF64(0, 0, 3, 0) }.Width(() => (names.Value ? 188 : 44) * TextScale))
             .Right(new If(() => showsDetails.Value && hasRoom.Value, () => new Plate(CreateDetails().Opacity(GetOpacity)) { Margin = new InsetsF64(3, 0, 0, 0) }.Width(() => 268 * TextScale)))
-            .Center(new DockLayout()
+            .Center(new EdgeLayout()
                 .Bottom(new If(() => _place.Value == Place.Entries && !showsOnlyDetails.Value && _window.Size.Height >= RoomForLoad * TextScale, CreateLoad))
                 .Center(new Plate(pages) { Padding = default }).Opacity(GetOpacity));
         _window.Content = body.Margin(new InsetsF64(3, 0, 3, 3));
@@ -237,7 +237,7 @@ public sealed class SystemWindow
             window.Commands.Add(command);
         }
 
-        window.Content = new Plate(new DockLayout()
+        window.Content = new Plate(new EdgeLayout()
             .Bottom(new TextBlock(() => EntryLook.GetLost(_session)).Color(ThemeColor.CautionInk).Margin(new InsetsF64(0, 8, 0, 0)).IsVisible(() => _session.LostSince is not null))
             .Center(EntryDetails.Create(entry, actor, hasLog: true).Opacity(GetOpacity))) { Margin = new InsetsF64(3, 0, 3, 3), Padding = new InsetsF64(16) };
         window.Closed += (_, _) =>

@@ -40,7 +40,7 @@ public sealed class ConstructorDefaultTests
     [TestMethod]
     public void PropertyList_KnowsTheDefaultOfTheControl()
     {
-        using var app = new TestApplication(static () => new Window("New") { Content = new DockLayout() });
+        using var app = new TestApplication(static () => new Window("New") { Content = new EdgeLayout() });
         app.Run(() =>
         {
             var property = (Property<HorizontalAlignment>)PropertyList.Of(app.Window.Content!).Single(static property => property.Name == nameof(Visual.HorizontalAlignment));

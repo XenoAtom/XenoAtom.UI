@@ -150,7 +150,7 @@ public class SettingsPage : Component
             new TextBlock(() => Words.GetGroupHelp(Group)).Color(ThemeColor.InkSoft).IsVisible(() => Words.GetGroupHelp(Group) is not null),
             new TextBlock(() => Group.SavesAtOnce ? Words.CountsAtOnce : Words.CountsAfterSave) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkFaint).IsVisible(() => Group.IsReady)) { Spacing = 4 };
         var content = new If(() => Group.IsReady, BuildContent, () => new TextBlock(() => Group.Notice is null ? Words.Loading : "").Color(ThemeColor.InkFaint)) { KeepsContent = true };
-        return new DockLayout()
+        return new EdgeLayout()
             .Bottom(new VStack(
                 new If(() => HasRoomForMessages && PageMessages.HasAny(Group), () => new PageMessages(Group, Focus, OnAsked, OnAnswered)),
                 new If(() => Group.IsReady && !Group.SavesAtOnce, () => new PageBar(Group))) { Spacing = 8, Padding = new InsetsF64(12, 0, 12, 12), HorizontalAlignment = HorizontalAlignment.Stretch })

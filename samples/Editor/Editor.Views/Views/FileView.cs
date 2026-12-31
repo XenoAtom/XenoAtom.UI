@@ -64,8 +64,8 @@ internal sealed class FileView : IDisposable
         var find = new Command("Find in this file", () => ShowBar(static editor => editor.ShowFindBar())) { Icon = Icons.Search, CanExecute = () => HasText };
         var tools = new ToolBar(find, context.Commands.Split);
         tools.Add(ViewOptions.CreateButton(context, () => text));
-        var head = new Ground(text, new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(10, 5, 6, 5) }.Right(tools).Center(Way.VerticalAlignment(VerticalAlignment.Center)), isJoined, isActive);
-        Visual = new Plate(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+        var head = new Ground(text, new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(10, 5, 6, 5) }.Right(tools).Center(Way.VerticalAlignment(VerticalAlignment.Center)), isJoined, isActive);
+        Visual = new Plate(new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Top(head)
             .Top(new If(() => text.Outside == OutsideChange.Changed, () => CreateNews(context, text, isGone: false)) { HorizontalAlignment = HorizontalAlignment.Stretch })
             .Top(new If(() => text.Outside == OutsideChange.Gone, () => CreateNews(context, text, isGone: true)) { HorizontalAlignment = HorizontalAlignment.Stretch })
@@ -124,7 +124,7 @@ internal sealed class FileView : IDisposable
         var choices = isGone
             ? new HStack(new Button("Save it again").Click(() => _ = text.SaveAsync()))
             : new HStack(new Button("Take theirs").Click(() => _ = text.ReloadAsync()), new Button("Keep mine").Click(() => _ = text.SaveAsync(replacesChanges: true))) { Spacing = 8 };
-        return new Band(ThemeColor.Caution, new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(12, 9) }
+        return new Band(ThemeColor.Caution, new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(12, 9) }
             .Left(new Icon(Icons.Warning) { Color = ThemeColor.Caution, Margin = new InsetsF64(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center })
             .Right(choices.VerticalAlignment(VerticalAlignment.Center))
             .Center(words.VerticalAlignment(VerticalAlignment.Center)));

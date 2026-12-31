@@ -121,7 +121,7 @@ State<Kind> kind = new(default);
 string text = "";
 enum Kind { Text, File }
 
-// only for: src/XenoAtom.UI/Controls/DockLayout.cs
+// only for: src/XenoAtom.UI/Controls/EdgeLayout.cs
 Visual bar = null!, pages = null!, content = null!;
 
 // only for: src/XenoAtom.UI/Controls/DocumentEditor.Hint.cs

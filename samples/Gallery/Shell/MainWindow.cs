@@ -48,10 +48,10 @@ internal static class MainWindow
             .IsVisible(() => hasRoomForLook.Value || !showsLook.Value);
         var lookInstead = new If(() => showsLook.Value && !hasRoomForLook.Value, () => new ScrollViewer(LookPanel.Create(look)));
         window.TitleBar = new TitleBar { Icon = new Icon(Icons.Grid), Content = CreateLookButton(window, look, toggleLook) };
-        window.Content = new DockLayout()
+        window.Content = new EdgeLayout()
             .Left(new If(() => showsList.Value, () => new Plate(CreateList(pages, page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(0, 0, 3, 0) }.Width(() => 208 * look.TextScale)) { KeepsContent = true })
             .Right(new If(() => showsLook.Value && hasRoomForLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(3, 0, 0, 0) }.Width(() => 276 * look.TextScale)))
-            .Center(new Plate(new DockLayout().Top(CreateBar(window, look, pages, page, showsList, Open)).Center(new ZStack(body, lookInstead))) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+            .Center(new Plate(new EdgeLayout().Top(CreateBar(window, look, pages, page, showsList, Open)).Center(new ZStack(body, lookInstead))) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
             .Padding(3);
         return window;
 
@@ -87,7 +87,7 @@ internal static class MainWindow
         var list = CreatePlaces(pages, page, open);
         list.EmptyContent = static () => new TextBlock("No page has this name").Color(ThemeColor.InkFaint);
         list.Bind.ItemFilter.BindTo(new Computed<Func<GalleryPage, bool>?>(() => filter.Value is { Length: > 0 } text ? item => Matches(item, text) : null));
-        return new DockLayout()
+        return new EdgeLayout()
             .Top(new VStack(search) { Padding = new InsetsF64(8, 8, 8, 4), HorizontalAlignment = HorizontalAlignment.Stretch })
             .Center(list)
             .HorizontalAlignment(HorizontalAlignment.Stretch);
@@ -113,7 +113,7 @@ internal static class MainWindow
     /// <summary>Creates the line above the page: its group, or in a narrow window the list as a popup.</summary>
     private static Visual CreateBar(Window window, GalleryLook look, GalleryPage[] pages, State<GalleryPage> page, Computed<bool> showsList, Action<GalleryPage> open)
     {
-        return new DockLayout()
+        return new EdgeLayout()
             .Center(new ZStack(
                 new TextBlock(() => page.Value.Group) { VerticalAlignment = VerticalAlignment.Center }.Kind(TextKind.Overline).Color(ThemeColor.InkFaint).IsVisible(() => showsList.Value),
                 new If(() => !showsList.Value, () =>

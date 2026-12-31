@@ -25,16 +25,16 @@ internal sealed class TimeLinePage
         Line = new TimeLine().Frames(() => session.Frames).SelectedFrame(() => session.SelectedFrame).Agents(() => session.Agents).HasAgents(() => hasAgents.Value);
         Line.Clicked += Select;
         var history = new Computed<FrameHistory?>(() => session.Frames);
-        Content = new DockLayout()
+        Content = new EdgeLayout()
             .Top(CreateNumbers(isWide))
-            .Center(new If(() => session.Frames is { Version: > 0 }, () => new DockLayout()
+            .Center(new If(() => session.Frames is { Version: > 0 }, () => new EdgeLayout()
                 .Top(new FrameBars(Line) { Margin = new InsetsF64(12, 0) }.Frames(() => session.Frames))
-                .Top(new DockLayout()
+                .Top(new EdgeLayout()
                     .Left(new VStack(CreateLabel("UI thread"), CreateLabel("Window"), CreateLabel("GPU"), CreateLabel("Display"), CreateLabel("Agents").IsVisible(hasAgents)) { Padding = new InsetsF64(12, 0, 8, 0) })
                     .Center(Line)
                     .Padding(new InsetsF64(0, 6, 12, 0)))
                 .Top(CreateLegend(session))
-                .Center(new Splitter(new ComputedVisual(() => history.Value is { } frames ? CreateGrid(frames) : null), new DockLayout().Center(FrameView.Create(session)).Padding(new InsetsF64(12, 8)))
+                .Center(new Splitter(new ComputedVisual(() => history.Value is { } frames ? CreateGrid(frames) : null), new EdgeLayout().Center(FrameView.Create(session)).Padding(new InsetsF64(12, 8)))
                     { Share = .5 }.IsVertical(() => !isWide())), () => new TextBlock("The app has drawn nothing since you look. Move the pointer over its window.") { Color = ThemeColor.InkSoft, Margin = new InsetsF64(12) }) { KeepsContent = true });
     }
 
@@ -45,7 +45,7 @@ internal sealed class TimeLinePage
 
     public Visual Content { get; }
 
-    private static DockLayout CreateLabel(string text) => new DockLayout().Center(new TextBlock(text) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, Wrapping = Drawing.Text.TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center })
+    private static EdgeLayout CreateLabel(string text) => new EdgeLayout().Center(new TextBlock(text) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, Wrapping = Drawing.Text.TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center })
         .Height(() => TimeLine.RowHeight * Application.Current.Theme.TextScale);
 
     private WrapStack CreateBar()

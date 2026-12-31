@@ -72,7 +72,7 @@ internal sealed class FolderHead
         Title = name.IsVisible(() => !isSmall.Value);
 
         var create = new If(() => _room.Value >= RoomForTexts, () => new Button(newFolder).Kind(GetKind), () => Button.IconOnly(newFolder).Kind(GetKind));
-        var top = new DockLayout()
+        var top = new EdgeLayout()
             .Left(new HStack(Button.IconOnly(back).Kind(ButtonKind.Quiet), Button.IconOnly(forward).Kind(ButtonKind.Quiet), Button.IconOnly(up).Kind(ButtonKind.Quiet)) { Spacing = 1, Margin = new InsetsF64(-4, 0, 6, 0) })
             .Center(Way.MaxWidth(() => ShowsPictures && !isSmall.Value ? Math.Max(80, width() - GetPicturesWidth() - 130) : double.PositiveInfinity).HorizontalAlignment(HorizontalAlignment.Start));
         var tools = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch }.Columns(Track.Auto, Track.Share(1), Track.Auto)
