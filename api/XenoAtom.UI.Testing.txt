@@ -157,11 +157,6 @@ sealed class TestClipboard : IPlatformClipboard // only the library creates one
   bool Fails { get; set; }
   bool IsBusy { get; set; }
   string? Text { get; set; }
-  ValueTask<byte[]?> GetAsync(string format, CancellationToken cancellationToken = default)
-  ValueTask<ClipboardFiles> GetFilesAsync(CancellationToken cancellationToken = default)
-  ValueTask<string?> GetTextAsync(CancellationToken cancellationToken = default)
-  ValueTask SetAsync(ClipboardData data, CancellationToken cancellationToken = default)
-  ValueTask SetTextAsync(string text, CancellationToken cancellationToken = default)
 
 sealed class TestColorSampler : IPlatformColorSampler // only the library creates one
   TaskCompletionSource<bool>? Availability { get; set; }
@@ -199,9 +194,6 @@ sealed class TestLauncher : IPlatformLauncher // only the library creates one
   IReadOnlyList<FileGrant> Files { get; }
   IReadOnlyList<Uri> Links { get; }
   IReadOnlyList<FileGrant> ShownFiles { get; }
-  ValueTask<bool> OpenAsync(FileGrant file, CancellationToken cancellationToken = default)
-  ValueTask<bool> OpenAsync(Uri link, CancellationToken cancellationToken = default)
-  ValueTask<bool> ShowInFolderAsync(FileGrant file, CancellationToken cancellationToken = default)
 
 class TestNode : TestScope // only the library creates one
   RectF64 Bounds { get; }
@@ -300,19 +292,16 @@ sealed class TestSystem // only the library creates one
 
 enum TestThreads { One, Two }
 
-  string Name { get; }
-  WindowProgress Progress { get; }
-  string Name { get; }
 sealed class TestTrash : IPlatformTrash // only the library creates one
   Func<FileGrant, Exception?> Answer { get; set; }
   IReadOnlyList<FileGrant> Files { get; }
   IReadOnlyList<FileGrant> Restored { get; }
   bool TellsPlaces { get; set; }
-  ValueTask<ImmutableArray<TrashResult>> MoveAsync(FileList files, CancellationToken cancellationToken = default)
-  ValueTask RestoreAsync(TrashResult moved, CancellationToken cancellationToken = default)
 
 sealed class TestWindow : TestScope // only the library creates one
   bool IsActive { get; }
+  string Name { get; }
+  WindowProgress Progress { get; }
   double Scale { get; }
   SizeF64 Size { get; }
   void Activate()
@@ -342,9 +331,9 @@ readonly record struct WorkCount
 //   XenoAtom.Drawing: Bitmap
 //   XenoAtom.Drawing.Primitives: Color, PointF64, RectF64, SizeF64
 //   XenoAtom.JsonRpc: IJsonRpcTransport
-//   XenoAtom.UI: ActivationRequest, AppInspector, Application, ClipboardData, ClipboardFiles, CursorShape, Density, DropContent, DropEffect,
+//   XenoAtom.UI: ActivationRequest, AppInspector, Application, ClipboardData, CursorShape, Density, DropContent, DropEffect,
 //     FileDialogRequest, FileGrant, FileList, IPlatformClipboard, IPlatformColorSampler, IPlatformDialogs, IPlatformLauncher,
 //     IPlatformTrash, IWindowPlatform, InputEvent, Key, KeyModifiers, KeyboardStyle, NodeRef, PlatformFeatures, PointerButton, Role,
-//     RoutedEventArgs, SemanticStates, Skin, SystemSettings, TextInputEvent, TextInputRequest, Theme, TrashResult, UINode, Visual, Window,
-//     WindowState
+//     RoutedEventArgs, SemanticStates, Skin, SystemSettings, TextInputEvent, TextInputRequest, Theme, UINode, Visual, Window,
+//     WindowProgress, WindowState
 //   XenoAtom.UI.Mcp: OfflineOptions

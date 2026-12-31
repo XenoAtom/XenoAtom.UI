@@ -29,8 +29,7 @@ public sealed class TestTrash : IPlatformTrash
     /// <summary>Gets what the app has brought back, the oldest one first.</summary>
     public IReadOnlyList<FileGrant> Restored => _restored;
 
-    /// <inheritdoc/>
-    public ValueTask RestoreAsync(TrashResult moved, CancellationToken cancellationToken = default)
+    ValueTask IPlatformTrash.RestoreAsync(TrashResult moved, CancellationToken cancellationToken)
     {
         if (!moved.IsMoved || moved.File is null)
         {
@@ -52,8 +51,7 @@ public sealed class TestTrash : IPlatformTrash
         return default;
     }
 
-    /// <inheritdoc/>
-    public ValueTask<ImmutableArray<TrashResult>> MoveAsync(FileList files, CancellationToken cancellationToken = default)
+    ValueTask<ImmutableArray<TrashResult>> IPlatformTrash.MoveAsync(FileList files, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(files);
         var results = ImmutableArray.CreateBuilder<TrashResult>(files.Count);
