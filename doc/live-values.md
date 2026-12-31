@@ -58,6 +58,49 @@ var disk = new VStack(
 - **No value:** with `double.NaN`, such as for a disk that is gone, the meter is empty.
 - **Target:** `Target` has a mark at a value that somebody wants to reach.
 - **From the middle:** `FillFrom` is the value from which it is lit, such as 0 for a correction that goes to both sides.
+- **Several values in one:** `Parts` are values that share the range, such as what is on a disk. As long as `Value` is 0 or none, the level is their sum. A screen reader says each of them.
+
+`MeterLooks` has eleven looks. The [gallery](getting-started.md#the-gallery) shows all of them at the same level:
+
+```csharp
+var studio = new Meter { Name = "Studio", Look = MeterLooks.Parts, Maximum = 1000, Unit = "GB", Parts = [new("Recordings", 412), new("Samples", 168)] };
+var microphone = new Meter { Name = "Battery", Look = MeterLooks.Battery, Trend = ValueTrend.Rising }.Value(() => level.Value);
+```
+
+- **Which one counts:** the `Look` of the meter, then the nearest `Use`, then the [skin](looks.md#skins). `Application.Current.Use(MeterLooks.Solid)` sets one for the whole app.
+- **`Blocks`, `Dots` and `Leaning`** light only whole segments, and change at once.
+- **`Marker`** shows all zones at full strength and a marker at the value, so it needs limits or `Colors`.
+- **`Battery`** is red when a fifth or less is left, and has a bolt while `Trend` is `Rising`. Without a value, `Battery` and `Signal` have a cross.
+- **`Channel`** has a lamp at its end for a value that reaches `Maximum`. With `HoldsPeak` it stays lit for two seconds.
+
+### Your own meter
+
+A class derived from `MeterLook` draws the light as if the value was the largest one, and the meter shows as much of it as there is. `GetPart` is right for a vertical meter and from right to left, and `GetColor` knows the limits:
+
+```csharp
+using XenoAtom.Drawing;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
+
+// Lines as on a ruler.
+sealed class RulerLook : MeterLook
+{
+    protected override void DrawRest(Meter control, DrawContext context, RectF64 track) => DrawLines(control, context, track, isLit: false);
+
+    protected override void DrawLight(Meter control, DrawContext context, RectF64 track) => DrawLines(control, context, track, isLit: true);
+
+    private void DrawLines(Meter control, DrawContext context, RectF64 track, bool isLit)
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            context.Fill(GetPart(control, track, i / 50d, (i + .5) / 50), isLit ? GetColor(control, context, i / 50d) : RestColor);
+        }
+    }
+}
+```
+
+`new MeterLook { Breadth = 14, Radius = 3 }` and `new SegmentMeterLook { Length = 6, Space = 2 }` change a ready one without a class.
 
 ## Gauge
 
@@ -68,7 +111,7 @@ var machine = new HStack(
     new Gauge { Name = "Output", Minimum = -20, Maximum = 3, Unit = "VU", Kind = GaugeKind.Needle, Arc = GaugeArc.Flat, FaultFrom = 0, Width = 200 }.Value(() => level.Value)) { Spacing = 16 };
 ```
 
-It has all that a `Meter` has, and:
+It has the same values, limits and colors as a `Meter`, and:
 
 - **`Kind`:** `Marks` are lit up to the value. A `Band` is a thin arc with round ends. A `Needle` points to the value.
 - **`Arc`:** three quarters, a half, a flat quarter as on a VU meter, or a whole ring. It goes clockwise in each language.
@@ -76,6 +119,7 @@ It has all that a `Meter` has, and:
 - **Marks:** `MarkDistance` has a mark for each such step, with its number where there is room. `Marks` has chosen ones, also with names. A needle has the numbers outside of its arc, so that it never lies on one.
 - **Scale:** `Scale` gives a part of the range more room, such as `ValueScale.Decibels` for a level. A `Meter` has it too. See [Scales and marks](values.md#scales-and-marks).
 - **The middle:** `Content` takes the place of the number.
+- **For work that ends,** such as a download, the ring is `ProgressBarLooks.Ring` of a [`ProgressBar`](display.md#progress). It knows paused, failed and done.
 
 Several rings are a gauge in a gauge. Each one has its own name, range and limits, also for a screen reader. `FromTop` leaves a corner open, and with `ShowsName` the names stand there:
 
@@ -89,7 +133,7 @@ var rings = new Gauge
 
 ## Several colors
 
-`Color` is the color of a `Meter` or a `Gauge`. With `Colors` it has several along its range:
+`Color` is the color of a `Meter` or a `Gauge`. By default the look decides, which mostly takes `ThemeColor.Signal`. With `Colors` it has several along its range:
 
 ```csharp
 var signal = new Meter { Name = "Left", Minimum = -60, Maximum = 6, Colors = ColorScale.Zones((-60, ThemeColor.Ok), (-12, ThemeColor.Caution), (0, ThemeColor.Fault)) }.Value(() => level.Value);

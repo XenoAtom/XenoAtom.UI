@@ -9,16 +9,23 @@ namespace XenoAtom.UI.Rendering;
 /// <summary>What a meter and a gauge have in common, in each skin.</summary>
 internal static class LevelShape
 {
+    /// <summary>Gets the color below the limits.</summary>
+    /// <param name="control">The meter or the gauge.</param>
+    /// <param name="ofLook">The color of the look, for a control that says nothing.</param>
+    public static ThemeColor GetLight(LevelControl control, ThemeColor ofLook = default)
+        => !control.Color.IsInherited ? control.Color : ofLook.IsInherited ? ThemeColor.Signal : ofLook;
+
     /// <summary>Gets the color of a place in the range.</summary>
     /// <param name="control">The meter or the gauge.</param>
     /// <param name="theme">The theme, for the colors between two others.</param>
     /// <param name="fraction">The place, from 0 to 1.</param>
-    public static ThemeColor GetColor(LevelControl control, Theme theme, double fraction)
+    /// <param name="ofLook">The color of the look, for a control that says nothing.</param>
+    public static ThemeColor GetColor(LevelControl control, Theme theme, double fraction, ThemeColor ofLook = default)
         => !control.IsEffectivelyEnabled ? ThemeColor.InkOff
             : control.Colors is { } colors ? GetColor(colors, theme, fraction, control.Range)
             : fraction >= GetPlace(control, control.FaultFrom) ? ThemeColor.Fault
             : fraction >= GetPlace(control, control.CautionFrom) ? ThemeColor.Caution
-            : control.Color;
+            : GetLight(control, ofLook);
 
     /// <summary>Gets one of several colors.</summary>
     /// <param name="colors">The colors.</param>
@@ -43,11 +50,28 @@ internal static class LevelShape
         return Drawing.Color.Lerp(theme[stops[next - 1].Color], theme[stops[next].Color], (fraction - from) / (to - from), ColorSpace.Oklab);
     }
 
+    /// <summary>Gets several colors as the stops of a gradient from the start of the range to its end.</summary>
+    public static GradientStop[] GetStops(DrawContext context, ColorScale colors, ScaledRange range)
+    {
+        var stops = new List<GradientStop> { new(0, context.GetColor(GetColor(colors, context.Theme, 0, range))) };
+        foreach (var (from, color) in colors.Stops)
+        {
+            if (range.GetStop(from) is > 0 and < 1 and var offset)
+            {
+                stops.Add(new GradientStop(offset, context.GetColor(color)));
+            }
+        }
+
+        stops.Add(new GradientStop(1, context.GetColor(GetColor(colors, context.Theme, 1, range))));
+        return stops.ToArray();
+    }
+
     /// <summary>Gets the parts of the range with a color of their own, one after the other.</summary>
     /// <param name="control">The meter or the gauge.</param>
     /// <param name="ofLimits">Whether the limits are asked for, also when several other colors take the place of theirs.</param>
-    public static ZoneReader GetZones(LevelControl control, bool ofLimits = false)
-        => control.Colors is { } colors && !(ofLimits && HasLimits(control)) ? new ZoneReader(colors, control.Range) : new ZoneReader(control);
+    /// <param name="ofLook">The color of the look, for a control that says nothing.</param>
+    public static ZoneReader GetZones(LevelControl control, bool ofLimits = false, ThemeColor ofLook = default)
+        => control.Colors is { } colors && !(ofLimits && HasLimits(control)) ? new ZoneReader(colors, control.Range) : new ZoneReader(control, GetLight(control, ofLook));
 
     /// <summary>Gets whether caution or fault begins in the range.</summary>
     public static bool HasLimits(LevelControl control) => GetLimits(control).Caution < 1;
@@ -97,11 +121,12 @@ internal ref struct ZoneReader
     private readonly ColorScale? _colors;
     private readonly ScaledRange _range;
     private readonly LevelControl? _control;
+    private readonly ThemeColor _light;
     private int _next;
 
     public ZoneReader(ColorScale colors, ScaledRange range) => (_colors, _range) = (colors, range);
 
-    public ZoneReader(LevelControl control) => _control = control;
+    public ZoneReader(LevelControl control, ThemeColor light) => (_control, _light) = (control, light);
 
     /// <summary>Gets where the part begins, from 0 to 1.</summary>
     public double From { get; private set; }
@@ -147,7 +172,7 @@ internal ref struct ZoneReader
         var (caution, fault) = LevelShape.GetLimits(_control!);
         return index switch
         {
-            0 => (0, caution, _control!.Color),
+            0 => (0, caution, _light),
             1 => (caution, fault, ThemeColor.Caution),
             _ => (fault, 1, ThemeColor.Fault),
         };

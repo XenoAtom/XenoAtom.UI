@@ -73,6 +73,65 @@ public sealed class ProgressLookTests
 
     [TestMethod]
     [DynamicData(nameof(Looks))]
+    public void WhatWaitsBeforeItBegins_IsSeen(string name)
+    {
+        var bar = Create(name, 0);
+        using var app = Show(bar, hasMotion: false);
+        var ready = app.Capture();
+        app.Run(() => bar.IsPaused = true);
+        var paused = app.Capture();
+        app.Run(() => (bar.IsPaused, bar.IsFailed) = (false, true));
+        var failed = app.Capture();
+        Assert.IsFalse(BitmapComparison.Compare(ready, paused, tolerance: 4).IsEqual, "Paused");
+        Assert.IsFalse(BitmapComparison.Compare(ready, failed, tolerance: 4).IsEqual, "Failed");
+        Assert.IsGreaterThan(0, CountSignal(app), "The color of a failure.");
+    }
+
+    [TestMethod]
+    [DataRow(nameof(ProgressBarLooks.Solid))]
+    [DataRow(nameof(ProgressBarLooks.Stripes))]
+    [DataRow(nameof(ProgressBarLooks.Gradient))]
+    [DataRow(nameof(ProgressBarLooks.Leaning))]
+    public void NothingLiesBelowASign(string name)
+    {
+        // The rest is darker than the plate, and the sign is lighter. So nothing in its square may be darker than the plate, also with a second value.
+        var bar = Create(name, .5);
+        using var app = Show(bar, hasMotion: false);
+        foreach (var isFailed in new[] { false, true })
+        {
+            app.Run(() => (bar.IsPaused, bar.IsFailed) = (!isFailed, isFailed));
+            var picture = app.Capture();
+            var (plate, middle) = (GetLight(330, 90), (int)bar.Bounds.Center.Y);
+            for (var x = 143; x < 149; x++)
+            {
+                for (var y = middle - 3; y < middle + 3; y++)
+                {
+                    Assert.IsGreaterThanOrEqualTo(plate - 2, GetLight(x, y), $"{x}, {y}, failed {isFailed}");
+                }
+            }
+
+            Assert.IsLessThan(plate - 2, GetLight(250, middle) + GetLight(251, middle) + GetLight(252, middle) + GetLight(253, middle) + GetLight(254, middle) - (4 * plate), "The rest is there.");
+
+            int GetLight(int x, int y) => picture.Pixels[(y * picture.Stride) + (x * 4) + 1];
+        }
+    }
+
+    [TestMethod]
+    public void ASignWithItsNumber_IsInOnePiece()
+    {
+        for (var front = 0; front <= 150; front++)
+        {
+            var start = PercentProgressLook.GetStart(150, 50, front);
+            Assert.IsTrue(start >= 0 && start + 50 <= 150, $"{front}: {start} is outside.");
+            Assert.IsTrue(front <= start - 7 || front >= start + 57, $"{front} goes through {start}.");
+        }
+
+        Assert.AreEqual(50, PercentProgressLook.GetStart(150, 50, 20), "In the middle when it can be.");
+        Assert.AreEqual(5, PercentProgressLook.GetStart(60, 50, 30), "Without room at both sides it stays in the middle.");
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Looks))]
     public void WhatWaits_NeedsNoFrame(string name)
     {
         foreach (var isUnknown in new[] { false, true })

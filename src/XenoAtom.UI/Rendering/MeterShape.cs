@@ -17,10 +17,13 @@ internal static class MeterShape
     private const int LowEdge = 3;
     private const int LowMarks = 4;
 
-    public static SizeHints Measure(Meter control, MeasureContext context)
+    /// <summary>The first number that is free for a moving part of a look.</summary>
+    public const int FirstOwnPart = 5;
+
+    public static SizeHints Measure(Meter control, MeasureContext context, double breadth = Breadth)
         => control.IsVertical
-            ? new(context.RoundUp(new SizeF64(Breadth, 120))) { Min = new SizeF64(Breadth, 24), ShrinkY = 1, GrowY = 1 }
-            : new(context.RoundUp(new SizeF64(120, Breadth))) { Min = new SizeF64(24, Breadth), ShrinkX = 1 };
+            ? new(context.RoundUp(new SizeF64(breadth, 120))) { Min = new SizeF64(breadth, 24), ShrinkY = 1, GrowY = 1 }
+            : new(context.RoundUp(new SizeF64(120, breadth))) { Min = new SizeF64(24, breadth), ShrinkX = 1 };
 
     /// <summary>Gets the place of the bar. The line of the highest value goes over both of its long edges.</summary>
     public static RectF64 GetTrack(Meter control, DrawContext context)
@@ -50,16 +53,18 @@ internal static class MeterShape
     /// <param name="context">What it draws with.</param>
     /// <param name="track">The place of the bar.</param>
     /// <param name="isLow">Whether it is the part from the value up to the start of the light, for a value below it.</param>
-    public static LitScope Light(Meter control, DrawContext context, RectF64 track, bool isLow = false)
+    /// <param name="radius">The radius of the corners, also at the value.</param>
+    /// <param name="isFromMinimum">Whether the light always begins at the smallest value, as in a battery.</param>
+    public static LitScope Light(Meter control, DrawContext context, RectF64 track, bool isLow = false, double radius = 0, bool isFromMinimum = false)
     {
         var length = GetLength(control, track);
         var fraction = control.Fraction;
-        var scope = LevelShape.TryGetStart(control, out var start)
+        var scope = LevelShape.TryGetStart(control, out var start) && !isFromMinimum
             ? context.Clipping(isLow ? GetPart(control, track, 0, start * length) : GetPart(control, track, start * length, length))
-            : default;
+            : radius > 0 ? context.ClippingRound(track, radius) : default;
         var way = (isLow ? fraction : fraction - 1) * length;
         var edge = context.Following(isLow ? LowEdge : Edge, GetWay(control, way), Motion.Eighth);
-        var clip = context.Clipping(track);
+        var clip = context.ClippingRound(track, radius);
         return new LitScope(scope, edge, clip, context.Following(isLow ? LowMarks : Marks, GetWay(control, -way), Motion.Eighth));
     }
 
@@ -69,8 +74,9 @@ internal static class MeterShape
     /// <param name="track">The place of the bar.</param>
     /// <param name="line">The width of the line.</param>
     /// <param name="scope">The scope in which the line is drawn.</param>
+    /// <param name="count">The number of segments when the line is one of them, or 0.</param>
     /// <returns>Whether there is a highest value. Otherwise there is no scope.</returns>
-    public static bool TryHoldPeak(Meter control, DrawContext context, RectF64 track, double line, out PartScope scope)
+    public static bool TryHoldPeak(Meter control, DrawContext context, RectF64 track, double line, out PartScope scope, int count = 0)
     {
         var peaks = control.GetPeaks();
         if (peaks.IsEmpty)
@@ -83,7 +89,8 @@ internal static class MeterShape
         Span<WayPoint> way = stackalloc WayPoint[(2 * peaks.Length) - 1];
         for (var i = 0; i < peaks.Length; i++)
         {
-            var place = control.GetFraction(peaks[i].Value) * room;
+            var fraction = control.GetFraction(peaks[i].Value);
+            var place = (count > 1 ? Math.Max(0, GetLit(fraction, count) - 1) / (count - 1d) : fraction) * room;
             var offset = control.IsVertical ? new PointF64(0, room - place) : new PointF64(control.IsRightToLeft ? room - place : place, 0);
             LevelShape.AddPeak(way, peaks, i, offset);
         }
@@ -95,6 +102,22 @@ internal static class MeterShape
     /// <summary>Gets the place of the line that <see cref="TryHoldPeak"/> moves.</summary>
     public static RectF64 GetPeak(Meter control, RectF64 track, double line, double over)
         => control.IsVertical ? RectF64.FromSize(track.Left - over, 0, track.Width + (2 * over), line) : RectF64.FromSize(0, track.Top - over, line, track.Height + (2 * over));
+
+    /// <summary>Gets how many of several segments are lit. The first one is as soon as there is something, and the last one only when all is.</summary>
+    public static int GetLit(double fraction, int count) => fraction switch
+    {
+        0 => 0,
+        1 => count,
+        _ => (int)Math.Clamp(Math.Round(fraction * count), 1, Math.Max(1, count - 1)),
+    };
+
+    /// <summary>Lets something that is drawn at the smallest value go to the value.</summary>
+    /// <param name="control">The meter.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="part">The number of the moving part, from <see cref="FirstOwnPart"/> on.</param>
+    /// <param name="room">How long the way to the largest value is.</param>
+    public static PartScope Follow(Meter control, DrawContext context, int part, double room)
+        => context.Following(part, GetWay(control, control.Fraction * room), Motion.Eighth);
 
     /// <summary>Gets a way along the bar.</summary>
     private static PointF64 GetWay(Meter control, double way) => control.IsVertical ? new PointF64(0, -way) : new PointF64(control.IsRightToLeft ? -way : way, 0);

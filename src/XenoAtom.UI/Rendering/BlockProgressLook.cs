@@ -62,8 +62,8 @@ public class BlockProgressLook : ProgressBarLook
             return;
         }
 
-        // Without a value the ones in the middle wait, or all have failed.
-        var (first, lit) = control.Done is { } done ? (0, GetLit(done, count)) : control.IsFailed ? (0, count) : (count / 3, count - (count / 3));
+        // Without a value the ones in the middle wait.
+        var (first, lit) = ProgressShape.GetDone(control, ProgressShape.GetSignRoom(control, track.Height)) is { } done ? (0, GetLit(done, count)) : (count / 3, count - (count / 3));
 
         // The sign takes the place of the last one.
         var hasSign = lit > first && (control.IsPaused || control.IsFailed) && track.Height >= ProgressShape.LeastSign;
@@ -87,7 +87,7 @@ public class BlockProgressLook : ProgressBarLook
         DrawBlocks(control, context, track, color, first, still);
         for (var i = still; i < last; i++)
         {
-            using (context.FadingIn(FirstBlock + i, Motion.Eighth))
+            using (context.FadingIn(FirstBlock + i, ProgressShape.GetLongest(0)))
             {
                 DrawBlocks(control, context, track, color, i, i + 1);
             }

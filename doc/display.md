@@ -60,9 +60,57 @@ var copy = new VStack(
 - **Value:** from 0 to 1. Something that has begun is never empty, and only 1 is full. Without a value a piece runs through the bar.
 - **Steps:** a value that comes in steps glides evenly from one to the next, for an eighth at most. It takes only a little longer than the steps are apart, so the bar does not lag behind a value that comes often.
 - **Text:** the bar has no text of its own. Put one beside it which says what goes on, and in the end what came of it.
-- **Error:** `IsFailed` colors the bar and leaves it at its value.
+- **Paused and failed:** `IsPaused` and `IsFailed` leave the bar at its value, in another color and with two marks or a cross at its end. Nothing repeats then.
+- **Done:** at 1 the bar is green, and a soft light runs over it once. It does this only when somebody could see the last step.
+- **A second value:** `SecondValue` is a weaker part behind the first one, such as what is loaded of a film that plays.
+- **Steps of the work:** `Steps` has their names. Each has an equal part of the value, and a screen reader says which one is at work.
 
 A bar without a value moves on the window thread: the app draws nothing again for it. It is drawn in each refresh of the display, so that it runs smoothly, and only its own place is drawn again. It costs no frame while it is hidden or scrolled away. With reduced motion it stands still.
+
+`ProgressBarLooks` has eleven looks. The [gallery](getting-started.md#the-gallery) shows all of them at the same work:
+
+```csharp
+var install = new ProgressBar { Look = ProgressBarLooks.Steps, Steps = ["Download", "Check", "Install"] }.Value(() => progress.Value);   // This one
+details.Use(ProgressBarLooks.Line);                                                                                                      // All in a part of the window
+Application.Current.Use(ProgressBarLooks.Solid);                                                                                         // All in the app
+```
+
+- **Which one counts:** the `Look` of the bar, then the nearest `Use`, then the [skin](looks.md#skins), as for a [spinner](#spinner). All looks have the same states, so an app can change the look and nothing else.
+- **Size:** each look has its own height, and `Height` sets another. `Ring` is as wide as it is high: 16 beside a text, and from about 40 on with its number.
+- **Color and speed:** `Color` is the one while it is at work, and `Speed` is for what repeats, such as stripes.
+- **In a narrow place** `Steps` shows only the name of the step at work, and signs for the others.
+
+### Your own progress bar
+
+A class derived from `ProgressBarLook` draws the bar as if all was done. The bar shows as much of it as there is, moves its end evenly, and has all states:
+
+```csharp
+using XenoAtom.Drawing;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
+
+// Bars that rise.
+sealed class StairsLook : ProgressBarLook
+{
+    protected override void DrawRest(ProgressBar control, DrawContext context, RectF64 track) => DrawStairs(context, track, RestColor);
+
+    protected override void DrawFill(ProgressBar control, DrawContext context, RectF64 track, ThemeColor color) => DrawStairs(context, track, color);
+
+    private static void DrawStairs(DrawContext context, RectF64 track, ThemeColor color)
+    {
+        for (var x = 0.0; x < track.Width; x += 8)
+        {
+            var height = track.Height * (.25 + (.75 * x / track.Width));
+            context.Fill(RectF64.FromSize(track.Left + x, track.Bottom - height, 5, height), color);
+        }
+    }
+}
+```
+
+- **Without a class,** `new ProgressBarLook { Height = 12, Radius = 3, Gap = 4, Glows = true }` changes the plain bar. `StripedProgressLook`, `BlockProgressLook`, `GradientProgressLook` and the others have properties of their own too.
+- **What travels** in the filling goes into `using (Travel(control, context, way, period))`. The window thread moves it, and it stands still when the work does.
+- **Something quite different** is a [renderer](looks.md#renderers) that draws freely.
 
 ## Spinner
 

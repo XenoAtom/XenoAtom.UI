@@ -2325,6 +2325,11 @@ sealed class MenuSeparator : Control
 sealed class Meter : LevelControl
   Meter()
   [Bindable] bool IsVertical { get; set; }
+  [Bindable] ControlRenderer<Meter>? Look { get; set; }
+  [Bindable] IReadOnlyList<MeterPart>? Parts { get; set; }
+
+readonly record struct MeterPart(string Name, double Value, ThemeColor Color)
+  MeterPart(string name, double value)
 
 readonly record struct MeterPeak(double Value, TimeSpan Until)
 
@@ -4335,6 +4340,10 @@ readonly ref struct ArrangeContext
   double Round(double value)
   TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : IControlStyle where TValue : struct
 
+class BatteryMeterLook : MeterLook
+  BatteryMeterLook()
+  double Low { get; init; }
+
 class BlockProgressLook : ProgressBarLook
   BlockProgressLook()
   double BlockRadius { get; init; }
@@ -4366,6 +4375,9 @@ abstract class CellRenderer : ControlRenderer<DataGridCells>
   protected abstract void DrawCheck(DataGridCells control, DrawContext context, RectF64 place, bool isOn, bool canChange)
   protected abstract void DrawCurrent(DataGridCells control, DrawContext context, RectF64 place)
   protected abstract void DrawLamp(DataGridCells control, DrawContext context, RectF64 place, LampState state)
+
+class ChannelMeterLook : MeterLook
+  ChannelMeterLook()
 
 abstract class ComposedRenderer<TControl> : ControlRenderer<TControl> where TControl : Control
   protected ComposedRenderer()
@@ -4798,6 +4810,10 @@ class GradientProgressLook : ProgressBarLook
   GradientProgressLook(params ReadOnlySpan<ThemeColor> colors)
   ReadOnlySpan<ThemeColor> GradientColors { get; }
 
+class MarkerMeterLook : MeterLook
+  MarkerMeterLook()
+  protected virtual void DrawMarker(Meter control, DrawContext context, RectF64 place)
+
 readonly ref struct MeasureContext
   LayoutConstraints Constraints { get; }
   SizeF64 MinSize { get; }
@@ -4812,6 +4828,39 @@ readonly ref struct MeasureContext
   double Round(double value)
   SizeF64 RoundUp(SizeF64 size)
   TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : IControlStyle where TValue : struct
+
+class MeterLook : ControlRenderer<Meter>
+  MeterLook()
+  double Breadth { get; init; }
+  ThemeColor Color { get; init; }
+  double Gap { get; init; }
+  double Radius { get; init; }
+  ThemeColor RestColor { get; init; }
+  protected virtual void DrawLight(Meter control, DrawContext context, RectF64 track)
+  protected virtual void DrawPeak(Meter control, DrawContext context, RectF64 place)
+  protected virtual void DrawRest(Meter control, DrawContext context, RectF64 track)
+  protected virtual void DrawTarget(Meter control, DrawContext context, RectF64 place)
+  protected ThemeColor GetColor(Meter control, DrawContext context, double place)
+  protected static RectF64 GetPart(Meter control, RectF64 track, double from, double to)
+  protected double GetRadius(RectF64 place)
+  protected virtual RectF64 GetTrack(Meter control, RectF64 bounds)
+
+static class MeterLooks
+  static BatteryMeterLook Battery { get; }
+  static SegmentMeterLook Blocks { get; }
+  static ChannelMeterLook Channel { get; }
+  static SegmentMeterLook Dots { get; }
+  static SegmentMeterLook Leaning { get; }
+  static MeterLook Line { get; }
+  static MarkerMeterLook Marker { get; }
+  static TimbreMeter Marks { get; }
+  static PartMeterLook Parts { get; }
+  static SignalMeterLook Signal { get; }
+  static MeterLook Solid { get; }
+
+class PartMeterLook : MeterLook
+  PartMeterLook()
+  bool ShowsNames { get; init; }
 
 readonly ref struct PartScope
   void Dispose()
@@ -4854,6 +4903,17 @@ static class ProgressBarLooks
 class RingProgressLook : ProgressBarLook
   RingProgressLook()
   double Thickness { get; init; }
+
+class SegmentMeterLook : MeterLook
+  SegmentMeterLook()
+  bool Leans { get; init; }
+  double Length { get; init; }
+  double Space { get; init; }
+  protected virtual void DrawSegment(Meter control, DrawContext context, RectF64 place, ThemeColor color)
+
+class SignalMeterLook : MeterLook
+  SignalMeterLook()
+  int Bars { get; init; }
 
 class Skin
   Skin()

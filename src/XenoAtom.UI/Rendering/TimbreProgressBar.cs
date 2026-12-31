@@ -34,15 +34,31 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
             return;
         }
 
-        DrawMarks(control, context, track);
         var (length, color) = (track.Width, ProgressShape.GetColor(control));
         var room = Math.Min(length, ProgressShape.GetSignRoom(control, Height));
+        var sign = room > 0 ? ProgressShape.GetSignPlace(control, length, room, Mark, length / 4) : (Start: length, End: length);
+        if (room > 0)
+        {
+            using (Open(control, context, track, 0, sign.Start, lean))
+            {
+                DrawMarks(control, context, track);
+            }
+
+            using (Open(control, context, track, sign.End, length, lean))
+            {
+                DrawMarks(control, context, track);
+            }
+        }
+        else
+        {
+            DrawMarks(control, context, track);
+        }
+
         var (known, end) = control.GetMoments();
         var piece = RectF64.FromSize(0, track.Top, length / 4, Height);
         var full = new RectF64(ProgressShape.Start, track.Top, length, track.Bottom);
 
-        // A failure of which nobody knows how much was done fills the bar.
-        var done = control.Done ?? (control.IsFailed ? 1 : null);
+        var done = ProgressShape.GetDone(control, room);
         if (done is { } value)
         {
             // It goes with the piece also when it is not seen, so that it is at the front when it is.
@@ -59,11 +75,11 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
             }
         }
 
-        var opening = control.IsRightToLeft ? RectF64.FromSize(lean, track.Top, length, Height) : track;
-        using (context.Clipping(opening, control.IsRightToLeft ? -lean : lean))
+        using (Open(control, context, track, 0, length, lean))
         {
             if (control.SecondDone is { } second)
             {
+                using (room > 0 ? Open(control, context, track, sign.End, length, lean) : default)
                 using (ProgressShape.Follow(control, context, ProgressShape.Second, second, length, Mark))
                 {
                     DrawPiece(control, context, full, context.GetColor(color).WithAlpha(ProgressShape.SecondStrength));
@@ -116,6 +132,10 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
             ProgressShape.DrawSign(control, context, ProgressShape.Mirror(control, context, RectF64.FromSize(ProgressShape.GetRest(length, piece.Width) + (lean / 2), track.Top, piece.Width, Height)), color);
         }
     }
+
+    // Lets what is drawn be seen from one place of the track to another one, with the ends of the marks.
+    private static PartScope Open(ProgressBar control, DrawContext context, RectF64 track, double start, double end, double lean)
+        => context.Clipping(ProgressShape.Mirror(control, context, new RectF64(start, track.Top, Math.Max(start, end), track.Bottom)), control.IsRightToLeft ? -lean : lean);
 
     /// <summary>Draws the marks of what is left, on the whole track. They fill it from end to end.</summary>
     /// <param name="control">The progress bar.</param>

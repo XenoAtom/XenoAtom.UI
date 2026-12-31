@@ -47,7 +47,7 @@ public class RingProgressLook : ProgressBarLook
         place.Stroke(context, kept.Path, radius, line, Top, Math.Tau, context.GetColor(GetRestColor(context)));
         if (control.SecondDone is { } second)
         {
-            using (context.Sweeping(ProgressShape.Second, place.Center, radius + 1, Top, place.GetAngle(second), Motion.Eighth))
+            using (context.Sweeping(ProgressShape.Second, place.Center, radius + 1, Top, place.GetAngle(second), ProgressShape.GetLongest(second)))
             {
                 place.Stroke(context, kept.Path, radius, line, Top, Math.Tau, context.GetColor(color).WithAlpha(ProgressShape.SecondStrength));
             }
@@ -82,7 +82,7 @@ public class RingProgressLook : ProgressBarLook
 
     private static void DrawArc(ProgressBar control, DrawContext context, in ArcPlace place, PathBuilder path, double done, ThemeColor color)
     {
-        var (longest, end) = (done == 1 ? Motion.Grace : Motion.Eighth, place.GetAngle(done));
+        var (longest, end) = (ProgressShape.GetLongest(done), place.GetAngle(done));
         using (context.Sweeping(ProgressShape.Piece, place.Center, place.Radius + 1, Top, end, longest))
         {
             place.Stroke(context, path, place.Radius, place.Thickness, Top, Math.Tau, context.GetColor(color));

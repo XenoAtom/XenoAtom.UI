@@ -126,21 +126,9 @@ internal static class ShowPages
             Sample = ("KeyCapSample.cs", KeyCapSample.Create),
             Doc = "doc/around.md",
         },
-        new("Meter", Group, Icons.Battery, "A level against a limit as a bar, such as the memory in use. Its colors begin at fixed places, so the place alone says it too.")
+        new("Meter", Group, Icons.Battery, "A level against a limit as a bar, such as the memory in use. Its colors begin at fixed places, so the place alone says it too. Choose one of the looks, or make your own.")
         {
-            Stage = static () =>
-            {
-                var meter = new Meter { Name = "Memory", Value = 12.4, Maximum = 32, Unit = "GiB", CautionFrom = 24, FaultFrom = 29, Width = 200 };
-                return new Stage(
-                    meter,
-                    Knob.Number("Value", meter.Bind.Value, 0, 32),
-                    Knob.Choice("CautionFrom", meter.Bind.CautionFrom, (Knob.NotSet, double.NaN), ("16", 16), ("24", 24)),
-                    Knob.Choice("FaultFrom", meter.Bind.FaultFrom, (Knob.NotSet, double.NaN), ("20", 20), ("29", 29)),
-                    Knob.Choice("FillFrom", meter.Bind.FillFrom, (Knob.NotSet, double.NaN), ("16", 16), ("32", 32)),
-                    Knob.Choice("Target", meter.Bind.Target, (Knob.NotSet, double.NaN), ("20", 20)),
-                    Knob.Switch("HoldsPeak", meter.Bind.HoldsPeak),
-                    Knob.Choice("Trend", meter.Bind.Trend));
-            },
+            Stage = MeterPage.CreateStage,
             Examples =
             [
                 new("Near the limit, and over it", "Only the marks that are over a limit have its color.", static () => new VStack(
@@ -234,23 +222,9 @@ internal static class ShowPages
             Sample = ("GaugeSample.cs", GaugeSample.Create),
             Doc = LiveDoc,
         },
-        new("Progress bar", Group, Icons.Download, "How far something is. A light runs over it when nobody knows.")
+        new("Progress bar", Group, Icons.Download, "How far something is, or that it is at work when nobody knows how far. Choose one of the looks, or make your own.")
         {
-            Stage = static () =>
-            {
-                var bar = new ProgressBar { Name = "Copying files", Value = .64, Width = 200 };
-                return new Stage(
-                    bar,
-                    Knob.Choice("Value", bar.Bind.Value, ("Unknown", null), ("0", 0), ("0.3", .3), ("0.64", .64), ("1", 1)),
-                    Knob.Switch("IsFailed", bar.Bind.IsFailed));
-            },
-            Examples =
-            [
-                new("Nobody knows how long", "A piece runs through the bar. With reduced motion it stands still in the middle.", static () => new ProgressBar { Name = "Looking for updates" }),
-                new("It has stopped", "The bar stays where it was, and a text says why.", static () => new VStack(
-                    new ProgressBar { Name = "Copying files", Value = .4, IsFailed = true },
-                    new TextBlock("The disk is full.")) { Spacing = 4, Width = 200 }),
-            ],
+            Stage = ProgressBarPage.CreateStage,
             Sample = ("ProgressBarSample.cs", ProgressBarSample.Create),
             Doc = Doc,
         },

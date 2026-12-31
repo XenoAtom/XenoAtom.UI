@@ -31,21 +31,18 @@ public class DraftProgressBar : ControlRenderer<ProgressBar>
             return;
         }
 
-        context.Fill(RectF64.FromSize(0, top + ((Height - 1) / 2), width, 1), ThemeColor.Line);
-        for (var i = 0; i <= Parts; i++)
-        {
-            context.Fill(RectF64.FromSize(i * (width - 1) / Parts, top, 1, Height), ThemeColor.Line);
-        }
-
         var (color, room) = (ProgressShape.GetColor(control), Math.Min(width, ProgressShape.GetSignRoom(control, Height)));
+        var sign = room > 0 ? ProgressShape.GetSignPlace(control, width, room, Line, width / 4) : (Start: width, End: width);
+        DrawRest(control, context, top, 0, sign.Start);
+        DrawRest(control, context, top, sign.End, width);
         var (known, end) = control.GetMoments();
 
-        // A failure of which nobody knows how much was done fills the bar.
-        var done = control.Done ?? (control.IsFailed ? 1 : null);
+        var done = ProgressShape.GetDone(control, room);
         using (context.Clipping(RectF64.FromSize(0, top, width, Height)))
         {
             if (control.SecondDone is { } second)
             {
+                using (room > 0 ? context.Clipping(ProgressShape.Mirror(control, context, new RectF64(sign.End, top, width, top + Height))) : default)
                 using (ProgressShape.Follow(control, context, ProgressShape.Second, second, width, Line))
                 {
                     DrawPiece(control, context, top, ProgressShape.Start, width, context.GetColor(color).WithAlpha(ProgressShape.SecondStrength));
@@ -99,6 +96,25 @@ public class DraftProgressBar : ControlRenderer<ProgressBar>
                         DrawPiece(control, context, top, ProgressShape.Start, width, light);
                     }
                 }
+            }
+        }
+    }
+
+    // The line with its marks, from one place of the track to another one. The mark at the end belongs to it.
+    private static void DrawRest(ProgressBar control, DrawContext context, double top, double start, double end)
+    {
+        if (!(end > start))
+        {
+            return;
+        }
+
+        context.Fill(ProgressShape.Mirror(control, context, new RectF64(start, top + ((Height - 1) / 2), end, top + ((Height + 1) / 2))), ThemeColor.Line);
+        for (var i = 0; i <= Parts; i++)
+        {
+            var left = i * (context.Bounds.Width - 1) / Parts;
+            if (left >= start && left + 1 <= end)
+            {
+                context.Fill(ProgressShape.Mirror(control, context, RectF64.FromSize(left, top, 1, Height)), ThemeColor.Line);
             }
         }
     }
