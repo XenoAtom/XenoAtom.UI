@@ -37,7 +37,8 @@ if !skip_api
         menu_name = "api"
         menu_title = "API Reference"
         properties = {
-            TargetFramework: "net11.0"
+            TargetFramework: "net11.0",
+            UIApiReference: "true"
         }
         # One project for each package. The start page shows the summaries.
         projects = [
