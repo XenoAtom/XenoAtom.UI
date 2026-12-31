@@ -31,7 +31,6 @@ public sealed partial class PasswordBox : TextField
     /// <summary>From this number of characters on, a password that is a word of a message is no accident.</summary>
     private const int QuoteLength = 4;
 
-    private Func<ReadOnlySpan<char>, string?>? _check;
 
     // The last two messages that have quoted the password, such as an error and a help text. They still have it when the password is another one, or is wiped.
     private string? _lastQuote;
@@ -52,8 +51,12 @@ public sealed partial class PasswordBox : TextField
 
     private SecretText Secret => (SecretText)Editor.Text;
 
+    /// <summary>Gets or sets the function of the app that knows what is wrong. It is bindable, so the error of another function is there at once.</summary>
+    [Bindable]
+    private partial Func<ReadOnlySpan<char>, string?>? Check { get; set; }
+
     /// <inheritdoc/>
-    public override string? Error => _check is null ? null : Use(_check);
+    public override string? Error => Check is { } check ? Use(check) : null;
 
     /// <summary>Lets a function look at the password.</summary>
     /// <param name="action">The function. It must not make a <see langword="string"/> from the characters, which are only valid until it returns.</param>
@@ -104,7 +107,7 @@ public sealed partial class PasswordBox : TextField
     {
         ArgumentNullException.ThrowIfNull(check);
         VerifyAccess();
-        _check = check;
+        Check = check;
         return this;
     }
 

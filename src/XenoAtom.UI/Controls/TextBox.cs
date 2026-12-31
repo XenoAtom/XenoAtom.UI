@@ -23,7 +23,6 @@ public partial class TextBox : TextField
 {
     private static readonly DocumentAccessor s_document = new();
 
-    private Func<string, string?>? _check;
 
     // The last text of the app that the document knows.
     private string? _known;
@@ -54,7 +53,11 @@ public partial class TextBox : TextField
     private partial int TextVersion { get; set; }
 
     /// <inheritdoc/>
-    public override string? Error => _check?.Invoke(Text);
+    /// <summary>Gets or sets the function of the app that knows what is wrong. It is bindable, so the error of another function is there at once.</summary>
+    [Bindable]
+    private partial Func<string, string?>? Check { get; set; }
+
+    public override string? Error => Check?.Invoke(Text);
 
     private FieldDocument Document => (FieldDocument)Editor.Text;
 
@@ -113,7 +116,7 @@ public partial class TextBox : TextField
     {
         ArgumentNullException.ThrowIfNull(check);
         VerifyAccess();
-        _check = check;
+        Check = check;
         return this;
     }
 

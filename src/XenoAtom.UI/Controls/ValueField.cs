@@ -18,7 +18,6 @@ public abstract partial class ValueField<T> : TextField
 {
     private const int ShortLength = Text.ColorText.MaxLength;
 
-    private Func<T, string?>? _check;
 
     // The last value of the app that the text stands for.
     private T? _known;
@@ -72,8 +71,12 @@ public abstract partial class ValueField<T> : TextField
     /// <summary>Gets what <see cref="TextField.Error"/> says while the text stands for no value.</summary>
     private protected abstract string GetInvalidText();
 
+    /// <summary>Gets or sets the function of the app that knows what is wrong. It is bindable, so the error of another function is there at once.</summary>
+    [Bindable]
+    private partial Func<T, string?>? Check { get; set; }
+
     /// <summary>Gets what is wrong with a value, or <see langword="null"/>.</summary>
-    private protected virtual string? GetError(T value) => _check?.Invoke(value);
+    private protected virtual string? GetError(T value) => Check?.Invoke(value);
 
     /// <summary>Gets whether the text can stand for a value now. The app can have changed what is valid since it was there.</summary>
     private protected virtual bool CanTake(T value) => true;
@@ -82,7 +85,7 @@ public abstract partial class ValueField<T> : TextField
     {
         ArgumentNullException.ThrowIfNull(check);
         VerifyAccess();
-        _check = check;
+        Check = check;
     }
 
     /// <inheritdoc/>
