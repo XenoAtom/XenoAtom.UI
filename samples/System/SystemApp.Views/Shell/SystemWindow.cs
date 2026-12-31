@@ -101,18 +101,8 @@ public sealed class SystemWindow
             .Center(new DockLayout()
                 .Bottom(new If(() => _place.Value == Place.Entries && !showsOnlyDetails.Value && _window.Size.Height >= RoomForLoad * TextScale, CreateLoad))
                 .Center(new Plate(pages) { Padding = default }).Opacity(GetOpacity));
-        _window.Content = body.Margin(new InsetsF64(3, 0, 3, 3));
+        _window.Content = new SystemContent(body.Margin(new InsetsF64(3, 0, 3, 3)), End);
         _session.Reported += SeeErrors;
-        _window.Closing += e =>
-        {
-            foreach (var window in _details.Values.ToArray())
-            {
-                window.Close();
-            }
-
-            _session.Dispose();
-            return default;
-        };
         Watch(_window);
         Run();
     }
@@ -246,15 +236,13 @@ public sealed class SystemWindow
             window.Commands.Add(command);
         }
 
-        window.Content = new Plate(new DockLayout()
+        window.Content = new SystemContent(new Plate(new DockLayout()
             .Bottom(new TextBlock(() => EntryLook.GetLost(_session)).Color(ThemeColor.CautionInk).Margin(new InsetsF64(0, 8, 0, 0)).IsVisible(() => _session.LostSince is not null))
-            .Center(EntryDetails.Create(entry, actor, hasLog: true).Opacity(GetOpacity))) { Margin = new InsetsF64(3, 0, 3, 3), Padding = new InsetsF64(16) };
-        window.Closing += e =>
+            .Center(EntryDetails.Create(entry, actor, hasLog: true).Opacity(GetOpacity))) { Margin = new InsetsF64(3, 0, 3, 3), Padding = new InsetsF64(16) }, () =>
         {
             _details.Remove(entry);
             Watch();
-            return default;
-        };
+        });
         _details.Add(entry, window);
         Watch(window);
         _application.Show(window);
@@ -266,10 +254,32 @@ public sealed class SystemWindow
         Watch();
     }
 
+    private void End()
+    {
+        foreach (var window in _details.Values.ToArray())
+        {
+            window.Close();
+        }
+
+        _session.Dispose();
+    }
+
     /// <summary>Measures only while somebody can see a window of the app.</summary>
     private void Watch() => _session.IsWatched = IsSeen(_window) || _details.Values.Any(IsSeen);
 
     private static bool IsSeen(Window window) => (window.State & (WindowState.Hidden | WindowState.Covered)) == 0;
+
+    /// <summary>All in a window. It tells when the window goes, whoever closes it: <see cref="Window.Closing"/> only comes when the user or the system wants that.</summary>
+    private sealed class SystemContent(Visual content, Action left) : Component
+    {
+        protected override Visual Build() => content;
+
+        protected override void OnDetached()
+        {
+            left();
+            base.OnDetached();
+        }
+    }
 
     /// <summary>The places of the app.</summary>
     private enum Place
