@@ -80,6 +80,39 @@ public sealed class DockWindowTests
         Assert.IsTrue(ide.Content("outline").IsFocused);
     }
 
+    /// <summary>Such as the one with the settings.</summary>
+    [TestMethod]
+    public void OverAWindowWithoutPanes_ItStaysAWindow()
+    {
+        using var ide = new DockStage(DockStage.Ide);
+        ide.Lift("outline");
+        ide.App.Run(() => Application.Current.Show(new Window("Settings") { Width = 300, Height = 200, Content = new TextBlock("Settings") }));
+        var (main, settings) = (ide.App.Platform.Windows[0], ide.App.Platform.Windows[1]);
+        ide.App.FindWindow("Test").MovePointer(new PointF64(settings.Left + 100 - main.Left, settings.Top + 100 - main.Top));
+        Assert.HasCount(3, ide.App.Platform.Windows);
+        Assert.AreEqual("outline", ide.Tab("outline").Window!.Title);
+        ide.App.PointerUp();
+        Assert.IsNotNull(ide.Dock.Layout.WindowOf("outline"));
+    }
+
+    [TestMethod]
+    public void AnApp_CanRefuseAWindow()
+    {
+        using var ide = new DockStage(DockStage.Ide);
+        ide.Dock.Accepts = static (pane, next) => next.WindowOf(pane.Key) is null;
+        var before = ide.Dock.Layout;
+        ide.Lift("outline");
+        ide.App.FindWindow("Test").MovePointer(s_outside);
+        Assert.HasCount(1, ide.App.Platform.Windows);
+        ide.App.PointerUp();
+        Assert.HasCount(1, ide.App.Platform.Windows);
+        Assert.AreEqual(before.SideOf("outline"), ide.Dock.Layout.SideOf("outline"));
+        ide.OpenMenu("outline");
+        ide.App.Find(Role.MenuItem, "Move to").Hover();
+        ide.App.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsEmpty(ide.App.FindAll(Role.MenuItem, static node => node.Name == "Window of its own"));
+    }
+
     [TestMethod]
     public void Escape_BringsItBack()
     {

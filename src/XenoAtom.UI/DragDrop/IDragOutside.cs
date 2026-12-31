@@ -10,6 +10,10 @@ internal interface IDragOutside
     /// <summary>Gets whether the window from which it comes goes with the pointer. Then this window is never a place to which it can go.</summary>
     bool HoldsSource { get; }
 
+    /// <summary>Gets whether a window of the app has a place for it. Over all others it is outside, as over the desktop.</summary>
+    /// <param name="window">The window.</param>
+    bool HasPlaceIn(Window window);
+
     /// <summary>The pointer has moved outside.</summary>
     /// <param name="position">Where it is, in the window of the source.</param>
     void MoveOutside(PointF64 position);
