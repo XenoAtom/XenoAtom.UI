@@ -68,5 +68,14 @@ public class ControlTests
         Assert.AreEqual(ControlData.CreateMenu(), Read(ControlData.GetMenuFile(s_site)), $"The list of the controls has changed. {HowToWrite}");
     }
 
+    [TestMethod]
+    public void CodeOnTheFrontPage_IsThatOfItsPictures()
+    {
+        foreach (var (path, text) in HomeShots.CreateIncludes())
+        {
+            Assert.AreEqual(text, Read(Path.Join(s_site, path)), $"{path} has other code than HomeShots.cs. {HowToWrite}");
+        }
+    }
+
     private static string Read(string path) => File.ReadAllText(path).ReplaceLineEndings("\n");
 }

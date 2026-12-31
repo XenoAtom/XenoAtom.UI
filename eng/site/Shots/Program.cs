@@ -9,7 +9,7 @@ using Shots;
 // shots [--raw <folder>] [names…]
 // shots --data
 // Without a name it takes all pictures of the website, and removes the files that no shot makes any more. --raw also writes PNG files, to look at.
-// --data only writes the menu of the controls and what their pages show besides pictures, which a run without a name also does.
+// --data only writes the menu of the controls, what their pages show besides pictures, and the code on the front page, which a run without a name also does.
 var stopwatch = Stopwatch.StartNew();
 string? raw = null;
 var names = new List<string>();
@@ -28,6 +28,7 @@ for (var i = 0; i < args.Length; i++)
 if (args is ["--data"])
 {
     ControlData.Write(ShotFolder.Find());
+    HomeShots.WriteIncludes(ShotFolder.Find());
     return 0;
 }
 
@@ -68,6 +69,7 @@ if (names.Count == 0)
 {
     LinkPreview.Draw().Save(LinkPreview.GetFile(ShotFolder.Find()));
     ControlData.Write(ShotFolder.Find());
+    HomeShots.WriteIncludes(ShotFolder.Find());
 }
 
 Console.WriteLine($"{folder.Bytes / 1024 / 1024.0:0.0} MB in all files, after {stopwatch.Elapsed.TotalSeconds:0} s");

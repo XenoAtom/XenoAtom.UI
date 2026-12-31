@@ -2,13 +2,7 @@
 <div class="intro"><h2 id="looks">One app, many looks</h2><p>Pick one. The code of the app stays the same. Only one line at its start changes, and <code>app</code> is the application.</p></div>
 <fieldset class="look-keys"><legend class="visually-hidden">Look of the app</legend><label data-look="system"><input type="radio" name="look" value="system" checked>Match system</label><label data-look="nocturne"><input type="radio" name="look" value="nocturne">Dark</label><label data-look="aubade"><input type="radio" name="look" value="aubade">Light</label><label data-look="green"><input type="radio" name="look" value="green">Green accent</label><label data-look="rose"><input type="radio" name="look" value="rose">Rose accent</label><label data-look="marcato"><input type="radio" name="look" value="marcato">High contrast</label><label data-look="large"><input type="radio" name="look" value="large">Large text</label><label data-look="draft"><input type="radio" name="look" value="draft">Another skin</label></fieldset>
 <pre class="look-line" data-for="system"><code class="language-csharp">// Nothing to write: the app follows the system</code></pre>
-<pre class="look-line" data-for="nocturne"><code class="language-csharp">app.Use(Theme.Nocturne);</code></pre>
-<pre class="look-line" data-for="aubade"><code class="language-csharp">app.Use(Theme.Aubade);</code></pre>
-<pre class="look-line" data-for="green"><code class="language-csharp">app.Use(Theme.Nocturne.WithAccent(Colors.SeaGreen));</code></pre>
-<pre class="look-line" data-for="rose"><code class="language-csharp">app.Use(Theme.Aubade.WithAccent(Colors.HotPink));</code></pre>
-<pre class="look-line" data-for="marcato"><code class="language-csharp">app.Use(Theme.Marcato);</code></pre>
-<pre class="look-line" data-for="large"><code class="language-csharp">app.Use(Theme.Aubade with { TextScale = 1.5 });</code></pre>
-<pre class="look-line" data-for="draft"><code class="language-csharp">app.Use(new DraftSkin());</code></pre>
+{{ include "looks.sbn-html" }}
 <div class="window look-pictures"><div class="look-picture" data-for="system">{{ include "shot.sbn-html" "files" "The app Files in the mode of the system" "(max-width: 1300px) 96vw, 1200px" }}</div>
 <div class="look-picture" data-for="nocturne">{{ include "shot.sbn-html" "files-dark" "The app Files: Dark" "(max-width: 1300px) 96vw, 1200px" true }}</div>
 <div class="look-picture" data-for="aubade">{{ include "shot.sbn-html" "files-light" "The app Files: Light" "(max-width: 1300px) 96vw, 1200px" true }}</div>
