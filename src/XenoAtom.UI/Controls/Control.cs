@@ -31,7 +31,7 @@ public abstract class Control : Visual
 
     /// <summary>
     /// Gets the states that are on now and that the renderer shows, one bit for each: a pointer over the control, a control that is pressed or chosen. When one
-    /// begins or ends, the new look is there at once. With <see cref="Theme.AnimatesControls"/> the look of one that ends fades into the new one.
+    /// begins or ends, the new look is there at once. The look of one that ends fades into the new one, see <see cref="MotionSettings.State"/>.
     /// </summary>
     /// <remarks>By default bit 0 is <see cref="Visual.IsHovered"/>. A control with other states adds them to the bits of its base class.</remarks>
     protected virtual int FadingStates => IsHovered ? 1 : 0;

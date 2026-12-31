@@ -221,9 +221,10 @@ public sealed class GalleryTests
         app.Find(Role.ToggleButton, "Aubade").Click();
         Assert.AreEqual(Theme.Aubade, GetTheme());
         app.Find(Role.RadioButton, "Touch").Click();
-        app.Find(Role.RadioButton, "90").Click();
+        app.Find(Role.RadioButton, "50 %").Click();
         app.Find(Role.RadioButton, "150").Click();
-        Assert.AreEqual(Theme.Aubade with { Density = Density.Touch, Tempo = 90, TextScale = 1.5 }, GetTheme());
+        Assert.AreEqual(Theme.Aubade with { Density = Density.Touch, TextScale = 1.5 }, GetTheme());
+        Assert.AreEqual(MotionSettings.Default with { Speed = .5 }, app.Application.Motions);
 
         Theme GetTheme() => app.Application.Scope.Theme;
     }
@@ -439,8 +440,8 @@ public sealed class GalleryTests
     [TestMethod]
     public void Options_AreRead()
     {
-        Assert.IsTrue(GalleryOptions.TryParse(["--page", "textbox", "--theme", "aubade", "--accent", "green", "--tempo", "90", "--motion", "less", "--animated", "--software", "--rtl"], out var options, out _));
-        Assert.AreEqual(new GalleryOptions { Page = "Text box", Theme = ThemeChoice.Aubade, Accent = "Green", Tempo = 90, Motion = MotionChoice.Less, AnimatesControls = true, IsSoftware = true, IsRightToLeft = true }, options);
+        Assert.IsTrue(GalleryOptions.TryParse(["--page", "textbox", "--theme", "aubade", "--accent", "green", "--speed", "50", "--motion", "less", "--still", "--softscroll", "--software", "--rtl"], out var options, out _));
+        Assert.AreEqual(new GalleryOptions { Page = "Text box", Theme = ThemeChoice.Aubade, Accent = "Green", Speed = 50, Motion = MotionChoice.Less, MovesControls = false, HasSoftScrolling = true, IsSoftware = true, IsRightToLeft = true }, options);
     }
 
     [TestMethod]

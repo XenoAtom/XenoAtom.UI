@@ -66,31 +66,14 @@ public sealed class InstantTests
         var pictures = Count();
         app.FindAll<Button>()[2].Hover();
         Assert.AreEqual(pictures, Count());
-        app.Run(() => app.Application.Use(app.Application.Theme with { AnimatesControls = true }));
+        app.Run(() => app.Application.Motions = MotionSettings.Default);
         Assert.AreNotEqual(pictures, Count(), "One that fades is alone.");
 
         int Count() => app.Window.View!.Scenes.Front.Nodes.Length;
     }
 
-    /// <summary>A part of a window decides for itself.</summary>
-    [TestMethod]
-    public void AnimatesControls_CountsForAPart()
-    {
-        var (still, moving) = (new Button("Still"), new Button("Moving"));
-        using var app = Show(new VStack(still, moving, new Probe(100, 50)));
-        app.Run(() => moving.Use(app.Application.Theme with { AnimatesControls = true }));
-        app.FinishMotion();
-        app.MovePointer(GetPlace(still).Center);
-        app.MovePointer(new PointF64(50, 150));
-        AssertRests(app);
-        app.MovePointer(GetPlace(moving).Center);
-        app.MovePointer(new PointF64(50, 150));
-        Assert.IsNotNull(app.Platform.NextFrame);
-        app.FinishMotion();
-    }
-
     private static TestApplication Show(Visual content)
-        => new(() => new Window("Test") { Width = 300, Height = 400, Content = content }, new TestOptions { Features = new TestOptions().Features & ~PlatformFeatures.Popups });
+        => new(() => new Window("Test") { Width = 300, Height = 400, Content = content }, new TestOptions { HasMotion = true, Features = new TestOptions().Features & ~PlatformFeatures.Popups });
 
     private static TestApplication Show(string where, bool isDraft, out Func<Visual[]> getRows)
     {

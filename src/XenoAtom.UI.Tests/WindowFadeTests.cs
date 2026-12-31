@@ -9,12 +9,12 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>With <see cref="Theme.AnimatesControls"/>, a window goes from one theme or skin to the next one in a sixteenth.</summary>
+/// <summary>A window goes from one theme or skin to the next one in a sixteenth.</summary>
 [TestClass]
 public sealed class WindowFadeTests
 {
-    private static readonly Theme s_light = Theme.Aubade with { AnimatesControls = true };
-    private static readonly Theme s_strong = Theme.Marcato with { AnimatesControls = true };
+    private static readonly Theme s_light = Theme.Aubade;
+    private static readonly Theme s_strong = Theme.Marcato;
     private static readonly TimeSpan s_half = Motion.Sixteenth.Duration / 2;
 
     [TestMethod]
@@ -44,7 +44,6 @@ public sealed class WindowFadeTests
     {
         var plate = new Plate { Width = 100, Height = 100 };
         using var app = Show(plate);
-        app.Window.WithAnimatedControls();
         app.Advance(TimeSpan.FromSeconds(1));
         plate.Use(s_light);
         app.Turn();
@@ -117,7 +116,7 @@ public sealed class WindowFadeTests
         Assert.AreEqual(GetBrightness(Theme.Aubade), GetBrightness(picture, 45));
     }
 
-    private static TestApplication Show(Visual? content = null) => new(() => new Window("Test") { Width = 300, Height = 200, Content = new VStack(content ?? new TextBlock("Text")) });
+    private static TestApplication Show(Visual? content = null) => new(() => new Window("Test") { Width = 300, Height = 200, Content = new VStack(content ?? new TextBlock("Text")) }, Moving.Options);
 
     private static int GetBrightness(TestApplication app, int at = 190) => GetBrightness(app.Capture(), at);
 

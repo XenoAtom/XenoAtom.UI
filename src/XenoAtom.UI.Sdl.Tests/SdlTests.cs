@@ -120,7 +120,7 @@ public sealed class SdlTests
             {
                 // The test waits for the end of 200 fades, so they are short.
                 var app = Application.Current;
-                app.Use(app.Theme with { Tempo = 1200 });
+                app.Motions = app.Motions with { Speed = 10 };
                 dispatcher = app.Dispatcher;
                 return window = CreateCounter();
             },

@@ -523,7 +523,7 @@ public abstract partial class ItemsView : Control, IItemList
         {
             // Who comes with the keyboard sees where the keys go: to the row where they were, or to the first one in view.
             var current = Bind.CurrentIndex.Peek();
-            SetCurrent(current >= 0 ? current : FindUsable(Math.Max(0, _rows.FindIndex(ScrollPart.Bind.Offset.Peek().Y))), GetControlMotion(Motion.Eighth));
+            SetCurrent(current >= 0 ? current : FindUsable(Math.Max(0, _rows.FindIndex(ScrollPart.Bind.Offset.Peek().Y))), ControlMotions.Scroll);
         }
     }
 
@@ -840,7 +840,7 @@ public abstract partial class ItemsView : Control, IItemList
 
         _ways++;
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
-        SetCurrent(index, GetControlMotion(Motion.Eighth));
+        SetCurrent(index, ControlMotions.Scroll);
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
         {
             RangeStart = from >= 0 ? from : index;
@@ -867,7 +867,7 @@ public abstract partial class ItemsView : Control, IItemList
 
         // The app can change the items when it hears of the selection, and the user means the one that was pressed.
         var activation = clicks == 2 && modifiers == KeyModifiers.None ? CreateActivation(index) : null;
-        SetCurrent(index, GetControlMotion(Motion.Eighth));
+        SetCurrent(index, ControlMotions.Scroll);
         var isPrimary = (modifiers & PrimaryKey) != 0;
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
         {

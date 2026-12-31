@@ -84,7 +84,7 @@ internal sealed class WindowMotions(Window window)
         var application = window.Application!;
 
         // A popup opens while the user looks. A window appears complete.
-        HasNoWays = (!view.Refresh() && ReferenceEquals(view, Main)) || IsUnseen;
+        HasNoWays = (!view.Refresh() && ReferenceEquals(view, Main)) || IsUnseen || application.IsStill;
         IsReduced = application.HasReducedMotion;
         var now = ApplicationInfo.GetTime(application.TimeProvider);
 
@@ -251,11 +251,11 @@ internal sealed class WindowMotions(Window window)
     /// <param name="place">The place.</param>
     /// <param name="target">Where it goes.</param>
     /// <param name="motion">How long it takes.</param>
-    /// <param name="tempo">The tempo of the theme.</param>
-    public void Go(ref MovingPlace place, PointF64 target, Motion motion, double tempo)
+    /// <param name="speed">How fast everything moves in the application.</param>
+    public void Go(ref MovingPlace place, PointF64 target, Motion motion, double speed)
     {
-        Go(ref place.X, target.X, IsReduced ? Motion.None : motion, tempo, Tolerance / window.Scale);
-        Go(ref place.Y, target.Y, IsReduced ? Motion.None : motion, tempo, Tolerance / window.Scale);
+        Go(ref place.X, target.X, IsReduced ? Motion.None : motion, speed, Tolerance / window.Scale);
+        Go(ref place.Y, target.Y, IsReduced ? Motion.None : motion, speed, Tolerance / window.Scale);
     }
 
     /// <summary>
@@ -299,13 +299,13 @@ internal sealed class WindowMotions(Window window)
         => value.HasEnded(Clock) ? TimeSpan.Zero : value.Curve.End - (Clock.IsNew(value.Batch) ? value.Curve.Start : Clock.GetTime(value.Batch));
 
     /// <summary>Shows more of a visual that has become larger. One that is smaller now has nothing more to show.</summary>
-    public void Reveal(ref MovingPlace place, SizeF64 size, Motion motion, double tempo)
+    public void Reveal(ref MovingPlace place, SizeF64 size, Motion motion, double speed)
     {
-        Reveal(ref place.Right, size.Width, motion, tempo);
-        Reveal(ref place.Bottom, size.Height, motion, tempo);
+        Reveal(ref place.Right, size.Width, motion, speed);
+        Reveal(ref place.Bottom, size.Height, motion, speed);
     }
 
-    private void Reveal(ref MovingValue edge, double target, Motion motion, double tempo)
+    private void Reveal(ref MovingValue edge, double target, Motion motion, double speed)
     {
         if (IsReduced || target < edge.GetPoint(Clock).Position)
         {
@@ -313,15 +313,15 @@ internal sealed class WindowMotions(Window window)
         }
         else
         {
-            Go(ref edge, target, motion, tempo, Tolerance / window.Scale);
+            Go(ref edge, target, motion, speed, Tolerance / window.Scale);
         }
     }
 
     /// <summary>Gives a visual another size.</summary>
-    public void Grow(ref MovingValue scale, double target, Motion motion, double tempo) => Go(ref scale, target, IsReduced ? Motion.None : motion, tempo, .0005);
+    public void Grow(ref MovingValue scale, double target, Motion motion, double speed) => Go(ref scale, target, IsReduced ? Motion.None : motion, speed, .0005);
 
     /// <summary>Lets something fade. It has the same speed all the time.</summary>
-    public void Fade(ref MovingValue opacity, double target, Motion motion, double tempo)
+    public void Fade(ref MovingValue opacity, double target, Motion motion, double speed)
     {
         if (opacity.Curve.Target == target)
         {
@@ -329,10 +329,10 @@ internal sealed class WindowMotions(Window window)
         }
 
         var (now, start) = GetStart(opacity);
-        opacity = new MovingValue(MotionCurve.Linear(now.Position, target, start, motion.GetDuration(tempo)), GetBatch(start));
+        opacity = new MovingValue(MotionCurve.Linear(now.Position, target, start, motion.GetDuration(speed)), GetBatch(start));
     }
 
-    private void Go(ref MovingValue value, double target, Motion motion, double tempo, double tolerance)
+    private void Go(ref MovingValue value, double target, Motion motion, double speed, double tolerance)
     {
         if (value.Curve.Target == target)
         {
@@ -340,7 +340,7 @@ internal sealed class WindowMotions(Window window)
         }
 
         var (now, start) = GetStart(value);
-        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start, motion.GetDuration(tempo), motion.Bounce, tolerance), GetBatch(start));
+        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start, motion.GetDuration(speed), motion.Bounce, tolerance), GetBatch(start));
     }
 
     /// <summary>Gets where a new way starts. What moves already goes on from the frame that the user sees, and what rests begins now.</summary>

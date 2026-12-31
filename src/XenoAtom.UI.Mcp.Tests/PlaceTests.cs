@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Mcp.Tests;
 
@@ -91,8 +92,7 @@ public sealed class PlaceTests
     [TestMethod]
     public void WhatTheWindowThreadMovesIsNoRest()
     {
-        using var scope = new ToolScope(ToolTests.CreateCounter);
-        scope.App.Run(() => scope.App.Window.Use(Theme.Nocturne with { AnimatesControls = true }));
+        using var scope = new ToolScope(ToolTests.CreateCounter, new TestOptions { HasMotion = true });
         scope.App.FinishMotion();
         scope.App.MovePointer(scope.App.Find(Role.Button, "Click").Bounds.Center);
         scope.App.LeavePointer();

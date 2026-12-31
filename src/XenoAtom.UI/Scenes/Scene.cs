@@ -23,7 +23,7 @@ internal sealed class Scene
     private UnsafeList<SceneNode> _nodes = new();
     private UnsafeList<SceneGroup> _groups = new();
     private UnsafeList<SceneCurve> _curves = new();
-    private UnsafeList<(Pulse Pulse, double Tempo)> _pulses = new();
+    private UnsafeList<(Pulse Pulse, double Speed)> _pulses = new();
     private UnsafeList<SceneLoop> _loops = new();
     private UnsafeList<WayPoint> _points = new();
     private UnsafeList<SceneOpening> _openings = new();
@@ -228,9 +228,9 @@ internal sealed class Scene
     }
 
     /// <summary>Lets the opacity of the group that has just begun repeat.</summary>
-    public void AddPulse(in Pulse pulse, double tempo)
+    public void AddPulse(in Pulse pulse, double speed)
     {
-        _pulses.Add((pulse, tempo));
+        _pulses.Add((pulse, speed));
         _groups.UnsafeGetRefAt(_groups.Count - 1).Pulse = _pulses.Count;
     }
 
@@ -662,8 +662,8 @@ internal sealed class Scene
 
             if (group.Pulse != 0 && !RestsPulses)
             {
-                var (pulse, tempo) = _pulses.AsSpan()[group.Pulse - 1];
-                opacity *= pulse.GetValue(clock.Time, tempo).Opacity;
+                var (pulse, speed) = _pulses.AsSpan()[group.Pulse - 1];
+                opacity *= pulse.GetValue(clock.Time, speed).Opacity;
             }
 
             if (group.Loop != 0 && !RestsPulses)
@@ -777,8 +777,8 @@ internal sealed class Scene
                 continue;
             }
 
-            var (pulse, tempo) = _pulses.AsSpan()[group.Pulse - 1];
-            var next = pulse.GetValue(time, tempo).Next;
+            var (pulse, speed) = _pulses.AsSpan()[group.Pulse - 1];
+            var next = pulse.GetValue(time, speed).Next;
             if (next < NextPulse && IsInView(group))
             {
                 NextPulse = next;

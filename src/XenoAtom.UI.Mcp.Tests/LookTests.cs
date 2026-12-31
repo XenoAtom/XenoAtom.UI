@@ -24,7 +24,8 @@ public sealed class LookTests
         using var scope = Create();
         var text = scope.Call("ui_look", "{}");
         Assert.Contains("app: theme Nocturne (Dark), accent #", text);
-        Assert.Contains("density Regular, text scale 1, tempo 120", text);
+        Assert.Contains("density Regular, text scale 1", text);
+        Assert.Contains("motion speed: 1", text);
         Assert.Contains("reduced motion: off", text);
         Assert.Contains("Window \"Test\"", text);
         Assert.Contains("300 × 200, 1 pixels in one unit, left to right", text);
@@ -39,19 +40,20 @@ public sealed class LookTests
         scope.App.Run(() => scope.App.Application.Use(before with { Density = Density.Compact }));
         var text = scope.Call("ui_look", """{ "theme": "Aubade", "text_scale": 1.5 }""");
         Assert.Contains("theme Aubade (Light)", text);
-        Assert.Contains("density Compact, text scale 1.5, tempo 120, changed by a tool", text);
+        Assert.Contains("density Compact, text scale 1.5, changed by a tool", text);
 
         // The theme makes a color with enough contrast from it.
         var accent = ((ColorRgba8)scope.App.Application.Theme.WithAccent(Color.Parse("#336699"))[ThemeColor.Accent]).ToString();
         Assert.DoesNotContain(accent, text);
-        Assert.Contains($"accent {accent}", scope.Call("ui_look", """{ "accent": "#336699", "tempo": 60 }"""));
+        Assert.Contains($"accent {accent}", scope.Call("ui_look", """{ "accent": "#336699", "motion_speed": 0.5 }"""));
         var theme = scope.App.Application.Theme;
-        Assert.AreEqual(("Aubade", Density.Compact, 1.5, 60d), (theme.Name, theme.Density, theme.TextScale, theme.Tempo));
+        Assert.AreEqual(("Aubade", Density.Compact, 1.5, .5), (theme.Name, theme.Density, theme.TextScale, scope.App.Application.Motions.Speed));
         Assert.Contains("theme Marcato (HighContrast)", scope.Call("ui_look", """{ "theme": "Marcato" }"""));
 
         // One reset ends all changes, also when there were several.
         Assert.DoesNotContain("by a tool", scope.Call("ui_look", """{ "reset": true }"""));
         Assert.AreEqual(before with { Density = Density.Compact }, scope.App.Application.Theme);
+        Assert.AreEqual(MotionSettings.Default, scope.App.Application.Motions);
     }
 
     [TestMethod]
@@ -122,9 +124,10 @@ public sealed class LookTests
     [DataRow("""{ "text_scale": 9, "direction": "RightToLeft" }""", "0.5 to 3")]
     [DataRow("""{ "width": 0, "theme": "Aubade", "direction": "RightToLeft" }""", "from 1 to 8192")]
     [DataRow("""{ "height": 100000, "theme": "Aubade", "direction": "RightToLeft" }""", "from 1 to 8192")]
-    [DataRow("""{ "tempo": 0, "direction": "RightToLeft" }""", "positive")]
+    [DataRow("""{ "motion_speed": 0, "direction": "RightToLeft" }""", "positive")]
     [DataRow("""{ "density": "Tiny", "direction": "RightToLeft" }""", "Compact, Regular, Touch")]
     [DataRow("""{ "theme": "Aubade", "direction": "Down" }""", "RightToLeft")]
+    [DataRow("""{ "node": "#plate", "motion_speed": 2, "theme": "Aubade" }""", "whole app")]
     [DataRow("""{ "node": "#plate", "reduced_motion": true, "theme": "Aubade" }""", "whole app")]
     public void AWrongRequestChangesNothing(string arguments, string message)
     {

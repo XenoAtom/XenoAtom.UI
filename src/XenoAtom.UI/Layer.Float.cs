@@ -6,7 +6,7 @@ using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI;
 
-/// <summary>The part of a layer for what floats at a visual, such as a menu. It has the shadow of the theme. It is there and gone at once, or comes and goes softly with <see cref="Theme.AnimatesControls"/>.</summary>
+/// <summary>The part of a layer for what floats at a visual, such as a menu. It has the shadow of the theme. It comes and goes in the times of <see cref="Application.Motions"/>.</summary>
 internal sealed partial class Layer
 {
     /// <summary>Opens a layer for something that opens again and again. Each time it is another layer, and the content goes from one to the next.</summary>
@@ -42,7 +42,7 @@ internal sealed partial class Layer
             HasFloatShadow = true,
             ShadowRadius = kind == FloatKind.Tooltip ? theme.Sizes.ControlRadius : theme.Sizes.PlateRadius,
         };
-        layer.SetControlTransition(Transition.Fade, Motion.Sixteenth, Motion.Grace);
+        layer.SetControlTransition(Transition.Fade);
         layer.Closed += _ => layer.Frame.Content = null;
         opening(layer);
         try
@@ -78,7 +78,7 @@ internal sealed partial class Layer
             HasFloatShadow = true,
             ShadowRadius = theme.Sizes.PlateRadius,
         };
-        layer.SetControlTransition(GrowFrom(owner), Motion.Eighth, Motion.Sixteenth);
+        layer.SetControlTransition(GrowFrom(owner));
         opening(layer);
         layer.Open(owner);
     }
@@ -87,7 +87,7 @@ internal sealed partial class Layer
     public static Layer CreateToasts(Visual content)
     {
         var layer = new Layer { Content = content, IsPassive = true, IsInCorner = true };
-        layer.SetControlTransition(Transition.Fade, Motion.Eighth, Motion.Eighth);
+        layer.SetControlTransition(Transition.Fade);
         return layer;
     }
 

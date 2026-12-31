@@ -7,25 +7,21 @@ namespace XenoAtom.UI;
 /// <summary>How long something takes to get to its place, and whether it bounces there.</summary>
 /// <remarks>
 /// <para>
-/// All times are note values, so they fit each other. They follow <see cref="Theme.Tempo"/>: with 144 beats per minute everything is faster. The times here
-/// are those with 120 beats.
+/// All times are note values with 120 beats per minute, so they fit each other. <see cref="MotionSettings.Speed"/> makes all of them faster or slower.
 /// </para>
 /// <para>The default value takes no time.</para>
 /// </remarks>
 public readonly record struct Motion
 {
-    /// <summary>The beats per minute for which <see cref="Duration"/> counts.</summary>
-    internal const double NormalTempo = 120;
-
     /// <summary>Initializes a new instance of the <see cref="Motion"/> struct without a bounce.</summary>
-    /// <param name="duration">How long it takes with 120 beats per minute.</param>
+    /// <param name="duration">How long it takes at normal speed.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="duration"/> is negative.</exception>
     public Motion(TimeSpan duration) : this(duration, bounce: 0)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="Motion"/> struct.</summary>
-    /// <param name="duration">How long it takes with 120 beats per minute.</param>
+    /// <param name="duration">How long it takes at normal speed.</param>
     /// <param name="bounce">How much it goes too far and comes back: 0 for not at all, up to less than 1. Only what the hand has thrown should do this.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="duration"/> is negative, or <paramref name="bounce"/> is not in its range.</exception>
     public Motion(TimeSpan duration, double bounce)
@@ -48,23 +44,26 @@ public readonly record struct Motion
     /// <summary>Gets the one of 125 ms: a pointer that leaves, the thumb of a switch, a menu that opens.</summary>
     public static Motion Sixteenth => new(TimeSpan.FromMilliseconds(125));
 
+    /// <summary>Gets the one of 187.5 ms: a dialog, room for something that opens.</summary>
+    public static Motion DottedSixteenth => new(TimeSpan.FromMilliseconds(187.5));
+
     /// <summary>Gets the one of 250 ms: a pane that opens, a row that moves.</summary>
     public static Motion Eighth => new(TimeSpan.FromMilliseconds(250));
 
     /// <summary>Gets the one of 500 ms: a page, a large plate.</summary>
     public static Motion Quarter => new(TimeSpan.FromMilliseconds(500));
 
-    /// <summary>Gets how long it takes with 120 beats per minute.</summary>
+    /// <summary>Gets how long it takes at normal speed.</summary>
     public TimeSpan Duration { get; }
 
     /// <summary>Gets how much it goes too far and comes back, from 0 to less than 1.</summary>
     public double Bounce { get; }
 
-    /// <summary>Gets how long it takes with another tempo.</summary>
-    /// <param name="tempo">The beats per minute, see <see cref="Theme.Tempo"/>.</param>
+    /// <summary>Gets how long it takes at another speed.</summary>
+    /// <param name="speed">How fast it is, see <see cref="MotionSettings.Speed"/>. With 2 it takes half of the time.</param>
     /// <returns>The time.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="tempo"/> is not a positive number.</exception>
-    public TimeSpan GetDuration(double tempo) => tempo > 0 && double.IsFinite(tempo)
-        ? new TimeSpan((long)Math.Min(Duration.Ticks * (NormalTempo / tempo), long.MaxValue / 2))
-        : throw new ArgumentOutOfRangeException(nameof(tempo), tempo, "A tempo is a positive number.");
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="speed"/> is not a positive number.</exception>
+    public TimeSpan GetDuration(double speed) => speed > 0 && double.IsFinite(speed)
+        ? new TimeSpan((long)Math.Min(Duration.Ticks / speed, long.MaxValue / 2))
+        : throw new ArgumentOutOfRangeException(nameof(speed), speed, "A speed is a positive number.");
 }

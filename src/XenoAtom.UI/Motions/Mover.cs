@@ -21,7 +21,7 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     private MovingPlace _place = new(default);
     private Motion _animation;
     private double _opacity = 1;
-    private double _tempo = Motion.NormalTempo;
+    private double _speed = 1;
     private Transition _transition;
     private Motion _coming;
     private Motion _leaving;
@@ -143,7 +143,7 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
             place.Y.MoveTo(place.Y.Curve.Target + shift.Height);
         }
 
-        var picture = new LeavingPicture(_motions, visual.Number, _scene, _group, place, _transition, _leaving, _tempo);
+        var picture = new LeavingPicture(_motions, visual.Number, _scene, _group, place, _transition, _leaving, _speed);
         if (_around is null)
         {
             _view.Leaving.Add(picture);
@@ -167,12 +167,18 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
         var opacity = _effects?.Opacity ?? 1;
         _opacity = double.IsNaN(opacity) ? 1 : Math.Clamp(opacity, 0, 1);
         _animation = _effects?.Animation ?? default;
-        var theme = visual.Scope!.Theme;
-        _tempo = theme.Tempo;
+        var application = window.Application!;
+        _speed = application.MotionSpeed;
         if (_owner?.Effects is { } owner)
         {
             (_transition, _coming, _leaving) = (owner.Transition, owner.Coming, owner.Leaving);
-            if (visual is Layer { IsOfControl: true } && !theme.AnimatesControls)
+            if (visual is Layer { IsOfControl: true } layer)
+            {
+                (_coming, _leaving) = layer.GetMotions(application.ControlMotions);
+                _transition = _coming == Motion.None && _leaving == Motion.None ? Transition.None : _transition;
+            }
+
+            if (application.IsStill)
             {
                 _transition = Transition.None;
             }
@@ -203,8 +209,8 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
                 (_place.Right, _place.Bottom) = edges;
                 _place.Y.MoveTo(offset.Y + (_motions.IsReduced ? 0 : shift));
                 _place.Fade = isComing ? new MovingValue(0) : _place.Fade;
-                _motions.Go(ref _place, offset, motion, _tempo);
-                _motions.Fade(ref _place.Fade, 1, motion, _tempo);
+                _motions.Go(ref _place, offset, motion, _speed);
+                _motions.Fade(ref _place.Fade, 1, motion, _speed);
                 return;
             }
         }
@@ -225,8 +231,8 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
             }
             else
             {
-                _motions.Go(ref _place, offset, _animation, _tempo);
-                _motions.Reveal(ref _place, size, _animation, _tempo);
+                _motions.Go(ref _place, offset, _animation, _speed);
+                _motions.Reveal(ref _place, size, _animation, _speed);
             }
 
             return;
@@ -249,8 +255,8 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
             _place.Start(offset, _motions.Choose(_transition));
         }
 
-        _motions.Go(ref _place, offset, _coming, _tempo);
-        _motions.Fade(ref _place.Fade, 1, _coming, _tempo);
-        _motions.Grow(ref _place.Scale, 1, _coming, _tempo);
+        _motions.Go(ref _place, offset, _coming, _speed);
+        _motions.Fade(ref _place.Fade, 1, _coming, _speed);
+        _motions.Grow(ref _place.Scale, 1, _coming, _speed);
     }
 }

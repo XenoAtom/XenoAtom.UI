@@ -28,8 +28,9 @@ internal static class LookPanel
             Row("Text size", Choices(look, look.TextSize, 100, 125, 150, 200)),
             Row("Skin", Choices(look, look.Skin, SkinChoice.Timbre, SkinChoice.Draft)),
             Row("Direction", Choices(look, new SegmentedControl<bool>(look.IsRightToLeft, static value => value ? "Right to left" : "Left to right", false, true))),
-            Row("Tempo", Choices(look, look.Tempo, 60, 90, 120, 144)),
-            Row("Controls", Choices(look, new SegmentedControl<bool>(look.AnimatesControls, static value => value ? "Animated" : "At once", false, true))),
+            Row("Speed of motion", Choices(look, new SegmentedControl<int>(look.Speed, static value => $"{value} %", 10, 50, 100, 200))),
+            Row("Controls", Choices(look, new SegmentedControl<bool>(look.MovesControls, static value => value ? "Move" : "At once", true, false))),
+            Row("Wheel and keys", Choices(look, new SegmentedControl<bool>(look.HasSoftScrolling, static value => value ? "Soft" : "At once", false, true))),
             Row("All motion", Choices(look, look.Motion, MotionChoice.System, MotionChoice.Full, MotionChoice.Less)))
         {
             Spacing = 16,

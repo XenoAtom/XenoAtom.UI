@@ -216,8 +216,8 @@ internal sealed class Scroller : Run
         var max = _viewer.MaxOffset;
         var offset = _viewer.Offset;
         var wanted = GetOffset(offset, max, scale);
-        var theme = _viewer.Scope!.Theme;
-        var isReduced = _window.Application!.TracksReducedMotion;
+        var application = _window.Application!;
+        var (speed, isAtOnce) = (application.MotionSpeed, application.IsStill || application.TracksReducedMotion);
         var duration = _scroll.Duration;
 
         // It is for this write only, also when that changes nothing.
@@ -228,7 +228,7 @@ internal sealed class Scroller : Run
             _window.OnScrolled(_viewer);
 
             // Nobody can see the way in a window that is hidden.
-            duration = _window.IsHidden || _window.Motions.IsUnseen ? TimeSpan.Zero : motion.GetDuration(theme.Tempo);
+            duration = _window.IsHidden || _window.Motions.IsUnseen ? TimeSpan.Zero : motion.GetDuration(speed);
         }
 
         (_known, _read, _isRefused) = (wanted, offset, false);
@@ -246,13 +246,13 @@ internal sealed class Scroller : Run
             Target = wanted,
             Origin = _origin,
             Rows = _viewer.MadeRows,
-            Duration = isReduced ? TimeSpan.Zero : duration,
+            Duration = isAtOnce ? TimeSpan.Zero : duration,
             Viewport = viewport,
             Max = max,
             IsRightToLeft = _viewer.IsRightToLeft,
             Step = _viewer.Step,
-            StepDuration = isReduced ? TimeSpan.Zero : theme.GetControlMotion(Motion.Eighth).GetDuration(theme.Tempo),
-            ReturnDuration = isReduced ? TimeSpan.Zero : Motion.Eighth.GetDuration(theme.Tempo),
+            StepDuration = application.ControlMotions.Scroll.GetDuration(speed),
+            ReturnDuration = application.TracksReducedMotion ? TimeSpan.Zero : Motion.Eighth.GetDuration(speed),
             Scale = scale,
             Horizontal = _viewer.HorizontalBar?.GetSceneBar(viewport.Width, extent.Width) ?? default,
             Vertical = _viewer.VerticalBar?.GetSceneBar(viewport.Height, extent.Height) ?? default,

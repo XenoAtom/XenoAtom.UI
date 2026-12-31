@@ -98,7 +98,6 @@ public sealed class FloatLookTests
     public void Dialog_GrowsFromWhatHasAsked_BehindAScrimWithoutAnEdge(bool isReduced)
     {
         using var app = Show();
-        app.Window.WithAnimatedControls();
         app.Application.ReducesMotion = isReduced;
         app.FinishMotion();
         app.Run(() => _ = Dialog.AskAsync(_button, "Sure?"));

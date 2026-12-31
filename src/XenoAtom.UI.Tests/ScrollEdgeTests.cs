@@ -377,7 +377,7 @@ public sealed class ScrollEdgeTests
     private static TestApplication Show(Visual content) => new(() => new Window("Test")
     {
         Width = 200, Height = 220, Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Stretch },
-    }.WithAnimatedControls(), scale: 1);
+    }.WithSoftScrolling(), Moving.Options);
 
     private void AssertNeverBeyond(TestApplication app, double max)
     {

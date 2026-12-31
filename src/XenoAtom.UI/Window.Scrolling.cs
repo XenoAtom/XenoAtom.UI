@@ -62,7 +62,7 @@ public partial class Window
             if (inner.ScrolledBy is { } scroller)
             {
                 // The one around it scrolls to where the visual is then.
-                bounds = bounds.Offset(scroller.ScrollTo(bounds, ScrollRoom, child is null ? 0 : inner.GetCovered(child), motion ?? scroller.Scroller.Viewer.GetControlMotion(Motion.Eighth)));
+                bounds = bounds.Offset(scroller.ScrollTo(bounds, ScrollRoom, child is null ? 0 : inner.GetCovered(child), motion ?? scroller.Scroller.Viewer.ControlMotions.Scroll));
 
                 if (child is not null)
                 {

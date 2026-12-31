@@ -61,7 +61,7 @@ public sealed partial class Spinner : Control
         }
         else if (!Bind.IsShown.Peek())
         {
-            _timer ??= new UITimer(Motion.Eighth.GetDuration(Scope!.Theme.Tempo), () => IsShown = true);
+            _timer ??= new UITimer(Motion.Eighth.Duration, () => IsShown = true);
             _timer.Start();
         }
     }
