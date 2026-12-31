@@ -82,6 +82,12 @@ new Plate(content)
     .VerticalAlignment(VerticalAlignment.Center)
 ```
 
+### Fill the window
+
+```csharp
+window.Content = new TextArea { Name = "Notes" }.Stretch();
+```
+
 ### Push a button to the right
 
 ```csharp

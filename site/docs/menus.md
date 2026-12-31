@@ -28,8 +28,7 @@ var bar = new MenuBar(
         new MenuSeparator(),
         new MenuItem(quit)),
     new MenuBarItem("View",
-        new MenuItem(details)))
-    .HorizontalAlignment(HorizontalAlignment.Start);
+        new MenuItem(details)));
 
 window.TitleBar = new TitleBar { Content = bar };
 ```
@@ -37,7 +36,7 @@ window.TitleBar = new TitleBar { Content = bar };
 ![A title bar with File and View, and the open File menu](../img/shots/menus-dark.webp)
 
 - **On macOS**, these menus appear in the menu bar at the top of the screen, as Mac users expect.
-- **On Windows and Linux**, the bar is where you put it: in the title bar, or above the content. <kbd>Alt</kbd> or <kbd>F10</kbd> moves the focus there. The alignment puts it right after the title.
+- **On Windows and Linux**, the bar is where you put it: in the title bar, or above the content. <kbd>Alt</kbd> or <kbd>F10</kbd> moves the focus there.
 
 You do not write any code for the difference.
 

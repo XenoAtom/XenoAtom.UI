@@ -16,7 +16,7 @@ Letter letter = new("Dear Ada"), reply = new("Reply");
 Task<bool> AskToSaveAsync(Letter letter) => Task.FromResult(true);
 sealed record Folder(string Name, Folder? Parent);
 Folder folder = new("2026", new Folder("Photos", new Folder("Home", null)));
-Visual CreateEditor(Letter letter) => new TextArea { Name = letter.Name, HorizontalAlignment = HorizontalAlignment.Stretch };
+Visual CreateEditor(Letter letter) => new TextArea { Name = letter.Name }.Stretch();
 -->
 
 ```csharp

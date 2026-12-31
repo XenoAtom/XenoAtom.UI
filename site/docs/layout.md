@@ -63,7 +63,7 @@ Sizes are in units. One unit is one pixel on a display with a scale of 100 %, an
 | `MinWidth`, `MaxWidth`, `MinHeight`, `MaxHeight` | Limits |
 | `Margin` | Space around a visual |
 | `Padding` | Space inside a panel or a plate |
-| `HorizontalAlignment`, `VerticalAlignment` | Where a visual sits in its space, or `Stretch` to fill it |
+| `HorizontalAlignment`, `VerticalAlignment` | Where a visual sits in its space, or `Stretch` to fill it. `.Stretch()` sets both |
 
 A fixed `Width` cuts off a longer text, for example in another language or with a larger font. So prefer `MinWidth` and `MaxWidth`:
 

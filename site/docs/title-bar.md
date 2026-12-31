@@ -8,7 +8,7 @@ Every window has a title bar in the look of your app, on every system. You can p
 
 <!-- given:
 Visual letters = new TextBlock("Letters");
-sealed class Editor(string name) : Component { protected override Visual Build() => new TextArea { Name = name, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }; }
+sealed class Editor(string name) : Component { protected override Visual Build() => new TextArea { Name = name }.Stretch(); }
 -->
 
 ```csharp
@@ -49,9 +49,7 @@ var editor = new Window("Editor")
     Width = 720,
     Height = 420,
     TitleBar = new TitleBar { Title = "", Content = tabs },
-    Content = tabs.ContentPart
-        .HorizontalAlignment(HorizontalAlignment.Stretch)
-        .VerticalAlignment(VerticalAlignment.Stretch),
+    Content = tabs.ContentPart,
 };
 ```
 

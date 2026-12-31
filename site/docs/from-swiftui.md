@@ -52,7 +52,7 @@ SwiftUI runs `body` again and compares the result. Here, `Build` runs once and c
 | `if` in a `body` | [`If`](changing-content.md) |
 | `ForEach` | [`ForEach`](changing-content.md), with a key |
 | `List`, `Table`, `OutlineGroup` | [`ListView`](lists.md), [`DataGrid`](grids.md), [`TreeView`](trees.md) |
-| `.frame(maxWidth: .infinity)` | `HorizontalAlignment.Stretch`, or `Grow(1)` in a stack |
+| `.frame(maxWidth: .infinity)` | `HorizontalAlignment.Stretch`, or `Grow(1)` in an `HStack` |
 | `ButtonStyle` | A [renderer](own-renderer.md) |
 | `.environment` | An argument, or [`Use`](themes.md) for looks |
 | `.task` | [`AsyncState<T>`](threads.md) |

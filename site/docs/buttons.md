@@ -107,7 +107,7 @@ fader.Committed += (_, _) => Save(gain.Value);
 
 ![A slider with a mark at its default value](../img/shots/buttons-slider-dark.webp)
 
-- **The range** is 0 to 1 unless you set `Minimum` and `Maximum`.
+- **The range** is 0 to 1 unless you set `Minimum` and `Maximum`. If the value is outside, the control shows the nearest end, and the framework warns you.
 - **The value** changes while the user drags. `Committed` is raised once at the end, so save there.
 - **A double-click** goes back to `DefaultValue`.
 

@@ -17,7 +17,7 @@ var memory = new State<double>(12.4);
 var view = new HStack(
     new VStack(
         new TextBlock(() => $"{progress.Value:P0} copied"),
-        new ProgressBar { Name = "Copying files", Width = 200 }.Value(() => progress.Value),
+        new ProgressBar { Name = "Copying files", Width = 200 }.Value(progress),
         new HStack(new Spinner(), new TextBlock("Reading the packages")).Spacing(8))
         .Spacing(12),
     new Gauge
@@ -55,7 +55,7 @@ var error = new State<string?>(null);
 
 var copy = new VStack(
     new ProgressBar { Name = "Copying files" }
-        .Value(() => progress.Value)
+        .Value(progress)
         .IsFailed(() => error.Value is not null),
     new TextBlock(() => error.Value ?? $"{progress.Value:P0} copied")).Spacing(4);
 ```

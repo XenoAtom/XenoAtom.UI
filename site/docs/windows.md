@@ -20,17 +20,12 @@ var letter = new Window("Dear Ada")
     Height = 360,
     MinWidth = 320,
     MinHeight = 200,
-    Content = new TextArea
-    {
-        Name = "Letter",
-        HorizontalAlignment = HorizontalAlignment.Stretch,
-        VerticalAlignment = VerticalAlignment.Stretch,
-    },
+    Content = new TextArea { Name = "Letter" }.Stretch(),
 };
 Application.Current.Show(letter);
 ```
 
-A text area has a size of its own, so it has to stretch to fill the window.
+A text area has a size of its own. `Stretch()` lets it fill the window.
 
 Use `Show` for every window except the first. Your function returns that one to `Application.Run`, which opens it. The app ends when the last window is closed.
 
