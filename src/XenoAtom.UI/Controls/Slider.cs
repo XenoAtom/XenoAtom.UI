@@ -217,7 +217,7 @@ public partial class Slider : Control
         Commit();
         if (e.ClickCount == 2 && double.IsFinite(DefaultValue))
         {
-            Change(DefaultValue);
+            Change(Math.Clamp(DefaultValue, Minimum, Math.Max(Minimum, Maximum)));
             Commit();
             return;
         }

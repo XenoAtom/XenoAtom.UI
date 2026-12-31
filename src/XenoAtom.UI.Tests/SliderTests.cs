@@ -158,6 +158,17 @@ public sealed class SliderTests
     }
 
     [TestMethod]
+    [DataRow(8, 1)]
+    [DataRow(-8, 0)]
+    public void DoubleClick_StaysInTheRange(double defaultValue, double expected)
+    {
+        var value = new State<double>(.5);
+        using var app = TestApplication.Show(new Slider(value) { DefaultValue = defaultValue });
+        app.Find<Slider>().DoubleClick();
+        Assert.AreEqual(expected, value.Value);
+    }
+
+    [TestMethod]
     public void AFinger_MovesTheCap_AndScrollsInTheOtherDirection()
     {
         var value = new State<double>(.5);
