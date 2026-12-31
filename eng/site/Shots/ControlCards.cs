@@ -30,8 +30,11 @@ internal static class ControlCards
 
     public static Visual Commands()
     {
-        var star = new Command("Star", static () => { }) { Icon = IconList.Star, Gesture = KeyGesture.Primary(Key.D), CheckedWhen = static () => true };
-        return new HStack(new Button(star), Button.IconOnly(star)) { Spacing = 8 };
+        var save = new Command("Save", static () => { }) { Icon = IconList.Save, Gesture = KeyGesture.Primary(Key.S) };
+        var print = new Command("Print…", static () => { }) { Icon = IconList.Print, Gesture = KeyGesture.Primary(Key.P) };
+        var menu = new Menu(new MenuItem(save), new MenuItem(print));
+        var file = new Button("File");
+        return new HStack(new Button(save), file.Click(() => menu.Open(file))) { Spacing = 8 };
     }
 
     public static Visual Tools() => new Plate(new ToolBar(
@@ -48,6 +51,20 @@ internal static class ControlCards
     }
 
     public static Visual Install() => new SplitButton("Install", new Menu(new MenuItem("Install for all users", static () => { }), new MenuItem("Download only", static () => { }))) { Kind = ButtonKind.Primary, MenuName = "More ways to install" };
+
+    public static Visual Rate() => new HStack(
+        new TextBlock("Sample rate") { VerticalAlignment = VerticalAlignment.Center },
+        new Select<int>(new State<int>(44100), static rate => $"{rate / 1000.0} kHz", 44100, 48000, 96000, 192000) { Name = "Sample rate" }) { Spacing = 32 }; // The open list is wider than the control
+
+    public static Visual Cities() => new ComboBox<string>(new State<string>("Kyoto"), ["Aachen", "Bergen", "Genève", "Kyoto", "Oslo"]) { Name = "City", Width = 220 };
+
+    public static Visual Description() => new TextArea
+    {
+        Name = "Description", Width = 300, MinRows = 5, MaxLength = 280,
+        Text = "Export asks where the file goes, and remembers it.\n\nDone when the last folder is there again after a restart.",
+    };
+
+    public static Visual Drop() => new DropZone("Drop files to send them") { Hint = "Of any kind, as many as you like", Width = 300, Height = 196 };
 
     public static Visual Day() => new DatePicker(new State<DateOnly>(new DateOnly(2027, 1, 7))) { Name = "From", Width = 250 };
 
@@ -97,7 +114,7 @@ internal static class ControlCards
         new Slider(new State<double>(.35)) { Name = "Middle", Width = 250, Color = ThemeColor.Chart1 },
         new Slider(new State<double>(.55)) { Name = "Treble", Width = 250, Color = ThemeColor.Chart6 }) { Spacing = 24 };
 
-    public static Visual Colors() => new ColorPanel(new State<Color>(Color.Parse("#C25B3F"))) { Width = 280 };
+    public static Visual Colors() => new ColorPanel(new State<Color>(Color.Parse("#C25B3F"))) { Models = [ColorModel.Hsv], Width = 240 };
 
     public static Visual Password()
     {

@@ -179,7 +179,7 @@
         "address": "XenoAtom.UI.Input.Command"
       }
     ],
-    "code": "var isStarred = new State<bool>(false);\nvoid Change() => isStarred.Value = !isStarred.Value;\n\nvar star = new Command(\"Star\", Change)\n{\n    Icon = Icons.Star,\n    Description = \"Keep this take\",\n    Gesture = KeyGesture.Primary(Key.D),\n    CheckedWhen = () => isStarred.Value,\n};\n\nreturn new HStack(\n    new Button(star),\n    Button.IconOnly(star),\n    new TextBlock(() => isStarred.Value ? \"Kept\" : \"Not kept\")).Spacing(8);",
+    "code": "var isStarred = new State<bool>(false);\nvoid Change() => isStarred.Value = !isStarred.Value;\n\nvar star = new Command(\"Star\", Change)\n{\n    Icon = Icons.Star,\n    Description = \"Keep this take\",\n    Gesture = KeyGesture.Primary(Key.D),\n    CheckedWhen = () => isStarred.Value,\n};\n\n// The same command in a button and in a menu, with its icon, its keys and its state\nvar menu = new Menu(new MenuItem(star));\nvar more = new Button(\"More\");\nreturn new HStack(\n    new Button(star),\n    more.Click(() => menu.Open(more)),\n    new TextBlock(() => isStarred.Value ? \"Kept\" : \"Not kept\")).Spacing(8);",
     "states": [],
     "examples": [
       {
@@ -234,7 +234,7 @@
     ],
     "hasMoreProperties": false,
     "keys": [],
-    "tree": "ToggleButton \"Star\" = on (Focused) help \"Keep this take\"\nToggleButton \"Star\" = on help \"Keep this take\"\nText \"Kept\""
+    "tree": "ToggleButton \"Star\" = on help \"Keep this take\"\nButton \"More\"\n  Menu (Focused)\n    ScrollArea\n      MenuItem \"Star\" = on help \"Keep this take\"\nText \"Kept\""
   },
   {
     "name": "Drag and drop",
@@ -348,7 +348,7 @@
         "address": "XenoAtom.UI.Controls.Link"
       }
     ],
-    "code": "var isShown = new State<bool>(false);\nreturn new VStack(\n    new Link(\"The project\", new Uri(\"https://github.com/XenoAtom/XenoAtom.UI\")),\n    new Link(null, new Uri(\"mailto:somebody@example.com\")),\n    new Link(\"Show more\").Text(() => isShown.Value ? \"Show less\" : \"Show more\")\n        .Click(() => isShown.Value = !isShown.Value),\n    new If(() => isShown.Value,\n        static () => \"A link can lead to a place in the app.\")) { Spacing = 8 };",
+    "code": "var isShown = new State<bool>(false);\nreturn new VStack(\n    new Link(\"The project\", new Uri(\"https://github.com/XenoAtom/XenoAtom.UI\")),\n    new Link(\"Write to us\", new Uri(\"mailto:somebody@example.com\")),\n    new Link(\"Show more\").Text(() => isShown.Value ? \"Show less\" : \"Show more\")\n        .Click(() => isShown.Value = !isShown.Value),\n    new If(() => isShown.Value,\n        static () => \"A link can lead to a place in the app.\")) { Spacing = 8 };",
     "states": [
       {
         "title": "Normal",
@@ -400,7 +400,7 @@
         "text": "Opens the link"
       }
     ],
-    "tree": "Link \"The project\" help \"https://github.com/XenoAtom/XenoAtom.UI\"\nLink \"mailto:somebody@example.com\"\nLink \"Show more\""
+    "tree": "Link \"The project\" help \"https://github.com/XenoAtom/XenoAtom.UI\"\nLink \"Write to us\" help \"mailto:somebody@example.com\"\nLink \"Show more\""
   },
   {
     "name": "Menu",
@@ -803,7 +803,7 @@
         "text": "Closes the list"
       }
     ],
-    "tree": "ComboBox \"Sample rate\" = \"48 kHz\" (Expanded)\n  List \"Sample rate\", 4 items\n    ScrollArea\n      ListItem \"44.1 kHz\", 1 of 4\n      ListItem \"48 kHz\", 2 of 4 (Focused, Selected)\n      ListItem \"96 kHz\", 3 of 4\n      ListItem \"192 kHz\", 4 of 4\nText \"48000 samples in a second\""
+    "tree": "Text \"Sample rate\"\nComboBox \"Sample rate\" = \"44.1 kHz\" (Expanded)\n  List \"Sample rate\", 4 items\n    ScrollArea\n      ListItem \"44.1 kHz\", 1 of 4 (Focused, Selected)\n      ListItem \"48 kHz\", 2 of 4\n      ListItem \"96 kHz\", 3 of 4\n      ListItem \"192 kHz\", 4 of 4"
   },
   {
     "name": "Combo box",

@@ -23,8 +23,7 @@ internal static class ControlShots
     // Two for each unit of a card in a row of three
     private const int CardPixels = 780;
 
-    // A small control is drawn larger, so that it does not look lost in its card. The letters of a large one stay readable.
-    private const double SmallestCardScale = .86;
+    // A small control is drawn larger, so that it does not look lost in its card
     private const double LargestCardScale = 1.7;
 
     private static readonly ShotLook[] s_modes = [new("dark", Theme.Nocturne), new("light", Theme.Aubade)];
@@ -48,7 +47,7 @@ internal static class ControlShots
         yield return new Shot<bool>($"control-{page.Slug}-card", () => (CreateWindow(page.Card ?? sample, isCard: true), true), OpenCard)
         {
             Size = new SizeF64(page.CardPart is null ? CardWidth - 40 + (2 * Margin) : page.Room.Width, CardHeight + (2 * Margin)), Widths = [CardPixels], Quality = 80,
-            Part = app => GetCard(page.Card is null && page.CardPart is { } part ? part(app) : FindContent(app)),
+            Part = app => GetCard(page.Card is null && page.CardPart is { } part ? part(app) : FindContent(app), page.SmallestCardScale),
         };
         yield return new Shot<bool>($"control-{page.Slug}", () => (CreateWindow(page.Main ?? sample, isCard: false), true), Open)
         {
@@ -132,10 +131,10 @@ internal static class ControlShots
     }
 
     /// <summary>Gets the part for a card. What fits stands in the middle. Something larger begins in the card and leaves it at the right or below.</summary>
-    private static RectF64 GetCard(RectF64 content)
+    private static RectF64 GetCard(RectF64 content, double smallestScale)
     {
         const double Space = 28;
-        var scale = Math.Clamp(Math.Min((CardWidth - (2 * Space)) / content.Width, (CardHeight - (2 * Space)) / content.Height), SmallestCardScale, LargestCardScale);
+        var scale = Math.Clamp(Math.Min((CardWidth - (2 * Space)) / content.Width, (CardHeight - (2 * Space)) / content.Height), smallestScale, LargestCardScale);
         var (width, height, space) = (CardWidth / scale, CardHeight / scale, Space / scale);
         var x = content.Width > width - space ? content.Left - space : content.Left - ((width - content.Width) / 2);
         var y = content.Height > height - space ? content.Top - space : content.Top - ((height - content.Height) / 2);

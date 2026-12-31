@@ -25,7 +25,7 @@ internal sealed record ControlPage(string Name, params Type[] Types)
     /// <summary>Gets what somebody does before the picture of the sample, such as opening a menu.</summary>
     public Action<TestApplication>? Steps { get; init; }
 
-    /// <summary>Gets what the main picture shows in the place of the sample. Only for a sample that runs on the real clock: its picture would depend on the speed of the computer.</summary>
+    /// <summary>Gets what the main picture shows in the place of the sample. For a sample that runs on the real clock, whose picture would depend on the speed of the computer, or one with a text that an open list half covers.</summary>
     public Func<Visual>? Main { get; init; }
 
     /// <summary>Gets the title of the window that the steps open, when the picture shows it and not the sample.</summary>
@@ -39,6 +39,9 @@ internal sealed record ControlPage(string Name, params Type[] Types)
 
     /// <summary>Gets what the picture in the overview shows of the window, or <see langword="null"/> for everything in it.</summary>
     public Func<TestApplication, RectF64>? CardPart { get; init; }
+
+    /// <summary>Gets how small a large control can be in the overview. What does not fit then leaves the card. The letters of a list stay readable, and a color panel needs no letters to be known.</summary>
+    public double SmallestCardScale { get; init; } = .79;
 
     /// <summary>Gets one control for the pictures of its states, or <see langword="null"/> when the pointer and the keyboard do not change how it looks.</summary>
     public Func<Visual>? One { get; init; }
@@ -66,9 +69,9 @@ internal static class ControlList
     [
         new("Button", typeof(Button)) { Steps = static app => Press(app, "Record", 3), Card = ControlCards.Buttons, One = static () => new Button("Save").Primary() },
         new("Split button", typeof(SplitButton)) { Parts = [typeof(SplitButtonPart)], Card = ControlCards.Install, CardSteps = static app => app.Find(Role.Button, "More ways to install").Click(), One = static () => new SplitButton("Install", new Menu(new MenuItem("Download only", static () => { }))) },
-        new("Command", typeof(Command)) { Steps = static app => { app.FindAll(Role.ToggleButton)[0].Click(); app.LeavePointer(); app.FinishMotion(); }, Card = ControlCards.Commands },
+        new("Command", typeof(Command)) { Steps = static app => { app.Find(Role.ToggleButton, "Star").Click(); app.Find(Role.Button, "More").Click(); app.LeavePointer(); }, Card = ControlCards.Commands, CardSteps = static app => { app.Find(Role.Button, "File").Click(); app.LeavePointer(); } },
         new("Drag and drop"),
-        new("Drop zone", typeof(DropZone)),
+        new("Drop zone", typeof(DropZone)) { Card = ControlCards.Drop },
         new("Link", typeof(Link)) { One = static () => new Link("The guide", new Uri("https://xenoatom.github.io/ui/")) },
         new("Menu", typeof(Menu), typeof(MenuItem), typeof(MenuSeparator)) { Steps = static app => app.Find(Role.Button, "Edit").Click(), Room = new SizeF64(420, 400), HasExamples = false, Card = ControlCards.MenuButton, CardSteps = static app => app.Find(Role.Button).Click() },
 
@@ -77,18 +80,18 @@ internal static class ControlList
         new("Toggle button", typeof(ToggleButton)) { One = static () => new ToggleButton("Snap") { IsOn = true } },
         new("Radio group", typeof(RadioGroup<>), typeof(RadioButton<>)),
         new("Segmented control", typeof(SegmentedControl<>)) { Parts = [typeof(SegmentButton)], Card = ControlCards.Only(SegmentedSample.Create, 0) },
-        new("Select", typeof(Select<>)) { Parts = [typeof(SelectItem)], Steps = static app => app.Find(Role.ComboBox, "Sample rate").Expand(), Room = new SizeF64(420, 360) },
-        new("Combo box", typeof(ComboBox), typeof(ComboBox<>)) { Parts = [typeof(ComboRow)], Steps = static app => app.Find(Role.ComboBox, "City").Expand(), Room = new SizeF64(420, 520) },
+        new("Select", typeof(Select<>)) { Parts = [typeof(SelectItem)], Steps = static app => app.Find(Role.ComboBox, "Sample rate").Expand(), Room = new SizeF64(420, 360), Main = ControlCards.Rate, Card = ControlCards.Rate, CardSteps = static app => app.Find(Role.ComboBox).Expand() },
+        new("Combo box", typeof(ComboBox), typeof(ComboBox<>)) { Parts = [typeof(ComboRow)], Steps = static app => app.Find(Role.ComboBox, "City").Expand(), Room = new SizeF64(420, 520), Card = ControlCards.Cities, CardSteps = static app => app.Find(Role.ComboBox).Expand() },
         new("Slider", typeof(Slider)) { Card = ControlCards.Sliders, One = static () => new Slider(new State<double>(.5)) { Name = "Volume", Width = 120 } },
         new("Dial", typeof(Dial)) { One = static () => new Dial(new State<double>(.6)) { Name = "Volume" } },
 
         new("Text box", typeof(TextBox), typeof(TextBox<>)) { One = static () => new TextBox { Name = "Name", Text = "Mika", Width = 120 } },
-        new("Text area", typeof(TextArea)),
+        new("Text area", typeof(TextArea)) { Card = ControlCards.Description },
         new("Search box", typeof(SearchBox)) { Steps = static app => { app.Find(Role.SearchBox).Fill("ch"); app.Advance(TimeSpan.FromSeconds(1)); }, One = static () => new SearchBox { Name = "Search", Width = 120 } },
         new("Number box", typeof(NumberBox<>)) { One = static () => new NumberBox<int>(new State<int>(48)) { Name = "Tracks", Width = 120 } },
         new("Date picker", typeof(DatePicker)) { Parts = [typeof(CalendarDay)], Steps = static app => app.Find(Role.DatePicker, "From").Expand(), Room = new SizeF64(420, 520), Card = ControlCards.Day, CardSteps = static app => app.Find(Role.DatePicker).Expand(), One = static () => new DatePicker(new State<DateOnly>(new DateOnly(2027, 1, 7))) { Name = "From", Width = 120 } },
         new("Time picker", typeof(TimePicker)),
-        new("Color picker", typeof(ColorPicker), typeof(ColorPanel), typeof(ColorArea), typeof(ColorFader), typeof(ColorSwatch)) { Card = ControlCards.Colors },
+        new("Color picker", typeof(ColorPicker), typeof(ColorPanel), typeof(ColorArea), typeof(ColorFader), typeof(ColorSwatch)) { Card = ControlCards.Colors, SmallestCardScale = .68 },
         new("Field", typeof(Field), typeof(Form)),
         new("Property grid", typeof(PropertyGrid)) { Parts = [typeof(PropertyRow), typeof(PropertyReset)] },
         new("Masked input", typeof(MaskedInput)),
@@ -106,7 +109,7 @@ internal static class ControlList
         new("Meter", typeof(Meter)) { Card = ControlCards.Only(MeterSample.Create, 0, 1) },
         new("Gauge", typeof(Gauge)) { Card = ControlCards.Gauges },
         new("Progress bar", typeof(ProgressBar)) { Card = ControlCards.Progress },
-        new("Task list", typeof(TaskList)) { Main = ControlCards.Tasks, Steps = static app => { app.Find(Role.Button).Click(); app.LeavePointer(); app.Advance(TimeSpan.FromMilliseconds(700)); }, Room = new SizeF64(460, 300), HasExamples = false, Card = ControlCards.Tasks, CardSteps = static app => app.Find(Role.Button).Click() },
+        new("Task list", typeof(TaskList)) { Main = ControlCards.Tasks, Steps = StartTask, Room = new SizeF64(460, 300), HasExamples = false, Card = ControlCards.Tasks, CardSteps = StartTask },
         new("Scope", typeof(Scope)),
         new("Sparkline", typeof(Sparkline)),
         new("Spinner", typeof(Spinner)) { Steps = static app => app.Advance(TimeSpan.FromMilliseconds(700)), Card = ControlCards.Spinners },
@@ -118,7 +121,7 @@ internal static class ControlList
         new("List", typeof(ListView<,>)) { Parts = [typeof(ListRow), typeof(ListHeader), typeof(WaitingRow)] },
         new("Tiles", typeof(TileView<,>)) { Parts = [typeof(TileRow)] },
         new("Tree", typeof(TreeView<,>)) { Parts = [typeof(TreeRow), typeof(TreeFailureRow)], Steps = static app => { Expand(app, "Projects"); Expand(app, "Melody"); }, Room = new SizeF64(460, 400) },
-        new("Selection list", typeof(SelectionList<,>)) { Parts = [typeof(CheckRow)] },
+        new("Selection list", typeof(SelectionList<,>)) { Parts = [typeof(CheckRow)], Card = ControlCards.Only(SelectionListSample.Create, 0, 1) },
         new("Data grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(DataGridHeader), typeof(DataGridTitle)] },
         new("Log", typeof(LogView)) { Parts = [typeof(LogRow), typeof(LogBar)] },
 
@@ -156,6 +159,14 @@ internal static class ControlList
         }
 
         app.LeavePointer();
+        app.FinishMotion();
+    }
+
+    private static void StartTask(TestApplication app)
+    {
+        app.Find(Role.Button).Click();
+        app.LeavePointer();
+        app.WaitUntil(() => app.FindAll(Role.ProgressBar) is [{ Value: "65 %" }]); // The work reports from another thread
         app.FinishMotion();
     }
 

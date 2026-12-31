@@ -5,6 +5,7 @@
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Shots;
+using XenoAtom.Drawing;
 
 namespace XenoAtom.UI.Site.Tests;
 
@@ -17,11 +18,14 @@ public partial class ShotTests
     [TestMethod]
     public void Pictures_ShowTheLibraryAsItIs()
     {
-        var list = s_folder.ReadList();
+        var (list, colors) = (s_folder.ReadList(), s_folder.ReadColors());
         var old = new ConcurrentBag<string>();
         Parallel.ForEach(ShotList.All.SelectMany(static shot => shot.Looks.Select(look => (shot, look))), new ParallelOptions { MaxDegreeOfParallelism = 4 }, item =>
         {
-            if (!list.TryGetValue($"{item.shot.Name}-{item.look.Ending}", out var entry) || entry.Hash != ShotFolder.Take(item.shot, item.look).Hash)
+            var name = $"{item.shot.Name}-{item.look.Ending}";
+            var now = ShotFolder.Take(item.shot, item.look);
+            if (!list.TryGetValue(name, out var entry) || (entry.Width, entry.Height) != (now.Entry.Width, now.Entry.Height) || !entry.Files.SequenceEqual(now.Entry.Files)
+                || !colors.TryGetValue(name, out var before) || !ShotColors.AreSame(ShotColors.Read(before), now.Colors))
             {
                 old.Add(item.shot.Name);
             }
@@ -29,6 +33,19 @@ public partial class ShotTests
 
         var names = old.Distinct().Order().ToArray();
         Assert.IsEmpty(names, $"{names.Length} pictures of the website are old. Look at what changed, and take them again: dotnet run --project eng/site/Shots -c Release -- {string.Join(' ', names)}");
+    }
+
+    [TestMethod]
+    public void AColorOfTheTheme_IsFound_AndARoundingIsNot()
+    {
+        var shot = ShotList.All.First(static shot => shot.Name == "control-button");
+        var usual = Take(Color.FromSrgb(0, 0x67, 0xE6));
+
+        Assert.IsTrue(ShotColors.AreSame(ShotColors.Read(ShotColors.Write(usual)), usual));
+        Assert.IsTrue(ShotColors.AreSame([.. usual.Select(static value => (byte)Math.Min(255, value + 1))], usual), "Another version of XenoAtom.Drawing rounds to the other side.");
+        Assert.IsFalse(ShotColors.AreSame(Take(Color.FromSrgb(0, 0x6C, 0xEB)), usual), "The accent differs by 5 of 255.");
+
+        byte[] Take(Color accent) => ShotFolder.Take(shot, new ShotLook("test", Theme.Aubade.WithAccent(accent))).Colors;
     }
 
     [TestMethod]
