@@ -56,6 +56,8 @@ internal sealed class InspectorWindow
             .Center(_tabs.ContentPart)
             .Margin(new InsetsF64(3, 0, 3, 3));
         _window.Closing += CloseAsync;
+        _window.StateChanged += (_, _) => TellShown();
+        TellShown();
         Start(app);
     }
 
@@ -99,7 +101,12 @@ internal sealed class InspectorWindow
         return hasTwin ? $"{app.Name} {app.ProcessId.ToString(CultureInfo.InvariantCulture)}" : app.Name;
     }
 
-    public void OpenPalette() => _palette.Open(_window);
+    public void OpenPalette()
+    {
+        // It has the other apps too.
+        _ = Session.FindAppsAsync();
+        _palette.Open(_window);
+    }
 
     private InspectorTab AddTab()
     {
@@ -109,7 +116,6 @@ internal sealed class InspectorWindow
         tab.Session.IsElsewhere = instance => _open.Any(other => other != tab && !other.Session.IsRecorded && other.Session.App?.Instance == instance);
         _open.Add(tab);
         _tabs.Add(tab.Tab);
-        _ = tab.Session.FindAppsAsync();
         return tab;
     }
 
@@ -199,9 +205,10 @@ internal sealed class InspectorWindow
     private void TellShown()
     {
         var current = Current;
+        var isSeen = (_window.State & (WindowState.Hidden | WindowState.Covered)) == 0;
         foreach (var tab in _open)
         {
-            tab.Session.IsShown = tab == current;
+            (tab.Session.IsShown, tab.Session.IsWindowSeen) = (tab == current, isSeen);
         }
     }
 

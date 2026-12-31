@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Inspector.Model;
 /// <summary>The apps that run, and the way to them. A test has some of its own.</summary>
 internal interface IAppSource : IDisposable
 {
-    /// <summary>Called from any thread when another app runs or one has ended.</summary>
+    /// <summary>Called from any thread when another app runs or one has ended. The system can lose this, so who waits for an app looks again by itself.</summary>
     event Action? Changed;
 
     /// <summary>Finds the apps that run now. It reads files, so call it outside of the UI thread.</summary>

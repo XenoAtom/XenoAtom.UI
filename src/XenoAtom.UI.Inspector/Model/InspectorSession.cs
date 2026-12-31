@@ -30,6 +30,9 @@ internal sealed class InspectorSession : IDisposable
     private static readonly TimeSpan s_timeBetweenPictures = TimeSpan.FromMilliseconds(40);
     private static readonly TimeSpan s_timeBetweenAgents = TimeSpan.FromMilliseconds(250);
 
+    // How long an app of which the system has not told stays unseen at most.
+    private static readonly TimeSpan s_timeBetweenLooks = TimeSpan.FromSeconds(2);
+
     /// <summary>How long the pointer rests on a node before it is picked. Who goes on to the inspector does not rest on the way.</summary>
     internal static readonly TimeSpan PickTime = TimeSpan.FromMilliseconds(400);
 
@@ -72,6 +75,8 @@ internal sealed class InspectorSession : IDisposable
     private AppState? _kept;
 
     private int _found;
+    private Task _finding = Task.CompletedTask;
+    private bool _isWaitingForApps;
 
     // The last look at the whole tree. One before it comes too late.
     private int _shown;
@@ -241,6 +246,7 @@ internal sealed class InspectorSession : IDisposable
                     }
 
                     _ = FollowProgramAsync();
+                    WaitForApps();
                 }
             }
         }
@@ -328,11 +334,18 @@ internal sealed class InspectorSession : IDisposable
     public AgentLog Agents => _agents.Value;
 
     /// <summary>Reads the list of the apps that run.</summary>
-    public async Task FindAppsAsync()
+    /// <returns>A task that ends when <see cref="Apps"/> has what runs now, also when another call has read it.</returns>
+    public Task FindAppsAsync() => _finding = FindAsync();
+
+    private async Task FindAsync()
     {
         var find = ++_found;
         var apps = await Task.Run(_source.Find);
-        if (find == _found && !_end.IsCancellationRequested && !Apps.SequenceEqual(apps.Reverse()))
+        if (find != _found)
+        {
+            await _finding;
+        }
+        else if (!_end.IsCancellationRequested && !Apps.SequenceEqual(apps.Reverse()))
         {
             Apps.Clear();
             Apps.AddRange(apps.Reverse());
@@ -408,6 +421,7 @@ internal sealed class InspectorSession : IDisposable
             {
                 Leave();
                 (_link.Value, _problem.Value) = (LinkState.Ended, $"{app.Name} uses an older version of XenoAtom.UI.Mcp than the inspector. Update the package in the app.");
+                WaitForApps();
                 return;
             }
 
@@ -445,6 +459,7 @@ internal sealed class InspectorSession : IDisposable
             {
                 Leave();
                 (_link.Value, _problem.Value) = (LinkState.Ended, exception.Message);
+                WaitForApps();
             }
         }
     }
@@ -468,6 +483,20 @@ internal sealed class InspectorSession : IDisposable
         }
     }
 
+    /// <summary>Gets or sets whether the window can be seen. Before that, behind others and as an icon it does not look for apps by itself.</summary>
+    public bool IsWindowSeen
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                WaitForApps();
+            }
+        }
+    }
+
     /// <summary>Goes back to the list of the apps.</summary>
     public void Disconnect()
     {
@@ -475,6 +504,7 @@ internal sealed class InspectorSession : IDisposable
         (_run.Value, _link.Value, _problem.Value, _isRecorded.Value) = (null, LinkState.None, null, false);
         ForgetApp();
         ForgetFrames();
+        WaitForApps();
     }
 
     /// <summary>Selects a node that is in the tree.</summary>
@@ -677,6 +707,56 @@ internal sealed class InspectorSession : IDisposable
         await FollowProgramAsync();
     });
 
+    /// <summary>Gets whether somebody sees the list of the apps, or an app that has ended and may start again.</summary>
+    private bool IsWaitingForApps => IsShown && IsWindowSeen && !_end.IsCancellationRequested && _link.Peek() is LinkState.None or LinkState.Ended;
+
+    /// <summary>Looks for apps now, and again and again as long as somebody waits for one: the system can tell of them late or never.</summary>
+    private async void WaitForApps()
+    {
+        if (!IsWaitingForApps)
+        {
+            return;
+        }
+
+        await LookForAppsAsync();
+        if (_isWaitingForApps)
+        {
+            return;
+        }
+
+        _isWaitingForApps = true;
+        while (IsWaitingForApps)
+        {
+            try
+            {
+                await Task.Delay(s_timeBetweenLooks, _time, _end.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            if (IsWaitingForApps)
+            {
+                await LookForAppsAsync();
+            }
+        }
+
+        _isWaitingForApps = false;
+    }
+
+    private async Task LookForAppsAsync()
+    {
+        var before = Apps.ToArray();
+        await FindAppsAsync();
+
+        // One that is there for longer was not the next run, or takes no connection.
+        if (!Apps.SequenceEqual(before))
+        {
+            await FollowProgramAsync();
+        }
+    }
+
     /// <summary>Goes on with the next run of a program that has ended. A recording would be lost by this, so it stays until somebody chooses something else.</summary>
     private async Task FollowProgramAsync()
     {
@@ -717,7 +797,7 @@ internal sealed class InspectorSession : IDisposable
         {
             Leave();
             (_link.Value, _problem.Value) = (LinkState.Ended, $"{run.App.Name} has ended. What you see is its last state.");
-            Post(async () => await FindAppsAsync());
+            Post(WaitForApps);
         }
     }
 

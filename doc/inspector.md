@@ -101,4 +101,5 @@ The last state stays, and a line above it says what is wrong. An app that ends h
 - **The picture** is only asked for while it is shown: in its tab, or beside the details in a wide window. In a smaller window the app draws none for the inspector. With **Agents** on, and only while one of them does something, it is asked for up to 25 times a second.
 - **The frames** are only asked for while the time line is open, and this does not need the UI thread of the app.
 - **The list of the agents** does not need the UI thread either, and is asked for when one of them has done something.
+- **Looking for apps** asks none of them. The system tells of an app that starts or ends, but can do so late or never. So while somebody can see the list of the apps, or an app that has ended, the inspector also reads the folder with the running apps every two seconds, and at once when its window comes back into view. Otherwise no timer runs.
 - **The [log of changes](diagnostics.md#why-did-this-happen)** is on while the inspector is connected, as with an agent. Measure memory without it.

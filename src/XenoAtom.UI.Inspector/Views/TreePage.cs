@@ -5,6 +5,7 @@
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Inspector.Model;
+using XenoAtom.UI.Mcp;
 
 namespace XenoAtom.UI.Inspector.Views;
 
@@ -62,9 +63,18 @@ internal sealed class TreePage
 
     private Visual CreateRow(State<TreeNode> node) => new HStack(
         new Badge { VerticalAlignment = VerticalAlignment.Center }.Icon(() => NodeLook.Of(node.Value.Info).Icon).Color(() => NodeLook.Of(node.Value.Info).Color),
-        new TextBlock(() => _session.IsVisual ? node.Value.Info.Type : node.Value.Info.Role) { Kind = TextKind.LabelStrong, Wrapping = TextWrapping.NoWrap },
-        new TextBlock(() => node.Value.Info.Id is { } id ? $"#{id}" : "") { Kind = TextKind.Code, Color = ThemeColor.AccentInk, Wrapping = TextWrapping.NoWrap }.IsVisible(() => node.Value.Info.Id is not null),
-        new TextBlock(() => TreeLook.GetText(node.Value.Info) ?? "") { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.IsVisible(() => TreeLook.GetText(node.Value.Info) is not null)) { Spacing = 6 };
+        new TextBlock(() => GetTitle(node.Value.Info).Text) { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Spans(() => GetTitle(node.Value.Info).Spans)) { Spacing = 6 };
+
+    /// <summary>Gets what a row says as one text. So one without room is cut at its end, and the type stays as long as it can.</summary>
+    private (string Text, IReadOnlyList<TextSpan> Spans) GetTitle(NodeInfo node)
+    {
+        var type = _session.IsVisual ? node.Type : node.Role;
+        var id = node.Id is { } name ? $" #{name}" : "";
+        var text = TreeLook.GetText(node) is { } said ? $"  {said}" : "";
+        return ($"{type}{id}{text}", [
+            new TextSpan(0, type.Length) { Color = ThemeColor.Ink, Weight = 600 },
+            new TextSpan(type.Length, id.Length) { Color = ThemeColor.AccentInk, IsMono = true }]);
+    }
 
     private enum TreeKind
     {
