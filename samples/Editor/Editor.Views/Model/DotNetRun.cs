@@ -67,6 +67,7 @@ public sealed class DotNetRun : IDisposable
     private CancellationTokenSource? _end;
     private Task<bool> _running = Task.FromResult(false);
     private int _asked;
+    private bool _hasEnded;
 
     /// <summary>Initializes a new instance of the <see cref="DotNetRun"/> class.</summary>
     /// <param name="programs">The programs.</param>
@@ -163,7 +164,7 @@ public sealed class DotNetRun : IDisposable
     /// <returns>Whether all was right.</returns>
     public Task<bool> RunAsync(RunKind kind)
     {
-        if (Target is not { } target)
+        if (_hasEnded || Target is not { } target)
         {
             return Task.FromResult(false);
         }
@@ -240,7 +241,12 @@ public sealed class DotNetRun : IDisposable
     }
 
     /// <inheritdoc/>
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        // Whoever still knows it cannot start a program that nobody would stop.
+        _hasEnded = true;
+        Stop();
+    }
 
     private void Tell(RunProblem? problem, CancellationTokenSource end)
     {

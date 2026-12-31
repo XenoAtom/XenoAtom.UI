@@ -274,6 +274,12 @@ public sealed class EditorWindow
             }
         }
 
+        // The folder can have closed during the saves.
+        if (_session.HasEnded || run != _session.Run)
+        {
+            return;
+        }
+
         if (_session.Options.FollowsRuns && _dock.LayoutName != RunLayout)
         {
             _beforeRun = _dock.LayoutName;
@@ -461,7 +467,7 @@ public sealed class EditorWindow
     /// <summary>Asks once what becomes of the changes in all texts whose last pane closes.</summary>
     private Task<bool> CanCloseAsync(IReadOnlyList<DockPane> panes) => CanLoseAsync(async () =>
     {
-        await Task.WhenAll(_documents.GetLast(panes).Select(static text => text.WaitAsync()));
+        await WaitForSavesAsync(() => _documents.GetLast(panes));
         return _documents.GetLast(panes).Where(static text => text.IsChanged);
     });
 
@@ -469,16 +475,32 @@ public sealed class EditorWindow
     private Task<bool> CanCloseAsync() => CanLoseAsync(async () =>
     {
         // A disk that does not answer must not hold the window for ever. The file has its old text or the new one then, and never a part.
-        await Task.WhenAny(Task.WhenAll(_session.Texts.Select(static text => text.WaitAsync())), Task.Delay(s_patience, _session.Time));
-        return await _session.KeepAllAsync();
+        var patience = Task.Delay(s_patience, _session.Time);
+        IReadOnlyList<OpenText> lost;
+        do
+        {
+            await Task.WhenAny(WaitForSavesAsync(() => _session.Texts), patience);
+            lost = await _session.KeepAllAsync();
+        }
+        while (_session.Texts.Any(static text => text.IsSaving) && !patience.IsCompleted);
+        return lost;
     });
+
+    /// <summary>Waits until no text is written any more. The user can save one while another one is waited for.</summary>
+    private static async Task WaitForSavesAsync(Func<IEnumerable<OpenText>> getTexts)
+    {
+        while (getTexts().Where(static text => text.IsSaving).ToArray() is { Length: > 0 } texts)
+        {
+            await Task.WhenAll(texts.Select(static text => text.WaitAsync()));
+        }
+    }
 
     /// <summary>Asks about texts until nothing is left that nobody has decided about. The user can go on to write in each of them while the disk works.</summary>
     /// <param name="findAsync">Finds the texts whose changes are lost now.</param>
     private async Task<bool> CanLoseAsync(Func<Task<IEnumerable<OpenText>>> findAsync)
     {
-        var discarded = new HashSet<OpenText>();
-        while ((await findAsync()).Where(text => !discarded.Contains(text)).ToArray() is { Length: > 0 } texts)
+        var discarded = new Dictionary<OpenText, TextState>();
+        while ((await findAsync()).Where(text => !discarded.TryGetValue(text, out var state) || state != text.State).ToArray() is { Length: > 0 } texts)
         {
             if (!await AskAsync(texts, discarded))
             {
@@ -489,7 +511,7 @@ public sealed class EditorWindow
         return true;
     }
 
-    private async Task<bool> AskAsync(OpenText[] texts, HashSet<OpenText> discarded)
+    private async Task<bool> AskAsync(OpenText[] texts, Dictionary<OpenText, TextState> discarded)
     {
         // Something else can have closed the window while a text was written, and then nobody is left to answer.
         if (_session.HasEnded)
@@ -503,7 +525,12 @@ public sealed class EditorWindow
         var answer = await Dialog.AskAsync(_window.Content!, question, details, DialogButton.Save, DialogButton.Discard, DialogButton.Cancel);
         if (answer == DialogButton.Discard)
         {
-            discarded.UnionWith(texts);
+            // Only what is there now. Who goes on to write in one of them is asked again.
+            foreach (var text in texts)
+            {
+                discarded[text] = text.State;
+            }
+
             return true;
         }
 
@@ -514,7 +541,8 @@ public sealed class EditorWindow
 
         foreach (var text in texts)
         {
-            if (!await SaveAsync(text))
+            // The user can have closed it meanwhile, and its changes with it.
+            if (_session.Texts.Contains(text) && !await SaveAsync(text))
             {
                 return false;
             }
