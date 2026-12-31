@@ -199,7 +199,7 @@ public sealed partial class LogView
     protected internal override void OnPointerCanceled() => EndDrag();
 
     /// <inheritdoc/>
-    internal override void OnFocusGot()
+    protected internal override void OnFocusGot()
     {
         AddCommands();
         Update();

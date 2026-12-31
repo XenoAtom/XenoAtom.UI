@@ -127,7 +127,7 @@ public sealed partial class ColorPicker : Pressable
 
     /// <inheritdoc/>
     /// <remarks>Only a button that somebody uses has the commands, and asks whether there is a pipette.</remarks>
-    internal override void OnFocusGot()
+    protected internal override void OnFocusGot()
     {
         GetCommands();
         ColorPipette.Prepare(Window?.Application);

@@ -666,7 +666,7 @@ public sealed class FloatRoundTwoTests
 
         protected override void OnDetached() => Detached?.Invoke();
 
-        internal override void OnFocusGot() => FocusGot?.Invoke();
+        protected internal override void OnFocusGot() => FocusGot?.Invoke();
 
         protected internal override void OnFocusLost() => FocusLost?.Invoke();
     }

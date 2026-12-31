@@ -26,7 +26,8 @@ public abstract partial class TextField : IEditTarget
     /// <summary>Gets whether somebody is at this field: it has the keyboard, or its menu has it for a while. It is not observed.</summary>
     internal bool IsUsed => Bind.IsFocused.Peek() || _menu is not null;
 
-    internal override void OnFocusGot()
+    /// <inheritdoc/>
+    protected internal override void OnFocusGot()
     {
         GetEditCommands();
 

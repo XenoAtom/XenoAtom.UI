@@ -101,7 +101,8 @@ public abstract partial class DocumentEditor : IEditTarget
     /// <returns>Whether nothing is left to do. By default <see langword="false"/>, and the text is written at each caret.</returns>
     protected virtual bool OnPasting(string text) => false;
 
-    internal override void OnFocusGot()
+    /// <inheritdoc/>
+    protected internal override void OnFocusGot()
     {
         GetEditCommands();
         BlinkStart = GetTime();

@@ -269,7 +269,7 @@ public partial class Visual
     }
 
     /// <summary>Called after this visual has got the keyboard. A field gets its commands then.</summary>
-    internal virtual void OnFocusGot()
+    protected internal virtual void OnFocusGot()
     {
     }
 

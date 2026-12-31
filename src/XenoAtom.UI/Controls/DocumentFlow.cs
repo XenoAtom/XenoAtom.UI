@@ -218,7 +218,7 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
     }
 
     /// <inheritdoc/>
-    internal override void OnFocusGot() => Selector.GetFocus();
+    protected internal override void OnFocusGot() => Selector.GetFocus();
 
     /// <inheritdoc/>
     /// <remarks>Tab goes through all links and controls of a page, and not only through those of one part.</remarks>

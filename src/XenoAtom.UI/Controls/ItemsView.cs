@@ -515,7 +515,7 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <inheritdoc/>
-    internal override void OnFocusGot()
+    protected internal override void OnFocusGot()
     {
         _typed.Start(Window!);
         Sync();

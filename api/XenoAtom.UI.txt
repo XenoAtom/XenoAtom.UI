@@ -984,6 +984,7 @@ abstract class Visual : DispatcherObject, IRunNotifier
   protected virtual void OnDetached()
   protected virtual void OnFocusLost()
   protected virtual void OnKeyCanceled()
+  protected virtual void OnFocusGot()
   protected virtual void OnKeyDown(ref KeyEvent e)
   protected virtual void OnKeyUp(ref KeyEvent e)
   protected virtual SizeHints OnMeasure(MeasureContext context)
