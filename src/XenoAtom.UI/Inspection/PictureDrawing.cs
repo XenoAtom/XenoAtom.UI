@@ -101,7 +101,7 @@ internal sealed class PictureDrawing
         }
 
         var padding = request.Padding ?? (request.Region is not null || ReferenceEquals(target, window) ? 0 : PictureRequest.DefaultPadding);
-        var surface = SnapshotBuilder.GetSurface(target);
+        var surface = Layer.GetSurface(target);
         var area = RectF64.Intersect(seen.Inflate(padding), surface).Offset(new SizeF64(-surface.Left, -surface.Top));
 
         // The pixels are those of the whole window, so the edges go outward to the next one.

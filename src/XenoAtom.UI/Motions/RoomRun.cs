@@ -116,7 +116,7 @@ internal sealed class RoomRun(Window window) : Run
             }
 
             // A popup with a window of its own can be outside of this one.
-            var (place, surface) = (visual.GetPositionInWindow().Y, SnapshotBuilder.GetSurface(visual));
+            var (place, surface) = (visual.GetPositionInWindow().Y, Layer.GetSurface(visual));
             if (Math.Min(place, place + shift) < surface.Bottom && Math.Max(place, place + shift) + Math.Max(size, before) > surface.Top)
             {
                 visual.StartGlide().MakeRoom(glides ? shift : 0, changes ? before : double.NaN, Motion);

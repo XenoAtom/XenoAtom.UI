@@ -59,6 +59,9 @@ public sealed class Application
     // How many windows of the system are about to close, and one that waits for them, where the window system shows only one.
     private int _goingViews;
 
+    // Opens the first window over those before it, which only Show can have opened. So an app that never calls it does not contain what stands over a window.
+    private Action<Window>? _openOver;
+
     // How many windows close now. Each of them can still open another one before it has gone.
     private int _closing;
     private WindowView? _waiting;
@@ -588,6 +591,7 @@ public sealed class Application
     {
         ArgumentNullException.ThrowIfNull(window);
         Dispatcher.VerifyAccess();
+        _openOver ??= OpenOver;
         if (window.IsInner)
         {
             VerifyCanOpen(window);
@@ -742,7 +746,19 @@ public sealed class Application
     /// <summary>Opens the window that the app returns at its start. Where the window system shows only one, those that the app has opened before stand over it.</summary>
     internal void OpenFirst(Window window)
     {
-        if (window.IsOpen || GetOver() is null)
+        if (window.IsOpen || _openOver is not { } openOver)
+        {
+            Open(window);
+        }
+        else
+        {
+            openOver(window);
+        }
+    }
+
+    private void OpenOver(Window window)
+    {
+        if (GetOver() is null)
         {
             Open(window);
             return;

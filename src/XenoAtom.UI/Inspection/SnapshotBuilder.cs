@@ -330,20 +330,6 @@ internal sealed class SnapshotBuilder
         }
     }
 
-    /// <summary>Gets the part of the coordinates of a window that is seen in one piece: the window, or a popup that has a window of its own.</summary>
-    public static RectF64 GetSurface(Visual visual)
-    {
-        for (var around = visual; around is not null; around = around.Parent)
-        {
-            if (around is Layer { WindowPlace: { } place })
-            {
-                return place;
-            }
-        }
-
-        return visual.SystemWindow!.Bounds;
-    }
-
     /// <summary>Gets the place of a visual in its window, where the user sees it.</summary>
     public static RectF64 GetBounds(Visual visual) => visual.GetSeenBounds();
 
