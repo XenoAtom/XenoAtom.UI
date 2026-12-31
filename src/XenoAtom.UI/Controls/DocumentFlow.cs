@@ -29,7 +29,7 @@ namespace XenoAtom.UI.Controls;
 ///     Parts =
 ///     {
 ///         new TextPart("Release notes") { Kind = TextKind.Title },
-///         new TextPart("Version 2 opens ", new TextRun("large files") { IsStrong = true }, "."),
+///         new TextPart("Version 2 opens ", new ParagraphRun("large files") { IsStrong = true }, "."),
 ///         new CodePart("dotnet add package XenoAtom.UI") { Title = "Shell" },
 ///         new VisualPart(() => new Image(source)) { Text = "The new window" },
 ///     },

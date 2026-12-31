@@ -64,7 +64,7 @@ public sealed class ExploreControlsTests
         Node[] nodes = [new("One", count) { Area = RectF64.FromSize(10, 10, 60, 30) }, new("Two", count) { Area = RectF64.FromSize(110, 40, 60, 30) }, new("Far", count) { Area = RectF64.FromSize(500, 300, 60, 30), CanMove = false }];
         nodes[2].Clicked += (_, _) => count.Value++;
         var (changingText, changingCode) = (new TextPart(), new CodePart("var a = 1;\nvar b = 2;"));
-        changingText.Bind.Runs.BindTo(new Computed<IReadOnlyList<TextRun>?>(() => [$"Text {count.Value} with a ", new TextRun("link") { Link = new Uri("https://example.com") }]));
+        changingText.Bind.Runs.BindTo(new Computed<IReadOnlyList<ParagraphRun>?>(() => [$"Text {count.Value} with a ", new ParagraphRun("link") { Link = new Uri("https://example.com") }]));
         changingText.Bind.Marker.BindTo(new Computed<string?>(() => count.Value % 3 == 0 ? "•" : null));
         changingCode.Bind.Title.BindTo(new Computed<string?>(() => count.Value % 2 == 0 ? "Code" : null));
         var serial = new State<string>("12");
@@ -132,9 +132,9 @@ public sealed class ExploreControlsTests
             new Paragraph().Runs(() =>
             [
                 "Words ",
-                new TextRun($"and a link {count.Value} that is long") { Link = new Uri(count.Value % 3 == 0 ? "https://example.com" : "file:///nothing") },
-                new TextRun(" code ") { IsCode = true, IsStruck = count.Value % 2 == 1 },
-                .. count.Value % 4 == 1 ? new TextRun[] { "and ", new("another") { Link = new Uri("mailto:somebody@example.com"), IsStrong = true } } : [],
+                new ParagraphRun($"and a link {count.Value} that is long") { Link = new Uri(count.Value % 3 == 0 ? "https://example.com" : "file:///nothing") },
+                new ParagraphRun(" code ") { IsCode = true, IsStruck = count.Value % 2 == 1 },
+                .. count.Value % 4 == 1 ? new ParagraphRun[] { "and ", new("another") { Link = new Uri("mailto:somebody@example.com"), IsStrong = true } } : [],
             ]).OnLinkOpened(e => e.IsHandled = count.Value++ % 5 == 0),
             new HStack(new Paragraph("One"), new Paragraph("Two").IsVisible(() => count.Value % 3 != 2)),
             new Grid().Columns(Track.Auto, Track.Auto).Cell(0, 1, new TextBlock(() => $"Cell {count.Value}")).Cell(0, 0, new TextBlock("Row")),

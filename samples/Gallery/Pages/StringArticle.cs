@@ -45,7 +45,7 @@ internal static class StringArticle
             new TextPart("What a string does") { Kind = TextKind.Heading },
             new TextPart(
                 "A finger pulls the string to the side and lets it go. The bend runs to both ends, comes back upside down, and runs again. How often it does so in a second is the ",
-                new TextRun("pitch") { IsStrong = true }, ": ", new TextRun("110 times") { IsStrong = true }, " for the open A string of a guitar."),
+                new ParagraphRun("pitch") { IsStrong = true }, ": ", new ParagraphRun("110 times") { IsStrong = true }, " for the open A string of a guitar."),
             new TextPart("The string moves in many ways at once, and each one has a whole number of arcs:"),
             new TextPart("The whole string goes up and down. This is the tone that we name.") { Marker = "1." },
             new TextPart("Both halves move against each other, twice as fast. This is one octave higher.") { Marker = "2." },
@@ -53,9 +53,9 @@ internal static class StringArticle
 
             new TextPart("A circle of samples") { Kind = TextKind.Heading },
             new TextPart(
-                "In 1983 Kevin Karplus and Alex Strong described ", new TextRun("a way to do this") { Link = new Uri("https://en.wikipedia.org/wiki/Karplus%E2%80%93Strong_string_synthesis") },
-                " with almost no work for the processor. The samples stand in a ring that is as long as one wave. For an A at ", new TextRun("48000") { IsCode = true }, " samples in a second these are ",
-                new TextRun("436") { IsCode = true }, " places."),
+                "In 1983 Kevin Karplus and Alex Strong described ", new ParagraphRun("a way to do this") { Link = new Uri("https://en.wikipedia.org/wiki/Karplus%E2%80%93Strong_string_synthesis") },
+                " with almost no work for the processor. The samples stand in a ring that is as long as one wave. For an A at ", new ParagraphRun("48000") { IsCode = true }, " samples in a second these are ",
+                new ParagraphRun("436") { IsCode = true }, " places."),
             new CodePart(Code) { Title = "PluckedString.cs", Colorizer = CSharpColorizer.Default },
             new TextPart("The mean of two neighbors is the whole secret. It changes a slow wave very little, and nearly removes a fast one. So the sound begins bright and ends dark, as with a string of steel.") { IsQuote = true },
 
@@ -79,7 +79,7 @@ internal static class StringArticle
             new VisualPart(CreateTable) { Text = GetTable() },
 
             new TextPart("What to try") { Kind = TextKind.Heading },
-            new TextPart("The number ", new TextRun("0.996") { IsCode = true }, " in the code says how much is left after each turn. With ", new TextRun("0.9") { IsCode = true }, " the tone is as short as one of a string below a hand."),
+            new TextPart("The number ", new ParagraphRun("0.996") { IsCode = true }, " in the code says how much is left after each turn. With ", new ParagraphRun("0.9") { IsCode = true }, " the tone is as short as one of a string below a hand."),
         },
     };
 

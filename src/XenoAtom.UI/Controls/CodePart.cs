@@ -17,7 +17,7 @@ namespace XenoAtom.UI.Controls;
 /// </example>
 public sealed partial class CodePart : FlowPart
 {
-    private (string? Code, ITextColorizer? Colorizer, IReadOnlyList<TextRun> Runs) _colored = (null, null, []);
+    private (string? Code, ITextColorizer? Colorizer, IReadOnlyList<ParagraphRun> Runs) _colored = (null, null, []);
 
     /// <summary>Initializes a new instance of the <see cref="CodePart"/> class.</summary>
     /// <param name="code">The lines, with <c>\n</c> between them.</param>
@@ -54,20 +54,20 @@ public sealed partial class CodePart : FlowPart
     internal override void Fill(FlowRow row) => row.ShowCode(this);
 
     /// <summary>Gets the code with its colors. It is the same list as long as nothing changes.</summary>
-    internal IReadOnlyList<TextRun> GetRuns()
+    internal IReadOnlyList<ParagraphRun> GetRuns()
     {
         var (code, colorizer) = (Code ?? "", Colorizer);
         if (_colored.Code != code || !ReferenceEquals(_colored.Colorizer, colorizer))
         {
-            _colored = (code, colorizer, colorizer is null ? [new TextRun(code)] : GetColored(code, colorizer));
+            _colored = (code, colorizer, colorizer is null ? [new ParagraphRun(code)] : GetColored(code, colorizer));
         }
 
         return _colored.Runs;
     }
 
-    private static List<TextRun> GetColored(string code, ITextColorizer colorizer)
+    private static List<ParagraphRun> GetColored(string code, ITextColorizer colorizer)
     {
-        var runs = new List<TextRun>();
+        var runs = new List<ParagraphRun>();
         var spans = new List<TextColorSpan>();
         var (state, done, start) = (0, 0, 0);
         while (true)
@@ -100,7 +100,7 @@ public sealed partial class CodePart : FlowPart
             end = Math.Min(end, code.Length);
             if (end > done)
             {
-                runs.Add(new TextRun(code[done..end]) { Color = color });
+                runs.Add(new ParagraphRun(code[done..end]) { Color = color });
                 done = end;
             }
         }

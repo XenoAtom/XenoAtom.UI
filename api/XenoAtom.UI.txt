@@ -230,6 +230,10 @@ static class Fluent
   extension(SplitButton self)
     SplitButton Click(Action action)
     SplitButton Primary()
+  extension<T>(T self) where T : TextField
+    T IsClearable(bool value)
+    T Prefix(Visual? value)
+    T Suffix(Visual? value)
 
 readonly record struct HistoryPoint(TimeSpan Time, double Value)
 
@@ -493,6 +497,17 @@ static class MotionFluent
 
 readonly record struct MotionPoint(double Position, double Speed)
 
+sealed record ParagraphRun
+  ParagraphRun(string text)
+  ThemeColor Color { get; init; }
+  bool IsCode { get; init; }
+  bool IsEmphasized { get; init; }
+  bool IsStrong { get; init; }
+  bool IsStruck { get; init; }
+  Uri? Link { get; init; }
+  string Text { get; init; }
+  static implicit operator ParagraphRun(string text)
+
 sealed class Popup
   Popup(Visual content)
   Visual Content { get; }
@@ -543,12 +558,6 @@ readonly record struct SizeHints
 
 enum TextAlign : byte { Start, Center, End }
 
-static class TextFieldFluent
-  extension<T>(T self) where T : TextField
-    T IsClearable(bool value)
-    T Prefix(Visual? value)
-    T Suffix(Visual? value)
-
 enum TextKind
   Inherited
   Display
@@ -566,17 +575,6 @@ enum TextKind
   Code
   Numeric
   Readout
-
-sealed record TextRun
-  TextRun(string text)
-  ThemeColor Color { get; init; }
-  bool IsCode { get; init; }
-  bool IsEmphasized { get; init; }
-  bool IsStrong { get; init; }
-  bool IsStruck { get; init; }
-  Uri? Link { get; init; }
-  string Text { get; init; }
-  static implicit operator XenoAtom.UI.TextRun(string text)
 
 static class TextSelectionFluent
   extension(TextBlock self)
@@ -2199,11 +2197,11 @@ abstract class Panel : Visual
 
 sealed class Paragraph : Control
   Paragraph()
-  Paragraph(params ReadOnlySpan<XenoAtom.UI.TextRun> runs)
+  Paragraph(params ReadOnlySpan<ParagraphRun> runs)
   [Bindable] ThemeColor Color { get; set; }
   bool IsSelectable { get; set; }
   [Bindable] TextKind Kind { get; set; }
-  [Bindable] IReadOnlyList<XenoAtom.UI.TextRun>? Runs { get; set; }
+  [Bindable] IReadOnlyList<ParagraphRun>? Runs { get; set; }
   [Bindable] TextAlign TextAlign { get; set; }
   [Bindable] TextWrapping Wrapping { get; set; }
   [RoutedEvent] event EventHandler<LinkOpenedEventArgs> LinkOpened
@@ -2620,12 +2618,12 @@ delegate bool TextParser<T>(string text, [MaybeNullWhen(false)] out T value)
 
 sealed class TextPart : FlowPart
   TextPart()
-  TextPart(params ReadOnlySpan<XenoAtom.UI.TextRun> runs)
+  TextPart(params ReadOnlySpan<ParagraphRun> runs)
   [Bindable] ThemeColor Color { get; set; }
   [Bindable] bool IsQuote { get; set; }
   [Bindable] TextKind Kind { get; set; }
   [Bindable] string? Marker { get; set; }
-  [Bindable] IReadOnlyList<XenoAtom.UI.TextRun>? Runs { get; set; }
+  [Bindable] IReadOnlyList<ParagraphRun>? Runs { get; set; }
 
 sealed class TextProperty : Property<string>
   TextProperty(string name, Source<string> value)

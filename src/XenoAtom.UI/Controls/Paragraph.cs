@@ -15,7 +15,7 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A text to read whose parts have different looks: strong, struck, code, a color, a link. All of it wraps as one text.</summary>
 /// <remarks>
 /// <code>
-/// new Paragraph("Read the ", new TextRun("release notes") { Link = notes }, " before you ", new TextRun("install") { IsStrong = true }, ".")
+/// new Paragraph("Read the ", new ParagraphRun("release notes") { Link = notes }, " before you ", new ParagraphRun("install") { IsStrong = true }, ".")
 /// </code>
 /// Tab goes from link to link. A link opens as a <see cref="Controls.Link"/> does: only <c>http</c>, <c>https</c> and <c>mailto</c>, and <see cref="LinkOpened"/> asks the app first. A text with
 /// one look is a <see cref="TextBlock"/>.
@@ -36,7 +36,7 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
     /// <summary>Initializes a new instance of the <see cref="Paragraph"/> class with a text that stays.</summary>
     /// <param name="runs">The parts of the text.</param>
     /// <exception cref="ArgumentException">One of them is <see langword="null"/>.</exception>
-    public Paragraph(params ReadOnlySpan<TextRun> runs)
+    public Paragraph(params ReadOnlySpan<ParagraphRun> runs)
     {
         foreach (var run in runs)
         {
@@ -58,7 +58,7 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
 
     /// <summary>Gets or sets the parts of the text. Set another list for a change: nobody sees one in the list.</summary>
     [Bindable(Kind = PropertyKind.Content)]
-    public partial IReadOnlyList<TextRun>? Runs { get; set; }
+    public partial IReadOnlyList<ParagraphRun>? Runs { get; set; }
 
     /// <summary>Gets or sets what the text is for. By default the visual around decides.</summary>
     [Bindable(Kind = PropertyKind.Content)]
