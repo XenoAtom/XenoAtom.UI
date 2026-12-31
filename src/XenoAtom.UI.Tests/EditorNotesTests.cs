@@ -182,7 +182,7 @@ public sealed class EditorNotesTests
         var pressed = new List<int>();
         app.Run(() =>
         {
-            editor.Select(0, 0);
+            editor.SelectRange(0, 0);
             editor.SignPressed += (_, e) =>
             {
                 pressed.Add(e.Value);

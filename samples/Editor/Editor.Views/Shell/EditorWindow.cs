@@ -439,7 +439,7 @@ public sealed class EditorWindow
         {
             var (place, match) = (document.GetLine(line.Index), line.Matches[0]);
             var start = Math.Min(place.End, place.Start + match.Start);
-            view.Editor.Select(start, Math.Min(place.End, start + match.Length));
+            view.Editor.SelectRange(start, Math.Min(place.End, start + match.Length));
         }
     }
 

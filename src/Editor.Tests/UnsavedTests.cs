@@ -291,7 +291,7 @@ public class UnsavedTests
         // The letter in work stands in the place of all of it, and only its result takes the text away. The last word was not kept before.
         bench.App.Type("more ");
         text = "an idea more " + text["an idea ".Length..];
-        bench.App.Run(() => bench.View.Editor.Select(0, bench.View.Text.Document.Length));
+        bench.App.Run(() => bench.View.Editor.SelectRange(0, bench.View.Text.Document.Length));
         bench.App.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "\u00b4", Caret = 1 });
         Assert.AreEqual(0, bench.Get(() => bench.View.Text.Document.Length));
         bench.App.Advance(TimeSpan.FromSeconds(2.1));

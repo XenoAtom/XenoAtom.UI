@@ -261,7 +261,7 @@ public sealed class DocumentEditorViewTests
     {
         var editor = new CodeEditor(new TextDocument("abcdef"));
         using var app = Start(editor);
-        app.Run(() => editor.Select(4, 1));
+        app.Run(() => editor.SelectRange(4, 1));
         app.Run(() => editor.ShowLineBar());
         app.Type("1");
         app.Run(() => editor.Document = new TextDocument("x"));
