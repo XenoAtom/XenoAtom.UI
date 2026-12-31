@@ -57,8 +57,9 @@ public sealed partial class TextDocument
     private TextNode? _root;
     private TextNode? _savedRoot;
 
-    // Who can change nodes in place. A new number when somebody else has got the root.
-    private long _owner = 1;
+    // Who can change nodes in place. A new number when somebody else has got the root. Documents share nodes, also on other threads, so no two of them have the same number.
+    private static long s_lastOwner;
+    private long _owner = GetNewOwner();
     private TextSnapshot? _snapshot;
     private TextChunk? _open;
     private TextFormat _format;
@@ -123,7 +124,7 @@ public sealed partial class TextDocument
             if (_snapshot is null)
             {
                 _snapshot = new TextSnapshot(root, _version.Peek()) { Document = this };
-                _owner++;
+                _owner = GetNewOwner();
             }
 
             return _snapshot;
@@ -163,11 +164,11 @@ public sealed partial class TextDocument
 
     /// <summary>Gets whether there is a step for <see cref="Undo"/>.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
-    public bool CanUndo => _version.Value >= 0 && _done > 0;
+    public bool CanUndo => _version.Value >= 0 && _done > 0 && !IsLoading;
 
     /// <summary>Gets whether there is a step for <see cref="Redo"/>.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
-    public bool CanRedo => _version.Value >= 0 && _done < _steps.Count;
+    public bool CanRedo => _version.Value >= 0 && _done < _steps.Count && !IsLoading;
 
     /// <summary>Gets how many steps can be taken back.</summary>
     internal int UndoCount => _done;
@@ -308,16 +309,24 @@ public sealed partial class TextDocument
     /// <summary>Takes the last step back.</summary>
     /// <returns><see langword="false"/> when there is none.</returns>
     /// <exception cref="InvalidOperationException">
-    /// The document belongs to another thread, a step is not ended, or the current run cannot change it: it only reads, or has read the document before.
+    /// The document belongs to another thread, its file is still read, a step is not ended, or the current run cannot change it: it only reads, or has read the document before.
     /// </exception>
-    public bool Undo() => TryUndo(out _);
+    public bool Undo()
+    {
+        VerifyIsReady();
+        return TryUndo(out _);
+    }
 
     /// <summary>Does the step again that was taken back last.</summary>
     /// <returns><see langword="false"/> when there is none.</returns>
     /// <exception cref="InvalidOperationException">
-    /// The document belongs to another thread, a step is not ended, or the current run cannot change it: it only reads, or has read the document before.
+    /// The document belongs to another thread, its file is still read, a step is not ended, or the current run cannot change it: it only reads, or has read the document before.
     /// </exception>
-    public bool Redo() => TryRedo(out _);
+    public bool Redo()
+    {
+        VerifyIsReady();
+        return TryRedo(out _);
+    }
 
     /// <summary>Takes the text as it is now as the one that is saved, see <see cref="IsModified"/>.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread, or the current run cannot change it.</exception>
@@ -400,7 +409,7 @@ public sealed partial class TextDocument
         }
 
         // From here on nobody changes the nodes of the root before.
-        _owner++;
+        _owner = GetNewOwner();
         _step = new Step(_root, kind, before.ToArray()) { Time = time };
     }
 
@@ -465,6 +474,8 @@ public sealed partial class TextDocument
     internal bool TryRedo(out ReadOnlyMemory<EditorSelection> carets) => Take(isUndo: false, out carets);
 
     // ---- The parts
+
+    private static long GetNewOwner() => Interlocked.Increment(ref s_lastOwner);
 
     private TextNode? Read()
     {
@@ -611,8 +622,7 @@ public sealed partial class TextDocument
         BeginAgain(old._root, old._format);
 
         // Both have the nodes now, so nobody changes them in place.
-        old._owner++;
-        _owner = Math.Max(_owner, old._owner) + 1;
+        old._owner = GetNewOwner();
         _savedRoot = old._savedRoot;
         _steps.AddRange(old._steps);
         _done = old._done;
@@ -627,7 +637,7 @@ public sealed partial class TextDocument
         TellRuns();
         TellRunsOfInfo();
         (_root, _savedRoot, _format, _open) = (root, root, format, null);
-        _owner++;
+        _owner = GetNewOwner();
         _changes.Clear();
         _firstChange = _version.Peek();
         _steps.Clear();

@@ -34,7 +34,7 @@ if (!await document.SaveAsync(file))
 - **A file that nobody has changed stays the same, byte for byte.** `Format` has the encoding (UTF-8, UTF-16 or Latin-1), the byte order mark, and the line break for new lines. Mixed line breaks stay, and so do bytes that are no UTF-8.
 - **A binary file is refused** with an `InvalidDataException`.
 - **`SaveAsync` never leaves half a file.** It writes a new file beside the old one, which then takes its place. The file keeps its rights, and a link stays a link. What is changed while it writes makes `IsModified` true again.
-- **Changes by others:** ask `HasFileChangedAsync` when a window becomes active, and call `ReloadAsync` or not.
+- **Changes by others:** ask `HasFileChangedAsync` when a window becomes active, and call `ReloadAsync` or not. While it reads, `IsLoading` is `true` and nobody can write, so nothing is lost that somebody writes meanwhile.
 - `IsModified` compares with the text that was saved, so undo can make it `false` again.
 
 `TextContent.ReadAsync` and `WriteAsync` do the same with a stream, on any thread and without an app.

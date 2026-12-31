@@ -142,7 +142,7 @@ public sealed partial class TextDocument
         return File is { } file && !IsLoading && await HasChangedAsync(file, _stamp, cancellationToken);
     }
 
-    /// <summary>Reads <see cref="File"/> again. The steps of undo are gone after it.</summary>
+    /// <summary>Reads <see cref="File"/> again. The steps of undo are gone after it. Until then <see cref="IsLoading"/> is <see langword="true"/>, so that nobody writes into the text that goes away.</summary>
     /// <param name="cancellationToken">Ends the reading. The document stays as it was.</param>
     /// <returns>A task that ends when the new text is there.</returns>
     /// <exception cref="InvalidOperationException">The document belongs to another thread, has no file, or its file is still read.</exception>
@@ -156,8 +156,21 @@ public sealed partial class TextDocument
             throw new InvalidOperationException(IsLoading ? "The file is still read." : "The document has no file.");
         }
 
-        await _saving;
-        var (content, stamp) = await Task.Run(() => ReadAsync(file, cancellationToken), cancellationToken);
+        TellRunsOfInfo();
+        _isLoading = true;
+        TextContent content;
+        FileStamp? stamp;
+        try
+        {
+            await _saving;
+            (content, stamp) = await Task.Run(() => ReadAsync(file, cancellationToken), cancellationToken);
+        }
+        finally
+        {
+            TellRunsOfInfo();
+            _isLoading = false;
+        }
+
         _loadError = null;
         Load(content);
         _stamp = stamp;
@@ -333,6 +346,6 @@ public sealed partial class TextDocument
         }
 
         _savedRoot = _root;
-        _owner++;
+        _owner = GetNewOwner();
     }
 }

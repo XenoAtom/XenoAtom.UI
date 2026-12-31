@@ -269,6 +269,40 @@ public sealed class TextFileTests
         });
     }
 
+    /// <summary>Nobody can write into the text that goes away, and lose it.</summary>
+    [TestMethod]
+    public void Reload_LetsNobodyWrite_UntilTheNewTextIsThere()
+    {
+        using var app = Create();
+        using var gate = new SemaphoreSlim(1);
+        RunAsync(app, async () =>
+        {
+            var document = TextDocument.Open(new GivenFile(() => new SlowStream("one"u8.ToArray(), gate)), TestContext.CancellationToken);
+            await document.Loading;
+            document.Insert(3, "!");
+            using var cancel = new CancellationTokenSource();
+            var reload = document.ReloadAsync(cancel.Token);
+            Assert.IsTrue(document.IsLoading);
+            Assert.IsFalse(document.CanUndo);
+            Assert.ThrowsExactly<InvalidOperationException>(() => document.Insert(0, "lost "));
+            Assert.ThrowsExactly<InvalidOperationException>(() => document.Undo());
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => document.ReloadAsync(TestContext.CancellationToken));
+
+            // It ends without a new text, so all is as before.
+            await cancel.CancelAsync();
+            await Assert.ThrowsAsync<OperationCanceledException>(() => reload);
+            Assert.IsFalse(document.IsLoading);
+            document.Insert(0, "> ");
+            Assert.AreEqual("> one!", document.ToString());
+            Assert.IsTrue(document.CanUndo);
+
+            gate.Release();
+            await document.ReloadAsync(TestContext.CancellationToken);
+            Assert.AreEqual("one", document.ToString());
+            Assert.IsFalse(document.IsLoading || document.CanUndo || document.IsModified);
+        });
+    }
+
     [TestMethod]
     public void AFailedSave_LosesNothing()
     {
