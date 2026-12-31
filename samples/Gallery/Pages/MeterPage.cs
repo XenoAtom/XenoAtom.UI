@@ -65,7 +65,7 @@ internal static class MeterPage
         uses.Add(large);
         uses.Add(new VStack(CreateDisk(), CreateSound(), CreateDevice()).Spacing(12).HorizontalAlignment(HorizontalAlignment.Stretch));
         return new Stage(
-            new Measuring(TimeSpan.FromMilliseconds(100), Go, new VStack(wall, uses).Spacing(20)),
+            new Measuring(TimeSpan.FromMilliseconds(100), Go, () => runs.Value, new VStack(wall, uses).Spacing(20)),
             Knob.Switch("Runs by itself", runs),
             Slide("Value", value, 0, 1, .01, .62),
             Knob.Switch("Limits", hasLimits),
@@ -76,13 +76,7 @@ internal static class MeterPage
             Knob.Switch("HoldsPeak", holdsPeak),
             Knob.Switch("IsVertical", isVertical)) { FillsWidth = true };
 
-        void Go()
-        {
-            if (runs.Value)
-            {
-                value.Value = Math.Clamp(Math.Round(.58 + (.24 * Math.Sin(++step / 9d)) + (.2 * Math.Sin(step / 2.3)), 2), 0, 1);
-            }
-        }
+        void Go() => value.Value = Math.Clamp(Math.Round(.58 + (.24 * Math.Sin(++step / 9d)) + (.2 * Math.Sin(step / 2.3)), 2), 0, 1);
 
         Meter Create(string name, Func<MeterChoice> look) => new Meter { Name = name }
             .Look(() => look().Look)
