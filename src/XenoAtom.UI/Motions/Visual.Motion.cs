@@ -119,6 +119,11 @@ public partial class Visual
     /// <summary>Gets how much of the viewport something covers that stays at its top, when a child is there. It is minus infinity for a child that is the one that stays, and is seen already.</summary>
     internal virtual double GetCovered(Visual child) => 0;
 
+    /// <summary>Called on the content of a scroll viewer that scrolls to a child, or to something in it, because somebody asked to see it.</summary>
+    internal virtual void OnChildShown(Visual child)
+    {
+    }
+
     private void ScrollLater(Motion? motion)
     {
         VerifyAccess();

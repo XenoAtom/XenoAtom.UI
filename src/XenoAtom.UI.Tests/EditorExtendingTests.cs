@@ -194,6 +194,35 @@ public sealed class EditorExtendingTests
         Assert.AreEqual(before - editor.Lines.RowHeight, comment.Position.Y + comment.Parent!.Position.Y, .01);
     }
 
+    /// <summary>The lines before it have been estimated until somebody goes there, and they are much higher.</summary>
+    [TestMethod]
+    [DataRow(2, 60)]
+    [DataRow(30, 60)]
+    [DataRow(60, 60)]
+    [DataRow(30, 5)]
+    public void AVisualBelowALine_IsSeenWhenItGetsTheKeyboard(int line, int from)
+    {
+        var editor = new CodeEditor(new TextDocument(string.Join('\n', Enumerable.Range(1, 60).Select(static line => line % 3 == 2 ? new string('m', 900) : "text")))) { WrapsLines = true };
+        var comment = new Button("Comment") { Height = 40 };
+        using var app = DocumentEditorTests.Start(editor);
+        app.Resize(new SizeF64(200, 200));
+        app.Run(() => editor.AddBelowLine(line, comment));
+        app.Run(() => editor.GoTo(from));
+        app.Turn();
+        app.Run(() => comment.Focus());
+        app.Turn();
+        AssertSeen();
+        app.Turn();
+        AssertSeen();
+
+        void AssertSeen()
+        {
+            Assert.IsTrue(comment.IsFocused);
+            var top = comment.GetPositionInWindow().Y;
+            Assert.IsTrue(top >= 0 && top + 40 <= 200, $"It is at {top:0.##}.");
+        }
+    }
+
     [TestMethod]
     public void AVisualBelowALine_IsOnPixels_AfterAnotherScale()
     {

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.InteropServices;
+using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
@@ -11,6 +12,9 @@ namespace XenoAtom.UI.Controls;
 public abstract partial class DocumentEditor
 {
     private readonly List<LineVisual> _lineVisuals = [];
+
+    // The one that the scroll viewer has just scrolled to.
+    private LineVisual? _shownVisual;
 
     internal ReadOnlySpan<LineVisual> LineVisuals => CollectionsMarshal.AsSpan(_lineVisuals);
 
@@ -158,8 +162,39 @@ public abstract partial class DocumentEditor
         }
     }
 
+    /// <summary>The scroll viewer goes to something below a line, for example because the keyboard is there now.</summary>
+    internal void OnLineVisualShown(Visual holder)
+    {
+        _shownVisual = _lineVisuals.Find(item => ReferenceEquals(item.Holder, holder));
+        if (_shownVisual is not null)
+        {
+            Surface.Invalidate();
+        }
+    }
+
+    /// <summary>Makes the lines around something that is shown now. Nobody has seen them until now, so they get other heights, and it is the one thing that stays where it is meanwhile.</summary>
+    private void KeepShownVisual(SizeF64 viewport)
+    {
+        var item = _shownVisual;
+        _shownVisual = null;
+        if (item is null || !_lineVisuals.Contains(item) || !item.Holder.IsVisible)
+        {
+            return;
+        }
+
+        var place = GetTopOf(item) + Above - Shift;
+        var line = Lines.GetLineIndex(item.Position);
+        _ = Lines.GetCaret(new TextPosition(TextNode.GetLine(Root, line).End));
+        var (around, left) = (viewport.Height * (1 + Around), ScrollPart.Bind.Offset.Peek().X);
+        Lines.Show(Lines.GetAnchor(GetTopOf(item)), around, around, left, left + viewport.Width);
+
+        // It hangs on the line behind it, so that its own line can get another height too.
+        _kept = (new EditorAnchor(line + 1, 0, GetTopOf(item) - Lines.GetTop(line + 1)), place);
+    }
+
     private void ForgetLineVisuals()
     {
+        _shownVisual = null;
         foreach (var item in LineVisuals)
         {
             Surface.RemoveBelow(item.Holder);

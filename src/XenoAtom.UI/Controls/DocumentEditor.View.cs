@@ -152,6 +152,10 @@ public abstract partial class DocumentEditor
                 _reveals = false;
                 GoToCaret(viewport, room);
             }
+            else if (viewport.Height > 0)
+            {
+                KeepShownVisual(viewport);
+            }
         }
 
         // The view follows the user from here on.
