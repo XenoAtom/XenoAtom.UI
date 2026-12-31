@@ -25,7 +25,7 @@ public sealed partial class PackingItem(string name)
 }
 ```
 
-`[Bindable]` makes a property that notifies its readers when it changes. The property and its class must be `partial`, because a source generator writes the rest.
+`[Bindable]` makes a property that notifies its readers when it changes. The property and its class must be `partial`, because a C# source generator writes the rest.
 
 A `BindableList` does the same for items that come and go:
 
@@ -36,7 +36,7 @@ public BindableList<PackingItem> Items { get; } = [];
 public int PackedCount => Items.Count(static item => item.IsPacked);
 ```
 
-`PackedCount` is plain C#. It still stays up to date on the screen, because the values it reads report their changes.
+`PackedCount` is a normal property. It still stays up to date on the screen, because the values it reads report their changes.
 
 ## A row for each item
 

@@ -4,7 +4,7 @@ title: What is XenoAtom.UI?
 
 # What is XenoAtom.UI?
 
-XenoAtom.UI is a framework for desktop apps in .NET. You write the interface in C#, and the app runs on Windows, macOS and Linux.
+XenoAtom.UI is a .NET framework for desktop apps. You write the interface in code, and the app runs on Windows, macOS and Linux.
 
 ```csharp
 using XenoAtom.UI;
@@ -31,7 +31,7 @@ This is a complete program. Move the slider, and the text follows. There is no e
 
 ## What you get
 
-- **Just C#.** No markup and no second language, so the compiler checks everything.
+- **Just code.** No markup and no second language, so the compiler checks everything.
 - **A UI that follows your data.** A control reads a value. When the value changes, that control updates, and nothing else runs.
 - **Controls for a whole app:** buttons and fields, lists and grids for a million rows, trees, charts, docking, a code editor.
 - **A window that does not freeze.** It keeps scrolling and moving while your code is busy.
@@ -49,10 +49,10 @@ Use something else if you need one of these:
 | :--- | :--- |
 | Phones or the browser | Desktop only |
 | Native controls of each system | Its own look, the same everywhere |
-| XAML or a visual designer | C#, with hot reload |
+| XAML or a visual designer | An interface in code, with hot reload |
 | A web view, printing or a rich text editor | None of them yet |
 
-It requires .NET 11.
+It requires .NET 11. The examples in this guide are in C#.
 
 ## Where it stands
 
