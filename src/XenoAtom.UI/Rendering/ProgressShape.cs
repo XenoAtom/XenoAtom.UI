@@ -255,7 +255,7 @@ internal static class ProgressShape
     public static bool RunsOut(ProgressBar control, DrawContext context, TimeSpan? known)
     {
         var application = control.SystemWindow!.Application!;
-        return known is { } start && control.Speed > 0 && !application.TracksReducedMotion && context.MotionSpeed > 0
+        return known is { } start && control.Speed > 0 && !application.HasReducedMotion && context.MotionSpeed > 0
             && Hosting.ApplicationInfo.GetTime(application.TimeProvider) < start + (GetPeriod(control).Duration / context.MotionSpeed);
     }
 

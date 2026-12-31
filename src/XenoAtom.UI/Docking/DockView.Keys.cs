@@ -34,7 +34,8 @@ public partial class DockView
 
         if (panes.Count > 1)
         {
-            _switcher = DockSwitcher.Open(ActiveGround ?? (Visual)this, panes, step, Go);
+            // It knows the panes, so nothing holds it after it has closed.
+            _switcher = DockSwitcher.Open(ActiveGround ?? (Visual)this, panes, step, Go, () => _switcher = null);
         }
 
         void Add(DockKey key)

@@ -34,6 +34,9 @@ internal sealed class BenchmarkPlatform(bool drawsPixels, PlatformFeatures featu
 
     public void Resize(SizeF64 size) => _windows[0].Sink.Resized(CreateMetrics(size));
 
+    /// <summary>The user moves the pointer over the first window, with a button down or up.</summary>
+    public void Input(in InputEvent input) => _windows[0].Sink.Input(input);
+
     /// <summary>Tells each window that it is time for the next frame, when it has asked for one.</summary>
     /// <returns>Whether one has.</returns>
     public bool Tick()

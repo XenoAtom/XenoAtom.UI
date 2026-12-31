@@ -182,6 +182,37 @@ public class DotNetTests
         Assert.AreEqual(RunState.Stopped, run.State);
     }
 
+    /// <summary>The folder closes, or somebody stops the build, while the next one waits for the one before.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void WhatWaits_DoesNotStartAfterAStop(bool closes)
+    {
+        var programs = new SlowPrograms();
+        using var bench = new EditorBench(disk: new ComputerDisk(null), folder: CreateFolder(out var folder));
+        using var own = folder;
+        using var run = bench.Get(() => new DotNetRun(programs, bench.Folder, bench.Session.Time));
+        Task<bool> first = null!, second = null!;
+        bench.App.Run(() => first = run.RunAsync(RunKind.Build));
+        bench.App.WaitUntil(() => programs.Starts == 1);
+        bench.App.Run(() =>
+        {
+            second = run.RunAsync(RunKind.Test);
+            if (closes)
+            {
+                run.Dispose();
+            }
+            else
+            {
+                run.Stop();
+            }
+        });
+        bench.App.WaitUntil(() => first.IsCompleted && (second.IsCompleted || programs.Starts > 1));
+        Assert.AreEqual(1, programs.Starts);
+        Assert.IsFalse(second.Result);
+        Assert.AreEqual(RunState.Stopped, run.State);
+    }
+
     private static string CreateFolder(out TempFolder folder)
     {
         folder = new TempFolder();
@@ -193,14 +224,19 @@ public class DotNetTests
     private sealed class SlowPrograms : IPrograms
     {
         private int _running;
+        private int _starts;
 
         /// <summary>Gets how many have run at the same time.</summary>
         public int Most { get; private set; }
+
+        /// <summary>Gets how many have started.</summary>
+        public int Starts => Volatile.Read(ref _starts);
 
         public Task<ProgramResult> ReadAsync(ProgramCall call, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public async Task<int> RunAsync(ProgramCall call, Action<string> onLine, CancellationToken cancellationToken)
         {
+            Interlocked.Increment(ref _starts);
             Most = Math.Max(Most, Interlocked.Increment(ref _running));
             try
             {

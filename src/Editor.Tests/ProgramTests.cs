@@ -70,22 +70,57 @@ public class ProgramTests
             cancel.Cancel();
         }, cancel.Token);
         await Assert.ThrowsAsync<OperationCanceledException>(() => run);
-        while (IsRunning())
+        while (IsRunning(pid))
         {
             await Task.Delay(10);
         }
+    }
 
-        bool IsRunning()
+    /// <summary>The next build writes the same files.</summary>
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    [Timeout(20_000)]
+    public async Task AfterACancel_TheProgramHasEnded()
+    {
+        using var folder = new TempFolder();
+        for (var i = 0; i < 20; i++)
         {
-            try
+            using var cancel = new CancellationTokenSource();
+            var pid = 0;
+            var run = ComputerPrograms.Default.RunAsync(new ProgramCall("sh", ["-c", "echo $$; sleep 60"], folder.Path), line =>
             {
-                using var process = System.Diagnostics.Process.GetProcessById(pid);
-                return !process.HasExited;
-            }
-            catch (ArgumentException)
-            {
-                return false;
-            }
+                pid = int.Parse(line, System.Globalization.CultureInfo.InvariantCulture);
+                cancel.Cancel();
+            }, cancel.Token);
+            await Assert.ThrowsAsync<OperationCanceledException>(() => run);
+            Assert.IsFalse(IsRunning(pid));
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public async Task WhatIsCanceledBefore_DoesNotStart()
+    {
+        using var folder = new TempFolder();
+        var call = new ProgramCall("sh", ["-c", "touch there"], folder.Path);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => ComputerPrograms.Default.RunAsync(call, static _ => { }, new CancellationToken(canceled: true)));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => ComputerPrograms.Default.ReadAsync(call, new CancellationToken(canceled: true)));
+
+        // One that has started before the look at the token would have written it by now.
+        await ComputerPrograms.Default.ReadAsync(new ProgramCall("sh", ["-c", "sleep 0.2"], folder.Path));
+        Assert.IsFalse(File.Exists(Path.Join(folder.Path, "there")));
+    }
+
+    private static bool IsRunning(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
         }
     }
 

@@ -29,13 +29,13 @@ internal static class SettingsChecks
             CheckRun.AreEqual(run.Platform.Driver == "x11" ? 1 : 1.25, application.Theme.TextScale);
             CheckRun.AreEqual(TimeSpan.FromMilliseconds(400), application.SystemSettings.DoubleClickTime);
             CheckRun.AreEqual(TimeSpan.FromMilliseconds(600), application.SystemSettings.CaretBlinkTime);
-            CheckRun.IsTrue(!application.HasReducedMotion);
+            CheckRun.IsTrue(!application.PeekReducedMotion);
             await run.ShowsItsScene(window);
 
             Choose("a11y.interface", "high-contrast", "false");
             await run.Until(() => application.Theme.Mode != ThemeMode.HighContrast);
             Choose("interface", "enable-animations", "false");
-            await run.Until(() => application.HasReducedMotion);
+            await run.Until(() => application.PeekReducedMotion);
             Choose("interface", "cursor-blink", "false");
             await run.Until(() => application.SystemSettings.CaretBlinkTime == TimeSpan.Zero);
             Choose("interface", "color-scheme", "prefer-dark");

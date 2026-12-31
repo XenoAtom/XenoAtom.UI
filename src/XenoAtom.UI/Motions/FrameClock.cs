@@ -36,7 +36,7 @@ internal sealed class FrameClock(Application application)
     public double Read()
     {
         // The setting is a dependency too, so everything goes on when the user wants motion again.
-        if (Run.Current is not { } run || application.TracksReducedMotion)
+        if (Run.Current is not { } run || application.HasReducedMotion)
         {
             return _seconds.Value;
         }

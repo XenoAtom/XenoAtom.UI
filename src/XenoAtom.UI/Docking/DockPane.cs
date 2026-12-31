@@ -148,7 +148,7 @@ public sealed partial class DockPane
                 view.Keep(tab);
             }
         });
-        tab.Watch(() => Tools, _ => view.UpdateLater());
+        tab.Watch(() => Tools, tools => view.OnToolsChanged(tab, tools));
         tab.ContextMenu(() => view.CreateMenu(this));
         tab.Closing += e => view.AskAsync([this], e);
         tab.Closed += (_, _) => view.OnClosed(this);
