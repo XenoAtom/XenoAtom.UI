@@ -104,15 +104,14 @@ internal static class AgentChecks
             CheckRun.IsTrue(!BitmapComparison.Compare(expected, seen, tolerance: 4).IsEqual, "The pointer is seen in the window.");
         }
 
-        // It fades, and then the window is at rest.
+        // It fades, and then the window is at rest. The keyboard is in a button, because a caret blinks, and nobody knows how often on a slow computer.
+        await app.InputAsync(new InputRequest(InputKind.Click, "#count"));
         await Task.Delay(TimeSpan.FromSeconds(3.5));
         await run.Settle();
         await run.ShowsItsScene(window);
         var frames = run.Platform.GetFrames(window);
         await Task.Delay(TimeSpan.FromSeconds(1.5));
-
-        // The caret blinks in the field.
-        CheckRun.IsTrue(run.Platform.GetFrames(window) - frames <= 4, $"{run.Platform.GetFrames(window) - frames} frames at rest");
+        CheckRun.IsTrue(run.Platform.GetFrames(window) == frames, $"{run.Platform.GetFrames(window) - frames} frames at rest");
     });
 
     private static void Run(CheckOptions options, Func<CheckRun, Window, IInspectedApp, Task> script) => CheckRun.Start(options, AgentRound.CreateWindow, async (run, window) =>
