@@ -101,9 +101,9 @@ internal sealed partial class OverflowRow : Panel
     [Bindable(Kind = PropertyKind.Content)]
     public partial double? WidthBefore { get; set; }
 
-    /// <summary>Gets or sets how wide the visuals were at that time, or <see langword="null"/>. One that is not in it counts as it is now.</summary>
+    /// <summary>Gets or sets how wide the visuals were at that time, or <see langword="null"/>. The row adds one that comes later, as wide as it is then.</summary>
     [Bindable(Kind = PropertyKind.Content)]
-    public partial IReadOnlyDictionary<Visual, double>? WidthsBefore { get; set; }
+    public partial Dictionary<Visual, double>? WidthsBefore { get; set; }
 
     /// <summary>
     /// Gets how wide a visual is while no room is made for another one, and 0 for one that is left out then. A row that is full leaves out others for its gap, so what looks for the
@@ -367,7 +367,7 @@ internal sealed partial class OverflowRow : Panel
     /// <param name="taken">What the gap takes.</param>
     /// <param name="widths">How wide some of the visuals count, or <see langword="null"/>.</param>
     /// <returns>Where they end, and what else the row has to know.</returns>
-    private (double Room, bool HasLeftOut, bool ShowsMore, bool IsTooNarrow) Choose(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> next, double all, double spacing, double taken, IReadOnlyDictionary<Visual, double>? widths = null)
+    private (double Room, bool HasLeftOut, bool ShowsMore, bool IsTooNarrow) Choose(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> next, double all, double spacing, double taken, Dictionary<Visual, double>? widths = null)
     {
         next.Fill(true);
         SetRules(items, next);
@@ -453,10 +453,19 @@ internal sealed partial class OverflowRow : Panel
         }
     }
 
-    private static double GetNatural(ArrangeContext context, Visual item, IReadOnlyDictionary<Visual, double>? widths)
-        => widths is not null && widths.TryGetValue(item, out var width) ? width : context.Measure(item, new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Natural.Width;
+    private static double GetNatural(ArrangeContext context, Visual item, Dictionary<Visual, double>? widths)
+    {
+        if (widths is not null && widths.TryGetValue(item, out var known))
+        {
+            return known;
+        }
 
-    private static double GetWidth(ArrangeContext context, ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown, double spacing, IReadOnlyDictionary<Visual, double>? widths = null, bool ofMin = false)
+        var width = context.Measure(item, new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Natural.Width;
+        widths?.Add(item, width);
+        return width;
+    }
+
+    private static double GetWidth(ArrangeContext context, ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown, double spacing, Dictionary<Visual, double>? widths = null, bool ofMin = false)
     {
         var (width, hasBefore) = (0d, false);
         for (var i = 0; i < items.Length; i++)
@@ -504,7 +513,7 @@ internal sealed partial class OverflowRow : Panel
     }
 
     /// <summary>Leaves out visuals until the others fit: the least important ones first, and among the same ones the last.</summary>
-    private void LeaveOut(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> isShown, double spacing, double width, double room, IReadOnlyDictionary<Visual, double>? widths)
+    private void LeaveOut(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> isShown, double spacing, double width, double room, Dictionary<Visual, double>? widths)
     {
         // One that cannot go has the largest number.
         using var buffer = new Helpers.PooledBuffer<int>(items.Length);

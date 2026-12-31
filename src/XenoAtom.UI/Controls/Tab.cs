@@ -171,7 +171,7 @@ public sealed partial class Tab : Control
     internal partial TabView? View { get; set; }
 
     /// <summary>Gets whether the user can close it now.</summary>
-    internal bool CanBeClosed => CanClose && (IsLifted || View is { CanCloseTabs: true });
+    internal bool CanBeClosed => CanClose && (IsLifted || (View is { CanCloseTabs: true } view && view.Dock?.CanChange != false));
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;

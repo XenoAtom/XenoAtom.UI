@@ -20,8 +20,6 @@ public partial class DockView : IDragOutside
     // They open and close also while the main window is minimized and has no frames.
     private IDisposable? _windowFollower;
 
-    private bool _closesWindow;
-
     /// <summary>
     /// Gets or sets whether a pane can have a window of the system. By default <see langword="true"/>. Otherwise, and on a window system with one window, it floats inside of the main one. An app that
     /// wants neither says so with <see cref="Accepts"/>.
@@ -128,7 +126,7 @@ public partial class DockView : IDragOutside
         drag.IsDropped = true;
         if (!drag.IsAlone && FindDropped(drag) is { } next)
         {
-            Change(next);
+            Change(next, drag.Panes);
             SystemWindow?.Announce(Describe(drag.Pane, drag.Place));
         }
 
@@ -179,17 +177,7 @@ public partial class DockView : IDragOutside
             {
                 _windows.Remove(id);
                 Leave(open.Window);
-
-                // The window below gives the keyboard to the control that had it before. The user has not gone there, so the layout stays as it is.
-                _closesWindow = true;
-                try
-                {
-                    open.Window.Close();
-                }
-                finally
-                {
-                    _closesWindow = false;
-                }
+                open.Window.Close();
             }
         }
 
@@ -223,8 +211,11 @@ public partial class DockView : IDragOutside
     /// <summary>A window closes. When the user has worked there, the pane before gets the keyboard.</summary>
     private void Leave(Window window)
     {
-        // One that floats has the keyboard of the main window also while the user works with another app.
-        if ((window.IsActive || (window.IsInner && ReferenceEquals(_area?.ActiveWindow, window))) && _focusNext is null)
+        // One that floats has the keyboard of the main window also while the user works with another app. It is the active one of its area also while the keyboard is beside the area.
+        var hasKeyboard = window.IsInner
+            ? ReferenceEquals(_area?.ActiveWindow, window) && (window.SystemWindow?.FocusedNow is not { } focused || window.IsSelfOrAround(focused))
+            : window.IsActive;
+        if (hasKeyboard && _focusNext is null)
         {
             FocusBack();
         }
@@ -420,7 +411,8 @@ public partial class DockView : IDragOutside
             // When the main window closes or the system ends, the app decides, and the layout keeps the windows for the next time.
             if (e.Reason == CloseReason.User && !window.IsAskedWithOwner && Bind.Layout.Peek().FindWindow(id) is { } content)
             {
-                await CloseAsync(DockLayout.GroupsOf(content.Content).SelectMany(GetOpen)).ConfigureAwait(true);
+                // The question is about this window. While it is open, a pane can go somewhere else, also into a new window with the same name.
+                await CloseAsync(DockLayout.GroupsOf(content.Content).SelectMany(GetOpen), pane => ReferenceEquals(FindOpenWindow(id), window) && Bind.Layout.Peek().WindowOf(pane.Key)?.Id == id).ConfigureAwait(true);
 
                 // Somebody can have said no, and some panes cannot be closed. The layout has the window as long as it has a pane.
                 e.IsCanceled = Bind.Layout.Peek().FindWindow(id) is { } left && HasThere(left);

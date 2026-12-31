@@ -56,7 +56,7 @@ public partial class DockView
             return;
         }
 
-        if (layout.Maximized is { } large && group.IndexOf(large) < 0)
+        if (layout.IsCovered(key))
         {
             layout = layout.Maximize(null);
         }
@@ -112,8 +112,8 @@ public partial class DockView
             if (ground.FindStep(drag, way) is var (point, next))
             {
                 drag.Point = point;
-                Preview(next);
                 card.Place = drag.PointInWindow = ground.GetPlaceInWindow(point);
+                Preview(next);
                 ground.SystemWindow?.Announce(Describe(pane, drag.Place));
             }
         }
@@ -131,7 +131,7 @@ public partial class DockView
             card.Clear();
             if (next is not null)
             {
-                Change(next);
+                Change(next, drag.Panes);
             }
 
             this.End(drag);
