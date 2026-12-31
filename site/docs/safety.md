@@ -23,7 +23,7 @@ A file name can contain invisible characters. One of them reverses the direction
 | **Pictures** | Refuses files that are far too large | |
 | **Links** in a `Link` | Only opens `http`, `https` and `mailto` | |
 | **`Launcher`** | Opens whatever the system knows | Only pass what your app has made or the user has chosen |
-| **Long texts** | Get slower with their length | Shorten them, or use a [`TextArea`](documents.md) |
+| **Long texts** | Get slower with their length, and take much memory | Show only the start with `VisibleText.Of(text, 100)`, also when a message repeats a search. Or use a [`TextArea`](documents.md) |
 | **Dropped files** | Gives you the files that the user has chosen | Do not trust the ending of a name |
 
 ## Passwords

@@ -19,7 +19,7 @@ The app needs the same version of the packages as the inspector, and the [endpoi
 A recording or another app opens in a tab beside the one that is there, for example to compare an app with a recording of yesterday. **New tab** (Ctrl+N) has the list of the apps. With one tab, the window has none in its title bar.
 
 - **A tab** has the color of its app, and a sign for whether the app runs, is recorded, or is a recording. Two processes of the same program have their numbers.
-- **The keys** are those of each [`TabView`](around.md#tabview): Ctrl+Tab goes to the next tab, and Ctrl+W closes the open one. It asks first when a recording would go with it, as closing the window does.
+- **The keys** are those of each [`TabView`](https://xenoatom.github.io/ui/docs/navigation/#tabs): Ctrl+Tab goes to the next tab, and Ctrl+W closes the open one. It asks first when a recording would go with it, as closing the window does.
 - **A hidden tab** asks its app for nothing. Only **Record** goes on in it.
 
 ## The tree

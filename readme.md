@@ -33,14 +33,14 @@ Application.Run(Desktop.Vulkan, static () =>
 ## ✨ Features
 
 - **Built once.** The tree of visuals stays. A change of a value runs only the code that has read it, with [XenoAtom.Reactive](https://github.com/XenoAtom/XenoAtom.Reactive).
-- **[Looks from outside](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/looks.md).** Change the colors, one renderer or all of them, for an app or for a part of a window. The controls do not know it.
+- **[Looks from outside](https://xenoatom.github.io/ui/docs/themes/).** Change the colors, one renderer or all of them, for an app or for a part of a window. The controls do not know it.
 - **[One look up to the edge](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md#the-title-bar).** Each window has the title bar of the framework, on Windows, macOS and Linux, or the frame of the system when an app wants it.
 - **[Two threads](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md).** A slow handler never blocks the window.
 - **Quiet.** No allocation while a user moves the pointer, and no frame while nothing changes.
-- **[Lists](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/lists.md), [trees](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/trees.md), [grids](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/grids.md) and [logs](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/logs.md).** A million rows cost as much as those that can be seen. Sort, filter, group, edit, and load pages when somebody looks at them.
+- **[Lists](https://xenoatom.github.io/ui/docs/lists/), [trees](https://xenoatom.github.io/ui/docs/trees/), [grids](https://xenoatom.github.io/ui/docs/grids/) and [logs](https://xenoatom.github.io/ui/docs/logs/).** A million rows cost as much as those that can be seen. Sort, filter, group, edit, and load pages when somebody looks at them.
 - **[Any window system](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md#your-own).** SDL on the desktop, or your own behind three small interfaces.
-- **[Tests without a window](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/testing.md).** Find a button as a screen reader does, click it, and look at the pixels.
-- **[Screen readers](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/screen-readers.md).** The controls say what they are, and a package connects them with the system.
+- **[Tests without a window](https://xenoatom.github.io/ui/docs/testing/).** Find a button as a screen reader does, click it, and look at the pixels.
+- **[Screen readers](https://xenoatom.github.io/ui/docs/screen-readers/).** The controls say what they are, and a package connects them with the system.
 - **NativeAOT.** A program contains only the controls that it uses, and their renderers.
 
 The same app in four looks. One line at its start changes:
@@ -56,7 +56,7 @@ XenoAtom.UI targets `net11.0`.
 
 ## 📖 Documentation
 
-See the [documentation](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/readme.md).
+Begin with the [guide](https://xenoatom.github.io/ui/docs/). How the library works inside is in [doc](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/readme.md).
 
 ## 🏗️ Build
 

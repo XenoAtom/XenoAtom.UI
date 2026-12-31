@@ -56,7 +56,7 @@ public class PictureTests
         {
             bench.Expand("src/", "src/XenoAtom.UI/", "src/XenoAtom.UI/Input/");
             bench.Open("src/XenoAtom.UI/XenoAtom.UI.csproj");
-            bench.Open("doc/editors.md");
+            bench.Open("doc/new-control.md");
             bench.Open("src/XenoAtom.UI/Input/Command.cs");
             bench.Find("CanExecute");
             bench.App.Run(() => bench.View.Editor.GoTo(60, 9));

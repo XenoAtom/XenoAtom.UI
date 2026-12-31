@@ -8,7 +8,7 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>What <c>doc/live-values.md</c> says of its examples. <c>XenoAtom.UI.Docs.Tests</c> compiles the page itself.</summary>
+/// <summary>Examples of live values, as an app writes them.</summary>
 [TestClass]
 public sealed class LiveValuesPageTests
 {

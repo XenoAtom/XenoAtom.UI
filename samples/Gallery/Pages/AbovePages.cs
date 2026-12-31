@@ -26,7 +26,7 @@ internal static class AbovePages
                     new Button("Long").Tooltip("Gets what others have changed, and sends what you have changed here. Both sides have the same afterwards.")) { Spacing = 8, LineSpacing = 8 }),
             ],
             Sample = ("TooltipSample.cs", TooltipSample.Create),
-            Doc = "doc/popups.md",
+            Doc = "site/docs/dialogs.md",
         },
         new("Popup", Group, Icons.External, "Shows anything at a place in the window. Click outside it or press Esc to close it.")
         {
@@ -37,13 +37,13 @@ internal static class AbovePages
             ],
             Sample = ("PopupSample.cs", PopupSample.Create),
             Keys = [("Esc", "Closes it, and the keyboard goes back")],
-            Doc = "doc/popups.md",
+            Doc = "site/docs/dialogs.md",
         },
         new("Command palette", Group, Icons.Search, "Finds any command of the app by part of its name. Recently used ones come first.")
         {
             Sample = ("CommandPaletteSample.cs", CommandPaletteSample.Create),
             Keys = [("Up, Down", "Goes to the command above or below"), ("Page Up, Page Down", "Goes as far as the list is high"), ("Enter", "Runs the chosen command"), ("Esc", "Closes it, and the keyboard goes back")],
-            Doc = "doc/popups.md",
+            Doc = "site/docs/menus.md",
         },
         new("Dialog", Group, Icons.Message, "A question that needs an answer before the work goes on. Its buttons are verbs, never Yes and No.")
         {
@@ -68,7 +68,7 @@ internal static class AbovePages
             ],
             Sample = ("DialogSample.cs", DialogSample.Create),
             Keys = [("Enter", "The main answer"), ("Esc", "The answer that changes nothing")],
-            Doc = "doc/popups.md",
+            Doc = "site/docs/dialogs.md",
         },
         new("Toast", Group, Icons.Bell, "Says that something has happened, then goes away by itself. What people must know belongs in the window.")
         {
@@ -97,7 +97,7 @@ internal static class AbovePages
                 }),
             ],
             Sample = ("ToastSample.cs", ToastSample.Create),
-            Doc = "doc/popups.md",
+            Doc = "site/docs/dialogs.md",
         },
     ];
 

@@ -35,7 +35,7 @@ Application.Run(Desktop.Vulkan, static () =>
 - **`McpEndpoint.Serve`** takes a connection that somebody else has opened, and creates no pipe.
 
 > [!WARNING]
-> Who can use the endpoint can click everything in the app: each program of the same user. Do not ship it. [Safety](safety.md#agents) says more. A Release build of an app with this package gives the warning `XUI100`, unless the project sets `AllowMcpEndpointInRelease` to `true`.
+> Who can use the endpoint can click everything in the app: each program of the same user. Do not ship it. [Safety](https://xenoatom.github.io/ui/docs/safety/#tools-and-agents) says more. A Release build of an app with this package gives the warning `XUI100`, unless the project sets `AllowMcpEndpointInRelease` to `true`.
 
 ## In the configuration of the agent
 
