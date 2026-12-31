@@ -221,6 +221,7 @@ static class Fluent
   extension<T>(T self) where T : Visual
     T Id(string id)
     T Margin(double margin)
+    T Stretch()
     T Use(ControlRenderer renderer)
     T Use(IControlStyle style)
     T Use(Skin skin)

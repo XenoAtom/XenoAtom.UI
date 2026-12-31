@@ -45,6 +45,16 @@ public static class Fluent
             return self;
         }
 
+        /// <summary>Fills the room that the visual gets, in both directions: sets <see cref="Visual.HorizontalAlignment"/> and <see cref="Visual.VerticalAlignment"/>.</summary>
+        /// <returns>The visual.</returns>
+        /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+        public T Stretch()
+        {
+            self.HorizontalAlignment = HorizontalAlignment.Stretch;
+            self.VerticalAlignment = VerticalAlignment.Stretch;
+            return self;
+        }
+
         /// <summary>Changes the theme for this visual and everything in it.</summary>
         /// <param name="theme">The theme.</param>
         /// <returns>The visual.</returns>

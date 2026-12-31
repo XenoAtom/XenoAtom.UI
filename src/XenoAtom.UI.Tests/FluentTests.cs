@@ -31,6 +31,17 @@ public sealed class FluentTests
     }
 
     [TestMethod]
+    public void Stretch_FillsTheRoom()
+    {
+        var area = new TextArea { Name = "Letter" };
+        using var app = new TestApplication(() => new Window("Test") { Width = 900, Height = 700, Content = area });
+        Assert.IsLessThan(900, area.Size.Width);
+        Assert.IsLessThan(700, area.Size.Height);
+        app.Run(() => Assert.AreSame(area, area.Stretch()));
+        Assert.AreEqual(new SizeF64(900, 700), area.Size);
+    }
+
+    [TestMethod]
     public void Null_IsRefused()
     {
         Assert.ThrowsExactly<ArgumentNullException>(static () => new Button("Go").Width((Func<double>)null!));
