@@ -362,6 +362,7 @@ public sealed class LastMomentTests
         await using var apps = new LocalApps(_folder);
         await apps.StartAsync(s_app, [], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
         var app = RunningApp.Find(_folder).Single();
+        using var process = Process.GetProcessById(app.ProcessId);
         var socket = PipeFile.Find(app.Pipe);
         Assert.IsTrue(socket is null || File.Exists(socket), "The test looks for the wrong file.");
         var tools = new Server.UITools(apps, _folder);
@@ -378,7 +379,8 @@ public sealed class LastMomentTests
 
         Assert.Contains(expected, list);
 
-        // The list has looked for the apps, which removes what one that is gone has left.
+        // An app removes its files after its last moment. When it could not, the next look for the apps does it.
+        await process.WaitForExitAsync(TestContext.CancellationToken);
         Assert.IsEmpty(RunningApp.Find(_folder));
         Assert.IsFalse(File.Exists(socket), "The file of the pipe is still there.");
     }
