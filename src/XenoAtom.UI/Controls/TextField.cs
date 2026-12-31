@@ -171,6 +171,19 @@ public abstract partial class TextField : Control, IHasError
         _view.Update();
     }
 
+    /// <summary>Selects a part of the text, such as a file name without its ending. The caret is at its end. A text in work of an input method ends without a result.</summary>
+    /// <param name="start">Where it begins. What is after the end of the text means the end.</param>
+    /// <param name="length">How long it is.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="start"/> or <paramref name="length"/> is negative.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void Select(int start, int length)
+    {
+        VerifyAccess();
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        Select(new SemanticSelection(start, length));
+    }
+
     /// <summary>Selects what a screen reader asks for.</summary>
     internal void Select(SemanticSelection selection)
     {
@@ -614,6 +627,9 @@ public abstract partial class TextField : Control, IHasError
             Raise(CommittedEvent);
         }
     }
+
+    /// <summary>Ends what somebody has written, as the field does when it loses the keyboard. For a tool that has written with keys.</summary>
+    internal void CommitEdit() => Commit(isEnter: false);
 
     private void MarkEdited()
     {

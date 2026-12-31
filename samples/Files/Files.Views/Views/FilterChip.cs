@@ -1,0 +1,132 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Files.Model;
+using XenoAtom.UI;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
+
+namespace Files.Views;
+
+/// <summary>A choice that leaves only some of the files: a type, a date or a size. It says how many files it leaves.</summary>
+internal sealed class FilterChip : Pressable
+{
+    private readonly Func<bool> _isOn;
+    private readonly Action _press;
+    private readonly Func<int> _count;
+    private readonly string _text;
+
+    /// <summary>Initializes a new instance of the <see cref="FilterChip"/> class.</summary>
+    /// <param name="text">What it leaves.</param>
+    /// <param name="hue">Its color, or <see langword="null"/>.</param>
+    /// <param name="count">How many files it leaves.</param>
+    /// <param name="isOn">Whether it is chosen.</param>
+    /// <param name="press">Chooses it, or takes the choice back.</param>
+    public FilterChip(string text, ThemeColor? hue, Func<int> count, Func<bool> isOn, Action press)
+    {
+        (_text, Hue, _count, _isOn, _press) = (text, hue, count, isOn, press);
+        AddChild(Label = new TextBlock(() => $"{text}  {count():N0}") { MaxLines = 1 });
+    }
+
+    /// <summary>Gets whether it is chosen.</summary>
+    public bool IsOn => _isOn();
+
+    /// <summary>Gets its color.</summary>
+    public ThemeColor? Hue { get; }
+
+    /// <summary>Gets its text.</summary>
+    public Visual Label { get; }
+
+    /// <summary>Makes the chips for the files of a folder. One without files is not there, unless it is chosen.</summary>
+    public static Visual CreateRow(FolderView view)
+    {
+        var row = new WrapStack { Spacing = 6, LineSpacing = 6, HorizontalAlignment = HorizontalAlignment.Stretch };
+        row.Name = "Filters";
+        row.Add(new FilterChip("All", null, () => view.Summary.Count, () => !view.Filter.HasChoice, () => view.Filter = view.Filter with { Type = null, IsRecent = false, IsLarge = false }));
+        for (var i = 0; i < FileTypes.Count; i++)
+        {
+            var type = (FileType)i;
+            row.Add(new FilterChip(FileTypes.GetName(type), FileHues.Get(type), () => view.Summary.GetCount(type), () => view.Filter.Type == type, () => view.Filter = view.Filter with { Type = view.Filter.Type == type ? null : type })
+                .IsVisible(() => view.Summary.GetCount(type) > 0 || view.Filter.Type == type));
+        }
+
+        row.Add(new FilterChip("Last 7 days", null, () => view.Summary.RecentCount, () => view.Filter.IsRecent, () => view.Filter = view.Filter with { IsRecent = !view.Filter.IsRecent })
+            .IsVisible(() => view.Summary.RecentCount > 0 || view.Filter.IsRecent));
+        row.Add(new FilterChip("Above 1 MB", null, () => view.Summary.LargeCount, () => view.Filter.IsLarge, () => view.Filter = view.Filter with { IsLarge = !view.Filter.IsLarge })
+            .IsVisible(() => view.Summary.LargeCount > 0 || view.Filter.IsLarge));
+        return row;
+    }
+
+    /// <inheritdoc/>
+    protected override bool TakesEnter => true;
+
+    /// <inheritdoc/>
+    protected override void OnPress() => _press();
+
+    /// <inheritdoc/>
+    protected override ControlRenderer GetRenderer(Skin skin) => ChipRenderer.Default;
+
+    /// <inheritdoc/>
+    protected override void Describe(ref Semantics semantics)
+    {
+        base.Describe(ref semantics);
+        (semantics.Role, semantics.Name, semantics.Value) = (Role.ToggleButton, _text, FileTexts.GetCount(_count(), "item", "items"));
+        semantics.Actions |= SemanticActions.Press | SemanticActions.Toggle;
+        semantics.Toggle = IsOn ? SemanticToggle.On : SemanticToggle.Off;
+    }
+
+    private sealed class ChipRenderer : ControlRenderer<FilterChip>
+    {
+        private const double Side = 12;
+        private const double Dot = 8;
+
+        public static ChipRenderer Default { get; } = new();
+
+        public override SizeHints Measure(FilterChip control, MeasureContext context)
+        {
+            var label = context.Measure(control.Label, LayoutConstraints.Unbounded, TextKind.Label).Natural;
+            return new SizeHints(context.RoundUp(new SizeF64(label.Width + (2 * Side) + GetDotRoom(control), Math.Max(26, label.Height + 8))));
+        }
+
+        public override void Arrange(FilterChip control, ArrangeContext context)
+            => context.Arrange(control.Label, new RectF64(Side + GetDotRoom(control), 0, Math.Max(0, context.Bounds.Width - Side), context.Bounds.Height), HorizontalAlignment.Start, VerticalAlignment.Center);
+
+        public override void Render(FilterChip control, DrawContext context)
+        {
+            var (bounds, radius) = (context.Bounds, context.Bounds.Height / 2);
+            var isOn = control.IsOn;
+            if (isOn)
+            {
+                context.Fill(bounds, radius, ThemeColor.Ink);
+            }
+            else if (control.Hue is { } hue)
+            {
+                context.Fill(bounds, radius, context.Theme.GetTint(hue));
+            }
+            else
+            {
+                context.Fill(bounds, radius, ThemeColor.Well);
+            }
+
+            if (!isOn && (control.IsHovered || context.Theme.Mode == ThemeMode.HighContrast))
+            {
+                context.Outline(bounds, radius, 1, ThemeColor.LineStrong);
+            }
+
+            if (control.Hue is { } dot)
+            {
+                context.Recorder.FillEllipse(RectF64.FromSize(Side - 1, (bounds.Height - Dot) / 2, Dot, Dot), context.GetColor(dot), context.Transform);
+            }
+
+            context.Draw(control.Label, isOn ? ThemeColor.Plate : ThemeColor.Ink);
+            if (control.IsFocused && control.Window is { IsFocusVisible: true })
+            {
+                context.FocusRing(bounds, radius);
+            }
+        }
+
+        private static double GetDotRoom(FilterChip control) => control.Hue is null ? 0 : Dot + 4;
+    }
+}

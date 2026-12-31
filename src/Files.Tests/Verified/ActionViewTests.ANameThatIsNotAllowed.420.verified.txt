@@ -1,0 +1,39 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    ToggleButton "Show places" = off
+    Group "Open folders"
+      TabList
+        Tab "Letters", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  TabPanel "Letters"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Practice disk"
+      Link "Letters" (Selected)
+    Button "New folder"
+    Button "Sort: By name"
+    SearchBox "Search" = ""
+    Button "View options"
+    Grid "Files", 3 items
+      ScrollArea
+        Row "Contract.pdf, Document, PDF, 184 KB", 1 of 3
+        Row "Garden.txt, Document, TXT, 91 B" = "Name: Garden.txt, Document, TXT", 2 of 3 (Selected)
+          TextBox "Name" = "a/b" (Focused, Invalid) error "A name has no / in it."
+        Row "To the school.txt, Document, TXT, 70 B", 3 of 3
+      Row
+        ColumnHeader "Picture", 1 of 3
+        ColumnHeader "Name" = "Sorted ascending", 2 of 3
+        ColumnHeader "Size", 3 of 3
+    Group "Selected"
+      ToggleButton "Show preview" = off
+      Button "Copy"
+      Button "Rename"
+      Button "Move to trash"
+      Button "Select nothing"
+      Text "1 selected"

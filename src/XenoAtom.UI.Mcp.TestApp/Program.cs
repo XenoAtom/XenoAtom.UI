@@ -22,6 +22,11 @@ if (args is ["starter", var program])
     return 0;
 }
 
+if (args is ["ordinary", var kind])
+{
+    return OrdinaryApp.Run(kind);
+}
+
 if (args is ["fail"])
 {
     Console.Error.WriteLine("This app cannot start.");

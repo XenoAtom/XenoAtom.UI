@@ -68,7 +68,7 @@ public class SafetyTests
         var control = new Watching { Width = 100, Height = 50 };
         using var scope = new ToolScope(() => new Window("Test") { Width = 200, Height = 100, Content = control });
         var node = scope.App.Inspector.GetNode(control).ToString();
-        scope.Call("ui_act", $$"""{ "node": "{{node}}", "action": "press" }""");
+        scope.Call("ui_act", $$"""{ "node": "{{node}}", "action": "press", "way": "direct" }""");
         Assert.AreEqual(ActionSource.Agent, control.Origin!.Value.Source);
         Assert.IsTrue(control.Origin.Value.IsFromProgram);
         scope.Call("ui_input", $$"""{ "kind": "click", "node": "{{node}}" }""");
@@ -121,7 +121,9 @@ public class SafetyTests
         using var scope = new ToolScope(() => new Window("Test") { Width = 200, Height = 100, Content = control });
         var node = scope.App.Inspector.GetNode(control).ToString();
         using var cancellation = new CancellationTokenSource();
-        var call = scope.Client.InputAsync(new InputRequest(InputKind.Drag, node, ToX: 190, ToY: 90), cancellation.Token);
+
+        // The clock stands still, so the wait does not end.
+        var call = scope.Client.InputAsync(new InputRequest(InputKind.Steps, Steps: [new(InputStepKind.Press, node), new(InputStepKind.Wait, Seconds: 5), new(InputStepKind.Release)]), cancellation.Token);
         scope.App.WaitUntil(() => control.Presses == 1);
         cancellation.Cancel();
         Assert.ThrowsExactly<TaskCanceledException>(() => scope.Wait(call));

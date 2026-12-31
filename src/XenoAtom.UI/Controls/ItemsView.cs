@@ -76,6 +76,20 @@ public abstract partial class ItemsView : Control, IItemList
     public partial Motion RowMotion { get; set; }
 
     /// <summary>
+    /// Gets or sets the height of the headers of groups, or <see cref="double.NaN"/>, the default. Then they are as high as <see cref="RowHeight"/> says, and without it as high as their content. High
+    /// rows, such as those with a picture, need it.
+    /// </summary>
+    [Bindable, DefaultValue(double.NaN)]
+    public partial double GroupHeaderHeight { get; set; } = double.NaN;
+
+    /// <summary>
+    /// Gets or sets what the headers of groups look like. By default a band that stays at the top while its items are scrolled. With <see cref="ListHeaderKind.Plain"/> only the text is there, which
+    /// is quieter between pictures. A <see cref="NavigationList{T}"/> chooses it by itself.
+    /// </summary>
+    [Bindable]
+    public partial ListHeaderKind GroupHeaderKind { get; set; }
+
+    /// <summary>
     /// Gets or sets what makes the visual that the list shows while it has no items, or <see langword="null"/>. It says what belongs here, and has the action that brings it.
     /// </summary>
     [Bindable]
@@ -123,7 +137,7 @@ public abstract partial class ItemsView : Control, IItemList
     internal ItemRows Rows => _rows;
 
     /// <summary>Gets what the headers of the groups look like. It decides too whether they stay at the top.</summary>
-    internal virtual ListHeaderKind HeaderLook => ListHeaderKind.Band;
+    internal virtual ListHeaderKind HeaderLook => GroupHeaderKind;
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;

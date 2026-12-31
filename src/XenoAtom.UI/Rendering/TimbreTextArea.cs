@@ -14,6 +14,9 @@ public class TimbreTextArea : ControlRenderer<TextArea>
     private const double Top = 6;
     private const double Gap = 7;
 
+    // Around a bar for a search, which stands above the text.
+    private static readonly InsetsF64 s_cornerSpace = new(Side, Top, Side, Top);
+
     // A usual line of a note. A form gives a field the width that it wants.
     private const double UsualWidth = 320;
 
@@ -28,7 +31,7 @@ public class TimbreTextArea : ControlRenderer<TextArea>
         // The sign of an error has its room at all times: the text would wrap at other places while somebody writes.
         var sign = context.Sizes.SmallIcon + Gap;
         var end = control.Error is null ? Side + sign : Side;
-        var hints = control.MeasureContent(context, control.IsRightToLeft ? new InsetsF64(end, Top, Side, Top) : new InsetsF64(Side, Top, end, Top));
+        var hints = control.MeasureContent(context, control.IsRightToLeft ? new InsetsF64(end, Top, Side, Top) : new InsetsF64(Side, Top, end, Top), s_cornerSpace);
         return hints with { Natural = new SizeF64(UsualWidth, hints.Natural.Height) };
     }
 
@@ -39,6 +42,10 @@ public class TimbreTextArea : ControlRenderer<TextArea>
         var bounds = context.Bounds;
         var right = control.Error is null ? bounds.Right : Math.Max(bounds.Left, bounds.Right - context.Round(context.Sizes.SmallIcon + Gap));
         context.Arrange(control.ScrollPart, new RectF64(bounds.Left, bounds.Top, right, bounds.Bottom), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        if (control.CornerPart is { } corner)
+        {
+            context.Arrange(corner, bounds.Deflate(s_cornerSpace), HorizontalAlignment.End, VerticalAlignment.Top);
+        }
     }
 
     /// <inheritdoc/>

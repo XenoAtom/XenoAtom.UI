@@ -1,0 +1,512 @@
+Write a name: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: nothing. Clicks: 0."  at 0,502 760x18
+  TextBox "Name" = "Ada" Focused at 12,44 200x28
+  Log "Log"  at 12,82 355x120
+  ScrollArea ""  at 12,82 355x88
+  ListItem "Line 0"  at 12,90 343x20
+  ListItem "Line 1"  at 12,110 343x20
+  ListItem "Line 2"  at 12,130 343x20
+  ListItem "Line 3"  at 12,150 343x20
+  ScrollBar ""  at 355,82 12x88
+  Button "36 new lines"  at 12,170 355x32
+  TextBox "Lines"  at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text"  at 12,302 200x28
+  Button "Count"  at 12,340 62x28
+  Group ""  at 394,44 354x90
+  TabList ""  at 394,44 354x32
+  Tab "One" Selected at 394,44 66x32
+  Button "Close tab"  at 436,51 18x18
+  Tab "Two"  at 462,44 67x32
+  Button "Close tab"  at 505,51 18x18
+  Tab "Three"  at 531,44 78x32
+  Button "Close tab"  at 585,51 18x18
+  TabPanel "One"  at 406,87 330x35
+  Text "First"  at 406,87 330x35
+  List "All"  at 394,144 354x130
+  ScrollArea ""  at 394,144 354x130
+  ListItem "Ades"  at 398,148 334x28
+  ListItem "Bach"  at 398,176 334x28
+  ListItem "Cage"  at 398,204 334x28
+  ListItem "Dufay"  at 398,232 334x28
+  ListItem "Elgar"  at 398,260 334x28
+  ScrollBar ""  at 736,144 12x130
+  List "Chosen"  at 394,284 354x130
+  ScrollArea ""  at 394,284 354x130
+  ListItem "Zappa"  at 398,288 346x28
+  Splitter "Resize"  at 376,32 9x470
+Select lines of a log with the mouse, copy and paste them: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: nothing. Clicks: 0."  at 0,502 760x18
+  TextBox "Name" = "Ada"  at 12,44 200x28
+  Log "Log"  at 12,82 355x120
+  ScrollArea ""  at 12,82 355x88
+  ListItem "Line 0"  at 12,90 343x20
+  ListItem "Line 1"  at 12,110 343x20
+  ListItem "Line 2"  at 12,130 343x20
+  ListItem "Line 3"  at 12,150 343x20
+  ScrollBar ""  at 355,82 12x88
+  Button "36 new lines"  at 12,170 355x32
+  TextBox "Lines" = "Line 1 Line 2" Focused at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text"  at 12,302 200x28
+  Button "Count"  at 12,340 62x28
+  Group ""  at 394,44 354x90
+  TabList ""  at 394,44 354x32
+  Tab "One" Selected at 394,44 66x32
+  Button "Close tab"  at 436,51 18x18
+  Tab "Two"  at 462,44 67x32
+  Button "Close tab"  at 505,51 18x18
+  Tab "Three"  at 531,44 78x32
+  Button "Close tab"  at 585,51 18x18
+  TabPanel "One"  at 406,87 330x35
+  Text "First"  at 406,87 330x35
+  List "All"  at 394,144 354x130
+  ScrollArea ""  at 394,144 354x130
+  ListItem "Ades"  at 398,148 334x28
+  ListItem "Bach"  at 398,176 334x28
+  ListItem "Cage"  at 398,204 334x28
+  ListItem "Dufay"  at 398,232 334x28
+  ListItem "Elgar"  at 398,260 334x28
+  ScrollBar ""  at 736,144 12x130
+  List "Chosen"  at 394,284 354x130
+  ScrollArea ""  at 394,284 354x130
+  ListItem "Zappa"  at 398,288 346x28
+  Splitter "Resize"  at 376,32 9x470
+Select text over two paragraphs, copy and paste it: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: nothing. Clicks: 0."  at 0,502 760x18
+  TextBox "Name" = "Ada"  at 12,44 200x28
+  Log "Log"  at 12,82 355x120
+  ScrollArea ""  at 12,82 355x88
+  ListItem "Line 0"  at 12,90 343x20
+  ListItem "Line 1"  at 12,110 343x20
+  ListItem "Line 2"  at 12,130 343x20
+  ListItem "Line 3"  at 12,150 343x20
+  ScrollBar ""  at 355,82 12x88
+  Button "36 new lines"  at 12,170 355x32
+  TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text" = "line of a text and an" Focused at 12,302 200x28
+  Button "Count"  at 12,340 62x28
+  Group ""  at 394,44 354x90
+  TabList ""  at 394,44 354x32
+  Tab "One" Selected at 394,44 66x32
+  Button "Close tab"  at 436,51 18x18
+  Tab "Two"  at 462,44 67x32
+  Button "Close tab"  at 505,51 18x18
+  Tab "Three"  at 531,44 78x32
+  Button "Close tab"  at 585,51 18x18
+  TabPanel "One"  at 406,87 330x35
+  Text "First"  at 406,87 330x35
+  List "All"  at 394,144 354x130
+  ScrollArea ""  at 394,144 354x130
+  ListItem "Ades"  at 398,148 334x28
+  ListItem "Bach"  at 398,176 334x28
+  ListItem "Cage"  at 398,204 334x28
+  ListItem "Dufay"  at 398,232 334x28
+  ListItem "Elgar"  at 398,260 334x28
+  ScrollBar ""  at 736,144 12x130
+  List "Chosen"  at 394,284 354x130
+  ScrollArea ""  at 394,284 354x130
+  ListItem "Zappa"  at 398,288 346x28
+  Splitter "Resize"  at 376,32 9x470
+Choose from a menu in a menu: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: As PDF. Clicks: 0."  at 0,502 760x18
+  TextBox "Name" = "Ada"  at 12,44 200x28
+  Log "Log"  at 12,82 355x120
+  ScrollArea ""  at 12,82 355x88
+  ListItem "Line 0"  at 12,90 343x20
+  ListItem "Line 1"  at 12,110 343x20
+  ListItem "Line 2"  at 12,130 343x20
+  ListItem "Line 3"  at 12,150 343x20
+  ScrollBar ""  at 355,82 12x88
+  Button "36 new lines"  at 12,170 355x32
+  TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text" = "line of a text and an" Focused at 12,302 200x28
+  Button "Count"  at 12,340 62x28
+  Group ""  at 394,44 354x90
+  TabList ""  at 394,44 354x32
+  Tab "One" Selected at 394,44 66x32
+  Button "Close tab"  at 436,51 18x18
+  Tab "Two"  at 462,44 67x32
+  Button "Close tab"  at 505,51 18x18
+  Tab "Three"  at 531,44 78x32
+  Button "Close tab"  at 585,51 18x18
+  TabPanel "One"  at 406,87 330x35
+  Text "First"  at 406,87 330x35
+  List "All"  at 394,144 354x130
+  ScrollArea ""  at 394,144 354x130
+  ListItem "Ades"  at 398,148 334x28
+  ListItem "Bach"  at 398,176 334x28
+  ListItem "Cage"  at 398,204 334x28
+  ListItem "Dufay"  at 398,232 334x28
+  ListItem "Elgar"  at 398,260 334x28
+  ScrollBar ""  at 736,144 12x130
+  List "Chosen"  at 394,284 354x130
+  ScrollArea ""  at 394,284 354x130
+  ListItem "Zappa"  at 398,288 346x28
+  Splitter "Resize"  at 376,32 9x470
+Select rows with Shift: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: As PDF. Clicks: 0."  at 0,502 760x18
+  TextBox "Name" = "Ada"  at 12,44 200x28
+  Log "Log"  at 12,82 355x120
+  ScrollArea ""  at 12,82 355x88
+  ListItem "Line 0"  at 12,90 343x20
+  ListItem "Line 1"  at 12,110 343x20
+  ListItem "Line 2"  at 12,130 343x20
+  ListItem "Line 3"  at 12,150 343x20
+  ScrollBar ""  at 355,82 12x88
+  Button "36 new lines"  at 12,170 355x32
+  TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text" = "line of a text and an"  at 12,302 200x28
+  Button "Count"  at 12,340 62x28
+  Group ""  at 394,44 354x90
+  TabList ""  at 394,44 354x32
+  Tab "One" Selected at 394,44 66x32
+  Button "Close tab"  at 436,51 18x18
+  Tab "Two"  at 462,44 67x32
+  Button "Close tab"  at 505,51 18x18
+  Tab "Three"  at 531,44 78x32
+  Button "Close tab"  at 585,51 18x18
+  TabPanel "One"  at 406,87 330x35
+  Text "First"  at 406,87 330x35
+  List "All" Focused at 394,144 354x130
+  ScrollArea ""  at 394,144 354x130
+  ListItem "Ades"  at 398,148 334x28
+  ListItem "Bach" Selected at 398,176 334x28
+  ListItem "Cage" Selected at 398,204 334x28
+  ListItem "Dufay" Selected at 398,232 334x28
+  ListItem "Elgar"  at 398,260 334x28
+  ScrollBar ""  at 736,144 12x130
+  List "Chosen"  at 394,284 354x130
+  ScrollArea ""  at 394,284 354x130
+  ListItem "Zappa"  at 398,288 346x28
+  Splitter "Resize"  at 376,32 9x470
+Drag these rows to the other list: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: As PDF. Clicks: 0."  at 0,502 760x18
+  TextBox "Name" = "Ada"  at 12,44 200x28
+  Log "Log"  at 12,82 355x120
+  ScrollArea ""  at 12,82 355x88
+  ListItem "Line 0"  at 12,90 343x20
+  ListItem "Line 1"  at 12,110 343x20
+  ListItem "Line 2"  at 12,130 343x20
+  ListItem "Line 3"  at 12,150 343x20
+  ScrollBar ""  at 355,82 12x88
+  Button "36 new lines"  at 12,170 355x32
+  TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text" = "line of a text and an"  at 12,302 200x28
+  Button "Count"  at 12,340 62x28
+  Group ""  at 394,44 354x90
+  TabList ""  at 394,44 354x32
+  Tab "One" Selected at 394,44 66x32
+  Button "Close tab"  at 436,51 18x18
+  Tab "Two"  at 462,44 67x32
+  Button "Close tab"  at 505,51 18x18
+  Tab "Three"  at 531,44 78x32
+  Button "Close tab"  at 585,51 18x18
+  TabPanel "One"  at 406,87 330x35
+  Text "First"  at 406,87 330x35
+  List "All" Focused at 394,144 354x130
+  ScrollArea ""  at 394,144 354x130
+  ListItem "Ades"  at 398,148 346x28
+  ListItem "Elgar"  at 398,176 346x28
+  ListItem "Franck"  at 398,204 346x28
+  List "Chosen"  at 394,284 354x130
+  ScrollArea ""  at 394,284 354x130
+  ListItem "Zappa"  at 398,288 346x28
+  ListItem "Bach"  at 398,316 346x28
+  ListItem "Cage"  at 398,344 346x28
+  ListItem "Dufay"  at 398,372 346x28
+  Splitter "Resize"  at 376,32 9x470
+Begin a drag, and cancel it: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: As PDF. Clicks: 0."  at 0,502 760x18
+  TextBox "Name" = "Ada"  at 12,44 200x28
+  Log "Log"  at 12,82 355x120
+  ScrollArea ""  at 12,82 355x88
+  ListItem "Line 0"  at 12,90 343x20
+  ListItem "Line 1"  at 12,110 343x20
+  ListItem "Line 2"  at 12,130 343x20
+  ListItem "Line 3"  at 12,150 343x20
+  ScrollBar ""  at 355,82 12x88
+  Button "36 new lines"  at 12,170 355x32
+  TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text" = "line of a text and an"  at 12,302 200x28
+  Button "Count"  at 12,340 62x28
+  Group ""  at 394,44 354x90
+  TabList ""  at 394,44 354x32
+  Tab "One" Selected at 394,44 66x32
+  Button "Close tab"  at 436,51 18x18
+  Tab "Two"  at 462,44 67x32
+  Button "Close tab"  at 505,51 18x18
+  Tab "Three"  at 531,44 78x32
+  Button "Close tab"  at 585,51 18x18
+  TabPanel "One"  at 406,87 330x35
+  Text "First"  at 406,87 330x35
+  List "All" Focused at 394,144 354x130
+  ScrollArea ""  at 394,144 354x130
+  ListItem "Ades" Selected at 398,148 346x28
+  ListItem "Elgar"  at 398,176 346x28
+  ListItem "Franck"  at 398,204 346x28
+  List "Chosen"  at 394,284 354x130
+  ScrollArea ""  at 394,284 354x130
+  ListItem "Zappa"  at 398,288 346x28
+  ListItem "Bach"  at 398,316 346x28
+  ListItem "Cage"  at 398,344 346x28
+  ListItem "Dufay"  at 398,372 346x28
+  Splitter "Resize"  at 376,32 9x470
+Move a tab to the end: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: As PDF. Clicks: 0."  at 0,502 760x18
+  TextBox "Name" = "Ada"  at 12,44 200x28
+  Log "Log"  at 12,82 355x120
+  ScrollArea ""  at 12,82 355x88
+  ListItem "Line 0"  at 12,90 343x20
+  ListItem "Line 1"  at 12,110 343x20
+  ListItem "Line 2"  at 12,130 343x20
+  ListItem "Line 3"  at 12,150 343x20
+  ScrollBar ""  at 355,82 12x88
+  Button "36 new lines"  at 12,170 355x32
+  TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text" = "line of a text and an"  at 12,302 200x28
+  Button "Count"  at 12,340 62x28
+  Group ""  at 394,44 354x90
+  TabList ""  at 394,44 354x32
+  Tab "Two"  at 394,44 67x32
+  Button "Close tab"  at 437,51 18x18
+  Tab "Three"  at 463,44 78x32
+  Button "Close tab"  at 517,51 18x18
+  Tab "One" Focused, Selected at 543,44 66x32
+  Button "Close tab"  at 585,51 18x18
+  TabPanel "One"  at 406,87 330x35
+  Text "First"  at 406,87 330x35
+  List "All"  at 394,144 354x130
+  ScrollArea ""  at 394,144 354x130
+  ListItem "Ades" Selected at 398,148 346x28
+  ListItem "Elgar"  at 398,176 346x28
+  ListItem "Franck"  at 398,204 346x28
+  List "Chosen"  at 394,284 354x130
+  ScrollArea ""  at 394,284 354x130
+  ListItem "Zappa"  at 398,288 346x28
+  ListItem "Bach"  at 398,316 346x28
+  ListItem "Cage"  at 398,344 346x28
+  ListItem "Dufay"  at 398,372 346x28
+  Splitter "Resize"  at 376,32 9x470
+Scroll: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: As PDF. Clicks: 0."  at 0,502 760x18
+  TextBox "Name" = "Ada"  at 12,44 200x28
+  Log "Log"  at 12,82 355x120
+  ScrollArea ""  at 12,82 355x88
+  ListItem "Line 7"  at 12,68 343x20
+  ListItem "Line 8"  at 12,88 343x20
+  ListItem "Line 9"  at 12,108 343x20
+  ListItem "Line 10"  at 12,128 343x20
+  ListItem "Line 11"  at 12,148 343x20
+  ListItem "Line 12"  at 12,168 343x20
+  ScrollBar ""  at 355,82 12x88
+  Button "28 new lines"  at 12,170 355x32
+  TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text" = "line of a text and an"  at 12,302 200x28
+  Button "Count"  at 12,340 62x28
+  Group ""  at 394,44 354x90
+  TabList ""  at 394,44 354x32
+  Tab "Two"  at 394,44 67x32
+  Button "Close tab"  at 437,51 18x18
+  Tab "Three"  at 463,44 78x32
+  Button "Close tab"  at 517,51 18x18
+  Tab "One" Focused, Selected at 543,44 66x32
+  Button "Close tab"  at 585,51 18x18
+  TabPanel "One"  at 406,87 330x35
+  Text "First"  at 406,87 330x35
+  List "All"  at 394,144 354x130
+  ScrollArea ""  at 394,144 354x130
+  ListItem "Ades" Selected at 398,148 346x28
+  ListItem "Elgar"  at 398,176 346x28
+  ListItem "Franck"  at 398,204 346x28
+  List "Chosen"  at 394,284 354x130
+  ScrollArea ""  at 394,284 354x130
+  ListItem "Zappa"  at 398,288 346x28
+  ListItem "Bach"  at 398,316 346x28
+  ListItem "Cage"  at 398,344 346x28
+  ListItem "Dufay"  at 398,372 346x28
+  Splitter "Resize"  at 376,32 9x470
+Click twice: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: As PDF. Clicks: 2."  at 0,502 760x18
+  TextBox "Name" = "Ada"  at 12,44 200x28
+  Log "Log"  at 12,82 355x120
+  ScrollArea ""  at 12,82 355x88
+  ListItem "Line 7"  at 12,68 343x20
+  ListItem "Line 8"  at 12,88 343x20
+  ListItem "Line 9"  at 12,108 343x20
+  ListItem "Line 10"  at 12,128 343x20
+  ListItem "Line 11"  at 12,148 343x20
+  ListItem "Line 12"  at 12,168 343x20
+  ScrollBar ""  at 355,82 12x88
+  Button "28 new lines"  at 12,170 355x32
+  TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text" = "line of a text and an"  at 12,302 200x28
+  Button "Count" Focused at 12,340 62x28
+  Group ""  at 394,44 354x90
+  TabList ""  at 394,44 354x32
+  Tab "Two"  at 394,44 67x32
+  Button "Close tab"  at 437,51 18x18
+  Tab "Three"  at 463,44 78x32
+  Button "Close tab"  at 517,51 18x18
+  Tab "One" Selected at 543,44 66x32
+  Button "Close tab"  at 585,51 18x18
+  TabPanel "One"  at 406,87 330x35
+  Text "First"  at 406,87 330x35
+  List "All"  at 394,144 354x130
+  ScrollArea ""  at 394,144 354x130
+  ListItem "Ades" Selected at 398,148 346x28
+  ListItem "Elgar"  at 398,176 346x28
+  ListItem "Franck"  at 398,204 346x28
+  List "Chosen"  at 394,284 354x130
+  ScrollArea ""  at 394,284 354x130
+  ListItem "Zappa"  at 398,288 346x28
+  ListItem "Bach"  at 398,316 346x28
+  ListItem "Cage"  at 398,344 346x28
+  ListItem "Dufay"  at 398,372 346x28
+  Splitter "Resize"  at 376,32 9x470
+Go away: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: As PDF. Clicks: 2."  at 0,502 760x18
+  TextBox "Name" = "Ada"  at 12,44 200x28
+  Log "Log"  at 12,82 355x120
+  ScrollArea ""  at 12,82 355x88
+  ListItem "Line 7"  at 12,68 343x20
+  ListItem "Line 8"  at 12,88 343x20
+  ListItem "Line 9"  at 12,108 343x20
+  ListItem "Line 10"  at 12,128 343x20
+  ListItem "Line 11"  at 12,148 343x20
+  ListItem "Line 12"  at 12,168 343x20
+  ScrollBar ""  at 355,82 12x88
+  Button "28 new lines"  at 12,170 355x32
+  TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text" = "line of a text and an"  at 12,302 200x28
+  Button "Count" Focused at 12,340 62x28
+  Group ""  at 394,44 354x90
+  TabList ""  at 394,44 354x32
+  Tab "Two"  at 394,44 67x32
+  Button "Close tab"  at 437,51 18x18
+  Tab "Three"  at 463,44 78x32
+  Button "Close tab"  at 517,51 18x18
+  Tab "One" Selected at 543,44 66x32
+  Button "Close tab"  at 585,51 18x18
+  TabPanel "One"  at 406,87 330x35
+  Text "First"  at 406,87 330x35
+  List "All"  at 394,144 354x130
+  ScrollArea ""  at 394,144 354x130
+  ListItem "Ades" Selected at 398,148 346x28
+  ListItem "Elgar"  at 398,176 346x28
+  ListItem "Franck"  at 398,204 346x28
+  List "Chosen"  at 394,284 354x130
+  ScrollArea ""  at 394,284 354x130
+  ListItem "Zappa"  at 398,288 346x28
+  ListItem "Bach"  at 398,316 346x28
+  ListItem "Cage"  at 398,344 346x28
+  ListItem "Dufay"  at 398,372 346x28
+  Splitter "Resize"  at 376,32 9x470
+Move a seam: done
+  Window "Round"  at 0,0 760x520
+  MenuBar ""  at 0,0 760x32
+  MenuItem "File" Collapsed at 4,4 42x24
+  Text "Chosen: As PDF. Clicks: 2."  at 0,502 760x18
+  TextBox "Name" = "Ada"  at 12,44 200x28
+  Log "Log"  at 12,82 435x120
+  ScrollArea ""  at 12,82 435x88
+  ListItem "Line 7"  at 12,68 423x20
+  ListItem "Line 8"  at 12,88 423x20
+  ListItem "Line 9"  at 12,108 423x20
+  ListItem "Line 10"  at 12,128 423x20
+  ListItem "Line 11"  at 12,148 423x20
+  ListItem "Line 12"  at 12,168 423x20
+  ScrollBar ""  at 435,82 12x88
+  Button "28 new lines"  at 12,170 435x32
+  TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
+  Document "" ReadOnly at 12,250 114x42
+  Text "One line of a text"  at 12,250 114x18
+  Text "and another one"  at 12,274 106x18
+  TextBox "Text" = "line of a text and an"  at 12,302 200x28
+  Button "Count" Focused at 12,340 62x28
+  Group ""  at 474,44 274x90
+  TabList ""  at 474,44 274x32
+  Tab "Two"  at 474,44 67x32
+  Button "Close tab"  at 517,51 18x18
+  Tab "Three"  at 543,44 78x32
+  Button "Close tab"  at 597,51 18x18
+  Tab "One" Selected at 623,44 66x32
+  Button "Close tab"  at 665,51 18x18
+  TabPanel "One"  at 486,87 250x35
+  Text "First"  at 486,87 250x35
+  List "All"  at 474,144 274x130
+  ScrollArea ""  at 474,144 274x130
+  ListItem "Ades" Selected at 478,148 266x28
+  ListItem "Elgar"  at 478,176 266x28
+  ListItem "Franck"  at 478,204 266x28
+  List "Chosen"  at 474,284 274x130
+  ScrollArea ""  at 474,284 274x130
+  ListItem "Zappa"  at 478,288 266x28
+  ListItem "Bach"  at 478,316 266x28
+  ListItem "Cage"  at 478,344 266x28
+  ListItem "Dufay"  at 478,372 266x28
+  Splitter "Resize"  at 456,32 9x470

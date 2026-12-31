@@ -37,6 +37,9 @@ public readonly record struct PictureRequest
     /// <summary>Gets whether what blinks or breathes is as bright as it gets, so that two pictures of the same thing are the same.</summary>
     internal bool RestsPulses { get; init; }
 
+    /// <summary>Gets what a tool draws above the window, in its units, or <see langword="null"/>.</summary>
+    internal Picture? Above { get; init; }
+
     /// <summary>Gets whether the picture has a frame around each node of the semantic tree, with its number.</summary>
     public bool ShowNumbers { get; init; }
 }

@@ -24,10 +24,11 @@ public abstract partial class DocumentEditor
     // The parts begin at a multiple of this, so that a number is exact also in a line of 10 MB and in the middle of a million lines.
     private const double StepOfOrigin = 16_384;
 
-    private readonly List<EditorMargin> _margins = [];
-
     // What keeps its place on the screen, and where that was in the scroll viewer.
     private (EditorAnchor Anchor, double Place)? _kept;
+
+    // How much of the view is below what stands in the corner, with the space around it.
+    private SizeF64 _corner;
 
     // Whether the main caret has to come into view.
     private bool _reveals;
@@ -38,9 +39,6 @@ public abstract partial class DocumentEditor
 
     // What the pictures show.
     private (int Version, double Top, PointF64 Origin) _shownLines = (-1, 0, default);
-
-    /// <summary>Gets what stands before the text, from the left to the right.</summary>
-    internal ReadOnlySpan<EditorMargin> Margins => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_margins);
 
     /// <summary>Gets whether it is known how the text looks. It is not before the first frame.</summary>
     private bool HasLook => Lines.Look.Texts is not null;
@@ -67,11 +65,20 @@ public abstract partial class DocumentEditor
     /// <summary>For a renderer: measures the text and its scroll bars. The size does not depend on the letters, because an editor that grows with each one would push away what is beside it.</summary>
     /// <param name="context">The context of <see cref="ControlRenderer{TControl}.Measure"/>.</param>
     /// <param name="padding">The space around the text, which scrolls with it.</param>
+    /// <param name="cornerSpace">The space around <see cref="CornerPart"/>, which is above the end of the first rows. While there is one, the text can be scrolled down below it, so that it hides nothing for ever.</param>
     /// <returns>The size. It is as high as the text, but not less than a few rows, and not more than a page, or than its rows when it is a field.</returns>
-    public SizeHints MeasureContent(MeasureContext context, InsetsF64 padding)
+    public SizeHints MeasureContent(MeasureContext context, InsetsF64 padding, InsetsF64 cornerSpace)
     {
-        Surface.Padding = padding;
+        _corner = default;
+        if (CornerPart is { } corner)
+        {
+            var needed = context.Measure(corner, context.Constraints.Deflate(cornerSpace)).Natural;
+            _corner = new SizeF64(needed.Width + cornerSpace.Right, needed.Height + cornerSpace.Top);
+        }
+
+        SetPadding(new InsetsF64(padding.Left, padding.Top + _corner.Height, padding.Right, padding.Bottom));
         var hints = context.Measure(ScrollPart, context.Constraints);
+
         var style = GetStyle(context.Sizes);
         var room = Visual.Round(padding, context.Scale).Size;
         var row = RoundRow(style.LineHeight, context.Scale);
@@ -91,12 +98,21 @@ public abstract partial class DocumentEditor
         };
     }
 
-    /// <summary>Adds something that stands before the text, such as the numbers of the lines.</summary>
-    private protected void InsertMargin(int index, EditorMargin margin)
+    /// <summary>Sets the space around the text. What the user sees stays where it is.</summary>
+    private void SetPadding(InsetsF64 padding)
     {
-        _margins.Insert(index, margin);
-        Surface.AddMargin(margin);
-        Surface.Invalidate();
+        using (Run.Untracked())
+        {
+            if (Surface.Bind.Padding.Peek().Top != padding.Top && HasLook && GetSeenTop() is { } top)
+            {
+                // What has just come may stand where somebody works.
+                var (caret, first) = (GetMainCaretPlace(), top + Shift - Above);
+                _reveals |= CornerPart is not null && caret.Bottom > first && caret.Top < first + ScrollPart.Bind.Viewport.Peek().Height;
+                _kept ??= top < Above ? (Lines.GetAnchor(0), Above) : (Lines.GetAnchor(top - Above), top);
+            }
+        }
+
+        Surface.Padding = padding;
     }
 
     /// <summary>Finds the lines that are seen, and makes their glyphs. It runs in the first phase of a frame, and again when the layout has given the editor another size.</summary>
@@ -152,6 +168,7 @@ public abstract partial class DocumentEditor
         {
             ShowLines(seen, target, viewport);
             Colors.Start(window.Application);
+            UpdateMatches(window.Application);
             TellPlaces(seen, margins, scale);
         }
     }
@@ -257,41 +274,51 @@ public abstract partial class DocumentEditor
 
         var offset = viewer.Bind.Offset.Peek();
         var caret = GetMainCaretPlace();
-        var (x, y, isOther) = (offset.X, offset.Y, false);
-        var above = Above;
+        var (x, y, above) = (GetLeft(caret), offset.Y, Above);
         var top = offset.Y + Shift - above;
-        if (caret.Top < top || caret.Bottom > top + viewport.Height)
+        var covered = GetCovered(caret, x, viewport);
+        var isOther = caret.Top < top + covered || caret.Bottom > top + viewport.Height;
+        if (isOther)
         {
             var isFar = caret.Bottom < top - (viewport.Height / 2) || caret.Top > top + (viewport.Height * 1.5);
-            var distance = Math.Max(0, isFar ? (viewport.Height - caret.Height) / 2 : caret.Top < top ? 0 : viewport.Height - caret.Height);
+            var distance = Math.Max(0, isFar ? (viewport.Height - caret.Height) / 2 : caret.Top < top + covered ? covered : viewport.Height - caret.Height);
 
             // Lines that nobody has seen get their heights, and the caret stays where it is.
             Lines.Show(Lines.GetAnchor(caret.Top), distance + (viewport.Height * Around), viewport.Height - distance + (viewport.Height * Around), x, x + viewport.Width);
             caret = GetMainCaretPlace();
-            y = Math.Max(0, caret.Top - distance + (caret.Top < distance ? 0 : above));
-            y = caret.Top < 1 ? 0 : y;
+            x = GetLeft(caret);
+            y = caret.Top < 1 ? 0 : Math.Max(0, caret.Top - distance + (caret.Top < distance - covered ? 0 : above));
             y += caret.Bottom > Lines.Height - 1 ? Visual.Round(Surface.Bind.Padding.Peek(), Lines.Look.Scale).Bottom : 0;
-            isOther = true;
         }
 
-        if (Lines.Look.Wraps)
-        {
-            isOther |= x != 0;
-            x = 0;
-        }
-        else
-        {
-            var beside = Math.Min(BesideCaret * Lines.CharacterWidth, room / 4);
-            var next = caret.Left - beside < x ? Math.Max(0, caret.Left - beside) : caret.Left + beside > x + room ? caret.Left + beside - room : x;
-            isOther |= next != x;
-            x = next;
-        }
-
+        isOther |= x != offset.X;
         if (isOther)
         {
             _kept = null;
             viewer.ScrollTo(new PointF64(x, y), Motion.None);
         }
+
+        double GetLeft(RectF64 caret)
+        {
+            if (Lines.Look.Wraps)
+            {
+                return 0;
+            }
+
+            var beside = Math.Min(BesideCaret * Lines.CharacterWidth, room / 4);
+            return caret.Left - beside < offset.X ? Math.Max(0, caret.Left - beside) : caret.Left + beside > offset.X + room ? caret.Left + beside - room : offset.X;
+        }
+    }
+
+    /// <summary>Gets how much what stands in the corner hides of the view at a caret. Beside it, the first rows are seen as always.</summary>
+    private double GetCovered(RectF64 caret, double x, SizeF64 viewport)
+    {
+        if (Bind.CornerPart.Peek() is null)
+        {
+            return 0;
+        }
+
+        return Before + caret.Right - x < Size.Width - _corner.Width ? 0 : Math.Min(_corner.Height, viewport.Height / 2);
     }
 
     /// <summary>Gets the place of the caret at which somebody writes, in the text of an input method when there is one.</summary>

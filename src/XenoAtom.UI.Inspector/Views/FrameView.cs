@@ -31,6 +31,7 @@ internal static class FrameView
         Add(null, "Allocated", static value => (null, GetBytes((value.Work?.Allocated ?? 0) + value.Frame.Allocated)), isTime: false);
         return new If(() => frame.Value is not null, () => new ScrollViewer(new VStack(
             steps,
+            InfoCard.Create(session, Icons.Agent, FrameSteps.Shown, "Agents at this time", "", () => GetAgents(session, frame.Value)).IsVisible(() => GetAgents(session, frame.Value).Count > 0),
             InfoCard.Create(session, Icons.Layers, FrameSteps.Record, "Groups drawn again", "", () => GetGroups(session, frame.Value)).IsVisible(() => session.Causes?.Groups.Count > 0),
             InfoCard.Create(session, Icons.Branch, FrameSteps.Handlers, "What has led to it",
                 "The app keeps only its last 1,000 changes, and those of this frame are gone. While you record, the inspector keeps them.", () => session.Causes is { Changes.Count: > 0 } causes ? causes.GetLines() : []).IsVisible(() => session.Causes is not null)) { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch }), () => new TextBlock("Select a frame") { Color = ThemeColor.InkSoft });
@@ -54,6 +55,18 @@ internal static class FrameView
     }
 
     private static double TextScale => Application.Current.Theme.TextScale;
+
+    /// <summary>Gets what the agents did from the frame before this one to its end.</summary>
+    private static IReadOnlyList<string> GetAgents(InspectorSession session, FrameRecord? frame)
+    {
+        if (frame is null || session.Frames is not { } history || history.IndexOf(frame.Key) is not (>= 0 and var index))
+        {
+            return [];
+        }
+
+        var start = index == 0 || history.IsAfterRest(index) ? frame.Start : Math.Min(frame.Start, history.Frames[index - 1].End);
+        return [.. session.Agents.Find(history.Window, start, frame.End).Select(static work => $"{work.Agent.Name}: {work.Step.What}{(work.Step.Node is { } node ? char.IsAsciiDigit(node[0]) ? $" [{node}]" : $" {node}" : "")}")];
+    }
 
     private static List<string> GetGroups(InspectorSession session, FrameRecord? frame)
     {

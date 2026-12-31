@@ -5,6 +5,7 @@
 using System.Runtime.CompilerServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Mcp.Agents;
 
 namespace XenoAtom.UI.Mcp;
 
@@ -68,10 +69,11 @@ internal sealed class AppWatcher(Application application, WatchRequest request) 
         (_changes, _frames) = (inspector.Changes, inspector.Frames);
         application.TurnEnded += OnTurnEnded;
         application.Ended += OnEnded;
+        AgentDesk.Get(application).Changed += OnOtherChange;
         _changes.WorkBegan += OnWorkBegan;
         if (request.HasFrames)
         {
-            _frames.FrameDrawn += OnFrameDrawn;
+            _frames.FrameDrawn += OnOtherChange;
         }
     }
 
@@ -80,8 +82,9 @@ internal sealed class AppWatcher(Application application, WatchRequest request) 
     {
         application.TurnEnded -= OnTurnEnded;
         application.Ended -= OnEnded;
+        AgentDesk.Get(application).Changed -= OnOtherChange;
         _changes?.WorkBegan -= OnWorkBegan;
-        _frames?.FrameDrawn -= OnFrameDrawn;
+        _frames?.FrameDrawn -= OnOtherChange;
     }
 
     /// <summary>Reads the state on the UI thread.</summary>
@@ -191,7 +194,8 @@ internal sealed class AppWatcher(Application application, WatchRequest request) 
         TellChange();
     }
 
-    private void OnFrameDrawn() => Signal(isChange: false);
+    // The UI thread has nothing to do with it, and can rest.
+    private void OnOtherChange() => Signal(isChange: false);
 
     /// <summary>Gets a number that is another one when the state is. The hash of an object is in its header, so it needs no memory.</summary>
     private int GetStamp()

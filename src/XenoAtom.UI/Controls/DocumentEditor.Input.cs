@@ -39,6 +39,12 @@ public abstract partial class DocumentEditor
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
+        if (!IsFocused)
+        {
+            // It comes from the bar in the corner.
+            return;
+        }
+
         BeginLook();
         var style = Window!.Application!.KeyboardStyle;
         if (GetEditCommands().PressSecondKeys(this, e, style))

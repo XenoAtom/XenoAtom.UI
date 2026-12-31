@@ -36,7 +36,9 @@ internal static class CodeColors
         TextColorKind.Keyword => ThemeColor.AccentInk,
         TextColorKind.String => ThemeColor.OkInk,
         TextColorKind.Number => ThemeColor.CautionInk,
-        TextColorKind.Comment or TextColorKind.Directive => ThemeColor.InkFaint,
+        TextColorKind.Type or TextColorKind.Directive => ThemeColor.CodeType,
+        TextColorKind.Name or TextColorKind.CommentTag => ThemeColor.CodeName,
+        TextColorKind.Comment => ThemeColor.InkFaint,
         _ => ThemeColor.Inherited,
     };
 }

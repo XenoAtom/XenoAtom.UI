@@ -72,6 +72,24 @@ public sealed class TrashTests
     }
 
     [TestMethod]
+    public void AFile_ComesBack_AndNeverReplacesAnother()
+    {
+        var path = Write("a.txt", "one");
+        var place = new FolderTrash { Home = _trash }.Move(path);
+        Assert.AreEqual(Path.Combine(_trash, "files", "a.txt"), place);
+        Write("a.txt", "two");
+        Assert.ThrowsExactly<IOException>(() => FolderTrash.Restore(place, path));
+        Assert.AreEqual("two", File.ReadAllText(path));
+        Assert.AreEqual("one", File.ReadAllText(place));
+        File.Delete(path);
+        FolderTrash.Restore(place, path);
+        Assert.AreEqual("one", File.ReadAllText(path));
+        Assert.IsEmpty(Directory.GetFileSystemEntries(Path.Combine(_trash, "files")));
+        Assert.IsEmpty(Directory.GetFileSystemEntries(Path.Combine(_trash, "info")));
+        Assert.ThrowsExactly<IOException>(() => FolderTrash.Restore(place, path));
+    }
+
+    [TestMethod]
     public void ARename_NeverReplacesWhatIsThere()
     {
         // As when another program puts a file there between the look and the move.
@@ -121,9 +139,10 @@ public sealed class TrashTests
         var trash = new FolderTrash { Home = _trash };
         var results = new SystemTrash(path =>
         {
-            trash.Move(path);
+            var place = trash.Move(path);
             source.Cancel();
-        }).MoveAsync(new FileList(paths), source.Token).AsTask().GetAwaiter().GetResult();
+            return place;
+        }, FolderTrash.Restore).MoveAsync(new FileList(paths), source.Token).AsTask().GetAwaiter().GetResult();
         CollectionAssert.AreEqual(new[] { true, false, false }, results.Select(static result => result.IsMoved).ToArray());
         Assert.IsInstanceOfType<OperationCanceledException>(results[2].Error);
         Assert.IsTrue(File.Exists(paths[1]) && File.Exists(paths[2]));
@@ -142,7 +161,7 @@ public sealed class TrashTests
     [TestMethod]
     public void AFileWithoutAPath_HasAnError()
     {
-        var result = new SystemTrash(static _ => Assert.Fail()).MoveAsync(new FileList([new Token()])).AsTask().GetAwaiter().GetResult().Single();
+        var result = new SystemTrash(static _ => throw new AssertFailedException(), FolderTrash.Restore).MoveAsync(new FileList([new Token()])).AsTask().GetAwaiter().GetResult().Single();
         Assert.IsInstanceOfType<NotSupportedException>(result.Error);
     }
 
@@ -174,7 +193,7 @@ public sealed class TrashTests
     private void Move(string path) => Assert.IsNull(MoveAll(path)[0].Error);
 
     private ImmutableArray<TrashResult> MoveAll(params string[] paths)
-        => new SystemTrash(new FolderTrash { Home = _trash, FindDisk = static _ => null }.Move).MoveAsync(new FileList(paths)).AsTask().GetAwaiter().GetResult();
+        => new SystemTrash(new FolderTrash { Home = _trash, FindDisk = static _ => null }.Move, FolderTrash.Restore).MoveAsync(new FileList(paths)).AsTask().GetAwaiter().GetResult();
 
     private string[] GetNames(string folder) => [.. Directory.GetFileSystemEntries(Path.Combine(_trash, folder)).Select(static path => Path.GetFileName(path)!).Order(StringComparer.Ordinal)];
 

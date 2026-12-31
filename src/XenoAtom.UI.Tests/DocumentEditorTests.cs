@@ -18,6 +18,20 @@ public sealed class DocumentEditorTests
     private static readonly SizeF64 s_size = new(500, 300);
 
     [TestMethod]
+    public void ALineBreak_InThePlaceOfASpaceBeforeTheCaret_ChangesItsLine()
+    {
+        var editor = new CodeEditor(new TextDocument("one two three"));
+        using var app = Start(editor);
+        app.Run(() => editor.GoTo(1, 9));
+        app.Run(() => editor.Document.Replace(3, 1, "\n"));
+        app.Turn();
+        Assert.AreEqual((8, 2, 5), (editor.MainCaret.Position, editor.Line, editor.Column));
+        app.Run(() => editor.Document.Undo());
+        app.Turn();
+        Assert.AreEqual((1, 9), (editor.Line, editor.Column));
+    }
+
+    [TestMethod]
     public void Letters_GoToTheCaret_AndAreOneStep()
     {
         var editor = new CodeEditor(new TextDocument("one\ntwo"));

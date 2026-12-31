@@ -70,6 +70,9 @@ public enum TextColorKind
     /// <summary>A comment.</summary>
     Comment,
 
+    /// <summary>What a program reads in a comment, such as the tag <c>&lt;summary&gt;</c>.</summary>
+    CommentTag,
+
     /// <summary>The name of a type.</summary>
     Type,
 

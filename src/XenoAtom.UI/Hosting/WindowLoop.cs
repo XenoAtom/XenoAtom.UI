@@ -10,6 +10,9 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     private readonly Lock _lock = new();
     private readonly List<WindowView> _views = [];
 
+    /// <summary>Gets whether a button of the pointer is down in a window, on the window thread.</summary>
+    public bool HasButtonDown => _views.Exists(static view => view.HasButtonDown);
+
     // Who waits until a window shows its newest scene. Only the window thread uses it.
     private readonly List<(WindowView View, Action Tell)> _awaited = [];
     private List<Action> _posted = [];
@@ -44,6 +47,9 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
 
     /// <summary>Gets what waits until something is true, but not longer than a time. A test with a clock of its own has another one.</summary>
     internal Action<Func<bool>, TimeSpan>? Waiting { get; init; }
+
+    /// <summary>Gets or sets what a tool does in the windows, or <see langword="null"/>. Only the window thread uses it.</summary>
+    public WindowTool? Tool { get; set; }
 
     public bool IsDone => _isDone;
 
@@ -160,6 +166,39 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     }
 
     public void Remove(WindowView view) => _views.Remove(view);
+
+    /// <summary>Finds a window by its <see cref="WindowView.Number"/>, or <see langword="null"/> when it has closed.</summary>
+    public WindowView? Find(int number) => _views.Find(view => view.Number == number);
+
+    /// <summary>Finds which window the system would give the pointer to: a popup with a window of its own lies over its window.</summary>
+    /// <param name="root">The window that is no popup.</param>
+    /// <param name="position">The place in it.</param>
+    /// <returns>The window, and the place in this one.</returns>
+    public (WindowView View, PointF64 Position) FindPointerView(WindowView root, PointF64 position)
+    {
+        for (var i = _views.Count - 1; i >= 0; i--)
+        {
+            if (_views[i].Popup is not null && _views[i].GetPlace() is var (other, place) && ReferenceEquals(other, root)
+                && new PointF64(position.X - place.X, position.Y - place.Y) is var inPopup && _views[i].IsOver(inPopup) && _views[i].Scenes.Shown.HitTest(inPopup) != 0)
+            {
+                return (_views[i], inPopup);
+            }
+        }
+
+        return (root, position);
+    }
+
+    /// <summary>Draws a window and its popups again, because a tool shows something else in them.</summary>
+    public void DrawAgain(WindowView root)
+    {
+        foreach (var view in _views)
+        {
+            if (ReferenceEquals(view.GetPlace().Root, root))
+            {
+                view.DrawAgain();
+            }
+        }
+    }
 
     /// <summary>Finds what is at a place in the popups of one window, the one on top first. Around what a popup shows is room for its shadow, and there the next one counts.</summary>
     /// <param name="view">The window, or a popup of it.</param>

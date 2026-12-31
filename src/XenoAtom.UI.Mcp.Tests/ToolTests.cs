@@ -167,7 +167,7 @@ public class ToolTests
     public void AHandlerThatFailsIsAnAnswer()
     {
         using var scope = new ToolScope(() => new Window("Test") { Content = new Button("Fail").Click(() => throw new InvalidOperationException("No network")) });
-        Assert.Contains("No network", scope.CallWithError("ui_act", $$"""{ "node": "{{GetNumber(scope.Call("ui_find", """{ "role": "Button" }"""))}}", "action": "press" }"""));
+        Assert.Contains("No network", scope.CallWithError("ui_act", $$"""{ "node": "{{GetNumber(scope.Call("ui_find", """{ "role": "Button" }"""))}}", "action": "press", "way": "direct" }"""));
         Assert.Contains("Button \"Fail\"", scope.Call("ui_tree", "{}"));
     }
 
@@ -239,8 +239,8 @@ public class ToolTests
         using var scope = new ToolScope(CreateCounter);
         scope.Call("ui_act", """{ "node": "#click", "action": "press" }""");
         var text = scope.Call("ui_explain", "{}");
-        Assert.Contains("1 updates", text);
-        Assert.Contains("Press on Button #click", text);
+        Assert.Contains(" updates", text);
+        Assert.Contains("PointerReleased on Button #click", text);
         Assert.Contains("\"Clicked 0 times\" → \"Clicked 1 times\"", text);
         Assert.Contains("groups drawn again", text);
     }

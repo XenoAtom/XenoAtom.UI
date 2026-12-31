@@ -5,6 +5,7 @@
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
@@ -197,6 +198,15 @@ public sealed class TextAreaTests
         app.PressKey(Key.Escape);
         app.Find(Role.Button).Focus();
         Assert.AreEqual(3, count);
+
+        // Neither is another window in front.
+        area.Focus();
+        app.Type("c");
+        app.ChangeState(WindowState.None);
+        app.ChangeState(WindowState.Active);
+        Assert.AreEqual(3, count);
+        next.Focus();
+        Assert.AreEqual(4, count);
     }
 
     [TestMethod]
@@ -307,6 +317,29 @@ public sealed class TextAreaTests
         using var app = DocumentEditorTests.Start(area);
         app.Find(Role.TextBox, "Notes").Fill("one\ntwo");
         Assert.AreEqual(("one\ntwo", 1), (area.Text, count));
+    }
+
+    [TestMethod]
+    public void ItsBarForASearch_StandsInIt_AndIsNoWayOut()
+    {
+        var count = 0;
+        var next = new Button("Next");
+        var area = new TextArea { Width = 420, Text = "one two one" }.OnCommitted(_ => count++);
+        using var app = DocumentEditorTests.Start(new VStack(area, next));
+        app.Type("a ");
+        app.Run(area.ShowFindBar);
+        app.FinishMotion();
+        var bar = area.CornerPart!;
+        var place = bar.GetPositionInWindow() - area.GetPositionInWindow();
+        Assert.IsTrue(bar.IsSelfOrAround(app.Window.FocusedVisual));
+        Assert.IsTrue(place.Width >= 0 && place.Height >= 0 && place.Width + bar.Size.Width <= area.Size.Width && place.Height + bar.Size.Height <= area.Size.Height, $"{place} {bar.Size} in {area.Size}");
+        Assert.AreEqual(0, count, "The bar belongs to the area.");
+        app.PressKey(Key.Escape);
+        Assert.IsTrue(area.IsFocused);
+        Assert.AreEqual(0, count);
+        app.Run(area.ShowFindBar);
+        app.Run(() => next.Focus());
+        Assert.AreEqual(1, count);
     }
 
     [TestMethod]

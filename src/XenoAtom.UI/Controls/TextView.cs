@@ -57,6 +57,13 @@ internal sealed partial class TextView : Visual
     /// <summary>Finds the place in the text at a point of this visual.</summary>
     public TextHit HitTest(PointF64 point) => Editor.Layout.HitTest(new PointF64(point.X - Inset - Bind.Shown.Peek().Left, point.Y - GetTop()));
 
+    /// <summary>Gets the middle of the caret before a character, in this visual. A place outside of the text is the nearest one in it.</summary>
+    public PointF64 GetCaretPlace(int index)
+    {
+        var caret = Editor.Layout.GetCaret(new TextPosition(Math.Clamp(index, 0, Editor.SeenLength)));
+        return new PointF64(caret.Left + Bind.Shown.Peek().Left + Inset, GetTop() + ((caret.Top + caret.Bottom) / 2));
+    }
+
     /// <summary>Gets the line with the caret, in this visual, and the place of the caret in it.</summary>
     public (RectF64 Line, double Caret) GetCaretLine()
     {

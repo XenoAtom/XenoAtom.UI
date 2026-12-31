@@ -41,6 +41,28 @@ public sealed class KeyDropTests
     }
 
     [TestMethod]
+    public void AMenu_DoesWhatTheKeysDo()
+    {
+        var (first, second) = (new BindableList<string>(["a", "b"]), new BindableList<string>(["x"]));
+        using var app = Show(KeyboardStyle.Windows, Create("First", first), Create("Second", second));
+        app.Find(Role.ListItem, "b").Click();
+        app.Run(() => Assert.IsTrue(Find<string>(app, "First").CutToClipboard()));
+        app.Find(Role.ListItem, "x").Click();
+        app.Run(() => Assert.IsTrue(Find<string>(app, "Second").PasteFromClipboard()));
+        Assert.AreEqual("x b", string.Join(' ', second));
+        Assert.AreEqual("a", string.Join(' ', first));
+        AssertSaid("First ended Move");
+
+        app.Run(() =>
+        {
+            Assert.IsFalse(app.Window.CopyToClipboard(), "The window has nothing to copy.");
+            Assert.IsFalse(app.Window.PasteFromClipboard());
+            Find<string>(app, "Second").IsEnabled = false;
+            Assert.IsFalse(Find<string>(app, "Second").CopyToClipboard());
+        });
+    }
+
+    [TestMethod]
     public void ACopy_GoesAgainAndAgain_AndTheSourceHearsNothing()
     {
         var (first, second) = (new BindableList<string>(["a", "b"]), new BindableList<string>(["x"]));

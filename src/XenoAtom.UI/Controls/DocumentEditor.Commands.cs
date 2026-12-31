@@ -28,6 +28,9 @@ public abstract partial class DocumentEditor : IEditTarget
 
     private IPlatformClipboard? Clipboard => Window?.Application?.Clipboard;
 
+    // Whether somebody is at this editor: it has the keyboard, or its menu or its bar has it. It has it too while another window is in front.
+    private bool IsUsed => Bind.IsFocused.Peek() || _menu is not null || IsCornerUsed;
+
     private bool CanCopy
     {
         get
@@ -115,6 +118,19 @@ public abstract partial class DocumentEditor : IEditTarget
         if (_menu is null)
         {
             DropPastes();
+        }
+
+        if (!IsUsed)
+        {
+            OnLeft();
+        }
+    }
+
+    internal override void OnFocusLeft(Visual? next)
+    {
+        // Out of its bar, and not back to the text.
+        if (_menu is null && (next is null || !IsSelfOrAround(next)))
+        {
             OnLeft();
         }
     }
@@ -124,6 +140,8 @@ public abstract partial class DocumentEditor : IEditTarget
     {
         EndDrag();
         Colors.Stop();
+        _matches?.Stop();
+        _searchJob?.Cancel();
         _menu?.Close();
         DropPastes();
     }
@@ -132,7 +150,7 @@ public abstract partial class DocumentEditor : IEditTarget
     private static void OpenMenu(object? sender, ContextRequestedEventArgs e)
     {
         var editor = (DocumentEditor)sender!;
-        if (!ReferenceEquals(editor.Input!.Find(ContextRequestedEvent), s_openMenu))
+        if (!ReferenceEquals(editor.Input!.Find(ContextRequestedEvent), s_openMenu) || editor.CornerPart?.IsSelfOrAround(e.Source as Visual) == true)
         {
             return;
         }
@@ -143,7 +161,7 @@ public abstract partial class DocumentEditor : IEditTarget
         menu.Closed += (_, _) =>
         {
             editor._menu = null;
-            if (!editor.Bind.IsFocused.Peek())
+            if (!editor.IsUsed)
             {
                 editor.OnLeft();
             }

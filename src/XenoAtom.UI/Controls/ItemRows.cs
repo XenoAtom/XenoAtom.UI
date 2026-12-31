@@ -37,6 +37,9 @@ internal sealed partial class ItemRows : Visual
     // Some rows wait for the next scroll, so that nothing is made then.
     private const int MostSpare = 32;
 
+    // How many headers get their height before anybody has seen them.
+    private const int MostToldHeaders = 1000;
+
     private readonly ItemsView _owner;
 
     // The rows in the order of the items, and those without one, which are hidden.
@@ -54,6 +57,10 @@ internal sealed partial class ItemRows : Visual
     private double _scale = 1;
     private ThemeSizes? _sizes;
     private int _fixedHeight;
+    private int _headerHeight;
+
+    // Whether there can be headers whose height nobody has told the lists of heights.
+    private bool _hasNewHeaders;
     private TileSettings _tiles;
     private RealizeRun? _run;
 
@@ -245,6 +252,7 @@ internal sealed partial class ItemRows : Visual
     {
         _heights.Items.Reset(count, _fixedHeight);
         _others.Items.Reset(count, _fixedHeight);
+        _hasNewHeaders = true;
         (_anchor, _isAnchorAtEnd, _way, _kept, _changes) = (null, false, null, null, -1);
         Viewer.NeededWidth = 0;
     }
@@ -334,6 +342,9 @@ internal sealed partial class ItemRows : Visual
                 return index;
         }
     }
+
+    /// <summary>Gets whether several items stand in a line. Then another width gives other lines, and tiles of another size.</summary>
+    internal override bool IsMeasuredForRoom => HasSides;
 
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
@@ -552,7 +563,29 @@ internal sealed partial class ItemRows : Visual
         var (items, index) = (heights.Items, row.Bind.Index.Peek());
         return items.HasSides
             ? new LayoutConstraints(items.GetSide(index).Width / _scale, items.IsFixedHeight && !row.IsHeader ? items.GetHeight(index) / _scale : double.PositiveInfinity)
-            : new LayoutConstraints(width, _fixedHeight > 0 ? _fixedHeight / _scale : double.PositiveInfinity);
+            : new LayoutConstraints(width, GetFixedHeight(row) is > 0 and var height ? height / _scale : double.PositiveInfinity);
+    }
+
+    /// <summary>Gets the height that the app gives a row, in pixels, or 0 when it is as high as its content.</summary>
+    private int GetFixedHeight(ItemRow row) => row.IsHeader && _headerHeight > 0 ? _headerHeight : row.IsHeader && _heights.Items.HasSides ? 0 : _fixedHeight;
+
+    /// <summary>When the app says how high all rows and headers are, the list is as long as it says from the start. Otherwise the headers are measured like all others, when somebody sees them.</summary>
+    private void TellHeaders(ItemLayout items)
+    {
+        if (_fixedHeight == 0 || _headerHeight == 0 || _headerHeight == _fixedHeight || items.HasSides)
+        {
+            return;
+        }
+
+        // With very many groups the search for each would take longer than the length is worth.
+        var most = MostToldHeaders;
+        for (var index = 0; index < items.Count && most > 0 && _owner.FindGroup(index) is var (first, end); index = end, most--)
+        {
+            if (!items.IsKnown(first))
+            {
+                items.SetKnown(first, _headerHeight);
+            }
+        }
     }
 
     private void SetHeight(WidthHeights heights, ItemRow row, in SizeHints hints)
@@ -564,7 +597,7 @@ internal sealed partial class ItemRows : Visual
         }
 
         heights.Widest = Math.Max(heights.Widest, heights.Items.GetWanted(hints.Natural.Width));
-        var height = _fixedHeight > 0 && !heights.Items.HasSides ? _fixedHeight : (int)Math.Max(1, Math.Round(hints.Natural.Height * _scale));
+        var height = GetFixedHeight(row) is > 0 and var known && (row.IsHeader || !heights.Items.HasSides) ? known : (int)Math.Max(1, Math.Round(hints.Natural.Height * _scale));
         var index = row.Bind.Index.Peek();
         if (heights.Items.WouldChange(row, index, height))
         {
@@ -572,6 +605,8 @@ internal sealed partial class ItemRows : Visual
             _hasOtherHeights = true;
         }
 
+        // The first height that is known says how many rows there have to be, also when it is by chance the one from which the list began, such as that of a line without room.
+        _hasOtherHeights |= !heights.Items.HasEstimate;
         heights.Items.Measured(row, index, height);
     }
 
@@ -581,22 +616,30 @@ internal sealed partial class ItemRows : Visual
         var window = Window!;
         var version = Bind.Version.Peek();
         var scale = window.Scale;
-        var fixedHeight = _owner.RowHeight is > 0 and < 1e6 and var height ? (int)Math.Max(1, Math.Round(height * scale)) : 0;
+        var (fixedHeight, headerHeight) = (GetPixels(_owner.RowHeight), GetPixels(_owner.GroupHeaderHeight));
         var (sizes, tiles) = (Scope!.Sizes, _owner.TileSettings);
-        if (scale != _scale || fixedHeight != _fixedHeight || sizes != _sizes || tiles != _tiles)
+        if (scale != _scale || fixedHeight != _fixedHeight || headerHeight != _headerHeight || sizes != _sizes || tiles != _tiles)
         {
             KeepAnchor(mayBeEnd: true);
-            (_scale, _fixedHeight, _sizes, _tiles) = (scale, fixedHeight, sizes, tiles);
+            (_scale, _fixedHeight, _headerHeight, _sizes, _tiles) = (scale, fixedHeight, headerHeight, sizes, tiles);
             _heights.Items.Configure(tiles, scale);
             _others.Items.Configure(tiles, scale);
             _heights.Items.Reset(Count, fixedHeight);
             _others.Items.Reset(Count, fixedHeight);
+            _hasNewHeaders = true;
             ForgetWidth();
             OnRowsChanged();
         }
 
         // From here on it hears of each change of the items.
         _owner.UpdateItems();
+        if (_hasNewHeaders)
+        {
+            _hasNewHeaders = false;
+            TellHeaders(_heights.Items);
+            TellHeaders(_others.Items);
+        }
+
         var viewer = Viewer;
         var viewport = viewer.Viewport.Height;
         var movesWithEnd = StaysAtEnd && _anchor is not null && _isAnchorAtEnd;
@@ -654,6 +697,8 @@ internal sealed partial class ItemRows : Visual
 
         _owner.UpdateRows(viewer.Scroller?.GetOffsetOnWay().X ?? viewer.Offset.X);
         _owner.TellNeed(CollectionsMarshal.AsSpan(_rows), isShown: viewport > 0);
+
+        int GetPixels(double height) => height is > 0 and < 1e6 ? (int)Math.Max(1, Math.Round(height * scale)) : 0;
     }
 
     /// <summary>Finds the items that need a row: those in the viewport and around it, and those that come into it while the list is scrolled.</summary>
@@ -899,6 +944,7 @@ internal sealed partial class ItemRows : Visual
     {
         _heights.Items.Insert(index, count);
         _others.Items.Insert(index, count);
+        _hasNewHeaders = true;
         MoveRows(new ListChange(ListChangeKind.Insert, index, count, index));
         if (_anchor is var (anchor, top) && index <= anchor)
         {
@@ -926,6 +972,7 @@ internal sealed partial class ItemRows : Visual
         _others.Items.Remove(oldIndex, count);
         _heights.Items.Insert(index, count);
         _others.Items.Insert(index, count);
+        _hasNewHeaders = true;
         MoveRows(new ListChange(ListChangeKind.Move, index, count, oldIndex));
         if (anchor is var (item, top))
         {
@@ -1210,6 +1257,7 @@ internal sealed partial class ItemRows : Visual
             _others.Items.Reset(Count, _fixedHeight > 0 ? _fixedHeight : _heights.Items.HasEstimate ? _heights.Items.Estimate : 0);
             (_others.Width, _others.Widest) = (width, 0);
             _others.Items.SetWidth(width);
+            TellHeaders(_others.Items);
             _others.Items.StartFrom(_heights.Items, CollectionsMarshal.AsSpan(_rows));
         }
 

@@ -1,0 +1,55 @@
+﻿Window "Inspector"
+  TitleBar
+    Text "Inspector"
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
+    Button "Run a command"
+    ToggleButton "Record frames and changes" = off
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Connected"
+      Status
+    Status "Process 4711"
+    Status "Window 420 × 300"
+  RadioGroup "Tree of"
+    RadioButton "Visuals", 1 of 2 (Selected)
+    RadioButton "Semantics", 2 of 2
+  ToggleButton "Pick with the pointer in the app" = off
+  SearchBox "Find a node" = "" help "Find"
+  Tree "Tree", 8 items
+    ScrollArea
+      TreeItem "Window Shop", 1 of 1, level 1 (Expanded)
+      TreeItem "VStack", 1 of 1, level 2 (Expanded)
+      TreeItem "TextBlock Your basket", 1 of 6, level 3
+      TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
+      TreeItem "TextBlock #price 39 €", 3 of 6, level 3
+      TreeItem "PasswordBox #code Code", 4 of 6, level 3
+      TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
+      TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
+  Text "No node"
+  Text "Select one in the tree"
+  Group
+    TabList
+      Tab "Properties", 1 of 4 (Selected)
+      Tab "Layout", 2 of 4
+      Tab "Why", 3 of 4
+    TabPanel "Properties"
+      Text "Select a node in the tree"
+  Splitter "Resize" = 0.41947115384615385 in 0.39663461538461536..0.9038461538461539
+  Text "Window 1, 420 × 300"
+  Switch "Agents" = off help "Shows the pointers of the agents in the picture"
+  ScrollArea
+    Text "Connected"
+    Text "Claude: the prices"
+    Text "click"
+    Link "#save" help "Shows it in the tree"
+    Text "Codex"
+    Text "fill"
+    Link "#code" help "Shows it in the tree"
+  Image "Picture of the window"
+  Splitter "Resize" = 0.5600268276324615 in 0.27699530516431925..0.9450033534540577

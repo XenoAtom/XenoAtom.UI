@@ -278,7 +278,7 @@ public abstract partial class DocumentEditor : Control
     {
     }
 
-    /// <summary>Called when nobody is at the editor any more: another control has the keyboard. A menu of the editor and another window do not count.</summary>
+    /// <summary>Called when nobody is at the editor any more: another control has the keyboard. A menu or a bar of the editor and another window do not count.</summary>
     private protected virtual void OnLeft()
     {
     }
@@ -310,6 +310,7 @@ public abstract partial class DocumentEditor : Control
         editor.CaretList.Items.CopyTo(buffer.Span);
         Clamp(buffer.Span);
         SetCarets(buffer.Span, editor.CaretList.MainIndex, reveals: false);
+        editor._takeBarOver?.Invoke(this);
     }
 
     /// <inheritdoc/>
