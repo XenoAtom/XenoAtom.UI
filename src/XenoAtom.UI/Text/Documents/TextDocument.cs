@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace XenoAtom.UI.Text;
@@ -445,13 +444,13 @@ public sealed partial class TextDocument
     /// <param name="main">The index of the main one.</param>
     internal void EndStep(ReadOnlySpan<EditorSelection> after, int main = 0)
     {
-        Debug.Assert(_depth > 0);
-        if (--_depth > 0)
+        // An app can end its step a second time. Nothing is open then.
+        if (_depth == 0 || --_depth > 0)
         {
             return;
         }
 
-        if (_stepChanges.Count == 0)
+        if (_stepChanges.Count == 0 && (_step is null || _step.OldLineBreak == _format.LineBreak))
         {
             (_step, _extends) = (null, false);
             return;
@@ -891,6 +890,6 @@ public readonly struct TextStep : IDisposable
 
     internal TextStep(TextDocument document) => _document = document;
 
-    /// <summary>Ends the step. Call it once.</summary>
+    /// <summary>Ends the step. A second call does nothing, but within another step it ends that one.</summary>
     public void Dispose() => _document?.EndStep(default);
 }
