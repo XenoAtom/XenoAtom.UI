@@ -13,10 +13,12 @@ namespace XenoAtom.UI.Tests;
 public sealed class ListWithoutLimitTests
 {
     [TestMethod]
-    [DataRow("alone")]
-    [DataRow("stack")]
-    [DataRow("splitter")]
-    public void RowsThatComeIntoAnEmptyList_AreAllThere(string place)
+    [DataRow("alone", 0)]
+    [DataRow("stack", 0)]
+    [DataRow("stack", 28)]
+    [DataRow("splitter", 0)]
+    [DataRow("splitter", 28)]
+    public void RowsThatComeIntoAnEmptyList_AreAllThere(string place, double rowHeight)
     {
         var items = new BindableList<int>();
         var list = new ListView<int, int>(items, static item => item, static item => new TextBlock(() => $"Row {item.Value}"))
@@ -24,6 +26,11 @@ public sealed class ListWithoutLimitTests
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
+        if (rowHeight > 0)
+        {
+            list.RowHeight = rowHeight;
+        }
+
         Visual content = place switch
         {
             "stack" => new HStack(list.Grow(1), new TextBlock("Beside")) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch },
