@@ -83,6 +83,9 @@ internal sealed class TextEditor(EditorText text)
     /// <summary>Gets or sets whether the text can have several lines.</summary>
     public bool IsMultiline { get; init; }
 
+    /// <summary>Gets what the text of the user has to be, or <see langword="null"/>.</summary>
+    public ITextRule? Rule { get; init; }
+
     /// <summary>Gets or sets the largest number of characters of .NET, or 0.</summary>
     public int MaxLength { get; set; }
 
@@ -649,6 +652,53 @@ internal sealed class TextEditor(EditorText text)
             after = new EditorSelection(Move(_selection.Anchor), _selection.Caret with { Index = Move(_selection.Caret.Index) });
         }
 
+        if (Rule is not null)
+        {
+            return ReplaceByRule(Rule, start, length, added, kind, time);
+        }
+
+        Replace(start, length, added, kind, time, after);
+        return true;
+
+        int Move(int index) => index >= end ? index + change : Math.Min(index, start);
+    }
+
+    /// <summary>Replaces a part of the text, and then what the rule makes of the rest. Both are one step of undo.</summary>
+    private bool ReplaceByRule(ITextRule rule, int start, int length, ReadOnlySpan<char> added, EditKind kind, TimeSpan time)
+    {
+        using var buffer = new PooledBuffer<char>(text.Length + rule.MaxLength);
+        var before = buffer.Span[..text.Length];
+        var result = buffer.Span.Slice(text.Length, rule.MaxLength);
+        text.CopyTo(0, before);
+        if (!rule.Change(before, start, length, added, result, out var resultLength, out var caret))
+        {
+            return false;
+        }
+
+        result = result[..resultLength];
+        if (before.SequenceEqual(result))
+        {
+            // Only a separator was deleted, which comes back. The caret goes over it, so that the next key finds a sign.
+            caret = kind == EditKind.Delete ? start + length : caret;
+            Select(caret, new TextPosition(caret));
+            return false;
+        }
+
+        // Only what differs goes into the document, so letters beside each other are still one step of undo.
+        var same = before.CommonPrefixLength(result);
+        var sameEnd = 0;
+        while (sameEnd < Math.Min(before.Length, result.Length) - same && before[^(sameEnd + 1)] == result[^(sameEnd + 1)])
+        {
+            sameEnd++;
+        }
+
+        Replace(same, before.Length - same - sameEnd, result[same..^sameEnd], kind, time, new EditorSelection(caret, new TextPosition(caret) { IsAfterPrevious = caret > 0 && !added.IsEmpty }));
+        return true;
+    }
+
+    private void Replace(int start, int length, ReadOnlySpan<char> added, EditKind kind, TimeSpan time, EditorSelection after)
+    {
+        var (end, change) = (start + length, added.Length - length);
         foreach (var mark in Marks)
         {
             var range = mark.Range;
@@ -662,9 +712,6 @@ internal sealed class TextEditor(EditorText text)
         _selection = after;
         _column = double.NaN;
         Version++;
-        return true;
-
-        int Move(int index) => index >= end ? index + change : Math.Min(index, start);
     }
 
     /// <summary>Gets the length of the first character of a text, as a person sees it. The analysis for a secret leaves nothing about it in memory.</summary>

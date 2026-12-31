@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
@@ -155,10 +156,12 @@ public abstract partial class BarChart : Chart
     protected internal override void OnReloaded(Visual old)
     {
         var chart = (BarChart)old;
-        (ShowsTable, CurrentIndex, CurrentSeries, Scroll) = (chart.ShowsTable, chart.CurrentIndex, chart.CurrentSeries, chart.Scroll);
+        Bind.ShowsTable.SetByUser(chart.ShowsTable);
+        Bind.CurrentIndex.SetByUser(chart.CurrentIndex);
+        (CurrentSeries, Scroll) = (chart.CurrentSeries, chart.Scroll);
         for (var i = 0; i < SeriesCount && i < chart.SeriesCount; i++)
         {
-            GetSeries(i).IsShown = chart.GetSeries(i).IsShown;
+            GetSeries(i).Bind.IsShown.SetByUser(chart.GetSeries(i).IsShown);
         }
     }
 
@@ -167,7 +170,8 @@ public abstract partial class BarChart : Chart
     {
         if (_isCurrentOfPointer && !_isPressed)
         {
-            (CurrentIndex, CurrentSeries, _isCurrentOfPointer) = (null, -1, false);
+            Bind.CurrentIndex.SetByUser(null);
+            (CurrentSeries, _isCurrentOfPointer) = (-1, false);
         }
     }
 
@@ -302,7 +306,8 @@ public abstract partial class BarChart : Chart
                 GoTo(_frame.Count - 1);
                 break;
             case Key.Escape when CurrentIndex is not null:
-                (CurrentIndex, CurrentSeries) = (null, -1);
+                Bind.CurrentIndex.SetByUser(null);
+                CurrentSeries = -1;
                 break;
             default:
                 e.IsHandled = false;
@@ -316,11 +321,13 @@ public abstract partial class BarChart : Chart
         var item = _frame.FindItem(place);
         if (item >= 0)
         {
-            (CurrentIndex, CurrentSeries, _isCurrentOfPointer) = (item, _frame.FindSeries(item, place), true);
+            Bind.CurrentIndex.SetByUser(item);
+            (CurrentSeries, _isCurrentOfPointer) = (_frame.FindSeries(item, place), true);
         }
         else if (_isCurrentOfPointer)
         {
-            (CurrentIndex, CurrentSeries, _isCurrentOfPointer) = (null, -1, false);
+            Bind.CurrentIndex.SetByUser(null);
+            (CurrentSeries, _isCurrentOfPointer) = (-1, false);
         }
     }
 
@@ -336,7 +343,8 @@ public abstract partial class BarChart : Chart
     private void GoTo(int item)
     {
         item = Math.Clamp(item, 0, _frame.Count - 1);
-        (CurrentIndex, _isCurrentOfPointer) = (item, false);
+        Bind.CurrentIndex.SetByUser(item);
+        _isCurrentOfPointer = false;
         ScrollTo(Math.Clamp(WantedScroll, item + 1 - _frame.Seen, item));
     }
 
@@ -373,7 +381,11 @@ public abstract partial class BarChart : Chart
     internal override double? CurrentRow
     {
         get => Current >= 0 ? Current : null;
-        set => (CurrentIndex, _isCurrentOfPointer) = (value is { } row ? (int)row : null, false);
+        set
+        {
+            Bind.CurrentIndex.SetByUser(value is { } row ? (int)row : null);
+            _isCurrentOfPointer = false;
+        }
     }
 
     /// <inheritdoc/>
@@ -496,7 +508,7 @@ public sealed partial class BarCursor : Control
     public BarChart Chart { get; }
 
     /// <summary>Gets the texts of the values, which are used again for the next ones.</summary>
-    internal ChartTexts Texts { get; } = new();
+    internal ReusableTexts Texts { get; } = new();
 
     /// <inheritdoc/>
     internal override bool StartsPictures => true;

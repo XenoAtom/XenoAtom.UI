@@ -89,6 +89,20 @@ internal sealed class TextOrder
         return -1;
     }
 
+    /// <summary>Gets whether a text is here that a visual draws.</summary>
+    public bool HasHost(Visual host)
+    {
+        foreach (ref readonly var entry in CollectionsMarshal.AsSpan(_texts))
+        {
+            if (ReferenceEquals(entry.Text.Host, host))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Gets where a text is in the window.</summary>
     public static RectF64 GetBounds(ISelectableText text) => text.Host.GetPositionInWindow() is var origin ? text.Place.Offset(new SizeF64(origin.X, origin.Y)) : default;
 

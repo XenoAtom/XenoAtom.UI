@@ -5,6 +5,8 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Layout;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -96,6 +98,24 @@ public sealed class LineChartTests
         Assert.AreEqual(1, chart.CurrentX);
         app.PressKey(Key.Escape);
         Assert.IsNull(chart.CurrentX);
+    }
+
+    /// <summary>A person cannot change what follows a function, and nothing fails when they try.</summary>
+    [TestMethod]
+    public void WhatFollowsAFunction_StaysAsItIs()
+    {
+        var (range, x) = (new State<ChartRange?>(new ChartRange(5)), new State<double?>(null));
+        using var app = Show(Create().VisibleRange(() => range.Value).CurrentX(() => x.Value).ShowsTable(() => x.Value == 1), out var chart);
+        app.MovePointer(At(chart, chart.Frame.Range.From + 2, chart.Frame.Values.From));
+        app.Find<LineChart>().Wheel(0, -2);
+        app.Find<LineChart>().Focus();
+        foreach (var key in (Key[])[Key.Right, Key.Plus, Key.D0, Key.T, Key.Home, Key.Escape])
+        {
+            app.PressKey(key);
+        }
+
+        app.MovePointer(new PointF64(0, 0));
+        Assert.AreEqual((new ChartRange(5), null, false), (chart.VisibleRange, chart.CurrentX, chart.ShowsTable));
     }
 
     /// <summary>A fast wheel sends several steps before the next frame. Each one goes on from the one before, in the picture and in the table.</summary>
@@ -255,9 +275,49 @@ public sealed class LineChartTests
             var ends = chart.Frame.Ends.ToArray().Order().ToArray();
             for (var i = 1; i < ends.Length; i++)
             {
-                Assert.IsGreaterThanOrEqualTo(chart.Keys.Largest.Height - .01, ends[i] - ends[i - 1], $"{width}");
+                Assert.IsGreaterThanOrEqualTo(chart.Keys.Items[0].Size.Height - .01, ends[i] - ends[i - 1], $"{width}");
             }
         }
+    }
+
+    /// <summary>A layout around it can ask how large it is with little room, and then give it much. The names get the room that they need there.</summary>
+    [TestMethod]
+    public void NamesAtTheEnds_DoNotKeepTheSizeOfAnotherWidth()
+    {
+        Assert.AreEqual(GetWidth(isAskedTwice: false), GetWidth(isAskedTwice: true));
+
+        static double GetWidth(bool isAskedTwice)
+        {
+            var chart = Create();
+            (chart.Legend, chart.Width) = (ChartLegend.Ends, double.NaN);
+            using var app = TestApplication.Show(new AsksTwice(chart, isAskedTwice));
+            Assert.IsGreaterThan(20, chart.Keys.Items[0].Size.Width);
+            return chart.Keys.Items[0].Size.Width;
+        }
+    }
+
+    private sealed class AsksTwice : Visual
+    {
+        private readonly bool _asksTwice;
+
+        public AsksTwice(Visual child, bool asksTwice)
+        {
+            _asksTwice = asksTwice;
+            AddChild(child);
+        }
+
+        protected override SizeHints OnMeasure(MeasureContext context)
+        {
+            var hints = context.Measure(Children[0], context.Constraints);
+            if (_asksTwice)
+            {
+                context.Measure(Children[0], new LayoutConstraints(30, double.PositiveInfinity));
+            }
+
+            return hints;
+        }
+
+        protected override void OnArrange(ArrangeContext context) => context.Arrange(Children[0], context.Bounds);
     }
 
     /// <summary>The steady state: new points, a pointer that moves and a zoom need no memory.</summary>

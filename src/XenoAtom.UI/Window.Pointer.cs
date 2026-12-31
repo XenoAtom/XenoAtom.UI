@@ -28,6 +28,16 @@ public partial class Window
     private int _pressNumber;
     private UITimer? _holding;
 
+    /// <summary>Gets the visual that gets all events until the button goes up, or <see langword="null"/>.</summary>
+    internal Visual? CapturedVisual => _captured;
+
+    /// <summary>Says that the press has become something else, such as a move of what is seen. Then letting go is no click.</summary>
+    internal void EndClick()
+    {
+        _press.Source = null;
+        _holding?.Stop();
+    }
+
     /// <summary>Gets where the mouse is, or <see langword="null"/> when it is not over the window.</summary>
     internal PointF64? PointerPosition { get; private set; }
 

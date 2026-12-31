@@ -85,13 +85,16 @@ public readonly ref struct DrawContext
     /// <param name="radius">The radius of the corners, or 0.</param>
     /// <param name="color">The color of the surface.</param>
     /// <param name="relief">Its edges.</param>
-    public void Surface(RectF64 rect, double radius, ThemeColor color, Relief relief)
+    public void Surface(RectF64 rect, double radius, ThemeColor color, Relief relief) => ZoomedSurface(rect, radius, color, relief, zoom: 1);
+
+    /// <summary>Fills a rectangle with its light and its shadow, on a plane with a zoom. The shadow is as much larger, and the lines at the edge stay thin.</summary>
+    internal void ZoomedSurface(RectF64 rect, double radius, ThemeColor color, Relief relief, double zoom)
     {
         Span<Shadow> layers = stackalloc Shadow[Theme.MaxReliefLayers];
         layers = layers[..Theme.GetRelief(relief, layers)];
-        DrawLayers(rect, radius, layers, isInner: false);
+        DrawLayers(rect, radius, layers, isInner: false, zoom);
         Fill(rect, radius, color);
-        DrawLayers(rect, radius, layers, isInner: true);
+        DrawLayers(rect, radius, layers, isInner: true, zoom);
     }
 
     /// <summary>Draws a line along the edge of a rectangle, inside of it.</summary>
@@ -475,7 +478,7 @@ public readonly ref struct DrawContext
         }
     }
 
-    private void DrawLayers(RectF64 rect, double radius, ReadOnlySpan<Shadow> layers, bool isInner)
+    private void DrawLayers(RectF64 rect, double radius, ReadOnlySpan<Shadow> layers, bool isInner, double zoom)
     {
         foreach (ref readonly var layer in layers)
         {
@@ -486,7 +489,7 @@ public readonly ref struct DrawContext
 
             if (layer.Blur > 0 || (!isInner && layer.Spread == 0))
             {
-                Shadow(rect, radius, layer);
+                Shadow(rect, radius, zoom == 1 ? layer : layer with { Blur = layer.Blur * zoom, Spread = layer.Spread * zoom, Offset = new SizeF64(layer.Offset.Width * zoom, layer.Offset.Height * zoom) });
             }
             else if (layer.Spread > 0)
             {

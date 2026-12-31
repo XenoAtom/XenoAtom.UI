@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Rendering;
 
@@ -23,7 +24,7 @@ internal static class ChartPlate
     /// <param name="current">The series to which somebody has gone, or -1.</param>
     /// <param name="maxWidth">The largest width of a name.</param>
     /// <returns>The size of the plate.</returns>
-    public static SizeF64 Write(Chart chart, ChartTexts texts, double row, int current, double maxWidth)
+    public static SizeF64 Write(Chart chart, ReusableTexts texts, double row, int current, double maxWidth)
     {
         Span<char> text = stackalloc char[ChartAxis.MaxLength];
         texts.Count = 0;
@@ -50,7 +51,7 @@ internal static class ChartPlate
     /// <param name="texts">The texts.</param>
     /// <param name="row">The row.</param>
     /// <param name="place">The place of the plate.</param>
-    public static void Draw(DrawContext context, Chart chart, ChartTexts texts, double row, RectF64 place)
+    public static void Draw(DrawContext context, Chart chart, ReusableTexts texts, double row, RectF64 place)
     {
         var top = place.Top + s_padding.Top;
         texts.Draw(context, 0, place.Left + s_padding.Left, top, ThemeColor.InkFaint);
@@ -72,5 +73,5 @@ internal static class ChartPlate
         }
     }
 
-    private static double GetRowHeight(ChartTexts texts) => texts.Count > 1 ? texts[2].Height + 2 : 0;
+    private static double GetRowHeight(ReusableTexts texts) => texts.Count > 1 ? texts[2].Height + 2 : 0;
 }

@@ -222,6 +222,21 @@ internal static class EditPages
             Keys = [("Tab", "Goes to the next value, and to the dot of a changed one"), ("Enter, Space", "Open and close a group. On a dot, they bring the default back"), ("Left, Right", "On the line between names and values, move it")],
             Doc = Doc,
         },
+        new("Masked input", Group, Icons.Tag, "A text with a fixed form, such as a serial number. The separators come by themselves, and a paste keeps what fits.")
+        {
+            Stage = static () =>
+            {
+                var field = new MaskedInput(">AAAA-AAAA-AAAA") { Name = "Serial number", Width = 220 };
+                return new Stage(
+                    field,
+                    Knob.Value("Text", () => field.Text is { Length: > 0 } text ? text : "Not set"),
+                    Knob.Value("IsComplete", () => field.IsComplete),
+                    Knob.Switch("IsReadOnly", field.Bind.IsReadOnly),
+                    Knob.Switch("IsEnabled", field.Bind.IsEnabled));
+            },
+            Sample = ("MaskedSample.cs", MaskedSample.Create),
+            Doc = "doc/text.md",
+        },
         new("Password box", Group, Icons.Key, "A text that nobody sees, and that is never a string in memory. Screen readers and tools hear only that it is a password.")
         {
             Stage = static () =>

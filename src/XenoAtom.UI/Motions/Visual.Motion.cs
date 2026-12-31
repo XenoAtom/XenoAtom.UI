@@ -124,7 +124,7 @@ public partial class Visual
         VerifyAccess();
         for (var visual = this; visual is not null; visual = visual.PlaceParent)
         {
-            if (visual.ScrolledBy is not null)
+            if (visual.ScrolledBy is not null || visual.PlaceParent is { CanBringIntoView: true })
             {
                 Window!.ScrollLater(this, motion);
                 return;

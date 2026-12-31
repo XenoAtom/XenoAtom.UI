@@ -373,4 +373,20 @@ internal sealed class TextLines : IWordSource
             context.Text(_layout!, position, color);
         }
     }
+
+    /// <summary>Draws the lines with a transformation, such as the zoom of a canvas.</summary>
+    /// <param name="recorder">What draws them.</param>
+    /// <param name="transform">From the upper left corner of the text to the place in the recorder.</param>
+    /// <param name="color">The color of all of it.</param>
+    public void Draw(PictureRecorder recorder, in Matrix3x2F64 transform, Color color)
+    {
+        if (_reusable is not null)
+        {
+            _reusable.Draw(recorder, transform, color);
+        }
+        else
+        {
+            _layout!.Draw(recorder, transform, color);
+        }
+    }
 }
