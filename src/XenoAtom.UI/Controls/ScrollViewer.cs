@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
@@ -160,7 +159,7 @@ public sealed partial class ScrollViewer : Control
     internal partial (double Start, double End) MadeRows { get; set; }
 
     /// <summary>Gets whether the user can scroll, and not only the app.</summary>
-    internal bool CanWriteOffset => !Bind.Offset.IsBound || ReactiveInspector.GetOrigin(Bind.Offset).Kind == ValueOriginKind.Writable;
+    internal bool CanWriteOffset => Bind.Offset.CanWrite;
 
     internal override Scroller? Scroller => _scroller;
 

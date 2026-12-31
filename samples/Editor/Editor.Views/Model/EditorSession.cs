@@ -4,7 +4,6 @@
 
 using System.Collections.Immutable;
 using Files.Model;
-using Files.Views;
 using XenoAtom.UI;
 using XenoAtom.UI.Text;
 
@@ -24,7 +23,7 @@ public sealed class EditorSession : IDisposable
     private readonly Dispatcher _dispatcher = Dispatcher.Current;
     private readonly Dictionary<string, IDisposable?> _watchers = new(StringComparer.Ordinal);
     private readonly HashSet<string> _hinted = new(StringComparer.Ordinal);
-    private readonly Run _watch;
+    private readonly IDisposable _watch;
     private readonly ProblemFinder _problems;
     private readonly State<WorkFolder?> _folder = new(null);
     private readonly State<EditorOptions> _options = new(new EditorOptions());
@@ -37,7 +36,7 @@ public sealed class EditorSession : IDisposable
     public EditorSession(IDisk disk, TimeProvider time)
     {
         (Disk, Time) = (disk, time);
-        _watch = new Follower<string[]>(() => [.. Texts.Select(static text => Path.GetDirectoryName(text.Path)).OfType<string>().Distinct(StringComparer.Ordinal)], Watch).Start();
+        _watch = _dispatcher.Follow<string[]>(() => [.. Texts.Select(static text => Path.GetDirectoryName(text.Path)).OfType<string>().Distinct(StringComparer.Ordinal)], Watch);
         _problems = new ProblemFinder(this);
     }
 

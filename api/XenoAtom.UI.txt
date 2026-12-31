@@ -63,11 +63,6 @@ sealed class BackgroundTask // only the library creates one
 
 enum BackgroundTaskState { Running, Canceling, Done, Canceled, Failed }
 
-static class BindingExtensions
-  static bool CanBeWritten(this Binding property)
-  static bool CanBeWritten<T>(this Binding<T> property)
-  static void SetByUser<T>(this Binding<T> property, T value)
-
 sealed class ChartData
   ChartData()
   ChartData(ReadOnlySpan<ChartPoint> points)

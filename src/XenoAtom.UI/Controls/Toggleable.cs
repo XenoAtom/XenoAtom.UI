@@ -81,7 +81,7 @@ public abstract partial class Toggleable : Pressable
     /// <summary>Sets <see cref="IsOn"/>, unless only the app can.</summary>
     private protected void Turn(bool isOn)
     {
-        if (Bind.IsOn.CanBeWritten())
+        if (Bind.IsOn.CanWrite)
         {
             IsOn = isOn;
         }
