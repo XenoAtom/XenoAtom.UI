@@ -28,6 +28,9 @@ public interface ISettingsSource
     /// <returns>The states.</returns>
     IAsyncEnumerable<SettingsState> WatchAsync(string group, CancellationToken cancellationToken = default);
 
+    /// <summary>Asks for a look at what is watched, and does not wait for it. It is called from time to time, only while somebody can see the settings. A source that hears of every change has nothing to do.</summary>
+    void Refresh();
+
     /// <summary>Changes a group. All edits count together, or none. The change goes on when the caller goes away.</summary>
     /// <param name="request">The change. A second request with the same id is the same change, so somebody can ask again after a lost answer.</param>
     /// <param name="cancellationToken">Ends the stream, and not the change.</param>

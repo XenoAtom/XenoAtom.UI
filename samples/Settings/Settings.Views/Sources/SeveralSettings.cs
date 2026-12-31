@@ -43,6 +43,15 @@ public sealed class SeveralSettings : ISettingsSource
     public IAsyncEnumerable<SettingsState> WatchAsync(string group, CancellationToken cancellationToken = default) => Find(group).WatchAsync(group, cancellationToken);
 
     /// <inheritdoc/>
+    public void Refresh()
+    {
+        foreach (var source in _sources)
+        {
+            source.Refresh();
+        }
+    }
+
+    /// <inheritdoc/>
     public IAsyncEnumerable<SaveStep> SaveAsync(SaveRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
