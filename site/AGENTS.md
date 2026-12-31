@@ -29,6 +29,7 @@ cd site
 lunet --define skip_api=true build   # the pages without the API reference, in seconds
 node ../eng/site/serve.mjs 4100      # http://localhost:4100/ui/ shows what was built. A second session takes another port
 lunet build                          # the whole site, in .lunet/build/www
+node ../eng/site/check.mjs           # after it: whether each link and picture is there, and a page shows each picture
 node ../eng/site/markdown.mjs        # after it: the same pages as plain Markdown and llms.txt, for agents
 ```
 
