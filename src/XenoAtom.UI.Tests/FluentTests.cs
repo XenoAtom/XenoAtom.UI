@@ -42,6 +42,27 @@ public sealed class FluentTests
     }
 
     [TestMethod]
+    public void AValueThatCanBeUnknown_FollowsOneThatIsKnown()
+    {
+        var done = new State<double>(.25);
+        var sure = new State<double?>(null);
+        var half = new Computed<double>(() => done.Value / 2);
+        var bar = new ProgressBar().Value(done).SecondValue(half);
+        var zone = new DropZone("Drop").Progress(done);
+        using var app = new TestApplication(() => new Window("Test") { Content = new VStack(bar, zone) });
+        Assert.AreEqual((.25, .125, .25), (bar.Value, bar.SecondValue, zone.Progress));
+        app.Run(() => done.Value = .5);
+        Assert.AreEqual((.5, .25, .5), (bar.Value, bar.SecondValue, zone.Progress));
+
+        // The other ways mean what they did.
+        Assert.AreEqual(.75, new ProgressBar().Value(.75).Value);
+        Assert.IsNull(new ProgressBar().Value((double?)null).Value);
+        Assert.IsNull(new ProgressBar().Value(sure).Value);
+        Assert.AreEqual(.5, new ProgressBar().Value(() => done.Value).Value);
+        Assert.ThrowsExactly<ArgumentException>(static () => new ProgressBar().Value(default(Binding<double>)));
+    }
+
+    [TestMethod]
     public void Null_IsRefused()
     {
         Assert.ThrowsExactly<ArgumentNullException>(static () => new Button("Go").Width((Func<double>)null!));
