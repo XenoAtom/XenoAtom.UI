@@ -171,7 +171,7 @@ public abstract partial class DocumentEditor : IEditTarget
                 editor.OnLeft();
             }
         };
-        menu.Open(editor, editor, e.Position);
+        menu.Open(editor, editor, e.PositionInWindow);
     }
 
     private EditCommands GetEditCommands()

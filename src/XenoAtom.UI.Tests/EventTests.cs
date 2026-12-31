@@ -363,11 +363,11 @@ public sealed partial class EventTests
         var drags = new List<bool>();
         PointF64 pressed = default;
         var pad = new Pad { Width = 80, Height = 80 }
-            .OnPointerPressed((_, ref e) => (e.IsHandled, pressed) = (true, e.PressPosition))
+            .OnPointerPressed((_, ref e) => (e.IsHandled, pressed) = (true, e.PressPositionInWindow))
             .OnPointerMoved((_, ref e) =>
             {
                 drags.Add(e.IsDragging);
-                Assert.AreEqual(pressed, e.PressPosition);
+                Assert.AreEqual(pressed, e.PressPositionInWindow);
             });
         using var app = Show(new VStack(pad));
         Send(app, InputEventKind.PointerPressed, s_middle, pointer: kind);
@@ -388,7 +388,7 @@ public sealed partial class EventTests
         var stack = new VStack(button);
         stack.OnContextRequested(e =>
         {
-            log += $"{e.Source!.GetType().Name} {e.Position?.X} {(e.IsFromProgram ? "program" : "person")}; ";
+            log += $"{e.Source!.GetType().Name} {e.PositionInWindow?.X} {(e.IsFromProgram ? "program" : "person")}; ";
             e.IsHandled = true;
         });
         using var app = Show(stack);

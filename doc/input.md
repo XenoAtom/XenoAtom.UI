@@ -54,7 +54,7 @@ Who sets `IsHandled` when a button goes down gets all events until it goes up, a
 
 - `ClickCount` is 2 for a double click.
 - `IsDragging` is `true` when the pointer has moved more than a hand does that is not steady: 4 units, and 16 for a finger.
-- `PressPosition` is where it began.
+- `PressPositionInWindow` is where it began, and `PositionInWindow` where the pointer is now. `GetPosition(visual)` gives the place in a visual.
 
 ## What the pointer finds
 

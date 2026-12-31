@@ -212,7 +212,7 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
         }
 
         CancelComposition();
-        (_isHeld, _hand, _rest, _before, _wasValid) = (true, e.Position.X, 0, Value, IsValid);
+        (_isHeld, _hand, _rest, _before, _wasValid) = (true, e.PositionInWindow.X, 0, Value, IsValid);
         e.IsHandled = true;
     }
 
@@ -228,8 +228,8 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
         e.IsHandled = true;
         if (e.IsDragging)
         {
-            var way = IsRightToLeft ? _hand - e.Position.X : e.Position.X - _hand;
-            _hand = e.Position.X;
+            var way = IsRightToLeft ? _hand - e.PositionInWindow.X : e.PositionInWindow.X - _hand;
+            _hand = e.PositionInWindow.X;
             StepByPart(way / DragDistance * ((e.Modifiers & KeyModifiers.Shift) != 0 ? LargeStep : 1));
         }
     }

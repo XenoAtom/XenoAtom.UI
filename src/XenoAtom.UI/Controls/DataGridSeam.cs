@@ -63,7 +63,7 @@ internal sealed partial class DataGridSeam : Visual
             return;
         }
 
-        (IsHeld, _hand, _width, _before) = (true, e.Position.X, places.Items[index].Width, null);
+        (IsHeld, _hand, _width, _before) = (true, e.PositionInWindow.X, places.Items[index].Width, null);
     }
 
     /// <inheritdoc/>
@@ -75,7 +75,7 @@ internal sealed partial class DataGridSeam : Visual
         }
 
         e.IsHandled = true;
-        if (_before is null && e.Position.X == _hand)
+        if (_before is null && e.PositionInWindow.X == _hand)
         {
             return;
         }
@@ -90,7 +90,7 @@ internal sealed partial class DataGridSeam : Visual
             }
         }
 
-        var way = e.Position.X - _hand;
+        var way = e.PositionInWindow.X - _hand;
         _header.Columns.Resize(_column, _width + (IsRightToLeft ? -way : way));
     }
 

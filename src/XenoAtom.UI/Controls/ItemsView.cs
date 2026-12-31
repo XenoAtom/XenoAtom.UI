@@ -615,7 +615,7 @@ public abstract partial class ItemsView : Control, IItemList
             e.IsHandled = true;
             if (e.IsDragging)
             {
-                box.MoveTo(e.Position);
+                box.MoveTo(e.PositionInWindow);
             }
         }
     }

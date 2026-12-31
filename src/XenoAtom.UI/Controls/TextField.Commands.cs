@@ -58,11 +58,11 @@ public abstract partial class TextField : IEditTarget
             // What stands at a secret is hidden from tools. This menu says nothing about it, so it stands at what is around the field.
             var place = field.GetPositionInWindow();
             menu.WordsOf = field;
-            menu.Open(parent, parent, e.Position ?? new PointF64(place.X, place.Y + field.Size.Height));
+            menu.Open(parent, parent, e.PositionInWindow ?? new PointF64(place.X, place.Y + field.Size.Height));
         }
         else
         {
-            menu.Open(field, field, e.Position);
+            menu.Open(field, field, e.PositionInWindow);
         }
     }
 

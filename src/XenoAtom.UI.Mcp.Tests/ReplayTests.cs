@@ -239,8 +239,8 @@ public sealed class ReplayTests
         var hasClicked = new State<bool>(false);
         var clicks = new State<int>(0);
         var watched = new Button("Watched").Id("watched");
-        watched.PreviewPointerMoved += (Visual _, ref PointerEvent e) => events.Add($"moved {e.Position}");
-        watched.PreviewPointerPressed += (Visual _, ref PointerEvent e) => events.Add($"pressed {e.Position} {e.Button}");
+        watched.PreviewPointerMoved += (Visual _, ref PointerEvent e) => events.Add($"moved {e.PositionInWindow}");
+        watched.PreviewPointerPressed += (Visual _, ref PointerEvent e) => events.Add($"pressed {e.PositionInWindow} {e.Button}");
         return new Window("Watched")
         {
             Width = 300,

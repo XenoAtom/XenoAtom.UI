@@ -132,7 +132,7 @@ public sealed partial class LogView
         }
 
         Update();
-        if (Find(e.Position) is not var (index, unit))
+        if (Find(e.PositionInWindow) is not var (index, unit))
         {
             return;
         }
@@ -146,8 +146,8 @@ public sealed partial class LogView
 
         e.IsHandled = true;
         _dragUnit = Math.Clamp(e.ClickCount, 1, 3);
-        _pointer = e.Position;
-        unit = Find(e.Position)!.Value.Unit;
+        _pointer = e.PositionInWindow;
+        unit = Find(e.PositionInWindow)!.Value.Unit;
         if (_dragUnit == 1 && (e.Modifiers & KeyModifiers.Shift) != 0 && Bind.Selected.Peek() is var last && last != default)
         {
             unit = (last.Anchor, last.Anchor);
@@ -173,7 +173,7 @@ public sealed partial class LogView
             return;
         }
 
-        _pointer = e.Position;
+        _pointer = e.PositionInWindow;
         Drag();
         if (GetPull() == 0)
         {
@@ -269,7 +269,7 @@ public sealed partial class LogView
         {
             e.IsHandled = true;
             view.AddCommands();
-            new Menu(new MenuItem(view._copy!), new MenuItem(view._selectAll!)).Open(view, view, e.Position);
+            new Menu(new MenuItem(view._copy!), new MenuItem(view._selectAll!)).Open(view, view, e.PositionInWindow);
         }
     }
 

@@ -197,7 +197,7 @@ public abstract partial class Select : ChoiceControl
         if (e.Kind != PointerKind.Touch)
         {
             Open();
-            _list?.BeginSlide(e.Position);
+            _list?.BeginSlide(e.PositionInWindow);
         }
     }
 
@@ -212,7 +212,7 @@ public abstract partial class Select : ChoiceControl
         e.IsHandled = true;
         if (e.Kind != PointerKind.Touch && e.IsDragging)
         {
-            _list?.Slide(e.Position);
+            _list?.Slide(e.PositionInWindow);
         }
     }
 
@@ -227,7 +227,7 @@ public abstract partial class Select : ChoiceControl
         (e.IsHandled, IsPressed) = (true, false);
         if (e.Kind != PointerKind.Touch)
         {
-            _list?.EndSlide(e.Position, e.IsDragging);
+            _list?.EndSlide(e.PositionInWindow, e.IsDragging);
         }
         else if (e.IsInside)
         {

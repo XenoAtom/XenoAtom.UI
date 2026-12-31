@@ -324,14 +324,14 @@ public sealed partial class LineChart : Chart
         }
 
         var (from, to) = _dragged;
-        var way = (e.Position.X - e.PressPosition.X) / _frame.Plot.Width * (to - from);
+        var way = (e.PositionInWindow.X - e.PressPositionInWindow.X) / _frame.Plot.Width * (to - from);
         if (_drag == Drag.Move)
         {
             Show(from - way, to - from);
             return;
         }
 
-        var start = Math.Clamp(GetPoint(position.X - (e.Position.X - e.PressPosition.X)), from, to);
+        var start = Math.Clamp(GetPoint(position.X - (e.PositionInWindow.X - e.PressPositionInWindow.X)), from, to);
         var end = Math.Clamp(GetPoint(position.X), from, to);
         Choice = (Math.Min(start, end), Math.Max(start, end));
         Look(position.X);

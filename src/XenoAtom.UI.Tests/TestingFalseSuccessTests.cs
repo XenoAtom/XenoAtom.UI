@@ -398,7 +398,7 @@ public sealed partial class TestingFalseSuccessTests
 
         protected internal override void OnPointerMoved(ref PointerEvent e) => Moved?.Invoke();
 
-        protected internal override void OnPointerReleased(ref PointerEvent e) => Last = e.Position;
+        protected internal override void OnPointerReleased(ref PointerEvent e) => Last = e.PositionInWindow;
     }
 
     /// <summary>Reads something each time it is measured.</summary>

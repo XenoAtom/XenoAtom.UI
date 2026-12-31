@@ -506,7 +506,7 @@ public sealed class AgentTests
     {
         protected internal override bool IsPointerTarget => true;
 
-        protected internal override void OnPointerMoved(ref PointerEvent e) => places.Add(e.Position);
+        protected internal override void OnPointerMoved(ref PointerEvent e) => places.Add(e.PositionInWindow);
 
         protected internal override void OnPointerPressed(ref PointerEvent e)
         {

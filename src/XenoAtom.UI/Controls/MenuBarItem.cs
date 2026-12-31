@@ -199,7 +199,7 @@ public sealed partial class MenuBarItem : Control
         else if (Bar is { IsOpen: true } bar)
         {
             // Otherwise Escape has ended it.
-            bar.OnPointerOutside(e.Position);
+            bar.OnPointerOutside(e.PositionInWindow);
         }
     }
 

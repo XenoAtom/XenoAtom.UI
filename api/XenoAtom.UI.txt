@@ -3100,7 +3100,7 @@ enum CommandImportance { Normal, Low, High }
 
 sealed class ContextRequestedEventArgs : RoutedEventArgs
   ContextRequestedEventArgs(PointF64? position)
-  PointF64? Position { get; }
+  PointF64? PositionInWindow { get; }
 
 enum CursorShape
   Default
@@ -3434,8 +3434,8 @@ struct PointerEvent
   PointerKind Kind { get; }
   KeyModifiers Modifiers { get; }
   long PointerId { get; }
-  PointF64 Position { get; }
-  PointF64 PressPosition { get; }
+  PointF64 PositionInWindow { get; }
+  PointF64 PressPositionInWindow { get; }
   float Pressure { get; }
   ScrollDelta Scroll { get; }
   Visual Source { get; }
