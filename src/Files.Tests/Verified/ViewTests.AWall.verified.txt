@@ -32,44 +32,48 @@
       Link "Ada"
       Link "Pictures" (Selected)
     Text "Pictures"
-    Text "21 items   560 MB   newest: Today 12:07"
+    Text "19 items   512 MB   newest: Today 12:07"
     Button "New folder" help "New folder"
     Button "Sort: Newest first"
     SearchBox "Search" = ""
     Button "View options"
     Group "Filters"
-      ToggleButton "All" = on = "21 items"
+      ToggleButton "All" = on = "19 items"
       ToggleButton "Folders" = off = "2 items"
-      ToggleButton "Pictures" = off = "17 items"
+      ToggleButton "Pictures" = off = "15 items"
       ToggleButton "Films" = off = "2 items"
       ToggleButton "Last 7 days" = off = "15 items"
-      ToggleButton "Above 1 MB" = off = "19 items"
-    List "Files", 21 items (Focused)
+      ToggleButton "Above 1 MB" = off = "2 items"
+    List "Files", 19 items (Focused)
       ScrollArea
         Heading "Folders 2"
-        ListItem "Summer by the sea", 1 of 21
-        ListItem "Winter in the hut", 2 of 21
+        ListItem "Power stations", 1 of 19
+        ListItem "Water", 2 of 19
         Heading "Today 7"
-        ListItem "First light.png", 3 of 21
-        ListItem "Lake in the morning.png", 4 of 21
-        ListItem "Balloons over the valley.mp4", 5 of 21
-        ListItem "Red dunes.png", 6 of 21 (Selected)
-        ListItem "City at ten.png", 7 of 21
-        ListItem "Fog in the forest.png", 8 of 21
-        ListItem "Northern light.png", 9 of 21
+        ListItem "First light.jpg", 3 of 19
+        ListItem "Lake in the morning.jpg", 4 of 19
+        ListItem "Balloons over the valley.mp4", 5 of 19
+        ListItem "Red dunes.jpg", 6 of 19 (Selected)
+        ListItem "Harbor at dusk.jpg", 7 of 19
+        ListItem "Fog in the forest.jpg", 8 of 19
+        ListItem "Northern light.jpg", 9 of 19
         Heading "Yesterday 3"
-        ListItem "Balloons.png", 10 of 21
-        ListItem "Poppy.png", 11 of 21
-        ListItem "Sails at noon.png", 12 of 21
-        ScrollBar = 34 in 0..1404
+        ListItem "Machine hall.jpg", 10 of 19
+        ListItem "Poppy.jpg", 11 of 19
+        ListItem "Sails at noon.jpg", 12 of 19
+        Heading "This week 2"
+        ListItem "Steel bridge.jpg", 13 of 19
+        ListItem "Winter pass.jpg", 14 of 19
+        ScrollBar = 5 in 0..1014
   ScrollArea "Preview"
-    Text "Red dunes.png"
+    Image "A sunlit ridge winds between the deep shadows of red sand dunes."
+    Text "Red dunes.jpg"
     Text "Size"
-    Text "3.4 MB"
+    Text "238 KB"
     Text "Dimensions"
-    Text "1600 × 1000"
+    Text "1067 × 1600"
     Text "Kind"
-    Text "Picture, PNG"
+    Text "Picture, JPG"
     Text "Changed"
     Text "Today 10:25"
     Text "Place"

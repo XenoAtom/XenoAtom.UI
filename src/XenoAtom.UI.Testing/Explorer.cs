@@ -154,6 +154,11 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
                 explorer.Do(actions[i], steps);
                 if (app.IsRunning)
                 {
+                    if (options.WaitsForImages)
+                    {
+                        app.WaitForImages();
+                    }
+
                     explorer.VerifyRest();
                     if (i == actions.Count - 1 || i % stepsPerCheck == stepsPerCheck - 1)
                     {

@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using Files.Model;
+
 namespace Files.Sources;
 
 /// <summary>Fills a part of a content that is not in memory. It gives the same bytes each time.</summary>
@@ -9,11 +11,16 @@ namespace Files.Sources;
 /// <param name="part">The part. It has zeros.</param>
 internal delegate void SampleContent(long position, Span<byte> part);
 
+/// <summary>What stays with a sample file when it is copied or renamed.</summary>
+internal sealed record SampleFile(SampleContent Read, string? Description);
+
 /// <summary>Reads a file of the played disk that is too large for the memory, such as a film. Its bytes are made while somebody reads them.</summary>
 /// <param name="length">The number of bytes.</param>
-/// <param name="content">Makes them, or <see langword="null"/> for zeros.</param>
-internal sealed class SampleStream(long length, SampleContent? content) : Stream
+/// <param name="file">Makes them, or <see langword="null"/> for zeros.</param>
+internal sealed class SampleStream(long length, SampleFile? file) : Stream, IDescribedImage
 {
+    public string? Description => file?.Description;
+
     public override bool CanRead => true;
 
     public override bool CanSeek => true;
@@ -28,7 +35,7 @@ internal sealed class SampleStream(long length, SampleContent? content) : Stream
     {
         buffer = buffer[..(int)Math.Clamp(length - Position, 0, buffer.Length)];
         buffer.Clear();
-        content?.Invoke(Position, buffer);
+        file?.Read(Position, buffer);
         Position += buffer.Length;
         return buffer.Length;
     }

@@ -25,7 +25,7 @@ public class ViewTests
     {
         using var bench = Create(width, height, isDark ? Theme.Nocturne : Theme.Aubade);
         bench.Open("Pictures");
-        bench.Row("First light.png").Click();
+        bench.Row("First light.jpg").Click();
         Settle(bench);
         bench.App.Verify($"{width}");
     }
@@ -48,7 +48,7 @@ public class ViewTests
         using var bench = Create(1200, 760, Theme.Nocturne);
         bench.Open("Pictures");
         bench.Show(FilesView.Wall);
-        bench.Row("Red dunes.png").Click();
+        bench.Row("Red dunes.jpg").Click();
         Settle(bench);
         bench.App.Verify();
     }
@@ -83,7 +83,7 @@ public class ViewTests
     {
         using var bench = Create(1500, 760, Theme.Aubade);
         bench.Open("Pictures");
-        bench.Row("First light.png").Click();
+        bench.Row("First light.jpg").Click();
         bench.App.PressKey(Key.Right, KeyModifiers.Shift);
         bench.App.PressKey(Key.Right, KeyModifiers.Shift);
         Settle(bench);
@@ -133,7 +133,7 @@ public class ViewTests
     {
         using var bench = Create(420, 640, Theme.Nocturne);
         bench.Open("Downloads");
-        bench.Row("Wallpaper.png").Click();
+        bench.Row("Wallpaper.jpg").Click();
         Settle(bench);
         bench.App.PressKey(key, KeyModifiers.Control);
         Settle(bench);
