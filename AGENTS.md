@@ -9,7 +9,7 @@ Paths/commands below are relative to this directory.
 ## Orientation
 
 - `src/XenoAtom.UI/`: visuals, phases, controls, renderers, themes, input, hosting
-- `src/XenoAtom.UI.Generators/`: the generator of the fluent methods and the analyzers (`doc/analyzers.md`), in the package `XenoAtom.UI`
+- `src/XenoAtom.UI.Generators/`: the generator of the fluent methods and the analyzers (`site/docs/warnings.md`), in the package `XenoAtom.UI`
 - `src/XenoAtom.UI.Vulkan/`: shows frames with the GPU; `src/XenoAtom.UI.Sdl/`: windows for Windows, macOS and Linux
 - `src/XenoAtom.UI.AccessKit/`: connects windows with the screen readers of the system (`doc/screen-readers.md`)
 - `src/XenoAtom.UI.Testing/`: runs an app in a test, without a window
@@ -24,7 +24,7 @@ Paths/commands below are relative to this directory.
 - `api/`: the public API of each package, one file each, written by a test
 - `skills/xenoatom-ui/`: tells an agent how to look at an app, and how to write a view and a test. Keep it short and in sync with the docs
 - `src/Library.props`: what the projects of all packages have in common
-- Docs to keep in sync with behavior: `readme.md` and the docs under `doc/` (e.g., `doc/**/*.md`). `src/XenoAtom.UI.Docs.Tests/` compiles their code and follows their links (`doc/development.md`, "Code in the docs")
+- Docs to keep in sync with behavior: `readme.md`, the guide for authors of apps in `site/docs/`, and the docs for authors of the library in `doc/`. `src/XenoAtom.UI.Docs.Tests/` compiles their code and follows their links (`doc/development.md`, "Code in the docs")
 
 ## Build & Test
 
@@ -90,7 +90,7 @@ All tests must pass and docs must be updated before submitting.
 
 - Commits: commit after each self-contained logical step; imperative subject, < 72 chars; one logical change per commit; reference issues when relevant; don't delete unrelated local files.
 - Commit subjects must start with a dotnet-releaser autolabel prefix: `Breaking Change`, `Add`, `Fix`/`Bugfix`, `Enhance`/`Refactor`, `Improve Perf`, `Add`/`Improve`/`Fix`/`Update` followed by `ci`/`doc`/`test`/`example`/`translation`/`accessibility`, or `Update Depend...`/`Bump <dependency>` for dependencies. Put any GitHub issue reference at the end in parentheses, e.g. `Fix parser error (#18)`.
-- A push to `main` builds and tests, except when it changes only `readme.md`, `doc/`, `img/`, `artifacts/`, `comparison/` or `.alta/`. For `readme.md` and `doc/`, only the test of the docs runs then.
+- A push to `main` builds and tests, except when it changes only `readme.md`, `doc/`, `img/`, `site/`, `artifacts/`, `comparison/` or `.alta/`. For `readme.md` and `doc/`, only the test of the docs runs then, and for `site/` the one of the website.
 - Checklist: each self-contained step is committed; build+tests pass; docs updated if behavior changed; public APIs have XML docs; changes covered by unit tests.
 
 ## Local References

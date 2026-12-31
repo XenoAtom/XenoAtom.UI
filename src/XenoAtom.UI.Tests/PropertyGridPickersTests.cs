@@ -78,7 +78,7 @@ public sealed class PropertyGridPickersTests
         Assert.AreEqual((ColorRgba8)Color.FromSrgb(0xC2, 0x5B, 0x3F, 0x80), (ColorRgba8)picker.Value);
     }
 
-    /// <summary>As in <c>doc/values.md</c>.</summary>
+    /// <summary>As an app writes it.</summary>
     [TestMethod]
     public void ANamedRow_TakesAPicker()
     {

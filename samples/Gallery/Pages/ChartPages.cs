@@ -15,7 +15,7 @@ namespace Gallery.Pages;
 internal static class ChartPages
 {
     private const string Group = "Show";
-    private const string Doc = "doc/charts.md";
+    private const string Doc = "site/docs/charts.md";
 
     public static GalleryPage[] All { get; } =
     [

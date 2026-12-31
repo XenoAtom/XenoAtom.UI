@@ -17,7 +17,7 @@ namespace Gallery.Pages;
 internal static class DataPages
 {
     private const string Group = "Data";
-    private const string Doc = "doc/lists.md";
+    private const string Doc = "site/docs/lists.md";
 
     private static readonly string[] s_months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -166,7 +166,7 @@ internal static class DataPages
                 ("F2", "Writes another name, when it can have one"),
                 ("Enter", "Opens what the item stands for"),
             ],
-            Doc = "doc/trees.md",
+            Doc = "site/docs/trees.md",
         },
         new("Selection list", Group, Icons.Check, "A list with a check box for each item, and one for all of them.")
         {
@@ -182,7 +182,7 @@ internal static class DataPages
             },
             Sample = ("SelectionListSample.cs", SelectionListSample.Create),
             Keys = [("Up, Down", "Goes to another item"), ("Space", "Turns its check on or off"), ("Tab", "Goes from the line for all to the items"), ("A letter", "Goes to the next item that begins with it")],
-            Doc = "doc/lists.md",
+            Doc = "site/docs/lists.md",
         },
         new("Data grid", Group, Icons.Grid, "Items in rows, with a column for each value. People can sort and filter them, change the columns, and edit the cells.")
         {
@@ -230,7 +230,7 @@ internal static class DataPages
                 ("In the titles: Space, or Shift with it", "Sort by the column, or by one more"),
                 ("In the titles: Ctrl or ⌘ with Left, Right", "Make the column narrower or wider, with Shift move it"),
             ],
-            Doc = "doc/grids.md",
+            Doc = "site/docs/grids.md",
         },
         new("Log", Group, Icons.File, "The output of a running program. It follows the newest line until someone scrolls away, and takes 100,000 lines a second from any thread.")
         {
@@ -275,7 +275,7 @@ internal static class DataPages
                 ("Ctrl+C or ⌘C", "Copies it"),
                 ("F3, on a Mac also ⌘G", "Goes to the next match, and with Shift to the one before"),
             ],
-            Doc = "doc/logs.md",
+            Doc = "site/docs/logs.md",
         },
     ];
 

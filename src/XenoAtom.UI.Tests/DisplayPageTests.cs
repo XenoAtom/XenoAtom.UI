@@ -10,7 +10,7 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>What <c>doc/display.md</c> says of its examples. <c>XenoAtom.UI.Docs.Tests</c> compiles the page itself.</summary>
+/// <summary>Examples of what only shows something, as an app writes them.</summary>
 [TestClass]
 public sealed class DisplayPageTests
 {

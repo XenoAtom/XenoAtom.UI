@@ -10,7 +10,7 @@ using XenoAtom.UI.Rendering;
 
 namespace Gallery.Pages;
 
-/// <summary>The seven ways of <c>doc/looks.md</c>. Each row has the same buttons, and a switch that gives them another look while the app runs.</summary>
+/// <summary>Seven ways to change a look, from small to large. Each row has the same buttons, and a switch that gives them another look while the app runs.</summary>
 internal static class LooksPage
 {
     public static Visual Create()

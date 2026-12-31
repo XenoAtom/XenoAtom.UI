@@ -23,6 +23,6 @@ dotnet publish "Starter.1" -c Release
 <!--#endif -->
 - `Starter.1.Tests`: tests that use the window as a person does.
 
-**For agents:** a Debug build has an endpoint, with which an agent on this computer sees and drives the app. A Release build does not have it. [Agents](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/agents.md) tells how to connect one.
+**For agents:** a Debug build has an endpoint, with which an agent on this computer sees and drives the app. A Release build does not have it. [Agents](https://xenoatom.github.io/ui/docs/agents/) tells how to connect one.
 
-Before you ship it, change `com.example.starter-id` in `Program.cs` and `app.manifest` to a name of your own, and give the app an icon. [Ship your app](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/shipping.md) has the steps.
+Before you ship it, change `com.example.starter-id` in `Program.cs` and `app.manifest` to a name of your own, and give the app an icon. [Ship your app](https://xenoatom.github.io/ui/docs/publish/) has the steps.

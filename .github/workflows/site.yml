@@ -1,13 +1,13 @@
 name: site
 
-# Builds the website, and checks its pages and pictures. It publishes nothing: XenoAtom/ui does that.
-# Until the site is public it starts only by hand. Then it gets the push below, `ci` ignores `site/**`, and `AGENTS.md` says so.
+# Builds the website, and checks its pages and pictures. `ci` does not run when only `site/` changes.
+# It publishes nothing: the workflow `site` of XenoAtom/ui does that, and somebody starts it by hand.
 on:
+  push:
+    paths:
+    - 'site/**'
+    - 'eng/site/**'
   workflow_dispatch:
-  # push:
-  #   paths:
-  #   - 'site/**'
-  #   - 'eng/site/**'
 
 jobs:
   site:

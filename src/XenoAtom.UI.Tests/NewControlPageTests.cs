@@ -50,7 +50,7 @@ public sealed partial class NewControlPageTests
             Examples = [new("Off", "A lever without a body cannot be moved.", static () => new Lever { Name = "Locked", IsEnabled = false })],
             Sample = ("LeverSample.cs", LeverSample.Create),
             Keys = [("Space", "Moves the lever")],
-            Doc = "doc/levers.md",
+            Doc = "site/docs/levers.md",
         },
     ];
 
