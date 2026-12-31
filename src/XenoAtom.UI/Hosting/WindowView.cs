@@ -35,7 +35,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private IPlatformWindow? _platformWindow;
     private long _sentMetrics;
 
-    // The size for which the application had no scene in time, while the user pulled an edge.
+    // The size for which the application had no scene in time.
     private long _missedMetrics;
     private long _frameId;
     private UnsafeList<WindowPartArea> _parts = new();
@@ -737,6 +737,19 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _framesWithoutWait = WaitUntil(_isAnswered, FrameInterval / 2) ? 0 : FramesWithoutWait;
     }
 
+    /// <summary>
+    /// Waits a moment for the scene of the newest size. Otherwise the old one is drawn into the new window, and the right one comes a refresh later. An application that is still busy
+    /// with a size before is too slow for this one too, and would only hold up the edge that the user pulls.
+    /// </summary>
+    private void WaitForNewSize(TimeSpan patience)
+    {
+        _hasNewestSize ??= () => GetNewestMetrics() >= _sentMetrics;
+        if (GetNewestMetrics() >= _missedMetrics && !WaitUntil(_hasNewestSize, patience))
+        {
+            _missedMetrics = _sentMetrics;
+        }
+    }
+
     /// <summary>Waits until the UI thread has told what the window waits for, or until a time is over.</summary>
     private bool WaitUntil(Func<bool> isReady, TimeSpan patience)
     {
@@ -1037,12 +1050,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
         else
         {
-            // An application that is still busy with a size before is too slow for this one too, and would only hold up the edge that the user pulls.
-            _hasNewestSize ??= () => GetNewestMetrics() >= _sentMetrics;
-            if (GetNewestMetrics() >= _missedMetrics && !WaitUntil(_hasNewestSize, s_resizePatience))
-            {
-                _missedMetrics = _sentMetrics;
-            }
+            WaitForNewSize(s_resizePatience);
         }
 
         // The system waits for this frame, so it is worth a try also when there was no image before.
@@ -1122,9 +1130,19 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
         }
 
-        if (_awaitsAnswer && !isUrgent && windows.SingleThreadLoop is null)
+        var awaitsSize = Scenes.Front.MetricsVersion < _sentMetrics;
+        if ((_awaitsAnswer || awaitsSize) && !isUrgent && windows.SingleThreadLoop is null)
         {
-            WaitForAnswer();
+            if (awaitsSize)
+            {
+                WaitForNewSize(FrameInterval / 2);
+            }
+
+            if (_awaitsAnswer)
+            {
+                WaitForAnswer();
+            }
+
             if (!ReferenceEquals(platformWindow, _platformWindow))
             {
                 return;
