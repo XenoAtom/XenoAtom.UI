@@ -21,7 +21,7 @@ On 2026-12-30 the owner had found scroll bars, sliders and splitters slow, and t
 | :--- | :--- |
 | Scroll bars, the wheel, pages, keys that scroll, `ScrollIntoView()` | Menus, popups, hints, lists of a `Select`: open and close |
 | Sliders, splitters, a number that is dragged, the width of a column | Dialogs and toasts |
-| A drag of anything: it is exactly below the pointer | The thumb of a switch, a check mark, the mark of segments and of the open tab |
+| A drag of anything: it is exactly below the pointer | The thumb of a switch, a check mark, the mark of segments |
 | The start of a hover and of a press | The end of a hover on a control that stands alone, such as a button |
 | **Both ends of a hover on what stands in a row**: items of lists, trees, grids, menus, tabs, the side bar. No trail | `Collapsible` and `Accordion` |
 | The caret, typed text, a selection | Another theme, skin or accent |
@@ -62,11 +62,29 @@ app.Motions = MotionSettings.None;                       // Nothing moves by its
 - **The default times:** a dialog and what makes room take 188 ms. What opens, glides, ends a state or changes the look takes 125 ms, what closes 63 ms, scrolling none.
 - **What opens is opaque and complete in its first frame, and only moves.** The first film showed two texts over each other while a menu faded in.
 - **Another layout is there at once** (density, text size, direction, a skin with other sizes). Only colors fade, because they stay at their place.
-- **Making room:** the layout is the new one at once, and only the pictures glide. The first frame shows a quarter of the way. Closing takes the time of `Glide`, because it must be faster than opening.
+- **Making room:** the layout is the new one at once, and only the pictures glide. The first frame shows a quarter of the way. Closing takes the time of `Glide`, or that of `Room` when this is shorter, because it must be faster than opening.
 - **Rows of data and an expanded tree are at their place at once.** An app that wants rows to glide gives the list a `RowMotion`.
 - **Quiet buttons and tools do not fade.** They stand in bars, side bars and rows, where a fade is the trail that the owner did not want. `Control.FadingStates` is 0 by default, so a new control has no trail either.
 - **The mark of segments glides by its left edge** and stays in its control on each way.
+- **The open tab is there at once.** Its face goes over into the page below it, and the page changes at once. A face that comes later would be a delay.
+- **The pointer uses a control where it is seen**, for the hit and for the place in the control. What the hand holds counts its way from the layout, so nothing changes under a hand that rests while something above it opens.
+- **What makes room starts with a quarter of the way added**, also when something else is still on its way. So everything that moves for one reason stays together. Something that turns around has no such step, it goes on from what is seen.
+- **Another size of the window moves nothing, and a way that has not ended goes along.** To end it there would be a jump.
+- **Another direction ends the fade of a look,** and puts each part at its place.
+- **`Speed` goes from 0.01 to 100.** Beyond that the blink of the caret had no length, and what repeats asked for frames without moving.
+- **A menu does not go on from the tooltip of its button.** Only the same kind of layer at the same side goes on from the last picture of the one before.
 - **Fixed times** are allowed only in the files that `FixedTimeTests` lists, each for something that repeats or that the app chooses.
+
+### The reviews
+
+Two reviews of `9d4e049e`, by astra and by neon. Both found the wrong place of a press on something that moves, the crash of the caret at extreme speeds, the mark of segments outside of its control, two scroll viewers of which only one was remembered, and an old layout that still faded after a change of the direction. All that could be shown with a test is repaired: `PointerOnTheWayTests`, `MotionMeetsChangeTests`. Not taken, with the reason:
+
+- *A room of 300 units still needs frames after 250 ms.* What is left is less than a third of a pixel.
+- *Colors and any layout that change in one frame fade over each other.* Only a change of the direction, the density or the sizes ends the fade. In an app something small changes its place all the time, and then a new theme would hardly ever fade.
+- *A picture without secrets records a control again and can touch its motion.* It writes the same values, so no way changes. A test could not show a fault.
+- *A split button, a tab and a switch of Timbre do not fade the end of a hover.* They are there at once, which is never wrong.
+- *`FirstFrameTests` measures the whole picture, and `RoomTests` ends with `FinishMotion`.* The strips and `MotionMeetsChangeTests` measure the moving part itself.
+- *`FixedTimeTests` misses `new(TimeSpan…)` as an argument.* The two places that have it are no motion of a control, and a rule for it would find each other type too.
 
 ## 3. Tests of apps
 
