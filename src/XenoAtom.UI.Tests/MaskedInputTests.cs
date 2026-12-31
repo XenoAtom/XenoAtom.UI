@@ -59,6 +59,14 @@ public sealed class MaskedInputTests
         Assert.AreEqual("XB12-CD34-EF56", field.Text);
     }
 
+    [TestMethod]
+    public void MaxLength_CountsTheSeparators()
+    {
+        using var app = Show(new MaskedInput("00-00") { Name = "Code", MaxLength = 3 }, out var field);
+        app.Type("123");
+        Assert.AreEqual("12", field.Text);
+    }
+
     /// <summary>A key that deletes goes over a separator, and never stands still before one.</summary>
     [TestMethod]
     public void Deleting_GoesOverTheSeparators()

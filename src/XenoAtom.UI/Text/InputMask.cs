@@ -121,15 +121,16 @@ internal sealed class InputMask : ITextRule
         var tail = text[(start + length)..];
         var kept = 0;
         var before = new Writer(this, result);
+        using var needs = new PooledBuffer<bool>(text.Length);
         for (var i = 0; i < text.Length; i++)
         {
-            if (before.Write(text[i]) == Written.Slot && i >= start + length)
-            {
-                kept++;
-            }
+            // A separator before the end of its group tells two numbers apart, such as the points of 1.2.3.4.
+            var written = before.Write(text[i]);
+            needs.Span[i] = written == Written.Slot || (written == Written.Separator && before.IsEarly);
+            kept += needs.Span[i] && i >= start + length ? 1 : 0;
         }
 
-        // A sign that would push another one out at the end has no room. Of a longer text, as much is taken as there is room for.
+        // A sign that would push another one out at the end has no room, and one does not go when the others have no place without it. Of a longer text, as much is taken as there is room for.
         for (var count = Math.Min(added.Length, MaxAdded); ; count--)
         {
             var writer = new Writer(this, result);
@@ -145,13 +146,23 @@ internal sealed class InputMask : ITextRule
             }
 
             caret = writer.Length;
-            var rest = 0;
-            foreach (var c in tail)
+            var (rest, hasSlots) = (0, false);
+            for (var i = 0; i < tail.Length; i++)
             {
-                rest += writer.Write(c) == Written.Slot ? 1 : 0;
+                var isNeeded = needs.Span[start + length + i];
+                if (!isNeeded && char.IsLetterOrDigit(tail[i]))
+                {
+                    // A letter or a digit of the mask never becomes one of the user.
+                    continue;
+                }
+
+                var isBetween = writer.HasSigns;
+                var written = writer.Write(tail[i]);
+                hasSlots |= written == Written.Slot;
+                rest += isNeeded && (written != Written.No || !(isBetween || char.IsLetterOrDigit(tail[i]))) ? 1 : 0;
             }
 
-            if (hasAdded ? rest >= kept : count == 0)
+            if (rest >= kept && (hasAdded || added.IsEmpty))
             {
                 // The separators alone are no text, except while somebody writes them.
                 if (!writer.HasSlots && !hasAdded)
@@ -160,14 +171,21 @@ internal sealed class InputMask : ITextRule
                     return added.IsEmpty;
                 }
 
+                if (!hasAdded && !hasSlots)
+                {
+                    // A separator goes with the sign that has brought it.
+                    writer.Trim();
+                    caret = Math.Min(caret, writer.Length);
+                }
+
                 var isAtEnd = hasAdded && caret == writer.Length;
                 writer.End();
                 resultLength = writer.Length;
                 caret = isAtEnd ? resultLength : caret;
-                return hasAdded || added.IsEmpty;
+                return true;
             }
 
-            if (count == 0 || !hasAdded)
+            if (!hasAdded)
             {
                 (resultLength, caret) = (0, 0);
                 return false;
@@ -213,12 +231,21 @@ internal sealed class InputMask : ITextRule
         private int _lastSeparator = -1;
         private int _signs;
 
+        // The length without the separators behind the last sign.
+        private int _length;
+
         /// <summary>Gets the next part.</summary>
         public readonly int Next => _next;
 
         public int Length { get; private set; }
 
         public bool HasSlots { get; private set; }
+
+        /// <summary>Gets whether there are signs since the last separator.</summary>
+        public readonly bool HasSigns => _signs > 0;
+
+        /// <summary>Gets whether the last separator has ended a group that has room for more signs.</summary>
+        public bool IsEarly { get; private set; }
 
         public readonly ReadOnlySpan<char> Text => _text[..Length];
 
@@ -238,7 +265,7 @@ internal sealed class InputMask : ITextRule
                     {
                         GoTo(i);
                         _text[Length++] = sign;
-                        (_next, _signs, HasSlots) = (i + 1, _signs + 1, true);
+                        (_next, _signs, HasSlots, IsEarly, _length) = (i + 1, _signs + 1, true, false, Length);
                         return Written.Slot;
                     }
 
@@ -277,8 +304,22 @@ internal sealed class InputMask : ITextRule
             }
         }
 
+        /// <summary>Takes the separators behind the last sign away, except when they have ended a group early: then the next sign would belong to it.</summary>
+        public void Trim()
+        {
+            if (!IsEarly && _next <= mask._lastSlot)
+            {
+                Length = _length;
+            }
+        }
+
         private Written Separate(int index)
         {
+            for (var i = _next; i < index; i++)
+            {
+                IsEarly |= _parts[i].IsSlot;
+            }
+
             GoTo(index + 1);
             (_next, _lastSeparator, _signs) = (index + 1, index, 0);
             return Written.Separator;
