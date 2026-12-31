@@ -9,6 +9,7 @@ internal sealed class WorkRun(IFileSource source, IFileQuestions questions, Acti
 {
     private const int MostShown = 3;
     private readonly List<string> _problems = [];
+    private readonly Dictionary<string, IReadOnlyList<FileNumber>> _around = new(StringComparer.Ordinal);
 
     public IFileSource Source => source;
 
@@ -62,6 +63,20 @@ internal sealed class WorkRun(IFileSource source, IFileQuestions questions, Acti
     /// <summary>Looks at something that has to be there.</summary>
     public EntryStamp Look(string path) => source.Look(path) ?? throw new FileException($"{Path.GetFileName(path)} is not there any more.");
 
+    /// <summary>Gets the numbers of a folder and of all around it, as they were when this run has asked first.</summary>
+    public IReadOnlyList<FileNumber> GetAround(string folder)
+    {
+        if (!_around.TryGetValue(folder, out var numbers))
+        {
+            _around.Add(folder, numbers = source.GetNumbersAround(folder));
+        }
+
+        return numbers;
+    }
+
+    /// <summary>Gets the number of the folder in which something is.</summary>
+    public FileNumber GetFolderOf(string path) => GetAround(Path.GetDirectoryName(path) ?? throw new FileException($"{path} is a whole disk."))[0];
+
     /// <summary>Finds a name that nobody has in a folder.</summary>
     public string GetFreeName(string folder, string name, bool isFolder) => FileNames.GetFree(name, isFolder, next => source.Look(Path.Join(folder, next)) is null);
 
@@ -74,41 +89,14 @@ internal sealed class WorkRun(IFileSource source, IFileQuestions questions, Acti
         return possible != name ? questions.AskName(name, folder, possible, cancellationToken) : throw refusal;
     }
 
-    /// <summary>Deletes something for good, with all that is in it. It never goes through a link.</summary>
-    /// <param name="path">The path.</param>
-    /// <param name="stamp">What the user has seen there.</param>
-    public void DeleteForGood(string path, EntryStamp stamp)
+    /// <summary>Deletes something for good, with all that the user has seen in it. It never goes through a link, and what has come since then stays.</summary>
+    /// <exception cref="FileException">A part of it stays.</exception>
+    public void DeleteForGood(FileTree tree)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        Check(path, stamp);
-        if (stamp.Kind == FileKind.Folder)
+        for (var i = tree.Parts.Count - 1; i >= 0; i--)
         {
-            // All names first: some disks leave out some when one goes meanwhile.
-            foreach (var entry in source.Read(path, new EntryTable(path)).ToArray())
-            {
-                var child = Path.Join(path, entry.Name);
-                if (source.Look(child) is { } next)
-                {
-                    if (next.Number.Disk != stamp.Number.Disk)
-                    {
-                        throw new FileException($"{entry.Name} is a disk of its own, so it stays.");
-                    }
-
-                    // It is still the same folder, and no link to another one that somebody has put in its place.
-                    Check(path, stamp);
-                    DeleteForGood(child, next);
-                }
-            }
-        }
-
-        source.Delete(path, stamp.Kind);
-    }
-
-    private void Check(string path, EntryStamp stamp)
-    {
-        if (!Look(path).IsSame(stamp))
-        {
-            throw new FileException($"{Path.GetFileName(path)} has changed meanwhile, so it stays.");
+            cancellationToken.ThrowIfCancellationRequested();
+            tree.Delete(source, i);
         }
     }
 }

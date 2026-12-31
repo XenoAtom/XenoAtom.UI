@@ -120,6 +120,8 @@ public sealed partial class PracticeFiles
             (copy, length) = (Add(to, FileKind.File), source.Length);
         }
 
+        report(0);
+
         // In parts, so that a full disk, a cancel and a disk that goes leave a part of the file.
         const int PartCount = 4;
         for (var i = 1; i <= PartCount; i++)
@@ -177,7 +179,19 @@ public sealed partial class PracticeFiles
         {
             if (Find(from) is { } source && Find(to) is { } copy)
             {
-                copy.Modified = source.Modified;
+                (copy.Modified, copy.Marks) = (source.Modified, source.Marks);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    public void MakeWritable(string path)
+    {
+        lock (_lock)
+        {
+            if (Find(path) is { } node)
+            {
+                node.Marks &= ~FileMarks.ReadOnly;
             }
         }
     }

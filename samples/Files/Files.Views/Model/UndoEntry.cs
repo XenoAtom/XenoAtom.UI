@@ -31,14 +31,71 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
             throw new FileException($"{problem} Nothing was undone.");
         }
 
-        while (steps.Count > 0)
+        // The steps back since one file has a hidden name, because others need its place first.
+        var open = new List<UndoStep.Renamed>();
+        var hidden = 0;
+        try
         {
-            run.CancellationToken.ThrowIfCancellationRequested();
-            Undo(run, steps[^1]);
-            steps.RemoveAt(steps.Count - 1);
+            while (steps.Count > 0)
+            {
+                run.CancellationToken.ThrowIfCancellationRequested();
+                var step = steps[^1];
+                Undo(run, step);
+                steps.RemoveAt(steps.Count - 1);
+                if (step is UndoStep.Renamed renamed)
+                {
+                    open.Add(renamed);
+                    hidden += IsHidden(renamed.From) ? 1 : IsHidden(renamed.To) && hidden > 0 ? -1 : 0;
+                }
+
+                if (hidden == 0)
+                {
+                    open.Clear();
+                }
+            }
+        }
+        catch (Exception exception) when (open.Count > 0 && (exception is OperationCanceledException || DiskThread.IsFromDisk(exception)))
+        {
+            if (GoOn(run, open) is { } left)
+            {
+                run.HasLeftovers = true;
+                throw new FileException($"{(exception is OperationCanceledException ? "" : $"{exception.Message}\n")}{left}\nUndo tries once more to give all of them their old names.");
+            }
+
+            throw;
         }
 
         run.ThrowProblems();
+    }
+
+    private static bool IsHidden(string path) => FileNames.IsPart(Path.GetFileName(path.AsSpan()));
+
+    /// <summary>Does some renames again, so that no file keeps a hidden name after a stop.</summary>
+    /// <returns>What went wrong, or <see langword="null"/>.</returns>
+    private string? GoOn(WorkRun run, List<UndoStep.Renamed> open)
+    {
+        for (var i = open.Count - 1; i >= 0; i--)
+        {
+            var step = open[i];
+            var place = step.From;
+            try
+            {
+                FileSteps.Move(run, step.From, step.To, step.Stamp, stuck => place = stuck);
+            }
+            catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+            {
+                if (place != step.From)
+                {
+                    steps.Add(step with { To = place });
+                }
+
+                return $"{Path.GetFileName(step.To)} is called {Path.GetFileName(place)} now: {exception.Message}";
+            }
+
+            steps.Add(step);
+        }
+
+        return null;
     }
 
     /// <summary>Plays all steps back without doing anything, and compares each with the disk.</summary>
@@ -49,6 +106,10 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
 
         // What the steps before have changed by then.
         var played = new Dictionary<string, EntryStamp?>(StringComparer.Ordinal);
+
+        // Where the files are by then that have another name before that.
+        var moved = new Dictionary<FileNumber, string>();
+        var movedByName = new Dictionary<string, EntryStamp?>(StringComparer.Ordinal);
         for (var i = steps.Count - 1; i >= 0; i--)
         {
             run.CancellationToken.ThrowIfCancellationRequested();
@@ -67,7 +128,7 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
                         return $"{Path.GetFileName(trashed.Path)} is not in the trash any more, or has changed there.";
                     }
 
-                    if (CheckPlace(trashed.Path) is { } taken)
+                    if (CheckPlace(trashed.Path, trashed.Around) is { } taken)
                     {
                         return taken;
                     }
@@ -81,14 +142,15 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
                     }
 
                     // For the disk, the old name can be the same as the new one.
-                    var isSameName = Look(renamed.From) is { } same && same.Number.IsSameFile(now.Number);
-                    if (!isSameName && CheckPlace(renamed.From) is { } wrong)
+                    var isSameName = Look(renamed.From) is { } same && FileSteps.IsOneFile(renamed.From, same, renamed.To, now);
+                    if (!isSameName && CheckPlace(renamed.From, renamed.Around) is { } wrong)
                     {
                         return wrong;
                     }
 
-                    played[renamed.To] = null;
-                    played[renamed.From] = now;
+                    (played[renamed.To], movedByName[FileNames.GetLike(renamed.To)]) = (null, null);
+                    (played[renamed.From], movedByName[FileNames.GetLike(renamed.From)]) = (now, now);
+                    moved[now.Number] = renamed.From;
                     break;
                 case UndoStep.Created created:
                     if (!created.Tree.IsSame(source, run.CancellationToken))
@@ -98,22 +160,22 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
 
                     played[created.Tree.Path] = null;
                     break;
-                case UndoStep.MovedAcross moved:
-                    if (!moved.Tree.IsSame(source, run.CancellationToken))
+                case UndoStep.MovedAcross across:
+                    if (!across.Tree.IsSame(source, run.CancellationToken))
                     {
-                        return GetChanged(moved.Tree.Path);
+                        return GetChanged(across.Tree.Path);
                     }
 
-                    if (CheckPlace(moved.From) is { } other)
+                    if (CheckPlace(across.From, across.Around) is { } blocked)
                     {
-                        return other;
+                        return blocked;
                     }
 
-                    played[moved.Tree.Path] = null;
-                    played[moved.From] = moved.Tree.Parts[0].Stamp;
+                    played[across.Tree.Path] = null;
+                    played[across.From] = across.Tree.Parts[0].Stamp;
                     break;
                 case UndoStep.RemovedFolder removed:
-                    if (CheckPlace(removed.Path) is { } full)
+                    if (CheckPlace(removed.Path, removed.Around) is { } full)
                     {
                         return full;
                     }
@@ -125,12 +187,23 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
 
         return null;
 
-        EntryStamp? Look(string path) => played.TryGetValue(path, out var stamp) ? stamp : source.Look(path);
+        EntryStamp? Look(string path)
+        {
+            if (played.TryGetValue(path, out var stamp) || source.Look(path) is not { } there)
+            {
+                return stamp;
+            }
 
-        // Nothing may be at the old place, and the folder around it has to be there.
-        string? CheckPlace(string path)
+            // A disk that sees no difference between "a" and "A" finds a file here that is somewhere else by then. Without a number of its own, only its name can say so.
+            return there.Number.File == 0 ? movedByName.TryGetValue(FileNames.GetLike(path), out var other) ? other : there
+                : moved.TryGetValue(there.Number, out var place) && FileNames.GetLike(place) != FileNames.GetLike(path) ? null
+                : there;
+        }
+
+        // Nothing may be at the old place, and the folder around it has to be there, and not another one with its name.
+        string? CheckPlace(string path, FileNumber around)
             => Look(path) is not null ? $"There is another {Path.GetFileName(path)} at the old place."
-                : Path.GetDirectoryName(path) is { } folder && Look(folder) is { Kind: FileKind.Folder or FileKind.Link } ? null
+                : Path.GetDirectoryName(path) is { } folder && Look(folder) is { Kind: FileKind.Folder or FileKind.Link } && (played.ContainsKey(folder) || run.GetAround(folder)[0] == around) ? null
                 : $"The folder with {Path.GetFileName(path)} is not there any more.";
 
         bool IsInTrash(string place, EntryStamp stamp)
@@ -149,7 +222,7 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
 
     private static string GetChanged(string path) => $"{Path.GetFileName(path)} is not as it was left.";
 
-    private static void Undo(WorkRun run, UndoStep step)
+    private void Undo(WorkRun run, UndoStep step)
     {
         var source = run.Source;
         switch (step)
@@ -159,16 +232,27 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
                 run.Placed.Add(trashed.Path);
                 break;
             case UndoStep.Renamed renamed:
-                FileSteps.Move(run, renamed.To, renamed.From, renamed.Stamp);
+                FileSteps.Move(run, renamed.To, renamed.From, renamed.Stamp, place => steps[^1] = renamed with { To = place });
                 run.Placed.Add(renamed.From);
                 break;
             case UndoStep.Created created:
                 // It is a copy, or an empty folder. The trash has it all the same, for somebody who wants it after all.
-                RunPart(run, new FileRemoval([created.Tree.Path]).Run);
+                var removal = new FileRemoval(created.Tree);
+                RunPart(run, removal.Run);
+                if (!removal.IsDone)
+                {
+                    throw new FileException($"{Path.GetFileName(created.Tree.Path)} stays, so this is not undone.");
+                }
+
                 break;
-            case UndoStep.MovedAcross moved:
-                RunPart(run, new FileTransfer(moved.Tree.Path, moved.From).Run);
-                run.Placed.Add(moved.From);
+            case UndoStep.MovedAcross across:
+                if (!across.Tree.IsSame(source, run.CancellationToken))
+                {
+                    throw new FileException(GetChanged(across.Tree.Path));
+                }
+
+                RunPart(run, new FileTransfer(across.Tree.Path, across.From, across.Names).Run);
+                run.Placed.Add(across.From);
                 break;
             case UndoStep.RemovedFolder removed:
                 source.CreateFolder(removed.Path, isPrivate: false);

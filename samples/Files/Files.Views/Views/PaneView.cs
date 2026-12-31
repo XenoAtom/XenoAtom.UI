@@ -104,7 +104,7 @@ internal sealed class PaneView
         Visual Act(Command command) => new If(hasRoom, () => new Button(command), () => Button.IconOnly(command));
         return new SelectionPlate(new DockLayout()
             .Left(new Drawing(context, new SizeF64(20, 20), static (draw, place) => draw.DrawChip(place, ThemeColor.Accent, Icons.Check)) { Margin = new InsetsF64(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center })
-            .Right(new HStack(Button.IconOnly(context.Preview).IsVisible(() => !hasPreview()), Act(actions.Copy), Act(actions.Rename).IsVisible(() => selected.Value.Count == 1), Act(actions.Delete), Button.IconOnly(none).Kind(ButtonKind.Quiet)) { Spacing = 6, Margin = new InsetsF64(18, 0, 0, 0) })
+            .Right(new HStack(Button.IconOnly(context.Preview).IsVisible(() => !hasPreview()), Act(actions.Copy), Act(actions.Rename), Act(actions.Delete), Button.IconOnly(none).Kind(ButtonKind.Quiet)) { Spacing = 6, Margin = new InsetsF64(18, 0, 0, 0) })
             .Center(new HStack(
                 new TextBlock(() => $"{selected.Value.Count:N0} selected") { Kind = TextKind.LabelStrong, MaxLines = 1 },
                 new TextBlock(() => $"{(selected.Value.Size > 0 ? FileTexts.GetSize(selected.Value.Size) : "")}") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1 }.IsVisible(hasRoom)) { Spacing = 9, VerticalAlignment = VerticalAlignment.Center }))

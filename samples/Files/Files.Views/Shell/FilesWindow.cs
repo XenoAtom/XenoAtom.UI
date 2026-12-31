@@ -59,7 +59,7 @@ public sealed class FilesWindow
         _window = new Window("Files") { Width = 1500, Height = 900, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
         _context = new FilesContext(_session, _window);
         _room = new Computed<double>(() => _window.Size.Width / _context.TextScale);
-        _actions = new FileActions(_session, _window, () => Active, OpenFolder);
+        _actions = new FileActions(_context, () => Active, OpenFolder);
         var newTab = new Command("New tab", () => OpenTabOf(GetStart())) { Icon = Icons.Plus, Gesture = KeyGesture.Primary(Key.T) };
         _tabs = new TabView { HasContentApart = true, Padding = default, NewTabCommand = newTab, Name = "Open folders" };
         AddCommands(newTab);

@@ -73,7 +73,7 @@ public interface IFileSource
     /// <summary>Copies a file with all that the system keeps of it, such as its date.</summary>
     /// <param name="from">The path of the file.</param>
     /// <param name="to">The path of the copy. Nothing may be there. After an error a part of it can be.</param>
-    /// <param name="report">Gets the number of bytes that are copied, now and then.</param>
+    /// <param name="report">Gets the number of bytes that are copied, now and then. The first time is as soon as the system tells that the copy is there, with 0 when nothing is in it yet.</param>
     /// <param name="cancellationToken">Ends the copy.</param>
     /// <exception cref="FileException">Something has the name, or the disk does not allow it.</exception>
     void CopyFile(string from, string to, Action<long> report, CancellationToken cancellationToken);
@@ -88,6 +88,10 @@ public interface IFileSource
     /// <param name="from">The path of the folder.</param>
     /// <param name="to">The path of its copy.</param>
     void FinishFolder(string from, string to);
+
+    /// <summary>Lets the user change a copied folder again, after <see cref="FinishFolder"/> has given it the rights of one that nobody may change. When this does not work, the next step says so.</summary>
+    /// <param name="path">The path of the copy.</param>
+    void MakeWritable(string path);
 
     /// <summary>Waits until a file is on the disk itself, so that a loss of power does not take it.</summary>
     /// <param name="path">The path of the file.</param>

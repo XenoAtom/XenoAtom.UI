@@ -349,7 +349,7 @@ public sealed partial class PracticeFiles : IFileSource
         }
     }
 
-    private static EntryStamp GetStamp(Node node) => new(new FileNumber(node.Disk.Number, node.Number), node.Kind, node.Length, node.Modified, node.Marks);
+    private static EntryStamp GetStamp(Node node) => new(new FileNumber(node.Disk.Number, node.Disk.HasNumbers || node.Length > 0 || node.Kind == FileKind.Folder ? node.Number : 0), node.Kind, node.Length, node.Modified, node.Marks);
 
     /// <summary>Waits as the disk does, and fails when it is away or a test wants it.</summary>
     /// <param name="step">What somebody does.</param>

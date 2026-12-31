@@ -34,6 +34,7 @@ internal static class AgentRound
         ("Select rows with Shift", [Click("Bach"), new(InputStepKind.KeyDown, Key: "Shift"), Click("Dufay"), new(InputStepKind.KeyUp, Key: "Shift")]),
         ("Drag these rows to the other list", [new(InputStepKind.Press, "Cage"), new(InputStepKind.Move, "#chosen", 60, 80), new(InputStepKind.Move, "#chosen", 60, 90), new(InputStepKind.Release)]),
         ("Begin a drag, and cancel it", [new(InputStepKind.Press, "Ades"), new(InputStepKind.Move, "#chosen", 60, 80), new(InputStepKind.Key, Key: "Escape"), new(InputStepKind.Release)]),
+        ("Select rows with a rectangle", [new(InputStepKind.Press, "#all", 200, 125), new(InputStepKind.Move, "#all", 120, 80), new(InputStepKind.Move, "#all", 60, 55), new(InputStepKind.Release)]),
         ("Move a tab to the end", [new(InputStepKind.Press, "#one"), new(InputStepKind.Move, "#two"), new(InputStepKind.Move, "#three"), new(InputStepKind.Release)]),
         ("Scroll", [new(InputStepKind.Wheel, "#log", DeltaY: 3)]),
         ("Click twice", [new(InputStepKind.Click, "#count", Count: 2)]),
