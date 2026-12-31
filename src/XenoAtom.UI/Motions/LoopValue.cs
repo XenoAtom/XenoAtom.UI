@@ -30,7 +30,7 @@ public readonly struct LoopValue
     {
         Verify(from, nameof(from));
         Verify(to, nameof(to));
-        (_kind, _from, _to) = (kind, from, to);
+        (_kind, _from, _to) = (from == to ? Kind.Constant : kind, from, to);
     }
 
     private LoopValue(LoopStep[] steps) => (_kind, _steps) = (Kind.Steps, steps);
@@ -85,7 +85,8 @@ public readonly struct LoopValue
             }
         }
 
-        return new LoopValue(steps.ToArray());
+        var kept = steps.ToArray();
+        return Array.TrueForAll(kept, step => step.Value == kept[0].Value) ? kept[0].Value : new LoopValue(kept);
     }
 
     /// <summary>Creates one that stays.</summary>
@@ -111,6 +112,57 @@ public readonly struct LoopValue
             Kind.Flash => _from + ((_to - _from) * (time < Rise ? Smooth(time / Rise) : Math.Pow((1 - time) / (1 - Rise), 1.7))),
             _ => GetStepped(_steps, time),
         };
+    }
+
+    /// <summary>Gets the lowest and the highest value between two parts of the loop. A jump at one of them does not count, because its two sides are in two pieces.</summary>
+    internal (double Low, double High) GetRange(double from, double to)
+    {
+        if (_kind == Kind.Constant)
+        {
+            return (_from, _from);
+        }
+
+        // So little that nobody sees it, and more than the rounding of the time.
+        (from, to) = (from + 1e-9, to - 1e-9);
+        var (low, high) = (double.PositiveInfinity, double.NegativeInfinity);
+        Add(GetValue(from));
+        Add(GetValue(to));
+
+        // Between these places it only goes up, or only down.
+        switch (_kind)
+        {
+            case Kind.Line:
+                Pass(0, _from);
+                Pass(1, _to);
+                break;
+            case Kind.Wave:
+                Pass(0, _from);
+                Pass(.5, _to);
+                break;
+            case Kind.Flash:
+                Pass(0, _from);
+                Pass(Rise, _to);
+                break;
+            default:
+                foreach (var step in _steps!)
+                {
+                    Pass(step.Time, step.Value);
+                }
+
+                break;
+        }
+
+        return (low, high);
+
+        void Add(double value) => (low, high) = (Math.Min(low, value), Math.Max(high, value));
+
+        void Pass(double time, double value)
+        {
+            if (Math.Ceiling(from - time) + time <= to)
+            {
+                Add(value);
+            }
+        }
     }
 
     private static double GetStepped(ReadOnlySpan<LoopStep> steps, double time)
@@ -140,7 +192,9 @@ public readonly struct LoopValue
             LoopEase.Hold => 0,
             _ => Smooth(part),
         };
-        return from.Value + (part * (to.Value - from.Value));
+
+        // Rounding can bring the part a little above 1, and a size must not go below 0 by that.
+        return from.Value + (Math.Min(part, 1) * (to.Value - from.Value));
     }
 
     // Its speed is 0 at both ends, and so is the change of its speed. So nothing jerks there.

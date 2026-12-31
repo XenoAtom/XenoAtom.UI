@@ -15,7 +15,8 @@ internal sealed class LoopPainter : FigurePainter
     private static readonly TimeSpan s_calmPeriod = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan s_calmStep = TimeSpan.FromMilliseconds(50);
 
-    // One that is not higher than this, in pixels, has 60 pictures in a second, also on a display with more. One with "120 Hz" can have 119.88, which counts too.
+    // One that is not higher than this, in pixels, leaves out refreshes of the display as long as 60 pictures in a second remain. All are equally far apart, so 144 Hz gives 72. A display with
+    // "120 Hz" can have 119.88, which counts too.
     private const double SmallSize = 80;
     private static readonly TimeSpan s_picture = TimeSpan.FromSeconds(1d / 59);
 
@@ -32,8 +33,12 @@ internal sealed class LoopPainter : FigurePainter
         return (place < 0 ? place + period.Ticks : place) / (double)period.Ticks;
     }
 
-    /// <summary>Gets the contrast of a color to its ground: more than 1 when it is lighter, and less when it is darker.</summary>
-    public static double GetContrast(Color color, Color ground) => (GetLight(color) + .05) / (GetLight(ground) + .05);
+    /// <summary>Gets the contrast of a color to its ground: more than 1 when it is lighter, and less when it is darker. The ground shines through a color that is not opaque.</summary>
+    public static double GetContrast(Color color, Color ground)
+    {
+        var light = GetLight(ground);
+        return (double.Lerp(light, GetLight(color), Math.Clamp(color.A, 0, 1)) + .05) / (light + .05);
+    }
 
     /// <summary>
     /// Gets how opaque something is that has a part of the contrast of its color. The same alpha is much weaker on a light ground than on a dark one: a sixth has a contrast of 2.2 there and
@@ -46,8 +51,20 @@ internal sealed class LoopPainter : FigurePainter
 
     private static double GetLight(Color color) => (.2126 * Math.Max(0, color.R)) + (.7152 * Math.Max(0, color.G)) + (.0722 * Math.Max(0, color.B));
 
-    // A dot can stand a little outside of the grid.
-    public override RectF64 GetBounds(in SceneFigure figure) => figure.Place.Inflate(1 + (.1 * Math.Max(figure.Place.Width, figure.Place.Height)));
+    public override RectF64 GetBounds(in SceneFigure figure)
+    {
+        var (picture, center) = (Unsafe.As<LoopPicture>(figure.Look!), figure.Place.Center);
+        if (picture.Extent is not { } extent)
+        {
+            return new RectF64(center, center);
+        }
+
+        var scale = GetScale(picture, figure.Place);
+        var (left, right) = IsMirrored(figure, picture) ? (-extent.Right, -extent.Left) : (extent.Left, extent.Right);
+
+        // The sides of a bar go to whole pixels.
+        return new RectF64(center.X + (left * scale) - 1, center.Y + (extent.Top * scale) - .5, center.X + (right * scale) + 1, center.Y + (extent.Bottom * scale) + .5);
+    }
 
     public override TimeSpan GetNextChange(in SceneFigure figure, TimeSpan time, double pixels, out bool isInStep)
     {
@@ -70,14 +87,14 @@ internal sealed class LoopPainter : FigurePainter
     {
         var picture = Unsafe.As<LoopPicture>(figure.Look!);
         var place = figure.Place;
-        var scale = Math.Min(place.Width / picture.Width, place.Height / picture.Height);
+        var scale = GetScale(picture, place);
         if (!(scale > 0))
         {
             return;
         }
 
         var opacity = 1d;
-        var part = picture.RestTime;
+        var part = figure.Rest;
         if (!rests && figure.Period > TimeSpan.Zero)
         {
             if (figure.IsCalm)
@@ -91,7 +108,7 @@ internal sealed class LoopPainter : FigurePainter
             }
         }
 
-        var grid = Matrix3x2F64.CreateScale(figure.IsMirrored ? -scale : scale, scale) * Matrix3x2F64.CreateTranslation(place.Center.X, place.Center.Y) * transform;
+        var grid = Matrix3x2F64.CreateScale(IsMirrored(figure, picture) ? -scale : scale, scale) * Matrix3x2F64.CreateTranslation(place.Center.X, place.Center.Y) * transform;
         var tails = Unsafe.As<LoopTails?>(figure.Colors);
         for (var i = 0; i < picture.Marks.Length; i++)
         {
@@ -102,14 +119,26 @@ internal sealed class LoopPainter : FigurePainter
             if (visible > .003 && size > 0)
             {
                 var paint = tails?.Paints[i] is { } tail ? new Paint(tail) : new Paint(figure.Color);
-                DrawMark(mark, now, size, paint.MultiplyOpacity(visible), new Paint(figure.Color).MultiplyOpacity(visible), recorder, path, grid, pixels);
+
+                // The picture mirrors all icons or none, and only one with a direction is another one from right to left.
+                var isFlipped = figure.IsRightToLeft && mark.Drawing is { } icon && icon.IsDirectional != picture.IsDirectional;
+                DrawMark(mark, now, size, isFlipped, paint.MultiplyOpacity(visible), new Paint(figure.Color).MultiplyOpacity(visible), recorder, path, grid, pixels);
             }
         }
     }
 
-    private static void DrawMark(LoopMark mark, double now, double size, Paint paint, Paint head, PictureRecorder recorder, PathBuilder path, in Matrix3x2F64 grid, double pixels)
+    private static double GetScale(LoopPicture picture, RectF64 place) => Math.Min(place.Width / picture.Width, place.Height / picture.Height);
+
+    private static bool IsMirrored(in SceneFigure figure, LoopPicture picture) => figure.IsRightToLeft && picture.IsDirectional;
+
+    private static void DrawMark(LoopMark mark, double now, double size, bool isFlipped, Paint paint, Paint head, PictureRecorder recorder, PathBuilder path, in Matrix3x2F64 grid, double pixels)
     {
         var (width, height, line) = (size * mark.Width.GetValue(now), mark.Height.GetValue(now), mark.Line.GetValue(now));
+        if (!(width > 0) || (line <= 0 && mark.Shape is LoopShape.Arc or LoopShape.Tail or LoopShape.Wave) || (height <= 0 && mark.Shape == LoopShape.Bar))
+        {
+            return;
+        }
+
         var (turn, orbit) = (mark.Turned.GetValue(now), mark.Seat + mark.Orbited.GetValue(now));
         var center = new PointF64(mark.Place.X + mark.Left.GetValue(now), mark.Place.Y + mark.Top.GetValue(now) - mark.Away.GetValue(now));
         var matrix = Matrix3x2F64.CreateTranslation(center.X, center.Y);
@@ -128,12 +157,7 @@ internal sealed class LoopPainter : FigurePainter
                     bar = Sharpen(bar, matrix, pixels);
                 }
 
-                var corner = Math.Clamp(line, 0, Math.Min(bar.Width, bar.Height) / 2);
-                if (bar.Width > 0 && bar.Height > 0)
-                {
-                    recorder.FillRoundedRect(new RoundedRectF64(bar, corner), paint, matrix);
-                }
-
+                recorder.FillRoundedRect(new RoundedRectF64(bar, Math.Clamp(line, 0, Math.Min(bar.Width, bar.Height) / 2)), paint, matrix);
                 break;
             case LoopShape.Arc when height >= 1:
                 recorder.StrokeEllipse(RectF64.FromSize(-width, -width, 2 * width, 2 * width), new Stroke(line), paint, matrix);
@@ -157,7 +181,7 @@ internal sealed class LoopPainter : FigurePainter
                 break;
             case LoopShape.Icon when mark.Drawing is { } icon:
                 var scale = width / icon.Grid;
-                matrix = new Matrix3x2F64(scale, 0, 0, scale, -width / 2, -width / 2) * matrix;
+                matrix = new Matrix3x2F64(isFlipped ? -scale : scale, 0, 0, scale, isFlipped ? width / 2 : -width / 2, -width / 2) * matrix;
                 if (icon.IsFilled)
                 {
                     recorder.Fill(icon.Shape, paint, matrix);
@@ -209,7 +233,7 @@ internal sealed class LoopPainter : FigurePainter
 internal sealed class LoopTails
 {
     // A picture is seldom there in more colors at the same time.
-    private const int Kept = 4;
+    private const int Kept = 16;
 
     private LoopTails(LoopPicture picture, Color color, double contrast, LoopTails? next)
     {

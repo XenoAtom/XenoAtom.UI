@@ -80,12 +80,12 @@ details.Use(SpinnerLooks.Dots);                                           // All
 Application.Current.Use(SpinnerLooks.Comet);                              // All in the app
 ```
 
-- **Which one counts:** the `Look` of the spinner, then the nearest `Use`, then the [skin](looks.md#skins). Timbre has `Sweep`, and Draft has `Spokes`.
+- **Which one counts:** the `Look` of the spinner, then the nearest `Use`, then the [skin](looks.md#skins). A `Look` that is `null`, the default, means that what is around it decides. Timbre has `Sweep`, and Draft has `Spokes`.
 - **Size:** as high as a line of text, 16 units at 100 %. `Height` or `Width` makes it larger, and the other side follows. `Duet`, `Orbit` and `Ripple` are meant for 24 and more. `Voice` and `Metronome` have a simpler picture below that.
 - **Color:** `ThemeColor.Signal`, the color of what the machine does. On a surface with a color of its own for texts, such as a primary button, it is this one. `Color` sets another.
-- **Speed:** 2 takes half of the time, and 0 stands still.
+- **Speed:** 2 takes half of the time, and with 0 it stands still where it is, until it goes on from there.
 - **Less motion:** it stands still, and only fades slowly. So somebody still sees that the app has not stopped.
-- **Costs:** the window thread draws it, and the app does nothing for it. One up to 80 pixels high has at most 60 pictures in a second, and a larger one goes with the display. It draws nothing while it is hidden or scrolled away.
+- **Costs:** the window thread draws it, and the app does nothing for it. One up to 80 pixels high leaves out refreshes of the display as long as 60 in a second remain: 60 of 120, and 72 of 144. A larger one goes with the display. It draws nothing while it is hidden or scrolled away.
 
 ### Your own spinner
 
@@ -127,6 +127,39 @@ static class Looks
 - **Not square:** `new SpinnerLook(new LoopPicture(period, marks) { Width = 36 })`. There `RestTime` is the moment that is seen with less motion, and `IsDirectional` mirrors it where the text goes from right to left.
 - **Not harder than three times in a second:** a large mark that goes on and off faster can hurt people with epilepsy.
 - **In another control** a renderer draws the same marks with [`context.Loop`](motion.md#in-a-renderer).
+
+A look is a [renderer](looks.md#renderers), so for a picture that no mark describes, or one with several colors, write one that draws freely. What moves in it is for the window thread too, see [In a renderer](motion.md#in-a-renderer):
+
+```csharp
+using XenoAtom.Drawing;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
+
+// The sign of the app in its two colors. It breathes.
+sealed class SignLook : ControlRenderer<Spinner>
+{
+    public static SignLook Default { get; } = new();
+
+    public override SizeHints Measure(Spinner control, MeasureContext context) => new(new SizeF64(24, 24));
+
+    public override void Render(Spinner control, DrawContext context)
+    {
+        if (!control.IsShown)
+        {
+            return;     // Not in its first moment
+        }
+
+        using (context.Pulsing(Pulse.Breathe(new Motion(TimeSpan.FromSeconds(1.5)), low: .3)))
+        {
+            context.Fill(RectF64.FromSize(0, 0, 10, 24), 3, ThemeColor.Accent);
+            context.Fill(RectF64.FromSize(14, 8, 10, 16), 3, ThemeColor.Signal);
+        }
+    }
+}
+```
+
+It is used in the same way: `new Spinner { Look = SignLook.Default }`, or `app.Use(SignLook.Default)`. `Color` and `Speed` do only what it makes of them.
 
 A native app contains only the looks that its code names.
 

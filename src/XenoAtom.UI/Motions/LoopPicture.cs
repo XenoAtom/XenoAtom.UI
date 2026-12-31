@@ -22,7 +22,11 @@ namespace XenoAtom.UI;
 /// </remarks>
 public sealed class LoopPicture
 {
+    // Nobody sees a shorter loop move.
+    private static readonly TimeSpan s_shortest = TimeSpan.FromMilliseconds(10);
+
     private readonly LoopMark[] _marks;
+    private readonly bool _isStill;
 
     /// <summary>Initializes a new instance of the <see cref="LoopPicture"/> class.</summary>
     /// <param name="period">How long the loop takes at normal speed.</param>
@@ -39,6 +43,14 @@ public sealed class LoopPicture
 
         _marks = marks.ToArray();
         HasTail = Array.Exists(_marks, static mark => mark.Shape == LoopShape.Tail);
+        _isStill = Array.TrueForAll(_marks, static mark => mark.IsStill);
+        foreach (var mark in _marks)
+        {
+            if (mark.GetExtent() is { } extent)
+            {
+                Extent = Extent is { } others ? RectF64.Union(others, extent) : extent;
+            }
+        }
     }
 
     /// <summary>Gets how long the loop takes at normal speed.</summary>
@@ -60,7 +72,7 @@ public sealed class LoopPicture
     /// <exception cref="ArgumentOutOfRangeException">The value is not a number above 0.</exception>
     public double Height { get; init => field = VerifySize(value); } = 24;
 
-    /// <summary>Gets the part of the loop, from 0 to 1, that is seen when the user wants less motion. It stands still there, and only fades slowly. By default .25, because at the start of a loop there is often little to see.</summary>
+    /// <summary>Gets the part of the loop, from 0 to 1, that is seen when the user wants less motion, or when it never runs. With less motion it stands still there, and only fades slowly. By default .25, because at the start of a loop there is often little to see.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not from 0 to 1.</exception>
     public double RestTime
     {
@@ -71,6 +83,9 @@ public sealed class LoopPicture
     /// <summary>Gets whether it goes in the direction of reading, such as a wave in a row. It is mirrored where the text goes from right to left. What turns goes clockwise everywhere.</summary>
     public bool IsDirectional { get; init; }
 
+    /// <summary>Gets a rectangle around everything that it draws in the whole loop, in units of the grid, or <see langword="null"/> when there is nothing to see. A mark can leave the grid.</summary>
+    internal RectF64? Extent { get; }
+
     /// <summary>Gets whether a mark needs more than a color.</summary>
     internal bool HasTail { get; }
 
@@ -78,7 +93,11 @@ public sealed class LoopPicture
     internal Rendering.LoopTails? Tails { get; set; }
 
     /// <summary>Gets how long the loop takes at a speed, or no time when it stands still.</summary>
-    internal TimeSpan GetPeriod(double speed) => speed > 0 && double.IsFinite(speed) ? new TimeSpan((long)Math.Clamp(Period.Ticks / speed, 1, long.MaxValue / 4)) : TimeSpan.Zero;
+    internal TimeSpan GetPeriod(double speed)
+    {
+        var ticks = Period.Ticks / speed;
+        return !_isStill && speed > 0 && ticks >= s_shortest.Ticks ? new TimeSpan((long)Math.Min(ticks, long.MaxValue / 4)) : TimeSpan.Zero;
+    }
 
     private static double VerifySize(double value) => value > 0 && double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A grid has a size above 0.");
 }

@@ -77,7 +77,7 @@ internal sealed class StyleScope
     /// <summary>Gets what draws a control: its own look, or the nearest renderer or skin.</summary>
     public ControlRenderer GetRenderer(Control control)
     {
-        if (control.OwnLook is { } look)
+        if (control.OwnLook is { } look && !IsAround(look, control))
         {
             return look;
         }

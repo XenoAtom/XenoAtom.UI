@@ -20,13 +20,14 @@ public sealed partial class Spinner : Control
     private SeenRun? _seen;
     private UITimer? _timer;
 
-    // How long its loop took the last time, and when one began.
+    // How long its loop took the last time, and when one began. While it stands still, where in the loop that is.
     private TimeSpan _period;
     private TimeSpan _start;
+    private double _rest = double.NaN;
 
     /// <summary>
-    /// Gets or sets how it looks, such as <see cref="SpinnerLooks.Orbit"/> or a <see cref="SpinnerLook"/> of the application. By default <see langword="null"/>: what <c>Use</c> gives to it or to
-    /// all, and otherwise the skin.
+    /// Gets or sets how it looks: one of <see cref="SpinnerLooks"/>, a <see cref="SpinnerLook"/> of the application, or a renderer that draws freely. This one counts first, then the nearest
+    /// <c>Use</c>, then the skin. By default <see langword="null"/>: what is around it decides.
     /// </summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial ControlRenderer<Spinner>? Look { get; set; }
@@ -38,7 +39,7 @@ public sealed partial class Spinner : Control
     [Bindable(Kind = PropertyKind.Picture)]
     public partial ThemeColor Color { get; set; }
 
-    /// <summary>Gets or sets how fast it is: 2 takes half of the time, and 0 stands still. <see cref="MotionSettings.Speed"/> counts too. By default 1.</summary>
+    /// <summary>Gets or sets how fast it is: 2 takes half of the time, and with 0 it stands still where it is. <see cref="MotionSettings.Speed"/> counts too. By default 1.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
     public partial double Speed { get; set; } = 1;
 
@@ -56,18 +57,21 @@ public sealed partial class Spinner : Control
     /// <inheritdoc/>
     internal override ControlRenderer? OwnLook => Look;
 
-    /// <summary>Gets when a loop begins. After a change of the speed it goes on from the place where it is, and otherwise all are in step.</summary>
-    internal TimeSpan GetStart(LoopPicture picture, double speed)
+    /// <summary>Gets when a loop began, and where in it the spinner stands. After a change of the speed it goes on from the place where it is, and otherwise all are in step.</summary>
+    /// <param name="period">How long the loop takes now, or no time when it stands still.</param>
+    /// <returns>The start, and the part of the loop. This is not a number for one that runs or has never run.</returns>
+    internal (TimeSpan Start, double Place) GetPlaceInLoop(TimeSpan period)
     {
-        var period = picture.GetPeriod(Speed * speed);
-        if (_period != period && _period > TimeSpan.Zero && period > TimeSpan.Zero)
+        if (_period != period)
         {
             var now = Hosting.ApplicationInfo.GetTime(SystemWindow!.Application!.TimeProvider);
-            _start = now - (LoopPainter.GetPart(now, _start, _period) * period);
+            var place = _period > TimeSpan.Zero ? LoopPainter.GetPart(now, _start, _period) : _rest;
+            _start = period > TimeSpan.Zero && !double.IsNaN(place) ? now - (place * period) : _start;
+            _rest = period > TimeSpan.Zero ? double.NaN : place;
+            _period = period;
         }
 
-        _period = period > TimeSpan.Zero ? period : _period;
-        return _start;
+        return (_start, _rest);
     }
 
     /// <inheritdoc/>
