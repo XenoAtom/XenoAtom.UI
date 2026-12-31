@@ -49,7 +49,7 @@ internal readonly ref struct EventRoute
     public int OwnCount { get; }
 
     /// <summary>Gets a visual, or <see langword="null"/> when it has left the window meanwhile. The source is the first one.</summary>
-    public Visual? this[int index] => _visuals[index] is { SystemWindow: { } window, IsLeaving: false } visual && (ReferenceEquals(window, _window) || ReferenceEquals(window, _around)) ? visual : null;
+    public Visual? this[int index] => _visuals[index] is { SystemWindow: var window, IsLeaving: false } visual && (ReferenceEquals(window, _window) || (window is not null && ReferenceEquals(window, _around))) ? visual : null;
 
     public void Dispose()
     {
