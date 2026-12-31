@@ -17,7 +17,7 @@ Window window = null!;
 
 ```csharp
 var card = new Plate(new TextBlock(note.Name))
-    .Drag(() => new DragData(note));
+    .Drag(() => new DragData(note) { Text = note.Name });
 
 var basket = new Plate(new TextBlock(() => $"{done.Count} done"))
     .Drop((DropEvent e, Note note) => done.Add(note));
@@ -26,6 +26,8 @@ var basket = new Plate(new TextBlock(() => $"{done.Count} done"))
 ![A card in the hand of the user, and the plate below it with an edge around it](../img/shots/drag-and-drop-dark.webp)
 
 The type connects the two: the basket takes a `Note`, so only a `Note` can be dropped there. While the user drags, every visual that takes it gets a dashed edge.
+
+`Text` is what the small card beside the pointer says. Without it, the card is empty for a type of your own. A `Picture` shows a visual instead.
 
 The framework moves nothing by itself. Your function decides what the drop means.
 

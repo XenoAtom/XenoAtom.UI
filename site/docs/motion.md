@@ -7,7 +7,7 @@ title: Motion
 Controls move by themselves. For your own visuals, say what may move, and then only change the value.
 
 <!-- given:
-Visual details = new TextBlock("Details"), sidebar = new Plate(new TextBlock("Side bar"));
+Visual sidebar = new Plate(new TextBlock("Side bar"));
 Visual status = new TextBlock("Saved");
 State<bool> isWide = new(true), isOld = new(false);
 sealed record Track(int Id, string Name);
@@ -19,7 +19,7 @@ var isOpen = new State<bool>(true);
 
 var view = new VStack(
     new Button("Details").Click(() => isOpen.Value = !isOpen.Value),
-    new If(() => isOpen.Value, () => new Plate(details).Padding(12))
+    new If(() => isOpen.Value, () => new Plate("Last run 5 minutes ago").Padding(12))
         .Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
     new TextBlock("What is below").Animate(Motion.Eighth)).Spacing(8);
 ```
