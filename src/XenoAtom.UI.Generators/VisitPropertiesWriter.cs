@@ -37,7 +37,7 @@ internal static class VisitPropertiesWriter
         foreach (var property in properties)
         {
             // The name of a property can be a keyword.
-            text.Append($"        visitor.Visit(this.Bind.@{property.Name}, {property.Text});\n");
+            text.Append($"        visitor.{(property.IsInherited ? "VisitDefault" : "Visit")}(this.Bind.@{property.Name}, {property.Text});\n");
         }
 
         text.Append("    }\n");

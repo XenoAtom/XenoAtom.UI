@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Controls;
 /// <summary>
 /// The bar in the upper corner of a <see cref="DocumentEditor"/> in which somebody writes the number of a line, such as <c>120</c>, or <c>120:5</c> for the fifth character in it.
 /// </summary>
-internal sealed class LineBar : Panel
+internal sealed partial class LineBar : Panel
 {
     private readonly DocumentEditor _editor;
 

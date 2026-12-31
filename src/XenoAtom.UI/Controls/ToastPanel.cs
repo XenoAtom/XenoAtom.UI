@@ -8,7 +8,7 @@ using XenoAtom.UI.Input;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>One message of <see cref="Toast"/>.</summary>
-internal sealed class ToastPanel : Visual
+internal sealed partial class ToastPanel : Visual
 {
     // More than these nobody reads. The older ones come back when there is room.
     private const int MaxShown = 3;

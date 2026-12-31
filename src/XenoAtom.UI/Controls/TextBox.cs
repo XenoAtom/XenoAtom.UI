@@ -8,6 +8,7 @@ using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Text;
+using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
 
 namespace XenoAtom.UI.Controls;
 
@@ -41,7 +42,7 @@ public partial class TextBox : TextField
     /// It changes with each key. When nobody has given it a source, the <see langword="string"/> is only made when somebody reads it. A source such as a
     /// <see cref="State{T}"/> gets a new one with each key. A text of a function cannot be changed by the user.
     /// </remarks>
-    [Bindable]
+    [Bindable, DefaultValue("")]
     public partial string Text { get; set; }
 
     /// <summary>Gets or sets what the text is. A keyboard on the screen shows other keys for a number.</summary>

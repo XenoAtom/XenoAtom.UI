@@ -13,7 +13,8 @@ namespace XenoAtom.UI.Generators;
 /// <param name="Type">The class that has the property.</param>
 /// <param name="Name">The name.</param>
 /// <param name="Text">The expression that creates its <c>PropertyText</c>.</param>
-internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, string Text)
+/// <param name="IsInherited">Whether a base class has the property, and the constructor of this one gives it another default.</param>
+internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, string Text, bool IsInherited = false)
 {
     private const string Factory = "global::XenoAtom.UI.Inspection.PropertyText";
 
@@ -33,6 +34,18 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
             ? new VisitedPropertyModel(model, property.Name, GetText(property.Type) + (GetDefault(property, semantics, cancellationToken) is { } value ? $".WithDefault({value})" : ""))
             : null;
     }
+
+    /// <summary>Creates the model of a property of a base class that begins with another value in a class.</summary>
+    /// <param name="type">The model of the class.</param>
+    /// <param name="property">The property.</param>
+    /// <param name="value">The value that the constructor gives it.</param>
+    /// <param name="semantics">The model of the file with the constructor.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The model, or <see langword="null"/> when the value is only known when the code runs.</returns>
+    public static VisitedPropertyModel? CreateInherited(VisitedTypeModel type, IPropertySymbol property, ExpressionSyntax value, SemanticModel semantics, CancellationToken cancellationToken)
+        => WriteValue(value, property.Type, semantics, cancellationToken) is { } text
+            ? new VisitedPropertyModel(type, property.Name, $"{GetText(property.Type)}.WithDefault({text})", IsInherited: true)
+            : null;
 
     /// <summary>Gets whether the class of a property gets the method because of it.</summary>
     public static bool IsShown(IPropertySymbol property)
@@ -76,7 +89,12 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
             return null;
         }
 
-        var value = syntax.Initializer?.Value;
+        return WriteValue(syntax.Initializer?.Value, property.Type, semantics, cancellationToken);
+    }
+
+    /// <summary>Writes the first value of a property, or <see langword="null"/> when it is only known when the code runs.</summary>
+    private static string? WriteValue(ExpressionSyntax? value, ITypeSymbol propertyType, SemanticModel semantics, CancellationToken cancellationToken)
+    {
         while (value is PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression } suppressed)
         {
             value = suppressed.Operand;
@@ -93,7 +111,7 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
             var written = WriteConstant(constant, type);
 
             // In an object, 1L is another value than 1. And a type of the app can convert a byte in another way than an int.
-            return constant is sbyte or byte or short or ushort or uint or long or ulong && type is { TypeKind: not TypeKind.Enum } && !SymbolEqualityComparer.Default.Equals(type, property.Type)
+            return constant is sbyte or byte or short or ushort or uint or long or ulong && type is { TypeKind: not TypeKind.Enum } && !SymbolEqualityComparer.Default.Equals(type, propertyType)
                 ? $"({type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})({written})"
                 : written;
         }

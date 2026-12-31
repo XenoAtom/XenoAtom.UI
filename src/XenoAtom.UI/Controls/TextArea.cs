@@ -69,7 +69,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     /// It changes with each key. Without a source it is the text of the <see cref="DocumentEditor.Document"/>, and the <see langword="string"/> is only made when somebody reads it. A
     /// source such as a <see cref="State{T}"/> gets a new one with each key, so for a very long text use the document. A text of a function cannot be changed by the user.
     /// </remarks>
-    [Bindable]
+    [Bindable, DefaultValue("")]
     public partial string Text { get; set; }
 
     /// <summary>Gets or sets the largest number of characters of .NET that somebody can write, or 0 for no limit. The app can set a longer text.</summary>

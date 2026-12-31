@@ -2540,7 +2540,7 @@ sealed class TextArea : DocumentEditor
   [Bindable] int MaxLength { get; set; }
   [Bindable] [DefaultValue(8)] int MaxRows { get; set; }
   [Bindable] [DefaultValue(3)] int MinRows { get; set; }
-  [Bindable] string Text { get; set; }
+  [Bindable] [DefaultValue("")] string Text { get; set; }
   [RoutedEvent] event EventHandler<RoutedEventArgs> Committed
   TextArea Validate(Func<string, string?> check)
 
@@ -2563,7 +2563,7 @@ sealed class TextBlock : Visual
 class TextBox : TextField
   TextBox()
   [Bindable] TextInputKind InputKind { get; set; }
-  [Bindable] string Text { get; set; }
+  [Bindable] [DefaultValue("")] string Text { get; set; }
   protected override void Describe(ref Semantics semantics)
   static TextBox<T> For<T>() where T : struct, IParsable<T>, IFormattable
   TextBox Validate(Func<string, string?> check)
@@ -3702,6 +3702,7 @@ abstract class PropertyVisitor
   protected PropertyVisitor()
   abstract void Visit<T>(Binding<T> property, PropertyText<T> text)
   virtual void VisitType(string name)
+  virtual void VisitDefault<T>(Binding<T> property, PropertyText<T> text)
 
 readonly record struct RecordedGroup(NodeRef Target, int Visuals, TimeSpan Time)
 

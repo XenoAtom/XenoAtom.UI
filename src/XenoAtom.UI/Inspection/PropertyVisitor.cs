@@ -27,4 +27,12 @@ public abstract class PropertyVisitor
     /// A class can hide a property of its base class with one of the same name. Then both come here, and the last one is the one that code sees.
     /// </remarks>
     public abstract void Visit<T>(Binding<T> property, PropertyText<T> text);
+
+    /// <summary>Looks at a property of a base class that begins with another value in this class, because the constructor sets it.</summary>
+    /// <typeparam name="T">The type of the property.</typeparam>
+    /// <param name="property">The property. It was in <see cref="Visit{T}"/> before.</param>
+    /// <param name="text">The same as in <see cref="Visit{T}"/>, with the default of this class.</param>
+    public virtual void VisitDefault<T>(Binding<T> property, PropertyText<T> text)
+    {
+    }
 }
