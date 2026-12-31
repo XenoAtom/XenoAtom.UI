@@ -239,6 +239,9 @@ unused_by_counter=(
   TabPage
   TabBody
   TabCloseButton
+  DockView
+  DockLayout
+  DockStrip
   Controls_Meter
   TimbreMeter
   MeasureText

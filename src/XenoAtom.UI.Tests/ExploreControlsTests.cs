@@ -4,6 +4,7 @@
 
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Docking;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
@@ -180,6 +181,22 @@ public sealed class ExploreControlsTests
             await Task.Yield();
             e.IsCanceled = count.Value % 3 == 0;
         };
+        var dock = new DockView(key => key.Name == "far" && count.Value % 3 == 0 ? null : new DockPane(key.Name, () => new VStack(new TextBox { Name = $"In {key}" }, new Button("More").Click(() => count.Value++)))
+        {
+            IsDocument = key.Name.StartsWith("doc", StringComparison.Ordinal), Icon = Icons.File, HasSeveralViews = true, Tools = key.Name == "log" ? new Button("Clear") : null, Badge = key.Name == "log" ? "3" : null,
+        })
+        {
+            Name = "Panes", Height = 260, EmptyContent = new Button("Open one"),
+        }.Strips(() => count.Value % 4 < 2 ? DockStripMode.Folded : DockStripMode.Always).IsLocked(() => count.Value % 7 == 6);
+        dock.AddLayout("Edit", new DockLayout(new DockGroup("doc 1", "doc 2")).WithTools(DockSide.Left, DockSplit.Column("files", "far"), 90).WithTools(DockSide.Bottom, new DockGroup("log", "find"), 80));
+        dock.AddLayout("Run", new DockLayout(new DockGroup()).WithTools(DockSide.Right, new DockGroup("log", "far"), 100).Fold(DockSide.Right, true));
+        var docks = new WrapStack(
+            new Button("Preview").Click(() => dock.Show(new DockItem($"doc {count.Value++ % 6}") { IsPreview = true }, DockPlace.Documents)),
+            new Button("Other layout").Click(() => dock.ShowLayout(dock.LayoutName == "Run" ? "Edit" : "Run")),
+            new Button("Take back").IsEnabled(() => dock.CanUndo).Click(() => dock.Undo()),
+            new Button("Look again").Click(() => dock.Refresh("far")),
+            new Button("Reset").Click(dock.ResetLayout),
+            new Button("Save").Click(() => dock.LoadLayouts(dock.SaveLayouts()))) { Spacing = 6 };
         var ask = new Button("Ask");
         ask.Click(async () => log.Text = $"{(await new Dialog("Really?", "It cannot be undone.").ShowAsync(ask))?.GetType().Name}");
         var window = new Window("Everything")
@@ -204,6 +221,8 @@ public sealed class ExploreControlsTests
 
                 // Not wider than the smallest window: the page scrolls only down, and Tab would go to a button that nobody can see.
                 new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 220)),
+                new HStack(dock.Grow(1)).Width(() => 160 + (count.Value * 47 % 110)),
+                docks,
                 new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),
                 new WrapStack(owner, menuOwner, ask, new Button("Find").Click(() => palette.Open(owner.Window!)), new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
