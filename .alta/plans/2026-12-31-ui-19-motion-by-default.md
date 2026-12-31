@@ -77,7 +77,7 @@ app.Motions = MotionSettings.None;                       // Nothing moves by its
 
 - [x] A. The table of section 1 as code: each place that asks for a motion today gets its purpose, scrolling its own that is off. A film of the Gallery before and after.
 - [x] B. `MotionSettings`, one number for the speed, `AnimatesControls` gone. The Gallery changes speed and times while it runs.
-- [ ] C. On by default, all samples, the template, the inspector and `samples/Windows` looked at in a film. What disturbs in daily use gets shorter or goes.
+- [x] C. On by default, all samples, the template, the inspector and `samples/Windows` looked at in a film. What disturbs in daily use gets shorter or goes.
 - [x] D. The first frame: a test for each control says that the frame after the action already differs, with motion as without.
 - [x] E. Docs: `motion.md` begins with what moves by default and how to change it. `looks.md`, `scrolling.md`, `new-control.md`, `skills/`, rule 1 of the overview, `artifacts/timbre/`.
 
