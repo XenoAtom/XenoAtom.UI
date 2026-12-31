@@ -488,6 +488,7 @@ internal sealed class SnapshotBuilder
             // A text that can become a part of a name is cut together with the others.
             Name = _isInName && semantics.Role == Role.Text ? name : Cut(name),
             Value = Cut(semantics is { IsSecret: true, Value: { } secret } ? new string('•', secret.Length) : semantics.Value),
+            ValuePart = semantics.ValuePart,
             Range = semantics.IsSecret ? null : semantics.Range,
             Toggle = semantics.Toggle,
             Selection = semantics.Selection,

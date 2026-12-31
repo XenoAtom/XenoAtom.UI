@@ -33,6 +33,9 @@ public readonly record struct UINode
     /// <summary>Gets its value, or <see langword="null"/>. A secret has a dot for each character.</summary>
     public string? Value { get; init; }
 
+    /// <summary>Gets which part of its text <see cref="Value"/> is, or <see langword="null"/> when it is all of it. A limit of the snapshot does not count: what it cuts off ends with <c>…</c>.</summary>
+    public SemanticValuePart? ValuePart { get; init; }
+
     /// <summary>Gets its number and the range of it, or <see langword="null"/>.</summary>
     public SemanticRange? Range { get; init; }
 

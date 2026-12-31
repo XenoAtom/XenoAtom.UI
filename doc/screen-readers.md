@@ -43,7 +43,7 @@ The second one interrupts what the reader says now, so it is only for what canno
 
 | | |
 | :--- | :--- |
-| Text in a field | Its characters, words and lines, the caret and the selection, both ways |
+| Text in a field or an editor | Its characters, words and lines, the caret and the selection, both ways. Of more than 16,384 characters it gets those around the caret |
 | A password | Only the number of characters, as dots. A help text or an error that quotes it is hidden, also when the password is another one later |
 | A list, a table | The place of an item among all, also of those without a visual: "3 of 100,000" |
 | A paragraph | Its whole text, and each link in it as a thing of its own |

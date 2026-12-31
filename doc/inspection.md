@@ -121,4 +121,6 @@ inspector.SetProperty(target, "Kind", "Primary");
 
 `Describe` fills a `Semantics`: role, name, value, states and actions. It can also have a range, a position in a list, a help text, an error and the visual that is its label. With `IsSecret`, only the number of characters of the value gets out, and nothing of what is in the visual. A help text or an error that has the value in it is only `•••`. A layer that belongs to it or stands at it, such as a list of suggestions, is as secret as the visual.
 
+The value of a [`TextArea` or a `CodeEditor`](editors.md) with more than 16,384 characters is only the text around the caret. `ValuePart` says then where it begins and how long the whole text is, and such a node has no `SetValue`: who writes back what they have read would delete the rest. An agent and a test select a part and type instead.
+
 Read only what notifies its readers there: a bindable property, a `State`, or something that comes from them. A screen reader does not hear of a plain field that changes. [`Explore`](testing.md#explore-an-app) finds this.

@@ -34,8 +34,8 @@ public interface IWindowSemantics
     /// <param name="origin">Who asks.</param>
     void SetNumber(NodeRef target, double value, ActionOrigin origin);
 
-    /// <summary>Selects a part of the text of a field, or puts the caret there, later on the UI thread.</summary>
+    /// <summary>Selects a part of the text of a field or an editor, or puts the caret there, later on the UI thread.</summary>
     /// <param name="target">The field. When it is no field, or has left the window, nothing happens.</param>
-    /// <param name="selection">The part. What is outside of the text is left out.</param>
+    /// <param name="selection">The part, in <see cref="UINode.Value"/> as for <see cref="UINode.Selection"/>. What is outside of it is left out.</param>
     void SelectText(NodeRef target, SemanticSelection selection);
 }

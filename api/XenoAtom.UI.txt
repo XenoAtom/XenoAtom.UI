@@ -1158,6 +1158,8 @@ readonly record struct SemanticSelection(int Start, int Length)
 
 enum SemanticToggle { None, Off, On, Mixed }
 
+readonly record struct SemanticValuePart(int Start, int TextLength)
+
 struct Semantics
   SemanticActions Actions { get; set; }
   Visual? ActiveItem { get; set; }
@@ -1175,6 +1177,7 @@ struct Semantics
   SemanticStates States { get; set; }
   SemanticToggle Toggle { get; set; }
   string? Value { get; set; }
+  SemanticValuePart? ValuePart { get; set; }
 
 namespace XenoAtom.UI.Controls
 
@@ -3777,6 +3780,7 @@ readonly record struct UINode
   SemanticToggle Toggle { get; init; }
   string Type { get; init; }
   string? Value { get; init; }
+  SemanticValuePart? ValuePart { get; init; }
 
 sealed class UISnapshot // only the library creates one
   int CutTexts { get; }
