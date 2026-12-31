@@ -13,6 +13,25 @@ public class PercentProgressLook : ProgressBarLook
     public PercentProgressLook() => (Height, Radius) = (22, 6);
 
     /// <inheritdoc/>
+    public override SizeHints Measure(ProgressBar control, MeasureContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var size = base.Measure(control, context);
+        return size with { Natural = context.RoundUp(new SizeF64(size.Natural.Width, GetHeight(control))) };
+    }
+
+    /// <inheritdoc/>
+    protected override RectF64 GetTrack(ProgressBar control, RectF64 bounds)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var height = double.IsNaN(control.Height) ? Math.Min(GetHeight(control), bounds.Height) : bounds.Height;
+        return RectF64.FromSize(bounds.Left, Visual.Round(bounds.Top + ((bounds.Height - height) / 2), control.SystemWindow!.Scale), bounds.Width, height);
+    }
+
+    // The number must fit when the texts are large.
+    private double GetHeight(ProgressBar control) => Math.Max(Height, control.Scope!.Sizes.GetText(TextKind.Label).LineHeight + 2);
+
+    /// <inheritdoc/>
     protected override void DrawRest(ProgressBar control, DrawContext context, RectF64 track)
     {
         base.DrawRest(control, context, track);

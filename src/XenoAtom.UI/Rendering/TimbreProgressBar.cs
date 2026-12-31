@@ -44,7 +44,7 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
                 DrawMarks(control, context, track);
             }
 
-            using (Open(control, context, track, sign.End, length, lean))
+            using (Open(control, context, track, GetNextMark(length, sign.End), length, lean))
             {
                 DrawMarks(control, context, track);
             }
@@ -131,6 +131,13 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
         {
             ProgressShape.DrawSign(control, context, ProgressShape.Mirror(control, context, RectF64.FromSize(ProgressShape.GetRest(length, piece.Width) + (lean / 2), track.Top, piece.Width, Height)), color);
         }
+    }
+
+    // The marks after a sign begin with a whole one. It begins a little earlier, so that its smooth edge is not cut.
+    private static double GetNextMark(double length, double place)
+    {
+        var gaps = Math.Round((length - Mark) / Pitch);
+        return gaps > 0 ? Math.Min(length, (Math.Ceiling(place * gaps / (length - Mark)) * (length - Mark) / gaps) - .5) : length;
     }
 
     // Lets what is drawn be seen from one place of the track to another one, with the ends of the marks.
