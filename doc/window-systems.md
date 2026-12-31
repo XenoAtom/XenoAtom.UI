@@ -184,6 +184,8 @@ foreach (var name in PlatformTests.Names)
 }
 ```
 
+A window system in which each window fills the screen tells it as the state `WindowState.FullScreen`, or `Maximized` when it keeps room for a bar. The tests of sizes then have nothing to check.
+
 ### Files that the user opens
 
 `IPlatformSink.Activated` tells the app what the user opens with it. The window system may call it from `Start` on, also before there is a window. A system that starts another process for each file can let this one end: `GivesStartAway` is called before `Start`, and with `true` `Application.Run` returns at once.

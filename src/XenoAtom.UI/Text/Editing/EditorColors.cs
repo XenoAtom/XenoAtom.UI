@@ -14,8 +14,9 @@ namespace XenoAtom.UI.Text;
 /// others. A change of the text ends it. What it has found until then goes with the text, so somebody who writes all the time gets colors too.
 /// </summary>
 /// <param name="lines">The lines.</param>
+/// <param name="keepText">Lets the text stay as it is for another thread, whoever writes on. It returns whether that is the text that the lines have.</param>
 /// <param name="changed">Called when lines that have glyphs have got other colors.</param>
-internal sealed class EditorColors(EditorLines lines, Action changed)
+internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Action changed)
 {
     /// <summary>A line that is longer has no colors. Its glyphs come in parts, and nobody reads code in it.</summary>
     internal const int LongestLine = 20_000;
@@ -106,7 +107,7 @@ internal sealed class EditorColors(EditorLines lines, Action changed)
     }
 
     /// <summary>Brings the lines that have glyphs to the text as it is now, as far as this can be done at once. It comes before the glyphs are made.</summary>
-    public void Update(Application application)
+    public void Update()
     {
         if (_colorizer is not { } colorizer)
         {
@@ -130,7 +131,7 @@ internal sealed class EditorColors(EditorLines lines, Action changed)
         }
         catch (Exception exception)
         {
-            Fail(application, exception);
+            Fail(exception);
         }
     }
 
@@ -159,6 +160,12 @@ internal sealed class EditorColors(EditorLines lines, Action changed)
             return;
         }
 
+        if (!keepText())
+        {
+            // A frame comes for the text of now, and asks again.
+            return;
+        }
+
         var job = new Job(this, application, _root, colorizer);
         if (!IsQuick && job.Paint.Prepare(lines.Kept, _states))
         {
@@ -182,7 +189,15 @@ internal sealed class EditorColors(EditorLines lines, Action changed)
         var colors = line.Colors;
         if (!colors.IsRight && IsQuick)
         {
-            Paint(line, lines.FindBefore(line) is { Colors.IsRight: true } before ? before.Colors.End : GetState(line.Index));
+            try
+            {
+                Paint(line, lines.FindBefore(line) is { Colors.IsRight: true } before ? before.Colors.End : GetState(line.Index));
+            }
+            catch (Exception exception)
+            {
+                Fail(exception);
+                return;
+            }
         }
 
         var end = part.Start + part.Length;
@@ -210,7 +225,16 @@ internal sealed class EditorColors(EditorLines lines, Action changed)
         }
 
         _made.Clear();
-        Find(_root, _colorizer, index, GetState(index), _made);
+        try
+        {
+            Find(_root, _colorizer, index, GetState(index), _made);
+        }
+        catch (Exception exception)
+        {
+            Fail(exception);
+            return default;
+        }
+
         return CollectionsMarshal.AsSpan(_made);
     }
 
@@ -227,11 +251,19 @@ internal sealed class EditorColors(EditorLines lines, Action changed)
     }
 
     /// <summary>The colorizer of the app has an error. The text stays, without colors, and the app hears of it as of any other error.</summary>
-    private void Fail(Application application, Exception exception)
+    private void Fail(Exception exception)
     {
         Reset();
         (_failed, _colorizer) = (_colorizer, null);
-        application.Dispatcher.Post(static error => error.Throw(), ExceptionDispatchInfo.Capture(exception));
+
+        // Glyphs that are there already have the colors of before. This can be in the middle of a frame, so the next one makes them again.
+        lines.FindColors = null;
+        lines.Invalidate(0, int.MaxValue);
+        Dispatcher.Current.Post(static state =>
+        {
+            state.Changed();
+            state.Error.Throw();
+        }, (Changed: changed, Error: ExceptionDispatchInfo.Capture(exception)));
     }
 
     // ---- On the UI thread
@@ -361,8 +393,7 @@ internal sealed class EditorColors(EditorLines lines, Action changed)
         _job = null;
         if (job.Error is { } error)
         {
-            Fail(job.Application, error);
-            changed();
+            Fail(error);
             return;
         }
 

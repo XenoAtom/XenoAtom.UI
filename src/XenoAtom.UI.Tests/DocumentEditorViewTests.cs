@@ -223,6 +223,53 @@ public sealed class DocumentEditorViewTests
     /// <summary>Makes lines of different lengths, some of them longer than a window is wide.</summary>
     internal static string MakeText(int count) => string.Join('\n', Enumerable.Range(0, count).Select(static i => string.Join(' ', Enumerable.Repeat($"word{i}", i * 7 % 31))));
 
+    /// <summary>What was far to the right is gone, so the view goes back to what is left.</summary>
+    [TestMethod]
+    [DataRow(2000)]
+    [DataRow(10_000)]
+    public void AWideLineThatGetsShort_IsStillSeen(int length)
+    {
+        var editor = new CodeEditor(new TextDocument(new string('m', length)));
+        using var app = Start(editor);
+        app.PressKey(Key.End);
+        app.Turn();
+        Assert.IsGreaterThan(0, editor.ScrollPart.Offset.X);
+        app.Run(() => editor.Document.Remove(1, length - 1));
+        app.Turn();
+        Assert.AreEqual(0, editor.ScrollPart.Offset.X);
+        AssertView(editor);
+    }
+
+    /// <summary>A frame makes the glyphs that are seen, and not those of a text in work far above.</summary>
+    [TestMethod]
+    public void TextInWork_OutOfView_IsNotDrawn()
+    {
+        var editor = new CodeEditor(new TextDocument(MakeLines(200)));
+        using var app = Start(editor);
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "か", Caret = 1 });
+        app.Run(() => editor.ScrollPart.ScrollTo(new PointF64(0, 2000), Motion.None));
+        app.Turn();
+        Assert.IsGreaterThan(50, editor.Lines.Shown[0].Index);
+        Assert.IsGreaterThan(50, editor.Lines.Kept[0].Index);
+        app.Run(() => editor.ScrollPart.ScrollTo(default, Motion.None));
+        app.Turn();
+        Assert.AreEqual("かLine 0", editor.Lines.Shown[0].Parts[0].Layout.Text.ToString());
+    }
+
+    [TestMethod]
+    public void TheLineBar_ForgetsThePlace_InAnotherDocument()
+    {
+        var editor = new CodeEditor(new TextDocument("abcdef"));
+        using var app = Start(editor);
+        app.Run(() => editor.Select(4, 1));
+        app.Run(() => editor.ShowLineBar());
+        app.Type("1");
+        app.Run(() => editor.Document = new TextDocument("x"));
+        app.PressKey(Key.Escape);
+        Assert.AreEqual((0, 0), (editor.MainCaret.Start, editor.MainCaret.End));
+        Assert.IsNull(editor.CornerPart);
+    }
+
     /// <summary>Gets the first line that is seen, and where it is in the view.</summary>
     private static (int Line, double Top) GetFirst(DocumentEditor editor)
     {

@@ -58,6 +58,9 @@ internal sealed class EditorLines
     // Long lines that keep the sizes of their parts while nobody sees them. They are rare.
     private const int MaxLongLines = 64;
 
+    // How many parts of a long line keep their glyphs that are not in view.
+    private const int MaxOtherParts = 8;
+
     // How many lines keep their heights when they are changed at once.
     private const int MaxKeptLines = 64;
 
@@ -76,6 +79,9 @@ internal sealed class EditorLines
     private ThemeText _measured;
     private TextLayoutOptions? _options;
     private (int Position, string Text) _composition = (0, "");
+
+    // The line that has given the width, or -1 when nobody knows it.
+    private int _widest = -1;
 
     // The lines whose glyphs are in view, or were asked for around it.
     private (int First, int Last) _shown = (0, -1);
@@ -103,7 +109,7 @@ internal sealed class EditorLines
     /// <summary>Gets the height of all lines.</summary>
     public double Height => _heights.Total / _look.Scale;
 
-    /// <summary>Gets the width of the widest line that somebody has seen.</summary>
+    /// <summary>Gets the width of the widest line that somebody has seen. When that line changes, it is the one of the widest line that is known still.</summary>
     public double Width { get; private set; }
 
     /// <summary>Gets a number that changes when a line that has glyphs gets other ones, or another place.</summary>
@@ -591,6 +597,7 @@ internal sealed class EditorLines
 
         var line = _freeLines.TryPop(out var free) ? free : new EditorLine();
         line.Colors.Clear();
+        line.Width = 0;
         Fill(line, index);
         _lines.Insert(place, line);
         return line;
@@ -653,7 +660,8 @@ internal sealed class EditorLines
 
         // The width of a line does not count the spaces at its end, and somebody who writes one wants to see it.
         var end = number + 1 == line.PartCount && layout.Text is [.., ' ' or '\t'] ? layout.GetCaret(new TextPosition(layout.Text.Length) { IsAfterPrevious = true }).Left : 0;
-        Width = Math.Max(Width, line.IsLong && !_look.Wraps ? line.GetPlace(line.PartCount) : Math.Max(layout.Width, end));
+        line.Width = line.IsLong && !_look.Wraps ? line.GetPlace(line.PartCount) : Math.Max(layout.Width, end);
+        UseWidth(line);
         return part;
     }
 
@@ -667,6 +675,9 @@ internal sealed class EditorLines
         if (line.IsLong)
         {
             number = Math.Min(index / PartLength, line.PartCount - 1);
+
+            // A part begins a bit sooner when a character would be cut otherwise.
+            number += number + 1 < line.PartCount && index >= GetPartStart(line, number + 1) ? 1 : 0;
             number -= number > 0 && index < GetPartStart(line, number) ? 1 : 0;
             number -= number > 0 && position.IsAfterPrevious && index == GetPartStart(line, number) ? 1 : 0;
         }
@@ -769,10 +780,33 @@ internal sealed class EditorLines
         var origin = GetPlace(anchor) - GetTop(index);
         var (from, to) = _look.Wraps ? (origin - above, origin + below) : (left, right);
         var first = line.FindPart(from, out var place);
-        for (var number = first; number < line.PartCount && (number == first || place < to); number++)
+        var end = first;
+        for (; end < line.PartCount && (end == first || place < to); end++)
         {
-            GetPart(line, number);
-            place = line.GetPlace(number + 1);
+            GetPart(line, end);
+            place = line.GetPlace(end + 1);
+        }
+
+        // Some others stay, such as the one with the caret, which is asked for in each frame.
+        var parts = line.PartList;
+        if (parts.Count - (end - first) > MaxOtherParts)
+        {
+            for (var i = parts.Count - 1; i >= 0; i--)
+            {
+                if (parts[i].Number < first || parts[i].Number >= end)
+                {
+                    _freeParts.Push(parts[i]);
+                    parts.RemoveAt(i);
+                }
+            }
+        }
+    }
+
+    private void UseWidth(EditorLine line)
+    {
+        if (line.Width > Width)
+        {
+            (Width, _widest) = (line.Width, line.Index);
         }
     }
 
@@ -786,7 +820,7 @@ internal sealed class EditorLines
         }
 
         _lines.Clear();
-        Width = 0;
+        (Width, _widest) = (0, -1);
         _shown = (0, -1);
         _heights.Reset(TextNode.GetLineCount(_root), Math.Max(1, _look.RowHeight));
         Version++;
@@ -816,7 +850,7 @@ internal sealed class EditorLines
             if (line.Index < change.FirstLine + kept)
             {
                 // It has its glyphs until it is asked for again. A long line keeps the sizes of its parts.
-                line.IsOld = true;
+                (line.IsOld, line.Width) = (true, 0);
                 var start = change.Start - line.Start;
                 if (line.Index == change.FirstLine && change is { OldLineCount: 1, NewLineCount: 1 })
                 {
@@ -840,6 +874,19 @@ internal sealed class EditorLines
         {
             _lines[place].Index += change.LineDelta;
             _lines[place].Start += change.LengthDelta;
+        }
+
+        if (_widest >= change.FirstLine + change.OldLineCount)
+        {
+            _widest += change.LineDelta;
+        }
+        else if (_widest >= change.FirstLine)
+        {
+            (Width, _widest) = (0, -1);
+            foreach (var line in _lines)
+            {
+                UseWidth(line);
+            }
         }
 
         if (_composition.Text.Length > 0)
@@ -975,6 +1022,9 @@ internal sealed class EditorLine
     public int PartCount { get; private set; }
 
     public bool IsLong => PartCount > 1;
+
+    /// <summary>Gets or sets how wide it was when its glyphs were made last, or 0.</summary>
+    public double Width { get; set; }
 
     /// <summary>Gets or sets whether its glyphs are those of another text.</summary>
     public bool IsOld { get; set; }

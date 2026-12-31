@@ -57,6 +57,9 @@ internal sealed class EditorNotes
         }
 
         _all.RemoveRange(kept, _all.Count - kept);
+
+        // Of two at one place, only one goes with what is written there.
+        Sort();
         return true;
     }
 

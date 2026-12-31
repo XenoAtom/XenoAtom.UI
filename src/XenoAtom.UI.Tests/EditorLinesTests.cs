@@ -171,6 +171,78 @@ public sealed class EditorLinesTests
         Assert.IsLessThan(8, lines.MadeCount - made);
     }
 
+    /// <summary>Who goes along a line of 10 MB does not collect the glyphs of all of it.</summary>
+    [TestMethod]
+    [DataRow(double.PositiveInfinity)]
+    [DataRow(800)]
+    public void ALongLine_ForgetsThePartsThatAreFarAway(double width)
+    {
+        using var texts = new TextService();
+        var document = new TextDocument(string.Concat(Enumerable.Repeat("abcd ", 60_000)));
+        var lines = Create(texts, document, width);
+        for (var place = 0; place < document.Length; place += 3000)
+        {
+            var caret = lines.GetCaret(new TextPosition(place));
+            if (double.IsInfinity(width))
+            {
+                lines.Show(new EditorAnchor(0, 0, 0), 0, 900, caret.Left, caret.Left + 1000);
+            }
+            else
+            {
+                lines.Show(lines.GetAnchor(caret.Top), 0, 900, 0, 800);
+            }
+
+            Assert.IsLessThan(16, lines.Shown[0].Parts.Length);
+
+            // The caret can be far away from what is seen. It is there again without an end.
+            var version = lines.Version;
+            _ = lines.GetCaret(new TextPosition(place));
+            Assert.AreEqual(version, lines.Version);
+        }
+    }
+
+    /// <summary>A part begins one character sooner when it would cut one.</summary>
+    [TestMethod]
+    [DataRow(double.PositiveInfinity)]
+    [DataRow(300)]
+    public void TheEdgeOfAPart_IsBeforeACharacter(double width)
+    {
+        using var texts = new TextService();
+        var edge = EditorLines.PartLength - 1;
+        var text = new string('x', edge) + "😀" + new string('y', 5000);
+        var lines = Create(texts, text, width);
+        var caret = lines.GetCaret(new TextPosition(edge));
+        Assert.AreEqual(edge + 2, lines.GetPositionBeside(new TextPosition(edge), toRight: true).Index);
+        lines.Compose(edge, "か");
+        Assert.AreEqual(caret, lines.GetComposedCaret(0));
+        Assert.AreNotEqual(caret, lines.GetComposedCaret(1));
+        Assert.AreEqual(lines.GetComposedCaret(1).Height, caret.Height);
+    }
+
+    [TestMethod]
+    public void TheWidth_IsTheOneOfTheWidestLine_AlsoWhenThatGetsShort()
+    {
+        using var texts = new TextService();
+        var document = new TextDocument("one\n" + new string('m', 200) + "\nand three\n" + new string('m', 5000));
+        var lines = Create(texts, document, double.PositiveInfinity);
+        ShowAll(lines);
+        Assert.AreEqual(5000 * lines.CharacterWidth, lines.Width, 50);
+        Change(0, 0, "a new line\n");
+        Assert.AreEqual(5000 * lines.CharacterWidth, lines.Width, 50);
+        Change(document.GetLine(4).Start + 1, 4999, "");
+        Assert.AreEqual(200 * lines.CharacterWidth, lines.Width, 5);
+        Change(document.GetLine(2).Start, 201, "");
+        Assert.AreEqual(10 * lines.CharacterWidth, lines.Width, 5);
+
+        void Change(int start, int length, string text)
+        {
+            document.Replace(start, length, text);
+            Assert.IsTrue(document.TryGetChanges(document.Version - 1, out var changes));
+            lines.Apply(document.Root, changes);
+            ShowAll(lines);
+        }
+    }
+
     [TestMethod]
     public void HiddenLines_AreAtNoPlace()
     {
