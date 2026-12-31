@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
@@ -45,7 +46,7 @@ public sealed partial class WindowBorder : Control, IWindowPlace
 
     internal WindowBorder(WindowArea area, Window window)
     {
-        (Area, ShownWindow, Opened) = (area, window, area.CountOpened());
+        (Area, ShownWindow) = (area, window);
 
         // An app that leaves the window out below the pointer means its edges too.
         this.IsHitTestVisible(() => ShownWindow.IsHitTestVisible);
@@ -102,7 +103,7 @@ public sealed partial class WindowBorder : Control, IWindowPlace
     internal WindowArea Area { get; }
 
     /// <summary>Gets a number that is larger for a window that was opened later.</summary>
-    internal long Opened { get; }
+    internal long Opened => ShownWindow.OpenedAt;
 
     /// <summary>Gets or sets a number that is larger for a window that was used later, or 0.</summary>
     internal long LastUse { get; set; }
@@ -115,8 +116,10 @@ public sealed partial class WindowBorder : Control, IWindowPlace
     /// <summary>Gets the border of the window to which this one belongs in the end, in the same area.</summary>
     internal WindowBorder Root => OwnerHere?.Root ?? this;
 
-    /// <summary>Gets which windows are above others: tools of what is around the area are above its documents, and those that stay on top above all.</summary>
-    internal int Level => ShownWindow.IsAlwaysOnTop ? HighestLevel : ShownWindow is { IsTool: true, Owner: not null } && OwnerHere is null ? 1 : 0;
+    /// <summary>
+    /// Gets which windows are above others: tools of what is around the area are above its documents, and those that stay on top above all. One that belongs to another one here is never below it.
+    /// </summary>
+    internal int Level => ShownWindow.IsAlwaysOnTop ? HighestLevel : OwnerHere is { } owner ? owner.Level : ShownWindow is { IsTool: true, Owner: not null } ? 1 : 0;
 
     /// <summary>Gets whether the user has put the window away.</summary>
     internal bool IsOnShelf => (ShownWindow.ChosenState & WindowState.Hidden) != 0;
@@ -363,6 +366,12 @@ public sealed partial class WindowBorder : Control, IWindowPlace
     void IWindowPlace.OnStateChosen(WindowState old)
     {
         _old ??= old;
+        if (_held != Edges.None && (IsOnShelf || IsFilling))
+        {
+            // Somebody else has chosen this, so the hand does not go on.
+            End();
+        }
+
         if (IsOnShelf && (old & WindowState.Hidden) == 0)
         {
             _restored = old & (WindowState.Maximized | WindowState.FullScreen);
@@ -441,14 +450,38 @@ public sealed partial class WindowBorder : Control, IWindowPlace
             return;
         }
 
-        while (Area.Borders.FindLast(other => other.BelongsTo(this)) is { } owned)
+        ShownWindow.IsClosing = true;
+        var error = CloseOwned();
+        try
         {
-            owned.Close();
+            Area.Remove(this);
+        }
+        catch (Exception exception)
+        {
+            error ??= ExceptionDispatchInfo.Capture(exception);
         }
 
-        Area.Remove(this);
+        error ??= CloseOwned();
+        ShownWindow.IsClosing = false;
         ShownWindow.EndOpen();
-        ShownWindow.TellClosed();
+        try
+        {
+            ShownWindow.TellClosed();
+        }
+        catch (Exception exception)
+        {
+            error ??= ExceptionDispatchInfo.Capture(exception);
+        }
+
+        error?.Throw();
+
+        // Others can be on the screen, or in an area that is in a window.
+        ExceptionDispatchInfo? CloseOwned()
+        {
+            var here = Area.CloseOwned(ShownWindow);
+            var elsewhere = Application.CurrentOrNull?.RemoveOwned(ShownWindow);
+            return here ?? elsewhere;
+        }
     }
 
     /// <inheritdoc/>
@@ -673,20 +706,31 @@ public sealed partial class WindowBorder : Control, IWindowPlace
         var (left, top, right, bottom) = (_start.Left, _start.Top, _start.Right, _start.Bottom);
         left = (_held & Edges.Left) != 0 ? Math.Max(0, left + way.Width) : left;
         top = (_held & Edges.Top) != 0 ? Math.Max(0, top + way.Height) : top;
-        right = (_held & Edges.Right) != 0 ? Math.Min(area.Width, right + way.Width) : right;
-        bottom = (_held & Edges.Bottom) != 0 ? Math.Min(area.Height, bottom + way.Height) : bottom;
+        right = Math.Min(area.Width, (_held & Edges.Right) != 0 ? right + way.Width : right);
+        bottom = Math.Min(area.Height, (_held & Edges.Bottom) != 0 ? bottom + way.Height : bottom);
 
         // The other edge stays where it is when the window cannot be smaller or larger.
         var size = LimitSize(new SizeF64(right - left, bottom - top));
         left = (_held & Edges.Left) != 0 ? right - size.Width : left;
         top = (_held & Edges.Top) != 0 ? bottom - size.Height : top;
-        SetPlace(RectF64.FromSize(left, top, size.Width, size.Height));
+        var place = Area.KeepIn(RectF64.FromSize(left, top, size.Width, size.Height));
+
+        // In the other direction it keeps what it has where there is room for it.
+        var ((x, width), (y, height)) = ((Place.Left, Place.Width), (Place.Top, Place.Height));
+        (x, width) = (_held & (Edges.Left | Edges.Right)) != 0 ? (place.Left, place.Width) : (x, width);
+        (y, height) = (_held & (Edges.Top | Edges.Bottom)) != 0 ? (place.Top, place.Height) : (y, height);
+        SetPlace(RectF64.FromSize(x, y, width, height));
     }
 
-    private void End()
+    /// <summary>The hand lets go, and the window stays where it is.</summary>
+    internal void End()
     {
-        LetGo();
-        Area.TellPlace(ShownWindow, _before);
+        _canMoveByContent = false;
+        if (_held != Edges.None)
+        {
+            LetGo();
+            Area.TellPlace(ShownWindow, _before);
+        }
     }
 
     private void GoBack()

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Buffers;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -42,7 +43,9 @@ public sealed partial class WindowArea : Visual
     private readonly List<WindowBorder> _borders = [];
     private readonly Dictionary<string, RectF64> _places = [];
     private Window[]? _windows;
-    private long _opened;
+
+    // How many windows can still open while others close, in an area that is in no window. The application counts them otherwise.
+    private int? _opensLeft;
     private readonly Background _background;
     private WindowShelf? _shelf;
 
@@ -104,7 +107,7 @@ public sealed partial class WindowArea : Visual
     /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The window is around this area, or the window around this area belongs to it.</exception>
     /// <exception cref="InvalidOperationException">
-    /// The window is in this area already, its owner is not open, the calling thread is not the UI thread, or the windows open new ones again and again while the application ends.
+    /// The window is in this area already, it closes or goes to another place at this moment, its owner is not open, the calling thread is not the UI thread, or the windows open new ones again and again while the application ends.
     /// </exception>
     public void Show(Window window)
     {
@@ -124,25 +127,23 @@ public sealed partial class WindowArea : Visual
         }
 
         var application = SystemWindow?.Application;
-        application?.VerifyCanOpen(window);
+        if (application is not null)
+        {
+            application.VerifyCanOpen(window);
+        }
+        else
+        {
+            VerifyCanOpen(window);
+        }
+
         if (!window.IsOpen)
         {
             Open(window, application);
             return;
         }
 
-        if ((window.Application ?? application) is not { } from)
-        {
-            // Neither the area where it is nor this one is in a window.
-            window.InnerPlace!.Remove();
-            Open(window, application);
-            return;
-        }
-
-        foreach (var other in from.TakeOut(window))
-        {
-            Open(other, application);
-        }
+        // Without an application, neither the area where it is nor this one is in a window.
+        new WindowMove(window.Application ?? application, other => Open(other, application)).Run(window);
     }
 
     /// <summary>Opens a window beside a visual, such as a tool beside the button that opens it. <see cref="Show(Window)"/> opens it in the middle of its owner.</summary>
@@ -218,7 +219,7 @@ public sealed partial class WindowArea : Visual
     private void ActivateNext(int step)
     {
         VerifyAccess();
-        var windows = _borders.Where(static border => border.ShownWindow.IsEffectivelyVisible).OrderBy(static border => border.Opened).Select(static border => border.ShownWindow).ToArray();
+        var windows = _borders.Where(border => border.ShownWindow.IsEffectivelyVisible && Inner?.FindModal(border.ShownWindow) is null).OrderBy(static border => border.Opened).Select(static border => border.ShownWindow).ToArray();
         if (windows.Length > 0)
         {
             var index = Array.IndexOf(windows, ActiveWindow);
@@ -351,9 +352,18 @@ public sealed partial class WindowArea : Visual
     {
         var borders = old._borders.ToArray();
         var next = new Window[borders.Length];
+
+        // On the way a window forgets that it was put away, also one that comes along with its owner.
+        var states = Array.ConvertAll(borders, static border => border.ShownWindow.ChosenState);
         for (var i = 0; i < borders.Length; i++)
         {
-            next[i] = FindSame(borders[i])?.ShownWindow ?? borders[i].ShownWindow;
+            var window = borders[i].ShownWindow;
+            next[i] = FindSame(borders[i])?.ShownWindow ?? window;
+            if (!ReferenceEquals(next[i], window))
+            {
+                // The new one is there already, so this one does not come along with its owner.
+                window.ChangeOwner(null);
+            }
         }
 
         for (var i = 0; i < borders.Length; i++)
@@ -374,7 +384,7 @@ public sealed partial class WindowArea : Visual
                 SetPlace(next[i], place);
             }
 
-            next[i].State = window.ChosenState;
+            next[i].State = states[i];
         }
 
         foreach (var (key, place) in old._places)
@@ -412,9 +422,6 @@ public sealed partial class WindowArea : Visual
         return null;
     }
 
-    /// <summary>Gets a number for a window that opens. It is larger than those before.</summary>
-    internal long CountOpened() => ++_opened;
-
     internal void SetActive(Window window) => ActiveWindow = window;
 
     /// <summary>Opens a window that stands nowhere.</summary>
@@ -439,31 +446,46 @@ public sealed partial class WindowArea : Visual
             }
 
             window.Seen = null;
+            if (border.Place != default)
+            {
+                window.Beside = null;
+            }
+
             _borders.Insert(FindTop(border), border);
             InsertChild(IndexOfFirst + _borders.IndexOf(border), border);
             border.KeepReadyToGlide();
         }
         catch
         {
+            // This error counts, and not another one that comes out of it.
             window.IsOpening = false;
-            if (_borders.Contains(border))
+            try
             {
                 Remove(border);
             }
-            else
+            catch (Exception)
             {
-                border.Release();
             }
 
             application?.RemoveOpen(window);
             window.EndOpen();
             window.HasToClose = false;
+            if (application is not null)
+            {
+                application.RemoveOwned(window);
+            }
+            else
+            {
+                CloseOwned(window);
+            }
+
             throw;
         }
 
         OnWindowsChanged();
         if (application is null)
         {
+            ShowBorders();
             window.IsOpening = false;
             if (window.HasToClose)
             {
@@ -485,35 +507,88 @@ public sealed partial class WindowArea : Visual
     }
 
     /// <summary>Takes a window out, with all that is in it. It stays open for the one who calls this.</summary>
+    /// <remarks>The window is gone in each case. Code of the app that fails on the way lets the first error come out at the end.</remarks>
     internal void Remove(WindowBorder border)
     {
-        if (!_borders.Contains(border))
+        var inner = Inner;
+        ExceptionDispatchInfo? error = null;
+        if (_borders.Contains(border))
         {
-            return;
-        }
-
-        var (window, inner) = (border.ShownWindow, Inner);
-        if (window.PlacementKey is { } key && border.Place != default)
-        {
-            _places[key] = border.Place;
-        }
-
-        inner?.GoBackFrom(border);
-        _borders.Remove(border);
-        try
-        {
-            RemoveChild(border);
-        }
-        finally
-        {
-            border.Release();
-            if (ReferenceEquals(ActiveWindow, window))
+            // The user cannot go on with it, and the keyboard goes to the next one while this one is still there.
+            Try(border.End);
+            if (border.ShownWindow.PlacementKey is { } key && border.Place != default)
             {
-                ActiveWindow = _borders.Count == 0 ? null : _borders.MaxBy(static other => other.LastUse)!.ShownWindow;
+                _places[key] = border.Place;
             }
 
-            OnWindowsChanged();
-            ShowBorders();
+            Try(() => inner?.GoBackFrom(border));
+        }
+
+        _borders.Remove(border);
+        if (ReferenceEquals(border.Parent, this))
+        {
+            Try(() => RemoveChild(border));
+            Try(() => inner?.Forget(border));
+        }
+
+        Try(border.Release);
+        if (ReferenceEquals(ActiveWindow, border.ShownWindow))
+        {
+            ActiveWindow = _borders.Count == 0 ? null : _borders.MaxBy(static other => other.LastUse)!.ShownWindow;
+        }
+
+        OnWindowsChanged();
+        ShowBorders();
+        error?.Throw();
+
+        void Try(Action step)
+        {
+            try
+            {
+                step();
+            }
+            catch (Exception exception)
+            {
+                error ??= ExceptionDispatchInfo.Capture(exception);
+            }
+        }
+    }
+
+    /// <summary>Closes the windows of this area that belong to another one, the last one first, while the area is in no window.</summary>
+    /// <returns>The first error.</returns>
+    internal ExceptionDispatchInfo? CloseOwned(Window owner)
+    {
+        ExceptionDispatchInfo? error = null;
+        var opensLeft = _opensLeft;
+        _opensLeft ??= Application.MaxOpensAtEnd;
+        while (_borders.FindLast(border => ReferenceEquals(border.ShownWindow.Owner, owner) && border.ShownWindow is { IsClosing: false, IsMoving: false }) is { } owned)
+        {
+            try
+            {
+                owned.ShownWindow.IsOpening = false;
+                owned.Close();
+            }
+            catch (Exception exception)
+            {
+                error ??= ExceptionDispatchInfo.Capture(exception);
+            }
+        }
+
+        _opensLeft = opensLeft is null ? null : _opensLeft;
+        return error;
+    }
+
+    /// <summary>Does what <see cref="Application.VerifyCanOpen"/> does, for an area that is in no window. The owner can open later, together with the area.</summary>
+    private void VerifyCanOpen(Window window)
+    {
+        if (window.IsClosing || window.IsMoving)
+        {
+            throw new InvalidOperationException($"{window} closes, or goes to another place.");
+        }
+
+        if (_opensLeft-- <= 0)
+        {
+            throw new InvalidOperationException($"{window} cannot be opened: others close, and open new ones again and again.");
         }
     }
 
@@ -525,17 +600,17 @@ public sealed partial class WindowArea : Visual
         try
         {
             // The owner comes with its windows, and this one is the last of them, below its own.
-            var root = border.Root;
             var index = 0;
             for (var level = 0; level <= WindowBorder.HighestLevel; level++)
             {
                 Add(Part.Others, level, ref index);
-                if (root.Level == level)
+                Add(Part.Family, level, ref index);
+                if (border.Level == level)
                 {
-                    Add(Part.Family, level, ref index);
                     order[index++] = border;
-                    Add(Part.Owned, level, ref index);
                 }
+
+                Add(Part.Owned, level, ref index);
             }
 
             if (!order.AsSpan(0, count).SequenceEqual(CollectionsMarshal.AsSpan(_borders)))
@@ -554,8 +629,7 @@ public sealed partial class WindowArea : Visual
         {
             foreach (var other in _borders)
             {
-                var root = other.Root;
-                if (root.Level == level && !ReferenceEquals(other, border) && part == (!ReferenceEquals(root, border.Root) ? Part.Others : other.BelongsTo(border) ? Part.Owned : Part.Family))
+                if (other.Level == level && !ReferenceEquals(other, border) && part == (!ReferenceEquals(other.Root, border.Root) ? Part.Others : other.BelongsTo(border) ? Part.Owned : Part.Family))
                 {
                     order[index++] = other;
                 }
@@ -706,9 +780,8 @@ public sealed partial class WindowArea : Visual
     private int FindTop(WindowBorder border)
     {
         // Where it comes to lie is decided when it gets the keyboard. Until then it is below those that have to stay above.
-        var level = border.Root.Level;
         var index = _borders.Count;
-        while (index > 0 && _borders[index - 1].Root.Level > level)
+        while (index > 0 && _borders[index - 1].Level > border.Level)
         {
             index--;
         }
@@ -720,15 +793,18 @@ public sealed partial class WindowArea : Visual
 
     private List<WindowBorder> FindMovable()
     {
+        // Code of the app hears of the new states, and can open and close windows.
         var windows = new List<WindowBorder>();
-        foreach (var border in _borders)
+        foreach (var border in _borders.ToArray())
         {
-            if (border.IsVisible && border.CanTile)
+            if (_borders.Contains(border) && border.IsVisible && border.CanTile)
             {
                 border.ShownWindow.State &= ~(WindowState.Maximized | WindowState.FullScreen);
                 windows.Add(border);
             }
         }
+
+        windows.RemoveAll(border => !_borders.Contains(border));
 
         // In the order in which they were opened, so doing it again changes nothing.
         windows.Sort(static (a, b) => a.Opened.CompareTo(b.Opened));

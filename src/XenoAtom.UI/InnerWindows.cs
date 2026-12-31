@@ -59,13 +59,15 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
 
     public Window? FindModal(Window owner) => FindModal(owner, owner) is { } modal ? FindModal(modal) ?? modal : null;
 
-    /// <summary>Finds an open window that keeps a visual in its owner from being used. It does not keep what is in itself, nor the windows that belong to it.</summary>
+    /// <summary>
+    /// Finds an open window that keeps a visual in its owner from being used. It does not keep what is in itself, nor the windows that belong to it. It can be on the screen when its owner is in an area.
+    /// </summary>
     private Window? FindModal(Window owner, Visual visual)
     {
         var windows = system.Application!.OpenWindows;
         for (var i = windows.Count - 1; i >= 0; i--)
         {
-            if (windows[i] is { IsModal: true, IsInner: true, IsClosing: false } modal && ReferenceEquals(modal.Owner, owner) && !IsOf(modal, visual))
+            if (windows[i] is { IsModal: true, IsClosing: false, IsMoving: false } modal && ReferenceEquals(modal.Owner, owner) && (modal.IsInner || owner.IsInner) && !IsOf(modal, visual))
             {
                 return modal;
             }
@@ -95,7 +97,7 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
         var windows = system.Application!.OpenWindows;
         for (var i = 0; i < windows.Count; i++)
         {
-            if (windows[i] is { IsModal: true, IsInner: true })
+            if (windows[i].IsModal)
             {
                 return true;
             }
@@ -106,20 +108,21 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
 
     public bool IsCovered(Visual visual, RectF64 bounds)
     {
-        for (var around = visual; around is not null; around = around.PlaceParent)
-        {
-            if (around is Layer)
-            {
-                return false;
-            }
-        }
+        var layer = Window.GetLayer(visual);
 
         // What is in a window over the content lies above all areas in the content.
         var over = system.Over is { } last && last.IsSelfOrAround(visual) ? last : null;
         foreach (var area in _areas)
         {
-            if (over?.IsSelfOrAround(area) == false)
+            if (over?.IsSelfOrAround(area) == false || !ReferenceEquals(Window.GetLayer(area), layer))
             {
+                // A menu or a dialog lies above all windows. An area can also be in a dialog.
+                continue;
+            }
+
+            if (FindInner(area) is { } around && !around.IsSelfOrAround(visual))
+            {
+                // Its windows are in another window, which counts for them.
                 continue;
             }
 
@@ -127,7 +130,7 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
             for (var i = area.Borders.FindIndex(border => border.IsSelfOrAround(visual)) + 1; i < area.Borders.Count; i++)
             {
                 var border = area.Borders[i];
-                if (border.IsEffectivelyVisible && new RectF64(border.ShownWindow.GetPositionInWindow(), border.ShownWindow.Bind.Size.Peek()).IntersectsWith(bounds))
+                if (border.IsEffectivelyVisible && SeenPart.IsCovered(new RectF64(border.ShownWindow.GetPositionInWindow(), border.ShownWindow.Bind.Size.Peek()), visual, bounds))
                 {
                     return true;
                 }
@@ -157,7 +160,17 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
     /// <summary>Brings a window to the front and gives it the keyboard, or the one that has to be closed before it.</summary>
     public void Activate(Window window)
     {
-        window = FindModal(window) ?? window;
+        if (FindModal(window) is { } modal)
+        {
+            if (!ReferenceEquals(modal.SystemWindow, system))
+            {
+                modal.Activate();
+                return;
+            }
+
+            window = modal;
+        }
+
         for (Visual? around = window; around is not null; around = around.Parent)
         {
             (around as WindowBorder)?.BringToFront();
@@ -260,13 +273,13 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
     /// <summary>The window with the keyboard goes. The user goes on where they were before.</summary>
     public void GoBackFrom(WindowBorder border)
     {
-        if (system.IsClosing || Active is not { } active || !border.IsSelfOrAround(active))
+        if (system.IsClosing || Active is not { } active || !GoesWith(border, active))
         {
             return;
         }
 
         var next = default(WindowBorder);
-        if (border.ShownWindow.Owner is { IsInner: true } owner && owner.IsEffectivelyVisible && ReferenceEquals(owner.SystemWindow, system))
+        if (border.ShownWindow.Owner is { IsInner: true } owner && owner.IsEffectivelyVisible && !IsLeaving(owner) && ReferenceEquals(owner.SystemWindow, system))
         {
             Activate(owner);
             return;
@@ -276,7 +289,7 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
         {
             foreach (var other in area.Borders)
             {
-                if (!ReferenceEquals(other, border) && !border.IsSelfOrAround(other) && other.IsEffectivelyVisible && other.LastUse > (next?.LastUse ?? 0))
+                if (!GoesWith(border, other.ShownWindow) && other.IsEffectivelyVisible && !IsLeaving(other.ShownWindow) && other.LastUse > (next?.LastUse ?? 0))
                 {
                     next = other;
                 }
@@ -291,6 +304,59 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
         {
             GoOutside();
         }
+    }
+
+    /// <summary>A window has gone. Without a control elsewhere that can have the keyboard, it was still there until now.</summary>
+    public void Forget(WindowBorder border)
+    {
+        if (Active is { } active && border.IsSelfOrAround(active))
+        {
+            OnFocusMoved();
+            if (Active is { } still && border.IsSelfOrAround(still))
+            {
+                Active = null;
+                if (!system.IsClosing)
+                {
+                    UpdateStates();
+                }
+            }
+        }
+    }
+
+    public void Forget(Visual visual)
+    {
+        if (ReferenceEquals(visual, _outside))
+        {
+            _outside = null;
+        }
+    }
+
+    /// <summary>Gets whether a window goes when another one does: it is in it, or belongs to it.</summary>
+    private static bool GoesWith(WindowBorder border, Window window)
+    {
+        for (Window? around = window; around is not null; around = around.BelongsTo)
+        {
+            if (border.IsSelfOrAround(around))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Gets whether a window closes now, or closes with one that does.</summary>
+    private static bool IsLeaving(Window window)
+    {
+        for (Window? around = window; around is not null; around = around.BelongsTo)
+        {
+            if (around.IsClosing || around.IsMoving)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The keyboard goes to what is outside of all windows in areas.</summary>
@@ -319,7 +385,8 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
                 GoToNext(isBackwards: (input.Modifiers & KeyModifiers.Shift) != 0);
                 break;
             case Key.F4 when input.Modifiers == KeyModifiers.Control:
-                Active?.RequestClose();
+                // One that waits for a modal window comes to the front with this one, as when its button closes it.
+                Active?.RequestCloseBySystem(CloseReason.User);
                 break;
 
             // On a Mac Option+- writes a dash.
@@ -337,7 +404,7 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
         var index = Active is { } active ? IndexOf(windows, active) : isBackwards ? windows.Count : -1;
         for (index += isBackwards ? -1 : 1; index >= 0 && index < windows.Count; index += isBackwards ? -1 : 1)
         {
-            if (windows[index] is { IsInner: true, IsEffectivelyVisible: true } next && ReferenceEquals(next.SystemWindow, system))
+            if (windows[index] is { IsInner: true, IsEffectivelyVisible: true } next && ReferenceEquals(next.SystemWindow, system) && FindModal(next) is null)
             {
                 Activate(next);
                 system.ShowFocus();

@@ -54,6 +54,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _hasScene;
     private bool _isDrawing;
 
+    // What the UI thread has told last.
+    private WindowProgress _progress;
+
     // Whether everything that has a target was there in the last frame. What repeats has none.
     private bool _isLastWayDone;
 
@@ -397,7 +400,14 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public void SetMenu(ImmutableArray<SystemMenuItem> menus) => windows.Post(() => _platformWindow?.SetMenu(menus));
 
     /// <summary>Called on the UI thread, for the button of the window in the task bar.</summary>
-    public void SetProgress(WindowProgress progress) => windows.Post(() => _platformWindow?.SetProgress(progress));
+    public void SetProgress(WindowProgress progress)
+    {
+        if (progress != _progress)
+        {
+            _progress = progress;
+            windows.Post(() => _platformWindow?.SetProgress(progress));
+        }
+    }
 
     public void MenuChosen(SystemMenuItem item)
     {

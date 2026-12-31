@@ -26,7 +26,7 @@ internal sealed partial class SdlWindow
 
     private unsafe SDL_Window CreatePopup(in WindowRequest request)
     {
-        _owner = request.Owner as SdlWindow ?? throw new ArgumentException("A popup has an owner.", nameof(request));
+        _owner = request.Owner is SdlWindow { _isDisposed: false } owner ? owner : throw new ArgumentException("A popup has an owner that is open.", nameof(request));
         _request = request;
         var visual = _platform.IsX11 ? X11Transparency.FindVisual(_owner._handle) : null;
         _isTransparent = !_platform.IsX11 || visual is not null;

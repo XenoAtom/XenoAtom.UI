@@ -80,6 +80,35 @@ public sealed class WindowAreaReloadTests
     }
 
     [TestMethod]
+    public void WindowsThatBelongToEachOther_AreThereOnce()
+    {
+        // The new code opens A and C again. C belongs to a window of the user, which belongs to A.
+        Window? mine = null;
+        using var app = Start(area =>
+        {
+            area.Show(new Window("A"));
+            area.Show(new Window("C"));
+        });
+        app.Run(() =>
+        {
+            mine = new Window("Mine") { Owner = _area.Windows.Single(static window => window.Title == "A") };
+            _area.Show(mine);
+            _area.Windows.Single(static window => window.Title == "C").Close();
+            _area.Show(new Window("C") { Owner = mine });
+            var tool = new Window("Tool") { Owner = mine };
+            _area.Show(tool);
+            tool.State = WindowState.Hidden;
+        });
+        for (var i = 0; i < 2; i++)
+        {
+            Reload(app);
+            Assert.AreEqual("A C Mine Tool", string.Join(" ", _area.Windows.Select(static window => window.Title).Order(StringComparer.Ordinal)));
+            Assert.AreSame(_area.Windows.Single(static window => window.Title == "A"), mine!.Owner);
+            Assert.IsTrue(_area.Windows.Single(static window => window.Title == "Tool").State.HasFlag(WindowState.Hidden));
+        }
+    }
+
+    [TestMethod]
     public void AScreenReader_BringsAWindowToTheFront_AndClosesIt()
     {
         using var app = Start(static area =>

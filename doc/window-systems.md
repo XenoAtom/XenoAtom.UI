@@ -34,7 +34,7 @@ Application.Current.Show(editor);
 - **State:** `State` says whether a window is active, hidden, covered, maximized or fills the display. An app can set `Maximized`, `FullScreen`, `Hidden` (minimized) and `None`. A function that reads it runs again by itself. For anything else, such as to save when the user goes to another app, there is the event `StateChanged`.
 - **Size:** `Width` and `Height` are for the first time, `MinWidth`, `MinHeight`, `MaxWidth` and `MaxHeight` limit what the user can do. `Resize` asks for another size while the window is open, and the system can refuse it. With `SizeToContent` the window is always as large as its content needs, such as for a dialog. Sizes are units, so they stay when the window comes to a display with another scale.
 - **Hidden windows** cost nothing: values change, but nothing is laid out or drawn until somebody can see the window again. A covered window is laid out as always, and not drawn. With Wayland nobody tells that a window is covered, but the compositor asks it for no more frames. So it counts as covered when it has something new to show and nobody has wanted that for half a second.
-- **Closing:** `Closing` can say no, also after an `await`. A user who tries it again meanwhile gets no second question. `RequestClose` asks as the user does, and `Close` closes without a question. When the system ends the app, nobody is asked. `Closed` comes in each case, so what ends with the window belongs there, such as a connection.
+- **Closing:** `Closing` can say no, also after an `await`. A user who tries it again meanwhile gets no second question. `RequestClose` asks as the user does, and `Close` closes without a question. When the system ends the app, nobody is asked. `Closed` comes in each case, and for each handler, also when one before it fails, so what ends with the window belongs there, such as a connection.
 - **Place:** a window with an `Owner` opens in the middle of it, or beside a visual of it with `Show(window, beside)`. A tool opens beside its owner when there is room. A window that comes from an area stays where the user sees it. With a `PlacementKey` and an `AppId`, a window opens where it was closed, with its size. That place comes first. The app never learns the place. SDL keeps it in `windows.txt` in the folder for settings. A window whose display is gone opens on another one. With Wayland the system chooses each place, and only the size comes back.
 - **Errors:** a window that cannot be created, or a frame that cannot be drawn, is an error of the app like others: `Application.Failed` gets it, or `Application.Run` throws it.
 - **Signals:** SIGTERM and SIGINT, such as Ctrl+C in a terminal, close the windows like the command of the system that ends an app, with `CloseReason.System` for `Closing`. The program goes on after `Application.Run`. When the app hangs, a signal ends it at once, or a second one does. A platform of your own does this itself, as the one of SDL does.
@@ -91,7 +91,7 @@ Application.Current.Show(letter);        // on the screen, with its text, caret 
 desk.Show(letter);                       // back again
 ```
 
-- **Between the two** a window goes without closing. `Closing` and `Closed` do not come, and nothing in it is made again. The windows that belong to it go along.
+- **Between the two** a window goes without closing. `Closing` and `Closed` do not come, and nothing in it is made again. The windows that belong to it go along. When code of the app fails on the way, all of them arrive nevertheless, and `Show` throws the first error at the end. One that is closed on the way, or that cannot open in the new place, closes with `Closed`.
 - **The user** moves a window by its title and its edges, in the next frame and without a motion. Two clicks on the title let it fill the area. The button that puts it away leaves a button at the lower edge of the area. A drag ends with Escape, and the window goes back.
 - **The keyboard:** Ctrl+F6 goes to the next window, with Shift to the one before, and after the last one to what is outside. Ctrl+F4 closes one. Alt+- opens the menu of its title, with which the arrows move and resize it. On a Mac, where this key writes a dash, it is Ctrl+-. Tab stays in the window.
 - **Active** is the window in which a key would go, so only while the window around it is active too: `IsActive`. `WindowArea.ActiveWindow` is the one that was used last, also while the user is outside, such as on a toolbar. `StateChanged` comes first for the window around, then for those in it.
@@ -102,7 +102,7 @@ desk.Show(letter);                       // back again
 - **In front:** a window with `IsAlwaysOnTop` lies above the others, and a tool of the window around the area above its documents. Menus and dialogs lie above all of them.
 - **Closing** the window around asks those in it first, beginning with the one that was opened last. When one says no, all stay. Then each gets `Closed`, those that belong to another one before it.
 - **An area that leaves the window** takes its windows along. They stay open, and are there again with the area.
-- **A question:** `WatchSeen` of a window in an area also notices that another window lies over it.
+- **A question:** `WatchSeen` of a window in an area also notices that another window or its menu lies over it, that the edge of the window cuts something off, or that the window is put away.
 
 ## A question that matters
 
@@ -260,7 +260,7 @@ A window system in which each window fills the screen tells it as the state `Win
 
 ### What a window system can do
 
-`Features` says it before the first window, and an app reads it in `Application.Features`. Without `SeveralWindows`, the system gets only the first window. `Application.Show` then opens each other one over the content of this one, as a [`WindowArea`](#windows-inside-of-a-window) does: a title moves it, a modal one keeps its owner from being used, and it closes with the first one.
+`Features` says it before the first window, and an app reads it in `Application.Features`. Without `SeveralWindows`, the system gets only the first window. `Application.Show` then opens each other one over the content of this one, as a [`WindowArea`](#windows-inside-of-a-window) does: a title moves it, a modal one keeps its owner from being used, and it closes with the first one. A window that opens while the first one closes takes its place.
 
 Another window can have a `Placement` too: in the coordinates of its owner, or of `PlacedIn`, the window in which the user has seen it until now. Such a window opens there, whatever its `Key` says, so that it seems to stay in its place.
 

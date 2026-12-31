@@ -13,7 +13,6 @@ internal sealed class WindowTasks : Run
 {
     private readonly TaskBoard _board;
     private readonly Window _window;
-    private WindowProgress _shown;
 
     // The window of the system in whose button they are.
     private Window? _root;
@@ -23,6 +22,7 @@ internal sealed class WindowTasks : Run
     {
         (_board, _window) = (board, window);
         window.Closing += OnClosing;
+        window.Closed += OnClosed;
 
         // Also while the window is minimized: this is when the user looks at the task bar.
         board.Application.Queue.Enqueue(this);
@@ -42,15 +42,10 @@ internal sealed class WindowTasks : Run
         {
             // The window has gone from an area to the screen, or back.
             Show(_root);
-            _shown = default;
         }
 
         _root = root;
-        if (GetProgress(root) is var shown && shown != _shown)
-        {
-            _shown = shown;
-            root.View?.SetProgress(shown);
-        }
+        Show(root);
     }
 
     /// <summary>The tasks of the window do not count any more for the window around it.</summary>
@@ -156,11 +151,15 @@ internal sealed class WindowTasks : Run
         }
     }
 
+    // One in an area that is in no window leaves nothing when it closes, so the board has not heard of it.
+    private void OnClosed(object? sender, EventArgs e) => _board.Forget(_window);
+
     /// <summary>The window has closed.</summary>
     public new void Dispose()
     {
         base.Dispose();
         _hasClosed = true;
         _window.Closing -= OnClosing;
+        _window.Closed -= OnClosed;
     }
 }

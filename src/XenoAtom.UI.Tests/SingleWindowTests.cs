@@ -186,8 +186,7 @@ public sealed class SingleWindowTests
     [TestMethod]
     public void NewCode_KeepsTheWindows()
     {
-        using var app = new TestApplication(() => _first = new Window("First") { Width = 600, Height = 400, TitleBar = null, Content = new TextBox() }, Options);
-        app.Activate();
+        using var app = StartWithNewContent();
         var box = new TextBox { Name = "Letter" };
         var second = Show(app, "Second", 200, 120, box);
         app.Run(() => box.Focus());
@@ -199,6 +198,113 @@ public sealed class SingleWindowTests
         app.Type("two");
         Assert.AreEqual("onetwo", box.Text);
         Assert.IsEmpty(_log);
+    }
+
+    [TestMethod]
+    public void NewCode_OpensItsOwnWindowOnce()
+    {
+        using var app = new TestApplication(() =>
+        {
+            var window = new Window("First") { Width = 600, Height = 400, TitleBar = null };
+            window.Content = new Hook(() => Application.Current.Show(new Window("Tool") { Owner = window, PlacementKey = "tool", Content = new TextBox() }));
+            return _first = window;
+        }, Options);
+        app.Activate();
+        app.Run(() => Area.Windows[0].Content!.Focus());
+        app.Type("one");
+        for (var i = 0; i < 2; i++)
+        {
+            app.Run(() => Assert.IsTrue(HotReload.Reload(app.Application)));
+            Assert.HasCount(1, Area.Windows);
+            Assert.AreSame(_first, Area.Windows[0].Owner);
+            Assert.AreEqual("one", ((TextBox)Area.Windows[0].Content!).Text);
+        }
+    }
+
+    [TestMethod]
+    public void NewCode_ClosesTheWindowBefore()
+    {
+        using var app = StartWithNewContent();
+        var before = _first;
+        bool? isOpen = null;
+        before.Closed += (_, _) => isOpen = before.IsOpen;
+        app.Run(() => Assert.IsTrue(HotReload.Reload(app.Application)));
+        Assert.AreEqual(false, isOpen);
+    }
+
+    [TestMethod]
+    public void NewCode_KeepsAWindowPutAway()
+    {
+        using var app = StartWithNewContent();
+        var second = Show(app, "Second", 200, 120);
+        app.Run(() => second.State = WindowState.Hidden);
+        app.Run(() => Assert.IsTrue(HotReload.Reload(app.Application)));
+        Assert.IsTrue(second.State.HasFlag(WindowState.Hidden));
+        CollectionAssert.AreEqual(new[] { second }, Area.Windows.ToArray());
+    }
+
+    [TestMethod]
+    public void AWindowBeforeTheFirstOne_StandsOverIt()
+    {
+        var most = 0;
+        ScriptedPlatform platform = null!;
+        platform = new ScriptedPlatform { Features = PlatformFeatures.None, Created = _ => most = Math.Max(most, platform.Windows.Count) };
+        var splash = new Window("Splash") { Width = 100, Height = 80 };
+        using var runner = new ApplicationRunner(platform, () =>
+        {
+            Application.Current.Show(splash);
+            return _first = new Window("First");
+        });
+        runner.Turn();
+        Assert.HasCount(1, platform.Windows);
+        Assert.AreEqual(1, most, "There are never two at the same time.");
+        CollectionAssert.AreEqual(new[] { splash }, Area.Windows.ToArray());
+        Assert.IsTrue(splash.IsOpen);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheNextFirstWindow_ComesAfterTheOneBefore(bool isWhileItLeaves)
+    {
+        var most = 0;
+        ScriptedPlatform platform = null!;
+        platform = new ScriptedPlatform { Features = PlatformFeatures.None, Created = _ => most = Math.Max(most, platform.Windows.Count) };
+        var (next, last) = (new Window("Next"), new Window("Last"));
+        var isDone = false;
+        var hook = new LeaveHook(() =>
+        {
+            if (isWhileItLeaves)
+            {
+                ShowNext();
+            }
+        });
+        using var run = new ScriptedRun(platform, _first = new Window("First") { Content = hook }, new TestClock());
+        run.Turn();
+        var child = new Window("Child");
+        child.Closed += (_, _) =>
+        {
+            if (!isWhileItLeaves)
+            {
+                ShowNext();
+            }
+        };
+        Application.Current.Show(child);
+        run.Turn();
+        _first.Close();
+        run.Turn();
+        Assert.IsTrue(isDone);
+        Assert.HasCount(1, platform.Windows);
+        Assert.AreEqual(1, most, "There are never two at the same time.");
+        Assert.IsTrue(next.IsOpen);
+        CollectionAssert.AreEqual(new[] { last }, ((WindowArea)next.Over!).Windows.ToArray());
+
+        void ShowNext()
+        {
+            isDone = true;
+            Application.Current.Show(next);
+            Application.Current.Show(last);
+        }
     }
 
     [TestMethod]
@@ -226,9 +332,20 @@ public sealed class SingleWindowTests
         {
             app.Run(Again);
             Assert.AreEqual(1, count);
-            app.Run(() => Assert.ThrowsExactly<InvalidOperationException>(_first.Close));
+            if (isInArea)
+            {
+                app.Run(() => Assert.ThrowsExactly<InvalidOperationException>(_first.Close));
+                Assert.IsEmpty(app.Application.OpenWindows);
+            }
+            else
+            {
+                // It belongs to nobody, so it takes the place of the first one, as it stays where there are several.
+                app.Run(_first.Close);
+                Assert.AreEqual(2, count);
+                Assert.HasCount(1, app.Application.OpenWindows);
+            }
+
             Assert.IsFalse(_first.IsOpen);
-            Assert.IsEmpty(app.Application.OpenWindows);
         }
         finally
         {
@@ -263,6 +380,14 @@ public sealed class SingleWindowTests
         return app;
     }
 
+    /// <summary>Starts an app that can be created again.</summary>
+    private TestApplication StartWithNewContent()
+    {
+        var app = new TestApplication(() => _first = new Window("First") { Width = 600, Height = 400, TitleBar = null, Content = new TextBox() }, Options);
+        app.Activate();
+        return app;
+    }
+
     private Window Show(TestApplication app, string title, double width, double height, Visual? content = null)
     {
         var window = new Window(title) { Width = width, Height = height, Content = content ?? new TextBlock("Text") };
@@ -272,6 +397,11 @@ public sealed class SingleWindowTests
     }
 
     private static RectF64 Bounds(Visual visual) => new(visual.GetPositionInWindow(), visual.Size);
+
+    private sealed class LeaveHook(Action onDetach) : Visual
+    {
+        protected override void OnDetached() => onDetach();
+    }
 
     private sealed class Hook(Action onAttach) : Visual
     {

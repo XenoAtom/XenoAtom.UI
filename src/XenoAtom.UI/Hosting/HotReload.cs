@@ -124,6 +124,7 @@ internal static class HotReload
         Go(static (_, old, _) => old.Leave());
         Go(static (_, old, next) => HandOver(old, next));
         Go(static (_, old, _) => CloseWindows(old));
+        old.EndOpen();
         Go(static (_, old, _) => old.TellClosed());
         if (next.HasToClose)
         {

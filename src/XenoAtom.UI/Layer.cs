@@ -251,7 +251,9 @@ internal sealed partial class Layer : Visual
 
         (_closesWith, _isClosing) = (null, true);
         var owner = Parent;
-        var hadFocus = window.FocusedVisual is null || IsSelfOrAround(window.FocusedVisual);
+
+        // It can also be in another window of an area, where no control has it.
+        var hadFocus = window.KeyPlace is not { } place || IsSelfOrAround(place);
         window.OnLayerClosing(this);
         var view = TakeWindow();
 

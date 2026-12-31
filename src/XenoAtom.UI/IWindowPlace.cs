@@ -71,4 +71,7 @@ internal interface IInnerWindows
 
     /// <summary>The scale of the window around them has changed, or whether it shows who has the keyboard.</summary>
     void Mirror();
+
+    /// <summary>A visual has left the window.</summary>
+    void Forget(Visual visual);
 }

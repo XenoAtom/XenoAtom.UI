@@ -233,7 +233,7 @@ public partial class Window
     /// <summary>Gets or sets whether the visuals come into the window at this moment. A close waits for the end of this.</summary>
     internal bool IsOpening { get; set; }
 
-    /// <summary>Gets or sets whether somebody has closed the window while it was opening.</summary>
+    /// <summary>Gets or sets whether somebody has closed the window while it was opening, or on its way to another place.</summary>
     internal bool HasToClose { get; set; }
 
     /// <summary>Gets or sets whether the visuals leave the window at this moment.</summary>
@@ -255,7 +255,11 @@ public partial class Window
     public void Close()
     {
         VerifyAccess();
-        if (_place is { } place)
+        if (IsMoving)
+        {
+            HasToClose = true;
+        }
+        else if (_place is { } place)
         {
             place.Close();
         }
@@ -395,9 +399,22 @@ public partial class Window
         return null;
     }
 
-    /// <summary>The user begins to work with another window that must be closed first.</summary>
-    internal void OnModalOpened()
+    /// <summary>The user begins to work with another window that must be closed first. This is the window of the system.</summary>
+    /// <param name="owner">The window that waits: this one, or one in an area of it. The others in the area go on.</param>
+    internal void OnModalOpened(Window owner)
     {
+        if (!ReferenceEquals(owner, this))
+        {
+            if (_captured is { } captured && IsBehindModalLayer(captured))
+            {
+                CancelPointer();
+            }
+
+            HideTooltip();
+            CloseFloats(onlyBlocked: true);
+            return;
+        }
+
         CancelPointer();
         HideTooltip();
         _focused?.OnFocusLost();
@@ -418,7 +435,7 @@ public partial class Window
             Application!.Loop.RequestFrame();
         }
 
-        WatchState();
+        WatchStates();
         if ((state & WindowState.Active) != 0)
         {
             Application!.LastActive = this;
@@ -601,11 +618,37 @@ public partial class Window
         => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops, HasFixedSize = !CanResize, IsAlwaysOnTop = IsAlwaysOnTop };
 
     /// <summary>Tells the application that the window has closed. An error of a handler comes out.</summary>
-    internal void TellClosed() => Closed?.Invoke(this, EventArgs.Empty);
+    internal void TellClosed()
+    {
+        // Each handler hears of it: one that waits for the end must not wait for ever because of another one.
+        ExceptionDispatchInfo? error = null;
+        foreach (var handler in Delegate.EnumerateInvocationList(Closed))
+        {
+            try
+            {
+                handler(this, EventArgs.Empty);
+            }
+            catch (Exception exception)
+            {
+                error ??= ExceptionDispatchInfo.Capture(exception);
+            }
+        }
+
+        error?.Throw();
+    }
 
     private void LeaveHosting()
     {
-        _isAsking = _isHidden = HasToClose = false;
+        // One that goes to another place is still asked whether it can close, and still has to.
+        _isHidden = false;
+        _isAsking &= IsMoving;
+        HasToClose &= IsMoving;
+        if (!IsMoving && Input is { } input)
+        {
+            // When it opens again, it begins anew.
+            input.LastFocused = null;
+        }
+
         (_contentSize, _askedAt, _refusedSize, _sizeRounds, _hasAskedAgain) = (default, default, default, 0, false);
         _sizeTimer?.Stop();
         SystemDialog?.Cancel();
@@ -649,7 +692,7 @@ public partial class Window
     /// <returns>Whether it can close.</returns>
     private async ValueTask<bool> AskAllAsync(object opening, CloseReason reason)
     {
-        var asked = new List<object>();
+        var asked = new AskedWindows(Application!.OpenWindows.Count);
         Window? next = this;
         do
         {
@@ -668,8 +711,8 @@ public partial class Window
     /// <summary>Closes the windows of an area as a user does who closes the window around it.</summary>
     internal static async Task<bool> CloseAllAsync(WindowArea area)
     {
-        // Also those that open while an answer is awaited.
-        var asked = new List<object>();
+        // Also those that open while an answer is awaited, in this area or in one of its windows.
+        var asked = new AskedWindows(area.SystemWindow?.Application?.OpenWindows.Count ?? area.Borders.Count);
         while (FindNext() is { } next)
         {
             var opening = next._opening!;
@@ -680,19 +723,26 @@ public partial class Window
         }
 
         // One that opens because another one has closed was not asked, and stays.
-        while (area.Borders.Where(border => asked.Contains(border.ShownWindow._opening!)).MaxBy(static border => border.Opened) is { } last)
+        foreach (var border in area.Borders.Where(border => asked.Contains(border.ShownWindow)).OrderByDescending(static border => border.Opened).ToArray())
         {
-            last.ShownWindow.Close();
+            if (asked.Contains(border.ShownWindow))
+            {
+                border.ShownWindow.Close();
+            }
         }
 
         return true;
 
-        Window? FindNext() => area.Borders.Where(border => !asked.Contains(border.ShownWindow._opening!)).MaxBy(static border => border.Opened)?.ShownWindow;
+        Window? FindNext()
+        {
+            var windows = area.Borders.OrderByDescending(static border => border.Opened).Select(static border => border.ShownWindow).ToArray();
+            return Array.Find(windows, window => !asked.Contains(window)) ?? windows.Select(window => window.FindOwned(asked)).FirstOrDefault(static window => window is not null);
+        }
     }
 
     /// <summary>Finds a window that belongs to this one, or to one that does, and that nobody has asked.</summary>
     /// <remarks>The one that was opened last comes first. A window in an area belongs to the window around it when it has no owner.</remarks>
-    private Window? FindOwned(List<object> asked)
+    private Window? FindOwned(AskedWindows asked)
     {
         if (Application is not { OpenWindows: var windows })
         {
@@ -704,7 +754,7 @@ public partial class Window
             var window = windows[i];
             for (var owner = window.BelongsTo; owner is not null; owner = owner.BelongsTo)
             {
-                if (ReferenceEquals(owner, this) && !asked.Contains(window._opening!))
+                if (ReferenceEquals(owner, this) && !asked.Contains(window))
                 {
                     return window;
                 }
@@ -716,7 +766,7 @@ public partial class Window
 
     /// <summary>Asks this window, and before it those that belong to it.</summary>
     /// <returns>Whether it can close.</returns>
-    private async ValueTask<bool> AskAsync(object opening, CloseReason reason, List<object> asked)
+    private async ValueTask<bool> AskAsync(object opening, CloseReason reason, AskedWindows asked)
     {
         if (_isAsking)
         {
@@ -758,6 +808,26 @@ public partial class Window
             {
                 _isAsking = false;
             }
+        }
+    }
+
+    /// <summary>The windows that were asked whether they can close. One that was closed and is open again has not been asked.</summary>
+    /// <param name="count">How many are open at the beginning.</param>
+    private sealed class AskedWindows(int count)
+    {
+        private readonly List<object> _openings = [];
+
+        public bool Contains(Window window) => window._opening is { } opening && _openings.Contains(opening);
+
+        /// <exception cref="InvalidOperationException">Each window opens another one when it is asked.</exception>
+        public void Add(object opening)
+        {
+            if (_openings.Count >= count + Application.MaxOpensAtEnd)
+            {
+                throw new InvalidOperationException("The windows cannot be closed: they open new ones again and again when they are asked.");
+            }
+
+            _openings.Add(opening);
         }
     }
 }

@@ -11,8 +11,10 @@ public partial class Window
     // Where this window stands in an area, or null for one on the screen.
     private IWindowPlace? _place;
 
-    // Something else each time that the window opens. It stays when the window goes from the screen into an area, or back.
-    private object? _opening;
+    private static long s_lastOpening;
+
+    // Another one each time that the window opens. It stays when the window goes from the screen into an area, or back.
+    private Opening? _opening;
 
     // The area for the other windows of the app, the last child. Only a window system with one window needs it.
     private Visual? _over;
@@ -40,6 +42,12 @@ public partial class Window
     /// <summary>Gets whether somebody has shown this window and nobody has closed it. One in an area that is in no window now is open too.</summary>
     internal bool IsOpen => _opening is not null;
 
+    /// <summary>Gets a number that is larger for a window that was opened later, or 0 when it is not open.</summary>
+    internal long OpenedAt => _opening?.Number ?? 0;
+
+    /// <summary>Gets the number of the window that was opened last.</summary>
+    internal static long LastOpening => Volatile.Read(ref s_lastOpening);
+
     /// <summary>Gets the window with which this one closes: the <see cref="Owner"/>, or the one around the area.</summary>
     internal Window? BelongsTo => _owner ?? _place?.Around;
 
@@ -47,7 +55,7 @@ public partial class Window
     internal Visual? FocusedNow => _focused;
 
     /// <summary>The window opens, or goes on in another place.</summary>
-    internal void BeginOpen() => _opening ??= new object();
+    internal void BeginOpen() => _opening ??= new Opening(Interlocked.Increment(ref s_lastOpening));
 
     /// <summary>The window has closed.</summary>
     internal void EndOpen() => _opening = null;
@@ -112,4 +120,9 @@ public partial class Window
 
     /// <inheritdoc/>
     internal override bool TakesWholePlace => true;
+
+    private sealed class Opening(long number)
+    {
+        public long Number => number;
+    }
 }

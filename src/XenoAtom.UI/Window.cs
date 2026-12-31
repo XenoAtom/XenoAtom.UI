@@ -302,6 +302,12 @@ public sealed partial class Window : Visual
             throw;
         }
 
+        if (!ReferenceEquals(View, view))
+        {
+            // Code in it has closed the window to which it belongs, so it has closed too.
+            return;
+        }
+
         Frames ??= application.Frames?.Open(this);
         _groups = new GroupRun(this);
         Queue.Enqueue(_groups);
@@ -606,6 +612,7 @@ public sealed partial class Window : Visual
         ForgetInput(visual);
         ForgetNumber(visual);
         Motions.Forget(visual);
+        Inner?.Forget(visual);
     }
 
     /// <summary>A visual shows something else from now on, and nobody has used it. Whoever knows it from before does not find it any more.</summary>
