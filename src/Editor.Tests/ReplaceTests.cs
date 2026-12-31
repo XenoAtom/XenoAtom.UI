@@ -82,6 +82,27 @@ public class ReplaceTests
     }
 
     [TestMethod]
+    [DataRow("src/, !src/gen/", "src/a.cs src/ui/a.cs src/ui/b.txt")]
+    [DataRow("src/, !gen/, !*.txt", "src/a.cs src/ui/a.cs")]
+    [DataRow("!src/ui/", "a.cs gen/a.cs src/a.cs src/gen/a.cs")]
+    [DataRow("*.cs, !src/", "a.cs gen/a.cs")]
+    [DataRow("src/ui/, gen/", "gen/a.cs src/gen/a.cs src/ui/a.cs src/ui/b.txt")]
+    [DataRow("!gen/, src/gen/, *.cs", "a.cs src/a.cs src/ui/a.cs")]
+    public void TheFilesOfAQuestion_AreThoseThatSomebodyNames(string files, string expected)
+    {
+        var disk = new PracticeDisk(TimeProvider.System);
+        foreach (var way in (string[])["a.cs", "gen/a.cs", "src/a.cs", "src/gen/a.cs", "src/ui/a.cs", "src/ui/b.txt"])
+        {
+            disk.Write(Path.Join([s_root, .. way.Split('/')]), "tide\n");
+        }
+
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        var search = bench.Get(() => FolderSearch.Start(new SearchQuestion("tide", TextSearchOptions.None, files), disk, s_root, new Dictionary<string, TextSnapshot>()));
+        bench.App.WaitUntil(() => !search.IsRunning);
+        Assert.AreEqual(expected, bench.Get(() => string.Join(' ', search.Files.Select(static file => ((FoundFile)file).Way).Order(StringComparer.Ordinal))));
+    }
+
+    [TestMethod]
     public void AnotherQuestion_ReplacesNothingBeforeItsAnswerIsThere()
     {
         var disk = new PracticeDisk(TimeProvider.System);

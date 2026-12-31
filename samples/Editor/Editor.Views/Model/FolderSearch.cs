@@ -488,16 +488,22 @@ public sealed class FolderSearch
         var isAll = parts.All(static part => part[0] == '!');
         return way =>
         {
-            // The pattern of a folder counts for all in it.
+            // The pattern of a folder counts for all in it, and what is left out wins, however deep it is.
+            var isIn = isAll;
             for (var end = way.IndexOf('/'); end >= 0; end = way.IndexOf('/', end + 1))
             {
-                if (rules.Find(way.AsSpan(0, end), isFolder: true) is { } isIn)
+                if (rules.Find(way.AsSpan(0, end), isFolder: true) is { } isNamed)
                 {
-                    return isIn && rules.Find(way, isFolder: false) != false;
+                    if (!isNamed)
+                    {
+                        return false;
+                    }
+
+                    isIn = true;
                 }
             }
 
-            return rules.Find(way, isFolder: false) ?? isAll;
+            return rules.Find(way, isFolder: false) ?? isIn;
         };
     }
 }
