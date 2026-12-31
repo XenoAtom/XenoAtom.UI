@@ -96,7 +96,7 @@ public sealed class BackgroundTask
     /// <summary>Gets what tells the work that it has to end. The work can read it on any thread, and gives it to what it calls.</summary>
     public CancellationToken CancellationToken => _cancel.Token;
 
-    /// <summary>Gets a task that is complete when the work has ended, with how it has ended. An error is no error of this task. After <see cref="TryAgain"/> it is another one.</summary>
+    /// <summary>Gets a task that is complete when the work has ended, with how it has ended. An error is no error of this task. After <see cref="Retry"/> it is another one.</summary>
     public Task<BackgroundTaskState> Completion => _completion.Task;
 
     /// <summary>Gets whether the work has not ended yet.</summary>
@@ -170,7 +170,7 @@ public sealed class BackgroundTask
 
     /// <summary>Starts the same work once more, after it has failed or was canceled. Otherwise it does nothing.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the window has closed.</exception>
-    public void TryAgain()
+    public void Retry()
     {
         Window.VerifyAccess();
         if (_state.Peek().State is not (BackgroundTaskState.Failed or BackgroundTaskState.Canceled))

@@ -421,7 +421,7 @@ public sealed class TreeViewTests
         };
         tree.Rename = new TreeRename<Entry>(static entry => entry.Name, (entry, name) => Replace(disk, entry, name))
         {
-            Check = static (_, name) => name.Contains('/') ? "A name has no /." : null,
+            Validate = static (_, name) => name.Contains('/') ? "A name has no /." : null,
             GetSelected = static (_, name) => name.LastIndexOf('.') is > 0 and var dot ? dot : name.Length,
         };
         foreach (var name in open)

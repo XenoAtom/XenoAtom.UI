@@ -145,7 +145,7 @@ public sealed class TextSelectionAreaTests
     [DataRow(false)]
     public void Links_OpenWithAClick_AndSelectWithADrag(bool isInArea)
     {
-        var text = new Paragraph("Read ", new TextRun("this page") { Link = new Uri("https://example.com/") }, " today") { IsSelectable = !isInArea };
+        var text = new Paragraph("Read ", new ParagraphRun("this page") { Link = new Uri("https://example.com/") }, " today") { IsSelectable = !isInArea };
         var area = isInArea ? new TextSelectionArea(text) : null;
         using var app = Show((Visual?)area ?? text);
         app.Find(Role.Link).Click();
@@ -430,7 +430,7 @@ public sealed class TextSelectionAreaTests
             }
         }
 
-        return new VStack(new Paragraph("The title") { Kind = TextKind.Title }, new Paragraph("Some ", new TextRun("words") { IsStrong = true }), table, new Paragraph("The end")) { Spacing = 8 };
+        return new VStack(new Paragraph("The title") { Kind = TextKind.Title }, new Paragraph("Some ", new ParagraphRun("words") { IsStrong = true }), table, new Paragraph("The end")) { Spacing = 8 };
     }
 
     private static PointF64 At(Visual text, double x, double y) => text.GetPositionInWindow() is var place ? new PointF64(place.X + x, place.Y + y) : default;

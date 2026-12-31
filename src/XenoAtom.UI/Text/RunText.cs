@@ -11,20 +11,20 @@ namespace XenoAtom.UI.Text;
 /// <param name="Range">Its place in the text.</param>
 internal readonly record struct LinkRange(Uri Address, TextRange Range);
 
-/// <summary>The text of some <see cref="TextRun"/>s, with the looks of its parts.</summary>
+/// <summary>The text of some <see cref="ParagraphRun"/>s, with the looks of its parts.</summary>
 internal sealed class RunText
 {
     private const int EmphasizedWeight = 150;
     private const int StrongWeight = 250;
     private const int MaxWeight = 800;
 
-    private readonly IReadOnlyList<TextRun>? _runs;
+    private readonly IReadOnlyList<ParagraphRun>? _runs;
     private readonly List<LinkRange> _links = [];
     private readonly List<TextRange> _codes = [];
     private TextSpan[]? _spans;
     private int _weight;
 
-    public RunText(IReadOnlyList<TextRun>? runs)
+    public RunText(IReadOnlyList<ParagraphRun>? runs)
     {
         _runs = runs;
         if (runs is null)
@@ -78,7 +78,7 @@ internal sealed class RunText
     public List<TextRange> Codes => _codes;
 
     /// <summary>Gets whether this is the text of some runs. Nobody sees a change in a list, as with the spans of a text block.</summary>
-    public bool IsOf(IReadOnlyList<TextRun>? runs) => ReferenceEquals(runs, _runs);
+    public bool IsOf(IReadOnlyList<ParagraphRun>? runs) => ReferenceEquals(runs, _runs);
 
     /// <summary>Gets the looks of the parts in a text of a weight. It is the same list as long as the weight is the same.</summary>
     public TextSpan[]? GetSpans(int weight)

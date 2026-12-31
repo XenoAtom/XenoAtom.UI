@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 
 namespace XenoAtom.UI.Input;
@@ -30,6 +31,7 @@ public sealed partial class Command
     /// <param name="text">What a user reads on a button and in a menu.</param>
     /// <param name="execute">What it does.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    [OverloadResolutionPriority(-1)]
     public Command(string text, Action execute) : this(text)
     {
         ArgumentNullException.ThrowIfNull(execute);
@@ -40,6 +42,7 @@ public sealed partial class Command
     /// <param name="text">What a user reads on a button and in a menu.</param>
     /// <param name="execute">What it does. It gets to know who has run it.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    [OverloadResolutionPriority(-1)]
     public Command(string text, Action<CommandContext> execute) : this(text)
     {
         ArgumentNullException.ThrowIfNull(execute);
@@ -58,12 +61,34 @@ public sealed partial class Command
 
     /// <summary>Initializes a new instance of the <see cref="Command"/> class for something that takes a while. The command is off until it has ended.</summary>
     /// <param name="text">What a user reads on a button and in a menu.</param>
+    /// <param name="execute">What it does.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    [OverloadResolutionPriority(-1)]
+    public Command(string text, Func<ValueTask> execute) : this(text)
+    {
+        ArgumentNullException.ThrowIfNull(execute);
+        _function = _ => execute().AsTask();
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="Command"/> class for something that takes a while. The command is off until it has ended.</summary>
+    /// <param name="text">What a user reads on a button and in a menu.</param>
     /// <param name="execute">What it does. It gets to know who has run it, and hears when <see cref="Cancel"/> was called.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public Command(string text, Func<CommandContext, Task> execute) : this(text)
     {
         ArgumentNullException.ThrowIfNull(execute);
         _function = execute;
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="Command"/> class for something that takes a while. The command is off until it has ended.</summary>
+    /// <param name="text">What a user reads on a button and in a menu.</param>
+    /// <param name="execute">What it does. It gets to know who has run it, and hears when <see cref="Cancel"/> was called.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    [OverloadResolutionPriority(-1)]
+    public Command(string text, Func<CommandContext, ValueTask> execute) : this(text)
+    {
+        ArgumentNullException.ThrowIfNull(execute);
+        _function = context => execute(context).AsTask();
     }
 
     /// <summary>Gets whether a control has it from the start. Another command with the same keys takes its place.</summary>
@@ -113,7 +138,7 @@ public sealed partial class Command
         init => (field, _isChecked) = (value, value is null ? null : new Computed<bool>(value));
     }
 
-    /// <summary>Gets whether it runs now. Only one with a <see cref="Task"/> does for a while.</summary>
+    /// <summary>Gets whether it runs now. Only one with a <see cref="Task"/> or a <see cref="ValueTask"/> does for a while.</summary>
     [Bindable]
     public partial bool IsRunning { get; private set; }
 

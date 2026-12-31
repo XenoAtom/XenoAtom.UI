@@ -75,6 +75,8 @@
             Link "[2]" help "node:2"
           Paragraph "  Window.IsEnabled [1] = True" (ReadOnly)
             Link "[1]" help "node:1"
+          Paragraph "  PasswordBox.Validator [6] is a secret" (ReadOnly)
+            Link "[6]" help "node:6"
           Paragraph "  Button.IsFocused [8] = False" (ReadOnly)
             Link "[8]" help "node:8"
           Paragraph "  Button.IsPressed [8] = False" (ReadOnly)
@@ -99,5 +101,5 @@
             Link "[10]" help "node:10"
           Paragraph "  Button.IsHovered [10] = False" (ReadOnly)
             Link "[10]" help "node:10"
-          ScrollBar = 0 in 0..403
+          ScrollBar = 0 in 0..421
     Splitter "Resize" = 0.41979835013748856 in 0.30247479376718606..0.8753437213565536

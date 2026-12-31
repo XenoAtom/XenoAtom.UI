@@ -23,7 +23,7 @@ internal static class SliderSample
             Width = 240,
             Format = static value => $"{value:0.0} dB",
         };
-        fader.ValueCommitted += (_, _) => saved.Value = gain.Value;
+        fader.Committed += (_, _) => saved.Value = gain.Value;
         return new VStack(
             new HStack(fader, new TextBlock(() => $"{gain.Value:0.0} dB").Kind(TextKind.Numeric)).Spacing(12),
             new TextBlock(() => $"Saved: {saved.Value:0.0} dB").Color(ThemeColor.InkSoft)) { Spacing = 12 };

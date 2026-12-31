@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Controls;
 /// <summary>
 /// The bar in the upper corner of a <see cref="DocumentEditor"/> in which somebody writes the number of a line, such as <c>120</c>, or <c>120:5</c> for the fifth character in it.
 /// </summary>
-internal sealed class LineBar : Panel
+internal sealed partial class LineBar : Panel
 {
     private readonly DocumentEditor _editor;
 
@@ -30,7 +30,7 @@ internal sealed class LineBar : Panel
         LinePart.Validate(text => text.Length == 0 || TryParse(text, out _, out _) ? null : Words.InvalidValue).Name(() => Words.GoToLine).Placeholder(() => Words.GoToLine);
         var row = new HStack(
             LinePart,
-            new TextBlock { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, VerticalAlignment = VerticalAlignment.Center }.Text(() => Words.GetLineCount(editor.Document.LineCount.ToString("N0", CultureInfo.CurrentCulture))),
+            new TextBlock(() => UIText.Fill(Words.GetLineCount(editor.Document.LineCount), editor.Document.LineCount, "N0")) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, VerticalAlignment = VerticalAlignment.Center },
             new Button(new Icon(Icons.Close)) { Kind = ButtonKind.Quiet, IsTool = true }.Name(() => Words.Close).Tooltip(() => Words.Close).OnClicked(_ => editor.CloseBar())) { Spacing = 8 };
         Add(new FloatPlate(row) { Padding = new InsetsF64(4), HasOwnShadow = true });
         (HorizontalAlignment, VerticalAlignment) = (HorizontalAlignment.End, VerticalAlignment.Top);

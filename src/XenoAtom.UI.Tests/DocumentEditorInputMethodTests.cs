@@ -21,7 +21,7 @@ public sealed class DocumentEditorInputMethodTests
     {
         var editor = new CodeEditor(new TextDocument("one two\nthree"));
         using var app = Start(editor);
-        app.Run(() => editor.Select(0, 7));
+        app.Run(() => editor.SelectRange(0, 7));
         Compose(app, "に", 1);
         Assert.AreEqual("に\nthree", GetShownText(editor));
         app.Send(new TextInputEvent { Kind = TextInputEventKind.Cancel });
@@ -44,7 +44,7 @@ public sealed class DocumentEditorInputMethodTests
         app.PressKey(Key.End);
         app.Type("d");
         app.PressKey(Key.Z, KeyModifiers.Control);
-        app.Run(() => editor.Select(0, 1));
+        app.Run(() => editor.SelectRange(0, 1));
         Compose(app, "に", 1);
         Assert.IsFalse(editor.Document.CanRedo, "It is about another text.");
         app.Send(new TextInputEvent { Kind = TextInputEventKind.Cancel });
@@ -52,7 +52,7 @@ public sealed class DocumentEditorInputMethodTests
         Assert.AreEqual("abcd", editor.Document.ToString());
 
         app.PressKey(Key.Z, KeyModifiers.Control);
-        app.Run(() => editor.Select(0, 1));
+        app.Run(() => editor.SelectRange(0, 1));
         Compose(app, "に", 1);
         app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "二" });
         Assert.IsFalse(editor.Document.CanRedo, "The result is another change.");
@@ -68,7 +68,7 @@ public sealed class DocumentEditorInputMethodTests
         var (first, second) = (new TextDocument("one two\nthree"), new TextDocument("four"));
         var editor = new CodeEditor(first);
         using var app = Start(editor);
-        app.Run(() => editor.Select(0, 7));
+        app.Run(() => editor.SelectRange(0, 7));
         Compose(app, "に", 1);
         Assert.AreEqual("\nthree", first.ToString());
         app.Run(() => editor.Document = second);
@@ -85,7 +85,7 @@ public sealed class DocumentEditorInputMethodTests
         var first = new TextDocument("one two\nthree");
         var editor = new CodeEditor(first);
         using var app = Start(new VStack(new TextBlock(() => string.Create(CultureInfo.InvariantCulture, $"{first.Length} {editor.CaretCount} {editor.MainCaret.Position}")), editor));
-        app.Run(() => editor.Select(0, 7));
+        app.Run(() => editor.SelectRange(0, 7));
         Compose(app, "に", 1);
         app.Run(() => editor.Document = new TextDocument("four"));
         app.Turn();
@@ -99,7 +99,7 @@ public sealed class DocumentEditorInputMethodTests
         var first = new TextDocument("before");
         var editor = new CodeEditor(first);
         using var app = Start(editor);
-        app.Run(() => editor.Select(0, 3));
+        app.Run(() => editor.SelectRange(0, 3));
         Compose(app, "に", 1);
         app.Run(() => editor.Document = new TextDocument("other"));
         app.Send(new TextInputEvent { Kind = TextInputEventKind.Cancel });
@@ -228,7 +228,7 @@ public sealed class DocumentEditorInputMethodTests
     {
         var editor = new CodeEditor(new TextDocument(new string('a', 100) + "|" + new string('b', 100)));
         using var app = Start(editor);
-        app.Run(() => editor.Select(100, 101));
+        app.Run(() => editor.SelectRange(100, 101));
         var request = app.TextInput!.Value;
         Assert.AreEqual(new string('a', 64) + "|" + new string('b', 64), request.TextAround);
         Assert.AreEqual((64, 1), (request.SelectionStart, request.SelectionLength));
@@ -244,7 +244,7 @@ public sealed class DocumentEditorInputMethodTests
     {
         var editor = new CodeEditor(new TextDocument(text));
         using var app = Start(editor);
-        app.Run(() => editor.Select(caret, caret));
+        app.Run(() => editor.SelectRange(caret, caret));
         app.Send(new TextInputEvent { Kind = TextInputEventKind.Delete, DeleteBefore = before, DeleteAfter = after });
         Assert.AreEqual(expected, editor.Document.ToString());
         app.Run(() => editor.Document.Undo());

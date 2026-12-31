@@ -45,6 +45,33 @@ internal static class SliderShape
             : new RectF64(track.Left, track.Top, place, track.Bottom);
     }
 
+    /// <summary>Draws the cap with a line across it.</summary>
+    public static void DrawCap(Slider control, DrawContext context, RectF64 place, ThemeColor line)
+    {
+        var radius = context.Theme.Sizes.CapRadius;
+        if (!control.IsEffectivelyEnabled)
+        {
+            context.Fill(place, radius, ThemeColor.Line);
+            return;
+        }
+
+        context.Surface(place, radius, ThemeColor.Cap, Relief.Cap);
+        var (center, length) = (place.Center, Math.Max(place.Width, place.Height) - 8);
+        context.Fill(control.IsVertical ? RectF64.FromSize(center.X - (length / 2), center.Y - .75, length, 1.5) : RectF64.FromSize(center.X - .75, center.Y - (length / 2), 1.5, length), line);
+    }
+
+    /// <summary>Draws the cap as a frame.</summary>
+    public static void DrawFlatCap(Slider control, DrawContext context, RectF64 place)
+    {
+        context.Fill(place, ThemeColor.Plate);
+        if (control.IsEffectivelyEnabled && (control.IsHovered || control.IsPressed))
+        {
+            context.Fill(place, control.IsPressed ? ThemeColor.KeyDown : ThemeColor.Choice);
+        }
+
+        context.Outline(place, 0, 1, control.IsEffectivelyEnabled ? ThemeColor.Ink : ThemeColor.InkOff);
+    }
+
     /// <summary>Draws the marks beside the track: the default value, and those with the same distance.</summary>
     public static void DrawMarks(Slider control, DrawContext context, RectF64 track, ThemeColor color)
     {

@@ -183,7 +183,7 @@ public partial class Window
 
     /// <summary>
     /// Gets or sets whether the window is as large as its content needs, also when this changes, such as for a dialog. The user cannot change its size then.
-    /// The <see cref="TitleBar"/> counts too, so the title is not cut off. <see cref="MinSize"/> and <see cref="MaxSize"/> are its limits. Set it before the window opens.
+    /// The <see cref="TitleBar"/> counts too, so the title is not cut off. <see cref="Visual.MinWidth"/>, <see cref="Visual.MaxHeight"/> and the two others are its limits. Set it before the window opens.
     /// </summary>
     /// <exception cref="InvalidOperationException">The window is open.</exception>
     public bool SizeToContent
@@ -196,13 +196,13 @@ public partial class Window
         }
     }
 
-    /// <summary>Gets or sets the smallest size to which the user can change the window, in units.</summary>
-    [Bindable]
-    public partial SizeF64 MinSize { get; set; }
+    // What a window system gets: a length of 0 has no limit.
+    private SizeF64 LeastSize => new(GetMin(MinWidth), GetMin(MinHeight));
 
-    /// <summary>Gets or sets the largest size to which the user can change the window, in units. A length of 0 has no limit.</summary>
-    [Bindable]
-    public partial SizeF64 MaxSize { get; set; }
+    private SizeF64 LargestSize => new(GetMin(MaxWidth), GetMin(MaxHeight));
+
+    /// <summary>Gets whether the app has said how wide or how high the window can be.</summary>
+    internal bool HasLargestSize => LargestSize != default;
 
     /// <summary>Gets or sets the icon, or <see langword="null"/> for the one of the program.</summary>
     [Bindable]
@@ -252,7 +252,7 @@ public partial class Window
     public void RequestClose() => RequestClose(CloseReason.User);
 
     /// <summary>
-    /// Asks the system for another size, as when the user drags an edge. It stays within <see cref="MinSize"/> and <see cref="MaxSize"/>. The size comes a
+    /// Asks the system for another size, as when the user drags an edge. It stays within <see cref="Visual.MinWidth"/>, <see cref="Visual.MaxHeight"/> and the two others. The size comes a
     /// little later, and the system can refuse it, for example while the window is maximized. It does nothing while the window is closed: then
     /// <see cref="Visual.Width"/> and <see cref="Visual.Height"/> are the size with which it opens.
     /// </summary>
@@ -277,10 +277,11 @@ public partial class Window
         View?.SetSize(LimitSize(size));
     }
 
-    /// <summary>Gets the size within <see cref="MinSize"/> and <see cref="MaxSize"/>.</summary>
+    /// <summary>Gets the size within the limits of the app.</summary>
     internal SizeF64 LimitSize(SizeF64 size)
     {
-        return new SizeF64(Limit(size.Width, MinSize.Width, MaxSize.Width), Limit(size.Height, MinSize.Height, MaxSize.Height));
+        var (min, max) = (LeastSize, LargestSize);
+        return new SizeF64(Limit(size.Width, min.Width, max.Width), Limit(size.Height, min.Height, max.Height));
 
         static double Limit(double length, double min, double max) => Math.Max(max > 0 ? Math.Min(length, max) : length, min);
     }
@@ -432,8 +433,8 @@ public partial class Window
         {
             Key = PlacementKey,
             IsModal = IsModal,
-            MinSize = MinSize,
-            MaxSize = MaxSize,
+            MinSize = LeastSize,
+            MaxSize = LargestSize,
             Icon = Icon,
             State = _wantedState,
             Frame = FrameKind,
@@ -453,7 +454,7 @@ public partial class Window
             return;
         }
 
-        var (min, max, title) = (MinSize, MaxSize, MeasureTitle(context));
+        var (min, max, title) = (LeastSize, LargestSize, MeasureTitle(context));
         var room = new LayoutConstraints(max.Width > 0 ? max.Width : double.PositiveInfinity, max.Height > 0 ? Math.Max(0, max.Height - title.Height) : double.PositiveInfinity);
         var natural = content is null ? default : context.Measure(content, room).Natural;
         _contentSize = new SizeF64(Limit(Math.Max(natural.Width, title.Width), min.Width, max.Width), Limit(natural.Height + title.Height, min.Height, max.Height));
@@ -549,7 +550,7 @@ public partial class Window
 
     /// <summary>Gets what the system should know now. The size stays, because the user or the content chooses it.</summary>
     private WindowRequest GetNewRequest()
-        => _request with { Title = Title, MinSize = MinSize, MaxSize = MaxSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops };
+        => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops };
 
     /// <summary>Tells the application that the window has closed. An error of a handler comes out.</summary>
     internal void TellClosed() => Closed?.Invoke(this, EventArgs.Empty);

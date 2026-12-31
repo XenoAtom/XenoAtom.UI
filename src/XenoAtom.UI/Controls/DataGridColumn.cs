@@ -57,17 +57,17 @@ public abstract partial class DataGridColumn
     public partial bool CanResize { get; set; } = true;
 
     /// <summary>Gets whether a person can change the width now. They cannot while it follows a function of the app.</summary>
-    internal bool IsResizable => CanResize && (!Bind.Width.IsBound || ((Binding)Bind.Width).CanBeWritten());
+    internal bool IsResizable => CanResize && (!Bind.Width.IsBound || Bind.Width.CanBeWritten());
 
     /// <summary>Gets or sets whether the user can bring the column to another place.</summary>
     [Bindable, DefaultValue(true)]
     public partial bool CanMove { get; set; } = true;
 
-    /// <summary>Gets or sets whether the column has a field when the grid shows its filters.</summary>
+    /// <summary>Gets or sets whether the column has a field when the grid shows its filters. A <see cref="CheckColumn{T}"/> and a <see cref="VisualColumn{T}"/> never have one.</summary>
     [Bindable, DefaultValue(true)]
     public partial bool CanFilter { get; set; } = true;
 
-    /// <summary>Gets or sets what somebody looks for in the column. The grid shows only the items that match in all columns.</summary>
+    /// <summary>Gets or sets what somebody looks for in the column. The grid shows only the items that match in all columns. A column that cannot filter has no use for it.</summary>
     [Bindable, DefaultValue("")]
     public partial string Filter { get; set; } = "";
 

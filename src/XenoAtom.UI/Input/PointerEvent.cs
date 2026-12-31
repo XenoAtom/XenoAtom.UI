@@ -10,7 +10,7 @@ public struct PointerEvent
     internal PointerEvent(Visual source, in InputEvent input, bool isInside, in PointerPress press)
     {
         Source = source;
-        Position = input.Position;
+        PositionInWindow = input.Position;
         Button = input.Button;
         Modifiers = input.Modifiers;
         IsFromProgram = input.IsFromProgram;
@@ -23,14 +23,14 @@ public struct PointerEvent
         Scroll = input.Scroll;
         ClickCount = press.ClickCount;
         IsDragging = press.IsDragging;
-        PressPosition = press.IsDown ? press.Position : input.Position;
+        PressPositionInWindow = press.IsDown ? press.Position : input.Position;
     }
 
     /// <summary>Gets the visual under the pointer, or the one that holds the pointer.</summary>
     public Visual Source { get; }
 
     /// <summary>Gets the place in the window.</summary>
-    public PointF64 Position { get; }
+    public PointF64 PositionInWindow { get; }
 
     /// <summary>Gets the button that has changed.</summary>
     public PointerButton Button { get; }
@@ -78,8 +78,8 @@ public struct PointerEvent
     /// </summary>
     public bool IsDragging { get; }
 
-    /// <summary>Gets the place in the window where the button went down, or <see cref="Position"/> while none is down.</summary>
-    public PointF64 PressPosition { get; }
+    /// <summary>Gets the place in the window where the button went down, or <see cref="PositionInWindow"/> while none is down.</summary>
+    public PointF64 PressPositionInWindow { get; }
 
     /// <summary>Gets the place in a visual.</summary>
     /// <param name="visual">The visual.</param>
@@ -89,6 +89,6 @@ public struct PointerEvent
     {
         ArgumentNullException.ThrowIfNull(visual);
         var origin = visual.GetPositionInWindow();
-        return new PointF64(Position.X - origin.X, Position.Y - origin.Y);
+        return new PointF64(PositionInWindow.X - origin.X, PositionInWindow.Y - origin.Y);
     }
 }

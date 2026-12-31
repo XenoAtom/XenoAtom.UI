@@ -75,7 +75,7 @@ public sealed class WindowTitleEdgeTests
         var window = new Window("Letters") { Width = 300, Height = 100, Content = new TextBlock("Dear reader") };
         using var app = Show(window);
         window.State = WindowState.FullScreen;
-        window.MaxSize = new SizeF64(600, 0);
+        window.MaxWidth = 600;
         app.Turn();
         app.Find(Role.Button, "Restore").Click();
         app.Turn();

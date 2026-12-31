@@ -167,9 +167,9 @@ public class UIStrings
     public virtual string GoToLine => "Go to line";
 
     /// <summary>Gets how many lines a text has.</summary>
-    /// <param name="count">The number, as it is written.</param>
-    /// <returns>The text. It has to be short.</returns>
-    public virtual string GetLineCount(string count) => count == "1" ? "1 line" : $"{count} lines";
+    /// <param name="count">The number. It stands at <c>{0}</c>.</param>
+    /// <returns>The words. They have to be short.</returns>
+    public virtual string GetLineCount(long count) => count == 1 ? "{0} line" : "{0} lines";
 
     /// <summary>Gets what a screen reader says about an editor in which the Tab key writes. Without it, nobody would find the way out.</summary>
     public virtual string LeaveWithTab => "Press Esc and then Tab to leave the editor";
@@ -359,14 +359,14 @@ public class UIStrings
     public virtual string NothingOpensLink => "No app opens this address.";
 
     /// <summary>Gets what stands beside the pointer while the user drags several files.</summary>
-    /// <param name="count">How many, as it is written.</param>
-    /// <returns>The text.</returns>
-    public virtual string GetFileCount(string count) => $"{count} files";
+    /// <param name="count">How many. The number stands at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetFileCount(long count) => count == 1 ? "{0} file" : "{0} files";
 
     /// <summary>Gets what stands beside the pointer while the user drags rows of a list, when there is no other text for them.</summary>
-    /// <param name="count">How many, as it is written.</param>
-    /// <returns>The text.</returns>
-    public virtual string GetItemCount(string count) => count == "1" ? "1 item" : $"{count} items";
+    /// <param name="count">How many. The number stands at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetItemCount(long count) => count == 1 ? "{0} item" : "{0} items";
 
     /// <summary>Gets what a window says to a tool while a <see cref="FileDialog"/> is open over it.</summary>
     public virtual string SystemDialogIsOpen => "A dialog of the system is open.";
@@ -385,11 +385,11 @@ public class UIStrings
     /// <param name="measure">The value, as <see cref="GetMeasure"/> has written it, or in percent.</param>
     /// <param name="trend">To which side it goes.</param>
     /// <returns>The text, such as "12.4 of 32 GiB, rising".</returns>
-    public virtual string GetMeasureTrend(string measure, Controls.ValueTrend trend) => trend switch
+    public virtual string GetMeasureTrend(string measure, ValueTrend trend) => trend switch
     {
-        Controls.ValueTrend.Steady => $"{measure}, steady",
-        Controls.ValueTrend.Rising => $"{measure}, rising",
-        Controls.ValueTrend.Falling => $"{measure}, falling",
+        ValueTrend.Steady => $"{measure}, steady",
+        ValueTrend.Rising => $"{measure}, rising",
+        ValueTrend.Falling => $"{measure}, falling",
         _ => measure,
     };
 
@@ -490,9 +490,9 @@ public class UIStrings
     public virtual string GetRunningTask(string name) => $"“{name}” is not done";
 
     /// <summary>Gets the same question while several tasks run.</summary>
-    /// <param name="count">How many, as it is written.</param>
-    /// <returns>The text.</returns>
-    public virtual string GetRunningTasks(string count) => $"{count} tasks are not done";
+    /// <param name="count">How many. The number stands at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetRunningTasks(long count) => "{0} tasks are not done";
 
     /// <summary>Gets the answer that cancels the tasks and closes the window.</summary>
     public virtual string StopAndClose => "Stop and close";
@@ -500,8 +500,8 @@ public class UIStrings
     /// <summary>Gets the answer with which the window stays open and the tasks go on.</summary>
     public virtual string KeepRunning => "Keep open";
 
-    /// <summary>Gets the text of <see cref="DialogButton.OK"/>.</summary>
-    public virtual string OK => "OK";
+    /// <summary>Gets the text of <see cref="DialogButton.Ok"/>.</summary>
+    public virtual string Ok => "OK";
 
     /// <summary>Gets the text of <see cref="DialogButton.Cancel"/>.</summary>
     public virtual string Cancel => "Cancel";

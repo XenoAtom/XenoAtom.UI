@@ -36,7 +36,7 @@ public sealed class LastTurnTests
 
         async Task AskInner()
         {
-            var answer = isOwnWindow ? await new Dialog("Save?", null, DialogButton.OK, DialogButton.Cancel).ShowAsync() : await Dialog.AskAsync(app.Window, "Save?", DialogButton.OK, DialogButton.Cancel);
+            var answer = isOwnWindow ? await new Dialog("Save?", null, DialogButton.Ok, DialogButton.Cancel).ShowAsync() : await Dialog.AskAsync(app.Window, "Save?", DialogButton.Ok, DialogButton.Cancel);
             Log(answer.Text);
             _status.Text = answer.Text;
             await Task.Yield();

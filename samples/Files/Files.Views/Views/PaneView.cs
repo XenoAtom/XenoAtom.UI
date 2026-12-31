@@ -18,7 +18,6 @@ internal sealed class PaneView : IDisposable
 
     private readonly Action<FileEntry, bool> _open;
     private readonly State<bool> _isScrolled = new(false);
-    private readonly Run[] _followers;
 
     /// <summary>Initializes a new instance of the <see cref="PaneView"/> class.</summary>
     /// <param name="context">What the window shares.</param>
@@ -43,11 +42,9 @@ internal sealed class PaneView : IDisposable
         Visual.PreviewPointerPressed += (Visual _, ref PointerEvent _) => activate();
         Visual.PreviewKeyDown += (Visual _, ref KeyEvent _) => activate();
         actions.Attach(this);
-        _followers = [
-            new Follower<Visual>(() => List.Current, list => Head.Search.Results = list).Start(),
-            new Follower<bool>(() => hasBar.Value, _ => ShowCurrent()).Start(),
-            new Follower<(double Offset, double Title)>(() => (List.Current.ScrollPart.Offset.Y, Head.TitleRoom), state => FollowScroll(state.Offset, state.Title)).Start(),
-        ];
+        Visual.Watch(() => List.Current, list => Head.Search.Results = list)
+            .Watch(() => hasBar.Value, _ => ShowCurrent())
+            .Watch(() => (Offset: List.Current.ScrollPart.Offset.Y, Title: Head.TitleRoom), state => FollowScroll(state.Offset, state.Title));
     }
 
     /// <summary>Gets the folder.</summary>
@@ -68,13 +65,7 @@ internal sealed class PaneView : IDisposable
     /// <summary>Follows nothing any more, because the tab or the second folder is closed.</summary>
     public void Dispose()
     {
-        foreach (var follower in _followers)
-        {
-            follower.Dispose();
-        }
-
         List.Dispose();
-        Head.Dispose();
     }
 
     /// <summary>Opens a file as somebody does who presses it twice.</summary>

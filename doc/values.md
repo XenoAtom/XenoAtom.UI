@@ -154,10 +154,10 @@ var fader = new Slider(gain)
     DefaultValue = 0,
     Format = static value => $"{value:0.0} dB",
 };
-fader.ValueCommitted += (_, _) => Save(gain.Value);
+fader.Committed += (_, _) => Save(gain.Value);
 ```
 
-- **Value and event:** `Value` changes while the cap moves. `ValueCommitted` comes once at the end: when the button or the key goes up, or after a value of a screen reader. Do there what takes long.
+- **Value and event:** `Value` changes while the cap moves. `Committed` comes once at the end: when the button or the key goes up, or after a value of a screen reader. Do there what takes long.
 - **Pointer:** a press on the track brings the cap. Escape while the hand holds it goes back to the value before. A double click goes to the `DefaultValue`, which has a mark.
 - **A finger** moves the cap. When it goes in the other direction, it scrolls what is around, and the value stays.
 - **Keys:** the arrows go one `Step`, Page Up and Page Down ten, Home and End to the ends. Without a `Step`, an arrow goes a hundredth of the range.
@@ -221,4 +221,4 @@ A `RemoteProperty` is for a value in another process. It reads a text, and write
 var width = new RemoteProperty("Width", () => values.Value["Width"], text => WriteAsync("Width", text)) { Default = "100" };
 ```
 
-With `Choices`, the row has a list of these texts and not a field. The dot writes the `Default` again, and the row says why when the other side refuses. When the way back is more than a write, such as the end of an override, `GoBack` is this way and `ChangedWhen` says when the dot is there.
+With `Choices`, the row has a list of these texts and not a field. The dot writes the `Default` again, and the row says why when the other side refuses. `ResetAsync()` does the same from code, and waits for the answer. When the way back is more than a write, such as the end of an override, `GoBack` is this way and `ChangedWhen` says when the dot is there.

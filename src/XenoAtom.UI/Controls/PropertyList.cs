@@ -58,9 +58,18 @@ public static class PropertyList
                 type.RemoveAll(other => other.Name == name);
             }
 
-            _types[^1].Add(text.TryGetDefault(out var start)
-                ? new VisualProperty<T>(property, text) { Group = _type, Default = start }
-                : new VisualProperty<T>(property, text) { Group = _type });
+            _types[^1].Add(Create(property, text, _type));
+        }
+
+        public override void VisitDefault<T>(Binding<T> property, PropertyText<T> text)
+        {
+            foreach (var type in _types)
+            {
+                if (type.FindIndex(other => other.Name == property.Accessor.Name) is >= 0 and var index)
+                {
+                    type[index] = Create(property, text, type[index].Group);
+                }
+            }
         }
 
         public Property[] GetProperties()
@@ -68,6 +77,10 @@ public static class PropertyList
             _types.Reverse();
             return [.. _types.SelectMany(static type => type)];
         }
+
+        private static VisualProperty<T> Create<T>(Binding<T> property, PropertyText<T> text, string? group) => text.TryGetDefault(out var start)
+            ? new VisualProperty<T>(property, text) { Group = group, Default = start }
+            : new VisualProperty<T>(property, text) { Group = group };
     }
 }
 

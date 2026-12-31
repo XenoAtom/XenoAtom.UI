@@ -63,7 +63,7 @@ public sealed class DocumentWatchedTests
         var document = new TextDocument("0123456789abcdefghijklmn");
         var editor = new CodeEditor(document);
         using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 200, Content = editor });
-        app.Run(() => editor.Select(14, 24));
+        app.Run(() => editor.SelectRange(14, 24));
         var seen = new List<string>();
         app.Run(() =>
         {

@@ -148,7 +148,7 @@ public sealed class HebrewWords : SettingsWords
 
     public override string TryAgain => "ניסיון נוסף";
 
-    public override string OK => "אישור";
+    public override string Ok => "אישור";
 
     public override string Cancel => "ביטול";
 

@@ -50,14 +50,14 @@ public sealed class LiveHistory
 
     /// <summary>Initializes a new instance of the <see cref="LiveHistory"/> class, with the clock of the application that runs on this thread, or else of the first one that shows it.</summary>
     /// <param name="interval">The time between two values that it keeps.</param>
-    /// <param name="count">How many values it keeps.</param>
+    /// <param name="count">How many values a curve shows, see <see cref="ShownCount"/>.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="interval"/> is not positive, or <paramref name="count"/> is less than 2.</exception>
     public LiveHistory(TimeSpan interval, int count)
         : this(interval, count, Application.CurrentOrNull?.TimeProvider ?? TimeProvider.System) => _isClockSure = Application.CurrentOrNull is not null;
 
     /// <summary>Initializes a new instance of the <see cref="LiveHistory"/> class.</summary>
     /// <param name="interval">The time between two values that it keeps.</param>
-    /// <param name="count">How many values it keeps.</param>
+    /// <param name="count">How many values a curve shows, see <see cref="ShownCount"/>.</param>
     /// <param name="timeProvider">The clock. It has to be the one of the application that shows the values: <see cref="ApplicationInfo.TimeProvider"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="timeProvider"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="interval"/> is not positive, or <paramref name="count"/> is less than 2.</exception>
@@ -66,7 +66,7 @@ public sealed class LiveHistory
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 2);
         ArgumentNullException.ThrowIfNull(timeProvider);
-        (Interval, Count, _timeProvider, _isClockSure) = (interval, count, timeProvider, true);
+        (Interval, ShownCount, _timeProvider, _isClockSure) = (interval, count, timeProvider, true);
 
         // A value can come a little early, and what leaves the display at one side is still needed for a moment. A scope is a little late, which is many values of a fast source.
         _points = new HistoryPoint[count + (count / 8) + 8 + (int)(Motion.Grace.Duration / interval)];
@@ -75,13 +75,13 @@ public sealed class LiveHistory
     /// <summary>Gets the time between two values that it keeps.</summary>
     public TimeSpan Interval { get; }
 
-    /// <summary>Gets how many values it keeps.</summary>
-    public int Count { get; }
+    /// <summary>Gets how many values a curve shows, as the constructor got it. For the values that are here see <see cref="CopyTo"/>.</summary>
+    public int ShownCount { get; }
 
     /// <summary>Gets the time from the first value to the last one.</summary>
-    public TimeSpan Span => Interval * (Count - 1);
+    public TimeSpan Span => Interval * (ShownCount - 1);
 
-    /// <summary>Gets the number of values that <see cref="CopyTo"/> can give at most. It is a little more than <see cref="Count"/>.</summary>
+    /// <summary>Gets the number of values that <see cref="CopyTo"/> can give at most. It is a little more than <see cref="ShownCount"/>.</summary>
     public int Capacity => _points.Length;
 
     /// <summary>
@@ -189,7 +189,7 @@ public sealed class LiveHistory
         var version = Version;
         lock (_lock)
         {
-            var (length, known) = (Math.Max(2, Count / 10), GetKnownCount(version));
+            var (length, known) = (Math.Max(2, ShownCount / 10), GetKnownCount(version));
             if (known < 2 * length)
             {
                 return ValueTrend.None;

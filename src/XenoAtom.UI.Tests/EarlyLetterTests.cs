@@ -79,7 +79,7 @@ public sealed class EarlyLetterTests
     {
         var box = new TextBox();
         var button = new Button("First");
-        using var app = Start(button, Key.F, () => _ = new Dialog("Name", new If(true, () => box), DialogButton.OK, DialogButton.Cancel).ShowAsync(button));
+        using var app = Start(button, Key.F, () => _ = new Dialog("Name", new If(true, () => box), DialogButton.Ok, DialogButton.Cancel).ShowAsync(button));
         Type(app, (Key.F, 'f'), (Key.C, 'c'), (Key.E, 'e'));
         Assert.AreEqual("ce", box.Text);
     }

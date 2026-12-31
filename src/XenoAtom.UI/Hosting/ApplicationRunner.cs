@@ -8,6 +8,10 @@ namespace XenoAtom.UI.Hosting;
 /// Runs an application on one thread, together with its window system. This is for tests, for a system where a second thread is too much, and for a
 /// program with a loop of its own. Others call <c>Application.Run</c>.
 /// </summary>
+/// <remarks>
+/// It always starts the application. A program that wants only one process, see <see cref="ApplicationInfo"/>, calls <see cref="IWindowPlatform.GivesStartAway"/> itself before it creates a runner, and ends
+/// when another process has taken the start. <c>Application.Run</c> does this.
+/// </remarks>
 public sealed class ApplicationRunner : IDisposable
 {
     private readonly IWindowPlatform _platform;

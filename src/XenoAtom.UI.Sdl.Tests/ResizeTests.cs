@@ -210,7 +210,7 @@ public sealed class ResizeTests
         /// <summary>The application changes its limit.</summary>
         public void SetMinWidth(double width)
         {
-            _window.MinSize = new SizeF64(width, 100);
+            (_window.MinWidth, _window.MinHeight) = (width, 100);
             RunFrames();
         }
 

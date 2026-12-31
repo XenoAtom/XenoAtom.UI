@@ -25,7 +25,7 @@ internal static class MainWindow
     /// <summary>Creates the window with some of the pages.</summary>
     public static Window Create(GalleryOptions options, GalleryPage[] pages)
     {
-        var window = new Window("Gallery") { Width = 1180, Height = 780, MinSize = new SizeF64(420, 360), PlacementKey = "main", FrameKind = options.Frame, Background = ThemeColor.Chassis };
+        var window = new Window("Gallery") { Width = 1180, Height = 780, MinWidth = 420, MinHeight = 360, PlacementKey = "main", FrameKind = options.Frame, Background = ThemeColor.Chassis };
         var look = new GalleryLook(Application.Current, window, options);
         var page = new State<GalleryPage>(options.Page is { } name ? PageList.Find(name)! : pages[0]);
         var filter = new State<string>("");

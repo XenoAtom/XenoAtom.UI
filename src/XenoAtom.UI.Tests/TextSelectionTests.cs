@@ -66,7 +66,7 @@ public sealed class TextSelectionTests
     [TestMethod]
     public void Keys_Select_AndEscapeEnds()
     {
-        var text = new Paragraph("one ", new TextRun("two") { IsStrong = true }, " three") { IsSelectable = true };
+        var text = new Paragraph("one ", new ParagraphRun("two") { IsStrong = true }, " three") { IsSelectable = true };
         using var app = Show(text);
         app.PressKey(Key.Tab);
         Assert.IsTrue(text.IsFocused);

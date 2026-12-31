@@ -1004,6 +1004,7 @@ partial class InspectedApp
         "CONTROL" => new InputEvent { PhysicalKey = PhysicalKey.ControlLeft },
         "ALT" => new InputEvent { PhysicalKey = PhysicalKey.AltLeft },
         "SYSTEM" => new InputEvent { PhysicalKey = PhysicalKey.SystemLeft },
+        "ALTGR" => new InputEvent { PhysicalKey = PhysicalKey.AltRight },
         _ => new InputEvent { Key = Parse<Key>(key, default) },
     };
 

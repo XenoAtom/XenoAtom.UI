@@ -154,8 +154,8 @@ public sealed class TextDocumentTests
         {
             Assert.IsTrue(change.Start >= 0 && change.Start + change.OldLength <= length, "The change is not in the text.");
             length += change.LengthDelta;
-            lines.RemoveRange(change.FirstLine, change.OldLineCount);
-            lines.InsertRange(change.FirstLine, new string?[change.NewLineCount]);
+            lines.RemoveRange(change.FirstLineIndex, change.OldLineCount);
+            lines.InsertRange(change.FirstLineIndex, new string?[change.NewLineCount]);
         }
 
         Assert.AreEqual(text.Length, length);
@@ -309,9 +309,9 @@ public sealed class TextDocumentTests
         Assert.IsFalse(document.IsModified);
 
         // What was changed while the text was written is still to be saved.
-        var snapshot = document.CurrentSnapshot;
+        var written = new TextContent(document.CurrentSnapshot, document.Format);
         document.Insert(0, "x");
-        document.MarkSaved(snapshot);
+        document.MarkSaved(written);
         Assert.IsTrue(document.IsModified);
         document.Undo();
         Assert.IsFalse(document.IsModified);

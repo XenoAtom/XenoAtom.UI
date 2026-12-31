@@ -111,7 +111,7 @@ inspector.SetProperty(target, "Kind", "Primary");
 
   A function that has read nothing which can change says so: its value stays as it is for ever, and most often this is an error. A function that fails has its exception in `Error`.
 - **`Reads`** tells which values of the app the layout and the group of a visual have read. A change of one of them wakes them. The properties of the visuals themselves, such as `Width`, are not there, because all of them count anyway.
-- **`IsDefault`** and `Default` compare a property with the value in its declaration, so the ones that somebody has set are found at once. A control can state another default with `[DefaultValue(…)]`, when its constructor sets the property. Both are `null` when the declaration has neither a constant nor a value that its type has of itself, such as `ThemeColor.Accent`: other code could tell a secret. The range of a number is in `Node.Range`.
+- **`IsDefault`** and `Default` compare a property with the value in its declaration, so the ones that somebody has set are found at once. For a property of its base class, such as `HorizontalAlignment`, a control states another default when each of its constructors sets it to a constant, in a statement of its own and not in an `if`; the class has to be `partial`. For a property of its own that the constructor sets, it states the default with `[DefaultValue(…)]`. Both are `null` when the declaration has neither a constant nor a value that its type has of itself, such as `ThemeColor.Accent`: other code could tell a secret. The range of a number is in `Node.Range`.
 - **`SetProperty`** writes as code does. A property that follows a `State` writes to the `State`. One that follows a function refuses.
 - **`OverrideProperty`** gives also such a property another value, until `ResetProperty` gives the function back or the app binds the property again.
 - **Text** is the same in each culture. `null` is `null`, and an empty string is an empty text.
@@ -120,5 +120,7 @@ inspector.SetProperty(target, "Kind", "Primary");
 ## What a visual tells
 
 `Describe` fills a `Semantics`: role, name, value, states and actions. It can also have a range, a position in a list, a help text, an error and the visual that is its label. With `IsSecret`, only the number of characters of the value gets out, and nothing of what is in the visual. A help text or an error that has the value in it is only `•••`. A layer that belongs to it or stands at it, such as a list of suggestions, is as secret as the visual.
+
+The value of a [`TextArea` or a `CodeEditor`](editors.md) with more than 16,384 characters is only the text around the caret. `ValuePart` says then where it begins and how long the whole text is, and such a node has no `SetValue`: who writes back what they have read would delete the rest. An agent and a test select a part and type instead.
 
 Read only what notifies its readers there: a bindable property, a `State`, or something that comes from them. A screen reader does not hear of a plain field that changes. [`Explore`](testing.md#explore-an-app) finds this.

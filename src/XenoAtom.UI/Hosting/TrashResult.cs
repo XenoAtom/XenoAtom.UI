@@ -15,5 +15,5 @@ public readonly record struct TrashResult(FileGrant File, Exception? Error)
     public string? Place { get; init; }
 
     /// <summary>Gets whether the file is in the trash.</summary>
-    public bool IsMoved => Error is null;
+    public bool IsMoved => Error is null && File is not null;
 }

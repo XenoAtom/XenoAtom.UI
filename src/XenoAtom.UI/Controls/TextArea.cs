@@ -31,7 +31,6 @@ public sealed partial class TextArea : DocumentEditor, IHasError
 {
     private static readonly DocumentAccessor s_document = new();
 
-    private Func<string, string?>? _check;
 
     // The last text of the app, and the document that has got it.
     private string? _known;
@@ -69,7 +68,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     /// It changes with each key. Without a source it is the text of the <see cref="DocumentEditor.Document"/>, and the <see langword="string"/> is only made when somebody reads it. A
     /// source such as a <see cref="State{T}"/> gets a new one with each key, so for a very long text use the document. A text of a function cannot be changed by the user.
     /// </remarks>
-    [Bindable]
+    [Bindable, DefaultValue("")]
     public partial string Text { get; set; }
 
     /// <summary>Gets or sets the largest number of characters of .NET that somebody can write, or 0 for no limit. The app can set a longer text.</summary>
@@ -88,8 +87,12 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     [Bindable]
     public partial bool EnterCommits { get; set; }
 
+    /// <summary>Gets or sets the function of the app that knows what is wrong. It is bindable, so the error of another function is there at once.</summary>
+    [Bindable]
+    private partial Func<string, string?>? Validator { get; set; }
+
     /// <summary>Gets what is wrong with the text, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
-    public string? Error => _check?.Invoke(Text);
+    public string? Error => Validator?.Invoke(Text);
 
     private protected override bool IsField => true;
 
@@ -108,7 +111,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     {
         ArgumentNullException.ThrowIfNull(check);
         VerifyAccess();
-        _check = check;
+        Validator = check;
         return this;
     }
 

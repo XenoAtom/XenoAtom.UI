@@ -38,7 +38,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
 
     private const string Pace = """ "pace": { "type": "string", "enum": ["person", "fast", "now"], "description": "person is slow enough for somebody who watches, about half a second for a click, and the default. now is at once." } """;
 
-    private const string Steps = """{ "type": "array", "description": "For the kind steps, one after the other, at most 200, such as press at a node, move to another one, release.", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["move", "press", "release", "click", "key_down", "key_up", "key", "text", "wheel", "wait"] }, "node": { "type": "string", "description": "The place is its center, or that of x and y from its left top, or of index. Without a node, x and y are a place in the window, and without a place the pointer stays." }, "x": { "type": "number" }, "y": { "type": "number" }, "index": { "type": "integer", "description": "The place before this character of the text of the node, from 0." }, "button": { "type": "string" }, "key": { "type": "string", "description": "Also Shift, Control, Alt or System, to hold it with key_down." }, "modifiers": { "type": "string", "description": "For this step only." }, "text": { "type": "string" }, "delta_x": { "type": "number" }, "delta_y": { "type": "number" }, "count": { "type": "integer" }, "seconds": { "type": "number", "description": "For wait, at most 5." } }, "required": ["kind"], "additionalProperties": false } }""";
+    private const string Steps = """{ "type": "array", "description": "For the kind steps, one after the other, at most 200, such as press at a node, move to another one, release.", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["move", "press", "release", "click", "key_down", "key_up", "key", "text", "wheel", "wait"] }, "node": { "type": "string", "description": "The place is its center, or that of x and y from its left top, or of index. Without a node, x and y are a place in the window, and without a place the pointer stays." }, "x": { "type": "number" }, "y": { "type": "number" }, "index": { "type": "integer", "description": "The place before this character of the text of the node, from 0." }, "button": { "type": "string" }, "key": { "type": "string", "description": "Also Shift, Control, Alt, AltGr or System, to hold it with key_down." }, "modifiers": { "type": "string", "description": "For this step only." }, "text": { "type": "string" }, "delta_x": { "type": "number" }, "delta_y": { "type": "number" }, "count": { "type": "integer" }, "seconds": { "type": "number", "description": "For wait, at most 5." } }, "required": ["kind"], "additionalProperties": false } }""";
 
     private const string Filter = """ "role": { "type": "string", "description": "Such as Button, Text or TextBox." }, "name": { "type": "string", "description": "A part of the name." }, "id": { "type": "string", "description": "The whole id." }, "type": { "type": "string", "description": "The name of the C# type." }, "text": { "type": "string", "description": "A part of the name or of the value." } """;
 
@@ -140,7 +140,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(description);
         ArgumentNullException.ThrowIfNull(properties);
-        var names = string.Join(", ", required.ToArray().Select(static item => $"\"{item}\""));
+        var names = string.Join(", ", required.ToArray().Select(static item => $"\"{JsonEncodedText.Encode(item)}\""));
         using var schema = JsonDocument.Parse($$"""{ "type": "object", "properties": {{properties}}, "required": [{{names}}], "additionalProperties": false }""");
         return new Tool
         {
@@ -157,7 +157,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
     /// <param name="cancellationToken">Ends the call.</param>
     /// <returns>The answer, also when it is an error, or <see langword="null"/> when there is no such tool.</returns>
     /// <exception cref="OperationCanceledException">The token was canceled.</exception>
-    public async Task<CallToolResult?> CallAsync(string name, IEnumerable<KeyValuePair<string, JsonElement>>? arguments, CancellationToken cancellationToken)
+    public async Task<CallToolResult?> CallAsync(string name, IEnumerable<KeyValuePair<string, JsonElement>>? arguments, CancellationToken cancellationToken = default)
     {
         if (Tools.FirstOrDefault(tool => tool.Name == name) is not { } tool)
         {

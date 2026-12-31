@@ -170,4 +170,12 @@ public sealed class RadioGroupTests
         app.Run(() => HotReload.Reload(app.Application));
         Assert.IsTrue(app.Find(Role.RadioButton, "Three").IsSelected);
     }
+    [TestMethod]
+    public void AButtonWithAValueOfAnotherType_IsRefused()
+    {
+        var group = new RadioGroup<int>(new RadioButton<int>(1, "One"));
+        group.Add(new RadioButton<string>("two", "Two"));
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => TestApplication.Show(new VStack(group)));
+        Assert.Contains("String", exception.Message);
+    }
 }

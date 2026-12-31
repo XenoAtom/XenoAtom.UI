@@ -63,7 +63,7 @@ public sealed class ComposedContentTests
         field.OnCommitted(_ => committed++);
         var plate = new Plate(new Button("In it"));
         using var app = Show(plate);
-        app.Run(() => _ = new Dialog("How many?", field, DialogButton.OK).ShowAsync(plate));
+        app.Run(() => _ = new Dialog("How many?", field, DialogButton.Ok).ShowAsync(plate));
         app.Run(() => field.Focus());
         app.Type("007");
         plate.Use(new Around());

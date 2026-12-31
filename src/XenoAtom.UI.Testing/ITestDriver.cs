@@ -40,6 +40,8 @@ internal interface ITestDriver
 
     WindowState GetState(NodeRef window);
 
+    WindowProgress GetProgress(NodeRef window);
+
     bool Perform(NodeRef target, SemanticActions action, string? value);
 
     /// <summary>Moves the pointer.</summary>

@@ -62,7 +62,7 @@ public sealed class TestColorSampler : IPlatformColorSampler
         _app.Turn();
     }
 
-    ValueTask<bool> IPlatformColorSampler.CanPickAsync() => Availability is { } answer ? new(answer.Task) : new(IsThere);
+    ValueTask<bool> IPlatformColorSampler.CanPickAsync(CancellationToken cancellationToken) => Availability is { } answer ? new(answer.Task.WaitAsync(cancellationToken)) : new(IsThere);
 
     ValueTask<Color?> IPlatformColorSampler.PickAsync(CancellationToken cancellationToken)
     {

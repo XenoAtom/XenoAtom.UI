@@ -17,7 +17,7 @@ public sealed class TreeRename<T>(Func<T, string?> getName, Action<T, string> se
     public Action<T, string> SetName { get; } = setName ?? throw new ArgumentNullException(nameof(setName));
 
     /// <summary>Gets what says why an item cannot have a name, or <see langword="null"/> for one that it can have.</summary>
-    public Func<T, string, string?>? Check { get; init; }
+    public Func<T, string, string?>? Validate { get; init; }
 
     /// <summary>
     /// Gets how many characters of the name are selected at the start, or <see langword="null"/> for all of them. For a file it is mostly the name without its ending, so that this stays when

@@ -144,7 +144,7 @@ internal sealed partial class Layer : Visual
     {
         if (ReferenceEquals(e.Source, this))
         {
-            (Content as IHearsOutside)?.OnPointerMovedOutside(e.Position);
+            (Content as IHearsOutside)?.OnPointerMovedOutside(e.PositionInWindow);
         }
     }
 

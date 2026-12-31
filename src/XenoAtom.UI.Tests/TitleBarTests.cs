@@ -100,7 +100,7 @@ public sealed class TitleBarTests
     public void Buttons_AreThoseThatTheWindowCanUse()
     {
         Assert.AreEqual("Minimize Maximize Close", GetButtons(new Window("A")));
-        Assert.AreEqual("Minimize Close", GetButtons(new Window("A") { MaxSize = new SizeF64(600, 0) }));
+        Assert.AreEqual("Minimize Close", GetButtons(new Window("A") { MaxWidth = 600 }));
         Assert.AreEqual("Minimize Close", GetButtons(new Window("A") { SizeToContent = true }));
 
         // The system draws them where it draws the frame, and where it always draws its own.
@@ -216,7 +216,7 @@ public sealed class TitleBarTests
     {
         var icon = new Button("Icon");
         var bar = new TitleBar { Title = "The title of a letter that is long", Icon = icon, Content = new Probe(120, 20) { MinWidth = 100 } };
-        var window = new Window("System") { Width = 220, Height = 200, MinSize = default, TitleBar = bar };
+        var window = new Window("System") { Width = 220, Height = 200, TitleBar = bar };
         using var test = HostingTests.Start(new ScriptedPlatform { Features = WithParts | PlatformFeatures.SystemButtons }, window);
         test.Turn();
         Assert.IsFalse(icon.IsEffectivelyVisible, "Nobody sees it, so Tab does not go there.");
@@ -263,7 +263,7 @@ public sealed class TitleBarTests
     {
         var bar = new TitleBar { Title = "The title of a letter that is long", Content = new Probe(148, 20) { MinWidth = 148 } };
         bar.FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        var window = new Window("System") { Width = width, Height = 200, MinSize = default, TitleBar = bar };
+        var window = new Window("System") { Width = width, Height = 200, TitleBar = bar };
         using var test = HostingTests.Start(new ScriptedPlatform { Features = WithParts | PlatformFeatures.SystemButtons }, window);
         test.Turn();
         test.Window.Sink.Resized(test.Window.Metrics!.Value with { SystemButtons = RectF64.FromSize(buttons, 0, 72, 28) });

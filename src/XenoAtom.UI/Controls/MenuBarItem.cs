@@ -199,7 +199,7 @@ public sealed partial class MenuBarItem : Control
         else if (Bar is { IsOpen: true } bar)
         {
             // Otherwise Escape has ended it.
-            bar.OnPointerOutside(e.Position);
+            bar.OnPointerOutside(e.PositionInWindow);
         }
     }
 
@@ -244,7 +244,7 @@ public sealed partial class MenuBarItem : Control
     internal override Visual? FocusHeir => Bar?.GetHeir();
 
     /// <inheritdoc/>
-    internal override void OnFocusGot() => Bar?.UpdateLetters();
+    protected internal override void OnFocusGot() => Bar?.UpdateLetters();
 
     /// <inheritdoc/>
     protected internal override void OnFocusLost() => Bar?.UpdateLetters();

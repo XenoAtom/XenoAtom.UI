@@ -45,8 +45,7 @@ internal sealed class SidePlate
         Visual = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Top(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(8, 8, 6, 6) }.Right(more.Margin(new InsetsF64(4, 0, 0, 0))).Center(Filter))
             .Center(new ComputedVisual(Build) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
-        _ = new Follower<string[]>(GetOpenFolders, ways => context.Session.Folder?.Watch(ways)).Start();
-        _ = new Follower<(WorkFolder? Folder, string? Path)>(() => (context.Session.Folder, getActive()?.Path), state => Follow(state.Path)).Start();
+        Visual.Watch(GetOpenFolders, ways => context.Session.Folder?.Watch(ways)).Watch(() => (context.Session.Folder, getActive()?.Path), state => Follow(state.Path));
     }
 
     /// <summary>Gets the command that creates a file in the folder where somebody is.</summary>
@@ -117,7 +116,7 @@ internal sealed class SidePlate
         });
         tree.Rename = new TreeRename<TreeNode>(static node => node.Name, Rename)
         {
-            Check = static (_, name) => FileNames.Check(name),
+            Validate = static (_, name) => FileNames.Check(name),
 
             // The ending says what a file is, so it stays unless somebody wants another one.
             GetSelected = static (node, name) => !node.IsFolder && name.LastIndexOf('.') is > 0 and var end ? end : name.Length,

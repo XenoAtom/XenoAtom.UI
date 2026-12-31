@@ -11,7 +11,7 @@ using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>A link in the text of a <see cref="Paragraph"/>, for the pointer, the keyboard and a screen reader. The paragraph makes it of a <see cref="TextRun"/>, and draws its letters.</summary>
+/// <summary>A link in the text of a <see cref="Paragraph"/>, for the pointer, the keyboard and a screen reader. The paragraph makes it of a <see cref="ParagraphRun"/>, and draws its letters.</summary>
 public sealed partial class ParagraphLink : Pressable, IOpenedLink
 {
     // The last press. The answer of an older one says nothing any more.
@@ -124,7 +124,7 @@ public sealed partial class ParagraphLink : Pressable, IOpenedLink
     protected override void OnPress()
     {
         _opened++;
-        if (Bind.Address.Peek() is { } address && !Paragraph.RaiseLinkOpened(address, Bind.Text.Peek() ?? ""))
+        if (Bind.Address.Peek() is { } address && !Paragraph.RaiseLinkOpening(address, Bind.Text.Peek() ?? ""))
         {
             LinkOpener.Open(this, address, _opened);
         }

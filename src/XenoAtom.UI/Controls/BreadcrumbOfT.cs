@@ -112,7 +112,7 @@ public sealed partial class Breadcrumb<T> : Breadcrumb
             return;
         }
 
-        if (((Binding)Bind.Value).CanBeWritten())
+        if (Bind.Value.CanBeWritten())
         {
             Value = place;
         }
@@ -151,7 +151,7 @@ public sealed partial class Breadcrumb<T> : Breadcrumb
     protected internal override void OnReloaded(Visual old)
     {
         base.OnReloaded(old);
-        if (old is Breadcrumb<T> breadcrumb && ((Binding)Bind.Value).CanBeWritten())
+        if (old is Breadcrumb<T> breadcrumb && Bind.Value.CanBeWritten())
         {
             Value = breadcrumb.Bind.Value.Peek();
         }

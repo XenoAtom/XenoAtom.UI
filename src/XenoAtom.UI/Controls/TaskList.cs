@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Controls;
 /// </code>
 /// While one is in a window, the tasks show no messages in the corner of theirs. What has ended stays until the user takes it out.
 /// </remarks>
-public sealed class TaskList : Visual
+public sealed partial class TaskList : Visual
 {
     private TaskBoard? _board;
 

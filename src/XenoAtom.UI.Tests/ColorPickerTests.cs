@@ -21,7 +21,7 @@ public sealed class ColorPickerTests
 
     [TestMethod]
     public void ColorPicker_KeepsTheContract()
-        => ControlContract.Verify(static probe => new ColorPicker { Name = "Accent", Value = s_accent }.OnValueCommitted(probe.Acted));
+        => ControlContract.Verify(static probe => new ColorPicker { Name = "Accent", Value = s_accent }.OnCommitted(probe.Acted));
 
     [TestMethod]
     public void ColorPanel_KeepsTheContract() => ControlContract.Verify(static () => new ColorPanel { Name = "Accent", Value = s_accent, Models = [ColorModel.Rgb], Swatches = [s_accent, Color.FromSrgb(255, 0, 0)] });
@@ -135,7 +135,7 @@ public sealed class ColorPickerTests
     public void AText_ChangesTheColor()
     {
         var (color, committed) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch }.OnValueCommitted(_ => committed++));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch }.OnCommitted(_ => committed++));
         app.PressKey(Key.Tab);
         app.Type("rebeccapurple");
         Assert.AreEqual(Color.FromSrgb(0x66, 0x33, 0x99), color.Value);
@@ -214,7 +214,7 @@ public sealed class ColorPickerTests
     public void ADrag_ChangesTheColorAtOnce_AndEndsOnce()
     {
         var (color, committed) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch }.OnValueCommitted(_ => committed++));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Oklch }.OnCommitted(_ => committed++));
         var place = app.Find(Role.Slider, "Lightness").Bounds;
         var y = (place.Top + place.Bottom) / 2;
         app.MovePointer(new PointF64(place.Left + 20, y));
@@ -301,7 +301,7 @@ public sealed class ColorPickerTests
     public void KeysAlone_ChooseAColor()
     {
         var (color, committed) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPicker(color) { Name = "Accent", Model = ColorModel.Oklch }.OnValueCommitted(_ => committed++));
+        using var app = Show(new ColorPicker(color) { Name = "Accent", Model = ColorModel.Oklch }.OnCommitted(_ => committed++));
         app.PressKey(Key.Tab);
         app.PressKey(Key.Down);
         Assert.IsTrue(Picker(app).IsOpen);
@@ -327,7 +327,7 @@ public sealed class ColorPickerTests
     public void AScreenReader_ReadsAndWritesTheColor()
     {
         var (color, committed) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPicker(color) { Name = "Accent", Model = ColorModel.Oklch }.OnValueCommitted(_ => committed++));
+        using var app = Show(new ColorPicker(color) { Name = "Accent", Model = ColorModel.Oklch }.OnCommitted(_ => committed++));
         var picker = app.Find(Role.ColorPicker, "Accent");
         Assert.AreEqual("#4BB6FF", picker.Node.Value);
         picker.Fill("oklch(0.628 0.2577 29.23)");

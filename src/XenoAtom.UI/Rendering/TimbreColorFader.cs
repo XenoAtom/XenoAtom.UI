@@ -7,48 +7,63 @@ using XenoAtom.UI.Controls;
 namespace XenoAtom.UI.Rendering;
 
 /// <summary>Draws a <see cref="ColorFader"/>: its track has the colors to which it leads, with lines over those that the screen cannot show.</summary>
-public class TimbreColorFader : TimbreSlider
+public class TimbreColorFader : ControlRenderer<ColorFader>
 {
     internal const double Thickness = 12;
 
     /// <summary>Gets the renderer.</summary>
-    public static new TimbreColorFader Default { get; } = new();
+    public static TimbreColorFader Default { get; } = new();
 
     /// <inheritdoc/>
-    protected override void DrawFace(Slider control, DrawContext context, RectF64 place)
+    public override SizeHints Measure(ColorFader control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var (track, radius) = (SliderShape.GetTrack(control, context.Bounds, Thickness), context.Theme.Sizes.CapRadius);
-        if (control is ColorFader fader && control.IsEffectivelyEnabled)
+        return SliderShape.Measure(control, context);
+    }
+
+    /// <inheritdoc/>
+    public override void Render(ColorFader control, DrawContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        DrawTrack(control, context, SliderShape.GetTrack(control, context.Bounds, Thickness));
+        DrawCap(control, context, control.Cap);
+    }
+
+    /// <summary>Draws the track with its colors.</summary>
+    /// <param name="control">The fader.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the track.</param>
+    protected virtual void DrawTrack(ColorFader control, DrawContext context, RectF64 place)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var radius = context.Theme.Sizes.CapRadius;
+        if (control.IsEffectivelyEnabled)
         {
-            ColorShape.DrawTrack(fader, context, track, radius);
-            context.Surface(track, radius, ColorShape.None, Relief.KeyDown);
+            ColorShape.DrawTrack(control, context, place, radius);
+            context.Surface(place, radius, ColorShape.None, Relief.KeyDown);
         }
         else
         {
-            context.Outline(track, radius, 1, ThemeColor.Line);
+            context.Outline(place, radius, 1, ThemeColor.Line);
         }
     }
 
-    /// <inheritdoc/>
-    /// <remarks>The colors are what counts.</remarks>
-    protected override void DrawFill(Slider control, DrawContext context, RectF64 place)
-    {
-    }
-
-    /// <inheritdoc/>
+    /// <summary>Draws the cap.</summary>
+    /// <param name="control">The fader.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the cap.</param>
     /// <remarks>The line of the cap is gray. An accent beside a color would look like a part of it.</remarks>
-    protected override void DrawCap(Slider control, DrawContext context, RectF64 place)
+    protected virtual void DrawCap(ColorFader control, DrawContext context, RectF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);
-        if (!control.IsEffectivelyEnabled)
-        {
-            base.DrawCap(control, context, place);
-            return;
-        }
+        SliderShape.DrawCap(control, context, place, ThemeColor.CapLine);
+    }
 
-        context.Surface(place, context.Theme.Sizes.CapRadius, ThemeColor.Cap, Relief.Cap);
-        var (center, length) = (place.Center, Math.Max(place.Width, place.Height) - 8);
-        context.Fill(control.IsVertical ? RectF64.FromSize(center.X - (length / 2), center.Y - .75, length, 1.5) : RectF64.FromSize(center.X - .75, center.Y - (length / 2), 1.5, length), ThemeColor.CapLine);
+    /// <inheritdoc/>
+    /// <remarks>The ring is around the cap.</remarks>
+    protected override void DrawFocus(ColorFader control, DrawContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.FocusRing(control.Cap, context.Theme.Sizes.CapRadius);
     }
 }

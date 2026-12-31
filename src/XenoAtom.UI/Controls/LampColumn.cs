@@ -29,8 +29,6 @@ public sealed class LampColumn<T> : DataGridColumn<T>
 
     private protected override bool HasOrder => true;
 
-    private protected override bool HasFilter => true;
-
     /// <inheritdoc/>
     protected internal override void Show(T item, in DataGridCell cell)
     {
@@ -55,12 +53,5 @@ public sealed class LampColumn<T> : DataGridColumn<T>
         // What needs somebody most comes first in the other direction, and equal lamps go by their words.
         var (state, text, compare) = (_getState, _getText, language.CompareInfo);
         return Order ?? ((a, b) => state(a).CompareTo(state(b)) is not 0 and var order ? order : compare.Compare(text(a), text(b), CompareOptions.IgnoreCase));
-    }
-
-    /// <inheritdoc/>
-    internal override Func<T, bool> GetFilter(string filter, CultureInfo language)
-    {
-        var (get, compare) = (_getText, language.CompareInfo);
-        return item => compare.IndexOf(get(item) ?? "", filter, FilterOptions) >= 0;
     }
 }

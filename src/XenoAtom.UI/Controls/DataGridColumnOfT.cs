@@ -30,7 +30,7 @@ public abstract class DataGridColumn<T> : DataGridColumn
 
     private protected override bool HasOrder => _order is not null;
 
-    private protected override bool HasFilter => false;
+    private protected override bool HasFilter => true;
 
     /// <summary>
     /// Says what is in a cell. The grid calls it to draw the cell, and to find out how wide it is. What it reads is a dependency of the row, so a value that changes draws only its row again.
@@ -39,7 +39,7 @@ public abstract class DataGridColumn<T> : DataGridColumn
     /// <param name="cell">Takes what is in the cell.</param>
     protected internal abstract void Show(T item, in DataGridCell cell);
 
-    /// <summary>Gets a cell as a text, for a screen reader, for the clipboard and to find an item by its first letters.</summary>
+    /// <summary>Gets a cell as a text, for a screen reader, for the clipboard, for the filter and to find an item by its first letters.</summary>
     /// <param name="item">The item.</param>
     /// <returns>The text.</returns>
     protected internal abstract string GetText(T item);
@@ -60,7 +60,12 @@ public abstract class DataGridColumn<T> : DataGridColumn
     /// <summary>Gets what says whether an item matches the filter of the column.</summary>
     /// <param name="filter">What somebody has written. It is not empty.</param>
     /// <param name="language">The language of the app.</param>
-    internal virtual Func<T, bool>? GetFilter(string filter, CultureInfo language) => null;
+    /// <returns>The function, or <see langword="null"/> while all items match.</returns>
+    internal virtual Func<T, bool>? GetFilter(string filter, CultureInfo language)
+    {
+        var compare = language.CompareInfo;
+        return item => compare.IndexOf(GetText(item) ?? "", filter, FilterOptions) >= 0;
+    }
 
     /// <summary>Makes the visual of a cell, when each has one.</summary>
     internal virtual Visual CreateVisual(State<T> item) => throw new NotSupportedException();

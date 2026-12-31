@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Inspection;
@@ -55,13 +56,13 @@ internal sealed class SemanticReading : IDisposable
         }
     }
 
-    /// <summary>Selects a part of the text of a field.</summary>
+    /// <summary>Selects a part of the text of a field or an editor.</summary>
     public static void SelectText(Application application, NodeRef target, SemanticSelection selection)
     {
-        if (AppInspector.Get(application).GetVisual(target) is Controls.TextField { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } field && field.Window!.CanUse(field))
+        if (AppInspector.Get(application).GetVisual(target) is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } visual and ISelectsText text && visual.Window!.CanUse(visual))
         {
-            field.MarkUsed();
-            field.Select(selection);
+            visual.MarkUsed();
+            text.Select(selection);
         }
     }
 

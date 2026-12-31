@@ -58,7 +58,7 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
         }
         else if ((control.Icon ?? control.Command?.Icon) is { } icon)
         {
-            DrawIcon(icon, control, context, isPlain && !control.IsDanger ? ThemeColor.InkSoft : ink);
+            DrawIcon(control, context, icon, isPlain && !control.IsDanger ? ThemeColor.InkSoft : ink);
         }
 
         if (control.Submenu is not null)
@@ -93,14 +93,14 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
     /// <param name="context">What it draws with.</param>
     /// <param name="color">The color of the row.</param>
     protected virtual void DrawMark(MenuItem control, DrawContext context, ThemeColor color)
-        => DrawIcon(Icons.Check, control, context, color);
+        => DrawIcon(control, context, Icons.Check, color);
 
     /// <summary>Draws the icon of an item, in the place of the mark.</summary>
-    /// <param name="icon">The icon.</param>
     /// <param name="control">The item.</param>
     /// <param name="context">What it draws with.</param>
+    /// <param name="icon">The icon.</param>
     /// <param name="color">The color of the icon.</param>
-    protected virtual void DrawIcon(IconData icon, MenuItem control, DrawContext context, ThemeColor color)
+    protected virtual void DrawIcon(MenuItem control, DrawContext context, IconData icon, ThemeColor color)
     {
         ArgumentNullException.ThrowIfNull(control);
         context.Icon(icon, RowShape.GetIconPlace(context, isRight: control.IsRightToLeft), color);
@@ -137,7 +137,7 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
     {
     }
 
-    private static InsetsF64 GetPadding(MenuItem item, ThemeSizes sizes) => new(item.Menu?.HasMarks == true ? RowShape.GetTextStart(sizes) : RowShape.Side, 0, RowShape.Side, 0);
+    private static InsetsF64 GetPadding(MenuItem item, ThemeSizes sizes) => new(item.ParentMenu?.HasMarks == true ? RowShape.GetTextStart(sizes) : RowShape.Side, 0, RowShape.Side, 0);
 
     /// <summary>Gets the width of what stands at the end of the row, with the space before it.</summary>
     private static double GetEnd(MenuItem item, MeasureContext context)

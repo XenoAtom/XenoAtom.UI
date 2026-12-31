@@ -361,7 +361,7 @@ public sealed class EditorExtendingTests
 
         protected internal override void OnPointerPressed(ref PointerEvent e)
         {
-            Pressed.Add(FindLineAt(e.Position)!.Value);
+            Pressed.Add(FindLineAt(e.PositionInWindow)!.Value);
             e.IsHandled = true;
         }
     }

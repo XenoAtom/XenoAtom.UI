@@ -91,6 +91,16 @@ A `SelectionList` has a check box for each item. A press on a row or Space turns
 - **With a filter** this line is only about the items that the list shows, and leaves the hidden ones as they are. Items that come later are not checked by themselves.
 - **Another visual** for an item is the third argument, as with a `ListView`. The check box stays before it.
 
+Not every list can do all of this:
+
+| | `Filter` | `Order` | `GroupBy` |
+| :--- | :---: | :---: | :---: |
+| `ListView`, `TileView`, `DataGrid`, `SelectionList`, `NavigationList` | ✓ | ✓ | ✓ |
+| `TreeView`, in each level | ✓ | ✓ | |
+| `LogView`, `DocumentFlow` | ✓ | | |
+
+The methods are only where they work. `ItemOrder` and `ItemGroup` are properties of all lists, and one that cannot use them throws an `InvalidOperationException` when it shows its items.
+
 For a few choices that are always the same, some `CheckBox` in a `VStack` are simpler.
 
 ## Groups

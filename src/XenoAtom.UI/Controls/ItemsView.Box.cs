@@ -111,7 +111,7 @@ public abstract partial class ItemsView
             var (place, rows) = (e.GetPosition(list._rows), list._rows);
             var index = rows.FindIndex(place.Y);
             _start = (index, place.Y - rows.GetPlace(Math.Max(0, index)).Top, place.X);
-            (_pointer, _touched, _step, _canPull, _isOld) = (e.Position, TouchedLines.None, Step.Pressed, false, true);
+            (_pointer, _touched, _step, _canPull, _isOld) = (e.PositionInWindow, TouchedLines.None, Step.Pressed, false, true);
             GetPull();
             Begin(keeps: (e.Modifiers & (KeyModifiers.Shift | list.PrimaryKey)) != 0);
         }

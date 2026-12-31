@@ -59,7 +59,7 @@ new TimePicker(start) { Name = "Start", Minimum = new TimeOnly(8, 0), Maximum = 
 ```csharp
 var accent = new State<Color>(Color.FromSrgb(0x4B, 0xB6, 0xFF));
 
-new ColorPicker(accent) { Name = "Accent" }.OnValueCommitted(_ => Save(accent.Value));
+new ColorPicker(accent) { Name = "Accent" }.OnCommitted(_ => Save(accent.Value));
 ```
 
 It is a button with the color and its hex text, and opens a panel. `ColorPanel` is the same without the button, for a window with room. Both have the properties below.
@@ -74,7 +74,7 @@ It is a button with the color and its hex text, and opens a panel. `ColorPanel` 
 - **Gray, black and white have no hue.** They keep the one from before, so a color that was made gray gets it back.
 - **Alpha:** `HasAlpha` is `true` by default, because a `Color` has an alpha. Turn it off where a color must be opaque. Then the alpha stays exactly as the app has set it, and a text with an alpha is taken without it.
 - **The color from before** stands beside the one of now, and a press on it brings it back. It is the last one of the app, or the one from when the panel of the picker has opened.
-- **Swatches:** a `BindableList<Color>` of the app, each color one press away. The control does not add to it: an app that wants the colors used last puts them in at `ValueCommitted`.
+- **Swatches:** a `BindableList<Color>` of the app, each color one press away. The control does not add to it: an app that wants the colors used last puts them in at `Committed`.
 - **Contrast:** it says how well black and white text can be read on the color. From 4.5 on it can, as WCAG 2.2 has it for its level AA. `BlackTextContrast` and `WhiteTextContrast` of the panel have the numbers. For a color with an alpha it depends on what is behind.
-- **Value and event:** `Value` changes with each move, and `ValueCommitted` comes once at the end. What somebody chooses has 8 bits for each part. A color of the app stays as it is until then, also one outside of sRGB, and so does a swatch or a color of the pipette. When the app makes another color of it, the event comes for this one, and when it refuses the color, there is none.
+- **Value and event:** `Value` changes with each move, and `Committed` comes once at the end. What somebody chooses has 8 bits for each part. A color of the app stays as it is until then, also one outside of sRGB, and so does a swatch or a color of the pipette. When the app makes another color of it, the event comes for this one, and when it refuses the color, there is none.
 - **Keys:** Enter, Space, Up and Down open the panel. Tab goes from the text and its two buttons over the area and the faders to the numbers, one after the other. In the area an arrow goes by a hundredth, with Shift ten times as far, and Page Up and Page Down go up and down so. A fader has the same keys without Shift. Up and Down change a number. The arrows go from swatch to swatch, and Enter or Space takes one. Escape takes a drag back while the hand holds the handle, a fader or a number, and the color is exactly the one from before. Else it closes the panel, and the color stays.

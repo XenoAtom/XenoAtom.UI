@@ -16,7 +16,7 @@ namespace XenoAtom.UI.Input;
 ///     protected override Visual Build() => new Button("Play").Click(() => Raise(PlayedEvent));
 /// }
 /// </code>
-/// The class gets the field <c>ValueChangedEvent</c> for <see cref="Visual.Raise{TArgs}"/>, and each slider the method <c>OnValueChanged</c>.
+/// The class gets the field <c>PlayedEvent</c> for <see cref="Visual.Raise{TArgs}"/>, and each card the method <c>OnPlayed</c>.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Event)]
 public sealed class RoutedEventAttribute(RoutingStrategy strategy = RoutingStrategy.Bubble) : Attribute

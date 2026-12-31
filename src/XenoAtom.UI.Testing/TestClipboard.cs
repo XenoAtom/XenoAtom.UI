@@ -70,39 +70,34 @@ public sealed class TestClipboard : IPlatformClipboard
         _app.Turn();
     }
 
-    /// <inheritdoc/>
-    public async ValueTask<string?> GetTextAsync(CancellationToken cancellationToken = default)
+    async ValueTask<string?> IPlatformClipboard.GetTextAsync(CancellationToken cancellationToken)
     {
         await Answer(cancellationToken).ConfigureAwait(false);
         return Text;
     }
 
-    /// <inheritdoc/>
-    public async ValueTask SetTextAsync(string text, CancellationToken cancellationToken = default)
+    async ValueTask IPlatformClipboard.SetTextAsync(string text, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(text);
         await Answer(cancellationToken).ConfigureAwait(false);
         Text = text;
     }
 
-    /// <inheritdoc/>
-    public async ValueTask SetAsync(ClipboardData data, CancellationToken cancellationToken = default)
+    async ValueTask IPlatformClipboard.SetAsync(ClipboardData data, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(data);
         await Answer(cancellationToken).ConfigureAwait(false);
         Data = data;
     }
 
-    /// <inheritdoc/>
-    public async ValueTask<byte[]?> GetAsync(string format, CancellationToken cancellationToken = default)
+    async ValueTask<byte[]?> IPlatformClipboard.GetAsync(string format, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(format);
         await Answer(cancellationToken).ConfigureAwait(false);
         return await _clipboard.GetAsync(format, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <inheritdoc/>
-    public async ValueTask<ClipboardFiles> GetFilesAsync(CancellationToken cancellationToken = default)
+    async ValueTask<ClipboardFiles> IPlatformClipboard.GetFilesAsync(CancellationToken cancellationToken)
     {
         await Answer(cancellationToken).ConfigureAwait(false);
         return await _clipboard.GetFilesAsync(cancellationToken).ConfigureAwait(false);

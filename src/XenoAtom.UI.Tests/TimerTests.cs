@@ -244,7 +244,7 @@ public sealed class TimerTests
         var row = new VStack(new Button("Go") { Width = 60, Height = 40 }.Click(() => log += "click "));
         row.OnContextRequested(e =>
         {
-            log += $"menu {e.Position?.X} {e.IsFromProgram} ";
+            log += $"menu {e.PositionInWindow?.X} {e.IsFromProgram} ";
             e.IsHandled = true;
         });
         using var app = Show(row);

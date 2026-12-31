@@ -67,7 +67,7 @@ public sealed class BackgroundTaskEndTests
         app.Run(app.Window.RequestClose);
         app.Find(Role.Button, "Stop and close").Click();
         app.WaitUntil(() => other.Completion.IsCompleted);
-        app.Run(other.TryAgain);
+        app.Run(other.Retry);
         app.Advance(TimeSpan.FromSeconds(6));
         app.WaitUntil(() => app.Window.Application is null);
         Assert.IsTrue(deaf.HadItsTime);
@@ -106,7 +106,7 @@ public sealed class BackgroundTaskEndTests
         app.Run(() =>
         {
             task.Remove();
-            task.TryAgain();
+            task.Retry();
         });
         app.Advance(TimeSpan.FromSeconds(3));
         Assert.IsNotNull(FindPanel(app));

@@ -515,7 +515,7 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <inheritdoc/>
-    internal override void OnFocusGot()
+    protected internal override void OnFocusGot()
     {
         _typed.Start(Window!);
         Sync();
@@ -615,7 +615,7 @@ public abstract partial class ItemsView : Control, IItemList
             e.IsHandled = true;
             if (e.IsDragging)
             {
-                box.MoveTo(e.Position);
+                box.MoveTo(e.PositionInWindow);
             }
         }
     }

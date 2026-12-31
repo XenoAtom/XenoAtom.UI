@@ -22,7 +22,7 @@ public sealed class FloatRoundTwoTests
     {
         var button = new Button("Open");
         using var app = TestApplication.Show(new VStack(button));
-        var confirm = new Dialog("Confirm?", null, DialogButton.OK, DialogButton.Cancel);
+        var confirm = new Dialog("Confirm?", null, DialogButton.Ok, DialogButton.Cancel);
         var openConfirm = new Button("Confirm");
         Task<DialogButton>? confirmTask = null;
         openConfirm.Click(() => confirmTask = confirm.ShowAsync(app.Window));
@@ -666,7 +666,7 @@ public sealed class FloatRoundTwoTests
 
         protected override void OnDetached() => Detached?.Invoke();
 
-        internal override void OnFocusGot() => FocusGot?.Invoke();
+        protected internal override void OnFocusGot() => FocusGot?.Invoke();
 
         protected internal override void OnFocusLost() => FocusLost?.Invoke();
     }

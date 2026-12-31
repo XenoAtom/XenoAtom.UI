@@ -59,7 +59,7 @@ public sealed class TestDrag
     /// <summary>Drops files where the pointer is. Nothing has to be there on the disk.</summary>
     /// <param name="paths">The paths.</param>
     /// <exception cref="InvalidOperationException">The pointer is over no window.</exception>
-    public void Drop(params IEnumerable<string> paths) => Drop(new DropContent { Files = new FileList(paths) });
+    public void Drop(params ReadOnlySpan<string> paths) => Drop(new DropContent { Files = new FileList(paths.ToArray()) });
 
     /// <summary>Drops something where the pointer is.</summary>
     /// <param name="content">What it is.</param>

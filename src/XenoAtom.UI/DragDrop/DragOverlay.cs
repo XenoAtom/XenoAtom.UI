@@ -2,10 +2,10 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Globalization;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.DragDrop;
 
@@ -145,7 +145,7 @@ internal sealed partial class DragOverlay : Visual
 
         if (data.Find<FileList>() is { } files)
         {
-            return files.Count == 1 ? Create(VisibleText.Of(files[0].Name)) : new TextBlock { MaxWidth = 240 }.Text(() => UIStrings.Of(this).GetFileCount(files.Count.ToString(CultureInfo.CurrentCulture)));
+            return files.Count == 1 ? Create(VisibleText.Of(files[0].Name)) : new TextBlock(() => UIText.Fill(UIStrings.Of(this).GetFileCount(files.Count), files.Count, "N0")) { MaxWidth = 240 };
         }
 
         // Of a long text only the beginning says what it is.

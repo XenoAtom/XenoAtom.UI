@@ -15,7 +15,7 @@ internal static class MainWindow
 {
     public static Window Create()
     {
-        var window = new Window("Windows") { Width = 460, Height = 680, MinSize = new SizeF64(420, 640), PlacementKey = "main", Background = ThemeColor.Chassis };
+        var window = new Window("Windows") { Width = 460, Height = 680, MinWidth = 420, MinHeight = 640, PlacementKey = "main", Background = ThemeColor.Chassis };
         var isMoving = new State<bool>(false);
         var isRight = new State<bool>(false);
         window.Content = new VStack(

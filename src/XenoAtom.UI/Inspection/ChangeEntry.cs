@@ -23,7 +23,7 @@ public readonly record struct ChangeEntry
     public NodeRef Target { get; init; }
 
     /// <summary>Gets the name of the type of the visual or of the object, such as <c>Button</c>, and for a value of the app its name too.</summary>
-    public string Subject { get; init; }
+    public string Subject { get => field ?? ""; init; }
 
     /// <summary>Gets <see cref="Visual.Id"/> of the visual, or <see langword="null"/>.</summary>
     public string? Id { get; init; }

@@ -205,7 +205,7 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
         e.IsHandled = true;
         if (e.Button == PointerButton.Left && Update())
         {
-            _pressed = FindRow(e.Position);
+            _pressed = FindRow(e.PositionInWindow);
             GoTo(_pressed);
         }
     }
@@ -216,7 +216,7 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
         e.IsHandled = true;
         if (e.Kind != PointerKind.Touch && Update())
         {
-            GoWithPointer(e.Position);
+            GoWithPointer(e.PositionInWindow);
         }
     }
 
@@ -226,7 +226,7 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
         e.IsHandled = true;
         if (e.Button == PointerButton.Left && Update())
         {
-            _select.Take(e.IsDragging ? FindRow(e.Position) : _pressed);
+            _select.Take(e.IsDragging ? FindRow(e.PositionInWindow) : _pressed);
         }
     }
 

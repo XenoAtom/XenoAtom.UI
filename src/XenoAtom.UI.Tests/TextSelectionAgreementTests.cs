@@ -318,8 +318,8 @@ public sealed class TextSelectionAgreementTests
             var words = random.Next(7) == 0 ? "" : $"Text {_number++}";
             return random.Next(3) switch
             {
-                0 => new Paragraph(words, new TextRun(words.Length == 0 ? "" : " a link") { Link = new Uri("https://example.com/") }),
-                1 => new Paragraph(new TextRun(words) { IsStrong = true }),
+                0 => new Paragraph(words, new ParagraphRun(words.Length == 0 ? "" : " a link") { Link = new Uri("https://example.com/") }),
+                1 => new Paragraph(new ParagraphRun(words) { IsStrong = true }),
                 _ => new TextBlock(words),
             };
         }

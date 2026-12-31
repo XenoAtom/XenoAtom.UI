@@ -29,7 +29,7 @@ public sealed class DocumentEditorLookTests
         Change = static control =>
         {
             var editor = (CodeEditor)control;
-            editor.Select(3, editor.MainCaret.Position == 5 ? 6 : 5);
+            editor.SelectRange(3, editor.MainCaret.Position == 5 ? 6 : 5);
         },
     };
 
@@ -107,9 +107,9 @@ public sealed class DocumentEditorLookTests
             {
                 var editor = control.As<CodeEditor>().Visual;
                 editor.Focus();
-                editor.Select(7, 30);
+                editor.SelectRange(7, 30);
             }),
-            new("Selected, without the keyboard", static (_, control) => control.As<CodeEditor>().Visual.Select(7, 30)),
+            new("Selected, without the keyboard", static (_, control) => control.As<CodeEditor>().Visual.SelectRange(7, 30)),
             new("Three carets", static (_, control) =>
             {
                 var editor = control.As<CodeEditor>().Visual;
@@ -122,7 +122,7 @@ public sealed class DocumentEditorLookTests
                 var editor = control.As<CodeEditor>().Visual;
                 editor.Focus();
                 editor.SpaceMarks = EditorSpaceMarks.Selected;
-                editor.Select(20, 48);
+                editor.SelectRange(20, 48);
             }),
             new("Empty", static (_, control) =>
             {

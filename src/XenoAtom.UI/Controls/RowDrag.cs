@@ -2,9 +2,9 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Globalization;
 using XenoAtom.UI.DragDrop;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
@@ -170,7 +170,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         {
             data.Rows = new DraggedRows(this, [.. items.Select(list.GetKey)]);
             data.DefaultText = (items.Length == 1 ? list.GetText(index) : null)
-                ?? UIStrings.Of(list).GetItemCount(items.Length.ToString("N0", CultureInfo.CurrentCulture));
+                ?? UIText.FillCount(UIStrings.Of(list).GetItemCount(items.Length), items.Length);
         }
 
         return data;

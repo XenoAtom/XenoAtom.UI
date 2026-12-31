@@ -20,7 +20,7 @@ public sealed class EditorFolding : EditorMargin
     /// <inheritdoc/>
     protected internal override void OnPointerPressed(ref PointerEvent e)
     {
-        if (e is { Button: PointerButton.Left, Modifiers: KeyModifiers.None } && FindLineAt(e.Position) is { } line)
+        if (e is { Button: PointerButton.Left, Modifiers: KeyModifiers.None } && FindLineAt(e.PositionInWindow) is { } line)
         {
             e.IsHandled = Editor.ToggleFold(line - 1);
         }
@@ -41,6 +41,6 @@ public sealed class EditorFolding : EditorMargin
     {
         var line = GetShownLine(index).Line - 1;
         _ = Editor.FoldsVersion;
-        return Editor.IsFolded(line) ? true : Editor.Folds.TryFind(line, out var fold) && fold.LastLine > line ? false : null;
+        return Editor.IsFolded(line) ? true : Editor.Folds.TryFind(line, out var fold) && fold.LastLineIndex > line ? false : null;
     }
 }

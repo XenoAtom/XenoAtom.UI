@@ -43,7 +43,7 @@ public sealed class SizeToContentTests
     [TestMethod]
     public void Limits_Count()
     {
-        var window = new Window("Test") { SizeToContent = true, MinSize = new SizeF64(100, 80), MaxSize = new SizeF64(200, 0), Content = new Probe(500, 20) };
+        var window = new Window("Test") { SizeToContent = true, MinWidth = 100, MinHeight = 80, MaxWidth = 200, Content = new Probe(500, 20) };
         using var app = new TestApplication(() => window);
         Assert.AreEqual(new SizeF64(200, 80), window.Size, "Also for content that does not care about its limits.");
         window.Content = new Probe(20, 300);

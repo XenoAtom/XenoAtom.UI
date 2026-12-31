@@ -18,9 +18,10 @@ public sealed class ClipboardDataTests
     public async Task EachForm_ComesBack()
     {
         using var app = new TestApplication(static () => new Window("Test"));
-        var clipboard = app.System.Clipboard;
+        var played = app.System.Clipboard;
+        IPlatformClipboard clipboard = played;
         await clipboard.SetAsync(new ClipboardData { Text = "a", Files = new FileList(["/tmp/a"]), IsCut = true, [Own] = new byte[] { 1 } });
-        Assert.AreEqual("a", clipboard.Text);
+        Assert.AreEqual("a", played.Text);
         CollectionAssert.AreEqual(new byte[] { 1 }, await clipboard.GetAsync(Own));
         Assert.IsNull(await clipboard.GetAsync(ClipboardData.Png));
         var files = await clipboard.GetFilesAsync();
@@ -32,9 +33,9 @@ public sealed class ClipboardDataTests
         Assert.AreEqual(ClipboardFiles.None, await clipboard.GetFilesAsync());
         Assert.IsNull(await clipboard.GetAsync(Own));
 
-        clipboard.Fails = true;
+        played.Fails = true;
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () => await clipboard.SetAsync(new ClipboardData { Text = "c" }));
-        Assert.AreEqual("b", clipboard.Text);
+        Assert.AreEqual("b", played.Text);
     }
 
     [TestMethod]

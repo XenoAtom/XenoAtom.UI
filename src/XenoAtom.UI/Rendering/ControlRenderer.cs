@@ -93,6 +93,16 @@ public abstract class ControlRenderer<TControl> : ControlRenderer
         }
     }
 
+    /// <summary>Gets all visuals in a control, so that a renderer of a library or an app can measure, place and draw each of them, also those for which the control has no property.</summary>
+    /// <param name="control">The control.</param>
+    /// <returns>The visuals in their order.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="control"/> is <see langword="null"/>.</exception>
+    protected static ReadOnlySpan<Visual> GetChildren(TControl control)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        return control.PlacedChildren;
+    }
+
     /// <summary>Draws the control. Call <see cref="DrawContext.Content"/> for what is in it.</summary>
     /// <param name="control">The control.</param>
     /// <param name="context">What it draws with.</param>

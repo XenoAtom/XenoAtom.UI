@@ -62,13 +62,13 @@ internal static class ShowPages
             {
                 var paragraph = new Paragraph(
                     "Install the ",
-                    new TextRun("SDK") { IsStrong = true },
+                    new ParagraphRun("SDK") { IsStrong = true },
                     " and run ",
-                    new TextRun("dotnet build") { IsCode = true },
+                    new ParagraphRun("dotnet build") { IsCode = true },
                     " once. The ",
-                    new TextRun("guide") { Link = new Uri("https://xenoatom.github.io") },
+                    new ParagraphRun("guide") { Link = new Uri("https://xenoatom.github.io") },
                     " says what to do when it ",
-                    new TextRun("fails") { Color = ThemeColor.Fault },
+                    new ParagraphRun("fails") { Color = ThemeColor.Fault },
                     ".")
                 {
                     Width = 260,
@@ -92,7 +92,7 @@ internal static class ShowPages
                 var numbers = new VStack(new TextBlock("1"), new TextBlock("2")).SelectsText(false);
                 var lines = new VStack(new TextBlock("dotnet restore"), new TextBlock("dotnet build"));
                 var area = new TextSelectionArea(new VStack(
-                    new Paragraph("Run both lines. The ", new TextRun("guide") { Link = new Uri("https://xenoatom.github.io") }, " says what they do."),
+                    new Paragraph("Run both lines. The ", new ParagraphRun("guide") { Link = new Uri("https://xenoatom.github.io") }, " says what they do."),
                     new HStack(numbers, lines) { Spacing = 12 }) { Spacing = 8 }) { Width = 260 };
                 return new Stage(
                     area,

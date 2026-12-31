@@ -13,7 +13,7 @@ public sealed class WindowResizeTests
     [TestMethod]
     public void Window_GetsAnotherSizeWithinItsLimits()
     {
-        var window = new Window("Test") { Width = 300, Height = 200, MinSize = new SizeF64(100, 80), MaxSize = new SizeF64(400, 0) };
+        var window = new Window("Test") { Width = 300, Height = 200, MinWidth = 100, MinHeight = 80, MaxWidth = 400 };
         using var app = new TestApplication(() => window);
         window.Resize(new SizeF64(350, 900));
         app.Turn();

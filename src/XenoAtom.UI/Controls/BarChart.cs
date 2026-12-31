@@ -213,7 +213,7 @@ public abstract partial class BarChart : Chart
             e.IsHandled = true;
             if (e.IsDragging && _frame.CanScroll)
             {
-                var way = IsHorizontal ? e.Position.Y - e.PressPosition.Y : (e.Position.X - e.PressPosition.X) * (IsRightToLeft ? -1 : 1);
+                var way = IsHorizontal ? e.PositionInWindow.Y - e.PressPositionInWindow.Y : (e.PositionInWindow.X - e.PressPositionInWindow.X) * (IsRightToLeft ? -1 : 1);
                 ScrollTo(_pressedScroll - (way / _frame.Band));
                 return;
             }

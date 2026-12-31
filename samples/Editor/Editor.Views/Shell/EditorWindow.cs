@@ -71,7 +71,7 @@ public sealed class EditorWindow
     {
         _store = store;
         _session = new EditorSession(disk, _application.TimeProvider);
-        _window = new Window("Editor") { Width = 1500, Height = 900, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
+        _window = new Window("Editor") { Width = 1500, Height = 900, MinWidth = 420, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis };
         _window.Title(() => _session.Folder is { } open ? VisibleText.Of($"{Active.Active?.View.Text.Name ?? "Editor"} - {open.Name}") : "Editor");
         _context = new EditorContext(_session, _window);
         _room = new Computed<double>(() => _window.Size.Width / _context.TextScale);
@@ -117,22 +117,22 @@ public sealed class EditorWindow
         _window.Closed += (_, _) => End();
 
         // Where the keyboard is, is where a file opens.
-        _ = new Follower<Visual?>(() => _window.FocusedVisual, FollowFocus).Start();
-        _ = new Follower<(CodeEditor? Editor, bool IsThere)>(() => (_next.Value, _next.Value is { Size.Height: > 0 }), next =>
+        _window.Watch(() => _window.FocusedVisual, FollowFocus);
+        _window.Watch(() => (Editor: _next.Value, IsThere: _next.Value is { Size.Height: > 0 }), next =>
         {
             if (next.IsThere && next.Editor!.Focus())
             {
                 _next.Value = null;
             }
-        }).Start();
-        _ = new Follower<TextPlace?>(GetPlace, place =>
+        });
+        _window.Watch(GetPlace, place =>
         {
             if (place is not null && _going == 0)
             {
                 _trail.Visit(place);
                 _trailVersion.Value++;
             }
-        }).Start();
+        });
         if (folder is not null)
         {
             OpenFolder(folder);
@@ -439,7 +439,7 @@ public sealed class EditorWindow
         {
             var (place, match) = (document.GetLine(line.Index), line.Matches[0]);
             var start = Math.Min(place.End, place.Start + match.Start);
-            view.Editor.Select(start, Math.Min(place.End, start + match.Length));
+            view.Editor.SelectRange(start, Math.Min(place.End, start + match.Length));
         }
     }
 
@@ -762,7 +762,7 @@ public sealed class EditorWindow
         _isReady.Value = true;
         if (_store is not null)
         {
-            _ = new Follower<EditorMemory>(() => GetMemory(hasPlaces: false), _ => SaveLater()).Start();
+            _window.Watch(() => GetMemory(hasPlaces: false), _ => SaveLater());
         }
     }
 

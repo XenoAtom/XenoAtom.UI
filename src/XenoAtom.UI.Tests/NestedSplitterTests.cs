@@ -24,7 +24,7 @@ public sealed class NestedSplitterTests
             content = new Splitter(content, new TextBlock($"Part {i}")) { IsVertical = turns && i % 2 == 0, Share = .7 };
         }
 
-        using var app = new TestApplication(() => new Window("Splitters") { Width = 1200, Height = 900, MinSize = default, Content = content }, scale: 1);
+        using var app = new TestApplication(() => new Window("Splitters") { Width = 1200, Height = 900, Content = content }, scale: 1);
         Assert.IsLessThanOrEqualTo(8, leaf.Sizes.Count, string.Join(", ", leaf.Sizes));
 
         // The next sizes come beside those of the frame before.

@@ -42,7 +42,7 @@ public class TimbreMenuBarItem : ControlRenderer<MenuBarItem>
 
         if (control.LetterArea is { } letter)
         {
-            DrawLetter(letter, context, ink);
+            DrawLetter(control, context, letter, ink);
         }
     }
 
@@ -72,10 +72,11 @@ public class TimbreMenuBarItem : ControlRenderer<MenuBarItem>
     }
 
     /// <summary>Draws the line below the letter that opens the menu.</summary>
-    /// <param name="letter">The place of the letter. Its lower edge is the line on which the text stands.</param>
+    /// <param name="control">The name in the bar.</param>
     /// <param name="context">What it draws with.</param>
+    /// <param name="letter">The place of the letter. Its lower edge is the line on which the text stands.</param>
     /// <param name="color">The color of the name.</param>
-    protected virtual void DrawLetter(RectF64 letter, DrawContext context, ThemeColor color)
+    protected virtual void DrawLetter(MenuBarItem control, DrawContext context, RectF64 letter, ThemeColor color)
         => context.Fill(RectF64.FromSize(letter.Left, letter.Bottom + 1.5, letter.Width, 1), color);
 
     /// <summary>Gets the color of the name.</summary>

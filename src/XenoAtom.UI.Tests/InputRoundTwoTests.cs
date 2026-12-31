@@ -800,7 +800,7 @@ public sealed class InputRoundTwoTests
         using var app = Show();
         var probe = new Probe();
         Task<DialogButton>? next = null;
-        probe.Left = () => next ??= Dialog.AskAsync(probe, "Next", DialogButton.OK, DialogButton.Cancel);
+        probe.Left = () => next ??= Dialog.AskAsync(probe, "Next", DialogButton.Ok, DialogButton.Cancel);
         var first = new Dialog("First", probe);
         app.Run(() => _ = first.ShowAsync(_owner));
         app.PressKey(Key.Escape);

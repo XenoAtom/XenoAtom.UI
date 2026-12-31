@@ -58,7 +58,7 @@ public sealed class EditorFoldingTests
     {
         var folds = new List<TextFold>();
         IndentFoldFinder.Default.FindFolds(new TextSnapshot(text), folds, TestContext.CancellationToken);
-        Assert.AreEqual(expected, string.Join(' ', folds.OrderBy(static fold => fold.FirstLine).ThenBy(static fold => fold.LastLine).Select(static fold => $"{fold.FirstLine}-{fold.LastLine}")));
+        Assert.AreEqual(expected, string.Join(' ', folds.OrderBy(static fold => fold.FirstLineIndex).ThenBy(static fold => fold.LastLineIndex).Select(static fold => $"{fold.FirstLineIndex}-{fold.LastLineIndex}")));
     }
 
     public TestContext TestContext { get; set; } = null!;

@@ -97,3 +97,107 @@ public class LampRenderer : ControlRenderer<Lamp>
 ```
 
 `Use` can now replace the renderer from outside, as for a control of the library. A control that is pressed derives from `Pressable`, which has the pointer and the keys of a button. [A new control](new-control.md) shows one with all its states.
+
+## A control with a number
+
+This one shows a number in a ring, and the arrow keys change it. A dial, a rating and a timer begin like this.
+
+```csharp
+using System.Globalization;
+using XenoAtom.Drawing;
+using XenoAtom.Reactive;
+using XenoAtom.UI;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Text;
+
+public sealed partial class Ring : Control
+{
+    [Bindable]
+    public partial double Value { get; set; }
+
+    [RoutedEvent]
+    public partial event EventHandler<RoutedEventArgs>? Changed;
+
+    protected override bool IsFocusable => true;
+
+    protected override ControlRenderer GetRenderer(Skin skin) => RingRenderer.Default;
+
+    protected override void Describe(ref Semantics semantics)
+    {
+        semantics.Role = Role.Slider;
+        semantics.Value = $"{Value:0} %";
+        semantics.Range = new SemanticRange(Value, Minimum: 0, Maximum: 100, Step: 5);
+        semantics.Actions |= SemanticActions.Increase | SemanticActions.Decrease | SemanticActions.SetValue;
+    }
+
+    protected override bool OnAction(in SemanticRequest request)
+    {
+        double? value = request.Action switch
+        {
+            SemanticActions.Increase => Value + 5,
+            SemanticActions.Decrease => Value - 5,
+            SemanticActions.SetValue => request.Number ?? (double.TryParse(request.Value, CultureInfo.InvariantCulture, out var number) ? number : null),
+            _ => null,
+        };
+        return value is { } next ? Change(next) : base.OnAction(request);
+    }
+
+    // After hot reload, a person finds what they have changed.
+    protected override void OnReloaded(Visual old) => Bind.Value.SetByUser(((Ring)old).Value);
+
+    protected override void OnKeyDown(ref KeyEvent e)
+    {
+        if (e.Modifiers == KeyModifiers.None && e.Key is Key.Up or Key.Down)
+        {
+            e.IsHandled = true;
+            Change(Value + (e.Key == Key.Up ? 5 : -5));
+        }
+    }
+
+    private bool Change(double value)
+    {
+        if (!double.IsFinite(value) || !Bind.Value.CanBeWritten())
+        {
+            return false;
+        }
+
+        Bind.Value.SetByUser(Math.Clamp(value, 0, 100));
+        Raise(ChangedEvent);
+        return true;
+    }
+}
+
+public class RingRenderer : ControlRenderer<Ring>
+{
+    public static RingRenderer Default { get; } = new();
+
+    public override SizeHints Measure(Ring control, MeasureContext context)
+    {
+        // The widest number, so that the size stays while the number changes.
+        var side = context.MeasureText("100 %", TextKind.Numeric).Width + 24;
+        return new SizeHints(context.RoundUp(new SizeF64(side, side)));
+    }
+
+    public override void Render(Ring control, DrawContext context)
+    {
+        var (bounds, isOn) = (context.Bounds, control.IsEffectivelyEnabled);
+        var path = Keep(control, static () => new PathBuilder());
+        path.Clear().ArcAround(bounds.Center, (bounds.Width / 2) - 3, -Math.PI / 2, 2 * Math.PI * control.Value / 100);
+        context.Outline(bounds.Deflate(1), bounds.Width / 2, 4, isOn ? ThemeColor.Rest : ThemeColor.Line);
+        context.Recorder.Stroke(path, new Stroke(4), context.GetColor(isOn ? ThemeColor.Accent : ThemeColor.InkOff), context.Transform);
+
+        var height = context.Sizes.GetText(TextKind.Numeric).LineHeight;
+        using UIText text = $"{control.Value:0} %";
+        context.Text(text.Characters, new RectF64(0, (bounds.Height - height) / 2, bounds.Width, (bounds.Height + height) / 2), TextKind.Numeric, isOn ? ThemeColor.Ink : ThemeColor.InkOff, TextAlign.Center);
+    }
+}
+```
+
+- **Texts:** `context.Text` writes in the fonts and the sizes of the theme, and `MeasureText` says how large a text gets. `UIText` puts a number into memory that is used again, and a string would be made for each picture. For a text with several styles, or one that somebody selects, put a `TextBlock` into the control.
+- **Curves:** `context.Recorder` has all that XenoAtom.Drawing can draw. Give `context.Transform` to each of its methods. `Keep` has a place in each control for what costs memory, such as the path.
+- **A value that follows a function** cannot be written: `new Ring().Value(() => cpu.Load)`. `CanBeWritten` asks for this, and `SetByUser` leaves such a value as it is. A write to the property would throw.
+- **`Describe` and `OnAction` belong together:** a slider with a range has `Increase`, `Decrease` and `SetValue`. A screen reader gives a number in `Number`, and a test or an agent a text in `Value`, which is in the invariant culture for what has a range.
+- **What a renderer draws is in no tree,** so say it in `Describe`. A visual in the control is a thing of its own there: a `TextBlock` for the number would be read once more. Only a button and others that take their name from their content take in its texts, and the visuals of a [`ComposedRenderer`](looks.md#a-look-made-of-visuals) are in no tree.

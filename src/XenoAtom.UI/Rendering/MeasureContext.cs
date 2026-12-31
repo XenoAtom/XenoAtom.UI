@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Rendering;
 
@@ -92,12 +93,19 @@ public readonly ref struct MeasureContext
     /// <returns>The value, or <see langword="null"/> when the theme decides.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="get"/> is <see langword="null"/>.</exception>
     public TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get)
-        where TStyle : class, IControlStyle
+        where TStyle : IControlStyle
         where TValue : struct
     {
         ArgumentNullException.ThrowIfNull(get);
         return _visual.Scope!.GetStyle(get);
     }
+
+    /// <summary>Gets the size of a text in one line, such as the widest one that a control can show.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="kind">Its size and its font.</param>
+    /// <returns>The size on whole pixels. The height is the one of the line, also for an empty text.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not one of the kinds.</exception>
+    public SizeF64 MeasureText(ReadOnlySpan<char> text, TextKind kind) => TextService.Measure(_visual, text, kind);
 
     /// <summary>Gets where the letters of a line would stand that is in the middle of a height. A control without a text needs it, so that a text beside it is in its middle.</summary>
     /// <param name="height">The height of the control.</param>

@@ -120,7 +120,7 @@ public sealed partial class Collapsible : Control
     /// <summary>Sets <see cref="IsExpanded"/>, unless only the app can.</summary>
     internal void Turn(bool isExpanded)
     {
-        if (((Binding)Bind.IsExpanded).CanBeWritten())
+        if (Bind.IsExpanded.CanBeWritten())
         {
             IsExpanded = isExpanded;
         }

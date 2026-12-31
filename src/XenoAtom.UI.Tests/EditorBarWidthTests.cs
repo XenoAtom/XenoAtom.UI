@@ -24,7 +24,7 @@ public sealed class EditorBarWidthTests
             content = new Splitter(content, new TextBlock("Beside")) { IsVertical = i % 2 == 1, Share = .7 };
         }
 
-        using var app = new TestApplication(() => new Window("Bar") { Width = 900, Height = 400, MinSize = default, Content = content }, scale: 1);
+        using var app = new TestApplication(() => new Window("Bar") { Width = 900, Height = 400, Content = content }, scale: 1);
         app.Run(editor.ShowLineBar);
         app.FinishMotion();
         var heights = new HashSet<double>();

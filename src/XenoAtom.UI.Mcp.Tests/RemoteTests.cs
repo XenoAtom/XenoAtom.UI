@@ -128,7 +128,7 @@ public class RemoteTests
     [Timeout(60_000)]
     public void AWindowGetsAnotherSize()
     {
-        using var host = new RemoteHost(() => new Window("Settings") { Width = 400, Height = 400, MinSize = new SizeF64(200, 200) });
+        using var host = new RemoteHost(() => new Window("Settings") { Width = 400, Height = 400, MinWidth = 200, MinHeight = 200 });
         var window = host.App.FindWindow("Settings");
         window.Resize(new SizeF64(300, 500));
         Assert.AreEqual(new SizeF64(300, 500), window.Size);

@@ -51,7 +51,7 @@ public sealed class SystemWindow
                 _isInline.Value = true;
             }
         }, IsNarrow);
-        _window = new Window("System") { Width = 1200, Height = 752, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
+        _window = new Window("System") { Width = 1200, Height = 752, MinWidth = 420, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis };
         var names = new Computed<bool>(() => _window.Size.Width >= RoomForNames * TextScale);
         var hasRoom = new Computed<bool>(() => _window.Size.Width >= RoomForDetails * TextScale);
         var showsDetails = new Computed<bool>(() => _place.Value == Place.Entries && _selected.Value is not null && (hasRoom.Value || _isInline.Value));
@@ -101,7 +101,8 @@ public sealed class SystemWindow
             .Center(new DockLayout()
                 .Bottom(new If(() => _place.Value == Place.Entries && !showsOnlyDetails.Value && _window.Size.Height >= RoomForLoad * TextScale, CreateLoad))
                 .Center(new Plate(pages) { Padding = default }).Opacity(GetOpacity));
-        _window.Content = new SystemContent(body.Margin(new InsetsF64(3, 0, 3, 3)), End);
+        _window.Content = body.Margin(new InsetsF64(3, 0, 3, 3));
+        _window.Closed += (_, _) => End();
         _session.Reported += SeeErrors;
         Watch(_window);
         Run();
@@ -229,20 +230,21 @@ public sealed class SystemWindow
             return;
         }
 
-        var window = new Window(entry.Sample.Name) { Width = 420, Height = 560, MinSize = new SizeF64(300, 420), PlacementKey = "details", Background = ThemeColor.Chassis };
+        var window = new Window(entry.Sample.Name) { Width = 420, Height = 560, MinWidth = 300, MinHeight = 420, PlacementKey = "details", Background = ThemeColor.Chassis };
         var actor = new EntryActor(_session, () => entry, open: null);
         foreach (var command in actor.All)
         {
             window.Commands.Add(command);
         }
 
-        window.Content = new SystemContent(new Plate(new DockLayout()
+        window.Content = new Plate(new DockLayout()
             .Bottom(new TextBlock(() => EntryLook.GetLost(_session)).Color(ThemeColor.CautionInk).Margin(new InsetsF64(0, 8, 0, 0)).IsVisible(() => _session.LostSince is not null))
-            .Center(EntryDetails.Create(entry, actor, hasLog: true).Opacity(GetOpacity))) { Margin = new InsetsF64(3, 0, 3, 3), Padding = new InsetsF64(16) }, () =>
+            .Center(EntryDetails.Create(entry, actor, hasLog: true).Opacity(GetOpacity))) { Margin = new InsetsF64(3, 0, 3, 3), Padding = new InsetsF64(16) };
+        window.Closed += (_, _) =>
         {
             _details.Remove(entry);
             Watch();
-        });
+        };
         _details.Add(entry, window);
         Watch(window);
         _application.Show(window);
@@ -268,18 +270,6 @@ public sealed class SystemWindow
     private void Watch() => _session.IsWatched = IsSeen(_window) || _details.Values.Any(IsSeen);
 
     private static bool IsSeen(Window window) => (window.State & (WindowState.Hidden | WindowState.Covered)) == 0;
-
-    /// <summary>All in a window. It tells when the window goes, whoever closes it: <see cref="Window.Closing"/> only comes when the user or the system wants that.</summary>
-    private sealed class SystemContent(Visual content, Action left) : Component
-    {
-        protected override Visual Build() => content;
-
-        protected override void OnDetached()
-        {
-            left();
-            base.OnDetached();
-        }
-    }
 
     /// <summary>The places of the app.</summary>
     private enum Place

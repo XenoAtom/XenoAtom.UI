@@ -60,7 +60,7 @@ public sealed class ParagraphTests
         CollectionAssert.AreEqual((string[])["one two three four", "one two three four"], app.FindAll(Role.Text).Select(static node => node.Name).ToArray());
         app.Run(() => paragraph.Runs = null);
         Assert.AreEqual(18, paragraph.Size.Height);
-        app.Run(() => paragraph.Runs = [new TextRun("")]);
+        app.Run(() => paragraph.Runs = [new ParagraphRun("")]);
         Assert.AreEqual(18, paragraph.Size.Height);
     }
 
@@ -89,7 +89,7 @@ public sealed class ParagraphTests
     [TestMethod]
     public void ALinkInTwoLines_IsFoundInBoth()
     {
-        var paragraph = new Paragraph("Words before it ", new TextRun("and a long link") { Link = s_notes }, " and after") { Width = 150 };
+        var paragraph = new Paragraph("Words before it ", new ParagraphRun("and a long link") { Link = s_notes }, " and after") { Width = 150 };
         using var app = Show(paragraph);
         var link = app.Find<ParagraphLink>().Visual;
         using var places = link.GetPlaces(out var count);
@@ -119,7 +119,7 @@ public sealed class ParagraphTests
     public void TheApp_TakesALink()
     {
         var log = new List<string>();
-        var paragraph = Create().OnLinkOpened(e =>
+        var paragraph = Create().OnLinkOpening(e =>
         {
             log.Add($"{e.Address} {e.Text}");
             e.IsHandled = e.Address == s_notes;
@@ -138,7 +138,7 @@ public sealed class ParagraphTests
     [DataRow("#a-heading")]
     public void AnotherScheme_IsNeverOpened_AndShown(string address)
     {
-        using var app = Show(new Paragraph("See ", new TextRun("this") { Link = new Uri(address, UriKind.RelativeOrAbsolute) }));
+        using var app = Show(new Paragraph("See ", new ParagraphRun("this") { Link = new Uri(address, UriKind.RelativeOrAbsolute) }));
         app.Find(Role.Link).Click();
         Assert.IsEmpty(app.System.Launcher.Links);
         Assert.IsNotNull(app.Find(Role.Text, address));
@@ -148,7 +148,7 @@ public sealed class ParagraphTests
     [TestMethod]
     public void ALinkFromTheRight_IsAtItsWords()
     {
-        var paragraph = new Paragraph("שלום ", new TextRun("עולם") { Link = s_notes }) { Width = 280 };
+        var paragraph = new Paragraph("שלום ", new ParagraphRun("עולם") { Link = s_notes }) { Width = 280 };
         using var app = Show(paragraph);
         var link = app.Find<ParagraphLink>().Visual;
         Assert.AreEqual(0, link.Position.X, 1);
@@ -163,20 +163,20 @@ public sealed class ParagraphTests
     [TestMethod]
     public void WhenTheTextGrows_LinksStay()
     {
-        var first = new TextRun("first") { Link = s_notes };
+        var first = new ParagraphRun("first") { Link = s_notes };
         var paragraph = new Paragraph("The ", first);
         using var app = Show(paragraph);
         app.PressKey(Key.Tab);
         var link = app.Find<ParagraphLink>().Visual;
-        app.Run(() => paragraph.Runs = ["The ", first, " and the ", new TextRun("second") { Link = s_mail }]);
+        app.Run(() => paragraph.Runs = ["The ", first, " and the ", new ParagraphRun("second") { Link = s_mail }]);
         Assert.IsTrue(link.IsFocused);
         Assert.HasCount(2, app.FindAll(Role.Link));
         app.PressKey(Key.Tab);
         Assert.IsTrue(app.Find(Role.Link, "second").IsFocused);
         app.Run(() => paragraph.Runs = ["No link"]);
         Assert.IsEmpty(app.FindAll(Role.Link));
-        app.Run(() => paragraph.Runs = [new TextRun("part") { Link = new Uri("https://example.com/#a") }]);
-        app.Run(() => paragraph.Runs = [new TextRun("part") { Link = new Uri("https://example.com/#b") }]);
+        app.Run(() => paragraph.Runs = [new ParagraphRun("part") { Link = new Uri("https://example.com/#a") }]);
+        app.Run(() => paragraph.Runs = [new ParagraphRun("part") { Link = new Uri("https://example.com/#b") }]);
         app.Find(Role.Link).Click();
         Assert.AreEqual("https://example.com/#b", app.System.Launcher.Links.Single().AbsoluteUri);
     }
@@ -184,7 +184,7 @@ public sealed class ParagraphTests
     [TestMethod]
     public void RunsWithOneAddress_AreOneLink()
     {
-        using var app = Show(new Paragraph(new TextRun("one ") { Link = s_notes }, new TextRun("link") { Link = s_notes, IsStrong = true }, new TextRun(" another") { Link = new Uri(s_notes.AbsoluteUri) }));
+        using var app = Show(new Paragraph(new ParagraphRun("one ") { Link = s_notes }, new ParagraphRun("link") { Link = s_notes, IsStrong = true }, new ParagraphRun(" another") { Link = new Uri(s_notes.AbsoluteUri) }));
         CollectionAssert.AreEqual((string[])["one link", " another"], app.FindAll(Role.Link).Select(static link => link.Name).ToArray());
     }
 
@@ -213,19 +213,19 @@ public sealed class ParagraphTests
 
     internal static Paragraph Create() => new(
         "Read the ",
-        new TextRun("release notes of this version") { Link = s_notes },
+        new ParagraphRun("release notes of this version") { Link = s_notes },
         " before you ",
-        new TextRun("install") { IsStrong = true },
+        new ParagraphRun("install") { IsStrong = true },
         " it with ",
-        new TextRun("dotnet add") { IsCode = true },
+        new ParagraphRun("dotnet add") { IsCode = true },
         ". It is ",
-        new TextRun("really") { IsEmphasized = true },
+        new ParagraphRun("really") { IsEmphasized = true },
         " new, ",
-        new TextRun("not old") { IsStruck = true },
+        new ParagraphRun("not old") { IsStruck = true },
         ", with ",
-        new TextRun("a fault") { Color = ThemeColor.Fault },
+        new ParagraphRun("a fault") { Color = ThemeColor.Fault },
         ". Ask ",
-        new TextRun("us") { Link = s_mail },
+        new ParagraphRun("us") { Link = s_mail },
         ".");
 
     private static TestApplication Show(Visual content)

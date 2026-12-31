@@ -5,6 +5,7 @@
 using System.Globalization;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
@@ -28,6 +29,30 @@ public sealed partial class PropertyVisitorTests
     {
         var lines = Lines.Read(new Probe(10, 20.5));
         CollectionAssert.AreEqual((string[])[.. Lines.Read(new Plain()), "Wanted:SizeF64 = 10, 20.5", "Fill:ThemeColor = Accent"], lines, string.Join("\n", lines));
+    }
+
+    [TestMethod]
+    public void AVisitor_BeginsInTheThreadOfTheUI()
+    {
+        using var app = TestApplication.Show(new Button("Save"));
+        var button = app.Find<Button>().Visual;
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                Lines.Read(button);
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+        });
+        thread.Start();
+        thread.Join();
+        Assert.IsInstanceOfType<InvalidOperationException>(failure);
+        Assert.IsNotEmpty(Lines.Read(button));
+        Assert.ThrowsExactly<ArgumentNullException>(static () => Lines.Read(null!));
     }
 
     [TestMethod]
@@ -200,7 +225,7 @@ public sealed partial class PropertyVisitorTests
         public static List<string> Read(Visual visual)
         {
             var lines = new Lines();
-            visual.VisitProperties(lines);
+            lines.VisitProperties(visual);
             return lines._lines;
         }
 

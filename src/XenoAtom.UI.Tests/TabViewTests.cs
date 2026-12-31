@@ -411,7 +411,7 @@ public sealed class TabViewTests
     }
 
     [TestMethod]
-    public void AppThatDecides_HearsWhatTheUserWants()
+    public void AppThatDecides_KeepsItsTab()
     {
         var index = new State<int>(0);
         var view = CreateView("One", "Two");
@@ -420,6 +420,7 @@ public sealed class TabViewTests
         using var app = Show(view);
         app.Find(Role.Tab, "Two").Click();
         Assert.AreEqual("[One] Two", GetShown(view));
+        Assert.IsEmpty(_log, "Nothing has changed.");
         index.Value = 1;
         app.Turn();
         Assert.AreEqual("One [Two]", GetShown(view));

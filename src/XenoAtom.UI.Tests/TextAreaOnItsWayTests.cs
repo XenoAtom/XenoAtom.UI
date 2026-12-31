@@ -48,7 +48,7 @@ public sealed class TextAreaOnItsWayTests
         app.System.Clipboard.IsBusy = true;
         app.Run(() => area.Search = new TextSearch("two", TextSearchOptions.None));
         app.WaitUntil(() => area.MatchCount == 1);
-        app.Run(() => area.Select(4, 7));
+        app.Run(() => area.SelectRange(4, 7));
         if (!isReplacement)
         {
             app.PressKey(Key.V, KeyModifiers.Control);
@@ -56,7 +56,7 @@ public sealed class TextAreaOnItsWayTests
 
         app.Run(() =>
         {
-            area.Select(0, 3);
+            area.SelectRange(0, 3);
             if (isReplacement)
             {
                 area.ReplaceAllMatches("x");
@@ -79,7 +79,7 @@ public sealed class TextAreaOnItsWayTests
         using var app = DocumentEditorTests.Start(area);
         app.System.Clipboard.Text = "x";
         app.System.Clipboard.IsBusy = true;
-        app.Run(() => area.Select(0, 3));
+        app.Run(() => area.SelectRange(0, 3));
         app.PressKey(Key.V, KeyModifiers.Control);
         Send(app, TextInputEventKind.Composition, "に");
         app.System.Clipboard.IsBusy = false;
@@ -94,7 +94,7 @@ public sealed class TextAreaOnItsWayTests
         var text = new State<string>("one two");
         var area = isDocument ? new TextArea { Text = "one two" } : new TextArea().Text(text);
         using var app = DocumentEditorTests.Start(area);
-        app.Run(() => area.Select(0, 3));
+        app.Run(() => area.SelectRange(0, 3));
         Send(app, TextInputEventKind.Composition, "に");
         app.Run(() =>
         {
@@ -125,7 +125,7 @@ public sealed class TextAreaOnItsWayTests
         var text = new State<string>("one two");
         var area = new TextArea().Text(text);
         using var app = DocumentEditorTests.Start(area);
-        app.Run(() => area.Select(0, 3));
+        app.Run(() => area.SelectRange(0, 3));
         Send(app, TextInputEventKind.Composition, "に");
         app.Run(() => text.Value = " two");
         Send(app, result.Length > 0 ? TextInputEventKind.Commit : TextInputEventKind.Composition, result);
@@ -138,7 +138,7 @@ public sealed class TextAreaOnItsWayTests
         var text = new State<string>("one");
         using var app = new HotReloadTests.Reloaded(() => new Window("Test") { Content = new TextArea().Text(text) });
         var area = (TextArea)app.Window.Content!;
-        area.Select(3, 3);
+        area.SelectRange(3, 3);
         area.Write(" two");
         app.Turn();
         Assert.AreEqual("one two", text.Value);
@@ -155,7 +155,7 @@ public sealed class TextAreaOnItsWayTests
         var area = new TextArea();
         area.Bind.Text.BindTo(new Binding<string>(new State<string>("   abc"), TrimmedAccessor.Default));
         using var app = DocumentEditorTests.Start(area);
-        app.Run(() => area.Select(5, 5));
+        app.Run(() => area.SelectRange(5, 5));
         app.Type("xy");
         Assert.AreEqual(("abxyc", 4), (area.Document.ToString(), area.MainCaret.Position));
     }

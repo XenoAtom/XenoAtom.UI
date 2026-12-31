@@ -11,5 +11,5 @@ public sealed class ContextRequestedEventArgs(PointF64? position) : RoutedEventA
     /// <summary>
     /// Gets the place of the pointer in the window. It is <see langword="null"/> after a key or a request of a screen reader: then a menu stands at the visual.
     /// </summary>
-    public PointF64? Position { get; } = position;
+    public PointF64? PositionInWindow { get; } = position;
 }

@@ -28,10 +28,7 @@ public abstract class ValueColumn<T, TValue> : DataGridColumn<T>
     public Action<T, TValue>? Write { get; init; }
 
     /// <summary>Gets what says why a value cannot be taken, or <see langword="null"/> when it can.</summary>
-    public Func<TValue, string?>? Check { get; init; }
-
-    /// <summary>Gets what makes the control in which the user changes the value, or <see langword="null"/> for the usual one. It writes into the state that it gets.</summary>
-    public Func<State<TValue>, Visual>? Editor { get; init; }
+    public Func<TValue, string?>? Validate { get; init; }
 
     /// <summary>Gets what reads the value of an item.</summary>
     private protected Func<T, TValue> Get { get; }
@@ -44,7 +41,7 @@ public abstract class ValueColumn<T, TValue> : DataGridColumn<T>
     {
         var value = Get(item);
         var state = new State<TValue>(value);
-        return new ValueEditor(this, Editor is { } create ? create(state) ?? throw new InvalidOperationException($"{this} has got no control for a value.") : CreateEditor(state), state, value);
+        return new ValueEditor(this, CreateEditor(state) ?? throw new InvalidOperationException($"{this} has got no control for a value."), state, value);
     }
 
     private protected abstract Visual CreateEditor(State<TValue> value);
@@ -61,7 +58,7 @@ public abstract class ValueColumn<T, TValue> : DataGridColumn<T>
     private sealed class ValueEditor(ValueColumn<T, TValue> column, Visual visual, State<TValue> state, TValue before) : CellEditor<T>(visual)
     {
         /// <inheritdoc/>
-        public override bool IsValid => Visual is not TextField { Error: not null } && column.Check?.Invoke(state.Value) is null;
+        public override bool IsValid => Visual is not TextField { Error: not null } && column.Validate?.Invoke(state.Value) is null;
 
         /// <inheritdoc/>
         public override void Write(T item)

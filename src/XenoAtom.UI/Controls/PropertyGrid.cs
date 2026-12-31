@@ -96,7 +96,7 @@ public sealed partial class PropertyGrid : Visual
         if (old is PropertyGrid grid)
         {
             ClosedGroups.Add(grid.ClosedGroups.Keys);
-            if (((Binding)Bind.NameShare).CanBeWritten() && grid._rows.IsUsed)
+            if (Bind.NameShare.CanBeWritten() && grid._rows.IsUsed)
             {
                 NameShare = grid.NameShare;
             }
@@ -212,14 +212,14 @@ internal sealed partial class PropertyRows : Visual, ISplit
 
     SplitterRoom ISplit.Room => Room;
 
-    bool ISplit.CanMove => Room.CanMove && ((Binding)_grid.Bind.NameShare).CanBeWritten();
+    bool ISplit.CanMove => Room.CanMove && _grid.Bind.NameShare.CanBeWritten();
 
     bool ISplit.HasSeam => !_grid.FindsNothing;
 
     void ISplit.MoveTo(double length)
     {
         var room = Bind.Room.Peek();
-        if (room.CanMove && !double.IsNaN(length) && ((Binding)_grid.Bind.NameShare).CanBeWritten())
+        if (room.CanMove && !double.IsNaN(length) && _grid.Bind.NameShare.CanBeWritten())
         {
             IsUsed = true;
             _grid.NameShare = PropertyShape.GetShare(Scope!.Sizes, room.Total, Math.Clamp(length, room.Min, room.Max));
@@ -230,7 +230,7 @@ internal sealed partial class PropertyRows : Visual, ISplit
 
     void ISplit.GoBack((double Share, bool IsUsed) before, double moved)
     {
-        if (_grid.Bind.NameShare.Peek() == moved && ((Binding)_grid.Bind.NameShare).CanBeWritten())
+        if (_grid.Bind.NameShare.Peek() == moved && _grid.Bind.NameShare.CanBeWritten())
         {
             (_grid.NameShare, IsUsed) = before;
         }

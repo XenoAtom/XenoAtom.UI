@@ -61,12 +61,12 @@ public sealed class EditorSearchTests
     {
         var (app, editor) = Start(Text);
         using var _ = app;
-        app.Run(() => editor.Select(12, 17));
+        app.Run(() => editor.SelectRange(12, 17));
         app.PressKey(Key.F, Ctrl);
         Assert.AreEqual("three", Bar(editor).SearchPart.Text);
         Assert.AreEqual((12, 17), Selected(editor));
         app.PressKey(Key.Escape);
-        app.Run(() => editor.Select(0, 12));
+        app.Run(() => editor.SelectRange(0, 12));
         app.PressKey(Key.F3);
         Assert.AreEqual("three", Bar(editor).SearchPart.Text, "Two lines are nothing that somebody looks for.");
         Assert.IsTrue(Bar(editor).SearchPart.IsFocused);
@@ -359,7 +359,7 @@ public sealed class EditorSearchTests
         using var _ = app;
         if (isSelectedBefore)
         {
-            app.Run(() => editor.Select(51, 57));
+            app.Run(() => editor.SelectRange(51, 57));
             app.Turn();
         }
 
@@ -418,7 +418,7 @@ public sealed class EditorSearchTests
     {
         var (app, editor) = Start(string.Concat(Enumerable.Repeat("a line\n", 200)));
         using var _ = app;
-        app.Run(() => editor.Select(3, 5));
+        app.Run(() => editor.SelectRange(3, 5));
         app.PressKey(Key.G, Ctrl);
         app.Type("15");
         Assert.AreEqual((15, 1), (editor.Line, editor.Column));

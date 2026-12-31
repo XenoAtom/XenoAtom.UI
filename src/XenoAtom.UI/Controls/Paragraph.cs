@@ -15,9 +15,9 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A text to read whose parts have different looks: strong, struck, code, a color, a link. All of it wraps as one text.</summary>
 /// <remarks>
 /// <code>
-/// new Paragraph("Read the ", new TextRun("release notes") { Link = notes }, " before you ", new TextRun("install") { IsStrong = true }, ".")
+/// new Paragraph("Read the ", new ParagraphRun("release notes") { Link = notes }, " before you ", new ParagraphRun("install") { IsStrong = true }, ".")
 /// </code>
-/// Tab goes from link to link. A link opens as a <see cref="Controls.Link"/> does: only <c>http</c>, <c>https</c> and <c>mailto</c>, and <see cref="LinkOpened"/> asks the app first. A text with
+/// Tab goes from link to link. A link opens as a <see cref="Controls.Link"/> does: only <c>http</c>, <c>https</c> and <c>mailto</c>, and <see cref="LinkOpening"/> asks the app first. A text with
 /// one look is a <see cref="TextBlock"/>.
 /// </remarks>
 public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
@@ -36,7 +36,7 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
     /// <summary>Initializes a new instance of the <see cref="Paragraph"/> class with a text that stays.</summary>
     /// <param name="runs">The parts of the text.</param>
     /// <exception cref="ArgumentException">One of them is <see langword="null"/>.</exception>
-    public Paragraph(params ReadOnlySpan<TextRun> runs)
+    public Paragraph(params ReadOnlySpan<ParagraphRun> runs)
     {
         foreach (var run in runs)
         {
@@ -54,11 +54,11 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
     /// addresses that the link would not open.
     /// </summary>
     [RoutedEvent]
-    public partial event EventHandler<LinkOpenedEventArgs>? LinkOpened;
+    public partial event EventHandler<LinkOpeningEventArgs>? LinkOpening;
 
     /// <summary>Gets or sets the parts of the text. Set another list for a change: nobody sees one in the list.</summary>
     [Bindable(Kind = PropertyKind.Content)]
-    public partial IReadOnlyList<TextRun>? Runs { get; set; }
+    public partial IReadOnlyList<ParagraphRun>? Runs { get; set; }
 
     /// <summary>Gets or sets what the text is for. By default the visual around decides.</summary>
     [Bindable(Kind = PropertyKind.Content)]
@@ -247,7 +247,7 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
 
     /// <summary>Asks the app what a link does.</summary>
     /// <returns>Whether the app has done it.</returns>
-    internal bool RaiseLinkOpened(Uri address, string text) => HasListener(LinkOpenedEvent) && Raise(LinkOpenedEvent, new LinkOpenedEventArgs(address, text));
+    internal bool RaiseLinkOpening(Uri address, string text) => HasListener(LinkOpeningEvent) && Raise(LinkOpeningEvent, new LinkOpeningEventArgs(address, text));
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
@@ -297,7 +297,8 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
     /// <inheritdoc/>
     protected override void OnDetached() => Selection?.Leave();
 
-    internal override void OnFocusGot() => Selection?.Own?.GetFocus();
+    /// <inheritdoc/>
+    protected internal override void OnFocusGot() => Selection?.Own?.GetFocus();
 
     /// <inheritdoc/>
     double ISelectableText.GetLeft(TextLines lines) => GetLeft(lines);

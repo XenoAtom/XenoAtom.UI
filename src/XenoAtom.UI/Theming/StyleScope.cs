@@ -74,12 +74,20 @@ internal sealed class StyleScope
     {
         for (var scope = this; scope is not null; scope = scope.Parent)
         {
+            // One for this control comes before one for its base class, in whatever order the app has given them.
+            ControlRenderer? nearest = null;
             foreach (var part in scope._parts.Value)
             {
-                if (part is ControlRenderer renderer && renderer.Accepts(control) && !IsAround(renderer, control))
+                if (part is ControlRenderer renderer && renderer.Accepts(control) && !IsAround(renderer, control)
+                    && (nearest is null || nearest.ControlType.IsAssignableFrom(renderer.ControlType)))
                 {
-                    return renderer;
+                    nearest = renderer;
                 }
+            }
+
+            if (nearest is not null)
+            {
+                return nearest;
             }
 
             if (scope._skin.Value is { } skin && control.GetRendererOf(skin) is var drawn && !IsAround(drawn, control))
@@ -110,7 +118,7 @@ internal sealed class StyleScope
 
     /// <summary>Gets a value from the nearest style that has it.</summary>
     public TValue? GetStyle<TStyle, TValue>(Func<TStyle, TValue?> get)
-        where TStyle : class, IControlStyle
+        where TStyle : IControlStyle
         where TValue : struct
     {
         for (var scope = this; scope is not null; scope = scope.Parent)

@@ -49,6 +49,6 @@ public interface ITextFoldFinder
 }
 
 /// <summary>Some lines that an editor can fold. The first one is still seen then, and the others are not.</summary>
-/// <param name="FirstLine">The index of the first line, from 0, as in <see cref="TextSnapshot.GetLine"/>.</param>
-/// <param name="LastLine">The index of the last line.</param>
-public readonly record struct TextFold(int FirstLine, int LastLine);
+/// <param name="FirstLineIndex">The index of the first line, from 0, as in <see cref="TextSnapshot.GetLine"/>.</param>
+/// <param name="LastLineIndex">The index of the last line.</param>
+public readonly record struct TextFold(int FirstLineIndex, int LastLineIndex);

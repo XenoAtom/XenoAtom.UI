@@ -27,7 +27,7 @@ public sealed class ColorPipetteTests
     public void ThePipette_ChangesTheColorOnce(bool hasAlpha, string expected)
     {
         var (color, commits) = (new State<Color>(s_accent), 0);
-        using var app = TestApplication.Show(new ColorPanel(color) { HasAlpha = hasAlpha }.OnValueCommitted(_ => commits++));
+        using var app = TestApplication.Show(new ColorPanel(color) { HasAlpha = hasAlpha }.OnCommitted(_ => commits++));
         app.Find(Role.Button, Words).Click();
         Assert.IsTrue(app.System.ColorSampler.IsOpen);
         Assert.AreEqual((s_accent, 0), (color.Value, commits));
@@ -44,7 +44,7 @@ public sealed class ColorPipetteTests
     public void WithoutAColor_NothingChanges()
     {
         var (color, commits) = (new State<Color>(s_accent), 0);
-        using var app = TestApplication.Show(new ColorPanel(color).OnValueCommitted(_ => commits++));
+        using var app = TestApplication.Show(new ColorPanel(color).OnCommitted(_ => commits++));
         var button = app.Find(Role.Button, Words);
         button.Click();
         app.System.ColorSampler.Cancel();

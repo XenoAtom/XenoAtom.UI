@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace XenoAtom.UI.Text;
@@ -353,28 +352,24 @@ public sealed partial class TextDocument
 
     /// <summary>Takes the text as it is now as the one that is saved, see <see cref="IsModified"/>.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread, or the current run cannot change it.</exception>
-    public void MarkSaved() => MarkSaved(CurrentSnapshot);
+    public void MarkSaved() => MarkSaved(new TextContent(CurrentSnapshot, _format));
 
-    /// <summary>Takes a text of before as the one that is saved. What was changed after it still is to be saved.</summary>
-    /// <param name="snapshot">The text, which was the one of this document.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="snapshot"/> is <see langword="null"/>.</exception>
+    /// <summary>Takes what the app has written itself as what is saved. The text and the <see cref="Format"/> that were changed meanwhile still are to be saved.</summary>
+    /// <param name="content">What was written: a <see cref="CurrentSnapshot"/> of this document, with its format of then.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The document belongs to another thread, or the current run cannot change it.</exception>
-    public void MarkSaved(TextSnapshot snapshot)
+    public void MarkSaved(TextContent content)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        MarkSaved(snapshot, _format);
-    }
-
-    private void MarkSaved(TextSnapshot snapshot, TextFormat format)
-    {
+        ArgumentNullException.ThrowIfNull(content);
         _textNews.VerifyAccess();
 
         // The next letter is a step of its own, so undo comes back to the text that is saved.
         _isStepOpen = false;
-        if (!ReferenceEquals(_savedRoot, snapshot.Root) || _savedFormat != format)
+        var (root, format) = (content.Snapshot.Root, content.Format);
+        if (!ReferenceEquals(_savedRoot, root) || _savedFormat != format)
         {
             BeginInfoChange();
-            (_savedRoot, _savedFormat) = (snapshot.Root, format);
+            (_savedRoot, _savedFormat) = (root, format);
             EndInfoChange();
         }
     }
@@ -449,13 +444,13 @@ public sealed partial class TextDocument
     /// <param name="main">The index of the main one.</param>
     internal void EndStep(ReadOnlySpan<EditorSelection> after, int main = 0)
     {
-        Debug.Assert(_depth > 0);
-        if (--_depth > 0)
+        // An app can end its step a second time. Nothing is open then.
+        if (_depth == 0 || --_depth > 0)
         {
             return;
         }
 
-        if (_stepChanges.Count == 0)
+        if (_stepChanges.Count == 0 && (_step is null || _step.OldLineBreak == _format.LineBreak))
         {
             (_step, _extends) = (null, false);
             return;
@@ -851,7 +846,7 @@ public sealed partial class TextDocument
             for (var i = 0; i < next.Length; i++)
             {
                 var old = Changes[i];
-                Changes[i] = (old with { Start = old.Start + length, FirstLine = old.FirstLine + lines }).Join(next[i]);
+                Changes[i] = (old with { Start = old.Start + length, FirstLineIndex = old.FirstLineIndex + lines }).Join(next[i]);
                 length += next[i].LengthDelta;
                 lines += next[i].LineDelta;
             }
@@ -895,6 +890,6 @@ public readonly struct TextStep : IDisposable
 
     internal TextStep(TextDocument document) => _document = document;
 
-    /// <summary>Ends the step. Call it once.</summary>
+    /// <summary>Ends the step. A second call does nothing, but within another step it ends that one.</summary>
     public void Dispose() => _document?.EndStep(default);
 }

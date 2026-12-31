@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
@@ -39,6 +40,7 @@ public sealed partial class MenuItem : Control
     /// <param name="text">What a user reads.</param>
     /// <param name="execute">What it does.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    [OverloadResolutionPriority(-1)]
     public MenuItem(string text, Action execute) : this(new Command(text, execute))
     {
     }
@@ -48,6 +50,15 @@ public sealed partial class MenuItem : Control
     /// <param name="execute">What it does.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public MenuItem(string text, Func<Task> execute) : this(new Command(text, execute))
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="MenuItem"/> class for something that takes a while. The item is off until it has ended.</summary>
+    /// <param name="text">What a user reads.</param>
+    /// <param name="execute">What it does.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    [OverloadResolutionPriority(-1)]
+    public MenuItem(string text, Func<ValueTask> execute) : this(new Command(text, execute))
     {
     }
 
@@ -105,7 +116,7 @@ public sealed partial class MenuItem : Control
 
     /// <summary>Gets the menu in which the item is, or <see langword="null"/>.</summary>
     [Bindable]
-    public partial Menu? Menu { get; private set; }
+    public partial Menu? ParentMenu { get; private set; }
 
     /// <summary>Gets whether <see cref="Submenu"/> is open.</summary>
     [Bindable]
@@ -141,21 +152,21 @@ public sealed partial class MenuItem : Control
     /// <inheritdoc/>
     protected override void OnAttached()
     {
-        for (var visual = PlaceParent; visual is not null && Menu is null; visual = visual.PlaceParent)
+        for (var visual = PlaceParent; visual is not null && ParentMenu is null; visual = visual.PlaceParent)
         {
-            Menu = visual as Menu;
+            ParentMenu = visual as Menu;
         }
 
-        var (style, speaker) = (Window!.Application!.KeyboardStyle, Menu?.WordsOf ?? this);
+        var (style, speaker) = (Window!.Application!.KeyboardStyle, ParentMenu?.WordsOf ?? this);
         _keys?.Text(() => Command!.Gesture.ToString(style, UIStrings.Of(speaker)));
-        Menu?.OnItemAdded(this);
+        ParentMenu?.OnItemAdded(this);
     }
 
     /// <inheritdoc/>
     protected override void OnDetached()
     {
-        Menu?.OnItemRemoved(this);
-        Menu = null;
+        ParentMenu?.OnItemRemoved(this);
+        ParentMenu = null;
         if (ReferenceEquals(Submenu?.Parent, this))
         {
             RemoveChild(Submenu);
@@ -163,10 +174,10 @@ public sealed partial class MenuItem : Control
     }
 
     /// <inheritdoc/>
-    protected internal override TextInputRequest? GetTextInput() => Menu?.GetTextInput(this);
+    protected internal override TextInputRequest? GetTextInput() => ParentMenu?.GetTextInput(this);
 
     /// <inheritdoc/>
-    protected internal override void OnTextInput(in TextInputEvent e) => Menu?.OnTextInput(e);
+    protected internal override void OnTextInput(in TextInputEvent e) => ParentMenu?.OnTextInput(e);
 
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
@@ -195,7 +206,7 @@ public sealed partial class MenuItem : Control
         {
             case SemanticActions.Press:
             case SemanticActions.Expand when Submenu is not null:
-                return Menu?.Use(this) == true;
+                return ParentMenu?.Use(this) == true;
             case SemanticActions.Collapse when Submenu is not null:
                 Submenu.Close();
                 return true;

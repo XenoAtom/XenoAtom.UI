@@ -71,7 +71,7 @@ public sealed partial class CheckBox : Toggleable
 
     private void Mix(bool isMixed)
     {
-        if (((Binding)Bind.IsMixed).CanBeWritten())
+        if (Bind.IsMixed.CanBeWritten())
         {
             IsMixed = isMixed;
         }

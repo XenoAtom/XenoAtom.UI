@@ -45,7 +45,7 @@ public sealed class ColorPanelTests
     public void EachForm_IsPasted(string text, string expected)
     {
         var (color, commits) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPicker(color) { Name = "Accent" }.OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPicker(color) { Name = "Accent" }.OnCommitted(_ => commits++));
         app.System.Clipboard.Text = text;
         app.PressKey(Key.Tab);
         app.PressKey(Key.V, KeyModifiers.Control);
@@ -66,7 +66,7 @@ public sealed class ColorPanelTests
     public void EachPart_TakesAPastedColor(string part)
     {
         var (color, commits) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPanel(color) { Name = "Accent", Swatches = [s_red] }.OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(color) { Name = "Accent", Swatches = [s_red] }.OnCommitted(_ => commits++));
         app.System.Clipboard.Text = "color: #C25B3F;";
         FocusPart(app, part);
         app.PressKey(Key.V, KeyModifiers.Control);
@@ -178,7 +178,7 @@ public sealed class ColorPanelTests
     public void TheArea_FollowsThePointer(ColorModel model, bool isRightToLeft)
     {
         var (color, commits) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPanel(color) { Model = model }.OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(color) { Model = model }.OnCommitted(_ => commits++));
         app.Window.FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         app.Turn();
         var (area, bounds) = (app.Find<ColorArea>().Visual, app.Find<ColorArea>().Bounds);
@@ -210,7 +210,7 @@ public sealed class ColorPanelTests
     public void EscapeInTheArea_TakesTheDragBack()
     {
         var (color, commits) = (new State<Color>(s_accent), 0);
-        using var app = Show(new ColorPicker(color).OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPicker(color).OnCommitted(_ => commits++));
         app.Run(app.Find<ColorPicker>().Visual.Open);
         var center = app.Find<ColorArea>().Bounds.Center;
         Press(app, center);
@@ -225,7 +225,7 @@ public sealed class ColorPanelTests
     public void TheArea_IsMovedWithKeys()
     {
         var (color, commits) = (new State<Color>(Color.FromHsl(204, 1, .25)), 0);
-        using var app = Show(new ColorPanel(color) { Model = ColorModel.Hsv }.OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Hsv }.OnCommitted(_ => commits++));
         FocusPart(app, "Area");
         var (saturation, brightness) = Get();
         Expect(Key.Left, KeyModifiers.None, -1, 0);
@@ -326,7 +326,7 @@ public sealed class ColorPanelTests
     public void AnotherModel_ChangesNothing()
     {
         var (color, random, commits) = (new State<Color>(s_accent), new Random(3), 0);
-        using var app = Show(new ColorPanel(color).OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(color).OnCommitted(_ => commits++));
         var models = Enum.GetValues<ColorModel>();
         for (var i = 0; i < 60; i++)
         {
@@ -384,7 +384,7 @@ public sealed class ColorPanelTests
     public void TheStrip_ChangesTheHueOfAGray()
     {
         var (color, commits) = (new State<Color>(Color.FromSrgb(128, 128, 128)), 0);
-        using var app = Show(new ColorPanel(color).OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(color).OnCommitted(_ => commits++));
         app.Find(Role.Slider, "Hue strip").Fill("120");
         Assert.AreEqual("#808080", Hex(color));
         app.Find(Role.Slider, "Saturation and brightness").Fill("100");
@@ -395,7 +395,7 @@ public sealed class ColorPanelTests
     public void KeysAlone_WriteTheNumbers()
     {
         var (color, commits) = (new State<Color>(Color.FromSrgb(0, 0, 0)), 0);
-        using var app = Show(new ColorPanel(color).OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(color).OnCommitted(_ => commits++));
         app.Find(Role.NumberBox, "Red").Focus();
         foreach (var number in (ReadOnlySpan<string>)["75", "182", "255", "50"])
         {
@@ -445,7 +445,7 @@ public sealed class ColorPanelTests
         // It is one that no 8 bits can say, and it comes back as it was.
         var wide = Color.FromDisplayP3(0, 1, 0);
         var (color, commits) = (new State<Color>(wide), 0);
-        using var app = Show(new ColorPicker(color).OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPicker(color).OnCommitted(_ => commits++));
         var picker = app.Find<ColorPicker>().Visual;
         app.Run(picker.Open);
         app.Find(Role.TextBox, "Color").Fill("red");
@@ -464,7 +464,7 @@ public sealed class ColorPanelTests
     public void Swatches_AreReachedWithTheArrows()
     {
         var (color, commits, swatches) = (new State<Color>(s_accent), 0, new BindableList<Color> { s_accent, s_red, s_red });
-        using var app = Show(new ColorPanel(color) { Swatches = swatches }.OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(color) { Swatches = swatches }.OnCommitted(_ => commits++));
         var all = app.FindAll<ColorSwatch>();
         Assert.AreEqual((4, true, false), (all.Count, all[1].Visual.IsChosen, all[2].Visual.IsChosen));
         all[1].Focus();

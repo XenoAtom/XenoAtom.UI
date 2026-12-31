@@ -86,7 +86,7 @@ public class Property<T> : Property
     public Func<T, string?>? Format { get; init; }
 
     /// <inheritdoc/>
-    public override bool IsReadOnly => _value.IsConstant || !((Binding)_value.Binding).CanBeWritten();
+    public override bool IsReadOnly => _value.IsConstant || !_value.Binding.CanBeWritten();
 
     /// <inheritdoc/>
     public override bool IsChanged => _hasDefault && !EqualityComparer<T>.Default.Equals(_value.GetValue(), _default);
@@ -207,12 +207,20 @@ public sealed class RemoteProperty : Property
     private readonly State<string?> _refused = new(null);
     private int _writes;
 
+    /// <summary>Initializes a new instance of the <see cref="RemoteProperty"/> class for a value that nobody can change.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="read">Gets the value as text, or <see langword="null"/> when there is none. The row follows what it reads.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> or <paramref name="read"/> is <see langword="null"/>.</exception>
+    public RemoteProperty(string name, Func<string?> read) : this(name, read, write: null)
+    {
+    }
+
     /// <summary>Initializes a new instance of the <see cref="RemoteProperty"/> class.</summary>
     /// <param name="name">The name.</param>
     /// <param name="read">Gets the value as text, or <see langword="null"/> when there is none. The row follows what it reads.</param>
-    /// <param name="write">Writes a value when somebody has finished it, and gets what is wrong, or <see langword="null"/>. Without it nobody can change the value.</param>
+    /// <param name="write">Writes a value when somebody has finished it, and gets what is wrong, or <see langword="null"/>. With <see langword="null"/> nobody can change the value.</param>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> or <paramref name="read"/> is <see langword="null"/>.</exception>
-    public RemoteProperty(string name, Func<string?> read, Func<string?, Task<string?>>? write = null) : base(name)
+    public RemoteProperty(string name, Func<string?> read, Func<string?, Task<string?>>? write) : base(name)
     {
         ArgumentNullException.ThrowIfNull(read);
         (_read, _write) = (read, write);
@@ -244,29 +252,28 @@ public sealed class RemoteProperty : Property
     public override bool IsChanged => ChangedWhen is { } changed ? changed() : _hasDefault && _read() != _default;
 
     /// <inheritdoc/>
-    /// <remarks>An error of <c>write</c> is one of its handler, as with each press of a button.</remarks>
-    public override async void Reset()
+    /// <remarks>This is for a press, which waits for nothing. An error of <c>write</c> is one of its handler, as with each press of a button. See <see cref="ResetAsync"/>.</remarks>
+    public override async void Reset() => await ResetAsync();
+
+    /// <summary>Brings the <see cref="Default"/> back, or does what <see cref="GoBack"/> says, and waits for the other side.</summary>
+    /// <returns>What is wrong, or <see langword="null"/>. It is <see langword="null"/> too when there is nothing to go back to, or when nobody can change the value.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public async Task<string?> ResetAsync()
     {
         // What was chosen before and has no answer yet is over.
         var write = ++_writes;
         _chosen.Value = default;
-        var refused = await ResetAsync();
+        var refused = IsReadOnly ? null : GoBack is { } goBack ? await goBack() : _hasDefault ? await _write!(_default) : null;
         if (write == _writes)
         {
             _refused.Value = refused;
         }
+
+        return refused;
     }
 
     /// <summary>Gets what was wrong with the last one of the <see cref="Choices"/> that somebody has chosen. A field for a text says it itself.</summary>
     internal string? Refused => _refused.Value;
-
-    /// <summary>Brings the default back.</summary>
-    /// <returns>What is wrong, or <see langword="null"/>.</returns>
-    internal Task<string?> ResetAsync()
-        => IsReadOnly ? Task.FromResult<string?>(null)
-            : GoBack is { } goBack ? goBack()
-            : _hasDefault ? _write!(_default)
-            : Task.FromResult<string?>(null);
 
     /// <inheritdoc/>
     internal override Visual CreateEditor()
