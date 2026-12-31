@@ -10,6 +10,12 @@ namespace XenoAtom.UI.Rendering;
 public class DraftSkin : Skin
 {
     /// <inheritdoc/>
+    public override DropLook GetDropLook() => DraftDropLook.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<DropZone> GetDropZone(DropZone zone) => DraftDropZone.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Button> GetButton(Button button) => DraftButton.Default;
 
     /// <inheritdoc/>

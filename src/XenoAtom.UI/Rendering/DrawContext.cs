@@ -285,6 +285,7 @@ public readonly ref struct DrawContext
             throw new ArgumentException($"{child} is not in {_visual}.", nameof(child));
         }
 
+        _visual.Input?.Drag?.DrawGround(_visual, this);
         var position = child.Position;
         _run.Record(child, new PointF64(_offset.X + position.X, _offset.Y + position.Y), ink.IsInherited ? Ink : ink);
     }

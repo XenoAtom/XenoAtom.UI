@@ -4,6 +4,7 @@
 
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.DragDrop;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
@@ -327,6 +328,15 @@ public sealed class ExploreControlsTests
                     new Button("Graft").Click(() => (twigs[0].Children is { IsLoaded: true } inner ? inner.Items : twigs).Insert(0, new Twig(1000 + next++, count))),
                     new Button("Prune").IsEnabled(() => twigs.Count > 1).Click(() => twigs.RemoveAt(count.Value % twigs.Count)),
                     new Button("Read again").Click(() => _ = twigs[0].Children?.ReloadAsync())) { Spacing = 6 },
+                new HStack(
+                    new TextBlock("A word").Drag(() => new DragData($"Word {count.Value}")),
+                    new DropZone("Words and files") { Content = new TextBlock(() => $"Count {count.Value}"), Height = 170 }
+                        .Hint(() => count.Value % 2 == 0 ? "Not each of them" : null)
+                        .ShowsContent(() => count.Value % 3 == 1)
+                        .IsOverlay(() => count.Value % 5 == 4)
+                        .Take<string>(_ => count.Value++, text => text.EndsWith('3') ? "No 3" : null)
+                        .TakeFiles(_ => count.Value % 2 == 0 ? Task.CompletedTask : Task.FromException(new IOException("Not there")), new FileDialogFilter("Texts", ["txt"]))
+                        .Grow(1)) { Spacing = 6 }.Width(() => 200 + (count.Value * 41 % 90)),
                 new WrapStack(
                     new Button("Another line").Click(() => code.Insert(code.GetLine(count.Value % code.LineCount).Start, $"line {count.Value}\n")),
                     CreateNoted(new CodeEditor(code) { Name = "Code", Width = 200, Height = 100, FoldFinder = IndentFoldFinder.Default, Completer = new WordCompleter() }).WrapsLines(() => count.Value % 2 == 1).TabSize(() => (count.Value % 8) + 1).SpaceMarks(() => (EditorSpaceMarks)(count.Value % 3)),

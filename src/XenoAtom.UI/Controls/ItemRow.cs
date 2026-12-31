@@ -66,6 +66,25 @@ public abstract partial class ItemRow : Control
     /// <summary>Gets or sets how far below the start of the viewport the row was seen before the items have changed, or <see cref="double.NaN"/>.</summary>
     internal double GlidesFrom { get; set; } = double.NaN;
 
+    /// <summary>Gets or sets how far from the start of its line a tile was seen then.</summary>
+    internal double GlidesFromLeft { get; set; }
+
+    /// <summary>Gets how far from its start the row begins, such as the depth of an item in a tree.</summary>
+    internal virtual double Indent => 0;
+
+    /// <summary>Gets or sets whether somebody drags the row, so that only a shadow of it is seen here.</summary>
+    internal bool IsLifted
+    {
+        get => Effects is { } effects && effects.Bind.IsLifted.Peek();
+        set
+        {
+            if (value != IsLifted)
+            {
+                GetEffects().IsLifted = value;
+            }
+        }
+    }
+
     /// <inheritdoc/>
     /// <remarks>A row keeps its pictures when it is scrolled, and they are precise also millions of pixels below the start.</remarks>
     internal sealed override bool StartsPictures => true;

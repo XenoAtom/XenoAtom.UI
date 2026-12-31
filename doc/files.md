@@ -80,7 +80,7 @@ An agent sees that a dialog is open in the `help` of the window.
 window.Drop((DropEvent e, FileList files) => Open(files));
 ```
 
-See [Drag and drop](drag-and-drop.md).
+A [`DropZone`](drag-and-drop.md#a-place-for-files) says what somebody can drop, and has a button for the dialog too. See [Drag and drop](drag-and-drop.md).
 
 ## Files that the user opens with the app
 

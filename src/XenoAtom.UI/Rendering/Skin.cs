@@ -420,6 +420,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Collapsible> GetCollapsible(Collapsible collapsible) => TimbreCollapsible.Default;
 
+    /// <summary>Gets what draws a place for files or other things that somebody drops.</summary>
+    /// <param name="zone">The control.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DropZone> GetDropZone(DropZone zone) => TimbreDropZone.Default;
+
     /// <summary>Gets what draws the title of a <see cref="Collapsible"/>.</summary>
     /// <param name="header">The title.</param>
     /// <returns>The renderer.</returns>
@@ -529,4 +534,8 @@ public class Skin
     /// <param name="key">The name.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ChartKey> GetChartKey(ChartKey key) => TimbreChartKey.Default;
+
+    /// <summary>Gets what draws where something can be dropped.</summary>
+    /// <returns>The look.</returns>
+    public virtual DropLook GetDropLook() => DropLook.Default;
 }

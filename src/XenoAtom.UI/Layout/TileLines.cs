@@ -242,9 +242,7 @@ internal sealed class TileLines(ITileItems items) : ItemLayout
 
         if (!IsWall)
         {
-            // What does not divide evenly goes between the tiles, so that all of them have one width and the last one ends at the edge.
-            var column = index - line.First;
-            return (_columns > 1 ? (int)((long)column * (_width - _tileWidth) / (_columns - 1)) : 0, _tileWidth);
+            return (GetLeft(index - line.First), _tileWidth);
         }
 
         var (all, before, end) = (0d, 0d, GetEnd(place));
@@ -288,6 +286,16 @@ internal sealed class TileLines(ITileItems items) : ItemLayout
         _areLinesOld |= _tile.EndPass();
         _areLinesOld |= _header.EndPass();
     }
+
+    /// <inheritdoc/>
+    public override (long Top, int Left)? GetCell(int place)
+    {
+        FindLines();
+        return IsWall || _lines.Count == 0 || _lines[0].Kind == LineKind.Header ? null : ((long)(place / _columns) * (GetTileHeight() + _gap), GetLeft(place % _columns));
+    }
+
+    // What does not divide evenly goes between the tiles, so that all of them have one width and the last one ends at the edge.
+    private int GetLeft(int column) => _columns > 1 ? (int)((long)column * (_width - _tileWidth) / (_columns - 1)) : 0;
 
     // The app shows less in the same tile now. So the others can be lower too, and those that are not in view do not count any more.
     private bool HasGotLower(ItemRow row, int index, int height)

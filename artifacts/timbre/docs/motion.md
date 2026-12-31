@@ -29,6 +29,7 @@ An app sets one speed for everything with `Application.Motions`, and can change 
 | A tooltip | Waits an eighth in any case, then slides in like a menu. The next ones come at once | Sixteenth |
 | A pane, a group | The plate grows and shows more. Text never stretches | Dotted sixteenth |
 | A row that moves | Is there at once. An app can let it glide | 0 |
+| Rows make room for what somebody drags, and it lands there | The rows go aside, and what the hand has let go goes into the slot. In the hand it never glides | Dotted sixteenth |
 | A dialog | Opaque from the first frame. It grows from the place that asked, and what is behind it gets dark | Dotted sixteenth |
 | A toast | Comes up 6 units. It stays for 4 seconds, longer below the pointer | Sixteenth |
 | Another theme or accent | The old colors fade. Another density is there at once | Sixteenth |

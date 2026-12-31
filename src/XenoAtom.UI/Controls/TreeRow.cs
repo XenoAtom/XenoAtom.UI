@@ -43,6 +43,9 @@ public sealed partial class TreeRow : ItemRow
     /// <summary>Gets the deepest level of all rows. A renderer finds out with it how far apart the levels can be.</summary>
     public int DeepestLevel => _tree.DeepestLevel;
 
+    /// <inheritdoc/>
+    internal override double Indent => TreeShape.GetArrowTarget(TreeShape.GetStart(Bind.Level.Peek(), _tree.DeepestLevel, Bind.Size.Peek().Width, Scope!.Sizes), 0, Scope!.Sizes).Left;
+
     /// <summary>Gets the field in which somebody writes another name, or <see langword="null"/>. A renderer gives it the place of the <see cref="ItemRow.Content"/>.</summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial Visual? Editor { get; private set; }

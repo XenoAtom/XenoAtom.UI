@@ -6,6 +6,7 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.DragDrop;
 
@@ -44,6 +45,20 @@ internal sealed class DragSession : DragController
     private DragOverlay? _overlay;
     private KeyDrop? _keys;
 
+    // Who has refused it with something that it knows, and why, while nobody takes it.
+    private (Visual Visual, string? Reason)? _refusal;
+
+    // Where the hand holds the row that is dragged, and where a visual that is dragged was in the window of the source.
+    private PointF64? _grip;
+    private Visual? _dragged;
+
+    // The picture that goes to its place after the end, and who closes its layer then.
+    private (Layer Layer, DragOverlay Overlay)? _landing;
+    private UITimer? _landed;
+
+    // Sends the picture there after the layout.
+    private Run? _flight;
+
     // What the system drags to another application now, and the window from which it went out.
     private (Window Window, DragData Data)? _out;
 
@@ -62,11 +77,18 @@ internal sealed class DragSession : DragController
 
     public override bool TryStart(Window window, Visual pressed, in InputEvent input)
     {
-        if (FindSource(pressed) is not { } create || create() is not { } data)
-        {
-            return false;
-        }
+        return FindSource(pressed) is var (create, visual) && create() is { } data && Start(window, pressed, data, input, visual);
+    }
 
+    /// <summary>Starts a drag of something that an app has not marked with <c>Drag</c>, such as a tab that leaves its row.</summary>
+    /// <param name="window">The window with the pointer.</param>
+    /// <param name="pressed">What the pointer has pressed.</param>
+    /// <param name="data">What is dragged.</param>
+    /// <param name="input">The last event of the pointer.</param>
+    /// <param name="dragged">The visual that leaves its place, or <see langword="null"/>.</param>
+    /// <returns>Whether it has started.</returns>
+    public bool Start(Window window, Visual pressed, DragData data, in InputEvent input, Visual? dragged = null)
+    {
         // The function of the app can have opened a dialog, or closed the window.
         if (window.Application is null || !window.CanUse(pressed))
         {
@@ -77,6 +99,7 @@ internal sealed class DragSession : DragController
         End(DropEffect.None);
         EndOut(DropEffect.None);
         (_source, _data, _isFromOutside) = (window, data, false);
+        Lift(data, dragged, input.Position);
         _pointer = (input.PointerKind, input.PointerId, input.HeldButtons == PointerButtons.Right ? PointerButton.Right : PointerButton.Left);
         _rest = input.PointerKind == PointerKind.Touch ? (pressed, input.Position) : null;
 
@@ -255,13 +278,13 @@ internal sealed class DragSession : DragController
     }
 
     /// <summary>Finds what is dragged with the visual that was pressed.</summary>
-    private static Func<DragData?>? FindSource(Visual pressed)
+    private static (Func<DragData?> Create, Visual Visual)? FindSource(Visual pressed)
     {
-        for (var visual = pressed; visual is { UsesDrag: false }; visual = visual.PlaceParent)
+        for (var visual = pressed; visual is { UsesDrag: false }; visual = DragParts.GetAround(visual))
         {
             if (visual.Input?.Drag is DragParts { Source: { } source })
             {
-                return visual.IsEffectivelyEnabled ? source : null;
+                return visual.IsEffectivelyEnabled ? (source, visual) : null;
             }
         }
 
@@ -288,8 +311,9 @@ internal sealed class DragSession : DragController
 
     private void Move(in InputEvent input)
     {
-        if (input.TargetWindow == 0)
+        if (input.TargetWindow == 0 || (_data?.Target is { } first && ReferenceEquals(first.SystemWindow, _source) && _application.FindWindow(input.TargetWindow) is null))
         {
+            // What hears each move also hears that the pointer has left the window.
             MoveTo(_source!, input.Position, input.Target, input.Modifiers);
         }
         else if (_application.FindWindow(input.TargetWindow) is { } window)
@@ -316,19 +340,17 @@ internal sealed class DragSession : DragController
         {
             _found = found;
             _opening.Stop();
-            if (FindClosed() is not null)
+            if (_data?.CreateOverlay is null && FindClosed() is not null)
             {
                 _opening.Start();
             }
         }
 
         Find();
-        if (_overlay is { } overlay)
-        {
-            overlay.Place = _position;
-        }
+        _overlay?.Follow(_position);
 
-        if (FindScroll(out _) is null)
+        // A pane goes over the others, and not into them. So nothing in them scrolls or opens.
+        if (_data?.CreateOverlay is not null || FindScroll(out _) is null)
         {
             _scrolling.Stop();
         }
@@ -341,22 +363,26 @@ internal sealed class DragSession : DragController
     /// <summary>Finds who takes it at this place: the innermost visual that knows it and does not refuse.</summary>
     private void Find()
     {
-        _target = null;
+        var last = _target;
+        (_target, _refusal) = (null, null);
         if (_window is not { Application: not null } window)
         {
+            last?.Leave();
             return;
         }
 
-        for (var visual = _found; visual is not null && _target is null; visual = visual.PlaceParent)
+        for (var visual = _data?.Target is { } first && ReferenceEquals(first.SystemWindow, window) ? first : _found; visual is not null && _target is null; visual = DragParts.GetAround(visual))
         {
             if (visual.Input?.Drag is not DragParts { Targets: { Count: > 0 } targets } || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.SystemWindow, window) || !window.CanUse(visual))
             {
                 continue;
             }
 
+            // What was refused with a reason is not taken as something else, such as the text of a document.
+            var refusedOrder = -1;
             for (var i = 0; i < targets.Count; i++)
             {
-                if (!targets[i].TryFind(_data, out var content))
+                if (targets[i].Order == refusedOrder || !targets[i].TryFind(_data, out var content))
                 {
                     continue;
                 }
@@ -368,19 +394,178 @@ internal sealed class DragSession : DragController
                     (_target, _content) = (targets[i], content);
                     break;
                 }
+
+                refusedOrder = _event.Refusal is null ? refusedOrder : targets[i].Order;
+                if (_refusal is not { Reason: not null })
+                {
+                    _refusal = _event.Refusal is { } reason ? (visual, reason) : _refusal ?? (visual, null);
+                }
             }
         }
 
-        // What the system drags has its picture, from another app or from this one, and needs only the mark.
-        var (hasMark, isOfSystem) = (_target is not null, _source is null);
-        if (_overlay is null && (hasMark || !isOfSystem) && ReferenceEquals(_window, window))
+        if (!ReferenceEquals(last, _target))
         {
-            _overlay = new DragOverlay(isOfSystem ? null : _data) { Place = _position };
+            last?.Leave();
+        }
+
+        _target?.Enter(_event, _data);
+        ShowMarks(window);
+    }
+
+    private void ShowMarks(Window window)
+    {
+        // What the system drags has its picture, from another app or from this one, and needs only the marks.
+        var (hasMark, isOfSystem) = (_target is not null, _source is null);
+        if (_overlay is null && ReferenceEquals(_window, window))
+        {
+            _overlay = isOfSystem ? new DragOverlay(null) : _data?.CreateOverlay?.Invoke() ?? new DragOverlay(_data, _grip);
+            if (_data?.CreateOverlay is null)
+            {
+                FindOffers(window, _overlay);
+            }
+
             _layer = new Layer { Content = _overlay, IsPassive = true };
             _layer.Open(window);
         }
 
-        _overlay?.Show(hasMark ? _event.Target : null, _event.Mark, hasMark ? _event.Effect : DropEffect.None);
+        Tell();
+        if (hasMark)
+        {
+            _overlay?.Show(_event.Target, _event.HasRoom ? null : _event.Mark, _event.Effect);
+        }
+        else if (_refusal is var (refuser, reason))
+        {
+            _overlay?.Refuse(refuser, reason);
+        }
+        else
+        {
+            _overlay?.Show(null, null, DropEffect.None);
+        }
+    }
+
+    /// <summary>Tells the targets that draw the drag by themselves what there is to show.</summary>
+    private void Tell()
+    {
+        var offers = _overlay?.Offers ?? [];
+        for (var i = 0; i < offers.Count; i++)
+        {
+            var offer = offers[i];
+            if (offer is IDropWatcher watcher)
+            {
+                var stage = _target is not null && ReferenceEquals(_event.Target, offer) ? DropStage.Over
+                    : _target is null && _refusal is { } refusal && ReferenceEquals(refusal.Visual, offer) ? DropStage.Refused
+                    : DropStage.Offered;
+                watcher.OnDrag(stage, _data, stage == DropStage.Refused ? _refusal!.Value.Reason : null);
+            }
+        }
+    }
+
+    /// <summary>Finds all visuals in the window that know what is dragged. Those in the rows of a list are not asked: the list stands for them.</summary>
+    private void FindOffers(Window window, DragOverlay overlay)
+    {
+        var offers = new List<Visual>();
+        Add(window);
+        overlay.Offers = offers;
+
+        void Add(Visual visual)
+        {
+            if (!visual.IsVisible || !visual.IsEnabled)
+            {
+                return;
+            }
+
+            // The whole window needs no edge.
+            if (!ReferenceEquals(visual, window) && visual.Input?.Drag is DragParts parts && window.CanUse(visual) && parts.Targets.Exists(target => target.TryFind(_data, out _)))
+            {
+                offers.Add(visual);
+            }
+
+            if (visual is not Controls.ItemRows)
+            {
+                foreach (var child in visual.UntrackedChildren)
+                {
+                    Add(child);
+                }
+            }
+        }
+    }
+
+    /// <summary>What is dragged leaves its place.</summary>
+    private void Lift(DragData data, Visual? visual, PointF64 position)
+    {
+        if (data.Rows is { } rows)
+        {
+            _grip = rows.FindPlace() is { } row ? new PointF64(Math.Clamp(position.X - row.Left, 0, row.Width), Math.Clamp(position.Y - row.Top, 0, row.Height)) : null;
+            rows.Lift();
+        }
+        else if (data.CreateOverlay is null && visual is not null)
+        {
+            _dragged = visual;
+            visual.GetEffects().IsLifted = true;
+        }
+    }
+
+    /// <summary>What was lifted is at its place again.</summary>
+    private void PutDown(DragData? data)
+    {
+        data?.Rows?.PutDown();
+        if (_dragged is { } visual)
+        {
+            visual.GetEffects().IsLifted = false;
+        }
+
+        (_dragged, _grip) = (null, null);
+    }
+
+    /// <summary>The picture goes from the hand to a place in the window over which it is, and is gone then.</summary>
+    /// <param name="layer">The layer with the picture.</param>
+    /// <param name="overlay">The picture.</param>
+    /// <param name="find">Finds the place after the next layout, or is <see langword="null"/> when there is none. Then the picture is gone at once.</param>
+    private void Land(Layer? layer, DragOverlay? overlay, Func<RectF64?>? find)
+    {
+        if (layer is null || overlay is null)
+        {
+            return;
+        }
+
+        overlay.Show(null, null, DropEffect.None);
+        _landing = (layer, overlay);
+        if (find is null || !overlay.HasPicture || !layer.IsOpen || overlay.SystemWindow is not { } window || _application.ControlMotions.Room is var motion && motion == Motion.None)
+        {
+            EndLanding();
+            return;
+        }
+
+        _flight = window.Queue.Add(
+            () =>
+            {
+                using var untracked = Run.Untracked();
+                if (_landing?.Overlay is { } flying && find() is { } place)
+                {
+                    flying.Land(place, motion);
+                }
+                else
+                {
+                    EndLanding();
+                }
+            },
+            Phase.Group.GetOrder(0));
+        _landed ??= new UITimer(motion.Duration, EndLanding);
+
+        // A spring needs a little longer than its time until nobody sees the rest of its way.
+        _landed.Interval = motion.GetDuration(_application.MotionSpeed) * 1.4;
+        _landed.Start();
+    }
+
+    private void EndLanding()
+    {
+        var landing = _landing;
+        _landing = null;
+        _landed?.Stop();
+        _flight?.Dispose();
+        _flight = null;
+        landing?.Layer.Close();
+        landing?.Overlay.Clear();
     }
 
     /// <summary>The user has let it go here.</summary>
@@ -393,19 +578,31 @@ internal sealed class DragSession : DragController
             return;
         }
 
-        // The picture goes first: the app can open a dialog, or work for a while.
-        _data = null;
-        End(DropEffect.None);
+        // The marks go first: the app can open a dialog, or work for a while.
+        var (layer, overlay, window) = (_layer, _overlay, _window);
+        (_layer, _overlay, _data) = (null, null, null);
         var effect = DropEffect.None;
+        Func<RectF64?>? landing = null;
         try
         {
+            End(DropEffect.None);
+            var find = (_event.Target as IDropWatcher)?.WatchLanding() ?? (() => target.FindLanding(data));
             target.Drop(_event, data, content);
             effect = _event.Effect;
+            landing = window?.Application is null ? null : find;
         }
         finally
         {
             _event.End();
-            data.Ended?.Invoke(effect);
+            PutDown(data);
+            try
+            {
+                data.Ended?.Invoke(effect);
+            }
+            finally
+            {
+                Land(layer, overlay, landing);
+            }
         }
     }
 
@@ -420,6 +617,14 @@ internal sealed class DragSession : DragController
             view.DragOutContent = null;
         }
 
+        EndLanding();
+        var (layer, overlay) = data is null ? default : (_layer, _overlay);
+        var home = data is not null && ReferenceEquals(source, _window) ? FindHome(data) : null;
+        if (home is not null)
+        {
+            (_layer, _overlay) = (null, null);
+        }
+
         try
         {
             Leave();
@@ -428,10 +633,25 @@ internal sealed class DragSession : DragController
         {
             if (data is not null)
             {
-                TellEnd(source, data, request, effect);
+                PutDown(data);
+                try
+                {
+                    TellEnd(source, data, request, effect);
+                }
+                finally
+                {
+                    if (home is not null)
+                    {
+                        Land(layer, overlay, () => home);
+                    }
+                }
             }
         }
     }
+
+    /// <summary>Finds from where something of the app was taken. Nobody has dropped it, so its picture goes back there.</summary>
+    private RectF64? FindHome(DragData data) => data.Rows is { } rows ? rows.FindPlace()
+        : _dragged is { SystemWindow: { } window } visual && ReferenceEquals(window, _source ?? _window) ? new RectF64(visual.GetPositionInWindow(), visual.Bind.Size.Peek()) : null;
 
     private void TellEnd(Window? source, DragData data, DragOutRequest? request, DropEffect effect)
     {
@@ -501,8 +721,9 @@ internal sealed class DragSession : DragController
     {
         _opening.Stop();
         _scrolling.Stop();
-        var (layer, overlay) = (_layer, _overlay);
-        (_window, _found, _target, _content, _layer, _overlay) = (null, null, null, null, null, null);
+        var (layer, overlay, target) = (_layer, _overlay, _target);
+        (_window, _found, _target, _content, _layer, _overlay, _refusal) = (null, null, null, null, null, null, null);
+        target?.Leave();
         layer?.Close();
         overlay?.Clear();
     }
