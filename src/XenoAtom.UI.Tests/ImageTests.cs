@@ -307,6 +307,21 @@ public sealed class ImageTests
     }
 
     [TestMethod]
+    public void TheCache_CanBeEmptied()
+    {
+        var cache = new ImageCache();
+        var image = new LoadedImage(Path.GetFullPath("a", AppContext.BaseDirectory), (1, default), new Size32(10, 10), new SizeF64(10, 10), 1, CreateBitmap(10, 10));
+        cache.Add(image, 1, isAgain: false);
+        Assert.AreEqual(400, cache.ByteCount);
+        cache.Clear();
+        Assert.IsNull(cache.Find(image.Path));
+        Assert.AreEqual((0, 0L), (cache.Count, cache.ByteCount));
+        cache.Add(image, 2, isAgain: false);
+        Assert.AreSame(image, cache.Find(image.Path));
+        Assert.AreEqual(400, cache.ByteCount);
+    }
+
+    [TestMethod]
     public void TheCache_KeepsWhatTheAppHasReadAgain()
     {
         var path = Path.GetFullPath("a", AppContext.BaseDirectory);

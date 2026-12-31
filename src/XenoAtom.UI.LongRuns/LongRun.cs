@@ -68,12 +68,18 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
                 {
                     nextSample += s_sampleInterval;
 
+                    // Two caches with a limit of 64 MB fill for hours, and would hide what grows without end. An image that somebody else still holds is seen this way.
                     stage.ForgetLetters();
+                    stage.Do(() =>
+                    {
+                        stage.Application.Images.Clear();
+                        return true;
+                    });
 
                     // This also gives back what a large moment has left, such as a text of 5 MB in a field. Otherwise the collector keeps it for a while.
                     GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-                    var (pictures, windows, visuals) = stage.Do(() => (stage.Application.Images.ByteCount, stage.Application.SystemWindows.Count, Count(stage.Application)));
-                    _log.Add(ResourceSample.Read(time, player.ActionCount, pictures, windows, visuals, _leaks.LiveCount));
+                    var (windows, visuals) = stage.Do(() => (stage.Application.SystemWindows.Count, Count(stage.Application)));
+                    _log.Add(ResourceSample.Read(time, player.ActionCount, windows, visuals, _leaks.LiveCount));
                 }
             }
 

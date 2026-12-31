@@ -32,7 +32,7 @@ internal interface IStage
 
     void ChangeState(Window window, WindowState state);
 
-    /// <summary>Lets go of the pictures of letters that are kept for the next frames. There can be 64 MB of them, and they grow for hours, so they would hide what grows without end.</summary>
+    /// <summary>Lets go of the pictures of letters that are kept for the next frames.</summary>
     void ForgetLetters();
 
     /// <summary>Changes what the user has chosen for all apps, when the stage can do this.</summary>
