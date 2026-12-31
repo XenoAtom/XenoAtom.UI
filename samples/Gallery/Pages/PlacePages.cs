@@ -7,6 +7,7 @@ using Gallery.Samples;
 using Gallery.Shell;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Docking;
 using XenoAtom.UI.Input;
 
 namespace Gallery.Pages;
@@ -115,6 +116,31 @@ internal static class PlacePages
             Sample = ("SplitterSample.cs", SplitterSample.Create),
             Keys = [("Left, Right", "Move the seam"), ("Up, Down", "Move it between parts one below the other"), ("Home, End", "As far as the parts allow")],
             Doc = "doc/getting-started.md",
+        },
+        new("Dock view", Group, Icons.Columns, "Documents in the middle and tools around them. The user drags each one by its tab, and sees where it lands before the button goes up.")
+        {
+            Stage = static () =>
+            {
+                var dock = DockViewSample.CreateView();
+                return new Stage(
+                    dock,
+                    Knob.Choice("Strips", dock.Bind.Strips),
+                    Knob.Switch("IsLocked", dock.Bind.IsLocked),
+                    Knob.Value("ActivePane", () => dock.ActivePane?.Title ?? "None"),
+                    Knob.Value("ActiveDocument", () => dock.ActiveDocument?.Title ?? "None")) { FillsWidth = true };
+            },
+            Examples =
+            [
+                new("Strips of icons", "A folded tool leaves its icon at the edge. One click shows it above the others, and it goes when it is done.", static () => CreateFolded(DockStripMode.Folded)),
+                new("Always there", "Each tool has an icon. It folds and opens the group, and says how far a tool is, or that it wants somebody.", static () => CreateFolded(DockStripMode.Always)),
+            ],
+            Sample = ("DockViewSample.cs", DockViewSample.Create),
+            Keys =
+            [
+                ("Ctrl+Tab", "Goes to the pane that was used before, and with each more to an older one"), ("F6", "Goes to the next group"), ("Shift+Esc", "Folds the tool that has the keyboard"),
+                ("Ctrl+W", "Closes the pane"), ("Esc", "Ends a drag, and all is as before"),
+            ],
+            Doc = "doc/docking.md",
         },
         new("Title bar", Group, Icons.Panel, "The title of a window that belongs to the app. The system moves the window with it, and the app has room for its own controls.")
         {
@@ -258,4 +284,18 @@ internal static class PlacePages
 
         return grid;
     }
+
+    private static DockView CreateFolded(DockStripMode strips) => new(static key => key.Name switch
+    {
+        "mixer" => new DockPane("Mixer", static () => new Plate("8 channels")) { Icon = Icons.Faders, Tint = ThemeColor.Ok },
+        "takes" => new DockPane("Takes", static () => new Plate("12 takes")) { Icon = Icons.Folder, Tint = ThemeColor.Signal, Badge = "12" },
+        "render" => new DockPane("Render", static () => new Plate("Bar 38 of 64")) { Icon = Icons.Clock, Progress = .6 },
+        "messages" => new DockPane("Messages", static () => new Plate("The disk is nearly full")) { Icon = Icons.Message, WantsAttention = true },
+        _ => new DockPane(key.Name, static () => new Plate("Verse, chorus, bridge")) { IsDocument = true, Icon = Icons.File },
+    })
+    {
+        Name = "Song", Height = 220, Strips = strips,
+        Layout = new DockLayout(new DockGroup("Song 7")).WithTools(DockSide.Left, new DockGroup("takes", "mixer"), 130).WithTools(DockSide.Right, new DockGroup("render", "messages"), 130)
+            .Fold(DockSide.Left, strips == DockStripMode.Folded).Fold(DockSide.Right, true),
+    };
 }
