@@ -16,7 +16,7 @@ internal static class LatencyChecks
 {
     private const int Moves = 1000;
 
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("drag-slider", static options => DragsASlider(options, bar: null)), ("drag-beside-progress", static options => DragsASlider(options, new ProgressBar { Name = "Copying", Value = 0 })), ("drag-splitter", DragsASplitter), ("drag-scrollbar", DragsAScrollBar)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("drag-slider", static options => DragsASlider(options, bar: null)), ("drag-beside-progress", static options => DragsASlider(options, new ProgressBar { Name = "Copying", Value = 0 })), ("drag-dial", DragsADial), ("drag-splitter", DragsASplitter), ("drag-scrollbar", DragsAScrollBar)];
 
     /// <summary>A bar without a value asks for a frame in each refresh. That must not let the frames of the drag wait.</summary>
     private static void DragsASlider(CheckOptions options, ProgressBar? bar)
@@ -29,6 +29,14 @@ internal static class LatencyChecks
         }
 
         Drag(options, content, () => new PointF64(20, RealUser.GetCenter(slider).Y), 500, isAtEnd: () => slider.Value == slider.Maximum, bar: bar);
+    }
+
+    private static void DragsADial(CheckOptions options)
+    {
+        // To the right is more, and 200 units of the hand are the whole range.
+        var dial = new Dial { Maximum = 1000, Name = "Volume", Width = 120, ShowsValue = true };
+        var content = new HStack(dial, new Gauge { Maximum = 1000, Name = "Level", Width = 160 }.Value(() => dial.Value));
+        Drag(options, content, () => RealUser.GetCenter(dial), 200, isAtEnd: () => dial.Value == dial.Maximum);
     }
 
     private static void DragsASplitter(CheckOptions options)
