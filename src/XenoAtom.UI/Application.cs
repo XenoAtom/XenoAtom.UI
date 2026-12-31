@@ -141,6 +141,13 @@ public sealed class Application
         }
     }
 
+    /// <summary>Gets or sets who listens to <see cref="Opened"/> and to <see cref="Failed"/>. For hot reload.</summary>
+    internal (Action<ActivationRequest>? Opened, Action<Exception>? Failed) Listeners
+    {
+        get => (_opened, Failed);
+        set => (_opened, Failed) = value;
+    }
+
     /// <summary>Gets the application of the calling thread.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread of an application.</exception>
     public static Application Current => t_current ?? throw new InvalidOperationException("No application runs on this thread.");

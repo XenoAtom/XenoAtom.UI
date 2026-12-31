@@ -22,8 +22,8 @@ internal static class HotReload
     private static readonly Lock s_lock = new();
     private static readonly List<Application> s_applications = [];
 
-    // The commands that the function for the first window has added to each application. It adds them again.
-    private static readonly ConditionalWeakTable<Application, HashSet<Command>> s_commands = [];
+    // What the function for the first window has added to each application. It adds it again.
+    private static readonly ConditionalWeakTable<Application, Additions> s_additions = [];
 
     /// <summary>Looks after an application until it ends.</summary>
     public static void Watch(Application application)
@@ -34,7 +34,9 @@ internal static class HotReload
         }
 
         // Nobody else can have added one yet.
-        s_commands.AddOrUpdate(application, [.. GetCommands(application)]);
+        var additions = new Additions { Listeners = application.Listeners };
+        additions.Commands.UnionWith(GetCommands(application));
+        s_additions.AddOrUpdate(application, additions);
 
         application.Ended += () =>
         {
@@ -47,8 +49,9 @@ internal static class HotReload
 
     private static Command[] GetCommands(Application application) => application.OwnCommands is CommandCollection commands ? [.. commands] : [];
 
-    private static void Restore(Application application, Command[] before)
+    private static void Restore(Application application, Command[] before, (Action<ActivationRequest>?, Action<Exception>?) listeners)
     {
+        application.Listeners = listeners;
         foreach (var command in GetCommands(application))
         {
             application.Commands.Remove(command);
@@ -83,33 +86,36 @@ internal static class HotReload
             return false;
         }
 
-        // The function adds its commands again. Those of others, such as a plugin, stay.
-        var added = s_commands.GetOrCreateValue(application);
-        var before = GetCommands(application);
-        foreach (var command in added)
+        // The function adds its commands and its listeners again. Those of others, such as a plugin, stay.
+        var added = s_additions.GetOrCreateValue(application);
+        var (before, listeners) = (GetCommands(application), application.Listeners);
+        foreach (var command in added.Commands)
         {
             application.Commands.Remove(command);
         }
 
         var kept = GetCommands(application);
+        var keptListeners = (Opened: Without(listeners.Opened, added.Listeners.Opened), Failed: Without(listeners.Failed, added.Listeners.Failed));
+        application.Listeners = keptListeners;
         var start = Window.LastOpening;
         try
         {
             var window = loop.Create() ?? throw new InvalidOperationException("The application has created no window.");
             if (ReferenceEquals(window, old))
             {
-                Restore(application, before);
+                Restore(application, before, listeners);
                 return false;
             }
 
             application.Replace(old, window);
             loop.FirstWindow = window;
-            added.Clear();
-            added.UnionWith(GetCommands(application).Except(kept));
+            added.Commands.Clear();
+            added.Commands.UnionWith(GetCommands(application).Except(kept));
+            added.Listeners = (Without(application.Listeners.Opened, keptListeners.Opened), Without(application.Listeners.Failed, keptListeners.Failed));
         }
         catch (Exception exception)
         {
-            Restore(application, before);
+            Restore(application, before, listeners);
             foreach (var early in FindEarly(old, start))
             {
                 early.Close();
@@ -164,6 +170,17 @@ internal static class HotReload
                 Report("The new window is there, but code of the application has failed while the old one went.", exception);
             }
         }
+    }
+
+    /// <summary>Takes away listeners, one for each of the others.</summary>
+    private static T? Without<T>(T? all, T? others) where T : Delegate
+    {
+        foreach (var other in Delegate.EnumerateInvocationList(others))
+        {
+            all = (T?)Delegate.Remove(all, other);
+        }
+
+        return all;
     }
 
     private static void MoveOverlay(Application application, Window old, Window next)
@@ -315,4 +332,11 @@ internal static class HotReload
 
     /// <summary>Who changes the code looks at the console of <c>dotnet watch</c>.</summary>
     private static void Report(string message, Exception exception) => Console.Error.WriteLine($"XenoAtom.UI: hot reload. {message} {exception}");
+
+    private sealed class Additions
+    {
+        public HashSet<Command> Commands { get; } = [];
+
+        public (Action<ActivationRequest>? Opened, Action<Exception>? Failed) Listeners { get; set; }
+    }
 }

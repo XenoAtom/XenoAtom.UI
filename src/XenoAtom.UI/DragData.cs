@@ -33,7 +33,7 @@ public sealed class DragData
     /// <remarks>A drop is only an answer of the user. The app copies, moves and removes itself.</remarks>
     public DropEffect Allowed { get; init; } = DropEffect.Copy | DropEffect.Move;
 
-    /// <summary>Gets the short text beside the pointer, or <see langword="null"/> for the one of a text or of files.</summary>
+    /// <summary>Gets the short text beside the pointer, or <see langword="null"/> for the one of a text or of files. What has none shows a sign.</summary>
     public string? Text { get; init; }
 
     /// <summary>Gets the visual beside the pointer, or <see langword="null"/> for one with <see cref="Text"/>. It is in no window yet.</summary>
