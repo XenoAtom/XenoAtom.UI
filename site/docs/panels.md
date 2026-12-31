@@ -59,7 +59,7 @@ var page = new EdgeLayout()
 
 ![A title at the top, two buttons on the left, a status bar at the bottom, and the content](../img/shots/panels-edges-dark.webp)
 
-The order matters at the corners. Here, the top and the bottom come first, so they cover the whole width, and the left part sits between them.
+The order matters at the corners. Here, the top and the bottom come first, so they cover the whole width, and the left part sits between them. <kbd>Tab</kbd> follows the same order. If it should reach the content before the status bar, call `Center` before `Bottom`.
 
 ## Splitter
 

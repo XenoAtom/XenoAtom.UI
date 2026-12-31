@@ -222,8 +222,8 @@ internal static class GuideShots
             ("Task CopyAsync(string file, CancellationToken cancel) => Task.CompletedTask;", "TimeProvider clock = Application.Current.TimeProvider;\nTask CopyAsync(string file, CancellationToken cancel) => Task.Delay(TimeSpan.FromSeconds(2), clock, cancel);")), 440, 240, static app => Wait(app, 5)),
 
         // Make it right
-        App("errors", new Example("errors", 0, ("Task SaveAsync() => Task.CompletedTask;", "Task SaveAsync() => Task.FromException(new IOException(\"The disk is full.\"));"),
-            ("var save = new Button(\"Save\");", "var save = new Button(\"Save\");\nvar editor = new Window(\"Letter\") { Content = new VStack(save) { Padding = new InsetsF64(16) } };")), 420, 180, static app => app.Find(Role.Button, "Save").Click()),
+        App("errors", new Example("errors", 0, ("Task WriteAsync() => Task.CompletedTask;", "Task WriteAsync() => Task.FromException(new IOException(\"The disk is full.\"));"),
+            (".IsVisible(() => problem.Value != \"\");", ".IsVisible(() => problem.Value != \"\");\nvar editor = new Window(\"Letter\") { Content = new VStack(save, message) { Padding = new InsetsF64(16), Spacing = 12 } };")), 420, 180, static app => app.Find(Role.Button, "Save").Click()),
         App("errors-component", new Example("errors", 0) { Code = "new Window(\"Files\") { Background = ThemeColor.Chassis, Content = new VStack(new TextBlock(\"notes.txt\") { Kind = TextKind.Title }, new Preview(new State<string>(\"/home/ada/notes.txt\"))) { Spacing = 12, Padding = new InsetsF64(16) } }" }, 480, 260, showsFailedParts: true),
         After("diagnostics", static () => new Window("Services") { Content = Services() }, new Example("diagnostics", 0), 640, 420, static app =>
         {

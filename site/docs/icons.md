@@ -26,7 +26,7 @@ new HStack(
 
 Give the icon to the [command](control-parts.md), and it appears in every button and menu that shows this command. A menu item that is checked shows the check mark in its place.
 
-Look through all icons on the page "Icons" of the Gallery, where a click copies the code. Your native program only contains the icons that you use.
+The names are plain words, such as `Icons.Plus`, `Icons.Trash` or `Icons.Search`. Your editor lists them all after `Icons.`, and the page "Icons" of the Gallery shows them. Your native program only contains the icons that you use.
 
 ## A name for an icon
 

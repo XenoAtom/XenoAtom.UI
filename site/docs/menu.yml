@@ -37,6 +37,7 @@ doc:
   - {path: input.md, title: "Pointer, focus and keys"}
   - {path: drag-and-drop.md, title: "Drag and drop"}
   - {path: files.md, title: "Files and clipboard"}
+  - {path: app-data.md, title: "Data of your app"}
 
   - {separator: true, title: "Show data"}
   - {path: lists.md, title: "Lists and tiles"}

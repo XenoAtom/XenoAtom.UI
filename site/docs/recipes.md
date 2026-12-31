@@ -14,6 +14,7 @@ State<string> name = new("Ada");
 sealed record Person(string Name, string City);
 BindableList<Person> people = [new("Ada", "London"), new("Linus", "Helsinki")];
 ItemSelection<string> selected = new();
+Visual list = new TextBlock("List");
 Visual CreateRow(State<Person> person) => new TextBlock(() => person.Value.Name);
 Task SaveAsync() => Task.CompletedTask;
 Task<bool> TrySaveAsync() => Task.FromResult(true);
@@ -166,7 +167,7 @@ var edit = new Button("Edit").Click(() => field.Focus());
 ### Remove the selected items
 
 ```csharp
-var delete = new Command("Delete", () =>
+void RemoveSelected()
 {
     foreach (var person in people.Where(p => selected.Contains(p.Name)).ToList())
     {
@@ -174,12 +175,19 @@ var delete = new Command("Delete", () =>
     }
 
     selected.Clear();
-})
+}
+
+foreach (var key in new[] { Key.Delete, Key.Backspace })
 {
-    Gesture = new KeyGesture(Key.Delete),
-    CanExecute = () => !selected.IsEmpty,
-};
+    list.Commands.Add(new Command("Delete", RemoveSelected)
+    {
+        Gesture = new KeyGesture(key),
+        CanExecute = () => !selected.IsEmpty,
+    });
+}
 ```
+
+The key "delete" on a Mac is `Key.Backspace`. A command has one gesture, so there are two commands.
 
 ### A menu for a row
 
@@ -215,6 +223,10 @@ Toast.Show(content, "Ada was removed", undo);
 ### Ask for one line of text
 
 See [a dialog with a form](dialogs.md).
+
+### Keep data between two starts
+
+See [Data of your app](app-data.md).
 
 ### Copy a text
 

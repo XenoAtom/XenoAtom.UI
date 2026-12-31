@@ -8,6 +8,7 @@ A test runs your app in memory, clicks like a person, and reads what is there. I
 
 <!-- given:
 Window CreateWindow() => new("Counter");
+Window CreateEditor() => new("Letter");
 sealed class FakeServer { public string Name { get; set; } = ""; }
 sealed class ServerView(FakeServer server) : Component { protected override Visual Build() => new TextBlock($"Server: {server.Name}"); }
 TestApplication app = null!;
@@ -57,6 +58,17 @@ row.Find(Role.Button, "Remove").Click();            // inside something else
 var isOpen = app.Exists(Role.Dialog);
 ```
 
+`FindAll` returns all matches in the order of the window. This checks how a [grid](grids.md) sorts:
+
+```csharp
+app.Find(Role.ColumnHeader, "Title").Click();
+var rows = app.FindAll(Role.Row, static row => row.Name is not null);
+Assert.AreEqual("Dune, 412, No", rows[0].Name);
+Assert.AreEqual("Emma, 474, Yes", rows[1].Name);
+```
+
+The name of a row has the text of its cells. A cell is nothing you can find, so go there with the keys: click the row, then press <kbd>→</kbd> and <kbd>Space</kbd>.
+
 - **By role and name** is the best way. It finds what a [screen reader](screen-readers.md) finds, so the test also checks that.
 - **There must be exactly one match.** Otherwise the test fails, and the message shows what is in the window.
 - **The result stays up to date.** You can keep `save` and ask it again after a click.
@@ -66,12 +78,28 @@ var isOpen = app.Exists(Role.Dialog);
 | Like | Methods |
 | :--- | :--- |
 | A mouse | `Click`, `DoubleClick`, `RightClick`, `Hover`, `DragTo`, `Wheel` |
-| A keyboard | `app.Type("text")`, `app.PressKey(Key.Enter)` |
+| A keyboard | `app.Type("text")`, `app.PressKey(Key.Enter)`, `app.PressKey(Key.Down, KeyModifiers.Shift)` |
 | A screen reader | `Press`, `Fill`, `Toggle`, `Select`, `Increase` |
 
 A `Click` fails if a person could not click there, for example because a dialog covers the button. After each action, the app runs until nothing is left to do, so you never need a `Sleep`.
 
-If the test itself changes a value, call `app.Turn()` before you look.
+What you found also tells its state: `IsEnabled`, `IsChecked`, `IsSelected`, `Value` and `Error`.
+
+If the test itself changes a value, call `app.Turn()` before you look. If it calls a method of your app that awaits something, put the call into `app.Run(…)`. Otherwise, the code after the `await` runs on the wrong thread.
+
+## Close the window
+
+```csharp
+using var app = new TestApplication(CreateEditor);
+app.Find(Role.TextBox, "Letter").Fill("Dear Ada");
+
+app.RequestClose();                                      // as the user does
+app.Find(Role.Button, "Cancel").Click();                 // the app asks, the user stays
+
+Assert.IsTrue(app.Exists(Role.TextBox, "Letter"));
+```
+
+Use `RequestClose` of the app, not of the window: it runs your `Closing` handler as the app does.
 
 ## Test a part of the window
 
@@ -93,7 +121,7 @@ app.Find(Role.Button, "Save").Click();
 app.Advance(TimeSpan.FromSeconds(2));      // timers and animations run
 ```
 
-Your own code must use the same clock. Pass `Application.Current.TimeProvider` to `Task.Delay`.
+A [search field](filter-and-group.md) waits 125 ms after the last key, so a test needs this too. Your own code must use the same clock. Pass `Application.Current.TimeProvider` to `Task.Delay`.
 
 For something that another thread really does, wait for the result:
 

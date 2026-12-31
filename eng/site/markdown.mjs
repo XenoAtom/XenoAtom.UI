@@ -36,6 +36,8 @@ const lines = [
   "> A .NET framework for desktop apps on Windows, macOS and Linux. The interface is written in code and follows its data.",
   "",
   "The guide has one short page for each question, and each control has a page with an example, its properties and its keys. Each page here is plain Markdown.",
+  "",
+  `The [API reference](${address}/api/) has every type and member with its namespace, as HTML. Most examples leave out the \`using\` lines: [Your first app](${address}/docs/first-app.md) lists them.`,
 ];
 const listed = new Set();
 let part = "Start";

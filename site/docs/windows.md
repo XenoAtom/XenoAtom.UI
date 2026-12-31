@@ -39,7 +39,7 @@ Use `Show` for every window except the first. Your function returns that one to 
 var editor = new Window("Letter") { Width = 640, Height = 480, PlacementKey = "editor" };
 ```
 
-`PlacementKey` needs an id for your app, so that it has a folder to store this in:
+`PlacementKey` needs an id for your app, so that it has a [folder](app-data.md) to store this in:
 
 ```csharp
 var info = new ApplicationInfo { AppId = "com.example.letters", Name = "Letters" };
@@ -84,7 +84,7 @@ editor.Closing += async e => e.IsCanceled = !await AskToSaveAsync();
 editor.Closed += (_, _) => clock.Stop();
 ```
 
-`Closing` can keep the window open, even after an `await`. `AskToSaveAsync` is your code: it returns `false` if the user cancels, and also if saving fails. [Ask before closing](recipes.md#ask-before-closing) has it in full.
+`Closing` can keep the window open, even after an `await`. Its handler returns a `ValueTask`: write `async`, as here, or return `ValueTask.CompletedTask`. `AskToSaveAsync` is your code: it returns `false` if the user cancels, and also if saving fails. [Ask before closing](recipes.md#ask-before-closing) has it in full.
 
 `Closed` is always raised, so use it for cleanup. It is too late to save there: if that fails, the text is gone.
 

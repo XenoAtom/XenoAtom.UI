@@ -61,6 +61,20 @@ The window now has a button. Click it, and the text counts up.
 
 The open window keeps its size. The new `Width` and `Height` apply the next time you start the app.
 
+## Which `using` you need
+
+Most examples in this guide leave the `using` lines out. These cover nearly all of them. The last two are already set in a project from the template:
+
+| Namespace | Contents |
+| :--- | :--- |
+| `XenoAtom.UI` | `Application`, `Window`, `Dialog`, `Toast`, themes and colors |
+| `XenoAtom.UI.Controls` | All controls, panels and icons |
+| `XenoAtom.UI.Input` | `Command`, `KeyGesture`, `Key` |
+| `XenoAtom.Reactive` | `State`, `BindableList`, `[Bindable]` |
+| `XenoAtom.Drawing` | `Color`, and the types for shapes and sizes |
+
+The API reference has the namespace of every type. It is in the menu at the top of this site.
+
 ## A second button
 
 A button can depend on the value too. Add this one to the `VStack`, after the first:
