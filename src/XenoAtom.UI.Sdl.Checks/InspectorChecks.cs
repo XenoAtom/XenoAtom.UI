@@ -20,14 +20,29 @@ internal static class InspectorChecks
 
     private static void LooksAtAnotherProcess(CheckOptions options)
     {
-        // Other apps can run on this computer.
-        var before = RunningApp.Find(RunningApp.DefaultFolder).Select(static app => app.Instance).ToHashSet();
+        // A folder of its own: other apps run on this computer, also those of the same check on another display.
+        var before = Environment.GetEnvironmentVariable(RunningApp.FolderVariable);
+        var folder = Directory.CreateTempSubdirectory("xaui-inspector-").FullName;
+        Environment.SetEnvironmentVariable(RunningApp.FolderVariable, folder);
+        try
+        {
+            LooksAtAnotherProcess(options, folder);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(RunningApp.FolderVariable, before);
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static void LooksAtAnotherProcess(CheckOptions options, string folder)
+    {
         using var app = RemoteApplication.Start(typeof(InspectorChecks).Assembly.Location, options.IsSoftware ? [RemoteChecks.AppArgument, "software"] : [RemoteChecks.AppArgument]);
-        var info = RunningApp.Find(RunningApp.DefaultFolder).First(other => !before.Contains(other.Instance));
+        var info = RunningApp.Find(folder).Single();
         InspectorWindow inspector = null!;
         CheckRun.Start(options, () =>
         {
-            inspector = new InspectorWindow(new LocalAppSource(RunningApp.DefaultFolder), info.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            inspector = new InspectorWindow(new LocalAppSource(folder), info.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             // The whole window has to be on the screen of check-wayland-user.sh to be compared with it.
             inspector.Window.Height = 640;
@@ -80,6 +95,13 @@ internal static class InspectorChecks
             await run.ShowsItsScene(window);
             Click(run, window, Role.RadioButton, "Tree");
             await run.UntilFirstDrawn(() => HasNode(window, Role.TreeItem, "TextBox"));
+
+            // One more tab, and back with a click in the title bar.
+            run.User.Type(Key.N, KeyModifiers.Control);
+            await run.UntilFirstDrawn(() => inspector.HasTabs && inspector.Session.App is null && HasNode(window, Role.Tab, "New tab"));
+            await run.ShowsItsScene(window);
+            Click(run, window, Role.Tab, info.Name);
+            await run.UntilFirstDrawn(() => inspector.Session == session && HasNode(window, Role.TreeItem, "TextBox"));
 
             // The app ends, and what it was stays. Its button needs no pointer, because the inspector can cover the window.
             await Task.Run(() => app.Find(Role.Button, "Leave").Press());

@@ -20,7 +20,7 @@ namespace XenoAtom.UI.Mcp;
 /// sends it only when it needs it.
 /// </para>
 /// </remarks>
-[JsonRpcContract("xenoatom.ui.app", 1, Minor = 3, Json = typeof(InspectedAppJson))]
+[JsonRpcContract("xenoatom.ui.app", 1, Minor = 4, Json = typeof(InspectedAppJson))]
 public interface IInspectedApp
 {
     /// <summary>Tells which application it is. It answers also when the UI thread hangs.</summary>
@@ -847,7 +847,10 @@ public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string F
 
 /// <summary>Asks for the state of an application, again and again.</summary>
 /// <param name="HasPointer">Whether to tell the node under the pointer, and each time that it is another one.</param>
-/// <param name="HasFrames">Whether to tell of frames that the window thread makes alone, such as those of a motion.</param>
+/// <param name="HasFrames">
+/// Whether to tell of frames that the window thread makes alone, such as those of a motion. The reader then also gets what it has not asked for when a window or the
+/// application ends, see <see cref="AppState.Last"/>.
+/// </param>
 /// <param name="IsLive">Whether somebody follows the pictures of the application. The states then come up to 25 times a second, and otherwise 4 times.</param>
 public sealed record WatchRequest(bool HasPointer = false, bool HasFrames = false, bool IsLive = false);
 
@@ -863,8 +866,23 @@ public sealed record WatchRequest(bool HasPointer = false, bool HasFrames = fals
 /// </param>
 /// <param name="ActivitySeconds">For how long it has worked on this at least.</param>
 /// <param name="Agents">Another number when a reader has come, gone or done something, see <see cref="IInspectedApp.GetAgentsAsync"/>.</param>
+/// <param name="Last">
+/// A part of the last frames and changes, of a window that has closed or of the application that ends. The rest is then as in the state before.
+/// </param>
 public sealed record AppState(
-    IReadOnlyList<WindowInfo> Windows, long Change, long Messages, long Frames = 0, string? PointerTarget = null, string? Activity = null, double ActivitySeconds = 0, long Agents = 0);
+    IReadOnlyList<WindowInfo> Windows, long Change, long Messages, long Frames = 0, string? PointerTarget = null, string? Activity = null, double ActivitySeconds = 0, long Agents = 0, LastPage? Last = null);
+
+/// <summary>A part of what nobody can ask for any more.</summary>
+/// <param name="Window">The window of the frames.</param>
+/// <param name="Frames">
+/// Its frames that the reader has not got, or <see langword="null"/>. One that the reader asks for just while the window closes can come twice, with the same number.
+/// </param>
+/// <param name="Changes">Changes, the oldest one first, or <see langword="null"/>. The reader can have some of them, and an older page can come after a newer one.</param>
+/// <param name="IsEnd">
+/// Whether the application ends and all is told. The reader leaves the stream now, for which the application waits a short time. When a stream ends without this, the
+/// process was killed, or the reader was too slow, and something can be missing.
+/// </param>
+public sealed record LastPage(string? Window = null, FramePage? Frames = null, IReadOnlyList<ChangeInfo>? Changes = null, bool IsEnd = false);
 
 /// <summary>Asks for what a window has done. The numbers come from the page before, and are 0 for the first one.</summary>
 /// <param name="Window">The window.</param>

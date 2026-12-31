@@ -26,12 +26,24 @@ public sealed class McpEndpoint : IDisposable
     // One for an agent, and some for others such as an inspector. The next one waits.
     private const int MaxConnections = 8;
 
+    // So long can an application that ends wait for those who follow it, and then for its connections to close. Both take some milliseconds. Nobody can hold it open for longer.
+    private static readonly TimeSpan s_lastTime = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan s_closeTime = TimeSpan.FromMilliseconds(200);
+
     // Hot reload runs the function that starts it again.
     private static readonly ConditionalWeakTable<Application, McpEndpoint> s_endpoints = [];
+
+    // When an application that ends stops waiting, in milliseconds of the computer. All its connections share it.
+    private static readonly ConditionalWeakTable<Application, StrongBox<long>> s_waits = [];
 
     private readonly CancellationTokenSource _end = new();
     private readonly Application _application;
     private readonly string _file;
+    private readonly Task[] _listening;
+
+    // Who creates a pipe or removes its file has it.
+    private readonly Lock _pipeLock = new();
+    private readonly List<InspectedApp> _readers = [];
     private int _isDisposed;
 
     private McpEndpoint(Application application, McpEndpointOptions options)
@@ -43,7 +55,7 @@ public sealed class McpEndpoint : IDisposable
             GetName(application),
             process.Id,
             process.StartTime.ToUniversalTime(),
-            "xaui-" + Guid.NewGuid().ToString("N"),
+            PipeFile.CreateName(),
             GetProgram(),
             Environment.GetEnvironmentVariable(RunningApp.StartVariable),
             (application.WindowLoop.Platform as OfflinePlatform)?.Offline);
@@ -66,14 +78,12 @@ public sealed class McpEndpoint : IDisposable
                 pipe.Dispose();
             }
 
+            PipeFile.Delete(App.Pipe);
             throw;
         }
 
-        application.Ended += Dispose;
-        foreach (var pipe in pipes)
-        {
-            _ = Task.Run(() => ListenAsync(pipe, options));
-        }
+        application.Ended += OnEnded;
+        _listening = [.. pipes.Select(pipe => Task.Run(() => ListenAsync(pipe, options)))];
     }
 
     /// <summary>Gets what others read about this application.</summary>
@@ -105,7 +115,7 @@ public sealed class McpEndpoint : IDisposable
         }
 
         endpoint = new McpEndpoint(application, options);
-        _ = MessageLog.Get(application);
+        (_, _) = (MessageLog.Get(application), AgentDesk.Get(application));
         s_endpoints.AddOrUpdate(application, endpoint);
         return endpoint;
     }
@@ -132,7 +142,7 @@ public sealed class McpEndpoint : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         application.Dispatcher.VerifyAccess();
         _ = MessageLog.Get(application);
-        var connection = Connect(application, transport, options, Guid.NewGuid().ToString("N"));
+        var (connection, reader) = Connect(application, transport, options, Guid.NewGuid().ToString("N"));
 
         // The UI thread runs both, so the application cannot end in between.
         application.Ended += Close;
@@ -149,7 +159,11 @@ public sealed class McpEndpoint : IDisposable
         });
         return connection;
 
-        void Close() => _ = connection.CloseAsync();
+        void Close()
+        {
+            WaitForLast(application, reader.WaitForLastAsync());
+            _ = connection.CloseAsync();
+        }
     }
 
     /// <summary>Closes the pipe with all connections, and removes the file.</summary>
@@ -157,9 +171,34 @@ public sealed class McpEndpoint : IDisposable
     {
         if (Interlocked.Exchange(ref _isDisposed, 1) == 0)
         {
-            _end.Cancel();
             RunningApp.Delete(_file);
+            _end.Cancel();
+            lock (_pipeLock)
+            {
+                PipeFile.Delete(App.Pipe);
+            }
         }
+    }
+
+    /// <summary>Who follows the application gets its last moment. After this the process can end at any time.</summary>
+    private void OnEnded()
+    {
+        Task last;
+        lock (_readers)
+        {
+            last = Task.WhenAll([.. _readers.Select(static reader => reader.WaitForLastAsync())]);
+        }
+
+        WaitForLast(_application, last);
+        Dispose();
+        Task.WaitAll(_listening, s_closeTime);
+    }
+
+    /// <summary>Waits for a reader. All of them read at the same time, so the limit is one for the application and not one for each.</summary>
+    private static void WaitForLast(Application application, Task last)
+    {
+        var end = s_waits.GetValue(application, static _ => new StrongBox<long>(Environment.TickCount64 + (long)s_lastTime.TotalMilliseconds)).Value;
+        last.Wait((int)Math.Max(0, end - Environment.TickCount64));
     }
 
     internal static string GetName(Application application) => application.Info.Name ?? AppDomain.CurrentDomain.FriendlyName;
@@ -170,16 +209,17 @@ public sealed class McpEndpoint : IDisposable
             ? path
             : Path.Combine(AppContext.BaseDirectory, AppDomain.CurrentDomain.FriendlyName + ".dll");
 
-    private static JsonRpcConnection Connect(Application application, IJsonRpcTransport transport, McpEndpointOptions options, string instance)
+    private static (JsonRpcConnection Connection, InspectedApp Reader) Connect(Application application, IJsonRpcTransport transport, McpEndpointOptions options, string instance)
     {
         var connection = new JsonRpcConnection(transport);
         var desk = AgentDesk.Get(application);
         var agent = desk.Join();
-        connection.Serve<IInspectedApp>(new InspectedApp(application, options, instance, agent));
+        var reader = new InspectedApp(application, options, instance, agent);
+        connection.Serve<IInspectedApp>(reader);
         connection.Closed.Register(() => desk.Leave(agent));
         Listen(application, connection);
         connection.Start();
-        return connection;
+        return (connection, reader);
     }
 
     /// <summary>The application writes down its frames and changes only while somebody is there who can ask.</summary>
@@ -234,10 +274,20 @@ public sealed class McpEndpoint : IDisposable
                 await using (pipe.ConfigureAwait(false))
                 {
                     await pipe.WaitForConnectionAsync(_end.Token).ConfigureAwait(false);
-                    var connection = Connect(_application, new JsonRpcStreamTransport(pipe, pipe, JsonRpcFraming.ContentLength), options, App.Instance);
+                    var (connection, reader) = Connect(_application, new JsonRpcStreamTransport(pipe, pipe, JsonRpcFraming.ContentLength), options, App.Instance);
+                    lock (_readers)
+                    {
+                        _readers.Add(reader);
+                    }
+
                     await using (connection.ConfigureAwait(false))
                     {
                         await connection.Completion.WaitAsync(_end.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                    }
+
+                    lock (_readers)
+                    {
+                        _readers.Remove(reader);
                     }
                 }
             }
@@ -246,14 +296,17 @@ public sealed class McpEndpoint : IDisposable
                 // The reader has gone before it was served, or it is another user. The next one can come.
             }
 
-            if (_end.IsCancellationRequested)
-            {
-                return;
-            }
-
             try
             {
-                pipe = CreatePipe();
+                lock (_pipeLock)
+                {
+                    if (_end.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    pipe = CreatePipe();
+                }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

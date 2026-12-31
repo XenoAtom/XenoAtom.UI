@@ -75,6 +75,7 @@ One document is open, and the others are only names. `SelectedTab` is the open o
 - **Another order:** the user drags a tab with the pointer, and Escape brings it back. On a tab, Alt with an arrow moves it. `CanMoveTabs` turns it off, and `Tabs` has the order.
 - **One more:** `NewTabCommand` has a button behind the last tab.
 - **Color:** `Tint` gives the open tab the color of what it shows, and `Mark` puts a visual of its own in the place of the icon. The ground is `Theme.GetTint(color)`, on which each ink of the theme can be read. Give the same one to what is below the tab.
+- **Tabs in a tab:** `HasKeys = false` on the inner view leaves Ctrl+Tab, Ctrl+PageDown and Ctrl+W to the outer one.
 - **In the title bar:** with `HasContentApart` the view has only the tabs, and the app puts `ContentPart` into the window. The keys then work in the whole window.
 
   ```csharp

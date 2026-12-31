@@ -7,6 +7,7 @@ using Settings.Model;
 using Settings.Words;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
 namespace Settings.Views;
@@ -53,7 +54,8 @@ public sealed partial class SettingsView : Component
     private readonly State<string> _popupFilter = new("");
     private Popup? _popup;
     private Visual? _listPlace;
-    private (Window Window, SeenWatch Watch)? _seen;
+    private Window? _window;
+    private SeenWatch? _seen;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsView"/> class.</summary>
     /// <param name="session">The settings. All work with the source ends when the view leaves its window.</param>
@@ -179,12 +181,13 @@ public sealed partial class SettingsView : Component
         base.OnAttached();
         Session.Saved += OnSaved;
         Session.NoticeGiven += OnNoticeGiven;
+        _window = Window!;
+        _window.StateChanged += OnWindowStateChanged;
+        Watch(_window);
         if (_options.NeedsPerson)
         {
-            var seen = Window!.WatchSeen();
-            _seen = (Window, seen);
+            var seen = _seen = _window.WatchSeen();
             Session.AcceptsAnswer = () => seen.IsAnsweredByPerson(s_seenTime);
-            Window.StateChanged += OnWindowStateChanged;
         }
     }
 
@@ -193,13 +196,11 @@ public sealed partial class SettingsView : Component
     {
         Session.Saved -= OnSaved;
         Session.NoticeGiven -= OnNoticeGiven;
-        if (_seen is { } seen)
-        {
-            seen.Window.StateChanged -= OnWindowStateChanged;
-            seen.Watch.Dispose();
-            _seen = null;
-        }
-
+        _window!.StateChanged -= OnWindowStateChanged;
+        _window = null;
+        _seen?.Dispose();
+        _seen = null;
+        Session.IsWatched = false;
         Session.Dispose();
         base.OnDetached();
     }
@@ -307,9 +308,14 @@ public sealed partial class SettingsView : Component
         }
     }
 
+    /// <summary>Looks for changes that nobody has told only while somebody can see the window.</summary>
+    private void Watch(Window window) => Session.IsWatched = (window.State & (WindowState.Hidden | WindowState.Covered)) == 0;
+
     private void OnWindowStateChanged(object? sender, EventArgs e)
     {
-        if (!((Window)sender!).IsActive)
+        var window = (Window)sender!;
+        Watch(window);
+        if (_options.NeedsPerson && !window.IsActive)
         {
             foreach (var group in Session.Groups)
             {

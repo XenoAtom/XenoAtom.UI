@@ -69,9 +69,7 @@ public sealed partial class TabView : Control
         AddChild(_row = new OverflowRow(_more) { Spacing = 2, Role = Role.TabList, GetImportance = tab => ReferenceEquals(tab, SelectedTab) ? int.MaxValue : 0 });
         AddChild(_body = new TabBody(this));
         _tabs = new TabList(_row);
-        AddCommand(static words => words.NextTab, static view => view.OpenNext(1), new KeyGesture(Key.Tab, KeyModifiers.Control), static view => view.HasSeveral(), isRepeatable: true);
-        AddCommand(static words => words.PreviousTab, static view => view.OpenNext(-1), new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), static view => view.HasSeveral(), isRepeatable: true);
-        AddCommand(static words => words.CloseTab, static view => view.OpenTab?.RequestClose(), KeyGesture.Primary(Key.W), static view => view.OpenTab is { CanBeClosed: true });
+        AddCommands();
         foreach (var tab in tabs)
         {
             Add(tab);
@@ -126,6 +124,35 @@ public sealed partial class TabView : Control
             }
         }
     }
+
+    /// <summary>
+    /// Gets whether Ctrl+Tab, Ctrl+PageDown and Ctrl+W work everywhere in the view. By default <see langword="true"/>. Turn it off for tabs inside a tab of another view, so
+    /// that these keys are for the outer one. The keys on the tabs themselves always work.
+    /// </summary>
+    public bool HasKeys
+    {
+        get;
+        init
+        {
+            if (value == field)
+            {
+                return;
+            }
+
+            field = value;
+            if (value)
+            {
+                AddCommands();
+            }
+            else
+            {
+                foreach (var command in Commands.Where(static command => command.IsDefault).ToArray())
+                {
+                    Commands.Remove(command);
+                }
+            }
+        }
+    } = true;
 
     /// <summary>
     /// Gets or sets what the button behind the last tab does, such as to open one more, or <see langword="null"/> for no button. The keys of the command work only when it is also in the
@@ -255,7 +282,7 @@ public sealed partial class TabView : Control
     protected override void OnAttached()
     {
         base.OnAttached();
-        if (HasContentApart)
+        if (HasContentApart && HasKeys)
         {
             // The keyboard is in the content, and that is not in this view.
             (Window!.TabsApart ??= []).Insert(0, this);
@@ -266,7 +293,7 @@ public sealed partial class TabView : Control
     /// <inheritdoc/>
     protected override void OnDetached()
     {
-        if (HasContentApart)
+        if (HasContentApart && HasKeys)
         {
             foreach (var command in Commands)
             {
@@ -296,7 +323,7 @@ public sealed partial class TabView : Control
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
-        if (e is { Key: Key.PageDown or Key.PageUp, Modifiers: KeyModifiers.Control } && HasSeveral())
+        if (e is { Key: Key.PageDown or Key.PageUp, Modifiers: KeyModifiers.Control } && HasKeys && HasSeveral())
         {
             e.IsHandled = true;
             OpenNext(e.Key == Key.PageDown ? 1 : -1);
@@ -454,6 +481,13 @@ public sealed partial class TabView : Control
                 _row.Move(_row.UntrackedItems.IndexOf(tab), Math.Min(_heldFrom, _tabs.UntrackedCount - 1));
             }
         }
+    }
+
+    private void AddCommands()
+    {
+        AddCommand(static words => words.NextTab, static view => view.OpenNext(1), new KeyGesture(Key.Tab, KeyModifiers.Control), static view => view.HasSeveral(), isRepeatable: true);
+        AddCommand(static words => words.PreviousTab, static view => view.OpenNext(-1), new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), static view => view.HasSeveral(), isRepeatable: true);
+        AddCommand(static words => words.CloseTab, static view => view.OpenTab?.RequestClose(), KeyGesture.Primary(Key.W), static view => view.OpenTab is { CanBeClosed: true });
     }
 
     private void AddCommand(Func<UIStrings, string> getText, Action<TabView> execute, KeyGesture gesture, Func<TabView, bool> canExecute, bool isRepeatable = false)

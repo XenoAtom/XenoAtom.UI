@@ -25,6 +25,9 @@ partial class FrameLog
     /// <summary>Gets whether somebody listens. Any thread can call this.</summary>
     internal bool IsListening => _recorder is not null;
 
+    /// <summary>Gets whether <see cref="Read"/> has something to tell about a window. Any thread can call this.</summary>
+    internal bool Knows(NodeRef window) => _recorder?.Find(window) is not null;
+
     /// <summary>Gets the number of frames of all windows until now, or 0 when nobody listens. Any thread can call this.</summary>
     internal long CountFrames() => _recorder?.CountFrames() ?? 0;
 

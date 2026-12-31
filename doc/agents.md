@@ -28,7 +28,7 @@ Application.Run(Desktop.Vulkan, static () =>
 });
 ```
 
-- **Nothing listens before this call.** The pipe has a random name and is for the same user only. There is no network port.
+- **Nothing listens before this call.** The pipe has a random name and is for the same user only. There is no network port. Its file goes with the app, and `app_list` removes the one of an app that was killed.
 - **A second call** returns the endpoint that is there. So the agent keeps its connection when hot reload creates the window again.
 - **`McpEndpointOptions.IsReadOnly`** lets others look and refuses actions, input and new values. The app checks this, not the tool.
 - **`McpEndpointOptions.ShowsAgents`** is on: the user sees [where an agent is](#the-user-sees-the-agent). Off, an agent does the same without a pointer and without waiting.
@@ -94,7 +94,7 @@ ui_act { node: 12, action: "press" }
 - **`ui_explain` counts the frames of the last 10 seconds**, and when the last input or action in the window was longer ago, all since 10 seconds before it. An agent can think as long as it wants before it asks.
 - **A number of a frame** is in the answer of each action. `ui_explain` with `frame` tells what this one has cost in each thread and on the GPU, which groups were drawn again, and what has led to it. The app knows its last 1,000 frames and changes, and more only while `ui_record` runs.
 - **"This one"** of a user is `ui_find` with `under_pointer`. With a `timeout` it waits until the pointer rests on a node of the app for 0.4 seconds.
-- **`ui_get` marks where a value comes from** with `←`. A property without it follows nothing, and stays as it is until code sets it. A text from a function has its `←` at `Source`. It also says when a text is cut off, which the tree does not show.
+- **`ui_get` marks where a value comes from** with `←`. A property without it follows nothing, and stays as it is until code sets it. A text from a function shows at `Text` what the function has written last, and has its `←` at `Source`. Only the values that the function reads can change it. It also says when a text is cut off, which the tree does not show.
 - **When the app has an older `XenoAtom.UI.Mcp`** than the tool, all works that both know. A call that the app does not know says so.
 - **When the UI thread hangs**, the answer says so after 5 seconds, which input or action the thread works on, and whether something was done. Work without an input, such as what follows an `await`, has no name.
 - **When the code of the app throws** in an action, the answer has the exception, and says that a part can be done.
@@ -185,7 +185,7 @@ ui_explain { app: "recording-1", frames: "late" }
 - **A file is written where the agent says,** and its folder must be there. One that is there already stays, unless the call has `overwrite`.
 - **The texts of the app** are only in the file as `include` says: `names`, `values` and `messages`. Without it these are the names. A secret never is.
 - **An open recording** answers `ui_tree`, `ui_find`, `ui_get`, `ui_explain` and `ui_messages`. It has no picture, and nothing in it can be changed. A call has to name it, unless no app runs.
-- **When the app ends** while it is recorded, `save` still works. The file has no values and no messages then.
+- **When the app ends** while it is recorded, `save` still works. The file has no values and no messages then. The app hands over its last frames and changes before it goes, also after an exception. A process that is killed cannot do this: up to a quarter of a second before its end can be missing, and the answer says so.
 
 ## Try it
 

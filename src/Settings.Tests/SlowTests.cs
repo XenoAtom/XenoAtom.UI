@@ -489,6 +489,8 @@ public sealed class SlowTests
 
         public IAsyncEnumerable<SettingsState> WatchAsync(string group, CancellationToken cancellationToken = default) => source.WatchAsync(group, cancellationToken);
 
+        public void Refresh() => source.Refresh();
+
         public IAsyncEnumerable<SaveStep> SaveAsync(SaveRequest request, CancellationToken cancellationToken = default) => source.SaveAsync(request, cancellationToken);
 
         public Task ConfirmAsync(string id, CancellationToken cancellationToken = default) => source.ConfirmAsync(id, cancellationToken);

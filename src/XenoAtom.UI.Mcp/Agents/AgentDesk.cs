@@ -55,11 +55,17 @@ internal sealed class AgentDesk : WindowTool
     private PointF64 _agentPlace;
     private long _changes;
 
+    private readonly TaskCompletionSource _lastTurn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private AgentDesk(Application application)
     {
         _application = application;
+        application.Ending += () => _lastTurn.TrySetResult();
         application.Ended += End;
     }
+
+    /// <summary>Gets what ends with the last turn of the UI thread. That one still takes a question after this, and nobody answers it.</summary>
+    public Task LastTurn => _lastTurn.Task;
 
     /// <summary>Raised on any thread when an agent has come or gone, or has done something.</summary>
     public event Action? Changed;

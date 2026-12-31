@@ -28,10 +28,15 @@ public sealed partial class SettingsSession : IDisposable
 {
     private const int MaxFound = 20;
 
+    // How long a change stays unseen at most when nobody has told of it.
+    private static readonly TimeSpan s_step = TimeSpan.FromSeconds(2);
+
     private readonly BindableList<UndoStep> _undo = [];
     private readonly BindableList<UndoStep> _redo = [];
     private readonly CancellationTokenSource _end = new();
     private bool _isUndoing;
+    private bool _isWatched;
+    private bool _isStepping;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsSession"/> class.</summary>
     /// <param name="source">Where the settings come from.</param>
@@ -74,6 +79,22 @@ public sealed partial class SettingsSession : IDisposable
     /// <summary>Gets whether the groups are read now.</summary>
     [Bindable]
     public partial bool IsLoading { get; private set; }
+
+    /// <summary>Gets or sets whether somebody can see the settings. Otherwise no timer runs, and only the source itself tells of a change.</summary>
+    public bool IsWatched
+    {
+        get => _isWatched;
+        set
+        {
+            if (value && !_isWatched)
+            {
+                Source.Refresh();
+            }
+
+            _isWatched = value;
+            Step();
+        }
+    }
 
     /// <summary>Gets whether there is something that is not saved.</summary>
     public bool IsChanged => Groups.Any(static group => group.IsChanged);
@@ -203,6 +224,35 @@ public sealed partial class SettingsSession : IDisposable
         }
 
         Saved?.Invoke(step);
+    }
+
+    /// <summary>Lets the source look for changes that nobody has told, while somebody can see the settings.</summary>
+    private async void Step()
+    {
+        if (_isStepping)
+        {
+            return;
+        }
+
+        _isStepping = true;
+        while (_isWatched && !_end.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(s_step, TimeProvider, _end.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            if (_isWatched)
+            {
+                Source.Refresh();
+            }
+        }
+
+        _isStepping = false;
     }
 
     private async Task StepAsync(BindableList<UndoStep> from, BindableList<UndoStep> to, bool isUndo)

@@ -92,25 +92,52 @@ public sealed class FileTests
     [TestMethod]
     public async Task Watch_TellsOfOtherPrograms()
     {
-        var source = Create();
-        using var end = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        await using var states = source.WatchAsync("look", end.Token).GetAsyncEnumerator(end.Token);
+        Action tell = static () => { };
+        var isListening = false;
+        var source = new FileSettings(new SettingsFile(Schemas.Read("look"), File1))
+        {
+            Listen = (_, action) =>
+            {
+                (tell, isListening) = (action, true);
+                return new MemoryStream();
+            },
+        };
+        await using var states = source.WatchAsync("look").GetAsyncEnumerator();
         Assert.IsTrue(await states.MoveNextAsync());
         Assert.AreEqual("none", states.Current.View);
-        Write("""{"theme":"Marcato"}""");
+        Assert.IsTrue(isListening);
 
-        // The system can tell of a file while it is still empty.
-        do
-        {
-            Assert.IsTrue(await states.MoveNextAsync());
-        }
-        while (Get(states.Current, "theme").Value != "\"Marcato\"");
+        // The news can come before anybody waits for it, more than once, and also when nothing is new.
+        Write("""{"theme":"Marcato"}""");
+        tell();
+        tell();
+        Assert.IsTrue(await states.MoveNextAsync());
+        Assert.AreEqual("\"Marcato\"", Get(states.Current, "theme").Value);
+        var next = states.MoveNextAsync();
+        tell();
         File.Delete(File1);
-        do
+        tell();
+        Assert.IsTrue(await next);
+        Assert.AreEqual("none", states.Current.View);
+    }
+
+    [TestMethod]
+    public async Task Watch_HearsTheSystem()
+    {
+        await using var states = Create().WatchAsync("look").GetAsyncEnumerator();
+        Assert.IsTrue(await states.MoveNextAsync());
+        var next = states.MoveNextAsync().AsTask();
+
+        // The system can tell late, and can lose the news of a change. So there is one more until it has told of any.
+        for (var i = 0; !next.IsCompleted; i++)
         {
-            Assert.IsTrue(await states.MoveNextAsync());
+            Assert.IsLessThan(600, i, "The system has told of none of the changes.");
+            Write($$"""{"textSize":{{100 + (i % 2)}}}""");
+            await Task.WhenAny(next, Task.Delay(200));
         }
-        while (states.Current.View != "none");
+
+        Assert.IsTrue(await next);
+        Assert.AreNotEqual("none", states.Current.View);
     }
 
     [TestMethod]

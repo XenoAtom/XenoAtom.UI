@@ -359,8 +359,8 @@ public sealed partial class Tab : Control
 
     private void Close(TabView view, int stay)
     {
-        // The app can have removed it while somebody thought about the answer, and added it again.
-        if (stay == _stay && view.Remove(this))
+        // While somebody thought about the answer, the app can have removed it and added it again, or made it stay.
+        if (stay == _stay && CanBeClosed && view.Remove(this))
         {
             Closed?.Invoke(this, EventArgs.Empty);
         }

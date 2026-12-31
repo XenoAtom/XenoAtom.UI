@@ -16,6 +16,9 @@ internal abstract class FrameRecorder
     /// <summary>Called on the UI thread when a window opens.</summary>
     public abstract WindowFrameRecorder Open(Window window);
 
+    /// <summary>Called on the UI thread when a window has got the place of another one, with its other side and what was written down about it.</summary>
+    public abstract void Replace(Window old, Window window);
+
     /// <summary>Called on the UI thread after a turn in which something ran.</summary>
     public abstract void EndTurn(WakeReasons reasons);
 }

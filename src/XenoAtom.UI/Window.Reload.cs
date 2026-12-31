@@ -65,6 +65,8 @@ public partial class Window
             // Code in this window has ended the log, or begun another one.
             (Frames, _begun) = (old.Frames, null);
         }
+
+        Application?.Frames?.Replace(old, this);
     }
 
     /// <summary>Gives this window to another owner, which has the place of the one before.</summary>

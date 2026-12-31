@@ -13,7 +13,7 @@ namespace XenoAtom.UI.Mcp;
 /// Hears when something in an application is different, for one reader. The end of a turn is not enough: a question of a reader is a turn too, so two readers would
 /// wake each other without an end. So it compares a few numbers there, which allocates nothing, and nothing runs while the application rests.
 /// </summary>
-internal sealed class AppWatcher(Application application, WatchRequest request) : IThreadPoolWorkItem
+internal sealed class AppWatcher(Application application, WatchRequest request, InspectedApp app) : IThreadPoolWorkItem
 {
     /// <summary>What to say when the work has no input, such as what follows an <see langword="await"/>.</summary>
     public const string UnknownWork = "code without an input, such as after an await";
@@ -21,11 +21,17 @@ internal sealed class AppWatcher(Application application, WatchRequest request) 
     // The clock of a test stands still, and a thread hangs in real time.
     private static readonly TimeSpan s_longWork = TimeSpan.FromSeconds(1);
 
+    // A reader that does not read cannot make this grow without an end. The changes come once, and their log has a limit of its own.
+    private const int MostLastPages = 200;
+
     private readonly Lock _lock = new();
+    private readonly TaskCompletionSource _end = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Queue<LastPage> _last = new();
     private TaskCompletionSource? _waiting;
     private bool _isSignaled;
     private bool _hasChange;
     private bool _hasEnded;
+    private bool _hasLost;
     private (string Text, TimeSpan Time)? _hanging;
 
     // Only on the UI thread.
@@ -68,7 +74,12 @@ internal sealed class AppWatcher(Application application, WatchRequest request) 
         var inspector = AppInspector.Get(application);
         (_changes, _frames) = (inspector.Changes, inspector.Frames);
         application.TurnEnded += OnTurnEnded;
-        application.Ended += OnEnded;
+        application.Ending += OnEnding;
+        if (request.HasFrames)
+        {
+            application.WindowClosing += OnWindowClosing;
+        }
+
         AgentDesk.Get(application).Changed += OnOtherChange;
         _changes.WorkBegan += OnWorkBegan;
         if (request.HasFrames)
@@ -81,7 +92,8 @@ internal sealed class AppWatcher(Application application, WatchRequest request) 
     public void Stop()
     {
         application.TurnEnded -= OnTurnEnded;
-        application.Ended -= OnEnded;
+        application.WindowClosing -= OnWindowClosing;
+        application.Ending -= OnEnding;
         AgentDesk.Get(application).Changed -= OnOtherChange;
         _changes?.WorkBegan -= OnWorkBegan;
         _frames?.FrameDrawn -= OnOtherChange;
@@ -140,6 +152,46 @@ internal sealed class AppWatcher(Application application, WatchRequest request) 
         }
     }
 
+    /// <summary>Waits for a time, or until the application has ended.</summary>
+    public async Task PauseAsync(TimeSpan time, CancellationToken cancellationToken)
+    {
+        await _end.Task.WaitAsync(time, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Gets whether the application has ended. Then <see cref="TakeLast"/> has all that it still has to tell.</summary>
+    public bool HasEnded
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _hasEnded;
+            }
+        }
+    }
+
+    /// <summary>Gets whether something is missing in what <see cref="TakeLast"/> gives, because there was no room or it could not be read.</summary>
+    public bool HasLost
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _hasLost;
+            }
+        }
+    }
+
+    /// <summary>Takes the next part of what nobody can ask for any more, or <see langword="null"/>.</summary>
+    public LastPage? TakeLast()
+    {
+        lock (_lock)
+        {
+            return _last.TryDequeue(out var page) ? page : null;
+        }
+    }
+
     /// <summary>Gets whether the UI thread has changed something since the last call.</summary>
     public bool TakeChange()
     {
@@ -184,13 +236,55 @@ internal sealed class AppWatcher(Application application, WatchRequest request) 
         }
     }
 
-    private void OnEnded()
+    private void OnWindowClosing(Window window) => AddLast(app.ReadLastFrames(window));
+
+    internal void AddLast(IEnumerable<LastPage> pages)
     {
+        try
+        {
+            foreach (var page in pages)
+            {
+                lock (_lock)
+                {
+                    if (_last.Count < MostLastPages || page.Changes is not null)
+                    {
+                        _last.Enqueue(page);
+                    }
+                    else
+                    {
+                        _hasLost = true;
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // The clock is one of the app, and can fail. Its window closes all the same.
+            lock (_lock)
+            {
+                _hasLost = true;
+            }
+        }
+
+        TellChange();
+    }
+
+    private void OnEnding()
+    {
+        if (request.HasFrames)
+        {
+            AddLast(InspectedApp.ReadLastChanges(AppInspector.Get(application)));
+        }
+
         lock (_lock)
         {
             _hasEnded = true;
+
+            // The UI thread answers no more.
+            _ = Asking?.CancelAsync();
         }
 
+        _end.TrySetResult();
         TellChange();
     }
 

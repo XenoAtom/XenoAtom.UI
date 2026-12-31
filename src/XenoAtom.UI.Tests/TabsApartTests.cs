@@ -84,6 +84,26 @@ public sealed class TabsApartTests
     }
 
     [TestMethod]
+    public void TabsInATab_LeaveTheKeysToTheOnesAround()
+    {
+        var inner = new TabView(new Tab("A", new TextBox { Name = "Text of A" }), new Tab("B", new TextBox { Name = "Text of B" })) { HasKeys = false };
+        var view = new TabView(new Tab("One", inner), new Tab("Two", new TextBlock("Two")), new Tab("Three", new TextBlock("Three")));
+        using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 300, Content = view });
+        app.Find(Role.TextBox, "Text of A").Focus();
+        app.PressKey(Key.Tab, KeyModifiers.Control);
+        Assert.AreEqual("One [Two] Three", GetShown(view));
+        app.PressKey(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift);
+        app.Find(Role.TextBox, "Text of A").Focus();
+        app.PressKey(Key.PageDown, KeyModifiers.Control);
+        Assert.AreEqual("One [Two] Three", GetShown(view));
+        app.PressKey(Key.PageUp, KeyModifiers.Control);
+        app.Find(Role.TextBox, "Text of A").Focus();
+        app.PressKey(Key.W, KeyModifiers.Control);
+        Assert.AreEqual("[Two] Three", GetShown(view));
+        Assert.AreEqual(2, inner.Tabs.Count);
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void NewTabButton_StandsBehindTheLastTab_AndKeepsItsRoom(bool isApart)

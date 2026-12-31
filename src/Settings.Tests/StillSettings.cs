@@ -29,6 +29,10 @@ internal sealed class StillSettings(TimeProvider timeProvider, params string[] s
         }
     }
 
+    public void Refresh()
+    {
+    }
+
     public async IAsyncEnumerable<SaveStep> SaveAsync(SaveRequest request, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var group = Find(request.Group);
