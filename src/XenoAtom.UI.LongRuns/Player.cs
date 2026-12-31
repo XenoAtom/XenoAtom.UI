@@ -30,6 +30,9 @@ internal sealed class Player(IStage stage, Random random, Window main, TextWrite
 
     private readonly Queue<string> _steps = new();
 
+    // Of the window in which the last action was played.
+    private string _title = "";
+
     public long ActionCount { get; private set; }
 
     /// <summary>Gets what was done last, for the message of a failure.</summary>
@@ -39,11 +42,11 @@ internal sealed class Player(IStage stage, Random random, Window main, TextWrite
     public bool Play()
     {
         var number = random.Next();
-        var (window, size) = stage.Do(() =>
+        (var window, var size, _title) = stage.Do(() =>
         {
             var windows = stage.Application.Windows.Where(other => other != main).ToArray();
             var chosen = windows.Length == 0 ? null : Array.Find(windows, static other => other.IsActive) is { } active && number % 4 != 0 ? active : windows[number % windows.Length];
-            return (chosen, chosen?.Size ?? default);
+            return (chosen, chosen?.Size ?? default, chosen?.Title ?? "");
         });
         if (window is null)
         {
@@ -210,7 +213,7 @@ internal sealed class Player(IStage stage, Random random, Window main, TextWrite
 
     private void Send(Window window, InputEvent input, string what)
     {
-        Note(string.Create(CultureInfo.InvariantCulture, $"{what} {input.Position.X:0},{input.Position.Y:0} of {window.Title}"));
+        Note(string.Create(CultureInfo.InvariantCulture, $"{what} {input.Position.X:0},{input.Position.Y:0} of {_title}"));
         stage.Send(window, input);
     }
 
