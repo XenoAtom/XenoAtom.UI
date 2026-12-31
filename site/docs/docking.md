@@ -24,7 +24,7 @@ var dock = new DockView(static key => key.Name switch
 })
 {
     Layout = new DockLayout(new DockGroup("Program.cs", "readme.md"))
-        .WithTools(DockSide.Left, new DockGroup("files", "search"), 220),
+        .WithTools(DockSide.Left, new DockGroup("files", "search"), 260),
 };
 ```
 

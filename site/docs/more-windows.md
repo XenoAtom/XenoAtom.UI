@@ -24,7 +24,7 @@ var palette = new Window("Colors")
 Application.Current.Show(palette, button);
 ```
 
-![A small window with a low title bar above the main window](../img/shots/more-windows-dark.webp)
+![A small window with a low title bar, and a panel to choose a color](../img/shots/more-windows-dark.webp)
 
 The second argument of `Show` is a visual, and the window opens beside it. On Wayland, the system chooses the place.
 

@@ -12,4 +12,5 @@ It needs `cwebp` (`brew install webp`, `apt install webp`).
 
 - **A shot** is a few lines of code: a name, a window, and the steps before the picture. `AppShots.cs` has those of the sample apps. Add a file for another part of the site, and name it in `ShotList.cs`.
 - **The files** are `site/img/shots/<name>-dark.webp` and `-light.webp`, with smaller ones such as `<name>-dark-800.webp`. `site/.lunet/data/shots.json` has their sizes, which the pages need, and a sum of the pixels.
+- **The guide** has its pictures in `Guide/GuideShots.cs`. Each names a page and the number of a code block, and the program runs this block, so the picture always shows the example above it. Take it again after a change of the example.
 - **The same picture each time:** the clock, the culture and the data are fixed, and nothing comes from the computer that takes it. An app that chooses its own theme must be told the one of the shot.

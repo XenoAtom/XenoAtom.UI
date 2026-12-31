@@ -143,6 +143,8 @@ using XenoAtom.UI.Rendering;
 
 sealed class StairsLook : ProgressBarLook
 {
+    public StairsLook() => Radius = 0;
+
     protected override void DrawRest(
         ProgressBar control, DrawContext context, RectF64 track)
         => DrawStairs(context, track, RestColor);

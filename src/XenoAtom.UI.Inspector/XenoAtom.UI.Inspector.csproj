@@ -16,6 +16,8 @@
     <Using Include="XenoAtom.Drawing" />
     <Using Include="XenoAtom.Reactive" />
     <Using Include="XenoAtom.UI.Mcp.Recordings" />
+    <!-- eng/site/Shots, the pictures of the website -->
+    <InternalsVisibleTo Include="Shots" />
     <InternalsVisibleTo Include="XenoAtom.UI.Inspector.Tests" />
     <InternalsVisibleTo Include="XenoAtom.UI.Sdl.Checks" />
   </ItemGroup>

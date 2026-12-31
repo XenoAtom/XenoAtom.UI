@@ -18,7 +18,7 @@ Application.Current.Use(
     dark: Theme.Nocturne.WithAccent(brand));
 ```
 
-![The same form in a light and a dark window, both with a violet main button](../img/shots/own-theme-dark.webp)
+![A form with a violet main button, a violet switch and a text field](../img/shots/own-theme-dark.webp)
 
 The system decides which of the two is used, also when the user changes it while the app runs.
 

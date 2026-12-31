@@ -78,7 +78,7 @@ You have a control or a renderer of your own? Draw it in all states and themes a
 StateSheet.Capture(static () => new Knob()).Save("knob.png");
 ```
 
-![A table of buttons: normal, hovered, pressed, focused and disabled, in three themes](../img/shots/test-pictures-states-dark.webp)
+![A table of buttons: normal, hovered, pressed, focused and disabled, in three themes and three sizes](../img/shots/test-pictures-states-dark.webp)
 
 And check that it behaves like a control should:
 
