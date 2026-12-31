@@ -154,6 +154,9 @@ internal sealed class CheckRun
         for (var (quiet, last) = (0, -1L); quiet < 15;)
         {
             await Task.Delay(20);
+
+            // SDL can hold the window thread for a second until the window manager has answered. That is no rest: what the system has to say comes after it.
+            await Platform.Do(static () => 0);
             var next = Platform.Activity;
             quiet = next == last && !Platform.IsPresenting ? quiet + 1 : 0;
             last = next;
