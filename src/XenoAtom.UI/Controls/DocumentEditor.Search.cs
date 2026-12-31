@@ -73,6 +73,9 @@ public abstract partial class DocumentEditor
     /// <summary>Gets the matches, or <see langword="null"/> when nobody has looked for something yet.</summary>
     internal EditorMatches? Matches => _matches;
 
+    /// <summary>Gets whether another thread works for a command, for a test.</summary>
+    internal bool HasSearchJob => _searchJob is not null;
+
     /// <summary>Gets a number that changes with the matches.</summary>
     [Bindable(Kind = PropertyKind.Picture, IsCorrected = true)]
     internal partial int SearchVersion { get; private set; }
@@ -399,13 +402,14 @@ public abstract partial class DocumentEditor
 
         private void End(bool hasResult)
         {
+            // Another document ends the work for the one before.
+            owner.Sync();
             if (!ReferenceEquals(owner._searchJob, this))
             {
                 return;
             }
 
             owner._searchJob = null;
-            owner.Sync();
             var isSameText = Version == owner._version;
             if (!hasResult || (IsOnlyForPlace && (!isSameText || Carets != owner.CaretList.Version)))
             {

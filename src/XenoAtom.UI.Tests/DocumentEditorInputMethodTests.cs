@@ -35,6 +35,24 @@ public sealed class DocumentEditorInputMethodTests
         Assert.AreEqual("one two\nthree", GetShownText(editor), "The whole result is one step.");
     }
 
+    /// <summary>What was selected is away only while the text in work is there.</summary>
+    [TestMethod]
+    public void TextInWork_GivesTheSelectionBack_WhenTheEditorGetsAnotherDocument()
+    {
+        var (first, second) = (new TextDocument("one two\nthree"), new TextDocument("four"));
+        var editor = new CodeEditor(first);
+        using var app = Start(editor);
+        app.Run(() => editor.Select(0, 7));
+        Compose(app, "に", 1);
+        Assert.AreEqual("\nthree", first.ToString());
+        app.Run(() => editor.Document = second);
+        app.Turn();
+        Assert.AreEqual("one two\nthree", first.ToString());
+        Assert.IsFalse(first.IsModified || first.CanUndo || first.CanRedo);
+        Assert.AreEqual("four", GetShownText(editor));
+        Assert.IsFalse(second.IsModified);
+    }
+
     [TestMethod]
     public void NoKey_ReachesTheEditor_DuringTheTextInWork()
     {

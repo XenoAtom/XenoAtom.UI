@@ -135,6 +135,26 @@ public sealed class EditorSearchTests
         app.WaitUntil(() => editor.Document.ToString() == "1: a\nbb\n");
     }
 
+    /// <summary>The work for the text before ends with it. Both documents have the same version, and the same words.</summary>
+    [TestMethod]
+    public void AnotherDocument_IsNotReplacedByACommandForTheOneBefore()
+    {
+        var (app, editor) = Start("one two one");
+        using var _ = app;
+        app.Run(() => editor.Search = new TextSearch("one", TextSearchOptions.None));
+        Wait(app, editor);
+        var (first, second) = (editor.Document, new TextDocument("one, and one more"));
+        app.Run(() =>
+        {
+            editor.ReplaceAllMatches("1");
+            editor.Document = second;
+        });
+        app.WaitUntil(() => !editor.HasSearchJob);
+        app.Turn();
+        Assert.AreEqual("one, and one more", second.ToString());
+        Assert.AreEqual("one two one", first.ToString());
+    }
+
     /// <summary>The start of a line is a match without a character.</summary>
     [TestMethod]
     public void EmptyMatches_AreAllVisited()

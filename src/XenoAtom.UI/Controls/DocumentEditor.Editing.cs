@@ -163,6 +163,7 @@ public abstract partial class DocumentEditor
         if (!ReferenceEquals(document, _shownDocument))
         {
             ArgumentNullException.ThrowIfNull(document, nameof(Document));
+            LeaveDocument();
             (_shownDocument, _version, _around) = (document, document.Version, (-1, 0, ""));
             _wasLoading = document.IsLoading;
             var wasComposing = ForgetComposition();
@@ -776,6 +777,23 @@ public abstract partial class DocumentEditor
 
         _clearedVersion = -1;
         ShowComposition(default);
+    }
+
+    /// <summary>The editor gets another document. The one before stays as somebody has left it: nothing goes on in it, and what is selected under a text in work is there again.</summary>
+    private void LeaveDocument()
+    {
+        _searchJob?.Cancel();
+        if (IsComposing && _clearedVersion >= 0)
+        {
+            // Not now: a run that only reads can be the first one to hear of the other document.
+            Window?.Application?.Dispatcher.Post(static state =>
+            {
+                if (state.Document.Version == state.Version)
+                {
+                    state.Document.TryTakeBack(out _);
+                }
+            }, (Document: _shownDocument!, Version: _clearedVersion));
+        }
     }
 
     private bool ForgetComposition()
