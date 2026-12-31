@@ -6,5 +6,7 @@ using Packing;
 using XenoAtom.UI;
 using XenoAtom.UI.Sdl;
 
-var list = new PackingList("Passport", "Train tickets", "Rain jacket", "Hiking boots", "Phone charger", "Sunscreen");
+var list = new PackingList(
+    "Passport", "Train tickets", "Rain jacket",
+    "Hiking boots", "Phone charger", "Sunscreen");
 Application.Run(Desktop.Default, () => MainWindow.Create(list));

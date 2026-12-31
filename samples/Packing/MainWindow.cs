@@ -45,19 +45,33 @@ public static class MainWindow
     }
 
     private static Visual CreateHead(PackingList list, State<bool> showsAll) => new VStack(
-        new TextBlock(() => $"{list.PackedCount} of {list.Items.Count} packed").Kind(TextKind.Headline),
-        new ProgressBar().Name("Packed").Value(() => (double)list.PackedCount / Math.Max(1, list.Items.Count)),
-        new SegmentedControl<bool>(showsAll, static all => all ? "All" : "To pack", true, false).Name("Show")).Spacing(12).Padding(16);
+        new TextBlock(() => $"{list.PackedCount} of {list.Items.Count} packed")
+            .Kind(TextKind.Headline),
+        new ProgressBar()
+            .Name("Packed")
+            .Value(() => (double)list.PackedCount / Math.Max(1, list.Items.Count)),
+        new SegmentedControl<bool>(showsAll, static all => all ? "All" : "To pack", true, false)
+            .Name("Show"))
+        .Spacing(12)
+        .Padding(16);
 
-    private static Visual CreateRow(PackingList list, PackingItem item) => new HStack(
-        new CheckBox(item.Name).IsOn(item.Bind.IsPacked).Grow(1),
-        Button.IconOnly(new Command($"Remove {item.Name}", () => Remove(list, item)) { Icon = Icons.Trash }).Kind(ButtonKind.Quiet));
+    private static Visual CreateRow(PackingList list, PackingItem item)
+    {
+        var remove = new Command($"Remove {item.Name}", () => Remove(list, item))
+        {
+            Icon = Icons.Trash,
+        };
+        return new HStack(
+            new CheckBox(item.Name).IsOn(item.Bind.IsPacked).Grow(1),
+            Button.IconOnly(remove).Kind(ButtonKind.Quiet));
+    }
 
     private static void Remove(PackingList list, PackingItem item)
     {
         var index = list.Items.IndexOf(item);
         list.Items.RemoveAt(index);
-        var undo = new Command("Undo", () => list.Items.Insert(Math.Min(index, list.Items.Count), item));
+        var undo = new Command("Undo",
+            () => list.Items.Insert(Math.Min(index, list.Items.Count), item));
         Toast.Show(Application.Current.Windows[0], $"{item.Name} is gone", undo);
     }
 }

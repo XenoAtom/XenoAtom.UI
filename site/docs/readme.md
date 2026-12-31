@@ -33,7 +33,7 @@ This is a whole program. Move the slider, and the text follows: nothing else had
 
 - **C# only.** No markup, no second language. The compiler checks all of it.
 - **A screen that follows your data.** A control reads a value. When the value changes, this control changes, and no other code runs.
-- **More than seventy controls:** buttons and fields, lists and grids for a million rows, trees, charts, docking, a code editor.
+- **Controls for a whole app:** buttons and fields, lists and grids for a million rows, trees, charts, docking, a code editor.
 - **A window that does not hang.** It scrolls and moves while your code works.
 - **One look on all systems**, dark, light and in high contrast. You can change its colors, or draw a control in another way.
 - **Tests without a window.** A test finds a button by its name, clicks it, and runs in milliseconds.

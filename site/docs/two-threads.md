@@ -29,7 +29,7 @@ load.Clicked += async (_, _) =>
 
 | Thread | What it does |
 | :--- | :--- |
-| **UI thread** | Runs your code: the function that builds the window, handlers, functions that read values. Then it gives a finished picture description, the scene, to the other one |
+| **UI thread** | Runs your code: the function that builds the window, handlers, functions that read values. Then it hands the finished scene, all that is to be drawn, to the other one |
 | **Window thread** | Takes the events of the system, shows the scenes, scrolls, and moves what moves |
 
 You never create them. `Application.Run` starts both and returns when the last window is closed.
@@ -46,7 +46,10 @@ That is better than a frozen window, but the user still waits. So give long calc
 ```csharp
 var result = new State<string>("");
 var convert = new Button("Convert");
-convert.Clicked += async (_, _) => result.Value = await Task.Run(() => Convert("a long text"));
+convert.Clicked += async (_, _) =>
+{
+    result.Value = await Task.Run(() => Convert("a long text"));
+};
 ```
 
 ## The one rule
@@ -62,8 +65,8 @@ var dispatcher = Application.Current.Dispatcher;
 
 var worker = new Thread(() =>
 {
-    level.Set(ReadLevel());                                   // a value that changes all the time
-    dispatcher.Post(() => message.Value = "Connected");       // a piece of code for the UI thread
+    level.Set(ReadLevel());                               // a value that changes often
+    dispatcher.Post(() => message.Value = "Connected");   // code for the UI thread
 });
 ```
 

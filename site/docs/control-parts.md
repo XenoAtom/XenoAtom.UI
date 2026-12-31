@@ -45,7 +45,7 @@ Both are the same `Button`. Both have the same command, react to <kbd>Enter</kbd
 | **Theme** | The colors and sizes behind the names | `ThemeColor.Accent` is blue |
 | **Skin** | Which renderer each control gets | The built-in one is called Timbre |
 
-This order is also the order from rare to often: most apps only change the theme, some a renderer, and few write a skin.
+Most apps change only the theme. Some bring a renderer for one control, and few write a skin.
 
 ## A renderer reads, like all functions
 
@@ -58,15 +58,18 @@ One renderer object draws all buttons that use it. So it keeps nothing about one
 `Use` works on a visual, on a window and on the app:
 
 ```csharp
-Application.Current.Use(new PillButton());              // all buttons of the app
-var bar = new HStack(new Button("Cut"), new Button("Copy")).Use(new PillButton());   // the buttons in here
+// All buttons of the app
+Application.Current.Use(new PillButton());
+
+// The buttons in this bar
+var bar = new HStack(new Button("Cut"), new Button("Copy")).Use(new PillButton());
 ```
 
 A button asks for its renderer from the inside to the outside: first itself, then what it stands in, up to the window and the app. When nobody has one, the skin decides.
 
 ## Visuals without a renderer
 
-A `TextBlock`, a panel or an `Image` has only one way to look, so it has no renderer. The same is true for small things that you draw yourself: they derive from `Visual`, and not from `Control`.
+A `TextBlock`, an `Icon` or a panel has only one way to look, so it has no renderer. The same is true for small things that you draw yourself: they derive from `Visual`, and not from `Control`.
 
 ## Next step
 

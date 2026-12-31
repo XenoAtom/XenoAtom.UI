@@ -72,7 +72,8 @@ The class needs no base class and knows nothing of a window, so you can test it 
 ```csharp
 var player = new Player();
 var mute = new Switch("Mute").IsOn(player.Bind.IsMuted);
-var volume = new Slider(player.Bind.Volume) { Name = "Volume", Maximum = 100 }.IsEnabled(() => !player.IsMuted);
+var volume = new Slider(player.Bind.Volume) { Name = "Volume", Maximum = 100 }
+    .IsEnabled(() => !player.IsMuted);
 var left = new TextBlock(() => $"{player.SecondsLeft / 60} min left");
 ```
 

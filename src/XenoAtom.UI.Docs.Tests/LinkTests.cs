@@ -10,6 +10,9 @@ namespace XenoAtom.UI.Docs.Tests;
 [TestClass]
 public sealed partial class LinkTests
 {
+    // lunet writes the address of the website there
+    private const string SiteAddress = "{{ site.basepath }}/";
+
     public static IEnumerable<string> Pages => Repository.GetPages();
 
     [TestMethod]
@@ -54,6 +57,10 @@ public sealed partial class LinkTests
         if (OwnAddress.Match(target) is { Success: true } own)
         {
             (page, target) = ("readme.md", target[own.Length..]);
+        }
+        else if (target.StartsWith(SiteAddress, StringComparison.Ordinal))
+        {
+            (page, target) = ("site/readme.md", target[SiteAddress.Length..]);
         }
         else if (Scheme.IsMatch(target))
         {

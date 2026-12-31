@@ -59,9 +59,16 @@ A row is a check box and a button:
 
 <!-- file: samples/Packing/MainWindow.cs -->
 ```csharp
-private static Visual CreateRow(PackingList list, PackingItem item) => new HStack(
-    new CheckBox(item.Name).IsOn(item.Bind.IsPacked).Grow(1),
-    Button.IconOnly(new Command($"Remove {item.Name}", () => Remove(list, item)) { Icon = Icons.Trash }).Kind(ButtonKind.Quiet));
+private static Visual CreateRow(PackingList list, PackingItem item)
+{
+    var remove = new Command($"Remove {item.Name}", () => Remove(list, item))
+    {
+        Icon = Icons.Trash,
+    };
+    return new HStack(
+        new CheckBox(item.Name).IsOn(item.Bind.IsPacked).Grow(1),
+        Button.IconOnly(remove).Kind(ButtonKind.Quiet));
+}
 ```
 
 `item.Bind.IsPacked` ties the check box to the property, in both directions: a click changes the item, and a change of the item moves the check. `Grow(1)` gives the check box all the room that the button leaves.
@@ -71,9 +78,15 @@ private static Visual CreateRow(PackingList list, PackingItem item) => new HStac
 <!-- file: samples/Packing/MainWindow.cs -->
 ```csharp
 private static Visual CreateHead(PackingList list, State<bool> showsAll) => new VStack(
-    new TextBlock(() => $"{list.PackedCount} of {list.Items.Count} packed").Kind(TextKind.Headline),
-    new ProgressBar().Name("Packed").Value(() => (double)list.PackedCount / Math.Max(1, list.Items.Count)),
-    new SegmentedControl<bool>(showsAll, static all => all ? "All" : "To pack", true, false).Name("Show")).Spacing(12).Padding(16);
+    new TextBlock(() => $"{list.PackedCount} of {list.Items.Count} packed")
+        .Kind(TextKind.Headline),
+    new ProgressBar()
+        .Name("Packed")
+        .Value(() => (double)list.PackedCount / Math.Max(1, list.Items.Count)),
+    new SegmentedControl<bool>(showsAll, static all => all ? "All" : "To pack", true, false)
+        .Name("Show"))
+    .Spacing(12)
+    .Padding(16);
 ```
 
 Three controls read the same data, and none knows of the others. The `SegmentedControl` writes `showsAll`, which the rows read. That is the whole filter.
@@ -110,7 +123,8 @@ private static void Remove(PackingList list, PackingItem item)
 {
     var index = list.Items.IndexOf(item);
     list.Items.RemoveAt(index);
-    var undo = new Command("Undo", () => list.Items.Insert(Math.Min(index, list.Items.Count), item));
+    var undo = new Command("Undo",
+        () => list.Items.Insert(Math.Min(index, list.Items.Count), item));
     Toast.Show(Application.Current.Windows[0], $"{item.Name} is gone", undo);
 }
 ```
@@ -138,7 +152,9 @@ return new Window("Packing list")
 
 <!-- file: samples/Packing/Program.cs -->
 ```csharp
-var list = new PackingList("Passport", "Train tickets", "Rain jacket", "Hiking boots", "Phone charger", "Sunscreen");
+var list = new PackingList(
+    "Passport", "Train tickets", "Rain jacket",
+    "Hiking boots", "Phone charger", "Sunscreen");
 Application.Run(Desktop.Default, () => MainWindow.Create(list));
 ```
 
