@@ -53,7 +53,7 @@ public class PercentProgressLook : ProgressBarLook
     }
 
     // The sign stands beside the number.
-    private protected override bool HasSign => false;
+    private protected override bool HasSign(ProgressBar control) => false;
 
     /// <summary>
     /// Gets where the sign and the number begin in a bar that stands still, from the start of the line of text: in the middle, or as near to it as the end of the filling lets them be in one piece.

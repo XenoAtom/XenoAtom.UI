@@ -30,23 +30,22 @@ internal partial class DockGround
 
     private void AddDropTarget()
     {
-        this.Drop<DockGround, DockDrag>(
+        // The strips of the main window are in the view. They come and go with what a drag shows, and the pointer finds the panes also there.
+        (WindowId is null ? (Visual)_view : this).Drop<Visual, DockDrag>(
             (e, drag) =>
             {
                 if (drag is not null && ReferenceEquals(drag.View, _view))
                 {
                     e.Effect = DropEffect.Move;
-                    _view.MoveOver(drag, this, e.GetPosition(this));
+                    var ground = _view.FindGround(this, e.GetPosition(this));
+                    _view.MoveOver(drag, ground, e.GetPosition(ground));
                 }
                 else
                 {
                     e.Effect = DropEffect.None;
                 }
             },
-            (_, drag) =>
-            {
-                _view.Drop(drag, this);
-            });
+            (_, drag) => _view.Drop(drag));
     }
 
     /// <summary>Gives the light the place where the pane lands.</summary>
@@ -73,7 +72,7 @@ internal partial class DockGround
     /// <summary>Gets where the others in a row make room, from the start of the row. Their sizes do not change by it.</summary>
     private static double GetGapLeft(TabView view)
     {
-        var (left, spacing) = (0d, view.Row.Spacing);
+        var (left, spacing) = (view.Bind.RowInsets.Peek().Left, view.Row.Spacing);
         for (var i = 0; i < view.Tabs.Count && i < view.Row.Gap?.Index; i++)
         {
             left += view.Tabs[i].IsPresent ? view.Tabs[i].Size.Width + spacing : 0;
@@ -99,9 +98,11 @@ internal partial class DockGround
             return next;
         }
 
+        // Outside of the window is no place, and nobody shakes to there from the last pixel.
+        var window = new RectF64(default, _size);
         foreach (var shift in (ReadOnlySpan<SizeF64>)[new(-Shake, 0), new(Shake, 0), new(0, -Shake), new(0, Shake)])
         {
-            if (Hit(drag, point + shift) == drag.Wanted)
+            if (window.Contains(point + shift) && Hit(drag, point + shift) == drag.Wanted)
             {
                 return drag.Wanted;
             }
@@ -129,26 +130,28 @@ internal partial class DockGround
 
         _signs.Pane = area is { } place ? new RectF64(place.Left, Math.Min(place.Bottom, place.Top + drag.TabSize.Height), place.Right, place.Bottom) : null;
         _signs.HasUsedOnly = isBeside;
-        _signs.Whole = !drag.Pane.IsDocument ? Area : _view.Bind.Layout.Peek().Documents is DockSplit ? _shown.Documents : (RectF64?)null;
+        _signs.Whole = WindowId is not null ? null : !drag.HasDocument ? _shownArea : _view.Bind.Layout.Peek().Documents is DockSplit ? _shown.Documents : (RectF64?)null;
     }
 
     /// <summary>The pointer is over another window.</summary>
     public void HideSigns() => (_signs.Pane, _signs.Whole) = (null, null);
 
     /// <summary>Gets whether a pane can go beside or into a group. A document stays among the documents, and a group needs another pane.</summary>
-    private bool CanJoin(DockDrag drag, DockGroup group) => _view.FindOther(group, drag) is { } other && !(drag.Pane.IsDocument && _view.Bind.Layout.Peek().SideOf(other) is not null);
+    private bool CanJoin(DockDrag drag, DockGroup group) => _view.FindOther(group, drag) is { } other && _view.CanJoin(drag.HasDocument, other);
 
-    private DockPlace? Hit(DockDrag drag, PointF64 point)
+    /// <summary>Finds the place that a point means. It asks only what was there before the drag, never what is shown now: otherwise a preview could move what is below the pointer, without an end.</summary>
+    public DockPlace? Hit(DockDrag drag, PointF64 point)
     {
-        var (isDocument, bounds) = (drag.Pane.IsDocument, Area);
+        // Only the main window has sides. A strip of icons is a part of its side.
+        var (hasSides, hasDocument, bounds) = (WindowId is null, drag.HasDocument, _area);
         var over = _base.FindAt(point);
         var band = over is { } row && point.Y < row.Bounds.Top + drag.TabSize.Height ? RowBand : Band;
-        if (!isDocument && bounds.Contains(point) && FindSide(bounds, point, band, band) is { } edge)
+        if (hasSides && !hasDocument && new RectF64(default, _size).Contains(point) && FindSide(bounds, point, band, band) is { } edge)
         {
             return DockPlace.Edge(edge, GetEdgeLength(edge, drag));
         }
 
-        if (isDocument && _base.Documents.Contains(point) && _view.Bind.Layout.Peek().Documents is DockSplit && FindSide(_base.Documents, point, band, band) is { } side)
+        if (hasSides && hasDocument && _base.Documents.Contains(point) && _view.Bind.Layout.Peek().Documents is DockSplit && FindSide(_base.Documents, point, band, band) is { } side)
         {
             return DockPlace.DocumentsEdge(side);
         }
@@ -158,29 +161,33 @@ internal partial class DockGround
             return HitGroup(drag, group, place, point);
         }
 
-        return _base.IsEmpty && _base.Documents.Contains(point) ? DockPlace.Documents : null;
+        return _base.IsEmpty && _base.Documents.Contains(point) ? DockPlace.Documents : bounds.Contains(point) ? Float(drag) : null;
     }
 
     private DockPlace? HitGroup(DockDrag drag, DockGroup group, RectF64 place, PointF64 point)
     {
+        var top = place.Top + drag.TabSize.Height;
+
         // A place is named after another pane.
         if (!CanJoin(drag, group) || _view.FindOther(group, drag) is not { } other)
         {
-            return null;
+            return point.Y < top ? null : Float(drag);
         }
 
         var isHome = group.IndexOf(drag.Key) >= 0;
-        var top = place.Top + drag.TabSize.Height;
         if (point.Y < top)
         {
             return HitRow(drag, group, point.X - place.Left);
         }
 
         var content = new RectF64(place.Left, top, place.Right, place.Bottom);
-        return FindSide(content, point, GetDepth(content.Width), GetDepth(content.Height)) is { } side ? DockPlace.Beside(other, side) : isHome ? null : DockPlace.With(other);
+        return FindSide(content, point, GetDepth(content.Width), GetDepth(content.Height)) is { } side ? DockPlace.Beside(other, side) : Float(drag) ?? (isHome ? null : DockPlace.With(other));
 
         static double GetDepth(double length) => Math.Min(length / 3, Math.Clamp(length * SidePart, LeastSide, LargestSide));
     }
+
+    /// <summary>Without other windows of the system, a pane floats where it is not over a row of tabs, nor at a side.</summary>
+    private DockPlace? Float(DockDrag drag) => _view.HasSeveralWindows ? null : DockPlace.Window(drag.WindowSize);
 
     /// <summary>Finds the place in a row: the middle of the tab in the hand against the middles of the others.</summary>
     private DockPlace? HitRow(DockDrag drag, DockGroup group, double x)
@@ -192,10 +199,9 @@ internal partial class DockGround
         }
 
         var middle = x - (IsRightToLeft ? drag.TabSize.Width - drag.Grip.X : drag.Grip.X) + (drag.TabSize.Width / 2);
-        var (left, last) = (0d, default(DockKey?));
+        var (left, last) = (drag.Rows.GetValueOrDefault(group.Id)?.Left ?? 0, default(DockKey?));
         for (var i = 0; i < view.Tabs.Count; i++)
         {
-            // Without the gap: in a row that is full it takes the room of a tab, and the place would change with what it shows.
             var width = view.Row.GetWidthWithoutGap(i);
             var key = _view.GetPane(view.Tabs[i]).Key;
             if (middle < left + (width / 2))
@@ -232,7 +238,7 @@ internal partial class DockGround
     private double GetEdgeLength(DockSide edge, DockDrag drag)
     {
         var isUpright = edge is DockSide.Left or DockSide.Right;
-        var all = isUpright ? _size.Width : _size.Height;
+        var all = isUpright ? _area.Width : _area.Height;
         var length = DockRules.GetDefaultLength(edge);
         if (_base.Find(drag.Key) is var (_, place) && _view.Bind.Layout.Peek().SideOf(drag.Key) is { } old && (old is DockSide.Left or DockSide.Right) == isUpright)
         {

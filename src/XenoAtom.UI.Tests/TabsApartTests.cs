@@ -230,6 +230,19 @@ public sealed class TabsApartTests
             ],
         }).Verify();
 
+    [TestMethod]
+    public void TheContent_FillsTheWindow_AsThatOfTabsWithTheirContentDoes()
+    {
+        var view = new TabView { HasContentApart = true };
+        var page = new ZStack(new TextBlock("Small"));
+        view.Add(new Tab("One", page));
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 200, TitleBar = new TitleBar { Content = view }, Content = view.ContentPart });
+        var place = new RectF64(view.ContentPart.GetPositionInWindow(), view.ContentPart.Size);
+        Assert.IsGreaterThan(20, place.Top, "It is below the title.");
+        Assert.AreEqual(new RectF64(0, place.Top, 300, 200), place);
+        Assert.AreEqual(place.Size, page.Size);
+    }
+
     private TabView CreateView(bool isApart = true)
     {
         var view = new TabView { HasContentApart = isApart, NewTabCommand = new Command("New tab", () => _opened++) { Icon = Icons.Plus } };

@@ -34,7 +34,8 @@ public partial class DockView
 
         if (panes.Count > 1)
         {
-            _switcher = DockSwitcher.Open(ActiveGround ?? (Visual)this, panes, step, Go);
+            // It knows the panes, so nothing holds it after it has closed.
+            _switcher = DockSwitcher.Open(ActiveGround ?? (Visual)this, panes, step, Go, () => _switcher = null);
         }
 
         void Add(DockKey key)
@@ -55,7 +56,7 @@ public partial class DockView
             return;
         }
 
-        if (layout.Maximized is { } large && group.IndexOf(large) < 0)
+        if (layout.IsCovered(key))
         {
             layout = layout.Maximize(null);
         }
@@ -74,13 +75,14 @@ public partial class DockView
         }
 
         var size = tab.Bind.Size.Peek();
-        var drag = _drag = new DockDrag(this, [pane], tab, new PointF64(size.Width / 2, size.Height / 2), new RectF64(view.ContentPart.GetPositionInWindow(), view.ContentPart.Bind.Size.Peek())) { Ground = ground };
+        var from = new RectF64(view.ContentPart.GetPositionInWindow(), view.ContentPart.Bind.Size.Peek());
+        var drag = _drag = new DockDrag(this, [pane], tab, new PointF64(size.Width / 2, size.Height / 2), from) { Ground = ground, Rows = GetRowPlaces(), WindowSize = GetWindowSize(from.Size, tab, ground, [pane]) };
         drag.Point = new PointF64(place.Center.X, place.Top + size.Height + ((place.Height - size.Height) / 2));
         var card = Lift(drag);
         var isDone = false;
         var layer = new Layer { Content = card, IsModal = true, IsDismissedOutside = true, KeepsKeys = true };
         layer.Closed += _ => End(drops: false);
-        card.Place = ground.GetPlaceInWindow(drag.Point);
+        card.Place = drag.PointInWindow = ground.GetPlaceInWindow(drag.Point);
         card.KeyPressed = key =>
         {
             switch (key)
@@ -110,8 +112,8 @@ public partial class DockView
             if (ground.FindStep(drag, way) is var (point, next))
             {
                 drag.Point = point;
+                card.Place = drag.PointInWindow = ground.GetPlaceInWindow(point);
                 Preview(next);
-                card.Place = ground.GetPlaceInWindow(point);
                 ground.SystemWindow?.Announce(Describe(pane, drag.Place));
             }
         }
@@ -124,12 +126,12 @@ public partial class DockView
             }
 
             isDone = true;
-            var next = drops && drag.Place is not null ? Bind.Previewed.Peek() : null;
+            var next = drops ? FindDropped(drag) : null;
             layer.Close();
             card.Clear();
             if (next is not null)
             {
-                Change(next);
+                Change(next, drag.Panes);
             }
 
             this.End(drag);

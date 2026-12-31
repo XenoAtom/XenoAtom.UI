@@ -25,7 +25,7 @@ internal static class TextAreaSample
         description.Validate(static text => string.IsNullOrWhiteSpace(text) ? "Say in a sentence what has to change." : null);
 
         var message = new TextArea { Name = "Comment", Placeholder = "Write a comment, and send it with Enter", MinRows = 1, MaxRows = 5, EnterCommits = true, HorizontalAlignment = HorizontalAlignment.Stretch };
-        message.Committed += (_, _) =>
+        message.Submitted += (_, _) =>
         {
             if (message.Text.Trim() is { Length: > 0 } text)
             {
@@ -35,8 +35,8 @@ internal static class TextAreaSample
         };
         return new VStack(
             new Form(
-                new Field("Title", new TextBox { Text = "One step for the export" }),
-                new Field("Description", description).Help(() => $"{description.Text.Length} of {Longest}")),
+                new Field("Title", new TextBox { Text = "One step for the export" }) { IsRequired = true },
+                new Field("Description", description) { IsRequired = true }.Help(() => $"{description.Text.Length} of {Longest}")),
             new Rule(),
             new ForEach<Comment, Comment>(comments, static comment => comment, static comment => Show(comment.Value), new VStack { Spacing = 12 }),
             message) { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Stretch };

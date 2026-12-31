@@ -21,6 +21,13 @@ public partial class DockView
     [Bindable(Kind = PropertyKind.Content)]
     private partial DockKey? Peeked { get; set; }
 
+    // At which edges there is a strip: in the layout, and in what a drag shows.
+    [Bindable(Kind = PropertyKind.Content)]
+    private partial (bool Left, bool Right) LayoutStrips { get; set; }
+
+    [Bindable(Kind = PropertyKind.Content)]
+    private partial (bool Left, bool Right) ShownStrips { get; set; }
+
     /// <summary>Somebody has pressed the icon of a tool.</summary>
     internal void UseStrip(DockStripItem item)
     {
@@ -43,7 +50,7 @@ public partial class DockView
                 FocusLater(key);
             }
         }
-        else if (!group.IsFolded && group.Selected == key)
+        else if (!group.IsFolded && group.Selected == key && !layout.IsCovered(key))
         {
             Layout = layout.Fold(key, true);
             FocusBack();
@@ -94,29 +101,40 @@ public partial class DockView
             children.Add(_right);
         }
 
+        ShownStrips = (upper.Count + lower.Count > 0, right.Count > 0);
+
         void Add(DockSide side, List<DockStripItem> icons)
         {
-            if (layout[side] is not { } tools)
+            foreach (var (group, pane) in GetIconPanes(layout, mode, side))
             {
-                return;
-            }
-
-            foreach (var group in DockLayout.GroupsOf(tools.Content))
-            {
-                foreach (var item in group.Items)
+                if (!_icons.TryGetValue(pane, out var icon))
                 {
-                    if (item.IsClosed || (!group.IsFolded && mode == DockStripMode.Folded) || Find(item.Key) is not { } pane)
-                    {
-                        continue;
-                    }
+                    _icons.Add(pane, icon = new DockStripItem(this, pane));
+                }
 
-                    if (!_icons.TryGetValue(pane, out var icon))
-                    {
-                        _icons.Add(pane, icon = new DockStripItem(this, pane));
-                    }
+                icon.IsOpen = group.IsFolded ? peeked == pane.Key : group.Selected == pane.Key && !layout.IsCovered(pane.Key);
+                icons.Add(icon);
+            }
+        }
+    }
 
-                    icon.IsOpen = group.IsFolded ? peeked == item.Key : group.Selected == item.Key;
-                    icons.Add(icon);
+    private bool HasIcons(DockLayout layout, DockStripMode mode, DockSide side) => GetIconPanes(layout, mode, side).Any();
+
+    /// <summary>Finds the tools of a side that have an icon.</summary>
+    private IEnumerable<(DockGroup Group, DockPane Pane)> GetIconPanes(DockLayout layout, DockStripMode mode, DockSide side)
+    {
+        if (layout[side] is not { } tools)
+        {
+            yield break;
+        }
+
+        foreach (var group in DockLayout.GroupsOf(tools.Content))
+        {
+            foreach (var item in group.Items)
+            {
+                if (!item.IsClosed && (group.IsFolded || mode == DockStripMode.Always) && Find(item.Key) is { } pane)
+                {
+                    yield return (group, pane);
                 }
             }
         }

@@ -47,7 +47,7 @@ public class ChannelMeterLook : MeterLook
             return false;
         }
 
-        if (control.ShownValue >= control.Maximum)
+        if (double.IsFinite(control.ShownValue) && control.ShownValue >= control.Maximum)
         {
             return true;
         }

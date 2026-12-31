@@ -60,7 +60,7 @@ internal sealed class Scroller : Run
     public ref readonly SceneScroll Scroll => ref _scroll;
 
     /// <summary>Gets whether no way is seen, however long somebody wants it to take.</summary>
-    private bool IsAtOnce => _window.Application is { } application && (application.IsStill || application.TracksReducedMotion);
+    private bool IsAtOnce => _window.Application is { } application && (application.IsStill || application.HasReducedMotion);
 
     public override string ToString() => $"Scroll {_viewer}";
 
@@ -262,7 +262,7 @@ internal sealed class Scroller : Run
             IsRightToLeft = _viewer.IsRightToLeft,
             Step = _viewer.Step,
             StepDuration = application.ControlMotions.Scroll.GetDuration(speed),
-            ReturnDuration = application.TracksReducedMotion ? TimeSpan.Zero : Motion.Eighth.GetDuration(speed),
+            ReturnDuration = application.HasReducedMotion ? TimeSpan.Zero : Motion.Eighth.GetDuration(speed),
             Scale = scale,
             Horizontal = _viewer.HorizontalBar?.GetSceneBar(viewport.Width, extent.Width) ?? default,
             Vertical = _viewer.VerticalBar?.GetSceneBar(viewport.Height, extent.Height) ?? default,

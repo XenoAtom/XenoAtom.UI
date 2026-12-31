@@ -30,7 +30,7 @@ public partial class DockView
     /// <returns>Whether the pane is at the pointer from now on.</returns>
     internal bool TryLift(TabView view, Tab tab, in PointerEvent e)
     {
-        var (row, place) = (view.TabsPart.Bind.Size.Peek(), e.GetPosition(view.TabsPart));
+        var (row, place) = (view.TabsPart.Bind.Size.Peek(), e.GetHeldPosition(view.TabsPart));
         if (_drag is not null || view.Parent is not DockGround ground || !_byTab.TryGetValue(tab, out var pane) || !CanLift(pane) || (place.X > -LiftX && place.X < row.Width + LiftX && place.Y > -LiftY && place.Y < row.Height + LiftY))
         {
             return false;
@@ -38,7 +38,11 @@ public partial class DockView
 
         var (grip, corner) = (view.Grip, view.ContentPart.GetPositionInWindow());
         view.CancelDrag();
-        return Start(new DockDrag(this, [pane], tab, grip, new RectF64(corner, view.ContentPart.Bind.Size.Peek())) { Ground = ground, IsAlone = IsAlone([pane]), HoldsWindows = HoldsWindows(ground) });
+        var from = new RectF64(corner, view.ContentPart.Bind.Size.Peek());
+        return Start(new DockDrag(this, [pane], tab, grip, from)
+        {
+            Ground = ground, Rows = GetRowPlaces(), IsAlone = !ground.IsInside && IsAlone([pane]), HoldsWindows = HoldsWindows(ground), WindowSize = GetWindowSize(from.Size, tab, ground, [pane]),
+        });
     }
 
     /// <summary>The pointer takes a whole group by the free part of its row.</summary>
@@ -71,7 +75,8 @@ public partial class DockView
 
         return Start(new DockDrag(this, panes, tab, new PointF64(size.Width / 2, size.Height / 2), new RectF64(view.ContentPart.GetPositionInWindow(), view.ContentPart.Bind.Size.Peek()))
         {
-            Ground = ground, IsAlone = IsAlone(panes), HoldsWindows = HoldsWindows(ground), IsGroup = true, RowWidth = Math.Max(size.Width, width - view.Row.Bind.Spacing.Peek()),
+            Ground = ground, Rows = GetRowPlaces(), IsAlone = !ground.IsInside && IsAlone(panes), HoldsWindows = HoldsWindows(ground), IsGroup = true, RowWidth = Math.Max(size.Width, width - view.Row.Bind.Spacing.Peek()),
+            WindowSize = GetWindowSize(view.ContentPart.Bind.Size.Peek(), tab, ground, panes),
         });
     }
 
@@ -79,9 +84,46 @@ public partial class DockView
     private bool IsAlone(List<DockPane> panes)
         => Bind.Layout.Peek().WindowOf(panes[0].Key) is { } window && DockLayout.GroupsOf(window.Content).All(group => GetOpen(group).TrueForAll(panes.Contains));
 
-    private static bool HoldsWindows(DockGround ground) => (Application.Current.Features & PlatformFeatures.HeldWindows) != 0 && ground.SystemWindow!.IsPressOfMouse;
+    private bool HoldsWindows(DockGround ground) => HasSeveralWindows && (Application.Current.Features & PlatformFeatures.HeldWindows) != 0 && ground.SystemWindow!.IsPressOfMouse;
 
+    /// <summary>Gets how large a window of its own is: as the panes were seen, and one that floats and has nothing else stays as it is.</summary>
+    private SizeF64 GetWindowSize(SizeF64 content, Tab tab, DockGround ground, List<DockPane> panes)
+    {
+        if (ground.IsInside && IsAlone(panes))
+        {
+            return ground.Bind.Size.Peek();
+        }
+
+        var size = new SizeF64(Math.Max(DockDrag.LeastWidth, content.Width), Math.Max(DockDrag.LeastHeight, content.Height + tab.Bind.Size.Peek().Height));
+        return HasSeveralWindows ? size : GetFloatingSize(size);
+    }
+
+    /// <summary>Gets where all rows of tabs are in their groups now.</summary>
+    internal Dictionary<int, DockRowPlace> GetRowPlaces()
+    {
+        var places = new Dictionary<int, DockRowPlace>(_rows.Count);
+        foreach (var (id, row) in _rows)
+        {
+            var tabs = new Dictionary<Visual, double>(row.Tabs.Count);
+            foreach (var tab in row.Tabs)
+            {
+                if (tab.Bind.Size.Peek().Width is > 0 and var width)
+                {
+                    tabs.Add(tab, width);
+                }
+            }
+
+            places.Add(id, new DockRowPlace(row.Bind.RowInsets.Peek().Left, row.Bind.Size.Peek().Width - row.Row.Bind.Size.Peek().Width, tabs));
+        }
+
+        return places;
+    }
+
+    /// <summary>Gets whether the user can take a pane to another place.</summary>
     private bool CanLift(DockPane pane) => CanChange && !Bind.IsLocked.Peek() && pane.Bind.CanMove.Peek();
+
+    /// <summary>Gets whether the user can move a tab in its row.</summary>
+    internal bool CanLift(Tab tab) => _byTab.TryGetValue(tab, out var pane) && CanLift(pane);
 
     private bool Start(DockDrag drag)
     {
@@ -89,7 +131,9 @@ public partial class DockView
         var data = new DragData(drag)
         {
             Allowed = DropEffect.Move,
-            Target = drag.Ground,
+
+            // The main window finds what floats in it.
+            Target = drag.Ground is { WindowId: not null, IsInside: false } other ? other : this,
             CreateOverlay = () => Lift(drag),
             Outside = HasSeveralWindows || drag.HomeWindow is not null ? this : null,
             Ended = _ => End(drag),
@@ -113,7 +157,8 @@ public partial class DockView
             Version++;
         }
 
-        drag.IsOutside = false;
+        var origin = ground.GetPositionInWindow();
+        (drag.IsOutside, drag.PointInWindow) = (false, new PointF64(origin.X + point.X, origin.Y + point.Y));
         Preview(ground.FindPlace(drag, point));
         HoldWindow(drag);
     }
@@ -130,44 +175,106 @@ public partial class DockView
     }
 
     /// <summary>The user has let a pane go over a window.</summary>
-    internal void Drop(DockDrag drag, DockGround ground)
+    internal void Drop(DockDrag drag)
     {
-        if (drag.Place is not null && Bind.Previewed.Peek() is { } next && CanChange)
+        if (FindDropped(drag) is { } next)
         {
-            Change(next);
-            ground.SystemWindow?.Announce(Describe(drag.Pane, drag.Place));
+            Change(next, drag.Panes);
+            (drag.Ground?.SystemWindow ?? SystemWindow)?.Announce(Describe(drag.Pane, drag.Place));
         }
     }
 
-    /// <summary>Shows where all is when the pane goes to a place.</summary>
+    /// <summary>Shows where all is when the pane goes to a place. The app can change the layout during the drag, so this counts from the one that is there now.</summary>
     /// <param name="place">The place, or <see langword="null"/> when it goes back.</param>
     internal void Preview(DockPlace? place)
     {
-        if (_drag is not { } drag || (drag.Wanted == place && Bind.Previewed.Peek() is not null))
+        if (_drag is not { } drag)
         {
             return;
         }
 
-        var layout = Bind.Layout.Peek();
-        drag.Wanted = place;
-        drag.Place = place is { } wanted && IsRight(drag, wanted) ? place : null;
-        Previewed = drag.Place is { } next ? drag.GetNext(layout, next) : layout;
-    }
+        using var untracked = Run.Untracked();
+        var (layout, canGo) = (Layout, CanGo(drag));
+        var isSame = ReferenceEquals(drag.Layout, layout) && Previewed is not null;
 
-    /// <summary>Gets whether the app lets it go to a place.</summary>
-    internal bool IsRight(DockDrag drag, DockPlace place)
-    {
-        if (Accepts is not { } accepts)
+        // For a window that floats it is one place wherever the pointer is, and the app can want only a part of the window.
+        var isAskedAgain = place is { Kind: DockPlace.PlaceKind.Window } && !HasSeveralWindows && Accepts is not null;
+        if (isSame && drag.Wanted == place && drag.CanGo == canGo && !isAskedAgain)
         {
-            return true;
+            return;
         }
 
-        var next = drag.GetNext(Bind.Layout.Peek(), place);
-        foreach (var pane in drag.Panes)
+        (drag.Wanted, drag.Layout, drag.CanGo) = (place, layout, canGo);
+        var next = canGo && place is { } wanted && IsRight(drag, wanted) ? place : null;
+        if (!isSame || next != drag.Place)
         {
-            if (!accepts(pane, next))
+            drag.Place = next;
+            Previewed = next is { } right ? drag.GetNext(layout, right) : layout;
+        }
+    }
+
+    /// <summary>Something has changed that is not the place of the pointer. The hand can rest, and the user sees it at once.</summary>
+    private void PreviewAgain()
+    {
+        if (_drag is { } drag && Bind.Previewed.Peek() is not null)
+        {
+            Preview(drag.Wanted);
+        }
+    }
+
+    /// <summary>Gets whether what is dragged can go anywhere: the user may move all of it, and it is there as it was lifted. A function that reads it runs again when it changes.</summary>
+    private bool CanGo(DockDrag drag)
+    {
+        var layout = Layout;
+        if (!CanChange || IsLocked || layout.GroupOf(drag.Key) is not { } group)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < drag.Panes.Count; i++)
+        {
+            var pane = drag.Panes[i];
+            if (!pane.CanMove || layout.Find(pane.Key) is not { IsClosed: false } || !ReferenceEquals(Find(pane.Key), pane) || (drag.IsGroup && group.IndexOf(pane.Key) < 0))
             {
                 return false;
+            }
+        }
+
+        if (drag.IsGroup)
+        {
+            // Nobody has asked one that has come since then.
+            foreach (var item in group.Items)
+            {
+                if (!item.IsClosed && !drag.Has(item.Key) && Find(item.Key) is not null)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Gets whether the panes can go to a place: the one after which it is named is seen there, and the app lets them.</summary>
+    internal bool IsRight(DockDrag drag, DockPlace place)
+    {
+        var layout = Bind.Layout.Peek();
+        return HasTarget(layout, place) && (place.Key.IsEmpty || !layout.GroupOf(place.Key)!.IsFolded) && (Accepts is null || IsAccepted(drag.Panes, drag.GetNext(layout, GetExact(drag, place))));
+    }
+
+    /// <summary>Gets whether the pane is open after which a place is named, if it is one of these.</summary>
+    private bool HasTarget(DockLayout layout, DockPlace place) => place.Key.IsEmpty || (layout.Find(place.Key) is { IsClosed: false } && Find(place.Key) is not null);
+
+    private bool IsAccepted(IReadOnlyList<DockPane> panes, DockLayout next)
+    {
+        if (Accepts is { } accepts)
+        {
+            foreach (var pane in panes)
+            {
+                if (!accepts(pane, next))
+                {
+                    return false;
+                }
             }
         }
 
@@ -179,6 +286,7 @@ public partial class DockView
         drag.Tab.View?.Remove(drag.Tab);
         drag.Tab.IsLifted = true;
         (drag.IsLifted, drag.HasLeft) = (true, true);
+        drag.PeekedGroup = Bind.Layout.Peek().GroupOf(drag.Key) is { IsFolded: true } folded ? folded.Id : null;
         Peeked = null;
         Previewed ??= Bind.Layout.Peek();
         Version++;
@@ -194,6 +302,12 @@ public partial class DockView
 
         _drag = null;
         Previewed = null;
+        if (drag.PeekedGroup is { } id && Bind.Layout.Peek().GroupOf(drag.Key) is { IsFolded: true } group && group.Id == id)
+        {
+            // It has not gone anywhere, so it is seen as before.
+            Peeked = drag.Key;
+        }
+
         LetWindowGo(drag);
         Version++;
         if (drag.HasLeft || drag.IsOutside)

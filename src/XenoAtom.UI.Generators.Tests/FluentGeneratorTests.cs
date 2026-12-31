@@ -40,6 +40,33 @@ public sealed class FluentGeneratorTests
     }
 
     [TestMethod]
+    public void MethodsForAColorOfTheTheme_TakeAPlainColorToo()
+    {
+        var project = new TestProject("""
+            public sealed partial class Lamp : Visual
+            {
+                [Bindable] public partial ThemeColor Light { get; set; }
+                [Bindable] public partial ThemeColor? Glow { get; set; }
+            }
+
+            public static class Program
+            {
+                public static string Run()
+                {
+                    var red = XenoAtom.Drawing.Color.FromSrgb(255, 0, 0);
+                    var state = new State<ThemeColor>(ThemeColor.Ink);
+                    var plain = new Lamp().Light(red).Glow(red);
+                    var role = new Lamp().Light(ThemeColor.Accent).Glow(ThemeColor.Signal);
+                    var follows = new Lamp().Light(state).Glow(() => state.Value);
+                    var none = new Lamp().Glow(red).Glow((ThemeColor?)null);
+                    return $"{plain.Light == red} {plain.Glow == red} {role.Light} {role.Glow} {follows.Light} {follows.Glow} {none.Glow is null}";
+                }
+            }
+            """);
+        Assert.AreEqual("True True Accent Signal Ink Ink True", project.Run());
+    }
+
+    [TestMethod]
     public void Methods_GiveBackTheTypeOfTheCaller()
     {
         // The control comes from another assembly, and its base class has methods too.

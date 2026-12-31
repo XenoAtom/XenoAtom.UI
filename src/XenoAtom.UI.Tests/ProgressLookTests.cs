@@ -375,6 +375,197 @@ public sealed class ProgressLookTests
     }
 
     [TestMethod]
+    [DataRow(nameof(ProgressBarLooks.Solid), 22)]
+    [DataRow(nameof(ProgressBarLooks.Leaning), 8)]
+    public void TheFilling_EndsBeforeItsSign_AtEachValue(string name, int height)
+    {
+        // Draft has the same places as the one of Timbre.
+        foreach (var isRightToLeft in new[] { false, true })
+        {
+            var bar = Create(name, .5);
+            (bar.Width, bar.Height, bar.IsFailed) = (200, height, true);
+            using var app = Show(bar, isRightToLeft: isRightToLeft, hasMotion: false);
+            foreach (var value in new[] { 0, .001, .05, .07, .5, .93, .995, 1 })
+            {
+                app.Run(() => bar.Value = value);
+
+                // Between the filling and the sign is a column without the color, and the sign itself is a cross and no block.
+                var (picture, bounds, row) = (app.Capture(), bar.GetSeenBounds(), 0);
+                var columns = new int[(int)bounds.Width];
+                for (var x = 0; x < columns.Length; x++)
+                {
+                    for (row = (int)bounds.Top; row < (int)bounds.Bottom; row++)
+                    {
+                        var at = (row * picture.Stride) + (((int)bounds.Left + x) * 4);
+                        columns[x] += picture.Pixels[at + 2] - picture.Pixels[at + 1] > 40 || picture.Pixels[at] - picture.Pixels[at + 1] > 40 ? 1 : 0;
+                    }
+                }
+
+                if (isRightToLeft)
+                {
+                    Array.Reverse(columns);
+                }
+
+                var end = Array.FindLastIndex(columns, static count => count > 0);
+                Assert.IsTrue(end > 5, $"{value}: nothing is there.");
+                var sign = columns.AsSpan(end - 6, 7).ToArray().Sum();
+                Assert.IsLessThan(7 * height * .8, sign, $"{value}, {isRightToLeft}: the sign is covered: {string.Join(' ', columns)}");
+                Assert.IsTrue(value == 0 || columns.AsSpan(Math.Max(0, end - 14), 14).Contains(0), $"{value}, {isRightToLeft}: no space before the sign: {string.Join(' ', columns)}");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void MoreBlocksThanAPictureCanRepeat_AreFewerAndWider()
+    {
+        var bar = new ProgressBar { Look = new BlockProgressLook { BlockWidth = 1, Space = 1 }, Width = 2101, Value = .4 };
+        using var app = Show(bar);
+        app.Run(() => bar.Value = null);
+        app.Advance(TimeSpan.FromMilliseconds(500));
+        Assert.IsGreaterThan(0, CountSignal(app));
+    }
+
+    [TestMethod]
+    public void Blocks_KeepTheirSpace_InEachLength()
+    {
+        for (var length = 1.0; length < 200; length += .5)
+        {
+            foreach (var (block, space) in new[] { (10.0, 3.0), (1.0, 3.0), (12.0, 3.0), (12.0, 12.0), (1.0, 1.0) })
+            {
+                var row = BlockRow.Get(length, block, space);
+                Assert.IsTrue(row.Length > 0 && row.Length <= Math.Min(block, length), $"{length}, {block}, {space}: {row}");
+                Assert.AreEqual(length, ((row.Count - 1) * row.Pitch) + row.Length, row.Count == 1 ? length : 1e-9);
+                Assert.IsTrue(row.Count == 1 || row.Pitch - row.Length >= (space / 2) - 1e-9, $"{length}, {block}, {space}: {row}");
+            }
+        }
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Looks))]
+    public void ABarThatIsLow_DrawsNothingBelowIt(string name)
+    {
+        var bar = Create(name, .5);
+        (bar.Height, bar.VerticalAlignment) = (14, VerticalAlignment.Top);
+        using var app = Show(new HStack(bar) { Height = 60 }, hasMotion: false);
+
+        // While it is at work, some of them have a glow around their front.
+        foreach (var change in new Action[] { () => bar.IsPaused = true, () => bar.IsFailed = true })
+        {
+            app.Run(change);
+            var (picture, bounds) = (app.Capture(), bar.GetSeenBounds());
+            Assert.AreEqual(14, bounds.Height);
+            for (var y = (int)bounds.Bottom + 1; y < 60; y++)
+            {
+                for (var x = 0; x < 320; x++)
+                {
+                    Assert.AreEqual(picture.Pixels[(90 * picture.Stride) + (330 * 4)], picture.Pixels[(y * picture.Stride) + (x * 4)], 3.0, $"{x}, {y}");
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Steps_HaveASign_WhenTheyStop()
+    {
+        // Without names, at the last step, and when nobody knows the step.
+        foreach (var (steps, value) in new[] { ((string[]?)null, (double?)0), (null, .5), (null, null), (s_steps, 0), (s_steps, 1), (s_steps, null) })
+        {
+            var bar = new ProgressBar { Look = ProgressBarLooks.Steps, Steps = steps, Value = value, Width = 300, Color = ThemeColor.InkSoft };
+            using var app = Show(bar, hasMotion: false);
+            var before = app.Capture();
+            app.Run(() => bar.IsPaused = true);
+            var paused = app.Capture();
+            app.Run(() => (bar.IsPaused, bar.IsFailed) = (false, true));
+            Assert.IsFalse(BitmapComparison.Compare(before, paused, tolerance: 4).IsEqual, $"Paused, {steps?.Length}, {value}");
+            Assert.IsFalse(BitmapComparison.Compare(before, app.Capture(), tolerance: 4).IsEqual, $"Failed, {steps?.Length}, {value}");
+        }
+    }
+
+    [TestMethod]
+    public void AThinBarThatHasFailed_IsNeverFull()
+    {
+        foreach (var value in new double?[] { null, 1 })
+        {
+            var bar = new ProgressBar { Look = ProgressBarLooks.Line, Value = value, Width = 300 };
+            using var app = Show(bar, hasMotion: false);
+            app.Run(() => bar.IsFailed = true);
+            var (picture, bounds) = (app.Capture(), bar.GetSeenBounds());
+            var plate = picture.Pixels[(90 * picture.Stride) + (330 * 4) + 1];
+            Assert.AreEqual(plate, picture.Pixels[((int)bounds.Center.Y * picture.Stride) + (((int)bounds.Right - 2) * 4) + 1], 3.0, $"{value}");
+            Assert.IsGreaterThan(50, CountSignal(app));
+        }
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Looks))]
+    public void WhatEndsWhileTheBarIsHidden_IsNoNewsLater(string name)
+    {
+        foreach (var value in new double?[] { .7, null })
+        {
+            var bar = Create(name, value);
+            using var app = Show(bar);
+            app.Advance(TimeSpan.FromSeconds(1));
+            app.Run(() => bar.IsVisible = false);
+            app.Run(() => bar.Value = 1);
+            app.Advance(TimeSpan.FromSeconds(3));
+            app.Run(() => bar.IsVisible = true);
+            app.Advance(TimeSpan.FromMilliseconds(280));
+            Assert.AreEqual(0, app.CountWork(() => app.Advance(TimeSpan.FromMilliseconds(450))).Frames, $"{value}");
+        }
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Looks))]
+    public void WithLessMotion_NothingRepeats(string name)
+    {
+        var bar = Create(name, null);
+        using var app = Show(bar);
+        app.System.HasReducedMotion = true;
+        app.Turn();
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsGreaterThan(0, CountSignal(app));
+        Assert.AreEqual(0, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(2))).Frames);
+    }
+
+    [TestMethod]
+    [DataRow(nameof(ProgressBarLooks.Solid))]
+    [DataRow(nameof(ProgressBarLooks.Leaning))]
+    [DataRow(nameof(ProgressBarLooks.Ring))]
+    public void WhenAValueComes_TheFillingGrowsFromTheStart(string name)
+    {
+        // Without its speed the piece is not there while the value comes.
+        var bar = Create(name, null);
+        bar.Speed = 0;
+        using var app = Show(bar);
+        app.Advance(TimeSpan.FromSeconds(1));
+        bar.Value = .9;
+        app.Turn();
+        app.Advance(TimeSpan.FromMilliseconds(17));
+        var first = CountSignal(app);
+        app.FinishMotion();
+        Assert.IsLessThan(.8 * CountSignal(app), first);
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void TheLayoutOfSteps_AllocatesNothing()
+    {
+        var bar = Create(nameof(ProgressBarLooks.Steps), .5);
+        using var app = Show(bar);
+        Change();
+        Assert.AreEqual(0, app.Allocations(Change));
+
+        void Change()
+        {
+            for (var i = 0; i < 40; i++)
+            {
+                bar.Width = 280 + (10 * (i % 3));
+                app.Turn();
+            }
+        }
+    }
+
+    [TestMethod]
     public void ANumberOutsideOfTheRange_ThrowsForALook()
     {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(static () => new ProgressBarLook { Height = 0 });

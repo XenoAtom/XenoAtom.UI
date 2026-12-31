@@ -63,6 +63,20 @@ public sealed class GalleryBarTests
         app.Capture().Verify("Meter");
     }
 
+    [TestMethod]
+    public void WhenNothingRuns_ThePageNeedsNoTimer()
+    {
+        using var app = Show("Progress bar");
+        app.Find(Role.RadioButton, "Paused").Select();
+
+        // The loop looks once, seconds after a message, whether the application hangs. That timer has ended by then, and one of the page has not.
+        app.Advance(TimeSpan.FromSeconds(30));
+        Assert.IsNull(app.NextTimer);
+        app.Find(Role.RadioButton, "At work").Select();
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsNotNull(app.NextTimer);
+    }
+
     private static TestApplication Show(string page)
     {
         var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = page }));

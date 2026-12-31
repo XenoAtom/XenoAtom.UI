@@ -288,9 +288,9 @@ internal sealed class SettingFields
     {
         var words = GetWords(entries);
         var key = new State<string>("");
-        var box = new TextBox().Text(key).Validate(text => text.Length == 0 ? null : entries.CheckKey(text));
-        var dialog = new Dialog(words.GetNewEntryTitle(words.GetTitle(entries)), new Form(new Field(words.EntryKey, box)),
-            new DialogButton(words.Add) { IsMain = true, CanChoose = () => entries.CheckKey(key.Value) is null }, DialogButton.Cancel);
+        var box = new TextBox().Text(key).Validate(entries.CheckKey);
+        var form = new Form(new Field(words.EntryKey, box) { IsRequired = true });
+        var dialog = new Dialog(words.GetNewEntryTitle(words.GetTitle(entries)), form, new DialogButton(words.Add) { IsMain = true, Check = form.Check }, DialogButton.Cancel);
         if ((await dialog.ShowAsync(owner)).IsMain)
         {
             Focus(entries.Add(key.Value));

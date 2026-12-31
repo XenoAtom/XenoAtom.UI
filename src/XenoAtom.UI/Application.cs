@@ -92,6 +92,7 @@ public sealed class Application
         Dispatcher.LoopDetected += WarnOfLoop;
         FrameClock = new FrameClock(this);
         t_current = this;
+        Context = SynchronizationContext.Current;
         UpdateTheme();
     }
 
@@ -141,12 +142,22 @@ public sealed class Application
         }
     }
 
+    /// <summary>Gets or sets who listens to <see cref="Opened"/> and to <see cref="Failed"/>. For hot reload.</summary>
+    internal (Action<ActivationRequest>? Opened, Action<Exception>? Failed) Listeners
+    {
+        get => (_opened, Failed);
+        set => (_opened, Failed) = value;
+    }
+
     /// <summary>Gets the application of the calling thread.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread of an application.</exception>
     public static Application Current => t_current ?? throw new InvalidOperationException("No application runs on this thread.");
 
     /// <summary>Gets the application of the calling thread, or <see langword="null"/>.</summary>
     internal static Application? CurrentOrNull => t_current;
+
+    /// <summary>Gets what brings an await back to the UI thread, see <see cref="LoopContext"/>.</summary>
+    internal SynchronizationContext? Context { get; }
 
     /// <summary>
     /// Gets or sets what gives another window system to each application that runs from now on, and changes what it says about itself. Only the start hook of <c>XenoAtom.UI.Mcp</c>
@@ -281,11 +292,17 @@ public sealed class Application
         set
         {
             Dispatcher.VerifyAccess();
-            var hadReducedMotion = HasReducedMotion;
+            var hadReducedMotion = PeekReducedMotion;
             _reducesMotion.Value = value;
             UpdateMotions(hadReducedMotion);
         }
     }
+
+    /// <summary>
+    /// Gets whether motion is reduced now: what <see cref="ReducesMotion"/> says, or else the system. Ask it before you start a motion of your own. A function that
+    /// reads it runs again after a change.
+    /// </summary>
+    public bool HasReducedMotion => _reducesMotion.Value ?? _settings.Value.HasReducedMotion == true;
 
     /// <summary>Gets the main modifier key for shortcuts, and how keys are written.</summary>
     public KeyboardStyle KeyboardStyle => Info.KeyboardStyle;
@@ -310,11 +327,8 @@ public sealed class Application
     /// <summary>Gets the commands when somebody has asked for them.</summary>
     internal IKeyTable? OwnCommands { get; private set; }
 
-    /// <summary>Gets whether the user wants less motion. A run does not depend on it: it counts for the next motion.</summary>
-    internal bool HasReducedMotion => _reducesMotion.Peek() ?? _settings.Peek().HasReducedMotion == true;
-
-    /// <summary>Gets the same, and what reads it runs again after a change.</summary>
-    internal bool TracksReducedMotion => _reducesMotion.Value ?? _settings.Value.HasReducedMotion == true;
+    /// <summary>Gets the same as <see cref="HasReducedMotion"/>. A run does not depend on it: it counts for the next motion.</summary>
+    internal bool PeekReducedMotion => _reducesMotion.Peek() ?? _settings.Peek().HasReducedMotion == true;
 
     /// <summary>
     /// Gets the windows that are open, also those in a <see cref="Controls.WindowArea"/>, in the order in which they were opened. A function that reads it runs again when a window opens or closes.
@@ -332,7 +346,7 @@ public sealed class Application
     internal IReadOnlyList<Window> OpenWindows => _open;
 
     /// <summary>Gets how long what a control does by itself takes for this user. Every such motion comes from here. What reads it runs again after a change.</summary>
-    internal MotionSettings ControlMotions => IsStill || TracksReducedMotion ? MotionSettings.None : _motions.Value;
+    internal MotionSettings ControlMotions => IsStill || HasReducedMotion ? MotionSettings.None : _motions.Value;
 
     /// <summary>Gets <see cref="MotionSettings.Speed"/>, which also counts for what the application lets move. What reads it runs again after a change.</summary>
     internal double MotionSpeed => _motions.Value.Speed;
@@ -743,10 +757,18 @@ public sealed class Application
     /// <summary>Gets or sets the move that brings windows to another place now.</summary>
     internal WindowMove? Move { get; set; }
 
-    /// <summary>Opens the window that the app returns at its start. Where the window system shows only one, those that the app has opened before stand over it.</summary>
+    /// <summary>Opens the window that the app returns at its start, when the app has not shown it itself. Where the window system shows only one, those that the app has opened before stand over it.</summary>
+    /// <exception cref="InvalidOperationException">The window stands in an area, and none is on the screen.</exception>
     internal void OpenFirst(Window window)
     {
-        if (window.IsOpen || _openOver is not { } openOver)
+        if (window.IsOpen)
+        {
+            if (_windows.Count == 0)
+            {
+                throw new InvalidOperationException($"{window} stands in a window area that is in no window, so nobody would see it. Return the window with the area.");
+            }
+        }
+        else if (_openOver is not { } openOver)
         {
             Open(window);
         }
@@ -1231,7 +1253,7 @@ public sealed class Application
 
     internal void ChangeSettings(in SystemSettings settings)
     {
-        var hadReducedMotion = HasReducedMotion;
+        var hadReducedMotion = PeekReducedMotion;
         _settings.Value = settings;
         UpdateTheme();
         UpdateMotions(hadReducedMotion);
@@ -1239,7 +1261,7 @@ public sealed class Application
 
     private void UpdateMotions(bool hadReducedMotion)
     {
-        if (HasReducedMotion != hadReducedMotion)
+        if (PeekReducedMotion != hadReducedMotion)
         {
             // What moves now stops too, and what repeats runs again.
             foreach (var window in _windows)

@@ -94,7 +94,7 @@ internal sealed class WindowMotions(Window window)
 
         // A popup opens while the user looks. A window appears complete.
         HasNoWays = (!view.Refresh() && ReferenceEquals(view, Main)) || IsUnseen || application.IsStill;
-        IsReduced = application.HasReducedMotion;
+        IsReduced = application.PeekReducedMotion;
         var now = ApplicationInfo.GetTime(application.TimeProvider);
 
         // The last frame can be one that the user sees in a moment.
@@ -244,6 +244,13 @@ internal sealed class WindowMotions(Window window)
         }
 
         return found;
+    }
+
+    /// <summary>Gets whether a part of a visual is in the last scene, so that the user has seen it. A renderer asks before the next one is made.</summary>
+    public bool WasSeen(Visual visual, int part)
+    {
+        LookAt(visual);
+        return !IsUnseen && FindPart(visual.Number, part) is { } found && found.IsIn(Scenes.Last);
     }
 
     /// <summary>Gets a fade from an old look to a new one. It gives itself back.</summary>

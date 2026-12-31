@@ -29,7 +29,7 @@ public sealed partial class Meter : LevelControl
 
     /// <summary>
     /// Gets or sets several values that lie one after the other, such as what is on a disk. <see cref="MeterLooks.Parts"/> shows them with their names, and a screen reader says them with each
-    /// look. As long as <see cref="LevelControl.Value"/> is 0 or none, the level is their sum. By default <see langword="null"/>.
+    /// look. As long as <see cref="LevelControl.Value"/> is 0 or none, the level is their sum. Otherwise the value counts, such as for a disk with something on it that is in no part. By default <see langword="null"/>.
     /// </summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial IReadOnlyList<MeterPart>? Parts { get; set; }

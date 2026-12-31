@@ -136,7 +136,7 @@ public class TimbreTabView : ControlRenderer<TabView>
         if (control.Dock is null || control.IsAbove)
         {
             // In a docking area it is a frame, which is as large as the user sees it.
-            context.Surface(plate, radius, ThemeColor.Plate, Relief.Plate);
+            context.Surface(plate, radius, control.PlateColor, Relief.Plate);
         }
 
         // Below a tab that stands at the side, the plate has no round corner.
@@ -148,22 +148,22 @@ public class TimbreTabView : ControlRenderer<TabView>
         var (left, right) = (tab.Position.X, tab.Position.X + tab.Size.Width);
         if (left < radius && control.RowInsets.Left == 0)
         {
-            DrawCorner(context, plate, new RectF64(plate.Left, plate.Top, plate.Left + radius, plate.Top + radius));
+            DrawCorner(control, context, plate, new RectF64(plate.Left, plate.Top, plate.Left + radius, plate.Top + radius));
         }
 
         if (right > plate.Right - radius && control.Dock is null)
         {
-            DrawCorner(context, plate, new RectF64(plate.Right - radius, plate.Top, plate.Right, plate.Top + radius));
+            DrawCorner(control, context, plate, new RectF64(plate.Right - radius, plate.Top, plate.Right, plate.Top + radius));
         }
     }
 
     /// <summary>Draws a corner of the plate again, as if the plate went on upwards.</summary>
-    private static void DrawCorner(DrawContext context, RectF64 plate, RectF64 corner)
+    private static void DrawCorner(TabView control, DrawContext context, RectF64 plate, RectF64 corner)
     {
         var radius = context.Theme.Sizes.PlateRadius;
         using (context.Clipping(corner))
         {
-            context.Surface(new RectF64(plate.Left, plate.Top - (2 * radius), plate.Right, plate.Bottom), radius, ThemeColor.Plate, Relief.Plate);
+            context.Surface(new RectF64(plate.Left, plate.Top - (2 * radius), plate.Right, plate.Bottom), radius, control.PlateColor, Relief.Plate);
         }
     }
 

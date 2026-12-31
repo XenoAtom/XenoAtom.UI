@@ -15,8 +15,8 @@ namespace XenoAtom.UI.Docking;
 internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab tab, PointF64 grip, RectF64 from)
 {
     // Of a window of its own.
-    private const double LeastWidth = 320;
-    private const double LeastHeight = 240;
+    internal const double LeastWidth = 320;
+    internal const double LeastHeight = 240;
 
     public DockView View => view;
 
@@ -24,6 +24,9 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
     public DockPane Pane => panes[0];
 
     public IReadOnlyList<DockPane> Panes => panes;
+
+    /// <summary>Gets whether a document is among them, which stays among the documents.</summary>
+    public bool HasDocument { get; } = panes.Any(static pane => pane.IsDocument);
 
     /// <summary>Gets whether a whole group goes.</summary>
     public bool IsGroup { get; init; }
@@ -43,6 +46,21 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
     /// <summary>Gets how much room it needs in a row: that of all its tabs.</summary>
     public double RowWidth { get; init; } = tab.Bind.Size.Peek().Width;
 
+    /// <summary>
+    /// Gets how each row of tabs was before the drag, by the number of its group. The place of the pointer is looked up with this, and not with the rows that are seen: these get wider and
+    /// narrower with what the drag shows. A row or a tab that the app adds during the drag counts as it was when it came.
+    /// </summary>
+    public required Dictionary<int, DockRowPlace> Rows { get; init; }
+
+    /// <summary>Gets or sets the group that was folded, and was above the others when its tab was lifted.</summary>
+    public int? PeekedGroup { get; set; }
+
+    /// <summary>Gets or sets the layout from which the preview was made.</summary>
+    public DockLayout? Layout { get; set; }
+
+    /// <summary>Gets or sets whether what is dragged could go anywhere at that time.</summary>
+    public bool CanGo { get; set; }
+
     /// <summary>Gets or sets the place at the pointer, also when the app refuses it.</summary>
     public DockPlace? Wanted { get; set; }
 
@@ -55,11 +73,16 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
     /// <summary>Gets or sets where the pointer is in the <see cref="Ground"/>, as the layout has it: from right to left it is not mirrored.</summary>
     public PointF64 Point { get; set; } = new(-1, -1);
 
+    /// <summary>Gets or sets where the pointer is in the window with the <see cref="Ground"/>.</summary>
+    public PointF64 PointInWindow { get; set; }
+
     /// <summary>Gets the window in which the button went down. It hears the pointer until the end.</summary>
     public Window? Source { get; } = tab.SystemWindow;
 
-    /// <summary>Gets the window of the layout from which it comes, or <see langword="null"/> for the main one. It stays open until the end, because it hears the pointer.</summary>
-    public string? SourceId { get; } = (tab.View?.Parent as DockGround)?.WindowId;
+    /// <summary>
+    /// Gets the window of the layout from which it comes, or <see langword="null"/> for the main one and for one that floats in it. It stays open until the end, because it hears the pointer.
+    /// </summary>
+    public string? SourceId { get; } = tab.View?.Parent is DockGround { IsInside: false } ground ? ground.WindowId : null;
 
     /// <summary>Gets whether what is dragged is alone in the <see cref="SourceId"/>.</summary>
     public bool IsAlone { get; init; }
@@ -71,7 +94,7 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
     public string? HomeWindow => IsAlone && HoldsWindows ? SourceId : null;
 
     /// <summary>Gets how large a window of its own is.</summary>
-    public SizeF64 WindowSize { get; } = new(Math.Max(LeastWidth, from.Width), Math.Max(LeastHeight, from.Height + tab.Bind.Size.Peek().Height));
+    public required SizeF64 WindowSize { get; init; }
 
     /// <summary>Gets or sets whether the pointer is outside of all windows.</summary>
     public bool IsOutside { get; set; }
@@ -102,3 +125,9 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
     /// <summary>Gets the layout after it has gone to a place.</summary>
     public DockLayout GetNext(DockLayout layout, DockPlace place) => IsGroup ? layout.MoveGroup(Key, place) : layout.Move(Key, place);
 }
+
+/// <summary>A row of tabs as it was before a drag.</summary>
+/// <param name="Left">Where the tabs begin in their group.</param>
+/// <param name="Rest">How much wider the group is than the row.</param>
+/// <param name="Tabs">How wide each tab was that was seen.</param>
+internal sealed record DockRowPlace(double Left, double Rest, Dictionary<Visual, double> Tabs);

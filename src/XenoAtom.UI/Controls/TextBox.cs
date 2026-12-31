@@ -57,7 +57,10 @@ public partial class TextBox : TextField
     private partial Func<string, string?>? Validator { get; set; }
 
     /// <inheritdoc/>
-    public override string? Error => Validator?.Invoke(Text);
+    private protected override string? Problem => Validator?.Invoke(Text);
+
+    /// <inheritdoc/>
+    private protected override bool HasNoText => string.IsNullOrWhiteSpace(Text);
 
     private FieldDocument Document => (FieldDocument)Editor.Text;
 

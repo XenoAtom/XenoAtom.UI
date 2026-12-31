@@ -55,6 +55,9 @@ internal sealed partial class DockHead : Visual
     [Bindable]
     public partial DockGround? Ground { get; set; }
 
+    /// <summary>Gets what the open pane brings, as it is shown.</summary>
+    public Visual? Tools => _tools;
+
     /// <summary>Shows what belongs to the open pane.</summary>
     /// <param name="tools">What it brings, or <see langword="null"/>.</param>
     /// <param name="isAbove">Whether the group is folded, and above the others now.</param>
@@ -113,13 +116,13 @@ internal sealed partial class DockHead : Visual
         var (right, gap) = (context.Bounds.Width, context.Round(Gap));
         var (menu, pin) = (Measure(context, _menu).Natural.Width + gap, _pin.IsCollapsed ? 0 : Measure(context, _pin).Natural.Width + gap);
         // Alone it can be cut off a little, but the keyboard does not go to one that nobody sees.
-        HasMenu = _pin.IsCollapsed ? right * 2 >= menu : menu + pin <= right + .01;
+        HasMenu = _pin.IsCollapsed ? right * 2 >= menu : FitsInto(menu + pin, right);
         Place(context, _menu, HasMenu ? menu - gap : 0, ref right, gap);
         Place(context, _pin, Math.Max(0, pin - gap), ref right, gap);
         if (_tools is { } tools)
         {
             var hints = Measure(context, tools);
-            HasTools = right - gap >= Math.Min(hints.Natural.Width, Math.Max(hints.Min.Width, LeastTools));
+            HasTools = FitsInto(Math.Min(hints.Natural.Width, Math.Max(hints.Min.Width, LeastTools)) + gap, right);
             Place(context, tools, HasTools ? Math.Min(hints.Natural.Width, right - gap) : 0, ref right, gap);
         }
 

@@ -312,7 +312,7 @@ public sealed class TextAreaTests
     {
         var sent = new List<string>();
         var area = new TextArea { EnterCommits = true };
-        area.OnCommitted(_ =>
+        area.OnSubmitted(_ =>
         {
             sent.Add(area.Text);
             area.Text = "";

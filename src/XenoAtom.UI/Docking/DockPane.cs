@@ -117,6 +117,9 @@ public sealed partial class DockPane
     /// <summary>Gets the name under which a view has it, or the default value while it is in none.</summary>
     public DockKey Key { get; private set; }
 
+    // The view that shows it now. It can go from one to another one.
+    private DockView? _view;
+
     /// <summary>Gets its tab, or <see langword="null"/> while nobody has seen it.</summary>
     internal Tab? Tab { get; private set; }
 
@@ -127,6 +130,7 @@ public sealed partial class DockPane
     /// <summary>Gets the tab, and makes it when nobody has seen it yet.</summary>
     internal Tab GetTab(DockView view)
     {
+        _view = view;
         if (Tab is { } made)
         {
             return made;
@@ -145,13 +149,13 @@ public sealed partial class DockPane
             // The next file does not replace one in which somebody has written.
             if (isChanged)
             {
-                view.Keep(tab);
+                _view.Keep(tab);
             }
         });
-        tab.Watch(() => Tools, _ => view.UpdateLater());
-        tab.ContextMenu(() => view.CreateMenu(this));
-        tab.Closing += e => view.AskAsync([this], e);
-        tab.Closed += (_, _) => view.OnClosed(this);
+        tab.Watch(() => Tools, tools => _view.OnToolsChanged(tab, tools));
+        tab.ContextMenu(() => _view.CreateMenu(this));
+        tab.Closing += e => _view.AskAsync([this], e);
+        tab.Closed += (_, _) => _view.OnClosed(this);
         return tab;
     }
 

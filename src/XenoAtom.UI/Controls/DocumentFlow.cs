@@ -263,11 +263,11 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
         if (offset != _offset && offset != Rows.OwnOffset && !double.IsNaN(_offset))
         {
             // Somebody has scrolled.
-            (IsAtEnd, _isGoing) = (offset >= ScrollPart.PeekMaxOffset().Y, false);
+            (IsAtEnd, _isGoing) = (ScrollPart.IsAtBottom(offset), false);
         }
         else if (_isGoing && !Rows.IsOnWay)
         {
-            (IsAtEnd, _isGoing) = (!Selector.HasRange && offset >= ScrollPart.PeekMaxOffset().Y, false);
+            (IsAtEnd, _isGoing) = (!Selector.HasRange && ScrollPart.IsAtBottom(offset), false);
         }
 
         _offset = offset;
@@ -367,7 +367,7 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
         {
             _held = text;
             SetCurrentIndex(text is FlowPart part ? part.Index : -1);
-            if (text is null && ScrollPart.Bind.Offset.Peek().Y >= ScrollPart.PeekMaxOffset().Y)
+            if (text is null && ScrollPart.IsAtBottom(ScrollPart.Bind.Offset.Peek().Y))
             {
                 // Nothing came meanwhile, or the user has read it.
                 IsAtEnd = true;

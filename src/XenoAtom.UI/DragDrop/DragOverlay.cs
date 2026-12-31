@@ -43,7 +43,7 @@ internal partial class DragOverlay : Visual
         }
         else
         {
-            _card = new DragCard(data.Picture ?? CreateText(data), data.Rows?.Count ?? 1, null);
+            _card = new DragCard(data.Picture ?? CreateContent(data), data.Rows?.Count ?? 1, null);
         }
 
         AddChild(_card);
@@ -250,7 +250,7 @@ internal partial class DragOverlay : Visual
         var (target, refuser, offers) = (Target, Refuser, Offers);
         for (var i = 0; i < offers.Count; i++)
         {
-            if (!ReferenceEquals(offers[i], target) && !ReferenceEquals(offers[i], refuser) && Find(offers[i], null) is var (offer, offerRadius))
+            if (!ReferenceEquals(offers[i], target) && !ReferenceEquals(offers[i], refuser) && !IsCovered(offers[i]) && Find(offers[i], null) is var (offer, offerRadius))
             {
                 offers[i].Scope!.GetDropLook().DrawOffer(context, offer, offerRadius);
             }
@@ -297,6 +297,29 @@ internal partial class DragOverlay : Visual
         return GetSeenPart(visual, area) is { } seen ? (seen, radius) : null;
     }
 
+    /// <summary>Gets whether another window in the same area lies over something of a visual. Its edge would be drawn over that window.</summary>
+    internal static bool IsCovered(Visual visual)
+    {
+        for (var around = visual; around is not null; around = around.PlaceParent)
+        {
+            if (around is not WindowBorder border || GetSeenPart(visual, new RectF64(default, visual.Size)) is not { } seen)
+            {
+                continue;
+            }
+
+            var windows = border.Area.Windows;
+            for (var i = windows.Count - 1; i >= 0 && !ReferenceEquals(windows[i].InnerPlace, border); i--)
+            {
+                if (windows[i].InnerPlace is WindowBorder { IsVisible: true } other && GetSeenPart(other, new RectF64(default, other.Size)) is { } cover && RectF64.Intersect(seen, cover) is { Width: > 0, Height: > 0 })
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Gets the part of a visual that the user can see, in the window. The run that asks hears when something scrolls or moves.</summary>
     private static RectF64? GetSeenPart(Visual target, RectF64 area)
     {
@@ -335,7 +358,7 @@ internal partial class DragOverlay : Visual
         return area;
     }
 
-    private TextBlock CreateText(DragData data)
+    private Visual CreateContent(DragData data)
     {
         if (data.Text is { } text)
         {
@@ -350,7 +373,8 @@ internal partial class DragOverlay : Visual
         // Of a long text only the beginning says what it is.
         return Create(data.Find<string>() is { } content ? content.Trim() is { Length: > 80 } trimmed ? trimmed[..80] : content.Trim() : data.DefaultText ?? "");
 
-        static TextBlock Create(string text) => new(VisibleText.OfLines(text)) { MaxWidth = 240, MaxLines = 1 };
+        // Without words, a sign says that something is in the hand.
+        static Visual Create(string text) => VisibleText.OfLines(text) is var line && string.IsNullOrWhiteSpace(line) ? new Icon(Icons.Layers) : new TextBlock(line) { MaxWidth = 240, MaxLines = 1 };
     }
 
     internal enum HeldPlace

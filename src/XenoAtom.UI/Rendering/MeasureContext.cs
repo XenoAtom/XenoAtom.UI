@@ -147,6 +147,12 @@ public readonly ref struct MeasureContext
         return new SizeF64(Visual.RoundUp(size.Width, scale), Visual.RoundUp(size.Height, scale));
     }
 
+    /// <summary>Gets whether a length has room. Ask this instead of comparing them, when one of them is a sum: at a scale such as 1.5, a sum of whole pixels can be a little larger than the same number of pixels.</summary>
+    /// <param name="length">The length, such as the one of some visuals with the space between them.</param>
+    /// <param name="room">The room for it.</param>
+    /// <returns>Whether it fits.</returns>
+    public bool Fits(double length, double room) => Visual.FitsInto(length, room);
+
     internal LayoutConstraints RoundUp(LayoutConstraints constraints) => new(RoundUp(new SizeF64(constraints.MaxWidth, constraints.MaxHeight)));
 
     internal double Scale => _visual.SystemWindow!.Scale;

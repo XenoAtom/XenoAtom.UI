@@ -131,7 +131,7 @@ All sizes are in units. One unit is one pixel on a display with a scale of 100 %
 | `MinWidth`, `MaxWidth`, `MinHeight`, `MaxHeight` | Limits for the size |
 | `Margin` | The space around a visual |
 | `Padding` | The space in a panel or a plate |
-| `HorizontalAlignment`, `VerticalAlignment` | Where a visual is in its place, or `Stretch` to fill it. With `Auto` the panel decides |
+| `HorizontalAlignment`, `VerticalAlignment` | Where a visual is in its place, or `Stretch` to fill it. With `Auto` the panel decides. The method `Stretch()` sets both to `Stretch`, such as for a `TextArea` that fills its window |
 | `Grow`, `Shrink` | Its share when a panel has too much or too little room |
 | `IsVisible` | With `false` it takes no room, draws nothing and gets no input |
 | `ClipToBounds` | Cuts off what is in it at its edges |
@@ -269,7 +269,7 @@ The app runs the function that creates its first window again. The new content t
 
 - **The keyboard stays** where it was: at the visual with the same `Id`, or at the same place in the tree when it has no `Id`. A `ScrollViewer` stays where you have scrolled it. A control of your own does the same with `OnReloaded`.
 - **When the new code fails**, the window stays as it was, and the error is in the console. Save again when it is right.
-- **What the function does beside the window is done again**, such as `Application.Current.Failed += …` or another window that it opens.
+- **What the function does beside the window is done again**, such as another window that it opens. The commands and the listeners that it adds to the application, such as `Application.Current.Opened += …`, take the place of the old ones.
 - **Other windows** show the new code when they open again.
 
 An app that you publish contains nothing of this.

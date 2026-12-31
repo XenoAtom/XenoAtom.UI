@@ -403,7 +403,7 @@ partial class InspectedApp
         // The clock of a test stands still while nobody moves it.
         var hasTime = ReferenceEquals(application.TimeProvider, TimeProvider.System) || application.TimeProvider is IPlayedClock;
         var isWindowSeen = (window.State & (WindowState.Hidden | WindowState.Covered)) == 0;
-        turn.HasMotion = !application.HasReducedMotion;
+        turn.HasMotion = !application.PeekReducedMotion;
         turn.Begin(!isWindowSeen || !turn.HasMotion ? AgentPace.Now
             : pace is not null ? Parse(pace, AgentPace.Now)
             : turn.IsSeen && hasTime ? AgentPace.Person : AgentPace.Now);

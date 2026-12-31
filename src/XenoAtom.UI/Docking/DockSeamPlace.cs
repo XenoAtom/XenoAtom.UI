@@ -32,7 +32,8 @@ internal sealed partial class DockSeamPlace(DockGround ground) : ISplit
     // The length of a side at the end of a line counts from that end, and the handle counts from the start.
     private bool IsFromEnd => _seam.Split is null && (DockSide)_seam.First is DockSide.Right or DockSide.Bottom;
 
-    private double Start => _seam.IsVertical ? _seam.Bounds.Left : _seam.Bounds.Top;
+    // The strips are no part of what it divides.
+    private double Start => _seam.IsVertical ? _seam.Bounds.Left - ground.Area.Left : _seam.Bounds.Top;
 
     /// <summary>Says where it is now.</summary>
     /// <param name="seam">The seam, or <see langword="null"/> while there is none.</param>
@@ -41,12 +42,12 @@ internal sealed partial class DockSeamPlace(DockGround ground) : ISplit
         HasSeam = seam is not null;
         if (seam is { } next)
         {
-            // A handle knows the place of a seam from the start of its ground.
+            // A handle knows the place of a seam from the start of the area.
             _seam = next;
             _wanted = Math.Abs(next.Length - _wanted) < 1 ? _wanted : next.Length;
             var (before, after) = IsFromEnd ? (next.Max - next.Length, next.Length - next.Min) : (next.Length - next.Min, next.Max - next.Length);
             var thickness = next.IsVertical ? next.Bounds.Width : next.Bounds.Height;
-            Room = new SplitterRoom(Start, Math.Max(1, next.IsVertical ? ground.Bind.Size.Peek().Width : ground.Bind.Size.Peek().Height), Start - before, Start + after, thickness);
+            Room = new SplitterRoom(Start, Math.Max(1, next.IsVertical ? ground.Area.Width : ground.Area.Height), Start - before, Start + after, thickness);
             IsVertical = !next.IsVertical;
         }
     }

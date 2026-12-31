@@ -84,6 +84,45 @@ public sealed class DialTests
     }
 
     [TestMethod]
+    [DataRow(1)]
+    [DataRow(3)]
+    [DataRow(7)]
+    [DataRow(13)]
+    public void ADragToAndFro_EndsExactlyWhereItsWayEnds(int step)
+    {
+        // Many small ways are as long as one large one. Otherwise the largest value is nearly reached, and the first one is another one when the hand is back.
+        var value = new State<double>(0);
+        using var app = TestApplication.Show(new Dial(value) { Maximum = 1000, Margin = new InsetsF64(300) });
+        var start = app.Find<Dial>().Bounds.Center;
+        Press(app, start);
+        for (var round = 0; round < 3; round++)
+        {
+            Go(0, 200);
+            Assert.AreEqual(1000, value.Value);
+            Go(200, 0);
+            Assert.AreEqual(0, value.Value);
+        }
+
+        Release(app, start);
+        app.Run(() => value.Value = 370);
+        Press(app, start);
+        Go(0, 60);
+        Go(60, -70);
+        Go(-70, 0);
+        Assert.AreEqual(370, value.Value);
+
+        void Go(int from, int to)
+        {
+            for (var way = from; way != to; way = to > from ? Math.Min(to, way + step) : Math.Max(to, way - step))
+            {
+                Move(app, start + new SizeF64(way, 0));
+            }
+
+            Move(app, start + new SizeF64(to, 0));
+        }
+    }
+
+    [TestMethod]
     public void Shift_GoesTenTimesAsFar_AlsoInTheMiddleOfADrag()
     {
         var value = new State<double>(50);

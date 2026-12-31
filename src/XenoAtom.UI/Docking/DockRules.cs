@@ -16,10 +16,19 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
     /// <summary>The smallest share. It is only there so that a part never gets lost: what a part needs at least is decided with the size of the view.</summary>
     private const double SmallestShare = 1e-6;
 
+    // What is smaller or larger comes from a file that is broken. Sums and products of these are still numbers, and none of them is 0.
+    private const double TiniestShare = 1e-30;
+    private const double LargestShare = 1e9;
+    private const double SmallestLength = 1;
+    private const double LargestLength = 1e6;
+
     private static int s_lastId;
 
     // Each pane that was seen, and whether it is open. A pane is only in the first group that has it.
     private readonly Dictionary<DockKey, bool> _panes = new(paneCount);
+
+    // Two parts can come from one, such as the documents and the tools of a window. A view finds a row by the number of its group, so each has its own.
+    private readonly HashSet<int> _ids = [];
 
     public static double GetDefaultLength(DockSide side) => side is DockSide.Left or DockSide.Right ? 280 : 220;
 
@@ -36,7 +45,8 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
         }
 
         var group = DockLayout.GroupsOf(node).FirstOrDefault() ?? new DockGroup();
-        return group is { Id: not 0, Items.Length: 0, Selected: null, IsFolded: false } ? group : new DockGroup(GetId(group), [], null, isFolded: false);
+        var id = GetId(group);
+        return group is { Items.Length: 0, Selected: null, IsFolded: false } && group.Id == id ? group : new DockGroup(id, [], null, isFolded: false);
     }
 
     public DockTools? ApplyToTools(DockSide side, DockTools tools)
@@ -46,11 +56,11 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
             return null;
         }
 
-        var length = IsLength(tools.Length) ? tools.Length : GetDefaultLength(side);
+        var length = IsLength(tools.Length) ? Math.Max(SmallestLength, tools.Length) : GetDefaultLength(side);
         if (tools.Content is DockSplit split && split.IsVertical == (side is DockSide.Top or DockSide.Bottom))
         {
             // The groups stand beside each other in the width of the side: one that goes takes its width with it.
-            length *= kept;
+            length = Math.Max(SmallestLength, length * kept);
         }
 
         return ReferenceEquals(content, tools.Content) && length == tools.Length ? tools : new DockTools(content, length);
@@ -76,7 +86,7 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
             }
 
             var size = IsLength(window.Size.Width) && IsLength(window.Size.Height) ? window.Size : defaultSize;
-            var place = window.Place is { } point && double.IsFinite(point.X) && double.IsFinite(point.Y) ? window.Place : null;
+            var place = window.Place is { } point && Math.Abs(point.X) <= LargestLength && Math.Abs(point.Y) <= LargestLength ? window.Place : null;
             var isSame = ReferenceEquals(content, window.Content) && id == window.Id && size == window.Size && place == window.Place;
             result.Add(isSame ? window : new DockWindow(content, size) { Id = id, Place = place });
         }
@@ -145,7 +155,8 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
 
         var selected = GetSelected(group.Selected, items);
         var isFolded = canFold && group.IsFolded;
-        return items == group.Items && selected == group.Selected && isFolded == group.IsFolded && group.Id != 0 ? group : new DockGroup(GetId(group), items, selected, isFolded);
+        var id = GetId(group);
+        return items == group.Items && selected == group.Selected && isFolded == group.IsFolded && group.Id == id ? group : new DockGroup(id, items, selected, isFolded);
     }
 
     private DockKey? GetSelected(DockKey? selected, ImmutableArray<DockItem> items)
@@ -195,14 +206,14 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
     {
         var children = ImmutableArray.CreateBuilder<DockNode>(split.Children.Length);
         var shares = ImmutableArray.CreateBuilder<double>(split.Children.Length);
-        var isSame = split.Id != 0;
+        var isSame = true;
         var all = 0d;
         for (var i = 0; i < split.Children.Length; i++)
         {
             var share = split.Shares[i];
-            if (!IsLength(share))
+            if (!(share is >= TiniestShare and <= LargestShare))
             {
-                share = 2 * SmallestShare;
+                share = share > 0 ? Math.Clamp(share, TiniestShare, LargestShare) : 2 * SmallestShare;
                 isSame = false;
             }
 
@@ -233,7 +244,8 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
             return children.Count == 0 ? null : children[0];
         }
 
-        if (isSame && Math.Abs(sum - 1) < 1e-9 && !shares.Any(share => share < SmallestShare))
+        var id = GetId(split);
+        if (isSame && id == split.Id && Math.Abs(sum - 1) < 1e-9 && !shares.Any(share => share < SmallestShare))
         {
             return split;
         }
@@ -250,7 +262,7 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
             Divide(shares, shares.Sum());
         }
 
-        return new DockSplit(GetId(split), split.IsVertical, children.DrainToImmutable(), shares.DrainToImmutable());
+        return new DockSplit(id, split.IsVertical, children.DrainToImmutable(), shares.DrainToImmutable());
     }
 
     private static void Divide(ImmutableArray<double>.Builder shares, double sum)
@@ -261,7 +273,12 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
         }
     }
 
-    private static bool IsLength(double value) => double.IsFinite(value) && value > 0;
+    private static bool IsLength(double value) => value is > 0 and <= LargestLength;
 
-    private static int GetId(DockNode node) => node.Id != 0 ? node.Id : Interlocked.Increment(ref s_lastId);
+    private int GetId(DockNode node)
+    {
+        var id = node.Id != 0 && !_ids.Contains(node.Id) ? node.Id : Interlocked.Increment(ref s_lastId);
+        _ids.Add(id);
+        return id;
+    }
 }

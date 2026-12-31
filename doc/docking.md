@@ -62,9 +62,9 @@ dock.Show(new DockItem("Theme.cs") { IsPreview = true }, DockPlace.Documents);
 dock.Show("Notes.cs", DockPlace.Beside("Program.cs", DockSide.Right), takesFocus: false);
 ```
 
-`Show` finds a pane wherever it is, unfolds it and gives it the keyboard, or leaves that where it is with `takesFocus: false`.
+`Show` finds a pane wherever it is and gives it the keyboard, or leaves that where it is with `takesFocus: false`. It unfolds a side, makes a group small that covers the others, and brings a minimized window back.
 
-`ActivePane` had the keyboard last. `ActiveDocument` stays the same while a tool has it, so a menu or a status bar follows it:
+`ActivePane` had the keyboard last. It stays the same when the app shows another pane beside it with `takesFocus: false`, or moves it. `ActiveDocument` stays the same while a tool has it, so a menu or a status bar follows it:
 
 ```csharp
 new TextBlock(() => dock.ActiveDocument?.Title ?? "Nothing is open")
@@ -90,12 +90,22 @@ dock.Layout = dock.Layout.Move("output", DockPlace.Window(new SizeF64(700, 400))
 ```
 
 - **A tab that leaves the window** is a window at the pointer, and goes with the hand until the button is up. Over a window with panes it is a tab again. A pane that is alone in its window takes the window with it.
-- **Such a window** has its tabs in the title, the look of the dock, and takes other panes as the main window does. It closes with its last pane. When the user closes it, its panes close, with the same question, and `Undo` brings them back.
-- **Tools** stay in front of the main window. A window with a document is one beside it.
+- **Such a window** has its tabs in the title, the look of the dock, and takes other panes as the main window does. It closes with its last pane. When the user closes it, its panes close, with the same question, and `Undo` brings them back. It stays open while it has a pane with `CanClose = false`.
+- **Tools** stay in front of the main window. A window with a document is one beside it. What it has when it opens decides, and it stays like this until it opens the next time.
 - **Keys** that nobody wants there go on to the dock and to its window, so all shortcuts work.
-- **The layout** has the windows with their sizes. Where they are on the screen is remembered by the name of the dock, `dock.Name`.
+- **The layout** has the windows with their sizes. Where they are on the screen is remembered by the name of the dock, `dock.Name`. When the main window closes, the layout keeps them for the next start.
 - **With Wayland** no window can go with the pointer. It opens at the drop, where the desktop puts it.
-- **An app that wants none** sets `dock.CanHaveWindows = false` at its start. A pane then stays in the window, as on a window system with one window.
+
+### Windows inside of the main one
+
+```csharp
+dock.CanHaveWindows = false;   // no windows of the system
+dock.Layout = dock.Layout.Move("outline", DockPlace.Floating(RectF64.FromSize(300, 120, 400, 320)));
+```
+
+- **A pane floats** above the others in the same cases, when `CanHaveWindows` is `false` or the window system has one window only. The user drops it in the middle of a pane, and moves the window by the free part of its title. The row of tabs is where a pane joins a group.
+- **`DockPlace.Floating`** puts a pane there from code, also beside windows of the system. The place counts from the corner of the panes, at the start of the text, and is a part of the layout.
+- **An app that wants neither** refuses it: `dock.Accepts = (pane, next) => next.WindowOf(pane.Key) is null;`.
 
 ## The head of a pane, and the strips
 
@@ -107,7 +117,7 @@ output.WantsAttention = true;
 ```
 
 - **`Tools`** stand at the end of the row of tabs while the pane is open. `CreateMenuItems` adds lines to its menu.
-- **A folded side** is a strip of icons. One click shows a tool above the content, and it goes when the keyboard leaves it, or with Esc. Its pin brings it back into the layout. With `Strips = DockStripMode.Always` each tool has an icon all the time. The strips change after a drag, not during it.
+- **A folded side** is a strip of icons. One click shows a tool above the content, and it goes when the keyboard leaves it, or with Esc. Its pin brings it back into the layout. With `Strips = DockStripMode.Always` each tool has an icon all the time. A drag shows them as they are after the drop, and a tool that is dropped on a strip goes to its side.
 - **An icon** shows the `Badge`, the `Progress`, whether the tool is busy, and whether it wants attention.
 - **`EmptyContent`** is in the middle while no document is open.
 
@@ -122,7 +132,7 @@ dock.ShowLayout("Debug");
 saved = dock.SaveLayouts();
 ```
 
-The tools go to their places in the other layout, and the documents stay open. Each layout remembers what the user has changed in it, and `ResetLayout` brings its first places back. `LoadLayouts` changes nothing when the text is broken. A tool that is new in this version of the app gets its place from the layout of `AddLayout`.
+The tools go to their places in the other layout, and the documents stay open. Each layout remembers what the user has changed in it, and `ResetLayout` brings its first places back. `LoadLayouts` changes nothing and returns `false` when the text is broken or has no layout of the app, and a layout that the text does not have stays as it is. A tool that is new in this version of the app gets its place from the layout of `AddLayout`.
 
 ## What the user can do
 
@@ -137,7 +147,7 @@ The tools go to their places in the other layout, and the documents stay open. E
 | Shift+Esc | Folds the tool |
 | The menu of a tab | Has all of this without a drag, also *Move with the arrow keys* |
 
-These are [commands](input.md#commands) of the view, so they are in the palette, and an app gives them other keys. `Undo` takes back what the user has moved or closed.
+These are [commands](input.md#commands) of the view, so they are in the palette, and an app gives them other keys. `Undo` takes back what the user has moved or closed, and leaves alone what has changed since then: other panes that were opened, closed or moved, and sides that were folded or made wider.
 
 ## Rules of the app
 
@@ -146,7 +156,7 @@ dock.Accepts = (pane, next) => pane.IsDocument || next.SideOf(pane.Key) is not n
 dock.IsLocked = true;
 ```
 
-- **`Accepts`** gets the layout as it would be. A place that is refused does not show itself during a drag, and is not in the menu.
+- **`Accepts`** gets the layout as it would be. A place that is refused does not show itself during a drag, and is not in the menu. It is asked again at the drop, because the app can change the layout during a drag.
 - **`IsLocked`** leaves each pane where it is. Tabs still open and close, and seams move.
 - **`CanMove`, `CanClose`, `MinWidth` and `MinHeight`** belong to one pane.
 

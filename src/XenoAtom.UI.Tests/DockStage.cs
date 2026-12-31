@@ -57,6 +57,14 @@ internal sealed class DockStage : IDisposable
 
     public bool Refuses { get; set; }
 
+    /// <summary>Reads or does something on the thread of the window.</summary>
+    public T Get<T>(Func<T> read)
+    {
+        var result = default(T)!;
+        App.Run(() => result = read());
+        return result;
+    }
+
     public void PressPrimary(Key key) => App.PressKey(key, KeyModifiers.Control);
 
     /// <summary>Presses the Ctrl key itself, or lets it go.</summary>
@@ -78,6 +86,9 @@ internal sealed class DockStage : IDisposable
     public string Places => string.Join("; ", Dock.Layout.Items.Where(item => Dock.Find(item.Key)?.Tab is { IsLifted: false, Page.Window: not null }).Select(item => Place(item.Key.Name)));
 
     public Visual Content(string name) => _contents[name];
+
+    /// <summary>Forgets the content of a pane, so that a test can see whether something else holds it.</summary>
+    public void Forget(string name) => _contents.Remove(name);
 
     public Tab Tab(string name) => Dock.Find(name)!.Tab!;
 

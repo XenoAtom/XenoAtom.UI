@@ -3,6 +3,9 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <!-- As the template and the samples. It also changes switches of the runtime in a build that is no native program, such as the one for start hooks. A Debug build has this one. -->
+    <PublishAot>true</PublishAot>
+    <StartupHookSupport>true</StartupHookSupport>
   </PropertyGroup>
 
   <ItemGroup>

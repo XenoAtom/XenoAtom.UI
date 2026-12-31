@@ -100,7 +100,7 @@ The function of `Drag` runs when a drag begins. It returns `null` when there is 
 row.Drag(() => new DragData(item, item.Name)         // two contents that say the same: a list takes the item, a field its name
 {
     Allowed = DropEffect.Copy | DropEffect.Move,     // this is the default. What else a target asks for is not done
-    Text = item.Name,                                // in the hand. Or a visual, with Picture. Without both, a row of a list shows itself
+    Text = item.Name,                                // in the hand. Or a visual, with Picture. Without both, a row of a list shows itself, and an object a sign
     Ended = effect => Log($"Dropped: {effect}"),     // DropEffect.None when nobody has taken it
 });
 ```
@@ -123,6 +123,7 @@ list.Drop(
 - **`over` runs for each move.** It should be quick, and changes nothing but the event.
 - **`Effect`** is what the user wants: a move in the app, a copy from outside, or what the [keys](#keys) say. `None` refuses, and then the visual around this one is asked. The innermost visual that takes it gets the drop. A `drop` that has failed sets `None`, and `Ended` hears that.
 - **`e.Refuse("The folder is full")`** refuses with a reason, which the person sees beside the pointer. Then no other handler of the visual is asked, so a document does not come as its text.
+- **A window is the last one that is asked,** also a window in a `WindowArea`. The person sees another window there, so what is around the area does not get the drop. One behind a dialog takes nothing.
 - **`Mark`** is the part with an edge around it, by default the whole visual. A part without a height or a width is a line, for a place between two things. The rows of a list [make room](#the-rows-of-a-list) by themselves.
 - **What comes from another app is `null` in `over`** while the system does not tell what it is. With SDL this is always so. `IsFromOutside` says where it comes from.
 - **The framework moves nothing.** `drop` is the answer of the user, and the app does the rest.

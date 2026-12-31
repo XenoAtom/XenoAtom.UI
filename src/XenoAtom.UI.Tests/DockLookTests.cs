@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Drawing;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Docking;
@@ -14,6 +15,12 @@ namespace XenoAtom.UI.Tests;
 public sealed class DockLookTests
 {
     private static readonly ControlState s_above = new("Above", static (app, _) => app.Find(Role.ToggleButton, "Mixer").Click());
+
+    private static readonly ControlState s_active = new("Active", static (app, _) =>
+    {
+        app.Activate();
+        app.Find(Role.Tab, "Mixer").Click();
+    });
 
     [TestMethod]
     public void ADockView_KeepsTheContract() => ControlContract.Verify(static () =>
@@ -29,6 +36,16 @@ public sealed class DockLookTests
 
     [TestMethod]
     public void AFoldedTool_LooksLikeASheetAboveTheOthers() => StateSheet.Capture(static () => Create(DockStripMode.Folded), new StateSheetOptions { States = [ControlState.Normal, s_above] }).Verify();
+
+    /// <summary>It stands apart from the text below it, also in a high contrast, and shows whether the user works with it.</summary>
+    [TestMethod]
+    public void AFloatingPane_LooksLikeWhatLiesAbove() => StateSheet.Capture(static () =>
+    {
+        var view = Create(DockStripMode.Folded);
+        view.CanHaveWindows = false;
+        view.Layout = new DockLayout(view.Layout.Documents).Show("mixer", DockPlace.Floating(RectF64.FromSize(150, 60, 200, 110)));
+        return view;
+    }, new StateSheetOptions { States = [ControlState.Normal, s_active] }).Verify();
 
     private static DockView Create(DockStripMode strips) => new(static key => key.Name switch
     {

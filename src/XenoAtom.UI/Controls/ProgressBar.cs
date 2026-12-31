@@ -28,6 +28,8 @@ public sealed partial class ProgressBar : Control
     private TimeSpan? _known;
     private TimeSpan? _end;
 
+    private RangeWarning _rangeWarning;
+
     /// <summary>Initializes a new instance of the <see cref="ProgressBar"/> class for something of which nobody knows how long it takes.</summary>
     public ProgressBar() => HorizontalAlignment = HorizontalAlignment.Stretch;
 
@@ -87,7 +89,10 @@ public sealed partial class ProgressBar : Control
     /// <summary>Gets how much is done as a text for a person. It is not 100 before all is done, but 29 for .29, which is a little less in a double.</summary>
     internal static double GetShownPart(double done) => Math.Min(Math.Floor((done * 100) + 1e-6), done < 1 ? 99 : 100) / 100;
 
-    /// <summary>Gets when somebody knew for the first time how much is done, and when the bar became full. A renderer asks each time that it draws.</summary>
+    /// <summary>
+    /// Gets when somebody knew for the first time how much is done, and when the bar became full. A renderer asks each time that it draws, and always draws the part
+    /// <see cref="ProgressShape.Piece"/>, also an empty one: it tells whether the user has seen the bar before.
+    /// </summary>
     /// <returns>The moments, or <see langword="null"/> when nobody has seen them, or when they no longer count.</returns>
     internal (TimeSpan? Known, TimeSpan? End) GetMoments()
     {
@@ -97,9 +102,11 @@ public sealed partial class ProgressBar : Control
         _last = done ?? (isAtWork && Speed > 0 ? Runs : Rests);
         if (_last != last)
         {
+            // What has happened while the bar was hidden is no news when it is there again.
             var now = ApplicationInfo.GetTime(SystemWindow!.Application!.TimeProvider);
-            _known = done is null || !isAtWork ? null : last == Runs ? now : _known;
-            _end = done == 1 && isAtWork && last < 1 ? now : null;
+            var wasSeen = SystemWindow.Motions.WasSeen(this, ProgressShape.Piece);
+            _known = done is null || !isAtWork ? null : last != Runs ? _known : wasSeen ? now : null;
+            _end = done == 1 && isAtWork && last < 1 && wasSeen ? now : null;
         }
 
         return isAtWork ? (_known, _end) : default;
@@ -109,6 +116,9 @@ public sealed partial class ProgressBar : Control
     internal override ControlRenderer? OwnLook => Look;
 
     private static double? Limit(double? value) => value is { } number && !double.IsNaN(number) ? Math.Clamp(number, 0, 1) : null;
+
+    /// <inheritdoc/>
+    private protected override void CheckRange() => _rangeWarning.Check(this, Value ?? double.NaN, 0, 1, "1 means that all is done: divide the value by the total.");
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

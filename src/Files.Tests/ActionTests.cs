@@ -119,6 +119,9 @@ public sealed class ActionTests
         bench.App.PressKey(Key.Delete);
         bench.PassUntil(() => bench.Names is ["Contract.pdf"]);
         CollectionAssert.AreEquivalent((string[])["Garden.txt", "To the school.txt"], bench.Disk.Trash.ToArray());
+
+        // The files are gone before the work has ended, and the message comes with its end.
+        bench.PassUntil(() => bench.App.Exists(Role.Button, "Undo: Delete 2 items"));
         bench.App.Find(Role.Button, "Undo: Delete 2 items").Click();
         bench.PassUntil(() => bench.Names.Length == 3 && bench.View.GetSelected().Count == 2);
         Assert.IsEmpty(bench.Disk.Trash);

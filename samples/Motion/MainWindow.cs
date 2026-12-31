@@ -43,8 +43,6 @@ internal static class MainWindow
         };
     }
 
-    private static T Stretch<T>(this T visual) where T : Visual => visual.HorizontalAlignment(HorizontalAlignment.Stretch).VerticalAlignment(VerticalAlignment.Stretch);
-
     private static Visual Field(int number, State<string> pressed) => new HStack(
         new TextBlock($"Field {number}").Width(80),
         new Button("Change").Click(() => pressed.Value = $"field {number}")).Spacing(8);

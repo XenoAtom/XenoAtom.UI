@@ -67,7 +67,7 @@ public sealed partial class TabView : Control
             .Name(() => UIStrings.Of(this).AllTabs);
         _more.Clicked += (_, _) => OpenList();
         AddChild(_row = new OverflowRow(_more) { Spacing = 2, Role = Role.TabList, GetImportance = tab => ReferenceEquals(tab, SelectedTab) ? int.MaxValue : 0 });
-        AddChild(_body = new TabBody(this));
+        AddChild(_body = new TabBody(this) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
         _tabs = new TabList(_row);
         AddCommands();
         foreach (var tab in tabs)
@@ -233,6 +233,13 @@ public sealed partial class TabView : Control
     [Bindable]
     internal partial bool IsAbove { get; set; }
 
+    /// <summary>Gets or sets whether it is in a window that floats above other panes. Then it has the ground of what floats, so that a text above another one is not read as a part of it.</summary>
+    [Bindable]
+    internal partial bool IsFloating { get; set; }
+
+    /// <summary>Gets the ground of the plate and of the open tab.</summary>
+    internal ThemeColor PlateColor => IsFloating ? ThemeColor.Float : ThemeColor.Plate;
+
     /// <summary>Gets where the pointer has taken the tab that it holds.</summary>
     internal PointF64 Grip => _grip;
 
@@ -242,7 +249,7 @@ public sealed partial class TabView : Control
     /// <summary>Gets the visual with the tabs. A renderer gives it its place and draws it.</summary>
     public Visual TabsPart => _row;
 
-    /// <summary>Gets the visual with the content of the open tab. A renderer gives it its place and draws it, unless <see cref="HasContentApart"/> is set: then the app puts it somewhere.</summary>
+    /// <summary>Gets the visual with the content of the open tab. A renderer gives it its place and draws it, unless <see cref="HasContentApart"/> is set: then the app puts it somewhere, and it fills the room that it gets.</summary>
     public Visual ContentPart => _body;
 
     /// <summary>Gets <see cref="SelectedTab"/> when it is in this view, or <see langword="null"/>.</summary>
@@ -286,7 +293,8 @@ public sealed partial class TabView : Control
 
         if (ReferenceEquals(_held, tab))
         {
-            EndDrag();
+            // It goes, so its place in the row is no news any more.
+            Release();
         }
 
         var hadKeyboard = tab.Bind.IsFocused.Peek();
@@ -305,7 +313,7 @@ public sealed partial class TabView : Control
         _body.Release(tab);
         tab.Leave();
         _row.Remove(tab);
-        if (hadKeyboard && Bind.SelectedTab.Peek() is { } next)
+        if (hadKeyboard && Dock is null && Bind.SelectedTab.Peek() is { } next)
         {
             FocusTab(next);
         }
@@ -452,7 +460,7 @@ public sealed partial class TabView : Control
     /// <summary>A key comes to a tab.</summary>
     internal void OnTabKey(Tab tab, ref KeyEvent e)
     {
-        if (e is { Modifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right } && _held is null && Bind.CanMoveTabs.Peek())
+        if (e is { Modifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right } && _held is null && Bind.CanMoveTabs.Peek() && Dock?.CanLift(tab) != false)
         {
             e.IsHandled = true;
             MoveTab(tab, (e.Key == Key.Right) == IsRightToLeft ? -1 : 1);
@@ -527,7 +535,7 @@ public sealed partial class TabView : Control
     /// <param name="pointer">Where the pointer is, from the left side of the row.</param>
     internal void Drag(double pointer)
     {
-        if (_held is not { } tab || !Bind.CanMoveTabs.Peek())
+        if (_held is not { } tab || !Bind.CanMoveTabs.Peek() || Dock?.CanLift(tab) == false)
         {
             return;
         }

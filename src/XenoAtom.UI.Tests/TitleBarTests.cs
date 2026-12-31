@@ -66,6 +66,20 @@ public sealed class TitleBarTests
     }
 
     [TestMethod]
+    public void AMenuBar_StandsAfterTheTitle_AndOtherControlsBeforeTheButtons()
+    {
+        var bar = new MenuBar(new MenuBarItem("File", new MenuItem("Quit", static () => { }))) { UsesSystemMenu = false };
+        var title = new TitleBar { Content = bar };
+        using var app = new TestApplication(() => new Window("System") { Width = 600, Height = 200, TitleBar = title }, new TestOptions { Features = WithParts });
+        Assert.IsLessThan(200, bar.GetPositionInWindow().X);
+        app.Run(() => bar.HorizontalAlignment = HorizontalAlignment.End);
+        Assert.IsGreaterThan(300, bar.GetPositionInWindow().X);
+        var search = new Button("Search");
+        app.Run(() => title.Content = search);
+        Assert.IsGreaterThan(300, search.GetPositionInWindow().X);
+    }
+
+    [TestMethod]
     public void Buttons_DoWhatTheySay()
     {
         var closing = 0;

@@ -36,8 +36,9 @@ public sealed class GalleryWindowsTests
     public void TheTool_ChangesThePicture_AndTheQuestionHasAnAnswer()
     {
         using var app = Start();
-        app.Find(Role.Window, "Colors").Find(Role.ToggleButton, "Rose").Click();
-        Assert.IsTrue(app.Find(Role.Window, "Hills").Exists(Role.Image, "Rose"));
+        Assert.IsTrue(app.Exists(Role.Window, "Harbor at dusk"));
+        app.Find(Role.Window, "Photos").Find(Role.ToggleButton, "Poppy").Click();
+        Assert.IsTrue(app.Find(Role.Window, "Poppy").Exists(Role.Image, "Sunlight shines through the crinkled red petals of a poppy."));
         app.Find(Role.Button, "Print…").Click();
         app.Find(Role.Window, "Print").Find(Role.Button, "Print").Click();
         Assert.IsFalse(app.Exists(Role.Window, "Print"));
@@ -53,7 +54,7 @@ public sealed class GalleryWindowsTests
         using var app = Start();
         app.Find(Role.Button, "Close all").Click();
         Assert.HasCount(1, app.Application.Windows);
-        foreach (var name in (ReadOnlySpan<string>)["Colors", "Letters", "Note", "Player", "Start"])
+        foreach (var name in (ReadOnlySpan<string>)["Photos", "Letters", "Note", "Player", "Start"])
         {
             app.Find(Role.Button, name).Click();
         }

@@ -274,6 +274,12 @@ public sealed class EditorWindow
             }
         }
 
+        // The folder can have closed during the saves.
+        if (_session.HasEnded || run != _session.Run)
+        {
+            return;
+        }
+
         if (_session.Options.FollowsRuns && _dock.LayoutName != RunLayout)
         {
             _beforeRun = _dock.LayoutName;
@@ -459,22 +465,53 @@ public sealed class EditorWindow
     }
 
     /// <summary>Asks once what becomes of the changes in all texts whose last pane closes.</summary>
-    private async Task<bool> CanCloseAsync(IReadOnlyList<DockPane> panes)
+    private Task<bool> CanCloseAsync(IReadOnlyList<DockPane> panes) => CanLoseAsync(async () =>
     {
-        var texts = _documents.GetLast(panes);
-        await Task.WhenAll(texts.Select(static text => text.WaitAsync()));
-        return texts.Where(static text => text.IsChanged).ToArray() is not { Length: > 0 } changed || await AskAsync(changed);
-    }
+        await WaitForSavesAsync(() => _documents.GetLast(panes));
+        return _documents.GetLast(panes).Where(static text => text.IsChanged);
+    });
 
     /// <summary>A window that closes asks only about what would be lost.</summary>
-    private async Task<bool> CanCloseAsync()
+    private Task<bool> CanCloseAsync() => CanLoseAsync(async () =>
     {
         // A disk that does not answer must not hold the window for ever. The file has its old text or the new one then, and never a part.
-        await Task.WhenAny(Task.WhenAll(_session.Texts.Select(static text => text.WaitAsync())), Task.Delay(s_patience, _session.Time));
-        return (await _session.KeepAllAsync()).ToArray() is not { Length: > 0 } lost || await AskAsync(lost);
+        var patience = Task.Delay(s_patience, _session.Time);
+        IReadOnlyList<OpenText> lost;
+        do
+        {
+            await Task.WhenAny(WaitForSavesAsync(() => _session.Texts), patience);
+            lost = await _session.KeepAllAsync();
+        }
+        while (_session.Texts.Any(static text => text.IsSaving) && !patience.IsCompleted);
+        return lost;
+    });
+
+    /// <summary>Waits until no text is written any more. The user can save one while another one is waited for.</summary>
+    private static async Task WaitForSavesAsync(Func<IEnumerable<OpenText>> getTexts)
+    {
+        while (getTexts().Where(static text => text.IsSaving).ToArray() is { Length: > 0 } texts)
+        {
+            await Task.WhenAll(texts.Select(static text => text.WaitAsync()));
+        }
     }
 
-    private async Task<bool> AskAsync(OpenText[] texts)
+    /// <summary>Asks about texts until nothing is left that nobody has decided about. The user can go on to write in each of them while the disk works.</summary>
+    /// <param name="findAsync">Finds the texts whose changes are lost now.</param>
+    private async Task<bool> CanLoseAsync(Func<Task<IEnumerable<OpenText>>> findAsync)
+    {
+        var discarded = new Dictionary<OpenText, TextState>();
+        while ((await findAsync()).Where(text => !discarded.TryGetValue(text, out var state) || state != text.State).ToArray() is { Length: > 0 } texts)
+        {
+            if (!await AskAsync(texts, discarded))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private async Task<bool> AskAsync(OpenText[] texts, Dictionary<OpenText, TextState> discarded)
     {
         // Something else can have closed the window while a text was written, and then nobody is left to answer.
         if (_session.HasEnded)
@@ -486,21 +523,32 @@ public sealed class EditorWindow
             ? (one.Outside == OutsideChange.Gone ? $"Write {VisibleText.Of(one.Name)} again?" : $"Save the changes in {VisibleText.Of(one.Name)}?", one.Outside == OutsideChange.Gone ? "The file is not on the disk any more. This is the only copy of its text." : "Nobody can bring them back later.")
             : ($"Save the changes in {texts.Length} files?", string.Join(", ", texts.Take(6).Select(static text => VisibleText.Of(text.Name))) + (texts.Length > 6 ? " and others" : ""));
         var answer = await Dialog.AskAsync(_window.Content!, question, details, DialogButton.Save, DialogButton.Discard, DialogButton.Cancel);
+        if (answer == DialogButton.Discard)
+        {
+            // Only what is there now. Who goes on to write in one of them is asked again.
+            foreach (var text in texts)
+            {
+                discarded[text] = text.State;
+            }
+
+            return true;
+        }
+
         if (answer != DialogButton.Save)
         {
-            return answer == DialogButton.Discard;
+            return false;
         }
 
         foreach (var text in texts)
         {
-            if (!await SaveAsync(text))
+            // The user can have closed it meanwhile, and its changes with it.
+            if (_session.Texts.Contains(text) && !await SaveAsync(text))
             {
                 return false;
             }
         }
 
-        // The user can go on to write while the disk works. That was not saved, and nobody has asked about it.
-        return !texts.Any(static text => text.IsChanged);
+        return true;
     }
 
     private void OpenLine(FoundLine line, bool stays) => Select(Open(line.File.Path, stays, takesFocus: stays), line);

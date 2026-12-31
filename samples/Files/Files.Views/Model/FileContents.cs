@@ -89,7 +89,11 @@ public sealed class FileContents : IDisposable
         if (slot.Side < side && slot.Wanted < side)
         {
             slot.Wanted = side;
-            Wish(slot);
+            if (!slot.IsReading)
+            {
+                // Two reads at once could end in the other order, and the smaller picture would stay.
+                Wish(slot);
+            }
         }
 
         if (slot.Use.List is not null)
@@ -158,6 +162,7 @@ public sealed class FileContents : IDisposable
         {
             _wishes.RemoveLast();
             _workers++;
+            next.Value.IsReading = true;
             Read(next.Value);
         }
     }
@@ -175,18 +180,26 @@ public sealed class FileContents : IDisposable
         var (entry, side) = (slot.Entry, slot.Wanted);
         var content = await DiskThread.Run(() => FileContentReader.Read(_source, entry, side));
         _workers--;
+        slot.IsReading = false;
         if (_isDisposed)
         {
             return;
         }
 
         Take(slot, content, side);
-        slot.Wanted = 0;
         if (slot.Entry.Modified != entry.Modified || slot.Entry.Size != entry.Size)
         {
             // It has changed meanwhile, and is read once more.
-            (slot.Side, slot.Wanted) = (0, side);
+            slot.Side = 0;
+        }
+
+        if (slot.Side < slot.Wanted)
+        {
             Wish(slot);
+        }
+        else
+        {
+            slot.Wanted = 0;
         }
 
         Work();
@@ -244,6 +257,8 @@ public sealed class FileContents : IDisposable
 
         /// <summary>The side that is on its way, or 0.</summary>
         public int Wanted { get; set; }
+
+        public bool IsReading { get; set; }
 
         public long Bytes { get; set; }
 

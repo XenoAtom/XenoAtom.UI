@@ -70,7 +70,7 @@ internal static class OtherPages
                 var severity = least.Value;
                 return line => line.Severity >= severity;
             });
-        search.OnCommitted(_ => log.FindNext());
+        search.OnSubmitted(_ => log.FindNext());
         return new EdgeLayout()
             .Top(new EdgeLayout()
                 .Left(new HStack(

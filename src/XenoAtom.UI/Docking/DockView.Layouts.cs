@@ -93,7 +93,7 @@ public partial class DockView
         if (FindLayout(Bind.LayoutName.Peek()) is { } layout)
         {
             var current = Bind.Layout.Peek();
-            Change(layout.Defaults.WithDocumentsOf(current, IsDocument));
+            Change(layout.Defaults.WithDocumentsOf(current, IsDocument), panes: null);
         }
     }
 
@@ -123,14 +123,19 @@ public partial class DockView
 
     /// <summary>
     /// Reads what <see cref="SaveLayouts"/> has written. Call it after <see cref="AddLayout"/>: tools that are new since then get the place of their default layout, and a layout with a name
-    /// that the app does not have any more is left out.
+    /// that the app does not have any more is left out. One that the text does not have stays as it is.
     /// </summary>
     /// <param name="json">The text, or <see langword="null"/> for none.</param>
-    /// <returns>Whether it was read. Otherwise all layouts are as before.</returns>
+    /// <returns>Whether it had a layout for the app. Otherwise all layouts are as before.</returns>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the layout follows a function.</exception>
     public bool LoadLayouts(string? json)
     {
         VerifyAccess();
+        if (!CanChange)
+        {
+            throw new InvalidOperationException("The layout follows a function, so nothing else can change it.");
+        }
+
         if (json is null)
         {
             return false;
@@ -156,7 +161,13 @@ public partial class DockView
                 }
             }
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException or ArgumentException)
+        {
+            // The other two say that there is half of a letter.
+            return false;
+        }
+
+        if (read.Count == 0)
         {
             return false;
         }
@@ -166,15 +177,24 @@ public partial class DockView
             layout.Current = saved;
         }
 
-        if ((FindLayout(current) ?? FindLayout(Bind.LayoutName.Peek())) is { } shown)
+        var last = FindRead(Bind.LayoutName.Peek());
+        if ((FindRead(current) ?? last) is { } shown)
         {
+            if (last is null && FindLayout(Bind.LayoutName.Peek()) is { } left)
+            {
+                left.Current = Bind.Layout.Peek();
+            }
+
             Layout = shown.Current;
             LayoutName = shown.Name;
+            _changes.Clear();
+            ChangeCount = 0;
         }
 
-        _changes.Clear();
-        ChangeCount = 0;
         return true;
+
+        // Without the one that was shown at that time, all goes on as it is.
+        NamedLayout? FindRead(string? name) => read.Find(entry => entry.Layout.Name == name).Layout;
     }
 
     /// <summary>Takes what the user has changed in the layouts of the view that this one replaces while somebody writes the app.</summary>
@@ -206,7 +226,7 @@ public partial class DockView
     private bool IsDocument(DockKey key) => Find(key) is { } pane ? pane.IsDocument : Bind.Layout.Peek() is var layout && layout.SideOf(key) is null && layout.GroupOf(key) is not null;
 
     /// <summary>Gets whether a tool that is not shown now comes back with another layout. It keeps its content.</summary>
-    private bool IsInOtherLayout(DockKey key) => _layouts.Exists(layout => layout.Current.SideOf(key) is not null);
+    private bool IsInOtherLayout(DockKey key) => _panes.GetValueOrDefault(key) is { IsDocument: false } && _layouts.Exists(layout => layout.Current.GroupOf(key) is not null);
 
     private NamedLayout? FindLayout(string? name) => _layouts.Find(layout => layout.Name == name);
 

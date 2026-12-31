@@ -54,7 +54,10 @@ public class BlockProgressLook : ProgressBarLook
         ArgumentNullException.ThrowIfNull(control);
         var (color, count) = (GetColor(control), GetBlocks(track).Count);
         var (_, end) = control.GetMoments();
-        if (control.Done is null && IsAtWork(control))
+
+        // The blocks stay at their places, so this part is empty. It tells whether the bar was seen before.
+        ProgressShape.Wait(control, context, ProgressShape.Piece, track.Width);
+        if (control.Done is null && IsAtWork(control) && !control.SystemWindow!.Application!.HasReducedMotion)
         {
             DrawRest(control, context, track);
             var run = Keep(control, static () => new Runner());
@@ -63,7 +66,7 @@ public class BlockProgressLook : ProgressBarLook
         }
 
         // Without a value the ones in the middle wait.
-        var (first, lit) = ProgressShape.GetDone(control, ProgressShape.GetSignRoom(control, track.Height)) is { } done ? (0, GetLit(done, count)) : (count / 3, count - (count / 3));
+        var (first, lit) = ProgressShape.GetDone(control, ProgressShape.GetSignRoom(control, track.Height), ProgressShape.IsCut(control, track.Height)) is { } done ? (0, GetLit(done, count)) : (count / 3, count - (count / 3));
 
         // The sign takes the place of the last one.
         var hasSign = lit > first && (control.IsPaused || control.IsFailed) && track.Height >= ProgressShape.LeastSign;
@@ -107,12 +110,7 @@ public class BlockProgressLook : ProgressBarLook
         _ => (int)Math.Clamp(Math.Floor(done * count), 1, Math.Max(1, count - 1)),
     };
 
-    private (double Width, double Pitch, int Count) GetBlocks(RectF64 track)
-    {
-        var width = Math.Min(BlockWidth, track.Width);
-        var gaps = (int)Math.Max(0, Math.Round((track.Width - width) / (width + Space)));
-        return (width, gaps == 0 ? 0 : (track.Width - width) / gaps, gaps + 1);
-    }
+    private (double Width, double Pitch, int Count) GetBlocks(RectF64 track) => BlockRow.Get(track.Width, BlockWidth, Space);
 
     private RectF64 GetBlock(ProgressBar control, RectF64 track, int index)
     {

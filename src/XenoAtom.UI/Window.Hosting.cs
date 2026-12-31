@@ -353,6 +353,7 @@ public partial class Window
         VerifyAccess();
         if (Application is { } application && !_isAsking)
         {
+            using var context = LoopContext.Enter();
             var opening = _opening!;
             var canClose = AskAllAsync(opening, reason);
             if (!canClose.IsCompleted)

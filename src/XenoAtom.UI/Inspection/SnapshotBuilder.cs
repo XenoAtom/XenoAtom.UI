@@ -182,6 +182,7 @@ internal sealed class SnapshotBuilder
             if (!(own.Control is { IsEffectivelyVisible: true } && IsOneWithLabel(own.Control, control.Role)) && (own.Label ?? own.Help ?? own.ShownError) is not null)
             {
                 (semantics.Role, semantics.Name, semantics.Help, semantics.Error) = (Role.Group, own.Label, Hide(own, own.Help), Hide(own, own.ShownError));
+                semantics.States |= own.IsRequired ? SemanticStates.Required : 0;
             }
         }
         else if (IsOneWithLabel(visual, semantics.Role) && Field.FindAround(visual) is { } field)
@@ -190,7 +191,8 @@ internal sealed class SnapshotBuilder
 
             // What the field shows comes before an example in the control, and before what the control has found.
             semantics.Help = Hide(field, field.Help) ?? semantics.Help;
-            semantics.Error = Hide(field, field.Error) ?? semantics.Error;
+            semantics.Error = Hide(field, field.Error) ?? semantics.Error ?? Hide(field, field.ShownError);
+            semantics.States |= field.IsRequired ? SemanticStates.Required : 0;
         }
 
         static string? Hide(Field field, string? text) => field.IsQuotingSecret(text) ? "•••" : text;

@@ -37,16 +37,16 @@ internal partial class DockGround
         }
 
         var isUpright = side is DockSide.Left or DockSide.Right;
-        var (all, min, seam) = (isUpright ? Area.Width : Area.Height, ((IDockRoom)_view).GetMinSize(group), context.Round(TimbreSplitterHandle.Seam));
+        var (all, min, seam) = (isUpright ? _area.Width : _area.Height, ((IDockRoom)_view).GetMinSize(group), context.Round(TimbreSplitterHandle.Seam));
         var least = Math.Min(all, isUpright ? min.Width : min.Height);
         var max = Math.Max(least, all * LargestPeek);
         var length = context.Round(Math.Clamp(layout[side]!.Length, least, max));
         var place = side switch
         {
-            DockSide.Left => new RectF64(Area.Left, Area.Top, Area.Left + length, Area.Bottom),
-            DockSide.Right => new RectF64(Area.Right - length, Area.Top, Area.Right, Area.Bottom),
-            DockSide.Top => new RectF64(Area.Left, Area.Top, Area.Right, Area.Top + length),
-            _ => new RectF64(Area.Left, Area.Bottom - length, Area.Right, Area.Bottom),
+            DockSide.Left => new RectF64(_area.Left, _area.Top, _area.Left + length, _area.Bottom),
+            DockSide.Right => new RectF64(_area.Right - length, _area.Top, _area.Right, _area.Bottom),
+            DockSide.Top => new RectF64(_area.Left, _area.Top, _area.Right, _area.Top + length),
+            _ => new RectF64(_area.Left, _area.Bottom - length, _area.Right, _area.Bottom),
         };
         if (_peekComes)
         {
@@ -66,7 +66,7 @@ internal partial class DockGround
             DockSide.Top => new RectF64(place.Left, place.Bottom - seam, place.Right, place.Bottom),
             _ => new RectF64(place.Left, place.Top, place.Right, place.Top + seam),
         };
-        _peekSeam.Set(new DockSeam(null, (int)side, -1, line, isUpright, length, least, max, max));
+        _peekSeam.Set(new DockSeam(null, (int)side, -1, line, isUpright, length, least, max, max, IsWhole: true));
         ArrangeHandle(context, _peekHandle, line, isUpright);
     }
 
@@ -83,7 +83,7 @@ internal partial class DockGround
         {
             Surface = view.IsAbove
                 ? frame with { Color = ThemeColor.Chassis, Shadow = scope.Theme.FloatShadow }
-                : frame with { Top = Math.Max(0, view.TabsPart.Size.Height - TimbreTabView.Overlap) },
+                : frame with { Color = view.PlateColor, Top = Math.Max(0, view.TabsPart.Size.Height - TimbreTabView.Overlap) },
         };
     }
 }

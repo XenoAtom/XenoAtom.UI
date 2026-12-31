@@ -26,9 +26,9 @@ public class StepProgressLook : ProgressBarLook
         }
 
         var (width, height) = (0.0, 0.0);
-        foreach (var step in steps)
+        for (var i = 0; i < steps.Count; i++)
         {
-            var size = context.MeasureText(step, TextKind.Caption);
+            var size = context.MeasureText(steps[i], TextKind.Caption);
             (width, height) = (Math.Max(width, size.Width + Icon + Beside), size.Height);
         }
 
@@ -40,18 +40,22 @@ public class StepProgressLook : ProgressBarLook
     public override void Render(ProgressBar control, DrawContext context)
     {
         base.Render(control, context);
-        if (control.Steps is not { Count: > 0 } steps)
+        if (!HasNames(control))
         {
             return;
         }
 
+        var steps = control.Steps!;
         context.BeginPicture();
         var top = GetTrack(control, context.Bounds).Bottom + Space;
-        var current = control.Done is { } done ? (int)Math.Min(steps.Count, Math.Floor((done * steps.Count) + 1e-9)) : -1;
+
+        // Work that waits or has failed at its end does so in the last step.
+        var last = control.IsPaused || control.IsFailed ? steps.Count - 1 : steps.Count;
+        var current = control.Done is { } done ? (int)Math.Min(last, Math.Floor((done * steps.Count) + 1e-9)) : -1;
         var hasRoom = true;
         for (var i = 0; i < steps.Count; i++)
         {
-            hasRoom &= context.MeasureText(steps[i], TextKind.Caption).Width + Icon + Beside <= GetPiece(control, context.Bounds, i, steps.Count).Width + 1;
+            hasRoom &= Visual.FitsInto(context.MeasureText(steps[i], TextKind.Caption).Width + Icon + Beside, GetPiece(control, context.Bounds, i, steps.Count).Width);
         }
 
         // Without room for all names, only the one of the step at work is there, and the signs of the others that it leaves free.
@@ -106,14 +110,18 @@ public class StepProgressLook : ProgressBarLook
         return new RectF64(place.Left, top, place.Right, top + size.Height);
     }
 
-    // The signs stand beside the names.
-    private protected override bool HasSign => false;
+    // The signs stand beside the names. Without names, or when nobody knows which step it is, the sign is in the bar.
+    private protected override bool HasSign(ProgressBar control) => !HasNames(control) || control.Done is null;
+
+    // In a place that is too low for them there is only the bar.
+    private bool HasNames(ProgressBar control)
+        => control.Steps is { Count: > 0 } && control.Size.Height + .5 >= Height + Space + control.Scope!.Sizes.GetText(TextKind.Caption).LineHeight;
 
     /// <inheritdoc/>
     protected override RectF64 GetTrack(ProgressBar control, RectF64 bounds)
     {
         ArgumentNullException.ThrowIfNull(control);
-        return control.Steps is { Count: > 0 } ? RectF64.FromSize(bounds.Left, bounds.Top, bounds.Width, Math.Min(Height, bounds.Height)) : base.GetTrack(control, bounds);
+        return HasNames(control) ? RectF64.FromSize(bounds.Left, bounds.Top, bounds.Width, Math.Min(Height, bounds.Height)) : base.GetTrack(control, bounds);
     }
 
     /// <inheritdoc/>

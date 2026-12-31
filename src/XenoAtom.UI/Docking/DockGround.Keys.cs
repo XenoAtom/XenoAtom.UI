@@ -23,7 +23,7 @@ internal partial class DockGround
             }
         }
 
-        TrySides(drag.Pane.IsDocument ? _base.Documents : Area, AtEdge);
+        TrySides(drag.HasDocument ? _base.Documents : _area, AtEdge);
         return best;
 
         void TrySides(RectF64 area, double inset)

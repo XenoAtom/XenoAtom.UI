@@ -34,7 +34,13 @@ internal sealed partial class DockGround : Visual
 
     private DockUpdate? _update;
     private SizeF64 _size;
-    private bool _isSeamMoved;
+
+    // The layout with the last move of a seam, until the next frame.
+    private DockLayout? _seamLayout;
+
+    // Where groups can be: beside the strips of the layout, and beside those that come and go with a drag.
+    private RectF64 _area;
+    private RectF64 _shownArea;
 
     // The layout with the seams that the user sees.
     private DockLayout _arranged = DockLayout.Empty;
@@ -47,8 +53,8 @@ internal sealed partial class DockGround : Visual
         (_shown, _base) = (new DockArranger(view), new DockArranger(view));
 
         // On a light ground the same part of the color is hardly seen.
-        _room = new DockMark(this, mode => !IsRoomEmpty ? 0 : mode == ThemeMode.Light ? .1 : .035);
-        _roomTab = new DockMark(this, mode => !IsRoomEmpty ? .4 : mode == ThemeMode.Light ? .24 : .1);
+        _room = new DockMark(mode => !IsRoomEmpty ? 0 : mode == ThemeMode.Light ? .1 : .035, () => ControlMotions.Room);
+        _roomTab = new DockMark(mode => !IsRoomEmpty ? .4 : mode == ThemeMode.Light ? .24 : .1, () => ControlMotions.Room);
         _peekSeam = new DockSeamPlace(this);
         _peekHandle = new SplitterHandle(this, _peekSeam);
         HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -62,6 +68,9 @@ internal sealed partial class DockGround : Visual
 
     /// <summary>Gets the view.</summary>
     public DockView View => _view;
+
+    /// <summary>Gets whether its window floats inside of the main one.</summary>
+    public bool IsInside => WindowId is not null && Window is { IsInner: true };
 
     /// <summary>Gets the groups that are seen, and their places.</summary>
     public DockArranger Seen => _shown;
@@ -78,17 +87,26 @@ internal sealed partial class DockGround : Visual
     [Bindable(Kind = PropertyKind.Picture)]
     private partial TabView? Landing { get; set; }
 
-    // Where groups can be.
-    private RectF64 Area => new(0, 0, _size.Width, _size.Height);
+    /// <summary>Gets the area with the groups, between the strips, without what a drag shows.</summary>
+    public RectF64 Area => _area;
+
+    /// <summary>Gets where the groups can be in the window, with what a drag shows.</summary>
+    public RectF64 GetShownArea()
+    {
+        var (origin, area) = (GetPositionInWindow(), _shownArea);
+        area = IsRightToLeft ? RectF64.FromSize(_size.Width - area.Right, area.Top, area.Width, area.Height) : area;
+        return area.Offset(new SizeF64(origin.X, origin.Y));
+    }
 
     /// <summary>The user has moved a seam.</summary>
     public void MoveSeam(in DockSeam seam, double length)
     {
-        // More than one move can come before the next frame, and each says the whole length.
-        if (_view.CanChange && (_isSeamMoved || ReferenceEquals(_view.Bind.Layout.Peek(), _arranged)))
+        // More than one move can come before the next frame, and each says the whole length. When something else has changed the layout, the seam waits for its frame.
+        var layout = _view.Bind.Layout.Peek();
+        if (_view.CanChange && (ReferenceEquals(layout, _arranged) || ReferenceEquals(layout, _seamLayout)))
         {
-            _isSeamMoved = true;
             _view.Layout = _shown.Move(_arranged, seam, length);
+            _seamLayout = _view.Bind.Layout.Peek();
         }
     }
 
@@ -134,29 +152,35 @@ internal sealed partial class DockGround : Visual
         var seam = context.Round(TimbreSplitterHandle.Seam);
 
         // The hand is at a seam, or at the edge of the window: then all follows at once.
-        PaneMotion = bounds.Size == _size && !_isSeamMoved && ControlMotions.Room is var room && room != Motion.None ? room with { HasFirstStep = true } : Motion.None;
-        (_size, _isSeamMoved, _arranged) = (bounds.Size, false, layout);
-        Divide(_base, layout, bounds, seam, scale);
-        Divide(_shown, shown, bounds, seam, scale);
+        PaneMotion = bounds.Size == _size && _seamLayout is null && ControlMotions.Room is var room && room != Motion.None ? room with { HasFirstStep = true } : Motion.None;
+        (_size, _seamLayout, _arranged) = (bounds.Size, null, layout);
+        (_area, _shownArea) = WindowId is null ? _view.GetAreas(context) : (bounds, bounds);
+        Divide(_base, layout, _area, seam, scale);
+        Divide(_shown, shown, _shownArea, seam, scale);
         if (_view.EmptyContent is { } empty && ReferenceEquals(empty.Parent, this))
         {
             context.Arrange(empty, _shown.Documents, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
-        var ends = ArrangeTitle(context);
+        var (ends, lifted) = (ArrangeTitle(context), _view.Lifted);
         foreach (var (group, place) in _shown.Groups)
         {
             if (_view.FindRow(group.Id) is { } row && ReferenceEquals(row.Parent, this))
             {
                 row.IsInTitle = _title is not null && place.Top <= bounds.Top;
                 row.RowInsets = row.IsInTitle ? new InsetsF64(place.Left <= bounds.Left ? ends.Left : 0, 0, place.Right >= bounds.Right ? ends.Right : 0, 0) : default;
+
+                // The window can get another size during a drag, so the width comes from the layout without what the drag shows.
+                var before = _base.FindPlace(group.Id) is { } old && lifted?.Rows.GetValueOrDefault(group.Id) is { } known ? (Room: Math.Max(0, old.Width - known.Rest), known.Tabs) : ((double Room, Dictionary<Visual, double> Tabs)?)null;
+                (row.Row.WidthBefore, row.Row.WidthsBefore) = (before?.Room, before?.Tabs);
                 context.Arrange(row, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+                lifted?.Rows.TryAdd(group.Id, new DockRowPlace(row.RowInsets.Left, row.Size.Width - row.Row.Size.Width, []));
             }
         }
 
-        if (_view.Lifted is { } drag && ReferenceEquals(drag.Ground, this))
+        if (lifted is not null && ReferenceEquals(lifted.Ground, this))
         {
-            ArrangeRoom(context, drag);
+            ArrangeRoom(context, lifted);
         }
 
         ArrangePeek(context, layout);

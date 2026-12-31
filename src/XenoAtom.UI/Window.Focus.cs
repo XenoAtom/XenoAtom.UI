@@ -229,6 +229,22 @@ public partial class Window
     /// <summary>Gets whether the visual with the keyboard has gone, so the next key goes to another one, which is not known yet.</summary>
     internal bool IsFocusMoving => _lostFocus is not null || _focused is { IsEffectivelyVisible: false };
 
+    /// <summary>Gets whether a visual gets the keyboard because another one has gone, and not because somebody wants it there.</summary>
+    internal bool IsHandingFocusOver { get; private set; }
+
+    /// <summary>What gets the keyboard until the end of the block has it only because another visual has gone.</summary>
+    internal FocusHandOver HandFocusOver() => new(this);
+
+    internal readonly ref struct FocusHandOver
+    {
+        private readonly Window? _window;
+        private readonly bool _before;
+
+        public FocusHandOver(Window window) => (_window, _before, window.IsHandingFocusOver) = (window, window.IsHandingFocusOver, true);
+
+        public void Dispose() => _window?.IsHandingFocusOver = _before;
+    }
+
     /// <summary>
     /// Gives the keyboard to the neighbor of a visual that has gone, in the same scope: first to one after it, then to one before it. Without one nobody has it, and keys go to
     /// where it was.
@@ -247,6 +263,7 @@ public partial class Window
             return false;
         }
 
+        using var handOver = HandFocusOver();
         // It has only moved to another place.
         if (SetFocus(lost) || (lost.FocusHeir is { } heir && SetFocus(heir)))
         {

@@ -59,10 +59,11 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
         var full = new RectF64(ProgressShape.Start, track.Top, length, track.Bottom);
 
         var done = ProgressShape.GetDone(control, room);
+        var ways = done is null ? default : ProgressShape.GetWays(done.Value, length, room, Mark);
         if (done is { } value)
         {
             // It goes with the piece also when it is not seen, so that it is at the front when it is.
-            using (ProgressShape.Follow(control, context, ProgressShape.Light, value, length, Math.Max(Mark, room)))
+            using (ProgressShape.Follow(control, context, ProgressShape.Light, value, ways.Sign))
             {
                 if (value > 0 && room > 0)
                 {
@@ -94,9 +95,15 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
                 }
             }
 
+            if (done is null)
+            {
+                ProgressShape.Wait(control, context, ProgressShape.Light, length);
+                ProgressShape.Wait(control, context, ProgressShape.Piece, length);
+            }
+
             if (done is not null)
             {
-                using (ProgressShape.Follow(control, context, ProgressShape.Piece, Math.Max(0, done.Value - (room / length)), length, Mark))
+                using (ProgressShape.Follow(control, context, ProgressShape.Piece, done.Value, ways.Piece))
                 {
                     DrawPiece(control, context, full, color);
                 }

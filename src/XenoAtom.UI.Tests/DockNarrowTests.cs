@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Docking;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -17,6 +18,18 @@ public sealed class DockNarrowTests
     private static readonly DockLayout s_many = new DockLayout(DockSplit.Row(new DockGroup("doc 1", "doc 2", "doc 3", "doc 4"), new DockGroup("doc 5", "doc 6")))
         .WithTools(DockSide.Right, new DockGroup("files", "a longer name", "find", "log"), 140);
 
+    // Each row has one tab.
+    private static readonly DockLayout s_single = new DockLayout(new DockGroup("doc 1 with a long name")).WithTools(DockSide.Left, DockSplit.Column("files", "a longer name"), 90);
+
+    /// <summary>The only tab gets narrower for the gap, and no list stands for it. This does not move the gap either.</summary>
+    [TestMethod]
+    [DataRow(200, false, true)]
+    [DataRow(210, true, false)]
+    [DataRow(240, false, false)]
+    [DataRow(300, true, true)]
+    public void ADragOverTheOnlyTab_ComesToRest(int width, bool isRightToLeft, bool hasOneWindow)
+        => Parallel.ForEach(s_single.Items.Select(item => item.Key.Name).Append(null), name => Assert.IsTrue(DragOverAll(s_single, name, width, 230, isRightToLeft, hasOneWindow), $"{name} has no tab."));
+
     [TestMethod]
     [DataRow(180, 230, false, false)]
     [DataRow(240, 260, false, true)]
@@ -28,7 +41,7 @@ public sealed class DockNarrowTests
     public void ADragOverEachPlace_ComesToRest(int width, int height, bool hasMany, bool isRightToLeft)
     {
         var layout = hasMany ? s_many : s_few;
-        Parallel.ForEach(layout.Items.Select(item => item.Key.Name).Append(null), name => DragOverAll(layout, name, width, height, isRightToLeft));
+        Parallel.ForEach(layout.Items.Select(item => item.Key.Name).Append(null), name => DragOverAll(layout, name, width, height, isRightToLeft, hasOneWindow: false));
     }
 
     /// <summary>A side whose last tool is at the pointer has no icon any more, and one that gets its first tool has one.</summary>
@@ -46,11 +59,11 @@ public sealed class DockNarrowTests
         var open = new DockLayout(new DockGroup("doc 1", "doc 2")).WithTools(DockSide.Left, DockSplit.Column("files", "far"), 90).WithTools(DockSide.Bottom, new DockGroup("log", "find"), 80);
         Parallel.ForEach(
             from start in (DockLayout[])[layout, folded, open, open.Fold(DockSide.Left, true)] from item in start.Items select (start, item.Key.Name),
-            drag => DragOverAll(drag.start, drag.Name, width, 230, isRightToLeft, strips));
+            drag => DragOverAll(drag.start, drag.Name, width, 230, isRightToLeft, hasOneWindow: false, strips));
     }
 
-    // Without a name it is a whole group.
-    private static void DragOverAll(DockLayout layout, string? name, int width, int height, bool isRightToLeft, DockStripMode strips = DockStripMode.Folded)
+    // Without a name it is a whole group. The result is whether there was a tab to take.
+    private static bool DragOverAll(DockLayout layout, string? name, int width, int height, bool isRightToLeft, bool hasOneWindow, DockStripMode strips = DockStripMode.Folded)
     {
         DockView dock = null!;
         using var app = new TestApplication(() => new Window("Narrow")
@@ -59,11 +72,11 @@ public sealed class DockNarrowTests
             Height = height,
             FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             Content = dock = new DockView(key => new DockPane(key.Name, () => new VStack(new TextBox(), new Button("More"))) { IsDocument = key.Name.StartsWith("doc", StringComparison.Ordinal) }) { Layout = layout, Strips = strips },
-        });
+        }, new TestOptions { Features = hasOneWindow ? PlatformFeatures.None : new TestOptions().Features });
         app.Turn();
         if (dock.Find(name ?? "files")?.Tab is not { IsPresent: true, Size.Width: > 0 } tab)
         {
-            return;
+            return false;
         }
 
         // The free part of a row is behind its last tab.
@@ -93,6 +106,7 @@ public sealed class DockNarrowTests
 
         app.PointerUp();
         app.Turn();
+        return true;
     }
 
     [TestMethod]

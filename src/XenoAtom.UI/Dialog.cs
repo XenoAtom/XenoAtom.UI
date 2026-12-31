@@ -40,7 +40,7 @@ public sealed class Dialog
     /// <param name="content">What is below the title, such as a form, or <see langword="null"/>. It stays in the dialog while this is closed.</param>
     /// <param name="buttons">The answers in their order. Without one there is <see cref="DialogButton.Ok"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="title"/> or a button is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">Two buttons are equal, or there are several and none has <see cref="DialogButton.IsSafe"/>.</exception>
+    /// <exception cref="ArgumentException">Two buttons are equal. Or none has <see cref="DialogButton.IsSafe"/>, and there are several or the only one has a <see cref="DialogButton.Check"/>.</exception>
     /// <exception cref="InvalidOperationException"><paramref name="content"/> is in a visual already.</exception>
     public Dialog(string title, Visual? content, params ReadOnlySpan<DialogButton> buttons)
     {
@@ -56,7 +56,7 @@ public sealed class Dialog
         }
 
         Title = title;
-        _safe = Array.FindLast(_buttons, static button => button.IsSafe) ?? (_buttons.Length == 1 ? _buttons[0]
+        _safe = Array.FindLast(_buttons, static button => button.IsSafe) ?? (_buttons is [{ Check: null } only] ? only
             : throw new ArgumentException($"No button is safe, so nobody knows what Escape means. Add {nameof(DialogButton)}.{nameof(DialogButton.Cancel)}, or set {nameof(DialogButton.IsSafe)} of the one with which nothing happens.", nameof(buttons)));
         _panel = new DialogPanel(title, content, _buttons, _safe, Choose);
         _panel.Left = End;
@@ -80,7 +80,7 @@ public sealed class Dialog
     /// <param name="buttons">The answers in their order. Without one there is <see cref="DialogButton.Ok"/>.</param>
     /// <returns>The button that was chosen.</returns>
     /// <exception cref="ArgumentNullException">An argument or a button is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">Two buttons are equal, or there are several and none has <see cref="DialogButton.IsSafe"/>.</exception>
+    /// <exception cref="ArgumentException">Two buttons are equal. Or none has <see cref="DialogButton.IsSafe"/>, and there are several or the only one has a <see cref="DialogButton.Check"/>.</exception>
     /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
     public static Task<DialogButton> AskAsync(Visual owner, string question, params ReadOnlySpan<DialogButton> buttons)
         => new Dialog(question, content: null, buttons).ShowAsync(owner);
@@ -92,7 +92,7 @@ public sealed class Dialog
     /// <param name="buttons">The answers in their order. Without one there is <see cref="DialogButton.Ok"/>.</param>
     /// <returns>The button that was chosen.</returns>
     /// <exception cref="ArgumentNullException">An argument or a button is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">Two buttons are equal, or there are several and none has <see cref="DialogButton.IsSafe"/>.</exception>
+    /// <exception cref="ArgumentException">Two buttons are equal. Or none has <see cref="DialogButton.IsSafe"/>, and there are several or the only one has a <see cref="DialogButton.Check"/>.</exception>
     /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
     public static Task<DialogButton> AskAsync(Visual owner, string question, string details, params ReadOnlySpan<DialogButton> buttons)
     {
