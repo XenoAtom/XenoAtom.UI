@@ -88,7 +88,7 @@ internal sealed class RoomRun(Window window) : Run
         foreach (var (visual, number, top, before) in _places)
         {
             // A row can show something else by now.
-            if (!ReferenceEquals(visual.Window, window) || visual.Number != number || !visual.IsEffectivelyVisible)
+            if (!ReferenceEquals(visual.SystemWindow, window) || visual.Number != number || !visual.IsEffectivelyVisible)
             {
                 continue;
             }

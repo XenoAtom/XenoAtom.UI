@@ -44,7 +44,7 @@ internal sealed partial class Layer
         init
         {
             field = value;
-            if (value is { Window: { } window })
+            if (value is { SystemWindow: { } window })
             {
                 var place = value.GetPositionInWindow();
 
