@@ -111,8 +111,8 @@ public sealed class TestingDriverTests
 
         protected internal override void OnPointerPressed(ref PointerEvent e) => CapturePointer();
 
-        protected internal override void OnPointerMoved(ref PointerEvent e) => Last = e.Position;
+        protected internal override void OnPointerMoved(ref PointerEvent e) => Last = e.PositionInWindow;
 
-        protected internal override void OnPointerReleased(ref PointerEvent e) => Last = e.Position;
+        protected internal override void OnPointerReleased(ref PointerEvent e) => Last = e.PositionInWindow;
     }
 }

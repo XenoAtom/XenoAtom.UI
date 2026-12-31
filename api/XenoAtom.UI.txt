@@ -180,7 +180,10 @@ sealed class FileDialog
   static ValueTask<FileGrant?> SaveAsync(Visual owner, string? suggestedName, params ReadOnlySpan<FileDialogFilter> filters)
   ValueTask<FileList> ShowAsync(Visual owner, CancellationToken cancellationToken = default)
 
-readonly record struct FileDialogFilter(string Name, ImmutableArray<string> Extensions)
+sealed class FileDialogFilter
+  FileDialogFilter(string name, ImmutableArray<string> extensions)
+  ImmutableArray<string> Extensions { get; }
+  string Name { get; }
 
 enum FileDialogKind { Open, Save, Folder }
 
@@ -454,8 +457,8 @@ sealed class LiveHistory
   LiveHistory(TimeSpan interval, int count)
   LiveHistory(TimeSpan interval, int count, TimeProvider timeProvider)
   int Capacity { get; }
-  int Count { get; }
   TimeSpan Interval { get; }
+  int ShownCount { get; }
   TimeSpan Span { get; }
   double Value { get; }
   void Add(double value)
@@ -907,6 +910,8 @@ sealed class UITimer
   void Start()
   void Stop()
 
+enum ValueTrend { None, Steady, Rising, Falling }
+
 enum VerticalAlignment : byte { Auto, Top, Center, Bottom, Stretch }
 
 static class VisibleText
@@ -1335,8 +1340,12 @@ sealed class ChartLimit
   [Bindable] string Text { get; set; }
   [Bindable] double Value { get; set; }
 
-readonly record struct ChartRange(double Length, double End = Infinity)
+readonly record struct ChartRange
+  ChartRange(double length)
+  ChartRange(double length, double end)
+  double End { get; init; }
   bool IsFollowing { get; }
+  double Length { get; init; }
   static ChartRange Between(DateTimeOffset from, DateTimeOffset to)
   static ChartRange Between(double from, double to)
   static ChartRange Last(TimeSpan time)
@@ -1542,6 +1551,12 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   DataGrid<T, TKey> DropBetweenItems<TData>(Action<DropEvent, int, TData> drop) where TData : class
   DataGrid<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
   bool EndEdit(bool keeps)
+  DataGrid<T, TKey> Filter(Func<Func<T, bool>?> filter)
+  DataGrid<T, TKey> Filter(Func<T, bool> filter)
+  DataGrid<T, TKey> GroupBy(Func<Func<T, string>?> group)
+  DataGrid<T, TKey> GroupBy(Func<T, string> group)
+  DataGrid<T, TKey> Order(Comparison<T> order)
+  DataGrid<T, TKey> Order(Func<Comparison<T>?> order)
 
 readonly ref struct DataGridCell
   void Check(bool isOn, bool canChange)
@@ -1665,7 +1680,8 @@ abstract class DocumentEditor : Control
   RectF64? GetPlaceOf(int position)
   int GetPositionAt(PointF64 point)
   string GetSelectedText()
-  void GoTo(int line, int column = 1)
+  void GoTo(int line)
+  void GoTo(int line, int column)
   void GoToNextNote()
   void GoToPreviousNote()
   protected void InvalidateLines()
@@ -1681,9 +1697,9 @@ abstract class DocumentEditor : Control
   void ReplaceAllMatches(string replacement)
   void ReplaceMatch(string replacement)
   void Select(ReadOnlySpan<EditorCaret> carets, int main)
-  void Select(int anchor, int caret)
   void SelectAll()
   void SelectMatches()
+  void SelectRange(int anchor, int caret)
   void SetNotes(string source, ReadOnlySpan<EditorNote> notes)
   bool SetNotes(string source, ReadOnlySpan<EditorNote> notes, TextSnapshot snapshot)
   void ShowCompletions()
@@ -1703,6 +1719,8 @@ sealed class DocumentFlow : ItemsView<FlowPart, FlowPart>
   BindableList<FlowPart> Parts { get; }
   [Bindable] FlowPart? TopPart { get; }
   void ClearSelection()
+  DocumentFlow Filter(Func<FlowPart, bool> filter)
+  DocumentFlow Filter(Func<Func<FlowPart, bool>?> filter)
   string GetSelectedText()
   bool GoTo(FlowPart part)
   void SelectAllText()
@@ -1858,7 +1876,8 @@ abstract class ItemRow : Control
   bool ShowsCurrent { get; }
 
 sealed class ItemSelection<TKey> where TKey : notnull
-  ItemSelection(IEqualityComparer<TKey>? comparer = null)
+  ItemSelection()
+  ItemSelection(IEqualityComparer<TKey>? comparer)
   IEqualityComparer<TKey> Comparer { get; }
   bool HasAll { get; }
   bool IsEmpty { get; }
@@ -1942,7 +1961,7 @@ sealed class LineChart : Chart
   [Bindable] ChartAxis XAxis { get; set; }
   void ArrangePlot(ArrangeContext context, RectF64 area)
   bool HasNamesAtEnds(SizeF64 room)
-  void Zoom(double factor, double center)
+  void ZoomBy(double factor, double center)
 
 sealed class LineCursor : Control // only the library creates one
   LineChart Chart { get; }
@@ -2136,6 +2155,12 @@ sealed class NavigationList<T> : ItemsView<T, T> where T : notnull
   [Bindable] Func<T, bool>? UrgentWhen { get; set; }
   [Bindable] T Value { get; set; }
   [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Chosen
+  NavigationList<T> Filter(Func<Func<T, bool>?> filter)
+  NavigationList<T> Filter(Func<T, bool> filter)
+  NavigationList<T> GroupBy(Func<Func<T, string>?> group)
+  NavigationList<T> GroupBy(Func<T, string> group)
+  NavigationList<T> Order(Comparison<T> order)
+  NavigationList<T> Order(Func<Comparison<T>?> order)
 
 sealed class NavigationRow : ItemRow // only the library creates one
   bool HasIconRoom { get; }
@@ -2158,7 +2183,7 @@ sealed class NumberAxis : ChartAxis
 sealed class NumberBox<T> : ValueField<T> where T : struct, INumber<T>, IMinMaxValue<T>
   NumberBox()
   NumberBox(Source<T> value)
-  [Bindable] string? Format { get; set; }
+  [Bindable] [StringSyntax("NumericFormat")] string? Format { get; set; }
   [Bindable] string? InvalidText { get; set; }
   [Bindable] T Maximum { get; set; }
   [Bindable] T Minimum { get; set; }
@@ -2169,7 +2194,8 @@ sealed class NumberBox<T> : ValueField<T> where T : struct, INumber<T>, IMinMaxV
 
 sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue> where TValue : struct, INumber<TValue>, IMinMaxValue<TValue>
   NumberColumn(string name, Func<T, TValue> get)
-  string? Format { get; init; }
+  Func<State<TValue>, Visual>? Editor { get; init; }
+  [StringSyntax("NumericFormat")] string? Format { get; init; }
   Func<T, bool>? HasValue { get; init; }
   string? Unit { get; init; }
 
@@ -2311,11 +2337,13 @@ sealed class RadioGroup<T> : RadioGroup
   [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Chosen
 
 sealed class RemoteProperty : Property
-  RemoteProperty(string name, Func<string?> read, Func<string?, Task<string?>>? write = null)
+  RemoteProperty(string name, Func<string?> read)
+  RemoteProperty(string name, Func<string?> read, Func<string?, Task<string?>>? write)
   Func<bool>? ChangedWhen { get; init; }
   IReadOnlyList<string>? Choices { get; init; }
   string? Default { get; init; }
   Func<Task<string?>>? GoBack { get; init; }
+  Task<string?> ResetAsync()
 
 sealed class Rule : Control
   Rule()
@@ -2402,10 +2430,17 @@ sealed class SelectItem : Control // only the library creates one
   TextBlock Label { get; }
 
 sealed class SelectionList<T, TKey> : ItemsView<T, TKey> where TKey : notnull
-  SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create = null)
+  SelectionList(BindableList<T> items, Func<T, TKey> getKey)
+  SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create)
   [Bindable] ItemSelection<TKey> Checked { get; set; }
   [Bindable] bool ShowsAll { get; set; }
   [RoutedEvent] event EventHandler<RoutedEventArgs> CheckedChanged
+  SelectionList<T, TKey> Filter(Func<Func<T, bool>?> filter)
+  SelectionList<T, TKey> Filter(Func<T, bool> filter)
+  SelectionList<T, TKey> GroupBy(Func<Func<T, string>?> group)
+  SelectionList<T, TKey> GroupBy(Func<T, string> group)
+  SelectionList<T, TKey> Order(Comparison<T> order)
+  SelectionList<T, TKey> Order(Func<Comparison<T>?> order)
 
 enum SelectionMode { None, One, Several }
 
@@ -2590,6 +2625,7 @@ sealed class TextColumn<T> : ValueColumn<T, string>
   TextColumn(string name, Func<T, string?> get)
   Func<T, ThemeColor>? Color { get; init; }
   Func<T, string?>? Detail { get; init; }
+  Func<State<string>, Visual>? Editor { get; init; }
   Func<T, string, int>? GetSelected { get; init; }
   Func<T, IconData?>? Icon { get; init; }
   [DefaultValue(TextKind.Body)] TextKind Kind { get; init; }
@@ -2748,8 +2784,10 @@ sealed class TreeRow : ItemRow // only the library creates one
   [Bindable] Spinner? SpinnerPart { get; }
 
 sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create = null)
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create = null)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create)
   [Bindable] ItemSelection<TKey> Expanded { get; set; }
   [Bindable] bool IsRenaming { get; }
   [Bindable] Func<T, IconData?>? ItemIcon { get; set; }
@@ -2757,6 +2795,10 @@ sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   bool BeginRename()
   TreeView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
   TreeView<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
+  TreeView<T, TKey> Filter(Func<Func<T, bool>?> filter)
+  TreeView<T, TKey> Filter(Func<T, bool> filter)
+  TreeView<T, TKey> Order(Comparison<T> order)
+  TreeView<T, TKey> Order(Func<Comparison<T>?> order)
   Task<bool> RevealAsync(IReadOnlyList<TKey> path)
 
 sealed class VStack : Panel
@@ -2764,14 +2806,11 @@ sealed class VStack : Panel
   [Bindable] double Spacing { get; set; }
 
 abstract class ValueColumn<T, TValue> : DataGridColumn<T>
-  Func<State<TValue>, Visual>? Editor { get; init; }
   Func<TValue, string?>? Validate { get; init; }
   Action<T, TValue>? Write { get; init; }
 
 abstract class ValueField<T> : TextField
   void ShowValue()
-
-enum ValueTrend { None, Steady, Rising, Falling }
 
 sealed class VisualColumn<T> : DataGridColumn<T>
   VisualColumn(string name, Func<State<T>, Visual> create, Func<T, string?> getText)
@@ -4318,7 +4357,7 @@ class Skin
   virtual ControlRenderer<ComboRow> GetComboRow(ComboRow row)
   virtual ControlRenderer<CommandRow> GetCommandRow(CommandRow row)
   virtual ControlRenderer<CompletionRow> GetCompletionRow(CompletionRow row)
-  virtual ControlRenderer<DataGridCells> GetDataGridCells(DataGridCells cells)
+  virtual CellRenderer GetDataGridCells(DataGridCells cells)
   virtual ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header)
   virtual ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row)
   virtual ControlRenderer<DataGridTitle> GetDataGridTitle(DataGridTitle title)
@@ -4969,7 +5008,7 @@ sealed class IndentFoldFinder : ITextFoldFinder
 
 enum LineBreak { LineFeed, CarriageReturnLineFeed, CarriageReturn }
 
-readonly record struct TextChange(int Start, int OldLength, int NewLength, int FirstLine, int OldLineCount, int NewLineCount)
+readonly record struct TextChange(int Start, int OldLength, int NewLength, int FirstLineIndex, int OldLineCount, int NewLineCount)
   int LengthDelta { get; }
   int LineDelta { get; }
   int Move(int position, bool staysBefore)
@@ -5021,7 +5060,7 @@ sealed class TextDocument
   void Insert(int position, ReadOnlySpan<char> text)
   void Load(TextContent content)
   void MarkSaved()
-  void MarkSaved(TextSnapshot snapshot)
+  void MarkSaved(TextContent content)
   void MoveTo(FileGrant file)
   static TextDocument Open(FileGrant file, CancellationToken cancellationToken = default)
   static TextDocument Open(FileGrant file, TextEncoding? encoding, CancellationToken cancellationToken = default)
@@ -5041,7 +5080,7 @@ sealed class TextDocument
 
 enum TextEncoding { Utf8, Utf16, Utf16BigEndian, Latin1 }
 
-readonly record struct TextFold(int FirstLine, int LastLine)
+readonly record struct TextFold(int FirstLineIndex, int LastLineIndex)
 
 readonly record struct TextFormat(TextEncoding Encoding, bool HasByteOrderMark, LineBreak LineBreak)
   string LineBreakText { get; }
@@ -5076,7 +5115,7 @@ sealed class TextSnapshot
 readonly struct TextStep : IDisposable
   void Dispose()
 
-[InterpolatedStringHandler] ref struct UIText
+[InterpolatedStringHandler] ref struct UIText : IDisposable
   UIText(int literalLength, int formattedCount)
   UIText(string? text)
   ReadOnlySpan<char> Characters { get; }
@@ -5087,6 +5126,7 @@ readonly struct TextStep : IDisposable
   void AppendFormatted<T>(T value, int alignment, string? format)
   void AppendFormatted<T>(T value, string? format)
   void AppendLiteral(string value)
+  void Dispose()
   static implicit operator UIText(string? text)
 
 // Types of other packages in this API

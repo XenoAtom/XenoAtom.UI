@@ -41,6 +41,6 @@ public sealed class EditorFolding : EditorMargin
     {
         var line = GetShownLine(index).Line - 1;
         _ = Editor.FoldsVersion;
-        return Editor.IsFolded(line) ? true : Editor.Folds.TryFind(line, out var fold) && fold.LastLine > line ? false : null;
+        return Editor.IsFolded(line) ? true : Editor.Folds.TryFind(line, out var fold) && fold.LastLineIndex > line ? false : null;
     }
 }

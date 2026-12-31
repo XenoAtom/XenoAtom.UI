@@ -215,7 +215,7 @@ public sealed partial class CodeEditor
         {
             // Outside of the pair, on both ways.
             var position = MainCaret.Position;
-            Select(position == first || position == first + 1 ? second + 1 : first, position == first || position == first + 1 ? second + 1 : first);
+            SelectRange(position == first || position == first + 1 ? second + 1 : first, position == first || position == first + 1 ? second + 1 : first);
         }
     }
 }

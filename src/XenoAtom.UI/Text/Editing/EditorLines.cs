@@ -361,13 +361,13 @@ internal sealed class EditorLines
     {
         foreach (ref readonly var change in changes)
         {
-            if (anchor.Line >= change.FirstLine + change.OldLineCount)
+            if (anchor.Line >= change.FirstLineIndex + change.OldLineCount)
             {
                 anchor = anchor with { Line = anchor.Line + change.LineDelta };
             }
-            else if (anchor.Line >= change.FirstLine + change.NewLineCount)
+            else if (anchor.Line >= change.FirstLineIndex + change.NewLineCount)
             {
-                anchor = new EditorAnchor(change.FirstLine + change.NewLineCount - 1, 0, 0);
+                anchor = new EditorAnchor(change.FirstLineIndex + change.NewLineCount - 1, 0, 0);
             }
         }
 
@@ -828,9 +828,9 @@ internal sealed class EditorLines
         // Of a large change, nobody has seen most lines.
         var kept = Math.Min(change.OldLineCount, change.NewLineCount);
         kept = kept > MaxKeptLines ? 0 : kept;
-        _heights.Remove(change.FirstLine + kept, change.OldLineCount - kept);
-        _heights.Insert(change.FirstLine + kept, change.NewLineCount - kept);
-        for (var i = change.FirstLine; i < change.FirstLine + kept; i++)
+        _heights.Remove(change.FirstLineIndex + kept, change.OldLineCount - kept);
+        _heights.Insert(change.FirstLineIndex + kept, change.NewLineCount - kept);
+        for (var i = change.FirstLineIndex; i < change.FirstLineIndex + kept; i++)
         {
             if (_heights.GetHeight(i) == 0)
             {
@@ -840,15 +840,15 @@ internal sealed class EditorLines
             }
         }
 
-        var place = FindLine(change.FirstLine);
-        while (place < _lines.Count && _lines[place] is var line && line.Index < change.FirstLine + change.OldLineCount)
+        var place = FindLine(change.FirstLineIndex);
+        while (place < _lines.Count && _lines[place] is var line && line.Index < change.FirstLineIndex + change.OldLineCount)
         {
-            if (line.Index < change.FirstLine + kept)
+            if (line.Index < change.FirstLineIndex + kept)
             {
                 // It has its glyphs until it is asked for again. A long line keeps the sizes of its parts.
                 (line.IsOld, line.Width) = (true, 0);
                 var start = change.Start - line.Start;
-                if (line.Index == change.FirstLine && change is { OldLineCount: 1, NewLineCount: 1 })
+                if (line.Index == change.FirstLineIndex && change is { OldLineCount: 1, NewLineCount: 1 })
                 {
                     line.Colors.Move(start, change.OldLength, change.NewLength);
                 }
@@ -872,11 +872,11 @@ internal sealed class EditorLines
             _lines[place].Start += change.LengthDelta;
         }
 
-        if (_widest >= change.FirstLine + change.OldLineCount)
+        if (_widest >= change.FirstLineIndex + change.OldLineCount)
         {
             _widest += change.LineDelta;
         }
-        else if (_widest >= change.FirstLine)
+        else if (_widest >= change.FirstLineIndex)
         {
             (Width, _widest) = (0, -1);
             foreach (var line in _lines)

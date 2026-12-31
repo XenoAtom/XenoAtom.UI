@@ -28,7 +28,7 @@ new DataGrid<Service, string>(services, static s => s.Name)
 };
 ```
 
-A `DataGrid` is a [list](lists.md) with columns. The keys, the selection, `Filter`, groups, `PagedItems<T>` and `EmptyContent` are the same, so read about them there. This page is about what is new.
+A `DataGrid` is a [list](lists.md) with columns. The keys, the selection, `Filter`, `Order`, `GroupBy`, `PagedItems<T>` and `EmptyContent` are the same, so read about them there. This page is about what is new.
 
 ## Columns
 
@@ -40,7 +40,7 @@ A `DataGrid` is a [list](lists.md) with columns. The keys, the selection, `Filte
 | `LampColumn<T>` | A lamp and a word |
 | `VisualColumn<T>` | Any visual, such as a button or a progress bar |
 
-- **The grid draws the cells itself.** Only a cell of a `VisualColumn` has a visual, and the one in which somebody writes. So take a `VisualColumn` only for what the others cannot do. For another look, make a class from `DataGridColumn<T>` and draw with the `DataGridCell` that its `Show` gets: texts, icons, and with `Drawing` anything of a fixed size, such as a small picture.
+- **The grid draws the cells itself.** Only a cell of a `VisualColumn` has a visual, and the one in which somebody writes. So take a `VisualColumn` only for what the others cannot do. For another look, make a class from `DataGridColumn<T>` and draw with the `DataGridCell` that its `Show` gets: texts, icons, and with `Drawing` anything of a fixed size, such as a small picture. Its `GetText` says what the cell is for a screen reader, the clipboard and the filter.
 - **The functions of a column run for each picture and each comparison.** Give them a text that is there already. One that is put together each time costs memory with each scroll, and makes a sort three times slower.
 - **A value that never rests** can be a `State<T>` in the item: `static s => s.Load.Value`. When it changes, the grid draws only this row again.
 
@@ -61,7 +61,7 @@ The user changes the width at the end of a title, and a double click there fits 
 - **`Sorts`** has these columns, the most important one first. The app reads it and changes it.
 - **Texts are compared in the language of the app**, and numbers as numbers. Items without a number are last in both directions. `Order` of a column compares in another way.
 - **A changed item goes to its new place** when the app writes it into the list. A `State<T>` in an item does not move its row: call `Refresh()` for this.
-- **`ShowsFilters`** puts a field below each title. A text finds what contains it. A number column also knows `> 10`, `>=`, `<`, `<=` and `= 10`. The app reads and writes the text in `Filter` of the column, and it counts also while the fields are hidden.
+- **`ShowsFilters`** puts a field below each title. A text finds what contains it. A `CheckColumn` and a `VisualColumn` have no field. A number column also knows `> 10`, `>=`, `<`, `<=` and `= 10`. The app reads and writes the text in `Filter` of the column, and it counts also while the fields are hidden.
 - **The app can sort:** with `SortsItems = false` the grid leaves the items as they are. The app reads `Sorts` and changes the order in its list, for example on another thread because there are very many. The sample [`Files`](../samples/Files) does it.
 - **With `PagedItems<T>`** the grid has only some items, so it does not sort and filter them. The function that loads a page reads `Sorts` and `Filter`, and asks the server. When the user changes them it runs again.
 
@@ -77,13 +77,13 @@ new NumberColumn<Service, int>("Priority", static s => s.Priority)
 }
 ```
 
-- **Enter, F2 or a double click** opens the cell. The usual control is a `TextBox` or a `NumberBox`, and `Editor` makes another one, for example a `Select`.
+- **Enter, F2 or a double click** opens the cell. The usual control is a `TextBox` or a `NumberBox`, and `Editor` of the column makes another one, for example a `Select`.
 - **When Enter opens the item,** as with files, set `EditsWithEnter = false`. Then Enter and a double click raise `Activated`, and only F2 opens the cell. `GetSelected` of a `TextColumn` selects a part of the text, such as a name without its ending.
 - **Enter** takes the value, **Escape** gives it up, and **Tab** takes it and goes to the next cell of the row that can be written. Up and Down take it and go to another row.
 - **A value that `Validate` refuses** does not leave the cell with a key. A click somewhere else gives it up, while a valid value is kept.
 - **When the item changes meanwhile**, `Write` gets the newest one. When it goes, the edit goes too. An unchanged value is not written.
 - **A shortcut of the app such as Ctrl+S** does not end the edit. Call `EndEdit(keeps: true)` before you save.
-- `BeginEdit()`, `EndEdit(keeps)`, `IsEditing` and `CurrentColumn` do the same from code.
+- `BeginEdit()`, `EndEdit(keeps)`, `IsEditing` and `CurrentColumn` do the same from code. `BeginEdit()` in the cell that is open changes nothing. In another one it takes the value first, and gives `false` when `Validate` refuses it.
 
 ## What the user does
 

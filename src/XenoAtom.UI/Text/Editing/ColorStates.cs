@@ -51,7 +51,7 @@ internal sealed class ColorStates
             var first = int.MaxValue;
             foreach (ref readonly var change in changes)
             {
-                first = Math.Min(first, change.FirstLine);
+                first = Math.Min(first, change.FirstLineIndex);
             }
 
             var kept = FindIndex(first) + 1;
@@ -65,9 +65,9 @@ internal sealed class ColorStates
             LineState.Move(_items, change);
             _changed.Move(change);
             _scanned.Move(change);
-            if (_isComplete || _isScanning || change.FirstLine < _items[^1].Line)
+            if (_isComplete || _isScanning || change.FirstLineIndex < _items[^1].Line)
             {
-                _changed.Add(new ColorRange(change.FirstLine, change.FirstLine + change.NewLineCount));
+                _changed.Add(new ColorRange(change.FirstLineIndex, change.FirstLineIndex + change.NewLineCount));
             }
         }
     }
@@ -168,12 +168,12 @@ internal readonly record struct LineState(int Line, int State)
     /// <summary>Moves states with the text. Those in lines that have changed go away: only the first line still begins as before.</summary>
     public static void Move(List<LineState> items, in TextChange change)
     {
-        if (items.Count == 0 || items[^1].Line <= change.FirstLine)
+        if (items.Count == 0 || items[^1].Line <= change.FirstLineIndex)
         {
             return;
         }
 
-        var (first, end, delta) = (change.FirstLine, change.FirstLine + change.OldLineCount, change.LineDelta);
+        var (first, end, delta) = (change.FirstLineIndex, change.FirstLineIndex + change.OldLineCount, change.LineDelta);
         var (start, last) = (0, items.Count);
         while (start < last)
         {
@@ -220,7 +220,7 @@ internal record struct ColorRange(int First, int End)
 
     /// <summary>Gets where a line is after a change. One in the middle of it goes to its start.</summary>
     public static int MoveLine(int line, in TextChange change)
-        => line <= change.FirstLine ? line : line >= change.FirstLine + change.OldLineCount ? line + change.LineDelta : change.FirstLine;
+        => line <= change.FirstLineIndex ? line : line >= change.FirstLineIndex + change.OldLineCount ? line + change.LineDelta : change.FirstLineIndex;
 }
 
 /// <summary>Goes through the lines of a text and remembers some states. It works on a text that does not change, so it can do this on any thread.</summary>

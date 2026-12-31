@@ -28,7 +28,7 @@ public sealed class EditorSemanticsTests
         Assert.AreEqual(new SemanticValuePart(0, s_long.Length), node.ValuePart);
         Assert.IsLessThan(s_long.Length, node.Value!.Length);
 
-        app.Run(() => area.Select(15_000, 15_000));
+        app.Run(() => area.SelectRange(15_000, 15_000));
         node = app.Find(Role.TextBox).Node;
         var part = node.ValuePart!.Value;
         Assert.AreEqual(s_long.Length, part.TextLength);
@@ -93,7 +93,7 @@ public sealed class EditorSemanticsTests
         var area = new TextArea { Text = s_long };
         using var app = TestApplication.Show(area);
         app.Find(Role.TextBox).Focus();
-        app.Run(() => area.Select(15_000, 15_000));
+        app.Run(() => area.SelectRange(15_000, 15_000));
         var value = app.Find(Role.TextBox).Value!;
         Select(app, new SemanticSelection(value.IndexOf("line 1600", StringComparison.Ordinal), 9));
         Assert.AreEqual("line 1600", area.GetSelectedText());

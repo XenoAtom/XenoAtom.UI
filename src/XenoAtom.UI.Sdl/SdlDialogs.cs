@@ -98,7 +98,7 @@ internal sealed unsafe class SdlDialogs(WindowThreadRequests requests, Action wa
 
     /// <summary>Gets the endings as SDL reads them, such as <c>png;jpg</c>.</summary>
     internal static string GetPattern(FileDialogFilter filter)
-        => filter.Extensions.IsDefaultOrEmpty ? "*" : string.Join(';', filter.Extensions.Select(static extension => extension.TrimStart('*').TrimStart('.') is { Length: > 0 } ending ? ending : "*"));
+        => filter.Extensions.IsEmpty ? "*" : string.Join(';', filter.Extensions.Select(static extension => extension.TrimStart('*').TrimStart('.') is { Length: > 0 } ending ? ending : "*"));
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnAnswer(void* number, byte** files, int filter)

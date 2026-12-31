@@ -299,7 +299,7 @@ public abstract partial class DocumentEditor
             if (match is { } found)
             {
                 var shown = GetCharacters(found);
-                Select(shown.Anchor, shown.Position);
+                SelectRange(shown.Anchor, shown.Position);
                 RememberMatch(found);
             }
         }

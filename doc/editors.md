@@ -45,7 +45,7 @@ The other keys are those of a [field](text.md), with the ones of the system. Whe
 
 ```csharp
 editor.GoTo(line: 120, column: 5);        // as in the message of a compiler: from 1
-editor.Select(10, 25);                    // from the anchor to the caret, in characters: from 0
+editor.SelectRange(10, 25);               // from the anchor to the caret, in characters: from 0
 editor.Select([new EditorCaret(4), new EditorCaret(30, 35)], main: 1);
 var text = editor.GetSelectedText();
 

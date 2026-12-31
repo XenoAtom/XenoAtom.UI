@@ -102,7 +102,7 @@ public sealed class EditorEdgeTests
         app.Run(() =>
         {
             Assert.IsTrue(editor.Fold(1));
-            editor.Select(caret, caret);
+            editor.SelectRange(caret, caret);
         });
         app.Turn();
         app.PressKey(key, Ctrl);
@@ -118,7 +118,7 @@ public sealed class EditorEdgeTests
     {
         var (app, editor) = Start("a\rX\nb");
         using var _ = app;
-        app.Run(() => editor.Select(3, 3));
+        app.Run(() => editor.SelectRange(3, 3));
         app.PressKey(Key.Backspace);
         Assert.AreEqual((1, 1), Selected(editor));
         app.Type("y");
@@ -130,7 +130,7 @@ public sealed class EditorEdgeTests
     {
         var (app, editor) = Start("a\nb");
         using var _ = app;
-        app.Run(() => editor.Select(1, 1));
+        app.Run(() => editor.SelectRange(1, 1));
         app.Run(() => editor.Document.Insert(1, "\r"));
         app.Type("X");
         Assert.AreEqual("aX\r\nb", editor.Document.ToString());
@@ -138,7 +138,7 @@ public sealed class EditorEdgeTests
         app.Run(() =>
         {
             editor.Document = new TextDocument("a" + Emoji[1] + "b");
-            editor.Select(1, 1);
+            editor.SelectRange(1, 1);
         });
         app.Run(() => editor.Document.Insert(1, Emoji.AsSpan(0, 1)));
         Assert.AreEqual((1, 1), Selected(editor));
@@ -147,7 +147,7 @@ public sealed class EditorEdgeTests
         app.Run(() =>
         {
             editor.Document = new TextDocument("a\rX\nb");
-            editor.Select(2, 2);
+            editor.SelectRange(2, 2);
         });
         app.Run(() => editor.Document.Remove(2, 1));
         Assert.AreEqual((1, 1), Selected(editor));
@@ -197,7 +197,7 @@ public sealed class EditorEdgeTests
         app.PressKey(Key.Z, Ctrl);
         Assert.AreEqual((2, 1), (editor.CaretCount, editor.CaretList.MainIndex));
 
-        app.Run(() => editor.Select(0, 0));
+        app.Run(() => editor.SelectRange(0, 0));
         app.PressKey(Key.Y, Ctrl);
         Assert.AreEqual("xa\nxb", editor.Document.ToString());
         Assert.AreEqual((2, 1), (editor.CaretCount, editor.CaretList.MainIndex));
@@ -214,7 +214,7 @@ public sealed class EditorEdgeTests
         using var _ = app;
         app.Run(() =>
         {
-            editor.Select(2 * Count, 2 * Count);
+            editor.SelectRange(2 * Count, 2 * Count);
             editor.Search = new TextSearch("a", TextSearchOptions.None);
             editor.ReplaceAllMatches("");
         });
@@ -328,7 +328,7 @@ public sealed class EditorEdgeTests
         using var _ = app;
         app.Run(() =>
         {
-            editor.Select(5, 5);
+            editor.SelectRange(5, 5);
             editor.Search = new TextSearch("foo", TextSearchOptions.Pattern);
             editor.FindNext();
             editor.FindPrevious();
@@ -377,7 +377,7 @@ public sealed class EditorEdgeTests
     {
         var (app, editor) = Start("one two");
         using var _ = app;
-        app.Run(() => editor.Select(3, 3));
+        app.Run(() => editor.SelectRange(3, 3));
         Compose(app, "か");
         app.Run(() =>
         {
@@ -425,7 +425,7 @@ public sealed class EditorEdgeTests
     {
         app.Run(() =>
         {
-            editor.Select(start, start);
+            editor.SelectRange(start, start);
             editor.Search = new TextSearch(pattern, TextSearchOptions.Pattern);
         });
         var places = new int[count];

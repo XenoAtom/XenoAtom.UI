@@ -53,7 +53,7 @@ public sealed class DocumentEditorTests
     {
         var editor = new CodeEditor(new TextDocument("one two three"));
         using var app = Start(editor);
-        app.Run(() => editor.Select(7, 4));
+        app.Run(() => editor.SelectRange(7, 4));
         app.Type("2nd");
         Assert.AreEqual("one 2nd three", editor.Document.ToString());
         while (editor.Document.CanUndo)

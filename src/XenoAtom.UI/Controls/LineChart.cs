@@ -167,7 +167,7 @@ public sealed partial class LineChart : Chart
     /// <param name="center">The place that stays where it is, in the unit of <see cref="ChartPoint.X"/>.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="factor"/> is not positive, or an argument is not finite.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public void Zoom(double factor, double center)
+    public void ZoomBy(double factor, double center)
     {
         VerifyAccess();
         ArgumentOutOfRangeException.ThrowIfNotEqual(factor > 0 && double.IsFinite(factor), true, nameof(factor));
@@ -288,7 +288,7 @@ public sealed partial class LineChart : Chart
         Look(e.GetPosition(this).X);
         if (e.ClickCount == 2)
         {
-            Zoom((e.Modifiers & KeyModifiers.Shift) != 0 ? .5 : 2, GetPoint(e.GetPosition(this).X));
+            ZoomBy((e.Modifiers & KeyModifiers.Shift) != 0 ? .5 : 2, GetPoint(e.GetPosition(this).X));
             _drag = Drag.Look;
         }
     }
@@ -433,10 +433,10 @@ public sealed partial class LineChart : Chart
                 GoToSeries(e.Key == Key.Up ? -1 : 1);
                 break;
             case Key.Plus or Key.Equal:
-                Zoom(WheelZoom * WheelZoom, CurrentX is { } near && near >= from && near <= to ? near : from + (length / 2));
+                ZoomBy(WheelZoom * WheelZoom, CurrentX is { } near && near >= from && near <= to ? near : from + (length / 2));
                 break;
             case Key.Minus:
-                Zoom(1 / (WheelZoom * WheelZoom), CurrentX is { } far && far >= from && far <= to ? far : from + (length / 2));
+                ZoomBy(1 / (WheelZoom * WheelZoom), CurrentX is { } far && far >= from && far <= to ? far : from + (length / 2));
                 break;
             case Key.D0 when VisibleRange is not null:
                 Bind.VisibleRange.SetByUser(null);

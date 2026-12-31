@@ -102,8 +102,8 @@ public class Skin
 
     /// <summary>Gets what draws the cells of a row in a grid.</summary>
     /// <param name="cells">The cells: those that stay, or those that are scrolled to the side.</param>
-    /// <returns>The renderer, such as a <see cref="CellRenderer"/>.</returns>
-    public virtual ControlRenderer<DataGridCells> GetDataGridCells(DataGridCells cells) => TimbreDataGridCells.Default;
+    /// <returns>The renderer.</returns>
+    public virtual CellRenderer GetDataGridCells(DataGridCells cells) => TimbreDataGridCells.Default;
 
     /// <summary>Gets what draws the header of a grid, below its titles.</summary>
     /// <param name="header">The header.</param>

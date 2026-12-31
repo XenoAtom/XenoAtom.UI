@@ -102,7 +102,22 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
 
     /// <inheritdoc/>
     /// <remarks>The parts are in their order, and have no groups.</remarks>
-    private protected override ItemsQuery<FlowPart> Query => new(ItemFilter, null, null, null, null, Refreshes);
+    private protected override ItemsQuery<FlowPart> Query => GetFilterOnly(ItemFilter);
+
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{T, bool})"/>
+    public DocumentFlow Filter(Func<FlowPart, bool> filter)
+    {
+        ItemFilter = filter;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{Func{T, bool}})"/>
+    public DocumentFlow Filter(Func<Func<FlowPart, bool>?> filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        Bind.ItemFilter.BindTo(new Computed<Func<FlowPart, bool>?>(filter));
+        return this;
+    }
 
     /// <summary>Scrolls until a part is at the top, or as far as the page goes.</summary>
     /// <param name="part">The part, such as the heading of a chapter.</param>

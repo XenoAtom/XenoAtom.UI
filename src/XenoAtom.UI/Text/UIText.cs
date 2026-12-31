@@ -12,8 +12,11 @@ namespace XenoAtom.UI.Text;
 /// A text that is used at once and not kept: a string, or an interpolated string that is written into memory which is used again. Numbers are
 /// written as in <see cref="CultureInfo.CurrentCulture"/>.
 /// </summary>
+/// <remarks>
+/// A control that calls a <see cref="TextSource"/> reads the <see cref="Characters"/> and then gives the memory back, best with <c>using var text = source();</c>. Without this, each call allocates.
+/// </remarks>
 [InterpolatedStringHandler]
-public ref struct UIText
+public ref struct UIText : IDisposable
 {
     private const int MinLength = 256;
 
@@ -32,7 +35,7 @@ public ref struct UIText
     /// <param name="text">The string.</param>
     public UIText(string? text) => _text = text;
 
-    /// <summary>Gets the characters. They are valid until the method that has got the text ends.</summary>
+    /// <summary>Gets the characters. They are valid until <see cref="Dispose"/>.</summary>
     public readonly ReadOnlySpan<char> Characters => _buffer.Length == 0 ? _text : _buffer.Span[.._length];
 
     /// <summary>Creates a text from a string.</summary>
@@ -47,6 +50,7 @@ public ref struct UIText
     /// <param name="value">The characters.</param>
     public void AppendFormatted(scoped ReadOnlySpan<char> value)
     {
+        Begin();
         while (!value.TryCopyTo(_buffer.Span[_length..]))
         {
             Grow();
@@ -70,6 +74,7 @@ public ref struct UIText
     /// <param name="format">The format, such as <c>F1</c>.</param>
     public void AppendFormatted<T>(T value, string? format)
     {
+        Begin();
         if (value is ISpanFormattable)
         {
             int written;
@@ -99,6 +104,7 @@ public ref struct UIText
     /// <param name="format">The format.</param>
     public void AppendFormatted<T>(T value, int alignment, string? format)
     {
+        Begin();
         var start = _length;
         AppendFormatted(value, format);
         var spaces = Math.Abs(alignment) - (_length - start);
@@ -128,8 +134,8 @@ public ref struct UIText
     /// <inheritdoc/>
     public override readonly string ToString() => _buffer.Length == 0 ? _text ?? "" : new string(Characters);
 
-    /// <summary>Gives the memory back. The characters are not valid any more.</summary>
-    internal void Dispose() => _buffer.Dispose();
+    /// <summary>Gives the memory back. The characters are not valid any more. Who gets the text of a <see cref="TextSource"/> calls it once, and not for a copy.</summary>
+    public void Dispose() => _buffer.Dispose();
 
     /// <summary>Writes a value into words that have a place for it: <c>{0}</c>.</summary>
     internal static UIText Fill<T>(string words, T value, string format)
@@ -160,6 +166,17 @@ public ref struct UIText
         finally
         {
             text.Dispose();
+        }
+    }
+
+    /// <summary>Gets memory for a text that began without it, and begins with its string.</summary>
+    private void Begin()
+    {
+        if (_buffer.Length == 0)
+        {
+            _buffer.RentAtLeast(Math.Max(MinLength, _text?.Length ?? 0));
+            _text.AsSpan().CopyTo(_buffer.Span);
+            _length = _text?.Length ?? 0;
         }
     }
 

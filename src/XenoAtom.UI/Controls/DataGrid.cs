@@ -142,7 +142,9 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     }
 
     /// <summary>Lets somebody write in the cell of the current item and the <see cref="CurrentColumn"/>. In a column that nobody can write in, the first one that can is taken.</summary>
-    /// <returns>Whether it is possible.</returns>
+    /// <returns>
+    /// Whether somebody can write there now. When they do so already, nothing changes. What they write in another cell goes to the app first, and when it is not valid, they stay there.
+    /// </returns>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public bool BeginEdit()
     {
@@ -177,6 +179,51 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
 
         End(edit, keeps, takesKeyboard: true);
         return true;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{T, bool})"/>
+    public DataGrid<T, TKey> Filter(Func<T, bool> filter)
+    {
+        ItemFilter = filter;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{Func{T, bool}})"/>
+    public DataGrid<T, TKey> Filter(Func<Func<T, bool>?> filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        Bind.ItemFilter.BindTo(new Computed<Func<T, bool>?>(filter));
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Comparison{T})"/>
+    public DataGrid<T, TKey> Order(Comparison<T> order)
+    {
+        ItemOrder = order;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Func{Comparison{T}})"/>
+    public DataGrid<T, TKey> Order(Func<Comparison<T>?> order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        Bind.ItemOrder.BindTo(new Computed<Comparison<T>?>(order));
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.GroupBy(Func{T, string})"/>
+    public DataGrid<T, TKey> GroupBy(Func<T, string> group)
+    {
+        ItemGroup = group;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.GroupBy(Func{Func{T, string}})"/>
+    public DataGrid<T, TKey> GroupBy(Func<Func<T, string>?> group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        Bind.ItemGroup.BindTo(new Computed<Func<T, string>?>(group));
+        return this;
     }
 
     /// <inheritdoc/>
@@ -449,7 +496,16 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
 
     private bool Begin(DataGridColumn column)
     {
-        _ = EndEdit(keeps: false);
+        if (_edit is { } edit && edit.Column == column && edit.Cells.Row.Bind.Index.Peek() == Bind.CurrentIndex.Peek())
+        {
+            return true;
+        }
+
+        if (!EndEdit(keeps: true))
+        {
+            return false;
+        }
+
         Sync();
         var current = Bind.CurrentIndex.Peek();
         if (current < 0 || !IsEffectivelyEnabled || Rows.FindCurrent(current) is not DataGridRow row || row.GetPart(column) is not DataGridCells<T> cells)
