@@ -15,10 +15,10 @@ internal sealed partial class SdlWindow
     private string? _key;
     private SdlPlacement _placement;
 
-    /// <summary>Changes a request to the size and the state that the window had when it was closed.</summary>
+    /// <summary>Changes a request to the size and the state that the window had when it was closed. One that the user holds comes to the pointer.</summary>
     private static WindowRequest Remember(SdlPlatform platform, in WindowRequest request, out SdlPlacement? placement)
     {
-        placement = request is { Key: { } key, Kind: WindowKind.Normal } ? platform.Placements.Find(key) : null;
+        placement = request is { Key: { } key, Kind: WindowKind.Normal, Grip: null } ? platform.Placements.Find(key) : null;
         if (placement is not { } last)
         {
             return request;
@@ -45,6 +45,7 @@ internal sealed partial class SdlWindow
             SDL_SetWindowPosition(_handle, _placement.X, _placement.Y);
         }
 
+        UpdateGrip();
         UpdatePlacement();
     }
 

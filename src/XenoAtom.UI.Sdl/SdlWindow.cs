@@ -234,6 +234,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             ChangeSize(request.Size);
         }
+
+        UpdateGrip();
     }
 
     /// <summary>Offers the window for what the user drags from another application, or not. Only on macOS each window can say it for itself.</summary>
@@ -394,6 +396,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     {
         if (_isShown)
         {
+            AcceptKeyboard();
             SDL_RaiseWindow(_handle);
         }
     }
@@ -755,7 +758,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         void Show()
         {
             _isShown = true;
-            SdlException.Check(SDL_ShowWindow(_handle));
+            ShowNative();
             PlaceShown();
             if ((_firstState & WindowState.Hidden) != 0)
             {
