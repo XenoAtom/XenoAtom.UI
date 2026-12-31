@@ -311,6 +311,50 @@ public sealed class HotReloadTests
     }
 
     /// <summary>An app whose first window can be created again.</summary>
+    /// <summary>Listeners of the application belong to it, and not to the window that goes.</summary>
+    [TestMethod]
+    public void ListenersOfTheApplication_AreNotThereTwice()
+    {
+        var heard = new List<string>();
+        Window Create(string name)
+        {
+            Application.Current.Opened += _ => heard.Add($"opened {name}");
+            Application.Current.Failed += _ => heard.Add($"failed {name}");
+            return new Window(name);
+        }
+
+        using var app = new Reloaded(() => Create("1"));
+
+        // The application does it by itself where code can change.
+        HotReload.Watch(app.Application);
+        app.Application.Opened += _ => heard.Add("opened plugin");
+        CollectionAssert.AreEqual(new[] { "opened 1", "opened plugin", "failed 1" }, Tell());
+
+        app.Create = () => Create("2");
+        Assert.IsTrue(app.Reload());
+        CollectionAssert.AreEqual(new[] { "opened plugin", "opened 2", "failed 2" }, Tell());
+
+        app.Create = () =>
+        {
+            _ = Create("3");
+            throw new InvalidOperationException("Not ready");
+        };
+        Assert.IsFalse(app.Reload());
+        CollectionAssert.AreEqual(new[] { "opened plugin", "opened 2", "failed 2" }, Tell(), "The old window stays, with its listeners.");
+
+        app.Create = () => Create("4");
+        Assert.IsTrue(app.Reload());
+        CollectionAssert.AreEqual(new[] { "opened plugin", "opened 4", "failed 4" }, Tell());
+
+        string[] Tell()
+        {
+            heard.Clear();
+            app.Application.Open(new ActivationRequest());
+            app.Application.Report(new InvalidOperationException("Test"));
+            return [.. heard];
+        }
+    }
+
     internal sealed class Reloaded : IDisposable
     {
         private readonly ApplicationRunner _runner;

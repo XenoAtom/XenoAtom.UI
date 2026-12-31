@@ -26,7 +26,7 @@ public class TimbreLogBar : ControlRenderer<LogBar>
         var free = LayoutConstraints.Unbounded;
         var (label, hint) = (context.Measure(control.Label, free, TextKind.BodySmall).Natural, context.Measure(control.Hint, free, TextKind.BodySmall).Natural);
         var key = context.Measure(control.KeyLabel, free, TextKind.Caption).Natural;
-        var width = Side + context.Sizes.Lamp + Gap + label.Width + Gap + hint.Width + Gap + GetKeyWidth(key) + KeySide;
+        var width = Side + context.Round(context.Sizes.Lamp) + Gap + label.Width + Gap + hint.Width + Gap + GetKeyWidth(key) + KeySide;
         return new SizeHints(context.RoundUp(new SizeF64(width, Math.Max(Height, label.Height + Gap)))) { ShrinkX = 1 };
     }
 
@@ -43,8 +43,8 @@ public class TimbreLogBar : ControlRenderer<LogBar>
         context.Arrange(control.Label, new RectF64(start, 0, Math.Max(start, bounds.Right - Side), bounds.Bottom), HorizontalAlignment.Start, VerticalAlignment.Center);
 
         // In a narrow place the number is what counts.
-        var hasKey = start + label + Gap <= key.Left;
-        var hasHint = start + label + Gap <= hint;
+        var hasKey = context.Fits(start + label + Gap, key.Left);
+        var hasHint = context.Fits(start + label + Gap, hint);
         context.Arrange(control.KeyLabel, hasKey ? key : default, HorizontalAlignment.Center, VerticalAlignment.Center);
         context.Arrange(control.Hint, hasHint ? new RectF64(hint, 0, key.Left - Gap, bounds.Bottom) : default, HorizontalAlignment.End, VerticalAlignment.Center);
     }
@@ -97,7 +97,7 @@ public class TimbreLogBar : ControlRenderer<LogBar>
     /// <param name="place">The place of the key.</param>
     protected virtual void DrawKey(LogBar control, DrawContext context, RectF64 place) => context.Surface(place, context.Theme.Sizes.CapRadius, ThemeColor.Key, Relief.Key);
 
-    private static double GetKeyWidth(SizeF64 label) => Math.Max(KeyHeight, Math.Ceiling(label.Width) + (2 * KeyPadding));
+    private static double GetKeyWidth(SizeF64 label) => Math.Max(KeyHeight, label.Width + (2 * KeyPadding));
 
     private static RectF64 GetKeyPlace(RectF64 bounds, SizeF64 label)
     {

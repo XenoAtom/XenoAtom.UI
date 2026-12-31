@@ -7,7 +7,7 @@ using XenoAtom.UI.Input;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>What the controls with one choice out of several have in common: <see cref="SegmentedControl"/> and <see cref="Select"/>.</summary>
-public abstract partial class ChoiceControl : Control
+public abstract partial class ChoiceControl : Control, ICanBeEmpty
 {
     // Whether somebody has chosen something. Only then the value outlives a hot reload: else it is the one of the new code.
     private bool _isUsed;
@@ -18,6 +18,8 @@ public abstract partial class ChoiceControl : Control
 
     /// <summary>Gets the index of the choice that the control has now, or -1 when its value is none of them.</summary>
     public abstract int ChosenIndex { get; }
+
+    bool ICanBeEmpty.HasNoValue => ChosenIndex < 0;
 
     /// <inheritdoc/>
     protected internal override bool IsFocusable => true;

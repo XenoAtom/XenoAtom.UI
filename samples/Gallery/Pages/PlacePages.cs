@@ -278,7 +278,7 @@ internal static class PlacePages
             {
                 var state = new StatusItem("45 running") { Lamp = LampState.Ok };
                 var value = new StatusItem("MEM") { Value = "412", Unit = "MiB" };
-                var bar = new StatusBar(state, new StatusItem(new Command("1 failed", static () => { })) { Lamp = LampState.Fault }) { Width = 280 }.End(value);
+                var bar = new StatusBar(state, new StatusItem(new Command("1 failed", static () => { })) { Lamp = LampState.Fault }) { Width = 290 }.End(value);
                 return new Stage(bar, Knob.Number("Width", bar.Bind.Width, 40, 420), Knob.Choice("Lamp", state.Bind.Lamp, (Knob.NotSet, null), ("Ok", LampState.Ok), ("Busy", LampState.Busy), ("Fault", LampState.Fault)));
             },
             Sample = ("StatusBarSample.cs", StatusBarSample.Create),
@@ -314,14 +314,14 @@ internal static class PlacePages
     private static DockView CreateFolded(DockStripMode strips) => new(CreateSongPane)
     {
         Name = "Song", Height = 220, Strips = strips,
-        Layout = new DockLayout(new DockGroup("Song 7")).WithTools(DockSide.Left, new DockGroup("takes", "mixer"), 130).WithTools(DockSide.Right, new DockGroup("render", "messages"), 130)
+        Layout = new DockLayout(new DockGroup("Song 7")).WithTools(DockSide.Left, new DockGroup("takes", "mixer"), 134).WithTools(DockSide.Right, new DockGroup("render", "messages"), 134)
             .Fold(DockSide.Left, strips == DockStripMode.Folded).Fold(DockSide.Right, true),
     };
 
     private static DockView CreateFloating() => new(CreateSongPane)
     {
         Name = "Floating", Height = 260, CanHaveWindows = false,
-        Layout = new DockLayout(new DockGroup("Song 7", "Song 8")).WithTools(DockSide.Left, new DockGroup("takes"), 130).Show("mixer", DockPlace.Floating(RectF64.FromSize(130, 90, 200, 120))),
+        Layout = new DockLayout(new DockGroup("Song 7", "Song 8")).WithTools(DockSide.Left, new DockGroup("takes"), 134).Show("mixer", DockPlace.Floating(RectF64.FromSize(130, 90, 200, 120))),
     };
 
     private static DockPane CreateSongPane(DockKey key) => key.Name switch

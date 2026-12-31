@@ -72,7 +72,7 @@ public sealed partial class ChartTable : Control
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
         _ = Chart.FrameVersion;
         _ = ScrollVersion;
-        FindRows((int)Math.Clamp(Math.Floor((context.Bounds.Height - top) / height), 1, MaxRows));
+        FindRows(Math.Clamp(CountFitting(height, context.Bounds.Height - top), 1, MaxRows));
         for (var i = 0; i < MaxRows; i++)
         {
             context.Arrange(Children[i], i < Count ? RectF64.FromSize(0, top + (i * height), context.Bounds.Width, height) : default, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);

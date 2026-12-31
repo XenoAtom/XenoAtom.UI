@@ -100,7 +100,7 @@ The function of `Drag` runs when a drag begins. It returns `null` when there is 
 row.Drag(() => new DragData(item, item.Name)         // two contents that say the same: a list takes the item, a field its name
 {
     Allowed = DropEffect.Copy | DropEffect.Move,     // this is the default. What else a target asks for is not done
-    Text = item.Name,                                // in the hand. Or a visual, with Picture. Without both, a row of a list shows itself
+    Text = item.Name,                                // in the hand. Or a visual, with Picture. Without both, a row of a list shows itself, and an object a sign
     Ended = effect => Log($"Dropped: {effect}"),     // DropEffect.None when nobody has taken it
 });
 ```

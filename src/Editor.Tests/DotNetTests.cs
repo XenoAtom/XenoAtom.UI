@@ -213,6 +213,29 @@ public class DotNetTests
         Assert.AreEqual(RunState.Stopped, run.State);
     }
 
+    /// <summary>The files are saved before the build, and the folder can close in that time.</summary>
+    [TestMethod]
+    public void ABuild_DoesNotStart_WhenItsFolderHasClosedDuringTheSave()
+    {
+        var programs = new SlowPrograms();
+        using var bench = new EditorBench(disk: new ComputerDisk(null, programs), folder: CreateFolder(out var folder));
+        using var own = folder;
+        folder.Write("a.txt", "old");
+        var text = bench.Open("a.txt").Text;
+        bench.App.WaitUntil(() => bench.Get(() => bench.Session.Run?.Target is not null));
+        bench.App.Type("x");
+        var layout = bench.Get(() => bench.Editor.Dock.LayoutName);
+        var run = bench.Get(() =>
+        {
+            var run = bench.Editor.RunAsync(RunKind.Build);
+            Assert.IsTrue(text.IsSaving);
+            bench.Editor.CloseFolder();
+            return run;
+        });
+        bench.App.WaitUntil(() => run.IsCompleted || programs.Starts > 0);
+        Assert.AreEqual((0, layout), (programs.Starts, bench.Get(() => bench.Editor.Dock.LayoutName)));
+    }
+
     private static string CreateFolder(out TempFolder folder)
     {
         folder = new TempFolder();

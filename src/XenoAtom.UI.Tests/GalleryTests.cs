@@ -495,7 +495,7 @@ public sealed class GalleryTests
     public void IconList_HasAllIcons()
         => CollectionAssert.AreEqual(typeof(Icons).GetProperties().Select(static property => (property.Name, (IconData)property.GetValue(null)!)).ToArray(), IconList.All);
 
-    private static Visual CreateContent(GalleryPage page, Shelf shelf)
+    internal static Visual CreateContent(GalleryPage page, Shelf shelf)
     {
         var content = new VStack { Spacing = 16, HorizontalAlignment = HorizontalAlignment.Stretch };
         if (page.Body is { } body)

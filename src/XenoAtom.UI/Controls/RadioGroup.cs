@@ -11,7 +11,7 @@ using XenoAtom.UI.Rendering;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>One choice out of a few. <see cref="RadioGroup{T}"/> has the value.</summary>
-public abstract partial class RadioGroup : Panel, IItemGroup
+public abstract partial class RadioGroup : Panel, IItemGroup, ICanBeEmpty
 {
     // Whether somebody has chosen something. Only then the value outlives a hot reload: else it is the one of the new code.
     private bool _isUsed;
@@ -21,6 +21,30 @@ public abstract partial class RadioGroup : Panel, IItemGroup
     /// <summary>Gets or sets the distance between two visuals.</summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial double Spacing { get; set; }
+
+    bool ICanBeEmpty.HasNoValue
+    {
+        get
+        {
+            return !HasChosen(this);
+
+            bool HasChosen(Visual around)
+            {
+                foreach (var child in around.Children)
+                {
+                    if (child is RadioButton button ? HasValueOf(button) : child is not RadioGroup && HasChosen(child))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+    }
+
+    /// <summary>Gets whether the value is the one of a button in the group. The button itself knows its group only in a window.</summary>
+    private protected abstract bool HasValueOf(RadioButton button);
 
     /// <summary>Gets the button that is chosen.</summary>
     Visual? IItemGroup.Entry

@@ -150,9 +150,9 @@ internal sealed class EditorDocuments : IDisposable
         }
     }
 
-    /// <summary>Takes all away that has no changes, because another folder opens.</summary>
+    /// <summary>Takes all away that has no changes, because another folder opens. Nobody knows yet whether a text has some whose save still runs, so it stays.</summary>
     public void CloseUnchanged()
-        => _dock.Layout = _dock.Layout.Items.Where(item => _dock.Layout.SideOf(item.Key) is null && _dock.Find(item.Key) is { IsDocument: true, IsChanged: false }).Aggregate(_dock.Layout, static (layout, item) => layout.Remove(item.Key));
+        => _dock.Layout = _dock.Layout.Items.Where(item => _dock.Layout.SideOf(item.Key) is null && _dock.Find(item.Key) is { IsDocument: true, IsChanged: false } && Find(item.Key)?.Text is not { IsSaving: true }).Aggregate(_dock.Layout, static (layout, item) => layout.Remove(item.Key));
 
     /// <summary>Takes a document away without a question.</summary>
     /// <param name="document">The document.</param>
