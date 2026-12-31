@@ -173,6 +173,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Gets the window to which this one belongs, or <see langword="null"/>.</summary>
     public WindowView? Owner => owner;
 
+    /// <summary>Gets or sets the window in which this one was seen before, until it is created.</summary>
+    public WindowView? PlacedIn { get; set; }
+
     /// <summary>Gets the layer whose content is in this window, or <see langword="null"/> for all that <see cref="Window"/> has.</summary>
     public Layer? Popup => popup;
 
@@ -243,7 +246,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 throw new InvalidOperationException("The popup in which it is has no window either.");
             }
 
-            _platformWindow = windows.Platform.Create(GetRequest(), this);
+            // Without the other window its coordinates mean nothing.
+            var first = GetRequest();
+            _platformWindow = windows.Platform.Create(PlacedIn is not { } seen ? first : seen._platformWindow is { } place ? first with { PlacedIn = place } : first with { Placement = default }, this);
+            PlacedIn = null;
         }
         catch (Exception exception)
         {

@@ -137,6 +137,9 @@ public sealed partial class WindowBorder : Control, IWindowPlace
     Window? IWindowPlace.Around => Area.FindAround();
 
     /// <inheritdoc/>
+    RectF64? IWindowPlace.SeenPlace => Place == default ? null : Area.ToWindow(Area.KeepIn(new RectF64(Place.TopLeft, SizeF64.Min(Place.Size, Area.Bind.Size.Peek()))));
+
+    /// <inheritdoc/>
     internal override bool ShowsWindow => true;
 
     /// <inheritdoc/>

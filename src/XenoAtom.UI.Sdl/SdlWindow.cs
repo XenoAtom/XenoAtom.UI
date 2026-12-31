@@ -221,7 +221,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         var old = _request;
-        _request = request;
+
+        // It can come before the window is shown, and only the first request knows this.
+        _request = request with { PlacedIn = old.PlacedIn };
         if (request.TakesDrops != old.TakesDrops)
         {
             OfferDrops();

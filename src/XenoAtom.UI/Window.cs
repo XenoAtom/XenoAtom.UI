@@ -272,6 +272,9 @@ public sealed partial class Window : Visual
         Application = application;
         View = view;
         _queue = application.CreateQueue();
+
+        // In an area it had a place, and nothing lays it out in the window of the system.
+        Position = default;
         if (ReferenceEquals(view.Window, this))
         {
             // Otherwise it comes into the place of another window, whose frames are still drawn.

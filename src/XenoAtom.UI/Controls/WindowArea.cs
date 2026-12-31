@@ -432,6 +432,13 @@ public sealed partial class WindowArea : Visual
                 border.SetPlace(place);
             }
 
+            if (window.Seen is { } seen && ReferenceEquals(seen.View, SystemWindow?.View) && HasRoom)
+            {
+                // It stays where the user sees it.
+                border.SetPlace(KeepIn(ToWindow(seen.Place, isBack: true)));
+            }
+
+            window.Seen = null;
             _borders.Insert(FindTop(border), border);
             InsertChild(IndexOfFirst + _borders.IndexOf(border), border);
             border.KeepReadyToGlide();
@@ -633,6 +640,11 @@ public sealed partial class WindowArea : Visual
             return KeepIn(IsRightToLeft ? RectF64.FromSize(area.Width - found.Right, found.Top, size.Width, size.Height) : found);
         }
 
+        if (border.ShownWindow is { IsTool: true, Owner.InnerPlace: WindowBorder { Place: var side } main } && ReferenceEquals(main.Area, this) && side != default)
+        {
+            return KeepIn(Window.GetPlaceOfTool(side, isRightToLeft: false).Find(size, new RectF64(default, area)));
+        }
+
         var middle = border.ShownWindow.Owner?.InnerPlace is WindowBorder { Place: var owner } other && ReferenceEquals(other.Area, this) && owner != default ? owner.Center : new PointF64(area.Width / 2, area.Height / 2);
         var place = KeepIn(RectF64.FromSize(Math.Round(middle.X - (size.Width / 2)), Math.Round(middle.Y - (size.Height / 2)), size.Width, size.Height));
         for (var i = 0; i < _borders.Count && _borders.Exists(IsBelow); i++)
@@ -650,6 +662,15 @@ public sealed partial class WindowArea : Visual
         return place;
 
         bool IsBelow(WindowBorder other) => !ReferenceEquals(other, border) && !other.IsPutAway && other.Place != default && Math.Abs(other.Place.Left - place.Left) < Step / 2 && Math.Abs(other.Place.Top - place.Top) < Step / 2;
+    }
+
+    /// <summary>Gets where a place of this area is in the window of the system, or the other way round. A place counts from the start of the text, and the window from the left.</summary>
+    internal RectF64 ToWindow(RectF64 place, bool isBack = false)
+    {
+        var (origin, width) = (GetPositionInWindow(), Bind.Size.Peek().Width);
+        place = isBack ? place.Offset(new SizeF64(-origin.X, -origin.Y)) : place;
+        place = IsRightToLeft ? RectF64.FromSize(width - place.Right, place.Top, place.Width, place.Height) : place;
+        return isBack ? place : place.Offset(new SizeF64(origin.X, origin.Y));
     }
 
     /// <summary>Moves a place so far that all of it is in the area, or its upper left corner when it is too large.</summary>

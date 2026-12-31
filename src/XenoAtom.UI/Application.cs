@@ -649,6 +649,28 @@ public sealed class Application
         }
     }
 
+    /// <summary>Opens a window where a part of a visual is seen, such as a pane that the user tears out. With Wayland the system chooses the place.</summary>
+    /// <param name="window">The window. It is not open yet.</param>
+    /// <param name="visual">The visual.</param>
+    /// <param name="place">The place of the window, with its title, from the corner of the visual.</param>
+    internal void ShowAt(Window window, Visual visual, RectF64 place)
+    {
+        if (window.IsOpen)
+        {
+            throw new InvalidOperationException($"{window} is open already.");
+        }
+
+        window.Seen = visual.SystemWindow?.View is { } view ? (view, new RectF64(visual.GetPositionInWindow() + new SizeF64(place.Left, place.Top), place.Size)) : null;
+        try
+        {
+            Show(window);
+        }
+        finally
+        {
+            window.Seen = null;
+        }
+    }
+
     /// <summary>Opens a window as <see cref="Show(Window)"/> does, and waits until it has closed.</summary>
     /// <param name="window">The window. It is not open yet.</param>
     /// <returns>A task that ends after <see cref="Window.Closed"/>, also when the system cannot create the window.</returns>
@@ -699,7 +721,8 @@ public sealed class Application
     internal void Open(Window window)
     {
         VerifyCanOpen(window);
-        var view = new WindowView(window, Loop, _windowLoop, window.CreateRequest(), window.Owner is { } owner ? (owner.SystemWindow ?? owner).View : null);
+        var view = new WindowView(window, Loop, _windowLoop, window.CreateRequest(), window.Owner is { } owner ? (owner.SystemWindow ?? owner).View : null) { PlacedIn = window.Seen?.View };
+        window.Seen = null;
 
         // It counts from here on, because its visuals can open and close windows while they come into it.
         window.BeginOpen();
@@ -804,6 +827,7 @@ public sealed class Application
         {
             if (window.InnerPlace is { } place)
             {
+                window.Seen = window.SystemWindow?.View is { } around && place.SeenPlace is { } seen ? (around, seen) : null;
                 place.Remove();
             }
             else if (window.View is { } view)

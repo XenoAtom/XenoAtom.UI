@@ -463,7 +463,7 @@ public partial class Window
 
     internal WindowRequest CreateRequest()
     {
-        return _request = new WindowRequest(Title, new SizeF64(Choose(Width, 960), Choose(Height, 640)))
+        return _request = new WindowRequest(Title, Seen is { } last && !SizeToContent ? last.Place.Size : new SizeF64(Choose(Width, 960), Choose(Height, 640)))
         {
             Key = PlacementKey,
             IsModal = IsModal,
@@ -478,7 +478,9 @@ public partial class Window
             HasFixedSize = !CanResize,
             IsAlwaysOnTop = IsAlwaysOnTop,
             IsTransparent = IsTransparent,
-            Placement = TakeStart(default),
+            Placement = Seen is { } seen ? new PopupPlacement(seen.Place, PopupSide.Over, PopupChanges.Slide)
+                : Beside is null && IsTool && Owner is { IsInner: false } owner && owner.Bind.Size.Peek() is { Width: > 0 } size ? GetPlaceOfTool(new RectF64(default, size), owner.IsRightToLeft)
+                : TakeStart(default),
         };
 
         static double Choose(double value, double other) => value >= 1 && double.IsFinite(value) ? value : other;

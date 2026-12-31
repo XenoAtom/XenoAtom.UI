@@ -84,6 +84,13 @@ public partial class Window
     /// <summary>Gets or sets the visual beside which the window opens, until it has its place.</summary>
     internal Visual? Beside { get; set; }
 
+    /// <summary>Gets or sets the window of the system in which this one was seen until now, and where. It is there on the way from one place to the next.</summary>
+    internal (WindowView View, RectF64 Place)? Seen { get; set; }
+
+    /// <summary>Gets the place for a tool: beside its owner when there is room, so that it covers nothing of it.</summary>
+    internal static PopupPlacement GetPlaceOfTool(RectF64 owner, bool isRightToLeft)
+        => new(new RectF64(owner.Left - 8, owner.Top, owner.Right + 8, owner.Bottom), PopupSide.Right, PopupChanges.Flip | PopupChanges.Slide) { IsRightToLeft = isRightToLeft };
+
     /// <summary>Gets where the window wants to open: beside a visual, or in the middle of its owner.</summary>
     /// <param name="origin">The corner from which the place counts, in the window of the system.</param>
     internal PopupPlacement TakeStart(PointF64 origin)

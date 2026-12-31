@@ -3167,6 +3167,7 @@ readonly record struct WindowRequest(string Title, SizeF64 Size)
   SizeF64 MaxSize { get; init; }
   SizeF64 MinSize { get; init; }
   IPlatformWindow? Owner { get; init; }
+  IPlatformWindow? PlacedIn { get; init; }
   PopupPlacement Placement { get; init; }
   bool SizeToContent { get; init; }
   WindowState State { get; init; }
