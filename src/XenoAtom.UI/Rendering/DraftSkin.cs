@@ -190,7 +190,7 @@ public class DraftSkin : Skin
     public override ControlRenderer<Sparkline> GetSparkline(Sparkline sparkline) => DraftSparkline.Default;
 
     /// <inheritdoc/>
-    public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => DraftSpinner.Default;
+    public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => SpinnerLooks.Spokes;
 
     /// <inheritdoc/>
     public override ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => DraftSplitterHandle.Default;
