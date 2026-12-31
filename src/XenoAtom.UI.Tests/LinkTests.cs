@@ -170,6 +170,8 @@ public sealed class LinkTests
     [DataRow("mailto:somebody@example.com?subject=Hello&attach=/home/ada/.ssh/id_ed25519")]
     [DataRow("mailto:somebody@example.com?Attachment=notes.txt")]
     [DataRow("mailto:somebody@example.com?body=a&%61ttach=notes.txt")]
+    [DataRow("mailto:somebody@example.com?+attach=notes.txt")]
+    [DataRow("mailto:somebody@example.com?body=a;attach=notes.txt")]
     public void AMailThatTakesAFileOfTheUser_IsNeverOpened(string address)
     {
         using var app = TestApplication.Show(new Link("Write to us", new Uri(address)));
