@@ -48,6 +48,23 @@ public class ContractTests
 
     public static Window CreateDragWindow() => new("Test") { Content = new VStack(new Slider { Maximum = 100, Width = 200, Margin = new InsetsF64(40, 40, 0, 0), Name = "Volume" }.Id("volume")) };
 
+    [TestMethod]
+    public void ArgumentsAreReadOnce()
+    {
+        var reads = 0;
+        var tool = UITools.Create("test", "A test.", isReadOnly: true, """{ "one": { "type": "string" } }""");
+        var arguments = new UIToolArguments(tool.InputSchema, Read());
+        Assert.AreEqual("1", arguments.GetText("one"));
+        Assert.AreEqual("1", arguments.GetText("one"));
+        Assert.AreEqual(1, reads);
+
+        IEnumerable<KeyValuePair<string, JsonElement>> Read()
+        {
+            reads++;
+            yield return new("one", JsonElement.Parse("\"1\""));
+        }
+    }
+
     private sealed class KeyLog(List<KeyModifiers> modifiers) : Visual
     {
         protected internal override bool IsFocusable => true;
