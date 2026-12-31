@@ -93,12 +93,12 @@ internal sealed class SidePlate
         var tree = Tree = new TreeView<TreeNode, string>(folder.Items, static node => node.Way, static node => node.Children, CreateRow)
         {
             Name = "Files",
-            ItemText = node => IsChanged(node) ? $"{node.Name}, {UIStrings.Of(_context.Window.Content!).TabIsNotSaved}" : node.Name,
+            ItemText = node => IsChanged(node) ? $"{VisibleText.Of(node.Name)}, {UIStrings.Of(_context.Window.Content!).TabIsNotSaved}" : VisibleText.Of(node.Name),
             Expanded = Expanded,
             SelectionMode = SelectionMode.One,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
-            EmptyContent = () => new TextBlock(() => folder.Error ?? (Filter.Term.Length > 0 ? $"No open folder has a file with “{Filter.Term}”" : "This folder is empty")) { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap, Margin = new InsetsF64(12) },
+            EmptyContent = () => new TextBlock(() => folder.Error is { } error ? VisibleText.OfLines(error) : (Filter.Term.Length > 0 ? $"No open folder has a file with “{Filter.Term}”" : "This folder is empty")) { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap, Margin = new InsetsF64(12) },
         };
         tree.Bind.ItemFilter.BindTo(new Computed<Func<TreeNode, bool>?>(() => Filter.Term is { Length: > 0 } term ? node => HasMatch(node, term) : null));
         tree.OnSelectionChanged(_ =>
@@ -166,7 +166,7 @@ internal sealed class SidePlate
         var way = Tree is { } tree && tree.TryGetCurrent(out var node) ? node.IsFolder ? node.Way : node.Parent?.Way ?? "" : "";
         var name = await NameDialog.AskAsync(
             _context,
-            $"New {(isFolder ? "folder" : "file")} in {(way.Length > 0 ? way.TrimEnd('/') : folder.Name)}",
+            $"New {(isFolder ? "folder" : "file")} in {VisibleText.Of(way.Length > 0 ? way.TrimEnd('/') : folder.Name)}",
             "Create",
             isFolder ? "A name, or several folders such as views/start" : "A name with its ending. Folders before it are made, too, such as views/Start.cs",
             "",
@@ -217,7 +217,7 @@ internal sealed class SidePlate
     {
         var sign = new ZStack(
             new If(() => item.Value.IsFolder, () => Drawing.ForFolder(_context, () => Expanded.Contains(item.Value.Way), () => item.Value.IsIgnored ? ThemeColor.InkOff : ThemeColor.InkFaint), () => Drawing.ForKind(_context, () => item.Value.Kind)));
-        var name = new TextBlock(() => item.Value.Name) { MaxLines = 1, Trimming = TextTrimming.End }.Color(() => item.Value.IsIgnored ? ThemeColor.InkFaint : ThemeColor.Ink);
+        var name = new TextBlock(() => VisibleText.Of(item.Value.Name)) { MaxLines = 1, Trimming = TextTrimming.End }.Color(() => item.Value.IsIgnored ? ThemeColor.InkFaint : ThemeColor.Ink);
         var change = Drawing.ForChange(_context).VerticalAlignment(VerticalAlignment.Center);
         return new HStack(sign, name, change.IsVisible(() => IsChanged(item.Value))) { Spacing = 8 };
     }

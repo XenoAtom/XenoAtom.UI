@@ -31,7 +31,7 @@ internal sealed class ProblemPane : IDisposable
         List = new ListView<Row, int>(_rows, static row => row.Index, CreateRow)
         {
             Name = "Problems",
-            ItemText = static row => $"{GetName(row)}, {row.Found.Problem.Text}, {row.Found.Text.Name}, line {row.Found.Line}",
+            ItemText = static row => VisibleText.Of($"{GetName(row)}, {row.Found.Problem.Text}, {row.Found.Text.Name}, line {row.Found.Line}"),
             SelectionMode = SelectionMode.One,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             EmptyContent = static () => new TextBlock("Nothing is wrong in the open files") { Color = ThemeColor.InkSoft, Margin = new InsetsF64(12, 4) },
@@ -86,10 +86,10 @@ internal sealed class ProblemPane : IDisposable
         .Left(new Icon(Icons.Error).Data(() => row.Value.Found.Problem.IsWarning ? Icons.Warning : Icons.Error).Color(() => row.Value.Found.Problem.IsWarning ? ThemeColor.Caution : ThemeColor.Fault).VerticalAlignment(VerticalAlignment.Center))
         .Right(new HStack(
             Drawing.ForKind(_context, () => row.Value.Found.Text.Kind).VerticalAlignment(VerticalAlignment.Center),
-            new TextBlock(() => $"{row.Value.Found.Text.Name}:{row.Value.Found.Line}") { Color = ThemeColor.InkSoft, VerticalAlignment = VerticalAlignment.Center }) { Spacing = 7, Margin = new InsetsF64(12, 0, 4, 0) })
+            new TextBlock(() => VisibleText.Of($"{row.Value.Found.Text.Name}:{row.Value.Found.Line}")) { Color = ThemeColor.InkSoft, VerticalAlignment = VerticalAlignment.Center }) { Spacing = 7, Margin = new InsetsF64(12, 0, 4, 0) })
 
         // The sign says it only to those who see it.
-        .Center(new TextBlock(() => row.Value.Found.Problem.Text) { MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(9, 0, 0, 0) }.Name(() => $"{GetName(row.Value)}: {row.Value.Found.Problem.Text}"));
+        .Center(new TextBlock(() => VisibleText.Of(row.Value.Found.Problem.Text)) { MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(9, 0, 0, 0) }.Name(() => VisibleText.Of($"{GetName(row.Value)}: {row.Value.Found.Problem.Text}")));
 
     private static string GetName(Row row) => row.Found.Problem.IsWarning ? "Warning" : "Error";
 

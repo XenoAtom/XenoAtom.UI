@@ -72,7 +72,7 @@ public sealed class EditorWindow
         _store = store;
         _session = new EditorSession(disk, _application.TimeProvider);
         _window = new Window("Editor") { Width = 1500, Height = 900, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
-        _window.Title(() => _session.Folder is { } open ? $"{Active.Active?.View.Text.Name ?? "Editor"} - {open.Name}" : "Editor");
+        _window.Title(() => _session.Folder is { } open ? VisibleText.Of($"{Active.Active?.View.Text.Name ?? "Editor"} - {open.Name}") : "Editor");
         _context = new EditorContext(_session, _window);
         _room = new Computed<double>(() => _window.Size.Width / _context.TextScale);
         var close = new Command("Close the panel", () => ShowFind(false)) { Icon = Icons.Close };
@@ -384,8 +384,8 @@ public sealed class EditorWindow
         }
 
         var (question, details) = texts is [var one]
-            ? (one.Outside == OutsideChange.Gone ? $"Write {one.Name} again?" : $"Save the changes in {one.Name}?", one.Outside == OutsideChange.Gone ? "The file is not on the disk any more. This is the only copy of its text." : "Nobody can bring them back later.")
-            : ($"Save the changes in {texts.Length} files?", string.Join(", ", texts.Take(6).Select(static text => text.Name)) + (texts.Length > 6 ? " and others" : ""));
+            ? (one.Outside == OutsideChange.Gone ? $"Write {VisibleText.Of(one.Name)} again?" : $"Save the changes in {VisibleText.Of(one.Name)}?", one.Outside == OutsideChange.Gone ? "The file is not on the disk any more. This is the only copy of its text." : "Nobody can bring them back later.")
+            : ($"Save the changes in {texts.Length} files?", string.Join(", ", texts.Take(6).Select(static text => VisibleText.Of(text.Name))) + (texts.Length > 6 ? " and others" : ""));
         var answer = await Dialog.AskAsync(_window.Content!, question, details, DialogButton.Save, DialogButton.Discard, DialogButton.Cancel);
         if (answer != DialogButton.Save)
         {
@@ -489,14 +489,14 @@ public sealed class EditorWindow
     {
         var button = new Button(new HStack(
             Drawing.ForFolder(_context, static () => true, static () => ThemeColor.Accent).IsVisible(() => HasFolder),
-            new TextBlock(() => _session.Folder?.Name ?? "Editor") { Kind = TextKind.Subheading, MaxLines = 1, Trimming = TextTrimming.End },
+            new TextBlock(() => VisibleText.Of(_session.Folder?.Name ?? "Editor")) { Kind = TextKind.Subheading, MaxLines = 1, Trimming = TextTrimming.End },
             new Icon(Icons.ChevronDown) { Color = ThemeColor.InkFaint }) { Spacing = 7 }) { Name = "Open folder", Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(-6, 0, 0, 0) };
         return button.Click(() =>
         {
             var menu = new Menu();
             foreach (var recent in _session.Recent.Where(recent => recent.Path != _session.Folder?.Path))
             {
-                menu.Add(new MenuItem(new Command(recent.Name, () => OpenFolder(recent.Path)) { Icon = Icons.Folder }));
+                menu.Add(new MenuItem(new Command(VisibleText.Of(recent.Name), () => OpenFolder(recent.Path)) { Icon = Icons.Folder }));
             }
 
             if (_session.Recent.Count > (HasFolder ? 1 : 0))
@@ -526,7 +526,7 @@ public sealed class EditorWindow
     private Visual CreateStatus()
     {
         var view = new Computed<FileView?>(() => Active.Active?.View);
-        var branch = new HStack(new Icon(Icons.Branch) { Color = ThemeColor.InkFaint }, new TextBlock(() => _session.Folder?.Branch) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft }) { Spacing = 5, Margin = new InsetsF64(6, 0) };
+        var branch = new HStack(new Icon(Icons.Branch) { Color = ThemeColor.InkFaint }, new TextBlock(() => VisibleText.Of(_session.Folder?.Branch ?? "")) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft }) { Spacing = 5, Margin = new InsetsF64(6, 0) };
         var place = new StatusItem(new Command("Go to a line", () => view.Value?.Editor.ShowLineBar()) { CanExecute = () => view.Value is { HasText: true } }).Text(() => view.Value is { HasText: true, Editor: var editor } ? $"{editor.Line}:{editor.Column}" : "");
         var indent = CreateChoice("Indent", () => view.Value?.Text.Indent.Text, [.. ((Indent[])[new(2, false), new(3, false), new(4, false), new(8, false), new(4, true)]).Select(choice => (choice.Text, (Func<OpenText, bool>)(text => text.Indent == choice || (choice.HasTabs && text.Indent.HasTabs)), (Action<OpenText>)(text => text.Indent = choice)))]);
         var encoding = CreateChoice("Encoding, for the next save", () => view.Value?.Text.Document.Format is { } format ? GetName(format) : null, [.. ((TextFormat[])[new(TextEncoding.Utf8, false, default), new(TextEncoding.Utf8, true, default), new(TextEncoding.Utf16, true, default), new(TextEncoding.Latin1, false, default)]).Select(choice => (GetName(choice), (Func<OpenText, bool>)(text => text.Document.Format with { LineBreak = default } == choice), (Action<OpenText>)(text => text.Document.Format = choice with { LineBreak = text.Document.Format.LineBreak })))]);
@@ -689,7 +689,7 @@ public sealed class EditorWindow
         }
 
         return _session.Folder is { } folder
-            && !_session.HasEnded && await NameDialog.AskAsync(_context, $"Save {text.Name}", "Save", $"A name in {folder.Name}, such as notes/ideas.txt", name, NameDialog.CheckWay) is { } way
+            && !_session.HasEnded && await NameDialog.AskAsync(_context, $"Save {VisibleText.Of(text.Name)}", "Save", $"A name in {VisibleText.Of(folder.Name)}, such as notes/ideas.txt", name, NameDialog.CheckWay) is { } way
             && await text.SaveAsync(folder.GetPath(way), replacesChanges: false);
     }
 
