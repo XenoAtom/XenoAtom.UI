@@ -28,12 +28,11 @@ public static class HabitDialog
     {
         var (newName, newKind, newGoal) = (new State<string>(name), new State<HabitKind>(kind), new State<int>(goal));
         var box = new TextBox { HorizontalAlignment = HorizontalAlignment.Stretch }.Text(newName);
-        var days = new NumberBox<int>(newGoal) { Minimum = 1, Maximum = HabitList.Week };
         var form = new Form(
-            new Field("Name", box),
+            new Field("Name", box) { IsRequired = true },
             new Field("Kind", new SegmentedControl<HabitKind>(newKind, static kind => new Chip { Icon = kind.GetIcon(), Hue = kind.GetHue(), Side = 24, Name = $"{kind}" }, Enum.GetValues<HabitKind>()) { Name = "Kind" }),
-            new Field("Days a week", days)) { MinWidth = 380 };
-        var save = new DialogButton(action) { IsMain = true, CanChoose = () => !string.IsNullOrWhiteSpace(newName.Value) && days.Error is null };
+            new Field("Days a week", new NumberBox<int>(newGoal) { Minimum = 1, Maximum = HabitList.Week })) { MinWidth = 380 };
+        var save = new DialogButton(action) { IsMain = true, Check = form.Check };
         var answer = new Dialog(title, form, save, DialogButton.Cancel).ShowAsync(owner);
         box.Focus();
         box.SelectAll();

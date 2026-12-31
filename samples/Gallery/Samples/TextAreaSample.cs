@@ -35,8 +35,8 @@ internal static class TextAreaSample
         };
         return new VStack(
             new Form(
-                new Field("Title", new TextBox { Text = "One step for the export" }),
-                new Field("Description", description).Help(() => $"{description.Text.Length} of {Longest}")),
+                new Field("Title", new TextBox { Text = "One step for the export" }) { IsRequired = true },
+                new Field("Description", description) { IsRequired = true }.Help(() => $"{description.Text.Length} of {Longest}")),
             new Rule(),
             new ForEach<Comment, Comment>(comments, static comment => comment, static comment => Show(comment.Value), new VStack { Spacing = 12 }),
             message) { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Stretch };

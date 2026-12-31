@@ -55,9 +55,10 @@ internal static class AbovePages
                     var name = new State<string>("Take 7");
                     button.Clicked += async (_, _) =>
                     {
-                        var box = new TextBox { Name = "Name", Text = name.Value, Width = 260 };
-                        var rename = new DialogButton("Rename") { IsMain = true, CanChoose = () => box.Text.Length > 0 };
-                        if (await new Dialog("Rename the take", box, rename, DialogButton.Cancel).ShowAsync(button) == rename)
+                        var box = new TextBox { Text = name.Value, Width = 260 };
+                        var form = new Form(new Field("Name", box) { IsRequired = true });
+                        var rename = new DialogButton("Rename") { IsMain = true, Check = form.Check };
+                        if (await new Dialog("Rename the take", form, rename, DialogButton.Cancel).ShowAsync(button) == rename)
                         {
                             name.Value = box.Text;
                         }
