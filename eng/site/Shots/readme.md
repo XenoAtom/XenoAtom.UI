@@ -1,0 +1,15 @@
+# The pictures of the website
+
+This program takes every picture of an app or a control on the website. It runs the app without a window, does what a person would do, and draws it once more for each size, so nobody edits a picture by hand.
+
+```sh
+dotnet run --project eng/site/Shots -c Release                     # all pictures. It also removes files that no shot makes any more
+dotnet run --project eng/site/Shots -c Release -- files editor     # only these
+dotnet run --project eng/site/Shots -c Release -- --raw /tmp/raw files   # with PNG files, to look at
+```
+
+It needs `cwebp` (`brew install webp`, `apt install webp`).
+
+- **A shot** is a few lines of code: a name, a window, and the steps before the picture. `AppShots.cs` has those of the sample apps. Add a file for another part of the site, and name it in `ShotList.cs`.
+- **The files** are `site/img/shots/<name>-dark.webp` and `-light.webp`, with smaller ones such as `<name>-dark-800.webp`. `site/.lunet/data/shots.json` has their sizes, which the pages need, and a sum of the pixels.
+- **The same picture each time:** the clock, the culture and the data are fixed, and nothing comes from the computer that takes it. An app that chooses its own theme must be told the one of the shot.

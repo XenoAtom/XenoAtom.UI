@@ -17,6 +17,13 @@
     font-display: swap;
 }
 
+@font-face {
+    font-family: "Outfit";
+    src: url("../fonts/Outfit.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
 @mixin code-colors {
     --lunet-code-bg: #0b0f18;
     --lunet-code-selection-bg: #163f6d;
@@ -37,6 +44,28 @@
     --lunet-prism-regex: #ffbc66;
     --lunet-prism-important: #c9a5ff;
     --lunet-prism-toolbar-foreground: #adb7c7;
+}
+
+@mixin light-code-colors {
+    --lunet-code-bg: #f6f8fa;
+    --lunet-code-selection-bg: #cfe5fc;
+    --lunet-prism-text: #1c2636;
+    --lunet-prism-comment: #5b677a;
+    --lunet-prism-punctuation: #4c586c;
+    --lunet-prism-operator: #4c586c;
+    --lunet-prism-keyword: #0053bf;
+    --lunet-prism-keyword-alt: #0053bf;
+    --lunet-prism-class-name: #0b6b48;
+    --lunet-prism-function: #7a4a00;
+    --lunet-prism-string: #a43a12;
+    --lunet-prism-number: #a3174a;
+    --lunet-prism-tag: #0053bf;
+    --lunet-prism-tag-punctuation: #5b677a;
+    --lunet-prism-attr-name: #0b6b48;
+    --lunet-prism-attr-value: #a43a12;
+    --lunet-prism-regex: #a43a12;
+    --lunet-prism-important: #6b35b0;
+    --lunet-prism-toolbar-foreground: #4c586c;
 }
 
 @mixin shared-colors {
@@ -68,28 +97,28 @@
     --bs-link-color-rgb: var(--accent-ink-rgb);
     --bs-link-hover-color: var(--accent);
     --bs-link-hover-color-rgb: var(--accent-rgb);
-    @include code-colors;
 }
 
 :root,
 :root[data-bs-theme="light"] {
-    --ground: #e3e6ec;
-    --ground-rgb: 227, 230, 236;
-    --plate: #f6f7f9;
-    --key: #fcfdfe;
-    --well: #d5dae2;
+    --ground: #ffffff;
+    --card: #ffffff;
+    --ground-rgb: 255, 255, 255;
+    --plate: #f7f8fa;
+    --key: #ffffff;
+    --well: #eceff4;
     --ink: #141c2a;
     --text: #333e50;
     --text-rgb: 51, 62, 80;
     --faint: #4c586c;
-    --line: #cdd3db;
+    --line: #e2e6ec;
     --line-strong: #6c798c;
     --accent: #0369e1;
     --accent-rgb: 3, 105, 225;
     --accent-ink: #0053bf;
     --accent-ink-rgb: 0, 83, 191;
     --on-accent: #ffffff;
-    --tint: #cfe5fc;
+    --tint: #e6f1fe;
     --signal: #cf5800;
     --signal-ink: #a34300;
     --signal-soft: #fadebc;
@@ -100,13 +129,15 @@
     --chart-5: #7d40c8;
     --chart-6: #18875e;
     --edge: inset 0 1px 0 #ffffff;
-    --shadow: inset 0 1px 0 #ffffff, 0 1px 2px #2739522b;
-    --shadow-window: 0 0 0 1px #2739524c, 0 30px 80px -10px #27395257, 0 6px 18px #27395238;
+    --shadow: 0 1px 2px #1b2a4a1a;
+    --shadow-window: 0 0 0 1px #1b2a4a1f, 0 2px 6px #1b2a4a14, 0 24px 48px -12px #1b2a4a38, 0 60px 120px -24px #1b2a4a2b;
     @include shared-colors;
+    @include light-code-colors;
 }
 
 :root[data-bs-theme="dark"] {
     --ground: #060911;
+    --card: #0d121b;
     --ground-rgb: 6, 9, 17;
     --plate: #141923;
     --key: #272f3e;
@@ -134,11 +165,13 @@
     --chart-6: #4bdc9b;
     --edge: inset 0 1px 0 #ffffff14;
     --shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #0008;
-    --shadow-window: 0 0 0 1px #ffffff1c, 0 30px 80px -10px #000c, 0 6px 18px #0008;
+    --shadow-window: 0 0 0 1px #ffffff26, 0 24px 48px -12px #000c, 0 60px 120px -24px #000;
     @include shared-colors;
+    @include code-colors;
 }
 
 :root {
+    --title: "Outfit", "Recursive", system-ui, sans-serif;
     --sans: "Recursive", "Segoe UI", system-ui, sans-serif;
     --mono: "Recursive Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --header-height: 60px;
@@ -182,8 +215,8 @@ a {
 }
 
 h1, h2, h3, h4, h5, h6 {
-    font-family: var(--sans);
-    font-weight: 700;
+    font-family: var(--title);
+    font-weight: 600;
     color: var(--ink);
     letter-spacing: -0.02em;
     scroll-margin-top: calc(var(--header-height) + 1.5rem);
@@ -260,7 +293,8 @@ code, kbd, pre, samp {
     position: sticky;
     top: 0;
     z-index: 1030;
-    background: var(--plate);
+    background: color-mix(in srgb, var(--ground) 92%, transparent);
+    backdrop-filter: blur(12px);
     box-shadow: 0 1px 0 var(--line);
 }
 
@@ -460,22 +494,154 @@ code, kbd, pre, samp {
     padding: 1.75rem calc(var(--gutter) - 0.75rem) 0;
 }
 
-.lunet-docs .container-xxl,
-.lunet-controls .container-xxl,
-.lunet-api .container-xxl {
-    max-width: none;
+/* The menu, the text and what is on the page. On a phone the text comes alone, and buttons above it open the other two */
+.page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 2rem;
+
+    @media (min-width: 768px) {
+        grid-template-columns: 14.5rem minmax(0, 1fr);
+    }
+
+    @media (min-width: 1400px) {
+        grid-template-columns: 15.5rem minmax(0, 1fr) 13rem;
+    }
+
+    // The API reference has long names
+    &:has(.api-dotnet) {
+        @media (min-width: 992px) {
+            grid-template-columns: 19rem minmax(0, 1fr);
+        }
+
+        @media (min-width: 1400px) {
+            grid-template-columns: 21rem minmax(0, 1fr) 13rem;
+        }
+    }
+}
+
+@media (max-width: 1399.98px) {
+    #docs-sidebar-toc {
+        grid-row: 1;
+        grid-column: -2;
+    }
+}
+
+/* The page is white, and a thin line stands between the menu and the text */
+.page-text {
+    min-width: 0;
+    padding: .25rem 0 2.5rem;
+
+    @media (min-width: 768px) {
+        padding-left: clamp(1.5rem, 3.5vw, 3.6rem);
+        border-left: 1px solid var(--line);
+    }
+
+    > * {
+        max-width: 54rem;
+        margin-inline: auto;
+    }
+
+    // Tables of the API need the room
+    &:has(.api-dotnet) > * {
+        max-width: none;
+    }
+}
+
+.page-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.page-buttons {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0;
+
+    .button {
+        border: 0;
+        padding: 0.35rem 0.9rem;
+        font-size: 0.95rem;
+    }
+}
+
+.part-name,
+.part-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.part-name {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--accent-ink);
+}
+
+.part-title {
+    margin: 1.35rem 0 0.35rem 0.55rem;
+    font-size: 0.93rem;
+
+    &:first-child {
+        margin-top: 0;
+    }
+}
+
+.page-menu {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    a {
+        display: block;
+        padding: 0.28rem 0.7rem;
+        border-radius: 6px;
+        color: var(--text);
+        font-size: 0.93rem;
+        line-height: 1.4;
+
+        &:hover {
+            color: var(--ink);
+            background: color-mix(in srgb, var(--ink) 7%, transparent);
+        }
+
+        &[aria-current] {
+            color: var(--accent-ink);
+            background: var(--tint);
+            font-weight: 650;
+        }
+    }
+}
+
+/* A picture has the size of its window. The one of the other mode is not even loaded */
+.shot {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+html:not([data-bs-theme="dark"]) .shot-dark,
+html[data-bs-theme="dark"] .shot-light {
+    display: none;
+}
+
+.page-text .shot {
+    margin: 1.5rem 0;
+    box-shadow: var(--shadow-window);
 }
 
 .js-toc-content {
-    max-width: 54rem;
-    margin: 0 auto;
-    padding-bottom: 2rem;
-
     > h1 {
         font-size: clamp(2rem, 5vw, 2.75rem);
-        font-weight: 800;
-        line-height: 1.12;
-        letter-spacing: -0.035em;
+        font-weight: 600;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
         margin: 0.25rem 0 1rem;
     }
 
@@ -612,7 +778,7 @@ code, kbd, pre, samp {
     }
 }
 
-/* Code is always dark */
+/* Code */
 div.code-toolbar,
 #lunet pre {
     border-radius: var(--radius-plate);
@@ -623,11 +789,16 @@ div.code-toolbar,
     margin: 1.15rem 0;
     padding: 1rem 1.2rem;
     border: 0;
-    background: var(--lunet-code-bg);
     color: var(--lunet-prism-text);
     font-size: 0.875rem;
+
+    // A light at the right edge says that a line goes on. At its end, the cover that moves with the text hides it
+    background:
+        linear-gradient(to left, var(--lunet-code-bg) 40%, transparent) 100% 0 / 5rem 100% no-repeat local,
+        linear-gradient(to left, color-mix(in srgb, var(--accent) 45%, transparent), transparent) 100% 0 / 2.2rem 100% no-repeat scroll,
+        var(--lunet-code-bg);
     line-height: 1.6;
-    box-shadow: 0 0 0 1px #ffffff14;
+    box-shadow: 0 0 0 1px var(--line);
 
     code {
         padding: 0;
@@ -692,9 +863,9 @@ kbd {
     button {
         padding: 0.3rem 0.5rem;
         border-radius: 6px;
-        background: #272f3e;
-        box-shadow: none;
-        color: #edf0f6;
+        background: var(--key);
+        box-shadow: 0 0 0 1px var(--line);
+        color: var(--ink);
     }
 }
 
@@ -747,6 +918,16 @@ kbd {
         width: fit-content;
         max-width: 100%;
         overflow-x: auto;
+
+        // The same sign as in the code: a shade at the right edge while there is more
+        background:
+            linear-gradient(to left, var(--plate) 40%, transparent) 100% 0 / 5rem 100% no-repeat local,
+            linear-gradient(to left, color-mix(in srgb, var(--ink) 30%, transparent), transparent) 100% 0 / 1.6rem 100% no-repeat scroll,
+            var(--plate);
+
+        td:not(:first-child) {
+            min-width: 9rem;
+        }
     }
 }
 
@@ -789,5 +970,43 @@ kbd {
         animation: none !important;
         transition: none !important;
         scroll-behavior: auto !important;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   Cards with a picture of a control, on the front page and in the overview
+   --------------------------------------------------------------------------- */
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 1.25rem;
+    margin: 3rem 0 2.2rem;
+}
+
+.card-link {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--card);
+    color: var(--ink);
+    font-weight: 600;
+    transition: border-color .15s, box-shadow .15s;
+
+    &:hover {
+        border-color: transparent;
+        color: var(--ink);
+        box-shadow: var(--shadow-window);
+    }
+
+    .shot {
+        width: 100%;
+    }
+
+    span {
+        display: block;
+        padding: .8rem 1.2rem;
+        border-top: 1px solid var(--line);
     }
 }

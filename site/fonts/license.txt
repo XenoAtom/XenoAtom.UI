@@ -1,3 +1,6 @@
+Outfit.woff2 is a modified version of Outfit: its Latin letters, packed for the web.
+Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+
 Copyright 2020 The Recursive Project Authors (https://github.com/arrowtype/recursive)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

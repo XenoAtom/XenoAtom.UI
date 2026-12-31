@@ -1,0 +1,4 @@
+<Project>
+  <!-- The settings of the samples: programs that nobody packs, with the generator of the fluent methods. -->
+  <Import Project="..\..\samples\Directory.Build.props" />
+</Project>

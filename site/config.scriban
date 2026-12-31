@@ -5,7 +5,7 @@
 extend "XenoAtom/lunet_template"
 
 site_project_name = "XenoAtom.UI"
-site_project_description = "A reactive UI framework for desktop apps in .NET. Written in C#, without markup, and drawn on the GPU."
+site_project_description = "A reactive UI framework for desktop apps in .NET. One language for the window, its controls and their look, without markup."
 site_project_logo_path = "/img/XenoAtom.UI.svg"
 site_project_package_id = "XenoAtom.UI"
 site_project_github_user = "XenoAtom"
@@ -18,9 +18,9 @@ site_project_content_license_name = "CC BY 4.0"
 site_project_content_license_url = "https://creativecommons.org/licenses/by/4.0/"
 
 # All sites of XenoAtom share one address, so a mode that a reader has chosen on another one would come here too without a key of our own.
-template_theme_default_mode = "system"
+template_theme_default_mode = "light"
 template_theme_storage_key = "xenoatom-ui-theme"
-template_theme_override_styles = ["/css/ui.scss"]
+template_theme_override_styles = ["/css/ui.scss", "/css/front.scss"]
 
 with bundle
     js "/js/ui.js"
@@ -28,6 +28,21 @@ end
 
 site_project_init
 html.head.includes.add "description.sbn-html"
+
+# lunet loads the index of the search and its engine (0.6 MB) with each page. It opens its cache before that, so the cache
+# waits here until somebody goes into the search box. What was typed before the index was there is searched then.
+# It has to run before the scripts of lunet, so it is not in ui.js.
+html.head.metas.add `<script>(function () {
+    if (!("caches" in self)) return;
+    const open = caches.open.bind(caches);
+    const wanted = new Promise(resolve => document.addEventListener("focusin", function onFocus(e) {
+        if (e.target.id !== "search-input") return;
+        document.removeEventListener("focusin", onFocus);
+        resolve();
+        DefaultLunetSearchPromise.then(() => { if (e.target.value) e.target.dispatchEvent(new Event("input")); });
+    }));
+    caches.open = name => name === "lunet.cache" ? wanted.then(() => open(name)) : open(name);
+})();</script>`
 
 # The API reference builds the projects, which takes most of the time. To work on the pages: lunet --define skip_api=true serve
 if !skip_api
@@ -37,7 +52,8 @@ if !skip_api
         menu_name = "api"
         menu_title = "API Reference"
         properties = {
-            TargetFramework: "net11.0"
+            TargetFramework: "net11.0",
+            UIApiReference: "true"
         }
         # One project for each package. The start page shows the summaries.
         projects = [
