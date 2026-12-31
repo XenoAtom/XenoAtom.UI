@@ -26,7 +26,12 @@ public class DropLook
     /// <param name="context">What it draws with.</param>
     /// <param name="area">What can be seen of the visual.</param>
     /// <param name="radius">The radius of its corners.</param>
-    public virtual void DrawOffer(DrawContext context, RectF64 area, double radius) => DrawDashes(context, area, radius, s_offer, ThemeColor.AccentInk);
+    public virtual void DrawOffer(DrawContext context, RectF64 area, double radius)
+    {
+        // Many parts have a strong line around them in high contrast, and dashes upon it cannot be seen.
+        var inset = context.Theme.Mode == ThemeMode.HighContrast ? 3 : 0;
+        DrawDashes(context, area.Deflate(inset), Math.Max(0, radius - inset), s_offer, ThemeColor.AccentInk);
+    }
 
     /// <summary>Draws the visual that takes it when the person lets go now.</summary>
     /// <param name="context">What it draws with.</param>

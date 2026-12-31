@@ -456,6 +456,35 @@ public class UIStrings
     /// <summary>Gets what a screen reader says for the arrow of a <see cref="Controls.SplitButton"/> that has no name of its own.</summary>
     public virtual string OtherActions => "Other actions";
 
+    /// <summary>Gets the button of a <see cref="DropZone"/> that opens the dialog for files.</summary>
+    public virtual string ChooseFiles => "Choose files…";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says while something is over it, and nobody knows yet how much it is.</summary>
+    public virtual string DropHere => "Let go to add it";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says while something is over it.</summary>
+    /// <param name="count">How many things. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetDropCount(long count) => count == 1 ? "Let go to add it" : "Let go to add {0}";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says while it works with what was dropped.</summary>
+    /// <param name="count">How many things. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetAddingCount(long count) => count == 1 ? "Adding it" : "Adding {0}";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says when all that was dropped is there.</summary>
+    /// <param name="count">How many things. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetAddedCount(long count) => count == 1 ? "Added" : "{0} added";
+
+    /// <summary>Gets why a <see cref="DropZone"/> does not take a file.</summary>
+    /// <param name="names">The names of what it takes, such as "Pictures".</param>
+    /// <returns>The words.</returns>
+    public virtual string GetOnly(string names) => $"Only {names}";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says when it does not take something and the app gives no reason.</summary>
+    public virtual string NotTaken => "This does not go here";
+
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";
 
