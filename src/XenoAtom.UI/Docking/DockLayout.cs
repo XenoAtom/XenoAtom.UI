@@ -26,10 +26,16 @@ namespace XenoAtom.UI.Docking;
 /// </remarks>
 public sealed partial class DockLayout : IEquatable<DockLayout>
 {
+    // The numbers of the roots in what was found.
+    private const int FirstSide = 1, FirstWindow = 5;
+
     private static readonly SizeF64 s_windowSize = new(900, 640);
 
     // By DockSide.
     private readonly ImmutableArray<DockTools?> _tools;
+
+    // Where each pane is, made when somebody asks for the first time. A view asks for each of its panes, and an IDE can have hundreds.
+    private Dictionary<DockKey, Found>? _found;
 
     /// <summary>Initializes a new instance of the <see cref="DockLayout"/> class with documents only.</summary>
     /// <param name="documents">The documents.</param>
@@ -50,10 +56,10 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         }
 
         _tools = tools.MoveToImmutable();
-        Maximized = parts.Maximized is { } key && rules.IsOpen(key) && !GroupOf(key)!.IsFolded ? key : (DockKey?)null;
         Windows = rules.ApplyToWindows(parts.Windows, s_windowSize);
         Corners = parts.Corners & (DockCorners.Top | DockCorners.Bottom);
         Recent = rules.ApplyToRecent();
+        Maximized = parts.Maximized is { } key && rules.IsOpen(key) && Locate(key) is { Group.IsFolded: false, Root: < FirstWindow } ? key : (DockKey?)null;
     }
 
     /// <summary>Gets a layout without panes.</summary>
@@ -91,56 +97,17 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
     /// <summary>Finds the group of a pane.</summary>
     /// <param name="key">The pane.</param>
     /// <returns>The group, or <see langword="null"/> when the layout does not have the pane.</returns>
-    public DockGroup? GroupOf(DockKey key)
-    {
-        if (GroupOf(Documents, key) is { } group)
-        {
-            return group;
-        }
-
-        foreach (var tools in _tools)
-        {
-            if (tools is not null && GroupOf(tools.Content, key) is { } found)
-            {
-                return found;
-            }
-        }
-
-        // The constructor asks before it has the windows.
-        if (!Windows.IsDefault)
-        {
-            foreach (var window in Windows)
-            {
-                if (GroupOf(window.Content, key) is { } found)
-                {
-                    return found;
-                }
-            }
-        }
-
-        return null;
-    }
+    public DockGroup? GroupOf(DockKey key) => Locate(key)?.Group;
 
     /// <summary>Finds a pane.</summary>
     /// <param name="key">The pane.</param>
     /// <returns>What the layout knows of it, or <see langword="null"/>.</returns>
-    public DockItem? Find(DockKey key) => GroupOf(key) is { } group ? group.Items[group.IndexOf(key)] : (DockItem?)null;
+    public DockItem? Find(DockKey key) => Locate(key) is { } found ? found.Group.Items[found.Index] : (DockItem?)null;
 
     /// <summary>Finds the side at which a pane is.</summary>
     /// <param name="key">The pane.</param>
     /// <returns>The side, or <see langword="null"/> when it is somewhere else.</returns>
-    public DockSide? SideOf(DockKey key)
-    {
-        for (var i = 0; i < 4; i++)
-        {
-            if (_tools[i] is { } tools && GroupOf(tools.Content, key) is not null)
-            {
-                return (DockSide)i;
-            }
-        }
-
-        return null;
-    }
+    public DockSide? SideOf(DockKey key) => Locate(key) is { Root: >= FirstSide and < FirstWindow } found ? (DockSide)(found.Root - FirstSide) : null;
 
     /// <summary>Finds a window by its name.</summary>
     internal DockWindow? FindWindow(string id)
@@ -159,18 +126,11 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
     /// <summary>Finds the window in which a pane is.</summary>
     /// <param name="key">The pane.</param>
     /// <returns>The window, or <see langword="null"/> for the main one and for a pane that the layout does not have.</returns>
-    public DockWindow? WindowOf(DockKey key)
-    {
-        foreach (var window in Windows)
-        {
-            if (GroupOf(window.Content, key) is not null)
-            {
-                return window;
-            }
-        }
+    public DockWindow? WindowOf(DockKey key) => Locate(key) is { Root: >= FirstWindow } found ? Windows[found.Root - FirstWindow] : null;
 
-        return null;
-    }
+    /// <summary>Finds a pane in one group.</summary>
+    /// <returns>Its place there, or -1.</returns>
+    internal int IndexIn(DockGroup group, DockKey key) => Locate(key) is { } found && ReferenceEquals(found.Group, group) ? found.Index : -1;
 
     /// <summary>Makes a layout with other tools at a side.</summary>
     /// <param name="side">The side.</param>
@@ -425,9 +385,9 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         {
             foreach (var key in Recent)
             {
-                if (GroupOf(Documents, key) is { } group)
+                if (Locate(key) is { Root: 0 } found)
                 {
-                    return group;
+                    return found.Group;
                 }
             }
 
@@ -437,22 +397,48 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
 
     internal static IEnumerable<DockGroup> GroupsOf(DockNode node) => node is DockSplit split ? split.Children.SelectMany(GroupsOf) : [(DockGroup)node];
 
-    internal static DockGroup? GroupOf(DockNode node, DockKey key)
+    /// <summary>Finds a pane, wherever it is. It is in one group only.</summary>
+    private Found? Locate(DockKey key)
     {
-        if (node is DockGroup group)
+        if (_found is not { } all)
         {
-            return group.IndexOf(key) >= 0 ? group : null;
+            all = [];
+            Add(Documents, 0);
+            for (var i = 0; i < _tools.Length; i++)
+            {
+                if (_tools[i] is { } tools)
+                {
+                    Add(tools.Content, FirstSide + i);
+                }
+            }
+
+            for (var i = 0; i < Windows.Length; i++)
+            {
+                Add(Windows[i].Content, FirstWindow + i);
+            }
+
+            _found = all;
         }
 
-        foreach (var child in ((DockSplit)node).Children)
+        return all.TryGetValue(key, out var found) ? found : null;
+
+        void Add(DockNode node, int root)
         {
-            if (GroupOf(child, key) is { } found)
+            if (node is DockGroup group)
             {
-                return found;
+                for (var i = 0; i < group.Items.Length; i++)
+                {
+                    all.Add(group.Items[i].Key, new Found(group, i, root));
+                }
+
+                return;
+            }
+
+            foreach (var child in ((DockSplit)node).Children)
+            {
+                Add(child, root);
             }
         }
-
-        return null;
     }
 
     /// <summary>Gets a place in this layout that is like the one of a group in the default layout: with its neighbors there.</summary>
@@ -720,6 +706,12 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
 
         return text.ToString();
     }
+
+    /// <summary>Where a pane is.</summary>
+    /// <param name="Group">Its group.</param>
+    /// <param name="Index">Its place there.</param>
+    /// <param name="Root">0 for the documents, then the four sides from <see cref="FirstSide"/>, and the windows from <see cref="FirstWindow"/>.</param>
+    private readonly record struct Found(DockGroup Group, int Index, int Root);
 
     private readonly record struct Parts
     {

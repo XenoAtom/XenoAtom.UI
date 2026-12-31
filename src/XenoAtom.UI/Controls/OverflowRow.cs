@@ -259,11 +259,11 @@ internal sealed partial class OverflowRow : Panel
         var hasLeftOut = width > bounds.Width + RoundingTolerance;
         var showsMore = hasLeftOut && CanStandForSome(items);
         var room = showsMore ? bounds.Width - context.Measure(_more!, LayoutConstraints.Unbounded).Natural.Width - spacing : bounds.Width;
-        while (width > room + RoundingTolerance && FindLeast(items, next) is >= 0 and var least)
+        if (hasLeftOut)
         {
-            next[least] = false;
-            SetRules(items, next);
-            width = GetWidth(context, items, next, spacing) + (gapIndex >= 0 ? gap + spacing : 0);
+            var taken = gapIndex >= 0 ? gap + spacing : 0;
+            LeaveOut(context, items, next, spacing, width - taken, room - taken);
+            width = GetWidth(context, items, next, spacing) + taken;
         }
 
         var isTooNarrow = showsMore && width > room + RoundingTolerance && GetWidth(context, items, next, spacing, ofMin: true) > room + RoundingTolerance;
@@ -436,17 +436,52 @@ internal sealed partial class OverflowRow : Panel
         return false;
     }
 
-    private int FindLeast(ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown)
+    /// <summary>Leaves out visuals until the others fit: the least important ones first, and among the same ones the last.</summary>
+    private void LeaveOut(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> isShown, double spacing, double width, double room)
     {
-        var (least, importance) = (-1, int.MaxValue);
-        for (var i = items.Length - 1; i >= 0; i--)
+        // One that cannot go has the largest number.
+        using var buffer = new Helpers.PooledBuffer<int>(items.Length);
+        var importances = buffer.Span[..items.Length];
+        var hasRules = false;
+        for (var i = 0; i < items.Length; i++)
         {
-            if (isShown[i] && items[i] is not Rule && !items[i].IsCollapsed && (GetImportance?.Invoke(items[i]) ?? 0) is var own && own < importance)
+            var isRule = items[i] is Rule;
+            hasRules |= isRule;
+            importances[i] = isRule || items[i].IsCollapsed ? int.MaxValue : GetImportance?.Invoke(items[i]) ?? 0;
+        }
+
+        // One pass for all of the same importance. A row can have hundreds of tabs, and looking at all of them for each one that goes takes milliseconds.
+        while (width > room + RoundingTolerance && GetLeast(importances) is < int.MaxValue and var least)
+        {
+            for (var i = items.Length - 1; i >= 0 && width > room + RoundingTolerance; i--)
             {
-                (least, importance) = (i, own);
+                if (importances[i] != least)
+                {
+                    continue;
+                }
+
+                (importances[i], isShown[i]) = (int.MaxValue, false);
+                if (hasRules)
+                {
+                    SetRules(items, isShown);
+                    width = GetWidth(context, items, isShown, spacing);
+                }
+                else
+                {
+                    width -= context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Natural.Width + spacing;
+                }
             }
         }
 
-        return least;
+        static int GetLeast(ReadOnlySpan<int> importances)
+        {
+            var least = int.MaxValue;
+            foreach (var importance in importances)
+            {
+                least = Math.Min(least, importance);
+            }
+
+            return least;
+        }
     }
 }
