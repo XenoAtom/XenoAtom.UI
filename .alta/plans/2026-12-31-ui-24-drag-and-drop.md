@@ -44,7 +44,7 @@ What the hand holds never glides. What makes room or lands takes `Motions.Room`.
 - [x] Keyboard and screen reader: Cut, Paste and Alt with an arrow land in the same way, and say the result
 - [x] `DropZone` with all states, its words, its two renderers, its contract and its pictures
 - [x] Files and Editor
-- [ ] The page of the gallery. It is accepted, and waits for the photos on `main`
+- [x] The page of the gallery
 - [x] Tests: the first frame, no allocation while the pointer moves, no frame when nothing changes
 - [x] Docs, `skills/`, `api/`, Timbre
 - [ ] The size of `Counter`
