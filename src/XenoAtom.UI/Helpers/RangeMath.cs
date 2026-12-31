@@ -11,6 +11,22 @@ internal static class RangeMath
     public static double Clamp(double value, double minimum, double maximum)
         => !(value > minimum) ? minimum : value < maximum ? value : Math.Max(minimum, maximum);
 
+    /// <summary>Brings a number into a range whose end is its start, such as 370 degrees to 10. What is no number becomes the smallest one.</summary>
+    public static double Wrap(double value, double minimum, double maximum)
+    {
+        if (value >= minimum && value < maximum)
+        {
+            return value;
+        }
+
+        var range = maximum - minimum;
+        var rest = (value - minimum) % range;
+        rest = rest < 0 ? rest + range : rest;
+
+        // Next to the largest number that is less than the range, the sum can be the end itself.
+        return range > 0 && double.IsFinite(rest) && minimum + rest < maximum ? minimum + rest : minimum;
+    }
+
     /// <summary>Gets where a number is in a range: 0 at its start, and 1 at its end.</summary>
     public static double GetFraction(double value, double minimum, double maximum)
     {

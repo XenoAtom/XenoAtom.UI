@@ -2,142 +2,27 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Diagnostics.CodeAnalysis;
-using XenoAtom.UI.Accessibility;
-using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>Shows a level against a limit, such as the memory in use or how full a disk is.</summary>
+/// <summary>Shows a level against a limit as a bar, such as the memory in use or how full a disk is. A <see cref="Gauge"/> is a round one.</summary>
 /// <remarks>
 /// <code>
 /// new Meter { Name = "Memory", Maximum = 32, Unit = "GiB", CautionFrom = 24, FaultFrom = 29 }.Value(() => memory.Value)
 /// </code>
-/// The colors of <see cref="CautionFrom"/> and <see cref="FaultFrom"/> begin at fixed places, so the place alone says it too. A value that comes in steps glides evenly to the next one.
+/// The colors of <see cref="LevelControl.CautionFrom"/> and <see cref="LevelControl.FaultFrom"/> begin at fixed places, so the place alone says it too. A value that comes in steps glides evenly to the next one.
 /// Write the number beside it: the meter shows only about how much it is. For work that ends, use a <see cref="ProgressBar"/>.
 /// </remarks>
-public sealed partial class Meter : Control
+public sealed partial class Meter : LevelControl
 {
-    // For two seconds, one peak for an eighth is enough: 16, one that is over soon, and the value of now.
-    private const int MostPeaks = 18;
-
-    private static readonly TimeSpan s_hold = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan s_shortestPeak = TimeSpan.FromMilliseconds(125);
-
-    // The highest values, each one lower and later than the one before it. The last one is the value of now.
-    private MeterPeak[]? _peaks;
-    private int _peakCount;
-
     /// <summary>Initializes a new instance of the <see cref="Meter"/> class.</summary>
     public Meter() => HorizontalAlignment = HorizontalAlignment.Stretch;
 
-    /// <summary>
-    /// Gets or sets the value. One outside of the range stays as it is, and the bar is empty or full. <see cref="double.NaN"/> means that there is none, such as for a disk that is gone.
-    /// </summary>
-    [Bindable(Kind = PropertyKind.Picture)]
-    public partial double Value { get; set; }
-
-    /// <summary>Gets or sets the smallest value. By default 0.</summary>
-    [Bindable(Kind = PropertyKind.Picture)]
-    public partial double Minimum { get; set; }
-
-    /// <summary>Gets or sets the largest value. By default 1.</summary>
-    [Bindable(Kind = PropertyKind.Picture)]
-    public partial double Maximum { get; set; } = 1;
-
-    /// <summary>Gets or sets the value from which on the marks are yellow: it is near the limit. By default <see cref="double.NaN"/>: there is none.</summary>
-    [Bindable(Kind = PropertyKind.Picture)]
-    public partial double CautionFrom { get; set; } = double.NaN;
-
-    /// <summary>Gets or sets the value from which on the marks are red: it is over the limit. By default <see cref="double.NaN"/>: there is none.</summary>
-    [Bindable(Kind = PropertyKind.Picture)]
-    public partial double FaultFrom { get; set; } = double.NaN;
-
-    /// <summary>Gets or sets whether a thin line stays for two seconds at the highest value that was shown. Use it for a value that comes many times in a second. By default there is none.</summary>
-    [Bindable(Kind = PropertyKind.Picture)]
-    public partial bool HoldsPeak { get; set; }
-
-    /// <summary>
-    /// Gets or sets the unit that a screen reader says, such as "GiB": "12.4 of 32 GiB". By default <see langword="null"/>: it says how much of the range it is, in percent.
-    /// </summary>
-    [Bindable(Kind = PropertyKind.Picture)]
-    public partial string? Unit { get; set; }
-
-    /// <summary>Gets or sets how a screen reader gets the number with the <see cref="Unit"/>, as a format of .NET. By default it has one decimal at most.</summary>
-    [Bindable(Kind = PropertyKind.Picture)]
-    [StringSyntax(StringSyntaxAttribute.NumericFormat)]
-    public partial string? Format { get; set; } = MeasureText.Format;
-
-    /// <summary>Gets or sets to which side the value goes, which a screen reader says too. The meter shows only a moment, so it cannot know it.</summary>
-    [Bindable(Kind = PropertyKind.Picture)]
-    public partial ValueTrend Trend { get; set; }
-
-    /// <summary>Gets where the value is in the range, from 0 to 1. Without a value it is 0.</summary>
-    public double Fraction => GetFraction(Value);
-
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <summary>Gets where a value is in the range.</summary>
-    /// <param name="value">The value.</param>
-    /// <returns>0 for the smallest one, 1 for the largest one, and the nearest of both for one outside of the range.</returns>
-    public double GetFraction(double value) => RangeMath.GetFraction(value, Minimum, Maximum);
-
-    /// <summary>Gets the highest values from now on. A renderer asks when it draws, and a value that nobody has asked for is not among them.</summary>
-    /// <returns>
-    /// The highest value of the last two seconds, until it is older than this, then the next one, and the value of now at the end. Nothing without <see cref="HoldsPeak"/> or without a value.
-    /// They are right until the next call.
-    /// </returns>
-    /// <exception cref="InvalidOperationException">The control is in no window that is shown.</exception>
-    public ReadOnlySpan<MeterPeak> GetPeaks()
-    {
-        var value = Value;
-        if (!HoldsPeak || !double.IsFinite(value))
-        {
-            _peakCount = 0;
-            return default;
-        }
-
-        var application = Window?.Application ?? throw new InvalidOperationException("The meter is in no window that is shown.");
-        var now = ApplicationInfo.GetTime(application.TimeProvider);
-        var peaks = _peaks ??= new MeterPeak[MostPeaks + 1];
-        if (_peakCount == 0 || peaks[_peakCount - 1].Value != value)
-        {
-            if (_peakCount > 0)
-            {
-                peaks[_peakCount - 1] = peaks[_peakCount - 1] with { Until = now + s_hold };
-
-                // One that is the highest only for a moment is left out. So there are never more than the array has room for.
-                if (_peakCount > 1 && now + s_hold - peaks[_peakCount - 2].Until < s_shortestPeak)
-                {
-                    _peakCount--;
-                }
-            }
-
-            while (_peakCount > 0 && peaks[_peakCount - 1].Value <= value)
-            {
-                _peakCount--;
-            }
-
-            peaks[_peakCount++] = new MeterPeak(value, TimeSpan.MaxValue);
-        }
-
-        var over = 0;
-        while (peaks[over].Until <= now)
-        {
-            over++;
-        }
-
-        if (over > 0)
-        {
-            peaks.AsSpan(over, _peakCount - over).CopyTo(peaks);
-            _peakCount -= over;
-        }
-
-        return peaks.AsSpan(0, _peakCount);
-    }
+    /// <summary>Gets or sets whether it goes up, as in the strip of a mixing desk, and not to the side.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial bool IsVertical { get; set; }
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
@@ -145,19 +30,4 @@ public sealed partial class Meter : Control
         ArgumentNullException.ThrowIfNull(skin);
         return skin.GetMeter(this);
     }
-
-    /// <inheritdoc/>
-    protected internal override void Describe(ref Semantics semantics)
-    {
-        var value = Value;
-        semantics.Role = Role.Meter;
-        semantics.Value = MeasureText.Get(this, value, Minimum, Maximum, Unit, Format, Trend);
-        if (double.IsFinite(value))
-        {
-            semantics.Range = new SemanticRange(value, Minimum, Maximum, 0);
-        }
-    }
-
-    /// <inheritdoc/>
-    protected override void OnDetached() => _peakCount = 0;
 }

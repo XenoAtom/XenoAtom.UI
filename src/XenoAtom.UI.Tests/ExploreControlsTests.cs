@@ -212,6 +212,11 @@ public sealed class ExploreControlsTests
                 new WrapStack(
                     new Button("Measure").Click(() => load.Add(count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
                     new Meter { Name = "Load", Maximum = 10, CautionFrom = 6, FaultFrom = 8, HoldsPeak = true, Width = 80 }.Value(() => load.Value),
+                    new Meter { Name = "Balance", Minimum = -10, Maximum = 10, FillFrom = 0, Target = 5, IsVertical = true, Height = 60, Colors = ColorScale.Zones((-10, ThemeColor.Chart1), (0, ThemeColor.Chart2)) }.Value(() => load.Value),
+                    new Gauge { Name = "Round load", Maximum = 10, CautionFrom = 6, FaultFrom = 8, HoldsPeak = true, MarkDistance = 2, ShowsName = true, Content = new Gauge { Name = "In it", Color = ThemeColor.Chart1 }.Value(() => count.Value / 9d) }
+                        .Value(() => load.Value).Kind(() => (GaugeKind)(count.Value % 3)).Arc(() => (GaugeArc)(count.Value % 5)).Width(() => 20 + (count.Value * 37 % 180)),
+                    new Gauge { Name = "Goal", FillFrom = .5, Target = .7, Unit = "x", Colors = ColorScale.Blend((0, ThemeColor.Chart1), (1, ThemeColor.Chart3)) }
+                        .Value(() => count.Value / 9d).Kind(() => (GaugeKind)(count.Value % 3)).Arc(() => (GaugeArc)(count.Value % 5)).IsEnabled(() => isOn.Value),
                     new Sparkline { Name = "Small load", History = load }.IsLive(() => count.Value % 2 == 0),
                     new Scope { Name = "Large load", History = load, Maximum = 10, Unit = "W", Width = 140, Height = 60 }.IsPaused(() => isOpen.Value),
                     new Button("Add points").Click(() => points.Add(count.Value * 5, count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
@@ -273,7 +278,7 @@ public sealed class ExploreControlsTests
                 new WrapStack(new CheckBox("Check").IsOn(isOn), new CheckBox("Part").IsMixed(() => isOn.Value), new Switch("Switch", "Follows a function").IsOn(() => isOpen.Value).OnToggled(_ => isOpen.Value = !isOpen.Value), new ToggleButton("Toggle").IsOn(isOn)) { Spacing = 6 },
                 new RadioGroup<int>(count, new RadioButton<int>(1, "One"), new If(() => isOn.Value, static () => new RadioButton<int>(2, "Two", "Comes and goes")), new HStack(new RadioButton<int>(3, "Three"), new TextBox { Name = "Of three" })),
                 new HStack(new SegmentedControl<int>(count, 1, 2, 3, 4), new Select<int>(count, 0, 1, 2, 3, 4, 5) { Name = "One of six", Filter = static number => number != 3 }, new Select<int>(count, static number => $"Row {number}") { Name = "Row", Choices = rows, Placeholder = "No row" }),
-                new HStack(new Slider(level) { Step = .1, DefaultValue = .5, MarkDistance = .5, Name = "Level" }, new Slider(level) { IsVertical = true, Height = 60, Name = "Fader" }, new TextBlock(() => $"{level.Value:0.00}")),
+                new HStack(new Slider(level) { Step = .1, DefaultValue = .5, MarkDistance = .5, Name = "Level" }, new Slider(level) { IsVertical = true, Height = 60, Name = "Fader" }, new Dial(level) { Name = "Knob", Step = .05, DefaultValue = .5, MarkDistance = .1 }.Kind(() => (DialKind)(count.Value % 3)).ShowsValue(() => isOn.Value), new Dial(level) { Name = "Angle", IsEndless = true, Width = 30 }, new TextBlock(() => $"{level.Value:0.00}")),
                 new WrapStack(new Button("Insert").Click(() => rows.Insert(count.Value % (rows.Count + 1), next++)), new Button("Remove").Click(() =>
                 {
                     if (rows.Count > 0)
