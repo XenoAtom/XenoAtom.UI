@@ -5,6 +5,7 @@
 using System.Reflection;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Scenes;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -172,6 +173,30 @@ public sealed class LoopTests
         }
     }
 
+    /// <summary>The window thread draws a mark, so an error there would end the app. A formula can be a little below 0 by rounding, and somebody can also say it.</summary>
+    [TestMethod]
+    public void ASizeBelowZero_DrawsNothing()
+    {
+        var rounded = LoopValue.Through((0, 10), (.5, 0), (1, 10));
+        LoopMark[] marks =
+        [
+            LoopMark.Dot(rounded), LoopMark.Bar(3, rounded), LoopMark.Bar(rounded, 3, rounded), LoopMark.Arc(rounded, 2, .5), LoopMark.Arc(8, rounded, .5), LoopMark.Arc(8, 2, rounded), LoopMark.Tail(rounded, 2, .5),
+            LoopMark.Tail(8, rounded, .5), LoopMark.Wave(rounded, 8, 1, 2), LoopMark.Wave(16, 8, 1, rounded), LoopMark.Icon(Icons.Plus, rounded), LoopMark.Dot(8).Scale(rounded),
+            LoopMark.Dot(-4), LoopMark.Bar(-3, 8), LoopMark.Bar(8, -3), LoopMark.Bar(8, 8, -2), LoopMark.Arc(-8, 2, .5), LoopMark.Arc(8, -2, 1), LoopMark.Arc(8, 2, -.5), LoopMark.Tail(8, -2, .5), LoopMark.Wave(16, 8, 1, -2),
+            LoopMark.Icon(Icons.Plus, -8), LoopMark.Dot(8).Scale(-1), LoopMark.Dot(8).Opacity(-1),
+        ];
+        foreach (var rest in (double[])[.49999995, .5, .50000005])
+        {
+            Assert.IsGreaterThan(-.001, rounded.GetValue(rest));
+            foreach (var mark in marks)
+            {
+                using var app = TestApplication.Show(new Spinner { Look = new SpinnerLook(new LoopPicture(TimeSpan.FromSeconds(1), mark) { RestTime = rest }), Speed = 0, Height = 48 });
+                app.Advance(TimeSpan.FromSeconds(1));
+                app.Capture();
+            }
+        }
+    }
+
     /// <summary>A renderer that makes a spinner of others gives them the look of the first one. This one is already around them.</summary>
     [TestMethod]
     public void AComposedLook_IsNotUsedAgainInItself()
@@ -180,6 +205,185 @@ public sealed class LoopTests
         using var app = TestApplication.Show(new VStack(new Spinner { Look = look }));
         app.Advance(TimeSpan.FromSeconds(1));
         Assert.AreEqual(1, look.Count);
+    }
+
+    /// <summary>What is outside of the bounds of a figure is cut off or left behind. What is drawn is compared with them for marks that turn, move and leave the grid.</summary>
+    [TestMethod]
+    public void WhatAMarkDraws_IsInItsBounds()
+    {
+        var turn = LoopValue.Line(0, 1);
+        var icon = new IconData("M-6 2 L20 8 L2 14 Z") { IsFilled = true };
+        LoopMark[] marks =
+        [
+            LoopMark.Dot(8).X(21), LoopMark.Dot(LoopValue.Wave(2, 9)).Y(-20).Orbit(LoopValue.Line(.1, .4)), LoopMark.Bar(4, 20).Turn(LoopValue.Wave(-.1, .15), new PointF64(0, 12)),
+            LoopMark.Bar(12, 6, 1).X(LoopValue.Wave(-9, 14)).Turn(turn), LoopMark.Bar(5, 9).Scale(LoopValue.Wave(.4, 2)).Y(5).Orbit(LoopValue.Line(.9, 1.2)), LoopMark.Arc(9, 3, .3).X(8).Turn(turn),
+            LoopMark.Tail(11, 4, .6).Y(-7).Turn(turn), LoopMark.Wave(40, LoopValue.Wave(-20, 26), 2, 3).Turn(LoopValue.Wave(0, .2)), LoopMark.Icon(icon, 18).Turn(LoopValue.Wave(0, .6)).X(6), LoopMark.Icon(Icons.Plus, 30).Y(4),
+            LoopMark.Bar(3, 8).Ring(5, LoopValue.Wave(6, 16))[3], LoopMark.Dot(5).Grid(4, 3, 11, static (_, _) => 0)[11],
+        ];
+        foreach (var isRightToLeft in (bool[])[false, true])
+        {
+            for (var i = 0; i < marks.Length; i++)
+            {
+                var picture = new LoopPicture(TimeSpan.FromSeconds(1), marks[i]) { IsDirectional = true };
+                var probe = new LoopProbe(context => context.Loop(picture, RectF64.FromSize(76, 76, 48, 48), ThemeColor.Signal)) { Width = 200, Height = 200 };
+                using var app = TestApplication.Show(new VStack(probe) { HorizontalAlignment = HorizontalAlignment.Start }.FlowDirection(isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight));
+                var node = app.Window.View!.Scenes.Front.Nodes.ToArray().Single(static node => node.Segment.Figure.Painter is not null);
+                var bounds = node.Segment.GetBounds().Offset(new SizeF64(node.Offset.X, node.Offset.Y));
+                var isSeen = false;
+                for (var step = 0; step < 25; step++)
+                {
+                    app.Advance(picture.Period / 25);
+                    var bitmap = app.Capture();
+                    var ground = bitmap.GetRow(0)[..4].ToArray();
+                    for (var y = 0; y < bitmap.Height; y++)
+                    {
+                        var row = bitmap.GetRow(y);
+                        for (var x = 0; x < bitmap.Width; x++)
+                        {
+                            if (!row.Slice(x * 4, 4).SequenceEqual(ground))
+                            {
+                                isSeen = true;
+                                Assert.IsTrue(x + 1 > bounds.Left && x < bounds.Right && y + 1 > bounds.Top && y < bounds.Bottom, $"Mark {i}, step {step}: {x}, {y} is not in {bounds}.");
+                            }
+                        }
+                    }
+                }
+
+                Assert.IsTrue(isSeen, $"Mark {i}");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void AMarkOutsideOfTheGrid_IsCutWhereTheClipIs()
+    {
+        // The middle of the dot is at 43.
+        Assert.IsFalse(IsSeen(RectF64.FromSize(5, 5, 34, 34)), "It leaves the clip.");
+        Assert.IsTrue(IsSeen(RectF64.FromSize(39, 10, 20, 24)), "It is not drawn in the clip.");
+
+        static bool IsSeen(RectF64 clip)
+        {
+            using var app = TestApplication.Show(new VStack(new LoopProbe(context =>
+            {
+                using (context.Clipping(clip))
+                {
+                    context.Loop(new LoopPicture(TimeSpan.FromSeconds(1), LoopMark.Dot(8).X(21)), RectF64.FromSize(10, 10, 24, 24), ThemeColor.Signal);
+                }
+            })));
+            var row = app.Capture().GetRow(22);
+            return !row.Slice(43 * 4, 4).SequenceEqual(row[..4]);
+        }
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Looks))]
+    public void ALookThatIsScrolledOut_NeedsNoFrame(string name)
+    {
+        var spinner = new Spinner { Look = GetLook(name), Height = 32 };
+        var viewer = new ScrollViewer(new VStack(spinner, new Probe(20, 800))) { Height = 100 };
+        using var app = TestApplication.Show(viewer);
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsGreaterThan(20, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(1))).Frames);
+        app.Run(() => viewer.Offset = new PointF64(0, 33));
+        app.FinishMotion();
+        Assert.AreEqual(0, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(1))).Frames);
+    }
+
+    [TestMethod]
+    public void WhatCannotChange_NeedsNoFrame()
+    {
+        var second = TimeSpan.FromSeconds(1);
+        var moving = LoopMark.Dot(LoopValue.Wave(3, 10));
+        Check("moving", new Spinner { Look = new SpinnerLook(second, moving) }, false);
+        Check("empty", new Spinner { Look = new SpinnerLook(second) });
+        Check("always the same", new Spinner { Look = new SpinnerLook(second, LoopMark.Dot(LoopValue.Wave(6, 6)), LoopMark.Bar(3, LoopValue.Through((0, 5), (.5, 5)))) });
+        Check("too short", new Spinner { Look = new SpinnerLook(TimeSpan.FromTicks(1), moving) });
+        Check("too fast", new Spinner { Look = new SpinnerLook(second, moving), Speed = double.MaxValue });
+        Check("clear", new Spinner { Look = new SpinnerLook(second, moving), Color = Colors.Transparent });
+        Check("no place", new LoopProbe(context => context.Loop(new LoopPicture(second, moving), RectF64.FromSize(10, 10, 0, 24), ThemeColor.Signal)));
+
+        static void Check(string name, Visual content, bool isStill = true)
+        {
+            using var app = TestApplication.Show(new VStack(content));
+            app.Advance(TimeSpan.FromSeconds(1));
+            Assert.AreEqual(isStill, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(1))).Frames == 0, name);
+        }
+    }
+
+    [TestMethod]
+    public void WithoutSpeed_ItStandsWhereItIs_AndGoesOnFromThere()
+    {
+        var spinner = new Spinner { Look = SpinnerLooks.Comet };
+        using var app = TestApplication.Show(new VStack(spinner));
+        app.Advance(TimeSpan.FromMilliseconds(700));
+        var running = app.Capture();
+        app.Run(() => spinner.Speed = 0);
+        AssertSame(running, app.Capture());
+        app.Advance(TimeSpan.FromMilliseconds(400));
+        AssertSame(running, app.Capture());
+        app.Run(() => spinner.Speed = 1);
+        AssertSame(running, app.Capture());
+        app.Advance(TimeSpan.FromMilliseconds(250));
+        Assert.AreNotEqual(0, GetDifference(running, app.Capture()));
+        app.Advance(TimeSpan.FromMilliseconds(750));
+        AssertSame(running, app.Capture());
+
+        // A few edges can differ by the rounding of the time.
+        static void AssertSame(Bitmap expected, Bitmap actual) => Assert.IsLessThan(50, GetDifference(expected, actual));
+    }
+
+    [TestMethod]
+    public void ASmallPicture_HasTheProportionsOfTheOther()
+    {
+        var second = TimeSpan.FromSeconds(1);
+        var wide = new LoopPicture(second, LoopMark.Dot(20)) { Width = 48 };
+        Assert.ThrowsExactly<ArgumentException>(() => new SpinnerLook(wide) { SmallPicture = new LoopPicture(second, LoopMark.Dot(20)) { Width = 36 } });
+        Assert.IsNotNull(new SpinnerLook(wide) { SmallPicture = new LoopPicture(second, LoopMark.Dot(8)) { Width = 24, Height = 12 } }.SmallPicture);
+    }
+
+    /// <summary>Only an icon with a direction is another one from right to left, in a picture that is mirrored and in one that is not.</summary>
+    [TestMethod]
+    [DataRow(false, false, false)]
+    [DataRow(true, false, true)]
+    [DataRow(false, true, false)]
+    [DataRow(true, true, true)]
+    public void AnIcon_IsMirrored_WhenItHasADirection(bool isIconDirectional, bool isPictureDirectional, bool isMirrored)
+    {
+        var icon = new IconData("M0 0 L16 8 L0 16 Z") { IsFilled = true, IsDirectional = isIconDirectional };
+        var look = new SpinnerLook(new LoopPicture(TimeSpan.FromSeconds(1), LoopMark.Icon(icon, 18)) { IsDirectional = isPictureDirectional });
+        var spinner = new Spinner { Look = look, Height = 48 };
+        using var app = TestApplication.Show(new VStack(spinner) { HorizontalAlignment = HorizontalAlignment.Center });
+        app.Advance(TimeSpan.FromSeconds(1));
+        var before = app.Capture();
+        app.Run(() => spinner.FlowDirection = FlowDirection.RightToLeft);
+        Assert.AreEqual(isMirrored, GetDifference(before, app.Capture()) > 1000);
+    }
+
+    [TestMethod]
+    public void ManyMarks_HaveALimit()
+    {
+        Assert.HasCount(1024, LoopMark.Dot(2).Grid(32, 32, 1, static (_, _) => 0));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => LoopMark.Dot(2).Grid(65536, 65536, 1, static (_, _) => 0));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => LoopMark.Dot(2).Row(1025, 1, 0));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => LoopMark.Dot(2).Ring(1025, 1));
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void ATailInManyColors_IsKept()
+    {
+        ThemeColor[] colors = [ThemeColor.Signal, ThemeColor.Ok, ThemeColor.Accent, ThemeColor.Fault, ThemeColor.Ink, ThemeColor.InkSoft];
+        var probe = new Probe(10, 10);
+        using var app = TestApplication.Show(new VStack([probe, .. colors.Select(static color => new Spinner { Look = SpinnerLooks.Comet, Color = color })]));
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(0, app.Allocations(() =>
+        {
+            for (var i = 0; i < 10; i++)
+            {
+                probe.Fill = i % 2 == 0 ? ThemeColor.Ok : ThemeColor.Accent;
+                app.Turn();
+            }
+        }));
     }
 
     /// <summary>In each theme and size, a look says that something goes on also when it stands still.</summary>
@@ -275,6 +479,13 @@ public sealed class LoopTests
             var contrast = LoopPainter.GetContrast(color, ground);
             var weak = LoopPainter.GetContrast(Color.Lerp(ground, color, LoopPainter.GetAlpha(.32, contrast), ColorSpace.Linear), ground);
             Assert.AreEqual(.32, Math.Log(weak) / Math.Log(contrast), .01, $"{contrast} {weak}");
+
+            // The ground shines through a color that is not opaque, so its contrast is a smaller one.
+            var clear = color.WithAlpha(.25);
+            var clearContrast = LoopPainter.GetContrast(clear, ground);
+            Assert.AreEqual(LoopPainter.GetContrast(Color.Lerp(ground, color, .25, ColorSpace.Linear), ground), clearContrast, .001);
+            var half = LoopPainter.GetContrast(Color.Lerp(ground, color, .25 * LoopPainter.GetAlpha(.5, clearContrast), ColorSpace.Linear), ground);
+            Assert.AreEqual(.5, Math.Log(half) / Math.Log(clearContrast), .01);
         }
     }
 
@@ -313,6 +524,13 @@ public sealed class LoopTests
             Assert.IsLessThan(5, ++Count, "It is made in itself.");
             return new Plate(new Spinner().Look(() => control.Look));
         }
+    }
+
+    private sealed class LoopProbe(Action<DrawContext> draw) : Visual
+    {
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(100, 100));
+
+        protected override void OnRender(DrawContext context) => draw(context);
     }
 
     private sealed class SquareLook : ControlRenderer<Spinner>

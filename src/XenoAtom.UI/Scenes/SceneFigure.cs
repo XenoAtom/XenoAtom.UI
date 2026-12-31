@@ -33,14 +33,18 @@ internal struct SceneFigure : IEquatable<SceneFigure>
     /// <summary>When a loop began, on the clock of the application.</summary>
     public TimeSpan Start;
 
-    public bool IsMirrored;
+    /// <summary>The part of the loop at which it stands when it does not run.</summary>
+    public double Rest;
+
+    /// <summary>Whether the text around it goes from right to left.</summary>
+    public bool IsRightToLeft;
 
     /// <summary>Whether the user wants less motion.</summary>
     public bool IsCalm;
 
     public readonly bool Equals(SceneFigure other)
         => ReferenceEquals(Painter, other.Painter) && ReferenceEquals(Look, other.Look) && ReferenceEquals(Colors, other.Colors) && Place == other.Place && Color == other.Color && Contrast == other.Contrast
-            && Period == other.Period && Start == other.Start && IsMirrored == other.IsMirrored && IsCalm == other.IsCalm;
+            && Period == other.Period && Start == other.Start && Rest == other.Rest && IsRightToLeft == other.IsRightToLeft && IsCalm == other.IsCalm;
 
     public override readonly bool Equals(object? obj) => obj is SceneFigure other && Equals(other);
 

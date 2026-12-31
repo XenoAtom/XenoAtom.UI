@@ -48,7 +48,14 @@ public class SpinnerLook : ControlRenderer<Spinner>
     public LoopPicture Picture { get; }
 
     /// <summary>Gets a simpler picture for a spinner that is less than 24 high, such as one beside a text. By default <see langword="null"/>: it is the same one.</summary>
-    public LoopPicture? SmallPicture { get; init; }
+    /// <exception cref="ArgumentException">The value has other proportions than <see cref="Picture"/>.</exception>
+    public LoopPicture? SmallPicture
+    {
+        get;
+        init => field = value is null || Math.Abs((value.Width * Picture.Height) - (value.Height * Picture.Width)) <= 1e-9 * value.Width * Picture.Height
+            ? value
+            : throw new ArgumentException($"The small picture is {value.Width} x {value.Height}. It needs the proportions of the other one, {Picture.Width} x {Picture.Height}.", nameof(value));
+    }
 
     /// <summary>Gets the color of a spinner that says nothing else. By default <see cref="ThemeColor.Signal"/>.</summary>
     public ThemeColor Color { get; init; } = ThemeColor.Signal;
@@ -60,8 +67,7 @@ public class SpinnerLook : ControlRenderer<Spinner>
 
         // As high as the line of a text beside it, or as large as the side that the application has set.
         var line = Math.Round(16 * context.Sizes.TextScale);
-        var picture = GetPicture(!double.IsNaN(control.Height) ? control.Height : !double.IsNaN(control.Width) ? control.Width : line);
-        var ratio = picture.Width / picture.Height;
+        var ratio = Picture.Width / Picture.Height;
         var height = !double.IsNaN(control.Height) ? control.Height : !double.IsNaN(control.Width) ? control.Width / ratio : line;
         return new SizeHints(context.RoundUp(new SizeF64(height * ratio, height)));
     }
@@ -72,12 +78,11 @@ public class SpinnerLook : ControlRenderer<Spinner>
         ArgumentNullException.ThrowIfNull(control);
         if (control.IsShown)
         {
-            var picture = GetPicture(context.Bounds.Height);
-            context.Loop(picture, context.Bounds, GetColor(control, context), control.Speed, control.GetStart(picture, context.MotionSpeed));
+            var picture = context.Bounds.Height < SmallHeight && SmallPicture is { } small ? small : Picture;
+            var (start, rest) = control.GetPlaceInLoop(picture.GetPeriod(control.Speed * context.MotionSpeed));
+            context.Loop(picture, context.Bounds, GetColor(control, context), control.Speed, start, rest);
         }
     }
-
-    private LoopPicture GetPicture(double height) => height < SmallHeight && SmallPicture is { } small ? small : Picture;
 
     /// <summary>Gets the color. On a surface that has a color for its text, such as the main button of a dialog, it is this one.</summary>
     /// <param name="control">The spinner.</param>
