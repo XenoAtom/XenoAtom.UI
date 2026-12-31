@@ -124,7 +124,7 @@ public sealed class LastMomentTests
     [Timeout(60_000)]
     public async Task AReaderThatDoesNotReadHoldsNoAppOpen()
     {
-        using var scope = new ToolScope(CreateWindow);
+        using var scope = new ToolScope(CreateWindow, new McpEndpointOptions());
         await using var states = scope.Client.WatchAsync(new WatchRequest(HasFrames: true)).GetAsyncEnumerator(TestContext.CancellationToken);
         Assert.IsTrue(scope.Wait(states.MoveNextAsync().AsTask()));
 
@@ -168,7 +168,7 @@ public sealed class LastMomentTests
     [Timeout(60_000)]
     public void ManyReadersThatDoNotReadHoldNoAppOpen()
     {
-        using var scope = new ToolScope(CreateWindow);
+        using var scope = new ToolScope(CreateWindow, new McpEndpointOptions());
         for (var i = 0; i < 40; i++)
         {
             var (one, two) = JsonRpcMemoryTransport.CreatePair();
