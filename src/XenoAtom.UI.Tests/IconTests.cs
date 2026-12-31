@@ -131,7 +131,7 @@ public sealed partial class IconTests
         Bitmap Draw(IconData icon, FlowDirection direction)
         {
             using var app = new TestApplication(
-                () => new Window("Icon") { Width = size, Height = size, MinSize = default, FlowDirection = direction, Content = new Icon(icon) { Width = size, Height = size } },
+                () => new Window("Icon") { Width = size, Height = size, FlowDirection = direction, Content = new Icon(icon) { Width = size, Height = size } },
                 new TestOptions { Scale = scale });
             return app.Capture();
         }

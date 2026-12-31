@@ -188,7 +188,7 @@ public sealed class ExploreControlsTests
             Height = 380,
 
             // In less room, a popup and a dialog in the window have to cut something off.
-            MinSize = new SizeF64(300, 240),
+            MinWidth = 300, MinHeight = 240,
             Content = new ScrollViewer(new VStack(
                 new HStack(menuBar).Width(() => 60 + (count.Value * 37 % 200)),
                 new HStack(tools).Width(() => 30 + (count.Value * 53 % 260)),

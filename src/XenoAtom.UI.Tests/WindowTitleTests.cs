@@ -157,7 +157,7 @@ public sealed class WindowTitleTests
     {
         var window = new Window("Letters")
         {
-            Width = 400, Height = 200, MinSize = new SizeF64(200, 100), MaxSize = new SizeF64(500, 300), FrameKind = frame,
+            Width = 400, Height = 200, MinWidth = 200, MinHeight = 100, MaxWidth = 500, MaxHeight = 300, FrameKind = frame,
             Content = new Plate { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch },
         };
         using var app = Show(window, WithParts);
@@ -199,7 +199,7 @@ public sealed class WindowTitleTests
         app.Turn();
         Assert.IsFalse(text.IsTrimmed);
         Assert.IsTrue(window.Size.Width > before || width == 300);
-        window.MaxSize = new SizeF64(250, 90);
+        (window.MaxWidth, window.MaxHeight) = (250, 90);
         app.Turn();
         Assert.AreEqual(new SizeF64(250, 90), window.Size);
         Assert.AreEqual(52, content.Size.Height);

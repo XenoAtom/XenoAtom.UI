@@ -125,7 +125,7 @@ internal static class WindowChecks
     }
 
     private static void FollowsItsSize(CheckOptions options)
-        => CheckRun.Start(options, () => new Window("Size") { Width = 320, Height = 160, MinSize = new SizeF64(200, 100), Content = new Plate(new Button("Go")) }, async (run, window) =>
+        => CheckRun.Start(options, () => new Window("Size") { Width = 320, Height = 160, MinWidth = 200, MinHeight = 100, Content = new Plate(new Button("Go")) }, async (run, window) =>
         {
             foreach (var size in new[] { new SizeF64(480, 300), new SizeF64(250, 120), new SizeF64(640, 400) })
             {
@@ -144,7 +144,7 @@ internal static class WindowChecks
     {
         var clicks = 0;
         var button = new Button("Go").Click(() => clicks++);
-        CheckRun.Start(options, () => new Window("Scale") { Width = 320, Height = 160, MinSize = new SizeF64(300, 150), Content = new VStack(button).Padding(60) }, async (run, window) =>
+        CheckRun.Start(options, () => new Window("Scale") { Width = 320, Height = 160, MinWidth = 300, MinHeight = 150, Content = new VStack(button).Padding(60) }, async (run, window) =>
         {
             foreach (var scale in new[] { 1.25, 2, 1 })
             {
@@ -244,7 +244,7 @@ internal static class WindowChecks
 
             window.State = WindowState.Hidden;
             await run.Until(() => run.Platform.Do(() => (SDL_GetWindowFlags(run.Platform.Get(window).Inner.NativeWindow) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) != 0).Result);
-            (window.Title, window.MinSize) = ("Another title", new SizeF64(200, 100));
+            (window.Title, window.MinWidth, window.MinHeight) = ("Another title", 200, 100);
             window.Resize(new SizeF64(400, 200));
             await run.Settle();
 

@@ -941,7 +941,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             Height = height,
 
             // The window of an app has to be large enough for its controls. This is not a question for the control.
-            MinSize = new SizeF64(600, height),
+            MinWidth = 600, MinHeight = height,
             Content = new VStack(new Button("Before"), new VStack(control) { Id = HolderId }, new Button("After")) { Spacing = 12, Padding = new InsetsF64(Padding) },
         };
     }

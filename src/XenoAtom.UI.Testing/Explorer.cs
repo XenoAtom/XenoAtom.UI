@@ -342,10 +342,7 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
         {
             case 0 or 1:
                 // The system lets the user go only so far.
-                var (least, most) = (window.MinSize, window.MaxSize);
-                var size = new SizeF64(
-                    Math.Clamp(120 + (action.Value % 900), least.Width, Math.Max(least.Width, most.Width > 0 ? most.Width : double.MaxValue)),
-                    Math.Clamp(80 + (action.Value / 900 % 700), least.Height, Math.Max(least.Height, most.Height > 0 ? most.Height : double.MaxValue)));
+                var size = window.LimitSize(new SizeF64(120 + (action.Value % 900), 80 + (action.Value / 900 % 700)));
                 steps.Add(Invariant($"resize the window to {size.Width},{size.Height}"));
                 driver.Resize(target, size);
                 break;

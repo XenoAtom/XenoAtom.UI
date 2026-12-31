@@ -261,7 +261,7 @@ The application fails after 3 actions of the seed 1: Three times
   3. click at Button "Bad" [6] (Focused), 24,60
 ```
 
-It presses each button that it finds. Give the app a fake model, and never real files or a real network. The function has to make a new model each time. `MinSize` of the window tells how small a person can make it.
+It presses each button that it finds. Give the app a fake model, and never real files or a real network. The function has to make a new model each time. `MinWidth` and `MinHeight` of the window tell how small a person can make it.
 
 With one thread, the same seed always does the same. With [two threads](#two-threads), it can go another way each time: while a list scrolls, the app sees more or fewer steps of it, and keeps other rows. So a failure can need a few runs of its seed to come back. `Explore` plays the actions a few times itself, and says when they do not fail each time.
 

@@ -34,7 +34,7 @@ internal sealed class InspectorWindow
     public InspectorWindow(IAppSource source, string? app = null)
     {
         _source = source;
-        _window = new Window("Inspector") { Width = 1100, Height = 720, MinSize = new SizeF64(360, 320), PlacementKey = "inspector", Background = ThemeColor.Chassis };
+        _window = new Window("Inspector") { Width = 1100, Height = 720, MinWidth = 360, MinHeight = 320, PlacementKey = "inspector", Background = ThemeColor.Chassis };
         Find = new Command("Run a command", OpenPalette) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.K) };
         _window.Commands.Add(Find);
         var newTab = new Command("New tab", () => Select(AddTab())) { Icon = Icons.Plus, Gesture = KeyGesture.Primary(Key.N) };

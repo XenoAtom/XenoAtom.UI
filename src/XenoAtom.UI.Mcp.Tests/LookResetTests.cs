@@ -130,7 +130,7 @@ public sealed class LookResetTests
         using var scope = Create();
         var window = (Window)_button.Window!;
         scope.Call("ui_look", """{ "width": 500 }""");
-        scope.App.Run(() => window.MinSize = new SizeF64(400, 100));
+        scope.App.Run(() => (window.MinWidth, window.MinHeight) = (400, 100));
         Assert.DoesNotContain("has not given", scope.Call("ui_look", """{ "reset": true }"""));
         Assert.AreEqual(new SizeF64(400, 200), scope.App.FindWindow("Test").Size);
     }

@@ -182,7 +182,7 @@ public sealed class LookTests
     [TestMethod]
     public void ASizeStaysWithinTheLimitsOfTheWindow()
     {
-        using var scope = new ToolScope(() => new Window("Test") { Width = 300, Height = 200, MinSize = new SizeF64(200, 150), MaxSize = new SizeF64(600, 0) }) { RunsClock = true };
+        using var scope = new ToolScope(() => new Window("Test") { Width = 300, Height = 200, MinWidth = 200, MinHeight = 150, MaxWidth = 600 }) { RunsClock = true };
         Assert.Contains("200 × 150, changed", scope.Call("ui_look", """{ "width": 10, "height": 10 }"""));
         Assert.Contains("600 × 1000, changed", scope.Call("ui_look", """{ "width": 1000, "height": 1000 }"""));
     }

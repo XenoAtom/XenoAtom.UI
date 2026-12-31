@@ -56,7 +56,7 @@ public sealed class FilesWindow
     {
         _store = store;
         _session = new FilesSession(source, _application.TimeProvider, CultureInfo.CurrentCulture);
-        _window = new Window("Files") { Width = 1500, Height = 900, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
+        _window = new Window("Files") { Width = 1500, Height = 900, MinWidth = 420, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis };
         _context = new FilesContext(_session, _window);
         _room = new Computed<double>(() => _window.Size.Width / _context.TextScale);
         _actions = new FileActions(_context, () => Active, OpenFolder);

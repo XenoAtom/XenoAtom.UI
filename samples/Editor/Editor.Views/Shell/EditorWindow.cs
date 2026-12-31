@@ -71,7 +71,7 @@ public sealed class EditorWindow
     {
         _store = store;
         _session = new EditorSession(disk, _application.TimeProvider);
-        _window = new Window("Editor") { Width = 1500, Height = 900, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
+        _window = new Window("Editor") { Width = 1500, Height = 900, MinWidth = 420, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis };
         _window.Title(() => _session.Folder is { } open ? $"{Active.Active?.View.Text.Name ?? "Editor"} - {open.Name}" : "Editor");
         _context = new EditorContext(_session, _window);
         _room = new Computed<double>(() => _window.Size.Width / _context.TextScale);

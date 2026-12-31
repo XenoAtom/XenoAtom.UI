@@ -51,7 +51,7 @@ public sealed class SystemWindow
                 _isInline.Value = true;
             }
         }, IsNarrow);
-        _window = new Window("System") { Width = 1200, Height = 752, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
+        _window = new Window("System") { Width = 1200, Height = 752, MinWidth = 420, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis };
         var names = new Computed<bool>(() => _window.Size.Width >= RoomForNames * TextScale);
         var hasRoom = new Computed<bool>(() => _window.Size.Width >= RoomForDetails * TextScale);
         var showsDetails = new Computed<bool>(() => _place.Value == Place.Entries && _selected.Value is not null && (hasRoom.Value || _isInline.Value));
@@ -230,7 +230,7 @@ public sealed class SystemWindow
             return;
         }
 
-        var window = new Window(entry.Sample.Name) { Width = 420, Height = 560, MinSize = new SizeF64(300, 420), PlacementKey = "details", Background = ThemeColor.Chassis };
+        var window = new Window(entry.Sample.Name) { Width = 420, Height = 560, MinWidth = 300, MinHeight = 420, PlacementKey = "details", Background = ThemeColor.Chassis };
         var actor = new EntryActor(_session, () => entry, open: null);
         foreach (var command in actor.All)
         {

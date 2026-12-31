@@ -1016,8 +1016,6 @@ sealed class Window : Visual
   bool IsActive { get; }
   [Bindable] bool IsFocusVisible { get; }
   bool IsModal { get; set; }
-  [Bindable] SizeF64 MaxSize { get; set; }
-  [Bindable] SizeF64 MinSize { get; set; }
   Window? Owner { get; set; }
   string? PlacementKey { get; set; }
   [Bindable] double Scale { get; }
