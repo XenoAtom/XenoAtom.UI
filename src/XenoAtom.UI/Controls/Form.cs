@@ -131,8 +131,8 @@ public sealed partial class Form : Panel
         return first;
     }
 
-    /// <summary>Gets the width of all labels.</summary>
-    [Bindable(Kind = PropertyKind.Content)]
+    /// <summary>Gets the width of all labels. A wider one in the content of a field comes after the field has read it, and then the field is measured again.</summary>
+    [Bindable(Kind = PropertyKind.Content, IsCorrected = true)]
     private partial double LabelWidth { get; set; }
 
     /// <summary>Gets or sets how often a field has come. The form looks then which ones are hidden.</summary>
