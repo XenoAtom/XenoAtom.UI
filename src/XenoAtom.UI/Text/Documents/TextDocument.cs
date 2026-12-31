@@ -298,12 +298,7 @@ public sealed partial class TextDocument
     {
         ArgumentNullException.ThrowIfNull(content);
         VerifyIsReady();
-        if (_depth > 0)
-        {
-            throw new InvalidOperationException("A step of the document has begun and is not ended.");
-        }
-
-        BeginAgain(content.Snapshot.Root, content.Format);
+        BeginAgain(content);
     }
 
     /// <summary>Takes the last step back.</summary>
@@ -339,6 +334,7 @@ public sealed partial class TextDocument
     public void MarkSaved(TextSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        _version.VerifyAccess();
 
         // The next letter is a step of its own, so undo comes back to the text that is saved.
         _isStepOpen = false;
@@ -630,6 +626,16 @@ public sealed partial class TextDocument
         // A step changes when it is taken back, so only one document can have it.
         old._steps.Clear();
         (old._done, old._isStepOpen) = (0, false);
+    }
+
+    private void BeginAgain(TextContent content)
+    {
+        if (_depth > 0)
+        {
+            throw new InvalidOperationException("A step of the document has begun and is not ended.");
+        }
+
+        BeginAgain(content.Snapshot.Root, content.Format);
     }
 
     private void BeginAgain(TextNode? root, TextFormat format)

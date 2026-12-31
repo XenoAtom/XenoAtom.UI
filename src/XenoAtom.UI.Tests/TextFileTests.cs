@@ -103,6 +103,30 @@ public sealed class TextFileTests
         Assert.AreEqual(text, content.Snapshot.ToString());
     }
 
+    /// <summary>The two characters of a line break are in two blocks of the file.</summary>
+    [TestMethod]
+    [DataRow(TextEncoding.Utf8, "a", 65_535)]
+    [DataRow(TextEncoding.Latin1, "a", 65_535)]
+    [DataRow(TextEncoding.Utf8, "é", 32_767)]
+    [DataRow(TextEncoding.Utf16, "a", 32_767)]
+    public async Task ANewLine_GetsTheUsualLineBreak_AlsoAtTheEndOfABlock(TextEncoding encoding, string letter, int count)
+    {
+        Encoding reference = encoding switch
+        {
+            TextEncoding.Utf8 => s_utf8,
+            TextEncoding.Utf16 => new UnicodeEncoding(bigEndian: false, byteOrderMark: false),
+            _ => Encoding.Latin1,
+        };
+        for (var more = -2; more <= 2; more++)
+        {
+            var text = string.Concat(Enumerable.Repeat(letter, count + more)) + "\r\nmore\r\n";
+            var content = await TextContent.ReadAsync(new MemoryStream(reference.GetBytes(text)), encoding, TestContext.CancellationToken);
+            Assert.AreEqual(LineBreak.CarriageReturnLineFeed, content.Format.LineBreak);
+            Assert.AreEqual(text, content.Snapshot.ToString());
+            Assert.AreEqual(3, content.Snapshot.LineCount);
+        }
+    }
+
     [TestMethod]
     public async Task BinaryFiles_AreRefused()
     {
@@ -303,6 +327,166 @@ public sealed class TextFileTests
         });
     }
 
+    /// <summary>The file of the document is another one when the save before has ended.</summary>
+    [TestMethod]
+    public void Reload_ReadsTheFileThatWasSavedLast()
+    {
+        using var app = Create();
+        using var gate = new SemaphoreSlim(0);
+        RunAsync(app, async () =>
+        {
+            var first = new KeptFile("first");
+            var second = new KeptFile("") { BeforeReplacement = () => gate.WaitAsync() };
+            var document = TextDocument.Open(first, TestContext.CancellationToken);
+            await document.Loading;
+            document.Insert(0, "not ");
+            var save = document.SaveAsync(second, TestContext.CancellationToken);
+            var reload = document.ReloadAsync(TestContext.CancellationToken);
+            gate.Release();
+            Assert.IsTrue(await save);
+            await reload;
+            Assert.AreSame(second, document.File);
+            Assert.AreEqual("not first", document.ToString());
+            Assert.IsFalse(document.IsModified);
+        });
+    }
+
+    [TestMethod]
+    public void Reload_KeepsTheEncodingThatTheAppHasNamed()
+    {
+        using var app = Create();
+        RunAsync(app, async () =>
+        {
+            // Without a mark, nobody can see what it is.
+            var file = new KeptFile("abc") { Bytes = Encoding.Unicode.GetBytes("abc") };
+            var document = TextDocument.Open(file, TextEncoding.Utf16, TestContext.CancellationToken);
+            await document.Loading;
+            await document.ReloadAsync(TestContext.CancellationToken);
+            Assert.AreEqual("abc", document.ToString());
+
+            // It is another one after it was saved so.
+            document.Format = document.Format with { Encoding = TextEncoding.Utf8 };
+            Assert.IsTrue(await document.SaveAsync(file, TestContext.CancellationToken));
+            await document.ReloadAsync(TestContext.CancellationToken);
+            Assert.AreEqual("abc", document.ToString());
+        });
+    }
+
+    /// <summary>Somebody else writes while the new file is made, which can take a while.</summary>
+    [TestMethod]
+    public void Save_WritesNothing_WhenTheFileChangesMeanwhile()
+    {
+        using var app = Create();
+        RunAsync(app, async () =>
+        {
+            var file = new KeptFile("one");
+            var document = TextDocument.Open(file, TestContext.CancellationToken);
+            await document.Loading;
+            document.Insert(0, "my ");
+            file.WhileWriting = () => file.Bytes = "another"u8.ToArray();
+            Assert.IsFalse(await document.SaveAsync(file, TestContext.CancellationToken));
+            Assert.AreEqual("another", s_utf8.GetString(file.Bytes));
+            Assert.IsTrue(document.IsModified);
+
+            Assert.IsTrue(await document.SaveAsync(file, replacesChanges: true, TestContext.CancellationToken));
+            Assert.AreEqual("my one", s_utf8.GetString(file.Bytes));
+        });
+    }
+
+    [TestMethod]
+    public void Undo_ComesBackToTheSavedText_WhenSomebodyTypesMeanwhile()
+    {
+        using var app = Create();
+        using var gate = new SemaphoreSlim(0);
+        RunAsync(app, async () =>
+        {
+            var document = new TextDocument();
+            Type(document, 0, "a");
+            var save = document.SaveAsync(new KeptFile("") { BeforeReplacement = () => gate.WaitAsync() }, TestContext.CancellationToken);
+            Type(document, 1, "b");
+            gate.Release();
+            Assert.IsTrue(await save);
+            Assert.IsTrue(document.IsModified);
+            document.Undo();
+            Assert.AreEqual("a", document.ToString());
+            Assert.IsFalse(document.IsModified);
+        });
+
+        static void Type(TextDocument document, int place, string letter)
+        {
+            document.BeginStep(EditKind.Typing, TimeSpan.Zero, default, [new TextRange(place, place)], 1);
+            document.Insert(place, letter);
+            document.EndStep(default);
+        }
+    }
+
+    /// <summary>A text that is only there in part cannot be written over the file, also when nobody could take the new one.</summary>
+    [TestMethod]
+    public void AReloadThatFails_LeavesTheDocumentReadOnly()
+    {
+        using var app = Create();
+        RunAsync(app, async () =>
+        {
+            var document = TextDocument.Open(new GivenFile(() => new SlowStream(new byte[200_000].Select(static _ => (byte)'a').ToArray(), failsAt: 100_000)), TestContext.CancellationToken);
+            await Assert.ThrowsExactlyAsync<IOException>(() => document.Loading);
+            await Assert.ThrowsExactlyAsync<IOException>(() => document.ReloadAsync(TestContext.CancellationToken));
+            Assert.IsTrue(document.IsReadOnly);
+
+            var readable = new KeptFile("one");
+            document = TextDocument.Open(readable, TestContext.CancellationToken);
+            await document.Loading;
+            using (document.BeginStep())
+            {
+                await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => document.ReloadAsync(TestContext.CancellationToken));
+            }
+
+            Assert.AreEqual("one", document.ToString());
+        });
+    }
+
+    [TestMethod]
+    public void MarkSaved_OnAnotherThread_Throws()
+    {
+        using var app = Create();
+        RunAsync(app, async () =>
+        {
+            var document = new TextDocument("abc");
+            var snapshot = document.CurrentSnapshot;
+
+            // It belongs to this thread as soon as something here follows it.
+            var isModified = new Computed<bool>(() => document.IsModified && document.LineCount > 0);
+            Assert.IsFalse(isModified.Value);
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => Task.Run(() => document.MarkSaved(snapshot)));
+        });
+    }
+
+    /// <summary>Where nothing can be made beside the file, the old bytes are there again when the disk is full.</summary>
+    [TestMethod]
+    [DataRow("a longer text than before")]
+    [DataRow("short")]
+    public async Task WritingInPlace_GivesTheOldBytesBack_WhenItFails(string text)
+    {
+        var old = "the text before"u8.ToArray();
+        for (var failsAfter = 0; failsAfter <= text.Length; failsAfter++)
+        {
+            var file = new FullStream(failsAfter);
+            file.Write(old);
+            file.IsLimited = true;
+            var content = new MemoryStream();
+            content.Write(s_utf8.GetBytes(text));
+            if (failsAfter == text.Length)
+            {
+                await FileReplacement.OverwriteAsync(file, content);
+                Assert.AreEqual(text, s_utf8.GetString(file.ToArray()));
+            }
+            else
+            {
+                await Assert.ThrowsExactlyAsync<IOException>(() => FileReplacement.OverwriteAsync(file, content));
+                Assert.AreEqual("the text before", s_utf8.GetString(file.ToArray()));
+            }
+        }
+    }
+
     [TestMethod]
     public void AFailedSave_LosesNothing()
     {
@@ -397,6 +581,67 @@ public sealed class TextFileTests
         public override ValueTask<Stream> OpenReadAsync(CancellationToken cancellationToken = default) => new(open());
 
         public override ValueTask<FileStamp?> GetStampAsync(CancellationToken cancellationToken = default) => new((FileStamp?)null);
+    }
+
+    /// <summary>A file in memory. Each writing gives it another stamp.</summary>
+    private sealed class KeptFile(string text) : FileGrant("kept.txt", path: null)
+    {
+        private int _version;
+
+        public byte[] Bytes
+        {
+            get;
+            set => (field, _version) = (value, _version + 1);
+        } = s_utf8.GetBytes(text);
+
+        /// <summary>Gets or sets what somebody else does while the new content is made.</summary>
+        public Action? WhileWriting { get; set; }
+
+        public Func<Task>? BeforeReplacement { get; init; }
+
+        public override ValueTask<Stream> OpenReadAsync(CancellationToken cancellationToken = default) => new(new MemoryStream(Bytes));
+
+        public override ValueTask<FileStamp?> GetStampAsync(CancellationToken cancellationToken = default) => new(new FileStamp(Bytes.Length, DateTimeOffset.UnixEpoch.AddSeconds(_version)));
+
+        public override async ValueTask ReplaceAsync(Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken = default)
+        {
+            WhileWriting?.Invoke();
+            WhileWriting = null;
+            var content = new MemoryStream();
+            await write(content, cancellationToken);
+            if (BeforeReplacement is { } wait)
+            {
+                await wait();
+            }
+
+            Bytes = content.ToArray();
+        }
+    }
+
+    /// <summary>A file on a disk that gets full after some bytes, which stay written. Then it takes only what replaces others.</summary>
+    private sealed class FullStream(int room) : MemoryStream
+    {
+        private int _room = room;
+
+        public bool IsLimited { get; set; }
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (!IsLimited)
+            {
+                Write(buffer.Span);
+                return;
+            }
+
+            var count = Math.Min(_room, buffer.Length);
+            Write(buffer.Span[..count]);
+            _room -= count;
+            if (count < buffer.Length)
+            {
+                IsLimited = false;
+                throw new IOException("The disk is full.");
+            }
+        }
     }
 
     /// <summary>Gives a few bytes at a time. With a gate it waits before each block.</summary>

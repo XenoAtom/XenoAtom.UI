@@ -57,7 +57,20 @@ public sealed class TextSearch
 
         // The pattern itself has to be right, so that nobody closes the bracket of the frame.
         var pattern = new Regex(text, GetOptions(), s_timeout);
-        _pattern = (options & TextSearchOptions.WholeWords) != 0 ? new Regex($@"(?<!\w)(?:{text})(?!\w)", GetOptions(), s_timeout) : pattern;
+        _pattern = (options & TextSearchOptions.WholeWords) != 0 ? CreateWhole() : pattern;
+
+        Regex CreateWhole()
+        {
+            try
+            {
+                return new Regex($@"(?<!\w)(?:{text})(?!\w)", GetOptions(), s_timeout);
+            }
+            catch (RegexParseException)
+            {
+                // It ends with a comment, which goes to the end of a line.
+                return new Regex($"(?<!\\w)(?:{text}\n)(?!\\w)", GetOptions(), s_timeout);
+            }
+        }
 
         RegexOptions GetOptions() => RegexOptions.CultureInvariant | (matchesCase ? RegexOptions.None : RegexOptions.IgnoreCase);
     }
@@ -104,7 +117,12 @@ public sealed class TextSearch
         for (var (last, size) = (end, Window); ; size *= 2)
         {
             var first = Math.Max(0, last - size);
-            first = snapshot.Root is { } root ? TextNode.GetLineStart(root, TextNode.GetLineIndex(root, first)) : 0;
+            if (snapshot.Root is { } root)
+            {
+                first = TextNode.GetLineStart(root, TextNode.GetLineIndex(root, first));
+                first = _pattern is null ? FindStart(root, first, cancellationToken) : first;
+            }
+
             found.Clear();
             Find(snapshot.Root, first, end, found, int.MaxValue, last, cancellationToken);
             if (found is [.., var match])
@@ -145,9 +163,9 @@ public sealed class TextSearch
     /// <param name="match">The match.</param>
     /// <param name="replacement">What the user has written.</param>
     /// <returns>The text.</returns>
-    /// <inheritdoc cref="FindNext(TextSnapshot, int, CancellationToken)" path="/exception"/>
-    /// <exception cref="ArgumentNullException"><paramref name="replacement"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="snapshot"/> or <paramref name="replacement"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="match"/> is not in the text.</exception>
+    /// <exception cref="RegexMatchTimeoutException">The pattern needs more than a second for a line.</exception>
     public string GetReplacement(TextSnapshot snapshot, TextRange match, string replacement)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -159,8 +177,20 @@ public sealed class TextSearch
         }
 
         var line = snapshot.GetLine(snapshot.GetLineIndex(match.Start));
-        var found = _pattern.Match(snapshot.GetText(line), match.Start - line.Start);
-        return found.Success && found.Index == match.Start - line.Start ? found.Result(replacement) : replacement;
+        var start = match.Start - line.Start;
+        if (start > line.Length)
+        {
+            return replacement;
+        }
+
+        // \G is the end of the match before, so only then all of them have to be found again.
+        var found = _pattern.Match(snapshot.GetText(line), Text.Contains(@"\G", StringComparison.Ordinal) ? 0 : start);
+        while (found.Success && found.Index < start)
+        {
+            found = found.NextMatch();
+        }
+
+        return found.Success && found.Index == start && found.Length == match.Length ? found.Result(replacement) : replacement;
     }
 
     internal TextRange? FindNext(TextNode? root, int start, int end, CancellationToken cancel)
@@ -188,6 +218,26 @@ public sealed class TextSearch
         else if (root is not null)
         {
             FindText(root, start, end, matches, most, lastStart, cancel);
+        }
+    }
+
+    /// <summary>Goes back from a place until no match goes over it. From there on the matches are the same as from the start of the text, also those of a text that can begin in itself.</summary>
+    private int FindStart(TextNode root, int place, CancellationToken cancel)
+    {
+        var length = Text.Length;
+        using var buffer = new PooledBuffer<char>(2 * (length - 1));
+        while (true)
+        {
+            cancel.ThrowIfCancellationRequested();
+            var start = Math.Max(0, place - length + 1);
+            var part = buffer.Span[..(Math.Min(place + length - 1, root.Length) - start)];
+            TextNode.CopyTo(root, start, part);
+            if (part.IndexOfAny(_text!) is not (>= 0 and var index))
+            {
+                return place;
+            }
+
+            place = start + index;
         }
     }
 
@@ -239,7 +289,7 @@ public sealed class TextSearch
             foreach (var match in _pattern!.EnumerateMatches(reader.Text))
             {
                 var found = new TextRange(line.Start + match.Index, line.Start + match.Index + match.Length);
-                if (found.End > end || found.Start > lastStart || matches.Count >= most)
+                if (found.End > end || found.Start > lastStart)
                 {
                     break;
                 }
@@ -247,6 +297,12 @@ public sealed class TextSearch
                 if (found.Start >= start)
                 {
                     matches.Add(found);
+                }
+
+                if (matches.Count >= most)
+                {
+                    // To look for one more can take long.
+                    return;
                 }
             }
         }

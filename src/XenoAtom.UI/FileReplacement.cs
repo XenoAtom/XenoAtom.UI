@@ -109,14 +109,51 @@ internal static class FileReplacement
         using var content = new MemoryStream();
         await write(content, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
+        var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None, 4096, FileOptions.Asynchronous);
         await using (stream.ConfigureAwait(false))
         {
-            content.Position = 0;
-
-            // From here on it is not ended: the old content is gone.
-            await content.CopyToAsync(stream, CancellationToken.None).ConfigureAwait(false);
+            await OverwriteAsync(stream, content).ConfigureAwait(false);
             stream.Flush(flushToDisk: true);
+        }
+    }
+
+    /// <summary>Gives an open file a new content. When that fails, such as on a full disk, it gives the old one back.</summary>
+    /// <remarks>It cannot be ended: a part of the old content is gone meanwhile.</remarks>
+    internal static async Task OverwriteAsync(Stream file, MemoryStream content)
+    {
+        using var old = new MemoryStream();
+        file.Position = 0;
+        await file.CopyToAsync(old).ConfigureAwait(false);
+        var (bytes, oldLength) = (content.GetBuffer().AsMemory(0, (int)content.Length), (int)old.Length);
+        try
+        {
+            // Only what is beyond the old end needs room on the disk, so that comes first.
+            if (bytes.Length > oldLength)
+            {
+                await file.WriteAsync(bytes[oldLength..]).ConfigureAwait(false);
+                await file.FlushAsync().ConfigureAwait(false);
+            }
+
+            file.Position = 0;
+            await file.WriteAsync(bytes[..Math.Min(bytes.Length, oldLength)]).ConfigureAwait(false);
+            file.SetLength(bytes.Length);
+            await file.FlushAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            try
+            {
+                file.Position = 0;
+                await file.WriteAsync(old.GetBuffer().AsMemory(0, oldLength)).ConfigureAwait(false);
+                file.SetLength(oldLength);
+                await file.FlushAsync().ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                // The first error says more.
+            }
+
+            throw;
         }
     }
 }

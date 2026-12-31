@@ -16,6 +16,9 @@ public sealed partial class TextDocument
     // The file as it was when it was read or written.
     private FileStamp? _stamp;
 
+    // What the app has named when it opened the file. Nobody could find it out when the file is read again.
+    private TextEncoding? _encoding;
+
     /// <summary>Gets the file that was opened or saved last, or <see langword="null"/>.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
     public FileGrant? File
@@ -70,7 +73,7 @@ public sealed partial class TextDocument
             throw new InvalidOperationException("A document gets the text of its file on the thread of an application, and none runs here.");
         }
 
-        var document = new TextDocument { File = file, _isLoading = true };
+        var document = new TextDocument { File = file, _isLoading = true, _encoding = encoding };
         var loader = new Loader(document, dispatcher, file, encoding, cancellationToken);
         document.Loading = loader.Task;
         loader.Start();
@@ -105,6 +108,9 @@ public sealed partial class TextDocument
         VerifyIsReady();
         var content = new TextContent(CurrentSnapshot, _format);
 
+        // What is typed from here on is a step of its own, so undo comes back to the text that is saved.
+        CloseStep();
+
         // One after the other: two at once could leave the older text.
         var before = _saving;
         var ended = new TaskCompletionSource();
@@ -113,15 +119,21 @@ public sealed partial class TextDocument
         {
             // What follows needs the thread of the document, so this method comes back to it after each wait.
             await before;
-            var isSame = IsSameFile(file, File);
-            if (isSame && !replacesChanges && await HasChangedAsync(file, _stamp, cancellationToken))
+            var (known, asks) = (_stamp, !replacesChanges && IsSameFile(file, File));
+            if (asks && await HasChangedAsync(file, known, cancellationToken))
             {
                 return false;
             }
 
-            var stamp = await Task.Run(() => WriteAsync(file, content, cancellationToken), cancellationToken);
+            var (isWritten, stamp) = await Task.Run(() => WriteAsync(file, content, known, asks, cancellationToken), cancellationToken);
+            if (!isWritten)
+            {
+                return false;
+            }
+
             TellRunsOfInfo();
             (File, _stamp) = (file, stamp);
+            _encoding = _encoding is null ? null : content.Format.Encoding;
             MarkSaved(content.Snapshot);
             return true;
         }
@@ -145,13 +157,13 @@ public sealed partial class TextDocument
     /// <summary>Reads <see cref="File"/> again. The steps of undo are gone after it. Until then <see cref="IsLoading"/> is <see langword="true"/>, so that nobody writes into the text that goes away.</summary>
     /// <param name="cancellationToken">Ends the reading. The document stays as it was.</param>
     /// <returns>A task that ends when the new text is there.</returns>
-    /// <exception cref="InvalidOperationException">The document belongs to another thread, has no file, or its file is still read.</exception>
+    /// <exception cref="InvalidOperationException">The document belongs to another thread, has no file, its file is still read, or a step is not ended when the new text comes.</exception>
     /// <exception cref="InvalidDataException">The file is no text.</exception>
     /// <exception cref="IOException">The file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The application is not allowed to read it.</exception>
     public async Task ReloadAsync(CancellationToken cancellationToken = default)
     {
-        if (IsLoading || File is not { } file)
+        if (IsLoading || File is null)
         {
             throw new InvalidOperationException(IsLoading ? "The file is still read." : "The document has no file.");
         }
@@ -163,7 +175,10 @@ public sealed partial class TextDocument
         try
         {
             await _saving;
-            (content, stamp) = await Task.Run(() => ReadAsync(file, cancellationToken), cancellationToken);
+
+            // It can be another one now.
+            var (file, encoding) = (File, _encoding);
+            (content, stamp) = await Task.Run(() => ReadAsync(file, encoding, cancellationToken), cancellationToken);
         }
         finally
         {
@@ -171,9 +186,8 @@ public sealed partial class TextDocument
             _isLoading = false;
         }
 
-        _loadError = null;
-        Load(content);
-        _stamp = stamp;
+        BeginAgain(content);
+        (_loadError, _stamp) = (null, stamp);
     }
 
     private void VerifyIsReady()
@@ -189,20 +203,42 @@ public sealed partial class TextDocument
     private static async Task<bool> HasChangedAsync(FileGrant file, FileStamp? stamp, CancellationToken cancellationToken)
         => await file.GetStampAsync(cancellationToken).ConfigureAwait(false) is { } now && now != stamp;
 
-    private static async Task<FileStamp?> WriteAsync(FileGrant file, TextContent content, CancellationToken cancellationToken)
+    /// <summary>Writes the file. When it asks, it writes nothing when somebody else has changed the file meanwhile.</summary>
+    private static async Task<(bool IsWritten, FileStamp? Stamp)> WriteAsync(FileGrant file, TextContent content, FileStamp? known, bool asks, CancellationToken cancellationToken)
     {
-        await file.ReplaceAsync(content.WriteAsync, cancellationToken).ConfigureAwait(false);
-        return await file.GetStampAsync(CancellationToken.None).ConfigureAwait(false);
+        var hasChanged = false;
+        try
+        {
+            await file.ReplaceAsync(WriteAndAskAsync, cancellationToken).ConfigureAwait(false);
+        }
+        catch when (hasChanged)
+        {
+            return (false, null);
+        }
+
+        return (true, await file.GetStampAsync(CancellationToken.None).ConfigureAwait(false));
+
+        async Task WriteAndAskAsync(Stream stream, CancellationToken cancel)
+        {
+            await content.WriteAsync(stream, cancel).ConfigureAwait(false);
+
+            // A large text takes a while. This is the last moment in which an error leaves the old file.
+            if (asks && await HasChangedAsync(file, known, cancel).ConfigureAwait(false))
+            {
+                hasChanged = true;
+                throw new IOException("Somebody else has changed the file.");
+            }
+        }
     }
 
-    private static async Task<(TextContent Content, FileStamp? Stamp)> ReadAsync(FileGrant file, CancellationToken cancellationToken)
+    private static async Task<(TextContent Content, FileStamp? Stamp)> ReadAsync(FileGrant file, TextEncoding? encoding, CancellationToken cancellationToken)
     {
         // The stamp comes first: what is written while it reads is a change.
         var stamp = await file.GetStampAsync(cancellationToken).ConfigureAwait(false);
         var stream = await file.OpenReadAsync(cancellationToken).ConfigureAwait(false);
         await using (stream.ConfigureAwait(false))
         {
-            return (await TextContent.ReadAsync(stream, cancellationToken).ConfigureAwait(false), stamp);
+            return (await TextContent.ReadAsync(stream, encoding, cancellationToken).ConfigureAwait(false), stamp);
         }
     }
 
@@ -221,6 +257,7 @@ public sealed partial class TextDocument
         private Exception? _error;
         private bool _isAtEnd;
         private bool _isPosted;
+        private bool _isGiven;
 
         public Task Task => _completion.Task;
 
@@ -275,7 +312,8 @@ public sealed partial class TextDocument
         {
             lock (_lock)
             {
-                if (_isPosted)
+                // The last part can be given already, with one that was asked for before. From then on others change the document.
+                if (_isPosted || _isGiven)
                 {
                     return true;
                 }
@@ -303,6 +341,7 @@ public sealed partial class TextDocument
             {
                 (pieces, _arrived, _free) = (_arrived, _free, _arrived);
                 (_isPosted, isAtEnd) = (false, _isAtEnd);
+                _isGiven = isAtEnd;
                 (document._format, document._stamp, document._loadError) = (_format, _stamp, _error);
                 (document._loadProgress, document._isLoading) = (isAtEnd ? null : _progress, !isAtEnd);
             }

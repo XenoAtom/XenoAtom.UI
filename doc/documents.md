@@ -33,7 +33,7 @@ if (!await document.SaveAsync(file))
 - **`Open` returns at once.** The text comes in parts from another thread. It can be read and shown meanwhile, and be changed when `IsLoading` is `false`. When the file cannot be read to its end, `LoadError` says why, and the document stays as it is: to save it would destroy the rest.
 - **A file that nobody has changed stays the same, byte for byte.** `Format` has the encoding (UTF-8, UTF-16 or Latin-1), the byte order mark, and the line break for new lines. Mixed line breaks stay, and so do bytes that are no UTF-8.
 - **A binary file is refused** with an `InvalidDataException`.
-- **`SaveAsync` never leaves half a file.** It writes a new file beside the old one, which then takes its place. The file keeps its rights, and a link stays a link. What is changed while it writes makes `IsModified` true again.
+- **`SaveAsync` never leaves half a file.** It writes a new file beside the old one, which then takes its place. Only where the application may change the file and not its folder does it write into the file itself; it gives the old content back when that fails, but a computer that stops in this moment can leave a part of both. The file keeps its rights, and a link stays a link. What is changed while it writes makes `IsModified` true again, and undo comes back to the text that was saved.
 - **Changes by others:** ask `HasFileChangedAsync` when a window becomes active, and call `ReloadAsync` or not. While it reads, `IsLoading` is `true` and nobody can write, so nothing is lost that somebody writes meanwhile.
 - `IsModified` compares with the text that was saved, so undo can make it `false` again.
 

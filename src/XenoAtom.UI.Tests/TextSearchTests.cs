@@ -16,6 +16,48 @@ public sealed class TextSearchTests
     private const TextSearchOptions Words = TextSearchOptions.WholeWords;
     private const TextSearchOptions Pattern = TextSearchOptions.Pattern;
 
+    /// <summary>A text that can begin in itself has its matches in the order from the start, wherever the search begins.</summary>
+    [TestMethod]
+    [DataRow("a\na\n", "a\n", 16_385)]
+    [DataRow("aa", "a", 70_001)]
+    [DataRow("aba", "ab", 40_001)]
+    public void FindPrevious_FindsWhatFindAllHasFound(string text, string part, int count)
+    {
+        var snapshot = new TextSnapshot(string.Concat(Enumerable.Repeat(part, count)));
+        var search = new TextSearch(text, TextSearchOptions.MatchesCase);
+        var all = new List<TextRange>();
+        search.FindAll(snapshot, 0, snapshot.Length, all, int.MaxValue);
+        Assert.AreEqual(all[^1], search.FindPrevious(snapshot, snapshot.Length));
+        var middle = all.Count / 2;
+        Assert.AreEqual(all[middle - 1], search.FindPrevious(snapshot, all[middle].Start));
+    }
+
+    [TestMethod]
+    public void FindNext_DoesNotLookFurther_ThanTheMatch()
+    {
+        var snapshot = new TextSnapshot("x" + new string('a', 60) + "!");
+        Assert.AreEqual(new TextRange(0, 1), new TextSearch("x|(a+)+$", TextSearchOptions.Pattern).FindNext(snapshot, 0));
+    }
+
+    [TestMethod]
+    public void GetReplacement_KnowsTheGroupsOfTheMatch()
+    {
+        var search = new TextSearch(@"\G(a)|(a)", TextSearchOptions.Pattern);
+        Assert.AreEqual("[:a]", search.GetReplacement(new TextSnapshot("xa"), new TextRange(1, 2), "[$1:$2]"));
+        Assert.AreEqual("[a:]", search.GetReplacement(new TextSnapshot("aa"), new TextRange(1, 2), "[$1:$2]"));
+
+        // Not a match: between the two characters of a line break, and of another length.
+        Assert.AreEqual("$1", search.GetReplacement(new TextSnapshot("a\r\nb"), new TextRange(2, 2), "$1"));
+        Assert.AreEqual("$1", search.GetReplacement(new TextSnapshot("aa"), new TextRange(0, 2), "$1"));
+    }
+
+    [TestMethod]
+    public void WholeWords_WorkWithACommentInThePattern()
+    {
+        var search = new TextSearch("(?x)foo # bar", TextSearchOptions.Pattern | TextSearchOptions.WholeWords);
+        Assert.AreEqual(new TextRange(5, 8), search.FindNext(new TextSnapshot("food foo"), 0));
+    }
+
     [TestMethod]
     [DataRow("one One done", "one", TextSearchOptions.None, "0+3 4+3 9+3")]
     [DataRow("one One done", "one", Case, "0+3 9+3")]
