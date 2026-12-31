@@ -289,6 +289,10 @@ public sealed class CanvasTests
             canvas.Zoom = 1 + (step % 4 * .25);
             app.Turn();
         }));
+
+        // A drag brings its node to the top.
+        var move = () => canvas.Nodes.MoveToTop(canvas.Nodes[0]);
+        Assert.AreEqual(0, app.Allocations(() => app.Run(move)));
     }
 
     /// <summary>The app can take a node away from the user in the middle of a move.</summary>
@@ -377,6 +381,40 @@ public sealed class CanvasTests
         canvas.Nodes[1].Area = RectF64.FromSize(5000, 40, 100, 60);
         app.Turn();
         Assert.IsTrue(canvas.Seen.Left < canvas.Nodes[0].Area.Left && canvas.Seen.Right > canvas.Nodes[1].Area.Right);
+    }
+
+    [TestMethod]
+    public void ShowsAll_ShowsAnExtentOfAnySize()
+    {
+        using var app = Show(CreateBoard(), out var canvas);
+        (canvas.Extent, canvas.ShowsAll) = (new RectF64(0, 0, 1e6, 1e6), true);
+        app.Turn();
+        Assert.IsTrue(canvas.Seen is { Left: < 0, Top: < 0, Right: > 1e6, Bottom: > 1e6 }, $"{canvas.Seen}");
+    }
+
+    /// <summary>There is nothing smaller to see, so the page can have the wheel.</summary>
+    [TestMethod]
+    public void TheWheelAtTheSmallestZoom_LeavesShowsAll()
+    {
+        using var app = Show(CreateBoard(), out var canvas);
+        (canvas.Extent, canvas.MinZoom, canvas.ShowsAll) = (new RectF64(0, 0, 5000, 5000), .2, true);
+        app.Turn();
+        app.Find<Canvas>().Wheel(0, 1);
+        Assert.IsTrue(canvas.ShowsAll);
+        app.Find<Canvas>().Wheel(0, -1);
+        Assert.IsFalse(canvas.ShowsAll);
+    }
+
+    [TestMethod]
+    [DataRow(double.PositiveInfinity)]
+    [DataRow(double.NaN)]
+    public void AGridThatIsNoNumber_IsNone(double grid)
+    {
+        using var app = Show(CreateBoard(), out var canvas);
+        canvas.Grid = grid;
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Right, KeyModifiers.Alt);
+        Assert.AreEqual(RectF64.FromSize(48, 40, 100, 60), canvas.Nodes[0].Area);
     }
 
     /// <summary>Values that are no numbers draw nothing, and nothing fails.</summary>

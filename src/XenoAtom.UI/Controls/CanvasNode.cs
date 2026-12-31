@@ -235,7 +235,7 @@ public abstract partial class CanvasNode : Visual
         {
             e.IsHandled = true;
             canvas.HoldView();
-            var (start, step) = (Area, (e.Modifiers & KeyModifiers.Shift) != 0 ? 1 : canvas.Grid > 0 ? canvas.Grid : KeyStep);
+            var (start, step) = (Area, (e.Modifiers & KeyModifiers.Shift) != 0 ? 1 : canvas.UsableGrid ?? KeyStep);
             MoveTo(new PointF64(start.Left + (way.X * step), start.Top + (way.Y * step)));
             this.ScrollIntoView();
             TellMove(start);
