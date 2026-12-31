@@ -24,9 +24,10 @@ internal static class DockChecks
         ("dock-window", TearsAPaneOut),
         ("dock-window-back", BringsAWindowBack),
         ("dock-window-escape", ComesBackWithEscape),
+        ("dock-window-drop", OpensAtTheDrop),
     ];
 
-    private static void TearsAPaneOut(CheckOptions options) => Start(options, async (run, window, dock) =>
+    private static void TearsAPaneOut(CheckOptions options) => StartHeld(options, async (run, window, dock) =>
     {
         await Drag(run, window, GetGrip(dock, "outline"), s_outside);
         var own = await UntilOpen(run, dock, "outline");
@@ -58,7 +59,7 @@ internal static class DockChecks
         await run.ShowsItsScene(window);
     });
 
-    private static void BringsAWindowBack(CheckOptions options) => Start(options, async (run, window, dock) =>
+    private static void BringsAWindowBack(CheckOptions options) => StartHeld(options, async (run, window, dock) =>
     {
         await Drag(run, window, GetGrip(dock, "outline"), s_outside);
         var own = await UntilOpen(run, dock, "outline");
@@ -88,7 +89,7 @@ internal static class DockChecks
         await run.ShowsItsScene(window);
     });
 
-    private static void ComesBackWithEscape(CheckOptions options) => Start(options, async (run, window, dock) =>
+    private static void ComesBackWithEscape(CheckOptions options) => StartHeld(options, async (run, window, dock) =>
     {
         var before = dock.Layout;
         await Drag(run, window, GetGrip(dock, "outline"), s_outside);
@@ -103,21 +104,55 @@ internal static class DockChecks
         await run.ShowsItsScene(window);
     });
 
+    /// <summary>With Wayland no window can go with the pointer.</summary>
+    private static void OpensAtTheDrop(CheckOptions options) => Start(options, async (run, window, dock) =>
+    {
+        if (run.Platform.Driver != "wayland" || Environment.GetEnvironmentVariable("CHECK_PLACE") is null)
+        {
+            throw new CheckSkippedException("Here a window goes with the pointer, or no program moves it.");
+        }
+
+        // Escape brings it back, and nothing has opened.
+        await Drag(run, window, GetGrip(dock, "outline"), s_outside);
+        await run.Until(() => dock.Drag is { IsOutside: true });
+        await run.Settle();
+        CheckRun.AreEqual(1, window.Application!.Windows.Count);
+        run.User.Type(Key.Escape);
+        await run.Until(() => dock.Drag is null);
+        run.User.Release(PointerButton.Left);
+        await run.Settle();
+        CheckRun.IsTrue(dock.Layout.WindowOf("outline") is null, "It is in the main window.");
+        await run.ShowsItsScene(window);
+
+        await Drag(run, window, GetGrip(dock, "outline"), s_outside);
+        await run.Until(() => dock.Drag is { IsOutside: true });
+        run.User.Release(PointerButton.Left);
+        var own = await UntilOpen(run, dock, "outline");
+        await run.Until(() => own.IsActive);
+        await run.Until(() => window.Application!.Windows.Any(static open => open is { IsActive: true, FocusedVisual: Button { Name: "outline" } }));
+        await run.ShowsItsScene(own);
+        own.RequestClose();
+        await run.Until(() => window.Application!.Windows.Count == 1);
+        await run.ShowsItsScene(window);
+    });
+
+    private static void StartHeld(CheckOptions options, Func<CheckRun, Window, DockView, Task> script) => Start(options, async (run, window, dock) =>
+    {
+        if ((window.Application!.Features & PlatformFeatures.HeldWindows) == 0 || run.Platform.Driver != "x11")
+        {
+            throw new CheckSkippedException("No window goes with the pointer here, or no program moves it.");
+        }
+
+        var handle = run.Platform.Get(window).Inner.NativeWindow;
+        await run.Platform.Do(() => (bool)SDL_SetWindowPosition(handle, Left, Top));
+        await run.Settle();
+        await script(run, window, dock);
+    });
+
     private static void Start(CheckOptions options, Func<CheckRun, Window, DockView, Task> script)
     {
         DockView dock = null!;
-        CheckRun.Start(options, Create, async (run, window) =>
-        {
-            if ((window.Application!.Features & PlatformFeatures.HeldWindows) == 0 || run.Platform.Driver != "x11")
-            {
-                throw new CheckSkippedException("No window goes with the pointer here, or no program moves it.");
-            }
-
-            var handle = run.Platform.Get(window).Inner.NativeWindow;
-            await run.Platform.Do(() => (bool)SDL_SetWindowPosition(handle, Left, Top));
-            await run.Settle();
-            await script(run, window, dock);
-        });
+        CheckRun.Start(options, Create, (run, window) => script(run, window, dock));
 
         Window Create()
         {
