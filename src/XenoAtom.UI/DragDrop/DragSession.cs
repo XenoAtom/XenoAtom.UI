@@ -322,7 +322,7 @@ internal sealed class DragSession : DragController
 
     private void Move(in InputEvent input)
     {
-        _isOutside = _data?.Outside is { } outside && (input.TargetWindow == 0 ? outside.HoldsSource : _application.FindWindow(input.TargetWindow) is null);
+        _isOutside = _data?.Outside is { } outside && (input.TargetWindow == 0 ? outside.HoldsSource : _application.FindWindow(input.TargetWindow) is not { } other || !outside.HasPlaceIn(other));
         if (_isOutside)
         {
             Leave();

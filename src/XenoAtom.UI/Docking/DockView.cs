@@ -420,7 +420,7 @@ public sealed partial class DockView : Visual, IDockRoom
             for (var i = row.Tabs.Count - 1; i >= 0; i--)
             {
                 var pane = _byTab[row.Tabs[i]];
-                if (Lifted?.Has(pane.Key) == true || group is null || group.IndexOf(pane.Key) is not (>= 0 and var index) || group.Items[index].IsClosed || !ReferenceEquals(Find(pane.Key), pane))
+                if (Lifted?.Has(pane.Key) == true || group is null || layout.IndexIn(group, pane.Key) is not (>= 0 and var index) || group.Items[index].IsClosed || !ReferenceEquals(Find(pane.Key), pane))
                 {
                     row.Remove(row.Tabs[i]);
                 }
@@ -467,7 +467,7 @@ public sealed partial class DockView : Visual, IDockRoom
 
             foreach (var (id, row) in _rows)
             {
-                if (row.OpenTab is { } tab && _byTab.TryGetValue(tab, out var pane) && group.IndexOf(pane.Key) >= 0 && FindGroup(layout, id) is null)
+                if (row.OpenTab is { } tab && _byTab.TryGetValue(tab, out var pane) && layout.IndexIn(group, pane.Key) >= 0 && FindGroup(layout, id) is null)
                 {
                     _rows.Remove(id);
                     _rows.Add(group.Id, row);
@@ -582,7 +582,7 @@ public sealed partial class DockView : Visual, IDockRoom
                 tab.View?.Remove(tab);
                 view.Insert(count, tab);
             }
-            else if (view.IndexOf(tab) != count && !tab.IsDragged)
+            else if (!ReferenceEquals(view.Tabs[count], tab) && !tab.IsDragged)
             {
                 view.MoveTo(tab, count);
             }

@@ -90,6 +90,20 @@ public sealed partial class DockPane
     public partial Visual? Tools { get; set; }
 
     /// <summary>
+    /// Gets or sets the visual in the content that gets the keyboard when the user has not worked there yet, such as a text below a row of buttons. By default <see langword="null"/>: it is the
+    /// first control. Set it while the content is made.
+    /// </summary>
+    public Visual? FocusTarget
+    {
+        get;
+        set
+        {
+            field = value;
+            Tab?.FocusTarget = value;
+        }
+    }
+
+    /// <summary>
     /// Gets a function that makes the first items of the menu of the pane, or <see langword="null"/>. What the view can do with the pane stands below them. It is called each time the menu opens.
     /// </summary>
     public Func<IEnumerable<Visual>>? CreateMenuItems { get; init; }
@@ -118,7 +132,7 @@ public sealed partial class DockPane
             return made;
         }
 
-        var tab = Tab = new Tab(Bind.Title.Peek(), _create);
+        var tab = Tab = new Tab(Bind.Title.Peek(), _create) { FocusTarget = FocusTarget };
         tab.Bind.Text.BindTo(Bind.Title);
         tab.Bind.Icon.BindTo(Bind.Icon);
         tab.Bind.Tint.BindTo(Bind.Tint);

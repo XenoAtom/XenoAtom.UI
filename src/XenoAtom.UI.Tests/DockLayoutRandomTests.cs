@@ -207,6 +207,33 @@ public sealed class DockLayoutRandomTests
             return $"{large} is large";
         }
 
+        // The layout finds each pane where it is.
+        (DockNode Node, DockSide? Side, DockWindow? Window)[] roots =
+        [
+            (layout.Documents, null, null),
+            .. Enum.GetValues<DockSide>().Where(side => layout[side] is not null).Select(side => (layout[side]!.Content, (DockSide?)side, (DockWindow?)null)),
+            .. layout.Windows.Select(window => (window.Content, (DockSide?)null, (DockWindow?)window)),
+        ];
+        foreach (var (node, side, window) in roots)
+        {
+            foreach (var group in DockLayout.GroupsOf(node))
+            {
+                for (var i = 0; i < group.Items.Length; i++)
+                {
+                    var item = group.Items[i];
+                    if (!ReferenceEquals(layout.GroupOf(item.Key), group) || layout.Find(item.Key) != item || layout.IndexIn(group, item.Key) != i || layout.SideOf(item.Key) != side || !ReferenceEquals(layout.WindowOf(item.Key), window))
+                    {
+                        return $"{item.Key} is found somewhere else";
+                    }
+                }
+            }
+        }
+
+        if (layout.GroupOf("nobody") is not null || layout.SideOf("nobody") is not null || layout.WindowOf("nobody") is not null)
+        {
+            return "a pane is found that nobody has";
+        }
+
         // What is right stays the same object, and the file says the same.
         var again = layout.WithCorners(layout.Corners);
         if (!ReferenceEquals(again.Documents, layout.Documents) || again.Windows.Where((window, i) => !ReferenceEquals(window, layout.Windows[i])).Any() || !ReferenceEquals(again[DockSide.Left], layout[DockSide.Left]))

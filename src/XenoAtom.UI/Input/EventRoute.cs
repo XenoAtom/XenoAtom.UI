@@ -49,16 +49,13 @@ internal readonly ref struct EventRoute
     public int OwnCount { get; }
 
     /// <summary>Gets a visual, or <see langword="null"/> when it has left the window meanwhile. The source is the first one.</summary>
-    public Visual? this[int index] => _visuals[index] is { IsLeaving: false } visual && IsStillThere(visual.SystemWindow) ? visual : null;
+    public Visual? this[int index] => _visuals[index] is { SystemWindow: var window, IsLeaving: false } visual && (ReferenceEquals(window, _window) || (window is not null && ReferenceEquals(window, _around))) ? visual : null;
 
     public void Dispose()
     {
         _visuals.AsSpan(0, Count).Clear();
         ArrayPool<Visual>.Shared.Return(_visuals);
     }
-
-    // A visual that is in no window hears of its own events too.
-    private bool IsStillThere(Window? window) => ReferenceEquals(window, _window) || (window is not null && ReferenceEquals(window, _around));
 
     // What is behind a dialog or a menu hears of no key.
     private static Visual? GetNext(Visual visual, bool isKey)

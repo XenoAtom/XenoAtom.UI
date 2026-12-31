@@ -46,6 +46,25 @@ public partial class DockView : IDragOutside
     internal Window? FindOpenWindow(string? id) => id is null ? Window : _windows.TryGetValue(id, out var open) ? open.Window : null;
 
     /// <inheritdoc/>
+    bool IDragOutside.HasPlaceIn(Window window)
+    {
+        if (ReferenceEquals(window, SystemWindow))
+        {
+            return true;
+        }
+
+        foreach (var (own, _) in _windows.Values)
+        {
+            if (ReferenceEquals(own, window))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <inheritdoc/>
     void IDragOutside.MoveOutside(PointF64 position)
     {
         if (_drag is not { } drag)

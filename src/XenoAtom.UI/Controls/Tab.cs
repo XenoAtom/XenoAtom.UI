@@ -129,6 +129,12 @@ public sealed partial class Tab : Control
         set => Page.Content = value;
     }
 
+    /// <summary>
+    /// Gets or sets the visual in the content that gets the keyboard when the user has not worked there yet, such as a text below a row of buttons. By default <see langword="null"/>: it is the
+    /// first control. Afterwards it is always the one that had it last.
+    /// </summary>
+    public Visual? FocusTarget { get; set; }
+
     /// <summary>Gets whether it is the open one.</summary>
     public bool IsSelected => IsLifted || (View is { } view && ReferenceEquals(view.SelectedTab, this));
 
