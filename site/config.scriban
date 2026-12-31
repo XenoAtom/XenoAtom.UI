@@ -5,7 +5,7 @@
 extend "XenoAtom/lunet_template"
 
 site_project_name = "XenoAtom.UI"
-site_project_description = "A reactive UI framework for desktop apps in .NET. Written in C#, without markup, and drawn on the GPU."
+site_project_description = "A reactive UI framework for desktop apps in .NET. One language for the window, its controls and their look, without markup."
 site_project_logo_path = "/img/XenoAtom.UI.svg"
 site_project_package_id = "XenoAtom.UI"
 site_project_github_user = "XenoAtom"

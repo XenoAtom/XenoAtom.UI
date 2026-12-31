@@ -6,7 +6,7 @@ search: false
 <link rel="stylesheet" href="{{ site.basepath }}/css/draft-b.css">
 <div class="b">
 <section class="first" aria-labelledby="title"><div class="ribbons" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-<div class="intro"><h1 id="title">XenoAtom<b>.UI</b></h1><div><p class="lead">The framework for desktop apps in .NET that are written in C#, and in nothing else.</p><p class="actions"><a class="button button-main" href="{{ site.basepath }}/docs/">Get started</a><a class="button" href="{{ site.basepath }}/controls/">See the controls</a></p><p class="state">In development. There is no package on nuget.org yet.</p></div></div>
+<div class="intro"><h1 id="title">XenoAtom<b>.UI</b></h1><div><p class="lead">The framework for desktop apps in .NET. One language for the window, its controls and their look, and no markup.</p><p class="actions"><a class="button button-main" href="{{ site.basepath }}/docs/">Get started</a><a class="button" href="{{ site.basepath }}/controls/">See the controls</a></p><p class="state">In development. There is no package on nuget.org yet.</p></div></div>
 <div class="window"><div class="dock"><h2 id="looks">One app, many looks</h2><div class="line"><pre class="look-line" data-for="system"><code class="language-csharp">// Nothing to write: an app follows the system</code></pre>
 <pre class="look-line" data-for="nocturne"><code class="language-csharp">app.Use(Theme.Nocturne);</code></pre>
 <pre class="look-line" data-for="aubade"><code class="language-csharp">app.Use(Theme.Aubade);</code></pre>

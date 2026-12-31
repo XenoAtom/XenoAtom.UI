@@ -6,8 +6,8 @@ search: false
 <link rel="stylesheet" href="{{ site.basepath }}/css/draft-a.css">
 <div class="a">
 <section class="first" aria-labelledby="title">
-<div class="plate title"><p class="name">XenoAtom.UI</p><h1 id="title">Desktop apps, <span>all in C#</span></h1>
-<p class="lead">A reactive UI framework for .NET, on Windows, macOS and Linux. The window, its controls and their look are C#. There is no markup.</p>
+<div class="plate title"><p class="name">XenoAtom.UI</p><h1 id="title">Desktop apps, <span>all in .NET</span></h1>
+<p class="lead">A reactive UI framework for Windows, macOS and Linux. The window, its controls and their look are written in one language. There is no markup.</p>
 <p class="actions"><a class="button go" href="{{ site.basepath }}/docs/">Get started</a><a class="button" href="{{ site.basepath }}/controls/">See the controls</a></p><p class="state">In development. There is no package on nuget.org yet.</p></div>
 <div class="plate app-first">{{ include "shot.sbn-html" "files" "The app Files, with a folder of pictures and the details of one" "(max-width: 700px) 180vw, 1100px" }}</div>
 <a class="plate tile ember  t-dials" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "tile-dials" "" "(max-width: 700px) 100vw, 40vw" }}<span>Dials</span></a><a class="plate tile violet  t-rings" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "tile-rings" "" "(max-width: 700px) 100vw, 40vw" }}<span>Gauge</span></a><a class="plate tile rose  t-keys" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "tile-keys" "" "(max-width: 700px) 100vw, 40vw" }}<span>Your own, on a canvas</span></a><a class="plate tile gold  t-progress" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "tile-progress" "" "(max-width: 700px) 100vw, 40vw" }}<span>Progress bars</span></a>

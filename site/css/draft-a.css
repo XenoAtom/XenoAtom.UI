@@ -49,7 +49,7 @@ a.plate:hover { filter: brightness(1.08); }
 .first { display: grid; gap: var(--gap); grid-template-columns: repeat(12, 1fr); grid-template-rows: 1fr 1fr 1fr; height: calc(100svh - var(--header-height) - 12px); min-height: 700px; max-height: 1100px; }
 .title { background: var(--brand); color: #fff; display: flex; flex-direction: column; justify-content: center; padding: clamp(1.4rem, 3vw, 3.4rem); }
 .first .title { grid-area: 1 / 1 / 3 / 7; }
-.title h1 { color: #fff; font-size: clamp(3.1rem, 6.7vw, 7.6rem); font-weight: 800; line-height: .93; letter-spacing: -.06em; margin: 0 0 1.6rem; padding: 0; }
+.title h1 { color: #fff; font-size: clamp(3.1rem, 6.4vw, 7.3rem); font-weight: 800; line-height: 1; letter-spacing: -.035em; margin: 0 0 1.6rem; padding: 0; }
 .title h1 span { white-space: nowrap; }
 .title .name { font-weight: 750; font-size: 1.15rem; margin: 0 0 .9rem; }
 .title .lead { max-width: 33em; margin: 0 0 1.5rem; }
