@@ -193,10 +193,11 @@ internal partial class DockGround
 
         var middle = x - (IsRightToLeft ? drag.TabSize.Width - drag.Grip.X : drag.Grip.X) + (drag.TabSize.Width / 2);
         var (left, last) = (0d, default(DockKey?));
-        foreach (var tab in view.Tabs)
+        for (var i = 0; i < view.Tabs.Count; i++)
         {
-            var width = tab.IsPresent ? tab.Size.Width : 0;
-            var key = _view.GetPane(tab).Key;
+            // Without the gap: in a row that is full it takes the room of a tab, and the place would change with what it shows.
+            var width = view.Row.GetWidthWithoutGap(i);
+            var key = _view.GetPane(view.Tabs[i]).Key;
             if (middle < left + (width / 2))
             {
                 return DockPlace.Before(key);
