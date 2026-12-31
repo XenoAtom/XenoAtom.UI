@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Starter.1/Starter.1.csproj" />
+  <Project Path="Starter.1.Controls/Starter.1.Controls.csproj" />
+  <Project Path="Starter.1.Tests/Starter.1.Tests.csproj" />
+</Solution>

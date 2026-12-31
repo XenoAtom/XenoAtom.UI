@@ -266,16 +266,22 @@ public sealed partial class TextArea : DocumentEditor, IHasError
             // Before the write: the source can answer with another text.
             using var untracked = Run.Untracked();
             var document = Bind.Document.Peek();
-            var (written, caret) = (document.ToString(), CaretList.Main.Caret.Index);
+            var (written, version) = (document.ToString(), document.Version);
             (_known, _knownBy) = (written, document);
             Text = written;
             if (Bind.Text.Peek() is var answer && answer != written)
             {
                 // When its answer is the text that it had before, nothing changes there, and nobody else would tell this field of it.
-                (_known, _knownBy) = (answer, document);
-                Load(document, answer ?? "");
-                var isFound = TextBox.TryGetPlace(written, answer, caret, out var place);
-                Select(isFound ? place : document.Length, isFound ? place : document.Length);
+                if (ReferenceEquals(document, Bind.Document.Peek()) && document.Version == version && !document.IsLoading)
+                {
+                    _known = answer ?? "";
+                    Answer(written, _known);
+                }
+                else
+                {
+                    // Its code has done something with the document too.
+                    ReadSource();
+                }
             }
         }
     }

@@ -60,7 +60,9 @@ dotnet test -c Release
 
 ## 🪪 License
 
-This software is released under the [BSD-2-Clause license](https://opensource.org/licenses/BSD-2-Clause).
+This software is released under the [BSD-2-Clause license](https://opensource.org/licenses/BSD-2-Clause). The packages contain the [work of others](https://github.com/XenoAtom/XenoAtom.UI/blob/main/third-party-notices.txt).
+
+Please report a security problem [privately](https://github.com/XenoAtom/XenoAtom.UI/blob/main/SECURITY.md).
 
 ## 🤗 Author
 

@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- All packages of XenoAtom.UI have the same version. -->
+    <XenoAtomUIVersion>0.0.0-template</XenoAtomUIVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="MSTest" Version="0.0.0-mstest" />
+    <PackageVersion Include="XenoAtom.UI" Version="$(XenoAtomUIVersion)" />
+    <PackageVersion Include="XenoAtom.UI.AccessKit" Version="$(XenoAtomUIVersion)" />
+    <PackageVersion Include="XenoAtom.UI.Mcp" Version="$(XenoAtomUIVersion)" />
+    <PackageVersion Include="XenoAtom.UI.Sdl" Version="$(XenoAtomUIVersion)" />
+    <PackageVersion Include="XenoAtom.UI.Testing" Version="$(XenoAtomUIVersion)" />
+  </ItemGroup>
+</Project>

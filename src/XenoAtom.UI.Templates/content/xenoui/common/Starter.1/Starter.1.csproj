@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PublishAot>true</PublishAot>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <!-- Users get no console window on Windows. During development it shows the errors. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <PackageReference Include="XenoAtom.UI.AccessKit" />
+    <PackageReference Include="XenoAtom.UI.Sdl" />
+    <!--#if (!empty) -->
+    <ProjectReference Include="..\Starter.1.Controls\Starter.1.Controls.csproj" />
+    <!--#endif -->
+  </ItemGroup>
+
+  <!-- An agent can see and drive the app during development. What users get does not have it. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <PackageReference Include="XenoAtom.UI.Mcp" />
+  </ItemGroup>
+</Project>

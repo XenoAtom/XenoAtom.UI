@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Library.props" />
+
+  <!--
+    A package with files for "dotnet new", and without code. eng/templates/check.sh tries what comes out of it.
+    An app gets the files of common/, and those of habits/ or of empty/. They have the name Starter.1, because "dotnet new" knows by the dot and the digit
+    what is a name of a file, Starter.1, and what is one in C#, Starter._1. So a name such as my-app gives the files my-app and the namespace my_app.
+  -->
+  <PropertyGroup>
+    <PackageType>Template</PackageType>
+    <Description>Starts an app with XenoAtom.UI: "dotnet new xenoui" creates an app for Windows, macOS and Linux, a library with its controls, and tests that need no display.</Description>
+    <PackageTags>dotnet-new;templates;ui;gui;desktop;nativeaot</PackageTags>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <!-- Otherwise .gitignore is left out. -->
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <!-- It has no library, and that is right. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <VersionsFile>$(MSBuildThisFileDirectory)content\xenoui\common\Directory.Packages.props</VersionsFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="content\**" Exclude="content\**\bin\**;content\**\obj\**;$(VersionsFile)" Pack="true" PackagePath="content/" />
+  </ItemGroup>
+
+  <!-- A new app takes the packages that were made together with this one. -->
+  <Target Name="WriteVersions" BeforeTargets="_GetPackageFiles" DependsOnTargets="MinVer">
+    <ItemGroup>
+      <TestPackage Include="@(PackageVersion->WithMetadataValue('Identity', 'MSTest'))" />
+    </ItemGroup>
+    <PropertyGroup>
+      <Versions>$([System.IO.File]::ReadAllText('$(VersionsFile)').Replace('0.0.0-template', '$(PackageVersion)').Replace('0.0.0-mstest', '%(TestPackage.Version)'))</Versions>
+      <WrittenVersionsFile>$(IntermediateOutputPath)Directory.Packages.props</WrittenVersionsFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(WrittenVersionsFile)" Lines="$(Versions)" Overwrite="true" />
+    <ItemGroup>
+      <None Include="$(WrittenVersionsFile)" Pack="true" PackagePath="content/xenoui/common/Directory.Packages.props" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -36,6 +36,31 @@ public sealed class DocumentEditorInputMethodTests
         Assert.AreEqual("one two\nthree", GetShownText(editor), "The whole result is one step.");
     }
 
+    [TestMethod]
+    public void TextInWork_WithoutAResult_KeepsWhatWasUndone()
+    {
+        var editor = new CodeEditor(new TextDocument("abc"));
+        using var app = Start(editor);
+        app.PressKey(Key.End);
+        app.Type("d");
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        app.Run(() => editor.Select(0, 1));
+        Compose(app, "に", 1);
+        Assert.IsFalse(editor.Document.CanRedo, "It is about another text.");
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Cancel });
+        app.PressKey(Key.Y, KeyModifiers.Control);
+        Assert.AreEqual("abcd", editor.Document.ToString());
+
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        app.Run(() => editor.Select(0, 1));
+        Compose(app, "に", 1);
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "二" });
+        Assert.IsFalse(editor.Document.CanRedo, "The result is another change.");
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        app.PressKey(Key.Y, KeyModifiers.Control);
+        Assert.AreEqual("二bc", editor.Document.ToString());
+    }
+
     /// <summary>What was selected is away only while the text in work is there.</summary>
     [TestMethod]
     public void TextInWork_GivesTheSelectionBack_WhenTheEditorGetsAnotherDocument()

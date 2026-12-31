@@ -108,6 +108,103 @@ public sealed class TextAreaTests
         Assert.AreEqual(("ACB", 2), (area.Document.ToString(), area.MainCaret.Position));
     }
 
+    /// <summary>A letter and what its source has made of it are one change, and a word of them is one step.</summary>
+    [TestMethod]
+    public void TheAnswerOfASource_BelongsToTheStepOfUndo()
+    {
+        var area = new TextArea();
+        area.Bind.Text.BindTo(new Binding<string>(new State<string>(""), CapitalsAccessor.Default));
+        using var app = DocumentEditorTests.Start(area);
+        app.Type("ab");
+        app.PressKey(Key.Enter);
+        app.Type("cd");
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual(("AB\n", 3), (area.Document.ToString(), area.MainCaret.Position));
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual("", area.Document.ToString());
+        Assert.IsFalse(area.Document.CanUndo);
+        for (var i = 0; i < 3; i++)
+        {
+            app.PressKey(Key.Y, KeyModifiers.Control);
+        }
+
+        Assert.AreEqual(("AB\nCD", 5), (area.Document.ToString(), area.MainCaret.Position));
+        Assert.AreEqual("AB\nCD", area.Text);
+    }
+
+    [TestMethod]
+    public void ALetterThatTheSourceDoesNotTake_LeavesAllSteps()
+    {
+        var text = new State<string>("");
+        var area = new TextArea();
+        area.Bind.Text.BindTo(new Binding<string>(text, WithoutHashAccessor.Default));
+        using var app = DocumentEditorTests.Start(area);
+        app.Type("ab");
+        app.PressKey(Key.Enter);
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        app.Type("#");
+        Assert.AreEqual(("ab", 2), (area.Document.ToString(), area.MainCaret.Position));
+        app.PressKey(Key.Y, KeyModifiers.Control);
+        Assert.AreEqual("ab\n", area.Document.ToString(), "What was undone can still come back.");
+        app.Type("#");
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual(("", ""), (area.Document.ToString(), text.Value));
+        Assert.IsFalse(area.Document.IsModified);
+    }
+
+    [TestMethod]
+    public void TheAnswerOfASource_LeavesAllCarets()
+    {
+        var area = new TextArea();
+        area.Bind.Text.BindTo(new Binding<string>(new State<string>("1\n2\n3"), CapitalsAccessor.Default));
+        using var app = DocumentEditorTests.Start(area);
+        app.Run(() => area.Select([new EditorCaret(1), new EditorCaret(3), new EditorCaret(5)], 1));
+        app.Type("ab");
+        Assert.AreEqual(("1AB\n2AB\n3AB", 3, 7), (area.Document.ToString(), area.CaretCount, area.MainCaret.Position));
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual(("1\n2\n3", 3, 3), (area.Document.ToString(), area.CaretCount, area.MainCaret.Position));
+        Assert.IsFalse(area.Document.CanUndo);
+    }
+
+    /// <summary>The source has taken a text and does not take it any more.</summary>
+    [TestMethod]
+    public void ASourceThatRefusesAnUndo_HasTheLastWord()
+    {
+        var (text, isFixed) = (new State<string>(""), false);
+        var area = new TextArea();
+        area.Bind.Text.BindTo(new Binding<string>(text, new GuardedAccessor(() => isFixed)));
+        using var app = DocumentEditorTests.Start(area);
+        app.Type("a");
+        app.PressKey(Key.Enter);
+        app.Type("b");
+        isFixed = true;
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual("a\nb", area.Document.ToString());
+        isFixed = false;
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual("a", area.Document.ToString(), "Undo goes over the text that was not taken.");
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual("", area.Document.ToString());
+        app.PressKey(Key.Y, KeyModifiers.Control);
+        app.PressKey(Key.Y, KeyModifiers.Control);
+        Assert.AreEqual(("a\nb", "a\nb"), (area.Document.ToString(), text.Value));
+    }
+
+    [TestMethod]
+    public void ASourceThatWritesIntoTheDocumentItself_IsShown()
+    {
+        var area = new TextArea();
+        area.Bind.Text.BindTo(new Binding<string>(new State<string>("abc"), new ClearingAccessor(() => area.Document.Insert(0, "-"))));
+        using var app = DocumentEditorTests.Start(area);
+        app.PressKey(Key.End);
+        app.Type("d");
+        Assert.AreEqual("", area.Document.ToString());
+        Assert.AreEqual(new EditorCaret(0), area.MainCaret);
+    }
+
     [TestMethod]
     public void TextOfAFunction_CannotBeChanged()
     {
@@ -564,5 +661,35 @@ public sealed class TextAreaTests
         public override string GetValue(object owner) => ((State<string>)owner).Value;
 
         public override void SetValue(object owner, string value) => ((State<string>)owner).Value = value.ToUpperInvariant();
+    }
+
+    /// <summary>A source that leaves a sign out.</summary>
+    private sealed class WithoutHashAccessor() : BindingAccessor<string>("WithoutHash", isReadOnly: false, isCorrected: true)
+    {
+        public static readonly WithoutHashAccessor Default = new();
+
+        public override string GetValue(object owner) => ((State<string>)owner).Value;
+
+        public override void SetValue(object owner, string value) => ((State<string>)owner).Value = value.Replace("#", "", StringComparison.Ordinal);
+    }
+
+    /// <summary>A source that keeps its text for a while.</summary>
+    private sealed class GuardedAccessor(Func<bool> isFixed) : BindingAccessor<string>("Guarded", isReadOnly: false, isCorrected: true)
+    {
+        public override string GetValue(object owner) => ((State<string>)owner).Value;
+
+        public override void SetValue(object owner, string value) => ((State<string>)owner).Value = isFixed() ? ((State<string>)owner).Value : value;
+    }
+
+    /// <summary>A source that does something with the document, and then has no text.</summary>
+    private sealed class ClearingAccessor(Action act) : BindingAccessor<string>("Clearing", isReadOnly: false, isCorrected: true)
+    {
+        public override string GetValue(object owner) => ((State<string>)owner).Value;
+
+        public override void SetValue(object owner, string value)
+        {
+            act();
+            ((State<string>)owner).Value = "";
+        }
     }
 }

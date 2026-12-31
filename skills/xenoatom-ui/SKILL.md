@@ -9,6 +9,8 @@ description: Write, look at, debug and test a desktop app with XenoAtom.UI, the 
 
 The docs are in [doc/readme.md](../../doc/readme.md). Read the page that you need, and look at the result: an app that compiles can still look wrong.
 
+A new app begins with `dotnet new xenoui -n <Name>`, or with `--empty` for a window without a sample. It has the tests and the endpoint for agents.
+
 ## Look at the app
 
 The tools `app_…` and `ui_…` come from the MCP server [`xenoatom-ui-mcp`](../../doc/agents.md). The app has to call `McpEndpoint.Start(Application.Current)` in a Debug build.

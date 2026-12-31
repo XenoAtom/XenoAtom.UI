@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The tests need no display and no GPU. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Using Include="XenoAtom.Drawing" />
+    <PackageReference Include="MSTest" />
+    <PackageReference Include="XenoAtom.UI.Testing" />
+    <ProjectReference Include="..\Starter.1\Starter.1.csproj" />
+  </ItemGroup>
+</Project>

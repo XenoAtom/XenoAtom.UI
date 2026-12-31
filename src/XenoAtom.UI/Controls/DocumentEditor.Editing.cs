@@ -187,7 +187,7 @@ public abstract partial class DocumentEditor
                 old.TryTakeBack(out _);
             }
 
-            (_shownDocument, _version, _around) = (document, document.Version, (-1, 0, ""));
+            (_shownDocument, _version, _around, _caretsAhead) = (document, document.Version, (-1, 0, ""), null);
             _wasLoading = document.IsLoading;
             var wasComposing = ForgetComposition();
             DropPastes();
@@ -196,8 +196,8 @@ public abstract partial class DocumentEditor
             Colors.Load(document.Root);
             _matches?.Apply(document, default);
             ForgetNotes();
-            ForgetFolds();
-            ForgetLineVisuals();
+            _folds?.Forget();
+            _below?.Clear();
             _completions?.Close();
             _hint?.Close();
             CaretList.Set(new EditorSelection(0));
@@ -223,8 +223,8 @@ public abstract partial class DocumentEditor
         return _shownDocument is { } document && document.Version == _version && document.CurrentSnapshot.Version == _version;
     }
 
-    /// <summary>Lets a run hear of the text and of the carets, and brings them up to date.</summary>
-    private void Read()
+    /// <summary>Lets a run hear of the text and of the carets, and gets both as they are now.</summary>
+    private (EditorCarets Carets, TextNode? Root) Read()
     {
         if (Run.Current is null)
         {
@@ -233,7 +233,49 @@ public abstract partial class DocumentEditor
         }
 
         _ = (Document.Version, CaretsVersion);
+        if (Run.Current is { IsPure: true })
+        {
+            // To go with the document moves the view, writes properties and calls code of the app. A run that must only read, such as the one of a computed value, cannot do that.
+            return (FindCarets(), Document.Root);
+        }
+
         Sync();
+        return (CaretList, Root);
+    }
+
+    // The carets for a document that the editor has not gone with yet.
+    private (TextDocument Of, (int Text, int Carets) Version, EditorCarets Carets)? _caretsAhead;
+
+    /// <summary>Finds where the carets are once the editor goes with the document, see <see cref="Follow"/>.</summary>
+    private EditorCarets FindCarets()
+    {
+        VerifyAccess();
+        using var untracked = Run.Untracked();
+        var document = Bind.Document.Peek();
+        var (isShown, version) = (ReferenceEquals(document, _shownDocument), (document.Version, CaretList.Version));
+        if (isShown && document.Version == _version)
+        {
+            return CaretList;
+        }
+
+        if (_caretsAhead is not var (of, at, known) || !ReferenceEquals(of, document) || at != version)
+        {
+            known = new EditorCarets();
+            if (isShown)
+            {
+                known.Set(CaretList.Items, CaretList.MainIndex);
+                if (!_wasLoading && document.TryGetChanges(_version, out var changes))
+                {
+                    known.Apply(changes);
+                }
+
+                known.Settle(new TextOfNode(document.Root));
+            }
+
+            _caretsAhead = (document, version, known);
+        }
+
+        return known;
     }
 
     /// <summary>Goes with the changes that the document has had since the last time.</summary>
@@ -247,6 +289,8 @@ public abstract partial class DocumentEditor
             return;
         }
 
+        _caretsAhead = null;
+
         // What was read of a file since then comes at the end, and nobody has written it. So a caret at the end, such as in the empty text at the start, stays.
         var isRead = _wasLoading;
         _wasLoading = document.IsLoading;
@@ -258,8 +302,8 @@ public abstract partial class DocumentEditor
             Colors.Load(document.Root);
             _matches?.Apply(document, default);
             ForgetNotes();
-            ForgetFolds();
-            ForgetLineVisuals();
+            _folds?.Forget();
+            _below?.Clear();
             _completions?.Close();
             _hint?.Close();
             var wasComposing = ForgetComposition();
@@ -280,10 +324,10 @@ public abstract partial class DocumentEditor
         _completions?.Move(changes);
         KeepPlace();
         MovePlace(changes);
-        ForgetSpaces(changes);
-        MoveLineVisuals(changes);
+        _below?.ForgetSpaces(changes);
+        _below?.Move(changes);
         Lines.Apply(document.Root, changes);
-        ForgetSpaces(changes);
+        _below?.ForgetSpaces(changes);
         Colors.Apply(document.Root, changes);
         _matches?.Apply(document, changes);
         if (_notes?.Apply(changes) == true)
@@ -291,7 +335,7 @@ public abstract partial class DocumentEditor
             TellNotes();
         }
 
-        MoveFolds(changes);
+        _folds?.Move(changes);
         if (!isRead)
         {
             MoveDrag(changes);
@@ -355,11 +399,7 @@ public abstract partial class DocumentEditor
 
     private void TellCarets()
     {
-        if (!_folds.Closed.IsEmpty)
-        {
-            OpenFoldsAtCarets();
-        }
-
+        _folds?.OpenAtCarets();
         CaretsVersion = CaretList.Version;
         TellLine();
         TellMatchNumber();
@@ -733,6 +773,30 @@ public abstract partial class DocumentEditor
         {
             OnEdited(_isPasted, _isPasted ? _isPastedByProgram : Window?.PersonActedAt is null);
         }
+    }
+
+    /// <summary>Takes what the source of the text has made of the one that somebody has written. It belongs to the same step of undo, and each caret stays.</summary>
+    /// <param name="written">The text of the document.</param>
+    /// <param name="answer">The one that comes for it.</param>
+    private protected void Answer(string written, string answer)
+    {
+        Sync();
+        if (answer == written)
+        {
+            return;
+        }
+
+        var change = new TextAnswer(written, answer);
+        using var buffer = new PooledBuffer<EditorSelection>(CaretList.Count);
+        for (var i = 0; i < buffer.Length; i++)
+        {
+            buffer.Span[i] = change.Move(CaretList.Items[i]);
+        }
+
+        _shownDocument!.Answer(change.Start, change.Length, change.Text.Span, buffer.Span, CaretList.MainIndex);
+        Follow(movesCarets: false);
+        CaretList.Set(buffer.Span, CaretList.MainIndex);
+        EndEdit(isEdited: false);
     }
 
     private void Undo(bool isRedo)
