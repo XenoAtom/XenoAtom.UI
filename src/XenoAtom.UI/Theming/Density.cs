@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI;
 
-/// <summary>How much room controls take.</summary>
+/// <summary>How much room controls take: little to have much on one screen, more for a pointer, and the most for fingers. <see cref="Theme.Density"/> has it.</summary>
 public enum Density
 {
     /// <summary>For much information on one screen: a control is 24 units high.</summary>

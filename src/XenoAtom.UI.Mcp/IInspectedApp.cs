@@ -150,12 +150,12 @@ public interface IInspectedApp
     Task<AgentList> GetAgentsAsync(CancellationToken cancellationToken = default);
 }
 
-/// <summary>Says who a reader is.</summary>
+/// <summary>The name with which a reader introduces itself, for <see cref="IInspectedApp.IntroduceAsync"/>.</summary>
 /// <param name="Name">Its name, such as <c>Claude: tests of the dialog</c>. It is cut to one line with at most 40 characters.</param>
 /// <param name="IsPerson">Whether a person uses it, such as an inspector. Then it has no pointer, and what it does is not slower for somebody who watches.</param>
 public sealed record AgentRequest(string Name, bool IsPerson = false);
 
-/// <summary>Who a reader is, as people see it.</summary>
+/// <summary>Who a reader is, as people see it: a number, a name and a color, which its pointer has too.</summary>
 /// <param name="Number">The number of its connection.</param>
 /// <param name="Name">Its name. The part before a colon stands beside its pointer. When another one has this part already, there is a number behind it.</param>
 /// <param name="Color">Its color, as <c>#RRGGBB</c>. It is empty for the tool of a person.</param>
@@ -164,7 +164,7 @@ public sealed record AgentRequest(string Name, bool IsPerson = false);
 /// <param name="HasPointer">Whether the user sees a pointer of it.</param>
 public sealed record AgentInfo(int Number, string Name, string Color, string ColorName, bool IsPerson = false, bool HasPointer = false);
 
-/// <summary>What a reader has done. The times are microseconds on the clock of <see cref="FramePage"/>.</summary>
+/// <summary>One thing that a reader has done, such as a click, and when. The times are microseconds on the clock of <see cref="FramePage"/>.</summary>
 /// <param name="What">What it was, such as <c>press</c>. It never has a text that was written.</param>
 /// <param name="Window">The window.</param>
 /// <param name="Node">The node, or <see langword="null"/>.</param>
@@ -172,7 +172,7 @@ public sealed record AgentInfo(int Number, string Name, string Color, string Col
 /// <param name="End">When it ended, or <see langword="null"/> while it goes on.</param>
 public sealed record AgentStep(string What, string Window, string? Node, long Start, long? End);
 
-/// <summary>A reader with what it has done.</summary>
+/// <summary>A reader and its last steps, one entry of an <see cref="AgentList"/>.</summary>
 /// <param name="Agent">Who it is.</param>
 /// <param name="Steps">What it has done, the oldest first, with at most <see cref="MaxSteps"/>.</param>
 public sealed record AgentEntry(AgentInfo Agent, IReadOnlyList<AgentStep> Steps)
@@ -181,7 +181,7 @@ public sealed record AgentEntry(AgentInfo Agent, IReadOnlyList<AgentStep> Steps)
     public const int MaxSteps = 30;
 }
 
-/// <summary>Who is connected.</summary>
+/// <summary>All readers that are connected and what they have done, the answer of <see cref="IInspectedApp.GetAgentsAsync"/>.</summary>
 /// <param name="Agents">The readers.</param>
 /// <param name="Own">The number of the one who asks.</param>
 public sealed record AgentList(IReadOnlyList<AgentEntry> Agents, int Own);
@@ -217,7 +217,7 @@ public static class InspectedAppErrors
     public const int NotVisible = 9;
 }
 
-/// <summary>An application.</summary>
+/// <summary>Which application answers and what it can do, the answer of <see cref="IInspectedApp.GetInfoAsync"/>.</summary>
 /// <param name="Instance">A random id of this run.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="ProcessId">Its process.</param>
@@ -225,7 +225,7 @@ public static class InspectedAppErrors
 /// <param name="Version">What it can do: the minor version of the contract that it serves.</param>
 public sealed record AppInfo(string Instance, string Name, int ProcessId, bool IsReadOnly, int Version = 0);
 
-/// <summary>Asks for a page of a tree.</summary>
+/// <summary>What <see cref="IInspectedApp.GetTreeAsync"/> returns: which nodes, how much of each, and which page.</summary>
 /// <param name="Root">The node at which it starts, or <see langword="null"/> for all windows.</param>
 /// <param name="IsVisual">Whether it has each visual, also each panel, and not only what a person perceives.</param>
 /// <param name="Snapshot">The snapshot of the page before, or 0 to look now.</param>
@@ -256,7 +256,7 @@ public sealed record TreeQuery(
     public const int MaxOpen = 4000;
 }
 
-/// <summary>A page of a tree.</summary>
+/// <summary>A part of the tree of a window, the answer of <see cref="IInspectedApp.GetTreeAsync"/>.</summary>
 /// <param name="Snapshot">The snapshot of all pages, or 0 when this is the only one.</param>
 /// <param name="Scene">The newest scene, such as <c>12</c>, or with several windows the one of each, such as <c>12 of [1], 3 of [40]</c>.</param>
 /// <param name="Nodes">The nodes of this page, each one before those in it.</param>
@@ -269,7 +269,7 @@ public sealed record TreeQuery(
 public sealed record NodePage(
     long Snapshot, string Scene, IReadOnlyList<NodeInfo> Nodes, int Total, int Omitted, IReadOnlyList<WindowInfo>? Windows = null, string? Revealed = null);
 
-/// <summary>A window.</summary>
+/// <summary>An open window with its size, its newest scene and its focus. <see cref="NodePage"/> and <see cref="AppState"/> have them.</summary>
 /// <param name="Window">Its node.</param>
 /// <param name="Scene">The number of its newest scene.</param>
 /// <param name="Width">Its width, in its units.</param>
@@ -279,7 +279,7 @@ public sealed record NodePage(
 /// <param name="Focus">The node with the keyboard, or <see langword="null"/>.</param>
 public sealed record WindowInfo(string Window, long Scene, double Width, double Height, double Scale, bool IsActive, string? Focus = null);
 
-/// <summary>A node.</summary>
+/// <summary>A visual in the tree that a reader gets, with the id for the next call. <see cref="NodePage"/> and <see cref="PickResult"/> have them.</summary>
 /// <param name="Node">What names it in a call.</param>
 /// <param name="Parent">The number of the node around it, or 0.</param>
 /// <param name="Number">The number of its visual.</param>
@@ -353,7 +353,7 @@ public sealed record NodeRange(double Value, double Minimum, double Maximum, dou
 /// <param name="HasLocator">Whether the answer has the <see cref="ProbeResult.Locator"/>.</param>
 public sealed record ProbeRequest(string? Node = null, Place? Place = null, bool IsFocused = false, bool HasLocator = false);
 
-/// <summary>What only the running visual knows.</summary>
+/// <summary>What only the running visual knows, the answer of <see cref="IInspectedApp.ProbeAsync"/>: whether it can be used now, and how a test finds it.</summary>
 /// <param name="Node">Its node, or <see langword="null"/> when there is none.</param>
 /// <param name="IsShown">Whether neither it nor something around it is hidden.</param>
 /// <param name="IsEnabled">Whether neither it nor something around it is disabled.</param>
@@ -383,14 +383,14 @@ public sealed record ProbeResult(
 /// <param name="IsSecret">Whether it is a secret, so nobody writes down what goes into it.</param>
 public sealed record NodeLocator(string Role, string? Name, string? Id, int Index, int Count, bool IsSecret);
 
-/// <summary>A place in a window, in its units.</summary>
+/// <summary>A rectangle in a window, in its units, such as the place of a node or the part for a picture.</summary>
 /// <param name="X">The left side.</param>
 /// <param name="Y">The top.</param>
 /// <param name="Width">The width.</param>
 /// <param name="Height">The height.</param>
 public sealed record Box(double X, double Y, double Width, double Height);
 
-/// <summary>Asks what is at some places.</summary>
+/// <summary>The places in a window for which <see cref="IInspectedApp.PickAsync"/> finds the nodes.</summary>
 /// <param name="Places">The places in the window, at most <see cref="MaxPlaces"/>.</param>
 /// <param name="Window">The window, or <see langword="null"/> for the only one.</param>
 /// <param name="IsVisual">Whether to get the innermost visual, also a panel, and not only what a person perceives.</param>
@@ -400,22 +400,22 @@ public sealed record PickRequest(IReadOnlyList<Place> Places, string? Window = n
     public const int MaxPlaces = 20;
 }
 
-/// <summary>A place in a window, in its units.</summary>
+/// <summary>A point in a window, in its units, such as where to click.</summary>
 /// <param name="X">The distance from the left side.</param>
 /// <param name="Y">The distance from the top.</param>
 public sealed record Place(double X, double Y);
 
-/// <summary>What is at some places.</summary>
+/// <summary>The nodes at some places, the answer of <see cref="IInspectedApp.PickAsync"/>.</summary>
 /// <param name="Nodes">The topmost node at each place, or <see langword="null"/> outside of the window. Their texts are cut when all together are too long.</param>
 public sealed record PickResult(IReadOnlyList<NodeInfo?> Nodes);
 
-/// <summary>Asks for the details of a node.</summary>
+/// <summary>The node whose details <see cref="IInspectedApp.GetDetailsAsync"/> returns, and which page of them.</summary>
 /// <param name="Node">The node.</param>
 /// <param name="Snapshot">The snapshot of the page before, or 0 to look now.</param>
 /// <param name="Skip">The number of properties in the pages before.</param>
 public sealed record DetailQuery(string Node, long Snapshot = 0, int Skip = 0);
 
-/// <summary>What a developer asks about one node.</summary>
+/// <summary>What a developer asks about one node: its layout, its properties and why it looks as it does. The answer of <see cref="IInspectedApp.GetDetailsAsync"/>.</summary>
 /// <param name="Snapshot">The snapshot of all pages.</param>
 /// <param name="Node">The node.</param>
 /// <param name="FullType">Its type with the namespace.</param>
@@ -453,7 +453,7 @@ public sealed record DetailPage(
     IReadOnlyList<string>? Commands = null,
     bool IsCutOff = false);
 
-/// <summary>A property.</summary>
+/// <summary>A property of a node with its value, and what a tool can do with it. <see cref="DetailPage"/> has them.</summary>
 /// <param name="Name">Its name.</param>
 /// <param name="Type">Its type.</param>
 /// <param name="CanSet">Whether <see cref="IInspectedApp.SetPropertyAsync"/> can set it.</param>
@@ -484,7 +484,7 @@ public sealed record PropertyInfo(
     public const int MaxChoices = 64;
 }
 
-/// <summary>Asks for a picture.</summary>
+/// <summary>What <see cref="IInspectedApp.CaptureAsync"/> takes a picture of, and how large.</summary>
 /// <param name="Node">The window or the node, or <see langword="null"/> for the only window.</param>
 /// <param name="Region">The part of the window, or <see langword="null"/>.</param>
 /// <param name="Scale">The pixels in one unit, or 0 for those of the window.</param>
@@ -499,12 +499,12 @@ public sealed record CaptureRequest(string? Node = null, Box? Region = null, dou
     public const int DefaultMaxPixels = 1_500_000;
 }
 
-/// <summary>A part of a picture.</summary>
+/// <summary>The next part of a picture. <see cref="IInspectedApp.CaptureAsync"/> sends several, because a whole one is too large for a message.</summary>
 /// <param name="Data">The next bytes of the PNG.</param>
 /// <param name="Info">What the picture shows, in the first part only.</param>
 public sealed record CapturePart(ReadOnlyMemory<byte> Data, CaptureInfo? Info = null);
 
-/// <summary>What a picture shows.</summary>
+/// <summary>What a picture shows, and how a place in it becomes a place in the window.</summary>
 /// <param name="Scene">The scene.</param>
 /// <param name="Width">The pixels in a row.</param>
 /// <param name="Height">The number of rows.</param>
@@ -517,7 +517,7 @@ public sealed record CapturePart(ReadOnlyMemory<byte> Data, CaptureInfo? Info = 
 /// <param name="CoveredBy">The topmost popup or dialog that lies over the target, or <see langword="null"/>. It is in the picture.</param>
 public sealed record CaptureInfo(long Scene, int Width, int Height, double X, double Y, double Scale, bool IsCut, int Length, string Window, string? CoveredBy = null);
 
-/// <summary>How to do an action.</summary>
+/// <summary>The ways to do an action: directly, or with the pointer as a person does. See <see cref="ActRequest.Way"/>.</summary>
 public static class ActWay
 {
     /// <summary>The control does it, as for a screen reader.</summary>
@@ -527,7 +527,7 @@ public static class ActWay
     public const string Pointer = "Pointer";
 }
 
-/// <summary>How fast the pointer goes and a text is written.</summary>
+/// <summary>How fast the pointer goes and a text is written: so that somebody who watches can follow it, or at once.</summary>
 public static class InputPace
 {
     /// <summary>So that somebody who watches can follow it. This is the default for a reader with a pointer in a window that is seen.</summary>
@@ -540,7 +540,7 @@ public static class InputPace
     public const string Now = "Now";
 }
 
-/// <summary>Asks for an action.</summary>
+/// <summary>Which action of which node <see cref="IInspectedApp.ActAsync"/> does.</summary>
 /// <param name="Node">The node.</param>
 /// <param name="Action">A name of <see cref="Accessibility.SemanticActions"/>.</param>
 /// <param name="Value">The value for <see cref="Accessibility.SemanticActions.SetValue"/>.</param>
@@ -553,7 +553,7 @@ public sealed record ActRequest(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Way = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pace = null);
 
-/// <summary>How to change a property. The names are text and no enum, as all names in this contract.</summary>
+/// <summary>The ways to change a property: <see cref="PropertyRequest.Change"/> has one of them. The names are text and no enum, as all names in this contract.</summary>
 public static class PropertyChange
 {
     /// <summary>Sets it as code does. A source that can be written, such as a <c>State</c>, gets the value too.</summary>
@@ -566,14 +566,14 @@ public static class PropertyChange
     public const string Reset = "Reset";
 }
 
-/// <summary>Asks for another value of a property.</summary>
+/// <summary>Which property of which node <see cref="IInspectedApp.SetPropertyAsync"/> changes, and to what.</summary>
 /// <param name="Node">The node.</param>
 /// <param name="Property">The name of the property.</param>
 /// <param name="Value">The value as text, as <see cref="PropertyInfo.Value"/> shows it.</param>
 /// <param name="Change">How to change it, a name in <see cref="PropertyChange"/>.</param>
 public sealed record PropertyRequest(string Node, string Property, string? Value = null, string Change = PropertyChange.Set);
 
-/// <summary>What to do with the pointer or the keyboard.</summary>
+/// <summary>What <see cref="InputRequest"/> does with the pointer or the keyboard, such as a click or a text.</summary>
 public static class InputKind
 {
     /// <summary>Moves the pointer.</summary>
@@ -604,7 +604,7 @@ public static class InputKind
     public const string Files = "Files";
 }
 
-/// <summary>What one step of a gesture does.</summary>
+/// <summary>What an <see cref="InputStep"/> does, such as pressing the pointer, moving it or waiting.</summary>
 public static class InputStepKind
 {
     /// <summary>Moves the pointer to a place. A button that is down stays down, so this is a drag.</summary>
@@ -671,7 +671,7 @@ public sealed record InputStep(
     public const double MaxSeconds = 5;
 }
 
-/// <summary>Asks for input of the pointer or the keyboard.</summary>
+/// <summary>What <see cref="IInspectedApp.InputAsync"/> does with the pointer or the keyboard, as a person would: a click, keys, a text or a whole gesture.</summary>
 /// <param name="Kind">What to do, a name in <see cref="InputKind"/>.</param>
 /// <param name="Node">
 /// The node over whose center the pointer goes, or the window of <paramref name="X"/> and <paramref name="Y"/>. For a key and a text it is the node that gets the
@@ -761,7 +761,7 @@ public sealed record NodeFilter(string? Role = null, string? Name = null, string
     }
 }
 
-/// <summary>Asks to wait.</summary>
+/// <summary>What <see cref="IInspectedApp.WaitAsync"/> waits for: a node that comes or goes, or an application at rest.</summary>
 /// <param name="Filter">The node, or <see langword="null"/> to wait until the application is at rest.</param>
 /// <param name="IsGone">Whether to wait until no node matches.</param>
 /// <param name="Seconds">How long at most, up to <see cref="MaxSeconds"/>.</param>
@@ -771,14 +771,14 @@ public sealed record WaitQuery(NodeFilter? Filter = null, bool IsGone = false, d
     public const double MaxSeconds = 60;
 }
 
-/// <summary>What came of waiting.</summary>
+/// <summary>Whether it has come or not, the answer of <see cref="IInspectedApp.WaitAsync"/>.</summary>
 /// <param name="IsMet">Whether it has happened. Otherwise the time was over.</param>
 /// <param name="Scene">The newest scene, as in <see cref="NodePage"/>.</param>
 /// <param name="Node">The first node that matches.</param>
 /// <param name="HasWaited">Whether it has happened during the wait. Otherwise it was so when the wait began.</param>
 public sealed record WaitResult(bool IsMet, string Scene, NodeInfo? Node = null, bool HasWaited = false);
 
-/// <summary>Asks what an application did, and why.</summary>
+/// <summary>What <see cref="IInspectedApp.ExplainAsync"/> explains: what the frames of a window have cost, or why a node was measured and drawn.</summary>
 /// <param name="Node">The node, a window, or <see langword="null"/> for the only window.</param>
 /// <param name="Seconds">
 /// How far to look back for the frames of a window. Without it this is <see cref="DefaultSeconds"/>, and as many before the last input or action when this was
@@ -794,13 +794,13 @@ public sealed record ExplainQuery(string? Node = null, double? Seconds = null, i
     public const int LargestMaxLines = 500;
 }
 
-/// <summary>What an application did, and why.</summary>
+/// <summary>Lines of text for a person or an agent to read: what an application did and why, how it looks, or its last messages.</summary>
 /// <param name="Lines">
 /// The lines, for a person or an agent. The application writes them, so that an older reader gets what a newer application can tell.
 /// </param>
 public sealed record Explanation(IReadOnlyList<string> Lines);
 
-/// <summary>Asks for another look. What is <see langword="null"/> stays as it is.</summary>
+/// <summary>Which theme, density, text size or window size <see cref="IInspectedApp.LookAsync"/> tries. What is null stays as it is, or with <paramref name="IsReset"/> as it was before the tools.</summary>
 /// <param name="Node">The visual that changes with everything in it, or <see langword="null"/> for the whole application.</param>
 /// <param name="Theme">Nocturne, Aubade or Marcato, or its <see cref="ThemeMode"/>.</param>
 /// <param name="Accent">A color such as <c>#2F6FED</c>.</param>
@@ -828,7 +828,7 @@ public sealed record LookRequest(
     double? Height = null,
     bool IsReset = false);
 
-/// <summary>What came of an action.</summary>
+/// <summary>What has changed after an action, an input or a new value, so that the reader need not look at the whole window again.</summary>
 /// <param name="IsDone">Whether it was done. A node that is disabled or hidden refuses.</param>
 /// <param name="IsQuiet">Whether the application came to rest. Otherwise it still changes or moves something.</param>
 /// <param name="Scene">The newest scene, as in <see cref="NodePage"/>.</param>
@@ -845,7 +845,7 @@ public sealed record LookRequest(
 /// <param name="StepsDone">How many steps of a gesture were done, when these are not all.</param>
 public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool IsSecret, bool HasEnded = false, bool HasMessages = false, string? Way = null, string? Note = null, string? Held = null, string? Message = null, int? StepsDone = null);
 
-/// <summary>Asks for the state of an application, again and again.</summary>
+/// <summary>What the states of <see cref="IInspectedApp.WatchAsync"/> have in them, and how often they come.</summary>
 /// <param name="HasPointer">Whether to tell the node under the pointer, and each time that it is another one.</param>
 /// <param name="HasFrames">
 /// Whether to tell of frames that the window thread makes alone, such as those of a motion. The reader then also gets what it has not asked for when a window or the
@@ -854,7 +854,9 @@ public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string F
 /// <param name="IsLive">Whether somebody follows the pictures of the application. The states then come up to 25 times a second, and otherwise 4 times.</param>
 public sealed record WatchRequest(bool HasPointer = false, bool HasFrames = false, bool IsLive = false);
 
-/// <summary>The state of an application. What is in it is enough to know whether another look is worth it.</summary>
+/// <summary>
+/// The state of an application, which <see cref="IInspectedApp.WatchAsync"/> sends when it changes. What is in it is enough to know whether another look is worth it.
+/// </summary>
 /// <param name="Windows">The windows.</param>
 /// <param name="Change">The number of the newest <see cref="ChangeInfo"/>.</param>
 /// <param name="Messages">The number of exceptions and warnings since the start, see <see cref="IInspectedApp.GetMessagesAsync"/>.</param>
@@ -872,7 +874,10 @@ public sealed record WatchRequest(bool HasPointer = false, bool HasFrames = fals
 public sealed record AppState(
     IReadOnlyList<WindowInfo> Windows, long Change, long Messages, long Frames = 0, string? PointerTarget = null, string? Activity = null, double ActivitySeconds = 0, long Agents = 0, LastPage? Last = null);
 
-/// <summary>A part of what nobody can ask for any more.</summary>
+/// <summary>
+/// A part of the last frames and changes of a window that has closed, or of an application that ends: nobody can ask for them any more, so <see cref="AppState.Last"/> sends
+/// them.
+/// </summary>
 /// <param name="Window">The window of the frames.</param>
 /// <param name="Frames">
 /// Its frames that the reader has not got, or <see langword="null"/>. One that the reader asks for just while the window closes can come twice, with the same number.
@@ -884,7 +889,9 @@ public sealed record AppState(
 /// </param>
 public sealed record LastPage(string? Window = null, FramePage? Frames = null, IReadOnlyList<ChangeInfo>? Changes = null, bool IsEnd = false);
 
-/// <summary>Asks for what a window has done. The numbers come from the page before, and are 0 for the first one.</summary>
+/// <summary>
+/// The window whose frames <see cref="IInspectedApp.GetFramesAsync"/> returns, and where to go on. The numbers come from the page before, and are 0 for the first one.
+/// </summary>
 /// <param name="Window">The window.</param>
 /// <param name="Scenes">See <see cref="FramePage.NextScenes"/>.</param>
 /// <param name="Frames">See <see cref="FramePage.NextFrames"/>.</param>
@@ -892,7 +899,10 @@ public sealed record LastPage(string? Window = null, FramePage? Frames = null, I
 /// <param name="ShownTimes">See <see cref="FramePage.NextShownTimes"/>.</param>
 public sealed record FrameQuery(string Window, long Scenes = 0, long Frames = 0, long GpuTimes = 0, long ShownTimes = 0);
 
-/// <summary>What a window has done. All times are whole microseconds, on one clock that begins at any time.</summary>
+/// <summary>
+/// The scenes and frames of a window since the last call, the answer of <see cref="IInspectedApp.GetFramesAsync"/>. All times are whole microseconds, on one clock that begins
+/// at any time.
+/// </summary>
 /// <param name="Now">The time of the answer.</param>
 /// <param name="Scenes">What the UI thread has done, the oldest scene first.</param>
 /// <param name="Frames">What the window thread has done, the oldest frame first.</param>
@@ -917,7 +927,7 @@ public sealed record FramePage(
     bool HasMore = false,
     bool HasLost = false);
 
-/// <summary>What the UI thread has done for a scene.</summary>
+/// <summary>What the UI thread has done for one scene, and how long each step took. <see cref="FramePage"/> has them.</summary>
 /// <param name="Scene">Its number.</param>
 /// <param name="End">When it was given to the window thread.</param>
 /// <param name="Update">How long all took, without the handlers of an input.</param>
@@ -956,7 +966,7 @@ public sealed record SceneInfo(
     long HandlerStart = 0,
     long Handlers = 0);
 
-/// <summary>What the window thread has done for a frame.</summary>
+/// <summary>What the window thread has done for one frame, and how long each step took. <see cref="FramePage"/> has them.</summary>
 /// <param name="Frame">Its number, which is only the key of its times. That of a popup with a window of its own is very large.</param>
 /// <param name="Scene">The scene that it shows. Several frames show the same one while something moves.</param>
 /// <param name="End">When it was given to the window system.</param>
@@ -987,24 +997,24 @@ public sealed record FrameInfo(
     long WindowPixels = 0,
     int DrawCalls = 0);
 
-/// <summary>A time that is known after its frame.</summary>
+/// <summary>A time that is known only after its frame has been sent, such as that of the GPU. <see cref="FramePage"/> has them.</summary>
 /// <param name="Frame">The <see cref="FrameInfo.Frame"/>.</param>
 /// <param name="Time">The time.</param>
 public sealed record FrameTime(long Frame, long Time);
 
-/// <summary>Asks for changes.</summary>
+/// <summary>Which changes <see cref="IInspectedApp.GetChangesAsync"/> returns: the new ones, or those that have led to a scene.</summary>
 /// <param name="After">The <see cref="ChangeInfo.Number"/> of the last one that the reader knows, or 0.</param>
 /// <param name="Window">The window of a scene.</param>
 /// <param name="Scene">With a window, the scene: the answer has what has led to it, and the scene itself. Without a window it has all changes.</param>
 public sealed record ChangeQuery(long After = 0, string? Window = null, long Scene = 0);
 
-/// <summary>Some changes.</summary>
+/// <summary>Some of the changes that the application has written down, the answer of <see cref="IInspectedApp.GetChangesAsync"/>.</summary>
 /// <param name="Changes">The changes, the oldest one first.</param>
 /// <param name="Oldest">The number of the oldest change that the application still has. It keeps the last 1,000.</param>
 /// <param name="HasMore">Whether there are more. Ask again with the last number.</param>
 public sealed record ChangePage(IReadOnlyList<ChangeInfo> Changes, long Oldest, bool HasMore = false);
 
-/// <summary>Something that has happened, with the names of <see cref="ChangeEntry"/>.</summary>
+/// <summary>One entry of a <see cref="ChangePage"/>: something that has happened and what has caused it, with the names of <see cref="ChangeEntry"/>.</summary>
 /// <param name="Number">Its number.</param>
 /// <param name="Cause">The number of what has caused it, or 0 when nobody knows it.</param>
 /// <param name="Kind">A name of <see cref="ChangeKind"/>.</param>

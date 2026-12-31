@@ -133,6 +133,26 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Runs something for a tool, unless its window is closed. Any thread can call this. The log does not count it as work of the app.</summary>
     public void PostTool(WindowView view, Action action) => Post(new UIMessage(view, UIMessageKind.Tool) { Action = action });
 
+    /// <summary>Runs something with the application, and nothing after its end. Any thread can call this, also before the start.</summary>
+    public void PostWithApplication(Action<Application> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        lock (_lock)
+        {
+            // After the end there is nothing to wake.
+            if (!_isDone)
+            {
+                Post(() =>
+                {
+                    if (!_isDone && Application is { } application)
+                    {
+                        action(application);
+                    }
+                });
+            }
+        }
+    }
+
     /// <summary>Makes the turn that runs end with a frame, or the next one.</summary>
     public void RequestFrame() => _isFrameRequested = true;
 

@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// <code>
 /// var start = new State&lt;DateOnly?&gt;(null);
-/// new DatePicker(start) { Name = "Start", IsOptional = true, Minimum = new DateOnly(2027, 1, 1) }
+/// new DatePicker(start) { Name = "Start", IsOptional = true, Minimum = new DateOnly(2027, 1, 1) };
 /// </code>
 /// <para>
 /// The culture of the app gives the order of the parts, the names, the first day of the week, and the calendar: in Bangkok the year 2027 is 2570. A year of two digits is

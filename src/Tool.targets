@@ -6,21 +6,33 @@
     </ItemGroup>
   </Target>
 
+  <!-- The packages with a native library name the work of others in it. The tools ship the library without its package, so they ship this file too. -->
+  <Target Name="AddNativeNotices" AfterTargets="RemoveNativeDebugFiles">
+    <ItemGroup>
+      <NativeLibrary Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.AssetType)' == 'native' and $([System.String]::new('%(ResolvedFileToPublish.NuGetPackageId)').StartsWith('XenoAtom.Interop.'))" />
+      <NativeNotices Condition="'%(NativeLibrary.PathInPackage)' != ''" Include="$([System.String]::new('%(NativeLibrary.FullPath)').Replace('\', '/').Replace('%(NativeLibrary.PathInPackage)', 'licenses/THIRD-PARTY-NOTICES.txt'))" RelativePath="licenses/%(NativeLibrary.NuGetPackageId).txt" />
+      <ResolvedFileToPublish Include="@(NativeNotices->Distinct())" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
   <!-- A program contains the libraries of others, and their licenses ask for their text beside them. -->
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)../third-party-notices.txt" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 
   <!-- Each package of others has to be in this file: all with native libraries, and those that are not from XenoAtom. -->
-  <Target Name="CheckNotices" AfterTargets="RemoveNativeDebugFiles">
+  <Target Name="CheckNotices" AfterTargets="AddNativeNotices">
     <PropertyGroup>
       <Notices>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../third-party-notices.txt'))</Notices>
+      <!-- The words of the lines that say where something is, each between two bars. A part of a name does not count, nor one in an address. -->
+      <Notices>$([System.Text.RegularExpressions.Regex]::Replace($(Notices), '(?m)^(?!Where:).*$', ''))</Notices>
+      <Notices>|$([System.Text.RegularExpressions.Regex]::Replace($(Notices), '[^\w.-]+|\.(?!\w)', '|'))|</Notices>
     </PropertyGroup>
     <ItemGroup>
       <ShippedFile Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.NuGetPackageId)' != ''" />
       <ShippedFile Remove="@(ShippedFile)" Condition="$([System.String]::new('%(ShippedFile.NuGetPackageId)').StartsWith('XenoAtom.')) and '%(ShippedFile.AssetType)' != 'native'" />
       <PackageOfOthers Include="@(ShippedFile->Metadata('NuGetPackageId')->Distinct())" />
-      <PackageWithoutNotice Include="@(PackageOfOthers)" Condition="!$(Notices.Contains('%(PackageOfOthers.Identity)'))" />
+      <PackageWithoutNotice Include="@(PackageOfOthers)" Condition="!$(Notices.Contains('|%(PackageOfOthers.Identity)|'))" />
     </ItemGroup>
     <Error Condition="'@(PackageOfOthers)' == ''" Text="$(MSBuildProjectName) has no package of others. The check of third-party-notices.txt does not find them any more." />
     <Error Condition="'@(PackageWithoutNotice)' != ''" Text="third-party-notices.txt does not name @(PackageWithoutNotice, ', '). Add its license." />

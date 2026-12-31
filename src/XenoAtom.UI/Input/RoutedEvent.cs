@@ -4,7 +4,10 @@
 
 namespace XenoAtom.UI.Input;
 
-/// <summary>An event that goes through the tree of visuals. There is one object for each event of a class.</summary>
+/// <summary>
+/// The name and the way of an event that goes through the tree of visuals. <see cref="Visual.AddHandler"/> takes it to listen at a visual around the one where it happens.
+/// There is one object for each event of a class.
+/// </summary>
 public abstract class RoutedEvent
 {
     private protected RoutedEvent(string name, RoutingStrategy strategy)

@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Testing;
 
-/// <summary>What an application with two threads has allocated for an action.</summary>
+/// <summary>How many bytes an application with two threads has allocated for an action. A test expects 0 for what happens in each frame.</summary>
 /// <param name="UIThread">The bytes of events, handlers, layout and recording.</param>
 /// <param name="WindowThread">The bytes of scrolling, motion and frames.</param>
 public readonly record struct ThreadAllocations(long UIThread, long WindowThread)

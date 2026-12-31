@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Hosting;
 
-/// <summary>What has become of a frame.</summary>
+/// <summary>What has become of a frame that a platform should show. The framework decides by it whether and when it presents the frame again.</summary>
 public enum PresentResult
 {
     /// <summary>

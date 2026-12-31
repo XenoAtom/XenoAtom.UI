@@ -4,7 +4,10 @@
 
 namespace XenoAtom.UI;
 
-/// <summary>The files in the clipboard.</summary>
+/// <summary>
+/// The files that somebody has copied or cut, in this application or in another one, for the code that pastes them. <see cref="Hosting.IPlatformClipboard.GetFilesAsync"/>
+/// reads them.
+/// </summary>
 /// <param name="Files">The files. The list is empty when there are none.</param>
 /// <param name="IsCut">Whether the user has cut them, and wants them to move. The one who pastes moves them.</param>
 public readonly record struct ClipboardFiles(FileList Files, bool IsCut)

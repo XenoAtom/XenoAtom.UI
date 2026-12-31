@@ -28,7 +28,7 @@ public abstract partial class DataGridColumn
 
     /// <summary>
     /// Gets or sets how wide the column is. By default <see cref="Track.Auto"/>: as wide as the widest cell that somebody has seen, and never less than its title. A <see cref="Track.Share"/> takes
-    /// what the others leave. When the user changes the width, it becomes <see cref="Track.Fixed"/>.
+    /// what the others leave. When the user changes the width, it becomes <see cref="Track.Fixed"/>. They cannot change one that follows a function.
     /// </summary>
     [Bindable]
     public partial Track Width { get; set; }
@@ -55,6 +55,9 @@ public abstract partial class DataGridColumn
     /// <summary>Gets or sets whether the user can change the width.</summary>
     [Bindable, DefaultValue(true)]
     public partial bool CanResize { get; set; } = true;
+
+    /// <summary>Gets whether a person can change the width now. They cannot while it follows a function of the app.</summary>
+    internal bool IsResizable => CanResize && (!Bind.Width.IsBound || ((Binding)Bind.Width).CanBeWritten());
 
     /// <summary>Gets or sets whether the user can bring the column to another place.</summary>
     [Bindable, DefaultValue(true)]

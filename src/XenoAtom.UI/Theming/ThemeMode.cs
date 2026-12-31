@@ -4,7 +4,10 @@
 
 namespace XenoAtom.UI;
 
-/// <summary>The kind of light of a theme.</summary>
+/// <summary>
+/// Whether a theme is light, dark, or one with a high contrast. A renderer asks <see cref="Theme.Mode"/> where colors alone do not say what to draw, such as lines in the
+/// place of shadows.
+/// </summary>
 public enum ThemeMode
 {
     /// <summary>Dark ink on light plates.</summary>

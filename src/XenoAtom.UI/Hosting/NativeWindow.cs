@@ -4,12 +4,12 @@
 
 namespace XenoAtom.UI.Hosting;
 
-/// <summary>A window as the system knows it, for what has to talk to the system about it.</summary>
+/// <summary>A window as the system knows it, for a library that needs its handle, such as one for the GPU or for screen readers.</summary>
 /// <param name="Kind">The window system.</param>
 /// <param name="Handle">The handle, which <paramref name="Kind"/> explains.</param>
 public readonly record struct NativeWindow(NativeWindowKind Kind, nint Handle);
 
-/// <summary>The window systems whose windows have a handle.</summary>
+/// <summary>What the <see cref="NativeWindow.Handle"/> of a <see cref="NativeWindow"/> is.</summary>
 public enum NativeWindowKind
 {
     /// <summary>Another one. The handle says nothing.</summary>

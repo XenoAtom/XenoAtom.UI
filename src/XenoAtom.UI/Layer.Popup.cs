@@ -76,8 +76,8 @@ internal sealed partial class Layer
         var owner = FindOuter()?.View ?? ownerView;
         if (View is { } view && !ReferenceEquals(view.Owner, owner))
         {
-            // The menu around it has got a window later. No window system gives a window to another owner.
-            CloseWindow();
+            // The menu around it has got a window later, or has lost it. No window system gives a window to another owner.
+            LeaveWindow();
             _wantsWindow = true;
         }
 
@@ -136,7 +136,7 @@ internal sealed partial class Layer
 
         Window!.Application!.Warn($"the popup of {Parent} gets no window of its own, and stays in the one of its owner. {exception}");
         _hasFailed = true;
-        CloseWindow();
+        LeaveWindow();
         Window!.InvalidateGroups();
         InvalidateArrange();
         Group?.Invalidate();
@@ -189,6 +189,24 @@ internal sealed partial class Layer
     }
 
     internal void CloseWindow() => TakeWindow()?.Close();
+
+    /// <summary>
+    /// Closes the window of a layer that stays open. The system closes what belongs to a window together with it, so the windows of the layers in this one go first.
+    /// They open again after the layout, with another owner.
+    /// </summary>
+    private void LeaveWindow()
+    {
+        foreach (var layer in Window!.Layers)
+        {
+            if (layer.View is { } view && ReferenceEquals(view.Owner, View))
+            {
+                layer.LeaveWindow();
+                layer._wantsWindow = true;
+            }
+        }
+
+        CloseWindow();
+    }
 
     /// <summary>Takes the window away from the layer. The caller closes it.</summary>
     private WindowView? TakeWindow()

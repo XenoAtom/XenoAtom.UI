@@ -19,6 +19,11 @@ namespace XenoAtom.UI.Controls;
 /// limits the width of what is in it, but not the height.
 /// </para>
 /// </remarks>
+/// <example>
+/// <code>
+/// new WrapStack("desktop", "reactive", new Button("Add")).Spacing(8).LineSpacing(4)
+/// </code>
+/// </example>
 public sealed partial class WrapStack : Panel
 {
     /// <summary>Initializes a new instance of the <see cref="WrapStack"/> class.</summary>

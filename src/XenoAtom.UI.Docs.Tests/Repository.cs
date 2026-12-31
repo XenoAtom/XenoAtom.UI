@@ -10,7 +10,7 @@ internal static class Repository
     public static string Root { get; } = FindRoot();
 
     /// <summary>Gets the pages that somebody reads to use the library or to work on it.</summary>
-    public static IEnumerable<string> GetPages() => ["readme.md", .. GetFiles("doc", "*.md"), .. GetFiles("skills", "*.md")];
+    public static IEnumerable<string> GetPages() => ["readme.md", "SECURITY.md", .. GetFiles("doc", "*.md"), .. GetFiles("skills", "*.md")];
 
     public static IEnumerable<string> GetFiles(string folder, string pattern)
         => Directory.EnumerateFiles(Path.Combine(Root, folder), pattern, SearchOption.AllDirectories)

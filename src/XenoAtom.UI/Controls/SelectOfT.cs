@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Controls;
 /// <example>
 /// <code>
 /// var rate = new State&lt;int&gt;(48000);
-/// new Select&lt;int&gt;(rate, static rate => $"{rate / 1000.0} kHz", 44100, 48000, 96000) { Name = "Sample rate" }
+/// new Select&lt;int&gt;(rate, static rate => $"{rate / 1000.0} kHz", 44100, 48000, 96000) { Name = "Sample rate" };
 /// </code>
 /// </example>
 /// <remarks>For two to five short words, a <see cref="SegmentedControl{T}"/> shows them all at once.</remarks>

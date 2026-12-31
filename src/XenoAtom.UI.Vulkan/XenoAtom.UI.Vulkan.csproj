@@ -9,6 +9,8 @@
   <ItemGroup>
     <PackageReference Include="XenoAtom.Drawing.Vulkan" />
     <PackageReference Include="XenoAtom.Graphics" />
+    <!-- XenoAtom.Graphics 1.7.1 asks for 1.0.0, which has no notices of the work of others. A reference here reaches the apps too. It goes with the next version of XenoAtom.Graphics. -->
+    <PackageReference Include="XenoAtom.Interop.moltenvk" />
   </ItemGroup>
 
   <ItemGroup>

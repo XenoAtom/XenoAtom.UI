@@ -56,7 +56,7 @@ public enum TextInputEventKind
     Delete,
 }
 
-/// <summary>A part of a text in work.</summary>
+/// <summary>A part of a text that an input method has not finished, such as one word of a Japanese sentence. A field draws a line below each part.</summary>
 /// <param name="Start">Where it starts.</param>
 /// <param name="Length">Its length.</param>
 /// <param name="IsActive">Whether the user chooses another text for this part now.</param>

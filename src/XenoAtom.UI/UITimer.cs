@@ -9,8 +9,8 @@ namespace XenoAtom.UI;
 /// <summary>Calls a function on the UI thread after a time, once or again and again.</summary>
 /// <remarks>
 /// <code>
-/// _search = new UITimer(TimeSpan.FromMilliseconds(300), Search);
-/// field.OnChanged(_ => _search.Start());                       // 300 ms after the last letter
+/// var search = new UITimer(TimeSpan.FromMilliseconds(300), Search);
+/// search.Start();                                                 // A second call begins the time again
 /// </code>
 /// <para>What it does is an act of a program, not of a person. An exception goes to <see cref="Application.Failed"/>, and the other timers go on.</para>
 /// <para>

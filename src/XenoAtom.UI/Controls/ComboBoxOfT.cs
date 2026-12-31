@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Controls;
 /// <example>
 /// <code>
 /// var country = new State&lt;Country&gt;(countries[0]);
-/// new ComboBox&lt;Country&gt;(country, static c => c.Name, countries) { Name = "Country" }
+/// new ComboBox&lt;Country&gt;(country, static c => c.Name, countries) { Name = "Country" };
 /// </code>
 /// </example>
 /// <remarks>

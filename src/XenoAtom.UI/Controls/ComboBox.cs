@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Controls;
 /// <example>
 /// <code>
 /// var host = new State&lt;string&gt;("");
-/// new ComboBox(host, "studio.local", "stage.local") { Name = "Host" }
+/// new ComboBox(host, "studio.local", "stage.local") { Name = "Host" };
 /// </code>
 /// </example>
 /// <remarks>

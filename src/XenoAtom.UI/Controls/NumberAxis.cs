@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Controls;
 /// <summary>An axis with numbers. Its labels are round ones, in the culture of the app.</summary>
 /// <remarks>
 /// <code>
-/// new LineChart { ValueAxis = { Unit = "MiB", Minimum = 0 }, … }
+/// new LineChart { ValueAxis = { Unit = "MiB", Minimum = 0 } }
 /// </code>
 /// The end that is not set comes from the values that are seen, and is a label.
 /// </remarks>

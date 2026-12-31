@@ -20,7 +20,7 @@ public readonly record struct ScrollDelta(double X, double Y)
     internal bool HasSteps => Source == ScrollSource.Wheel || (Source == ScrollSource.Unknown && Math.Floor(X) == X && Math.Floor(Y) == Y);
 }
 
-/// <summary>What scrolls.</summary>
+/// <summary>Whether a wheel or fingers scroll. A wheel comes in steps, and what fingers move follows them at once.</summary>
 public enum ScrollSource
 {
     /// <summary>The system does not tell it.</summary>
@@ -33,7 +33,7 @@ public enum ScrollSource
     Fingers,
 }
 
-/// <summary>Whether fingers are on the touch pad.</summary>
+/// <summary>Whether the fingers are on the touch pad while they scroll, or have left it and the content goes on.</summary>
 public enum ScrollPhase
 {
     /// <summary>The system does not tell it, or nothing is touched.</summary>

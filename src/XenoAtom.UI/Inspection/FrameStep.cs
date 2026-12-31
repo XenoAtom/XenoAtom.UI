@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>What the window thread does for a frame.</summary>
+/// <summary>The steps of a frame, to say on which one its time was spent, see <see cref="LateFrame.Step"/>.</summary>
 public enum FrameStep
 {
     /// <summary>It moves what moves by itself, and puts the pictures of the scene together.</summary>

@@ -4,7 +4,10 @@
 
 namespace XenoAtom.UI.Accessibility;
 
-/// <summary>Who asks for an action.</summary>
+/// <summary>
+/// Who asks for an action: a test, an agent, or a person with a screen reader. An app that asks "May this program read your files?" sees with it whether a person is known to
+/// have answered.
+/// </summary>
 public readonly record struct ActionOrigin
 {
     private readonly ulong _voucher;

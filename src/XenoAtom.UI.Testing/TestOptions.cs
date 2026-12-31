@@ -8,7 +8,7 @@ using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Testing;
 
-/// <summary>How a <see cref="TestApplication"/> runs.</summary>
+/// <summary>How a <see cref="TestApplication"/> runs: the display, the settings of the system, the time at the start, and the threads.</summary>
 public sealed record TestOptions
 {
     private static readonly TestThreads s_defaultThreads = AppContext.TryGetSwitch("XenoAtom.UI.Testing.TwoThreads", out var isOn) && isOn ? TestThreads.Two : TestThreads.One;

@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Hosting;
 
-/// <summary>When a frame is seen.</summary>
+/// <summary>When a frame is seen. What moves is drawn at its place for this moment, so that it runs evenly.</summary>
 /// <param name="Time">The time at which the frame gets to the display, on the clock of <see cref="IPlatformSink.TimeProvider"/>: see <see cref="ApplicationInfo.GetTime"/>.</param>
 /// <param name="Interval">The time between two frames of the display.</param>
 public readonly record struct FrameTiming(TimeSpan Time, TimeSpan Interval)

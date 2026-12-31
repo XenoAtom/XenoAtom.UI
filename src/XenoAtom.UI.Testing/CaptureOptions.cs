@@ -7,7 +7,7 @@ using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Testing;
 
-/// <summary>How a test takes a picture.</summary>
+/// <summary>How a test takes a picture: how large, with how much around the control, and of which part of the window.</summary>
 public sealed record CaptureOptions
 {
     /// <summary>Gets the pixels in one unit, or 0 for those of the window. A larger one shows the details.</summary>

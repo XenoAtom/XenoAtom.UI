@@ -4,7 +4,10 @@
 
 namespace XenoAtom.UI;
 
-/// <summary>What a drop does with what was dragged.</summary>
+/// <summary>
+/// Whether a drop copies, moves or links what was dragged. <see cref="DragData.Allowed"/> has what the source allows, and <see cref="DropEvent.Effect"/> what the target makes
+/// of it.
+/// </summary>
 [Flags]
 public enum DropEffect
 {

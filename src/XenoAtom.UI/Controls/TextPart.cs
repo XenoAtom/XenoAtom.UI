@@ -7,9 +7,9 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A text in a <see cref="DocumentFlow"/>: a paragraph, a heading, an item of a list, a quote.</summary>
 /// <example>
 /// <code>
-/// new TextPart("What is new") { Kind = TextKind.Heading },
-/// new TextPart("Version 2 opens ", new TextRun("large files") { IsStrong = true }, "."),
-/// new TextPart("Search in all files") { Marker = "•" },
+/// new TextPart("What is new") { Kind = TextKind.Heading };
+/// new TextPart("Version 2 opens ", new TextRun("large files") { IsStrong = true }, ".");
+/// new TextPart("Search in all files") { Marker = "•" };
 /// </code>
 /// </example>
 public sealed partial class TextPart : FlowPart

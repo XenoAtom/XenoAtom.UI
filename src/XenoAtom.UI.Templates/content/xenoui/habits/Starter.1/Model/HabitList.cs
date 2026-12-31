@@ -33,7 +33,12 @@ public sealed partial class HabitList
     public int DoneToday => Items.Count(habit => habit.IsDone(Today));
 
     /// <summary>Looks at the clock again, such as after a night in which the app was open.</summary>
-    public void UpdateToday() => Today = GetToday();
+    /// <returns>The time until the next day.</returns>
+    public TimeSpan UpdateToday()
+    {
+        Today = GetToday();
+        return TimeSpan.FromDays(1) - _time.GetLocalNow().TimeOfDay;
+    }
 
     public Habit Add(string name, HabitKind kind, int goal)
     {

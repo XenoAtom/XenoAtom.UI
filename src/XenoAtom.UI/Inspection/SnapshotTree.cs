@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>Which tree a snapshot shows.</summary>
+/// <summary>Which tree a snapshot shows: what a person perceives, or how the window is built.</summary>
 public enum SnapshotTree
 {
     /// <summary>What a person perceives: buttons, texts and fields, with their names and values.</summary>

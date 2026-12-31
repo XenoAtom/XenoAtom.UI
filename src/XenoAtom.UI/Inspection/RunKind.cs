@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>What runs again after a change.</summary>
+/// <summary>The kinds of work that run again after a change. They say how much a change costs: only the drawing, or also the layout.</summary>
 public enum RunKind
 {
     /// <summary>Nothing, or code of the app.</summary>

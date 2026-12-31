@@ -18,6 +18,11 @@ namespace XenoAtom.UI.Controls;
 /// </para>
 /// <para>In a direction in which it scrolls, the content gets all the room that it wants. In the other one it gets the room of the scroll viewer.</para>
 /// </remarks>
+/// <example>
+/// <code>
+/// new ScrollViewer(new VStack(rows).Spacing(4))
+/// </code>
+/// </example>
 public sealed partial class ScrollViewer : Control
 {
     // Lines of text for a step of the wheel or an arrow key.

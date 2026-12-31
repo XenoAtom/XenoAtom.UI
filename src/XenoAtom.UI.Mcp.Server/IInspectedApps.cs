@@ -33,7 +33,7 @@ public interface IInspectedApps
     IReadOnlyList<StartableProject> FindProjects(CancellationToken cancellationToken) => [];
 }
 
-/// <summary>A running application.</summary>
+/// <summary>A running application that <see cref="UITools"/> can look at, with the key that names it in a call. <see cref="IInspectedApps.ListAsync"/> lists them.</summary>
 /// <param name="Key">What names it in a call, such as the number of its process.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="Description">What helps to know it, or <see langword="null"/> for its program.</param>

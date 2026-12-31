@@ -53,7 +53,7 @@ A `DataGrid` is a [list](lists.md) with columns. The keys, the selection, `Filte
 - **`FrozenColumns`** stay at the start. When they leave no room for the others, all are scrolled.
 - **Hundreds of columns** are no problem: there are cells and titles only near what can be seen.
 
-The user changes the width at the end of a title, and a double click there fits it to the content. They drag a title to another place. The app sees this in `Width` and in the order of `Columns`, and can save it. `CanResize`, `CanMove`, `CanSort` and `CanFilter` turn these things off for a column, and `IsVisible` hides it.
+The user changes the width at the end of a title, and a double click there fits it to the content. They drag a title to another place. The app sees this in `Width` and in the order of `Columns`, and can save it. A width that follows a function stays as the function says. `CanResize`, `CanMove`, `CanSort` and `CanFilter` turn these things off for a column, and `IsVisible` hides it.
 
 ## Sort and filter
 

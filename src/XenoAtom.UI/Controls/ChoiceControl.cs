@@ -6,7 +6,7 @@ using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>A control with one choice out of several: <see cref="SegmentedControl"/>.</summary>
+/// <summary>What the controls with one choice out of several have in common: <see cref="SegmentedControl"/> and <see cref="Select"/>.</summary>
 public abstract partial class ChoiceControl : Control
 {
     // Whether somebody has chosen something. Only then the value outlives a hot reload: else it is the one of the new code.

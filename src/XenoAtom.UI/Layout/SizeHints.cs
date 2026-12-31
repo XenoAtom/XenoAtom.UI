@@ -4,7 +4,9 @@
 
 namespace XenoAtom.UI;
 
-/// <summary>What a visual says when it is asked for its size.</summary>
+/// <summary>
+/// How large a visual wants to be, and whether it can grow or shrink. <see cref="Visual.OnMeasure"/> returns it, and the panel around the visual divides its room with it.
+/// </summary>
 /// <remarks>
 /// <see cref="Natural"/> is the wish. A panel that has more room gives it to those with <see cref="GrowX"/> or <see cref="GrowY"/>, up to their
 /// <see cref="Max"/>. One that has less takes it from those with <see cref="ShrinkX"/> or <see cref="ShrinkY"/>, down to their <see cref="Min"/>.

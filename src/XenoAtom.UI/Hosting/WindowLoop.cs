@@ -256,6 +256,8 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
         UI.Post(() => UI.Application?.Open(copy));
     }
 
+    void IPlatformSink.Post(Action<Application> action) => UI.PostWithApplication(action);
+
     bool IPlatformSink.Turn()
     {
         Turn();

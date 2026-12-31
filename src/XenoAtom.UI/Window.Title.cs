@@ -8,7 +8,6 @@ using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI;
 
-/// <summary>The title that the application draws.</summary>
 public partial class Window
 {
     // The first visual in the window, with the bar in it. It hides the bar where the system draws the title, and what the app has set on its bar stays.

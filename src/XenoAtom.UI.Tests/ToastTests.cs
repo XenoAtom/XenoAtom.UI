@@ -51,6 +51,18 @@ public sealed class ToastTests
         Assert.IsFalse(toast.IsOpen);
     }
 
+    /// <summary>A text can hold a name that somebody has typed or pasted.</summary>
+    [TestMethod]
+    [DataRow("x", DisplayName = "One word")]
+    [DataRow("word ", DisplayName = "Many words")]
+    public void LongText_LeavesTheButtonInTheWindow(string part)
+    {
+        using var app = new TestApplication(() => new Window("Test") { Width = 380, Height = 320, Content = _button });
+        Open(app, string.Concat(Enumerable.Repeat(part, 2000)), _undo);
+        app.Find(Role.Button, "Undo").Click();
+        Assert.HasCount(1, _log);
+    }
+
     [TestMethod]
     public void Button_RunsItsCommand_AndClosesTheToast()
     {

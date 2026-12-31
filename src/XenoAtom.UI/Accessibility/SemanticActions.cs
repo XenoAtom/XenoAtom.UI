@@ -4,7 +4,9 @@
 
 namespace XenoAtom.UI.Accessibility;
 
-/// <summary>What can be done with a visual without a pointer and without a key.</summary>
+/// <summary>
+/// What can be done with a visual without a pointer and without a key. A screen reader, a test and an agent see which ones a visual has, and ask it for one of them.
+/// </summary>
 [Flags]
 public enum SemanticActions
 {

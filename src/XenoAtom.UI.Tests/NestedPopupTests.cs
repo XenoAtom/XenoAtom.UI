@@ -87,6 +87,32 @@ public sealed class NestedPopupTests
     }
 
     [TestMethod]
+    public void OuterPopupThatTheSystemRefusesLater_ClosesItsWindowLast()
+    {
+        var platform = new ScriptedPlatform { Features = PlatformFeatures.Popups };
+        using var test = HostingTests.Start(platform, CreateWindow());
+        test.Turn();
+        var (outer, inner) = Open(test.Turn);
+        var third = new Layer { Content = new Probe(40, 200), Anchor = inner.Content, Side = PopupSide.Right };
+        third.Open(inner.Content);
+        test.Turn();
+        var windows = platform.Windows.ToArray();
+        Assert.HasCount(4, windows);
+        var closed = new List<IPlatformWindow>();
+        platform.Closed = closed.Add;
+        windows[1].Sink.Failed(new NotSupportedException("No room"));
+        test.Turn();
+        CollectionAssert.AreEqual(new[] { windows[3], windows[2], windows[1] }, closed);
+        Assert.IsTrue(outer.IsOpen && inner.IsOpen && third.IsOpen);
+        Assert.IsFalse(outer.HasWindow);
+        Assert.IsTrue(inner.HasWindow && third.HasWindow, "Nobody has refused these.");
+        Assert.HasCount(3, platform.Windows);
+        Assert.AreSame(windows[0], platform.Windows[1].Request.Owner);
+        Assert.AreSame(platform.Windows[1], platform.Windows[2].Request.Owner);
+        Assert.IsNotEmpty(platform.Windows[2].Frames);
+    }
+
+    [TestMethod]
     public void OuterPopupThatMoves_TakesThePlaceOfTheInnerOneAlong()
     {
         using var app = new TestApplication(CreateWindow);

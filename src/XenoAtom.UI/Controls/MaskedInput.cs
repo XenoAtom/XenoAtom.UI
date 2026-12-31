@@ -12,8 +12,8 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A field for a text with a fixed form, such as a serial number or an address of the network. The separators come by themselves.</summary>
 /// <remarks>
 /// <code>
-/// new MaskedInput(">AAAA-AAAA-AAAA") { Name = "Serial number" }.Text(serial)
-/// new MaskedInput("099.099.099.099") { Name = "Address" }
+/// new MaskedInput(">AAAA-AAAA-AAAA") { Name = "Serial number" }.Text(serial);
+/// new MaskedInput("099.099.099.099") { Name = "Address" };
 /// </code>
 /// <para>The mask has a sign for each place:</para>
 /// <list type="table">

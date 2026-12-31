@@ -39,7 +39,7 @@
         TreeItem "WindowButton Minimize", 5 of 7, level 4
         TreeItem "WindowButton Maximize", 6 of 7, level 4
         TreeItem "WindowButton Close", 7 of 7, level 4
-        TreeItem "DockLayout", 2 of 2, level 2 (Collapsed)
+        TreeItem "SystemContent", 2 of 2, level 2 (Collapsed)
     Text "Button"
     Text "Action, 300 × 28 at 534, 5"
     Navigation "Way to the node"
@@ -56,24 +56,24 @@
       TabPanel "Why"
         ScrollArea
           Text "Values"
-          Paragraph "Width ← function in SystemWindow.cs:183 = 300\n  State<Theme> = Theme" (ReadOnly)
-            Link "SystemWindow.cs:183" help "copy:SystemWindow.cs:183"
-          Paragraph "IsVisible ← function in SystemWindow.cs:178 = True\n  Window.Size [1] = 1200 × 752\n  State<Theme> = Theme" (ReadOnly)
-            Link "SystemWindow.cs:178" help "copy:SystemWindow.cs:178"
+          Paragraph "Width ← function in SystemWindow.cs:173 = 300\n  State<Theme> = Theme" (ReadOnly)
+            Link "SystemWindow.cs:173" help "copy:SystemWindow.cs:173"
+          Paragraph "IsVisible ← function in SystemWindow.cs:168 = True\n  Window.Size [1] = 1200 × 752\n  State<Theme> = Theme" (ReadOnly)
+            Link "SystemWindow.cs:168" help "copy:SystemWindow.cs:168"
             Link "[1]" help "node:1"
           Text "Its layout has read"
-          Paragraph "function in SystemWindow.cs:178 = True" (ReadOnly)
-            Link "SystemWindow.cs:178" help "copy:SystemWindow.cs:178"
+          Paragraph "function in SystemWindow.cs:168 = True" (ReadOnly)
+            Link "SystemWindow.cs:168" help "copy:SystemWindow.cs:168"
           Paragraph "  Window.Size [1] = 1200 × 752" (ReadOnly)
             Link "[1]" help "node:1"
           Text "  State<Theme> = Theme" (ReadOnly)
-          Paragraph "function in SystemWindow.cs:183 = 300" (ReadOnly)
-            Link "SystemWindow.cs:183" help "copy:SystemWindow.cs:183"
+          Paragraph "function in SystemWindow.cs:173 = 300" (ReadOnly)
+            Link "SystemWindow.cs:173" help "copy:SystemWindow.cs:173"
           Text "  State<Theme> = Theme" (ReadOnly)
           Paragraph "Button.Kind [17] = Normal" (ReadOnly)
             Link "[17]" help "node:17"
-          Paragraph "function in SystemWindow.cs:178 = True" (ReadOnly)
-            Link "SystemWindow.cs:178" help "copy:SystemWindow.cs:178"
+          Paragraph "function in SystemWindow.cs:168 = True" (ReadOnly)
+            Link "SystemWindow.cs:168" help "copy:SystemWindow.cs:168"
           Paragraph "  Window.Size [1] = 1200 × 752" (ReadOnly)
             Link "[1]" help "node:1"
           Text "  State<Theme> = Theme" (ReadOnly)

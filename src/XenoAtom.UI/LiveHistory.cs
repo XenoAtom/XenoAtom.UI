@@ -16,8 +16,8 @@ namespace XenoAtom.UI;
 ///
 /// load.Add(sample);                                               // On any thread, as often as values come
 ///
-/// new Scope { Name = "Processor", Maximum = 100, Unit = "%", History = load }
-/// new TextBlock(() =&gt; $"{load.Value:0.0}")
+/// new Scope { Name = "Processor", Maximum = 100, Unit = "%", History = load };
+/// new TextBlock(() =&gt; $"{load.Value:0.0}");
 /// </code>
 /// <para>
 /// It keeps one value for each <see cref="Interval"/>, and the mean of those that come more often. The app hears only of the ones that it keeps, and only while somebody shows them.
