@@ -1,2 +1,12 @@
 doc:
-  - {path: readme.md, title: "Overview"}
+  - {path: readme.md, title: "What is XenoAtom.UI?"}
+  - {path: first-app.md, title: "Your first app"}
+  - {path: templates.md, title: "Templates and samples"}
+  - {path: small-app.md, title: "A small app, step by step"}
+
+  - {separator: true, title: "Concepts"}
+  - {path: tree.md, title: "The tree is built once"}
+  - {path: values.md, title: "Values that flow"}
+  - {path: two-threads.md, title: "Two threads"}
+  - {path: control-parts.md, title: "Controls and renderers"}
+  - {path: themes.md, title: "Themes and skins"}

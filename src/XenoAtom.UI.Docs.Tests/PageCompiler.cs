@@ -159,7 +159,8 @@ internal static class PageCompiler
         }
         else
         {
-            foreach (var member in root.Members)
+            // A whole file can have a namespace. Here the one of the page takes its place, so that the other blocks find its types.
+            foreach (var member in root.Members is [FileScopedNamespaceDeclarationSyntax file] ? file.Members : root.Members)
             {
                 var target = member switch
                 {

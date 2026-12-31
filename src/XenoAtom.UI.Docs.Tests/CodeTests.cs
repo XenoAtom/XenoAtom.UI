@@ -39,6 +39,16 @@ public sealed partial class CodeTests
         Assert.HasCount(CSharpFence.Count(Repository.Read(path)), page.Blocks.Where(static block => block.Language == "csharp"), "A block is at a place where the search does not find it");
     }
 
+    /// <summary>A page of the website is as wide as this, and nobody should have to scroll an example to its side.</summary>
+    [TestMethod]
+    public void LinesOfTheWebsite_FitOnThePage()
+        => Check(from page in DocPage.All
+                 where page.Path.StartsWith("site/", StringComparison.Ordinal) && page.Path != "site/AGENTS.md"
+                 from block in page.Blocks
+                 from line in block.Code.Text.Split('\n').Index()
+                 where line.Item.Length > 92
+                 select $"{page.Path}:{block.Code.Line + line.Index}: {line.Item.Length} characters, and 92 fit");
+
     /// <summary>A block with the comment <c>file</c> is in this file, which compiles it, and runs it when it is a test.</summary>
     [TestMethod]
     [DynamicData(nameof(Pages))]
@@ -113,6 +123,15 @@ public sealed partial class CodeTests
         {
             Assert.StartsWith(start, problem);
         }
+    }
+
+    [TestMethod]
+    public async Task ANamespace_IsTheOneOfThePage()
+    {
+        var problems = await PageCompiler.CompileAsync([new DocPage("a.md", "```csharp\nusing XenoAtom.UI;\n\nnamespace Letters;\n\nstatic class Main { public static Window Create() => new(1); }\n```\n```csharp\nMain.Create().Missing();\n```")]);
+        Assert.HasCount(2, problems, string.Join('\n', problems));
+        Assert.StartsWith("a.md:6: CS1503", problems[0]);
+        Assert.StartsWith("a.md:9: CS1061", problems[1]);
     }
 
     /// <summary>The compiler tells some errors only when it writes the program.</summary>

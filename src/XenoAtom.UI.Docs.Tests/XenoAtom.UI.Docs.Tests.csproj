@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Compiles the C# of readme.md, doc/, skills/ and the XML docs, and follows their links. doc/development.md has the rules, under "Code in the docs". -->
+  <!-- Compiles the C# of readme.md, doc/, site/, skills/ and the XML docs, and follows their links. doc/development.md has the rules, under "Code in the docs". -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
@@ -9,6 +9,8 @@
     <!-- The examples in the XML docs use it. ExamplePage compiles it with them. -->
     <Compile Remove="Examples.cs" />
     <None Include="Examples.cs" />
+    <!-- The app that the guide builds step by step -->
+    <Compile Include="..\..\samples\Packing\*.cs" Exclude="..\..\samples\Packing\Program.cs" Link="Packing\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -17,6 +19,7 @@
     <PackageReference Include="XenoAtom.Drawing.Svg" />
     <PackageReference Include="XenoAtom.Reactive" GeneratePathProperty="true" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Using Include="XenoAtom.Reactive" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,6 +27,7 @@
     <Reference Include="$(PkgXenoAtom_Reactive)\analyzers\dotnet\cs\XenoAtom.Reactive.Generators.dll" />
     <ProjectReference Include="..\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Mcp.Server\XenoAtom.UI.Mcp.Server.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />

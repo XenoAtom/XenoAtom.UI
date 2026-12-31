@@ -1,23 +1,65 @@
 ---
-title: User guide
+title: What is XenoAtom.UI?
 ---
-# User guide
 
-XenoAtom.UI builds desktop apps in C#. You write a tree of controls once, and values flow into it.
+# What is XenoAtom.UI?
+
+XenoAtom.UI is a framework for desktop apps in .NET. You write the interface in C#, and the app runs on Windows, macOS and Linux.
 
 ```csharp
-var count = new State<int>(0);
-var view = new VStack(
-    new TextBlock(() => $"Clicked {count.Value} times"),
-    new Button("Click").Primary().Click(() => count.Value++)).Spacing(12);
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Sdl;
+
+Application.Run(Desktop.Default, static () =>
+{
+    var volume = new State<double>(40);
+    return new Window("Volume")
+    {
+        Width = 320,
+        Height = 140,
+        Content = new VStack(
+            new TextBlock(() => $"{volume.Value:0} %").Kind(TextKind.Headline),
+            new Slider(volume).Maximum(100).Name("Volume")).Spacing(8).Padding(16),
+    };
+});
 ```
 
-## What a page can have
+![A window with the text 40 % above a slider](../img/shots/volume-dark.webp)
 
-> [!NOTE]
-> This page is a placeholder for the look of the guide.
+This is a complete program. Move the slider, and the text follows. There is no event handler and no update code.
 
-| Column | Another one |
+## What you get
+
+- **Just C#.** No markup and no second language, so the compiler checks everything.
+- **A UI that follows your data.** A control reads a value. When the value changes, that control updates, and nothing else runs.
+- **Controls for a whole app:** buttons and fields, lists and grids for a million rows, trees, charts, docking, a code editor.
+- **A window that does not freeze.** It keeps scrolling and moving while your code is busy.
+- **The same look on every system**, in dark, light and high contrast. You can change its colors, or draw a control your own way.
+- **Tests without a window.** A test finds a button by its name, clicks it and checks the result.
+- **Native programs.** Your users do not need to install .NET.
+
+## Is it for me?
+
+It is a good fit for a desktop app with a look of its own that has to respond instantly: a tool, an editor, a monitor, an audio or image app.
+
+Use something else if you need one of these:
+
+| You need | XenoAtom.UI has |
 | :--- | :--- |
-| `State<T>` | A value that wakes who has read it |
-| <kbd>Ctrl</kbd>+<kbd>K</kbd> | All commands |
+| Phones or the browser | Desktop only |
+| Native controls of each system | Its own look, the same everywhere |
+| XAML or a visual designer | C#, with hot reload |
+| A web view, printing or a rich text editor | None of them yet |
+
+It requires .NET 11.
+
+## Where it stands
+
+The API can still change until version 1.0.
+
+{{ include "systems.md" }}
+
+## Next step
+
+Build [your first app](first-app.md) in ten minutes.
