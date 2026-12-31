@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.InteropServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
@@ -30,9 +31,6 @@ namespace XenoAtom.UI.Docking;
 /// </remarks>
 public sealed partial class DockView : Visual, IDockRoom
 {
-    // So much more than the seam takes the pointer, at each side.
-    private const double Reach = 3;
-
     private static readonly SizeF64 s_minGroup = new(120, 84);
 
     private readonly Func<DockKey, DockPane?> _create;
@@ -42,26 +40,13 @@ public sealed partial class DockView : Visual, IDockRoom
     private readonly Dictionary<Tab, DockPane> _byTab = [];
 
     // The groups that were seen, by their number in the layout.
-    private readonly Dictionary<int, TabView> _views = [];
-    private readonly List<(SplitterHandle Handle, DockSeamPlace Place)> _seams = [];
+    private readonly Dictionary<int, TabView> _rows = [];
+    // The place of the main window, between the strips.
+    private readonly DockGround _main;
 
-    // Where all is now, and where it would be without the drag. The pointer finds its places in the second one, so nothing runs away from it.
-    private readonly DockArranger _shown;
-    private readonly DockArranger _base;
-
-    private readonly DockMark _room;
-    private readonly DockMark _roomTab;
-    private readonly DockSigns _signs;
-
-    private UpdateRun? _update;
+    private DockUpdate? _update;
     private DockKey? _focusNext;
     private bool _focusesBack;
-    private SizeF64 _size;
-
-    // The place of the layout, between the strips.
-    private RectF64 _area;
-    private bool _isSeamMoved;
-
     // What has the keyboard now, or had it last in this view.
     private Visual? _lastInPeek;
 
@@ -74,9 +59,6 @@ public sealed partial class DockView : Visual, IDockRoom
     // Those that the layout does not have any more, until the app has heard of it.
     private readonly Dictionary<DockKey, DockPane> _gone = [];
 
-    // The layout with the seams that the user sees.
-    private DockLayout _arranged = DockLayout.Empty;
-
     /// <summary>Initializes a new instance of the <see cref="DockView"/> class.</summary>
     /// <param name="create">Says what a pane is, once for each name that the layout has. It returns <see langword="null"/> for one that is not there now, whose place is kept. See <see cref="Refresh"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="create"/> is <see langword="null"/>.</exception>
@@ -84,18 +66,10 @@ public sealed partial class DockView : Visual, IDockRoom
     {
         ArgumentNullException.ThrowIfNull(create);
         _create = create;
-        (_shown, _base) = (new DockArranger(this), new DockArranger(this));
-
-        // On a light ground the same part of the color is hardly seen.
-        _room = new DockMark(this, mode => !IsRoomEmpty ? 0 : mode == ThemeMode.Light ? .1 : .035);
-        _roomTab = new DockMark(this, mode => !IsRoomEmpty ? .4 : mode == ThemeMode.Light ? .24 : .1);
-        _signs = new DockSigns();
         (_left, _right) = (new DockStrip(this), new DockStrip(this));
-        _peekSeam = new DockSeamPlace(this);
-        _peekHandle = new SplitterHandle(this, _peekSeam);
+        _main = new DockGround(this, windowId: null);
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
-        AddDropTarget();
         AddCommands();
         this.Watch(() => Layout, OnLayoutChanged);
         this.Watch(() => ActivePane is { WantsAttention: true } pane ? pane : null, static pane => pane?.WantsAttention = false);
@@ -148,18 +122,6 @@ public sealed partial class DockView : Visual, IDockRoom
 
     [Bindable]
     private partial int Version { get; set; }
-
-    // Whether the pane lands in a room of its own. Among others its tab is the news, and their content stays as it is.
-    [Bindable]
-    private partial bool IsRoomEmpty { get; set; }
-
-    // The group into which the last pane was dropped. It is above the others, because the pane flies over them.
-    [Bindable(Kind = PropertyKind.Picture)]
-    private partial TabView? Landing { get; set; }
-
-    // How the groups go to their next places.
-    [Bindable]
-    private partial Motion PaneMotion { get; set; }
 
     /// <summary>Finds a pane.</summary>
     /// <param name="key">Its name.</param>
@@ -289,33 +251,28 @@ public sealed partial class DockView : Visual, IDockRoom
         Version++;
     }
 
-    /// <summary>The user has moved a seam.</summary>
-    internal void MoveSeam(in DockSeam seam, double length)
-    {
-        // More than one move can come before the next frame, and each says the whole length.
-        if (CanChange && (_isSeamMoved || ReferenceEquals(Bind.Layout.Peek(), _arranged)))
-        {
-            _isSeamMoved = true;
-            Layout = _shown.Move(_arranged, seam, length);
-        }
-    }
-
     /// <inheritdoc/>
     private protected override void OnUsed(Visual source)
     {
-        // The wheel also scrolls what is not active.
-        if (source is ScrollViewer || !CanChange || Bind.Previewed.Peek() is not null)
+        // The strips know themselves what their icons do.
+        if (CanUse(source) && Bind.Peeked.Peek() is not null && _main.PeekView is not null && !_main.IsInPeek(source) && !_left.IsSelfOrAround(source) && !_right.IsSelfOrAround(source))
+        {
+            Peeked = null;
+        }
+    }
+
+    // The wheel also scrolls what is not active.
+    private bool CanUse(Visual source) => source is not ScrollViewer && CanChange && Bind.Previewed.Peek() is null;
+
+    /// <summary>The user does something in a pane, in whichever window.</summary>
+    internal void OnPaneUsed(Visual source)
+    {
+        if (!CanUse(source))
         {
             return;
         }
 
-        if (Bind.Peeked.Peek() is not null && _peekView is { } above && !above.IsSelfOrAround(source) && !_peekHandle.IsSelfOrAround(source) && !_left.IsSelfOrAround(source) && !_right.IsSelfOrAround(source))
-        {
-            // The strips know themselves what their icons do.
-            Peeked = null;
-        }
-
-        foreach (var view in _views.Values)
+        foreach (var view in _rows.Values)
         {
             if (view.IsSelfOrAround(source) && view.Bind.SelectedTab.Peek() is { } tab && _byTab.TryGetValue(tab, out var pane))
             {
@@ -328,7 +285,7 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <inheritdoc/>
     internal override void OnFocusLeft(Visual? next)
     {
-        if (next is not null && Bind.Peeked.Peek() is not null && _peekView is { Window: not null } above && !Window.IsInPlace(above, next) && Window.IsInPlace(above, _lastInPeek))
+        if (next is not null && Bind.Peeked.Peek() is not null && _main.PeekView is { Window: not null } above && !Window.IsInPlace(above, next) && Window.IsInPlace(above, _lastInPeek))
         {
             Peeked = null;
         }
@@ -363,7 +320,7 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <inheritdoc/>
     internal override void StartBuild(Window window)
     {
-        _update = new UpdateRun(this);
+        _update = new DockUpdate(this, Update);
         window.Queue.Enqueue(_update);
     }
 
@@ -377,25 +334,18 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <inheritdoc/>
     internal override IEnumerable<Run> GetRuns() => _update is null ? base.GetRuns() : base.GetRuns().Prepend(_update);
 
+    /// <summary>Gets the sizes of an area. It has none of its own: the layout divides what there is.</summary>
+    internal static SizeHints Hints => new() { Min = s_minGroup, Natural = new SizeF64(960, 640), Max = new SizeF64(double.PositiveInfinity, double.PositiveInfinity), GrowX = 1, GrowY = 1, ShrinkX = 1, ShrinkY = 1 };
+
     /// <inheritdoc/>
-    protected override SizeHints OnMeasure(MeasureContext context)
-    {
-        // It has no size of its own: the layout divides what there is.
-        var least = s_minGroup;
-        return new SizeHints { Min = least, Natural = new SizeF64(960, 640), Max = new SizeF64(double.PositiveInfinity, double.PositiveInfinity), GrowX = 1, GrowY = 1, ShrinkX = 1, ShrinkY = 1 };
-    }
+    protected override SizeHints OnMeasure(MeasureContext context) => Hints;
 
     /// <inheritdoc/>
     protected override void OnArrange(ArrangeContext context)
     {
-        var (layout, shown, bounds, scale) = (Layout, Shown, context.Bounds, SystemWindow!.Scale);
         _ = Children;
-        _ = Version;
-        _ = Peeked;
-        var seam = context.Round(TimbreSplitterHandle.Seam);
-        var strip = DockStrip.GetWidth(context);
+        var (bounds, strip) = (context.Bounds, DockStrip.GetWidth(context));
         var (left, right) = (ReferenceEquals(_left.Parent, this) ? strip : 0, ReferenceEquals(_right.Parent, this) ? strip : 0);
-        _area = new RectF64(left, 0, Math.Max(left, bounds.Width - right), bounds.Height);
         if (left > 0)
         {
             context.Arrange(_left, new RectF64(0, 0, left, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
@@ -406,171 +356,97 @@ public sealed partial class DockView : Visual, IDockRoom
             context.Arrange(_right, new RectF64(bounds.Width - right, 0, bounds.Width, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
-        _base.Arrange(layout, _area, seam, scale);
-        _shown.Arrange(shown, _area, seam, scale);
-        if (EmptyContent is { } empty && ReferenceEquals(empty.Parent, this))
+        if (ReferenceEquals(_main.Parent, this))
         {
-            context.Arrange(empty, _shown.Documents, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            context.Arrange(_main, new RectF64(left, 0, Math.Max(left, bounds.Width - right), bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
-
-        // The hand is at a seam, or at the edge of the window: then all follows at once.
-        PaneMotion = bounds.Size == _size && !_isSeamMoved && ControlMotions.Room is var room && room != Motion.None ? room with { HasFirstStep = true } : Motion.None;
-        (_size, _isSeamMoved, _arranged) = (bounds.Size, false, layout);
-        foreach (var (group, place) in _shown.Groups)
-        {
-            if (_views.TryGetValue(group.Id, out var view) && ReferenceEquals(view.Parent, this))
-            {
-                context.Arrange(view, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
-            }
-        }
-
-        if (_drag is { IsLifted: true } drag)
-        {
-            ArrangeRoom(context, drag);
-        }
-
-        ArrangePeek(context, layout);
-        for (var i = 0; i < _seams.Count; i++)
-        {
-            var (handle, place) = _seams[i];
-            if (i < _shown.Seams.Count && _drag is null)
-            {
-                var next = _shown.Seams[i];
-                place.Set(next);
-                ArrangeHandle(context, handle, next.Bounds, next.IsVertical);
-            }
-            else
-            {
-                place.Set(null);
-                context.Arrange(handle, default);
-            }
-        }
-    }
-
-    private static void ArrangeHandle(ArrangeContext context, SplitterHandle handle, RectF64 line, bool isUpright)
-    {
-        var reach = context.Round(Reach);
-        context.Arrange(handle, isUpright ? new RectF64(line.Left - reach, line.Top, line.Right + reach, line.Bottom) : new RectF64(line.Left, line.Top - reach, line.Right, line.Bottom + reach), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
     }
 
     /// <inheritdoc/>
     protected override void OnRender(DrawContext context)
     {
-        // The seams are gaps through which the chassis is seen.
-        context.Fill(context.Bounds, ThemeColor.Chassis);
-        var (landing, above) = (Landing, _peekView);
-        foreach (var child in Children)
-        {
-            if (!ReferenceEquals(child, landing) && !ReferenceEquals(child, above) && !ReferenceEquals(child, _peekHandle) && child is not DockStrip)
-            {
-                context.Draw(child);
-            }
-        }
-
         // A folded tool comes out from below its strip.
-        Draw(context, ReferenceEquals(landing, above) ? null : landing);
-        Draw(context, above);
-        Draw(context, _peekHandle);
-        Draw(context, _left);
-        Draw(context, _right);
-
-        void Draw(DrawContext context, Visual? child)
+        var children = Children;
+        for (var i = children.Length - 1; i >= 0; i--)
         {
-            if (child is not null && ReferenceEquals(child.Parent, this))
-            {
-                context.Draw(child);
-            }
+            context.Draw(children[i]);
         }
     }
 
-    private DockLayout Shown => Previewed ?? Layout;
+    /// <summary>Gets the layout that the user sees, with what a drag would do.</summary>
+    internal DockLayout Shown => Previewed ?? Layout;
 
-    /// <summary>Decides which groups are there, and which tabs are in them.</summary>
+    /// <summary>Gets the folded tool that somebody wants to see.</summary>
+    internal DockKey? PeekedKey => Peeked;
+
+    /// <summary>Gets the same without hearing of the next one.</summary>
+    internal DockKey? PeekedNow => Bind.Peeked.Peek();
+
+    /// <summary>Hears of it when a pane says something else of itself.</summary>
+    internal void ReadPanes() => _ = Version;
+
+    /// <summary>Gets the row of a group that was seen.</summary>
+    internal TabView? FindRow(int id) => _rows.GetValueOrDefault(id);
+
+    /// <summary>Gets the pane of a tab.</summary>
+    internal DockPane GetPane(Tab tab) => _byTab[tab];
+
+    /// <summary>Decides which icons are at the edges.</summary>
     private void Update()
     {
-        var (layout, strips, above, empty) = (Shown, Strips, Peeked, EmptyContent);
-        _ = Version;
+        var (layout, strips, above) = (Shown, Strips, Peeked);
+        ReadPanes();
         _first ??= layout;
         using var untracked = Run.Untracked();
-        var drag = _drag is { IsLifted: true } held ? held : null;
-        _shown.Arrange(layout, new RectF64(0, 0, 4096, 4096), 0, 1);
+        var children = new List<Visual>();
+        UpdateStrips(layout, strips, GetPeeked(layout, above), children);
+        children.Add(_main);
+        SetChildren(CollectionsMarshal.AsSpan(children));
+    }
 
-        KeepViews(layout);
+    /// <summary>Gets the folded tool that is above the others.</summary>
+    internal DockKey? GetPeeked(DockLayout layout, DockKey? wanted)
+        => Lifted is null && wanted is { } key && layout.GroupOf(key) is { IsFolded: true } group && group.Items[group.IndexOf(key)] is { IsClosed: false } && Find(key) is not null ? key : (DockKey?)null;
 
-        // Those that go somewhere else leave first, because a tab is in one row only.
-        foreach (var (id, view) in _views)
+    /// <summary>Takes the tabs out of their rows that go somewhere else, because a tab is in one row only.</summary>
+    internal void PrepareRows(DockLayout layout)
+    {
+        KeepRows(layout);
+        foreach (var (id, row) in _rows)
         {
             var group = FindGroup(layout, id);
-            for (var i = view.Tabs.Count - 1; i >= 0; i--)
+            for (var i = row.Tabs.Count - 1; i >= 0; i--)
             {
-                var pane = _byTab[view.Tabs[i]];
-                if (drag?.Has(pane.Key) == true || group is null || group.IndexOf(pane.Key) is not (>= 0 and var index) || group.Items[index].IsClosed || !ReferenceEquals(Find(pane.Key), pane))
+                var pane = _byTab[row.Tabs[i]];
+                if (Lifted?.Has(pane.Key) == true || group is null || group.IndexOf(pane.Key) is not (>= 0 and var index) || group.Items[index].IsClosed || !ReferenceEquals(Find(pane.Key), pane))
                 {
-                    view.Remove(view.Tabs[i]);
+                    row.Remove(row.Tabs[i]);
                 }
             }
 
             if (group is null)
             {
-                _views.Remove(id);
+                _rows.Remove(id);
             }
         }
+    }
 
-        var children = new List<Visual>();
-        var peeked = drag is null && above is { } wanted && layout.GroupOf(wanted) is { IsFolded: true } folded && folded.Items[folded.IndexOf(wanted)] is { IsClosed: false } && Find(wanted) is not null ? wanted : (DockKey?)null;
-        UpdateStrips(layout, strips, peeked, children);
-        if (_shown.IsEmpty && empty is not null)
+    /// <summary>A window has its groups now.</summary>
+    internal void EndUpdate(DockGround ground, DockLayout layout)
+    {
+        foreach (var row in _rows.Values)
         {
-            children.Add(empty);
-        }
-
-        foreach (var (group, _) in _shown.Groups)
-        {
-            if (Fill(group, layout, drag) is { } view)
+            if (ReferenceEquals(row.Parent, ground) || row.Parent is null)
             {
-                children.Add(view);
+                row.IsAbove = ReferenceEquals(row, ground.PeekView);
+                (row.EndPart as DockHead)?.Show(row.OpenTab is { } tab && _byTab.TryGetValue(tab, out var pane) ? pane.Tools : null, row.IsAbove);
             }
-        }
-
-        var peekView = peeked is { } key ? Fill(layout.GroupOf(key)!, layout, null) : null;
-        if (peekView is not null)
-        {
-            children.Add(peekView);
-            children.Add(_peekHandle);
-        }
-
-        (_peekComes, _peekView) = (peekView is not null && !ReferenceEquals(peekView, _peekView), peekView);
-        if (drag is not null)
-        {
-            children.Add(_room);
-            children.Add(_roomTab);
-            children.Add(_signs);
-        }
-
-        while (_seams.Count < _shown.Seams.Count)
-        {
-            var place = new DockSeamPlace(this);
-            _seams.Add((new SplitterHandle(this, place), place));
-        }
-
-        foreach (var (handle, _) in _seams)
-        {
-            children.Add(handle);
-        }
-
-        SetChildren(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(children));
-
-        // One that has left fades as the sheet that it was, so it hears of this after it has gone.
-        foreach (var view in _views.Values)
-        {
-            view.IsAbove = ReferenceEquals(view, _peekView);
-            (view.EndPart as DockHead)?.Show(view.OpenTab is { } tab && _byTab.TryGetValue(tab, out var pane) ? pane.Tools : null, view.IsAbove);
         }
 
         ForgetGone(layout);
-        if (drag is null)
+        if (Lifted is null)
         {
-            MoveFocus(layout);
+            MoveFocus(ground, layout);
         }
     }
 
@@ -578,21 +454,21 @@ public sealed partial class DockView : Visual, IDockRoom
     /// Another layout, such as a named one or one from a file, has groups of its own. One that has the open pane of a group that was seen goes on with its row, so it moves to its next place and
     /// is not made again.
     /// </summary>
-    private void KeepViews(DockLayout layout)
+    private void KeepRows(DockLayout layout)
     {
-        foreach (var (group, _) in _shown.Groups)
+        foreach (var group in layout.Groups)
         {
-            if (_views.ContainsKey(group.Id))
+            if (group.IsFolded || _rows.ContainsKey(group.Id))
             {
                 continue;
             }
 
-            foreach (var (id, view) in _views)
+            foreach (var (id, row) in _rows)
             {
-                if (view.OpenTab is { } tab && _byTab.TryGetValue(tab, out var pane) && group.IndexOf(pane.Key) >= 0 && FindGroup(layout, id) is null)
+                if (row.OpenTab is { } tab && _byTab.TryGetValue(tab, out var pane) && group.IndexOf(pane.Key) >= 0 && FindGroup(layout, id) is null)
                 {
-                    _views.Remove(id);
-                    _views.Add(group.Id, view);
+                    _rows.Remove(id);
+                    _rows.Add(group.Id, row);
                     break;
                 }
             }
@@ -600,20 +476,23 @@ public sealed partial class DockView : Visual, IDockRoom
     }
 
     /// <summary>Gives the keyboard to the pane that should have it from this frame on.</summary>
-    private void MoveFocus(DockLayout layout)
+    private void MoveFocus(DockGround ground, DockLayout layout)
     {
         if (_focusNext is { } next)
         {
-            _focusNext = null;
-            if (FindSeen(next) is { } view)
+            if (WillBeSeen(next))
             {
-                Landing = view;
-                view.FocusContent();
+                if (IsHere(next))
+                {
+                    _focusNext = null;
+                    ground.Focus(_rows[layout.GroupOf(next)!.Id]);
+                }
+
                 return;
             }
 
             // It was closed or folded meanwhile, or it was dragged out of a strip and has gone back.
-            _focusesBack = true;
+            (_focusNext, _focusesBack) = (null, true);
         }
 
         if (!_focusesBack)
@@ -621,17 +500,27 @@ public sealed partial class DockView : Visual, IDockRoom
             return;
         }
 
-        _focusesBack = false;
         foreach (var key in layout.Recent)
         {
-            if (FindSeen(key) is { } view)
+            if (WillBeSeen(key))
             {
-                view.FocusContent();
+                if (IsHere(key))
+                {
+                    _focusesBack = false;
+                    _rows[layout.GroupOf(key)!.Id].FocusContent();
+                }
+
                 return;
             }
         }
 
-        TabView? FindSeen(DockKey key) => layout.GroupOf(key) is { } group && group.Selected == key && _views.TryGetValue(group.Id, out var view) && ReferenceEquals(view.Parent, this) ? view : null;
+        _focusesBack = false;
+
+        // The window that has it gives it the keyboard, with its next frame.
+        bool WillBeSeen(DockKey key) => layout.GroupOf(key) is { } group && group.Selected == key && layout.Find(key) is { IsClosed: false } && Find(key) is not null
+            && (group.IsFolded ? GetPeeked(layout, PeekedNow) == key : layout.WindowOf(key) is not null || layout.Maximized is not { } large || group.IndexOf(large) >= 0);
+
+        bool IsHere(DockKey key) => layout.WindowOf(key)?.Id == ground.WindowId && _rows.TryGetValue(layout.GroupOf(key)!.Id, out var row) && ReferenceEquals(row.Parent, ground);
     }
 
     /// <summary>Looks again at what the panes say of themselves, with the next frame.</summary>
@@ -646,11 +535,11 @@ public sealed partial class DockView : Visual, IDockRoom
 
     /// <summary>Brings the tabs of a group into its row.</summary>
     /// <returns>The row with its content, or <see langword="null"/> when only the pane is in it that the pointer holds.</returns>
-    private TabView? Fill(DockGroup group, DockLayout layout, DockDrag? drag)
+    internal TabView? Fill(DockGroup group, DockLayout layout, DockDrag? drag)
     {
         var count = 0;
         (int, double)? gap = null;
-        var view = _views.GetValueOrDefault(group.Id);
+        var view = _rows.GetValueOrDefault(group.Id);
         foreach (var item in group.Items)
         {
             if (item.IsClosed || Find(item.Key) is not { } pane)
@@ -714,14 +603,15 @@ public sealed partial class DockView : Visual, IDockRoom
     private TabView CreateView(int id)
     {
         TabView? made = null;
-        var view = made = new TabView { Dock = this, HasKeys = false, Padding = default, EndPart = new DockHead(this, () => made?.OpenTab is { } tab ? _byTab.GetValueOrDefault(tab) : null) };
+        var head = new DockHead(this, () => made?.OpenTab is { } tab ? _byTab.GetValueOrDefault(tab) : null);
+        var view = made = new TabView { Dock = this, HasKeys = false, Padding = default, EndPart = head };
         view.FocusScope = FocusScope.Pane;
         view.Bind.CanMoveTabs.BindTo(new Computed<bool>(() => !IsLocked && Bind.Layout.CanWrite));
         var effects = view.GetEffects();
-        effects.Bind.Animation.BindTo(Bind.PaneMotion);
+        effects.Bind.Animation.BindTo(new Computed<Motion>(() => head.Ground?.PaneMotion ?? Motion.None));
         effects.Bind.Transition.BindTo(new Computed<Transition>(() => view.IsAbove ? Transition.Fade : Transition.None));
         effects.Bind.Leaving.BindTo(new Computed<Motion>(() => ControlMotions.Close));
-        effects.Bind.Frame.BindTo(new Computed<VisualFrame?>(() => GetFrame(view)));
+        effects.Bind.Frame.BindTo(new Computed<VisualFrame?>(() => DockGround.GetFrame(view)));
         view.SelectionChanged += (_, _) =>
         {
             if (CanChange && view.OpenTab is { } tab && _byTab.TryGetValue(tab, out var pane))
@@ -729,7 +619,7 @@ public sealed partial class DockView : Visual, IDockRoom
                 Layout = Bind.Layout.Peek().Activate(pane.Key);
             }
         };
-        _views.Add(id, view);
+        _rows.Add(id, view);
         return view;
     }
 
@@ -822,28 +712,5 @@ public sealed partial class DockView : Visual, IDockRoom
         }
 
         return null;
-    }
-
-    /// <summary>Decides what is in the view. It is the first phase, so the others see the tree as it is at the end of the frame.</summary>
-    private sealed class UpdateRun(DockView view) : Run, IVisualRun
-    {
-        public Visual Visual => view;
-
-        public override int Order => Phase.Build.GetOrder(view.Depth);
-
-        public override string ToString() => $"Panes of {view}";
-
-        protected override void Execute()
-        {
-            try
-            {
-                view.Update();
-            }
-            catch (Exception exception) when (FailedParts.TryShow(view, exception))
-            {
-            }
-        }
-
-        protected override void OnInvalidated(in RunInvalidation invalidation) => view.SystemWindow?.Queue.Enqueue(this, invalidation);
     }
 }

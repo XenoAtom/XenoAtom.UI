@@ -51,6 +51,10 @@ internal sealed partial class DockHead : Visual
     [Bindable(Kind = PropertyKind.Picture)]
     private partial bool HasTools { get; set; } = true;
 
+    /// <summary>Gets or sets where the group is.</summary>
+    [Bindable]
+    public partial DockGround? Ground { get; set; }
+
     /// <summary>Shows what belongs to the open pane.</summary>
     /// <param name="tools">What it brings, or <see langword="null"/>.</param>
     /// <param name="isAbove">Whether the group is folded, and above the others now.</param>

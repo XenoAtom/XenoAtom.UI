@@ -1,0 +1,287 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Runtime.InteropServices;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Phases;
+using XenoAtom.UI.Rendering;
+
+namespace XenoAtom.UI.Docking;
+
+/// <summary>
+/// The place with the groups of one window: the documents and the tools at the four sides of the main one, or what another window has. Each finds by itself what belongs to it, because a window
+/// that is minimized has no frames.
+/// </summary>
+internal sealed partial class DockGround : Visual
+{
+    // So much more than the seam takes the pointer, at each side.
+    private const double Reach = 3;
+
+    private readonly DockView _view;
+    private readonly List<(SplitterHandle Handle, DockSeamPlace Place)> _seams = [];
+
+    // Where all is now, and where it would be without the drag. The pointer finds its places in the second one, so nothing runs away from it.
+    private readonly DockArranger _shown;
+    private readonly DockArranger _base;
+
+    private readonly DockMark _room;
+    private readonly DockMark _roomTab;
+    private readonly DockSigns _signs = new();
+
+    private DockUpdate? _update;
+    private SizeF64 _size;
+    private bool _isSeamMoved;
+
+    // The layout with the seams that the user sees.
+    private DockLayout _arranged = DockLayout.Empty;
+
+    /// <param name="view">The view.</param>
+    /// <param name="windowId">Which window of the layout it is, or <see langword="null"/> for the main one.</param>
+    public DockGround(DockView view, string? windowId)
+    {
+        (_view, WindowId) = (view, windowId);
+        (_shown, _base) = (new DockArranger(view), new DockArranger(view));
+
+        // On a light ground the same part of the color is hardly seen.
+        _room = new DockMark(this, mode => !IsRoomEmpty ? 0 : mode == ThemeMode.Light ? .1 : .035);
+        _roomTab = new DockMark(this, mode => !IsRoomEmpty ? .4 : mode == ThemeMode.Light ? .24 : .1);
+        _peekSeam = new DockSeamPlace(this);
+        _peekHandle = new SplitterHandle(this, _peekSeam);
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        VerticalAlignment = VerticalAlignment.Stretch;
+        AddDropTarget();
+    }
+
+    /// <summary>Gets which window of the layout it is, or <see langword="null"/> for the main one.</summary>
+    public string? WindowId { get; }
+
+    /// <summary>Gets the view.</summary>
+    public DockView View => _view;
+
+    /// <summary>Gets the groups that are seen, and their places.</summary>
+    public DockArranger Seen => _shown;
+
+    /// <summary>Gets how the groups go to their next places.</summary>
+    [Bindable]
+    public partial Motion PaneMotion { get; private set; }
+
+    // Whether the pane lands in a room of its own. Among others its tab is the news, and their content stays as it is.
+    [Bindable]
+    private partial bool IsRoomEmpty { get; set; }
+
+    // The group into which the last pane was dropped. It is above the others, because the pane flies over them.
+    [Bindable(Kind = PropertyKind.Picture)]
+    private partial TabView? Landing { get; set; }
+
+    // Where groups can be.
+    private RectF64 Area => new(0, 0, _size.Width, _size.Height);
+
+    /// <summary>The user has moved a seam.</summary>
+    public void MoveSeam(in DockSeam seam, double length)
+    {
+        // More than one move can come before the next frame, and each says the whole length.
+        if (_view.CanChange && (_isSeamMoved || ReferenceEquals(_view.Bind.Layout.Peek(), _arranged)))
+        {
+            _isSeamMoved = true;
+            _view.Layout = _shown.Move(_arranged, seam, length);
+        }
+    }
+
+    /// <summary>Lets go of a row that is in another window next.</summary>
+    public void Release(TabView row) => RemoveChild(row);
+
+    /// <summary>Gives the keyboard to a group from this frame on.</summary>
+    public void Focus(TabView row)
+    {
+        Landing = row;
+        row.FocusContent();
+    }
+
+    /// <inheritdoc/>
+    private protected override void OnUsed(Visual source) => _view.OnPaneUsed(source);
+
+    /// <inheritdoc/>
+    internal override void StartBuild(Window window)
+    {
+        _update = new DockUpdate(this, Update);
+        window.Queue.Enqueue(_update);
+    }
+
+    /// <inheritdoc/>
+    internal override void EndBuild()
+    {
+        _update?.Dispose();
+        _update = null;
+    }
+
+    /// <inheritdoc/>
+    internal override IEnumerable<Run> GetRuns() => _update is null ? base.GetRuns() : base.GetRuns().Prepend(_update);
+
+    /// <inheritdoc/>
+    protected override SizeHints OnMeasure(MeasureContext context) => DockView.Hints;
+
+    /// <inheritdoc/>
+    protected override void OnArrange(ArrangeContext context)
+    {
+        var (layout, shown, bounds, scale) = (_view.Layout, _view.Shown, context.Bounds, SystemWindow!.Scale);
+        _ = Children;
+        _view.ReadPanes();
+        var seam = context.Round(TimbreSplitterHandle.Seam);
+
+        // The hand is at a seam, or at the edge of the window: then all follows at once.
+        PaneMotion = bounds.Size == _size && !_isSeamMoved && ControlMotions.Room is var room && room != Motion.None ? room with { HasFirstStep = true } : Motion.None;
+        (_size, _isSeamMoved, _arranged) = (bounds.Size, false, layout);
+        Divide(_base, layout, bounds, seam, scale);
+        Divide(_shown, shown, bounds, seam, scale);
+        if (_view.EmptyContent is { } empty && ReferenceEquals(empty.Parent, this))
+        {
+            context.Arrange(empty, _shown.Documents, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        foreach (var (group, place) in _shown.Groups)
+        {
+            if (_view.FindRow(group.Id) is { } row && ReferenceEquals(row.Parent, this))
+            {
+                context.Arrange(row, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            }
+        }
+
+        if (_view.Lifted is { } drag && ReferenceEquals(drag.Ground, this))
+        {
+            ArrangeRoom(context, drag);
+        }
+
+        ArrangePeek(context, layout);
+        for (var i = 0; i < _seams.Count; i++)
+        {
+            var (handle, place) = _seams[i];
+            if (i < _shown.Seams.Count && _view.Drag is null)
+            {
+                var next = _shown.Seams[i];
+                place.Set(next);
+                ArrangeHandle(context, handle, next.Bounds, next.IsVertical);
+            }
+            else
+            {
+                place.Set(null);
+                context.Arrange(handle, default);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnRender(DrawContext context)
+    {
+        // The seams are gaps through which the chassis is seen.
+        context.Fill(context.Bounds, ThemeColor.Chassis);
+        var (landing, above) = (Landing, _peekView);
+        foreach (var child in Children)
+        {
+            if (!ReferenceEquals(child, landing) && !ReferenceEquals(child, above) && !ReferenceEquals(child, _peekHandle))
+            {
+                context.Draw(child);
+            }
+        }
+
+        Draw(context, ReferenceEquals(landing, above) ? null : landing);
+        Draw(context, above);
+        Draw(context, _peekHandle);
+
+        void Draw(DrawContext context, Visual? child)
+        {
+            if (child is not null && ReferenceEquals(child.Parent, this))
+            {
+                context.Draw(child);
+            }
+        }
+    }
+
+    /// <summary>Gives out the room to what this window has of a layout.</summary>
+    private void Divide(DockArranger arranger, DockLayout layout, RectF64 bounds, double seam, double scale)
+    {
+        if (WindowId is null)
+        {
+            arranger.Arrange(layout, bounds, seam, scale);
+        }
+        else
+        {
+            arranger.Arrange(layout.FindWindow(WindowId)?.Content, bounds, seam, scale);
+        }
+    }
+
+    private static void ArrangeHandle(ArrangeContext context, SplitterHandle handle, RectF64 line, bool isUpright)
+    {
+        var reach = context.Round(Reach);
+        context.Arrange(handle, isUpright ? new RectF64(line.Left - reach, line.Top, line.Right + reach, line.Bottom) : new RectF64(line.Left, line.Top - reach, line.Right, line.Bottom + reach), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+    }
+
+    /// <summary>Decides which groups are there, and which tabs are in them.</summary>
+    private void Update()
+    {
+        var (layout, wanted, empty) = (_view.Shown, _view.PeekedKey, _view.EmptyContent);
+        _view.ReadPanes();
+        using var untracked = Run.Untracked();
+        var drag = _view.Lifted;
+        Divide(_shown, layout, new RectF64(0, 0, 4096, 4096), 0, 1);
+        _view.PrepareRows(layout);
+
+        var children = new List<Visual>();
+        if (WindowId is null && _shown.IsEmpty && empty is not null)
+        {
+            children.Add(empty);
+        }
+
+        foreach (var (group, _) in _shown.Groups)
+        {
+            Add(_view.Fill(group, layout, drag));
+        }
+
+        var peekView = WindowId is null && _view.GetPeeked(layout, wanted) is { } key ? _view.Fill(layout.GroupOf(key)!, layout, null) : null;
+        if (peekView is not null)
+        {
+            Add(peekView);
+            children.Add(_peekHandle);
+        }
+
+        (_peekComes, _peekView) = (peekView is not null && !ReferenceEquals(peekView, _peekView), peekView);
+        if (drag is not null && ReferenceEquals(drag.Ground, this))
+        {
+            children.Add(_room);
+            children.Add(_roomTab);
+            children.Add(_signs);
+        }
+
+        while (_seams.Count < _shown.Seams.Count)
+        {
+            var place = new DockSeamPlace(this);
+            _seams.Add((new SplitterHandle(this, place), place));
+        }
+
+        foreach (var (handle, _) in _seams)
+        {
+            children.Add(handle);
+        }
+
+        SetChildren(CollectionsMarshal.AsSpan(children));
+
+        // One that has left fades as the sheet that it was, so it hears of this after it has gone.
+        _view.EndUpdate(this, layout);
+
+        void Add(TabView? row)
+        {
+            if (row is null)
+            {
+                return;
+            }
+
+            if (row.Parent is DockGround other && !ReferenceEquals(other, this))
+            {
+                other.Release(row);
+            }
+
+            (row.EndPart as DockHead)!.Ground = this;
+            children.Add(row);
+        }
+    }
+}

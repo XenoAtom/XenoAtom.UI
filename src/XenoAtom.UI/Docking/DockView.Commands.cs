@@ -300,7 +300,7 @@ public partial class DockView
             }
         }
 
-        if (_shown.Find(key) is not null)
+        if (pane.Tab?.View?.Parent is DockGround ground && ground.Seen.Find(key) is not null)
         {
             moves.Add(new MenuItem(new Command(strings.MoveWithKeys, () => MoveWithKeys(pane)) { Icon = Icons.Keyboard }));
         }
@@ -407,7 +407,12 @@ public partial class DockView
     /// <summary>Finds the group after the one of a pane, in the order in which they are seen, by one of its panes.</summary>
     private DockKey? FindNextGroup(DockKey key, int step)
     {
-        var groups = _shown.Groups;
+        if (Find(key)?.Tab?.View?.Parent is not DockGround ground)
+        {
+            return null;
+        }
+
+        var groups = ground.Seen.Groups;
         var index = groups.FindIndex(placed => placed.Group.IndexOf(key) >= 0);
         if (index < 0 || groups.Count < 2)
         {

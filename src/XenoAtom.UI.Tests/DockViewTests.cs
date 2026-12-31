@@ -108,7 +108,7 @@ public sealed class DockViewTests
         using var ide = new DockStage(DockStage.Ide);
         ide.Lift("outline");
         ide.App.MovePointer(new PointF64(600, 250));
-        var signs = ide.Dock.Children.ToArray().OfType<DockSigns>().Single();
+        var signs = ide.Dock.Children.ToArray().OfType<DockGround>().Single().Children.ToArray().OfType<DockSigns>().Single();
         Assert.IsFalse(signs.HasUsedOnly);
         Assert.AreEqual(ide.Place("a.cs").Right, signs.Pane!.Value.Right);
 

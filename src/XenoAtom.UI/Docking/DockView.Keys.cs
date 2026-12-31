@@ -9,9 +9,6 @@ namespace XenoAtom.UI.Docking;
 
 public partial class DockView
 {
-    // From the edge of the area to the place that means it.
-    private const double AtEdge = 2;
-
     private DockSwitcher? _switcher;
 
     /// <summary>Shows the panes in the order in which they were used, and goes to one of them when Ctrl goes up.</summary>
@@ -71,19 +68,19 @@ public partial class DockView
     /// <summary>The arrows take a pane from place to place, with the same preview as the pointer. Enter leaves it there, and Escape brings it back.</summary>
     private void MoveWithKeys(DockPane pane)
     {
-        if (_drag is not null || !CanLift(pane) || pane.Tab is not { View: { } view } tab || _shown.Find(pane.Key) is not var (_, place))
+        if (_drag is not null || !CanLift(pane) || pane.Tab is not { View: { } view } tab || view.Parent is not DockGround ground || ground.Seen.Find(pane.Key) is not var (_, place))
         {
             return;
         }
 
         var size = tab.Bind.Size.Peek();
-        var drag = _drag = new DockDrag(this, [pane], tab, new PointF64(size.Width / 2, size.Height / 2), new RectF64(view.ContentPart.GetPositionInWindow(), view.ContentPart.Bind.Size.Peek()));
+        var drag = _drag = new DockDrag(this, [pane], tab, new PointF64(size.Width / 2, size.Height / 2), new RectF64(view.ContentPart.GetPositionInWindow(), view.ContentPart.Bind.Size.Peek())) { Ground = ground };
         drag.Point = new PointF64(place.Center.X, place.Top + size.Height + ((place.Height - size.Height) / 2));
         var card = Lift(drag);
         var isDone = false;
         var layer = new Layer { Content = card, IsModal = true, IsDismissedOutside = true, KeepsKeys = true };
         layer.Closed += _ => End(drops: false);
-        card.Place = GetPlaceInWindow(drag.Point);
+        card.Place = ground.GetPlaceInWindow(drag.Point);
         card.KeyPressed = key =>
         {
             switch (key)
@@ -95,7 +92,7 @@ public partial class DockView
                     End(drops: false);
                     return true;
                 case Key.Left or Key.Right:
-                    Step(new SizeF64((key == Key.Right) == IsRightToLeft ? -1 : 1, 0));
+                    Step(new SizeF64((key == Key.Right) == ground.IsRightToLeft ? -1 : 1, 0));
                     return true;
                 case Key.Up or Key.Down:
                     Step(new SizeF64(0, key == Key.Up ? -1 : 1));
@@ -104,18 +101,18 @@ public partial class DockView
                     return false;
             }
         };
-        layer.Open(this);
+        layer.Open(ground);
         card.Focus();
-        SystemWindow?.Announce(UIStrings.Of(this).MoveWithKeysHint);
+        ground.SystemWindow?.Announce(UIStrings.Of(this).MoveWithKeysHint);
 
         void Step(SizeF64 way)
         {
-            if (FindStep(drag, way) is var (point, next))
+            if (ground.FindStep(drag, way) is var (point, next))
             {
                 drag.Point = point;
                 Preview(next);
-                card.Place = GetPlaceInWindow(point);
-                SystemWindow?.Announce(Describe(pane, drag.Place));
+                card.Place = ground.GetPlaceInWindow(point);
+                ground.SystemWindow?.Announce(Describe(pane, drag.Place));
             }
         }
 
@@ -137,49 +134,6 @@ public partial class DockView
 
             this.End(drag);
         }
-    }
-
-    /// <summary>Finds the nearest other place on a way.</summary>
-    private (PointF64 Point, DockPlace? Place)? FindStep(DockDrag drag, SizeF64 way)
-    {
-        var (best, least) = (default((PointF64, DockPlace?)?), double.PositiveInfinity);
-        foreach (var (group, bounds) in _base.Groups)
-        {
-            var content = new RectF64(bounds.Left, bounds.Top + drag.TabSize.Height, bounds.Right, bounds.Bottom);
-            Try(content.Center);
-            if (CanJoin(drag, group))
-            {
-                TrySides(content, Math.Min(content.Width, content.Height) * SidePart / 2);
-            }
-        }
-
-        TrySides(drag.Pane.IsDocument ? _base.Documents : _area, AtEdge);
-        return best;
-
-        void TrySides(RectF64 area, double inset)
-        {
-            Try(new PointF64(area.Left + inset, area.Center.Y));
-            Try(new PointF64(area.Right - inset, area.Center.Y));
-            Try(new PointF64(area.Center.X, area.Top + inset));
-            Try(new PointF64(area.Center.X, area.Bottom - inset));
-        }
-
-        void Try(PointF64 point)
-        {
-            var (x, y) = (point.X - drag.Point.X, point.Y - drag.Point.Y);
-            var (along, across) = way.Width != 0 ? (x * way.Width, Math.Abs(y)) : (y * way.Height, Math.Abs(x));
-            var distance = along + (2 * across);
-            if (along > 1 && distance < least && Hit(drag, point) is var next && next != drag.Wanted && (next is null || IsRight(drag, next.Value)))
-            {
-                (best, least) = ((point, next), distance);
-            }
-        }
-    }
-
-    private PointF64 GetPlaceInWindow(PointF64 point)
-    {
-        var origin = GetPositionInWindow();
-        return new PointF64(origin.X + (IsRightToLeft ? _size.Width - point.X : point.X), origin.Y + point.Y);
     }
 
     /// <summary>Says in words where a pane goes.</summary>

@@ -142,6 +142,20 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         return null;
     }
 
+    /// <summary>Finds a window by its name.</summary>
+    internal DockWindow? FindWindow(string id)
+    {
+        foreach (var window in Windows)
+        {
+            if (window.Id == id)
+            {
+                return window;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Finds the window in which a pane is.</summary>
     /// <param name="key">The pane.</param>
     /// <returns>The window, or <see langword="null"/> for the main one and for a pane that the layout does not have.</returns>

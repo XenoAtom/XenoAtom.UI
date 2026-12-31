@@ -7,7 +7,7 @@ using XenoAtom.UI.Controls;
 namespace XenoAtom.UI.Docking;
 
 /// <summary>A seam of a <see cref="DockView"/>, for the handle that the user takes.</summary>
-internal sealed partial class DockSeamPlace(DockView view) : ISplit
+internal sealed partial class DockSeamPlace(DockGround ground) : ISplit
 {
     private DockSeam _seam;
 
@@ -27,7 +27,7 @@ internal sealed partial class DockSeamPlace(DockView view) : ISplit
     public partial bool HasSeam { get; private set; }
 
     /// <inheritdoc/>
-    public bool CanMove => HasSeam && Room.CanMove && view.CanChange;
+    public bool CanMove => HasSeam && Room.CanMove && ground.View.CanChange;
 
     // The length of a side at the end of a line counts from that end, and the handle counts from the start.
     private bool IsFromEnd => _seam.Split is null && (DockSide)_seam.First is DockSide.Right or DockSide.Bottom;
@@ -41,12 +41,12 @@ internal sealed partial class DockSeamPlace(DockView view) : ISplit
         HasSeam = seam is not null;
         if (seam is { } next)
         {
-            // A handle knows the place of a seam from the start of the view.
+            // A handle knows the place of a seam from the start of its ground.
             _seam = next;
             _wanted = Math.Abs(next.Length - _wanted) < 1 ? _wanted : next.Length;
             var (before, after) = IsFromEnd ? (next.Max - next.Length, next.Length - next.Min) : (next.Length - next.Min, next.Max - next.Length);
             var thickness = next.IsVertical ? next.Bounds.Width : next.Bounds.Height;
-            Room = new SplitterRoom(Start, Math.Max(1, next.IsVertical ? view.Bind.Size.Peek().Width : view.Bind.Size.Peek().Height), Start - before, Start + after, thickness);
+            Room = new SplitterRoom(Start, Math.Max(1, next.IsVertical ? ground.Bind.Size.Peek().Width : ground.Bind.Size.Peek().Height), Start - before, Start + after, thickness);
             IsVertical = !next.IsVertical;
         }
     }
@@ -59,7 +59,7 @@ internal sealed partial class DockSeamPlace(DockView view) : ISplit
             var room = Bind.Room.Peek();
             var way = Math.Clamp(length, room.Min, room.Max) - Start;
             _wanted = _seam.Length + (IsFromEnd ? -way : way);
-            view.MoveSeam(_seam, _wanted);
+            ground.MoveSeam(_seam, _wanted);
         }
     }
 
@@ -72,7 +72,7 @@ internal sealed partial class DockSeamPlace(DockView view) : ISplit
         if (_wanted == moved)
         {
             _wanted = before.Share;
-            view.MoveSeam(_seam, _wanted);
+            ground.MoveSeam(_seam, _wanted);
         }
     }
 }

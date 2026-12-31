@@ -97,18 +97,18 @@ internal sealed class DockArranger(IDockRoom room)
     }
 
     /// <summary>Gives out the room of another window.</summary>
-    /// <param name="content">What is in it.</param>
+    /// <param name="content">What is in it, or <see langword="null"/> for nothing.</param>
     /// <param name="bounds">The room.</param>
     /// <param name="seam">The thickness of a seam.</param>
     /// <param name="scale">The pixels of a unit.</param>
-    public void Arrange(DockNode content, RectF64 bounds, double seam, double scale)
+    public void Arrange(DockNode? content, RectF64 bounds, double seam, double scale)
     {
         Groups.Clear();
         Seams.Clear();
-        (Documents, IsEmpty) = (bounds, !IsSeen(content));
+        (Documents, IsEmpty) = (bounds, content is null || !IsSeen(content));
         if (!IsEmpty)
         {
-            Add(content, bounds, seam, scale);
+            Add(content!, bounds, seam, scale);
         }
     }
 
