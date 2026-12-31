@@ -70,6 +70,9 @@ internal sealed class FilesList : IDisposable
         _shapes.Stop();
     }
 
+    /// <summary>Gets the shapes of the pictures in the wall.</summary>
+    internal FileShapes Shapes => _shapes;
+
     /// <summary>Gets the list with columns.</summary>
     public DataGrid<FileEntry, long> Grid { get; }
 

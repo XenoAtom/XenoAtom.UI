@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI;
@@ -14,6 +15,9 @@ public partial class Window
 
     // Whether a visual or a command has used the last key that went down. Then its text is for nobody.
     private bool _isKeyUsed;
+
+    /// <summary>Gets or sets the views in this window whose content is apart from their tabs, or <see langword="null"/>. The one that somebody has used last is the last one.</summary>
+    internal List<TabView>? TabsApart { get; set; }
 
     /// <summary>Finds what can be done now: the commands of the visual with the keyboard, of those around it, of the window, and of the application.</summary>
     /// <returns>The commands, the inner ones first. Those that are off are there too. What is behind a dialog is not.</returns>
