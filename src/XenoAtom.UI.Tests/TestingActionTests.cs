@@ -135,7 +135,23 @@ public sealed class TestingActionTests
         using var app = TestApplication.Show("Text");
         void Post() => app.Application.Dispatcher.Post(Post);
         Post();
-        Assert.Contains("is not quiet", Assert.ThrowsExactly<TestFailedException>(app.Turn).Message);
+        var message = Assert.ThrowsExactly<TestFailedException>(app.Turn).Message;
+        Assert.Contains("is not quiet", message);
+        Assert.Contains("No value has changed", message);
+    }
+
+    [TestMethod]
+    public void AnAppThatIsNeverQuiet_FailsWithWhatChanges()
+    {
+        var count = new State<int>(0);
+        using var app = TestApplication.Show(new TextBlock(() => $"{count.Value} sheep"));
+        void Post() => app.Application.Dispatcher.Post(() =>
+        {
+            count.Value++;
+            Post();
+        });
+        Post();
+        Assert.Contains("sheep", Assert.ThrowsExactly<TestFailedException>(app.Turn).Message);
     }
 
     [TestMethod]
