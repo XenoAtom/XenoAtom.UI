@@ -8,6 +8,7 @@ using Editor.Sources;
 using Editor.Views;
 using XenoAtom.UI;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Docking;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Text;
 
@@ -116,6 +117,74 @@ public sealed class LossTests
         bench.App.FinishMotion();
         Assert.IsTrue(bench.Get(() => bench.Session.Texts.Contains(text)));
         Assert.AreEqual(2, bench.Get(() => bench.Session.Texts.Count));
+    }
+
+    /// <summary>The question was about one text, and the user goes on in the other one while the disk works.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ATextThatChangesWhileAnotherOneIsSaved_IsAskedAboutToo(bool closesWindow)
+    {
+        var disk = CreateDisk(("a.txt", "one"), ("b.txt", "two"));
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        var first = bench.Open("a.txt").Text;
+        bench.App.Type("x");
+        var second = bench.Open("b.txt").Text;
+        using var gate = new Gate(disk);
+        var isClosed = bench.Get(() =>
+        {
+            if (closesWindow)
+            {
+                bench.Editor.Context.Window.RequestClose();
+                return null;
+            }
+
+            return bench.Editor.Dock.CloseAsync([.. bench.Editor.Dock.Panes.Where(static pane => pane.IsDocument)]);
+        });
+        Answer(bench, "Save");
+        bench.App.WaitUntil(() => first.IsSaving);
+        bench.App.Run(() => second.Document.Insert(0, "mine "));
+        gate.Open();
+        Answer(bench, "Cancel");
+        bench.App.FinishMotion();
+        Assert.AreEqual("xone", disk.TryRead(Get("a.txt")));
+        Assert.IsTrue(bench.Get(() => bench.Session is { HasEnded: false } && bench.Session.Texts.Contains(second) && second.IsChanged));
+        Assert.IsFalse(isClosed is { Result: true });
+    }
+
+    /// <summary>What the user wants to lose is not asked about a second time.</summary>
+    [TestMethod]
+    public void ATextThatIsDiscarded_IsAskedAboutOnce()
+    {
+        var disk = CreateDisk(("a.txt", "one"));
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        bench.Open("a.txt");
+        bench.App.Type("x");
+        bench.App.Run(bench.RequestClose);
+        Answer(bench, "Discard");
+        bench.App.WaitUntil(() => bench.Get(() => bench.Session.Texts.Count == 0));
+        Assert.IsEmpty(bench.App.FindAll(Role.Dialog));
+        Assert.AreEqual("one", disk.TryRead(Get("a.txt")));
+    }
+
+    [TestMethod]
+    public void ATextBesideATool_StaysOpen_WhenTheLayoutIsReset()
+    {
+        var disk = CreateDisk(("a.txt", "one"));
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        var text = bench.Open("a.txt").Text;
+        bench.App.Type("x");
+        bench.App.Run(() =>
+        {
+            var dock = bench.Editor.Dock;
+            var tool = dock.Panes.First(static pane => !pane.IsDocument);
+            dock.Layout = dock.Layout.Move(dock.ActiveDocument!.Key, DockPlace.With(tool.Key));
+        });
+        bench.App.Turn();
+        bench.App.Run(bench.Editor.Dock.ResetLayout);
+        bench.App.Turn();
+        Assert.IsTrue(bench.Get(() => bench.Session.Texts.Contains(text)));
+        Assert.AreEqual("xone", bench.GetText(text));
     }
 
     // ---- Names
