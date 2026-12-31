@@ -110,6 +110,30 @@ public sealed class ChartAxisTests
         }
     }
 
+    /// <summary>A narrow chart takes larger steps until the labels have room, and this must end.</summary>
+    [TestMethod]
+    [DataRow("en-US")]
+    [DataRow("fa-IR")]
+    [DataRow("th-TH")]
+    public void LargerSteps_HaveFewerLabels_DownToOne(string culture)
+    {
+        using var _ = new Culture(culture);
+        var (first, last) = (Parse("0001-01-02T00:00Z"), Parse("9999-12-30T00:00Z"));
+        Span<double> marks = stackalloc double[64];
+        foreach (var axis in _axes)
+        {
+            var step = axis.FindStep(last - first, 6);
+            var (count, before) = (axis.GetMarks(first, last, step, TimeZoneInfo.Utc, marks), int.MaxValue);
+            for (var i = 0; i < 24 && count > 1; i++)
+            {
+                Assert.IsLessThanOrEqualTo(before, count);
+                (before, count) = (count, axis.GetMarks(first, last, ++step, TimeZoneInfo.Utc, marks));
+            }
+
+            Assert.IsLessThanOrEqualTo(1, count, $"{axis.GetType().Name} still has {count} labels.");
+        }
+    }
+
     [TestMethod]
     [DoNotParallelize]
     public void Labels_AllocateNothing()

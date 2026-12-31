@@ -435,7 +435,7 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <summary>Gets whether Tab goes to the controls in a visual of this list. It does in the current row, and in one that has the keyboard already.</summary>
-    internal bool TakesTab(ItemRow row) => row.Bind.Index.Peek() == Bind.CurrentIndex.Peek();
+    internal virtual bool TakesTab(ItemRow row) => row.Bind.Index.Peek() == Bind.CurrentIndex.Peek();
 
     /// <inheritdoc/>
     /// <remarks>A row that goes gives the keyboard to its list, and not to a control in the next row.</remarks>

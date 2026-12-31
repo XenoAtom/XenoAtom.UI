@@ -16,7 +16,7 @@ internal interface ITextRegion
     /// <param name="order">Where they go.</param>
     void AddAllTexts(TextOrder order) => AddTexts(order);
 
-    /// <summary>Scrolls to a text that has no lines, so that it gets them.</summary>
+    /// <summary>Scrolls to a text that has no lines or no visual, so that it gets them.</summary>
     /// <param name="text">The text.</param>
     void Show(ISelectableText text)
     {

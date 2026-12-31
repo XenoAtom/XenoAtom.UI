@@ -21,6 +21,9 @@ internal ref struct CaretEdits
 
     public readonly bool IsEmpty => _edits.Count == 0;
 
+    /// <summary>Gets how much longer the text becomes.</summary>
+    public readonly int Growth => _shift;
+
     /// <summary>Gets the end of the last edit.</summary>
     public readonly int End => _edits is [.., var last] ? last.End : 0;
 

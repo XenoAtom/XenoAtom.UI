@@ -204,7 +204,7 @@ internal sealed class BarChartFrame(BarChart chart)
     }
 
     /// <summary>Gets the place of a bar.</summary>
-    /// <returns>Whether there is one. No value and a value of zero have none.</returns>
+    /// <returns>Whether there is one. No value and a value of zero have none, and nothing is seen of one beyond the axis.</returns>
     public bool TryGetBar(int item, int series, out BarPlace bar)
     {
         bar = default;
@@ -226,6 +226,12 @@ internal sealed class BarChartFrame(BarChart chart)
         }
 
         var to = from + value;
+        if (Math.Max(from, to) <= Values.From || Math.Min(from, to) >= Values.To)
+        {
+            // All of it is beyond the axis.
+            return false;
+        }
+
         var (start, end) = (GetPlace(Math.Clamp(from, Values.From, Values.To)), GetPlace(Math.Clamp(to, Values.From, Values.To)));
         (start, end) = (Round(start), Round(end));
         var way = Math.Sign(GetPlace(to) - GetPlace(from));
@@ -278,22 +284,23 @@ internal sealed class BarChartFrame(BarChart chart)
         Largest = 0;
         for (var i = 0; i < Count; i++)
         {
-            var (below, above) = (0d, 0d);
+            var (below, above, sum, hasValue) = (0d, 0d, 0d, false);
             for (var j = 0; j < _seriesCount; j++)
             {
-                var value = _order[j] >= 0 ? chart.AskValue(i, j) : double.NaN;
+                var value = _order[j] >= 0 && chart.AskValue(i, j) is var asked && double.IsFinite(asked) ? asked : double.NaN;
                 _values[(i * _seriesCount) + j] = value;
-                if (double.IsFinite(value))
+                if (!double.IsNaN(value))
                 {
+                    (sum, hasValue) = (sum + value, true);
                     below = value < 0 ? chart.IsStacked ? below + value : Math.Min(below, value) : below;
                     above = value > 0 ? chart.IsStacked ? above + value : Math.Max(above, value) : above;
                 }
             }
 
             (least, most) = (Math.Min(least, below), Math.Max(most, above));
-            if (above + below > largest)
+            if (hasValue && sum > largest)
             {
-                (Largest, largest) = (i, above + below);
+                (Largest, largest) = (i, sum);
             }
         }
 
@@ -624,13 +631,14 @@ internal sealed class BarChartFrame(BarChart chart)
         }
     }
 
-    /// <summary>Gets where a bar of length zero is.</summary>
+    /// <summary>Gets where a bar of length zero is. Where no value goes up, only the side of the others has room.</summary>
     private BarPlace GetEmptyBar(RectF64 band, double zero, int series)
     {
         var across = BarsOfItem == 1 || series < 0 ? 0 : ((_order[series] - ((_shown - 1) / 2d)) * (_thickness + _gap));
+        var isBelow = Values.To <= 0;
         return _isHorizontal
-            ? new BarPlace(new RectF64(zero, band.Center.Y + across, zero, band.Center.Y + across), _isMirrored ? BarSide.Left : BarSide.Right, true)
-            : new BarPlace(new RectF64(band.Center.X + (_isMirrored ? -across : across), zero, band.Center.X + (_isMirrored ? -across : across), zero), BarSide.Top, true);
+            ? new BarPlace(new RectF64(zero, band.Center.Y + across, zero, band.Center.Y + across), _isMirrored != isBelow ? BarSide.Left : BarSide.Right, true)
+            : new BarPlace(new RectF64(band.Center.X + (_isMirrored ? -across : across), zero, band.Center.X + (_isMirrored ? -across : across), zero), isBelow ? BarSide.Bottom : BarSide.Top, true);
     }
 
     /// <summary>Adds the labels of the axis, without their places.</summary>

@@ -12,7 +12,7 @@ internal sealed class LineShape
 {
     private readonly PathBuilder _path = new();
     private LinearGradient? _ground;
-    private (Color Color, double Top, double Bottom) _groundKey;
+    private (Color Color, double Opacity, double Top, double Bottom) _groundKey;
 
     /// <summary>Writes the line of a series, with all that a pixel can show.</summary>
     /// <param name="chart">The chart.</param>
@@ -67,9 +67,9 @@ internal sealed class LineShape
     /// <summary>Gets the color of the area below a line, which goes away towards the ground.</summary>
     public LinearGradient GetGround(Color color, double opacity, double top, double bottom)
     {
-        if (_ground is null || _groundKey != (color, top, bottom))
+        if (_ground is null || _groundKey != (color, opacity, top, bottom))
         {
-            _groundKey = (color, top, bottom);
+            _groundKey = (color, opacity, top, bottom);
             _ground = new LinearGradient(new PointF64(0, top), new PointF64(0, bottom), color.WithAlpha(color.A * opacity), color.WithAlpha(color.A * opacity * .1));
         }
 

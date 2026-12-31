@@ -96,6 +96,9 @@ internal sealed partial class ItemRows : Visual
     // Where somebody wants to go, until the list is there. The offset is the one to which it goes, or NaN until the rows there are found.
     private (int Index, Motion Motion, double Offset)? _way;
 
+    // Whether the item gets to the top of the viewport, and not only into it.
+    private bool _goesToTop;
+
     private SelectionFrame? _frame;
 
     // Ends the way after the layout, when the list is there.
@@ -113,6 +116,9 @@ internal sealed partial class ItemRows : Visual
 
     /// <summary>Gets the rows that have an item, in the order of these.</summary>
     public ReadOnlySpan<ItemRow> Rows => CollectionsMarshal.AsSpan(_rows);
+
+    /// <summary>A run that calls this runs again when other rows are there.</summary>
+    public void Track() => _ = Version;
 
     /// <summary>Gets or sets the rectangle that somebody draws over the rows, or <see langword="null"/>.</summary>
     public SelectionFrame? Frame
@@ -282,9 +288,12 @@ internal sealed partial class ItemRows : Visual
     private double Top => Visual.Round(Padding, _scale).Top;
 
     /// <summary>Scrolls as little as necessary to show an item.</summary>
-    public void GoTo(int index, Motion motion)
+    /// <param name="index">The index.</param>
+    /// <param name="motion">How long it takes.</param>
+    /// <param name="toTop">Whether the item gets to the top of the viewport, as far as what comes behind it is long enough.</param>
+    public void GoTo(int index, Motion motion, bool toTop = false)
     {
-        _way = (index, motion, double.NaN);
+        (_way, _goesToTop) = ((index, motion, double.NaN), toTop);
         Invalidate();
     }
 
@@ -699,6 +708,7 @@ internal sealed partial class ItemRows : Visual
         var movesWithEnd = StaysAtEnd && _anchor is not null && _isAnchorAtEnd;
         if (StaysAtEnd && !movesWithEnd && Count > 0)
         {
+            _goesToTop &= _way is not null;
             _way ??= (Count - 1, Motion.None, double.NaN);
         }
 
@@ -1232,6 +1242,9 @@ internal sealed partial class ItemRows : Visual
         Invalidate();
     }
 
+    /// <summary>Gets whether the list still goes to an item.</summary>
+    public bool IsOnWay => _way is not null;
+
     /// <summary>The list is where it wanted to go. What has changed in the same turn has its place now, and has asked for the rows again if it was necessary.</summary>
     private void EndWay()
     {
@@ -1284,7 +1297,9 @@ internal sealed partial class ItemRows : Visual
             start = index == 1 && Fits(end, viewport) ? 0 : start;
         }
 
-        var wanted = Math.Max(0, double.IsNaN(last) ? Math.Min(start, Math.Max(offset.Y, end - viewport)) : last);
+        var wanted = Math.Max(0, !double.IsNaN(last) ? last
+            : _goesToTop ? Math.Min(start, GetPlace(Count).Top + Padding.Bottom - viewport)
+            : Math.Min(start, Math.Max(offset.Y, end - viewport)));
         if (IsSame(wanted, offset.Y))
         {
             return;

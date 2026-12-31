@@ -22,7 +22,14 @@ public abstract partial class DocumentEditor : IEditTarget
     // The texts of the clipboard that have not come yet.
     private List<PasteRequest>? _pastes;
 
+    // Whether a text of the clipboard is written now, and whether a program has asked for it.
+    private bool _isPasted;
+    private bool _isPastedByProgram;
+
     private IPlatformClipboard? Clipboard => Window?.Application?.Clipboard;
+
+    // Whether somebody is at this editor: it has the keyboard, or its menu or its bar has it. It has it too while another window is in front.
+    private bool IsUsed => Bind.IsFocused.Peek() || _menu is not null || IsCornerUsed;
 
     private bool CanCopy
     {
@@ -78,7 +85,7 @@ public abstract partial class DocumentEditor : IEditTarget
         }
 
         // The answer can take a while, because another program gives it. What somebody writes until then stays behind the text.
-        var request = new PasteRequest(this);
+        var request = new PasteRequest(this, Window?.PersonActedAt is null);
         request.Carets.Set(CaretList.Items, CaretList.MainIndex);
         (_pastes ??= []).Add(request);
         Paste(clipboard, request);
@@ -114,6 +121,20 @@ public abstract partial class DocumentEditor : IEditTarget
         {
             DropPastes();
         }
+
+        if (!IsUsed)
+        {
+            OnLeft();
+        }
+    }
+
+    internal override void OnFocusLeft(Visual? next)
+    {
+        // Out of its bar, and not back to the text.
+        if (_menu is null && (next is null || !IsSelfOrAround(next)))
+        {
+            OnLeft();
+        }
     }
 
     /// <inheritdoc/>
@@ -142,7 +163,14 @@ public abstract partial class DocumentEditor : IEditTarget
         e.IsHandled = true;
         var menu = editor.GetEditCommands().CreateMenu();
         editor._menu = menu;
-        menu.Closed += (_, _) => editor._menu = null;
+        menu.Closed += (_, _) =>
+        {
+            editor._menu = null;
+            if (!editor.IsUsed)
+            {
+                editor.OnLeft();
+            }
+        };
         menu.Open(editor, editor, e.Position);
     }
 
@@ -168,6 +196,7 @@ public abstract partial class DocumentEditor : IEditTarget
     {
         VerifyAccess();
         CancelComposition();
+        ReadSource();
         Sync();
     }
 
@@ -192,14 +221,27 @@ public abstract partial class DocumentEditor : IEditTarget
 
     private void EndPaste(PasteRequest request, string? text)
     {
-        // It hears of all changes until now.
+        // Another text drops it.
+        ReadSource();
         Sync();
-        _pastes?.Remove(request);
-        if (text is not { Length: > 0 } || !CanEditNow)
+        try
         {
-            return;
+            if (request.Editor is not null && text is { Length: > 0 } && CanEditNow)
+            {
+                (_isPasted, _isPastedByProgram) = (true, request.IsOfProgram);
+                Paste(request, text);
+            }
         }
+        finally
+        {
+            // It hears of all changes until its text is written, also when a text in work gives back what it has hidden.
+            _isPasted = false;
+            _pastes?.Remove(request);
+        }
+    }
 
+    private void Paste(PasteRequest request, string text)
+    {
         if (request.Carets.Items.SequenceEqual(CaretList.Items))
         {
             CancelComposition();
@@ -211,9 +253,28 @@ public abstract partial class DocumentEditor : IEditTarget
             return;
         }
 
-        // Somebody has gone on meanwhile, and the carets stay there.
+        // Somebody has gone on meanwhile, and the carets stay there. Without a text in work, what it has hidden is there again, and the places are right.
+        CancelComposition();
+        if (GetLineEdits(request.Carets, text) is { } lines)
+        {
+            Edit(lines);
+            return;
+        }
+
         var edits = new TextEdit[request.Carets.Count];
-        text = string.Join(_shownDocument!.Format.LineBreakText, SplitLines(text));
+        var lineBreak = _shownDocument!.Format.LineBreakText;
+        using (var buffer = new PooledBuffer<char>(checked(text.Length * lineBreak.Length)))
+        {
+            var clean = buffer.Span[..TextCharacters.Clean(text, buffer.Span, lineBreak)];
+            text = new string(clean[..TextCharacters.FindFit(clean, GetRoom(request.Carets.SelectedLength, edits.Length))]);
+        }
+
+        if (text.Length == 0)
+        {
+            // What cannot be written does not delete what was selected.
+            return;
+        }
+
         for (var i = 0; i < edits.Length; i++)
         {
             var caret = request.Carets.Items[i];
@@ -226,30 +287,40 @@ public abstract partial class DocumentEditor : IEditTarget
     /// <summary>Gives each caret a line of its own when there are as many lines as carets, such as those of a copy of them.</summary>
     private bool InsertLines(string text)
     {
-        if (CaretList.Count == 1)
+        if (GetLineEdits(CaretList, text) is not { } edits)
         {
             return false;
         }
 
-        var lines = SplitLines(text);
-        if (lines.Length != CaretList.Count)
-        {
-            return false;
-        }
-
-        var edits = new TextEdit[lines.Length];
-        var carets = new EditorCaret[lines.Length];
+        var carets = new EditorCaret[edits.Length];
         var shift = 0;
-        for (var i = 0; i < lines.Length; i++)
+        for (var i = 0; i < edits.Length; i++)
         {
-            var item = CaretList.Items[i];
-            using var buffer = new PooledBuffer<char>(lines[i].Length);
-            edits[i] = new TextEdit(item.Start, item.Length, new string(buffer.Span[..TextCharacters.Clean(lines[i], buffer.Span, "\n")]));
-            shift += edits[i].Text.Length - item.Length;
-            carets[i] = new EditorCaret(item.End + shift);
+            shift += edits[i].Text.Length - edits[i].Length;
+            carets[i] = new EditorCaret(edits[i].End + shift);
         }
 
         return Edit(edits, carets, CaretList.MainIndex);
+    }
+
+    /// <summary>Gets a line for each caret, or <see langword="null"/> when there are not as many or when they have no room. Then it is one text.</summary>
+    private TextEdit[]? GetLineEdits(EditorCarets carets, string text)
+    {
+        if (carets.Count == 1 || SplitLines(text) is not { } lines || lines.Length != carets.Count)
+        {
+            return null;
+        }
+
+        var (edits, length) = (new TextEdit[lines.Length], 0);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var item = carets.Items[i];
+            using var buffer = new PooledBuffer<char>(lines[i].Length);
+            edits[i] = new TextEdit(item.Start, item.Length, new string(buffer.Span[..TextCharacters.Clean(lines[i], buffer.Span, "\n")]));
+            length += edits[i].Text.Length;
+        }
+
+        return length <= GetRoom(carets.SelectedLength, count: 1) ? edits : null;
     }
 
     private static string[] SplitLines(string text) => text.ReplaceLineEndings("\n").Split('\n');
@@ -266,8 +337,10 @@ public abstract partial class DocumentEditor : IEditTarget
     }
 
     /// <summary>A text of the clipboard that is on its way.</summary>
-    private sealed class PasteRequest(DocumentEditor editor)
+    private sealed class PasteRequest(DocumentEditor editor, bool isOfProgram)
     {
+        public bool IsOfProgram { get; } = isOfProgram;
+
         /// <summary>Gets or sets the editor that wants it, or <see langword="null"/> when none does any more.</summary>
         public DocumentEditor? Editor { get; set; } = editor;
 

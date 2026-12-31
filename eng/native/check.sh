@@ -322,6 +322,11 @@ unused_by_counter=(
   ReusableTexts
   MaskedInput
   InputMask
+  DocumentFlow
+  FlowRow
+  FlowPart
+  CodePart
+  TextArea
   DocumentEditor
   CodeEditor
   EditorSurface
