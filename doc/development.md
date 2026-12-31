@@ -49,7 +49,7 @@ A new panel, structure or property belongs into `RandomWorld.cs`.
 
 ## Long runs
 
-`XenoAtom.UI.LongRuns` plays random actions for hours: all controls, the gallery, the apps Files, Settings and System with their played data, and an editor with 100,000 lines. Windows open and close, and the theme, the scale, the size of the letters and the displays change. No CI job runs it. Run it before a release, and after a change of windows, popups or memory:
+`XenoAtom.UI.LongRuns` plays random actions for hours: all controls, the gallery, the apps Editor, Files, Settings and System with their played data, and an editor with 100,000 lines. Windows open and close, and the theme, the scale, the size of the letters and the displays change. No CI job runs it. Run it before a release, and after a change of windows, popups or memory:
 
 ```sh
 dotnet run --project XenoAtom.UI.LongRuns -c Release -- --offline --minutes 180 --seed 1 --file numbers.csv
@@ -60,7 +60,7 @@ dotnet run --project XenoAtom.UI.LongRuns -c Release -- --offline --minutes 180 
 - **`--software` and `--vulkan`** open real windows, which take the keyboard. Use them where nobody works, such as in the container of [Real windows](#real-windows).
 - **`--world Files`** plays only one of the apps.
 - **`--hold`** keeps the process after a failure. In Linux, `dotnet-dump collect -p <id>` and its command `gcroot` say who holds the window.
-- **The same seed plays the same actions.** Files, Settings and the editor also work on real threads, so after a while two runs of them can differ.
+- **The same seed plays the same actions.** Editor, Files, Settings and the large text also work on real threads, so after a while two runs of them can differ.
 
 ## Two threads
 
