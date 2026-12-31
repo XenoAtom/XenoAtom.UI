@@ -1472,6 +1472,12 @@ sealed class ColorPicker : Pressable
   void Close()
   void Open()
 
+sealed class ColorScale // only the library creates one
+  bool IsBlend { get; }
+  ReadOnlySpan<(double From, ThemeColor Color)> Stops { get; }
+  static ColorScale Blend(params ReadOnlySpan<(double From, ThemeColor Color)> stops)
+  static ColorScale Zones(params ReadOnlySpan<(double From, ThemeColor Color)> stops)
+
 sealed class ColorSwatch : Pressable // only the library creates one
   Color Color { get; }
   bool IsBefore { get; }
@@ -1634,6 +1640,21 @@ sealed class DatePicker : PickerField<DateOnly>
   [Bindable] DateOnly Minimum { get; set; }
   [Bindable] DateOnly? Value { get; set; }
   DatePicker Validate(Func<DateOnly?, string?> check)
+
+sealed class Dial : RangeControl
+  Dial()
+  Dial(Source<double> value)
+  [Bindable] ThemeColor Color { get; set; }
+  [Bindable] ColorScale? Colors { get; set; }
+  Visual? Content { get; set; }
+  [Bindable] double FillFrom { get; set; }
+  double Fraction { get; }
+  [Bindable] bool IsEndless { get; set; }
+  [Bindable] DialKind Kind { get; set; }
+  [Bindable] bool ShowsValue { get; set; }
+  double GetFraction(double value)
+
+enum DialKind { Cap, Ring, Lights }
 
 abstract class DocumentEditor : Control
   protected DocumentEditor(TextDocument document)
@@ -1820,6 +1841,18 @@ sealed class Form : Panel
   Form(params ReadOnlySpan<Visual> children)
   [Bindable] double Spacing { get; set; }
 
+sealed class Gauge : LevelControl
+  Gauge()
+  [Bindable] GaugeArc Arc { get; set; }
+  Visual? Content { get; set; }
+  [Bindable] GaugeKind Kind { get; set; }
+  [Bindable] double MarkDistance { get; set; }
+  [Bindable] bool ShowsName { get; set; }
+
+enum GaugeArc { ThreeQuarters, Half, Flat, Ring, FromTop }
+
+enum GaugeKind { Marks, Band, Needle }
+
 sealed class Grid : Panel
   Grid()
   [Bindable] double ColumnSpacing { get; set; }
@@ -1955,6 +1988,24 @@ sealed class LazyItems<T>
   void Cancel()
   Task LoadAsync()
   Task ReloadAsync()
+
+abstract class LevelControl : Control
+  [Bindable] double CautionFrom { get; set; }
+  [Bindable] ThemeColor Color { get; set; }
+  [Bindable] ColorScale? Colors { get; set; }
+  [Bindable] double FaultFrom { get; set; }
+  [Bindable] double FillFrom { get; set; }
+  [Bindable] [StringSyntax("NumericFormat")] string? Format { get; set; }
+  double Fraction { get; }
+  [Bindable] bool HoldsPeak { get; set; }
+  [Bindable] double Maximum { get; set; }
+  [Bindable] double Minimum { get; set; }
+  [Bindable] double Target { get; set; }
+  [Bindable] ValueTrend Trend { get; set; }
+  [Bindable] string? Unit { get; set; }
+  [Bindable] double Value { get; set; }
+  double GetFraction(double value)
+  ReadOnlySpan<MeterPeak> GetPeaks()
 
 sealed class LineChart : Chart
   LineChart()
@@ -2134,20 +2185,9 @@ sealed class MenuItem : Control
 sealed class MenuSeparator : Control
   MenuSeparator()
 
-sealed class Meter : Control
+sealed class Meter : LevelControl
   Meter()
-  [Bindable] double CautionFrom { get; set; }
-  [Bindable] double FaultFrom { get; set; }
-  [Bindable] [StringSyntax("NumericFormat")] string? Format { get; set; }
-  double Fraction { get; }
-  [Bindable] bool HoldsPeak { get; set; }
-  [Bindable] double Maximum { get; set; }
-  [Bindable] double Minimum { get; set; }
-  [Bindable] ValueTrend Trend { get; set; }
-  [Bindable] string? Unit { get; set; }
-  [Bindable] double Value { get; set; }
-  double GetFraction(double value)
-  ReadOnlySpan<MeterPeak> GetPeaks()
+  [Bindable] bool IsVertical { get; set; }
 
 readonly record struct MeterPeak(double Value, TimeSpan Until)
 
@@ -2342,6 +2382,17 @@ sealed class RadioGroup<T> : RadioGroup
   [Bindable] T Value { get; set; }
   [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Chosen
 
+abstract class RangeControl : Control
+  [Bindable] double DefaultValue { get; set; }
+  Func<double, string>? Format { get; set; }
+  [Bindable] bool IsPressed { get; }
+  [Bindable] double MarkDistance { get; set; }
+  [Bindable] double Maximum { get; set; }
+  [Bindable] double Minimum { get; set; }
+  [Bindable] double Step { get; set; }
+  [Bindable] double Value { get; set; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Committed
+
 sealed class RemoteProperty : Property
   RemoteProperty(string name, Func<string?> read)
   RemoteProperty(string name, Func<string?> read, Func<string?, Task<string?>>? write)
@@ -2450,21 +2501,13 @@ sealed class SelectionList<T, TKey> : ItemsView<T, TKey> where TKey : notnull
 
 enum SelectionMode { None, One, Several }
 
-class Slider : Control
+class Slider : RangeControl
   Slider()
   Slider(Source<double> value)
   RectF64 Cap { get; }
-  [Bindable] double DefaultValue { get; set; }
-  Func<double, string>? Format { get; set; }
-  [Bindable] bool IsPressed { get; }
   [Bindable] bool IsVertical { get; set; }
-  [Bindable] double MarkDistance { get; set; }
-  [Bindable] double Maximum { get; set; }
-  [Bindable] double Minimum { get; set; }
-  [Bindable] double Step { get; set; }
-  [Bindable] double Value { get; set; }
-  [RoutedEvent] event EventHandler<RoutedEventArgs> Committed
   double GetPlace(double value)
+  protected override void VisitProperties(PropertyVisitor visitor)
 
 sealed class Sparkline : Control
   Sparkline()
@@ -3897,6 +3940,12 @@ readonly record struct WakeStatistics
 
 namespace XenoAtom.UI.Rendering
 
+readonly record struct ArcPlace(PointF64 Center, double Radius, double Thickness, double Start, double Sweep)
+  double InnerRadius { get; }
+  bool IsRing { get; }
+  double GetAngle(double fraction)
+  PointF64 GetPoint(double angle, double radius)
+
 readonly ref struct ArrangeContext
   RectF64 Bounds { get; }
   ThemeSizes Sizes { get; }
@@ -4042,6 +4091,10 @@ class DraftDataGridRow : TimbreDataGridRow
   DraftDataGridRow()
   static DraftDataGridRow Default { get; }
 
+class DraftDial : ControlRenderer<Dial>
+  DraftDial()
+  static DraftDial Default { get; }
+
 class DraftEditorPart : TimbreEditorPart
   DraftEditorPart()
   static DraftEditorPart Default { get; }
@@ -4057,6 +4110,10 @@ class DraftFloatPlate : TimbreFloatPlate
 class DraftFlowRow : TimbreFlowRow
   DraftFlowRow()
   static DraftFlowRow Default { get; }
+
+class DraftGauge : ControlRenderer<Gauge>
+  DraftGauge()
+  static DraftGauge Default { get; }
 
 class DraftGroup : TimbreGroup
   DraftGroup()
@@ -4302,11 +4359,13 @@ readonly ref struct DrawContext
   void Shadow(RectF64 rect, double radius, in Shadow shadow)
   TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : IControlStyle where TValue : struct
   void Surface(RectF64 rect, double radius, ThemeColor color, Relief relief)
+  PartScope Sweeping(int part, PointF64 center, double radius, double start, double end, Motion longest)
   double Text(ReadOnlySpan<char> text, RectF64 place, TextKind kind, ThemeColor color)
   double Text(ReadOnlySpan<char> text, RectF64 place, TextKind kind, ThemeColor color, TextAlign align)
   void Text(ReusableTextLayout layout, PointF64 position, ThemeColor color)
   void Text(TextLayout layout, PointF64 position, ThemeColor color)
   void TopLight(RectF64 rect, double radius, ThemeColor color)
+  PartScope Turning(int part, PointF64 center, double radius, double angle, Motion longest)
 
 enum EditorMarkKind { Match, CurrentMatch, Bracket }
 
@@ -4372,6 +4431,7 @@ class Skin
   virtual ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header)
   virtual ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row)
   virtual ControlRenderer<DataGridTitle> GetDataGridTitle(DataGridTitle title)
+  virtual ControlRenderer<Dial> GetDial(Dial dial)
   virtual ControlRenderer<DocumentEditor> GetDocumentEditor(DocumentEditor editor)
   virtual ControlRenderer<DocumentFlow> GetDocumentFlow(DocumentFlow flow)
   virtual ControlRenderer<EditorFolding> GetEditorFolding(EditorFolding folding)
@@ -4381,6 +4441,7 @@ class Skin
   virtual ControlRenderer<Field> GetField(Field field)
   virtual ControlRenderer<FloatPlate> GetFloatPlate(FloatPlate plate)
   virtual ControlRenderer<FlowRow> GetFlowRow(FlowRow row)
+  virtual ControlRenderer<Gauge> GetGauge(Gauge gauge)
   virtual ControlRenderer<Group> GetGroup(Group group)
   virtual ControlRenderer<Image> GetImage(Image image)
   virtual ControlRenderer<KeyCap> GetKeyCap(KeyCap keys)
@@ -4592,6 +4653,16 @@ class TimbreDataGridTitle : ControlRenderer<DataGridTitle>
   static TimbreDataGridTitle Default { get; }
   protected virtual void DrawArrow(DataGridTitle control, DrawContext context, RectF64 place, bool isDescending)
 
+class TimbreDial : ControlRenderer<Dial>
+  TimbreDial()
+  static TimbreDial Default { get; }
+  protected virtual void DrawCap(Dial control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawFace(Dial control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawFill(Dial control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawHandle(Dial control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawLights(Dial control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawValue(Dial control, DrawContext context, in ArcPlace place)
+
 class TimbreDocumentEditor : ControlRenderer<DocumentEditor>
   TimbreDocumentEditor()
   protected virtual InsetsF64 CornerSpace { get; }
@@ -4645,6 +4716,20 @@ class TimbreFlowRow : ControlRenderer<FlowRow>
   protected virtual void DrawQuote(FlowRow control, DrawContext context)
   protected virtual void DrawSelection(FlowRow control, DrawContext context, RectF64 place, ThemeColor color)
   protected virtual double GetSpaceAbove(FlowPart part, FlowPart? above)
+
+class TimbreGauge : ControlRenderer<Gauge>
+  TimbreGauge()
+  static TimbreGauge Default { get; }
+  protected virtual void DrawEnd(Gauge control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawFace(Gauge control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawFill(Gauge control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawHub(Gauge control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawMark(Gauge control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawNeedle(Gauge control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawNumber(Gauge control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawPeak(Gauge control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawStart(Gauge control, DrawContext context, in ArcPlace place, double fraction)
+  protected virtual void DrawTarget(Gauge control, DrawContext context, in ArcPlace place, double angle)
 
 class TimbreGroup : ControlRenderer<Group>
   TimbreGroup()
@@ -4760,6 +4845,7 @@ class TimbreMeter : ControlRenderer<Meter>
   static TimbreMeter Default { get; }
   protected virtual void DrawMarks(Meter control, DrawContext context, RectF64 track, bool isLit)
   protected virtual void DrawPeak(Meter control, DrawContext context, RectF64 place)
+  protected virtual void DrawTarget(Meter control, DrawContext context, RectF64 place)
 
 class TimbreNavigationRow : ControlRenderer<NavigationRow>
   TimbreNavigationRow()
