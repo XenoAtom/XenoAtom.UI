@@ -61,7 +61,7 @@
         ListItem "Balloons.png", 10 of 21
         ListItem "Poppy.png", 11 of 21
         ListItem "Sails at noon.png", 12 of 21
-        ScrollBar = 34 in 0..1387
+        ScrollBar = 34 in 0..1404
   ScrollArea "Preview"
     Text "Red dunes.png"
     Text "Size"

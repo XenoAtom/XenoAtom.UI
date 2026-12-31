@@ -28,6 +28,9 @@ public sealed class FileShapes
     /// <summary>Gets a number that changes when more shapes are known.</summary>
     public int Version => _version.Value;
 
+    /// <summary>Gets whether shapes are on their way. The wall moves when they come.</summary>
+    internal bool IsReading => _work is { IsCancellationRequested: false };
+
     /// <summary>Gets the width of a picture divided by its height.</summary>
     /// <param name="entry">The file.</param>
     public double Get(FileEntry entry)
@@ -86,6 +89,7 @@ public sealed class FileShapes
 
             if (isDone)
             {
+                _work = null;
                 return;
             }
         }
