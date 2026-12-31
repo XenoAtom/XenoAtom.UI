@@ -326,6 +326,20 @@ public sealed partial class TextDocument
         return TryUndo(out _);
     }
 
+    /// <summary>
+    /// Takes the last step back as if it had never been. So <see cref="Redo()"/> does not bring it again, but what there was before it. It is for a step of the app that has failed, such as a
+    /// replacement whose file cannot be written. Nothing may have changed since the step.
+    /// </summary>
+    /// <returns><see langword="false"/> when there is none.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The document belongs to another thread, its file is still read, a step is not ended, or the current run cannot change it: it only reads, or has read the document before.
+    /// </exception>
+    public bool TakeBack()
+    {
+        VerifyIsReady();
+        return TryTakeBack(out _);
+    }
+
     /// <summary>Does the step again that was taken back last.</summary>
     /// <returns><see langword="false"/> when there is none.</returns>
     /// <exception cref="InvalidOperationException">
@@ -539,7 +553,6 @@ public sealed partial class TextDocument
         return isDone;
     }
 
-    /// <summary>Undoes the last step as if it had never been: there is nothing to redo but what there was before it.</summary>
     internal bool TryTakeBack(out StepCarets carets)
     {
         if (!Take(isUndo: true, out carets))

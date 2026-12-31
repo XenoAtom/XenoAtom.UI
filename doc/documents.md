@@ -45,6 +45,7 @@ if (!await document.SaveAsync(file))
 - **Changes by others:** ask `HasFileChangedAsync` when a window becomes active, and call `ReloadAsync` or not. While it reads, `IsLoading` is `true` and nobody can write, so nothing is lost that somebody writes meanwhile. `ReloadAsync(keepsSteps: true)` makes the new text one step of undo, and carets stay where the text is the same. The one that takes a file is for a text that has none, such as one that was kept while its file was gone.
 - **When the app gives a file another name**, `MoveTo` tells the document, which goes on with its text and its steps.
 - `IsModified` compares with the text that was saved, so undo can make it `false` again.
+- **`TakeBack` is an undo without a trace:** `Redo` does not bring the step again, but what there was before it. It is for a step of the app that has failed, such as a replacement whose file cannot be written.
 
 `TextContent.ReadAsync` and `WriteAsync` do the same with a stream, on any thread and without an app.
 

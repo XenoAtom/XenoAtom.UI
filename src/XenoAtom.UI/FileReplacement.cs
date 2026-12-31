@@ -56,7 +56,8 @@ internal static class FileReplacement
             }
             else
             {
-                File.Move(newPath, path, overwrite: true);
+                // Where nothing was, another program can have made a file meanwhile. Nobody has asked for it to go.
+                File.Move(newPath, path, overwrite: exists);
             }
 
             return stamp;

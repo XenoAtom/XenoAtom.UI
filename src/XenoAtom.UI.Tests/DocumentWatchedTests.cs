@@ -9,7 +9,7 @@ using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>Who hears at once that a document changes reads it while it still has its old text. What it reads fits together, and is right afterwards.</summary>
+/// <summary>Who hears at once that a document changes reads it while it still has its old text. What it reads fits together, and is right afterwards. The same for a step or a save that comes to nothing.</summary>
 [TestClass]
 public sealed class DocumentWatchedTests
 {
@@ -36,6 +36,25 @@ public sealed class DocumentWatchedTests
         Assert.IsTrue(document.TryGetChanges(snapshot, out var since));
         Assert.AreEqual(1, since.Length);
         Assert.AreNotEqual(snapshot.Version, document.CurrentSnapshot.Version);
+    }
+
+    [TestMethod]
+    public void AStepThatIsTakenBack_HasNeverBeen()
+    {
+        var document = new TextDocument("one");
+        Assert.IsFalse(document.TakeBack());
+        document.Insert(3, " two");
+        document.Undo();
+        document.MarkSaved();
+        document.Replace(0, 3, "failed");
+        Assert.IsTrue(document.TakeBack());
+        Assert.AreEqual(("one", false, false), (document.ToString(), document.IsModified, document.CanUndo));
+        Assert.IsTrue(document.Redo());
+        Assert.AreEqual("one two", document.ToString());
+        using (document.BeginStep())
+        {
+            Assert.ThrowsExactly<InvalidOperationException>(() => document.TakeBack());
+        }
     }
 
     [TestMethod]
