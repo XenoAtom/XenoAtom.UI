@@ -1,4 +1,5 @@
 using XenoAtom.UI;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
@@ -35,6 +36,16 @@ public sealed partial class Chip : Visual
         if (Icon is { } icon)
         {
             context.Icon(icon, bounds.Deflate(new InsetsF64(bounds.Height * .22)), GetInk(context.Theme));
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void Describe(ref Semantics semantics)
+    {
+        // With a name it stands for a word, such as in a button. Without one it only decorates.
+        if (Name is not null)
+        {
+            semantics.Role = Role.Image;
         }
     }
 }
