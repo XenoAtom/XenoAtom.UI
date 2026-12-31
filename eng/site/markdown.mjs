@@ -2,7 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-// The guide as plain Markdown, for agents. Run it after lunet has built the site:
+// The guide and the pages of the controls as plain Markdown, for agents. Run it after lunet has built the site:
 //
 //   node eng/site/markdown.mjs [address]
 //
@@ -35,7 +35,7 @@ const lines = [
   "",
   "> A .NET framework for desktop apps on Windows, macOS and Linux. The interface is written in code and follows its data.",
   "",
-  "The guide has one short page for each question. Each page here is plain Markdown.",
+  "The guide has one short page for each question, and each control has a page with an example, its properties and its keys. Each page here is plain Markdown.",
 ];
 const listed = new Set();
 let part = "Start";
@@ -68,5 +68,40 @@ if (missing.length > 0) {
   throw new Error(`Not in site/docs/menu.yml: ${missing.join(", ")}`);
 }
 
+/** The page of a control. Its text comes from the list that eng/site/Shots writes, and from the file with what to use instead. */
+function getControl(control) {
+  const parts = [`# ${control.name}`, control.summary, "```csharp\n" + control.code + "\n```"];
+  const other = convert(read(site, "controls", `${control.slug}.md`)).trim();
+  if (other !== "") {
+    parts.push("## When another one fits better", other);
+  }
+
+  if (control.examples.length > 0) {
+    parts.push("## Forms", control.examples.map(({ title, text }) => text ? `- **${title}:** ${text}` : `- **${title}**`).join("\n"));
+  }
+
+  if (control.properties.length > 0) {
+    parts.push("## Properties", control.properties.map(({ name, text }) => `- \`${name}\`: ${text}`).join("\n"));
+  }
+
+  if (control.keys.length > 0) {
+    parts.push("## Keys", control.keys.map(({ keys, text }) => `- ${keys}: ${text}`).join("\n"));
+  }
+
+  if (control.tree) {
+    parts.push("## For a screen reader", "```text\n" + control.tree + "\n```");
+  }
+
+  return parts.join("\n\n") + "\n";
+}
+
+const controls = JSON.parse(read(site, ".lunet/data/controls.json"));
+mkdirSync(join(output, "controls"), { recursive: true });
+lines.push("", "## Controls", "");
+for (const control of controls) {
+  writeFileSync(join(output, "controls", `${control.slug}.md`), getControl(control));
+  lines.push(`- [${control.name}](${address}/controls/${control.slug}.md): ${control.summary}`);
+}
+
 writeFileSync(join(output, "llms.txt"), lines.join("\n") + "\n");
-console.log(`${listed.size} pages and llms.txt are in ${output}`);
+console.log(`${listed.size} pages of the guide, ${controls.length} of controls and llms.txt are in ${output}`);
