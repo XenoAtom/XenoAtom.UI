@@ -21,10 +21,10 @@ public interface IWindowSemantics
     /// <summary>Does what a screen reader asks for, later on the UI thread.</summary>
     /// <param name="target">The visual. When it has left the window, nothing happens.</param>
     /// <param name="actions">
-    /// What counts as an answer. The first one that the visual has now is done, in this order: press, toggle, choose, expand, collapse, give the keyboard, and
-    /// then the others.
+    /// What counts as an answer. Only the first one that the visual has now is done, in this order: choose, press, toggle, expand, collapse, give the keyboard, and
+    /// then the others. So a click of a screen reader chooses a row of a list, as one of the pointer does, and does not open it.
     /// </param>
-    /// <param name="value">The value for <see cref="SemanticActions.SetValue"/>, otherwise <see langword="null"/>.</param>
+    /// <param name="value">The value for <see cref="SemanticActions.SetValue"/> and <see cref="SemanticActions.GoToItem"/>, otherwise <see langword="null"/>.</param>
     /// <param name="origin">Who asks.</param>
     void Perform(NodeRef target, SemanticActions actions, string? value, ActionOrigin origin);
 
