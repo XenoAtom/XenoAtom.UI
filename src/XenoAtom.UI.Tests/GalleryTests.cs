@@ -75,6 +75,7 @@ public sealed class GalleryTests
     {
         // SelectionListTests looks at the memory of a press without the line for all.
         "Selection list" => new ContractOptions().Skip(ContractCheck.Allocations, "A press changes the count in the line for all, which is a new text."),
+        "Code editor" => new ContractOptions { WritesTab = true },
         _ => new ContractOptions(),
     });
 
@@ -188,7 +189,7 @@ public sealed class GalleryTests
     public void EachControl_HasAPage()
     {
         // What stands for a type of its own on another page, or is only a part of one.
-        HashSet<string> others = [nameof(ScrollBar), nameof(CalendarDay), nameof(FloatPlate), nameof(MenuItem), nameof(CommandRow), nameof(NavigationRow), nameof(ComboRow), nameof(MenuSeparator), nameof(PropertyReset), nameof(PropertyRow), nameof(SelectItem), nameof(TreeFailureRow), nameof(WaitingRow)];
+        HashSet<string> others = [nameof(ScrollBar), nameof(CalendarDay), nameof(ChartTable), nameof(FloatPlate), nameof(MenuItem), nameof(CommandRow), nameof(NavigationRow), nameof(ComboRow), nameof(MenuSeparator), nameof(PropertyReset), nameof(PropertyRow), nameof(SelectItem), nameof(TreeFailureRow), nameof(WaitingRow)];
         var shown = new HashSet<string>(others);
         foreach (var page in PageList.All)
         {

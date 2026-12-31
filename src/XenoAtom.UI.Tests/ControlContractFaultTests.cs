@@ -82,6 +82,16 @@ public sealed partial class ControlContractFaultTests
     [TestMethod]
     public void AControlThatIsRight_Passes() => Verify(Fault.None);
 
+    /// <summary>An editor may write with Tab, but not without another way out.</summary>
+    [TestMethod]
+    [DataRow(Fault.TrapsTab, "Tab: Esc and then Tab do not come out of it")]
+    [DataRow(Fault.None, "Tab: Tab does not write in it, but goes on")]
+    public void AControlThatWritesTab_NeedsAWayOut(Fault fault, string message)
+    {
+        var failure = Assert.ThrowsExactly<TestFailedException>(() => ControlContract.Verify(() => new Lever(fault), new ContractOptions { WritesTab = true }));
+        Assert.Contains($"\n- {message}", failure.Message);
+    }
+
     [TestMethod]
     public void AButtonThatNobodyCanCount_IsSaid()
     {

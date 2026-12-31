@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Mcp.Agents;
 
 namespace XenoAtom.UI.Mcp.Recordings;
 
@@ -161,6 +162,12 @@ internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
     public Task<PickResult> PickAsync(PickRequest request, CancellationToken cancellationToken = default) => Refuse<PickResult>();
 
     public IAsyncEnumerable<CapturePart> CaptureAsync(CaptureRequest request, CancellationToken cancellationToken = default) => throw CreateRefused();
+
+    /// <summary>Nobody else reads a recording that is open here, and nobody sees a pointer in it.</summary>
+    public Task<AgentInfo> IntroduceAsync(AgentRequest request, CancellationToken cancellationToken = default)
+        => Task.FromResult(new AgentInfo(0, AgentNames.Clean(request.Name), "", "", request.IsPerson));
+
+    public Task<AgentList> GetAgentsAsync(CancellationToken cancellationToken = default) => Task.FromResult(new AgentList([], 0));
 
     public Task<ActResult> ActAsync(ActRequest request, CancellationToken cancellationToken = default) => Refuse<ActResult>();
 

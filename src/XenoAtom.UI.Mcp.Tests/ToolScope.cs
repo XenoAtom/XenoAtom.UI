@@ -25,7 +25,8 @@ internal sealed class ToolScope : IInspectedApps, IDisposable
 
     public ToolScope(Func<Window> create, McpEndpointOptions options)
     {
-        App = new TestApplication(create);
+        // As in each real app, the windows have a thread of their own. A test on one thread does not see that this one uses what belongs to the other.
+        App = new TestApplication(create, new TestOptions { Threads = TestThreads.Two });
         var (one, two) = JsonRpcMemoryTransport.CreatePair();
         _endpoint = McpEndpoint.Serve(App.Application, one, options);
         _reader = new JsonRpcConnection(two);

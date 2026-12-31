@@ -6,20 +6,21 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspector.Model;
+using XenoAtom.UI.Mcp.Agents;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Inspector.Views;
 
 /// <summary>
-/// The frames of a window as blocks in four rows: the UI thread, the window thread, the GPU and the display. Drag or turn the wheel to go to another time, and
+/// The frames of a window as blocks in four rows: the UI thread, the window thread, the GPU and the display. A fifth one has what the agents did meanwhile. Drag or turn the wheel to go to another time, and
 /// turn it with Ctrl to see more or less of it. Long rests are left out.
 /// </summary>
 /// <remarks>It draws only the frames that can be seen. The same frames are rows of a grid, for the keyboard and for screen readers.</remarks>
 internal sealed partial class TimeLine : Visual
 {
     public const double RowHeight = 26;
-    public const int Rows = 4;
+    private const int FrameRows = 4;
 
     private const double BlockHeight = 16;
 
@@ -47,6 +48,14 @@ internal sealed partial class TimeLine : Visual
     /// <summary>Gets or sets the key of the selected frame.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
     public partial long? SelectedFrame { get; set; }
+
+    /// <summary>Gets or sets what the agents have done.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial AgentLog? Agents { get; set; }
+
+    /// <summary>Gets or sets whether there is a row for the agents.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial bool HasAgents { get; set; }
 
     /// <summary>Gets or sets the time at the right side, without rests, or <see langword="null"/> while the newest frame is there. Each window of an app has its own.</summary>
     public double? LastTime
@@ -130,7 +139,7 @@ internal sealed partial class TimeLine : Visual
         return (first, Math.Clamp(frames.FindFirst(right), first, last));
     }
 
-    protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(300, RowHeight * Rows * context.Sizes.TextScale)) { GrowX = 1, ShrinkX = 1 };
+    protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(300, RowHeight * (HasAgents ? FrameRows + 1 : FrameRows) * context.Sizes.TextScale)) { GrowX = 1, ShrinkX = 1 };
 
     protected override void OnRender(DrawContext context)
     {
@@ -140,14 +149,17 @@ internal sealed partial class TimeLine : Visual
         }
 
         var (scale, bounds) = (Scale, context.Bounds);
-        var row = bounds.Height / Rows;
+        var rows = HasAgents ? FrameRows + 1 : FrameRows;
+        var row = bounds.Height / rows;
         var right = LastTime ?? GetNewest(frames, scale);
         var left = right - (bounds.Width / scale);
-        for (var line = 0; line < Rows; line++)
+        for (var line = 0; line < rows; line++)
         {
             context.Fill(new RectF64(0, (line * row) + 1, bounds.Width, ((line + 1) * row) - 1), 4, ThemeColor.Well);
         }
 
+        var works = HasAgents ? Agents?.Work : null;
+        var firstWork = 0;
         using var clip = context.Clipping(bounds);
         for (var i = frames.FindFirst(left); i < frames.Frames.Count; i++)
         {
@@ -219,6 +231,27 @@ internal sealed partial class TimeLine : Visual
             {
                 var x = GetX(shown);
                 context.Fill(new RectF64(x - 1, (3 * row) + ((row - BlockHeight) / 2), x + 1, (3 * row) + ((row + BlockHeight) / 2)), FrameSteps.Shown);
+            }
+
+            // Between two frames the time belongs to the later one, unless there was a rest that the picture leaves out.
+            var first = i == 0 || frames.IsAfterRest(i) ? frame.Start : Math.Min(frame.Start, frames.Frames[i - 1].End);
+            for (; firstWork < works?.Count && works[firstWork].Step.End < first; firstWork++)
+            {
+                // It was over before this frame, and so before the next ones.
+            }
+
+            for (var j = firstWork; j < works?.Count && works[j].Step.Start <= frame.End; j++)
+            {
+                var (agent, step) = works[j];
+                var (from, to) = (Math.Max(step.Start, first), Math.Min(step.End ?? long.MaxValue, frame.End));
+                if (from <= to && step.Window == frames.Window)
+                {
+                    var color = AgentLog.GetColor(agent);
+                    // Whole units, so that the parts of a long one have no seam between them.
+                    var place = new RectF64(Math.Floor(GetX(from)), (FrameRows * row) + ((row - BlockHeight) / 2), Math.Ceiling(Math.Max(GetX(to), GetX(from) + 2)), (FrameRows * row) + ((row + BlockHeight) / 2));
+                    context.Fill(place, AgentPainter.GetRim(color));
+                    context.Fill(new RectF64(place.Left, place.Top + 1, place.Right, place.Bottom - 1), AgentNames.GetColor(color));
+                }
             }
 
             double GetX(long time) => (frames.GetPlace(i, time) - left) * scale;

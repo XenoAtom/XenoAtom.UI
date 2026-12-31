@@ -573,6 +573,26 @@
         }
       }
     },
+    "code-type": {
+      "$value": "#7541B8",
+      "$type": "color",
+      "$description": "Violet, the name of a type in code.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-c0de7e1a01"
+        }
+      }
+    },
+    "code-name": {
+      "$value": "#006B74",
+      "$type": "color",
+      "$description": "Teal, the name of a method or a property in code, and a tag in a comment.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-c0de7e1a02"
+        }
+      }
+    },
     "surface": {
       "$value": "{color.plate}",
       "$type": "color",

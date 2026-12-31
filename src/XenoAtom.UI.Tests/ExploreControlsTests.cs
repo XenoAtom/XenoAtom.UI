@@ -6,7 +6,9 @@ using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Tests;
 
@@ -47,16 +49,21 @@ public sealed class ExploreControlsTests
         var rows = new BindableList<int>(Enumerable.Range(0, 12));
         var next = 12;
         var load = new LiveHistory(TimeSpan.FromMilliseconds(100), 40);
+        var (points, otherPoints) = (new ChartData(50), new ChartData([new(0, 3), new(20, 6), new(45, 2)]));
         load.Fill([3, 1, 4, 1, 5]);
         var log = new TextBlock();
         var pages = new PagedItems<int>(() => LoadNumbers(count.Value % 5)) { PageSize = 4, KeptPages = 3 };
         var lines = new LogDocument();
         LogViewTests.AddLines(lines, 30);
+        var code = new TextDocument("first line\n\tsecond, which is longer\r\n\nif (a) { b(); }\n日本 👩‍💻 end");
         var isOn = new State<bool>(false);
         var level = new State<double>(.2);
         var owner = new Button("Popup").Tooltip("Opens something");
         var popup = new Popup(new VStack(new TextBlock("Name"), new TextBox { Name = "Name" }, new Button("Add").Click(() => count.Value++)));
         owner.Click(() => popup.Open(owner));
+        Node[] nodes = [new("One", count) { Area = RectF64.FromSize(10, 10, 60, 30) }, new("Two", count) { Area = RectF64.FromSize(110, 40, 60, 30) }, new("Far", count) { Area = RectF64.FromSize(500, 300, 60, 30), CanMove = false }];
+        nodes[2].Clicked += (_, _) => count.Value++;
+        var serial = new State<string>("12");
         var menuOwner = new Button("Menu");
         var toggle = new Command("Open", () => isOpen.Value = !isOpen.Value) { CheckedWhen = () => isOpen.Value, Gesture = KeyGesture.Primary(Key.S), Icon = Icons.Sidebar, Importance = CommandImportance.High };
         var menu = new Menu(
@@ -181,7 +188,7 @@ public sealed class ExploreControlsTests
             Content = new ScrollViewer(new VStack(
                 new HStack(menuBar).Width(() => 60 + (count.Value * 37 % 200)),
                 new HStack(tools).Width(() => 30 + (count.Value * 53 % 260)),
-                new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 380)),
+                new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 240)),
                 breadcrumb.Width(() => 30 + (count.Value * 61 % 240)),
                 new Button("Go in").Click(() => folder.Value = folder.Value is { Length: < 30 } path ? $"{path}/{count.Value}" : "one"),
                 article.Width(() => 60 + (count.Value * 43 % 180)),
@@ -190,7 +197,9 @@ public sealed class ExploreControlsTests
                 combos,
                 values,
                 places.Width(() => 40 + (count.Value * 59 % 200)),
-                new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 330)),
+
+                // Not wider than the smallest window: the page scrolls only down, and Tab would go to a button that nobody can see.
+                new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 220)),
                 new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),
                 new WrapStack(owner, menuOwner, ask, new Button("Find").Click(() => palette.Open(owner.Window!)), new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
@@ -200,7 +209,26 @@ public sealed class ExploreControlsTests
                     new Button("Measure").Click(() => load.Add(count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
                     new Meter { Name = "Load", Maximum = 10, CautionFrom = 6, FaultFrom = 8, HoldsPeak = true, Width = 80 }.Value(() => load.Value),
                     new Sparkline { Name = "Small load", History = load }.IsLive(() => count.Value % 2 == 0),
-                    new Scope { Name = "Large load", History = load, Maximum = 10, Unit = "W", Width = 140, Height = 60 }.IsPaused(() => isOpen.Value)) { Spacing = 6 },
+                    new Scope { Name = "Large load", History = load, Maximum = 10, Unit = "W", Width = 140, Height = 60 }.IsPaused(() => isOpen.Value),
+                    new Button("Add points").Click(() => points.Add(count.Value * 5, count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
+                    new LineChart { Name = "Lines", ValueAxis = { Unit = "W" }, Limits = { new ChartLimit("Limit", 8) }, Series = { new LineSeries("one", points) { IsFilled = true }, new LineSeries("other", otherPoints) } }
+                        // Never wider than the window: nobody could scroll to the names at its right side.
+                        .MaxWidth(() => 40 + (count.Value * 67 % 600)).Height(() => 60 + (count.Value * 31 % 200)),
+                    new BarChart<int>(rows, static row => $"Row {row}")
+                    {
+                        Name = "Bars",
+                        Limits = { new ChartLimit("Most", 5) },
+                        Series = { new BarSeries<int>("up", row => (row * 7 % 9) - (count.Value % 3)), new BarSeries<int>("down", static row => row % 4 == 3 ? double.NaN : -row) },
+                    }
+                        .IsHorizontal(() => count.Value % 2 == 1).IsStacked(() => isOn.Value).Values(() => (BarValues)(count.Value % 3)).HasPatterns(() => isOpen.Value).MaxWidth(() => 40 + (count.Value * 53 % 500)).Height(() => 60 + (count.Value * 41 % 200))) { Spacing = 6 },
+                new Canvas
+                {
+                    Name = "Plan",
+                    CanNavigate = true,
+                    Description = "Three nodes",
+                    Ground = context => context.Line(nodes[0].Area.Center, nodes[1].Area.Center, 2, ThemeColor.InkFaint),
+                    Nodes = { nodes[0], nodes[1], nodes[2] },
+                }.Grid(() => count.Value % 3 * 10).ShowsAll(() => isOn.Value).MaxWidth(() => 60 + (count.Value * 61 % 400)).Height(() => 60 + (count.Value * 37 % 160)),
 
                 // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),
@@ -215,6 +243,7 @@ public sealed class ExploreControlsTests
                 TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),
                 new NumberBox<int>(count) { Name = "Number", Unit = "s", Minimum = 0, Maximum = 5 },
                 new PasswordBox { Name = "Password" },
+                new WrapStack(new MaskedInput(">AA-990-LL") { Name = "Serial" }.OnCommitted(_ => count.Value++), new MaskedInput("(00) 0") { Name = "Short", KeepsSeparators = false }.Text(serial)) { Spacing = 6 },
                 new ColorPanel { Name = "Ground", Width = 220, Swatches = [Color.FromSrgb(0xC2, 0x5B, 0x3F), Color.FromSrgb(255, 255, 255, 96)] }.HasAlpha(() => count.Value % 3 == 1),
                 new WrapStack(
                     new DatePicker { Name = "Day", IsOptional = true }.Minimum(() => new DateOnly(2025, 12, 20).AddDays(count.Value)).Maximum(() => count.Value % 4 == 3 ? DateOnly.MaxValue : new DateOnly(2026, 2, 10)),
@@ -275,6 +304,10 @@ public sealed class ExploreControlsTests
                     new Button("Prune").IsEnabled(() => twigs.Count > 1).Click(() => twigs.RemoveAt(count.Value % twigs.Count)),
                     new Button("Read again").Click(() => _ = twigs[0].Children?.ReloadAsync())) { Spacing = 6 },
                 new WrapStack(
+                    new Button("Another line").Click(() => code.Insert(code.GetLine(count.Value % code.LineCount).Start, $"line {count.Value}\n")),
+                    new CodeEditor(code) { Name = "Code", Width = 200, Height = 100 }.WrapsLines(() => count.Value % 2 == 1).TabSize(() => (count.Value % 8) + 1),
+                    new CodeEditor(code) { Name = "The same code", Width = 120, Height = 60 }.ShowsLineNumbers(() => count.Value % 3 == 0).IsReadOnly(() => count.Value % 4 == 3)) { Spacing = 6 },
+                new WrapStack(
                     new Button("Write").Click(() => LogViewTests.AddLines(lines, 20, "\e[1mLine\e[0m")),
                     new Button("Clear the log").Click(lines.Clear),
                     new LogView(lines) { Name = "Lines", SearchText = "1", Width = 220, Height = 100 }.Wrapping(() => count.Value % 2 == 0 ? TextWrapping.NoWrap : TextWrapping.Wrap).Filter(() =>
@@ -293,6 +326,20 @@ public sealed class ExploreControlsTests
         };
         window.Commands.Add(toggle);
         return isAnimated ? window.WithAnimatedControls() : window;
+    }
+
+    /// <summary>A node of a canvas with a text that changes.</summary>
+    private sealed class Node : CanvasNode
+    {
+        private readonly State<int> _count;
+
+        public Node(string name, State<int> count) => (Name, _count, CanMove, CornerRadius) = (name, count, true, 6);
+
+        protected override void OnDraw(CanvasContext context)
+        {
+            context.Surface(context.Bounds, CornerRadius, ThemeColor.Float, Relief.Float);
+            context.Text($"{Name} {_count.Value}", context.Bounds.Deflate(6), TextKind.Label, ThemeColor.Ink);
+        }
     }
 
     /// <summary>An item of a tree with three others, which sometimes cannot be read.</summary>

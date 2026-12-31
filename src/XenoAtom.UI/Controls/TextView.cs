@@ -15,10 +15,6 @@ internal sealed partial class TextView : Visual
 {
     // Room for the caret at both ends of the text. Otherwise the clip would cut it off.
     private const double Inset = 2;
-    private const double CaretWidth = 1.5;
-
-    // Some users set a very large number, so that the caret stands still.
-    private static readonly TimeSpan s_longestBlink = TimeSpan.FromMinutes(1);
 
     private readonly TextField _field;
 
@@ -60,6 +56,13 @@ internal sealed partial class TextView : Visual
 
     /// <summary>Finds the place in the text at a point of this visual.</summary>
     public TextHit HitTest(PointF64 point) => Editor.Layout.HitTest(new PointF64(point.X - Inset - Bind.Shown.Peek().Left, point.Y - GetTop()));
+
+    /// <summary>Gets the middle of the caret before a character, in this visual. A place outside of the text is the nearest one in it.</summary>
+    public PointF64 GetCaretPlace(int index)
+    {
+        var caret = Editor.Layout.GetCaret(new TextPosition(Math.Clamp(index, 0, Editor.SeenLength)));
+        return new PointF64(caret.Left + Bind.Shown.Peek().Left + Inset, GetTop() + ((caret.Top + caret.Bottom) / 2));
+    }
 
     /// <summary>Gets the line with the caret, in this visual, and the place of the caret in it.</summary>
     public (RectF64 Line, double Caret) GetCaretLine()
@@ -110,6 +113,16 @@ internal sealed partial class TextView : Visual
         }
 
         var isUsed = _field.IsFocused;
+        if (isUsed && !IsAtRight && !layout.Text.IsEmpty && !editor.IsComposing && shown.Placeholder is { } picture && _field.FindRest() is >= 0 and var rest)
+        {
+            // The picture stands so that its rest begins where the text ends.
+            var end = origin.X + layout.GetCaret(new TextPosition(layout.Text.Length) { IsAfterPrevious = true }).Left;
+            using (context.Clipping(new RectF64(end, 0, Math.Max(end, Size.Width), Size.Height)))
+            {
+                picture.Draw(context, new PointF64(end - picture.GetCaret(rest).Left, top), ThemeColor.InkFaint);
+            }
+        }
+
         FillRange(context, editor.SeenSelection, origin, isUsed ? ThemeColor.AccentSoft : ThemeColor.Choice);
         context.Text(layout, origin, ThemeColor.Inherited);
         if (editor.IsComposing)
@@ -119,21 +132,18 @@ internal sealed partial class TextView : Visual
 
         if (isUsed && _field.ShowsCaret && editor.SeenCaret is { } position)
         {
-            var caret = layout.GetCaret(position, CaretWidth).Offset(new SizeF64(origin.X, origin.Y));
-            var height = Math.Min(caret.Height, 16 * context.Theme.Sizes.TextScale);
-            caret = RectF64.FromSize(caret.Left - (CaretWidth / 2), caret.Top + ((caret.Height - height) / 2), CaretWidth, height);
-            var time = Window!.Application!.SystemSettings.CaretBlinkTime ?? TimeSpan.FromSeconds(.5);
-            if (time <= TimeSpan.Zero || time > s_longestBlink)
+            var caret = layout.GetCaret(position).Offset(new SizeF64(origin.X, origin.Y));
+            var height = 16 * context.Theme.Sizes.TextScale;
+            var time = CaretShape.GetBlinkTime(Window!);
+            if (time == TimeSpan.Zero)
             {
-                context.Fill(caret, ThemeColor.Accent);
+                CaretShape.Draw(context, caret, height);
                 return;
             }
 
-            // The system says how long it takes, whatever the tempo of the theme is.
-            var period = new Motion(time * 2 * (context.Theme.Tempo / Motion.NormalTempo));
-            using (context.Pulsing(Pulse.Blink(period) with { Start = shown.BlinkStart }))
+            using (CaretShape.Blinking(context, time, shown.BlinkStart))
             {
-                context.Fill(caret, ThemeColor.Accent);
+                CaretShape.Draw(context, caret, height);
             }
         }
     }
@@ -223,13 +233,11 @@ internal sealed partial class TextView : Visual
             return;
         }
 
-        // A gap between two parts says where one ends.
-        var height = isActive ? 2 : 1;
         var bottom = origin.Y + Editor.Layout.Lines[0].Baseline + 4;
         using var areas = GetAreas(range, out var count);
         foreach (var area in areas.Span[..count])
         {
-            context.Fill(RectF64.FromSize(origin.X + area.Left + .5, bottom + area.Top - (height / 2d), Math.Max(1, area.Width - 1), height), isActive ? ThemeColor.Accent : ThemeColor.InkSoft);
+            CaretShape.Underline(context, area.Offset(new SizeF64(origin.X, 0)), bottom + area.Top, isActive);
         }
     }
 

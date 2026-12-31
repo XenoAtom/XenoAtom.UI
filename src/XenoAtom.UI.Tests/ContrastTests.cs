@@ -19,7 +19,7 @@ public sealed partial class ContrastTests
     [TestMethod]
     public void Themes_HaveTheContrastOfTheDesignSystem()
     {
-        Assert.HasCount(54, s_pairs);
+        Assert.HasCount(56, s_pairs);
         Theme[] themes = [Theme.Aubade, Theme.Nocturne, Theme.Marcato];
         foreach (var pair in s_pairs)
         {
@@ -40,7 +40,7 @@ public sealed partial class ContrastTests
     {
         foreach (var theme in new[] { Theme.Aubade, Theme.Nocturne, Theme.Marcato })
         {
-            foreach (var ink in new[] { ThemeColor.Ink, ThemeColor.InkSoft, ThemeColor.InkFaint, ThemeColor.AccentInk, ThemeColor.SignalInk, ThemeColor.OkInk, ThemeColor.CautionInk, ThemeColor.FaultInk })
+            foreach (var ink in new[] { ThemeColor.Ink, ThemeColor.InkSoft, ThemeColor.InkFaint, ThemeColor.AccentInk, ThemeColor.SignalInk, ThemeColor.OkInk, ThemeColor.CautionInk, ThemeColor.FaultInk, ThemeColor.CodeType, ThemeColor.CodeName })
             {
                 foreach (var ground in s_groundsOfRows)
                 {
@@ -124,6 +124,24 @@ public sealed partial class ContrastTests
         static double GetDistance(Color one, Color two) => Math.Abs(Math.IEEERemainder(one.ToOklch().HueDegrees - two.ToOklch().HueDegrees, 360));
     }
 
+    /// <summary>In code, a name does not look like a word of the language, also with a violet or a teal accent.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void NamesInCode_StayApartFromTheAccent(bool isDark)
+    {
+        for (var hue = 0; hue < 360; hue += 5)
+        {
+            var theme = (isDark ? Theme.Nocturne : Theme.Aubade).WithAccent(Color.FromOklch(.6, .15, hue));
+            var (accent, type, name) = (GetHue(ThemeColor.AccentInk), GetHue(ThemeColor.CodeType), GetHue(ThemeColor.CodeName));
+            Assert.IsGreaterThan(20, Math.Min(GetDistance(accent, type), Math.Min(GetDistance(accent, name), GetDistance(type, name))), $"{hue}: {accent} {type} {name}");
+
+            double GetHue(ThemeColor color) => theme[color].ToOklch().HueDegrees;
+        }
+
+        static double GetDistance(double one, double two) => Math.Abs(Math.IEEERemainder(one - two, 360));
+    }
+
     private static void AssertIsReadable(Theme theme, string name)
     {
         var usual = theme.Mode == ThemeMode.Dark ? Theme.Nocturne : Theme.Aubade;
@@ -136,7 +154,7 @@ public sealed partial class ContrastTests
 
         foreach (var ground in s_groundsOfRows)
         {
-            foreach (var ink in new[] { ThemeColor.AccentInk, ThemeColor.SignalInk })
+            foreach (var ink in new[] { ThemeColor.AccentInk, ThemeColor.SignalInk, ThemeColor.CodeType, ThemeColor.CodeName })
             {
                 Assert.IsGreaterThanOrEqualTo(4.5, GetContrast(theme[ink], Over(theme[ThemeColor.Hover], theme[ground])), $"{ink} on a row on {ground} in {theme.Mode} with {name}");
             }
@@ -147,7 +165,7 @@ public sealed partial class ContrastTests
     private static Color Round(Color color) => (ColorRgba8)color;
 
     /// <summary>Lays a translucent color on an opaque one, as a frame does: in linear light.</summary>
-    private static Color Over(Color color, Color ground)
+    internal static Color Over(Color color, Color ground)
     {
         var (top, below) = (color.ToLinear(), ground.ToLinear());
         return Color.FromLinear(Mix(top.X, below.X), Mix(top.Y, below.Y), Mix(top.Z, below.Z));

@@ -139,6 +139,9 @@ public class RecordToolTests
         Record(scope, "start");
         scope.Call("ui_act", """{ "node": "#add", "action": "press" }""");
         scope.Call("ui_wait", "{}");
+
+        // What the app has drawn since the recording has looked the last time goes with the app. A question makes it look.
+        scope.Call("ui_explain", """{ "frames": "all" }""");
         scope.EndApp();
         for (var end = Environment.TickCount64 + 10_000; !scope.Call("app_list", "{}").Contains("The app has ended.", StringComparison.Ordinal);)
         {
@@ -149,7 +152,9 @@ public class RecordToolTests
         Assert.Contains("Its values and messages are gone", saved);
         Record(scope, "open", GetPath("ended"));
         Assert.Contains("#add", scope.Call("ui_tree", """{ "app": "recording-1" }"""));
-        Assert.Contains(" frames of [1]", scope.Call("ui_explain", """{ "app": "recording-1", "frames": "all" }"""));
+
+        // The button going down and up can be one frame or two.
+        Assert.MatchesRegex(new Regex(@"^[1-9]\d* frames? of \[1\]"), scope.Call("ui_explain", """{ "app": "recording-1", "frames": "all" }"""));
     }
 
     [TestMethod]

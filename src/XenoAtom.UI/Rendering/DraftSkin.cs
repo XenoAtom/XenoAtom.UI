@@ -43,6 +43,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row) => DraftDataGridRow.Default;
 
     /// <inheritdoc/>
+    public override EditorPartRenderer GetEditorPart(EditorPart part) => DraftEditorPart.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<ListHeader> GetListHeader(ListHeader header) => DraftListHeader.Default;
 
     /// <inheritdoc/>
@@ -200,4 +203,22 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<WindowButton> GetWindowButton(WindowButton button) => DraftWindowButton.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<LinePlot> GetLinePlot(LinePlot plot) => DraftLinePlot.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<LineCursor> GetLineCursor(LineCursor cursor) => DraftLineCursor.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<BarPlot> GetBarPlot(BarPlot plot) => DraftBarPlot.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<BarCursor> GetBarCursor(BarCursor cursor) => DraftBarCursor.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<ChartTable> GetChartTable(ChartTable table) => DraftChartTable.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<ChartKey> GetChartKey(ChartKey key) => DraftChartKey.Default;
 }

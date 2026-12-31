@@ -24,4 +24,10 @@ public sealed record McpEndpointOptions
             field = value;
         }
     } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Gets whether the user sees what an agent does: a pointer with its name goes where it clicks, and a text comes letter by letter. Without it everything happens at once and
+    /// nothing is drawn. It is on by default.
+    /// </summary>
+    public bool ShowsAgents { get; init; } = true;
 }

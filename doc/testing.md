@@ -68,6 +68,7 @@ var isOpen = app.Exists(Role.Dialog);
 | With | Methods | Is the same as |
 | :--- | :--- | :--- |
 | The pointer | `Click`, `DoubleClick`, `RightClick`, `Hover`, `DragTo`, `Wheel` | A person with a mouse. It fails when the control does not get the pointer, and says why: it is cut off, something covers it, another control or a dialog holds the pointer, or nobody can see the window. A control that is scrolled away is scrolled into view first. `DragTo` goes to another window too |
+| A gesture in parts | `app.PointerDown()`, `Hover`, `HoverText(index)`, `app.PointerUp()`, `app.HoldKeys(KeyModifiers.Shift)` | A person who looks before letting go, selects from one text to another, or holds Shift for several clicks. `Hover` takes a place in the node too |
 | Keys | `app.PressKey(Key.Enter)` | A person with a keyboard. With several windows the active one gets it |
 | An action | `Press`, `Focus`, `Fill`, `Toggle`, `Select`, `Increase`, `Decrease`, `Expand`, `Collapse`, `ShowMenu`, `Dismiss`, `ScrollIntoView`, `GoToItem` | A screen reader. It fails when the control does not have the action, is disabled, or refuses |
 
@@ -211,6 +212,12 @@ app.WaitUntil(() => app.Exists(Role.Status, "Saved"));
 
 The program has to start the [endpoint for agents](agents.md#in-the-app), through which the test talks to it. `RemoteApplication.Connect` takes a connection that somebody else has opened.
 
+A build with .NET also runs without its window, so such a test needs no display:
+
+```csharp
+using var app = RemoteApplication.Start("bin/Debug/net11.0/Settings.dll", [], new OfflineOptions { Width = 1100, IsDark = true });
+```
+
 - **What is the same:** `Find` and all that a `TestNode` does, `ExpectTree`, `FindWindow`, `PressKey`, `Type`, `MovePointer`, `Capture`, `WaitUntil` and `FinishMotion`. A failure has the same message.
 - **Time is real.** Each action waits until the app is at rest, at most for a second. There is no `Advance`.
 - **Nobody gets the visuals**, so `Find<Button>()` is not possible, and neither are the counts of allocations and work.
@@ -266,6 +273,8 @@ ControlContract.Verify(probe => new Button("Save").OnClicked(probe.Acted));     
 | `Random` | survives `Explore` |
 
 The message has all rules that it breaks. When a rule makes no sense for a control, say why: `new ContractOptions().Skip(ContractCheck.FreeKeys, "It is a terminal, and each key is for the program in it.")`.
+
+In an editor for code Tab writes. Say so with `new ContractOptions { WritesTab = true }`. Then the contract checks that Esc and Tab come out of it, and that its help says so.
 
 `StateSheet.Capture(() => new Knob())` draws a control in all its states, themes and densities into one picture. Look at it, and then keep it in a file. `Skins` adds other skins, and a theme with a `TextScale` larger texts. A state of your own is a name and a function that brings the control there:
 

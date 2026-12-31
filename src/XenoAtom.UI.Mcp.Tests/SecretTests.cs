@@ -70,7 +70,7 @@ public sealed class SecretTests
         scope.App.Run(() => _password.Set(Password));
         if (isTool)
         {
-            var answer = scope.CallWithError("ui_act", """{ "node": "#act", "action": "press" }""");
+            var answer = scope.CallWithError("ui_act", """{ "node": "#act", "action": "press", "way": "direct" }""");
             Assert.DoesNotContain(Password, answer);
         }
         else

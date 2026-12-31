@@ -31,6 +31,7 @@ Application.Run(Desktop.Vulkan, static () =>
 - **Nothing listens before this call.** The pipe has a random name and is for the same user only. There is no network port.
 - **A second call** returns the endpoint that is there. So the agent keeps its connection when hot reload creates the window again.
 - **`McpEndpointOptions.IsReadOnly`** lets others look and refuses actions, input and new values. The app checks this, not the tool.
+- **`McpEndpointOptions.ShowsAgents`** is on: the user sees [where an agent is](#the-user-sees-the-agent). Off, an agent does the same without a pointer and without waiting.
 - **`McpEndpoint.Serve`** takes a connection that somebody else has opened, and creates no pipe.
 
 > [!WARNING]
@@ -49,13 +50,13 @@ There is no release yet, so use a build of this repository:
 | Tool | Does |
 | :--- | :--- |
 | `app_list` | The running apps with their windows, and the projects below the current folder that can be started |
-| `app_start`, `app_stop` | Starts a project or a program and waits for its first picture. Stops only what it has started |
+| `app_start`, `app_stop` | Starts a project or a program and waits for its first picture, with its window or [without one](#without-a-window). Stops only what it has started |
 | `ui_tree` | What is there, as text |
 | `ui_find` | Nodes by role, name, id, type or text, the node at a place, and the one at which the user points |
 | `ui_get` | All about one node: its properties and where each value comes from, what its layout reads, what turns it off or lies over it. For a window also its commands |
 | `ui_screenshot` | A window, a node or a region. `keep` and `compare` tell what has changed since, also after a restart of the app |
-| `ui_act` | Press, focus, fill and more, as a screen reader does |
-| `ui_input` | The pointer, the wheel, keys and text, as a person does. A text goes key by key, and `ui_act` with `fill` sets it at once |
+| `ui_act` | Press, toggle, select and fill with the pointer and the keyboard, and focus, expand and more as a screen reader does |
+| `ui_input` | The pointer, the wheel, keys and text, as a person does: a click, a drag, a shortcut, or any gesture as a list of steps. Files are dropped on a node, or answer a dialog of an app without a window |
 | `ui_set` | Sets a property while the app runs, as code does. `override` gives it another value whatever it follows, and `reset` ends this |
 | `ui_look` | Shows the app or a node in another look for a while: theme, accent, density, text scale, tempo, direction, reduced motion, and the size of a window. Without a change it tells the look now |
 | `ui_wait` | Waits for a node, until one is gone, or until the app is at rest |
@@ -101,6 +102,63 @@ ui_act { node: 12, action: "press" }
 - **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer, also when the agent has written it, and neither are the keys. The message of an exception that quotes it is left out, but what the app itself writes to its output is shown as it is.
 - **What an agent has done becomes a test** with `ui_test`, for [XenoAtom.UI.Testing](testing.md). It finds nodes by role and name. By default it starts the [program that runs now](testing.md#an-app-that-runs-elsewhere). With `window: "new MainWindow()"` it runs the app in the test, without a window and without waiting. `expect` names the nodes that must be there at the end with their value as it is now. What cannot be written as code is a comment, and so is the text for a secret. The steps stand in the order in which they ended, so two calls at the same time come one after the other.
 - **`ActionOrigin.IsFromProgram` and `PointerEvent.IsFromProgram`** are true for all that an agent does. An app can refuse it where a person must decide.
+
+## The user sees the agent
+
+What an agent does is input as that of a person. Its pointer goes over the window, the controls below it react, and a text comes letter by letter.
+
+- **The pointer** is a small drop in the color of the agent, with its name beside it while it acts. A click is a ring, and a shortcut stands beside the name. Two seconds after the last act it is gone, and the app is at rest again.
+- **The name** is what the program of the agent calls itself. `app_list` with `name` gives a better one, such as `Claude: tests of the dialog`. The part before the colon stands at the pointer. Two agents with the same one get a number, and each has another color.
+- **It is no part of the app:** it is in no tree, takes no input, and its frames are not in `ui_explain`. A picture has it only when `ui_screenshot` is asked for `pointers`. The [inspector](inspector.md#agents) shows it live, and lists who is connected.
+- **`pace`** says how fast it goes. With `person`, the default, a way takes 0.15 to 0.5 seconds and a text at most about 1.5 seconds. `fast` needs a third of it, and `now` no time. A call has at most 6 seconds of motion, and the rest of a long gesture goes at once. When nobody can see the window, or with reduced motion, it is always `now`.
+- **`ui_act` clicks** when the pointer reaches the node, after scrolling it into view. It writes only into the field that was asked for. When something lies over the node, or the app changes something on the way, the control does it itself, and the answer says so. `way: "direct"` always takes this way, which is that of a screen reader.
+
+A gesture of any kind is a list of `steps`:
+
+```text
+ui_input { kind: "steps", steps: [
+  { kind: "press", node: "#intro", index: 4 },     before the fifth character
+  { kind: "move", node: "#summary", index: 12 },
+  { kind: "release" },
+  { kind: "key", key: "Ctrl+C" } ] }
+```
+
+- **The steps** are `move`, `press`, `release`, `click`, `wheel`, `key`, `key_down`, `key_up`, `text` and `wait`. A place is a node, a node with `x` and `y` or with `index`, or a place in the window. A node of another window works too, so a drag goes from one window to the other.
+- **The clipboard** is that of the user in a window. Wayland gives it only to the active window, so `Ctrl+C` and `Ctrl+V` of an agent do nothing in another one there.
+- **A button can stay down** after the call, so that the agent looks before it lets go. The answer says `Still down`. After 10 seconds without a call the gesture is canceled.
+- **One at a time.** Another agent waits until the button is up, and hears who holds it when this takes too long. A press of the user always wins: the gesture is canceled, and the agent hears of it. A canceled press or key does nothing in the app.
+
+## Show what an agent has done
+
+`ui_record` with `film` makes an animated picture of a window with the pointers in it, for a pull request or for somebody who was not there.
+
+```text
+ui_record { action: "film" }
+  … ui_input, ui_act: what it shall show
+ui_record { action: "save", path: "dialog.png" }
+→ Saved 41 pictures of 5.2 seconds into /work/dialog.png, 263 KB. It is an animated PNG, which a browser plays.
+```
+
+- **A picture is taken when something changes,** at most 25 in a second. A pause of the agent is cut to one second.
+- **It ends by itself** after 60 seconds or 10 MB. `save` still writes what is there, and `close` ends it without a file. When the file cannot be written, the film is kept for another path.
+- **`node` and `scale`** choose a part of the window and the size.
+- **A secret is covered,** as in each picture.
+
+## Without a window
+
+`app_start` with `offline` runs an app where there is no display, no GPU and no window system, for example on a server. The app changes nothing for this: it only has to start its endpoint.
+
+```text
+app_start { "path": "samples/Gallery/Gallery.csproj", "offline": true, "size": "1300x800", "scale": 2, "theme": "dark" }
+→ Gallery runs without a window, app: "60089". It has drawn its first picture.
+```
+
+- **All tools work as with a window:** the tree, pictures, gestures, menus and popups, several windows, the clipboard, a drag from one window to another, recordings and the [inspector](inspector.md).
+- **Time goes on as always,** so the network, files and timers work. A gesture moves the clock of the app besides that: a way of 300 ms takes the app 300 ms, with all that happens on it, and the agent some milliseconds. Only while somebody follows the pointers, in a film or in the [inspector](inspector.md), it goes as slowly as in a window.
+- **What only a system has** is not done, and a message says so: a link opens no browser, and the trash takes no file. When the app asks for a file, answer with `ui_input`, the kind `files`.
+- **It is a build with .NET** that has the package `XenoAtom.UI.Mcp`, such as the Debug configuration. A native program cannot run in this way, and what you ship without the package cannot either.
+
+A test does the same with [`RemoteApplication.Start`](testing.md#an-app-that-runs-elsewhere).
 
 ## Record an app
 

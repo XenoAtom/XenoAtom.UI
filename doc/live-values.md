@@ -21,7 +21,7 @@ load.Add(37);
 | `Sparkline` | A small curve in a row of a list, many at a time | A `LiveHistory` |
 | `Scope` | A curve that moves evenly with the display | A `LiveHistory` |
 
-Write the number beside each of them. For work that comes to an end, use a [`ProgressBar`](display.md#progress).
+Write the number beside each of them. For curves with axes that a person looks into, use a [`LineChart`](charts.md). For work that comes to an end, use a [`ProgressBar`](display.md#progress).
 
 ## Values over time
 

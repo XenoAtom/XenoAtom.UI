@@ -109,7 +109,7 @@ public class WrittenTestTests
         var number = ToolTests.GetNumber(scope.Call("ui_find", """{ "role": "Button", "name": "Quit" }"""));
         scope.Call("ui_act", $$"""{ "node": "{{number}}", "action": "press" }""");
         scope.Call("ui_act", """{ "node": "#two", "action": "press" }""");
-        scope.CallWithError("ui_act", """{ "node": "#fails", "action": "press" }""");
+        scope.CallWithError("ui_act", """{ "node": "#fails", "action": "press", "way": "direct" }""");
         var code = WrittenTest.GetCode(scope.Call("ui_test", """{ "name": "IsNoCode", "window": "XenoAtom.UI.Mcp.Tests.WrittenTestTests.CreateStrangeWindow()", "expect": ["#strange"] }"""));
         Assert.DoesNotContain("\n        System.Environment.Exit", code);
         Assert.Contains("app.Find(\"two\")", code, "Two buttons have the same name, so the id counts.");
@@ -140,7 +140,7 @@ public class WrittenTestTests
         {
             await using var apps = new LocalApps(folder);
             var tools = new UITools(apps, folder);
-            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            await apps.StartAsync(s_app, [], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             await CallAsync("ui_input", """{ "kind": "click", "node": "#click" }""");
             var before = await CallAsync("ui_test", """{ "name": "Counts", "expect": ["#click"] }""");
             await CallAsync("ui_act", $$"""{ "node": "{{ToolTests.GetNumber(await CallAsync("ui_find", """{ "name": "Crash" }"""))}}", "action": "press" }""");
@@ -177,7 +177,7 @@ public class WrittenTestTests
         {
             await using var apps = new LocalApps(folder);
             var tools = new UITools(apps, folder);
-            await apps.StartAsync(s_app, ["two"], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            await apps.StartAsync(s_app, ["two"], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             using var click = JsonDocument.Parse("""{ "node": "#click", "action": "press" }""");
             using var find = JsonDocument.Parse("""{ "role": "Window", "name": "Second" }""");
             await tools.CallAsync("ui_act", Read(click), TestContext.CancellationToken);

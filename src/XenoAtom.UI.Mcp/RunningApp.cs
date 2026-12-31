@@ -18,7 +18,8 @@ namespace XenoAtom.UI.Mcp;
 /// <param name="Pipe">The name of its pipe.</param>
 /// <param name="Program">The path of the program.</param>
 /// <param name="StartedAs">What <see cref="StartVariable"/> was when the application started.</param>
-public sealed record RunningApp(string Instance, string Name, int ProcessId, DateTime ProcessStart, string Pipe, string? Program = null, string? StartedAs = null)
+/// <param name="Offline">How it runs without a window, or <see langword="null"/> when its windows are on a screen.</param>
+public sealed record RunningApp(string Instance, string Name, int ProcessId, DateTime ProcessStart, string Pipe, string? Program = null, string? StartedAs = null, OfflineOptions? Offline = null)
 {
     /// <summary>The environment variable by which a tool finds the application that it has started, also when another program is between them.</summary>
     public const string StartVariable = "XENOATOM_UI_START";
