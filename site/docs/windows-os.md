@@ -34,7 +34,7 @@ The app uses Vulkan, which comes with the driver of the graphics card. If there 
 To see which one is used, show it in the "About" page of your app:
 
 ```csharp
-var about = new TextBlock(() => $"{Application.Current.Graphics}");
+var about = new TextBlock(() => $"Drawn by: {Application.Current.Graphics?.Name}");
 ```
 
 ## Installer and signature

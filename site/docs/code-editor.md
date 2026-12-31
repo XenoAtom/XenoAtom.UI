@@ -109,4 +109,4 @@ editor.Edit([new TextEdit(0, 0, "// "), new TextEdit(12, 1, "2")]);     // one s
 
 ## Next step
 
-You can now show almost anything. The next part of the guide is about how it looks.
+You can now show almost anything. Next, change how it looks, beginning with [colors](colors.md).

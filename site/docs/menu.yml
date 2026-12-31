@@ -88,3 +88,13 @@ doc:
   - {path: own-control.md, title: "A control of your own"}
   - {path: performance.md, title: "Speed and memory"}
   - {path: window-system.md, title: "A window system of your own"}
+
+  - {separator: true, title: "Recipes"}
+  - {path: recipes.md, title: "Recipes"}
+
+  - {separator: true, title: "Coming from"}
+  - {path: from-wpf.md, title: "WPF"}
+  - {path: from-avalonia.md, title: "Avalonia"}
+  - {path: from-swiftui.md, title: "SwiftUI"}
+  - {path: from-compose.md, title: "Compose"}
+  - {path: from-terminal-ui.md, title: "XenoAtom.Terminal.UI"}

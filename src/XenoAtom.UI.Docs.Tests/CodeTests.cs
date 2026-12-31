@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Docs.Tests;
 public sealed partial class CodeTests
 {
     // One that is new is a word for this list, and not an example that nobody compiles
-    private static readonly string[] s_otherLanguages = ["ini", "json", "mermaid", "sh", "text", "xml"];
+    private static readonly string[] s_otherLanguages = ["ini", "json", "kotlin", "mermaid", "sh", "swift", "text", "xml"];
 
     // All pages take little longer than one
     private static readonly Lazy<Task<string[]>> s_problems = new(static () => PageCompiler.CompileAsync(DocPage.All));

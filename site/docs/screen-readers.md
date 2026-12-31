@@ -117,10 +117,7 @@ So if your tests find every control by its role and name, a screen reader finds 
 
 ## What is tested
 
-> [!NOTE]
-> On Linux, automatic checks use a window through the interface for screen readers, and compare what Orca would say. On macOS, an app was checked through the same interface that VoiceOver uses, but not with VoiceOver. On Windows, nothing has been checked yet. Nobody has used an app with a screen reader by ear so far.
-
-If something is read badly, please report it.
+On Linux and macOS, automatic checks read and use a window through the interface that screen readers use. There are no such checks on Windows yet. If something is read badly, please report it.
 
 ## Next step
 

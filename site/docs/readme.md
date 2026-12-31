@@ -63,3 +63,5 @@ The API can still change until version 1.0.
 ## Next step
 
 Build [your first app](first-app.md) in ten minutes.
+
+You know another framework? These pages translate its words: [WPF](from-wpf.md), [Avalonia](from-avalonia.md), [SwiftUI](from-swiftui.md), [Compose](from-compose.md), [XenoAtom.Terminal.UI](from-terminal-ui.md).

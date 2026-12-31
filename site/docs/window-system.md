@@ -51,4 +51,4 @@ The [reference for authors](https://github.com/XenoAtom/XenoAtom.UI/blob/main/do
 
 ## Next step
 
-You have reached the end of the guide. The [overview](readme.md) lists all parts, if you want to look something up.
+You have reached the end of the guide. For a short question, look into the [recipes](recipes.md) first.

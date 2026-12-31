@@ -1,0 +1,66 @@
+---
+title: Coming from Avalonia
+---
+
+# Coming from Avalonia
+
+Avalonia also draws its own controls on Windows, macOS and Linux. The main difference is how you write the UI: in code, with values that the UI follows.
+
+In Avalonia:
+
+```xml
+<StackPanel Spacing="8">
+  <TextBox Text="{Binding Name}" />
+  <TextBlock Text="{Binding Name, StringFormat='Hello {0}'}" />
+  <Button Content="Clear" Command="{Binding Clear}" />
+</StackPanel>
+```
+
+Here:
+
+```csharp
+var name = new State<string>("Ada");
+
+new VStack(
+    new TextBox { Name = "Name" }.Text(name),
+    new TextBlock(() => $"Hello {name.Value}"),
+    new Button("Clear").Click(() => name.Value = "")).Spacing(8);
+```
+
+## The words
+
+| Avalonia | XenoAtom.UI |
+| :--- | :--- |
+| AXAML | [C#](tree.md) |
+| `StyledProperty`, `ObservableProperty`, `ReactiveObject` | [`[Bindable]`, `State<T>`](values.md) |
+| `{Binding}`, `{CompiledBinding}` | A function, or the `State<T>` itself |
+| `DataTemplate`, `ViewLocator` | A function that creates a visual |
+| `ItemsControl`, `ListBox` | [`ForEach`](changing-content.md), [`ListView`](lists.md) |
+| `TreeDataGrid` | [`DataGrid`](grids.md), [`TreeView`](trees.md) |
+| `DockPanel`, `SplitView` | [`EdgeLayout`, `Splitter`](panels.md) |
+| Selectors such as `Button.primary:pointerover` | A [renderer](own-renderer.md) that reads `IsHovered` |
+| `ControlTheme`, `FluentTheme` | A [renderer, a skin, a theme](control-parts.md) |
+| `Transitions` | [`Animate`, `Transition`](motion.md) |
+| `UIThread.Post` of the dispatcher | [`Dispatcher.Post`](threads.md) |
+| `StorageProvider` | [`FileDialog`](files.md) |
+| Headless platform | [`TestApplication`](testing.md) |
+| Dev tools with <kbd>F12</kbd> | [The inspector](inspector.md), and a panel with <kbd>F12</kbd> |
+
+## What works differently
+
+- **There are no styles with selectors.** A theme has the colors, and a renderer draws one type of control. To change one button, use the renderer on that button.
+- **The state of a control is a property**, such as `IsHovered`, and no pseudoclass.
+- **MVVM is possible, but not needed.** A class with `[Bindable]` properties is a view model, and it needs no base class.
+- **Tests and pictures belong to the library.** The same app runs in a test without changes.
+
+## When Avalonia is the better choice
+
+- You need phones or the browser. XenoAtom.UI is for desktops.
+- You want a mature framework with many packages from others.
+- You prefer XAML, or have a lot of it.
+
+[What is XenoAtom.UI?](readme.md) says where the library stands today. The [comparison](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md) has measurements of the same small app in both.
+
+## Next step
+
+Read [Values that flow](values.md), then [Controls and renderers](control-parts.md).

@@ -84,4 +84,4 @@ A renderer asks for `ThemeColor.Accent` and gets the color of the current theme.
 
 ## Next step
 
-That is all of the concepts. Next, use them to build a window.
+That is all of the concepts. Next, build a window, beginning with its [layout](layout.md).
