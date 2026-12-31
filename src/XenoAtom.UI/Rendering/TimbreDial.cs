@@ -42,6 +42,7 @@ public class TimbreDial : ControlRenderer<Dial>
             DrawFill(control, context, place);
         }
 
+        DrawModulation(control, context, place);
         if (control.Kind == DialKind.Ring)
         {
             DrawHandle(control, context, place);
@@ -109,6 +110,14 @@ public class TimbreDial : ControlRenderer<Dial>
             var color = !control.IsEffectivelyEnabled ? ThemeColor.Line : i >= first && i <= last ? DialShape.GetColor(control, context.Theme, fraction) : ThemeColor.Rest;
             place.DrawDot(context, place.GetAngle(fraction), 0, color);
         }
+    }
+
+    /// <summary>Draws how far something else moves the value, as a thin arc outside of the track, and a dot where the value is now.</summary>
+    /// <inheritdoc cref="DrawFace"/>
+    protected virtual void DrawModulation(Dial control, DrawContext context, in ArcPlace place)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        DialShape.DrawModulation(control, context, GetPaint(control).Path, place, ThemeColor.Signal, ThemeColor.Ink);
     }
 
     /// <summary>Draws the knob with its mark.</summary>

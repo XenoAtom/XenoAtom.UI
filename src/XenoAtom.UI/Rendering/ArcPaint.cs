@@ -12,7 +12,7 @@ internal sealed class ArcPaint
     private SweepGradient? _gradient;
 
     // What the blend was made of.
-    private (ColorScale Colors, Theme Theme, ArcPlace Place, double Minimum, double Maximum) _key;
+    private (ColorScale Colors, Theme Theme, ArcPlace Place, ScaledRange Range) _key;
 
     /// <summary>Gets the memory for a shape.</summary>
     public PathBuilder Path { get; } = new();
@@ -21,23 +21,22 @@ internal sealed class ArcPaint
     /// <param name="context">What it is drawn with.</param>
     /// <param name="colors">The colors.</param>
     /// <param name="place">The place of the arc.</param>
-    /// <param name="minimum">The value at its start.</param>
-    /// <param name="maximum">The value at its end.</param>
-    public Paint GetBlend(DrawContext context, ColorScale colors, in ArcPlace place, double minimum, double maximum)
+    /// <param name="range">The values from its start to its end.</param>
+    public Paint GetBlend(DrawContext context, ColorScale colors, in ArcPlace place, ScaledRange range)
     {
-        var key = (colors, context.Theme, place, minimum, maximum);
+        var key = (colors, context.Theme, place, range);
         if (_gradient is null || !ReferenceEquals(_key.Colors, colors) || !ReferenceEquals(_key.Theme, context.Theme) || !_key.Equals(key))
         {
-            var stops = new List<GradientStop> { new(0, context.GetColor(LevelShape.GetColor(colors, context.Theme, 0, minimum, maximum))) };
+            var stops = new List<GradientStop> { new(0, context.GetColor(LevelShape.GetColor(colors, context.Theme, 0, range))) };
             foreach (var (from, color) in colors.Stops)
             {
-                if (LevelShape.GetStop(from, minimum, maximum) is > 0 and < 1 and var offset)
+                if (range.GetStop(from) is > 0 and < 1 and var offset)
                 {
                     stops.Add(new GradientStop(offset, context.GetColor(color)));
                 }
             }
 
-            stops.Add(new GradientStop(1, context.GetColor(LevelShape.GetColor(colors, context.Theme, 1, minimum, maximum))));
+            stops.Add(new GradientStop(1, context.GetColor(LevelShape.GetColor(colors, context.Theme, 1, range))));
             _gradient = new SweepGradient(place.Center, place.Start, place.Start + place.Sweep, stops.ToArray()) { Interpolation = ColorSpace.Oklab };
             _key = key;
         }
@@ -57,16 +56,15 @@ internal sealed class ArcPaint
     /// <param name="radius">The outer radius of the line.</param>
     /// <param name="width">The width of the line, inwards.</param>
     /// <param name="gap">The space before each color but the first one, so that they are apart without a color too.</param>
-    /// <param name="opacity">How much of it is seen.</param>
-    public void DrawLight(Gauge control, DrawContext context, in ArcPlace place, double radius, double width, double gap, double opacity = 1)
+    public void DrawLight(Gauge control, DrawContext context, in ArcPlace place, double radius, double width, double gap)
     {
         var zones = LevelShape.GetZones(control);
         while (zones.MoveNext())
         {
             var paint = !control.IsEffectivelyEnabled ? context.GetColor(ThemeColor.InkOff)
-                : zones.Color.IsInherited ? GetBlend(context, control.Colors!, place, control.Minimum, control.Maximum)
+                : zones.Color.IsInherited ? GetBlend(context, control.Colors!, place, control.Range)
                 : context.GetColor(control.Kind == GaugeKind.Needle && zones.IsBase ? ThemeColor.Rest : zones.Color);
-            DrawZone(context, place, radius, width, zones.From, zones.To, gap, opacity < 1 ? paint.MultiplyOpacity(opacity) : paint);
+            DrawZone(context, place, radius, width, zones.From, zones.To, gap, paint);
         }
     }
 
@@ -79,11 +77,11 @@ internal sealed class ArcPaint
             return;
         }
 
-        var zones = new ZoneReader(colors, control.Minimum, control.Maximum);
+        var zones = new ZoneReader(colors, control.Range);
         while (zones.MoveNext())
         {
             var (start, end) = (Math.Max(from, zones.From), Math.Min(to, zones.To));
-            DrawZone(context, place, place.Radius, place.Thickness, start, end, gap: 0, zones.Color.IsInherited ? GetBlend(context, colors, place, control.Minimum, control.Maximum) : context.GetColor(zones.Color));
+            DrawZone(context, place, place.Radius, place.Thickness, start, end, gap: 0, zones.Color.IsInherited ? GetBlend(context, colors, place, control.Range) : context.GetColor(zones.Color));
         }
     }
 

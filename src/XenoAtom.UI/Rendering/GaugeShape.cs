@@ -195,7 +195,7 @@ internal static class GaugeShape
 
     /// <summary>Gets the radius of the place in the middle, inside of the arc and its scale.</summary>
     private static double GetFree(Gauge control, in ArcPlace place)
-        => Math.Max(0, place.InnerRadius - (control.MarkDistance > 0 && HasDetails(place) ? MarkRoom : 0) - (HasDetails(place) ? 4 : 1));
+        => Math.Max(0, place.InnerRadius - (control.HasScale && HasDetails(place) ? MarkRoom : 0) - (HasDetails(place) ? 4 : 1));
 
     /// <summary>Gets the sides of a mark. It stays within the arc, as the line of a meter does.</summary>
     private static (double From, double To) GetSides(in ArcPlace place, double fraction, double width)
@@ -253,7 +253,7 @@ internal static class GaugeShape
         var diameter = 2 * radius;
         for (var i = 0; i < 24; i++)
         {
-            var outside = GetOutside(control, diameter) + GetThickness(control, diameter) + (diameter < Detailed ? 1 : 4 + (control.MarkDistance > 0 ? MarkRoom : 0));
+            var outside = GetOutside(control, diameter) + GetThickness(control, diameter) + (diameter < Detailed ? 1 : 4 + (control.HasScale ? MarkRoom : 0));
             diameter = 2 * (radius + outside);
         }
 

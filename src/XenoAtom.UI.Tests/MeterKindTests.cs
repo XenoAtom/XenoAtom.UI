@@ -115,7 +115,8 @@ public sealed class MeterKindTests
     public void AColor_BeginsAtItsValue(bool isBlend, double value, string expected)
     {
         ReadOnlySpan<(double, ThemeColor)> stops = [(0, Colors.Red), (1, Colors.Lime)];
-        var color = LevelShape.GetColor(isBlend ? ColorScale.Blend(stops) : ColorScale.Zones(stops), Theme.Nocturne, LevelShape.GetStop(value, 0, 2), 0, 2);
+        var range = new ScaledRange(0, 2, ValueScale.Linear);
+        var color = LevelShape.GetColor(isBlend ? ColorScale.Blend(stops) : ColorScale.Zones(stops), Theme.Nocturne, range.GetStop(value), range);
         Assert.AreEqual((ThemeColor)(expected == "Red" ? Colors.Red : Colors.Lime), color);
     }
 

@@ -15,11 +15,6 @@ public class TimbreGauge : ControlRenderer<Gauge>
     private const double LimitLine = 2;
     private const double PeakLine = 2;
 
-    // The light beside the arc in the dark: how far it goes, in thin rings that lie over each other, and how much each of them has.
-    private const double Glow = 9;
-    private const int GlowRings = 6;
-    private const double GlowPart = .045;
-
     /// <summary>Gets the renderer.</summary>
     public static TimbreGauge Default { get; } = new();
 
@@ -170,17 +165,6 @@ public class TimbreGauge : ControlRenderer<Gauge>
         var paint = GetPaint(control);
         if (GaugeShape.HasDetails(place) && control.Kind == GaugeKind.Marks)
         {
-            if (control.IsEffectivelyEnabled && context.GetColor(ThemeColor.GlowSignal).A > 0)
-            {
-                for (var i = 1; i <= GlowRings; i++)
-                {
-                    // Beside the marks and not between them, so that they stay clear.
-                    var room = Math.Min(Glow, place.Thickness * .7) * i / GlowRings;
-                    paint.DrawLight(control, context, place, place.Radius + room, room, gap: 0, GlowPart);
-                    paint.DrawLight(control, context, place, place.InnerRadius, room, gap: 0, GlowPart);
-                }
-            }
-
             DrawMarks(control, context, place, isLit: true);
             return;
         }

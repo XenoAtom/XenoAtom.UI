@@ -28,7 +28,7 @@ internal static class GaugeText
         if (string.IsNullOrEmpty(unit))
         {
             // Without a unit it is a part of the range, as a screen reader says it.
-            (value, minimum, maximum, format, unit) = (double.IsFinite(value) ? 100 * control.Fraction : double.NaN, 0, 100, "0", "%");
+            (value, minimum, maximum, format, unit) = (double.IsFinite(value) ? 100 * RangeMath.GetFraction(value, minimum, maximum) : double.NaN, 0, 100, "0", "%");
         }
 
         var name = control.ShowsName && control.Arc is not GaugeArc.FromTop ? control.Name : null;
@@ -67,9 +67,8 @@ internal static class GaugeText
     public static void DrawValue(Dial control, DrawContext context, GaugeRoom room, ThemeColor color)
     {
         var length = Math.Max(2, Math.Max(Count(control, control.Minimum), Count(control, control.Maximum)));
-        if (control.Format is { } format)
+        if (control.GetWords(control.Value) is { } words)
         {
-            var words = format(control.Value);
             DrawLines(context, room, words, Math.Max(length, words.Length), name: null, unit: null, color, color);
             return;
         }
@@ -79,9 +78,9 @@ internal static class GaugeText
 
         static int Count(Dial control, double value)
         {
-            if (control.Format is { } format)
+            if (control.GetWords(value) is { } words)
             {
-                return format(value).Length;
+                return words.Length;
             }
 
             using var text = Write(value, "#,0.##");
@@ -106,34 +105,38 @@ internal static class GaugeText
         context.Text(name, new RectF64(place.Center.X - place.Radius, top, place.Center.X - gap, top + style.LineHeight), style, control.IsEffectivelyEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff, control.IsRightToLeft ? TextAlign.Start : TextAlign.End);
     }
 
-    /// <summary>Draws the marks of the scale inside of the arc, with their numbers where there is room.</summary>
+    /// <summary>Draws the marks of the scale inside of the arc, with their names or numbers where there is room.</summary>
     public static void DrawScale(Gauge control, DrawContext context, in ArcPlace place, ThemeColor color)
     {
-        if (!TryGetMarks(control, place, out var count))
-        {
-            return;
-        }
-
+        var marks = GetMarks(control, place);
         var hasLabels = HasLabels(control, context, place);
         var ink = control.IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff;
         var small = context.Sizes.GetText(TextKind.Caption);
-        for (var i = 0; i <= count; i++)
+        var room = GetLabelRoom(context);
+        var radius = place.InnerRadius - GaugeShape.MarkRoom - (room / 2);
+
+        // From the end on, because there are the values that matter on a scale whose marks come nearer to each other.
+        var (last, lastLabel) = (double.PositiveInfinity, double.PositiveInfinity);
+        for (var i = marks.Count - 1; i >= 0; i--)
         {
-            var value = control.Minimum + (i * control.MarkDistance);
+            var (value, name) = marks[i];
             var fraction = control.GetFraction(value);
-            if (place.IsRing && i > 0 && fraction > .999)
+            var way = fraction * place.Sweep;
+            if (!(value >= control.Minimum && value <= control.Maximum) || (place.IsRing && i > 0 && fraction > .999) || (last - way) * place.InnerRadius < MarkList.LeastSpace)
             {
-                // The end of a ring is its start.
-                break;
+                // It is outside of the range, the end of a ring, which is its start, or too near to the next one.
+                continue;
             }
 
+            last = way;
             var angle = place.GetAngle(fraction);
             place.DrawSpoke(context, angle, place.InnerRadius - GaugeShape.MarkRoom + 1, place.InnerRadius - 2, 1, color);
-            if (hasLabels)
+            if (hasLabels && (lastLabel - way) * radius >= room * .9)
             {
+                lastLabel = way;
                 using var text = Write(value, "#,0.##");
-                var center = place.GetPoint(angle, place.InnerRadius - GaugeShape.MarkRoom - (GetLabelRoom(context) / 2));
-                DrawLine(context, text.Characters, center.X, center.Y + (small.Size * Digit / 2), GetLabelRoom(context) * 2, small, ink);
+                var center = place.GetPoint(angle, radius);
+                DrawLine(context, name ?? text.Characters, center.X, center.Y + (small.Size * Digit / 2), room * 2, small, ink);
             }
         }
     }
@@ -152,12 +155,12 @@ internal static class GaugeText
         // The font of a readout has one width for all letters.
         var style = context.Sizes.GetText(TextKind.Readout);
         var width = length * context.MeasureText("0", TextKind.Readout).Width / style.Size;
-        var size = GetSize(room, width, GetHeight(name, unit));
-        while (size * SmallPart < LeastUnit && (name ?? unit) is not null)
+        var (size, part) = Fit(room, width, name, unit);
+        while (size < LeastNumber * 1.4 && (name ?? unit) is not null)
         {
             // Without a small line the number has more room.
             (name, unit) = (null, name is null ? null : unit);
-            size = GetSize(room, width, GetHeight(name, unit));
+            (size, part) = Fit(room, width, name, unit);
         }
 
         if (!(size >= LeastNumber))
@@ -165,8 +168,8 @@ internal static class GaugeText
             return;
         }
 
-        var small = context.Sizes.GetText(TextKind.Caption) with { Size = size * SmallPart, LineHeight = Math.Ceiling(size * SmallPart * 1.3) };
-        var height = size * GetHeight(name, unit);
+        var small = context.Sizes.GetText(TextKind.Caption) with { Size = size * part, LineHeight = Math.Ceiling(size * part * 1.3) };
+        var height = size * GetHeight(name, unit, part);
         var baseline = room.Stands ? room.Center.Y - room.Floor - height : room.Center.Y - (height / 2);
         if (!string.IsNullOrEmpty(name))
         {
@@ -179,11 +182,24 @@ internal static class GaugeText
         DrawLine(context, number, room.Center.X, baseline, room.Radius, style with { Size = size, LineHeight = Math.Ceiling(size * 1.2), LetterSpacing = -.01 * size }, ink);
         if (!string.IsNullOrEmpty(unit))
         {
-            DrawLine(context, unit, room.Center.X, baseline + (size * (Space + (SmallPart * Digit))), room.Radius, small, soft);
+            DrawLine(context, unit, room.Center.X, baseline + (size * (Space + (part * Digit))), room.Radius, small, soft);
         }
 
-        static double GetHeight(string? name, string? unit)
-            => Digit + (string.IsNullOrEmpty(name) ? 0 : Space + (SmallPart * Digit)) + (string.IsNullOrEmpty(unit) ? 0 : Space + (SmallPart * Digit));
+        // The small lines are a part of the number, but never too small to read. Then the number gives them a little of its room.
+        static (double Size, double Part) Fit(GaugeRoom room, double width, string? name, string? unit)
+        {
+            var size = GetSize(room, width, GetHeight(name, unit, SmallPart));
+            if ((name ?? unit) is null || size * SmallPart >= LeastUnit || size < LeastUnit)
+            {
+                return (size, SmallPart);
+            }
+
+            size = GetSize(room, width, GetHeight(name, unit, LeastUnit / size));
+            return (size, LeastUnit / Math.Max(1, size));
+        }
+
+        static double GetHeight(string? name, string? unit, double part)
+            => Digit + (string.IsNullOrEmpty(name) ? 0 : Space + (part * Digit)) + (string.IsNullOrEmpty(unit) ? 0 : Space + (part * Digit));
 
         static double GetSize(GaugeRoom room, double width, double height) => Math.Floor(Math.Min(.94 * room.GetScale(width, height), (room.Stands ? .6 : .8) * room.Radius));
     }
@@ -197,7 +213,7 @@ internal static class GaugeText
         {
             // The ends of the arc are as far down.
             var baseline = place.Center.Y + (place.Radius * Math.Sqrt(.5));
-            var room = (place.InnerRadius * Math.Sqrt(.5)) - (control.MarkDistance > 0 ? GaugeShape.MarkRoom : 0) - 2;
+            var room = (place.InnerRadius * Math.Sqrt(.5)) - (control.HasScale ? GaugeShape.MarkRoom : 0) - 2;
             DrawLine(context, name, place.Center.X, baseline, room, small with { Size = size, LineHeight = Math.Ceiling(size * 1.3) }, control.IsEffectivelyEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff);
         }
     }
@@ -235,30 +251,20 @@ internal static class GaugeText
         context.Text(text, new RectF64(center - room, top, center + room, top + style.LineHeight), style, color, TextAlign.Center);
     }
 
-    private static bool TryGetMarks(Gauge control, in ArcPlace place, out int count)
-    {
-        var (range, distance) = (control.Maximum - control.Minimum, control.MarkDistance);
-        count = 0;
-        if (!(distance > 0) || !(range > 0) || !double.IsFinite(range) || distance / range * place.Sweep * place.InnerRadius < 3)
-        {
-            return false;
-        }
-
-        count = (int)Math.Floor((range / distance) + 1e-6);
-        return true;
-    }
+    private static MarkList GetMarks(Gauge control, in ArcPlace place) => new(control.Marks, control.MarkDistance, control.Range, place.Sweep * place.InnerRadius);
 
     private static bool HasLabels(Gauge control, DrawContext context, in ArcPlace place)
     {
-        if (!TryGetMarks(control, place, out _))
+        var count = GetMarks(control, place).Count;
+        if (count == 0)
         {
             return false;
         }
 
-        // A label is about as wide as four digits, and the number in the middle comes first.
+        // A label is about as wide as four digits, and the number in the middle comes first. Equal steps have all of their labels or none.
         var room = GetLabelRoom(context);
         var radius = place.InnerRadius - GaugeShape.MarkRoom - room;
-        return radius > 1.6 * room && control.MarkDistance / (control.Maximum - control.Minimum) * place.Sweep * radius > room;
+        return radius > 1.6 * room && (control.Marks is not null || !control.Range.IsLinear || place.Sweep * radius / Math.Max(1, count - 1) > room);
     }
 
     private static double GetLabelRoom(DrawContext context) => 2 * context.Sizes.GetText(TextKind.Caption).Size;

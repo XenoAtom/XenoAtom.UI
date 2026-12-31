@@ -36,6 +36,13 @@ public sealed partial class Gauge : LevelControl
     [Bindable(Kind = PropertyKind.Content)]
     public partial double MarkDistance { get; set; }
 
+    /// <summary>Gets or sets marks at chosen values, with their names or numbers. They take the place of those of <see cref="MarkDistance"/>. By default <see langword="null"/>.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial ValueMarks? Marks { get; set; }
+
+    /// <summary>Gets whether it has a scale.</summary>
+    internal bool HasScale => MarkDistance > 0 || Marks is not null;
+
     /// <summary>
     /// Gets or sets whether its <c>Name</c> is written too: beside the start of the arc with <see cref="GaugeArc.FromTop"/>, and otherwise below or above the number. By default only a screen
     /// reader says it.

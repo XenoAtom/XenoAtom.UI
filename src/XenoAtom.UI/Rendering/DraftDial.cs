@@ -50,6 +50,7 @@ public class DraftDial : ControlRenderer<Dial>
             }
         }
 
+        DialShape.DrawModulation(control, context, paint.Path, place, ThemeColor.Signal, ink);
         if (control.Kind == DialKind.Ring)
         {
             var center = place.GetPoint(angle, place.Radius - (place.Thickness / 2));

@@ -62,7 +62,7 @@ public partial class Slider : RangeControl
     public double GetPlace(double value)
     {
         var (start, way) = GetWay();
-        var fraction = RangeMath.GetFraction(value, Minimum, Maximum);
+        var fraction = Range.GetFraction(value);
         return start + (way * (IsVertical || IsRightToLeft ? 1 - fraction : fraction));
     }
 
@@ -112,6 +112,6 @@ public partial class Slider : RangeControl
 
         _hand = place;
         var fraction = (place - _grip - start) / way;
-        Change(RangeMath.GetValue(IsVertical || IsRightToLeft ? 1 - fraction : fraction, Minimum, Maximum, Step));
+        Change(GetAt(IsVertical || IsRightToLeft ? 1 - fraction : fraction));
     }
 }

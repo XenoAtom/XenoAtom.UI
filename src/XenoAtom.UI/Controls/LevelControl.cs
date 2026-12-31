@@ -41,6 +41,10 @@ public abstract partial class LevelControl : Control
     [Bindable(Kind = PropertyKind.Picture)]
     public partial double Maximum { get; set; } = 1;
 
+    /// <summary>Gets or sets where a value is between both ends, such as <see cref="ValueScale.Logarithmic"/> for a frequency. By default <see cref="ValueScale.Linear"/>.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial ValueScale Scale { get; set; } = ValueScale.Linear;
+
     /// <summary>Gets or sets the value from which on the light is yellow: it is near the limit. By default <see cref="double.NaN"/>: there is none.</summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial double CautionFrom { get; set; } = double.NaN;
@@ -101,7 +105,10 @@ public abstract partial class LevelControl : Control
     /// <summary>Gets where a value is in the range.</summary>
     /// <param name="value">The value.</param>
     /// <returns>0 for the smallest one, 1 for the largest one, and the nearest of both for one outside of the range.</returns>
-    public double GetFraction(double value) => RangeMath.GetFraction(value, Minimum, Maximum);
+    public double GetFraction(double value) => Range.GetFraction(value);
+
+    /// <summary>Gets the range with its scale.</summary>
+    internal ScaledRange Range => new(Minimum, Maximum, Scale);
 
     /// <summary>Gets the highest values from now on. A renderer asks when it draws, and a value that nobody has asked for is not among them.</summary>
     /// <returns>

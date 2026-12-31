@@ -15,7 +15,7 @@ internal static class LevelShape
     /// <param name="fraction">The place, from 0 to 1.</param>
     public static ThemeColor GetColor(LevelControl control, Theme theme, double fraction)
         => !control.IsEffectivelyEnabled ? ThemeColor.InkOff
-            : control.Colors is { } colors ? GetColor(colors, theme, fraction, control.Minimum, control.Maximum)
+            : control.Colors is { } colors ? GetColor(colors, theme, fraction, control.Range)
             : fraction >= GetPlace(control, control.FaultFrom) ? ThemeColor.Fault
             : fraction >= GetPlace(control, control.CautionFrom) ? ThemeColor.Caution
             : control.Color;
@@ -24,13 +24,12 @@ internal static class LevelShape
     /// <param name="colors">The colors.</param>
     /// <param name="theme">The theme.</param>
     /// <param name="fraction">The place, from 0 to 1.</param>
-    /// <param name="minimum">The smallest value of the range.</param>
-    /// <param name="maximum">The largest one.</param>
-    public static ThemeColor GetColor(ColorScale colors, Theme theme, double fraction, double minimum, double maximum)
+    /// <param name="range">The range.</param>
+    public static ThemeColor GetColor(ColorScale colors, Theme theme, double fraction, ScaledRange range)
     {
         var stops = colors.Stops;
         var next = 0;
-        while (next < stops.Length && GetStop(stops[next].From, minimum, maximum) <= fraction)
+        while (next < stops.Length && range.GetStop(stops[next].From) <= fraction)
         {
             next++;
         }
@@ -40,19 +39,15 @@ internal static class LevelShape
             return stops[Math.Max(0, next - 1)].Color;
         }
 
-        var (from, to) = (GetStop(stops[next - 1].From, minimum, maximum), GetStop(stops[next].From, minimum, maximum));
+        var (from, to) = (range.GetStop(stops[next - 1].From), range.GetStop(stops[next].From));
         return Drawing.Color.Lerp(theme[stops[next - 1].Color], theme[stops[next].Color], (fraction - from) / (to - from), ColorSpace.Oklab);
     }
-
-    /// <summary>Gets where a color of several is. It can be outside of the range, which is seen of a blend.</summary>
-    public static double GetStop(double value, double minimum, double maximum)
-        => (maximum / 2) - (minimum / 2) is > 0 and var range ? ((value / 2) - (minimum / 2)) / range : 0;
 
     /// <summary>Gets the parts of the range with a color of their own, one after the other.</summary>
     /// <param name="control">The meter or the gauge.</param>
     /// <param name="ofLimits">Whether the limits are asked for, also when several other colors take the place of theirs.</param>
     public static ZoneReader GetZones(LevelControl control, bool ofLimits = false)
-        => control.Colors is { } colors && !(ofLimits && HasLimits(control)) ? new ZoneReader(colors, control.Minimum, control.Maximum) : new ZoneReader(control);
+        => control.Colors is { } colors && !(ofLimits && HasLimits(control)) ? new ZoneReader(colors, control.Range) : new ZoneReader(control);
 
     /// <summary>Gets whether caution or fault begins in the range.</summary>
     public static bool HasLimits(LevelControl control) => GetLimits(control).Caution < 1;
@@ -100,12 +95,11 @@ internal static class LevelShape
 internal ref struct ZoneReader
 {
     private readonly ColorScale? _colors;
-    private readonly double _minimum;
-    private readonly double _maximum;
+    private readonly ScaledRange _range;
     private readonly LevelControl? _control;
     private int _next;
 
-    public ZoneReader(ColorScale colors, double minimum, double maximum) => (_colors, _minimum, _maximum) = (colors, minimum, maximum);
+    public ZoneReader(ColorScale colors, ScaledRange range) => (_colors, _range) = (colors, range);
 
     public ZoneReader(LevelControl control) => _control = control;
 
@@ -156,5 +150,5 @@ internal ref struct ZoneReader
         };
     }
 
-    private readonly double GetEnd(double value) => Math.Clamp(LevelShape.GetStop(value, _minimum, _maximum), 0, 1);
+    private readonly double GetEnd(double value) => Math.Clamp(_range.GetStop(value), 0, 1);
 }
