@@ -27,7 +27,7 @@ toolbar.Use(new ButtonStyle { Radius = 2 });
 toolbar.Use(RailButton.Default);
 ```
 
-The nearest one counts: first that of the visual itself, then those of its parents, the window and the app, and at last the renderer that the control brings. While the app runs, a change of the theme or of the skin is there in the next frame.
+The nearest one counts: first that of the visual itself, then those of its parents, the window and the app, and at last the renderer that the control brings. In one place, a renderer for `TextArea` comes before one for its base class `DocumentEditor`. While the app runs, a change of the theme or of the skin is there in the next frame.
 
 ![One window in four looks](../img/looks.png)
 

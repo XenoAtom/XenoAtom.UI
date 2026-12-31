@@ -3851,7 +3851,7 @@ readonly ref struct ArrangeContext
   SizeHints Measure(Visual child, in LayoutConstraints constraints)
   InsetsF64 Round(InsetsF64 insets)
   double Round(double value)
-  TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : class, IControlStyle where TValue : struct
+  TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : IControlStyle where TValue : struct
 
 readonly ref struct CanvasContext
   RectF64 Bounds { get; }
@@ -4241,7 +4241,7 @@ readonly ref struct DrawContext
   PartScope Pulsing(Pulse pulse)
   PartScope Scrolling(ScrollBar bar)
   void Shadow(RectF64 rect, double radius, in Shadow shadow)
-  TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : class, IControlStyle where TValue : struct
+  TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : IControlStyle where TValue : struct
   void Surface(RectF64 rect, double radius, ThemeColor color, Relief relief)
   void Text(ReusableTextLayout layout, PointF64 position, ThemeColor color)
   void Text(TextLayout layout, PointF64 position, ThemeColor color)
@@ -4276,7 +4276,7 @@ readonly ref struct MeasureContext
   InsetsF64 Round(InsetsF64 insets)
   double Round(double value)
   SizeF64 RoundUp(SizeF64 size)
-  TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : class, IControlStyle where TValue : struct
+  TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : IControlStyle where TValue : struct
 
 readonly ref struct PartScope
   void Dispose()

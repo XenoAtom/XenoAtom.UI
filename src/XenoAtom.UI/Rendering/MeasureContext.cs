@@ -92,7 +92,7 @@ public readonly ref struct MeasureContext
     /// <returns>The value, or <see langword="null"/> when the theme decides.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="get"/> is <see langword="null"/>.</exception>
     public TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get)
-        where TStyle : class, IControlStyle
+        where TStyle : IControlStyle
         where TValue : struct
     {
         ArgumentNullException.ThrowIfNull(get);
