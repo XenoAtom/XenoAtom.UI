@@ -1,7 +1,7 @@
 # Live values
 
 <!-- given:
-State<double> used = new(210);
+State<double> used = new(210), memory = new(12.4);
 sealed record Service(string Name, LiveHistory Load);
 BindableList<Service> services = null!;
 LiveHistory level = null!;
@@ -25,11 +25,12 @@ load.Add(37);
 
 | Control | What it shows | Its values |
 | :--- | :--- | :--- |
-| `Meter` | A level against a limit, such as memory or a disk | A number |
+| `Meter` | A level against a limit on a straight line, such as memory or a disk | A number |
+| `Gauge` | The same on an arc, with the number in the middle | A number |
 | `Sparkline` | A small curve in a row of a list, many at a time | A `LiveHistory` |
 | `Scope` | A curve that moves evenly with the display | A `LiveHistory` |
 
-Write the number beside each of them. For curves with axes that a person looks into, use a [`LineChart`](charts.md). For work that comes to an end, use a [`ProgressBar`](display.md#progress).
+Write the number beside each of them, except the `Gauge`. For curves with axes that a person looks into, use a [`LineChart`](charts.md). For work that comes to an end, use a [`ProgressBar`](display.md#progress).
 
 ## Values over time
 
@@ -50,10 +51,54 @@ var disk = new VStack(
     new Meter { Name = "Disk", Maximum = 500, Unit = "GB", CautionFrom = 400, FaultFrom = 475 }.Value(() => used.Value)) { Spacing = 4 };
 ```
 
-- **Colors:** from `CautionFrom` on the marks are yellow, and from `FaultFrom` on red. They begin at these places and do not color the whole bar, so the place says it too.
+- **Limits:** from `CautionFrom` on the marks are yellow, and from `FaultFrom` on red. They begin at these places and do not color the whole bar, so the place says it too.
+- **Upwards:** `IsVertical` has the largest value at the top, as beside a fader.
 - **Steps:** a value that comes in steps glides evenly to the next one.
 - **Peak:** `HoldsPeak` leaves a thin line for two seconds at the highest value that was shown. Use it for a value that comes many times in a second.
 - **No value:** with `double.NaN`, such as for a disk that is gone, the meter is empty.
+- **Target:** `Target` has a mark at a value that somebody wants to reach.
+- **From the middle:** `FillFrom` is the value from which it is lit, such as 0 for a correction that goes to both sides.
+
+## Gauge
+
+```csharp
+var machine = new HStack(
+    new Gauge { Name = "Memory", Maximum = 32, Unit = "GiB", CautionFrom = 24, FaultFrom = 29, MarkDistance = 8, Width = 160 }.Value(() => memory.Value),
+    new Gauge { Name = "Disk", Maximum = 500, Unit = "GB", Kind = GaugeKind.Band, Target = 400, Width = 160 }.Value(() => used.Value),
+    new Gauge { Name = "Output", Minimum = -20, Maximum = 3, Unit = "VU", Kind = GaugeKind.Needle, Arc = GaugeArc.Flat, FaultFrom = 0, Width = 200 }.Value(() => level.Value)) { Spacing = 16 };
+```
+
+It has all that a `Meter` has, and:
+
+- **`Kind`:** `Marks` are lit up to the value. A `Band` is a thin arc with round ends. A `Needle` points to the value.
+- **`Arc`:** three quarters, a half, a flat quarter as on a VU meter, or a whole ring. It goes clockwise in each language.
+- **Size:** it is as large as its `Width` or its `Height`. The number gets smaller with it. Below about 48 units there is none, so write it beside the gauge there.
+- **Marks:** `MarkDistance` has a mark for each such step, with its number where there is room. `Marks` has chosen ones, also with names. A needle has the numbers outside of its arc, so that it never lies on one.
+- **Scale:** `Scale` gives a part of the range more room, such as `ValueScale.Decibels` for a level. A `Meter` has it too. See [Scales and marks](values.md#scales-and-marks).
+- **The middle:** `Content` takes the place of the number.
+
+Several rings are a gauge in a gauge. Each one has its own name, range and limits, also for a screen reader. `FromTop` leaves a corner open, and with `ShowsName` the names stand there:
+
+```csharp
+var rings = new Gauge
+{
+    Name = "Memory", Maximum = 32, Kind = GaugeKind.Band, Arc = GaugeArc.FromTop, ShowsName = true, Color = ThemeColor.Chart1, Width = 180,
+    Content = new Gauge { Name = "Disk", Maximum = 500, Kind = GaugeKind.Band, Arc = GaugeArc.FromTop, ShowsName = true, Color = ThemeColor.Chart2 }.Value(() => used.Value),
+}.Value(() => memory.Value);
+```
+
+## Several colors
+
+`Color` is the color of a `Meter` or a `Gauge`. With `Colors` it has several along its range:
+
+```csharp
+var signal = new Meter { Name = "Left", Minimum = -60, Maximum = 6, Colors = ColorScale.Zones((-60, ThemeColor.Ok), (-12, ThemeColor.Caution), (0, ThemeColor.Fault)) }.Value(() => level.Value);
+var heat = new Gauge { Name = "Heat", Minimum = 20, Maximum = 100, Unit = "°C", Colors = ColorScale.Blend((20, Colors.DeepSkyBlue), (60, Colors.Gold), (90, Colors.OrangeRed)), Width = 160 }.Value(() => level.Value);
+```
+
+- **`Zones`** change at once at a value, and there is a gap in the arc at each one. **`Blend`** goes softly from one color to the next.
+- **Each color works,** one of the theme or one of the app. One of the theme fits dark, light and high contrast.
+- **Do not say it with the color alone:** the place, the number or a text says the same.
 
 ## Sparkline
 
@@ -87,7 +132,7 @@ The time goes from left to right in each language.
 
 The name comes from `Name`, and the rest from the values: "Memory, 12.4 of 32 GiB", "Processor, 37 %, rising". `Unit` and `Format` say how the number is read, in the culture of the app. Without a unit it is the percent of the range.
 
-- **Rising, falling or steady** comes from the history. A `Meter` knows only a moment, so tell it with `Trend`.
+- **Rising, falling or steady** comes from the history. A `Meter` and a `Gauge` know only a moment, so tell it with `Trend`.
 - **The words** are in [`UIStrings`](languages.md): `GetMeasure`, `GetMeasureTrend`, `NoSignal` and `Paused`.
 - **It does not speak by itself** when a value changes. Announce what somebody has to know, such as a disk that is full. See [Screen readers](screen-readers.md).
 

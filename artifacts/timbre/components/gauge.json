@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "id": "gauge",
+  "name": "Gauge",
+  "category": "Show",
+  "description": "A level against a limit on an arc, with the number in the middle. Marks are lit up to the value, a band is filled, or a needle points to it. The limits have a gap at their place, so nobody has to know the colors. The rest of the arc stays dark, as glass without light behind it.",
+  "states": [
+    "normal",
+    "near the limit",
+    "no value"
+  ],
+  "variants": [
+    {
+      "id": "kinds",
+      "label": "Kinds",
+      "root": {
+        "tag": "div",
+        "className": "row",
+        "children": [
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "div",
+                "className": "g marks a",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "arc"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "rest"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "mid",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "big",
+                        "text": "12.4"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "unit",
+                        "text": "GiB"
+                      }
+                    ]
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "Memory"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Memory"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "div",
+                "className": "g marks b",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "arc"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "rest"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "mid",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "big",
+                        "text": "26.2"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "unit",
+                        "text": "GiB"
+                      }
+                    ]
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "Near the limit"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Near the limit"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "div",
+                "className": "g band c",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "arc"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "rest"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "mid",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "big",
+                        "text": "71"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "unit",
+                        "text": "%"
+                      }
+                    ]
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "Disk"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Disk"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "div",
+                "className": "vu",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "face"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "needle"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "unit",
+                    "text": "VU"
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "Output"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Output"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .unit{font-weight:400;color:var(--ds-color-ink-faint);} .name{color:var(--ds-color-ink-soft);} .row{display:flex;flex-wrap:wrap;gap:var(--ds-space-lg,24px);align-items:end;} .cell{display:grid;justify-items:center;gap:var(--ds-space-sm);} .g{position:relative;width:132px;height:132px;} .g .arc,.g .rest{position:absolute;inset:0;border-radius:50%;} .marks .arc,.marks .rest{-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 13px),#000 calc(100% - 12px)),repeating-conic-gradient(from 225deg,#000 0 3.4deg,#0000 3.4deg 5deg);-webkit-mask-composite:source-in;mask:radial-gradient(farthest-side,#0000 calc(100% - 13px),#000 calc(100% - 12px)),repeating-conic-gradient(from 225deg,#000 0 3.4deg,#0000 3.4deg 5deg);mask-composite:intersect;} .marks .arc{-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 13px),#000 calc(100% - 12px)),repeating-conic-gradient(from 225deg,#000 0 3.4deg,#0000 3.4deg 5deg),conic-gradient(from 225deg,#000 0 var(--v),#0000 0);-webkit-mask-composite:source-in;mask:radial-gradient(farthest-side,#0000 calc(100% - 13px),#000 calc(100% - 12px)),repeating-conic-gradient(from 225deg,#000 0 3.4deg,#0000 3.4deg 5deg),conic-gradient(from 225deg,#000 0 var(--v),#0000 0);mask-composite:intersect;background:conic-gradient(from 225deg,var(--ds-color-signal) 0 202.5deg,var(--ds-color-caution) 0 243deg,var(--ds-color-fault) 0 270deg,#0000 0);} .marks .rest{background:conic-gradient(from 225deg,#0000 0 var(--v),var(--ds-color-rest) 0 270deg,#0000 0);} .band .arc,.band .rest{-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,#0000 calc(100% - 7px),#000 calc(100% - 6px));} .band .rest{background:conic-gradient(from 225deg,var(--ds-color-rest) 0 270deg,#0000 0);} .band .arc{z-index:1;background:conic-gradient(from 225deg,var(--ds-color-signal) 0 var(--v),#0000 0);} .mid{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;} .big{font:var(--ds-typography-numeric);font-size:28px;line-height:32px;} .a{--v:105deg;} .b{--v:221deg;} .c{--v:192deg;} .vu{position:relative;width:180px;height:92px;overflow:hidden;border-radius:var(--ds-radius-control);background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);} .vu .face{position:absolute;left:0;top:14px;width:180px;height:180px;border-radius:50%;background:conic-gradient(from -45deg,var(--ds-color-ink-faint) 0 67deg,#0000 0 69deg,var(--ds-color-fault) 0 90deg,#0000 0);-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));} .vu .needle{position:absolute;left:89px;top:20px;width:2px;height:84px;border-radius:1px;background:var(--ds-color-ink);transform-origin:1px 84px;transform:rotate(12deg);} .vu .unit{position:absolute;left:10px;bottom:6px;}"
+}

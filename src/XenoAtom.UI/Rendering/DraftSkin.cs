@@ -145,6 +145,12 @@ public class DraftSkin : Skin
     public override ControlRenderer<MenuBarItem> GetMenuBarItem(MenuBarItem item) => DraftMenuBarItem.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Dial> GetDial(Dial dial) => DraftDial.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Gauge> GetGauge(Gauge gauge) => DraftGauge.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Meter> GetMeter(Meter meter) => DraftMeter.Default;
 
     /// <inheritdoc/>

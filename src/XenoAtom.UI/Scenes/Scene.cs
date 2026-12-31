@@ -27,9 +27,10 @@ internal sealed class Scene
     private UnsafeList<SceneLoop> _loops = new();
     private UnsafeList<WayPoint> _points = new();
     private UnsafeList<SceneOpening> _openings = new();
+    private UnsafeList<SceneSector> _sectors = new();
     private UnsafeList<SceneScroll> _scrolls = new();
 
-    // How many of the pictures are figures, and the memory for the shapes in them.
+    // How many of the pictures are figures, and the memory for the shapes in them and for that of a sector.
     private int _figures;
     private PathBuilder? _path;
 
@@ -125,6 +126,7 @@ internal sealed class Scene
         _loops.Clear();
         _points.Clear();
         _openings.Clear();
+        _sectors.Clear();
         _scrolls.Clear();
         _places.Clear();
         _shownPlaces.Clear();
@@ -188,6 +190,11 @@ internal sealed class Scene
         foreach (ref readonly var opening in other._openings.AsSpan())
         {
             _openings.Add(opening);
+        }
+
+        foreach (ref readonly var sector in other._sectors.AsSpan())
+        {
+            _sectors.Add(sector);
         }
 
         foreach (ref readonly var scroll in other._scrolls.AsSpan())
@@ -271,11 +278,18 @@ internal sealed class Scene
         group.PointCount = _points.Count - group.FirstPoint;
     }
 
-    /// <summary>Lets the group that has just begun be seen only through an opening that leans.</summary>
+    /// <summary>Lets the group that has just begun be seen only through an opening that leans or is round.</summary>
     public void AddOpening(in SceneOpening opening)
     {
         _openings.Add(opening);
         _groups.UnsafeGetRefAt(_groups.Count - 1).Opening = _openings.Count;
+    }
+
+    /// <summary>Lets the group that has just begun be seen only through a sector, or turn with it. It stays where it is, and its curves and its way are those of the two sides.</summary>
+    public void AddSector(in SceneSector sector)
+    {
+        _sectors.Add(sector);
+        _groups.UnsafeGetRefAt(_groups.Count - 1).Sector = _sectors.Count;
     }
 
     /// <summary>Says how something scrolls.</summary>
@@ -352,6 +366,7 @@ internal sealed class Scene
                 Loop = nested.Loop == 0 ? 0 : _loops.Count + 1,
                 FirstPoint = _points.Count,
                 Opening = nested.Opening == 0 ? 0 : _openings.Count + 1,
+                Sector = nested.Sector == 0 ? 0 : _sectors.Count + 1,
                 Scroll = nested.Scroll == 0 ? 0 : AddScroll(other._scrolls.AsSpan()[nested.Scroll - 1]),
             });
             if (nested.Pulse != 0)
@@ -372,6 +387,11 @@ internal sealed class Scene
             if (nested.Opening != 0)
             {
                 _openings.Add(other._openings.AsSpan()[nested.Opening - 1]);
+            }
+
+            if (nested.Sector != 0)
+            {
+                _sectors.Add(other._sectors.AsSpan()[nested.Sector - 1]);
             }
 
             for (var i = 0; i < BitOperations.PopCount((uint)nested.Moving); i++)
@@ -714,6 +734,11 @@ internal sealed class Scene
                 offset = SceneWay.GetOffset(GetPoints(group), clock.Time);
             }
 
+            var sides = default(PointF64);
+            if (group.Sector != 0)
+            {
+                (sides, offset) = (offset, default);
+            }
 
             // Nobody sees what moves in something that is not seen.
             isMoving |= moves && around.IsVisible;
@@ -736,6 +761,7 @@ internal sealed class Scene
                 IsClipped = around.IsClipped,
                 IsVisible = around.IsVisible && opacity > 0 && scale > 0 && (moves || !group.IsLeaving),
                 TakesPointer = around.TakesPointer && scale > 0 && !group.IsLeaving,
+                Sides = sides,
             };
             if (group.Clip is { } clip)
             {
@@ -905,7 +931,7 @@ internal sealed class Scene
             var bounds = places[node.Group].Transform(node.Bounds);
             for (var i = node.Group; i >= index; i = groups[i].Parent)
             {
-                if (groups[i].Loop == 0 && groups[i].PointCount == 0)
+                if ((groups[i].Loop == 0 && groups[i].PointCount == 0) || groups[i].Sector != 0)
                 {
                     continue;
                 }
@@ -972,16 +998,24 @@ internal sealed class Scene
 
     private void DrawContent(PictureRecorder recorder, in SceneGroup group, in ScenePlace place, ref int next)
     {
-        if (group.Opening == 0)
+        if (group.Sector != 0)
         {
-            Draw(recorder, group.Start, group.End, place, ref next);
-            return;
-        }
+            ref readonly var sector = ref _sectors.AsSpan()[group.Sector - 1];
+            if (sector.Turns)
+            {
+                DrawTurned(recorder, group, place, sector.GetTurn(place.Sides) * GetMatrix(place, default));
+                return;
+            }
 
-        ref readonly var opening = ref _openings.AsSpan()[group.Opening - 1];
-        if (opening.Radius > 0)
-        {
-            using (recorder.Clip(new RoundedRectF64(opening.Rect, opening.Radius), GetMatrix(place, default)))
+            var (isSeen, shape) = sector.GetShape(place.Sides, _path ??= new PathBuilder());
+            if (shape is not null)
+            {
+                using (recorder.Clip(shape, GetMatrix(place, default)))
+                {
+                    Draw(recorder, group.Start, group.End, place, ref next);
+                }
+            }
+            else if (isSeen)
             {
                 Draw(recorder, group.Start, group.End, place, ref next);
             }
@@ -989,9 +1023,28 @@ internal sealed class Scene
             return;
         }
 
-        using (recorder.Clip(opening.Rect, opening.GetMatrix() * GetMatrix(place, default)))
+        if (group.Opening == 0)
         {
             Draw(recorder, group.Start, group.End, place, ref next);
+            return;
+        }
+
+        ref readonly var opening = ref _openings.AsSpan()[group.Opening - 1];
+        using (recorder.Clip(new RoundedRectF64(opening.Rect, opening.Radius), opening.GetMatrix() * GetMatrix(place, default)))
+        {
+            Draw(recorder, group.Start, group.End, place, ref next);
+        }
+    }
+
+    /// <summary>Draws the pictures of a group that turns. What is around it cuts it off, and does not turn.</summary>
+    private void DrawTurned(PictureRecorder recorder, in SceneGroup group, in ScenePlace place, in Matrix3x2F64 matrix)
+    {
+        using (recorder.Clip(place.Clip))
+        {
+            foreach (ref readonly var node in _nodes.AsSpan()[group.Start..group.End])
+            {
+                recorder.Draw(node.Segment.Recorder, Matrix3x2F64.CreateTranslation(node.Offset.X, node.Offset.Y) * matrix);
+            }
         }
     }
 
@@ -1015,20 +1068,29 @@ internal sealed class Scene
         {
             using (recorder.Clip(visible))
             {
-                Draw(recorder, node.Segment, matrix);
+                Draw(recorder, node, matrix);
             }
         }
         else
         {
-            Draw(recorder, node.Segment, matrix);
+            Draw(recorder, node, matrix);
         }
     }
 
-    private void Draw(PictureRecorder recorder, Segment segment, in Matrix3x2F64 matrix)
+    private void Draw(PictureRecorder recorder, in SceneNode node, in Matrix3x2F64 matrix)
     {
+        var segment = node.Segment;
         if (segment.Figure.Painter is { } painter)
         {
-            painter.Draw(segment.Figure, recorder, _path ??= new PathBuilder(), matrix, Metrics.Scale, _time, RestsPulses);
+            var figure = segment.Figure;
+            if (figure.Drift != 0 && node.Group >= 0)
+            {
+                var (own, around) = (_places.AsSpan()[node.Group], _groups.AsSpan()[node.Group].Parent);
+                var way = around < 0 ? own.Offset.X : (own.Offset.X - _places.AsSpan()[around].Offset.X) / _places.AsSpan()[around].Scale;
+                figure.Start += figure.Drift * way * figure.Period;
+            }
+
+            painter.Draw(figure, recorder, _path ??= new PathBuilder(), matrix, Metrics.Scale, _time, RestsPulses);
         }
         else
         {

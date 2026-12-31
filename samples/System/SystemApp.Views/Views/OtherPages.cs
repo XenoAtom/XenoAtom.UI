@@ -13,9 +13,12 @@ namespace SystemApp.Views;
 internal static class OtherPages
 {
     private const int Top = 5;
+    private const double GaugeWidth = 116;
 
     /// <summary>From which part on a disk is nearly full.</summary>
     public const double Full = .95;
+
+    private const double NearlyFull = .8;
 
     public static Visual CreateOverview(SystemSession session, Action<Entry> open)
     {
@@ -26,13 +29,18 @@ internal static class OtherPages
             return [.. session.Entries.Where(static entry => entry.Sample.Load > 0).OrderByDescending(static entry => entry.Sample.Load).ThenBy(static entry => entry.Sample.Name, StringComparer.CurrentCulture).Take(Top)];
         });
         return CreatePage("Overview", new VStack(
-            new VStack(
-                EntryLook.CreateReading("Processor", () => Units.GetLoad(session.Snapshot?.Load ?? double.NaN), "%", "60 s"),
-                new Scope { Name = "Processor", Maximum = 100, Unit = "%", Format = "0.0", History = session.Loads, Height = 120 }) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch },
-            new VStack(
-                EntryLook.CreateReading("Memory", () => Units.GetGibibytes(session.Snapshot?.MemoryUsed), "GiB", "60 s"),
-                new Scope { Name = "Memory over time", Unit = "GiB", Format = "0.0", History = session.Memory, Height = 72 }.Maximum(() => GetGibibytes(session.Snapshot?.MemoryTotal)),
-                CreateMeter("Memory", () => session.Snapshot?.MemoryUsed ?? 0, () => session.Snapshot?.MemoryTotal ?? 0)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch },
+            CreateReading(
+                "Processor",
+                new Gauge { Name = "Processor", Maximum = 100, Unit = "%", Format = "0.0" }.Value(() => session.Snapshot?.Load ?? double.NaN),
+                new Scope { Name = "Processor over time", Maximum = 100, Unit = "%", Format = "0.0", History = session.Loads }),
+            CreateReading(
+                "Memory",
+                new Gauge { Name = "Memory", Unit = "GiB", Format = "0.0" }
+                    .Maximum(() => GetGibibytes(session.Snapshot?.MemoryTotal))
+                    .CautionFrom(() => NearlyFull * GetGibibytes(session.Snapshot?.MemoryTotal))
+                    .FaultFrom(() => Full * GetGibibytes(session.Snapshot?.MemoryTotal))
+                    .Value(() => session.Snapshot is { } snapshot ? snapshot.MemoryUsed / (double)(1L << 30) : double.NaN),
+                new Scope { Name = "Memory over time", Unit = "GiB", Format = "0.0", History = session.Memory }.Maximum(() => GetGibibytes(session.Snapshot?.MemoryTotal))),
             new Group("Most at work", new ForEach<Entry, EntryKey>(() => busiest.Value, static entry => entry.Key, entry => new HStack(
                 new Link().Text(() => entry.Value.Sample.Name).Click(() => open(entry.Value)).Grow(1),
                 new Sparkline { Unit = "%", Minimum = 0, Width = 96 }.Name(() => $"Load of {entry.Value.Sample.Name}").History(() => entry.Value.Loads),
@@ -43,13 +51,13 @@ internal static class OtherPages
     public static Visual CreateStorage(SystemSession session) => CreatePage("Storage", new ForEach<DiskSample, string>(
         () => session.Snapshot?.Disks ?? [],
         static disk => disk.Name,
-        static disk => new VStack(
-            new HStack(
-                new Icon(Icons.Storage),
-                new TextBlock(() => disk.Value.Name).Kind(TextKind.LabelStrong).Grow(1),
-                new TextBlock(() => $"{Units.GetText(disk.Value.Total - disk.Value.Used)} free").Color(() => disk.Value.Used >= disk.Value.Total * Full ? ThemeColor.FaultInk : ThemeColor.InkSoft)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch },
-            CreateMeter(null, () => disk.Value.Used, () => disk.Value.Total).Name(() => disk.Value.Name)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch },
-        new VStack { Spacing = 24, HorizontalAlignment = HorizontalAlignment.Stretch }));
+        static disk => new HStack(
+            new Gauge { Kind = GaugeKind.Band, CautionFrom = NearlyFull, FaultFrom = Full, Width = GaugeWidth }.Name(() => disk.Value.Name).Value(() => disk.Value.Total > 0 ? (double)disk.Value.Used / disk.Value.Total : double.NaN),
+            new VStack(
+                new TextBlock(() => disk.Value.Name).Kind(TextKind.Title),
+                new TextBlock(() => $"{Units.GetText(disk.Value.Total - disk.Value.Used)} free").Color(() => disk.Value.Used >= disk.Value.Total * Full ? ThemeColor.FaultInk : ThemeColor.Ink),
+                new TextBlock(() => $"{Units.GetText(disk.Value.Used)} of {Units.GetText(disk.Value.Total)}").Color(ThemeColor.InkSoft)) { Spacing = 6, VerticalAlignment = VerticalAlignment.Center }.Grow(1)) { Spacing = 16, Width = 288 },
+        new WrapStack { Spacing = 24, LineSpacing = 24, HorizontalAlignment = HorizontalAlignment.Stretch }));
 
     public static Visual CreateLog(SystemSession session, Func<bool> isNarrow)
     {
@@ -73,12 +81,16 @@ internal static class OtherPages
             .Center(log);
     }
 
-    private static Meter CreateMeter(string? name, Func<long> getUsed, Func<long> getTotal)
-        => new Meter { Name = name, Unit = "GiB", Format = "0.0" }
-            .Maximum(() => GetGibibytes(getTotal()))
-            .CautionFrom(() => .8 * GetGibibytes(getTotal()))
-            .FaultFrom(() => Full * GetGibibytes(getTotal()))
-            .Value(() => getUsed() / (double)(1L << 30));
+    /// <summary>What a value is now, and how it was in the last minute beside it.</summary>
+    private static VStack CreateReading(string name, Gauge gauge, Scope scope)
+    {
+        scope.Height = GaugeWidth * .8;
+        return new VStack(
+            new HStack(
+                new TextBlock(name).Kind(TextKind.Overline).Color(ThemeColor.InkSoft).Grow(1),
+                new TextBlock("60 s").Kind(TextKind.Overline).Color(ThemeColor.InkFaint)) { HorizontalAlignment = HorizontalAlignment.Stretch },
+            new HStack(gauge.Width(GaugeWidth), scope.Grow(1)) { Spacing = 16, HorizontalAlignment = HorizontalAlignment.Stretch }) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+    }
 
     /// <summary>A range needs an end that is not its start.</summary>
     private static double GetGibibytes(long? bytes) => bytes is > 0 and var total ? total / (double)(1L << 30) : 1;

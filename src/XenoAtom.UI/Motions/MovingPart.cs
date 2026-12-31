@@ -26,7 +26,7 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     private TimeSpan? _lastStep;
 
     // What decides, beside the value, where it is, and whether this is something else than in the scene before.
-    private (SizeF64 Size, bool IsRightToLeft, ControlRenderer? Renderer) _shape;
+    private (SizeF64 Size, bool IsRightToLeft, ControlRenderer? Renderer, PointF64 Center, double Radius) _shape;
     private bool _hasNewShape;
     private bool _comes;
     private bool _fadesIn;
@@ -37,14 +37,15 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     /// <summary>Gets another part of the same visual.</summary>
     public MovingPart? Next => next;
 
-    public void SetTarget(PointF64 target, Motion motion, double speed, bool isEven, Visual visual, (PointF64 Place, SizeF64 Room)? start)
+    /// <summary>Sets where it is from now on. A sector is something else with another center or radius: its sides are lengths on its edge.</summary>
+    public void SetTarget(PointF64 target, Motion motion, double speed, bool isEven, Visual visual, (PointF64 Place, SizeF64 Room)? start, PointF64 center, double radius)
     {
         (_target, _motion, _speed, _isEven, _start) = (target, motion, speed, isEven, start);
 
         // Only what follows a value reads more, because the picture is made again for each change of what is read here.
         var shape = isEven
-            ? (visual.Size, visual.IsRightToLeft, visual is Control control ? visual.Scope!.GetRenderer(control) : null)
-            : (default, visual.Bind.IsRightToLeft.Peek(), null);
+            ? (visual.Size, visual.IsRightToLeft, visual is Control control ? visual.Scope!.GetRenderer(control) : null, center, radius)
+            : (default, visual.Bind.IsRightToLeft.Peek(), null, center, radius);
         _hasNewShape |= shape != _shape;
         _shape = shape;
     }

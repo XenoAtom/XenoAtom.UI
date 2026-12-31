@@ -37,6 +37,9 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     /// <summary>The group of what passes through places among the parts of a visual.</summary>
     private const int WayPart = -6;
 
+    /// <summary>The group of what is seen through a sector that passes its places among the parts of a visual.</summary>
+    private const int SectorPart = -7;
+
     /// <summary>The group of the thumb among the parts of a scroll bar.</summary>
     private const int ThumbPart = -3;
 
@@ -402,10 +405,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     /// Whether it follows a value that the machine tells in steps, always with the same speed. Otherwise it answers the user, and goes like a spring.
     /// </param>
     /// <param name="start">What <paramref name="offset"/> would have been before, when the part has another shape now.</param>
-    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven, (PointF64 Place, SizeF64 Room)? start = null)
+    /// <param name="center">The center of its sector, when it has one.</param>
+    /// <param name="radius">The radius of its sector, or 0.</param>
+    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven, (PointF64 Place, SizeF64 Room)? start = null, PointF64 center = default, double radius = 0)
     {
         var moving = window.Motions.GetPart(visual.Number, part);
-        moving.SetTarget(offset, motion, window.Application!.MotionSpeed, isEven, visual, start);
+        moving.SetTarget(offset, motion, window.Application!.MotionSpeed, isEven, visual, start, center, radius);
         Close();
         _items.Add(new Item(ItemKind.Part) { Part = moving });
     }
@@ -470,7 +475,30 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     public void BeginOpening(Visual visual, RectF64 rect, double lean, double radius = 0)
     {
         Close();
-        _items.Add(new Item(ItemKind.Opening) { Clip = rect, Way = new PointF64(lean, radius), Number = visual.Number });
+        _items.Add(new Item(ItemKind.Opening) { Clip = rect, Way = new PointF64(lean, 0), Radius = radius, Number = visual.Number });
+    }
+
+    /// <summary>Begins a part of a visual that is seen only through a sector, whose sides follow a value that the machine tells in steps.</summary>
+    /// <param name="visual">The visual.</param>
+    /// <param name="part">The number of the part.</param>
+    /// <param name="center">The center of the sector, in the group.</param>
+    /// <param name="radius">Its radius.</param>
+    /// <param name="sides">Its sides, see <see cref="SceneSector"/>.</param>
+    /// <param name="longest">The longest time for a step.</param>
+    /// <param name="turns">Whether it turns by the first side, and is seen as a whole.</param>
+    public void BeginSector(Visual visual, int part, PointF64 center, double radius, PointF64 sides, Motion longest, bool turns)
+    {
+        BeginPart(visual, part, sides, longest, isEven: true, center: center, radius: radius);
+        ref var item = ref _items.UnsafeGetRefAt(_items.Count - 1);
+        item = item with { Offset = center, Radius = radius, Turns = turns };
+    }
+
+    /// <summary>Begins a part of a visual that is seen only through a sector, whose sides pass through places, each at its moment.</summary>
+    public void BeginSector(Visual visual, PointF64 center, double radius, ReadOnlySpan<WayPoint> way)
+    {
+        BeginWay(visual, way);
+        ref var item = ref _items.UnsafeGetRefAt(_items.Count - 1);
+        item = item with { Offset = center, Radius = radius };
     }
 
     /// <summary>Begins a part of a visual whose opacity repeats.</summary>
@@ -618,6 +646,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                     break;
                 case ItemKind.Part:
                     item.Part!.BeginGroup(scene, Add(offset, item.Offset));
+                    AddSector(scene, item, offset);
                     AddTo(scene, offset, around, ref next);
                     scene.EndGroup();
                     break;
@@ -654,18 +683,20 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                     scene.EndGroup();
                     break;
                 case ItemKind.Way:
-                    scene.BeginGroup(new SceneGroup { Number = item.Number, Part = WayPart, Opacity = 1 });
+                    scene.BeginGroup(new SceneGroup { Number = item.Number, Part = item.Radius > 0 ? SectorPart : WayPart, Opacity = 1 });
                     scene.AddWay(_points.AsSpan().Slice(item.Points.First, item.Points.Count), inSteps: window.Motions.IsReduced);
+                    AddSector(scene, item, offset);
                     AddTo(scene, offset, around, ref next);
                     scene.EndGroup();
                     break;
                 case ItemKind.Opening:
-                    var opening = new SceneOpening(item.Clip.Offset(new SizeF64(offset.X, offset.Y)), item.Way.X, item.Way.Y);
+                    var opening = new SceneOpening(item.Clip.Offset(new SizeF64(offset.X, offset.Y)), item.Way.X, item.Radius);
 
-                    // The edges of the rectangle around it must not cut off what the leaning ones leave.
-                    scene.PushClip(opening.Lean == 0 ? opening.Rect : opening.GetBounds().Inflate(1));
+                    // The edges of the rectangle around it must not cut off what the leaning or round ones leave.
+                    var isPlain = opening.Lean == 0 && opening.Radius == 0;
+                    scene.PushClip(isPlain ? opening.Rect : opening.GetBounds().Inflate(1));
                     scene.BeginGroup(new SceneGroup { Number = item.Number, Part = OpeningPart, Opacity = 1 });
-                    if (opening.Lean != 0 || opening.Radius > 0)
+                    if (!isPlain)
                     {
                         scene.AddOpening(opening);
                     }
@@ -683,6 +714,14 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         }
 
         static PointF64 Add(PointF64 a, PointF64 b) => new(a.X + b.X, a.Y + b.Y);
+
+        static void AddSector(Scene scene, in Item item, PointF64 offset)
+        {
+            if (item.Radius > 0)
+            {
+                scene.AddSector(new SceneSector(Add(offset, item.Offset), item.Radius, item.Turns));
+            }
+        }
     }
 
     private static SceneGroup GetThumb(Scene scene, in Item item)
@@ -883,6 +922,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         public PointF64 Way { get; init; }
 
         public TimeSpan Period { get; init; }
+
+        /// <summary>Gets the radius of the sector through which a part or a way is seen, or 0. <see cref="Offset"/> is its center.</summary>
+        public double Radius { get; init; }
+
+        /// <summary>Gets whether the part turns around this center, and is not cut off.</summary>
+        public bool Turns { get; init; }
 
         /// <summary>Gets the places that it passes through.</summary>
         public (int First, int Count) Points { get; init; }

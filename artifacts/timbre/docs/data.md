@@ -9,7 +9,7 @@
 | How much is it now? | A readout, or a number in a table |
 | Is it quiet, busy or rising? | `Sparkline`, beside the number |
 | What does it do right now? | `Scope` |
-| How close is it to the limit? | `Meter` |
+| How close is it to the limit? | `Meter` in a row or a form, `Gauge` where it is one of the few things to look at |
 | How has it changed, and against others? | `LineChart` |
 | Which one is the largest? | `BarChart` |
 | Is it well? | A lamp and a word |
@@ -21,6 +21,13 @@
 - The column that sorts has an arrow. Another click turns it.
 - Below the pointer the row gets a veil. Lines between rows are not needed at a height of 28.
 - No value is a dash.
+
+## Gauges
+
+- A gauge says one thing that matters. Six in a row say nothing: then it is a table with meters.
+- Limits have a place on the arc, with a gap. The color comes on top.
+- Rings in each other are at most three, and each has its name.
+- A needle is for what moves all the time, such as sound. A band is the quietest one.
 
 ## Live values
 

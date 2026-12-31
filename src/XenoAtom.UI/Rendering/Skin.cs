@@ -155,6 +155,16 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<LogView> GetLogView(LogView log) => TimbreLogView.Default;
 
+    /// <summary>Gets what draws a dial.</summary>
+    /// <param name="dial">The dial.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Dial> GetDial(Dial dial) => TimbreDial.Default;
+
+    /// <summary>Gets what draws a gauge.</summary>
+    /// <param name="gauge">The gauge.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Gauge> GetGauge(Gauge gauge) => TimbreGauge.Default;
+
     /// <summary>Gets what draws a meter.</summary>
     /// <param name="meter">The meter.</param>
     /// <returns>The renderer.</returns>

@@ -19,6 +19,8 @@ public sealed partial class FixedTimeTests
         "Motions/MotionSettings.cs",
         "Motions/Scroller.cs",          // What a finger has pulled beyond an end comes back
         "Rendering/CaretShape.cs",      // It blinks as the system says
+        "Rendering/DialShape.cs",       // The dot of a live value
+        "Rendering/GaugeShape.cs",
         "Rendering/MeterShape.cs",
         "Rendering/ProgressShape.cs",
         "Rendering/ScopeShape.cs",

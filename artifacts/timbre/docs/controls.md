@@ -34,10 +34,10 @@
 | Family | Recipes |
 |---|---|
 | Act | `Button`, `Link`, `ToggleButton`, `SegmentedControl`, `SplitButton`, `ToolBar`, `CommandPalette` |
-| Edit | `CheckBox`, `RadioButton`, `Switch`, `Slider`, `NumberBox`, `TextBox`, `TextArea`, `SearchBox`, `Select`, `ComboBox`, `Field`, `DatePicker`, `TimePicker`, `ColorPicker` |
-| Show | `Paragraph`, `TextSelectionArea`, `DocumentFlow`, `Group`, `Image`, `Lamp`, `ProgressBar`, `Spinner`, `Scope`, `Sparkline`, `Meter`, `Readout`, `KeyCap`, `Icon`, `LineChart`, `BarChart` |
+| Edit | `CheckBox`, `RadioButton`, `Switch`, `Slider`, `Dial`, `NumberBox`, `TextBox`, `TextArea`, `SearchBox`, `Select`, `ComboBox`, `Field`, `DatePicker`, `TimePicker`, `ColorPicker` |
+| Show | `Paragraph`, `TextSelectionArea`, `DocumentFlow`, `Group`, `Image`, `Lamp`, `ProgressBar`, `Spinner`, `Scope`, `Sparkline`, `Meter`, `Gauge`, `Readout`, `KeyCap`, `Icon`, `LineChart`, `BarChart` |
 | Data | `DataGrid`, `ListView`, `SelectionList`, `TreeView`, `PropertyGrid`, `LogView`, `CodeEditor` |
 | Window | `Plate`, `NavigationList`, `TabView`, `TitleBar`, `ContextMenu`, `MenuBar`, `Tooltip`, `Dialog`, `Toast`, `StatusBar`, `Breadcrumb`, `Collapsible` |
 | Patterns | `Empty place`, `Failed part`, `Message in a plate`, `Inspector`, `Settings page`, `Window` |
 
-61 recipes with HTML and CSS show the look. In an app the controls of XenoAtom.UI draw it, with the same tokens.
+63 recipes with HTML and CSS show the look. In an app the controls of XenoAtom.UI draw it, with the same tokens.

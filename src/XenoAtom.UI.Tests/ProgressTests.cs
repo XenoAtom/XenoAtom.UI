@@ -104,6 +104,9 @@ public sealed class ProgressTests
         app.Turn();
         app.Advance(TimeSpan.FromMilliseconds(70));
         Assert.AreEqual(1, GetPlace(app, bar, PiecePart), 1e-9);
+
+        // Only a light still runs over the full bar, once.
+        app.Advance(TimeSpan.FromSeconds(1));
         AssertRests(app);
     }
 
@@ -635,8 +638,8 @@ public sealed class ProgressTests
         var count = 0;
         for (var i = 0; i < bitmap.Pixels.Length; i += 4)
         {
-            // Ember has much more red than blue, and nothing else here has.
-            count += bitmap.Pixels[i] - bitmap.Pixels[i + 2] > 60 ? 1 : 0;
+            // Ember has much more red than blue, and the green of a bar that is done much more green than red. Nothing else here has.
+            count += bitmap.Pixels[i] - bitmap.Pixels[i + 2] > 60 || bitmap.Pixels[i + 1] - bitmap.Pixels[i] > 60 ? 1 : 0;
         }
 
         return count;

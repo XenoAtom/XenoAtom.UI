@@ -196,6 +196,9 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Takes the changes of the items, at the start of a frame in which the rows are found again.</summary>
     internal virtual void UpdateItems() => SyncItems();
 
+    /// <summary>Gets a number for how all rows look, beside their items and the sizes of the theme. With another one the list forgets how high and how wide they were.</summary>
+    internal virtual int RowLook => 0;
+
     /// <summary>Makes a row for an item, with a visual in it.</summary>
     internal abstract ItemRow CreateRow(int index);
 

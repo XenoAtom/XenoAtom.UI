@@ -15,6 +15,9 @@ namespace Gallery.Pages;
 /// <summary>What only shows something.</summary>
 internal static class ShowPages
 {
+    private static readonly ColorScale s_zones = ColorScale.Zones((0, ThemeColor.Ok), (16, ThemeColor.Caution), (26, ThemeColor.Fault));
+    private static readonly ColorScale s_blend = ColorScale.Blend((0, ThemeColor.Chart1), (16, ThemeColor.Chart5), (32, ThemeColor.Chart3));
+
     private const string Group = "Show";
     private const string Doc = "doc/display.md";
     private const string LiveDoc = "doc/live-values.md";
@@ -123,7 +126,7 @@ internal static class ShowPages
             Sample = ("KeyCapSample.cs", KeyCapSample.Create),
             Doc = "doc/around.md",
         },
-        new("Meter", Group, Icons.Gauge, "A level against a limit, such as the memory in use. Its colors begin at fixed places, so the place alone says it too.")
+        new("Meter", Group, Icons.Battery, "A level against a limit as a bar, such as the memory in use. Its colors begin at fixed places, so the place alone says it too.")
         {
             Stage = static () =>
             {
@@ -133,6 +136,8 @@ internal static class ShowPages
                     Knob.Number("Value", meter.Bind.Value, 0, 32),
                     Knob.Choice("CautionFrom", meter.Bind.CautionFrom, (Knob.NotSet, double.NaN), ("16", 16), ("24", 24)),
                     Knob.Choice("FaultFrom", meter.Bind.FaultFrom, (Knob.NotSet, double.NaN), ("20", 20), ("29", 29)),
+                    Knob.Choice("FillFrom", meter.Bind.FillFrom, (Knob.NotSet, double.NaN), ("16", 16), ("32", 32)),
+                    Knob.Choice("Target", meter.Bind.Target, (Knob.NotSet, double.NaN), ("20", 20)),
                     Knob.Switch("HoldsPeak", meter.Bind.HoldsPeak),
                     Knob.Choice("Trend", meter.Bind.Trend));
             },
@@ -151,8 +156,82 @@ internal static class ShowPages
                         () => level.Value = .45 + (.3 * Math.Sin(++step / 5d)) + (.2 * Math.Sin(step * 1.7)),
                         new Meter { Name = "Level", CautionFrom = .75, FaultFrom = .9, HoldsPeak = true, Width = 200 }.Value(() => level.Value));
                 }),
+                new("A strip of a mixing desk", "It goes up, with a zone for each color. The third one shows what a limiter takes away, from the top down.", static () =>
+                {
+                    var (level, step) = (new State<double>(-20), 0);
+                    var zones = ColorScale.Zones((-60, ThemeColor.Ok), (-18, ThemeColor.Caution), (-3, ThemeColor.Fault));
+                    Meter Up(string name, double less) => new Meter { Name = name, Minimum = -60, Maximum = 6, Unit = "dB", Colors = zones, HoldsPeak = true, IsVertical = true, Height = 120 }.Value(() => level.Value - less);
+                    return new Measuring(
+                        TimeSpan.FromMilliseconds(100),
+                        () => level.Value = -14 + (12 * Math.Sin(++step / 6d)) + (7 * Math.Sin(step * 1.9)),
+                        new HStack(
+                            Up("Left", 0),
+                            Up("Right", 3),
+                            new Meter { Name = "Taken away", Minimum = -24, Maximum = 0, FillFrom = 0, Unit = "dB", Color = ThemeColor.Chart5, IsVertical = true, Height = 120 }.Value(() => Math.Min(0, -6 - level.Value))) { Spacing = 6 });
+                }),
             ],
             Sample = ("MeterSample.cs", MeterSample.Create),
+            Doc = LiveDoc,
+        },
+        new("Gauge", Group, Icons.Gauge, "A level against a limit on an arc, with the number in the middle. For a dashboard, or as a small arc in a row of a list.")
+        {
+            Stage = static () =>
+            {
+                var gauge = new Gauge { Name = "Memory", Value = 12.4, Maximum = 32, Unit = "GiB", CautionFrom = 24, FaultFrom = 29, MarkDistance = 4, Width = 200 };
+                return new Stage(
+                    gauge,
+                    Knob.Choice("Kind", gauge.Bind.Kind),
+                    Knob.Choice("Arc", gauge.Bind.Arc),
+                    Knob.Number("Value", gauge.Bind.Value, 0, 32),
+                    Knob.Choice("Colors", gauge.Bind.Colors, (Knob.NotSet, null), ("Zones", s_zones), ("Blend", s_blend)),
+                    Knob.Choice("Width", gauge.Bind.Width, ("24", 24), ("64", 64), ("120", 120), ("200", 200)),
+                    Knob.Choice("MarkDistance", gauge.Bind.MarkDistance, ("0", 0), ("4", 4), ("8", 8)),
+                    Knob.Choice("CautionFrom", gauge.Bind.CautionFrom, (Knob.NotSet, double.NaN), ("16", 16), ("24", 24)),
+                    Knob.Choice("FaultFrom", gauge.Bind.FaultFrom, (Knob.NotSet, double.NaN), ("20", 20), ("29", 29)),
+                    Knob.Choice("FillFrom", gauge.Bind.FillFrom, (Knob.NotSet, double.NaN), ("16", 16)),
+                    Knob.Choice("Target", gauge.Bind.Target, (Knob.NotSet, double.NaN), ("20", 20)),
+                    Knob.Switch("ShowsName", gauge.Bind.ShowsName),
+                    Knob.Switch("HoldsPeak", gauge.Bind.HoldsPeak));
+            },
+            Examples =
+            [
+                new("Several colors", "Zones begin at a value, and a blend goes over from one color into the next. Each zone has a line outside, so nobody has to know the colors.", static () => new WrapStack(
+                    new Gauge { Name = "Air", Value = 83, Maximum = 300, Unit = "AQI", Colors = ColorScale.Zones((0, ThemeColor.Ok), (50, ThemeColor.Chart4), (100, ThemeColor.Chart2), (150, ThemeColor.Fault), (200, ThemeColor.Chart5)), Kind = GaugeKind.Band, ShowsName = true, Width = 140 },
+                    new Gauge { Name = "Outside", Value = 21.5, Minimum = -20, Maximum = 40, Unit = "°C", Colors = ColorScale.Blend((-20, ThemeColor.Chart1), (10, ThemeColor.Chart6), (25, ThemeColor.Chart4), (40, ThemeColor.Fault)), Target = 24, ShowsName = true, Width = 140 }) { Spacing = 24, LineSpacing = 16 }),
+                new("Rings in each other", "A gauge is the content of another one. Each has its name where it begins, and a screen reader finds each of them.", static () => new Gauge
+                {
+                    Name = "CPU", Value = .62, Kind = GaugeKind.Band, Arc = GaugeArc.FromTop, Color = ThemeColor.Chart2, ShowsName = true, Width = 180,
+                    Content = new Gauge
+                    {
+                        Name = "Memory", Value = .41, Kind = GaugeKind.Band, Arc = GaugeArc.FromTop, Color = ThemeColor.Chart1, ShowsName = true,
+                        Content = new Gauge { Name = "Disk", Value = .83, Kind = GaugeKind.Band, Arc = GaugeArc.FromTop, Color = ThemeColor.Chart5, ShowsName = true },
+                    },
+                }),
+                new("A needle", "For a value that changes all the time. The eye sees where it goes, and all zones stay in sight.", static () =>
+                {
+                    var (level, step) = (new State<double>(-6), 0);
+                    return new Measuring(
+                        TimeSpan.FromMilliseconds(120),
+                        () => level.Value = -6 + (5 * Math.Sin(++step / 4d)) + (3 * Math.Sin(step * 1.7)),
+                        new WrapStack(
+                            new Gauge { Name = "Left", Minimum = -20, Maximum = 3, FaultFrom = 0, Marks = ValueMarks.At(-20, -10, -5, 0, 3), Scale = ValueScale.Decibels, Unit = "VU", Kind = GaugeKind.Needle, Arc = GaugeArc.Flat, Width = 190 }.Value(() => level.Value),
+                            new Gauge { Name = "Pressure", Maximum = 10, CautionFrom = 7, FaultFrom = 9, MarkDistance = 2, Unit = "bar", Kind = GaugeKind.Needle, Width = 180 }.Value(() => 5 + (level.Value / 4))) { Spacing = 24, LineSpacing = 16 });
+                }),
+                new("In a row of a grid", "A small one is a plain arc, and says at one look which row is nearly full. The number is beside it.", static () => new DataGrid<Drive, string>(new BindableList<Drive>([new("System", .42), new("Studio", .86), new("Archive", .97), new("Backup", .11)]), static drive => drive.Name)
+                {
+                    Name = "Drives",
+                    Width = 300,
+                    Height = 170,
+                    Columns =
+                    {
+                        new TextColumn<Drive>("Drive", static drive => drive.Name) { Width = Track.Share(1) },
+                        new VisualColumn<Drive>("Used", static drive => new Gauge { CautionFrom = .8, FaultFrom = .95, Width = 22 }.Name(() => $"{drive.Value.Name}, used").Value(() => drive.Value.Used), static _ => null) { Title = "", Width = Track.Fixed(40), CanSort = false, CanFilter = false },
+                        new NumberColumn<Drive, double>("Part", static drive => drive.Used * 100) { Title = "Used", Format = "0", Unit = "%", Width = Track.Auto },
+                    },
+                }),
+                new("From the middle", "The light begins at a value of its own, such as 0.", static () => new Gauge { Name = "Battery", Minimum = -50, Maximum = 50, FillFrom = 0, Value = -18, Unit = "W", Kind = GaugeKind.Band, Arc = GaugeArc.Half, Width = 160 }),
+            ],
+            Sample = ("GaugeSample.cs", GaugeSample.Create),
             Doc = LiveDoc,
         },
         new("Progress bar", Group, Icons.Download, "How far something is. A light runs over it when nobody knows.")
@@ -286,4 +365,6 @@ internal static class ShowPages
 
     /// <summary>The load of a processor in percent, which nobody has measured.</summary>
     private static double GetLoad(int step) => 48 + (26 * Math.Sin(step / 9d)) + (12 * Math.Sin(step * .7)) + (6 * Math.Sin(step * 1.9));
+
+    private sealed record Drive(string Name, double Used);
 }

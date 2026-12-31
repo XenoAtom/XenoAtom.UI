@@ -81,6 +81,12 @@ internal struct SceneGroup
     /// <summary>The number of the opening in the scene through which it is seen, from 1 on, or 0. The opening leans, so <see cref="Clip"/> is a little larger.</summary>
     public int Opening;
 
+    /// <summary>
+    /// The number of the sector in the scene through which it is seen, or with which it turns, from 1 on, or 0. Then it stays where it is, and what would be its place are the two sides
+    /// of the sector: see <see cref="SceneSector"/>.
+    /// </summary>
+    public int Sector;
+
     /// <summary>Which of its numbers move.</summary>
     public MovingParts Moving;
 
@@ -146,21 +152,55 @@ internal readonly record struct SceneLoop(PointF64 From, PointF64 Way, TimeSpan 
     }
 }
 
-/// <summary>A rectangle with sides that lean, through which something is seen.</summary>
+/// <summary>A rectangle with sides that lean or with round corners, through which something is seen.</summary>
 /// <param name="Rect">The rectangle around its lower edge, in the group around it.</param>
 /// <param name="Lean">How far the upper edge is to the right of the lower one.</param>
-/// <param name="Radius">How round the corners are of one that does not lean.</param>
+/// <param name="Radius">The radius of its corners.</param>
 internal readonly record struct SceneOpening(RectF64 Rect, double Lean, double Radius = 0)
 {
     /// <summary>Gets the matrix that lets <see cref="Rect"/> lean.</summary>
     public Matrix3x2F64 GetMatrix()
     {
-        var slope = Lean / Rect.Height;
+        var slope = Lean == 0 ? 0 : Lean / Rect.Height;
         return new Matrix3x2F64(1, 0, -slope, 1, slope * Rect.Bottom, 0);
     }
 
     /// <summary>Gets the rectangle around it.</summary>
     public RectF64 GetBounds() => new(Rect.Left + Math.Min(0, Lean), Rect.Top, Rect.Right + Math.Max(0, Lean), Rect.Bottom);
+}
+
+/// <summary>The part of a disk between two radii, through which something is seen.</summary>
+/// <remarks>
+/// Its sides are at two angles, clockwise from the right. They are given as lengths on the edge of the disk, so that what moves by less than a pixel is the same for them as for a place.
+/// </remarks>
+/// <param name="Center">The center, in the group around it.</param>
+/// <param name="Radius">The radius of the disk.</param>
+/// <param name="Turns">Whether the group is seen as a whole, and turns around the center by the angle of the first side. It has only pictures then, and no other groups.</param>
+internal readonly record struct SceneSector(PointF64 Center, double Radius, bool Turns)
+{
+    /// <summary>Gets what an angle is on the edge.</summary>
+    public static double GetLength(double angle, double radius) => angle * radius;
+
+    /// <summary>Gets the matrix that turns the group.</summary>
+    /// <param name="sides">The lengths of both sides.</param>
+    public Matrix3x2F64 GetTurn(PointF64 sides) => Matrix3x2F64.CreateRotation(sides.X / Radius, Center);
+
+    /// <summary>Writes the shape between two sides, unless nothing or all is seen.</summary>
+    /// <param name="sides">The lengths of both sides.</param>
+    /// <param name="path">Gets the shape.</param>
+    /// <returns>Whether something is seen, and the shape when it cuts something off.</returns>
+    public (bool IsSeen, PathBuilder? Shape) GetShape(PointF64 sides, PathBuilder path)
+    {
+        var (start, sweep) = (sides.X / Radius, (sides.Y - sides.X) / Radius);
+        if (!(sweep > 0) || sweep >= Math.Tau)
+        {
+            return (sweep > 0, null);
+        }
+
+        path.Clear().MoveTo(Center).LineTo(new PointF64(Center.X + (Radius * Math.Cos(start)), Center.Y + (Radius * Math.Sin(start))));
+        path.ArcAround(Center, Radius, start, sweep).Close();
+        return (true, path);
+    }
 }
 
 /// <summary>Where a group is in one frame.</summary>
@@ -182,6 +222,9 @@ internal struct ScenePlace
     public bool IsVisible;
 
     public bool TakesPointer;
+
+    /// <summary>The two sides of the sector, for a group that has one.</summary>
+    public PointF64 Sides;
 
     public readonly PointF64 Transform(PointF64 position) => new((position.X * Scale) + Offset.X, (position.Y * Scale) + Offset.Y);
 

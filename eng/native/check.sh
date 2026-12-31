@@ -245,6 +245,13 @@ unused_by_counter=(
   TabCloseButton
   Controls_Meter
   TimbreMeter
+  Controls_Gauge
+  TimbreGauge
+  Controls_Dial
+  TimbreDial
+  ColorScale
+  ValueScale
+  ValueMarks
   MeasureText
   Sparkline
   Controls_Scope
