@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Controls that know nothing of the app and of its window system, so another app can use them too. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <PackageReference Include="XenoAtom.UI" />
+  </ItemGroup>
+</Project>

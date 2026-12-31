@@ -26,6 +26,21 @@ jobs:
           global-json-file: src/global.json
       - run: eng/native/check.sh
 
+  # Creates an app with "dotnet new xenoui" from new packages, as a user does.
+  template:
+    permissions:
+      contents: read
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer finds the version in the tags
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: src/global.json
+      - run: eng/templates/check.sh
+
   # Opens real windows without a person and without a screen, on an X server and in a Wayland compositor. Vulkan is Lavapipe, which draws with the CPU.
   windows:
     permissions:
