@@ -13,6 +13,10 @@ internal interface IDropWatcher
     /// <param name="reason">Why it is refused, or <see langword="null"/>.</param>
     void OnDrag(DropStage stage, DragData? data, string? reason);
 
+    /// <summary>What somebody has let go here, or has pasted, was refused, and they have not seen why before.</summary>
+    /// <param name="reason">Why.</param>
+    void OnRefused(string reason);
+
     /// <summary>Finds the words that somebody reads during the drag, in the window. The picture in the hand stays off them.</summary>
     RectF64 FindWords();
 

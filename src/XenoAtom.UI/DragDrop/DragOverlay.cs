@@ -79,8 +79,9 @@ internal partial class DragOverlay : Visual
     [Bindable(Kind = PropertyKind.Picture)]
     public partial IReadOnlyList<Visual> Offers { get; set; } = [];
 
+    /// <summary>Gets the part of <see cref="Target"/> that is marked, or <see langword="null"/> for all of it.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
-    private partial RectF64? Mark { get; set; }
+    public partial RectF64? Mark { get; private set; }
 
     /// <summary>Lets go of the picture of the app, which goes into another window, or into the next drag.</summary>
     public virtual void Clear()
@@ -110,7 +111,7 @@ internal partial class DragOverlay : Visual
     }
 
     /// <summary>Nobody offers to take it any more.</summary>
-    private void EndOffers()
+    public void EndOffers()
     {
         foreach (var offer in Offers)
         {
@@ -220,8 +221,9 @@ internal partial class DragOverlay : Visual
         double left, top;
         if (Landing is { } landing)
         {
-            // A small picture comes into the middle of a large place.
-            (left, top) = (size.Width >= landing.Width || _grip is not null ? landing.Left : landing.Center.X - (size.Width / 2), landing.Center.Y - (size.Height / 2));
+            // A small picture comes into the middle of a large place, and a row to where it begins.
+            left = size.Width < landing.Width && _grip is null ? landing.Center.X - (size.Width / 2) : IsRightToLeft ? landing.Right - size.Width : landing.Left;
+            top = landing.Center.Y - (size.Height / 2);
         }
         else
         {
@@ -284,14 +286,9 @@ internal partial class DragOverlay : Visual
     }
 
     /// <summary>Finds what can be seen of a visual, or of the plate that has nothing else.</summary>
-    private (RectF64 Area, double Radius)? Find(Visual visual, RectF64? mark)
+    internal (RectF64 Area, double Radius)? Find(Visual visual, RectF64? mark)
     {
-        if (!ReferenceEquals(visual.SystemWindow, SystemWindow) || visual.SystemWindow is null || visual is IDropWatcher)
-        {
-            return null;
-        }
-
-        if (visual.Scope is null)
+        if (!ReferenceEquals(visual.SystemWindow, SystemWindow) || visual.Scope is null || visual is IDropWatcher || !visual.IsEffectivelyVisible)
         {
             return null;
         }
@@ -305,6 +302,21 @@ internal partial class DragOverlay : Visual
     {
         for (var visual = target; visual is not null; visual = visual.PlaceParent)
         {
+            if (visual is Layer { HasWindow: true })
+            {
+                // A window of its own lies over this one, and hides the marks.
+                return null;
+            }
+
+            if (visual.ClipToBounds && !ReferenceEquals(visual, target))
+            {
+                area = RectF64.Intersect(area, new RectF64(default, visual.Size));
+                if (area is not { Width: > 0, Height: > 0 })
+                {
+                    return null;
+                }
+            }
+
             var position = visual.Position;
             area = area.Offset(new SizeF64(position.X, position.Y));
             if (visual.ScrolledBy is { } scroller)

@@ -45,7 +45,8 @@ public class TimbreDropZone : ControlRenderer<DropZone>
             // The words are small then, but there is room for them.
             var least = LeastWords * context.Sizes.TextScale;
             var one = context.Measure(control.TitlePart, LayoutConstraints.Unbounded, TextKind.Label).Natural.Width;
-            var narrowest = SmallDisc + SmallPadding + Math.Max(one + 1, least) + (choose.Width > 0 ? Gap + choose.Width : 0) + (2 * SmallPadding);
+            var end = GetEnd(control, choose.Width);
+            var narrowest = SmallDisc + SmallPadding + Math.Max(one + 1, least) + (end > 0 ? Gap + end : 0) + (2 * SmallPadding);
             var (words, isBeside) = GetWords(control, Math.Min(context.Constraints.MaxWidth, narrowest) - (2 * SmallPadding), least, choose.Width);
             var foot = GetFoot(context.Measure(control.TitlePart, new LayoutConstraints(words, double.PositiveInfinity), TextKind.Label).Natural.Height, choose.Height, isBeside);
             var around = context.Round(new InsetsF64(SmallPadding, SmallPadding, SmallPadding, foot.Height + (2 * SmallPadding)));
@@ -231,9 +232,12 @@ public class TimbreDropZone : ControlRenderer<DropZone>
     private static (double Width, bool IsBeside) GetWords(DropZone control, double width, double least, double choose)
     {
         var all = Math.Max(0, width - SmallDisc - SmallPadding);
-        var end = control.State == DropZoneState.Working ? BarWidth / 2 : choose;
+        var end = GetEnd(control, choose);
         return end == 0 ? (all, true) : all - Gap - end + 1 >= least ? (all - Gap - end, true) : (all, false);
     }
+
+    /// <summary>Gets how wide the button or the bar beside the words is.</summary>
+    private static double GetEnd(DropZone control, double choose) => control.State == DropZoneState.Working ? BarWidth / 2 : choose;
 
     private static (double Height, double Line) GetFoot(double title, double choose, bool isBeside)
     {

@@ -263,7 +263,8 @@ public sealed class DragEndTests
     {
         var other = new Window("Other") { Width = 200, Height = 100, Content = new Button("Other").Drop(static (DropEvent _, string _) => { }) };
         app.Run(() => app.Application.Show(other));
-        app.System.Drag.MoveTo(app.FindWindow("Other"), new PointF64(100, 50));
+        app.System.Drag.MoveTo(app.FindWindow("Other"), ((Button)other.Content).GetPositionInWindow() is var place ? new PointF64(place.X + 5, place.Y + 5) : default);
+        Assert.IsNotNull(other.Layers.Select(static layer => layer.Content).OfType<DragOverlay>().Single().Target);
         app.System.Drag.Leave();
         app.Run(other.Close);
         return new WeakReference(other.Content);

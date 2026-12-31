@@ -29,6 +29,11 @@ public abstract partial class ItemRow : Control
     /// <summary>Gets whether the row has no item, but is the header of some.</summary>
     internal bool IsHeader => Kind == RowKind.Header;
 
+    /// <summary>Makes what a row shows that is not in its list, such as the one in the hand during a drag.</summary>
+    internal virtual void MakeParts()
+    {
+    }
+
     /// <summary>Gets whether the item is selected.</summary>
     [Bindable]
     public partial bool IsSelected { get; internal set; }

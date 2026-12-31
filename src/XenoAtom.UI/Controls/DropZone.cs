@@ -21,8 +21,9 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class DropZone : Control, IDropWatcher
 {
-    // How long it says that all is done.
+    // How long it says that all is done, and how long a fault covers a content that somebody goes on to use.
     private static readonly TimeSpan s_doneTime = TimeSpan.FromSeconds(2.2);
+    private static readonly TimeSpan s_faultTime = TimeSpan.FromSeconds(6);
 
     private readonly TextBlock _title;
     private readonly TextBlock _hint;
@@ -32,10 +33,23 @@ public sealed partial class DropZone : Control, IDropWatcher
     private ImmutableArray<FileDialogFilter> _filters = [];
     private Func<FileList, Task?>? _takeFiles;
     private UITimer? _done;
-    private int _running;
 
-    // Say for all targets why something is not taken, before it is over the zone.
-    private readonly List<Func<DragData, string?>> _refusals = [];
+    // The work that runs now. What comes before all of it has ended belongs together: how many things have begun, how many are there, and why one has failed.
+    private int _running;
+    private int _begun;
+    private int _added;
+
+    // How many things of the app the drop has that comes now.
+    private int _dropped;
+
+    // Why the last work has failed, until something else is dropped, or for a moment over a content. A drag shows its own words meanwhile.
+    private string? _failure;
+
+    // Say for each target whether it takes something, before it is over the zone, or null when it does not know it.
+    private readonly List<Func<DragData, bool?>> _offers = [];
+
+    // What it says of files that do not fit, and the language of it.
+    private (UIStrings Language, string Words)? _only;
 
     /// <summary>Initializes a new instance of the <see cref="DropZone"/> class.</summary>
     public DropZone()
@@ -91,7 +105,7 @@ public sealed partial class DropZone : Control, IDropWatcher
     [Bindable(Kind = PropertyKind.Content)]
     private partial string? Reason { get; set; }
 
-    /// <summary>Gets or sets what it shows while <see cref="ShowsContent"/> is set, such as a list of what was dropped.</summary>
+    /// <summary>Gets or sets what it shows while <see cref="ShowsContent"/> or <see cref="IsOverlay"/> is set, such as a list of what was dropped.</summary>
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Content
     {
@@ -115,10 +129,12 @@ public sealed partial class DropZone : Control, IDropWatcher
     public Visual ProgressPart => _bar;
 
     /// <summary>Takes files, from another app, from the dialog of the system and from the clipboard.</summary>
-    /// <param name="take">Called with those that fit the filters.</param>
+    /// <remarks>It asks for a copy, because the source of a move would remove the files. When the source allows only a move, it takes them all or none.</remarks>
+    /// <param name="take">Called with those that fit the filters. The message of an exception is shown.</param>
     /// <param name="filters">What it takes. Without any it takes all files.</param>
     /// <returns>This control.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="take"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">One of <paramref name="filters"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">It takes files already.</exception>
     public DropZone TakeFiles(Action<FileList> take, params ReadOnlySpan<FileDialogFilter> filters)
     {
@@ -129,50 +145,71 @@ public sealed partial class DropZone : Control, IDropWatcher
                 take(files);
                 return null;
             },
-            filters);
+            filters,
+            canMove: true);
     }
 
     /// <summary>Takes files, from another app, from the dialog of the system and from the clipboard, and shows that it works until all is done.</summary>
-    /// <param name="take">Called with those that fit the filters. It can set <see cref="Progress"/> while it runs.</param>
+    /// <remarks>It asks for a copy, because the source of a move would remove the files before the work is done. What the source allows only to move is refused.</remarks>
+    /// <param name="take">Called with those that fit the filters. It can set <see cref="Progress"/> while it runs. The message of an exception is shown.</param>
     /// <param name="filters">What it takes. Without any it takes all files.</param>
     /// <returns>This control.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="take"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">One of <paramref name="filters"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">It takes files already.</exception>
     public DropZone TakeFiles(Func<FileList, Task> take, params ReadOnlySpan<FileDialogFilter> filters)
     {
         ArgumentNullException.ThrowIfNull(take);
-        return Add(take, filters);
+        return Add(take, filters, canMove: false);
     }
 
-    private DropZone Add(Func<FileList, Task?> take, ReadOnlySpan<FileDialogFilter> filters)
+    /// <param name="take">Takes them, and returns the work that is left.</param>
+    /// <param name="filters">What it takes.</param>
+    /// <param name="canMove">Whether all is done when <paramref name="take"/> returns, so that the source can remove what it lets nobody copy.</param>
+    private DropZone Add(Func<FileList, Task?> take, ReadOnlySpan<FileDialogFilter> filters, bool canMove)
     {
         if (_takeFiles is not null)
         {
             throw new InvalidOperationException($"{this} takes files already.");
         }
 
+        foreach (var filter in filters)
+        {
+            if (filter is null)
+            {
+                throw new ArgumentException("A filter is null.", nameof(filters));
+            }
+        }
+
         (_takeFiles, _filters, CanChoose) = (take, [.. filters], true);
-        _refusals.Add(data => data.Find<FileList>() is { } found && Filter(found).Count > 0 ? null : "");
+        _offers.Add(data => data.Find<FileList>() is { } found ? Takes(found, data.Allowed) && (canMove || (data.Allowed & DropEffect.Copy) != 0) : null);
         DragParts.Get(this).AddTarget(new ZoneTarget<FileList>(
             this,
             (e, files) =>
             {
-                if (files is not null && Filter(files).Count == 0)
+                if (files is not null && !Takes(files, e.Allowed))
                 {
-                    e.Refuse(UIStrings.Of(this).GetOnly(string.Join(", ", _filters.Select(static filter => filter.Name))));
+                    e.Refuse(GetOnly());
+                }
+                else if (!canMove || (e.Allowed & DropEffect.Copy) != 0)
+                {
+                    e.Effect = DropEffect.Copy;
                 }
             },
-            (_, files) =>
+            (e, files) =>
             {
                 var some = Filter(files);
-                Finish(take(some), some.Count);
+                Begin(e, () => take(some), some.Count);
             }), this);
         return this;
+
+        // Without a copy the source removes all of them, so it takes all or none.
+        bool Takes(FileList files, DropEffect allowed) => CountFits(files) is > 0 and var count && (count == files.Count || (allowed & DropEffect.Copy) != 0);
     }
 
     /// <summary>Takes something of the app that somebody drags with <c>Drag</c> or <c>DragItems</c>, or a text.</summary>
     /// <typeparam name="TData">What it takes.</typeparam>
-    /// <param name="take">Called with what was dropped.</param>
+    /// <param name="take">Called with what was dropped. The message of an exception is shown.</param>
     /// <returns>This control.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="take"/> is <see langword="null"/>.</exception>
     public DropZone Take<TData>(Action<TData> take)
@@ -181,7 +218,7 @@ public sealed partial class DropZone : Control, IDropWatcher
 
     /// <summary>Takes something of the app that somebody drags with <c>Drag</c> or <c>DragItems</c>, or a text.</summary>
     /// <typeparam name="TData">What it takes.</typeparam>
-    /// <param name="take">Called with what was dropped.</param>
+    /// <param name="take">Called with what was dropped. The message of an exception is shown.</param>
     /// <param name="refuse">Says in a few words why it does not take it, such as "Only pictures", or returns <see langword="null"/> when it does. It is called for each move of the pointer.</param>
     /// <returns>This control.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
@@ -190,22 +227,24 @@ public sealed partial class DropZone : Control, IDropWatcher
     {
         ArgumentNullException.ThrowIfNull(take);
         ArgumentNullException.ThrowIfNull(refuse);
-        _refusals.Add(data => data.Find<TData>() is { } found ? refuse(found) : "");
+        _offers.Add(data => data.Find<TData>() is { } found ? refuse(found) is null : null);
         DragParts.Get(this).AddTarget(new ZoneTarget<TData>(
             this,
             (e, data) =>
             {
                 if (data is not null && refuse(data) is { } reason)
                 {
-                    e.Refuse(reason);
+                    e.Refuse(string.IsNullOrWhiteSpace(reason) ? UIStrings.Of(this).NotTaken : reason);
                 }
             },
-            (_, data) =>
-            {
-                var count = Math.Max(1, Bind.Count.Peek());
-                take(data);
-                Finish(null, count);
-            }), this);
+            (e, data) => Begin(
+                e,
+                () =>
+                {
+                    take(data);
+                    return null;
+                },
+                _dropped)), this);
         return this;
     }
 
@@ -221,21 +260,21 @@ public sealed partial class DropZone : Control, IDropWatcher
         {
             if (Bind.State.Peek() is DropZoneState.Offered or DropZoneState.Over or DropZoneState.Refused)
             {
-                State = DropZoneState.Rest;
+                Settle();
             }
 
             return;
         }
 
-        if (stage == DropStage.Offered && data is not null && _refusals.Count > 0 && _refusals.TrueForAll(refuse => refuse(data) is not null))
+        if (stage == DropStage.Offered && data is not null && _offers.Count > 0 && !WouldTake(data))
         {
             // It would not take it, so it does not ask for it.
-            State = DropZoneState.Rest;
+            Settle();
             return;
         }
 
         _done?.Stop();
-        Count = data is null ? 0 : _takeFiles is not null && data.Find<FileList>() is { } files ? Filter(files).Count : data.Rows?.Count ?? 1;
+        Count = data is null ? 0 : _takeFiles is not null && data.Find<FileList>() is { } files ? CountFits(files) : data.Rows?.Count ?? 1;
         Reason = reason;
         State = stage switch
         {
@@ -243,6 +282,16 @@ public sealed partial class DropZone : Control, IDropWatcher
             DropStage.Refused => DropZoneState.Refused,
             _ => DropZoneState.Offered,
         };
+    }
+
+    /// <inheritdoc/>
+    void IDropWatcher.OnRefused(string reason)
+    {
+        if (_running == 0)
+        {
+            (Reason, State) = (reason, DropZoneState.Refused);
+            RestAfter(s_doneTime);
+        }
     }
 
     /// <inheritdoc/>
@@ -255,15 +304,11 @@ public sealed partial class DropZone : Control, IDropWatcher
         var findNew = watched?.WatchNew();
         return () =>
         {
-            // A list that was not made yet has only new rows.
-            if (_body.Held is { SystemWindow: not null } held && (watched ?? FindList(held)) is { } list)
+            // In a list that was not made yet, the last row is new. In another one it can be that nothing has come, or comes later.
+            if (_body.Held is { SystemWindow: not null } held && (watched ?? FindList(held)) is { RowCount: > 0 } list
+                && (findNew is null ? (list.RowCount - 1, 1) : findNew()) is var (first, count))
             {
-                var (first, count) = findNew?.Invoke() ?? (list.RowCount - 1, 1);
-                if (first >= 0)
-                {
-                    list.Rows.MarkLanded(first, count);
-                }
-
+                list.Rows.MarkLanded(first, count);
                 return list.FindInWindow(first);
             }
 
@@ -300,8 +345,26 @@ public sealed partial class DropZone : Control, IDropWatcher
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
     {
-        (semantics.Role, semantics.Name, semantics.Help) = (Role.Group, Title, Hint);
+        (semantics.Role, semantics.Name, semantics.Help) = ShowsWords ? (Role.Group, Title, Hint) : (Role.Group, null, null);
         semantics.States |= State == DropZoneState.Working ? SemanticStates.Busy : SemanticStates.None;
+    }
+
+    /// <summary>Gets whether its own words are there, and not only the content.</summary>
+    private bool ShowsWords => !IsOverlay || State is DropZoneState.Over or DropZoneState.Refused or DropZoneState.Failed;
+
+    /// <inheritdoc/>
+    // They keep their places, so that the picture in the hand is off them from the first move on.
+    internal override bool ShowsChild(Visual child)
+        => ReferenceEquals(child, _title) ? ShowsWords : !ReferenceEquals(child, _hint) || (ShowsWords && (IsOverlay || !ShowsContent));
+
+    /// <inheritdoc/>
+    protected override void OnDetached()
+    {
+        if (_done is { IsRunning: true })
+        {
+            _done.Stop();
+            Rest();
+        }
     }
 
     /// <summary>Gets whether something is dragged that is in the zone already.</summary>
@@ -333,16 +396,73 @@ public sealed partial class DropZone : Control, IDropWatcher
 
     private string? GetHint() => State is DropZoneState.Working or DropZoneState.Done ? null : Hint;
 
-    private FileList Filter(FileList files)
+    /// <summary>Gets whether it takes something, as the first target that knows it says.</summary>
+    private bool WouldTake(DragData data)
     {
-        var filters = _filters;
-        return filters.IsEmpty || files.All(Fits) ? files : new FileList(files.Where(Fits));
+        foreach (var offer in _offers)
+        {
+            if (offer(data) is { } takes)
+            {
+                return takes;
+            }
+        }
 
-        bool Fits(FileGrant file) => filters.Any(filter => filter.Extensions.IsEmpty || filter.Extensions.Any(extension => file.Name.EndsWith("." + extension.TrimStart('.'), StringComparison.OrdinalIgnoreCase)));
+        return false;
+    }
+
+    private FileList Filter(FileList files) => CountFits(files) == files.Count ? files : new FileList(files.Where(Fits));
+
+    /// <summary>Counts the files that fit the filters. It is asked for each move, so it makes nothing.</summary>
+    private int CountFits(FileList files)
+    {
+        var count = 0;
+        for (var i = 0; i < files.Count; i++)
+        {
+            count += Fits(files[i]) ? 1 : 0;
+        }
+
+        return count;
+    }
+
+    private bool Fits(FileGrant file)
+    {
+        var name = file.Name;
+        foreach (var filter in _filters)
+        {
+            if (filter.Extensions.IsEmpty)
+            {
+                return true;
+            }
+
+            foreach (var extension in filter.Extensions)
+            {
+                var end = extension.AsSpan().TrimStart('.');
+                if (name.Length > end.Length && name[name.Length - end.Length - 1] == '.' && name.AsSpan().EndsWith(end, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return _filters.IsEmpty;
+    }
+
+    /// <summary>Gets what it says of files that do not fit.</summary>
+    private string GetOnly()
+    {
+        var language = UIStrings.Of(this);
+        if (_only is not var (known, words) || !ReferenceEquals(known, language))
+        {
+            words = language.GetOnly(string.Join(", ", _filters.Select(static filter => filter.Name)));
+            _only = (language, words);
+        }
+
+        return words;
     }
 
     private async Task Choose()
     {
+        var window = SystemWindow;
         FileList files;
         try
         {
@@ -350,65 +470,129 @@ public sealed partial class DropZone : Control, IDropWatcher
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            Fail(exception);
+            Begin(null, () => Task.FromException(exception), 0);
             return;
         }
 
-        // A dialog of the system can let somebody choose another kind of file.
-        if (files.Count > 0 && Filter(files) is { Count: > 0 } some)
+        // The zone can have gone meanwhile, and a dialog of the system can let somebody choose another kind of file.
+        if (ReferenceEquals(SystemWindow, window) && files.Count > 0 && Filter(files) is { Count: > 0 } some)
         {
-            await FinishAsync(_takeFiles!(some), some.Count);
+            Begin(null, () => _takeFiles!(some), some.Count);
         }
     }
 
-    private void Finish(Task? work, int count) => _ = FinishAsync(work, count);
-
-    /// <summary>Shows the work until it ends, and then that it is done.</summary>
-    /// <param name="work">The work, or <see langword="null"/> when it is done already.</param>
+    /// <summary>Lets the app take something, and shows it.</summary>
+    /// <param name="e">The drop, or <see langword="null"/> for the dialog.</param>
+    /// <param name="take">Takes it, and returns the work that is left, or <see langword="null"/> when all is done.</param>
     /// <param name="count">How many things it is about.</param>
-    private async Task FinishAsync(Task? work, int count)
+    private void Begin(DropEvent? e, Func<Task?> take, int count)
     {
         _done?.Stop();
-        if (work is not null)
+        if (_running == 0)
         {
-            _running++;
-            (Count, State) = (count, DropZoneState.Working);
-            try
-            {
-                await work;
-            }
-            catch (OperationCanceledException)
-            {
-                State = DropZoneState.Rest;
-                return;
-            }
-            catch (Exception exception)
-            {
-                Fail(exception);
-                return;
-            }
-            finally
-            {
-                _running--;
-            }
-
-            if (_running > 0)
-            {
-                // More has come meanwhile, and is not done yet.
-                return;
-            }
+            (_begun, _added, _failure) = (0, 0, null);
         }
 
-        (Count, State) = (count, DropZoneState.Done);
-        SystemWindow?.Announce(UIText.FillCount(UIStrings.Of(this).GetAddedCount(count), count));
-        _done ??= new UITimer(s_doneTime, () => State = DropZoneState.Rest);
+        Task? work;
+        try
+        {
+            work = take();
+        }
+        catch (Exception exception)
+        {
+            // The source keeps what nobody has got.
+            e?.Effect = DropEffect.None;
+            work = Task.FromException(exception);
+        }
+
+        if (work is null)
+        {
+            _added += count;
+            End();
+        }
+        else
+        {
+            _ = WaitAsync(work, count);
+        }
+    }
+
+    /// <summary>Shows some work until it ends.</summary>
+    private async Task WaitAsync(Task work, int count)
+    {
+        _running++;
+        _begun += count;
+        (Count, State) = (_begun, DropZoneState.Working);
+        try
+        {
+            await work;
+            _added += count;
+        }
+        catch (OperationCanceledException)
+        {
+            // Somebody wanted it, so there is nothing to say.
+        }
+        catch (Exception exception)
+        {
+            _failure = exception.Message;
+        }
+
+        _running--;
+        End();
+    }
+
+    /// <summary>Some work has ended. When it was the last one, the zone says what has come of all of it.</summary>
+    private void End()
+    {
+        if (_running > 0)
+        {
+            return;
+        }
+
+        if (_failure is not null || _added == 0)
+        {
+            Settle();
+            if (_failure is not null)
+            {
+                SystemWindow?.Announce(_failure, isUrgent: true);
+            }
+
+            return;
+        }
+
+        (Count, State) = (_added, DropZoneState.Done);
+        SystemWindow?.Announce(UIText.FillCount(UIStrings.Of(this).GetAddedCount(_added), _added));
+        RestAfter(s_doneTime);
+    }
+
+    /// <summary>Shows what there is without a drag and without work.</summary>
+    private void Settle()
+    {
+        (Reason, State) = (_failure, _failure is null ? DropZoneState.Rest : DropZoneState.Failed);
+        if (_failure is not null && Bind.IsOverlay.Peek())
+        {
+            RestAfter(s_faultTime);
+        }
+    }
+
+    /// <summary>Shows for some time what it shows now.</summary>
+    private void RestAfter(TimeSpan time)
+    {
+        if (SystemWindow is null)
+        {
+            Rest();
+            return;
+        }
+
+        _done ??= new UITimer(time, Rest);
+        _done.Interval = time;
         _done.Start();
     }
 
-    private void Fail(Exception exception)
+    /// <summary>The time is over. A fault stays, but not over a content that somebody uses.</summary>
+    private void Rest()
     {
-        (Reason, State) = (exception.Message, DropZoneState.Failed);
-        SystemWindow?.Announce(exception.Message, isUrgent: true);
+        _failure = Bind.IsOverlay.Peek() ? null : _failure;
+        Settle();
     }
 
     private sealed class ZoneTarget<TData>(DropZone owner, Action<DropEvent, TData?> over, Action<DropEvent, TData> drop) : DropTarget<TData>(over, drop)
@@ -418,6 +602,12 @@ public sealed partial class DropZone : Control, IDropWatcher
         {
             content = null;
             return !owner.IsOwn(data) && base.TryFind(data, out content);
+        }
+
+        public override void Drop(DropEvent e, DragData data, object content)
+        {
+            owner._dropped = data.Rows?.Count ?? 1;
+            base.Drop(e, data, content);
         }
     }
 

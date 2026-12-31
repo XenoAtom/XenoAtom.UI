@@ -31,6 +31,11 @@ internal sealed partial class DragCard : Visual
     public DragCard(Visual content, int count, SizeF64? row)
     {
         (_content, _count, _row) = (content, count, row);
+        if (Zoom < 1)
+        {
+            // What does not get narrower would go on beside the plate.
+            content.ClipToBounds = true;
+        }
 
         // It flies to its place at the end, so it is a part of its own from the start.
         GetEffects();
@@ -123,8 +128,10 @@ internal sealed partial class DragCard : Visual
 
     private static RectF64 GetNumberPlace(SizeF64 number, RectF64 bounds)
     {
-        var width = Math.Max(number.Width + 10, SignSize);
-        return RectF64.FromSize(bounds.Width - (width / 2) - 4, -SignSize / 2, width, SignSize);
+        // Large texts need more than the sign.
+        var height = Math.Max(number.Height + 2, SignSize);
+        var width = Math.Max(number.Width + 10, height);
+        return RectF64.FromSize(bounds.Width - (width / 2) - 4, -height / 2, width, height);
     }
 
     private void DrawSign(DrawContext context, RectF64 bounds)

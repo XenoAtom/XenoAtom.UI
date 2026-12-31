@@ -60,7 +60,17 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     /// <inheritdoc/>
     public override bool HasData => _create is not null;
 
-    private bool CanMove => _canMove?.Invoke() == true && list.MovableItems is not null;
+    private bool CanMove => _canMove?.Invoke() == true && MovableItems is not null;
+
+    /// <summary>Gets the items of the app when a place between two rows says something. The list first hears of another filter or order.</summary>
+    private BindableList<T>? MovableItems
+    {
+        get
+        {
+            list.UpdateNow();
+            return list.MovableItems;
+        }
+    }
 
     public void SetSource(Func<IReadOnlyList<T>, DragData?> create)
     {
@@ -123,9 +133,9 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         if (place >= 0 && place <= list.RowCount)
         {
             list.Rows.KeepPlacesForDrop();
-            Move(rows, place);
+            var first = Move(rows, place);
             list.GoTo(list.IndexOf(key));
-            Land(list.IndexOf(key), 1, isOwn: true);
+            Land(first, rows.Count, isOwn: true);
         }
 
         return true;
@@ -200,7 +210,8 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     /// <summary>Moves items of the app to another place.</summary>
     /// <param name="rows">Where they are, in their order.</param>
     /// <param name="place">The index of the item before which they go, before any of them has moved.</param>
-    private void Move(List<int> rows, int place)
+    /// <returns>The index of the first one of them now. The others are behind it.</returns>
+    private int Move(List<int> rows, int place)
     {
         var items = list.MovableItems!;
         var after = rows.BinarySearch(place);
@@ -214,6 +225,8 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         {
             items.Move(rows[i], to++);
         }
+
+        return place - after;
     }
 
     /// <summary>Shows and says where rows have landed, also when somebody has moved them with the keyboard.</summary>
@@ -260,7 +273,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
 
         var index = Math.Max(0, list.Rows.FindIndex(y));
         var (top, height) = list.Rows.GetPlace(index);
-        if (index == list.RowCount - 1 && y >= top + height)
+        if (y >= top + height && list.Rows.GetLine(index).Last == list.RowCount - 1)
         {
             return list.RowCount;
         }
@@ -313,14 +326,17 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     private void MakeRoom(DropEvent e, DragData? data)
     {
         e.HasRoom = list.Rows.CanMakeRoom && !HasOn(data);
+
+        // A copy leaves the rows where they are.
+        var isMove = IsOwn(data) && _lifted is not null && e.Effect == DropEffect.Move;
         if (_lifted is { } lifted && !IsRight(_places, lifted.Keys))
         {
             _places = list.FindRows(lifted.Keys);
         }
 
-        if (e.HasRoom && !(IsOwn(data) && _places is { Count: 0 }))
+        if (e.HasRoom && !(isMove && _places is { Count: 0 }))
         {
-            list.Rows.MakeRoom(_room, _lifted is not null && IsOwn(data) ? _places : null, data?.Rows is { } rows ? (rows.Count, rows.Size.Height) : (1, 0));
+            list.Rows.MakeRoom(_room, isMove ? _places : null, data?.Rows is { } rows ? (rows.Count, rows.Size.Height) : (1, 0));
         }
         else
         {
@@ -390,11 +406,12 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         var (inList, inViewer, inRows) = (e.Position, e.GetPosition(viewer), e.GetPosition(list.Rows));
         var (left, above) = (inList.X - inViewer.X, inList.Y - inViewer.Y);
         var (across, down) = (inList.X - inRows.X, inList.Y - inRows.Y);
+        var top = Math.Min(viewport.Top + list.Rows.CoveredTop, viewport.Bottom);
         return new RectF64(GetX(place.Left), GetY(place.Top), GetX(place.Right), GetY(place.Bottom));
 
         double GetX(double x) => Math.Clamp(x + across, viewport.Left + left, viewport.Right + left);
 
-        double GetY(double y) => Math.Clamp(y + down, viewport.Top + above, viewport.Bottom + above);
+        double GetY(double y) => Math.Clamp(y + down, top + above, viewport.Bottom + above);
     }
 
     /// <summary>Gets whether a drop between two rows is possible, so that the edges of a row are for that.</summary>
@@ -445,7 +462,17 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
 
         public override RectF64? FindPlace() => source.List.FindInWindow(source.List.IndexOf(held));
 
-        public override Visual? CreatePicture() => source.List.IndexOf(held) is >= 0 and var index && source.List.GetKind(index) == RowKind.Item ? source.List.CreateRow(index) : null;
+        public override Visual? CreatePicture()
+        {
+            if (source.List.IndexOf(held) is not (>= 0 and var index) || source.List.GetKind(index) != RowKind.Item)
+            {
+                return null;
+            }
+
+            var row = source.List.CreateRow(index);
+            row.MakeParts();
+            return row;
+        }
 
         public override void Lift() => source.Lift(this);
 
@@ -480,7 +507,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         public override bool TryFind(DragData? data, out object? content)
         {
             content = null;
-            return Owner.List.MovableItems is not null && DropTarget<TData>.CanFind(data, out content);
+            return Owner.MovableItems is not null && DropTarget<TData>.CanFind(data, out content);
         }
 
         public override void Over(DropEvent e, DragData? data, object? content)
@@ -577,7 +604,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
 
             // Nobody else has taken it, so the source of the drag has nothing to do.
             e.Effect = DropEffect.None;
-            if (place >= 0 && Owner.List.FindRows(((Dragged)content).Keys) is { Count: > 0 } rows)
+            if (place >= 0 && Owner.CanMove && Owner.List.FindRows(((Dragged)content).Keys) is { Count: > 0 } rows)
             {
                 Owner.Move(rows, place);
                 if (Owner.List.FindRows(((Dragged)content).Keys) is { Count: > 0 } landed)
