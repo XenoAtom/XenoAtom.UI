@@ -346,7 +346,8 @@ internal sealed class LineChartFrame(LineChart chart)
         }
 
         _endCount = count;
-        Span<int> order = stackalloc int[count];
+        using var numbers = new PooledBuffer<int>(count);
+        var order = numbers.Span;
         Span<ChartPoint> point = stackalloc ChartPoint[1];
         for (var i = 0; i < count; i++)
         {

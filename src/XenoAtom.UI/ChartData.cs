@@ -233,9 +233,9 @@ public sealed class ChartData
                 return 0;
             }
 
-            // At most four corners for each column, and never more than there are points.
+            // At most four corners for each column, and never more than there are points. The last four are for the rest, when the numbers are so large that nobody knows how many columns there are.
             var columns = column > 0 ? ((this[span.End - 1].X - this[span.First].X) / column) + 2 : double.PositiveInfinity;
-            var room = (int)Math.Min(span.Count, 4 * columns);
+            var room = (int)Math.Min(span.Count, 4 * (columns + 1));
             if (corners.Length < room)
             {
                 corners.RentAtLeast(room);
@@ -246,11 +246,17 @@ public sealed class ChartData
             for (var first = span.First; first < span.End;)
             {
                 var point = this[first];
-                var end = column > 0 ? FindFrom(first + 1, span.End, (Math.Floor(point.X / column) + 1) * column) : first + 1;
-                if (end - first <= 4 || count + 4 > result.Length)
+
+                // Beside a large number the next column can begin at the same one.
+                var end = column > 0 ? FindFrom(first + 1, span.End, Math.Max((Math.Floor(point.X / column) + 1) * column, Math.BitIncrement(point.X))) : first + 1;
+                if (span.End - first > result.Length - count && count + 8 > result.Length)
                 {
-                    // The second one never happens with the room from above, unless numbers are so large that two columns are the same number.
-                    for (; first < end && count < result.Length; first++)
+                    end = span.End;
+                }
+
+                if (end - first <= 4)
+                {
+                    for (; first < end; first++)
                     {
                         result[count++] = this[first];
                     }

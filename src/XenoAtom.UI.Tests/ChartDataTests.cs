@@ -142,6 +142,26 @@ public sealed class ChartDataTests
         app.Run(() => Assert.AreEqual(1, data.Count));
     }
 
+    /// <summary>Beside large numbers, such as those of moments, a column can be so narrow that both of its sides are the same number.</summary>
+    [TestMethod]
+    public void VeryNarrowColumns_LoseNoPeak()
+    {
+        const double Start = 1_800_000_000;
+        var end = Math.BitIncrement(Start);
+        var data = new ChartData([.. Enumerable.Repeat(new ChartPoint(Start, 0), 9_999), new ChartPoint(end, 100)]);
+        var corners = new PooledBuffer<ChartPoint>();
+        var count = data.Reduce(data.GetKnown(), (end - Start) / 300, ref corners);
+        Assert.AreEqual(new ChartPoint(end, 100), corners.Span[count - 1]);
+        Assert.IsLessThan(10, count);
+
+        // Neighbors that are the same number, with a peak in the middle.
+        data.Fill([.. Enumerable.Range(0, 1_000).Select(static i => new ChartPoint(Start + (i * 1e-8), i == 777 ? 50 : 1))]);
+        count = data.Reduce(data.GetKnown(), 1e-8, ref corners);
+        Assert.IsLessThan(250, count);
+        Assert.AreEqual(50, corners.Span[..count].ToArray().Max(static corner => corner.Y));
+        corners.Dispose();
+    }
+
     private static void VerifyCorners(List<ChartPoint> points, double column, ReadOnlySpan<ChartPoint> corners)
     {
         // The same columns, each with its own first, smallest, largest and last value, and no more than four corners.

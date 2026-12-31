@@ -35,7 +35,7 @@ For one small curve in a row, and for one that glides with the display, see [Liv
 - **Any thread adds to it.** The chart shows what is there with its next frame.
 - **With a capacity** it keeps the last points, and allocates nothing after its creation. Without one it keeps all.
 - **A point before the last one** is refused: `Add` returns `false`. So a clock that is set back does not stop a thread that measures.
-- **A gap:** `Add(x, double.NaN)` says that there is no value there. The line ends, and nothing is made up for it.
+- **A gap:** `Add(x, double.NaN)` says that there is no value there. The line ends, and nothing is made up for it. A gap that is narrower than a pixel is not seen.
 - **Other points:** `Fill` takes others in the place of all. `Fill(start, step, values)` is for values with the same distance, such as those of a sound.
 - **A million points** are drawn in the time that the pixels need. Each column of pixels shows its smallest and its largest value, so no peak is lost.
 
@@ -126,7 +126,7 @@ var both = new VStack(
 
 ## For everybody
 
-- **The table** has a row for each point or item and a column for each series. `ShowsTable` or the key `T` puts it in the place of the picture. It has only the rows that are seen, so a million points are no problem.
+- **The table** has a row for each item, or for each place with a point, and a column for each series. `ShowsTable` or the key `T` puts it in the place of the picture. It has only the rows that are seen, so a million points are no problem.
 - **A screen reader** says the values of the moment, and the arrows go from point to point. Of bars it says the largest item, until somebody goes to another one. In the table it reads row by row.
 - **In a high contrast** the signs also stand along the lines, and bars have patterns.
 
