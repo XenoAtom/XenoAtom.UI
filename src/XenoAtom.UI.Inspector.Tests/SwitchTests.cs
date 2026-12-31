@@ -242,6 +242,118 @@ public sealed class SwitchTests : IDisposable
         }
     }
 
+    [TestMethod]
+    public void WhatSomebodyHasChosenToSave_IsSavedAfterTheTabHasClosed()
+    {
+        Connect(_source.Add("One"));
+        var draft = CreateDraft();
+        _test.WaitUntil(() => draft.IsCompleted);
+        var path = Path.GetTempFileName();
+        try
+        {
+            Task<string?> saved = null!;
+            _test.Run(() =>
+            {
+                saved = _session.SaveAsync(draft.Result!, RecordingTexts.Names, new FileGrant(path));
+                _session.Dispose();
+            });
+            _test.WaitUntil(() => saved.IsCompleted);
+            Assert.IsNull(saved.Result);
+            using var stream = File.OpenRead(path);
+            Assert.AreEqual("One", RecordingFile.Read(stream).App);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    public void ATabThatHasClosedMeanwhile_HasNoDraft()
+    {
+        var app = _source.Add("One");
+        Connect(app);
+        var gate = app.Hold(nameof(IInspectedApp.GetTreeAsync));
+        var draft = CreateDraft();
+        _test.Run(_session.Dispose);
+        Release(gate);
+        _test.WaitUntil(() => draft.IsCompleted);
+        Assert.IsNull(draft.Result);
+    }
+
+    [TestMethod]
+    public void AHiddenTab_AsksNothingMoreAfterTheAnswerOnItsWay()
+    {
+        var app = _source.Add("One");
+        Connect(app);
+        _test.Run(() => _session.Select("1"));
+        WaitUntil(static session => session.Details is not null);
+        var gate = app.Hold(nameof(IInspectedApp.GetTreeAsync));
+        _test.Run(() => _session.IsShown = false);
+        var calls = Count(app);
+        _test.Run(() => _session.IsShown = true);
+        _test.WaitUntil(() => calls.Contains(nameof(IInspectedApp.GetTreeAsync)));
+        _test.Run(() => _session.IsShown = false);
+        app.Pass(nameof(IInspectedApp.GetTreeAsync));
+        calls.Clear();
+        Release(gate);
+        Assert.IsEmpty(calls);
+    }
+
+    [TestMethod]
+    public void ATabThatConnectsWhileItIsHidden_ReadsTheTreeWhenItIsShown()
+    {
+        var app = _source.Add("One");
+        var calls = Count(app);
+        _test.Run(() =>
+        {
+            _session.IsShown = false;
+            _ = _session.ConnectAsync(app.Info);
+        });
+        WaitUntil(static session => session is { Link: LinkState.Connected, State: not null });
+        Release(new TaskCompletionSource());
+        Assert.DoesNotContain(nameof(IInspectedApp.GetTreeAsync), calls);
+        _test.Run(() => _session.IsShown = true);
+        WaitUntil(static session => session.Tree.Roots.Count == 1);
+    }
+
+    [TestMethod]
+    public void TheFramesThatAnAppTellsAtItsEnd_AreShown()
+    {
+        var recording = CreateRecording();
+        var app = _source.Add("One", recording with { Windows = [], Frames = [] });
+        app.Answer = (method, _) => method == nameof(IInspectedApp.WatchAsync) ? Tell() : null;
+        _test.Run(() =>
+        {
+            _session.Place = InspectorPlace.TimeLine;
+            _ = _session.ConnectAsync(app.Info);
+        });
+        WaitUntil(static session => session.Frames is { Window: "1", Frames.Count: 1 });
+
+        static async IAsyncEnumerable<AppState> Tell()
+        {
+            yield return new AppState([], 0, 0, Last: new LastPage("1", Page(frames: [Frame(1, 1, 100_000)])));
+            yield return new AppState([], 0, 0, Last: new LastPage(IsEnd: true));
+            await Task.CompletedTask;
+        }
+    }
+
+    /// <summary>Counts the calls from now on that ask for something, and not those that only listen.</summary>
+    private static List<string> Count(FakeApp app)
+    {
+        var calls = new List<string>();
+        app.Answer = (method, _) =>
+        {
+            if (method != nameof(IInspectedApp.WatchAsync))
+            {
+                calls.Add(method);
+            }
+
+            return null;
+        };
+        return calls;
+    }
+
     private static ChangeInfo Input(long number) => new(number, 0, nameof(ChangeKind.Input), "Button", "14", 1, Name: "PointerMoved");
 
     private static Recording WithNode(string id) => CreateRecording() with { Nodes = [new RecordedNode(1, 0, "Window", "Window", new Box(0, 0, 420, 300), id)] };

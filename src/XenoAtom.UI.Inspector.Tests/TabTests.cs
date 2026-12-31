@@ -52,7 +52,7 @@ public sealed class TabTests
             File.WriteAllText(path, "Hello");
             bench.App.PressKey(Key.O, KeyModifiers.Control);
             bench.App.System.Dialogs.Answer(path);
-            bench.WaitUntil(() => bench.Session.Problem is not null);
+            bench.WaitUntil(() => bench.App.Exists(Role.Dialog, $"{Path.GetFileName(path)} cannot be opened."));
             Assert.IsFalse(bench.Inspector.HasTabs);
         }
         finally

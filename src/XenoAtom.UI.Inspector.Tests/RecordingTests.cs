@@ -267,8 +267,9 @@ public class RecordingTests
             File.WriteAllText(path, "Hello");
             bench.App.PressKey(Key.O, KeyModifiers.Control);
             bench.App.System.Dialogs.Answer(path);
-            bench.WaitUntil(() => bench.Session.Problem is not null);
-            Assert.Contains("no recording", bench.Session.Problem!);
+            bench.WaitUntil(() => bench.App.Exists(Role.Dialog, $"{Path.GetFileName(path)} cannot be opened."));
+            Assert.IsTrue(bench.App.FindAll(Role.Text).Any(static text => text.Name?.Contains("no recording", StringComparison.Ordinal) == true));
+            bench.App.FindAll(Role.Button, "Close")[^1].Click();
             Assert.IsFalse(bench.Session.IsRecorded);
             Assert.IsTrue(bench.HasRow("TextBlock #price"));
         }

@@ -314,11 +314,14 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
             content.IsCutOff);
     }
 
+    /// <summary>What the text of a label follows whose function has not run yet, because nobody has seen the label.</summary>
+    internal const string WaitingText = "the Source, which has written nothing yet";
+
     /// <summary>Tells how the two properties for the text of a label belong together. The function has no origin of its own, because the layout runs it.</summary>
     private static string? DescribeText(string property, bool isWritten) => property switch
     {
         nameof(TextBlock.Source) => "this function, which the layout runs, so what the layout reads counts",
-        nameof(TextBlock.Text) => isWritten ? "the Source, which has written this text" : "the Source, which has written nothing yet",
+        nameof(TextBlock.Text) => isWritten ? "the Source, which has written this text" : WaitingText,
         _ => null,
     };
 

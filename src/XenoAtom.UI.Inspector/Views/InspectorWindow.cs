@@ -26,6 +26,9 @@ internal sealed class InspectorWindow
     private readonly TabView _tabs;
     private readonly BindableList<InspectorTab> _open = [];
 
+    // The closed tabs that still write a file.
+    private Task _ending = Task.CompletedTask;
+
     /// <param name="source">The apps.</param>
     /// <param name="app">The name or the process of an app to open, or <see langword="null"/> for the only one that runs.</param>
     public InspectorWindow(IAppSource source, string? app = null)
@@ -52,16 +55,7 @@ internal sealed class InspectorWindow
             .Top(new If(() => Session.Problem is not null, CreateProblem))
             .Center(_tabs.ContentPart)
             .Margin(new InsetsF64(3, 0, 3, 3));
-        _window.Closing += e =>
-        {
-            foreach (var tab in _open)
-            {
-                tab.Session.Dispose();
-            }
-
-            _source.Dispose();
-            return default;
-        };
+        _window.Closing += CloseAsync;
         Start(app);
     }
 
@@ -110,8 +104,9 @@ internal sealed class InspectorWindow
     private InspectorTab AddTab()
     {
         var tab = new InspectorTab(this, _source);
-        tab.Tab.Closing += async e => e.IsCanceled = tab.Session.IsRecording && await AskToEndAsync(tab);
+        tab.Tab.Closing += async e => e.IsCanceled = !await CanLoseAsync(tab, "Close the tab");
         tab.Tab.Closed += (_, _) => Close(tab);
+        tab.Session.IsElsewhere = instance => _open.Any(other => other != tab && !other.Session.IsRecorded && other.Session.App?.Instance == instance);
         _open.Add(tab);
         _tabs.Add(tab.Tab);
         _ = tab.Session.FindAppsAsync();
@@ -119,17 +114,67 @@ internal sealed class InspectorWindow
     }
 
     /// <summary>Asks before a recording goes that is in no file.</summary>
-    /// <returns>Whether the tab stays.</returns>
-    private async Task<bool> AskToEndAsync(InspectorTab tab)
+    /// <param name="tab">The tab with it.</param>
+    /// <param name="action">What somebody wants to do.</param>
+    /// <returns>Whether it can go, or there is none.</returns>
+    private async Task<bool> CanLoseAsync(InspectorTab tab, string action)
     {
-        var close = new DialogButton("Close the tab") { IsDangerous = true };
-        return await Dialog.AskAsync(_window, $"{tab.Session.App?.Name} is being recorded.", "What is recorded until now goes with the tab. To keep it, save it first.", close, DialogButton.Cancel) != close;
+        if (!tab.Session.IsRecording)
+        {
+            return true;
+        }
+
+        var go = new DialogButton(action) { IsDangerous = true };
+        return await Dialog.AskAsync(_window, $"{tab.Session.App?.Name} is being recorded.", "What is recorded until now is lost then. To keep it, save it first.", go, DialogButton.Cancel) == go;
+    }
+
+    private async ValueTask CloseAsync(WindowClosingEvent e)
+    {
+        foreach (var tab in _open.ToArray())
+        {
+            if (!await CanLoseAsync(tab, "Close the window"))
+            {
+                e.IsCanceled = true;
+                return;
+            }
+        }
+
+        // The process ends with the window, and a file would be cut off.
+        await Task.WhenAll([_ending, .. _open.Select(static tab => EndAsync(tab.Session))]);
+        _source.Dispose();
+    }
+
+    /// <summary>Ends a session after its files are written. For that it can still ask which values have become a secret.</summary>
+    private static async Task EndAsync(InspectorSession session)
+    {
+        session.IsShown = false;
+        await session.Saving.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        session.Dispose();
+    }
+
+    private async Task ConnectAgainAsync()
+    {
+        var tab = Current;
+        if (await CanLoseAsync(tab, "Connect again"))
+        {
+            tab.Session.IsRecording = false;
+            await tab.Session.ConnectAgainAsync();
+        }
+    }
+
+    private async Task ShowAppsAsync()
+    {
+        var tab = Current;
+        if (await CanLoseAsync(tab, "Show all apps"))
+        {
+            tab.Session.Disconnect();
+        }
     }
 
     private void Close(InspectorTab tab)
     {
         _open.Remove(tab);
-        tab.Session.Dispose();
+        _ending = Task.WhenAll(_ending, EndAsync(tab.Session));
         TellShown();
     }
 
@@ -177,7 +222,7 @@ internal sealed class InspectorWindow
     {
         if (wanted is not null && File.Exists(wanted))
         {
-            await Session.OpenAsync(new FileGrant(Path.GetFullPath(wanted)));
+            await OpenAsync(new FileGrant(Path.GetFullPath(wanted)));
             return;
         }
 
@@ -193,8 +238,8 @@ internal sealed class InspectorWindow
     private MenuBar CreateMenuBar(Command newTab)
     {
         var (app, view) = (new MenuBarItem("App"), new MenuBarItem("View"));
-        AddApp(new Command("Connect again", () => Session.ConnectAgainAsync()) { Icon = Icons.Sync, Gesture = KeyGesture.Primary(Key.R), CanExecute = () => Session.App is not null && !Session.IsRecorded });
-        AddApp(new Command("Show all apps", () => Session.Disconnect()) { Icon = Icons.List, CanExecute = () => Session.App is not null });
+        AddApp(new Command("Connect again", ConnectAgainAsync) { Icon = Icons.Sync, Gesture = KeyGesture.Primary(Key.R), CanExecute = () => Session.App is not null && !Session.IsRecorded });
+        AddApp(new Command("Show all apps", ShowAppsAsync) { Icon = Icons.List, CanExecute = () => Session.App is not null });
         AddApp(newTab);
         AddLine(app);
         AddApp(new Command("Open a recording", OpenAsync) { Icon = Icons.FolderOpen, Gesture = KeyGesture.Primary(Key.O) });
@@ -245,17 +290,38 @@ internal sealed class InspectorWindow
     /// <summary>Shows a recording that somebody chooses, beside what is there.</summary>
     public async Task OpenAsync()
     {
-        // A file that is none leaves all as it is, so it is read before there is a tab.
-        var from = Session;
-        if (await FileDialog.OpenAsync(_window, SaveDialog.Filter) is { } file && await from.ReadAsync(file) is { } recording)
+        if (await FileDialog.OpenAsync(_window, SaveDialog.Filter) is { } file)
         {
-            await GetFree().Session.OpenAsync(recording);
+            await OpenAsync(file);
         }
+    }
+
+    private async Task OpenAsync(FileGrant file)
+    {
+        // A file that is none leaves all as it is, so it is read before there is a tab. Meanwhile somebody can have gone to another one, or closed the window.
+        var (recording, problem) = await InspectorSession.ReadAsync(file);
+        if (_window.Application is null)
+        {
+            return;
+        }
+
+        if (recording is null)
+        {
+            await Dialog.AskAsync(_window, $"{file.Name} cannot be opened.", problem!, new DialogButton("Close"));
+            return;
+        }
+
+        await GetFree().Session.OpenAsync(recording);
     }
 
     public async Task ShowMessagesAsync()
     {
         var lines = await Session.ReadMessagesAsync();
+        if (_window.Application is null)
+        {
+            return;
+        }
+
         await new Dialog("Exceptions and warnings", new ScrollViewer(new TextBlock(string.Join('\n', lines)) { Kind = TextKind.Code, IsSelectable = true }) { MaxHeight = 400 }, new DialogButton("Close")).ShowAsync(_window);
     }
 

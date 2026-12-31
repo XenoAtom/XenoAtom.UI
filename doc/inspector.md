@@ -19,7 +19,7 @@ The app needs the same version of the packages as the inspector, and the [endpoi
 A recording or another app opens in a tab beside the one that is there, for example to compare an app with a recording of yesterday. **New tab** (Ctrl+N) has the list of the apps. With one tab, the window has none in its title bar.
 
 - **A tab** has the color of its app, and a sign for whether the app runs, is recorded, or is a recording. Two processes of the same program have their numbers.
-- **The keys** are those of each [`TabView`](around.md#tabview): Ctrl+Tab goes to the next tab, and Ctrl+W closes the open one. It asks first when a recording would go with it.
+- **The keys** are those of each [`TabView`](around.md#tabview): Ctrl+Tab goes to the next tab, and Ctrl+W closes the open one. It asks first when a recording would go with it, as closing the window does.
 - **A hidden tab** asks its app for nothing. Only **Record** goes on in it.
 
 ## The tree
@@ -92,7 +92,7 @@ An agent records, saves and opens the same files with [`ui_record`](agents.md#re
 
 ## When the app hangs or ends
 
-The last state stays, and a line above it says what is wrong. An app that ends hands over its last frames and changes, also after an exception. It waits at most half a second for this, and a process that is killed does not do it. When the UI thread hangs in an input or an action, the line has its name. After the end of the app, the inspector connects by itself when the same program starts again, and selects the node with the same `Id`. **Connect again** (Ctrl+R) does it now.
+The last state stays, and a line above it says what is wrong. An app that ends hands over its last frames and changes, also after an exception. It waits at most half a second for this, and a process that is killed does not do it. When the UI thread hangs in an input or an action, the line has its name. After the end of the app, the inspector connects by itself when the same program starts again, and selects the node with the same `Id`. It does not while **Record** is on, because the recording would be lost, and not to an app that another tab shows. **Connect again** (Ctrl+R) does it now, and asks before a recording goes.
 
 ## What it costs the app
 

@@ -28,6 +28,22 @@ public class WindowTests
         Assert.IsTrue(bench.App.Exists(Role.Text, "Follows a function"));
     }
 
+    /// <summary>Only for a number this word says that there is none. And a function that gives nothing has been asked.</summary>
+    [TestMethod]
+    public void ATextIsShownAsItIs()
+    {
+        using var app = new WatchedApp("Shop", static () =>
+        {
+            var name = new State<string?>(null);
+            return new Window("Shop") { Content = new VStack(new TextBlock("NaN").Id("text"), new Button("Named").Id("named").Name(() => name.Value)) };
+        });
+        using var bench = new InspectorBench(app);
+        bench.Select("TextBlock #text");
+        Assert.AreEqual("NaN", bench.App.Find(Role.TextBox, "Text").Value);
+        bench.Select("Button #named");
+        Assert.IsFalse(bench.App.Exists(Role.Text, "Follows a function"));
+    }
+
     [TestMethod]
     public void TheOnlyAppIsOpenedAndItsTreeFollows()
     {

@@ -73,13 +73,15 @@ internal static class PropertiesView
     {
         { IsSecret: true } => Secret,
         { Error: { } error } => $"Fails: {error}",
-        { Value: NoNumber } => null,
-        { Value: null, Origin: not null, CanSet: false, CanOverride: false } => "Follows a function",
+        { Value: NoNumber } when IsNumber(property) => null,
+        { Value: null, Origin: InspectedApp.WaitingText } => "Follows a function",
         _ => property?.Value,
     };
 
     /// <summary>An empty field is no value. For a number that can be left out, the app writes it in another way.</summary>
-    private static string? Write(PropertyInfo property, string? text) => text is { Length: 0 } && property.Type is ("double" or "float") ? NoNumber : text;
+    private static string? Write(PropertyInfo property, string? text) => text is { Length: 0 } && IsNumber(property) ? NoNumber : text;
+
+    private static bool IsNumber(PropertyInfo property) => property.Type is "double" or "float";
 
     private static string GetHelp(PropertyInfo property)
     {
@@ -89,6 +91,6 @@ internal static class PropertiesView
             help += $"\nFollows {origin}";
         }
 
-        return property.Default is { } start ? $"{help}\nBy default {(start is "null" or NoNumber ? "not set" : start)}" : help;
+        return property.Default is { } start ? $"{help}\nBy default {(start == "null" || (start == NoNumber && IsNumber(property)) ? "not set" : start)}" : help;
     }
 }
