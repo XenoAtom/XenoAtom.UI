@@ -38,7 +38,7 @@ There is no property `Greeting` in between. The function reads `name`, so the te
 | `{Binding}` | A function, or the `State<T>` itself for a control that edits it |
 | `MultiBinding`, `IValueConverter` | A function that reads several values |
 | `ObservableCollection<T>` | `BindableList<T>` |
-| `DataTemplate` | A function that creates a row |
+| `DataTemplate` | A function that creates a visual |
 | `ItemsControl` | [`ForEach`](changing-content.md) |
 | `ListBox`, `ListView`, `DataGrid`, `TreeView` | [`ListView`](lists.md), [`DataGrid`](grids.md), [`TreeView`](trees.md) |
 | `StackPanel`, `DockPanel`, `WrapPanel` | [`VStack`, `HStack`](layout.md), [`EdgeLayout`, `WrapStack`](panels.md) |
@@ -47,7 +47,7 @@ There is no property `Greeting` in between. The function reads `name`, so the te
 | `Style`, `ResourceDictionary` | A [theme](themes.md), a skin |
 | `RoutedCommand`, `ICommand` | [`Command`](commands.md) |
 | `UserControl` | [`Component`](own-control.md) |
-| `Invoke` and `BeginInvoke` of the dispatcher | [`Dispatcher.Post`](threads.md) |
+| `BeginInvoke` and `InvokeAsync` of the dispatcher | [`Dispatcher.Post`](threads.md), `Dispatcher.InvokeAsync` |
 | `MessageBox` | [`Dialog.AskAsync`](dialogs.md) |
 
 ## What works differently
@@ -57,6 +57,7 @@ There is no property `Greeting` in between. The function reads `name`, so the te
 - **Nothing shares a `DataContext`.** Pass a view what it needs as an argument.
 - **Triggers do not exist.** Read the state in a function: `.Opacity(() => isOld.Value ? .5 : 1)`.
 - **The window has a thread of its own.** It scrolls and animates while your code is busy. See [Two threads](two-threads.md).
+- **There is no `Invoke` that blocks.** Use `await` with `InvokeAsync`.
 - **It also runs on macOS and Linux**, and can become [one native program](publish.md).
 
 ## What you will miss

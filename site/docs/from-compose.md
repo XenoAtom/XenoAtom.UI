@@ -48,19 +48,20 @@ static Visual CreateGreeting()
 | `Column`, `Row`, `Box` | [`VStack`, `HStack`, `ZStack`](layout.md) |
 | `Modifier.weight(1f)` | `Grow(1)` |
 | `if` in a composable | [`If`](changing-content.md) |
-| `LazyColumn`, `LazyVerticalGrid` | [`ListView`](lists.md), also as tiles |
-| `LaunchedEffect` | [`Watch`](values.md), or [`AsyncState<T>`](threads.md) |
+| `LazyColumn`, `LazyVerticalGrid` | [`ListView`, `TileView`](lists.md) |
+| `LaunchedEffect` | [`Watch`](values.md) to react to a value, [`AsyncState<T>`](threads.md) to load something |
 | `CompositionLocal` | An argument, or [`Use`](themes.md) for looks |
 | `MaterialTheme` | [`Theme`](themes.md) |
 | `animate…AsState`, `AnimatedVisibility` | [`Animate`, `Transition`](motion.md) |
-| `Canvas` | [A visual of your own](own-control.md) |
-| `createComposeRule` | [`TestApplication`](testing.md) |
+| `Canvas` | [A visual of your own](own-control.md), or a [`Canvas`](canvas.md) with things to move |
+| `createComposeRule`, `runComposeUiTest` | [`TestApplication`](testing.md) |
 
 ## What works differently
 
 - **You decide what follows a value, by writing `() =>`.** Without it, a text keeps its first content.
 - **Stability and skipping are no topic.** A function runs again when a value it has read changes, and nothing around it does.
 - **Modifiers are properties.** Their order does not matter.
+- **Nothing is canceled by itself.** There is no scope that ends with a part of the UI. Call `Dispose` on an `AsyncState<T>` that is still loading.
 - **State is not hoisted by callbacks.** Pass the `State<T>` to the control, and it reads and writes it.
 
 ## What you will miss

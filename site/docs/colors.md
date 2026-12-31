@@ -46,7 +46,7 @@ var label = Color.Parse("#E85D9E");
 new Icon(Icons.Folder) { Color = label };
 ```
 
-Every property for a `ThemeColor` also takes a `Color`. Set it as a property, as here, because the method `Color(…)` only takes roles. You then have to check yourself that it can be seen in every theme.
+Every property for a `ThemeColor` also takes a `Color`. Set it as a property, as here, because the method `Color(…)` needs a `ThemeColor`. You then have to check yourself that it can be seen in every theme.
 
 ## Let the user choose
 
@@ -102,6 +102,8 @@ tools.Spacing(4).Use(Theme.Aubade with { Density = Density.Compact });
 ```csharp
 Application.Current.Use(Theme.Aubade with { TextScale = 1.25 });
 ```
+
+A theme with its own `TextScale` or `Density` goes before the setting of the system. So set them only when the user has chosen them in your app.
 
 Do not set a fixed height for something that contains text. Then it still fits at 200 %.
 

@@ -64,7 +64,7 @@ A `Motion` is a duration. The five that come with the library have the names of 
 
 ## What controls do
 
-A menu opens from its button, the thumb of a switch glides, and a hover fades when the pointer leaves. What the user drags, scrolls or types is never animated: it follows the hand.
+A menu opens from its button, the thumb of a switch glides, and a hover fades when the pointer leaves. What the user drags or types is never animated, because it follows the hand. Scrolling is not animated either, unless you turn it on.
 
 Change this for the whole app:
 

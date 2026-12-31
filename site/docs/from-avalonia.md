@@ -32,12 +32,12 @@ new VStack(
 | Avalonia | XenoAtom.UI |
 | :--- | :--- |
 | AXAML | [C#](tree.md) |
-| `StyledProperty`, `ObservableProperty`, `ReactiveObject` | [`[Bindable]`, `State<T>`](values.md) |
+| `StyledProperty`, `DirectProperty`, and `[ObservableProperty]` of the MVVM Toolkit | [`[Bindable]`, `State<T>`](values.md) |
 | `{Binding}`, `{CompiledBinding}` | A function, or the `State<T>` itself |
 | `DataTemplate`, `ViewLocator` | A function that creates a visual |
 | `ItemsControl`, `ListBox` | [`ForEach`](changing-content.md), [`ListView`](lists.md) |
-| `TreeDataGrid` | [`DataGrid`](grids.md), [`TreeView`](trees.md) |
-| `DockPanel`, `SplitView` | [`EdgeLayout`, `Splitter`](panels.md) |
+| `DataGrid`, `TreeView` | [`DataGrid`](grids.md), [`TreeView`](trees.md) |
+| `DockPanel`, `GridSplitter` | [`EdgeLayout`, `Splitter`](panels.md) |
 | Selectors such as `Button.primary:pointerover` | A [renderer](own-renderer.md) that reads `IsHovered` |
 | `ControlTheme`, `FluentTheme` | A [renderer, a skin, a theme](control-parts.md) |
 | `Transitions` | [`Animate`, `Transition`](motion.md) |
@@ -58,6 +58,7 @@ new VStack(
 - You need phones or the browser. XenoAtom.UI is for desktops.
 - You want a mature framework with many packages from others.
 - You prefer XAML, or have a lot of it.
+- You need a `TreeDataGrid`. Here, a tree has one column, and a grid has no levels.
 
 [What is XenoAtom.UI?](readme.md) says where the library stands today. The [comparison](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md) has measurements of the same small app in both.
 

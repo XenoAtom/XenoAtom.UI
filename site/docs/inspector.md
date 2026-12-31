@@ -45,6 +45,8 @@ McpEndpoint.Start(Application.Current);
 | Why is it off? | **Layout** also says what disables or covers it |
 | What does a screen reader see? | **Semantics** instead of **Visuals**, above the tree |
 
+On a Mac, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>.
+
 To try another value, type it into **Properties** and press <kbd>Enter</kbd>. Your app changes at once. The code does not, so copy what you like.
 
 ## See the frames

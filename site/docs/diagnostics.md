@@ -29,6 +29,8 @@ An app from the [template](templates.md) already has it.
 
 You see `p50`, `p95` and `p99`. A `p99` of 9 ms means that 99 of 100 frames took 9 ms or less. A display with 60 pictures per second has 16.7 ms for each.
 
+Press the key again, and the panel also describes the visual under the pointer: its size, its margin, and the values it reads. A third press hides everything.
+
 ## See what is drawn again
 
 Press <kbd>Shift</kbd>+<kbd>F12</kbd>, and use the app. A frame appears around each part that was drawn again, with a counter.
@@ -37,7 +39,7 @@ If you type in one field and half of the window lights up, something reads more 
 
 - **A `ComputedVisual` that reads too much.** It creates its content again for each change. Read only what decides [which visual](changing-content.md) to show.
 - **A long list in a `ForEach`.** Use a [list control](many-items.md), which only creates the rows you see.
-- **A timer that writes a value again and again.** `App` then says "At rest, but woken".
+- **A timer that writes a value again and again.** `App` then says "at rest, but woken".
 
 ## Why did this change?
 

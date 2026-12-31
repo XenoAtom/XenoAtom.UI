@@ -12,10 +12,13 @@ dotnet publish Letters -c Release -r linux-x64
 ./linux.sh Letters/bin/Release/net11.0/linux-x64/publish out \
   --program letters --name Letters --id com.example.letters \
   --version 1.0.0 --icon icon.svg --icon icon.png \
-  --categories Office --license license.txt
+  --categories Office \
+  --license license.txt --license third-party-notices.txt
 ```
 
-Copy [`linux.sh`](https://github.com/XenoAtom/XenoAtom.UI/blob/main/eng/ship/linux.sh) into your project. It creates an archive that a user unpacks into their home folder:
+Copy [`linux.sh`](https://github.com/XenoAtom/XenoAtom.UI/blob/main/eng/ship/linux.sh) into your project. `third-party-notices.txt` is in the [package `XenoAtom.UI`](publish.md#licenses).
+
+The script creates an archive that a user unpacks into their home folder:
 
 ```sh
 tar -xzf letters-1.0.0-linux-x64.tar.gz -C ~/.local

@@ -56,8 +56,6 @@ using XenoAtom.UI.Rendering;
 
 public sealed partial class Rating : Visual
 {
-    private const double Side = 20;
-
     [Bindable]
     public partial int Value { get; set; }
 
@@ -65,8 +63,13 @@ public sealed partial class Rating : Visual
 
     protected override bool IsPointerTarget => true;
 
+    private double Side => Math.Min(Size.Width / 5, Size.Height);
+
     protected override SizeHints OnMeasure(MeasureContext context)
-        => new(new SizeF64(5 * Side, Side));
+    {
+        var side = 20 * context.Sizes.TextScale;
+        return new(new SizeF64(5 * side, side));
+    }
 
     protected override void OnRender(DrawContext context)
     {
@@ -79,7 +82,7 @@ public sealed partial class Rating : Visual
             context.Icon(Icons.Star, place, i < Value ? full : empty);
         }
 
-        if (IsFocused)
+        if (IsFocused && Window is { IsFocusVisible: true })
         {
             context.FocusRing(context.Bounds, 4);
         }
@@ -87,8 +90,11 @@ public sealed partial class Rating : Visual
 
     protected override void OnPointerPressed(ref PointerEvent e)
     {
-        Change((int)(e.GetPosition(this).X / Side) + 1);
-        e.IsHandled = true;
+        if (e.Button == PointerButton.Left)
+        {
+            Change((int)(e.GetPosition(this).X / Side) + 1);
+            e.IsHandled = true;
+        }
     }
 
     protected override void OnKeyDown(ref KeyEvent e)
@@ -133,8 +139,8 @@ new Rating { Name = "Rating" }.Value(stars);
 
 ![Five stars, three of them blue](../img/shots/own-control-rating-dark.webp)
 
-- **`OnMeasure`** says how large it wants to be.
-- **`OnRender`** draws it. It reads `Value`, `IsFocused` and whether the control is enabled, so it runs again when one of them changes.
+- **`OnMeasure`** says how large it wants to be. With `TextScale`, it grows with the text that the user has chosen.
+- **`OnRender`** draws it. It reads `Value`, `IsFocused` and whether the control is enabled, so it runs again when one of them changes. The ring only appears for people who use the keyboard.
 - **`Describe` and `OnAction`** are for [screen readers](screen-readers.md) and tests.
 - **`TrySetValue`** changes the value, also the `State<int>` it is bound to.
 - **`OnReloaded`** keeps what the user has chosen when hot reload creates the control again.

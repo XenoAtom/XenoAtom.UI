@@ -13,7 +13,7 @@ A new app begins with `dotnet new xenoui -n <Name>`, or with `--empty` for a win
 
 ## Look at the app
 
-The tools `app_…` and `ui_…` come from the MCP server [`xenoatom-ui-mcp`](../../doc/agents.md). The app has to call `McpEndpoint.Start(Application.Current)` in a Debug build.
+The tools `app_…` and `ui_…` come from the MCP server `XenoAtom.UI.Mcp.Tool`. [Agents](../../site/docs/agents.md) has its configuration, and [the longer page](../../doc/agents.md) has each tool. The app has to call `McpEndpoint.Start(Application.Current)` in a Debug build.
 
 1. `app_list` tells what runs and what can be started. Give it your `name` with your task, such as `Claude: tests of the dialog`: the user sees your pointer in the app with the part before the colon. `app_start` with the path of the `.csproj` builds and starts it. With `offline: true` it needs no display and opens no window in front of the user, and gestures take no time.
 2. `ui_screenshot` first, then `ui_tree`. The picture shows what looks wrong, and the tree has the numbers of the nodes.
@@ -57,12 +57,12 @@ Application.Run(Desktop.Default, static () =>
 - **Names help you later:** `new State<int>(0) { Name = "count" }`, and a `ToString` for a type of your own, are what the tools show.
 - **What a visual reads while it is drawn** makes it run again. For the offset of a list or the time, put the part that counts into a `Computed<T>`.
 - **The title bar** comes by itself, and is in the `Height`. More on it: `TitleBar = new TitleBar { Subtitle = "Inbox", Content = search }` of the [window](../../site/docs/title-bar.md). Never put a second one into the content.
-- **Another window** is a `new Window(...)` with an `Owner`: `Application.Current.Show(window)` opens it on the screen, and [`WindowArea.Show`](../../site/docs/more-windows.md#windows-inside-a-window) in an area of a window. `ShowAsync` waits for its answer. `IsTool`, `IsModal`, `CanResize` and the [others](../../site/docs/more-windows.md#what-a-window-can-be) say what it is. A question with a text and buttons is a [`Dialog`](../../site/docs/dialogs.md).
+- **Another window** is a `new Window(...)` with an `Owner`: `Application.Current.Show(window)` opens it on the screen, `ShowAsync` there also waits until it is closed, and [`WindowArea.Show`](../../site/docs/more-windows.md#windows-inside-a-window) puts it into an area of a window. Keep the answer in a variable that the window sets. `IsTool`, `IsModal`, `CanResize` and the [others](../../site/docs/more-windows.md#what-a-window-can-be) say what it is. A question with a text and buttons is a [`Dialog`](../../site/docs/dialogs.md).
 - **Colors** are names of the theme, such as `ThemeColor.Accent`. A color of your own does not follow the theme, and nobody checks its contrast.
 - **Sizes** come from what is in a visual. A fixed `Width` cuts off a longer text, another language or a larger font. `MinWidth`, `Grow` and `Stretch` do not.
 - **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`. From about a hundred items on use a [`ListView`](../../site/docs/lists.md): it has visuals only for what can be seen, and gives them to other items. As tiles beside each other it is a [`TileView`](../../site/docs/lists.md#tiles). With items in items it is a [`TreeView`](../../site/docs/trees.md). With a column for each value it is a [`DataGrid`](../../site/docs/grids.md). The output of a program goes into a [`LogView`](../../site/docs/logs.md).
 - **A place for files** is a [`DropZone`](../../site/docs/drag-and-drop.md#files-from-other-apps), with a button for the dialog and all states. Any other visual takes something with `.Drop(…)`, and shows it by itself.
-- **Motion** of controls is there by default, and never for what the hand holds or scrolls. Give no control a time of its own: [`app.Motions`](../../site/docs/motion.md) has the speed and the times of the whole app. `.Animate(motion)` lets a visual of yours glide.
+- **Motion** of controls is there by default, and not for what the hand holds or scrolls. Give no control a time of its own: [`app.Motions`](../../site/docs/motion.md) has the speed and the times of the whole app. `.Animate(motion)` lets a visual of yours glide.
 - **The UI thread** owns all of it. Use `await` in a handler, and `Dispatcher.Post` from another thread.
 - **An exception that leaves a handler** ends the app, unless somebody listens to [`Application.Failed`](../../site/docs/errors.md). So catch what can fail, such as saving, and [keep the window open](../../site/docs/recipes.md#ask-before-closing) when the text was not saved.
 - An `Id` on what a test or an agent needs: `.Id("save")`.

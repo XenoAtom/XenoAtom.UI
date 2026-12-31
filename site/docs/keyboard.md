@@ -23,8 +23,8 @@ Command Move(string text, Key key, int step) => new(text, () =>
 })
 {
     Gesture = new KeyGesture(key, KeyModifiers.Alt),
-    CanExecute = () => tracks.IndexOf(current.Value) + step is var next
-        && next >= 0 && next < tracks.Count,
+    CanExecute = () => tracks.IndexOf(current.Value) is >= 0 and var index
+        && index + step >= 0 && index + step < tracks.Count,
 };
 
 var up = Move("Move up", Key.Up, -1);

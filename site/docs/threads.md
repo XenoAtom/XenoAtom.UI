@@ -10,6 +10,7 @@ Use `await` in a handler. When the work is done, you are back on the UI thread a
 sealed record Report(string Title, int Lines);
 static class Reports { public static Task<Report> LoadAsync(string path, CancellationToken cancel = default) => Task.FromResult(new Report(path, 1)); }
 Report Analyze(string path) => new(path, 1);
+Window window = null!;
 -->
 
 ```csharp
@@ -84,6 +85,16 @@ var page = new VStack(
 
 `Reload` keeps the old result on the screen until the new one is there. If a load is already running, it is canceled.
 
+The load does not stop when the page is closed. Stop it yourself:
+
+<!-- given:
+AsyncState<Report> loading = null!;
+-->
+
+```csharp
+window.Closed += (_, _) => loading.Dispose();
+```
+
 ## From a thread of your own
 
 A library may call you on its own thread. Then post to the UI thread:
@@ -95,9 +106,10 @@ var changes = new State<int>(0);
 var watcher = new FileSystemWatcher(Path.GetTempPath());
 watcher.Changed += (_, _) => dispatcher.Post(() => changes.Value++);
 watcher.EnableRaisingEvents = true;
+window.Closed += (_, _) => watcher.Dispose();
 ```
 
-Read `Application.Current` on the UI thread and keep the dispatcher, as here.
+Read `Application.Current` on the UI thread and keep the dispatcher, as here. Stop the watcher together with the window: after the end of the app, `Post` throws.
 
 For values that arrive many times per second, use a [`LiveState<T>`](live-values.md). It only shows the latest value, so a fast sender cannot flood your app.
 

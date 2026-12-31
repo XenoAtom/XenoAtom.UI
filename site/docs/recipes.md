@@ -55,6 +55,7 @@ It needs an [`AppId`](windows.md).
 ```csharp
 var bar = new TitleBar { Subtitle = "Inbox" };
 bar.Use(Theme.Nocturne);
+window.TitleBar = bar;
 ```
 
 ### Show a mark for unsaved changes in the title
@@ -171,6 +172,8 @@ var delete = new Command("Delete", () =>
     {
         people.Remove(person);
     }
+
+    selected.Clear();
 })
 {
     Gesture = new KeyGesture(Key.Delete),
@@ -182,9 +185,14 @@ var delete = new Command("Delete", () =>
 
 ```csharp
 new ListView<Person, string>(people, static p => p.Name, person =>
-    new TextBlock(() => person.Value.Name)
-        .ContextMenu(() => new Menu(new MenuItem("Remove", () => Remove(person.Value)))))
+    new TextBlock(() => person.Value.Name).ContextMenu(() =>
+    {
+        var clicked = person.Value;
+        return new Menu(new MenuItem("Remove", () => Remove(clicked)));
+    }))
 ```
+
+A list gives its rows to other items while it scrolls. So take the item when the menu opens, not when it is used.
 
 ### Change one item
 
@@ -250,13 +258,13 @@ var page = new AsyncState<string>(
     static cancel => File.ReadAllTextAsync("readme.md", cancel));
 ```
 
-It starts when something shows it. [Work on other threads](threads.md) has the rest.
+It starts when something shows it. If the window can close earlier, call `page.Dispose()` in `Closed` to stop it. [Work on other threads](threads.md) has the rest.
 
 ### Change a value from another thread
 
 ```csharp
 var dispatcher = Application.Current.Dispatcher;
-_ = Task.Run(() => dispatcher.Post(() => name.Value = "Grace"));
+await Task.Run(() => dispatcher.Post(() => name.Value = "Grace"));
 ```
 
 ## Next step

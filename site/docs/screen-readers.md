@@ -84,7 +84,10 @@ sealed partial class Battery : Visual
     }
 
     protected override void Describe(ref Semantics semantics)
-        => (semantics.Role, semantics.Value) = (Role.Meter, $"{Percent} %");
+    {
+        (semantics.Role, semantics.Value) = (Role.Meter, $"{Percent} %");
+        semantics.Range = new SemanticRange(Percent, Minimum: 0, Maximum: 100, Step: 0);
+    }
 }
 ```
 

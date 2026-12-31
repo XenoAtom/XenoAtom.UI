@@ -31,7 +31,7 @@ sealed class Greeting : Component
     private readonly State<string> _name = new("Ada");
 
     protected override Visual Build() => new VStack(
-        new TextBox { Name = "Name" }.Text(_name),
+        new TextBox { Name = "Name", Placeholder = "Name" }.Text(_name),
         new TextBlock(() => $"Hello {_name.Value}"),
         new Button("Clear").Click(() => _name.Value = "")).Spacing(8).Padding(16);
 }
@@ -54,9 +54,10 @@ SwiftUI runs `body` again and compares the result. Here, `Build` runs once and c
 | `List`, `Table`, `OutlineGroup` | [`ListView`](lists.md), [`DataGrid`](grids.md), [`TreeView`](trees.md) |
 | `.frame(maxWidth: .infinity)` | `HorizontalAlignment.Stretch`, or `Grow(1)` in an `HStack` |
 | `ButtonStyle` | A [renderer](own-renderer.md) |
-| `.environment` | An argument, or [`Use`](themes.md) for looks |
-| `.task` | [`AsyncState<T>`](threads.md) |
-| `withAnimation` | [`Animate`, `Transition`](motion.md) on the visual |
+| `.environment`, `@Environment` | An argument, or [`Use`](themes.md) for looks |
+| `.task` | [`AsyncState<T>`](threads.md). It does not stop with the view, so call `Dispose` |
+| `.animation`, `.transition` | [`Animate`, `Transition`](motion.md) |
+| `withAnimation` | Not needed: a visual with `Animate` moves whenever its value changes |
 | `.sheet`, `.alert` | [`Dialog`](dialogs.md) |
 | `@MainActor` | The [UI thread](two-threads.md) |
 

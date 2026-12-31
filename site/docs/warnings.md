@@ -4,7 +4,7 @@ title: Warnings of the compiler
 
 # Warnings of the compiler
 
-The package finds common mistakes while you type. Each warning has a number that starts with `XUI`.
+The package finds common mistakes while you type, and one more when you build. Each warning has a number that starts with `XUI`.
 
 <!-- given:
 State<double> volume = new(0);
@@ -111,7 +111,7 @@ Use the parameter `control`. For something expensive that belongs to one control
 
 ## XUI006
 
-An event with `[RoutedEvent]` must be `partial`, so that the generator can write it:
+The generator writes an event with `[RoutedEvent]`. It can do this only for an event that is `partial` and not `static`, on a visual, with an `EventHandler<T>` whose `T` is a `RoutedEventArgs`:
 
 <!-- wrong: XUI006 -->
 ```csharp
@@ -129,9 +129,15 @@ public sealed partial class Wheel : Visual
 
 A Release build references `XenoAtom.UI.Mcp`. With it, other programs of the same user can control your app. Reference the package [only in Debug](inspector.md).
 
+This one comes from the build of your app and not from the compiler. If your users may control the app, allow it in the project file:
+
+```xml
+<AllowMcpEndpointInRelease>true</AllowMcpEndpointInRelease>
+```
+
 ## Turn one off
 
-In `.editorconfig`:
+For all others, use `.editorconfig`:
 
 ```ini
 dotnet_diagnostic.XUI002.severity = none

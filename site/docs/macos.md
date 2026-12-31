@@ -11,7 +11,8 @@ dotnet publish Letters -c Release -r osx-arm64
 
 ./macos.sh Letters/bin/Release/net11.0/osx-arm64/publish out \
   --program Letters --name Letters --id com.example.letters \
-  --version 1.0.0 --icon icon.png --license license.txt
+  --version 1.0.0 --icon icon.png \
+  --license license.txt --license third-party-notices.txt
 ```
 
 Copy [`macos.sh`](https://github.com/XenoAtom/XenoAtom.UI/blob/main/eng/ship/macos.sh) into your project. It is a single file, and it needs nothing but the tools of macOS.
@@ -21,8 +22,11 @@ Copy [`macos.sh`](https://github.com/XenoAtom/XenoAtom.UI/blob/main/eng/ship/mac
 | `--program` | The file name of the program |
 | `--name` | What the user sees in the Finder and in the menu |
 | `--id` | The same id as in `ApplicationInfo` |
+| `--version` | Three numbers |
 | `--icon` | A square PNG with at least 512 pixels |
 | `--license` | A license text. You can use it more than once |
+
+`third-party-notices.txt` is in the [package `XenoAtom.UI`](publish.md#licenses). The script adds the texts for SDL, MoltenVK and AccessKit by itself.
 
 ## Apple silicon and Intel
 
