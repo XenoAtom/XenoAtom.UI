@@ -209,6 +209,27 @@ public sealed class BarChartTests
         Assert.AreEqual(chart.Frame.MaxScroll, chart.Frame.Scroll, 1e-9);
     }
 
+    /// <summary>In a chart that is squeezed to nothing not even one item has room. Its beginning is at the start then.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WithoutRoomForOneItem_KeysGoFromStartToStart(bool isHorizontal)
+    {
+        using var app = Show(CreateMany(isHorizontal), out var chart);
+        app.SetScale(1.25);
+        (chart.Width, chart.Height) = (8, 8);
+        app.Turn();
+        Assert.IsLessThan(1, chart.Frame.Seen);
+        app.Find(Role.Chart, "Many").Focus();
+        app.PressKey(Key.Home);
+        app.PressKey(isHorizontal ? Key.Down : Key.Right);
+        Assert.AreEqual((1, 1d), (chart.CurrentIndex, chart.Frame.Scroll));
+        app.PressKey(Key.End);
+        Assert.AreEqual((199, 199d), (chart.CurrentIndex, Math.Floor(chart.Frame.Scroll)));
+        app.PressKey(Key.Home);
+        Assert.AreEqual((0, 0d), (chart.CurrentIndex, chart.Frame.Scroll));
+    }
+
     /// <summary>A fast wheel sends several steps before the next frame. Each one goes on from the one before.</summary>
     [TestMethod]
     public void StepsBeforeTheNextFrame_AllCount()
