@@ -57,6 +57,14 @@ internal sealed class DockStage : IDisposable
 
     public bool Refuses { get; set; }
 
+    /// <summary>Reads or does something on the thread of the window.</summary>
+    public T Get<T>(Func<T> read)
+    {
+        var result = default(T)!;
+        App.Run(() => result = read());
+        return result;
+    }
+
     public void PressPrimary(Key key) => App.PressKey(key, KeyModifiers.Control);
 
     /// <summary>Presses the Ctrl key itself, or lets it go.</summary>

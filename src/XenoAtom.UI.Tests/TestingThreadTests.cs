@@ -208,4 +208,64 @@ public sealed class TestingThreadTests
         => new(() => new Window("Test") { Content = content }, new TestOptions { HasMotion = true, Threads = TestThreads.Two, Presenting = presenting });
 
     private static void Allocate(int bytes) => s_kept = bytes == 0 ? s_kept : new byte[bytes];
+
+    /// <summary>A test calls a method of the app itself, without <see cref="TestApplication.Run"/>. What the app awaits comes back to its thread.</summary>
+    [TestMethod]
+    [DataRow("window")]
+    [DataRow("tab")]
+    [DataRow("command")]
+    public void WhatATestCallsBetweenTurns_ComesBackToTheUIThread(string kind)
+    {
+        var text = new TextBlock("Before");
+        var tab = new Tab("One", text);
+        Window window = null!;
+        using var app = new TestApplication(() => window = new Window("Test") { Content = new TabView(tab) });
+        var outer = SynchronizationContext.Current;
+        var goesOn = new TaskCompletionSource();
+        async Task ChangeAsync()
+        {
+            await goesOn.Task;
+            text.Text = "After";
+        }
+
+        if (kind == "window")
+        {
+            window.Closing += async e =>
+            {
+                e.IsCanceled = true;
+                await ChangeAsync();
+            };
+            window.RequestClose();
+        }
+        else if (kind == "tab")
+        {
+            tab.Closing += async e =>
+            {
+                e.IsCanceled = true;
+                await ChangeAsync();
+            };
+            tab.RequestClose();
+        }
+        else
+        {
+            Assert.IsTrue(new Command("Change", ChangeAsync).Execute());
+        }
+
+        Assert.AreSame(outer, SynchronizationContext.Current, "An await of the test does not wait for the application.");
+        new Thread(goesOn.SetResult).Start();
+        app.WaitUntil(() => text.Text == "After");
+    }
+
+    /// <summary>An exception of a command is one of the app, also when a test has started it.</summary>
+    [TestMethod]
+    public void ACommandThatFailsAfterAnAwait_FailsTheTest()
+    {
+        using var app = TestApplication.Show("Text");
+        Assert.IsTrue(new Command("Fail", async () =>
+        {
+            await Task.Yield();
+            throw new InvalidOperationException("The disk is full.");
+        }).Execute());
+        Assert.AreEqual("The disk is full.", Assert.ThrowsExactly<InvalidOperationException>(() => app.Turn()).Message);
+    }
 }
