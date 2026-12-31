@@ -21,7 +21,7 @@ internal sealed class ApiWriter
     private const string Rules = """
         // doc/development.md, "The public API", says how this file is written. A test compares it with the code.
         //
-        // [Bindable]     Bind has the property. A visual has two fluent methods too, X(Source<T>) and X(Func<T>), when others can set it and it is no delegate.
+        // [Bindable]     Bind has the property. A visual has two fluent methods too, X(Source<T>) and X(Func<T>), when others can set it and it is no delegate. A ThemeColor has X(Color) too.
         // [RoutedEvent]  There is the field XEvent and the fluent method OnX(handler).
         // record A(...)  The parameters are properties too, and the members that the compiler writes are there.
         // Not here:      what is public without the word "public", and an override that changes nothing for a caller.
@@ -130,9 +130,9 @@ internal sealed class ApiWriter
 
         foreach (var property in type.GetMembers().OfType<IPropertySymbol>().Where(property => bindings.ContainsKey(property.Name)))
         {
-            var methods = GetFluentMethods(type, "Fluent", property.Name).Where(method => Parameter(method) is var parameter
-                && (parameter == $"Source<{Type(property.Type)}>" || parameter == $"Func<{Type(property.Type)}>")).ToArray();
-            if (methods.Length == 2)
+            string[] parameters = [$"Source<{Type(property.Type)}>", $"Func<{Type(property.Type)}>", .. Type(property.Type).TrimEnd('?') == "ThemeColor" ? ["Color"] : Array.Empty<string>()];
+            var methods = GetFluentMethods(type, "Fluent", property.Name).Where(method => parameters.Contains(Parameter(method))).ToArray();
+            if (methods.Length == parameters.Length)
             {
                 _folded.UnionWith(methods);
             }
