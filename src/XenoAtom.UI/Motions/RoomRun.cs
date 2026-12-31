@@ -18,6 +18,8 @@ internal sealed class RoomRun(Window window) : Run
     private readonly List<Place> _places = [];
     private readonly HashSet<int> _numbers = [];
 
+    private bool _cuts;
+
     // The last scene before the change.
     private long _scene = -1;
     private (Visual Content, Scroller Scroller, PointF64 Offset)? _scrolled;
@@ -36,8 +38,10 @@ internal sealed class RoomRun(Window window) : Run
     /// <summary>Remembers where everything around a visual is, before the layout gives it another size.</summary>
     /// <param name="visual">What opens or closes.</param>
     /// <param name="motion">How long it takes.</param>
-    public void Keep(Visual visual, Motion motion)
+    /// <param name="cuts">Whether something new is seen only as far as there is room for it already.</param>
+    public void Keep(Visual visual, Motion motion, bool cuts = true)
     {
+        _cuts = cuts || (_places.Count > 0 && _cuts);
         Motion = _places.Count == 0 || motion.Duration > Motion.Duration ? motion : Motion;
         if (motion == Motion.None || window.Motions.LastScene is null || !visual.IsEffectivelyVisible || visual.Bind.Size.Peek().Height <= 0)
         {
@@ -96,7 +100,7 @@ internal sealed class RoomRun(Window window) : Run
                 shift += scroller.PeekOffset().Y - offset.Y;
             }
 
-            var (glides, changes) = (Math.Abs(shift) >= least, Math.Abs(size - before) >= least);
+            var (glides, changes) = (Math.Abs(shift) >= least, _cuts && Math.Abs(size - before) >= least);
             var place = visual.GetPositionInWindow().Y;
             if ((glides || changes) && Math.Min(place, place + shift) < height && Math.Max(place, place + shift) + Math.Max(size, before) > 0)
             {

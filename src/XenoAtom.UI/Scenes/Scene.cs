@@ -628,6 +628,24 @@ internal sealed class Scene
         return -1;
     }
 
+    /// <summary>Finds a part of a visual that is directly in its group.</summary>
+    /// <param name="group">The index of the group of the visual.</param>
+    /// <param name="part">The number of the part.</param>
+    /// <returns>Its index, or -1.</returns>
+    public int FindPart(int group, int part)
+    {
+        var groups = _groups.AsSpan();
+        for (var i = group + 1; i < groups[group].NextGroup; i++)
+        {
+            if (groups[i].Parent == group && groups[i].Part == part && groups[i].Number == groups[group].Number)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     private RectF64? GetClip() => _clips.Count > (_open.Count > 0 ? _open.Peek().FirstClip : 0) ? _clips.Peek() : null;
 
     private ScenePlace GetWindowPlace() => new()

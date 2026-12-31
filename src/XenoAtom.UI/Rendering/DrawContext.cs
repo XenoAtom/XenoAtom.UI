@@ -326,7 +326,14 @@ public readonly ref struct DrawContext
     internal PartScope Coming(PointF64 center, bool comes)
         => _run.TryBeginComing(_visual, 1, new PointF64(_offset.X + center.X, _offset.Y + center.Y), comes, _visual.ControlMotions.Glide) ? new PartScope(_run) : default;
 
-    /// <summary>Does the same, for a control that sometimes wants its part to be there at once.</summary>
+    /// <summary>Lets something fade in when the visual is seen for the first time. It stays a part of its own, so it can fade out alone.</summary>
+    internal PartScope FadingIn(int part, Motion motion)
+    {
+        _run.BeginFadingIn(_visual, part, motion);
+        return new PartScope(_run);
+    }
+
+    /// <summary>Moves a part like <see cref="Moving(int, PointF64)"/>, for a control that sometimes wants its part to be there at once.</summary>
     internal PartScope Moving(int part, PointF64 offset, Motion motion)
     {
         VerifyPart(part, offset);

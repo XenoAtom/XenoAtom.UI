@@ -118,27 +118,6 @@ internal sealed partial class Layer : Visual
 
     public bool IsOpen => Window is not null;
 
-    /// <summary>Says how the layer comes and goes, before it opens. Its <see cref="Scrim"/> moves with it, and has room for a tenth of the window.</summary>
-    public void SetTransition(Transition transition, Motion coming, Motion leaving)
-    {
-        var effects = GetEffects();
-        (effects.Transition, effects.Coming, effects.Leaving) = (transition, coming, leaving);
-    }
-
-    /// <summary>Says how a layer of a control comes and goes, in the times of <see cref="Application.Motions"/> at that moment.</summary>
-    public void SetControlTransition(Transition transition)
-    {
-        IsOfControl = true;
-        SetTransition(transition with { Head = WindowMotions.FirstStep }, default, default);
-    }
-
-    /// <summary>Gets whether the times come from <see cref="Application.Motions"/>.</summary>
-    internal bool IsOfControl { get; private set; }
-
-    /// <summary>Gets how long this kind of layer takes to come and to go.</summary>
-    internal override (Motion Coming, Motion Leaving)? GetControlTransition(MotionSettings motions)
-        => IsOfControl ? (IsModal ? motions.Dialog : motions.Open, motions.Close) : null;
-
     /// <summary>Gets the content with its shadow.</summary>
     internal LayerFrame Frame { get; }
 
@@ -378,6 +357,7 @@ internal sealed partial class Layer : Visual
                 SetFollowing(new SizeF64(place.Left != free.Left ? 0 : 1, place.Top != free.Top ? 0 : 1));
             }
 
+            SetSeenSide(place, owner);
             over?.OnPlaced(place.Top - (placement.Anchor.Top - placement.Line));
         }
         else
@@ -387,6 +367,7 @@ internal sealed partial class Layer : Visual
             var (left, top) = (room.Width - width, room.Height - height);
 
             // What is too high for the window goes out at its upper edge, because the newest message is the lowest.
+            _seenSide = IsInCorner ? PopupSide.Top : PopupSide.Over;
             place = IsInCorner ? RectF64.FromSize(IsRightToLeft ? 0 : left, room.Height - size.Height, width, size.Height) : RectF64.FromSize(left / 2, top / 2, width, height);
         }
 
@@ -442,8 +423,11 @@ internal sealed partial class Layer : Visual
     {
         if (!Scrim.IsInherited)
         {
-            // The window cuts it off. So its edge is never seen, also while the layer grows.
-            context.Fill(context.Bounds.Inflate(Math.Max(context.Bounds.Width, context.Bounds.Height) / 10), Scrim);
+            using (IsOfControl ? context.FadingIn(ScrimPart, ControlMotions.Dialog) : default)
+            {
+                // The window cuts it off. So its edge is never seen, also while the layer grows.
+                context.Fill(context.Bounds.Inflate(Math.Max(context.Bounds.Width, context.Bounds.Height) / 10), Scrim);
+            }
         }
 
         if (!HasWindow)

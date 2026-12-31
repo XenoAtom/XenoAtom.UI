@@ -178,6 +178,41 @@ internal sealed class WindowMotions(Window window)
 
     public Mover? Find(int number) => _movers.GetValueOrDefault(number);
 
+    /// <summary>A visual that has left can be back. Then it goes on from where its last picture is seen.</summary>
+    /// <param name="number">The number of the visual.</param>
+    /// <param name="place">Where the picture is.</param>
+    /// <returns>Whether it is back.</returns>
+    public bool GoOnFrom(int number, in MovingPlace place)
+    {
+        var mover = Find(number);
+        mover?.ComeBackFrom(place);
+        return mover is not null;
+    }
+
+    /// <summary>Something can have opened a layer again that has just closed. Then this other layer goes on from where the last picture is seen, and a scrim does not get lighter between two dialogs.</summary>
+    /// <param name="old">The layer that has closed.</param>
+    /// <param name="place">Where the picture is.</param>
+    /// <returns>Whether there is another one.</returns>
+    public bool GoOnFrom(Layer old, in MovingPlace place)
+    {
+        foreach (var layer in window.Layers)
+        {
+            if (old.IsModal && layer is { IsModal: true, IsOfControl: true } && FindPart(layer.Number, Layer.ScrimPart) is { IsNew: true } scrim)
+            {
+                scrim.ComeBackFrom(place);
+                return true;
+            }
+
+            if (old.IsAgain(layer) && Find(layer.Number) is { HasPlace: false } mover)
+            {
+                mover.ComeBackFrom(place);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Gets what remembers where a visual is, and creates it for one that begins to have effects.</summary>
     /// <param name="visual">The visual.</param>
     /// <param name="owner">What decides how it comes and goes, or <see langword="null"/>.</param>
@@ -216,11 +251,9 @@ internal sealed class WindowMotions(Window window)
     /// <summary>A visual leaves the window.</summary>
     public void Forget(Visual visual)
     {
-        if (Remove(visual.Number) is { } mover)
-        {
-            mover.Leave();
-            mover.Dispose();
-        }
+        // The last picture of a layer needs one of its parts.
+        Find(visual.Number)?.Leave();
+        Remove(visual.Number)?.Dispose();
     }
 
     /// <summary>A visual shows something else from now on. What it was is gone at once.</summary>

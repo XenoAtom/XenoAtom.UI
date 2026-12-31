@@ -333,20 +333,16 @@ internal sealed class LookEditor
 
     private void Use(StyleScope scope, Visual? visual, Theme? theme)
     {
-        if (!scope.Use(theme))
-        {
-            return;
-        }
-
+        var changed = scope.Use(theme);
         if (visual is not null)
         {
-            visual.Window?.FadeLook(scope);
+            visual.Window?.FadeLook(scope, changed);
             return;
         }
 
         foreach (var window in _application.Windows)
         {
-            window.FadeLook(window.Scope);
+            window.FadeLook(window.Scope, changed);
         }
     }
 

@@ -28,6 +28,8 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     private (SizeF64 Size, bool IsRightToLeft, ControlRenderer? Renderer) _shape;
     private bool _hasNewShape;
     private bool _comes;
+    private bool _fadesIn;
+    private MovingPlace? _last;
 
     public int Part => part;
 
@@ -54,6 +56,18 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     /// <summary>Lets it grow to its size once, where it is.</summary>
     public void Come(Motion motion, double speed) => (_motion, _speed, _target, _comes) = (motion, speed, default, true);
 
+    /// <summary>Gets whether it was in no scene yet.</summary>
+    public bool IsNew => _scene == -1;
+
+    /// <summary>Gets where it is.</summary>
+    public MovingPlace Place => _place;
+
+    /// <summary>Lets it fade in when it is in a scene for the first time.</summary>
+    public void FadeIn(Motion motion, double speed) => (_motion, _speed, _target, _fadesIn) = (motion, speed, default, true);
+
+    /// <summary>Lets it go on from another one that is still seen, when it is in a scene for the first time.</summary>
+    public void ComeBackFrom(in MovingPlace place) => _last = place;
+
     /// <summary>Begins the group of the part in a scene. What is in it has its place in the group around, so only the way is added to it.</summary>
     /// <param name="scene">The scene.</param>
     /// <param name="origin">The place in the group around that stays where it is while the part grows.</param>
@@ -62,7 +76,12 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
         if (motions.IsComposing)
         {
             // With another shape the same value is somewhere else, and that is no step.
-            if (_comes && !motions.HasNoWays && !motions.IsReduced)
+            if (_fadesIn && IsNew && _motion != Motion.None && !motions.HasNoWays && !motions.IsReduced)
+            {
+                _place = new MovingPlace(_target) { Fade = _last?.Fade ?? new MovingValue(WindowMotions.FirstStep) };
+                motions.Fade(ref _place.Fade, 1, _motion, _speed);
+            }
+            else if (_comes && !motions.HasNoWays && !motions.IsReduced)
             {
                 _place = new MovingPlace(_target) { Fade = new MovingValue(0), Scale = new MovingValue(StartScale) };
                 motions.Fade(ref _place.Fade, 1, _motion, _speed);

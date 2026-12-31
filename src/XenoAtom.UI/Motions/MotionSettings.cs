@@ -51,7 +51,10 @@ public sealed record MotionSettings
     /// <summary>Gets how long a dialog grows until it is there.</summary>
     public Motion Dialog { get; init; } = Motion.DottedSixteenth;
 
-    /// <summary>Gets how long the old look fades when the application or a part of it gets another theme, accent or skin.</summary>
+    /// <summary>
+    /// Gets how long the old look fades when the application or a part of it gets another theme, accent or skin. Only what stays at its place fades. When something gets another place or size, such as
+    /// with another <see cref="Theme.Density"/> or <see cref="Theme.TextScale"/>, the new look is there at once: two layouts over each other show each text twice.
+    /// </summary>
     public Motion Look { get; init; } = Motion.Sixteenth;
 
     /// <summary>Gets how long it takes to make room, such as for what a <see cref="Controls.Collapsible"/> shows, and to close it again.</summary>

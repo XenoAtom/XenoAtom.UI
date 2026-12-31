@@ -428,6 +428,15 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         return true;
     }
 
+    /// <summary>Begins a part of a visual that fades in when it is seen for the first time.</summary>
+    public void BeginFadingIn(Visual visual, int part, Motion motion)
+    {
+        var moving = window.Motions.GetPart(visual.Number, part);
+        moving.FadeIn(motion, window.Application!.MotionSpeed);
+        Close();
+        _items.Add(new Item(ItemKind.Part) { Part = moving });
+    }
+
     /// <summary>Begins a part of a visual that goes the same way again and again.</summary>
     public void BeginLoop(Visual visual, PointF64 from, PointF64 to, Motion period)
     {
