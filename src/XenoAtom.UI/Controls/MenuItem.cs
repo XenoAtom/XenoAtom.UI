@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
@@ -39,6 +40,7 @@ public sealed partial class MenuItem : Control
     /// <param name="text">What a user reads.</param>
     /// <param name="execute">What it does.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    [OverloadResolutionPriority(-1)]
     public MenuItem(string text, Action execute) : this(new Command(text, execute))
     {
     }
@@ -48,6 +50,15 @@ public sealed partial class MenuItem : Control
     /// <param name="execute">What it does.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public MenuItem(string text, Func<Task> execute) : this(new Command(text, execute))
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="MenuItem"/> class for something that takes a while. The item is off until it has ended.</summary>
+    /// <param name="text">What a user reads.</param>
+    /// <param name="execute">What it does.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    [OverloadResolutionPriority(-1)]
+    public MenuItem(string text, Func<ValueTask> execute) : this(new Command(text, execute))
     {
     }
 

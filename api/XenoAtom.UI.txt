@@ -2083,9 +2083,10 @@ sealed class MenuBarItem : Control
 
 sealed class MenuItem : Control
   MenuItem(Command command)
-  MenuItem(string text, Action execute)
+  [OverloadResolutionPriority(-1)] MenuItem(string text, Action execute)
   MenuItem(string text, Func<Task> execute)
   MenuItem(string text, params ReadOnlySpan<Visual> items)
+  [OverloadResolutionPriority(-1)] MenuItem(string text, Func<ValueTask> execute)
   Command? Command { get; }
   [Bindable] IconData? Icon { get; set; }
   bool? IsChecked { get; }
@@ -3057,11 +3058,13 @@ sealed class ChosenEventArgs<T> : RoutedEventArgs
   T Value { get; }
 
 sealed class Command
-  Command(string text, Action execute)
-  Command(string text, Action<CommandContext> execute)
+  [OverloadResolutionPriority(-1)] Command(string text, Action execute)
+  [OverloadResolutionPriority(-1)] Command(string text, Action<CommandContext> execute)
   Command(string text, Func<CommandContext, Task> execute)
   Command(string text, Func<Task> execute)
+  [OverloadResolutionPriority(-1)] Command(string text, Func<CommandContext, ValueTask> execute)
   Func<bool>? CanExecute { get; init; }
+  [OverloadResolutionPriority(-1)] Command(string text, Func<ValueTask> execute)
   Func<bool>? CheckedWhen { get; init; }
   [Bindable] string? Description { get; set; }
   KeySequence Gesture { get; init; }
