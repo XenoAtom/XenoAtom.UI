@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Hosting;
 
-/// <summary>How large a window is.</summary>
+/// <summary>How large a window is, in units and in pixels. The platform tells it, and the framework lays out and draws for it.</summary>
 /// <param name="Size">The size of the content in units.</param>
 /// <param name="Pixels">The same in pixels of the display.</param>
 /// <param name="Scale">The pixels in one unit.</param>

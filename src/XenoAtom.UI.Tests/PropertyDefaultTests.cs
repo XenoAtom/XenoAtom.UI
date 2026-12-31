@@ -47,6 +47,13 @@ public sealed partial class PropertyDefaultTests
     }
 
     [TestMethod]
+    public void PlateThatNobodyHasChanged_HasItsDefaultPadding()
+    {
+        using var app = new TestApplication(static () => new Window("Mixer") { Content = new Plate(new Slider()) { Id = "plate" } });
+        Assert.AreNotEqual(false, Tell(Get(app, "plate"), nameof(Plate.Padding)).Item2);
+    }
+
+    [TestMethod]
     public void Default_FollowsAChange()
     {
         using var app = new TestApplication(static () => new Window("Mixer") { Content = new Button("Save") { Id = "save" } });

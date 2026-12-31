@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>Some visuals that share a picture, when they were recorded.</summary>
+/// <summary>Some visuals that share a picture, and how long it took to record them. <see cref="FrameStatistics.SlowestGroup"/> shows with it where the time went.</summary>
 /// <param name="Target">The root of the group.</param>
 /// <param name="Visuals">The number of its visuals.</param>
 /// <param name="Time">How long it took.</param>

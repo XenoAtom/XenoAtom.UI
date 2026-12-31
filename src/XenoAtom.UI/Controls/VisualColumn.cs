@@ -8,7 +8,7 @@ namespace XenoAtom.UI.Controls;
 /// <typeparam name="T">The type of the items.</typeparam>
 /// <example>
 /// <code>
-/// new VisualColumn&lt;Service&gt;("Actions", static s => new Button("Restart", () => Restart(s.Value)), static s => "")
+/// new VisualColumn&lt;Service&gt;("Actions", static s => new Button("Restart").Click(() => Restart(s.Value)), static s => "")
 /// </code>
 /// </example>
 /// <remarks>As in a <see cref="ListView{T, TKey}"/>, the visual gets another item when its row is scrolled away. So read the item in functions.</remarks>

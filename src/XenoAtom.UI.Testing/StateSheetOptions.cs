@@ -7,7 +7,7 @@ using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Testing;
 
-/// <summary>What a <see cref="StateSheet"/> shows.</summary>
+/// <summary>Which themes, densities, skins and states a <see cref="StateSheet"/> shows.</summary>
 public sealed record StateSheetOptions
 {
     /// <summary>Gets the themes, one below the other. By default the three of Timbre.</summary>

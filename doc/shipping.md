@@ -32,7 +32,7 @@ eng/ship/macos.sh samples/Gallery/bin/Release/net11.0/osx-arm64/publish out \
   --license license.txt --license samples/Gallery/Svg/fluent-license.txt --license third-party-notices.txt
 ```
 
-- **The driver** is MoltenVK. The script puts its license into the app. `--driver` takes another one. An app that never draws with the GPU can leave it out: `<XenoAtomGraphicsMoltenVK>false</XenoAtomGraphicsMoltenVK>` in its project.
+- **The driver** is MoltenVK. The script puts its license and its notices into the app. `--driver` takes another one. An app that never draws with the GPU can leave it out: `<XenoAtomGraphicsMoltenVK>false</XenoAtomGraphicsMoltenVK>` in its project.
 - **The menu** has "About" with the name, the icon and the version, and "Quit", which closes the windows as a user does. They come from the system.
 - **A signature** needs a certificate of Apple: `--sign "Developer ID Application: …"`. Without one, macOS warns everybody who downloads the app. To [notarize](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) it is a step of its own, which the script does not do.
 
@@ -130,7 +130,10 @@ This is in the program with `Desktop.Vulkan`:
 
 ## The licenses
 
-Your app contains the work of others, and their licenses ask for their text beside it. [`third-party-notices.txt`](../third-party-notices.txt) has all of them. It is in the package `XenoAtom.UI`, too. Put it into your app with `--license`, as above, and add those of your own libraries.
+Your app contains the work of others, and their licenses ask for their text beside it. Your app has to ship these files:
+
+- **[`third-party-notices.txt`](../third-party-notices.txt)**, also in the package `XenoAtom.UI`. Put it into your app with `--license`, as above, and add those of your own libraries.
+- **`licenses/THIRD-PARTY-NOTICES.txt`** of each package with a native library that you ship: `XenoAtom.Interop.sdl3`, `XenoAtom.Interop.accesskit` for the bridge to the screen readers, and on macOS `XenoAtom.Interop.moltenvk`. They name the work of others in these libraries, such as 90 packages in Rust in AccessKit. Both scripts take them from the packages on your computer. On Windows, copy them yourself: they are in `%USERPROFILE%\.nuget\packages`, below the name and the version of the package.
 
 | | |
 | :--- | :--- |

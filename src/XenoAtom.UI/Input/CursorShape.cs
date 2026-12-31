@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Input;
 
-/// <summary>The picture of the pointer.</summary>
+/// <summary>The picture of the pointer over a visual. It says what somebody can do there, see <see cref="Visual.Cursor"/>.</summary>
 public enum CursorShape
 {
     /// <summary>The arrow.</summary>

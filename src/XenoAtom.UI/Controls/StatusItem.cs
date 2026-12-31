@@ -12,8 +12,8 @@ namespace XenoAtom.UI.Controls;
 /// <summary>One thing that a <see cref="StatusBar"/> says: a state with its light, or a value with its unit. One with a command does something when it is pressed.</summary>
 /// <remarks>
 /// <code>
-/// new StatusItem(showFailed) { Lamp = LampState.Fault }.Text(() => $"{failed.Value} failed")
-/// new StatusItem("MEM") { Unit = "MiB" }.Value(() => $"{memory.Value}")
+/// new StatusItem(showFailed) { Lamp = LampState.Fault }.Text(() => $"{failed.Value} failed");
+/// new StatusItem("MEM") { Unit = "MiB" }.Value(() => $"{memory.Value}");
 /// </code>
 /// </remarks>
 public sealed partial class StatusItem : Pressable

@@ -9,6 +9,11 @@ using XenoAtom.UI.Phases;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>Puts visuals side by side, in the middle of the height. Each one gets the width that it asks for.</summary>
+/// <example>
+/// <code>
+/// new HStack(new Button("Save").Primary(), new Button("Cancel")).Spacing(8)
+/// </code>
+/// </example>
 public sealed partial class HStack : Panel
 {
     /// <summary>Initializes a new instance of the <see cref="HStack"/> class.</summary>

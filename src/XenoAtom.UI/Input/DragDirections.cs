@@ -4,7 +4,9 @@
 
 namespace XenoAtom.UI.Input;
 
-/// <summary>The directions in which a finger moves something.</summary>
+/// <summary>
+/// The directions in which a finger moves something in a visual, see <see cref="Visual.TouchDrag"/>. In the others a <see cref="Controls.ScrollViewer"/> around it scrolls.
+/// </summary>
 [Flags]
 public enum DragDirections
 {

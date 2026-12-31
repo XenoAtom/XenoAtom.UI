@@ -11,6 +11,8 @@
     <Description>Starts an app with XenoAtom.UI: "dotnet new xenoui" creates an app for Windows, macOS and Linux, a library with its controls, and tests that need no display.</Description>
     <PackageTags>dotnet-new;templates;ui;gui;desktop;nativeaot</PackageTags>
     <EnableDefaultItems>false</EnableDefaultItems>
+    <!-- Library.props skips MinVer in Debug, and a new app needs the version of the packages. -->
+    <MinVerSkip>false</MinVerSkip>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeSymbols>false</IncludeSymbols>

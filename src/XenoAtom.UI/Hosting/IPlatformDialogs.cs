@@ -17,7 +17,7 @@ public interface IPlatformDialogs
     ValueTask<FileList> ShowAsync(FileDialogRequest request, CancellationToken cancellationToken = default);
 }
 
-/// <summary>What a dialog for files asks for.</summary>
+/// <summary>What a platform shows in its dialog for files: the kind, the title, the folder and the filters. The framework makes it from a <see cref="FileDialog"/>.</summary>
 public sealed record FileDialogRequest
 {
     /// <summary>Gets what the user chooses.</summary>

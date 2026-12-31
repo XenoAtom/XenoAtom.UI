@@ -1,9 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Compiles the C# of readme.md, doc/ and skills/, and follows their links. doc/development.md has the rules, under "Code in the docs". -->
+  <!-- Compiles the C# of readme.md, doc/, skills/ and the XML docs, and follows their links. doc/development.md has the rules, under "Code in the docs". -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The examples in the XML docs use it. ExamplePage compiles it with them. -->
+    <Compile Remove="Examples.cs" />
+    <None Include="Examples.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />

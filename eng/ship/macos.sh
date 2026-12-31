@@ -51,12 +51,18 @@ next=$output/.$name.app.next
 work=$(mktemp -d)
 trap 'rm -rf "$work" "$next"' EXIT
 
-# MoltenVK comes with the packages. Its license must be in the app too.
+# The packages of the native libraries name the work of others in them. This must be in the app too.
+packages=$(dotnet nuget locals global-packages --list | sed 's/^global-packages: //')
+for library in "$publish"/lib*; do
+  if [ -n "$driver" ] && [[ $library == */libMoltenVK* ]]; then continue; fi
+  case $(basename "$library") in libSDL3*) package=sdl3 ;; libaccesskit*) package=accesskit ;; libMoltenVK*) package=moltenvk ;; *) continue ;; esac
+  notices=$(ls -d "$packages/xenoatom.interop.$package"/*/licenses/THIRD-PARTY-NOTICES.txt 2> /dev/null | sort -V | tail -1)
+  [ -n "$notices" ] || fail "the notices of $package are not in $packages"
+  cp "$notices" "$work/$package-notices.txt"
+  licenses+=("$work/$package-notices.txt")
+done
 if [ -z "$driver" ] && [ -f "$publish/libMoltenVK.dylib" ]; then
-  packages=$(dotnet nuget locals global-packages --list | sed 's/^global-packages: //')
-  license=$(ls -d "$packages"/xenoatom.interop.moltenvk/*/licenses/LICENSE 2> /dev/null | sort -V | tail -1)
-  [ -n "$license" ] || fail "the license of MoltenVK is not in $packages"
-  cp "$license" "$work/MoltenVK.txt"
+  cp "$(dirname "$(ls -d "$packages"/xenoatom.interop.moltenvk/*/licenses/THIRD-PARTY-NOTICES.txt | sort -V | tail -1)")/LICENSE" "$work/MoltenVK.txt"
   licenses+=("$work/MoltenVK.txt")
 fi
 

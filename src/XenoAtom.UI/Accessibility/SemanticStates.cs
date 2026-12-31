@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Accessibility;
 
-/// <summary>In which state a visual is.</summary>
+/// <summary>What a screen reader, a test and an agent know of a visual beside its name and value: whether it is disabled, selected, open, and so on.</summary>
 [Flags]
 public enum SemanticStates
 {

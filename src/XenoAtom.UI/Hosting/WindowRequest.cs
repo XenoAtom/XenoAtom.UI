@@ -258,7 +258,7 @@ public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, Pop
     private static RectF64 Mirror(RectF64 rect) => new(-rect.Right, rect.Top, -rect.Left, rect.Bottom);
 }
 
-/// <summary>A side of the anchor of a popup.</summary>
+/// <summary>The side of its anchor at which a popup opens, such as below a button.</summary>
 public enum PopupSide
 {
     /// <summary>Below, and both start at the left.</summary>

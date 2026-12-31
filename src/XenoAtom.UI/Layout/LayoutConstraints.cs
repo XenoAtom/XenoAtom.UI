@@ -4,7 +4,9 @@
 
 namespace XenoAtom.UI;
 
-/// <summary>The room that a visual can have at most, when somebody asks for its size.</summary>
+/// <summary>
+/// The room that a visual can have at most. A panel gives it to each visual in it when it asks for the size, and <see cref="Rendering.MeasureContext.Constraints"/> has it.
+/// </summary>
 /// <param name="MaxWidth">The largest width, or <see cref="double.PositiveInfinity"/>.</param>
 /// <param name="MaxHeight">The largest height, or <see cref="double.PositiveInfinity"/>.</param>
 public readonly record struct LayoutConstraints(double MaxWidth, double MaxHeight)

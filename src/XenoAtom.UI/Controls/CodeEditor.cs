@@ -22,7 +22,7 @@ namespace XenoAtom.UI.Controls;
 /// <example>
 /// <code>
 /// var document = TextDocument.Open(grant);
-/// new CodeEditor(document) { Name = "Code", LineComment = "//" }
+/// new CodeEditor(document) { Name = "Code", LineComment = "//" };
 /// </code>
 /// </example>
 public sealed partial class CodeEditor : DocumentEditor

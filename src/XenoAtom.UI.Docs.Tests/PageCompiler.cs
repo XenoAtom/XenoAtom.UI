@@ -56,12 +56,13 @@ internal static class PageCompiler
         var trees = new List<SyntaxTree> { CSharpSyntaxTree.ParseText(GlobalUsings, s_parseOptions, "usings.cs") };
         var wrong = new Dictionary<(string Path, int Line), string>();
         var given = new List<SyntaxTree>();
-        foreach (var (index, page) in pages.Index())
+        var scopes = pages.Index().ToDictionary(static page => page.Item, static page => $"Docs.Page{page.Index}");
+        foreach (var (page, scope) in scopes)
         {
-            var scope = $"Docs.Page{index}";
+            var shared = page.Shared is null ? null : scopes[page.Shared];
             if (page.Given.Count > 0)
             {
-                given.Add(Parse(GetGiven(page, scope)));
+                given.Add(Parse(GetGiven(page, scope, shared)));
             }
 
             foreach (var (number, block) in page.Blocks.Index())
@@ -73,6 +74,11 @@ internal static class PageCompiler
 
                 if (block.Marks.TryGetValue("wrong", out var id))
                 {
+                    if (!block.Code.Text.Contains("// wrong", StringComparison.Ordinal))
+                    {
+                        problems.Add((page.Path, block.Code.Line, $"no line with '// wrong' for {id}"));
+                    }
+
                     foreach (var (offset, _) in block.Code.Text.Split('\n').Index().Where(static line => line.Item.Contains("// wrong", StringComparison.Ordinal)))
                     {
                         wrong.Add((page.Path, block.Code.Line + offset), id);
@@ -84,7 +90,7 @@ internal static class PageCompiler
                 problems.AddRange(errors.Select(error => (page.Path, block.Code.Line + error.Location.GetLineSpan().StartLinePosition.Line, $"{error.Id}: {error.GetMessage(CultureInfo.InvariantCulture)}")));
                 if (errors.Length == 0)
                 {
-                    trees.Add(Parse(GetBlock(page, block, scope, $"Block{number}")));
+                    trees.Add(Parse(GetBlock(page, block, scope, shared, $"Block{number}")));
                 }
             }
         }
@@ -96,9 +102,11 @@ internal static class PageCompiler
         CSharpGeneratorDriver
             .Create([new BindableGenerator().AsSourceGenerator(), .. Create<IIncrementalGenerator>().Select(static generator => generator.AsSourceGenerator())], parseOptions: s_parseOptions)
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var generated);
-        var diagnostics = await output.WithAnalyzers([.. Create<DiagnosticAnalyzer>()]).GetAllDiagnosticsAsync();
+        var diagnostics = await output.WithAnalyzers([.. Create<DiagnosticAnalyzer>(), .. Create<DiagnosticAnalyzer>(typeof(BindableGenerator))]).GetAllDiagnosticsAsync();
 
-        foreach (var diagnostic in diagnostics.Concat(generated).Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning).Distinct())
+        // Some errors come only when the program is written, such as a span that is used after an await.
+        var written = output.Emit(Stream.Null).Diagnostics;
+        foreach (var diagnostic in diagnostics.Concat(generated).Concat(written).Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning).Distinct())
         {
             var place = diagnostic.Location.GetMappedLineSpan();
             var line = place.StartLinePosition.Line + 1;
@@ -116,7 +124,7 @@ internal static class PageCompiler
     private static SyntaxTree Parse(string source) => CSharpSyntaxTree.ParseText(source, s_parseOptions);
 
     /// <summary>Puts what a page needs beside its blocks: types into the namespace of the page, all else into a class whose members each block can use.</summary>
-    private static string GetGiven(DocPage page, string scope)
+    private static string GetGiven(DocPage page, string scope, string? shared)
     {
         StringBuilder types = new(), members = new();
         foreach (var code in page.Given)
@@ -130,14 +138,18 @@ internal static class PageCompiler
             }
         }
 
-        return $"{s_usings}\nnamespace {scope} {{ using static Given;{types}\n#line 1 \"{Around}\"\ninternal static class Given {{ {members}\n#line 1 \"{Around}\"\n}} }}";
+        return $"{s_usings}\n{GetHead(scope, shared)} using static Given;{types}\n#line 1 \"{Around}\"\ninternal static class Given {{ {members}\n#line 1 \"{Around}\"\n}} }} }}";
     }
 
+    // The names of the shared page hide those of the library, and the page and its blocks hide both
+    private static string GetHead(string scope, string? shared)
+        => $"namespace Docs {{ {(shared is null ? "" : $"using {shared}; using static {shared}.Given;")} namespace {scope["Docs.".Length..]} {{";
+
     /// <summary>Puts the statements of a block into a method, its members beside this method, and its types beside the class.</summary>
-    private static string GetBlock(DocPage page, PageBlock block, string scope, string name)
+    private static string GetBlock(DocPage page, PageBlock block, string scope, string? shared, string name)
     {
         var (path, code) = (page.Path, block.Code);
-        var isWrong = block.Marks.ContainsKey("wrong");
+        var isAlone = block.Marks.ContainsKey("wrong") || (shared is not null && block.Marks.ContainsKey("in")); // All examples of a source file have the same class around them
         var tree = CSharpSyntaxTree.ParseText(code.Text, s_parseOptions);
         var root = tree.GetCompilationUnitRoot();
         StringBuilder types = new(), members = new(), statements = new();
@@ -172,14 +184,13 @@ internal static class PageCompiler
         }
         else if (statements.Length > 0)
         {
-            statements.Insert(0, $"private {(around is null ? "static " : "")}async Task Run() {{").Append(CultureInfo.InvariantCulture, $"\n#line 1 \"{Around}\"\n}}");
+            statements.Insert(0, $"private {(around is null ? "static " : "")}async global::System.Threading.Tasks.Task Run() {{").Append(CultureInfo.InvariantCulture, $"\n#line 1 \"{Around}\"\n}}");
         }
 
         return $$"""
             {{usings}}
             #line 1 "{{Around}}"
-            namespace {{scope}}{{(isWrong ? "." + name : "")}}
-            {
+            {{GetHead(scope + (isAlone ? "." + name : ""), shared)}}
             {{(page.Given.Count > 0 ? $"using static {scope}.Given;" : "")}}
             {{types}}
             #line {{code.Line}} "{{path}}"
@@ -189,7 +200,7 @@ internal static class PageCompiler
             {{statements}}
             #line 1 "{{Around}}"
             }{{close}}
-            }
+            } }
             """;
     }
 
@@ -236,8 +247,8 @@ internal static class PageCompiler
                select (place.Path, place.StartLinePosition.Line + 1, $"no block uses '{symbol.Name}'");
     }
 
-    private static IEnumerable<T> Create<T>()
-        => typeof(FluentGenerator).Assembly.GetTypes().Where(static type => !type.IsAbstract && type.IsAssignableTo(typeof(T))).Select(static type => (T)Activator.CreateInstance(type)!);
+    private static IEnumerable<T> Create<T>(Type? neighbor = null)
+        => (neighbor ?? typeof(FluentGenerator)).Assembly.GetTypes().Where(static type => !type.IsAbstract && type.IsAssignableTo(typeof(T))).Select(static type => (T)Activator.CreateInstance(type)!);
 
     private static ILookup<string, Type> GetTypes()
     {

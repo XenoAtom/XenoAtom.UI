@@ -15,7 +15,7 @@ namespace XenoAtom.UI.Controls;
 /// <code>
 /// var load = new LiveHistory(TimeSpan.FromSeconds(1), 60);        // Any thread calls load.Add(value)
 ///
-/// new Scope { Name = "Processor", Maximum = 100, Unit = "%", History = load }
+/// new Scope { Name = "Processor", Maximum = 100, Unit = "%", History = load };
 /// </code>
 /// <para>
 /// The window moves the curve, also while the app is busy, and the app draws only what is new. So the curve is a little behind: by a quarter more than the

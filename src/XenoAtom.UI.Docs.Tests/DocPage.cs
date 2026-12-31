@@ -39,6 +39,11 @@ internal sealed partial class DocPage
                 {
                 }
 
+                if (i == lines.Length)
+                {
+                    problems.Add($"{path}:{first}: a block of code without an end");
+                }
+
                 var code = lines[first..Math.Min(i, lines.Length)].Select(line => line.StartsWith(indent, StringComparison.Ordinal) ? line[indent.Length..] : line);
                 blocks.Add(new PageBlock(fence.Groups["language"].Value, new PageCode(first + 1, string.Join('\n', code)), marks));
                 marks = [];
@@ -53,6 +58,11 @@ internal sealed partial class DocPage
                 }
 
                 var content = string.Join('\n', lines[first..(i + 1)])[comment.Length..].TrimEnd();
+                if (content.IndexOf("-->", StringComparison.Ordinal) is var end and >= 0 && end < content.Length - 3)
+                {
+                    problems.Add($"{path}:{first + 1}: text behind a comment");
+                }
+
                 content = content.EndsWith("-->", StringComparison.Ordinal) ? content[..^3] : content;
                 var word = comment.Groups["word"].Value;
                 if (word == "given")
@@ -79,6 +89,9 @@ internal sealed partial class DocPage
         (Blocks, Given, Prose, Problems) = (blocks, given, prose, problems);
     }
 
+    /// <summary>Makes a page of code that is not in Markdown.</summary>
+    public DocPage(string path, IReadOnlyList<PageBlock> blocks, IReadOnlyList<PageCode> given) => (Path, Blocks, Given, Prose, Problems) = (path, blocks, given, [], []);
+
     public static IReadOnlyList<DocPage> All { get; } = [.. Repository.GetPages().Select(static path => new DocPage(path, Repository.Read(path)))];
 
     public string Path { get; }
@@ -87,6 +100,9 @@ internal sealed partial class DocPage
 
     /// <summary>Gets the code that the blocks need and that a reader does not see.</summary>
     public IReadOnlyList<PageCode> Given { get; }
+
+    /// <summary>Gets the page whose given code the blocks can use too. What this page gives by the same name goes first.</summary>
+    public DocPage? Shared { get; init; }
 
     /// <summary>Gets the lines that are not code, with their numbers.</summary>
     public IReadOnlyList<(int Line, string Text)> Prose { get; }

@@ -12,8 +12,8 @@ namespace XenoAtom.UI.Controls;
 /// <summary>Shows keys as a user finds them on the keyboard: <c>Ctrl</c> <c>K</c>, and <c>⌘</c> <c>K</c> on a Mac.</summary>
 /// <remarks>
 /// <code>
-/// new KeyCap(KeyGesture.Primary(Key.K))
-/// new KeyCap(KeyGesture.Primary(Key.K).Then(new(Key.S)))
+/// new KeyCap(KeyGesture.Primary(Key.K));
+/// new KeyCap(KeyGesture.Primary(Key.K).Then(new(Key.S)));
 /// </code>
 /// </remarks>
 public sealed class KeyCap : Control

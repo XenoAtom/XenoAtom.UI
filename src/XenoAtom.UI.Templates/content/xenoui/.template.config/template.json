@@ -21,7 +21,17 @@
       "defaultValue": "false",
       "displayName": "Empty",
       "description": "Starts with an empty window and its test, without the sample and without a library for controls."
+    },
+    "appId": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "appId",
+      "replaces": "starter-id"
     }
+  },
+  "forms": {
+    "ascii": { "identifier": "replace", "pattern": "[^A-Za-z0-9]+", "replacement": "-" },
+    "appId": { "identifier": "chain", "steps": [ "ascii", "lowerCaseInvariant" ] }
   },
   "sources": [
     { "source": "./common/" },

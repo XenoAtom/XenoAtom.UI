@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Accessibility;
 
-/// <summary>What asks for an action.</summary>
+/// <summary>The kinds of callers that ask for an action, see <see cref="ActionOrigin.Source"/>.</summary>
 public enum ActionSource
 {
     /// <summary>Code of the app.</summary>

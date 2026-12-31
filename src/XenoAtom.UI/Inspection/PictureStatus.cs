@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>Whether there is a picture.</summary>
+/// <summary>Whether there is a picture, and otherwise why not, see <see cref="PictureResult.Status"/>.</summary>
 public enum PictureStatus
 {
     /// <summary>There is one.</summary>

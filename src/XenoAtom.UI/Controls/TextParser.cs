@@ -6,7 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>Makes a value from what somebody has written.</summary>
+/// <summary>Makes a value from what somebody has written in a <see cref="TextBox{T}"/>, or says that the text is none.</summary>
 /// <typeparam name="T">The type of the value.</typeparam>
 /// <param name="text">The text.</param>
 /// <param name="value">The value.</param>

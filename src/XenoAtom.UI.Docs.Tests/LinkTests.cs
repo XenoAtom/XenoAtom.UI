@@ -36,8 +36,8 @@ public sealed partial class LinkTests
     [TestMethod]
     public void Links_AreFound()
     {
-        var links = GetLinks(new DocPage("a.md", "[a](b.md) and [`c`](d.md#e \"f\") but not `[g](h.md)`\n<img src=\"i.png\">\n[j]: k.md\n```text\n[l](m.md)\n```\n[![n](o.png)](p.md)"));
-        CollectionAssert.AreEquivalent(new[] { (1, "b.md"), (1, "d.md#e"), (2, "i.png"), (3, "k.md"), (7, "o.png"), (7, "p.md") }, links.ToArray());
+        var links = GetLinks(new DocPage("a.md", "[a](b.md) and [`c`](d.md#e \"f\") but not `[g](h.md)`\n<img src=\"i.png\">\n[j]: k.md\n```text\n[l](m.md)\n```\n[![n](o.png)](p.md)\n[q](r.md 's') <a href='t.md'>u</a>\n``a ` b`` [v](<w.md>) `c`"));
+        CollectionAssert.AreEquivalent(new[] { (1, "b.md"), (1, "d.md#e"), (2, "i.png"), (3, "k.md"), (7, "o.png"), (7, "p.md"), (8, "r.md"), (8, "t.md"), (9, "w.md") }, links.ToArray());
     }
 
     /// <summary>nuget.org shows the readme too, and knows no files beside it.</summary>
@@ -109,10 +109,10 @@ public sealed partial class LinkTests
         return headings;
     }
 
-    [GeneratedRegex(@"\[(?<text>(?:[^\[\]]|\[[^\]]*\](?:\([^()]*\))?)*)\]\((?<target>(?:[^()\s]|\([^()\s]*\))+)(?:\s+""[^""]*"")?\)")]
+    [GeneratedRegex(@"\[(?<text>(?:[^\[\]]|\[[^\]]*\](?:\([^()]*\))?)*)\]\(<?(?<target>(?:[^()<>\s]|\([^()\s]*\))+)>?(?:\s+(?:""[^""]*""|'[^']*'))?\)")]
     private static partial Regex Link { get; }
 
-    [GeneratedRegex(@"\b(?:src|href)=""(?<target>[^""]+)""")]
+    [GeneratedRegex(@"\b(?:src|href)=(?<quote>[""'])(?<target>.+?)\k<quote>")]
     private static partial Regex HtmlLink { get; }
 
     [GeneratedRegex(@"^\s{0,3}\[[^\]]+\]:\s*(?<target>\S+)")]
@@ -121,7 +121,7 @@ public sealed partial class LinkTests
     [GeneratedRegex("^[a-zA-Z][a-zA-Z0-9+.-]*:")]
     private static partial Regex Scheme { get; }
 
-    [GeneratedRegex("`[^`]*`")]
+    [GeneratedRegex("(`+)(?!`).+?(?<!`)\\1(?!`)")]
     private static partial Regex InlineCode { get; }
 
     [GeneratedRegex(@"^#{1,6}\s+(?<text>.*?)\s*$")]

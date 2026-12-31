@@ -13,7 +13,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// <code>
 /// var start = new State&lt;DateOnly&gt;(new DateOnly(2027, 1, 7));
-/// TextBox.For&lt;DateOnly&gt;().Name("Start").Value(start).Validate(date => date.Year >= 2027 ? null : "Use a day from 2027 on.")
+/// TextBox.For&lt;DateOnly&gt;().Name("Start").Value(start).Validate(date => date.Year >= 2027 ? null : "Use a day from 2027 on.");
 /// </code>
 /// </remarks>
 public sealed partial class TextBox<T> : ValueField<T>

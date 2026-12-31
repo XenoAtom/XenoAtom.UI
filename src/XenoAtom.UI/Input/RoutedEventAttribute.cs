@@ -8,10 +8,12 @@ namespace XenoAtom.UI.Input;
 /// <param name="strategy">Which visuals hear of it.</param>
 /// <remarks>
 /// <code>
-/// public sealed partial class Slider : Control
+/// public sealed partial class SongCard : Component
 /// {
 ///     [RoutedEvent]
-///     public partial event EventHandler&lt;ValueChangedEventArgs&gt;? ValueChanged;
+///     public partial event EventHandler&lt;RoutedEventArgs&gt;? Played;
+///
+///     protected override Visual Build() => new Button("Play").Click(() => Raise(PlayedEvent));
 /// }
 /// </code>
 /// The class gets the field <c>ValueChangedEvent</c> for <see cref="Visual.Raise{TArgs}"/>, and each slider the method <c>OnValueChanged</c>.

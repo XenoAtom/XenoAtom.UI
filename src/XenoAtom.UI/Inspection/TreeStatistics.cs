@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>How much there is. See <see cref="AppInspector.CountTree()"/>.</summary>
+/// <summary>How many windows, visuals and parts an app has now, for a test or a person who looks for what grows. See <see cref="AppInspector.CountTree()"/>.</summary>
 /// <param name="Windows">The number of open windows.</param>
 /// <param name="Visuals">The number of visuals in them, also of those that are hidden.</param>
 /// <param name="Groups">The number of groups of visuals that share a picture.</param>
