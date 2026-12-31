@@ -23,6 +23,7 @@ public class EarlyBarTests
         var first = bench.Open("a.txt");
         var line = bench.App.FindAll<StatusItem>().Select(static node => node.Visual).First(static item => item.Command?.Text == "Go to a line");
         var second = bench.Open("b.txt");
+        Assert.IsTrue(bench.Get(() => line.IsEffectivelyEnabled), "The button of a file that has just been opened works.");
 
         // The other tab is chosen, and the key comes in the same turn.
         bench.App.Run(() =>
