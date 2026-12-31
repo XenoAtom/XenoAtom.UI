@@ -33,7 +33,7 @@ public abstract partial class DocumentEditor
     public void ShowReplaceBar() => ShowFindBar(replaces: true);
 
     /// <summary>Shows the bar in which somebody writes the number of a line, and gives it the keyboard. The text goes to this line at once. Enter stays there, and Escape goes back.</summary>
-    /// <remarks>An app that asks in another way uses <see cref="GoTo"/>.</remarks>
+    /// <remarks>An app that asks in another way uses <see cref="GoTo(int, int)"/>.</remarks>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the editor is in no window.</exception>
     public void ShowLineBar()
     {

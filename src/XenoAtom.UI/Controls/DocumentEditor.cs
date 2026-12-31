@@ -78,7 +78,7 @@ public abstract partial class DocumentEditor : Control
     [Bindable(Kind = PropertyKind.Content)]
     public partial string? Placeholder { get; set; }
 
-    /// <summary>Gets the line of the main caret. The first one is 1, as in the message of a compiler. <see cref="GoTo"/> goes to another one.</summary>
+    /// <summary>Gets the line of the main caret. The first one is 1, as in the message of a compiler. <see cref="GoTo(int, int)"/> goes to another one.</summary>
     [Bindable, DefaultValue(1)]
     public partial int Line { get; private set; } = 1;
 
@@ -203,12 +203,18 @@ public abstract partial class DocumentEditor : Control
         SetCarets([new EditorSelection(0, new TextPosition(TextLength))], 0, reveals: false);
     }
 
+    /// <summary>Goes to the start of a line, as somebody names it, and shows it in the middle when it is far away.</summary>
+    /// <param name="line">The line. The first one is 1. After the last one it is the last one.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="line"/> is less than 1.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void GoTo(int line) => GoTo(line, column: 1);
+
     /// <summary>Goes to a place in the text, as somebody names it, and shows it in the middle when it is far away.</summary>
     /// <param name="line">The line. The first one is 1. After the last one it is the last one.</param>
     /// <param name="column">The place in the line. The first one is 1. Behind the end of the line it is the end.</param>
     /// <exception cref="ArgumentOutOfRangeException">A number is less than 1.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public void GoTo(int line, int column = 1)
+    public void GoTo(int line, int column)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(line, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(column, 1);
