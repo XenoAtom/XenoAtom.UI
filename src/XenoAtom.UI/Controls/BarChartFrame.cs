@@ -284,23 +284,23 @@ internal sealed class BarChartFrame(BarChart chart)
         Largest = 0;
         for (var i = 0; i < Count; i++)
         {
-            var (below, above, hasValue) = (0d, 0d, false);
+            var (below, above, sum, hasValue) = (0d, 0d, 0d, false);
             for (var j = 0; j < _seriesCount; j++)
             {
                 var value = _order[j] >= 0 && chart.AskValue(i, j) is var asked && double.IsFinite(asked) ? asked : double.NaN;
                 _values[(i * _seriesCount) + j] = value;
                 if (!double.IsNaN(value))
                 {
-                    hasValue = true;
+                    (sum, hasValue) = (sum + value, true);
                     below = value < 0 ? chart.IsStacked ? below + value : Math.Min(below, value) : below;
                     above = value > 0 ? chart.IsStacked ? above + value : Math.Max(above, value) : above;
                 }
             }
 
             (least, most) = (Math.Min(least, below), Math.Max(most, above));
-            if (hasValue && above + below > largest)
+            if (hasValue && sum > largest)
             {
-                (Largest, largest) = (i, above + below);
+                (Largest, largest) = (i, sum);
             }
         }
 

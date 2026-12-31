@@ -162,6 +162,30 @@ public sealed class ChartDataTests
         corners.Dispose();
     }
 
+    /// <summary>The side of a column is calculated and rounded, so a point on it can seem to be before it.</summary>
+    [TestMethod]
+    [DataRow(.1)]
+    [DataRow(.3)]
+    [DataRow(1e-3)]
+    [DataRow(7e5)]
+    public void PointsOnTheSideOfAColumn_LoseNoPeak(double column)
+    {
+        var points = new List<ChartPoint>();
+        for (var i = 0; i < 2_000; i++)
+        {
+            foreach (var x in new[] { Math.BitDecrement(i * column), i * column, Math.BitIncrement(i * column) })
+            {
+                points.AddRange([new(x, 0), new(x, i + 1), new(x, 0)]);
+            }
+        }
+
+        var data = new ChartData([.. points]);
+        var corners = new PooledBuffer<ChartPoint>();
+        var count = data.Reduce(data.GetKnown(), column, ref corners);
+        VerifyCorners(points, column, corners.Span[..count]);
+        corners.Dispose();
+    }
+
     private static void VerifyCorners(List<ChartPoint> points, double column, ReadOnlySpan<ChartPoint> corners)
     {
         // The same columns, each with its own first, smallest, largest and last value, and no more than four corners.

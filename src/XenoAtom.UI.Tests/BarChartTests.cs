@@ -411,6 +411,16 @@ public sealed class BarChartTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheLargest_HasTheLargestSum(bool isStacked)
+    {
+        BindableList<Row> rows = [new("six", -3, -3, 0), new("five", -4, -1, 0)];
+        using var app = Show(CreateValues(rows, false, isStacked), out _);
+        Assert.StartsWith("five, ", app.Find(Role.Chart, "Load").Value!);
+    }
+
+    [TestMethod]
     [DataRow(false, false)]
     [DataRow(true, false)]
     [DataRow(true, true)]

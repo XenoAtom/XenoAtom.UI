@@ -247,8 +247,7 @@ public sealed class ChartData
             {
                 var point = this[first];
 
-                // Beside a large number the next column can begin at the same one.
-                var end = column > 0 ? FindFrom(first + 1, span.End, Math.Max((Math.Floor(point.X / column) + 1) * column, Math.BitIncrement(point.X))) : first + 1;
+                var end = column > 0 ? FindFrom(first + 1, span.End, GetNextColumn(point.X, column)) : first + 1;
                 if (span.End - first > result.Length - count && count + 8 > result.Length)
                 {
                     end = span.End;
@@ -281,6 +280,27 @@ public sealed class ChartData
 
             return count;
         }
+    }
+
+    /// <summary>Gets the first number in the column behind the one of a number.</summary>
+    private static double GetNextColumn(double x, double column)
+    {
+        var next = Math.Floor(x / column) + 1;
+        var start = next * column;
+
+        // The product is rounded, so the column can begin a few numbers before or behind it.
+        for (var i = 0; i < 4 && Math.Floor(Math.BitDecrement(start) / column) >= next; i++)
+        {
+            start = Math.BitDecrement(start);
+        }
+
+        for (var i = 0; i < 4 && Math.Floor(start / column) < next; i++)
+        {
+            start = Math.BitIncrement(start);
+        }
+
+        // Beside a large number the next column can begin at the same one.
+        return Math.Max(start, Math.BitIncrement(x));
     }
 
     private ref ChartPoint this[long number] => ref _points[number & (_points.Length - 1)];
