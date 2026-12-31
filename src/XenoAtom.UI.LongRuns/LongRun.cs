@@ -53,6 +53,15 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
                 cycles++;
                 PlayWorlds(stage, player, main, watchdog);
                 var closed = Rest(stage);
+                for (var i = 0; i < 5 && closed is not null; i++)
+                {
+                    // Nothing new opens meanwhile, so whoever still has a reason comes to its end. What was cut or copied last stays for another window, until
+                    // somebody copies something else.
+                    stage.Do(() => main.Content!.CopyToClipboard());
+                    Thread.Sleep(500);
+                    closed = Rest(stage);
+                }
+
                 if (closed is not null)
                 {
                     return Report($"In memory although their windows have closed: {closed}.", player);

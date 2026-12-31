@@ -34,7 +34,7 @@ internal static class Worlds
     ];
 
     /// <summary>The window that stays, so that the app does not end when the others close.</summary>
-    public static Window CreateMain(State<string> text) => new("Long run") { Width = 360, Height = 120, Content = new TextBlock(() => text.Value) { Margin = new InsetsF64(16) } };
+    public static Window CreateMain(State<string> text) => new("Long run") { Width = 360, Height = 120, Content = new TextBlock(() => text.Value) { Margin = new InsetsF64(16) }.Drag(() => new DragData(text.Value)) };
 
     private static GalleryOptions CreateGalleryOptions(Random random) => new()
     {
