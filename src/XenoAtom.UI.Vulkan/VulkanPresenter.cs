@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using XenoAtom.Graphics;
+using XenoAtom.UI.Gpu;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Vulkan;
@@ -41,7 +42,7 @@ public sealed class VulkanPresenter : IDisposable
     // How often the images had another size than the window. A swapchain from outside knows its size itself.
     private readonly bool _ownsSize;
     private int _wrongSizes;
-    private VulkanMeter.WindowMeter? _meter;
+    private GpuMeter.WindowMeter? _meter;
 
     // The first frames of new images are not watched, because a wait has to end before the images can be replaced. While the user pulls the edge of a window, each frame has new ones.
     // A window with few frames, such as most popups, needs no thread for their times either.
@@ -194,7 +195,7 @@ public sealed class VulkanPresenter : IDisposable
     /// Gets what tells how much work the frames are, for <see cref="IPlatformWindow.Meter"/>. It costs nothing until it is on. The time of the GPU is known when this and its driver
     /// can measure it.
     /// </summary>
-    public IFrameMeter Meter => _meter ??= new VulkanMeter.WindowMeter(_graphics);
+    public IFrameMeter Meter => _meter ??= new GpuMeter.WindowMeter(_graphics);
 
     /// <summary>Shows a frame.</summary>
     /// <param name="frame">The frame.</param>

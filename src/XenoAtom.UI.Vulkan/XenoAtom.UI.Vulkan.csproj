@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Library.props" />
+  <Import Project="..\XenoAtom.UI.Gpu\XenoAtom.UI.Gpu.props" />
 
   <PropertyGroup>
     <Description>Shows the frames of XenoAtom.UI in a window with Vulkan. A window system uses it, such as XenoAtom.UI.Sdl.</Description>
@@ -22,5 +23,13 @@
 
   <ItemGroup>
     <Using Include="XenoAtom.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- For the files of XenoAtom.UI.Gpu -->
+    <Using Include="XenoAtom.UI.Vulkan.VulkanGraphics" Alias="GpuGraphics" />
+    <Using Include="XenoAtom.Drawing.Vulkan.VulkanRenderer" Alias="GpuRenderer" />
+    <Using Include="XenoAtom.Drawing.Vulkan.GpuFrameTime" Alias="GpuFrameTime" />
+    <Using Include="XenoAtom.Graphics.GraphicsDeviceLostException" Alias="GpuLostException" />
   </ItemGroup>
 </Project>

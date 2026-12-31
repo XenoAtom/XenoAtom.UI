@@ -6,6 +6,19 @@ using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Sdl;
 
+/// <summary>What an exception of a renderer means for the next frames.</summary>
+internal enum SurfaceFailure
+{
+    /// <summary>It is no failure of the GPU or its driver, but an error of the program.</summary>
+    None,
+
+    /// <summary>One frame has failed, and the next one can work.</summary>
+    Frame,
+
+    /// <summary>The device is lost, and a second try with a new one has failed too.</summary>
+    Lost,
+}
+
 /// <summary>What draws the frames of all windows.</summary>
 internal abstract class WindowSurfaces : IDisposable
 {
@@ -34,6 +47,9 @@ internal abstract class WindowSurfaces : IDisposable
     /// <param name="window">The window of SDL.</param>
     /// <param name="isTransparent">Whether it was made to show what is behind it.</param>
     public abstract WindowSurface Create(SDL_Window window, bool isTransparent);
+
+    /// <summary>Tells what an exception of this object or of one of its surfaces means.</summary>
+    public virtual SurfaceFailure GetFailure(Exception exception) => SurfaceFailure.None;
 
     /// <summary>Called after all windows are closed.</summary>
     public abstract void Dispose();

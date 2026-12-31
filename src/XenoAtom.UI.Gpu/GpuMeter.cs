@@ -2,14 +2,12 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using XenoAtom.Drawing.Vulkan;
-using XenoAtom.Graphics;
 using XenoAtom.UI.Hosting;
 
-namespace XenoAtom.UI.Vulkan;
+namespace XenoAtom.UI.Gpu;
 
 /// <summary>Measures the frames of a renderer for the windows that share it. The renderer tells the times of the GPU for all of them together.</summary>
-internal sealed class VulkanMeter
+internal sealed class GpuMeter
 {
     // The renderer has room for 16 frames that the GPU still draws. One that is so much older than another one with a time gets none any more.
     private const int MaxDelay = 16;
@@ -23,14 +21,14 @@ internal sealed class VulkanMeter
     private readonly List<(long Number, WindowMeter Window, long FrameId)> _pending = [];
 
     // The one that measures now. After the loss of a device there is another one.
-    private VulkanRenderer? _renderer;
+    private GpuRenderer? _renderer;
 
     /// <summary>Gets for how many frames it waits for the time.</summary>
     internal int PendingCount => _pending.Count;
 
     private void Add(WindowMeter window) => _windows.Add(window);
 
-    private void Remove(WindowMeter window, VulkanRenderer? current)
+    private void Remove(WindowMeter window, GpuRenderer? current)
     {
         _windows.Remove(window);
         _pending.RemoveAll(frame => frame.Window == window);
@@ -48,7 +46,7 @@ internal sealed class VulkanMeter
         _renderer = null;
     }
 
-    private void Begin(VulkanRenderer renderer)
+    private void Begin(GpuRenderer renderer)
     {
         if (ReferenceEquals(renderer, _renderer))
         {
@@ -79,7 +77,7 @@ internal sealed class VulkanMeter
     }
 
     /// <summary>Gives each window the times of its frames.</summary>
-    private void ReadTimes(VulkanRenderer? current)
+    private void ReadTimes(GpuRenderer? current)
     {
         if (current is null || !ReferenceEquals(current, _renderer))
         {
@@ -102,7 +100,7 @@ internal sealed class VulkanMeter
             }
             while (count == times.Length);
         }
-        catch (GraphicsDeviceLostException)
+        catch (GpuLostException)
         {
             // The next frame finds it too, and makes a new device.
             _pending.Clear();
@@ -129,9 +127,9 @@ internal sealed class VulkanMeter
     }
 
     /// <summary>The frames of one window.</summary>
-    internal sealed class WindowMeter(VulkanGraphics graphics) : IFrameMeter
+    internal sealed class WindowMeter(GpuGraphics graphics) : IFrameMeter
     {
-        private readonly VulkanMeter _shared = graphics.Meter;
+        private readonly GpuMeter _shared = graphics.Meter;
         private readonly Queue<FrameGpuTime> _times = new();
 
         public bool IsOn
@@ -182,7 +180,7 @@ internal sealed class VulkanMeter
         public void Forget() => LastFrame = null;
 
         /// <summary>Called before the renderer draws a frame.</summary>
-        public void Begin(VulkanRenderer renderer)
+        public void Begin(GpuRenderer renderer)
         {
             if (IsOn)
             {
@@ -194,7 +192,7 @@ internal sealed class VulkanMeter
         /// <param name="renderer">The renderer.</param>
         /// <param name="changes">What can differ from the frame before.</param>
         /// <param name="frameId">The number of the frame in the window.</param>
-        public void End(VulkanRenderer renderer, in PixelArea changes, long frameId)
+        public void End(GpuRenderer renderer, in PixelArea changes, long frameId)
         {
             if (!IsOn)
             {

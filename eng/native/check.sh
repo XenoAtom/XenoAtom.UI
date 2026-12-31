@@ -199,7 +199,7 @@ unused_by_counter=(
   TimbreSplitterHandle
   ValueSource
   FunctionPlace
-  VulkanMeter__ReadTimes
+  GpuMeter__ReadTimes
   WindowMeter__ReadGpuTimes
   GpuTimer__Read
   DrawStatistics
@@ -378,7 +378,7 @@ lacks Counter "${unused_by_counter[@]}"
 publish eng/native/Frames
 has Frames FrameLog
 has Frames FrameRing
-has Frames VulkanMeter__ReadTimes
+has Frames GpuMeter__ReadTimes
 has Frames GpuTimer__Read
 has Frames Controls_Link
 lacks Frames TextField TextSelector__OpenMenu EditorKey MenuItem VisitProperties PropertyText SnapshotBuilder SemanticUpdates SemanticRun SeenPart DetailsReader BitmapComparison StatisticsOverlay ValueSource FunctionPlace SemanticReading
