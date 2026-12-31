@@ -4340,6 +4340,7 @@ readonly ref struct ArrangeContext
   TextKind TextKind { get; }
   void Arrange(Visual child, RectF64 slot)
   void Arrange(Visual child, RectF64 slot, HorizontalAlignment horizontal, VerticalAlignment vertical)
+  bool Fits(double length, double room)
   SizeHints Measure(Visual child, in LayoutConstraints constraints)
   InsetsF64 Round(InsetsF64 insets)
   double Round(double value)
@@ -4825,6 +4826,7 @@ readonly ref struct MeasureContext
   ThemeSizes Sizes { get; }
   TextKind TextKind { get; }
   SizeHints Content(Control control, InsetsF64 padding, TextKind textKind)
+  bool Fits(double length, double room)
   double GetBaseline(double height)
   SizeHints Measure(Visual child, in LayoutConstraints constraints)
   SizeHints Measure(Visual child, in LayoutConstraints constraints, TextKind textKind)

@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Layout;
+
 namespace XenoAtom.UI.Controls;
 
 /// <summary>Where a column is.</summary>
@@ -51,7 +53,7 @@ internal sealed class ColumnPlaces(ColumnPlace[] items, int frozen, double width
 }
 
 /// <summary>What the columns of a grid want. It gives them their places in any width.</summary>
-internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] wishes, int frozen)
+internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] declared, int frozen)
 {
     /// <summary>The smallest width of a column whose width depends on the room.</summary>
     public const double Smallest = 64;
@@ -97,6 +99,9 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] wishe
 
     private ColumnPlaces Create(double width, double scale)
     {
+        // A column has all pixels that its content needs a part of. So no edge between two columns takes one of them away.
+        var wishes = Array.ConvertAll(declared, wish => wish with { Least = Visual.RoundUp(wish.Least, scale) });
+
         // Those that are not important go until the others have room.
         var isThere = new bool[columns.Length];
         Array.Fill(isThere, true);
@@ -106,7 +111,7 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] wishe
             least += wish.Least;
         }
 
-        while (least > width)
+        while (!Visual.FitsInto(least, width))
         {
             var next = -1;
             for (var i = 0; i < wishes.Length; i++)
@@ -133,30 +138,30 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] wishe
 
         if (double.IsFinite(width))
         {
-            Share(widths, isThere, width);
+            Share(wishes, widths, isThere, width);
         }
 
-        // The sum is rounded, and not each width, so that no pixel is left at the end.
+        // Those with a share have the pixels that are left, so the last one ends with the room.
+        FlexAllocator.RoundToPixels(scale, widths);
         var places = new ColumnPlace[count];
         var (place, left, stay) = (0, 0d, 0);
         for (var i = 0; i < widths.Length; i++)
         {
             if (isThere[i])
             {
-                var (start, end) = (Visual.Round(left, scale), Visual.Round(left + widths[i], scale));
-                places[place++] = new ColumnPlace(columns[i], start, end - start);
+                places[place++] = new ColumnPlace(columns[i], left, widths[i]);
                 left += widths[i];
                 stay = i < frozen ? place : stay;
             }
         }
 
         // Without room beside them nobody could see the others.
-        stay = stay > 0 && left > width && places[stay - 1].Right > width - RoomToScroll ? 0 : stay;
+        stay = stay > 0 && !Visual.FitsInto(left, width) && places[stay - 1].Right > width - RoomToScroll ? 0 : stay;
         return new ColumnPlaces(places, stay, width, scale);
     }
 
     /// <summary>Gives the room that is left to the columns with a share. One that comes to its limit leaves the rest to the others.</summary>
-    private void Share(double[] widths, bool[] isThere, double width)
+    private static void Share(Wish[] wishes, double[] widths, bool[] isThere, double width)
     {
         var isDone = new bool[widths.Length];
         for (var round = 0; round < widths.Length; round++)

@@ -44,6 +44,12 @@ public readonly ref struct ArrangeContext
     /// <returns>The nearest one on pixels.</returns>
     public InsetsF64 Round(InsetsF64 insets) => Visual.Round(insets, _visual.SystemWindow!.Scale);
 
+    /// <summary>Gets whether a length has room. Ask this instead of comparing them, when one of them is a sum: at a scale such as 1.5, a sum of whole pixels can be a little larger than the same number of pixels.</summary>
+    /// <param name="length">The length, such as the one of some visuals with the space between them.</param>
+    /// <param name="room">The room for it.</param>
+    /// <returns>Whether it fits.</returns>
+    public bool Fits(double length, double room) => Visual.FitsInto(length, room);
+
     internal double Scale => _visual.SystemWindow!.Scale;
 
     /// <summary>Gives a visual its place. Its alignment says where it stands in there, by default at the start and at the top.</summary>

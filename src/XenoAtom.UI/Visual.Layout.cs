@@ -512,18 +512,23 @@ public partial class Visual
         return (Round(start + (Math.Max(0, room - length) * alignment), scale), length);
     }
 
-    /// <summary>Brings an edge to the nearest pixel.</summary>
-    internal static double Round(double value, double scale) => Math.Round(value * scale, MidpointRounding.AwayFromZero) / scale;
+    /// <summary>Brings an edge to the nearest pixel. Two edges with whole pixels between them keep these.</summary>
+    internal static double Round(double value, double scale)
+        // An edge in the middle of a pixel goes to the next one, also after a sum has made it a little smaller. Otherwise only one of two could go there.
+        => Math.Floor((value * scale) + .5 + RoundingTolerance) / scale;
 
     /// <summary>Brings the space at each side to whole pixels.</summary>
     internal static InsetsF64 Round(InsetsF64 insets, double scale)
         => new(Round(insets.Left, scale), Round(insets.Top, scale), Round(insets.Right, scale), Round(insets.Bottom, scale));
 
-    /// <summary>The part of a pixel that <see cref="RoundUp"/> takes for a mistake of a calculation.</summary>
+    /// <summary>The part of a pixel that is a mistake of a calculation. At a scale of 1.5 most whole pixels have no exact number, and each sum changes the last bits.</summary>
     private protected const double RoundingTolerance = 1e-6;
 
     /// <summary>Makes a length a little larger, so that it ends on a pixel.</summary>
     internal static double RoundUp(double value, double scale)
         // A length that is whole already must stay as it is, also after a division has made it a little larger.
         => Math.Ceiling((value * scale) - RoundingTolerance) / scale;
+
+    /// <summary>Gets whether a length has room, see <see cref="ArrangeContext.Fits"/>.</summary>
+    internal static bool FitsInto(double length, double room) => length <= room + RoundingTolerance;
 }

@@ -91,7 +91,7 @@ internal sealed class ChartKeys : Visual
             var size = context.Measure(child, LayoutConstraints.Unbounded).Natural;
             Largest = SizeF64.Max(Largest, size);
             size = new SizeF64(Math.Min(size.Width, room), size.Height);
-            if (x > 0 && x + size.Width > room)
+            if (x > 0 && !context.Fits(x + size.Width, room))
             {
                 (x, y, line) = (0, y + line, 0);
             }
@@ -120,7 +120,7 @@ internal sealed class ChartKeys : Visual
                 continue;
             }
 
-            if (x > 0 && x + size.Width > room)
+            if (x > 0 && !context.Fits(x + size.Width, room))
             {
                 (x, y, line) = (0, y + line, 0);
             }

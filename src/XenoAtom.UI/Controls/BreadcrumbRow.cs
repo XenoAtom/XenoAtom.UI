@@ -86,16 +86,16 @@ internal sealed partial class BreadcrumbRow : Panel
         }
 
         var hidden = (Start: 1, End: 1);
-        if (width > room + RoundingTolerance && count > 1)
+        if (!FitsInto(width, room) && count > 1)
         {
             width += GetWidth(context, _more);
-            while (hidden.End < count - 1 && width > room + RoundingTolerance)
+            while (hidden.End < count - 1 && !FitsInto(width, room))
             {
                 width -= GetWidth(context, _parts[hidden.End++]);
             }
 
             var last = GetWidth(context, _parts[^1]);
-            if (width - last + Math.Min(last, LeastOfLast) > room + RoundingTolerance)
+            if (!FitsInto(width - last + Math.Min(last, LeastOfLast), room))
             {
                 hidden = (0, count - 1);
             }

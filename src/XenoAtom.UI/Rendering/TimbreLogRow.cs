@@ -38,7 +38,7 @@ public class TimbreLogRow : ControlRenderer<LogRow>
         var bounds = context.Bounds;
         var (time, source, text) = GetColumns(control, bounds.Width);
         var (top, bottom) = (context.Round(Edge), bounds.Height);
-        control.PlaceText(LogRowPart.Time, time < 0 ? default : new RectF64(context.Round(time), top, context.Round(time + Math.Ceiling(control.TimeWidth)), bottom));
+        control.PlaceText(LogRowPart.Time, time < 0 ? default : new RectF64(context.Round(time), top, context.Round(time + control.TimeWidth), bottom));
         control.PlaceText(LogRowPart.Source, source < 0 ? default : new RectF64(context.Round(source), top, context.Round(source + control.SourceWidth), bottom));
         control.PlaceText(LogRowPart.Text, new RectF64(context.Round(text), top, Math.Max(context.Round(text), bounds.Width - Side), bottom));
     }
@@ -98,7 +98,7 @@ public class TimbreLogRow : ControlRenderer<LogRow>
         if (control.ShowsTime && width >= Narrow)
         {
             time = left;
-            left += Math.Ceiling(control.TimeWidth) + Gap;
+            left += control.TimeWidth + Gap;
         }
 
         if (control.ShowsSource)

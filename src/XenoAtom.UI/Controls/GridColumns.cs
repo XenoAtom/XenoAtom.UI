@@ -86,7 +86,7 @@ internal abstract partial class GridColumns(ItemsView grid)
     /// <summary>Tells how wide a cell or a title wants to be.</summary>
     public void Tell(DataGridColumn column, double width)
     {
-        width = Math.Ceiling(width);
+        width = Visual.RoundUp(width, grid.SystemWindow!.Scale);
         if (width > column.Widest)
         {
             column.Widest = width;
