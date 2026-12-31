@@ -82,6 +82,25 @@ public class ContractTests
 
     [TestMethod]
     [Timeout(60_000)]
+    public void AFileNameCanHaveEachCharacter()
+    {
+        // The names that a disk of macOS and Linux takes.
+        string[] files = [Path.GetFullPath("/tmp/one\ntwo.txt"), Path.GetFullPath("/tmp/ends with a space ")];
+        string[] dropped = [];
+        using var scope = new ToolScope(() => new Window("Test")
+        {
+            Content = new TextBlock("Here").Id("target").Drop((DropEvent _, FileList list) => dropped = [.. list.Select(static file => file.Path!)]),
+        });
+        scope.Call("ui_input", JsonSerializer.Serialize(new { kind = "files", node = "#target", files }));
+        CollectionAssert.AreEqual(files, dropped);
+
+        // A tool of an older version sends one text. It must not be taken for no file.
+        var old = Assert.Throws<Exception>(() => scope.Wait(scope.Client.InputAsync(new InputRequest(InputKind.Files, "#target", Text: "/tmp/a.txt"))));
+        Assert.Contains("not into the text", old.Message);
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
     public void ADragToAPlaceIsWrittenWithThePlaceInTheWindow()
     {
         using var scope = new ToolScope(CreateDragWindow) { RunsClock = true };

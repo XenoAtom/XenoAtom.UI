@@ -261,13 +261,13 @@ public class TestNode : TestScope
         return _query.FindOne(_driver, scope, _around?.Description);
     }
 
-    private NodeRef FindWindow() => FindWindow(Target);
     private PointF64 GetPlaceInWindow(PointF64 placeInNode)
     {
         var bounds = FindNode().Bounds;
         return new PointF64(bounds.Left + placeInNode.X, bounds.Top + placeInNode.Y);
     }
 
+    private NodeRef FindWindow() => FindWindow(Target);
 
     private NodeRef FindWindow(NodeRef target) => _driver.Capture(new SnapshotOptions { Target = target, MaxNodes = 1 }).Windows[0].Target;
 

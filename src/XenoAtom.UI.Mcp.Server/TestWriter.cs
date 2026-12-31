@@ -191,7 +191,7 @@ internal static class TestWriter
     /// <summary>Only a test in the same process can answer a dialog or drop files.</summary>
     private static TestStep WriteFiles(InputRequest request, NodeLocator? locator)
     {
-        var files = string.Join(", ", (request.Text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Quote));
+        var files = string.Join(", ", (request.Files ?? []).Select(Quote));
         var note = CreateNote($"Here the app got files: {(files.Length == 0 ? "none, the dialog was canceled" : files)}. Only a test with a TestApplication can do this.").Code;
         return request.Node is null ? new TestStep(note, $"app.System.Dialogs.Answer({files});")
             : WriteFind(locator) is { } find ? new TestStep(note, $"app.System.Drag.MoveTo({find});\napp.System.Drag.Drop({files});") : new TestStep(note);

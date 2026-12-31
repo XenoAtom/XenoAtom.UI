@@ -606,7 +606,7 @@ public static class InputKind
     public const string Steps = "Steps";
 
     /// <summary>
-    /// Gives files to the application. <see cref="InputRequest.Text"/> has their full paths, one in each line. With a node they are dropped on it, as from another application. Without
+    /// Gives files to the application. <see cref="InputRequest.Files"/> has their full paths. With a node they are dropped on it, as from another application. Without
     /// one they answer the dialog for files of an application that runs without a window, and no path cancels it.
     /// </summary>
     public const string Files = "Files";
@@ -695,13 +695,14 @@ public sealed record InputStep(
 /// <param name="Key">A name of <see cref="Input.Key"/>.</param>
 /// <param name="Modifiers">Names of <see cref="Input.KeyModifiers"/>, with a comma between them.</param>
 /// <param name="Button">A name of <see cref="Input.PointerButton"/>, or <see langword="null"/> for the left one.</param>
-/// <param name="Text">The text to write, with at most <see cref="MaxTextLength"/> characters. Lines and tabs are keys. For <see cref="InputKind.Files"/> the paths.</param>
+/// <param name="Text">The text to write, with at most <see cref="MaxTextLength"/> characters. Lines and tabs are keys.</param>
 /// <param name="Steps">
 /// The steps of <see cref="InputKind.Steps"/>, at most <see cref="MaxSteps"/>. <paramref name="Node"/> is then the window of places without a node. When a button or a key is still down
 /// at the end, the next call of the reader goes on with it. After 10 seconds without one the gesture is canceled.
 /// </param>
 /// <param name="Pace">How fast, a name in <see cref="InputPace"/>, or <see langword="null"/> for the default.</param>
 /// <param name="Pointer">What moves the pointer, a name of <see cref="Input.PointerKind"/>, or <see langword="null"/> for the mouse.</param>
+/// <param name="Files">The full paths of <see cref="InputKind.Files"/>.</param>
 public sealed record InputRequest(
     string Kind,
     string? Node = null,
@@ -718,7 +719,8 @@ public sealed record InputRequest(
     string? Text = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<InputStep>? Steps = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pace = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pointer = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pointer = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Files = null)
 {
     /// <summary>The largest number of <see cref="Steps"/>.</summary>
     public const int MaxSteps = 200;

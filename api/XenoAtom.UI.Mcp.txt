@@ -221,7 +221,8 @@ sealed record InputRequest(
     string? Text = null,
     IReadOnlyList<InputStep>? Steps = null,
     string? Pace = null,
-    string? Pointer = null)
+    string? Pointer = null,
+    IReadOnlyList<string>? Files = null)
   const int MaxCount = 100
   const int MaxSteps = 200
   const int MaxTextLength = 1000
