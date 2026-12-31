@@ -124,9 +124,9 @@ internal static class GaugeShape
         var (center, free) = (place.Center, GetFree(control, place));
         if (control.Kind == GaugeKind.Needle)
         {
-            // Below the needle, or above its center where nothing is below. The needle goes over it there, as on the face of an instrument.
-            return control.Arc is GaugeArc.Half or GaugeArc.Flat
-                ? new GaugeRoom(new PointF64(center.X, center.Y - (.5 * free)), .24 * free, 0, Stands: false)
+            // Below the needle, or in the lower corner of a flat one, where the needle never is. In a half it goes over it, as on the face of an instrument.
+            return control.Arc == GaugeArc.Half ? new GaugeRoom(new PointF64(center.X, center.Y - (.5 * free)), .24 * free, 0, Stands: false)
+                : control.Arc == GaugeArc.Flat ? new GaugeRoom(new PointF64(center.X - (.52 * place.Radius), center.Y - (.33 * place.Radius)), .2 * free, 0, Stands: false)
                 : control.ShowsName && control.Arc == GaugeArc.ThreeQuarters
                     ? new GaugeRoom(new PointF64(center.X, center.Y + (.42 * free)), .3 * free, 0, Stands: false)
                     : new GaugeRoom(new PointF64(center.X, center.Y + (.56 * free)), .4 * free, 0, Stands: false);

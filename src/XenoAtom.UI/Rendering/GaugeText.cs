@@ -207,7 +207,7 @@ internal static class GaugeText
     {
         var small = context.Sizes.GetText(TextKind.Label);
         var size = Math.Clamp(place.Radius * .13, LeastUnit, small.Size * 1.6);
-        if (!string.IsNullOrEmpty(text) && room.Radius > 1.1 * size)
+        if (!string.IsNullOrEmpty(text) && room.Radius > size)
         {
             DrawLine(context, text, room.Center.X, room.Center.Y + (size * Digit / 2), 2.4 * room.Radius, small with { Size = size, LineHeight = Math.Ceiling(size * 1.3) }, control.IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff);
         }
@@ -261,5 +261,5 @@ internal static class GaugeText
         return radius > 1.6 * room && control.MarkDistance / (control.Maximum - control.Minimum) * place.Sweep * radius > room;
     }
 
-    private static double GetLabelRoom(DrawContext context) => 2.2 * context.Sizes.GetText(TextKind.Caption).Size;
+    private static double GetLabelRoom(DrawContext context) => 2 * context.Sizes.GetText(TextKind.Caption).Size;
 }
