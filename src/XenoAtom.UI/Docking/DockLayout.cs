@@ -213,9 +213,20 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
     /// <summary>Gets whether another group covers the whole main window, and with it the group of a pane.</summary>
     internal bool IsCovered(DockKey key) => Maximized is { } large && Locate(key) is { Root: < FirstWindow } found && found.Group.IndexOf(large) < 0;
 
-    /// <summary>After a move, the large group stays it only when it is still the same one and has the pane that was moved. Otherwise the pane would go where nobody sees it.</summary>
-    private DockLayout ShowMoved(DockLayout moved, DockKey key)
-        => moved.Maximized is { } large && (moved.IsCovered(key) || moved.GroupOf(large)!.Id != GroupOf(large)!.Id || moved.Locate(large)!.Value.Root != Locate(large)!.Value.Root) ? moved.Maximize(null) : moved;
+    /// <summary>After a move, the large group stays it only when it is still the same one at its place and has the pane that was moved. Otherwise the pane would go where nobody sees it.</summary>
+    private DockLayout ShowMoved(DockLayout moved, DockKey key, DockPlace place)
+    {
+        if (moved.Maximized is not { } large)
+        {
+            return moved;
+        }
+
+        // A group that goes somewhere as a whole is still the same one.
+        var source = GroupOf(key)!;
+        var isNewGroup = place.Kind is not (DockPlace.PlaceKind.Documents or DockPlace.PlaceKind.Group or DockPlace.PlaceKind.Before or DockPlace.PlaceKind.Tools);
+        var leaves = isNewGroup && moved.GroupOf(key)!.Id == source.Id && source.IndexOf(large) >= 0 && !(place.Kind == DockPlace.PlaceKind.Beside && source.IndexOf(place.Key) >= 0);
+        return leaves || moved.IsCovered(key) || moved.GroupOf(large)!.Id != GroupOf(large)!.Id || moved.Locate(large)!.Value.Root != Locate(large)!.Value.Root ? moved.Maximize(null) : moved;
+    }
 
     /// <summary>Shows a pane that the layout has, also when it was closed. Without it, it is the same layout.</summary>
     /// <param name="key">The pane.</param>
@@ -233,11 +244,21 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         return GroupOf(item.Key) is null ? Put([item], null, null, place, opens: false) : this;
     }
 
-    /// <summary>Moves a pane to another place, where its tab is open. A preview stays from then on, and a group that covers the others makes room. Without the pane it is the same layout.</summary>
+    /// <summary>
+    /// Moves a pane to another place, where it is seen: its tab is open, another group that is folded comes back, and one that covers the others makes room. A preview stays from then on.
+    /// Without the pane it is the same layout.
+    /// </summary>
     /// <param name="key">The pane.</param>
     /// <param name="place">Where it goes.</param>
     /// <returns>The new layout.</returns>
     public DockLayout Move(DockKey key, DockPlace place)
+    {
+        var moved = MoveOnly(key, place);
+        return moved.GroupOf(key) is { IsFolded: true } group && group.Id != GroupOf(key)!.Id ? moved.Reveal(key) : moved;
+    }
+
+    /// <summary>Moves a pane to another place, also into a group that is folded and stays it.</summary>
+    private DockLayout MoveOnly(DockKey key, DockPlace place)
     {
         if (GroupOf(key) is not { } group)
         {
@@ -245,7 +266,7 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         }
 
         var item = group.Items[group.IndexOf(key)] with { IsClosed = false, IsPreview = false };
-        return ShowMoved(Put([item], key, group, place, opens: true).Activate(key), key);
+        return ShowMoved(Put([item], key, group, place, opens: true).Activate(key), key, place);
     }
 
     /// <summary>Moves the whole group of a pane to another place. Without the pane it is the same layout.</summary>
@@ -260,7 +281,8 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         }
 
         var moved = Put(group.Items, group.Selected, group, place, opens: true);
-        return ShowMoved(group.Selected is { } selected ? moved.Activate(selected) : moved, key);
+        moved = ShowMoved(group.Selected is { } selected ? moved.Activate(selected) : moved, key, place);
+        return !group.IsFolded && moved.GroupOf(key)!.IsFolded ? moved.Reveal(key) : moved;
     }
 
     /// <summary>Closes a pane, whose place is kept: <see cref="Show(DockKey)"/> brings it back to it. This is for tools.</summary>
@@ -296,7 +318,7 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
     /// <summary>Folds all tools at a side to their icons, or brings them back.</summary>
     /// <param name="side">The side.</param>
     /// <param name="isFolded">Whether they are folded.</param>
-    /// <returns>The new layout.</returns>
+    /// <returns>The new layout. A group that covers the whole window stays it, so an app can call this while the user reads.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="side"/> is unknown.</exception>
     public DockLayout Fold(DockSide side, bool isFolded)
     {
@@ -362,8 +384,8 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
     }
 
     /// <summary>
-    /// Adds the tools that the default layout of an app has and this one does not, each beside the ones that it has there. An app calls it after it has read a layout that an older
-    /// version wrote. A tool that the user has closed is in the layout, so it does not come back.
+    /// Adds the tools at the sides and in windows that the default layout of an app has and this one does not, each beside the ones that it has there. An app calls it after it has read a
+    /// layout that an older version wrote. A tool that the user has closed is in the layout, so it does not come back.
     /// </summary>
     /// <param name="defaults">The default layout.</param>
     /// <returns>The new layout.</returns>
@@ -379,25 +401,42 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
                 continue;
             }
 
-            foreach (var group in GroupsOf(tools.Content))
+            var side = (DockSide)i;
+            AddMissing(tools.Content, () => layout[side] is null ? DockPlace.Edge(side, tools.Length) : DockPlace.Tools(side));
+        }
+
+        foreach (var window in defaults.Windows)
+        {
+            if (layout.FindWindow(window.Id) is { } known)
+            {
+                var first = GroupsOf(known.Content).First().Items[0].Key;
+                AddMissing(window.Content, () => DockPlace.With(first));
+            }
+            else
+            {
+                var missing = Filter(window.Content, key => layout.GroupOf(key) is null);
+                layout = layout.WithWindow(window with { Content = missing });
+            }
+        }
+
+        return layout;
+
+        void AddMissing(DockNode content, Func<DockPlace> getPlace)
+        {
+            foreach (var group in GroupsOf(content))
             {
                 foreach (var item in group.Items)
                 {
-                    if (layout.GroupOf(item.Key) is null)
+                    if (!IsThere(item.Key))
                     {
-                        layout = layout.Add(item, layout.PlaceLike(tools, group, (DockSide)i));
+                        layout = layout.Add(item, FindLike(content, group, IsThere) ?? getPlace());
+                        layout = group.IsFolded && layout.GroupOf(item.Key)!.Items.Length == 1 ? layout.Fold(item.Key, true) : layout;
                     }
                 }
             }
         }
 
-        foreach (var window in defaults.Windows)
-        {
-            var missing = Filter(window.Content, key => layout.GroupOf(key) is null);
-            layout = layout.WithWindow(window with { Content = missing });
-        }
-
-        return layout;
+        bool IsThere(DockKey key) => layout.GroupOf(key) is not null;
     }
 
     /// <summary>Makes a layout with another place of a window that floats inside of the main one.</summary>
@@ -432,9 +471,11 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         {
             if (!item.Key.IsEmpty && Locate(item.Key) is { } found && found.Root != root)
             {
-                // Another pane of the same group can have gone already.
-                var group = parts.AllGroups.First(group => group.IndexOf(item.Key) >= 0);
-                parts = parts.Replace(group, Without(group, item.Key, null));
+                // Another pane of the same group can have gone already, and so can this one when the content has it twice.
+                if (parts.AllGroups.FirstOrDefault(group => group.IndexOf(item.Key) >= 0) is { } group)
+                {
+                    parts = parts.Replace(group, Without(group, item.Key, null));
+                }
             }
         }
 
@@ -487,18 +528,22 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         }
     }
 
-    /// <summary>Gets a place in this layout that is like the one of a group in the default layout: with its neighbors there.</summary>
-    private DockPlace PlaceLike(DockTools tools, DockGroup group, DockSide side)
+    /// <summary>Finds a place that is like the one of a group in another layout: with its neighbors there.</summary>
+    /// <param name="content">The part of the other layout.</param>
+    /// <param name="group">The group in it.</param>
+    /// <param name="isThere">Says whether a pane is in the layout that asks.</param>
+    /// <returns>The place, or <see langword="null"/> when no neighbor is there.</returns>
+    private static DockPlace? FindLike(DockNode content, DockGroup group, Func<DockKey, bool> isThere)
     {
         foreach (var item in group.Items)
         {
-            if (GroupOf(item.Key) is not null)
+            if (isThere(item.Key))
             {
                 return DockPlace.With(item.Key);
             }
         }
 
-        return Beside(tools.Content) ?? (this[side] is null ? DockPlace.Edge(side, tools.Length) : DockPlace.Tools(side));
+        return Beside(content);
 
         // The nearest neighbor counts, so the search starts at the group and goes up.
         DockPlace? Beside(DockNode node)
@@ -537,9 +582,9 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
 
         DockKey? KnownIn(DockNode node)
         {
-            foreach (var item in GroupsOf(node).SelectMany(found => found.Items))
+            foreach (var item in GroupsOf(node).SelectMany(static found => found.Items))
             {
-                if (GroupOf(item.Key) is not null)
+                if (isThere(item.Key))
                 {
                     return item.Key;
                 }
