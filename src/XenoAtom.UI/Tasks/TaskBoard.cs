@@ -47,8 +47,7 @@ internal sealed class TaskBoard
             All.Add(task);
         }
 
-        // A window that closes takes the keyboard from a field, and the app can write what is in it then. This work goes on to its end, and nobody asks for this window any more.
-        if (!task.Window.IsClosing && !_windows.ContainsKey(task.Window))
+        if (!task.HasLeftWindow && !_windows.ContainsKey(task.Window))
         {
             _windows.Add(task.Window, new WindowTasks(this, task.Window));
         }
@@ -72,7 +71,7 @@ internal sealed class TaskBoard
         var tasks = new List<BackgroundTask>();
         foreach (var task in All)
         {
-            if (ReferenceEquals(task.Window, window) && task.IsWorking)
+            if (task.IsOf(window) && task.IsWorking)
             {
                 tasks.Add(task);
             }
@@ -108,7 +107,7 @@ internal sealed class TaskBoard
 
         foreach (var task in All.ToArray())
         {
-            if (ReferenceEquals(task.Window, window))
+            if (task.IsOf(window))
             {
                 task.Leave();
             }

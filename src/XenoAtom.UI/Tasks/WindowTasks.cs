@@ -36,7 +36,7 @@ internal sealed class WindowTasks : Run
         var (working, known, failed, sum) = (0, 0, 0, 0.0);
         foreach (var task in _board.All)
         {
-            if (!ReferenceEquals(task.Window, _window))
+            if (!task.IsOf(_window))
             {
                 continue;
             }
