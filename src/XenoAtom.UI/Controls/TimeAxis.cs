@@ -70,8 +70,7 @@ public sealed class TimeAxis : ChartAxis
     /// <inheritdoc/>
     internal override int GetMarks(double from, double to, int step, TimeZoneInfo zone, Span<double> marks)
     {
-        step = Math.Min(step, s_steps.Length - 1);
-        var seconds = s_steps[step].Seconds;
+        var (_, _, seconds) = GetStep(step);
         var count = 0;
         if (seconds <= Hour)
         {
@@ -116,7 +115,7 @@ public sealed class TimeAxis : ChartAxis
     /// <inheritdoc/>
     internal override int WriteMark(double value, int step, TimeZoneInfo zone, Span<char> text)
     {
-        var (unit, _, seconds) = s_steps[Math.Min(step, s_steps.Length - 1)];
+        var (unit, _, seconds) = GetStep(step);
         var culture = GetCulture();
         var (time, before) = (GetLocal(value, zone, culture.Calendar), GetLocal(value - Math.Min(seconds, 28 * Day), zone, culture.Calendar));
         var (format, calendar) = (culture.DateTimeFormat, culture.Calendar);
@@ -149,10 +148,19 @@ public sealed class TimeAxis : ChartAxis
         return length + Write(time, resolution < .1 ? _fractionPattern : resolution < Minute / 4 ? format.LongTimePattern : format.ShortTimePattern, culture, text[length..]);
     }
 
+    /// <summary>Gets the time between two labels. After the last step of the table each one is twice as long, so in the narrowest chart one label is left.</summary>
+    private static (StepUnit Unit, int Count, double Seconds) GetStep(int step)
+    {
+        var last = s_steps.Length - 1;
+        var (unit, count, seconds) = s_steps[Math.Min(step, last)];
+        var times = 1 << Math.Clamp(step - last, 0, 8);
+        return (unit, count * times, seconds * times);
+    }
+
     /// <summary>Gets the round time from which on the labels go, not after a time.</summary>
     private static DateTime? GetStart(DateTime time, int step, Calendar calendar)
     {
-        var (unit, count, _) = s_steps[step];
+        var (unit, count, _) = GetStep(step);
         var day = time.Date;
         try
         {
@@ -181,7 +189,7 @@ public sealed class TimeAxis : ChartAxis
 
     private static DateTime? GetNext(DateTime time, int step, Calendar calendar)
     {
-        var (unit, count, _) = s_steps[step];
+        var (unit, count, _) = GetStep(step);
         try
         {
             return unit switch

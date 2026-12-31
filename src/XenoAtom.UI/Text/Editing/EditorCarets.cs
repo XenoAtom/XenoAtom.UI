@@ -52,6 +52,21 @@ internal sealed class EditorCarets
         }
     }
 
+    /// <summary>Gets how many characters are selected.</summary>
+    public int SelectedLength
+    {
+        get
+        {
+            var length = 0;
+            foreach (var item in Items)
+            {
+                length += item.Length;
+            }
+
+            return length;
+        }
+    }
+
     /// <summary>Gets where up and down come from, or <see cref="double.NaN"/>.</summary>
     public double GetColumn(int index) => index < _columns.Count ? _columns[index] : double.NaN;
 

@@ -16,7 +16,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// It has the keys of the system on which it runs, shows the text in work of an input method, and scrolls to the side when the text is longer than the field.
 /// </remarks>
-public abstract partial class TextField : Control
+public abstract partial class TextField : Control, IHasError
 {
     private static readonly TimeSpan s_dragInterval = TimeSpan.FromMilliseconds(50);
 
@@ -354,6 +354,11 @@ public abstract partial class TextField : Control
             case TextInputEventKind.Delete:
                 Edit(Editor.DeleteAround(e.DeleteBefore, e.DeleteAfter, e.Time), e.Time);
                 break;
+            case TextInputEventKind.Commit when e.Text.Length == 0:
+                // No result, and what is selected stays.
+                Editor.EndComposition();
+                Edit(hasNewText: false, e.Time);
+                break;
             default:
                 // What an input method has made is one step of undo, and a letter belongs to the word.
                 var kind = Window!.HasComposed || e.Text.Length > 2 ? EditKind.Other : EditKind.Typing;
@@ -617,7 +622,12 @@ public abstract partial class TextField : Control
         if (_isEdited || isEnter)
         {
             using var act = ProgramAct.BeginIf(_isOfProgram);
-            ForgetEdit();
+            if (!IsLeaving)
+            {
+                // Nobody hears a field that leaves the window. The one that hot reload puts in its place tells it later.
+                ForgetEdit();
+            }
+
             FinishText();
             Raise(CommittedEvent);
         }

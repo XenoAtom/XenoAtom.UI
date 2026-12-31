@@ -197,7 +197,7 @@ public partial class TextBox : TextField
     private protected virtual string GetText() => Document.ToString();
 
     /// <summary>Gets where a caret of one text is in another one: after the same text, or else before the same text.</summary>
-    private static bool TryGetPlace(ReadOnlySpan<char> from, ReadOnlySpan<char> to, int caret, out int place)
+    internal static bool TryGetPlace(ReadOnlySpan<char> from, ReadOnlySpan<char> to, int caret, out int place)
     {
         place = to.StartsWith(from[..caret]) ? caret : to.Length - (from.Length - caret);
         return place == caret || to.EndsWith(from[caret..]);

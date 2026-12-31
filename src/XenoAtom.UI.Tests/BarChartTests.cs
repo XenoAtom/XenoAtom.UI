@@ -230,6 +230,27 @@ public sealed class BarChartTests
         Assert.AreEqual(chart.Frame.MaxScroll, chart.Frame.Scroll, 1e-9);
     }
 
+    /// <summary>In a chart that is squeezed to nothing not even one item has room. Its beginning is at the start then.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WithoutRoomForOneItem_KeysGoFromStartToStart(bool isHorizontal)
+    {
+        using var app = Show(CreateMany(isHorizontal), out var chart);
+        app.SetScale(1.25);
+        (chart.Width, chart.Height) = (8, 8);
+        app.Turn();
+        Assert.IsLessThan(1, chart.Frame.Seen);
+        app.Find(Role.Chart, "Many").Focus();
+        app.PressKey(Key.Home);
+        app.PressKey(isHorizontal ? Key.Down : Key.Right);
+        Assert.AreEqual((1, 1d), (chart.CurrentIndex, chart.Frame.Scroll));
+        app.PressKey(Key.End);
+        Assert.AreEqual((199, 199d), (chart.CurrentIndex, Math.Floor(chart.Frame.Scroll)));
+        app.PressKey(Key.Home);
+        Assert.AreEqual((0, 0d), (chart.CurrentIndex, chart.Frame.Scroll));
+    }
+
     /// <summary>A fast wheel sends several steps before the next frame. Each one goes on from the one before.</summary>
     [TestMethod]
     public void StepsBeforeTheNextFrame_AllCount()
@@ -373,6 +394,93 @@ public sealed class BarChartTests
         Assert.IsLessThan(80, chart.Frame.End - chart.Frame.First);
         Assert.AreEqual("9999, used 9,999", app.Find(Role.Chart, "Load").Value);
     }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AnInfiniteValue_IsNone(bool isStacked)
+    {
+        BindableList<Row> rows = [new("one", 10, 5, 0), new("two", double.PositiveInfinity, double.NegativeInfinity, 0)];
+        using var app = Show(CreateValues(rows, false, isStacked), out var chart);
+        chart.CurrentIndex = 1;
+        app.Turn();
+        Assert.AreEqual("two, used \u2014, kept \u2014", app.Find(Role.Chart, "Load").Value);
+        CollectionAssert.AreEquivalent(isStacked ? new[] { 15, double.NaN } : new[] { 10, 5, double.NaN, double.NaN }, chart.Frame.Labels.ToArray().Select(static label => label.Value).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ABarBeyondTheAxis_IsNotThere(bool isHorizontal)
+    {
+        BindableList<Row> rows = [new("one", 100, 40, 0), new("less", -20, 10, 0)];
+        var chart = CreateValues(rows, isHorizontal, isStacked: true);
+        (chart.ValueAxis.Minimum, chart.ValueAxis.Maximum) = (0, 100);
+        using var app = Show(chart, out _);
+        Assert.IsTrue(chart.Frame.TryGetBar(0, 0, out _));
+        Assert.IsFalse(chart.Frame.TryGetBar(0, 1, out _), "It begins where the axis ends.");
+        Assert.IsFalse(chart.Frame.TryGetBar(1, 0, out _), "It ends where the axis begins.");
+        Assert.IsTrue(chart.Frame.TryGetBar(1, 1, out _));
+    }
+
+    [TestMethod]
+    public void TheLargest_IsOneWithAValue()
+    {
+        BindableList<Row> rows = [new("none", double.NaN, double.NaN, 0), new("five", -5, double.NaN, 0), new("one", -1, double.NaN, 0)];
+        using var app = Show(CreateValues(rows, false, isStacked: true), out _);
+        Assert.StartsWith("one, ", app.Find(Role.Chart, "Load").Value!);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheLargest_HasTheLargestSum(bool isStacked)
+    {
+        BindableList<Row> rows = [new("six", -3, -3, 0), new("five", -4, -1, 0)];
+        using var app = Show(CreateValues(rows, false, isStacked), out _);
+        Assert.StartsWith("five, ", app.Find(Role.Chart, "Load").Value!);
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void AZeroBesideNegativeValues_StandsInTheChart(bool isHorizontal, bool isRightToLeft)
+    {
+        BindableList<Row> rows = [new("less", -50, 0, 0), new("zero", 0, 0, 0), new("none", double.NaN, 0, 0)];
+        var chart = CreateValues(rows, isHorizontal, isStacked: false);
+        chart.Series.Remove(chart.Series[1]);
+        using var app = Show((BarChart<Row>)chart.FlowDirection(isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight), out _);
+        Assert.AreEqual(3, chart.Frame.Labels.Length);
+        foreach (var label in chart.Frame.Labels)
+        {
+            Assert.IsTrue(label.Left >= 0 && label.Left + chart.Texts[label.Text].Width <= chart.Size.Width && label.Top >= 0, $"{label.Value} is at {label.Left}, {label.Top}.");
+            Assert.IsTrue(isHorizontal || label.Top >= chart.Frame.Plot.Top - 1, $"{label.Value} is at {label.Top}.");
+        }
+    }
+
+    [TestMethod]
+    public void ATableThatIsClosed_IsGone()
+    {
+        using var app = Show(Create(true, false), out var chart);
+        chart.ShowsTable = true;
+        app.Turn();
+        Assert.IsNotNull(chart.Table);
+        chart.ShowsTable = false;
+        app.Turn();
+        Assert.IsNull(chart.Table);
+    }
+
+    private static BarChart<Row> CreateValues(BindableList<Row> rows, bool isHorizontal, bool isStacked) => new(rows, static row => row.Name)
+    {
+        Name = "Load",
+        Width = 400,
+        Height = 200,
+        IsHorizontal = isHorizontal,
+        IsStacked = isStacked,
+        Values = BarValues.Bars,
+        Series = { new BarSeries<Row>("used", static row => row.Used), new BarSeries<Row>("kept", static row => row.Kept) },
+    };
 
     private static TestApplication Show(BarChart<Row> create, out BarChart<Row> chart)
     {

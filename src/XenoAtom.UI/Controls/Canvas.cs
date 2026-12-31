@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Buffers;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
@@ -132,8 +133,8 @@ public sealed partial class Canvas : Visual
             {
                 var fit = Math.Min((size.Width - (2 * Room)) / Math.Max(1, extent.Width), (size.Height - (2 * Room)) / Math.Max(1, extent.Height));
 
-                // MinZoom is a limit for the user. Here it would leave some out.
-                var small = Math.Clamp(fit, .001, 1);
+                // MinZoom is a limit for the user. Here it would leave some out. A canvas without room for anything shows it very small.
+                var small = fit > 0 ? Math.Min(fit, 1) : 1e-12;
                 return new CanvasView(small, ((size.Width - (extent.Width * small)) / 2) - (extent.Left * small), ((size.Height - (extent.Height * small)) / 2) - (extent.Top * small));
             }
 
@@ -196,6 +197,12 @@ public sealed partial class Canvas : Visual
         VerifyAccess();
         var (view, least) = (ExactView, GetPositive(MinZoom, .1));
         var zoom = Math.Clamp(view.Zoom * factor, Math.Min(least, view.Zoom), Math.Max(Math.Max(least, GetPositive(MaxZoom, 8)), view.Zoom));
+        if (zoom == view.Zoom)
+        {
+            // At a limit nothing changes, and ShowsAll stays.
+            return;
+        }
+
         var place = view.ToView(center);
         Show(new PointF64(center.X - (place.X / zoom), center.Y - (place.Y / zoom)), zoom);
     }
@@ -427,7 +434,16 @@ public sealed partial class Canvas : Visual
     }
 
     /// <summary>Gets the nearest place on the lines of <see cref="Grid"/>.</summary>
-    internal PointF64 Snap(PointF64 point) => Grid is > 0 and var grid && double.IsFinite(grid) ? new PointF64(Math.Round(point.X / grid) * grid, Math.Round(point.Y / grid) * grid) : point;
+    internal PointF64 Snap(PointF64 point)
+    {
+        return UsableGrid is { } grid ? new PointF64(SnapTo(point.X, grid), SnapTo(point.Y, grid)) : point;
+
+        // A grid can be so fine that its lines have no numbers.
+        static double SnapTo(double value, double grid) => Math.Round(value / grid) is var line && double.IsFinite(line) ? line * grid : value;
+    }
+
+    /// <summary>Gets the <see cref="Grid"/>, or <see langword="null"/> without one.</summary>
+    internal double? UsableGrid => Grid is > 0 and var grid && double.IsFinite(grid) ? grid : null;
 
     internal void InsertNode(int index, CanvasNode node) => InsertChild(index, node);
 
@@ -438,11 +454,21 @@ public sealed partial class Canvas : Visual
         var children = UntrackedChildren;
         if (!ReferenceEquals(children[^1], node))
         {
-            Visual[] order = [.. children];
-            var index = Array.IndexOf(order, node);
-            Array.Copy(order, index + 1, order, index, order.Length - index - 1);
-            order[^1] = node;
-            SetChildren(order);
+            // Each drag does this, so it takes no memory.
+            var count = children.Length;
+            var order = ArrayPool<Visual>.Shared.Rent(count);
+            try
+            {
+                var index = children.IndexOf(node);
+                children[..index].CopyTo(order);
+                children[(index + 1)..].CopyTo(order.AsSpan(index));
+                order[count - 1] = node;
+                SetChildren(order.AsSpan(0, count));
+            }
+            finally
+            {
+                ArrayPool<Visual>.Shared.Return(order, clearArray: true);
+            }
         }
     }
 

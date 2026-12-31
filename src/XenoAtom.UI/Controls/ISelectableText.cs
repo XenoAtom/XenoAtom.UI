@@ -30,6 +30,9 @@ internal interface ISelectableText
     /// <summary>Gets the visual that draws the text.</summary>
     Visual Host { get; }
 
+    /// <summary>Gets whether the <see cref="Host"/> is its own. While nobody can see the text, it can be what would show it, and the place is an estimate then.</summary>
+    bool HasHost => true;
+
     /// <summary>Gets the place of the text in its <see cref="Host"/>.</summary>
     RectF64 Place { get; }
 

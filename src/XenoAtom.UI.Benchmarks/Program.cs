@@ -51,6 +51,9 @@ switch (args)
     case ["charts"]:
         Charts.Run();
         return;
+    case ["pages"]:
+        Pages.Run();
+        return;
 }
 
 Memory.Run();

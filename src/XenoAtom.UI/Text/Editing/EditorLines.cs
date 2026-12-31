@@ -18,6 +18,9 @@ namespace XenoAtom.UI.Text;
 /// <param name="IsCode">Whether all lines go from left to right, and a word is a name in code.</param>
 internal readonly record struct EditorLinesLook(TextService Texts, ThemeText Style, double MaxWidth, double Scale, int TabSize, bool IsCode)
 {
+    /// <summary>Gets the side at which the lines stand. Only one that is wrapped knows where the right side is.</summary>
+    public TextSide Side { get; init; }
+
     public bool Wraps => !double.IsPositiveInfinity(MaxWidth);
 
     public int RowHeight => (int)Math.Round(Style.LineHeight * Scale);
@@ -128,7 +131,7 @@ internal sealed class EditorLines
 
         _look = look;
         Measure(look.Texts, look.Style);
-        _options = look.Texts.GetOptions(look.Style, look.MaxWidth, new TextRules { Wrapping = look.Wraps ? TextWrapping.Wrap : TextWrapping.NoWrap }) with
+        _options = look.Texts.GetOptions(look.Style, look.MaxWidth, new TextRules { Side = look.Side, Wrapping = look.Wraps ? TextWrapping.Wrap : TextWrapping.NoWrap }) with
         {
             TabWidth = look.TabSize * CharacterWidth,
             Direction = look.IsCode ? TextDirection.LeftToRight : TextDirection.Automatic,

@@ -6,6 +6,7 @@ using System.Globalization;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
 using static XenoAtom.UI.Tests.TextFieldKeyTests;
@@ -178,6 +179,27 @@ public sealed class TextBoxTests
         Assert.AreEqual(42, ((TextBox<int>)fields[3]).Value);
 
         TextField[] GetFields() => [.. app.Window.Content!.Children.ToArray().Cast<TextField>()];
+    }
+
+    [TestMethod]
+    public void HotReload_KeepsThatATextIsNotFinished()
+    {
+        var count = 0;
+        using var app = new HotReloadTests.Reloaded(() => new Window("Test") { Content = new VStack(new TextBox().OnCommitted(_ => count++), new Button("Next")) }, features: PlatformFeatures.TextInput);
+        Assert.IsTrue(GetChild(0).Focus());
+        app.Screen.Sink.TextInput(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "a" });
+        app.Turn();
+        Assert.IsTrue(app.Reload());
+        app.Turn();
+        Assert.AreEqual(0, count);
+        Assert.IsTrue(GetChild(0).IsFocused);
+        Assert.IsTrue(GetChild(1).Focus());
+        Assert.AreEqual(1, count);
+        Assert.IsTrue(GetChild(0).Focus());
+        Assert.IsTrue(GetChild(1).Focus());
+        Assert.AreEqual(1, count, "It is told once.");
+
+        Visual GetChild(int index) => ((VStack)app.Window.Content!).Children[index];
     }
 
     private static Window CreateNetworkWindow(Action save)

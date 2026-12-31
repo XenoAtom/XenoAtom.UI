@@ -137,11 +137,20 @@ public abstract partial class DocumentEditor : Control
     /// <summary>Gets whether the lines are lines of code: they go from left to right, a word is a name, and hidden characters are shown.</summary>
     private protected virtual bool IsCode => false;
 
+    /// <summary>Gets whether it is a field in a form: it is as high as its text, between two numbers of rows, and its lines begin at the side at which the layout begins.</summary>
+    private protected virtual bool IsField => false;
+
+    /// <summary>Gets how many rows it shows at least and at most when nothing else gives it a height.</summary>
+    private protected virtual (int Least, int Most) NaturalRows => (8, 40);
+
+    /// <summary>Gets whether the text can be changed at all. It cannot when it follows a function.</summary>
+    private protected virtual bool CanWriteText => true;
+
     /// <summary>Gets the look of the text.</summary>
     private protected virtual TextKind TextKind => TextKind.Body;
 
     /// <summary>Gets whether somebody can write now. A function that reads it runs again when it changes.</summary>
-    public bool CanEdit => !IsReadOnly && !Document.IsReadOnly && !Document.IsLoading;
+    public bool CanEdit => !IsReadOnly && !Document.IsReadOnly && !Document.IsLoading && CanWriteText;
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;
@@ -261,6 +270,28 @@ public abstract partial class DocumentEditor : Control
     {
     }
 
+    /// <summary>Brings a text that the app keeps somewhere else into the document, before a frame or an act of the user. A run that calls this runs again when the app changes it.</summary>
+    private protected virtual void ReadSource()
+    {
+    }
+
+    /// <summary>Called after somebody has changed the text, with everything in its place. A text in work of an input method is no change yet.</summary>
+    /// <param name="isPasted">Whether it was a text of the clipboard, which can come later than the key.</param>
+    /// <param name="isOfProgram">Whether a program has a part in it.</param>
+    private protected virtual void OnEdited(bool isPasted, bool isOfProgram)
+    {
+    }
+
+    /// <summary>Called when nobody is at the editor any more: another control has the keyboard. A menu or a bar of the editor and another window do not count.</summary>
+    private protected virtual void OnLeft()
+    {
+    }
+
+    /// <summary>Gets how many characters somebody can still write at each caret.</summary>
+    /// <param name="replaced">How many characters go away.</param>
+    /// <param name="count">The number of carets.</param>
+    private protected virtual int GetRoom(int replaced, int count) => int.MaxValue;
+
     /// <inheritdoc/>
     protected internal override void OnReloaded(Visual old)
     {
@@ -269,7 +300,9 @@ public abstract partial class DocumentEditor : Control
             return;
         }
 
-        // The app has kept the document or has made another one. The carets are at the same places in both cases, as far as there is text.
+        // The app has kept the document or has made another one. The carets are at the same places in both cases, as far as there is text. A text of the app that no frame has seen yet is newer than
+        // what somebody has written.
+        editor.ReadSource();
         editor.Sync();
         var (document, before) = (Bind.Document.Peek(), editor._shownDocument!);
         if (!ReferenceEquals(document, before) && before.CanUndo && !document.CanUndo && !document.IsReadOnly && !document.IsLoading)
