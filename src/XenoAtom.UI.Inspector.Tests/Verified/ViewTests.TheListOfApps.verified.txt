@@ -10,10 +10,11 @@
   Group
     Status "No app"
       Status
-  Text "Running apps"
-  Button "Open a recording"
-  Button "Inspect"
-  List "Running apps", 2 items (Focused)
-    ScrollArea
-      ListItem "Other /apps/Other Process 4711", 1 of 2 (Selected)
-      ListItem "Shop /apps/Shop Process 4711", 2 of 2
+  TabPanel "New tab"
+    Text "Running apps"
+    Button "Open a recording"
+    Button "Inspect"
+    List "Running apps", 2 items (Focused)
+      ScrollArea
+        ListItem "Other /apps/Other Process 4711", 1 of 2 (Selected)
+        ListItem "Shop /apps/Shop Process 4711", 2 of 2

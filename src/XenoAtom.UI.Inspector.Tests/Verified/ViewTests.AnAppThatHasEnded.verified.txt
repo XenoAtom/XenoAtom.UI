@@ -20,76 +20,77 @@
   Button "Connect again"
   Status
   Text "Shop has ended. What you see is its last state."
-  RadioGroup "Tree of"
-    RadioButton "Visuals", 1 of 2 (Selected)
-    RadioButton "Semantics", 2 of 2
-  ToggleButton "Pick with the pointer in the app" = off (Disabled)
-  SearchBox "Find a node" = "" help "Find"
-  Tree "Tree", 8 items (Focused)
-    ScrollArea
-      TreeItem "Window Shop", 1 of 1, level 1 (Expanded)
-      TreeItem "VStack", 1 of 1, level 2 (Expanded)
-      TreeItem "TextBlock Your basket", 1 of 6, level 3
-      TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
-      TreeItem "TextBlock #price 36 €", 3 of 6, level 3 (Selected)
-      TreeItem "PasswordBox #code Code", 4 of 6, level 3
-      TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
-      TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
-      ScrollBar = 0 in 0..15
-  Text "TextBlock"
-  Text "#price"
-  Text "Text, 28 × 18 at 16, 76"
-  Navigation "Way to the node"
-    Link "Window"
-    Link "VStack"
-    Link "TextBlock" (Selected)
-  Group
-    TabList
-      Tab "Properties", 1 of 4 (Selected)
-      Tab "Layout", 2 of 4
-      Tab "Why", 3 of 4
-      Tab "Picture", 4 of 4
-    TabPanel "Properties"
-      Text "2 follow a value"
-      Text "28 by default"
-      Text "The app is read-only, so its values can only be looked at."
-      Group
-        SearchBox = "" help "Search"
-        ScrollArea
-          Group "Follow a value"
-            Button "Follow a value" (Expanded)
-            Text "Not set" help "This value cannot be changed here."
-            Text "function in Shop.cs:22" help "This value cannot be changed here."
-          Group "By default"
-            Button "By default" (Expanded)
-            Text "Not set" help "This value cannot be changed here."
-            Text "True" help "This value cannot be changed here."
-            Text "False" help "This value cannot be changed here."
-            Text "False" help "This value cannot be changed here."
-            Text "0, 0, 0, 0" help "This value cannot be changed here."
-            Text "Auto" help "This value cannot be changed here."
-            Text "Auto" help "This value cannot be changed here."
-            Text "Not set" help "This value cannot be changed here."
-            Text "Not set" help "This value cannot be changed here."
-            Text "0" help "This value cannot be changed here."
-            Text "Infinity" help "This value cannot be changed here."
-            Text "0" help "This value cannot be changed here."
-            Text "Infinity" help "This value cannot be changed here."
-            Text "Not set" help "This value cannot be changed here."
-            Text "Not set" help "This value cannot be changed here."
-            Text "True" help "This value cannot be changed here."
-            Text "False" help "This value cannot be changed here."
-            Text "Inherited" help "This value cannot be changed here."
-            Text "False" help "This value cannot be changed here."
-            Text "28, 18" help "This value cannot be changed here."
-            Text "16, 76" help "This value cannot be changed here."
-            Text "Inherited" help "This value cannot be changed here."
-            Text "Inherited" help "This value cannot be changed here."
-            Text "Not set" help "This value cannot be changed here."
-            Text "Wrap" help "This value cannot be changed here."
-            Text "0" help "This value cannot be changed here."
-            Text "End" help "This value cannot be changed here."
-            Text "Start" help "This value cannot be changed here."
-          Splitter "Resize" = 0.4179848866498741 in 0.16347607052896726..0.8564231738035264
-          ScrollBar = 0 in 0..1000
-  Splitter "Resize" = 0.4280155642023346 in 0.4280155642023346..0.8236057068741893
+  TabPanel "Shop"
+    RadioGroup "Tree of"
+      RadioButton "Visuals", 1 of 2 (Selected)
+      RadioButton "Semantics", 2 of 2
+    ToggleButton "Pick with the pointer in the app" = off (Disabled)
+    SearchBox "Find a node" = "" help "Find"
+    Tree "Tree", 8 items (Focused)
+      ScrollArea
+        TreeItem "Window Shop", 1 of 1, level 1 (Expanded)
+        TreeItem "VStack", 1 of 1, level 2 (Expanded)
+        TreeItem "TextBlock Your basket", 1 of 6, level 3
+        TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
+        TreeItem "TextBlock #price 36 €", 3 of 6, level 3 (Selected)
+        TreeItem "PasswordBox #code Code", 4 of 6, level 3
+        TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
+        TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
+        ScrollBar = 0 in 0..15
+    Text "TextBlock"
+    Text "#price"
+    Text "Text, 28 × 18 at 16, 76"
+    Navigation "Way to the node"
+      Link "Window"
+      Link "VStack"
+      Link "TextBlock" (Selected)
+    Group
+      TabList
+        Tab "Properties", 1 of 4 (Selected)
+        Tab "Layout", 2 of 4
+        Tab "Why", 3 of 4
+        Tab "Picture", 4 of 4
+      TabPanel "Properties"
+        Text "2 follow a value"
+        Text "28 by default"
+        Text "The app is read-only, so its values can only be looked at."
+        Group
+          SearchBox = "" help "Search"
+          ScrollArea
+            Group "Follow a value"
+              Button "Follow a value" (Expanded)
+              Text "36 €" help "This value cannot be changed here."
+              Text "function in Shop.cs:22" help "This value cannot be changed here."
+            Group "By default"
+              Button "By default" (Expanded)
+              Text "Not set" help "This value cannot be changed here."
+              Text "True" help "This value cannot be changed here."
+              Text "False" help "This value cannot be changed here."
+              Text "False" help "This value cannot be changed here."
+              Text "0, 0, 0, 0" help "This value cannot be changed here."
+              Text "Auto" help "This value cannot be changed here."
+              Text "Auto" help "This value cannot be changed here."
+              Text "Not set" help "This value cannot be changed here."
+              Text "Not set" help "This value cannot be changed here."
+              Text "0" help "This value cannot be changed here."
+              Text "Infinity" help "This value cannot be changed here."
+              Text "0" help "This value cannot be changed here."
+              Text "Infinity" help "This value cannot be changed here."
+              Text "Not set" help "This value cannot be changed here."
+              Text "Not set" help "This value cannot be changed here."
+              Text "True" help "This value cannot be changed here."
+              Text "False" help "This value cannot be changed here."
+              Text "Inherited" help "This value cannot be changed here."
+              Text "False" help "This value cannot be changed here."
+              Text "28, 18" help "This value cannot be changed here."
+              Text "16, 76" help "This value cannot be changed here."
+              Text "Inherited" help "This value cannot be changed here."
+              Text "Inherited" help "This value cannot be changed here."
+              Text "Not set" help "This value cannot be changed here."
+              Text "Wrap" help "This value cannot be changed here."
+              Text "0" help "This value cannot be changed here."
+              Text "End" help "This value cannot be changed here."
+              Text "Start" help "This value cannot be changed here."
+            Splitter "Resize" = 0.4179848866498741 in 0.16347607052896726..0.8564231738035264
+            ScrollBar = 0 in 0..1000
+    Splitter "Resize" = 0.4280155642023346 in 0.4280155642023346..0.8236057068741893

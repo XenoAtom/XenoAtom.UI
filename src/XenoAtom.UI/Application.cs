@@ -306,6 +306,12 @@ public sealed class Application
     /// <summary>Gets or sets who gets each key before the visuals of a window. It returns whether the key is used up.</summary>
     internal Func<Window, InputEvent, bool>? PreviewKey { get; set; }
 
+    /// <summary>Called with each window that closes, while what was written down about it is still there. Who listens must not throw.</summary>
+    internal event Action<Window>? WindowClosing;
+
+    /// <summary>Called when the application ends, after each window has closed and before <see cref="Ended"/>. Who listens must not throw.</summary>
+    internal event Action? Ending;
+
     /// <summary>Called when the application ends.</summary>
     internal event Action? Ended;
 
@@ -641,6 +647,7 @@ public sealed class Application
         _leavingWindows.Add(window);
         _changes++;
         var view = window.View!;
+        WindowClosing?.Invoke(window);
         try
         {
             window.Leave();
@@ -703,6 +710,7 @@ public sealed class Application
             window.IsOpening = false;
         }
 
+        WindowClosing?.Invoke(old);
         _windows[index] = window;
         LastActive = ReferenceEquals(LastActive, old) ? window : LastActive;
         window.TakePlaceOf(old);
@@ -941,6 +949,7 @@ public sealed class Application
         // A window goes before its owner, which was open before it.
         for (var i = _windows.Count - 1; i >= 0; i--)
         {
+            WindowClosing?.Invoke(_windows[i]);
             var layers = _windows[i].Layers;
             for (var j = layers.Count - 1; j >= 0; j--)
             {
@@ -953,6 +962,7 @@ public sealed class Application
 
         _windows.Clear();
         _timers?.Dispose();
+        Ending?.Invoke();
         Ended?.Invoke();
         Texts.Dispose();
         t_current = null;

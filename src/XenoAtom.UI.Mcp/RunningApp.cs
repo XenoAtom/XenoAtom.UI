@@ -75,7 +75,9 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
             }
             else
             {
+                // It was killed, or it has crashed.
                 Delete(path);
+                PipeFile.DeleteLeft(app.Pipe);
             }
         }
 
