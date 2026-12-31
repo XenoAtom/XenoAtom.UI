@@ -40,7 +40,7 @@ internal sealed class DeskWindows
         var moods = new Grid { ColumnSpacing = 2, RowSpacing = 2 };
         foreach (var (index, mood) in Mood.All.Index())
         {
-            var preview = new Landscape(() => mood, static () => .5) { Width = 56, Height = 36, ClipToBounds = true };
+            var preview = Landscape.Create(() => mood, static () => .5).Width(56).Height(36);
             moods.Cell(index / 3, index % 3, new Button(new VStack(preview, new TextBlock(mood.Name)).Spacing(3))
                 .Name(mood.Name)
                 .IsChecked(() => _mood.Value == mood)
@@ -68,7 +68,7 @@ internal sealed class DeskWindows
         var window = new Window("Print") { Owner = owner, IsModal = true, SizeToContent = true };
         window.Content = new VStack(
             new HStack(
-                new Landscape(() => _mood.Value, () => _sun.Value) { Width = 84, Height = 54, ClipToBounds = true },
+                Landscape.Create(() => _mood.Value, () => _sun.Value).Width(84).Height(54),
                 new VStack(new TextBlock("How many copies?").Kind(TextKind.Heading), new NumberBox<int>(copies) { Name = "Copies", Minimum = 1, Maximum = 99, Width = 110 }).Spacing(8)) { Spacing = 14 },
             new HStack(
                 new Button("Cancel").Click(window.Close),
@@ -176,6 +176,6 @@ internal sealed class DeskWindows
         return window;
     }
 
-    private Landscape CreateLandscape()
-        => new(() => _mood.Value, () => _sun.Value) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, ClipToBounds = true };
+    private Canvas CreateLandscape()
+        => Landscape.Create(() => _mood.Value, () => _sun.Value).HorizontalAlignment(HorizontalAlignment.Stretch).VerticalAlignment(VerticalAlignment.Stretch);
 }

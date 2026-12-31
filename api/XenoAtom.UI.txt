@@ -768,12 +768,15 @@ class UIStrings
   virtual string Blue { get; }
   virtual string Brightness { get; }
   virtual string Cancel { get; }
+  virtual string CascadeWindows { get; }
   virtual string ChooseHint { get; }
   virtual string Chroma { get; }
   virtual string ChromaAndLightness { get; }
   virtual string Clear { get; }
   virtual string Close { get; }
+  virtual string CloseAllWindows { get; }
   virtual string CloseTab { get; }
+  virtual string CloseWindow { get; }
   virtual string ColorBefore { get; }
   virtual string ColorModel { get; }
   virtual string ColorText { get; }
@@ -824,6 +827,7 @@ class UIStrings
   virtual string MoveWindow { get; }
   virtual string NextMonth { get; }
   virtual string NextTab { get; }
+  virtual string NextWindow { get; }
   virtual string No { get; }
   virtual string NoCommandFound { get; }
   virtual string NoData { get; }
@@ -843,6 +847,7 @@ class UIStrings
   virtual string PickColor { get; }
   virtual string PreviousMonth { get; }
   virtual string PreviousTab { get; }
+  virtual string PreviousWindow { get; }
   virtual string Red { get; }
   virtual string Redo { get; }
   virtual string Replace { get; }
@@ -876,6 +881,7 @@ class UIStrings
   virtual string TaskIsDone { get; }
   virtual string TaskIsStopping { get; }
   virtual string ThenKey { get; }
+  virtual string TileWindows { get; }
   virtual string ToTheEnd { get; }
   virtual string Today { get; }
   virtual string ToggleComment { get; }
@@ -2845,7 +2851,10 @@ sealed class WindowArea : Visual
   Visual? Content { get; set; }
   IReadOnlyList<Window> Windows { get; }
   event EventHandler<WindowPlaceChangedEventArgs> PlaceChanged
+  void ActivateNext()
+  void ActivatePrevious()
   void Cascade()
+  Task<bool> CloseAllAsync()
   RectF64 GetPlace(Window window)
   void SetPlace(Window window, RectF64 place)
   void Show(Window window)
@@ -2865,6 +2874,16 @@ sealed class WindowButton : Pressable // only the library creates one
   bool IsRestoring { get; }
   bool IsWindowActive { get; }
   WindowPart Part { get; }
+
+sealed class WindowCommands
+  WindowCommands(WindowArea area)
+  IReadOnlyList<Command> All { get; }
+  Command Cascade { get; }
+  Command Close { get; }
+  Command CloseAll { get; }
+  Command Next { get; }
+  Command Previous { get; }
+  Command Tile { get; }
 
 sealed class WindowPlaceChangedEventArgs : EventArgs
   WindowPlaceChangedEventArgs(Window window, RectF64 from, RectF64 to)

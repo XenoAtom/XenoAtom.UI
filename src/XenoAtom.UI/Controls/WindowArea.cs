@@ -25,7 +25,7 @@ namespace XenoAtom.UI.Controls;
 /// <see cref="Window.IsModal"/> and <see cref="Window.State"/> mean the same as on the screen, and <see cref="WindowState.Maximized"/> fills the area.
 /// </para>
 /// <para>
-/// Ctrl+F6 goes to the next window, with Shift to the one before, and after the last one to what is outside of them. Ctrl+F4 closes one, and Alt+- opens the menu of its title, with which the
+/// Ctrl+F6 goes to the next window, with Shift to the one before, and after the last one to what is outside of them. Ctrl+F4 closes one, and Alt+- (Ctrl+- on a Mac) opens the menu of its title, with which the
 /// arrows move and resize it. A key that nobody in a window uses goes to the window around the area, but not from a modal one.
 /// </para>
 /// <para>When the window around the area closes, it asks and closes those in it first, the last one that was opened before the others.</para>
@@ -197,6 +197,34 @@ public sealed partial class WindowArea : Visual
         }
 
         border.SetPlace(place);
+    }
+
+    /// <summary>Goes to the window that was opened after the active one. After the last one comes the first. A window that is put away is left out.</summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void ActivateNext() => ActivateNext(1);
+
+    /// <summary>Goes to the window that was opened before the active one. Before the first one comes the last. A window that is put away is left out.</summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void ActivatePrevious() => ActivateNext(-1);
+
+    private void ActivateNext(int step)
+    {
+        VerifyAccess();
+        var windows = _borders.Where(static border => border.ShownWindow.IsEffectivelyVisible).OrderBy(static border => border.Opened).Select(static border => border.ShownWindow).ToArray();
+        if (windows.Length > 0)
+        {
+            var index = Array.IndexOf(windows, ActiveWindow);
+            windows[index < 0 ? (step > 0 ? 0 : windows.Length - 1) : (index + step + windows.Length) % windows.Length].Activate();
+        }
+    }
+
+    /// <summary>Asks all windows of the area whether they can close, the one that was opened last first, and then closes them. When one says no, all stay.</summary>
+    /// <returns>Whether they have closed.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public Task<bool> CloseAllAsync()
+    {
+        VerifyAccess();
+        return Window.CloseAllAsync(this);
     }
 
     /// <summary>Puts the windows side by side, so that all of them are seen. Those that cannot change their size, and those that belong to another one, stay as they are.</summary>

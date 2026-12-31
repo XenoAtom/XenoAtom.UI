@@ -27,9 +27,7 @@ public sealed class ExploreInnerWindowsTests
             new TestOptions { Features = new TestOptions().Features & ~(seed % 2 == 0 ? PlatformFeatures.None : PlatformFeatures.Popups) },
             seed,
             ActionsPerLife,
-
-            // A tool lies over what has the keyboard in its owner, and that is right.
-            looksAtFocus: false);
+            looksAtFocus: true);
 
     private static Window CreateWindow(bool isAnimated)
     {

@@ -176,6 +176,11 @@ public sealed partial class Window : Visual
     {
         semantics.Role = Role.Window;
         semantics.Name = Title;
+        if (IsModal)
+        {
+            semantics.States |= SemanticStates.Modal;
+        }
+
         if (IsInner)
         {
             semantics.Actions |= SemanticActions.Focus | SemanticActions.Dismiss;

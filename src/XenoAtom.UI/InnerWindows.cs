@@ -311,7 +311,9 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
             case Key.F4 when input.Modifiers == KeyModifiers.Control:
                 Active?.RequestClose();
                 break;
-            case Key.Minus when input.Modifiers == KeyModifiers.Alt && Active is { } active:
+
+            // On a Mac Option+- writes a dash.
+            case Key.Minus when input.Modifiers == (system.Application!.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.Control : KeyModifiers.Alt) && Active is { } active:
                 (active.InnerPlace as WindowBorder)?.OpenMenu(position: null);
                 break;
         }

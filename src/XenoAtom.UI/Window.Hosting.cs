@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.ExceptionServices;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Rendering;
 
@@ -237,6 +238,9 @@ public partial class Window
 
     /// <summary>Gets or sets whether the visuals leave the window at this moment.</summary>
     internal bool IsClosing { get; set; }
+
+    /// <summary>Gets or sets whether the window goes from an area to the screen, or back. Its visuals leave for a moment, and it stays open.</summary>
+    internal bool IsMoving { get; set; }
 
     /// <summary>Gets whether nobody can see the window.</summary>
     internal bool IsHidden => _isHidden;
@@ -657,6 +661,31 @@ public partial class Window
         while (next is not null);
 
         return true;
+    }
+
+    /// <summary>Closes the windows of an area as a user does who closes the window around it.</summary>
+    internal static async Task<bool> CloseAllAsync(WindowArea area)
+    {
+        // Also those that open while an answer is awaited.
+        var asked = new List<object>();
+        while (FindNext() is { } next)
+        {
+            var opening = next._opening!;
+            if (!await next.AskAsync(opening, CloseReason.User, asked).ConfigureAwait(true) && ReferenceEquals(next._opening, opening))
+            {
+                return false;
+            }
+        }
+
+        // One that opens because another one has closed was not asked, and stays.
+        while (area.Borders.Where(border => asked.Contains(border.ShownWindow._opening!)).MaxBy(static border => border.Opened) is { } last)
+        {
+            last.ShownWindow.Close();
+        }
+
+        return true;
+
+        Window? FindNext() => area.Borders.Where(border => !asked.Contains(border.ShownWindow._opening!)).MaxBy(static border => border.Opened)?.ShownWindow;
     }
 
     /// <summary>Finds a window that belongs to this one, or to one that does, and that nobody has asked.</summary>

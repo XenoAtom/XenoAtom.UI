@@ -760,14 +760,22 @@ public sealed class Application
 
         taken.Insert(0, window);
         window.KeepFocus();
-        if (window.InnerPlace is { } place)
+        window.IsMoving = true;
+        try
         {
-            place.Remove();
+            if (window.InnerPlace is { } place)
+            {
+                place.Remove();
+            }
+            else if (window.View is { } view)
+            {
+                LeaveScreen(window);
+                view.Close();
+            }
         }
-        else if (window.View is { } view)
+        finally
         {
-            LeaveScreen(window);
-            view.Close();
+            window.IsMoving = false;
         }
 
         UpdateBlocked();

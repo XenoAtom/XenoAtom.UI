@@ -276,9 +276,11 @@ internal sealed class SnapshotBuilder
         return scroller.Viewport.Offset(new SizeF64(viewer.Left, viewer.Top));
     }
 
-    /// <summary>Finds what lies over a part of the window that shows a visual: a popup, or a dialog, which keeps everything behind it from being used.</summary>
+    /// <summary>
+    /// Finds what lies over a part of the window that shows a visual: a popup, another window of a <see cref="WindowArea"/>, or a dialog, which keeps everything behind it from being used.
+    /// </summary>
     /// <returns>The topmost one, or <see langword="null"/>. Visuals of the same layer that are drawn over each other are not looked at.</returns>
-    public static Layer? FindOver(Visual visual, RectF64 part)
+    public static Visual? FindOver(Visual visual, RectF64 part)
     {
         var root = visual;
         while (root is not Layer && root.Parent is { } parent)
@@ -296,7 +298,24 @@ internal sealed class SnapshotBuilder
             }
         }
 
-        return null;
+        // The area nearest to the root has the windows that lie on top.
+        Visual? found = null;
+        for (var (inside, around) = (visual, visual.Parent); around is not null; (inside, around) = (around, around.Parent))
+        {
+            if (around is WindowArea { Borders: var borders })
+            {
+                for (var i = borders.Count - 1; i >= 0 && !ReferenceEquals(borders[i], inside); i--)
+                {
+                    if (borders[i] is { IsEffectivelyVisible: true, IsHitTestVisible: true } border && RectF64.Intersect(GetBounds(border.ShownWindow), part) is { Width: > 0, Height: > 0 })
+                    {
+                        found = border.ShownWindow;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return found;
     }
 
     /// <summary>Gets the part of the coordinates of a window that is seen in one piece: the window, or a popup that has a window of its own.</summary>
