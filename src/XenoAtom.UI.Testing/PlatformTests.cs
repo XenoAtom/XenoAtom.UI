@@ -238,12 +238,20 @@ public static class PlatformTests
         foreach (var size in new[] { new SizeF64(240, 140), new SizeF64(320, 180), new SizeF64(160, 100) })
         {
             window.Window.Update(request with { Size = size });
-            test.Until(() => window.Window.Metrics is { } metrics && IsNear(metrics.Size, size), () => $"The window gets the size {size}. It has {window.Window.Metrics?.Size}.");
+            test.Until(() => FillsTheScreen(window) || (window.Window.Metrics is { } metrics && IsNear(metrics.Size, size)), () => $"The window gets the size {size}. It has {window.Window.Metrics?.Size}.");
+            if (FillsTheScreen(window))
+            {
+                return false;
+            }
+
             window.Present();
         }
 
         return true;
     }
+
+    /// <summary>Gets whether the system shows the window over the whole screen, although nobody has asked for it. Then it has no size of its own.</summary>
+    private static bool FillsTheScreen(PlatformTestWindow window) => (window.State & (WindowState.Maximized | WindowState.FullScreen)) != 0;
 
     private static bool WindowGetsAnotherSize(PlatformTest test)
     {
@@ -260,7 +268,7 @@ public static class PlatformTests
         content.Window.SetSize(new SizeF64(300, 220));
         content.Present();
         test.WaitAWhile();
-        test.IsTrue(content.Window.Metrics is not { } kept || IsNear(kept.Size, new SizeF64(200, 120)), $"A window that is as large as its content keeps its size. It has {content.Window.Metrics?.Size}.");
+        test.IsTrue(FillsTheScreen(content) || content.Window.Metrics is not { } kept || IsNear(kept.Size, new SizeF64(200, 120)), $"A window that is as large as its content keeps its size. It has {content.Window.Metrics?.Size}.");
         return isDone;
     }
 
