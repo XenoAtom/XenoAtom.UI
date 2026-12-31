@@ -23,7 +23,7 @@ internal static class CodePages
         {
             Stage = static () =>
             {
-                var editor = new CodeEditor(new TextDocument(SampleText.Read("LogSample.cs"))) { Name = "Code", Height = 320, Placeholder = "Write some code", Colorizer = CSharpColorizer.Default, LineComment = "//" };
+                var editor = new CodeEditor(new TextDocument(SampleText.Read("LogSample.cs"))) { Name = "Code", Height = 320, Placeholder = "Write some code", Colorizer = CSharpColorizer.Default, LineComment = "//", FoldFinder = IndentFoldFinder.Default };
                 return new Stage(
                     new Plate(editor) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch },
                     Knob.Switch("WrapsLines", editor.Bind.WrapsLines),
@@ -51,6 +51,10 @@ internal static class CodePages
                 ("Ctrl + D", "Selects the word, and then the next one like it"),
                 ("Ctrl + Shift + L", "Selects all of them at once"),
                 ("Ctrl + Shift + \\", "Goes to the other bracket"),
+                ("Ctrl + Shift + [ and ]", "Folds the lines around the caret, and shows them again"),
+                ("Ctrl + Space", "Shows how the word at the caret can go on"),
+                ("F8, Shift + F8", "Goes to the next problem, or to the one before"),
+                ("Ctrl + K, Ctrl + I", "Shows what there is to say about the word at the caret"),
                 ("Esc", "Goes back to one caret. Then Tab leaves the editor"),
             ],
             Doc = "doc/editors.md",

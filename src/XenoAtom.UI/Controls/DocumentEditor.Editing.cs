@@ -29,7 +29,7 @@ public abstract partial class DocumentEditor
 
     private bool IsComposing => _composition.Text is { Length: > 0 };
 
-    private TextNode? Root => _shownDocument!.Root;
+    internal TextNode? Root => _shownDocument!.Root;
 
     private int TextLength => TextNode.GetLength(Root);
 
@@ -170,6 +170,10 @@ public abstract partial class DocumentEditor
             Lines.Load(document.Root);
             Colors.Load(document.Root);
             _matches?.Apply(document, default);
+            ForgetNotes();
+            ForgetFolds();
+            ForgetLineVisuals();
+            _completions?.Close();
             CaretList.Set(new EditorSelection(0));
             ForgetView();
             OnDocumentChanged(default);
@@ -213,6 +217,10 @@ public abstract partial class DocumentEditor
             Lines.Load(document.Root);
             Colors.Load(document.Root);
             _matches?.Apply(document, default);
+            ForgetNotes();
+            ForgetFolds();
+            ForgetLineVisuals();
+            _completions?.Close();
             var wasComposing = ForgetComposition();
             DropPastes();
             using var buffer = new PooledBuffer<EditorSelection>(CaretList.Count);
@@ -230,11 +238,22 @@ public abstract partial class DocumentEditor
         }
 
         _version = version;
+        _hint?.Close();
+        _completions?.Move(changes);
         KeepPlace();
         MovePlace(changes);
+        ForgetSpaces(changes);
+        MoveLineVisuals(changes);
         Lines.Apply(document.Root, changes);
+        ForgetSpaces(changes);
         Colors.Apply(document.Root, changes);
         _matches?.Apply(document, changes);
+        if (_notes?.Apply(changes) == true)
+        {
+            TellNotes();
+        }
+
+        MoveFolds(changes);
         if (!isRead)
         {
             MoveDrag(changes);
@@ -297,9 +316,15 @@ public abstract partial class DocumentEditor
 
     private void TellCarets()
     {
+        if (!_folds.Closed.IsEmpty)
+        {
+            OpenFoldsAtCarets();
+        }
+
         CaretsVersion = CaretList.Version;
         TellLine();
         TellMatchNumber();
+        _completions?.Follow();
         OnSelectionChanged();
     }
 
@@ -692,6 +717,11 @@ public abstract partial class DocumentEditor
                 if (!isTyped || !OnTyped(e.Text))
                 {
                     Insert(e.Text, isTyped && !CaretList.HasSelection ? EditKind.Typing : EditKind.Other, e.Time);
+                }
+
+                if (isTyped)
+                {
+                    OfferCompletions(e.Text);
                 }
 
                 break;
