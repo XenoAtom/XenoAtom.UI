@@ -255,16 +255,18 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         IDisposable? listening = null;
         try
         {
-            var turns = 0;
+            var (turns, known) = (0, 0L);
             do
             {
                 if (++turns == MaxTurns - ExplainedTurns)
                 {
+                    // Somebody else can listen already.
                     listening = Inspector.Changes.Listen();
+                    known = Inspector.Changes.GetEntries() is [.., var last] ? last.Number : 0;
                 }
                 else if (turns > MaxTurns)
                 {
-                    var changes = Inspector.Changes.GetEntries();
+                    var changes = Inspector.Changes.GetEntries(known);
                     throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"The application is not quiet after {MaxTurns} turns: in each one it posts something, sets a timer for now, or changes a value that asks for a frame.\n{(changes.IsEmpty ? "No value has changed in the last turns." : $"The last changes:\n{ChangeLog.Write([.. changes.TakeLast(MaxExplained)])}")}"));
                 }
 

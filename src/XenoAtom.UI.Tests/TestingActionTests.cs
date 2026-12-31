@@ -155,6 +155,18 @@ public sealed class TestingActionTests
     }
 
     [TestMethod]
+    public void AnAppThatIsNeverQuiet_DoesNotNameAnOlderChange()
+    {
+        var label = new TextBlock("Before");
+        using var app = TestApplication.Show(label);
+        using var listener = app.Inspector.Changes.Listen();
+        app.Run(() => label.Text = "Long ago");
+        void Post() => app.Application.Dispatcher.Post(Post);
+        Post();
+        Assert.Contains("No value has changed", Assert.ThrowsExactly<TestFailedException>(app.Turn).Message);
+    }
+
+    [TestMethod]
     public void Advance_RunsTimersInTheirOrder()
     {
         using var app = TestApplication.Show("Text");
