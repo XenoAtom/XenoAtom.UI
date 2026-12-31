@@ -50,6 +50,9 @@ internal sealed class StartView : Component
             SelectionMode = SelectionMode.One,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
+
+            // The room for the ring of the focus goes outside, so that the tiles stand below their heading.
+            Margin = new InsetsF64(-4, 0, -4, 0),
         }.TileWidth(() => TileWidth * _context.TextScale).RowHeight(() => FolderTile.UsualHeight * _context.TextScale);
         tiles.OnActivated(e => _openFolder(e.Value.Path));
 
@@ -57,7 +60,7 @@ internal sealed class StartView : Component
         var begin = new WrapStack(
             new Button(commands.OpenFolder) { Kind = ButtonKind.Primary },
             new Button(commands.OpenFile),
-            new Button(commands.NewText)) { Spacing = 8 };
+            new Button(commands.NewText)) { Spacing = 8, LineSpacing = 8 };
         var head = new VStack(
             new TextBlock("Where do you want to work?") { Kind = TextKind.Display, Wrapping = TextWrapping.Wrap },
             new TextBlock(() => session.Recent.Count == 0 ? "Open a folder, or drop one here. The next time it is in this place." : "Go on in a folder of the last time, or open another one.") { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap },
@@ -68,7 +71,7 @@ internal sealed class StartView : Component
             .Top(head)
             .Right(last)
             .Center(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
-                .Top(new TextBlock(() => session.Recent.Count > 0 ? "Folders" : "Four keys to begin with") { Kind = TextKind.Heading, Margin = new InsetsF64(0, 0, 0, 12) })
+                .Top(new TextBlock(() => session.Recent.Count > 0 ? "Folders" : "Four keys to begin with") { Kind = TextKind.Heading, Margin = new InsetsF64(0, 0, 0, 8) })
                 .Center(new If(() => session.Recent.Count > 0, () => tiles, () => KeyList.Create(_context)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })));
     }
 

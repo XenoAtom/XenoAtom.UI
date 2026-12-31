@@ -454,7 +454,9 @@ public sealed class EditorWindow
             .Cell(0, 0, _sides[0].Tabs.IsVisible(() => HasTwo || ActiveIndex == 0).Width(() => HasTwo ? _sides[0].Visual.Size.Width + (Seam * 2) : double.NaN))
             .Cell(0, 1, _sides[1].Tabs.IsVisible(() => HasTwo || ActiveIndex == 1));
         bar.Content = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
-            .Left(new ZStack(CreateLead()).Width(() => Math.Max(0, (HasTree && HasCode ? CodeStart : LeadWidth * _context.TextScale) - start.Value)))
+            .Left(new ZStack(CreateLead())
+                .Width(() => HasTree && HasCode ? Math.Max(0, CodeStart - start.Value) : double.NaN)
+                .MaxWidth(() => HasTree && HasCode ? double.PositiveInfinity : LeadWidth * _context.TextScale))
             .Right(tools.VerticalAlignment(VerticalAlignment.Center).IsVisible(() => HasFolder))
             .Center(tabs);
         return bar;
