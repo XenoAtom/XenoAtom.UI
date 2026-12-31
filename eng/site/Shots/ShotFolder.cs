@@ -16,12 +16,16 @@ namespace Shots;
 /// <param name="Width">Its width on the page, in units.</param>
 /// <param name="Height">Its height on the page, in units.</param>
 /// <param name="Files">The widths of its files in pixels. The largest one has no width in its name.</param>
-internal sealed record ShotEntry(int Width, int Height, int[] Files);
+/// <param name="Moves">Whether there is also a moving one, such as <c>control-scope-dark-moving.webp</c>.</param>
+internal sealed record ShotEntry(int Width, int Height, int[] Files, bool Moves);
 
 /// <summary>The files of the pictures: <c>img/shots/files-dark.webp</c>, and smaller ones such as <c>files-dark-800.webp</c>.</summary>
 /// <param name="site">The folder <c>site</c>.</param>
 internal sealed class ShotFolder(string site)
 {
+    // One frame of this many is compared, about two in a second
+    private const int FramesToCompare = 10;
+
     private readonly ConcurrentDictionary<string, (ShotEntry Entry, string Colors)> _new = new();
 
     public string Pictures { get; } = Path.Join(site, "img", "shots");
@@ -48,7 +52,15 @@ internal sealed class ShotFolder(string site)
     public static (ShotEntry Entry, byte[] Colors) Take(Shot shot, ShotLook look)
     {
         using var app = shot.Open(look);
-        return Describe(shot, app);
+        var (entry, colors) = Describe(shot, look, app);
+        if (shot.MovesIn(look))
+        {
+            // Some moments of the moving picture say whether it is old
+            var frame = 0;
+            shot.TakeFrames(app, new CaptureOptions { Region = GetPart(shot, app), Scale = 1, ShowSecrets = true }, picture => colors = frame++ % FramesToCompare == 0 ? [.. colors, .. ShotColors.Get(picture)] : colors);
+        }
+
+        return (entry, colors);
     }
 
     /// <summary>Takes a picture and writes its files.</summary>
@@ -57,8 +69,8 @@ internal sealed class ShotFolder(string site)
     {
         Directory.CreateDirectory(Pictures);
         var name = $"{shot.Name}-{look.Ending}";
+        var (entry, colors) = Take(shot, look);
         using var app = shot.Open(look);
-        var (entry, colors) = Describe(shot, app);
         var part = GetPart(shot, app);
         var sizes = new long[entry.Files.Length];
         for (var i = 0; i < sizes.Length; i++)
@@ -73,6 +85,12 @@ internal sealed class ShotFolder(string site)
             {
                 File.Delete(png);
             }
+        }
+
+        if (shot.MovesIn(look))
+        {
+            SaveMoving(shot, app, part, Path.Join(Pictures, GetMovingName(name)), raw is null ? null : Path.Join(raw, $"{name}-moving"));
+            sizes = [.. sizes, new FileInfo(Path.Join(Pictures, GetMovingName(name))).Length];
         }
 
         _new[name] = (entry, ShotColors.Write(colors));
@@ -94,7 +112,7 @@ internal sealed class ShotFolder(string site)
         WriteLines(List, all.Select(static pair => (pair.Key, JsonSerializer.Serialize(pair.Value, JsonSerializerOptions.Web))));
         WriteLines(Colors, colors.Select(static pair => (pair.Key, $"\"{pair.Value}\"")));
 
-        var files = all.SelectMany(static pair => pair.Value.Files.Select(width => GetFileName(pair.Key, pair.Value, width))).ToHashSet(StringComparer.Ordinal);
+        var files = all.SelectMany(static pair => GetFileNames(pair.Key, pair.Value)).ToHashSet(StringComparer.Ordinal);
         foreach (var file in Directory.EnumerateFiles(Pictures, "*.webp").Where(file => !files.Contains(Path.GetFileName(file))))
         {
             File.Delete(file);
@@ -107,29 +125,65 @@ internal sealed class ShotFolder(string site)
 
     public static string GetFileName(string name, ShotEntry entry, int width) => width == entry.Files[^1] ? $"{name}.webp" : string.Create(CultureInfo.InvariantCulture, $"{name}-{width}.webp");
 
+    public static string GetMovingName(string name) => $"{name}-moving.webp";
+
+    /// <summary>Gets the names of all files of a picture.</summary>
+    public static IEnumerable<string> GetFileNames(string name, ShotEntry entry)
+        => [.. entry.Files.Select(width => GetFileName(name, entry, width)), .. entry.Moves ? [GetMovingName(name)] : Array.Empty<string>()];
+
+    /// <summary>Writes the moving picture, which begins again at its end.</summary>
+    private static void SaveMoving(Shot shot, TestApplication app, RectF64 part, string file, string? raw)
+    {
+        var folder = raw is null ? Directory.CreateTempSubdirectory("xaui-film-") : Directory.CreateDirectory(raw);
+        try
+        {
+            List<string> arguments = ["-loop", "0", "-min_size", "-lossy", "-q", shot.MovingQuality.ToString(CultureInfo.InvariantCulture), "-m", "4", "-d", Film.FrameTime.TotalMilliseconds.ToString(CultureInfo.InvariantCulture)];
+            var count = 0;
+            shot.TakeFrames(app, new CaptureOptions { Region = part, Scale = shot.MovingScale, ShowSecrets = true }, picture =>
+            {
+                var png = Path.Join(folder.FullName, string.Create(CultureInfo.InvariantCulture, $"{count++:0000}.png"));
+                picture.Save(png);
+                arguments.Add(png);
+            });
+            Run("img2webp", [.. arguments, "-o", file]);
+        }
+        finally
+        {
+            if (raw is null)
+            {
+                folder.Delete(recursive: true);
+            }
+        }
+    }
+
     private static RectF64 GetPart(Shot shot, TestApplication app) => shot.Part?.Invoke(app) ?? RectF64.FromSize(0, 0, shot.Size.Width, shot.Size.Height);
 
-    private static (ShotEntry, byte[]) Describe(Shot shot, TestApplication app)
+    private static (ShotEntry, byte[]) Describe(Shot shot, ShotLook look, TestApplication app)
     {
         var part = GetPart(shot, app);
         var bitmap = shot.Capture(app, new CaptureOptions { Region = part, Scale = 1, ShowSecrets = true });
-        return (new ShotEntry((int)Math.Round(part.Width), (int)Math.Round(part.Height), shot.Scale > 0 ? [(int)Math.Round(part.Width * shot.Scale)] : shot.Widths), ShotColors.Get(bitmap));
+        return (new ShotEntry((int)Math.Round(part.Width), (int)Math.Round(part.Height), shot.Scale > 0 ? [(int)Math.Round(part.Width * shot.Scale)] : shot.Widths, shot.MovesIn(look)), ShotColors.Get(bitmap));
     }
 
     private static void Encode(string png, string webp, int quality)
+        => Run("cwebp", ["-quiet", "-q", quality.ToString(CultureInfo.InvariantCulture), "-m", "6", "-sharp_yuv", png, "-o", webp]);
+
+    private static void Run(string program, string[] arguments)
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo("cwebp", ["-quiet", "-q", quality.ToString(CultureInfo.InvariantCulture), "-m", "6", "-sharp_yuv", png, "-o", webp]))!;
+            using var process = Process.Start(new ProcessStartInfo(program, arguments) { RedirectStandardOutput = true, RedirectStandardError = true })!;
+            var output = process.StandardOutput.ReadToEndAsync();
+            var errors = process.StandardError.ReadToEnd();
             process.WaitForExit();
             if (process.ExitCode != 0)
             {
-                throw new InvalidOperationException($"cwebp ends with {process.ExitCode} for {webp}.");
+                throw new InvalidOperationException($"{program} ends with {process.ExitCode} for {arguments[^1]}: {errors}{output.Result}");
             }
         }
         catch (System.ComponentModel.Win32Exception exception)
         {
-            throw new InvalidOperationException("The program cwebp is needed: brew install webp, or apt install webp.", exception);
+            throw new InvalidOperationException($"The program {program} is needed: brew install webp, or apt install webp.", exception);
         }
     }
 }

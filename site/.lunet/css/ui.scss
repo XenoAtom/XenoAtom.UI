@@ -1204,3 +1204,30 @@ kbd {
         background: #000;
     }
 }
+
+/* ---------------------------------------------------------------------------
+   The button that stops a moving picture */
+
+.motion,
+.stand {
+    position: relative;
+}
+
+.motion-key {
+    position: absolute;
+    right: 0.6rem;
+    bottom: 0.6rem;
+    padding: 0.2rem 0.7rem;
+    border: 0;
+    border-radius: var(--radius-key);
+    background: var(--key);
+    color: var(--ink);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    box-shadow: 0 0 0 1px var(--line);
+
+    .motion & {
+        bottom: -2.8rem;
+        right: 0;
+    }
+}

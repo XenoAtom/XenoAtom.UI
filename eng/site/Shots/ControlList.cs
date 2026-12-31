@@ -43,6 +43,9 @@ internal sealed record ControlPage(string Name, params Type[] Types)
     /// <summary>Gets how small a large control can be in the overview. What does not fit then leaves the card. The letters of a list stay readable, and a color panel needs no letters to be known.</summary>
     public double SmallestCardScale { get; init; } = .79;
 
+    /// <summary>Gets what happens in the moving picture at the top of the page, for a control that is known by its movement.</summary>
+    public Action<Film>? Moves { get; init; }
+
     /// <summary>Gets one control for the pictures of its states, or <see langword="null"/> when the pointer and the keyboard do not change how it looks.</summary>
     public Func<Visual>? One { get; init; }
 
@@ -110,15 +113,15 @@ internal static class ControlList
         new("Gauge", typeof(Gauge)) { Card = ControlCards.Gauges },
         new("Progress bar", typeof(ProgressBar)) { Card = ControlCards.Progress },
         new("Task list", typeof(TaskList)) { Main = ControlCards.Tasks, Steps = StartTask, Room = new SizeF64(460, 300), HasExamples = false, Card = ControlCards.Tasks, CardSteps = StartTask },
-        new("Scope", typeof(Scope)),
+        new("Scope", typeof(Scope)) { Moves = static film => film.Pass(5) },
         new("Sparkline", typeof(Sparkline)),
-        new("Spinner", typeof(Spinner)) { Steps = static app => app.Advance(TimeSpan.FromMilliseconds(700)), Card = ControlCards.Spinners },
+        new("Spinner", typeof(Spinner)) { Moves = static film => film.Pass(2), Steps = static app => app.Advance(TimeSpan.FromMilliseconds(700)), Card = ControlCards.Spinners },
         new("Line chart", typeof(LineChart)) { Parts = [typeof(LinePlot), typeof(LineCursor), typeof(ChartKey), typeof(ChartTable)], Card = ControlCards.Chart },
         new("Bar chart", typeof(BarChart<>)) { Parts = [typeof(BarPlot), typeof(BarCursor)] },
         new("Canvas", typeof(Canvas)) { Card = ControlCards.Keys },
         new("Document flow", typeof(DocumentFlow)) { Parts = [typeof(FlowRow)] },
 
-        new("List", typeof(ListView<,>)) { Parts = [typeof(ListRow), typeof(ListHeader), typeof(WaitingRow)] },
+        new("List", typeof(ListView<,>)) { Moves = Scroll, Parts = [typeof(ListRow), typeof(ListHeader), typeof(WaitingRow)] },
         new("Tiles", typeof(TileView<,>)) { Parts = [typeof(TileRow)] },
         new("Tree", typeof(TreeView<,>)) { Parts = [typeof(TreeRow), typeof(TreeFailureRow)], Steps = static app => { Expand(app, "Projects"); Expand(app, "Melody"); }, Room = new SizeF64(460, 400) },
         new("Selection list", typeof(SelectionList<,>)) { Parts = [typeof(CheckRow)], Card = ControlCards.Only(SelectionListSample.Create, 0, 1) },
@@ -127,7 +130,7 @@ internal static class ControlList
 
         new("Plate", typeof(Plate)),
         new("Group", typeof(Group)),
-        new("Collapsible", typeof(Collapsible), typeof(Accordion)) { Parts = [typeof(CollapsibleHeader)] },
+        new("Collapsible", typeof(Collapsible), typeof(Accordion)) { Moves = Fold, Parts = [typeof(CollapsibleHeader)] },
         new("Rule", typeof(Rule)),
         new("Stacks", typeof(HStack), typeof(VStack), typeof(WrapStack), typeof(ZStack), typeof(EdgeLayout)) { Card = ControlCards.Stacks },
         new("Grid", typeof(Grid)) { Card = ControlCards.Cells },
@@ -168,6 +171,34 @@ internal static class ControlList
         app.LeavePointer();
         app.WaitUntil(() => app.FindAll(Role.ProgressBar) is [{ Value: "65 %" }]); // The work reports from another thread
         app.FinishMotion();
+    }
+
+    /// <summary>Goes down in a list and back to where it was, so that the picture begins again without a jump.</summary>
+    private static void Scroll(Film film)
+    {
+        var list = film.App.Find(Role.List).Bounds;
+        film.App.MovePointer(new PointF64(list.Left + (list.Width / 2), list.Top + (list.Height / 2)));
+        film.Pass(.4);
+        foreach (var direction in (int[])[1, -1])
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                film.App.Find(Role.List).Wheel(0, direction * 3);
+                film.Pass(.25);
+            }
+
+            film.Pass(.6);
+        }
+    }
+
+    private static void Fold(Film film)
+    {
+        foreach (var name in (string[])["Permissions", "Restart"])
+        {
+            film.Pass(.5);
+            film.App.Find(Role.Button, name).Click();
+            film.Pass(.9);
+        }
     }
 
     private static void Expand(TestApplication app, string folder)

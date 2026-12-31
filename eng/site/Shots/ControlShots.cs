@@ -51,7 +51,7 @@ internal static class ControlShots
         };
         yield return new Shot<bool>($"control-{page.Slug}", () => (CreateWindow(page.Main ?? sample, isCard: false), true), Open)
         {
-            Size = GetSize(page), Scale = 2, Quality = 80, Looks = s_looks, Title = page.Opens,
+            Size = GetSize(page), Scale = 2, Quality = 80, Looks = s_looks, Title = page.Opens, Moves = page.Moves, MovingQuality = 40,
             Part = app => page.Opens is { } title ? RectF64.FromSize(0, 0, app.FindWindow(title).Size.Width, app.FindWindow(title).Size.Height) : Inflate(FindContent(app), 24),
         };
         for (var i = 0; page.HasExamples && i < page.Gallery.Examples.Length; i++)

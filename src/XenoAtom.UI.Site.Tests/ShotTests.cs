@@ -24,7 +24,7 @@ public partial class ShotTests
         {
             var name = $"{item.shot.Name}-{item.look.Ending}";
             var now = ShotFolder.Take(item.shot, item.look);
-            if (!list.TryGetValue(name, out var entry) || (entry.Width, entry.Height) != (now.Entry.Width, now.Entry.Height) || !entry.Files.SequenceEqual(now.Entry.Files)
+            if (!list.TryGetValue(name, out var entry) || (entry.Width, entry.Height) != (now.Entry.Width, now.Entry.Height) || entry.Moves != now.Entry.Moves || !entry.Files.SequenceEqual(now.Entry.Files)
                 || !colors.TryGetValue(name, out var before) || !ShotColors.AreSame(ShotColors.Read(before), now.Colors))
             {
                 old.Add(item.shot.Name);
@@ -51,7 +51,7 @@ public partial class ShotTests
     [TestMethod]
     public void Files_AreThoseOfTheList()
     {
-        var expected = s_folder.ReadList().SelectMany(static pair => pair.Value.Files.Select(width => ShotFolder.GetFileName(pair.Key, pair.Value, width))).Order(StringComparer.Ordinal).ToArray();
+        var expected = s_folder.ReadList().SelectMany(static pair => ShotFolder.GetFileNames(pair.Key, pair.Value)).Order(StringComparer.Ordinal).ToArray();
         var files = Directory.EnumerateFiles(s_folder.Pictures).Select(static path => Path.GetFileName(path)).Order(StringComparer.Ordinal).ToArray();
 
         Assert.IsEmpty(expected.Except(files).ToArray(), $"Missing in site/img/shots: {string.Join(", ", expected.Except(files))}");

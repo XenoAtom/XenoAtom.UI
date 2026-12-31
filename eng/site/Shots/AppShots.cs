@@ -81,6 +81,24 @@ internal static class AppShots
             Pass(app, 66);
             app.PressKey(Key.D1, KeyModifiers.Control);
         }) { Size = new SizeF64(1000, 560), Widths = [800, 1500, 2000] },
+        // An agent finds the service that has failed, and starts it.
+        new Shot<SystemWindow>("agent", static () => (SystemWindow.Create(new StudioSource(Application.Current.TimeProvider), out var system), system), static (app, system) =>
+        {
+            app.WaitUntil(() => system.Session.Snapshot is not null);
+            Pass(app, 64);
+        })
+        {
+            Size = s_agentRoom, Widths = [800, 1500, 2080],
+            Moves = static film =>
+            {
+                var agent = new FilmAgent(film, "Agent", s_agentRoom, new PointF64(560, 430));
+                film.Pass(.8);
+                agent.Click(film.App.FindAll(Role.Row).First(static row => row.Name?.StartsWith("printer.hall", StringComparison.Ordinal) == true));
+                film.Pass(1);
+                agent.Click(film.App.Find(Role.Button, "Start"));
+                film.Pass(3);
+            },
+        },
         // A new address was saved, and the question is whether somebody still reaches the machine.
         new Shot<Settings.Views.SettingsView>("settings", CreateSettings, static (app, view) =>
         {
@@ -99,6 +117,8 @@ internal static class AppShots
             }
         }) { Size = new SizeF64(980, 740), Widths = [800, 1500, 1960] },
     ];
+
+    private static readonly SizeF64 s_agentRoom = new(1040, 620);
 
     // Some apps choose their theme themselves, so they are told the one of the picture.
     private static bool IsDark => Application.Current.Theme.Mode == ThemeMode.Dark;

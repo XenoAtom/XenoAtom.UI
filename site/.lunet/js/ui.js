@@ -38,3 +38,41 @@
 window.Prism?.hooks.add("complete", ({ element }) => {
     element.closest(".code-toolbar")?.querySelector(".copy-to-clipboard-button")?.setAttribute("aria-label", "Copy the code");
 });
+
+// A picture that has a moving one shows it while somebody can see it, with a button that stops it. Who wants less motion can start it.
+(function () {
+    const wantsLess = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const places = new Map();
+    for (const picture of document.querySelectorAll("img[data-moving]")) {
+        const place = picture.closest(".stand, .motion");
+        places.set(place, [...(places.get(place) ?? []), picture]);
+    }
+    for (const [place, pictures] of places) {
+        const button = document.createElement("button");
+        let isRunning = !wantsLess, isSeen = false;
+        const show = () => {
+            for (const picture of pictures) {
+                const isShown = picture.offsetParent !== null; // The other one belongs to the other mode
+                const moves = isRunning && isSeen && isShown;
+                if (moves === picture.classList.contains("moves")) continue;
+                picture.classList.toggle("moves", moves);
+                if (moves) {
+                    picture.dataset.still = picture.srcset;
+                    picture.srcset = picture.dataset.moving;
+                } else {
+                    picture.srcset = picture.dataset.still;
+                }
+            }
+            button.dataset.state = isRunning ? "runs" : "stands";
+            button.textContent = isRunning ? "Stop" : "Play";
+            button.setAttribute("aria-label", isRunning ? "Stop the moving picture" : "Play the moving picture");
+        };
+        button.type = "button";
+        button.className = "motion-key";
+        button.addEventListener("click", () => { isRunning = !isRunning; show(); });
+        place.append(button);
+        new IntersectionObserver(entries => { isSeen = entries.at(-1).isIntersecting; show(); }, { threshold: .3 }).observe(place);
+        new MutationObserver(show).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme", "data-theme", "class"] });
+        show();
+    }
+})();

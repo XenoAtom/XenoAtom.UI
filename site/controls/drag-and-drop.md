@@ -12,7 +12,7 @@ var list = new ListView<string, string>(songs, static song => song,
     .DragItems(static items => new DragData(string.Join('\n', items)));
 
 var player = new Plate(new TextBlock("Drop a song here"))
-    .Drop<string>((_, song) => songs.Add(song));
+    .Drop((DropEvent _, string song) => songs.Add(song));
 ```
 
 - A place that waits for files, and says so: [Drop zone](drop-zone.md)

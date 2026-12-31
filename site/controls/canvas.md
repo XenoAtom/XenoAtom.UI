@@ -15,7 +15,7 @@ public sealed class Card : CanvasNode
     protected override void OnDraw(CanvasContext context)
     {
         context.Surface(context.Bounds, 8, ThemeColor.Float, Relief.Float);
-        context.Text(Name, context.Bounds.Deflate(12), TextKind.LabelStrong, ThemeColor.Ink);
+        context.Text(Name, context.Bounds.Deflate(12), TextKind.Label, ThemeColor.Ink);
     }
 }
 ```
