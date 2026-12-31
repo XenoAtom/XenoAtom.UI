@@ -319,9 +319,10 @@ public abstract partial class DocumentEditor : Control
         editor._takeBarOver?.Invoke(this);
         if (ReferenceEquals(document, before) || TextLength == editor.TextLength)
         {
-            _folds.TakeOver(editor._folds, TextLength);
-            HideLines();
-            TellFolds();
+            if (editor._folds is { } folds)
+            {
+                _folds?.TakeOver(folds);
+            }
 
             // The app can have made them again, and then they are at the places of the text it began with.
             if (editor._notes is { } notes)

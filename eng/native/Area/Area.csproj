@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- An app with a plain TextArea. ../check.sh looks into the native program: it has nothing of what only some editors have, such as the list of completions, folds, hints and signs. -->
+  <Import Project="..\..\..\src\Directory.Build.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
+  </ItemGroup>
+</Project>

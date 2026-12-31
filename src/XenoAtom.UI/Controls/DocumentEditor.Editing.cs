@@ -196,8 +196,8 @@ public abstract partial class DocumentEditor
             Colors.Load(document.Root);
             _matches?.Apply(document, default);
             ForgetNotes();
-            ForgetFolds();
-            ForgetLineVisuals();
+            _folds?.Forget();
+            _below?.Clear();
             _completions?.Close();
             _hint?.Close();
             CaretList.Set(new EditorSelection(0));
@@ -258,8 +258,8 @@ public abstract partial class DocumentEditor
             Colors.Load(document.Root);
             _matches?.Apply(document, default);
             ForgetNotes();
-            ForgetFolds();
-            ForgetLineVisuals();
+            _folds?.Forget();
+            _below?.Clear();
             _completions?.Close();
             _hint?.Close();
             var wasComposing = ForgetComposition();
@@ -280,10 +280,10 @@ public abstract partial class DocumentEditor
         _completions?.Move(changes);
         KeepPlace();
         MovePlace(changes);
-        ForgetSpaces(changes);
-        MoveLineVisuals(changes);
+        _below?.ForgetSpaces(changes);
+        _below?.Move(changes);
         Lines.Apply(document.Root, changes);
-        ForgetSpaces(changes);
+        _below?.ForgetSpaces(changes);
         Colors.Apply(document.Root, changes);
         _matches?.Apply(document, changes);
         if (_notes?.Apply(changes) == true)
@@ -291,7 +291,7 @@ public abstract partial class DocumentEditor
             TellNotes();
         }
 
-        MoveFolds(changes);
+        _folds?.Move(changes);
         if (!isRead)
         {
             MoveDrag(changes);
@@ -355,11 +355,7 @@ public abstract partial class DocumentEditor
 
     private void TellCarets()
     {
-        if (!_folds.Closed.IsEmpty)
-        {
-            OpenFoldsAtCarets();
-        }
-
+        _folds?.OpenAtCarets();
         CaretsVersion = CaretList.Version;
         TellLine();
         TellMatchNumber();

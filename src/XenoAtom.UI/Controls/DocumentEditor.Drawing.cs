@@ -47,7 +47,7 @@ public abstract partial class DocumentEditor
             return false;
         }
 
-        place = RectF64.FromSize(0, Lines.GetTop(line) - Surface.Bind.Places.Peek().Origin.Y, context.Bounds.Width, Lines.GetHeight(line) - (_lineVisuals.Count > 0 ? GetSpaceBelow(line) : 0));
+        place = RectF64.FromSize(0, Lines.GetTop(line) - Surface.Bind.Places.Peek().Origin.Y, context.Bounds.Width, Lines.GetHeight(line) - (_below?.GetSpace(line) ?? 0));
         return true;
     }
 
