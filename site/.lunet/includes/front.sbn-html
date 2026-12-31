@@ -1,7 +1,7 @@
 <section class="section front-looks" aria-labelledby="looks">
-<div class="intro"><h2 id="looks">One app, many looks</h2><p>Pick one. The code of the app stays as it is, and one line at its start changes.</p></div>
+<div class="intro"><h2 id="looks">One app, many looks</h2><p>Pick one. The code of the app stays the same, and only one line at its start changes.</p></div>
 <fieldset class="look-keys"><legend class="visually-hidden">Look of the app</legend><label data-look="system"><input type="radio" name="look" value="system" checked>The system's</label><label data-look="nocturne"><input type="radio" name="look" value="nocturne">Dark</label><label data-look="aubade"><input type="radio" name="look" value="aubade">Light</label><label data-look="green"><input type="radio" name="look" value="green">Green accent</label><label data-look="rose"><input type="radio" name="look" value="rose">Rose accent</label><label data-look="marcato"><input type="radio" name="look" value="marcato">High contrast</label><label data-look="large"><input type="radio" name="look" value="large">Large text</label><label data-look="draft"><input type="radio" name="look" value="draft">Another skin</label></fieldset>
-<pre class="look-line" data-for="system"><code class="language-csharp">// Nothing to write: an app follows the system</code></pre>
+<pre class="look-line" data-for="system"><code class="language-csharp">// Nothing to write: the app follows the system</code></pre>
 <pre class="look-line" data-for="nocturne"><code class="language-csharp">app.Use(Theme.Nocturne);</code></pre>
 <pre class="look-line" data-for="aubade"><code class="language-csharp">app.Use(Theme.Aubade);</code></pre>
 <pre class="look-line" data-for="green"><code class="language-csharp">app.Use(Theme.Nocturne.WithAccent(Colors.SeaGreen));</code></pre>
@@ -19,13 +19,13 @@
 <div class="look-picture" data-for="draft">{{ include "shot.sbn-html" "look-draft" "The app Files: Another skin" "(max-width: 1300px) 96vw, 1200px" true }}</div></div>
 </section>
 <section class="section front-apps" aria-labelledby="apps">
-<div class="intro"><h2 id="apps">Whole apps, with their code</h2></div>
-<article><div class="window">{{ include "shot.sbn-html" "editor" "The app Editor" "(max-width: 1100px) 96vw, 1000px" }}</div><div><h3>Editor</h3><p>A small IDE. Its panes go where you drag them. It builds with dotnet and shows the changes of git.</p><p><a href="https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/Editor">The code of Editor</a></p></div></article>
-<article><div class="window">{{ include "shot.sbn-html" "system-overview" "The app System" "(max-width: 1100px) 96vw, 1000px" }}</div><div><h3>System</h3><p>The processes of a computer, or the services of another machine. Its values change each second.</p><p><a href="https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/System">The code of System</a></p></div></article>
+<div class="intro"><h2 id="apps">Complete apps, with source code</h2></div>
+<article><div class="window">{{ include "shot.sbn-html" "editor" "The app Editor" "(max-width: 1100px) 96vw, 1000px" }}</div><div><h3>Editor</h3><p>A small IDE. Drag its panes where you want them, build with dotnet, and see your git changes.</p><p><a href="https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/Editor">The code of Editor</a></p></div></article>
+<article><div class="window">{{ include "shot.sbn-html" "system-overview" "The app System" "(max-width: 1100px) 96vw, 1000px" }}</div><div><h3>System</h3><p>The processes on this computer, or the services on another one, updated every second.</p><p><a href="https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/System">The code of System</a></p></div></article>
 <article><div class="window">{{ include "shot.sbn-html" "synthesizer" "A synthesizer with dials, curves, needles and a keyboard" "(max-width: 1100px) 96vw, 1000px" }}</div><div><h3>Synthesizer</h3><p>A page of the Gallery. Turn a dial, and the curves, the needles and the meters follow. It makes no sound.</p><p><a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/samples/Gallery/Pages/SynthPage.cs">The code of Synthesizer</a></p></div></article>
 </section>
 <section class="section front-controls" aria-labelledby="controls">
-<div class="intro"><h2 id="controls">Controls for desktop work</h2><p>From a button to a code editor and a list with a million rows. Each has a page with its picture, its code and its keys.</p></div>
+<div class="intro"><h2 id="controls">Controls for desktop work</h2><p>From a button to a code editor and a list with a million rows. Each control has a page with a picture, code and shortcuts.</p></div>
 <div class="cards"><a class="card-link" href="{{ site.basepath }}/controls/dial/">{{ include "shot.sbn-html" "control-dial-card" "" "380px" }}<span>Dial</span></a>
 <a class="card-link" href="{{ site.basepath }}/controls/line-chart/">{{ include "shot.sbn-html" "control-line-chart-card" "" "380px" }}<span>Line chart</span></a>
 <a class="card-link" href="{{ site.basepath }}/controls/date-picker/">{{ include "shot.sbn-html" "control-date-picker-card" "" "380px" }}<span>Date picker</span></a>
@@ -38,25 +38,25 @@
 <p class="actions"><a class="button" href="{{ site.basepath }}/controls/">See all controls</a></p>
 </section>
 <section class="section front-code" aria-labelledby="code">
-<div class="intro"><h2 id="code">This code is this window</h2><p>Two values, and a function for each text that shows them. A click on “One more” changes <code>people</code>, and both texts follow.</p></div>
+<div class="intro"><h2 id="code">The code behind this window</h2><p>Two values, and a function for each text that shows them. Click “One more”: <code>people</code> changes, and the texts that show it follow.</p></div>
 <div class="pair">{{ include "bill.sbn-html" }}<div class="window">{{ include "shot.sbn-html" "bill" "The window Share a bill: 21.60 each" "480px" }}</div></div>
 </section>
 <section class="section front-agent" aria-labelledby="agent">
-<div class="intro"><h2 id="agent">An agent can use your app</h2><p>Through MCP, an agent reads the tree of a running app, clicks with a pointer of its own, and takes a picture. Here it finds the service that has failed, and starts it.</p></div>
+<div class="intro"><h2 id="agent">An agent can use your app</h2><p>Through MCP, an agent reads the tree of a running app, clicks with its own pointer, and takes screenshots. Here it finds the service that failed and starts it.</p></div>
 <div class="motion"><div class="window">{{ include "shot.sbn-html" "agent" "The app System: the pointer of an agent chooses the service printer.hall, which has failed, and presses Start" "(max-width: 1100px) 96vw, 1040px" }}</div></div>
 </section>
 <section class="section front-different" aria-labelledby="different">
-<div class="intro"><h2 id="different">What is different here</h2></div>
-<div class="six"><div><h3>Only what has read a value runs again</h3><p>The tree of controls is built once. When a value changes, the functions that have read it run, and the rest of the window stays as it is.</p></div>
-<div><h3>Replace how a control is drawn</h3><p>A renderer is one class with one method. Your line sets it for one button, for a window or for the app, and the button does not know it.</p></div>
-<div><h3>The window goes on while your code works</h3><p>Your code has a thread of its own, and the window has another. A slow handler never blocks a window that the user moves.</p></div>
-<div><h3>Test without a window</h3><p>A test finds a button as a screen reader does, clicks it and looks at the pixels. It needs no display and no GPU.</p></div>
-<div><h3>One tree for everybody</h3><p>Each control says its role, its name and its state. A screen reader, a test and an agent read the same tree.</p></div>
-<div><h3>One native program</h3><p>NativeAOT keeps the controls that the app uses, and their renderers. Your user needs no .NET on the computer.</p></div></div>
+<div class="intro"><h2 id="different">What makes it different</h2></div>
+<div class="six"><div><h3>Only what uses a value runs again</h3><p>The tree of controls is built once. When a value changes, only the functions that read it run again. The rest of the window stays as it is.</p></div>
+<div><h3>Change how a control is drawn</h3><p>A renderer is one class with one method. One line sets it for a button, a window or the whole app, and the button never knows.</p></div>
+<div><h3>The window stays responsive</h3><p>Your code runs on one thread, and the window on another. A slow handler never blocks a window that someone is moving.</p></div>
+<div><h3>Test without a window</h3><p>A test finds a button the way a screen reader does, clicks it and checks the pixels. It needs no display and no GPU.</p></div>
+<div><h3>One tree for everyone</h3><p>Each control states its role, its name and its state. Screen readers, tests and agents all read the same tree.</p></div>
+<div><h3>One native program</h3><p>NativeAOT keeps only the controls your app uses, and their renderers. Your users do not have to install .NET.</p></div></div>
 </section>
 <section class="section front-facts" aria-labelledby="facts">
 <h2 id="facts">Measured</h2>
-<dl><div><dt>80<small>ms</small></dt><dd>from the start to the first picture</dd></div><div><dt>46<small>MiB</small></dt><dd>of memory after use</dd></div><div><dt>16.6<small>MB</small></dt><dd>for all files of the app</dd></div><div><dt>2.0<small>ms</small></dt><dd>for a step of the wheel in 100,000 rows</dd></div><div><dt>0<small>bytes</small></dt><dd>allocated while the pointer moves</dd></div></dl><p>The first four are from a small app with a list of 100,000 rows, measured on 2026-12-31 on Linux and drawn by the processor. The last one is checked by tests. <a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md">How it was measured, and where XenoAtom.UI is slower than others</a></p>
+<dl><div><dt>80<small>ms</small></dt><dd>from launch to the first picture</dd></div><div><dt>46<small>MiB</small></dt><dd>of memory after use</dd></div><div><dt>16.6<small>MB</small></dt><dd>for all files of the app</dd></div><div><dt>2.0<small>ms</small></dt><dd>per wheel step in 100,000 rows</dd></div><div><dt>0<small>bytes</small></dt><dd>allocated while the pointer moves</dd></div></dl><p>The first four come from a small app with a list of 100,000 rows, measured on Linux in December 2026 and drawn by the processor. Tests check the last one. <a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md">How it was measured, and where XenoAtom.UI is slower than others</a></p>
 </section>
 <section class="section front-end">
 {{ include "bands-end.html" }}

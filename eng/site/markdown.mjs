@@ -70,20 +70,32 @@ if (missing.length > 0) {
   throw new Error(`Not in site/docs/menu.yml: ${missing.join(", ")}`);
 }
 
+/** The docs of a property are HTML for the page. */
+const fromHtml = text => text.replace(/<\/?code>/g, "`").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+
 /** The page of a control. Its text comes from the list that eng/site/Shots writes, and from the file with what to use instead. */
 function getControl(control) {
-  const parts = [`# ${control.name}`, control.summary, "```csharp\n" + control.code + "\n```"];
-  const other = convert(read(site, "controls", `${control.slug}.md`)).trim();
-  if (other !== "") {
-    parts.push("## When another one fits better", other);
+  const parts = [`# ${control.name}`, control.summary];
+  const [, short, other] = convert(read(site, "controls", `${control.slug}.md`)).match(/^\s*(```csharp\n.*?\n```)?(.*)$/s);
+  if (short) {
+    parts.push(short);
+  }
+
+  if (control.code) {
+    // A long sample comes after the short code, as on the page
+    parts.push(...short ? ["## The code of the picture"] : [], "```csharp\n" + control.code + "\n```");
+  }
+
+  if (other.trim() !== "") {
+    parts.push("## When to use something else", other.trim());
   }
 
   if (control.examples.length > 0) {
-    parts.push("## Forms", control.examples.map(({ title, text }) => text ? `- **${title}:** ${text}` : `- **${title}**`).join("\n"));
+    parts.push("## Variants", control.examples.map(({ title, text }) => text ? `- **${title}:** ${text}` : `- **${title}**`).join("\n"));
   }
 
   if (control.properties.length > 0) {
-    parts.push("## Properties", control.properties.map(({ name, text }) => `- \`${name}\`: ${text}`).join("\n"));
+    parts.push("## Properties", control.properties.map(({ name, text }) => `- \`${name}\`: ${fromHtml(text)}`).join("\n"));
   }
 
   if (control.keys.length > 0) {
@@ -91,7 +103,7 @@ function getControl(control) {
   }
 
   if (control.tree) {
-    parts.push("## For a screen reader", "```text\n" + control.tree + "\n```");
+    parts.push("## For screen readers", "```text\n" + control.tree + "\n```");
   }
 
   return parts.join("\n\n") + "\n";

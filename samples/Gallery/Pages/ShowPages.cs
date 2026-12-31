@@ -24,20 +24,20 @@ internal static class ShowPages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Image", Group, Icons.Image, "A photo or another image, from a file or from memory. It loads for the size in which it is shown, and the app never waits.")
+        new("Image", Group, Icons.Image, "A photo or another image, from a file or from memory. It loads at the size it is shown, and the app never waits for it.")
         {
             Stage = CreateImageStage,
             Sample = ("ImageSample.cs", ImageSample.Create),
             Doc = Doc,
         },
-        new("SVG", Group, Icons.Brush, "A drawing from an SVG file. It is made of shapes and not of pixels, so it is sharp at each size.")
+        new("SVG", Group, Icons.Brush, "A drawing from an SVG file. It is made of shapes and not of pixels, so it stays sharp at any size.")
         {
             Stage = SvgPage.CreateStage,
             Examples = SvgPage.Examples,
             Sample = ("SvgSample.cs", SvgSample.Create),
             Doc = Doc,
         },
-        new("Lamp", Group, Icons.Power, "A small light with a word that says the state. The color is never alone.")
+        new("Lamp", Group, Icons.Power, "A small light with a word for the state, so it never relies on color alone.")
         {
             Stage = static () =>
             {
@@ -56,7 +56,7 @@ internal static class ShowPages
             Sample = ("LampSample.cs", LampSample.Create),
             Doc = Doc,
         },
-        new("Paragraph", Group, Icons.Text, "A text to read whose parts have different looks: strong, struck, code, a color, a link. All of it wraps as one text.")
+        new("Paragraph", Group, Icons.Text, "Text to read, with parts that look different: bold, struck through, code, a color, a link. It wraps as one text.")
         {
             Stage = static () =>
             {
@@ -85,7 +85,7 @@ internal static class ShowPages
             Keys = [("Tab", "Goes from link to link, and to a text that can be selected"), ("Enter, Space", "Opens the link"), ("Shift+arrows", "Selects"), ("Shift+Home, End", "Selects to the start or the end of the line"), ("Esc", "Selects nothing")],
             Doc = "doc/text.md",
         },
-        new("Text selection area", Group, Icons.Text, "Lets the user select from any text in it to any other, as in a browser, and copy them.")
+        new("Text selection area", Group, Icons.Text, "Lets people select across all the text inside it, as in a browser, and copy it.")
         {
             Stage = static () =>
             {
@@ -119,14 +119,14 @@ internal static class ShowPages
             Keys = [("Tab", "Goes to the area, and to the links in it"), ("Shift+arrows", "Selects, from text to text"), ("Shift+Page up, Page down", "Selects by pages"), ("Esc", "Selects nothing")],
             Doc = "doc/text.md",
         },
-        new("Key cap", Group, Icons.Keyboard, "Keys as a person finds them on the keyboard. A Mac shows signs, and the others words.")
+        new("Key cap", Group, Icons.Keyboard, "Shows keys the way they look on the keyboard: symbols on a Mac, words elsewhere.")
         {
             Stage = static () => new Stage(new KeyCap(KeyGesture.Primary(Key.F, KeyModifiers.Alt))),
             Examples = [new("One after the other", null, static () => new KeyCap(KeyGesture.Primary(Key.K).Then(KeyGesture.Primary(Key.S))))],
             Sample = ("KeyCapSample.cs", KeyCapSample.Create),
             Doc = "doc/around.md",
         },
-        new("Meter", Group, Icons.Battery, "A level against a limit as a bar, such as the memory in use. Its colors begin at fixed places, so the place alone says it too. Choose one of the looks, or make your own.")
+        new("Meter", Group, Icons.Battery, "Shows a level against a limit as a bar, such as the memory in use. The colors start at fixed places, so the position alone tells as much. Choose one of the looks, or make your own.")
         {
             Stage = MeterPage.CreateStage,
             Examples =
@@ -161,7 +161,7 @@ internal static class ShowPages
             Sample = ("MeterSample.cs", MeterSample.Create),
             Doc = LiveDoc,
         },
-        new("Gauge", Group, Icons.Gauge, "A level against a limit on an arc, with the number in the middle. For a dashboard, or as a small arc in a row of a list.")
+        new("Gauge", Group, Icons.Gauge, "Shows a level against a limit as an arc, with the number in the middle. Use it on a dashboard, or as a small arc in the row of a list.")
         {
             Stage = static () =>
             {
@@ -222,13 +222,13 @@ internal static class ShowPages
             Sample = ("GaugeSample.cs", GaugeSample.Create),
             Doc = LiveDoc,
         },
-        new("Progress bar", Group, Icons.Download, "How far something is, or that it is at work when nobody knows how far. Choose one of the looks, or make your own.")
+        new("Progress bar", Group, Icons.Download, "Shows how far along something is, or that it is working when nobody knows how far. Choose one of the looks, or make your own.")
         {
             Stage = ProgressBarPage.CreateStage,
             Sample = ("ProgressBarSample.cs", ProgressBarSample.Create),
             Doc = Doc,
         },
-        new("Task list", Group, Icons.List, "Work of the app that takes long, with how far it is and a button that cancels it. Without a list, each one shows a message.")
+        new("Task list", Group, Icons.List, "Shows the long-running work of an app, with its progress and a button to cancel it. Without a list, each task shows a message.")
         {
             Examples =
             [
@@ -248,7 +248,7 @@ internal static class ShowPages
             Sample = ("TaskListSample.cs", TaskListSample.Create),
             Doc = "doc/long-work.md",
         },
-        new("Scope", Group, Icons.Wave, "A curve that moves evenly with the display while the values come from another thread.")
+        new("Scope", Group, Icons.Wave, "A curve that moves smoothly with the display while the values arrive from another thread.")
         {
             Stage = static () =>
             {
@@ -265,7 +265,7 @@ internal static class ShowPages
             Sample = ("ScopeSample.cs", ScopeSample.Create),
             Doc = LiveDoc,
         },
-        new("Sparkline", Group, Icons.ChartLine, "A small curve in a line of text or in a row: is it quiet, busy or rising?")
+        new("Sparkline", Group, Icons.ChartLine, "A small curve in a line of text or in a row. Is it quiet, busy or rising?")
         {
             Stage = static () =>
             {
@@ -286,7 +286,7 @@ internal static class ShowPages
             Sample = ("SparklineSample.cs", SparklineSample.Create),
             Doc = LiveDoc,
         },
-        new("Spinner", Group, Icons.Sync, "Something goes on, and it will not take long. It comes only when an answer takes longer than an eighth, so quick work does not flash. Choose one of the looks, or make your own.")
+        new("Spinner", Group, Icons.Sync, "Something is going on, and it will not take long. It appears only when an answer takes longer than a quarter of a second, so quick work does not flash. Choose one of the looks, or make your own.")
         {
             Stage = SpinnerPage.CreateStage,
             Sample = ("SpinnerSample.cs", SpinnerSample.Create),
