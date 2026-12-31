@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.Reactive;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
@@ -25,6 +26,7 @@ internal static class WindowChecks
         ("states", ChangesItsState),
         ("hidden-maximized", ChangesWhileItIsHiddenAndMaximized),
         ("maximized-while-hidden", ChangesAfterItWasMaximizedWhileHidden),
+        ("states-at-random", ChangesAtRandom),
         ("windows", OpensSeveral),
     ];
 
@@ -282,6 +284,65 @@ internal static class WindowChecks
                 await run.Until(() => (window.State & (WindowState.Maximized | WindowState.Hidden)) == WindowState.Maximized, $"{window.State}");
                 await run.ShowsItsScene(window);
             }
+        });
+
+    /// <summary>
+    /// States, sizes, limits and titles in any order, mostly before the window system has answered the one before. A Wayland compositor ends the application when one of them gives a
+    /// maximized window another size. Not each one shows a hidden window again, so many windows get some steps each.
+    /// </summary>
+    private static void ChangesAtRandom(CheckOptions options)
+        => CheckRun.Start(options, () => new Window("At random") { Width = 320, Height = 160, Content = "Any order" }, async (run, window) =>
+        {
+            var random = new Random(Environment.GetEnvironmentVariable("CHECK_SEED") is { Length: > 0 } seed ? int.Parse(seed, CultureInfo.InvariantCulture) : 1);
+            var tells = Environment.GetEnvironmentVariable("CHECK_STEPS") is not null;
+            for (var round = 0; round < 40; round++)
+            {
+                var other = new Window($"Window {round}") { Width = 320, Height = 160, Content = "Any order" };
+                window.Application!.Show(other);
+                await run.UntilFirstDrawn(() => other.Size.Width > 0);
+                await Task.Delay(random.Next(60));
+                for (var i = 0; i < 10; i++)
+                {
+                    var number = random.Next(8);
+                    switch (number)
+                    {
+                        case 0:
+                            other.State = WindowState.None;
+                            break;
+                        case 1 or 2:
+                            other.State = WindowState.Maximized;
+                            break;
+                        case 3:
+                            other.State = WindowState.Hidden;
+                            break;
+                        case 4:
+                            other.Title = $"Step {i}";
+                            break;
+                        case 5:
+                            other.MinSize = new SizeF64(random.Next(100, 200), 100);
+                            break;
+                        default:
+                            other.Resize(new SizeF64(random.Next(200, 900), random.Next(100, 600)));
+                            break;
+                    }
+
+                    var pause = random.Next(2) == 0 ? random.Next(1, 60) : 0;
+                    if (tells)
+                    {
+                        Console.WriteLine($"{round}.{i}: {number}, {other.State}, then {pause} ms");
+                    }
+
+                    if (pause > 0)
+                    {
+                        await Task.Delay(pause);
+                    }
+                }
+
+                other.Close();
+            }
+
+            await run.Settle();
+            await run.ShowsItsScene(window);
         });
 
     private static void ChangesItsState(CheckOptions options)
