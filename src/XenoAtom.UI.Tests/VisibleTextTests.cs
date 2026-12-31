@@ -28,6 +28,21 @@ public class VisibleTextTests
     }
 
     [TestMethod]
+    [DataRow("abcde", 5, "abcde")]
+    [DataRow("abcdef", 5, "abcd…")]
+    [DataRow("ab", 1, "…")]
+    [DataRow("a\nb\u202Ec", 4, "a\u240Ab…")]
+    [DataRow("abc👩‍🚀d", 6, "abc…")]
+    [DataRow("abc👩‍🚀d", 9, "abc👩‍🚀d")]
+    [DataRow("abc👩‍🚀de", 9, "abc👩‍🚀…")]
+    [DataRow("abce\u0301fg", 5, "abc…")]
+    [DataRow("e\u0301\u0301\u0301\u0301", 3, "…")]
+    public void ALongText_EndsWithDots(string text, int maxLength, string shown) => Assert.AreEqual(shown, VisibleText.Of(text, maxLength));
+
+    [TestMethod]
+    public void ALengthOfNothing_IsRefused() => Assert.ThrowsExactly<ArgumentOutOfRangeException>(static () => VisibleText.Of("a", 0));
+
+    [TestMethod]
     [DataRow("")]
     [DataRow("Letter to Ada (2).txt")]
     [DataRow("שלום\u200F.txt")]

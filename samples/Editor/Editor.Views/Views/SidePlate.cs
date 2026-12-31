@@ -96,7 +96,7 @@ internal sealed class SidePlate
             SelectionMode = SelectionMode.One,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
-            EmptyContent = () => new TextBlock(() => folder.Error is { } error ? VisibleText.OfLines(error) : (Filter.Term.Length > 0 ? $"No open folder has a file with “{Filter.Term}”" : "This folder is empty")) { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap, Margin = new InsetsF64(12) },
+            EmptyContent = () => new TextBlock(() => folder.Error is { } error ? VisibleText.OfLines(error) : (Filter.Term.Length > 0 ? $"No open folder has a file with “{VisibleText.Of(Filter.Term, 100)}”" : "This folder is empty")) { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap, Margin = new InsetsF64(12) },
         };
         tree.Bind.ItemFilter.BindTo(new Computed<Func<TreeNode, bool>?>(() => Filter.Term is { Length: > 0 } term ? node => HasMatch(node, term) : null));
         tree.OnSelectionChanged(_ =>

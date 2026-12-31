@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Buffers;
+using System.Globalization;
 
 namespace XenoAtom.UI;
 
@@ -25,6 +26,37 @@ public static class VisibleText
     /// <returns>The text to show. It is <paramref name="text"/> itself when each sign in it can be seen.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
     public static string Of(string text) => Replace(text, s_inName);
+
+    /// <summary>Gets the start of a name, or of another text of one line. This is for a message that repeats what somebody has typed or pasted, which can be a whole file.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="maxLength">How many characters the result has at most. A longer text ends with <c>…</c>, which is one of them. No letter is cut into two.</param>
+    /// <returns>The text to show. It is <paramref name="text"/> itself when it is short enough and each sign in it can be seen.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxLength"/> is less than one.</exception>
+    public static string Of(string text, int maxLength)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxLength, 1);
+        if (text.Length <= maxLength)
+        {
+            return Of(text);
+        }
+
+        // A letter with its accents, or an emoji, is several characters. One with more than there is room for is left out.
+        var end = 0;
+        while (end < maxLength - 1)
+        {
+            var length = StringInfo.GetNextTextElementLength(text.AsSpan(end, Math.Min(text.Length - end, maxLength - end)));
+            if (end + length > maxLength - 1)
+            {
+                break;
+            }
+
+            end += length;
+        }
+
+        return Of(text[..end] + "…");
+    }
 
     /// <summary>Gets a text that can have several lines, such as the message of an error with a name in it. Its lines and tabs stay.</summary>
     /// <param name="text">The text.</param>
