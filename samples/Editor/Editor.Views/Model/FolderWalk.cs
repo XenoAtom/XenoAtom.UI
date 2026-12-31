@@ -55,8 +55,7 @@ public sealed class FolderWalk(IDisk disk, string root)
                 continue;
             }
 
-            var rules = ReadRulesOfUser(GetPlace(folder));
-            rules = TryRead(Path.Join(folder, GitFolder, "info", "exclude")) is { } exclude ? IgnoreRules.Read(rules, GetPlace(folder), exclude) : rules;
+            var rules = ReadRulesOfRepository(folder, GetPlace(folder));
             for (var i = folders.Count - 1; i > 0; i--)
             {
                 rules = TryRead(Path.Join(folders[i], RulesName)) is { } text ? IgnoreRules.Read(rules, GetPlace(folders[i]), text) : rules;
@@ -82,7 +81,7 @@ public sealed class FolderWalk(IDisk disk, string root)
         var entries = disk.Read(path);
 
         // A repository in this one has rules of its own.
-        var rules = way.Length > 0 && entries.Any(static entry => entry.Name == GitFolder) ? ReadRulesOfUser(way) : around;
+        var rules = way.Length > 0 && entries.Any(static entry => entry.Name == GitFolder) ? ReadRulesOfRepository(path, way) : around;
         if (entries.Any(static entry => entry is { Name: RulesName, IsFolder: false }) && TryRead(Path.Join(path, RulesName)) is { } text)
         {
             rules = IgnoreRules.Read(rules, way, text);
@@ -159,18 +158,30 @@ public sealed class FolderWalk(IDisk disk, string root)
                 continue;
             }
 
-            // In a worktree .git is a file that says where the folder is.
-            var git = Path.Join(folder, GitFolder);
-            if (TryRead(git) is { } link && link.StartsWith("gitdir:", StringComparison.Ordinal))
-            {
-                git = Path.GetFullPath(link["gitdir:".Length..].Trim(), folder);
-            }
-
             const string Branch = "ref: refs/heads/";
-            return TryRead(Path.Join(git, "HEAD"))?.Trim() is { Length: > 0 } head ? (head.StartsWith(Branch, StringComparison.Ordinal) ? head[Branch.Length..] : head[..Math.Min(8, head.Length)]) : null;
+            return TryRead(Path.Join(FindGitFolder(folder), "HEAD"))?.Trim() is { Length: > 0 } head ? (head.StartsWith(Branch, StringComparison.Ordinal) ? head[Branch.Length..] : head[..Math.Min(8, head.Length)]) : null;
         }
 
         return null;
+    }
+
+    /// <summary>Finds the folder of git. In a worktree and in a submodule <c>.git</c> is a file that says where it is.</summary>
+    private string FindGitFolder(string folder)
+    {
+        const string Link = "gitdir:";
+        var git = Path.Join(folder, GitFolder);
+        return TryRead(git) is { } link && link.StartsWith(Link, StringComparison.Ordinal) ? Path.GetFullPath(link[Link.Length..].Trim(), folder) : git;
+    }
+
+    /// <summary>Reads the rules that count in a whole repository. No file of it has them.</summary>
+    private IgnoreRules? ReadRulesOfRepository(string folder, string place)
+    {
+        var rules = ReadRulesOfUser(place);
+
+        // All worktrees have those of the first one.
+        var git = FindGitFolder(folder);
+        var common = TryRead(Path.Join(git, "commondir")) is { } way ? Path.GetFullPath(way.Trim(), git) : git;
+        return TryRead(Path.Join(common, "info", "exclude")) is { } text ? IgnoreRules.Read(rules, place, text) : rules;
     }
 
     private IgnoreRules? ReadRulesOfUser(string place)
@@ -200,9 +211,15 @@ public sealed class FolderWalk(IDisk disk, string root)
     {
         try
         {
-            if (disk.Look(path) is not { IsFolder: false })
+            if (disk.Look(path) is not { IsFolder: false } file)
             {
                 return null;
+            }
+
+            if (file.Length == 0)
+            {
+                // It can be a pipe, which waits for ever.
+                return "";
             }
 
             using var reader = new StreamReader(disk.OpenRead(path), Encoding.UTF8);

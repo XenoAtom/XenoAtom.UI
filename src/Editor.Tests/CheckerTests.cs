@@ -32,11 +32,22 @@ public class CheckerTests
     [DataRow("[\"abc\n]", "\"abc", "no quote at its end")]
     [DataRow("""[1] // x""", "// x", "no comments")]
     [DataRow("""{ "a": 1, "a": 2 }""", "\"a\"", "twice")]
+    [DataRow("""{ "a": 1, "\u0061": 2 }""", "\"\\u0061\"", "twice")]
+    [DataRow("""{ [1], "a": 2 }""", "[", "name is missing")]
+    [DataRow("""{ { "b": 1 } }""", "{", "name is missing")]
     public void AProblem_HasItsPlaceAndItsWords(string text, string place, string words)
     {
         var problem = Assert.ContainsSingle(JsonChecker.Check(text));
         Assert.AreEqual(place, text.Substring(problem.Start, problem.Length));
         Assert.Contains(words, problem.Text);
+    }
+
+    [TestMethod]
+    public void ManyProblems_AreInTheOrderOfTheText()
+    {
+        var problems = JsonChecker.Check("{ \"a\": [" + string.Concat(Enumerable.Repeat("+1,", 99)) + "1}");
+        Assert.HasCount(100, problems);
+        CollectionAssert.AreEqual(problems.Select(static problem => problem.Start).Order().ToArray(), problems.Select(static problem => problem.Start).ToArray());
     }
 
     [TestMethod]

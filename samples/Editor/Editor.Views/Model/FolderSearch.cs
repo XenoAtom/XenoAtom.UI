@@ -181,7 +181,7 @@ public sealed record FoundPreview(string Text, IReadOnlyList<(TextRange Range, b
 /// <summary>Looks for a text in all files of a folder, on threads of its own. What it finds comes in the order of the tree, while it still reads.</summary>
 public sealed class FolderSearch
 {
-    /// <summary>How much it finds at most. Nobody reads more, and each line needs memory.</summary>
+    /// <summary>It ends with the file in which it has found so many. Nobody reads more, and each line needs memory. A replacement needs all of a file, so there can be some more.</summary>
     public const int MostMatches = 20_000;
 
     /// <summary>The largest file that it reads.</summary>
@@ -307,10 +307,11 @@ public sealed class FolderSearch
             var line = text.GetLine(text.GetLineIndex(ranges[i].Start));
             matches.Clear();
             var end = line.End;
-            for (; i < ranges.Count && ranges[i].Start <= line.End; i++)
+            for (; i < ranges.Count && (ranges[i].Start <= line.End || ranges[i].Start < line.EndWithBreak); i++)
             {
+                // A match can begin in the middle of the two letters of a line break. The line that is shown has none of them.
                 end = Math.Max(end, ranges[i].End);
-                matches.Add(new TextRange(ranges[i].Start - line.Start, Math.Min(ranges[i].End, line.End) - line.Start));
+                matches.Add(new TextRange(Math.Min(ranges[i].Start, line.End) - line.Start, Math.Min(ranges[i].End, line.End) - line.Start));
             }
 
             var digest = end > line.End || line.Length > FoundLine.LongestText ? Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(text.GetText(line.Start, end - line.Start).AsSpan()))) : null;
@@ -362,12 +363,17 @@ public sealed class FolderSearch
             }
         }
 
-        lock (_lock)
+        finally
         {
-            _isDone = true;
+            // Also after a fault of the app, which the task has: nobody waits for ever.
+            lock (_lock)
+            {
+                _isDone = true;
+            }
+
+            Post();
         }
 
-        Post();
         return true;
     }
 
@@ -392,6 +398,12 @@ public sealed class FolderSearch
 
             _end.Cancel();
         }
+        catch
+        {
+            // The one who names the files must not wait for a reader that has gone.
+            _end.Cancel();
+            throw;
+        }
 
         return true;
     }
@@ -409,7 +421,8 @@ public sealed class FolderSearch
                     return null;
                 }
 
-                using var stream = _disk.OpenRead(path);
+                // A pipe looks like a file without bytes, and waits for ever for somebody who writes into it.
+                using var stream = file.Length > 0 ? _disk.OpenRead(path) : Stream.Null;
                 text = TextContent.ReadAsync(stream, _end.Token).GetAwaiter().GetResult().Snapshot;
             }
 

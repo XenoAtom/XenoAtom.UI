@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Text;
+
 namespace Editor.Model;
 
 /// <summary>What a <c>.gitignore</c> says, with those of the folders around it. It follows the rules of git: the last line that fits a name counts, and one that begins with <c>!</c> brings it back.</summary>
@@ -10,12 +12,15 @@ public sealed class IgnoreRules
 {
     private readonly IgnoreRules? _around;
     private readonly string _folder;
+    private readonly string _text;
     private readonly Rule[] _rules;
 
-    private IgnoreRules(IgnoreRules? around, string folder, Rule[] rules) => (_around, _folder, _rules) = (around, folder, rules);
+    private IgnoreRules(IgnoreRules? around, string folder, string text, Rule[] rules) => (_around, _folder, _text, _rules) = (around, folder, text, rules);
 
     /// <summary>Gets whether a system makes no difference between <c>a</c> and <c>A</c> in a name, as git finds out when it creates a repository.</summary>
     private static StringComparison Comparison { get; } = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    private static bool IgnoresCase { get; } = Comparison == StringComparison.OrdinalIgnoreCase;
 
     /// <summary>Reads the lines of a file.</summary>
     /// <param name="around">Those of the folder around it, or <see langword="null"/>.</param>
@@ -34,8 +39,12 @@ public sealed class IgnoreRules
             }
         }
 
-        return new IgnoreRules(around, folder, [.. rules]);
+        return new IgnoreRules(around, folder, text, [.. rules]);
     }
+
+    /// <summary>Gets whether two of them say the same of each path.</summary>
+    public static bool AreSame(IgnoreRules? one, IgnoreRules? other)
+        => ReferenceEquals(one, other) || (one is not null && other is not null && one._folder == other._folder && one._text == other._text && AreSame(one._around, other._around));
 
     /// <summary>Gets whether nobody wants to see a file or a folder. What is in such a folder is never asked for.</summary>
     /// <param name="path">Its path.</param>
@@ -75,6 +84,10 @@ public sealed class IgnoreRules
         private readonly bool _isForNames;
         private readonly Shape _shape;
 
+        // Git compares bytes, so a ? is only a half of an ö. Here each byte is a letter.
+        private readonly string _bytes;
+        private readonly bool _isAscii;
+
         private Rule(string pattern, bool bringsBack, bool isForFolders, bool isForNames)
         {
             (BringsBack, _isForFolders, _isForNames) = (bringsBack, isForFolders, isForNames);
@@ -82,6 +95,8 @@ public sealed class IgnoreRules
                 : isForNames && pattern is ['*', .. var rest] && rest.AsSpan().IndexOfAny("*?[\\") < 0 ? Shape.Ending
                 : Shape.Pattern;
             _pattern = _shape == Shape.Ending ? pattern[1..] : pattern;
+            _isAscii = Ascii.IsValid(pattern);
+            _bytes = _isAscii ? pattern : GetBytes(pattern);
         }
 
         private enum Shape
@@ -123,6 +138,11 @@ public sealed class IgnoreRules
             }
 
             var text = _isForNames ? name : path;
+            if (!_isAscii || (_shape == Shape.Pattern && !Ascii.IsValid(text)))
+            {
+                return IsMatch(_bytes, GetBytes(text), isStart: true);
+            }
+
             return _shape switch
             {
                 Shape.Exact => text.Equals(_pattern, Comparison),
@@ -130,6 +150,8 @@ public sealed class IgnoreRules
                 _ => IsMatch(_pattern, text, isStart: true),
             };
         }
+
+        private static string GetBytes(ReadOnlySpan<char> text) => Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(text.ToArray()));
 
         private static bool IsMatch(ReadOnlySpan<char> pattern, ReadOnlySpan<char> text, bool isStart)
         {
@@ -182,8 +204,8 @@ public sealed class IgnoreRules
                         pattern = pattern[1..];
                         break;
 
-                    case '[' when TryReadSet(pattern, text, out var length, out var isInSet):
-                        if (!isInSet)
+                    case '[':
+                        if (text.IsEmpty || text[0] == '/' || !IsInSet(pattern, text[0], out var length))
                         {
                             return false;
                         }
@@ -191,8 +213,8 @@ public sealed class IgnoreRules
                         pattern = pattern[length..];
                         break;
 
-                    case '\\' when pattern.Length > 1:
-                        if (text.IsEmpty || !IsSame(pattern[1], text[0]))
+                    case '\\':
+                        if (pattern.Length == 1 || text.IsEmpty || !IsSame(pattern[1], text[0]))
                         {
                             return false;
                         }
@@ -217,37 +239,94 @@ public sealed class IgnoreRules
             return text.IsEmpty;
         }
 
-        /// <summary>Reads something such as <c>[a-z]</c> or <c>[!0-9]</c>.</summary>
-        private static bool TryReadSet(ReadOnlySpan<char> pattern, ReadOnlySpan<char> text, out int length, out bool isInSet)
+        /// <summary>Gets whether a letter fits something such as <c>[a-z]</c>, <c>[!0-9]</c> or <c>[[:digit:]]</c>. A set without an end fits nothing.</summary>
+        private static bool IsInSet(ReadOnlySpan<char> pattern, char letter, out int length)
         {
-            (length, isInSet) = (0, false);
+            // As in git: without a difference between a and A, it compares the small letter, and in a range also the capital one.
+            letter = IgnoresCase ? ToLower(letter) : letter;
+            length = 0;
             var i = 1;
             var isOther = i < pattern.Length && pattern[i] is '!' or '^';
             i += isOther ? 1 : 0;
+            var isIn = false;
+            var before = '\0';
             for (var first = i; i < pattern.Length && (pattern[i] != ']' || i == first); i++)
             {
-                if (pattern[i] == '\\' && i + 1 < pattern.Length)
+                var now = pattern[i];
+                if (now == '-' && before != 0 && i + 1 < pattern.Length && pattern[i + 1] != ']')
                 {
                     i++;
+                    if (pattern[i] == '\\' && ++i == pattern.Length)
+                    {
+                        return false;
+                    }
+
+                    isIn |= IsBetween(letter, before, pattern[i]) || (IgnoresCase && char.IsAsciiLetterLower(letter) && IsBetween((char)(letter - 32), before, pattern[i]));
+                    before = '\0';
+                    continue;
                 }
 
-                var (from, to) = (pattern[i], pattern[i]);
-                if (i + 2 < pattern.Length && pattern[i + 1] == '-' && pattern[i + 2] != ']')
+                if (now == '[' && i + 1 < pattern.Length && pattern[i + 1] == ':')
                 {
-                    to = pattern[i + 2];
-                    i += 2;
+                    var end = pattern[(i + 2)..].IndexOf(']');
+                    if (end < 0)
+                    {
+                        return false;
+                    }
+
+                    if (end > 0 && pattern[i + 1 + end] == ':')
+                    {
+                        if (IsOfClass(pattern.Slice(i + 2, end - 1), letter) is not { } isOfClass)
+                        {
+                            return false;
+                        }
+
+                        isIn |= isOfClass;
+                        before = '\0';
+                        i += 2 + end;
+                        continue;
+                    }
+                }
+                else if (now == '\\')
+                {
+                    if (++i == pattern.Length)
+                    {
+                        return false;
+                    }
+
+                    now = pattern[i];
                 }
 
-                isInSet |= !text.IsEmpty && (IsBetween(text[0], from, to) || (Comparison == StringComparison.OrdinalIgnoreCase && (IsBetween(char.ToLowerInvariant(text[0]), from, to) || IsBetween(char.ToUpperInvariant(text[0]), from, to))));
+                isIn |= letter == now;
+                before = now;
             }
 
             length = i + 1;
-            isInSet = isInSet != isOther && !text.IsEmpty && text[0] != '/';
-            return i < pattern.Length;
+            return i < pattern.Length && isIn != isOther;
 
-            static bool IsBetween(char character, char from, char to) => character >= from && character <= to;
+            static bool IsBetween(char letter, char from, char to) => letter >= from && letter <= to;
         }
 
-        private static bool IsSame(char a, char b) => a == b || (Comparison == StringComparison.OrdinalIgnoreCase && char.ToUpperInvariant(a) == char.ToUpperInvariant(b));
+        /// <summary>Gets whether a letter is of a kind, or <see langword="null"/> when there is no kind with this name.</summary>
+        private static bool? IsOfClass(ReadOnlySpan<char> name, char letter) => name switch
+        {
+            "alnum" => char.IsAsciiLetterOrDigit(letter),
+            "alpha" => char.IsAsciiLetter(letter),
+            "blank" => letter is ' ' or '\t',
+            "cntrl" => letter is < ' ' or '\x7F',
+            "digit" => char.IsAsciiDigit(letter),
+            "graph" => letter is > ' ' and < '\x7F',
+            "lower" => char.IsAsciiLetterLower(letter),
+            "print" => letter is >= ' ' and < '\x7F',
+            "punct" => letter is > ' ' and < '\x7F' && !char.IsAsciiLetterOrDigit(letter),
+            "space" => letter is ' ' or (>= '\t' and <= '\r'),
+            "upper" => char.IsAsciiLetterUpper(letter) || (IgnoresCase && char.IsAsciiLetterLower(letter)),
+            "xdigit" => char.IsAsciiHexDigit(letter),
+            _ => null,
+        };
+
+        private static bool IsSame(char a, char b) => a == b || (IgnoresCase && ToLower(a) == ToLower(b));
+
+        private static char ToLower(char letter) => char.IsAsciiLetterUpper(letter) ? (char)(letter + 32) : letter;
     }
 }

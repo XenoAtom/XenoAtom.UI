@@ -165,6 +165,47 @@ public class UnsavedTests
         }
     }
 
+    /// <summary>The end of the application asks nobody, and <see cref="Window.Close"/> does not either.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void HoweverTheWindowCloses_TheLastLettersAreKept_AndNothingWatchesTheDisk(bool closes)
+    {
+        using var folder = new TempFolder();
+        PracticeDisk disk;
+        string mine;
+        FolderSearch search;
+        EditorSession session;
+        using (var bench = new EditorBench(store: new EditorStore(folder.Path)))
+        {
+            (disk, session) = ((PracticeDisk)bench.Disk, bench.Session);
+            var view = bench.Open(Way);
+            Assert.AreNotEqual(0, disk.WatcherCount);
+            bench.Find("station");
+            search = bench.Get(() => bench.Editor.Find.Search!);
+            bench.App.Run(() => view.Editor.GoTo(5, 3));
+            bench.App.Run(() => view.Editor.Focus());
+
+            // No time goes by after the last letter, so neither the text nor the memory was written before the end.
+            bench.App.Type("mine ");
+            mine = bench.GetText(view.Text);
+            if (closes)
+            {
+                bench.App.Run(bench.App.Window.Close);
+            }
+        }
+
+        Assert.IsTrue(session.HasEnded);
+        Assert.IsTrue(search.Completion.Wait(TimeSpan.FromSeconds(10), TestContext.CancellationToken));
+        Assert.AreEqual(0, disk.WatcherCount);
+
+        using (var bench = new EditorBench(disk: disk, folder: "", store: new EditorStore(folder.Path)))
+        {
+            Assert.AreEqual(mine, bench.GetText(bench.View.Text));
+            Assert.AreEqual((5, 8), bench.Get(() => (bench.View.Editor.Line, bench.View.Editor.Column)));
+        }
+    }
+
     [TestMethod]
     public void AFileThatChangesWhileTheAppIsAway_IsAskedAbout_AlsoAfterASecondStart()
     {

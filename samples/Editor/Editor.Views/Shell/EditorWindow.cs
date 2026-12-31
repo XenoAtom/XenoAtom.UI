@@ -104,7 +104,7 @@ public sealed class EditorWindow
             .Center(new If(() => IsStart, () => new Plate(new If(() => _isReady.Value, () => new StartView(_context, OpenFolder, OpenLast)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }) { Padding = default }, () => _work) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
         body.Drop((DropEvent e, FileList? _) => e.Effect = e.IsFromOutside && _session.Disk.IsOfComputer ? DropEffect.Copy : DropEffect.None, (DropEvent _, FileList files) => OpenAll(files));
         _window.TitleBar = CreateTitle();
-        _window.Content = new WindowContent(new ZStack(body, _files.Anchor) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }, End);
+        _window.Content = new ZStack(body, _files.Anchor) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         _window.StateChanged += (_, _) =>
         {
             if (_window.IsActive)
@@ -114,6 +114,7 @@ public sealed class EditorWindow
         };
 
         _window.Closing += async e => e.IsCanceled = !await CanCloseAsync();
+        _window.Closed += (_, _) => End();
 
         // Where the keyboard is, is where a file opens.
         _ = new Follower<Visual?>(() => _window.FocusedVisual, FollowFocus).Start();
@@ -309,11 +310,11 @@ public sealed class EditorWindow
         {
             _session.Texts.Remove(text);
             _trail.Close(text);
+            _trailVersion.Value++;
         }
     }
 
-    /// <summary>Gets where somebody is, or <see langword="null"/> while a file is still read.</summary>
-    /// <summary>Gets where the user is. While somebody writes what to find in a file, the caret runs through matches that nobody has asked for.</summary>
+    /// <summary>Gets where the user is, or <see langword="null"/> while a file is still read. While somebody writes what to find in a file, the caret runs through matches that nobody has asked for.</summary>
     private TextPlace? GetPlace() => Active.Active?.View is { Text: { Document.IsLoading: false } text } view && (view.Editor.IsFocused || view.Editor.SearchStatus == TextSearchStatus.None)
         ? new TextPlace(text, text.Path, view.Editor.Line, view.Editor.Column)
         : null;
@@ -926,6 +927,7 @@ public sealed class EditorWindow
         return _write;
     }
 
+    /// <summary>Keeps what is not saved, writes what the next start has to know, and ends all that reads the disk.</summary>
     private void End()
     {
         // The texts first: the memory names those that are kept.
@@ -943,17 +945,5 @@ public sealed class EditorWindow
         Code,
         Tree,
         Find,
-    }
-
-    /// <summary>All in the window. When it goes, nobody reads the disk any more.</summary>
-    private sealed class WindowContent(Visual content, Action left) : Component
-    {
-        protected override Visual Build() => content;
-
-        protected override void OnDetached()
-        {
-            left();
-            base.OnDetached();
-        }
     }
 }

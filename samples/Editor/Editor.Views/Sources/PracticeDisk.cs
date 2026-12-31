@@ -32,6 +32,18 @@ public sealed class PracticeDisk(TimeProvider time) : IDisk
     /// <summary>Gets or sets what is asked before a file is read, for a test. It can throw or wait, and runs on the thread that reads.</summary>
     public Action<string>? Reading { get; set; }
 
+    /// <summary>Gets how many folders are watched now.</summary>
+    public int WatcherCount
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _watchers.Count;
+            }
+        }
+    }
+
     /// <summary>Creates the disk with a small project on it.</summary>
     /// <param name="time">The clock.</param>
     /// <param name="folder">The path of the project.</param>
