@@ -17,6 +17,52 @@ namespace XenoAtom.UI.Mcp.Tests;
 [TestClass]
 public class ContractTests
 {
+    private static readonly string s_long = string.Concat(Enumerable.Range(0, 2_000).Select(static line => $"line {line:0000}\n"));
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public void ANodeOfAnotherProcessHasAllThatOneHereHas()
+    {
+        using var app = new TestApplication(CreateWindow);
+        using var host = new RemoteHost(CreateWindow);
+        app.Find("backward").Focus();
+        host.App.Find("backward").Focus();
+        app.PressKey(Key.End);
+        host.App.PressKey(Key.End);
+        app.PressKey(Key.Left, KeyModifiers.Shift);
+        host.App.PressKey(Key.Left, KeyModifiers.Shift);
+        var selection = app.Find("backward").Node.Selection;
+        Assert.AreEqual(selection, host.App.Find("backward").Node.Selection);
+        Assert.IsTrue(selection!.Value.IsBackward);
+
+        app.Find("list").Focus();
+        host.App.Find("list").Focus();
+        foreach (var key in (Key[])[Key.Home, Key.Down])
+        {
+            app.PressKey(key);
+            host.App.PressKey(key);
+        }
+
+        Assert.AreEqual(new SemanticValuePart(0, s_long.Length), host.App.Find("long").Node.ValuePart);
+        Assert.AreEqual(app.Find("long").Node.ValuePart, host.App.Find("long").Node.ValuePart);
+        Assert.AreEqual("Two", GetActiveItem(app));
+        Assert.AreEqual("Two", GetActiveItem(host.App));
+
+        static string? GetActiveItem(TestScope app)
+        {
+            var target = app.Find("list").Node.ActiveItem;
+            return app.FindAll(Role.ListItem).SingleOrDefault(item => item.Target == target)?.Node.Name;
+        }
+    }
+
+    public static Window CreateWindow() => new("Test")
+    {
+        Content = new VStack(
+            new TextArea { Text = s_long, Height = 60 }.Id("long"),
+            new TextBox { Text = "melody" }.Id("backward"),
+            new ListView<string, string>(new BindableList<string>(["One", "Two"]), static item => item, static item => new TextBlock { Text = item.Value }) { Height = 100 }.Id("list")),
+    };
+
     [TestMethod]
     [Timeout(60_000)]
     public void AltGrIsHeldInAnotherProcessToo()

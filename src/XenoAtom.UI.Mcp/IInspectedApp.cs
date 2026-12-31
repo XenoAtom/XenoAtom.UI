@@ -20,7 +20,7 @@ namespace XenoAtom.UI.Mcp;
 /// sends it only when it needs it.
 /// </para>
 /// </remarks>
-[JsonRpcContract("xenoatom.ui.app", 1, Minor = 4, Json = typeof(InspectedAppJson))]
+[JsonRpcContract("xenoatom.ui.app", 1, Minor = 5, Json = typeof(InspectedAppJson))]
 public interface IInspectedApp
 {
     /// <summary>Tells which application it is. It answers also when the UI thread hangs.</summary>
@@ -323,6 +323,10 @@ public sealed record NodeInfo(
 /// <param name="Error">What is wrong with its value.</param>
 /// <param name="LabeledBy">The node of its label.</param>
 /// <param name="Level">How deep it is in other items of a tree.</param>
+/// <param name="ActiveItem">The node of the row to which the keys have gone, in a list that has the keyboard itself.</param>
+/// <param name="IsSelectionBackward">Whether the caret is at the start of the part that is selected.</param>
+/// <param name="ValueStart">Where the value begins in its text, when the visual tells only a part of a long one. See <see cref="SemanticValuePart"/>.</param>
+/// <param name="TextLength">The length of this text.</param>
 public sealed record NodeSemantics(
     string? States = null,
     string? Toggle = null,
@@ -337,7 +341,11 @@ public sealed record NodeSemantics(
     string? Help = null,
     string? Error = null,
     string? LabeledBy = null,
-    int? Level = null);
+    int? Level = null,
+    string? ActiveItem = null,
+    bool IsSelectionBackward = false,
+    int? ValueStart = null,
+    int? TextLength = null);
 
 /// <summary>A number in a range, see <see cref="SemanticRange"/>. It is a class as all types here, because the JSON code is compiled again for each value type.</summary>
 /// <param name="Value">The number.</param>

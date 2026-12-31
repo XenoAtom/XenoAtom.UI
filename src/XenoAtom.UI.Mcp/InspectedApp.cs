@@ -1255,7 +1255,11 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
                 help,
                 error,
                 GetText(node.LabeledBy),
-                node.Level),
+                node.Level,
+                GetText(node.ActiveItem),
+                node.Selection?.IsBackward == true,
+                node.ValuePart?.Start,
+                node.ValuePart?.TextLength),
             node.IsCut);
 
         string? Fit(string? text)
