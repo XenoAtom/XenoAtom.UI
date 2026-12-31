@@ -146,15 +146,17 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 
 `-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 4.7 KB for a button with a text.
 
-**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. A `LineChart` has two lines of 60 points, and a `BarChart` three bars. Both in one program add 472 KB, and a `TimeAxis` 19 KB more. 64 KB of the memory of the log are the first block of its document. `PagedItems<T>` adds 116 KB to a program with a list.
+**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. A `LineChart` has two lines of 60 points, and a `BarChart` three bars. A `DocumentFlow` has three texts. Both charts in one program add 472 KB, and a `TimeAxis` 19 KB more. 64 KB of the memory of the log are the first block of its document. `PagedItems<T>` adds 116 KB to a program with a list.
 
 | Control | Program | Memory |
 | :--- | ---: | ---: |
 | `BarChart` | 314 KB | 26.1 KB |
+| `Canvas` | 59 KB | 3.7 KB |
 | `CheckBox` | 34 KB | 3.8 KB |
 | `CommandPalette` | 747 KB | – |
 | `DataGrid` | 873 KB | 98.9 KB |
 | `Dialog` | 124 KB | – |
+| `DocumentFlow` | 720 KB | 56.5 KB |
 | `Form` and `Field` | 44 KB | 14.4 KB |
 | `Group` | 12 KB | 4.0 KB |
 | `Icon` | 22 KB | 1.0 KB |
@@ -165,6 +167,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `Link` | 342 KB | 4.7 KB |
 | `ListView` | 369 KB | 43.2 KB |
 | `LogView` | 739 KB | 138 KB |
+| `MaskedInput` | 353 KB | 9.7 KB |
 | `Menu` | 153 KB | – |
 | `MenuBar` | 240 KB | 40.2 KB |
 | `Meter` | 25 KB | 11.8 KB |

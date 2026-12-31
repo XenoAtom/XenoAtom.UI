@@ -34,7 +34,7 @@
 | Family | Recipes |
 |---|---|
 | Act | `Button`, `Link`, `ToggleButton`, `SegmentedControl`, `SplitButton`, `ToolBar`, `CommandPalette` |
-| Edit | `CheckBox`, `RadioButton`, `Switch`, `Slider`, `NumberBox`, `TextBox`, `SearchBox`, `Select`, `ComboBox`, `Field`, `DatePicker`, `TimePicker`, `ColorPicker` |
+| Edit | `CheckBox`, `RadioButton`, `Switch`, `Slider`, `NumberBox`, `TextBox`, `TextArea`, `SearchBox`, `Select`, `ComboBox`, `Field`, `DatePicker`, `TimePicker`, `ColorPicker` |
 | Show | `Paragraph`, `TextSelectionArea`, `DocumentFlow`, `Group`, `Image`, `Lamp`, `ProgressBar`, `Spinner`, `Scope`, `Sparkline`, `Meter`, `Readout`, `KeyCap`, `Icon`, `LineChart`, `BarChart` |
 | Data | `DataGrid`, `ListView`, `SelectionList`, `TreeView`, `PropertyGrid`, `LogView`, `CodeEditor` |
 | Window | `Plate`, `NavigationList`, `TabView`, `TitleBar`, `ContextMenu`, `MenuBar`, `Tooltip`, `Dialog`, `Toast`, `StatusBar`, `Breadcrumb`, `Collapsible` |

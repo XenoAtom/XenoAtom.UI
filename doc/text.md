@@ -67,7 +67,7 @@ var form = new VStack(
     new PasswordBox().Name("Password").OnCommitted(_ => Connect()));
 ```
 
-A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees. For a text with a fixed form there is a [`MaskedInput`](#a-text-with-a-fixed-form), and for what somebody searches a [`SearchBox`](lists.md#only-some-items-in-another-order).
+A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees. For several lines there is a [`TextArea`](#a-text-of-several-lines). For a text with a fixed form there is a [`MaskedInput`](#a-text-with-a-fixed-form), and for what somebody searches a [`SearchBox`](lists.md#only-some-items-in-another-order).
 
 - **`Text`** changes with each key. A `State<string>` gets a new `string` each time. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
 - **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count.
@@ -89,6 +89,25 @@ var save = new Command("Save", Save) { CanExecute = () => host.Error is null && 
 - **`Error`** is a value: the field has a red ring, a screen reader and a test read it, and a command can depend on it. Nothing keeps the user from writing such a text.
 - **`TextBox<T>`** is a field for a value that is no text. For a number there is a [`NumberBox<T>`](values.md#a-number-that-is-written). `TextBox.For<T>()` makes one for each type of .NET that can be parsed and formatted, in the culture of the user. A date that the calendar of the user does not have is shown in the one of .NET. Give the constructor your own functions for another type.
 - **`Value`** changes with each key that makes a valid text. While the text is not valid, it stays what it was, and `Error` is the `InvalidText`, or a general word of [`UIStrings`](languages.md). When the user has finished, the text is written again as the value is: `7/1/27` becomes `07/01/2027`.
+
+### A text of several lines
+
+```csharp
+var notes = new State<string>("");
+var form = new Form(
+    new Field("Title", new TextBox()),
+    new Field("Notes", new TextArea { MaxLength = 500 }.Text(notes).Validate(text => text.Contains("password") ? "Never write a password here." : null)));
+
+var message = new TextArea { Name = "Message", MinRows = 1, MaxRows = 6, EnterCommits = true }.OnCommitted(_ => Send());
+```
+
+A `TextArea` is the field for a description, a comment or a message. `Text`, `MaxLength`, `Validate`, `Error`, `IsReadOnly` and `Placeholder` are those of a `TextBox`.
+
+- **It grows with its text**, from `MinRows` to `MaxRows`: 3 and 8 when you do not say it. Then it scrolls. With a `Height`, or stretched in a grid, it has that height.
+- **Enter** begins a new line, and Tab goes to the next control. `Committed` comes when the keyboard goes to another control after a change, and with Ctrl+Enter, ⌘ and Enter on a Mac.
+- **`EnterCommits`** is for a chat: Enter finishes, and Shift+Enter begins a new line.
+- **All lines stand at one side**: at the left, or at the right in an app that goes from right to left. This is the rule of all texts, see [`TextAlign`](#text-to-read). In each line the text goes the way of its first letter.
+- **It is an [editor](editors.md)** of a [`TextDocument`](documents.md), with its carets, its keys and its `Edit`. A long text needs no `string` for each key as long as `Text` has no source: read the `Document` when you need it. With a source, change the source and not the document.
 
 ### A text with a fixed form
 
@@ -132,7 +151,7 @@ var form = new Form(
 A `Field` has a label, any control, and a text below it. A `Form` stands for a `VStack`, and gives all labels in it one width, also those of fields in a `Group`.
 
 - **One thing for a screen reader and a test:** the control has the label as its name, and the help and the error too. So `app.Find(Role.TextBox, "Port")` finds it, and it needs no `Name`. A check box keeps its own text, and is in a group with the name of the label. So are several controls in one field.
-- **The error** of a text field is shown without any code, in the place of the help. Give a `Help` to a field that can be wrong, and the form does not move. `Error` is for a control that does not know its error itself.
+- **The error** of a field for text is shown without any code, in the place of the help. Give a `Help` to a field that can be wrong, and the form does not move. `Error` is for a control that does not know its error itself.
 - **`Action`** is what somebody can do with the value, such as a button with an icon that brings the default back. It stands beside the control, and keeps its own name.
 - **The control** fills the rest of the line, unless it has a `Width` or an alignment. A form as wide as a large window is hard to read: give it a `MaxWidth`.
 - **In a narrow form**, or with large text, the labels stand above their controls.
@@ -158,7 +177,7 @@ A field has the keys of the system. `TestOptions.KeyboardStyle` gives a test tho
 - Ctrl+Right stops at the start of the next word on Windows, and at the end of a word elsewhere.
 - Arrows go over the screen, also in a text from right to left.
 - A character is what a person sees: Backspace deletes a flag or a family as one. In a script such as Hindi or Thai it deletes only the last sign, as people expect there.
-- Tab into a field selects all of its text.
+- Tab into a field selects all of its text. In a `TextArea` the caret is where it was, and a third click selects the line.
 
 The last four are commands of the field, and stand in its menu for the right button. `box.ContextMenu(...)` puts another menu in its place, and a command of yours in `box.Commands` with the same keys takes the place of one.
 

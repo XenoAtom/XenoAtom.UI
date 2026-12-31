@@ -15,6 +15,7 @@ new DockLayout()
 - **While a file is read**, its first page is there already and can be scrolled and copied. It can be written when all of it is there.
 - `WrapsLines` continues a long line in the next row. Lines that nobody has seen have an estimated height, so the scroll bar can move a little; the text in view stays where it is.
 - `TabSize`, `Placeholder`, `IsReadOnly`, `ShowsLineNumbers` are properties like any other.
+- **In a form**, for a few lines of plain text, use a [`TextArea`](text.md#a-text-of-several-lines).
 - **An editor has no face of its own.** Put it on a `Plate`, or let it fill a window. It takes the room that it gets.
 
 ## Carets
