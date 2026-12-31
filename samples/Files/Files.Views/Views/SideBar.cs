@@ -47,8 +47,8 @@ internal sealed class SideBar
         });
         Places.OnActivated(e => open(e.Value.Folder, false));
         Places.OnActivatedApart(e => open(e.Value.Folder, true));
-        _ = new Follower<SidePlace[]>(GetPlaces, Show).Start();
-        _ = new Follower<(Folder? Folder, int Count)>(() => (getPane().Current, _places.Count), state => Follow(state.Folder)).Start();
+        new Follower<SidePlace[]>(GetPlaces, Show).StartWith(context.Session);
+        new Follower<(Folder? Folder, int Count)>(() => (getPane().Current, _places.Count), state => Follow(state.Folder)).StartWith(context.Session);
 
         var kinds = new SegmentedControl<bool>(ShowsTree, static isTree => new TextBlock(isTree ? "Folders" : "Places"), false, true) { Name = "Side bar", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(9, 9, 9, 6) };
         Visual = new DockLayout()

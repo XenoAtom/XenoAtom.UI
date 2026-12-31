@@ -24,6 +24,14 @@ internal sealed class Follower<T>(Func<T> read, Action<T> use) : Run
         return this;
     }
 
+    /// <summary>Begins to follow, and ends with the window. Without an end it would keep the window in memory, as long as it follows something that stays, such as the theme.</summary>
+    /// <param name="session">The session of the window.</param>
+    public void StartWith(FilesSession session)
+    {
+        session.EndWithThis(this);
+        Start();
+    }
+
     protected override void Execute() => _value = read();
 
     protected override void OnInvalidated(in RunInvalidation invalidation)

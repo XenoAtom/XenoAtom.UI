@@ -101,7 +101,7 @@ public sealed class FilesWindow
 
         // The keys work in the files whenever they work nowhere else: at the start, in a new tab, and when the list becomes tiles. What a small window shows in their place gets the keys, too.
         var last = Side.None;
-        _ = new Follower<(bool IsFree, Visual Main, bool IsThere, Side Front)>(() => (_window.FocusedVisual is null, Main, Main.Size.Height > 0, Front), state =>
+        new Follower<(bool IsFree, Visual Main, bool IsThere, Side Front)>(() => (_window.FocusedVisual is null, Main, Main.Size.Height > 0, Front), state =>
         {
             var isNew = state.Front != last || (state.Front == Side.None && Active.IsNew);
             if (state.IsThere && (isNew || _window.FocusedVisual is null) && (state.Main is ItemsView ? state.Main.Focus() : state.Main.FocusFirst()))
@@ -109,7 +109,7 @@ public sealed class FilesWindow
                 last = state.Front;
                 Active.IsNew &= state.Front != Side.None;
             }
-        }).Start();
+        }).StartWith(_session);
         Watch();
         Start(folder);
     }
@@ -163,6 +163,9 @@ public sealed class FilesWindow
     };
 
     /// <summary>Gets what fills the middle of the window.</summary>
+    /// <summary>Gets whether the preview has the place of the files, because there is no room beside them.</summary>
+    internal bool ShowsPreviewInFront => Front == Side.Preview;
+
     private Visual Main => Front switch
     {
         Side.Places => _side.Visual,
@@ -424,7 +427,7 @@ public sealed class FilesWindow
         _isReady = true;
         if (_store is not null)
         {
-            _ = new Follower<string>(() => GetMemory().Write(), Save).Start();
+            new Follower<string>(() => GetMemory().Write(), Save).StartWith(_session);
         }
     }
 

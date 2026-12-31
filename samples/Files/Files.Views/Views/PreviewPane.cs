@@ -33,7 +33,7 @@ internal sealed class PreviewPane
         Preview = new FilePreview(context.Session.Source, context.MayLookInside);
         _selected = new Computed<IReadOnlyList<FileEntry>>(() => getPane().View.GetSelected());
         _subject = new Computed<Subject>(() => Preview.Entry is not null ? Subject.File : _selected.Value.Count > 1 ? Subject.Several : Subject.Folder);
-        _ = new Follower<FileEntry?>(() => _selected.Value is [var entry] ? entry : null, Preview.Show).Start();
+        new Follower<FileEntry?>(() => _selected.Value is [var entry] ? entry : null, Preview.Show).StartWith(context.Session);
         Visual = new ScrollViewer(new ComputedVisual(() => _subject.Value switch
         {
             Subject.File => CreateFile(),
