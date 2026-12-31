@@ -62,11 +62,17 @@ internal sealed class DragSession : DragController
 
     public override bool TryStart(Window window, Visual pressed, in InputEvent input)
     {
-        if (FindSource(pressed) is not { } create || create() is not { } data)
-        {
-            return false;
-        }
+        return FindSource(pressed) is { } create && create() is { } data && Start(window, pressed, data, input);
+    }
 
+    /// <summary>Starts a drag of something that an app has not marked with <c>Drag</c>, such as a tab that leaves its row.</summary>
+    /// <param name="window">The window with the pointer.</param>
+    /// <param name="pressed">What the pointer has pressed.</param>
+    /// <param name="data">What is dragged.</param>
+    /// <param name="input">The last event of the pointer.</param>
+    /// <returns>Whether it has started.</returns>
+    public bool Start(Window window, Visual pressed, DragData data, in InputEvent input)
+    {
         // The function of the app can have opened a dialog, or closed the window.
         if (window.Application is null || !window.CanUse(pressed))
         {
@@ -288,8 +294,9 @@ internal sealed class DragSession : DragController
 
     private void Move(in InputEvent input)
     {
-        if (input.TargetWindow == 0)
+        if (input.TargetWindow == 0 || (_data?.Target is { } first && ReferenceEquals(first.Window, _source) && _application.FindWindow(input.TargetWindow) is null))
         {
+            // What hears each move also hears that the pointer has left the window.
             MoveTo(_source!, input.Position, input.Target, input.Modifiers);
         }
         else if (_application.FindWindow(input.TargetWindow) is { } window)
@@ -316,7 +323,7 @@ internal sealed class DragSession : DragController
         {
             _found = found;
             _opening.Stop();
-            if (FindClosed() is not null)
+            if (_data?.CreateOverlay is null && FindClosed() is not null)
             {
                 _opening.Start();
             }
@@ -328,7 +335,8 @@ internal sealed class DragSession : DragController
             overlay.Place = _position;
         }
 
-        if (FindScroll(out _) is null)
+        // A pane goes over the others, and not into them. So nothing in them scrolls or opens.
+        if (_data?.CreateOverlay is not null || FindScroll(out _) is null)
         {
             _scrolling.Stop();
         }
@@ -347,7 +355,7 @@ internal sealed class DragSession : DragController
             return;
         }
 
-        for (var visual = _found; visual is not null && _target is null; visual = visual.PlaceParent)
+        for (var visual = _data?.Target is { } first && ReferenceEquals(first.Window, window) ? first : _found; visual is not null && _target is null; visual = visual.PlaceParent)
         {
             if (visual.Input?.Drag is not DragParts { Targets: { Count: > 0 } targets } || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.Window, window) || !window.CanUse(visual))
             {
@@ -375,7 +383,8 @@ internal sealed class DragSession : DragController
         var (hasMark, isOfSystem) = (_target is not null, _source is null);
         if (_overlay is null && (hasMark || !isOfSystem) && ReferenceEquals(_window, window))
         {
-            _overlay = new DragOverlay(isOfSystem ? null : _data) { Place = _position };
+            _overlay = isOfSystem ? new DragOverlay(null) : _data?.CreateOverlay?.Invoke() ?? new DragOverlay(_data);
+            _overlay.Place = _position;
             _layer = new Layer { Content = _overlay, IsPassive = true };
             _layer.Open(window);
         }

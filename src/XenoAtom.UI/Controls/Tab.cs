@@ -130,7 +130,7 @@ public sealed partial class Tab : Control
     }
 
     /// <summary>Gets whether it is the open one.</summary>
-    public bool IsSelected => View is { } view && ReferenceEquals(view.SelectedTab, this);
+    public bool IsSelected => IsLifted || (View is { } view && ReferenceEquals(view.SelectedTab, this));
 
     /// <summary>Gets whether the user moves it with the pointer now.</summary>
     [Bindable]
@@ -142,6 +142,10 @@ public sealed partial class Tab : Control
     /// <summary>Gets the visual that closes the tab when somebody presses it. A renderer gives it its place, draws a cross or a dot there, and draws the visual itself, so that the pointer finds it. It is not visible for a tab that cannot be closed.</summary>
     public Visual ClosePart { get; }
 
+    /// <summary>Gets or sets whether a docking area has it at the pointer, outside of a view. Then it looks like the open one.</summary>
+    [Bindable]
+    internal partial bool IsLifted { get; set; }
+
     internal TabPage Page { get; }
 
     /// <summary>Gets the view in which it is, or <see langword="null"/>.</summary>
@@ -149,7 +153,7 @@ public sealed partial class Tab : Control
     internal partial TabView? View { get; set; }
 
     /// <summary>Gets whether the user can close it now.</summary>
-    internal bool CanBeClosed => CanClose && View is { CanCloseTabs: true };
+    internal bool CanBeClosed => CanClose && (IsLifted || View is { CanCloseTabs: true });
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;
@@ -258,7 +262,7 @@ public sealed partial class Tab : Control
                     View?.Open(this, takesFocus: true);
                 }
 
-                View?.BeginDrag(this, e.GetPosition(this).X);
+                View?.BeginDrag(this, e.GetPosition(this));
                 break;
             case PointerButton.Middle:
                 e.IsHandled = CanBeClosed;
@@ -272,7 +276,10 @@ public sealed partial class Tab : Control
         if (e.IsDragging && View is { } view && view.IsHeld(this))
         {
             e.IsHandled = true;
-            view.Drag(e.GetPosition(view.TabsPart).X);
+            if (view.Dock?.TryLift(view, this, e) != true)
+            {
+                view.Drag(e.GetPosition(view.TabsPart).X);
+            }
         }
     }
 

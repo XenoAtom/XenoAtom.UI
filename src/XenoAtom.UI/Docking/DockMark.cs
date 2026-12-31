@@ -1,0 +1,31 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Scenes;
+
+namespace XenoAtom.UI.Docking;
+
+/// <summary>The light where a pane lands. It is one surface that moves from place to place.</summary>
+internal sealed class DockMark : Visual
+{
+    /// <param name="view">The view.</param>
+    /// <param name="getStrength">Gets how much of the color is seen.</param>
+    public DockMark(DockView view, Func<double> getStrength)
+    {
+        IsHitTestVisible = false;
+        var effects = GetEffects();
+        effects.Bind.Animation.BindTo(new Computed<Motion>(() => view.ControlMotions.Room));
+        effects.Bind.Frame.BindTo(new Computed<VisualFrame?>(() => Scope is not { } scope ? null : new VisualFrame
+        {
+            Surface = new SceneFrame
+            {
+                Theme = scope.Theme, Radius = scope.Sizes.PlateRadius, Relief = Relief.None, Color = ThemeColor.Accent, Strength = getStrength(), Line = ThemeColor.Accent, LineWidth = 1.5,
+            },
+        }));
+    }
+
+    /// <inheritdoc/>
+    protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, Colors.Transparent);
+}

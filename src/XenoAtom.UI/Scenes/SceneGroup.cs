@@ -81,6 +81,12 @@ internal struct SceneGroup
     /// <summary>The number of the opening in the scene through which it is seen, from 1 on, or 0. The opening leans, so <see cref="Clip"/> is a little larger.</summary>
     public int Opening;
 
+    /// <summary>The number of its frame in the scene, from 1 on, or 0. A group with one always has the curves for its right and its lower edge.</summary>
+    public int Frame;
+
+    /// <summary>Whether the frame cuts off the content also at rest, because the group is seen smaller than it is.</summary>
+    public bool IsCut;
+
     /// <summary>Which of its numbers move.</summary>
     public MovingParts Moving;
 
@@ -177,6 +183,12 @@ internal struct ScenePlace
 
     /// <summary>Whether <see cref="Clip"/> cuts something off. Otherwise it is only the window.</summary>
     public bool IsClipped;
+
+    /// <summary>The place of the group in the window, when it has a <see cref="SceneGroup.Frame"/>.</summary>
+    public RectF64 Frame;
+
+    /// <summary>Whether the frame cuts off the content now.</summary>
+    public bool IsCut;
 
     public bool IsVisible;
 

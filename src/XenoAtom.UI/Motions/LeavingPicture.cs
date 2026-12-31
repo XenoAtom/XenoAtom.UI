@@ -97,8 +97,13 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, long sce
             scene.PushClip(clip);
         }
 
-        scene.BeginGroup(old with { Offset = new PointF64(_place.X.Curve.Target, _place.Y.Curve.Target), IsLeaving = true });
-        _place.AddTo(scene, motions.Clock);
+        scene.BeginGroup(old with { Offset = new PointF64(_place.X.Curve.Target, _place.Y.Curve.Target), IsLeaving = true, Frame = 0 });
+        _place.AddTo(scene, motions.Clock, hasEdges: old.Frame != 0);
+        if (old.Frame != 0)
+        {
+            scene.AddFrame(last.GetFrame(old), old.IsCut);
+        }
+
         scene.AddContent(last, index);
         scene.EndGroup();
         if (old.Clip is not null)

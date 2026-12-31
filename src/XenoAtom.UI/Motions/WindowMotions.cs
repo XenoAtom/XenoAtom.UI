@@ -305,6 +305,17 @@ internal sealed class WindowMotions(Window window)
         Reveal(ref place.Bottom, size.Height, motion, speed);
     }
 
+    /// <summary>Lets the edges of a visual with a frame go to another size, also to a smaller one: the frame has no hole there.</summary>
+    /// <param name="place">Where it is.</param>
+    /// <param name="size">The new size.</param>
+    /// <param name="motion">How long it takes.</param>
+    /// <param name="speed">How fast everything is.</param>
+    public void Resize(ref MovingPlace place, SizeF64 size, Motion motion, double speed)
+    {
+        Go(ref place.Right, size.Width, IsReduced ? Motion.None : motion, speed, Tolerance / window.Scale);
+        Go(ref place.Bottom, size.Height, IsReduced ? Motion.None : motion, speed, Tolerance / window.Scale);
+    }
+
     private void Reveal(ref MovingValue edge, double target, Motion motion, double speed)
     {
         if (IsReduced || target < edge.GetPoint(Clock).Position)

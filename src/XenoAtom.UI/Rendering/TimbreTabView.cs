@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Rendering;
 public class TimbreTabView : ControlRenderer<TabView>
 {
     // So much the tabs reach over the edge of the plate, whose light ends at the open one.
-    private const double Overlap = 1;
+    internal const double Overlap = 1;
 
     // Between the last tab and the button behind it.
     private const double ButtonGap = 2;
@@ -101,7 +101,11 @@ public class TimbreTabView : ControlRenderer<TabView>
     {
         ArgumentNullException.ThrowIfNull(control);
         var radius = context.Theme.Sizes.PlateRadius;
-        context.Surface(plate, radius, ThemeColor.Plate, Relief.Plate);
+        if (control.Dock is null)
+        {
+            // In a docking area it is a frame, which is as large as the user sees it.
+            context.Surface(plate, radius, ThemeColor.Plate, Relief.Plate);
+        }
 
         // Below a tab that stands at the side, the plate has no round corner.
         if (control.SelectedTab is not { IsEffectivelyVisible: true } tab)
@@ -115,7 +119,7 @@ public class TimbreTabView : ControlRenderer<TabView>
             DrawCorner(context, plate, new RectF64(plate.Left, plate.Top, plate.Left + radius, plate.Top + radius));
         }
 
-        if (right > plate.Right - radius)
+        if (right > plate.Right - radius && control.Dock is null)
         {
             DrawCorner(context, plate, new RectF64(plate.Right - radius, plate.Top, plate.Right, plate.Top + radius));
         }

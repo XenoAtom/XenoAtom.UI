@@ -97,11 +97,7 @@ public readonly ref struct DrawContext
     /// <summary>Fills a rectangle with its light and its shadow, on a plane with a zoom. The shadow is as much larger, and the lines at the edge stay thin.</summary>
     internal void ZoomedSurface(RectF64 rect, double radius, ThemeColor color, Relief relief, double zoom)
     {
-        Span<Shadow> layers = stackalloc Shadow[Theme.MaxReliefLayers];
-        layers = layers[..Theme.GetRelief(relief, layers)];
-        DrawLayers(rect, radius, layers, isInner: false, zoom);
-        Fill(rect, radius, color);
-        DrawLayers(rect, radius, layers, isInner: true, zoom);
+        SurfacePainter.Draw(Recorder, Move(rect), radius, GetColor(color), Theme, relief, zoom);
     }
 
     /// <summary>Draws a line along the edge of a rectangle, inside of it.</summary>
@@ -111,11 +107,7 @@ public readonly ref struct DrawContext
     /// <param name="color">The color.</param>
     public void Outline(RectF64 rect, double radius, double width, ThemeColor color)
     {
-        if (width > 0)
-        {
-            var center = new RoundedRectF64(Move(rect).Deflate(width / 2), Math.Max(0, radius - (width / 2)));
-            Recorder.StrokeRoundedRect(center, new Stroke(width), GetColor(color));
-        }
+        SurfacePainter.Outline(Recorder, Move(rect), radius, width, GetColor(color));
     }
 
     /// <summary>Draws the ring around something that has the keyboard. It lies outside, with a space between.</summary>
@@ -165,10 +157,7 @@ public readonly ref struct DrawContext
     /// <param name="shadow">The shadow. One without a color costs nothing.</param>
     public void Shadow(RectF64 rect, double radius, in Shadow shadow)
     {
-        if (shadow.Color.A > 0)
-        {
-            Recorder.DrawShadow(new RoundedRectF64(Move(rect), radius), shadow);
-        }
+        SurfacePainter.Shadow(Recorder, Move(rect), radius, shadow);
     }
 
     /// <summary>Draws the light on the upper edge of a rectangle. It follows the corners.</summary>
@@ -177,16 +166,7 @@ public readonly ref struct DrawContext
     /// <param name="color">The color of the light.</param>
     public void TopLight(RectF64 rect, double radius, ThemeColor color)
     {
-        var light = GetColor(color);
-        if (light.A > 0)
-        {
-            var place = Move(rect);
-            var recorder = Recorder;
-            using (recorder.Clip(new RectF64(place.Left, place.Top, place.Right, place.Top + Math.Max(1, radius))))
-            {
-                recorder.DrawShadow(new RoundedRectF64(place, radius), new Shadow { Color = light, Offset = new SizeF64(0, 1), IsInner = true });
-            }
-        }
+        SurfacePainter.TopLight(Recorder, Move(rect), radius, GetColor(color));
     }
 
     /// <summary>Draws a text. Its first line stands on a whole pixel, so that it is sharp.</summary>
@@ -529,32 +509,6 @@ public readonly ref struct DrawContext
         if (!double.IsFinite(place.X) || !double.IsFinite(place.Y))
         {
             throw new ArgumentOutOfRangeException(name, place, "The place is not finite.");
-        }
-    }
-
-    private void DrawLayers(RectF64 rect, double radius, ReadOnlySpan<Shadow> layers, bool isInner, double zoom)
-    {
-        foreach (ref readonly var layer in layers)
-        {
-            if (layer.IsInner != isInner)
-            {
-                continue;
-            }
-
-            if (layer.Blur > 0 || (!isInner && layer.Spread == 0))
-            {
-                Shadow(rect, radius, zoom == 1 ? layer : layer with { Blur = layer.Blur * zoom, Spread = layer.Spread * zoom, Offset = new SizeF64(layer.Offset.Width * zoom, layer.Offset.Height * zoom) });
-            }
-            else if (layer.Spread > 0)
-            {
-                // A line is sharper and costs less than a shadow without blur.
-                var room = isInner ? 0 : layer.Spread;
-                Outline(rect.Inflate(room), radius > 0 ? radius + room : 0, layer.Spread, layer.Color);
-            }
-            else
-            {
-                TopLight(rect, radius, layer.Color);
-            }
         }
     }
 

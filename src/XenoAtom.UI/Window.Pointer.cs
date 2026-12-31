@@ -25,6 +25,9 @@ public partial class Window
 
     // The event with which the press has begun, and what waits until it is a long one.
     private InputEvent _pressInput;
+
+    // The last event of the pointer, for a drag that begins later than after the first way.
+    private InputEvent _lastInput;
     private int _pressNumber;
     private UITimer? _holding;
 
@@ -69,6 +72,8 @@ public partial class Window
 
     private void DispatchPointer(in InputEvent input)
     {
+        _lastInput = input;
+
         // The scene that the user has seen can be old. What was hidden since, or is behind a new dialog, gets nothing.
         var target = _targets.GetValueOrDefault(input.Target);
         target = CanHavePointer(target) ? target : null;
@@ -442,6 +447,17 @@ public partial class Window
     private bool IsInside(Visual? target) => _captured is null || (target is not null && IsInPlace(_captured, target));
 
     private bool CanHavePointer(Visual? visual) => visual is { IsEffectivelyVisible: true } && ReferenceEquals(visual.Window, this) && !IsBehindModalLayer(visual);
+
+    /// <summary>Starts a drag while a visual has the pointer.</summary>
+    /// <param name="pressed">The visual with the pointer. It does not get the rest of the press.</param>
+    /// <param name="data">What is dragged.</param>
+    /// <returns>Whether it has started.</returns>
+    internal bool StartDrag(Visual pressed, DragData data)
+    {
+        var application = Application!;
+        application.Drags ??= new DragDrop.DragSession(application);
+        return application.Drags is DragDrop.DragSession session && session.Start(this, pressed, data, _lastInput);
+    }
 
     /// <summary>What was pressed is dragged now. So the press does nothing else.</summary>
     internal void BeginDrag()

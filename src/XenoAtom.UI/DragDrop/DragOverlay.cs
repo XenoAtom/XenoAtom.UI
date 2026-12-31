@@ -10,7 +10,7 @@ using XenoAtom.UI.Text;
 namespace XenoAtom.UI.DragDrop;
 
 /// <summary>Lies above a window while the user drags something over it: the picture beside the pointer, and the mark where it would drop.</summary>
-internal sealed partial class DragOverlay : Visual
+internal partial class DragOverlay : Visual
 {
     // Beside the pointer, so that the user sees where it drops.
     private const double Distance = 14;
@@ -45,6 +45,9 @@ internal sealed partial class DragOverlay : Visual
     /// <summary>Gets whether it shows a picture of what is dragged, besides the mark.</summary>
     public bool HasPicture => _picture is not null;
 
+    /// <summary>Gets whether it marks the visual that takes it.</summary>
+    private protected virtual bool HasMark => true;
+
     /// <summary>Gets or sets where the pointer is in the window.</summary>
     [Bindable]
     public partial PointF64 Place { get; set; }
@@ -60,7 +63,7 @@ internal sealed partial class DragOverlay : Visual
     private partial RectF64? Mark { get; set; }
 
     /// <summary>Lets go of the picture of the app, which goes into another window, or into the next drag.</summary>
-    public void Clear()
+    public virtual void Clear()
     {
         if (_content is { Children: [_, var picture] } content)
         {
@@ -95,7 +98,7 @@ internal sealed partial class DragOverlay : Visual
     /// <inheritdoc/>
     protected override void OnRender(DrawContext context)
     {
-        if (Target is { } target && ReferenceEquals(target.Window, Window) && GetSeenPart(target, Mark) is { } area)
+        if (HasMark && Target is { } target && ReferenceEquals(target.Window, Window) && GetSeenPart(target, Mark) is { } area)
         {
             var isLine = Mark is { } mark && (mark.Width == 0 || mark.Height == 0);
             if (isLine)
