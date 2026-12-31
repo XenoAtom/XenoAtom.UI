@@ -77,7 +77,7 @@ Application.Run(Desktop.Default.WithSingleProcess(), info, () =>
 
 `Opened` also gets the files the app was started with, so this is the only place where you open them. With `WithSingleProcess`, a second start on Windows or Linux hands its files to the first one and ends.
 
-The system also has to know which files belong to your app. That is part of its installer or its bundle.
+The system also has to know which files belong to your app. That is part of its installer, or on macOS of its bundle: `CFBundleDocumentTypes` in `Info.plist`.
 
 ## Clipboard
 

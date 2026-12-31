@@ -36,6 +36,12 @@ Copy [`macos.sh`](https://github.com/XenoAtom/XenoAtom.UI/blob/main/eng/ship/mac
 
 macOS has no Vulkan. So the package brings a library, MoltenVK, that translates it for the system. Neither you nor your users have to install anything, and the script puts its license into the app.
 
+If your app only uses `Desktop.Software`, which draws with the CPU, you can leave the library out. Write this in your project file:
+
+```xml
+<XenoAtomGraphicsMoltenVK>false</XenoAtomGraphicsMoltenVK>
+```
+
 ## Sign it
 
 Without a signature, macOS warns everybody who downloads your app. You need a membership in Apple's developer program, which gives you a certificate:
