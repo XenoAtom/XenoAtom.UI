@@ -30,4 +30,9 @@ public sealed record McpEndpointOptions
     /// nothing is drawn. It is on by default.
     /// </summary>
     public bool ShowsAgents { get; init; } = true;
+
+    /// <summary>
+    /// Gets how long an application that ends waits for those who follow it. It takes some milliseconds, and nobody can hold the application open for longer. A test on a busy computer needs more.
+    /// </summary>
+    internal TimeSpan LastTime { get; init; } = TimeSpan.FromMilliseconds(300);
 }
