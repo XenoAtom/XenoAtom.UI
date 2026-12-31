@@ -240,6 +240,7 @@ public partial class DockView
         drag.Tab.View?.Remove(drag.Tab);
         drag.Tab.IsLifted = true;
         (drag.IsLifted, drag.HasLeft) = (true, true);
+        drag.PeekedGroup = Bind.Layout.Peek().GroupOf(drag.Key) is { IsFolded: true } folded ? folded.Id : null;
         Peeked = null;
         Previewed ??= Bind.Layout.Peek();
         Version++;
@@ -255,6 +256,12 @@ public partial class DockView
 
         _drag = null;
         Previewed = null;
+        if (drag.PeekedGroup is { } id && Bind.Layout.Peek().GroupOf(drag.Key) is { IsFolded: true } group && group.Id == id)
+        {
+            // It has not gone anywhere, so it is seen as before.
+            Peeked = drag.Key;
+        }
+
         LetWindowGo(drag);
         Version++;
         if (drag.HasLeft || drag.IsOutside)

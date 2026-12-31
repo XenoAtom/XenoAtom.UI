@@ -222,6 +222,11 @@ public sealed partial class DockView : Visual, IDockRoom
             // The hand can rest, and the user sees what the app has changed.
             Preview(drag.Wanted);
         }
+        else if (Bind.Peeked.Peek() is { } peeked && GetPeeked(next, peeked) is null)
+        {
+            // It was closed, or it is back at its place.
+            Peeked = null;
+        }
 
         var before = _told;
         _told = next;
@@ -372,7 +377,7 @@ public sealed partial class DockView : Visual, IDockRoom
     protected override void OnArrange(ArrangeContext context)
     {
         _ = Children;
-        var (bounds, strip) = (context.Bounds, DockStrip.GetWidth(context));
+        var (bounds, strip) = (context.Bounds, GetStripWidth(context));
         if (ReferenceEquals(_left.Parent, this))
         {
             context.Arrange(_left, new RectF64(0, 0, strip, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
@@ -394,10 +399,13 @@ public sealed partial class DockView : Visual, IDockRoom
         }
     }
 
+    /// <summary>Gets how wide a strip is. Two of them always fit into the view.</summary>
+    private static double GetStripWidth(ArrangeContext context) => Math.Min(DockStrip.GetWidth(context), Math.Floor(context.Bounds.Width / 2));
+
     /// <summary>Gets the room between the strips: as the layout has it, and as a drag shows it.</summary>
     internal (RectF64 Now, RectF64 Shown) GetAreas(ArrangeContext context)
     {
-        var (bounds, strip) = (new RectF64(default, context.Bounds.Size), DockStrip.GetWidth(context));
+        var (bounds, strip) = (new RectF64(default, context.Bounds.Size), GetStripWidth(context));
         return (GetArea(LayoutStrips), GetArea(ShownStrips));
 
         RectF64 GetArea((bool Left, bool Right) strips)
@@ -596,24 +604,38 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <summary>Makes the window of a pane the active one, when the user works with another one of the app. It takes nothing from other apps.</summary>
     private static void BringToFront(DockGround ground)
     {
-        if (ground.SystemWindow is not { IsActive: false } window)
+        if (ground.SystemWindow is { IsActive: false } window && IsAppActive)
         {
-            return;
+            window.Activate();
         }
+    }
 
-        foreach (var other in Application.Current.SystemWindows)
+    /// <summary>Gets whether the user works with a window of this app.</summary>
+    private static bool IsAppActive
+    {
+        get
         {
-            if (other.IsActive)
+            foreach (var window in Application.Current.SystemWindows)
             {
-                window.Activate();
-                return;
+                if (window.IsActive)
+                {
+                    return true;
+                }
             }
+
+            return false;
         }
     }
 
     /// <summary>Gives the keyboard to a pane with the next frame.</summary>
     private void FocusLater(DockKey key)
     {
+        if (Bind.Layout.Peek().WindowOf(key) is { } own && FindOpenWindow(own.Id) is { } window && (window.State & Hosting.WindowState.Hidden) != 0 && (window.IsInner || IsAppActive))
+        {
+            // It makes no frame while it is minimized, so it comes back from here.
+            window.State &= ~Hosting.WindowState.Hidden;
+        }
+
         _focusNext = key;
         Version++;
     }

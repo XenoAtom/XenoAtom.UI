@@ -79,6 +79,9 @@ internal sealed class DockStage : IDisposable
 
     public Visual Content(string name) => _contents[name];
 
+    /// <summary>Forgets the content of a pane, so that a test can see whether something else holds it.</summary>
+    public void Forget(string name) => _contents.Remove(name);
+
     public Tab Tab(string name) => Dock.Find(name)!.Tab!;
 
     /// <summary>Gets where the content of a pane is, in the window.</summary>

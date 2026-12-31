@@ -176,6 +176,7 @@ public partial class DockView : IDragOutside
             if (_drag?.SourceId != id && !Has(wanted, id))
             {
                 _windows.Remove(id);
+                Leave(open.Window);
                 open.Window.Close();
             }
         }
@@ -204,6 +205,15 @@ public partial class DockView : IDragOutside
             }
 
             return false;
+        }
+    }
+
+    /// <summary>A window closes. When the user has worked there, the pane before gets the keyboard.</summary>
+    private void Leave(Window window)
+    {
+        if (window.IsActive && _focusNext is null)
+        {
+            FocusBack();
         }
     }
 
@@ -395,9 +405,16 @@ public partial class DockView : IDragOutside
         window.Closing += async e =>
         {
             // When the main window closes or the system ends, the app decides, and the layout keeps the windows for the next time.
-            if (e.Reason == CloseReason.User && !window.IsAskedWithOwner && Bind.Layout.Peek().FindWindow(id) is { } content && !await CloseAsync(DockLayout.GroupsOf(content.Content).SelectMany(GetOpen)).ConfigureAwait(true))
+            if (e.Reason == CloseReason.User && !window.IsAskedWithOwner && Bind.Layout.Peek().FindWindow(id) is { } content)
             {
-                e.IsCanceled = true;
+                await CloseAsync(DockLayout.GroupsOf(content.Content).SelectMany(GetOpen)).ConfigureAwait(true);
+
+                // Somebody can have said no, and some panes cannot be closed. The layout has the window as long as it has a pane.
+                e.IsCanceled = Bind.Layout.Peek().FindWindow(id) is { } left && HasThere(left);
+                if (!e.IsCanceled)
+                {
+                    Leave(window);
+                }
             }
         };
         window.Closed += (_, _) =>

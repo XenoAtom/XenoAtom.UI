@@ -52,6 +52,9 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
     /// </summary>
     public required IReadOnlyDictionary<int, DockRowPlace> Rows { get; init; }
 
+    /// <summary>Gets or sets the group that was folded, and was above the others when its tab was lifted.</summary>
+    public int? PeekedGroup { get; set; }
+
     /// <summary>Gets or sets the layout from which the preview was made.</summary>
     public DockLayout? Layout { get; set; }
 

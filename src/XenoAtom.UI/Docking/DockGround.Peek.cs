@@ -66,7 +66,7 @@ internal partial class DockGround
             DockSide.Top => new RectF64(place.Left, place.Bottom - seam, place.Right, place.Bottom),
             _ => new RectF64(place.Left, place.Top, place.Right, place.Top + seam),
         };
-        _peekSeam.Set(new DockSeam(null, (int)side, -1, line, isUpright, length, least, max, max));
+        _peekSeam.Set(new DockSeam(null, (int)side, -1, line, isUpright, length, least, max, max, IsWhole: true));
         ArrangeHandle(context, _peekHandle, line, isUpright);
     }
 
