@@ -36,7 +36,7 @@ node ../eng/site/markdown.mjs        # after it: the same pages as plain Markdow
 
 ## Pictures
 
-A page names the dark picture of a shot: `![Files with a folder of photos](../img/shots/files-dark.webp)`. The layout adds the light one, and a reader sees the one of their mode. The text in the brackets says what the picture shows.
+A page names the light picture of a shot: `![Files with a folder of photos](../img/shots/files-light.webp)`. The layout adds the dark one, and a reader sees the one of their mode. The text in the brackets says what the picture shows.
 
 ```sh
 dotnet run --project eng/site/Shots -c Release                 # from the root of the repository: all pictures, in half a minute. It needs the program cwebp
