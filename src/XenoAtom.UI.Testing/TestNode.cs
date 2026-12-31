@@ -273,7 +273,8 @@ public class TestNode : TestScope
             throw new TestFailedException($"{node} does not have the action {action}. It has: {node.Actions}.");
         }
 
-        if ((node.States & SemanticStates.Disabled) != 0)
+        // What cannot be used can still be looked at.
+        if ((node.States & SemanticStates.Disabled) != 0 && action != SemanticActions.ScrollIntoView)
         {
             throw new TestFailedException($"{node} is disabled, so {action} does nothing.");
         }
@@ -304,7 +305,7 @@ public class TestNode : TestScope
         // The test can have opened a window or changed a value itself, and a person sees the result before the hand moves.
         _driver.Turn();
         var node = Node;
-        if (!IsCenterVisible(node) && (node.Actions & SemanticActions.ScrollIntoView) != 0 && _driver.IsEnabled(node.Target))
+        if (!IsCenterVisible(node) && (node.Actions & SemanticActions.ScrollIntoView) != 0)
         {
             ScrollIntoView();
         }
