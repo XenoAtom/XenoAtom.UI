@@ -126,6 +126,7 @@ new SelectionList<Service, string>(services, static service => service.Name)
 
 - **`EmptyContent`** is what the list shows when there are no items. Say why it is empty and what to do.
 - **`RowHeight`** gives all rows the same height. The scroll bar is exact then.
+- **`RowMotion = Motion.Eighth`** lets the rows glide when items come, go or move. After more than eight changes at once they do not, because nobody could follow.
 - **A list has no background.** Put it on a `Plate` if it needs one.
 - **For fewer than about a hundred items** that never scroll, a [`ForEach`](changing-content.md#one-visual-per-item) is simpler.
 

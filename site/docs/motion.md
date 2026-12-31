@@ -35,7 +35,7 @@ The value changes at once, and only the picture takes time. A test or a screen r
 | Something appears and disappears | `Transition` on an `If` or a `ForEach` |
 | Something glides to its new place | `Animate` on the visual that moves |
 | Something becomes pale | `Opacity` |
-| Rows glide when a list changes | `Animate` on the `ForEach` |
+| Rows glide when items change | `Animate` on a `ForEach`, or [`RowMotion`](lists.md#good-to-know) of a `ListView` |
 
 ```csharp
 sidebar.Width(() => isWide.Value ? 300 : 120).Animate(Motion.Eighth);
