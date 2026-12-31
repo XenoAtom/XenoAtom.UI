@@ -298,6 +298,131 @@ public sealed class MeterLookTests
     }
 
     [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    public void ThePeakOfAChannel_IsWhereTheLightWas(bool isVertical, bool isRightToLeft)
+    {
+        // The lamp is at the end of the bar, so the bar does not begin at the edge of the control in each direction.
+        var meter = new Meter { Look = MeterLooks.Channel, IsVertical = isVertical, HoldsPeak = true, Value = .75, Color = Colors.Red };
+        (meter.Width, meter.Height) = isVertical ? (double.NaN, 200d) : (200d, double.NaN);
+        using var app = Show(meter, isRightToLeft);
+        var lit = FindEnd(static (red, green, _) => red - green > 100);
+        app.Run(() => meter.Value = 0);
+        Assert.AreEqual(lit, FindEnd(static (red, green, blue) => red > 110 && green > 110 && blue > 110), 2.0);
+
+        double FindEnd(Func<int, int, int, bool> isIt)
+        {
+            var (picture, bounds) = (app.Capture(), meter.GetSeenBounds());
+            var length = (int)(isVertical ? bounds.Height : bounds.Width) - 12;
+            for (var i = length; i > 0; i--)
+            {
+                var (x, y) = isVertical ? ((int)bounds.Center.X, (int)bounds.Bottom - i) : (isRightToLeft ? (int)bounds.Right - i : (int)bounds.Left + i, (int)bounds.Center.Y);
+                var at = (y * picture.Stride) + (x * 4);
+                if (isIt(picture.Pixels[at], picture.Pixels[at + 1], picture.Pixels[at + 2]))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+    }
+
+    [TestMethod]
+    [DataRow(nameof(MeterLooks.Blocks))]
+    [DataRow(nameof(MeterLooks.Dots))]
+    [DataRow(nameof(MeterLooks.Leaning))]
+    public void AStartAtAnEnd_StillLightsASegment(string name)
+    {
+        foreach (var (start, value) in new[] { (.01, 0.0), (.99, 1.0), (0.0, .01), (1.0, .99) })
+        {
+            var meter = Create(name, value);
+            (meter.FillFrom, meter.Color) = (start, Colors.Red);
+            using var app = Show(meter);
+            Assert.IsGreaterThan(0, CountRed(app), $"{start}, {value}");
+        }
+    }
+
+    [TestMethod]
+    [DataRow(nameof(MeterLooks.Blocks))]
+    [DataRow(nameof(MeterLooks.Dots))]
+    public void AShortMeter_StaysInItsPlace(string name)
+    {
+        foreach (var width in new[] { 6, 20, 24, 35 })
+        {
+            var meter = Create(name, 1);
+            (meter.Width, meter.MinWidth, meter.Color) = (width, 0, Colors.Red);
+            using var app = Show(new HStack(meter));
+            var (picture, bounds) = (app.Capture(), meter.GetSeenBounds());
+            Assert.AreEqual(width, bounds.Width);
+            for (var x = (int)bounds.Right + 1; x < 100; x++)
+            {
+                Assert.IsLessThan(100, picture.Pixels[((int)bounds.Center.Y * picture.Stride) + (x * 4)], $"{width}, {x}");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void AValueBesideTheParts_IsShown()
+    {
+        // Something is on the disk that is in no part, or less than all of them.
+        var meter = new Meter { Look = MeterLooks.Parts, Maximum = 500, Parts = [new("One", 120), new("Two", 80)], Width = 200 };
+        using var app = Show(meter);
+        Assert.AreEqual(80, GetEnd(), 2.0);
+        app.Run(() => meter.Value = 400);
+        Assert.AreEqual(160, GetEnd(), 2.0);
+        app.Run(() => meter.Value = 100);
+        Assert.AreEqual(40, GetEnd(), 2.0);
+
+        double GetEnd()
+        {
+            var (picture, bounds) = (app.Capture(), meter.GetSeenBounds());
+            var row = ((int)bounds.Top + 7) * picture.Stride;
+            var rest = picture.Pixels[row + (((int)bounds.Right - 4) * 4) + 1];
+            for (var x = (int)bounds.Right - 4; x > 0; x--)
+            {
+                if (Math.Abs(picture.Pixels[row + (x * 4) + 1] - rest) > 12)
+                {
+                    return x + 1 - bounds.Left;
+                }
+            }
+
+            return 0;
+        }
+    }
+
+    [TestMethod]
+    public void PartsInALowPlace_HaveNoNames()
+    {
+        var meter = new Meter { Look = MeterLooks.Parts, Maximum = 500, Parts = [new("One", 120), new("Two", 80)], Width = 200, Height = 14 };
+        using var app = Show(new HStack(meter) { Height = 60 });
+        var (picture, bounds) = (app.Capture(), meter.GetSeenBounds());
+        for (var y = (int)bounds.Bottom + 1; y < 60; y++)
+        {
+            for (var x = 0; x < 220; x++)
+            {
+                Assert.AreEqual(picture.Pixels[(200 * picture.Stride) + (330 * 4)], picture.Pixels[(y * picture.Stride) + (x * 4)], 3.0, $"{x}, {y}");
+            }
+        }
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Looks))]
+    public void AValueThatIsNotFinite_IsNone(string name)
+    {
+        // A screen reader says the same.
+        var meter = Create(name, double.NaN);
+        using var app = Show(meter);
+        var none = app.Capture();
+        foreach (var value in new[] { double.PositiveInfinity, double.NegativeInfinity })
+        {
+            app.Run(() => meter.Value = value);
+            Assert.IsTrue(BitmapComparison.Compare(none, app.Capture(), tolerance: 0).IsEqual, $"{value}");
+        }
+    }
+
+    [TestMethod]
     public void ANumberOutsideOfTheRange_ThrowsForALook()
     {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(static () => new MeterLook { Breadth = 0 });

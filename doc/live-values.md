@@ -58,7 +58,7 @@ var disk = new VStack(
 - **No value:** with `double.NaN`, such as for a disk that is gone, the meter is empty.
 - **Target:** `Target` has a mark at a value that somebody wants to reach.
 - **From the middle:** `FillFrom` is the value from which it is lit, such as 0 for a correction that goes to both sides.
-- **Several values in one:** `Parts` are values that share the range, such as what is on a disk. As long as `Value` is 0 or none, the level is their sum. A screen reader says each of them.
+- **Several values in one:** `Parts` are values that share the range, such as what is on a disk. As long as `Value` is 0 or none, the level is their sum. Otherwise the light ends at `Value`: with `MeterLooks.Parts`, what is more than the sum is grey. A screen reader says each of them.
 
 `MeterLooks` has eleven looks. The [gallery](getting-started.md#the-gallery) shows all of them at the same level:
 

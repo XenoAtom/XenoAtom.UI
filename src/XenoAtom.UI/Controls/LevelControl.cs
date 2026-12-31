@@ -28,7 +28,7 @@ public abstract partial class LevelControl : Control
     }
 
     /// <summary>
-    /// Gets or sets the value. One outside of the range stays as it is, and nothing or all of it is lit. <see cref="double.NaN"/> means that there is none, such as for a disk that is gone.
+    /// Gets or sets the value. One outside of the range stays as it is, and nothing or all of it is lit. <see cref="double.NaN"/> means that there is none, such as for a disk that is gone, and so does an infinite one.
     /// </summary>
     [Bindable(Kind = PropertyKind.Picture)]
     public partial double Value { get; set; }
@@ -97,8 +97,8 @@ public abstract partial class LevelControl : Control
     [Bindable(Kind = PropertyKind.Picture)]
     public partial ValueTrend Trend { get; set; }
 
-    /// <summary>Gets where the value is in the range, from 0 to 1. Without a value it is 0.</summary>
-    public double Fraction => GetFraction(ShownValue);
+    /// <summary>Gets where the value is in the range, from 0 to 1. Without a value, or with one that is not finite, it is 0.</summary>
+    public double Fraction => double.IsFinite(ShownValue) ? GetFraction(ShownValue) : 0;
 
     /// <summary>Gets the value that is shown, which can come from something else when <see cref="Value"/> is none.</summary>
     internal virtual double ShownValue => Value;

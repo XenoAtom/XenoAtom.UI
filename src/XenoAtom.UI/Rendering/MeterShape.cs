@@ -101,7 +101,7 @@ internal static class MeterShape
 
     /// <summary>Gets the place of the line that <see cref="TryHoldPeak"/> moves.</summary>
     public static RectF64 GetPeak(Meter control, RectF64 track, double line, double over)
-        => control.IsVertical ? RectF64.FromSize(track.Left - over, 0, track.Width + (2 * over), line) : RectF64.FromSize(0, track.Top - over, line, track.Height + (2 * over));
+        => control.IsVertical ? RectF64.FromSize(track.Left - over, track.Top, track.Width + (2 * over), line) : RectF64.FromSize(track.Left, track.Top - over, line, track.Height + (2 * over));
 
     /// <summary>Gets how many of several segments are lit. The first one is as soon as there is something, and the last one only when all is.</summary>
     public static int GetLit(double fraction, int count) => fraction switch

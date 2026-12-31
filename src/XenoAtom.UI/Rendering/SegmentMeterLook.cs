@@ -62,7 +62,7 @@ public class SegmentMeterLook : MeterLook
             return;
         }
 
-        var (_, count) = GetSegments(control, track);
+        var count = GetSegments(control, track).Count;
         var fraction = control.Fraction;
         if (!LevelShape.TryGetStart(control, out var start))
         {
@@ -70,8 +70,9 @@ public class SegmentMeterLook : MeterLook
             return;
         }
 
-        // From the start at least one to the side of the value.
+        // From the start at least one to the side of the value, also when the start is at an end.
         var middle = (int)Math.Round(start * count);
+        middle = fraction < start ? Math.Max(1, middle) : Math.Min(count - 1, middle);
         var end = MeterShape.GetLit(fraction, count);
         if (fraction != start)
         {
@@ -82,12 +83,12 @@ public class SegmentMeterLook : MeterLook
     // One of the segments stays.
     private protected override void DrawPeakLine(Meter control, DrawContext context, RectF64 track)
     {
-        var (_, count) = GetSegments(control, track);
-        if (MeterShape.TryHoldPeak(control, context, track, Length, out var scope, count))
+        var (length, _, count) = GetSegments(control, track);
+        if (MeterShape.TryHoldPeak(control, context, track, length, out var scope, count))
         {
             using (scope)
             {
-                DrawPeak(control, context, MeterShape.GetPeak(control, track, Length, over: 0));
+                DrawPeak(control, context, MeterShape.GetPeak(control, track, length, over: 0));
             }
         }
     }
@@ -117,23 +118,18 @@ public class SegmentMeterLook : MeterLook
         }
     }
 
-    private (double Pitch, int Count) GetSegments(Meter control, RectF64 track)
-    {
-        var room = MeterShape.GetLength(control, track) - Length;
-        var gaps = (int)Math.Max(0, Math.Round(room / (Length + Space)));
-        return (gaps == 0 ? 0 : room / gaps, gaps + 1);
-    }
+    private (double Length, double Pitch, int Count) GetSegments(Meter control, RectF64 track) => BlockRow.Get(MeterShape.GetLength(control, track), Length, Space);
 
     private void DrawSegments(Meter control, DrawContext context, RectF64 track, int from, int to, bool isLit)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var (pitch, count) = GetSegments(control, track);
+        var (length, pitch, count) = GetSegments(control, track);
         for (var i = Math.Max(0, from); i < Math.Min(to, count); i++)
         {
             // A segment has one color, the one of its middle.
             var start = i * pitch;
-            var color = isLit ? GetColor(control, context, (start + (Length / 2)) / MeterShape.GetLength(control, track)) : RestColor;
-            DrawSegment(control, context, MeterShape.GetPart(control, track, start, start + Length), color);
+            var color = isLit ? GetColor(control, context, (start + (length / 2)) / MeterShape.GetLength(control, track)) : RestColor;
+            DrawSegment(control, context, MeterShape.GetPart(control, track, start, start + length), color);
         }
     }
 }
