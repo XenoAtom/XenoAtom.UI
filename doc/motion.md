@@ -16,7 +16,7 @@ An app does nothing for this. The value, the keyboard and what a screen reader s
 
 | Moves by default | How | `MotionSettings` | Time |
 | :--- | :--- | :--- | ---: |
-| The pointer leaves a button | Its light fades | `State` | 125 ms |
+| The pointer leaves a button that stands alone | Its light fades | `State` | 125 ms |
 | The thumb of a switch, a check mark, the mark of segments | Glides, or grows out of its middle | `Glide` | 125 ms |
 | A menu, a popup, the list of a `Select`, a hint, a toast opens | Comes from the side of its owner, a toast from below | `Open` | 125 ms |
 | They close | Goes back there. The list of a `Select` and a dialog are gone at once | `Close` | 62 ms |
@@ -29,7 +29,7 @@ An app does nothing for this. The value, the keyboard and what a screen reader s
 | Scroll bars, the wheel, pages, keys that scroll, `ScrollIntoView()` | An app can ask for a soft way with `Scroll` |
 | Sliders, splitters, dragged numbers, the width of a column, any drag | They are where the pointer is |
 | The start of a hover and of a press | |
-| A hover on what stands in a row: items of lists, trees, grids, menus, tabs | Both ends are there at once, so no trail follows the pointer |
+| A hover on what stands in a row: items of lists, trees, grids, menus, tabs, and buttons with `ButtonKind.Quiet` | Both ends are there at once, so no trail follows the pointer |
 | The caret, typed text, a selection | |
 | Rows of data that come, go or move | An app can ask for it with [`RowMotion`](lists.md) |
 | The content of a window that gets another size | |
