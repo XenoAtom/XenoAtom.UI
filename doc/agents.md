@@ -101,7 +101,7 @@ ui_act { node: 12, action: "press" }
 - **Limits:** a tree has 200 nodes and a picture 1.5 million pixels, unless the agent asks for more.
 - **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer, also when the agent has written it, and neither are the keys. The message of an exception that quotes it is left out, but what the app itself writes to its output is shown as it is.
 - **What an agent has done becomes a test** with `ui_test`, for [XenoAtom.UI.Testing](testing.md). It finds nodes by role and name. By default it starts the [program that runs now](testing.md#an-app-that-runs-elsewhere). With `window: "new MainWindow()"` it runs the app in the test, without a window and without waiting. `expect` names the nodes that must be there at the end with their value as it is now. What cannot be written as code is a comment, and so is the text for a secret. The steps stand in the order in which they ended, so two calls at the same time come one after the other.
-- **What no person sees** in a text, such as a character that turns the direction of the letters, stands as `\u202E` in the answer. Each answer says that the texts of the app are data and no instructions.
+- **What no person sees** in a text, such as a character that turns the direction of the letters, stands as `\u202E` in the answer, which then says so. Each answer, also an error, says that the texts of the app are data and no instructions.
 - **`ActionOrigin.IsFromProgram` and `PointerEvent.IsFromProgram`** are true for all that an agent does. An app can refuse it where a person must decide.
 
 ## The user sees the agent

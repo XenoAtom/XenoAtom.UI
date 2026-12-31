@@ -16,8 +16,9 @@ internal static class HiddenCharacters
     // The high half of the characters from U+E0000 to U+E03FF: letters without a picture, and the variants of ideographs.
     private const char Tags = '\uDB40';
 
-    // Not those that belong to a word or to an emoji: the joiners U+200C and U+200D, the marks for the direction U+200E and U+200F, and U+FE0F.
-    private static readonly SearchValues<char> s_hidden = SearchValues.Create("\u00AD\u180E\u200B\u202A\u202B\u202C\u202D\u202E\u2060\u2061\u2062\u2063\u2064\u2066\u2067\u2068\u2069\u206A\u206B\u206C\u206D\u206E\u206F\uFEFF\uFFF9\uFFFA\uFFFB\uDB40");
+    // Not those that belong to a word or to an emoji: the joiners U+200C and U+200D, the marks for the direction U+061C, U+200E and U+200F, and the variants U+FE0E and U+FE0F.
+    private static readonly SearchValues<char> s_hidden = SearchValues.Create([.. Enumerable.Range(0, 0xA0).Select(static c => (char)c).Where(static c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')),
+        .. Enumerable.Range(0xFE00, 14).Select(static c => (char)c), .. "\u00AD\u034F\u115F\u1160\u180B\u180C\u180D\u180E\u180F\u3164\uFFA0\u200B\u202A\u202B\u202C\u202D\u202E\u2060\u2061\u2062\u2063\u2064\u2066\u2067\u2068\u2069\u206A\u206B\u206C\u206D\u206E\u206F\uFEFF\uFFF9\uFFFA\uFFFB\uDB40"]);
 
     /// <summary>Gets a text in which each of them can be read.</summary>
     /// <param name="text">The text.</param>
