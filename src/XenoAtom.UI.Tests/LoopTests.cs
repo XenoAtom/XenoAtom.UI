@@ -142,6 +142,42 @@ public sealed class LoopTests
         }
     }
 
+    /// <summary>In each theme and size, a look says that something goes on also when it stands still.</summary>
+    [TestMethod]
+    [DynamicData(nameof(Looks))]
+    public void WithLessMotion_EachLookIsSeen_InEachTheme(string name)
+    {
+        foreach (var theme in (Theme[])[Theme.Nocturne, Theme.Aubade, Theme.Marcato])
+        {
+            foreach (var height in (double[])[16, 64])
+            {
+                using var app = new TestApplication(
+                    () => new Window("Test") { Content = new Plate(new Spinner { Look = GetLook(name), Height = height }).Use(theme) },
+                    new TestOptions { SystemSettings = new() { HasReducedMotion = true } });
+                var empty = app.Capture();
+
+                // The weakest moment of the fade is in the middle of its three seconds.
+                for (var i = 0; i < 6; i++)
+                {
+                    app.Advance(TimeSpan.FromSeconds(.5));
+                    var picture = app.Capture();
+                    var (largest, seen) = (0, 0);
+                    for (var y = 0; y < picture.Height; y++)
+                    {
+                        var (row, ground) = (picture.GetRow(y).ToArray(), empty.GetRow(y).ToArray());
+                        for (var x = 0; x < row.Length; x++)
+                        {
+                            var difference = Math.Abs(row[x] - ground[x]);
+                            (largest, seen) = (Math.Max(largest, difference), seen + (difference > 24 ? 1 : 0));
+                        }
+                    }
+
+                    Assert.IsTrue(largest > 48 && seen > height, $"{theme.Name}, {height} high, {(i + 1) * .5} s: {largest}, {seen}");
+                }
+            }
+        }
+    }
+
     [TestMethod]
     public void WithLessMotion_ItOnlyFades()
     {
