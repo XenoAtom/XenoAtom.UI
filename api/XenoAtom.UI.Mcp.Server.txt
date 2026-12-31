@@ -10,11 +10,11 @@
 namespace XenoAtom.UI.Mcp.Server
 
 interface IInspectedApps
-  Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken)
-  virtual IReadOnlyList<StartableProject> FindProjects(CancellationToken cancellationToken)
-  virtual Task<string?> GetNoteAsync(bool hasApps, CancellationToken cancellationToken)
-  virtual Task<IReadOnlyList<InspectedAppOutput>> GetOutputsAsync(CancellationToken cancellationToken)
-  Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken)
+  Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken = default)
+  virtual IReadOnlyList<StartableProject> FindProjects(CancellationToken cancellationToken = default)
+  virtual Task<string?> GetNoteAsync(bool hasApps, CancellationToken cancellationToken = default)
+  virtual Task<IReadOnlyList<InspectedAppOutput>> GetOutputsAsync(CancellationToken cancellationToken = default)
+  Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken = default)
 
 sealed record InspectedAppEntry(
     string Key,
@@ -47,7 +47,7 @@ sealed class UITools
   UITools(IInspectedApps apps, string pictureFolder)
   string? ClientName { get; set; }
   static IReadOnlyList<Tool> Tools { get; }
-  Task<CallToolResult?> CallAsync(string name, IEnumerable<KeyValuePair<string, JsonElement>>? arguments, CancellationToken cancellationToken)
+  Task<CallToolResult?> CallAsync(string name, IEnumerable<KeyValuePair<string, JsonElement>>? arguments, CancellationToken cancellationToken = default)
   static Tool Create(string name, string description, bool isReadOnly, string properties, params ReadOnlySpan<string> required)
   static CallToolResult CreateAnswer(string text)
   static CallToolResult CreateError(string message)

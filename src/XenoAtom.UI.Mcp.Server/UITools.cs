@@ -157,7 +157,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
     /// <param name="cancellationToken">Ends the call.</param>
     /// <returns>The answer, also when it is an error, or <see langword="null"/> when there is no such tool.</returns>
     /// <exception cref="OperationCanceledException">The token was canceled.</exception>
-    public async Task<CallToolResult?> CallAsync(string name, IEnumerable<KeyValuePair<string, JsonElement>>? arguments, CancellationToken cancellationToken)
+    public async Task<CallToolResult?> CallAsync(string name, IEnumerable<KeyValuePair<string, JsonElement>>? arguments, CancellationToken cancellationToken = default)
     {
         if (Tools.FirstOrDefault(tool => tool.Name == name) is not { } tool)
         {

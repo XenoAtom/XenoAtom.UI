@@ -2865,7 +2865,7 @@ interface IPlatformClipboard
   ValueTask SetTextAsync(string text, CancellationToken cancellationToken = default)
 
 interface IPlatformColorSampler
-  ValueTask<bool> CanPickAsync()
+  ValueTask<bool> CanPickAsync(CancellationToken cancellationToken = default)
   ValueTask<Color?> PickAsync(CancellationToken cancellationToken = default)
 
 interface IPlatformDialogs
