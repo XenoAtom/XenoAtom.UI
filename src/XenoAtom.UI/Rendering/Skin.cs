@@ -230,6 +230,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => TimbreSplitterHandle.Default;
 
+    /// <summary>Gets what draws the edge and the shadow of a window in a <see cref="WindowArea"/>.</summary>
+    /// <param name="border">What is around the window.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<WindowBorder> GetWindowBorder(WindowBorder border) => TimbreWindowBorder.Default;
+
     /// <summary>Gets what draws a switch.</summary>
     /// <param name="control">The switch.</param>
     /// <returns>The renderer.</returns>

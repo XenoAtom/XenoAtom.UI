@@ -16,6 +16,9 @@ public class DraftTitleBar : TimbreTitleBar
     protected override TextKind TitleKind => TextKind.Numeric;
 
     /// <inheritdoc/>
+    protected override TextKind ToolTitleKind => TextKind.Code;
+
+    /// <inheritdoc/>
     protected override TextKind SubtitleKind => TextKind.Code;
 
     /// <inheritdoc/>

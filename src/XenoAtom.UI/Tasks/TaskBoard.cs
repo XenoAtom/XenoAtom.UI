@@ -95,7 +95,19 @@ internal sealed class TaskBoard
 
     private void OnLeaving(Visual visual)
     {
-        if (visual is not Window window)
+        if (visual is Window { IsMoving: true } moving)
+        {
+            // It stays open. Another button of the system shows how far its tasks are.
+            if (_windows.TryGetValue(moving, out var going))
+            {
+                going.Invalidate();
+            }
+
+            return;
+        }
+
+        // One in an area that leaves its window stays open too.
+        if (visual is not Window { IsClosing: true } window)
         {
             return;
         }
@@ -112,6 +124,8 @@ internal sealed class TaskBoard
                 task.Leave();
             }
         }
+
+        tasks?.ShowOthers();
     }
 
     /// <summary>The application ends. Work that writes a file gets the time to end in order.</summary>

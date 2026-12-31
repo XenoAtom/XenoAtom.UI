@@ -118,10 +118,13 @@ internal sealed partial class Layer : Visual
 
     public bool IsOpen => SystemWindow is not null;
 
+    /// <summary>Gets the window in an area to which it belongs, or <see langword="null"/>. A dialog of one keeps only what is in that window.</summary>
+    internal Window? InnerOwner => SystemWindow is { Inner: not null } system && Parent!.Window is { } window && !ReferenceEquals(window, system) ? window : null;
+
     /// <summary>Gets the content with its shadow.</summary>
     internal LayerFrame Frame { get; }
 
-    protected internal override bool IsPointerTarget => IsModal || (IsDismissedOutside && !IsInner);
+    protected internal override bool IsPointerTarget => (IsModal && InnerOwner is null) || (IsDismissedOutside && !IsInner);
 
     protected internal override void OnPointerMoved(ref Input.PointerEvent e)
     {
@@ -369,6 +372,12 @@ internal sealed partial class Layer : Visual
             // What is too high for the window goes out at its upper edge, because the newest message is the lowest.
             _seenSide = IsInCorner ? PopupSide.Top : PopupSide.Over;
             place = IsInCorner ? RectF64.FromSize(IsRightToLeft ? 0 : left, room.Height - size.Height, width, size.Height) : RectF64.FromSize(left / 2, top / 2, width, height);
+            if (!IsInCorner && InnerOwner is { } owner)
+            {
+                // It asks something about this window, and goes with it.
+                var center = GetArea(owner).Center;
+                place = RectF64.FromSize(Math.Clamp(center.X - (width / 2), 0, left), Math.Clamp(center.Y - (height / 2), 0, top), width, height);
+            }
         }
 
         // This is the place in the window, and the layout mirrors what it gets.
@@ -421,7 +430,8 @@ internal sealed partial class Layer : Visual
 
     protected override void OnRender(DrawContext context)
     {
-        if (!Scrim.IsInherited)
+        // That of a dialog of an inner window is over this window only, and its border draws it.
+        if (!Scrim.IsInherited && InnerOwner is null)
         {
             using (IsOfControl ? context.FadingIn(ScrimPart, ControlMotions.Dialog) : default)
             {

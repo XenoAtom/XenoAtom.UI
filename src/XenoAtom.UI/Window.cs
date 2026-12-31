@@ -89,9 +89,6 @@ public sealed partial class Window : Visual
         }
     }
 
-    /// <summary>Gets or sets whether there can be windows in this one. While there are none, each visual knows its window without looking for it.</summary>
-    internal bool HasInnerWindows { get; set; }
-
     /// <summary>Gets whether this is the window with which the user works.</summary>
     public bool IsActive => (State & WindowState.Active) != 0;
 
@@ -175,7 +172,7 @@ public sealed partial class Window : Visual
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         VerifyAccess();
-        Application?.Announce(this, new SemanticAnnouncement(text, isUrgent));
+        Application?.Announce(SystemWindow ?? this, new SemanticAnnouncement(text, isUrgent));
     }
 
     /// <inheritdoc/>
@@ -183,6 +180,16 @@ public sealed partial class Window : Visual
     {
         semantics.Role = Role.Window;
         semantics.Name = Title;
+        if (IsModal)
+        {
+            semantics.States |= SemanticStates.Modal;
+        }
+
+        if (IsInner)
+        {
+            semantics.Actions |= SemanticActions.Focus | SemanticActions.Dismiss;
+        }
+
         if (SystemDialog is not null)
         {
             // Nothing in the window tells it otherwise, and a tool would wonder why nobody answers.
@@ -191,16 +198,36 @@ public sealed partial class Window : Visual
     }
 
     /// <inheritdoc/>
+    protected internal override bool OnAction(in SemanticRequest request)
+    {
+        switch (request.Action)
+        {
+            case SemanticActions.Focus when IsInner:
+                Activate();
+                return ReferenceEquals(SystemWindow?.Inner?.Active, this);
+            case SemanticActions.Dismiss when IsInner:
+                RequestClose();
+                return true;
+            default:
+                return base.OnAction(request);
+        }
+    }
+
+    /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
     {
-        // How large the content can be is known when the title has its place.
+        // How large the content can be is known when the title has its place. One in an area answers in MeasureInner.
         return new SizeHints(Size);
     }
 
     /// <inheritdoc/>
     protected override void OnArrange(ArrangeContext context)
     {
-        MeasureContent(context);
+        if (_place is null)
+        {
+            MeasureContent(context);
+        }
+
         var bounds = context.Bounds;
         var top = MeasureTitle(context).Height;
         if (_titlePlace is { } title)
@@ -218,6 +245,12 @@ public sealed partial class Window : Visual
     /// <inheritdoc/>
     protected override void OnRender(DrawContext context)
     {
+        if (_place is not null && !IsTransparent)
+        {
+            // On the screen the scene has this color.
+            context.Fill(context.Bounds, Background);
+        }
+
         base.OnRender(context);
         if (HasPlainEdge)
         {
@@ -291,7 +324,7 @@ public sealed partial class Window : Visual
         {
             Overlay?.Dispose();
             LastScene?.Reset(default, default, 0, 0);
-            (Application, View, Frames, Overlay, LastScene) = (null, null, null, null, null);
+            (Application, View, Frames, Overlay, LastScene, Inner) = (null, null, null, null, null, null);
             LeaveInput();
             LeaveHosting();
         }
@@ -322,6 +355,7 @@ public sealed partial class Window : Visual
             layer.Size = metrics.Size;
         }
 
+        Inner?.Mirror();
         InvalidateScene();
     }
 
@@ -487,7 +521,7 @@ public sealed partial class Window : Visual
 
         (_isSceneInvalid, _isOverlayInvalid) = (false, false);
         var scene = view.Scenes.Back;
-        scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
+        scene.Reset(IsTransparent && view.Metrics.IsTransparent ? default : Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
         scene.Look = _lookOfScene = Look;
         Motions.BeginScene(Motions.Main, view.MetricsVersion);
         AddTo(scene);
@@ -511,6 +545,7 @@ public sealed partial class Window : Visual
         }
 
         scene.IsBlocked = IsBlocked;
+        scene.IsMovedByContent = Bind.IsMovedByContent.Peek();
         scene.TakesTitle = (Application!.Features & PlatformFeatures.SilentTitle) != 0 && HasDismissed;
         Overlay?.AddTo(scene);
         scene.OverlayVersion = Overlay?.Version ?? 0;

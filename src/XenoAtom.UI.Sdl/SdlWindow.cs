@@ -114,13 +114,15 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
-        var flags = (request.SizeToContent ? 0 : SDL_WindowFlags.SDL_WINDOW_RESIZABLE) | SDL_WindowFlags.SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WindowFlags.SDL_WINDOW_HIDDEN | platform.Surfaces.WindowFlags
+        var flags = (IsFixed(request) ? 0 : SDL_WindowFlags.SDL_WINDOW_RESIZABLE) | SDL_WindowFlags.SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WindowFlags.SDL_WINDOW_HIDDEN | platform.Surfaces.WindowFlags
             | ((request.State & WindowState.Maximized) != 0 ? SDL_WindowFlags.SDL_WINDOW_MAXIMIZED : 0)
             | ((request.State & WindowState.FullScreen) != 0 ? SDL_WindowFlags.SDL_WINDOW_FULLSCREEN : 0)
+            | (request.IsTool ? SDL_WindowFlags.SDL_WINDOW_UTILITY : 0)
+            | (request.IsAlwaysOnTop ? SDL_WindowFlags.SDL_WINDOW_ALWAYS_ON_TOP : 0)
             | GetFrameFlags(request.Frame);
         var scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
         var (width, height) = GetSize(request.Size, scale > 0 ? scale : 1);
-        _handle = SdlException.Check(SDL_CreateWindow(request.Title, width, height, flags));
+        _handle = request.IsTransparent ? CreateTransparent(request.Title, width, height, flags, request.Owner) : SdlException.Check(SDL_CreateWindow(request.Title, width, height, flags));
         try
         {
             Id = SDL_GetWindowID(_handle);
@@ -134,7 +136,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
             _request = request;
             OfferDrops();
-            _background = WindowBackground.Create(_handle);
+            _background = _isTransparent ? null : WindowBackground.Create(_handle);
             StartFrame(request);
             SetLimits(request);
             SetIcon(request.Icon);
@@ -155,7 +157,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _metrics = GetMetrics();
             (_normalSize, _restoresSize) = (request.Size, _state != 0);
             StartPlacement(request, placement);
-            _surface = platform.Surfaces.Create(_handle, isTransparent: false);
+            _surface = platform.Surfaces.Create(_handle, _isTransparent);
             _wanted = CreateWanted();
 
             // The last one, because it has to end before the window.
@@ -221,11 +223,23 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
-        var isOther = request.TakesDrops != _request.TakesDrops;
+        var old = _request;
         _request = request;
-        if (isOther)
+        if (request.TakesDrops != old.TakesDrops)
         {
             OfferDrops();
+        }
+
+        if (IsFixed(request) != IsFixed(old))
+        {
+            SDL_SetWindowResizable(_handle, !IsFixed(request));
+            _isResizable = _hasEdges && !IsFixed(request);
+        }
+
+        if (request.IsAlwaysOnTop != old.IsAlwaysOnTop)
+        {
+            // With Wayland it does nothing.
+            SDL_SetWindowAlwaysOnTop(_handle, request.IsAlwaysOnTop);
         }
 
         SdlException.Check(SDL_SetWindowTitle(_handle, request.Title));
@@ -760,6 +774,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         void Show()
         {
             _isShown = true;
+            PlaceAtOwner();
             SdlException.Check(SDL_ShowWindow(_handle));
             PlaceShown();
             if ((_firstState & WindowState.Hidden) != 0)

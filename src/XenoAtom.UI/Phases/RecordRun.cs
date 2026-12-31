@@ -4,6 +4,7 @@
 
 using XenoAtom.Collections;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Scenes;
@@ -195,7 +196,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         var first = _items.Count;
         if (!_isPointerOff && isTarget && _isCovered is null && !visual.IsMadeByRenderer)
         {
-            var area = new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual), isPressed ? visual.WindowPart : null, TakesScroll(visual, out var drags))
+            var area = new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual), isPressed ? GetPart(visual) : null, TakesScroll(visual, out var drags))
             {
                 Radius = visual.PointerRadius,
                 Drags = drags,
@@ -241,6 +242,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
             KeepLook(control!, states, offset, first);
         }
     }
+
+    /// <summary>Gets what a visual is for the window system. The title of a window in an area is not the one of the window around it.</summary>
+    private WindowPart? GetPart(Visual visual)
+        => visual.WindowPart is { } part && (part == WindowPart.Content || window.Inner is null || ReferenceEquals(visual.Window, window)) ? part
+            : visual.WindowPart is null ? null
+            : WindowPart.Content;
 
     /// <summary>Gets whether a control had a state the last time, or still fades. All others share their pictures.</summary>
     private bool HasOldLook(Control control)
@@ -460,10 +467,10 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     }
 
     /// <summary>Begins a part of a visual that is seen only in a place.</summary>
-    public void BeginOpening(Visual visual, RectF64 rect, double lean)
+    public void BeginOpening(Visual visual, RectF64 rect, double lean, double radius = 0)
     {
         Close();
-        _items.Add(new Item(ItemKind.Opening) { Clip = rect, Way = new PointF64(lean, 0), Number = visual.Number });
+        _items.Add(new Item(ItemKind.Opening) { Clip = rect, Way = new PointF64(lean, radius), Number = visual.Number });
     }
 
     /// <summary>Begins a part of a visual whose opacity repeats.</summary>
@@ -645,12 +652,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                     scene.EndGroup();
                     break;
                 case ItemKind.Opening:
-                    var opening = new SceneOpening(item.Clip.Offset(new SizeF64(offset.X, offset.Y)), item.Way.X);
+                    var opening = new SceneOpening(item.Clip.Offset(new SizeF64(offset.X, offset.Y)), item.Way.X, item.Way.Y);
 
                     // The edges of the rectangle around it must not cut off what the leaning ones leave.
                     scene.PushClip(opening.Lean == 0 ? opening.Rect : opening.GetBounds().Inflate(1));
                     scene.BeginGroup(new SceneGroup { Number = item.Number, Part = OpeningPart, Opacity = 1 });
-                    if (opening.Lean != 0)
+                    if (opening.Lean != 0 || opening.Radius > 0)
                     {
                         scene.AddOpening(opening);
                     }

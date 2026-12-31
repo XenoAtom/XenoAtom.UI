@@ -80,6 +80,50 @@ internal sealed partial class SdlWindow
         }
     }
 
+    /// <summary>Creates a window that is no popup, and through which what is behind it can be seen.</summary>
+    private SDL_Window CreateTransparent(string title, int width, int height, SDL_WindowFlags flags, IPlatformWindow? owner)
+    {
+        var visual = _platform.IsX11 ? FindVisual(owner as SdlWindow) : null;
+        _isTransparent = !_platform.IsX11 || visual is not null;
+        if (visual is not null)
+        {
+            SDL_SetHint(SDL_HINT_VIDEO_X11_WINDOW_VISUALID, visual);
+        }
+
+        try
+        {
+            var window = SdlException.Check(SDL_CreateWindow(title, width, height, flags | (_isTransparent ? SDL_WindowFlags.SDL_WINDOW_TRANSPARENT : 0)));
+            _isTransparent &= visual is null || X11Transparency.HasAlpha(window);
+            return window;
+        }
+        finally
+        {
+            if (visual is not null)
+            {
+                SDL_ResetHint(SDL_HINT_VIDEO_X11_WINDOW_VISUALID);
+            }
+        }
+    }
+
+    /// <summary>X11 needs another visual for a transparent window. It is found with the help of a window, and the first one, such as a start picture, has no other.</summary>
+    private static string? FindVisual(SdlWindow? other)
+    {
+        if (other is { _isDisposed: false })
+        {
+            return X11Transparency.FindVisual(other._handle);
+        }
+
+        var helper = SdlException.Check(SDL_CreateWindow("", 1, 1, SDL_WindowFlags.SDL_WINDOW_HIDDEN));
+        try
+        {
+            return X11Transparency.FindVisual(helper);
+        }
+        finally
+        {
+            SDL_DestroyWindow(helper);
+        }
+    }
+
     /// <summary>The owner has another scale, so the same place in units is another one for SDL.</summary>
     public void PlaceAgain() => Place(_request);
 
@@ -118,7 +162,14 @@ internal sealed partial class SdlWindow
         {
             _isTransparent = false;
             _background = WindowBackground.Create(_handle);
-            Place(_request);
+            if (IsPopup)
+            {
+                Place(_request);
+            }
+            else
+            {
+                UpdateMetrics();
+            }
         }
 
         return result;

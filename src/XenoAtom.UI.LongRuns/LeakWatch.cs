@@ -26,7 +26,7 @@ internal sealed class LeakWatch
     /// <param name="getWorld">Gets what a window belongs to.</param>
     public void Follow(Application application, Func<Window, string> getWorld) => application.Leaving += visual =>
     {
-        if ((visual as Window ?? visual.SystemWindow) is { IsClosing: true } window)
+        if ((visual as Window ?? visual.Window) is { IsClosing: true, IsMoving: false } window)
         {
             lock (_lock)
             {

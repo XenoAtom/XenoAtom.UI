@@ -54,5 +54,6 @@ internal readonly ref struct EventRoute
     }
 
     // What is behind a dialog or a menu hears of no key.
-    private static Visual? GetNext(Visual visual, bool isKey) => !isKey ? visual.PlaceParent : visual is Layer { IsModal: true } or Layer { KeepsKeys: true } ? null : visual.Parent;
+    private static Visual? GetNext(Visual visual, bool isKey)
+        => !isKey ? visual.ShowsWindow ? null : visual.PlaceParent : visual is Layer { IsModal: true } or Layer { KeepsKeys: true } or Window { IsModal: true } ? null : visual.Parent;
 }

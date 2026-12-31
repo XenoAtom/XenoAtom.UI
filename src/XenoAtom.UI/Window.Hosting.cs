@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.ExceptionServices;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Rendering;
 
@@ -94,6 +95,12 @@ public partial class Window
             var old = Bind.ShownState.Peek();
             _wantedState = value & Choices;
             ShownState = _wantedState | (Bind.ShownState.Peek() & ~Choices);
+            if (_place is { } place)
+            {
+                place.OnStateChosen(old);
+                return;
+            }
+
             if (View is { } view)
             {
                 // While this one comes into the place of another one, the system does not hear of it.
@@ -110,7 +117,8 @@ public partial class Window
     }
 
     /// <summary>
-    /// Gets or sets the window to which this one belongs. It stays above it, and is closed before it. Set it before the window opens.
+    /// Gets or sets the window to which this one belongs. It stays above it, is hidden with it, and is closed before it. When the owner stands in a
+    /// <see cref="Controls.WindowArea"/>, this one opens there too. Set it before the window opens.
     /// </summary>
     /// <exception cref="InvalidOperationException">The window is open.</exception>
     /// <exception cref="ArgumentException">The value belongs to this window.</exception>
@@ -120,7 +128,7 @@ public partial class Window
         set
         {
             VerifyIsClosed();
-            for (var window = value; window is not null; window = window.Owner)
+            for (var window = value; window is not null; window = window.BelongsTo)
             {
                 if (ReferenceEquals(window, this))
                 {
@@ -231,6 +239,9 @@ public partial class Window
     /// <summary>Gets or sets whether the visuals leave the window at this moment.</summary>
     internal bool IsClosing { get; set; }
 
+    /// <summary>Gets or sets whether the window goes from an area to the screen, or back. Its visuals leave for a moment, and it stays open.</summary>
+    internal bool IsMoving { get; set; }
+
     /// <summary>Gets whether nobody can see the window.</summary>
     internal bool IsHidden => _isHidden;
 
@@ -244,7 +255,14 @@ public partial class Window
     public void Close()
     {
         VerifyAccess();
-        Application?.Remove(this);
+        if (_place is { } place)
+        {
+            place.Close();
+        }
+        else
+        {
+            Application?.Remove(this);
+        }
     }
 
     /// <summary>Closes the window as the user does: <see cref="Closing"/> can say no.</summary>
@@ -274,7 +292,14 @@ public partial class Window
             throw new InvalidOperationException($"{this} is as large as its content, so nobody can change its size.");
         }
 
-        View?.SetSize(LimitSize(size));
+        if (_place is { } place)
+        {
+            place.Resize(LimitSize(size));
+        }
+        else
+        {
+            View?.SetSize(LimitSize(size));
+        }
     }
 
     /// <summary>Gets the size within the limits of the app.</summary>
@@ -291,7 +316,14 @@ public partial class Window
     public void Activate()
     {
         VerifyAccess();
-        View?.Activate();
+        if (_place is { } place)
+        {
+            place.Activate();
+        }
+        else
+        {
+            View?.Activate();
+        }
     }
 
     /// <summary>The window system hands over the wish to close the window.</summary>
@@ -303,7 +335,7 @@ public partial class Window
             return;
         }
 
-        if (reason == CloseReason.User && GetModalWindow() is { } modal)
+        if (reason == CloseReason.User && (GetModalWindow() ?? Inner?.FindModal(this)) is { } modal)
         {
             modal.Activate();
             return;
@@ -317,13 +349,13 @@ public partial class Window
         VerifyAccess();
         if (Application is { } application && !_isAsking)
         {
-            var view = View!;
-            var canClose = AskAllAsync(view, reason);
+            var opening = _opening!;
+            var canClose = AskAllAsync(opening, reason);
             if (!canClose.IsCompleted)
             {
-                _ = CloseAsync(application, view, canClose.AsTask());
+                _ = CloseAsync(application, opening, canClose.AsTask());
             }
-            else if (canClose.GetAwaiter().GetResult() && ReferenceEquals(View, view))
+            else if (canClose.GetAwaiter().GetResult() && ReferenceEquals(_opening, opening))
             {
                 Close();
             }
@@ -348,11 +380,12 @@ public partial class Window
     /// <summary>Gets the window that the user must close before this one can be used, or <see langword="null"/>.</summary>
     private Window? GetModalWindow()
     {
-        if (Application is { SystemWindows: { Count: > 1 } windows })
+        if (Application is { OpenWindows: { Count: > 1 } windows })
         {
             for (var i = windows.Count - 1; i >= 0; i--)
             {
-                if (windows[i] is { IsModal: true } window && ReferenceEquals(window.Owner, this))
+                // One in an area of this window keeps what is behind it itself.
+                if (windows[i] is { IsModal: true } window && ReferenceEquals(window.Owner, this) && !ReferenceEquals(window.SystemWindow, this))
                 {
                     return window.GetModalWindow() ?? window;
                 }
@@ -398,6 +431,7 @@ public partial class Window
         }
 
         TellState(old);
+        Inner?.UpdateStates();
     }
 
     private void TellState(WindowState old)
@@ -424,7 +458,7 @@ public partial class Window
         Overlay?.Dispose();
         LastScene?.Reset(default, default, 0, 0);
         LeaveWatches();
-        (Application, View, Frames, Overlay, LastScene) = (null, null, null, null, null);
+        (Application, View, Frames, Overlay, LastScene, Inner, _opening) = (null, null, null, null, null, null, null);
     }
 
     internal WindowRequest CreateRequest()
@@ -440,6 +474,11 @@ public partial class Window
             Frame = FrameKind,
             SizeToContent = SizeToContent,
             TakesDrops = TakesDrops,
+            IsTool = IsTool,
+            HasFixedSize = !CanResize,
+            IsAlwaysOnTop = IsAlwaysOnTop,
+            IsTransparent = IsTransparent,
+            Placement = TakeStart(default),
         };
 
         static double Choose(double value, double other) => value >= 1 && double.IsFinite(value) ? value : other;
@@ -535,6 +574,13 @@ public partial class Window
     private void SendRequest()
     {
         var request = GetNewRequest();
+        if (IsMovedByContent != _wasMovedByContent)
+        {
+            // The parts of the window go to the system with a frame.
+            _wasMovedByContent = !_wasMovedByContent;
+            InvalidateScene();
+        }
+
         if (request != _request)
         {
             if (_watches is not null && request.Title != _request.Title)
@@ -550,7 +596,7 @@ public partial class Window
 
     /// <summary>Gets what the system should know now. The size stays, because the user or the content chooses it.</summary>
     private WindowRequest GetNewRequest()
-        => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops };
+        => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops, HasFixedSize = !CanResize, IsAlwaysOnTop = IsAlwaysOnTop };
 
     /// <summary>Tells the application that the window has closed. An error of a handler comes out.</summary>
     internal void TellClosed() => Closed?.Invoke(this, EventArgs.Empty);
@@ -574,18 +620,18 @@ public partial class Window
     private void VerifyIsClosed()
     {
         VerifyAccess();
-        if (Application is not null)
+        if (IsOpen)
         {
             throw new InvalidOperationException($"{this} is open. Close it first.");
         }
     }
 
     /// <summary>Waits for the answers of the application, and then closes the window.</summary>
-    private async Task CloseAsync(Application application, WindowView view, Task<bool> canClose)
+    private async Task CloseAsync(Application application, object opening, Task<bool> canClose)
     {
         try
         {
-            if (await canClose.ConfigureAwait(true) && ReferenceEquals(View, view))
+            if (await canClose.ConfigureAwait(true) && ReferenceEquals(_opening, opening))
             {
                 Close();
             }
@@ -599,13 +645,13 @@ public partial class Window
 
     /// <summary>Asks this window and all that belong to it, also those that open while an answer is awaited.</summary>
     /// <returns>Whether it can close.</returns>
-    private async ValueTask<bool> AskAllAsync(WindowView view, CloseReason reason)
+    private async ValueTask<bool> AskAllAsync(object opening, CloseReason reason)
     {
-        var asked = new List<WindowView>();
+        var asked = new List<object>();
         Window? next = this;
         do
         {
-            if (!await next.AskAsync(next.View!, reason, asked).ConfigureAwait(true) || !ReferenceEquals(View, view))
+            if (!await next.AskAsync(next._opening!, reason, asked).ConfigureAwait(true) || !ReferenceEquals(_opening, opening))
             {
                 return false;
             }
@@ -617,16 +663,46 @@ public partial class Window
         return true;
     }
 
-    /// <summary>Finds a window that belongs to this one, or to one that does, and that nobody has asked.</summary>
-    private Window? FindOwned(List<WindowView> asked)
+    /// <summary>Closes the windows of an area as a user does who closes the window around it.</summary>
+    internal static async Task<bool> CloseAllAsync(WindowArea area)
     {
-        var windows = Application!.SystemWindows;
+        // Also those that open while an answer is awaited.
+        var asked = new List<object>();
+        while (FindNext() is { } next)
+        {
+            var opening = next._opening!;
+            if (!await next.AskAsync(opening, CloseReason.User, asked).ConfigureAwait(true) && ReferenceEquals(next._opening, opening))
+            {
+                return false;
+            }
+        }
+
+        // One that opens because another one has closed was not asked, and stays.
+        while (area.Borders.Where(border => asked.Contains(border.ShownWindow._opening!)).MaxBy(static border => border.Opened) is { } last)
+        {
+            last.ShownWindow.Close();
+        }
+
+        return true;
+
+        Window? FindNext() => area.Borders.Where(border => !asked.Contains(border.ShownWindow._opening!)).MaxBy(static border => border.Opened)?.ShownWindow;
+    }
+
+    /// <summary>Finds a window that belongs to this one, or to one that does, and that nobody has asked.</summary>
+    /// <remarks>The one that was opened last comes first. A window in an area belongs to the window around it when it has no owner.</remarks>
+    private Window? FindOwned(List<object> asked)
+    {
+        if (Application is not { OpenWindows: var windows })
+        {
+            return null;
+        }
+
         for (var i = windows.Count - 1; i >= 0; i--)
         {
             var window = windows[i];
-            for (var owner = window.Owner; owner is not null; owner = owner.Owner)
+            for (var owner = window.BelongsTo; owner is not null; owner = owner.BelongsTo)
             {
-                if (ReferenceEquals(owner, this) && !asked.Contains(window.View!))
+                if (ReferenceEquals(owner, this) && !asked.Contains(window._opening!))
                 {
                     return window;
                 }
@@ -638,7 +714,7 @@ public partial class Window
 
     /// <summary>Asks this window, and before it those that belong to it.</summary>
     /// <returns>Whether it can close.</returns>
-    private async ValueTask<bool> AskAsync(WindowView view, CloseReason reason, List<WindowView> asked)
+    private async ValueTask<bool> AskAsync(object opening, CloseReason reason, List<object> asked)
     {
         if (_isAsking)
         {
@@ -650,22 +726,22 @@ public partial class Window
         {
             while (FindOwned(asked) is { } owned)
             {
-                var ownedView = owned.View!;
-                var canClose = await owned.AskAsync(ownedView, reason, asked).ConfigureAwait(true);
-                if (!ReferenceEquals(View, view) || (!canClose && ReferenceEquals(owned.View, ownedView)))
+                var other = owned._opening!;
+                var canClose = await owned.AskAsync(other, reason, asked).ConfigureAwait(true);
+                if (!ReferenceEquals(_opening, opening) || (!canClose && ReferenceEquals(owned._opening, other)))
                 {
                     return false;
                 }
             }
 
-            asked.Add(view);
+            asked.Add(opening);
             if (Closing is { } closing)
             {
                 var e = new WindowClosingEvent(reason);
                 foreach (var handler in Delegate.EnumerateInvocationList(closing))
                 {
                     await handler(e).ConfigureAwait(true);
-                    if (e.IsCanceled || !ReferenceEquals(View, view))
+                    if (e.IsCanceled || !ReferenceEquals(_opening, opening))
                     {
                         return false;
                     }
@@ -676,7 +752,7 @@ public partial class Window
         }
         finally
         {
-            if (ReferenceEquals(View, view))
+            if (ReferenceEquals(_opening, opening))
             {
                 _isAsking = false;
             }

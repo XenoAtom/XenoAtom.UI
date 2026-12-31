@@ -58,7 +58,7 @@ public abstract partial class Visual : DispatcherObject
 
     /// <summary>Gets the window in which this visual is, or <see langword="null"/>. For a window it is the window itself.</summary>
     /// <remarks>In a window that stands in an area of another one, it is the inner one: what the user sees as the window of this visual.</remarks>
-    public Window? Window => SystemWindow is { HasInnerWindows: true } ? FindWindow() : SystemWindow;
+    public Window? Window => SystemWindow is { Inner: not null } ? FindWindow() : SystemWindow;
 
     /// <summary>
     /// Gets the window that the window system knows, or <see langword="null"/>. It has the queue, the scene, the keyboard and the layers of all that is in it, also of the windows in it.
@@ -689,6 +689,12 @@ public abstract partial class Visual : DispatcherObject
         }
     }
 
+    /// <summary>Gets whether this is the place of a window in an area. No other visual can have one in it, and what the pointer does in it goes no further.</summary>
+    internal virtual bool ShowsWindow => false;
+
+    /// <summary>Gets whether this is a window in an area, or its place. It takes the size that it gets, and has no wishes.</summary>
+    internal virtual bool TakesWholePlace => false;
+
     /// <summary>For a structure and a control: decides from now on what is in it.</summary>
     internal virtual void StartBuild(Window window)
     {
@@ -889,9 +895,9 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Makes sure that nothing changes when a visual cannot come into this one.</summary>
     private protected void VerifyCanAdd(Visual child)
     {
-        if (child is Window)
+        if (child is Window && !ShowsWindow)
         {
-            throw new ArgumentException("A window cannot be in another visual.", nameof(child));
+            throw new ArgumentException($"A window cannot be in another visual. Show it in a {nameof(Controls.WindowArea)}.", nameof(child));
         }
 
         if (child.Parent is not null)

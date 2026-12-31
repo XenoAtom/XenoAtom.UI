@@ -46,9 +46,26 @@ internal static class PageView
         var content = Stack(page.Banner is { } banner
             ? new VStack(banner(shelf).HorizontalAlignment(HorizontalAlignment.Stretch), summary).Spacing(20).HorizontalAlignment(HorizontalAlignment.Stretch)
             : new VStack(new TextBlock(page.Name).Kind(TextKind.Headline), summary).Spacing(6));
-        content.Add(page.Sample is not { } sample ? main : new Beside(main, Section("In code", null, new VStack(
-            new Plate(sample.Create()).Padding(20).HorizontalAlignment(HorizontalAlignment.Stretch).Use(FramePlate.Default),
-            CodeView.Create(sample.File)).Spacing(8).HorizontalAlignment(HorizontalAlignment.Stretch))) { ColumnWidth = 420, SecondWidth = 800, Spacing = Distance });
+        if (page.Sample is not { } sample)
+        {
+            content.Add(main);
+        }
+        else
+        {
+            var code = Section("In code", null, new VStack(
+                new Plate(sample.Create()).Padding(20).HorizontalAlignment(HorizontalAlignment.Stretch).Use(FramePlate.Default),
+                CodeView.Create(sample.File)).Spacing(8).HorizontalAlignment(HorizontalAlignment.Stretch));
+            if (page.IsWide)
+            {
+                content.Add(main);
+                content.Add(code);
+            }
+            else
+            {
+                content.Add(new Beside(main, code) { ColumnWidth = 420, SecondWidth = 800, Spacing = Distance });
+            }
+        }
+
         if (page.Doc is { } doc)
         {
             content.Add(new TextBlock($"More in {doc}").Kind(TextKind.Caption).Color(ThemeColor.InkFaint).IsSelectable(true));

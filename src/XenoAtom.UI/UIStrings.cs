@@ -411,6 +411,30 @@ public class UIStrings
     /// <summary>Gets the name of the same button while the window fills the display.</summary>
     public virtual string Restore => "Restore";
 
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Next"/>.</summary>
+    public virtual string NextWindow => "Next window";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Previous"/>.</summary>
+    public virtual string PreviousWindow => "Previous window";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Close"/>.</summary>
+    public virtual string CloseWindow => "Close window";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.CloseAll"/>.</summary>
+    public virtual string CloseAllWindows => "Close all windows";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Tile"/>.</summary>
+    public virtual string TileWindows => "Windows side by side";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Cascade"/>.</summary>
+    public virtual string CascadeWindows => "Windows in steps";
+
+    /// <summary>Gets the text of the command with which the arrow keys move a window in a <see cref="Controls.WindowArea"/>.</summary>
+    public virtual string MoveWindow => "Move";
+
+    /// <summary>Gets the text of the command with which the arrow keys change the size of a window in a <see cref="Controls.WindowArea"/>.</summary>
+    public virtual string ResizeWindow => "Size";
+
     /// <summary>Gets the name of the button for what has no room, such as in a <see cref="Controls.MenuBar"/>. A screen reader says it.</summary>
     public virtual string More => "More";
 
