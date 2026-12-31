@@ -731,6 +731,30 @@ public abstract partial class DocumentEditor
         }
     }
 
+    /// <summary>Takes what the source of the text has made of the one that somebody has written. It belongs to the same step of undo, and each caret stays.</summary>
+    /// <param name="written">The text of the document.</param>
+    /// <param name="answer">The one that comes for it.</param>
+    private protected void Answer(string written, string answer)
+    {
+        Sync();
+        if (answer == written)
+        {
+            return;
+        }
+
+        var change = new TextAnswer(written, answer);
+        using var buffer = new PooledBuffer<EditorSelection>(CaretList.Count);
+        for (var i = 0; i < buffer.Length; i++)
+        {
+            buffer.Span[i] = change.Move(CaretList.Items[i]);
+        }
+
+        _shownDocument!.Answer(change.Start, change.Length, change.Text.Span, buffer.Span, CaretList.MainIndex);
+        Follow(movesCarets: false);
+        CaretList.Set(buffer.Span, CaretList.MainIndex);
+        EndEdit(isEdited: false);
+    }
+
     private void Undo(bool isRedo)
     {
         BeginCommand();

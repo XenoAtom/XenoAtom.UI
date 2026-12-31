@@ -93,6 +93,41 @@ public sealed class TextFieldAnswerTests
         Assert.AreEqual("oak".Insert(place, typed.Replace("#", "", StringComparison.Ordinal)).Insert(expected, "s"), text.Value);
     }
 
+    [TestMethod]
+    public void WhatTheSourceDoesNotTake_LeavesAllSteps()
+    {
+        var text = new State<string>("oak");
+        var box = new TextBox().Text(new Binding<string>(text, WithoutHash.Default));
+        using var app = Show(box);
+        app.PressKey(Key.End);
+        app.Type("s");
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        app.Type("#");
+        Assert.AreEqual("oak", text.Value);
+        app.PressKey(Key.Y, KeyModifiers.Control);
+        Assert.AreEqual("oaks", text.Value, "What was undone can still come back.");
+        app.Type("#");
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual(("oak", "oak"), (text.Value, app.Find(Role.TextBox).Value));
+    }
+
+    [TestMethod]
+    public void WhatTheSourceMakesOfAWord_IsOneStepWithIt()
+    {
+        var text = new State<string>("OAK ");
+        var box = new TextBox().Text(new Binding<string>(text, Capitals.Default));
+        using var app = Show(box);
+        app.PressKey(Key.End);
+        app.Type("elm");
+        Assert.AreEqual("OAK ELM", text.Value);
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual("OAK ", app.Find(Role.TextBox).Value);
+        app.PressKey(Key.Y, KeyModifiers.Control);
+        Assert.AreEqual("OAK ELM", text.Value);
+        app.Type("s");
+        Assert.AreEqual("OAK ELMS", text.Value, "The caret is behind the word again.");
+    }
+
     private static TestApplication Show(TextField field)
     {
         var app = TestApplication.Show(field);
@@ -108,5 +143,14 @@ public sealed class TextFieldAnswerTests
         public override string GetValue(object owner) => ((State<string>)owner).Value;
 
         public override void SetValue(object owner, string value) => ((State<string>)owner).Value = value.Replace("#", "", StringComparison.Ordinal);
+    }
+
+    private sealed class Capitals() : BindingAccessor<string>("Capitals", isReadOnly: false, isCorrected: false)
+    {
+        public static readonly Capitals Default = new();
+
+        public override string GetValue(object owner) => ((State<string>)owner).Value;
+
+        public override void SetValue(object owner, string value) => ((State<string>)owner).Value = value.ToUpperInvariant();
     }
 }

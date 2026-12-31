@@ -69,7 +69,7 @@ var form = new VStack(
 
 A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees. For several lines there is a [`TextArea`](#a-text-of-several-lines). For a text with a fixed form there is a [`MaskedInput`](#a-text-with-a-fixed-form), and for what somebody searches a [`SearchBox`](lists.md#only-some-items-in-another-order).
 
-- **`Text`** changes with each key. A `State<string>` gets a new `string` each time. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
+- **`Text`** changes with each key. A `State<string>` gets a new `string` each time. A source can answer with another text, such as one in capitals or without a sign. The box shows it, and it belongs to the same step of undo. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
 - **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count.
 - **`MaxLength`** counts characters of .NET, and limits the user, not the app.
 - **Line breaks** of a pasted text become spaces, so the user never writes one into a field. A text of the app keeps its own, and they are seen as spaces.

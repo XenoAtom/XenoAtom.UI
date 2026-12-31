@@ -60,6 +60,15 @@ internal sealed class TextPieceTable
         return new TextPiece(TextPieceSource.Added, start, text.Length);
     }
 
+    /// <summary>Gives the room of a text back that was written into the buffer. Nobody can have it any more, nor what was written after it.</summary>
+    public void Forget(in TextPiece piece)
+    {
+        if (piece.Length > 0)
+        {
+            _addedLength = piece.Start;
+        }
+    }
+
     /// <summary>Puts pieces into the place of a part of the text.</summary>
     /// <param name="start">Where the part begins.</param>
     /// <param name="length">Its length.</param>
