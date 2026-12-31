@@ -513,7 +513,7 @@ public sealed class MeanwhileTests
         app.Type("x");
         app.Run(speed.Reset);
         bench.Settle("gallery");
-        Assert.AreEqual("100", app.Find(Role.NumberBox, "Speed").Value);
+        Assert.AreEqual("100 %", app.Find(Role.NumberBox, "Speed").Value);
         Assert.AreEqual(SettingOrigin.Default, speed.Origin);
     }
 

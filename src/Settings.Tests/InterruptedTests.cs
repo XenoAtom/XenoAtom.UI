@@ -30,7 +30,7 @@ public sealed class InterruptedTests
         app.Find(Role.Switch, "Right to left").Toggle();
         app.WaitUntil(() => bench.Computer.GetValue("gallery", "isRightToLeft") == "true");
         Assert.AreEqual("100", bench.Computer.GetValue("gallery", "speed"));
-        Assert.AreEqual("2500", app.Find(Role.NumberBox, "Speed").Value);
+        Assert.AreEqual("2500 %", app.Find(Role.NumberBox, "Speed").Value);
         Assert.IsNotNull(app.Find(Role.NumberBox, "Speed").Error);
     }
 

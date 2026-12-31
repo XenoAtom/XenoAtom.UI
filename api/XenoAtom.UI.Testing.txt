@@ -147,6 +147,7 @@ sealed class TestApplication : TestScope, IDisposable
   void Send(in TextInputEvent text)
   void SetScale(double scale)
   static TestApplication Show(Visual content)
+  static TestApplication Show(Visual content, TestOptions options)
   void Turn()
   void Type(string text)
   void WaitUntil(Func<bool> condition, TimeSpan timeout, [CallerArgumentExpression("condition")] string? text = null)
@@ -243,6 +244,7 @@ sealed record TestOptions
   TestOptions()
   CultureInfo Culture { get; init; }
   PlatformFeatures Features { get; init; }
+  bool HasMotion { get; init; }
   KeyboardStyle KeyboardStyle { get; init; }
   string? RecordFolder { get; init; }
   bool RecordsChanges { get; init; }

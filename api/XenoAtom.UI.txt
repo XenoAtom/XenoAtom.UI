@@ -24,6 +24,7 @@ sealed class Application // only the library creates one
   ApplicationInfo Info { get; }
   KeyboardStyle KeyboardStyle { get; }
   IPlatformLauncher? Launcher { get; }
+  MotionSettings Motions { get; set; }
   bool? ReducesMotion { get; set; }
   SystemSettings SystemSettings { get; }
   Theme Theme { get; }
@@ -480,13 +481,14 @@ readonly record struct Motion
   Motion(TimeSpan duration)
   Motion(TimeSpan duration, double bounce)
   double Bounce { get; }
+  static Motion DottedSixteenth { get; }
   TimeSpan Duration { get; }
   static Motion Eighth { get; }
   static Motion Grace { get; }
   static Motion None { get; }
   static Motion Quarter { get; }
   static Motion Sixteenth { get; }
-  TimeSpan GetDuration(double tempo)
+  TimeSpan GetDuration(double speed)
 
 readonly record struct MotionCurve
   TimeSpan End { get; }
@@ -508,6 +510,20 @@ static class MotionFluent
     T Transition(Transition transition, Motion motion)
 
 readonly record struct MotionPoint(double Position, double Speed)
+
+sealed record MotionSettings
+  MotionSettings()
+  Motion Close { get; init; }
+  static MotionSettings Default { get; }
+  Motion Dialog { get; init; }
+  Motion Glide { get; init; }
+  Motion Look { get; init; }
+  static MotionSettings None { get; }
+  Motion Open { get; init; }
+  Motion Room { get; init; }
+  Motion Scroll { get; init; }
+  double Speed { get; init; }
+  Motion State { get; init; }
 
 sealed record ParagraphRun
   ParagraphRun(string text)
@@ -541,7 +557,7 @@ readonly record struct Pulse
   double To { get; }
   static Pulse Blink(Motion period)
   static Pulse Breathe(Motion period, double low)
-  (double Opacity, TimeSpan Next) GetValue(TimeSpan time, double tempo)
+  (double Opacity, TimeSpan Next) GetValue(TimeSpan time, double speed)
   static Pulse Step(Motion period, double from, double to, double low)
 
 enum Relief { None, Plate, Lit, Key, MainKey, KeyDown, Well, Cap, Selection, Choice, Float, Window, Live }
@@ -607,7 +623,6 @@ readonly record struct TextSpan(int Start, int Length)
 enum TextTrimming : byte { End, Middle, None }
 
 sealed record Theme // only the library creates one
-  bool AnimatesControls { get; init; }
   static Theme Aubade { get; }
   Density Density { get; init; }
   Shadow FloatShadow { get; }
@@ -617,7 +632,6 @@ sealed record Theme // only the library creates one
   string Name { get; init; }
   static Theme Nocturne { get; }
   ThemeSizes Sizes { get; }
-  double Tempo { get; init; }
   double TextScale { get; init; }
   Color this[ThemeColor color] { get; }
   static Theme FromSeed(Color accent, Color signal, bool isDark)
@@ -4294,7 +4308,7 @@ readonly ref struct DrawContext
   void Icon(IconData icon, RectF64 place, ThemeColor color)
   PartScope Looping(PointF64 from, PointF64 to, Motion period)
   SizeF64 MeasureText(ReadOnlySpan<char> text, TextKind kind)
-  PartScope Moving(int part, PointF64 offset, Motion motion)
+  PartScope Moving(int part, PointF64 offset)
   void Outline(RectF64 rect, double radius, double width, ThemeColor color)
   PartScope Passing(params ReadOnlySpan<WayPoint> way)
   PartScope Pulsing(Pulse pulse)
