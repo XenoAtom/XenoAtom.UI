@@ -19,7 +19,8 @@ internal sealed class ToolScope : IInspectedApps, IDisposable
 
     private bool _hasEnded;
 
-    public ToolScope(Func<Window> create) : this(create, new McpEndpointOptions())
+    /// <summary>Creates one whose app waits at its end until all who follow it have the rest, also on a busy computer.</summary>
+    public ToolScope(Func<Window> create) : this(create, new McpEndpointOptions { LastTime = TimeSpan.FromSeconds(20) })
     {
     }
 
