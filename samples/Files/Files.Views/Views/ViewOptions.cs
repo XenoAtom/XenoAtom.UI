@@ -12,13 +12,14 @@ using XenoAtom.UI.Rendering;
 namespace Files.Views;
 
 /// <summary>How a folder is shown: the buttons in its head, and all options together one click away.</summary>
-internal sealed class ViewOptions
+internal sealed class ViewOptions : IDisposable
 {
     private const double FlyoutWidth = 348;
 
     private readonly FilesContext _context;
     private readonly FolderPane _pane;
     private readonly Func<bool> _hasChips;
+    private readonly List<Run> _followers = [];
 
     /// <summary>Initializes a new instance of the <see cref="ViewOptions"/> class.</summary>
     /// <param name="context">What the window shares.</param>
@@ -30,6 +31,15 @@ internal sealed class ViewOptions
     {
         get => _context.Session.Options;
         set => _context.Session.Options = value;
+    }
+
+    /// <summary>Follows nothing any more.</summary>
+    public void Dispose()
+    {
+        foreach (var follower in _followers)
+        {
+            follower.Dispose();
+        }
     }
 
     /// <summary>Makes the switch between tiles, a wall and a list.</summary>
@@ -93,8 +103,8 @@ internal sealed class ViewOptions
         var isList = new Computed<bool>(() => _pane.Look.View == FilesView.List);
         var width = new State<double>(Options.TileWidth);
         var size = new Slider(width) { Name = "Size of the tiles", Minimum = FilesOptions.SmallestTile, Maximum = FilesOptions.LargestTile, Step = 8, DefaultValue = new FilesOptions().TileWidth, HorizontalAlignment = HorizontalAlignment.Stretch };
-        _ = new Follower<double>(() => width.Value, value => Options = Options with { TileWidth = value }).Start();
-        _ = new Follower<double>(() => Options.TileWidth, value => width.Value = value).Start();
+        _followers.Add(new Follower<double>(() => width.Value, value => Options = Options with { TileWidth = value }).Start());
+        _followers.Add(new Follower<double>(() => Options.TileWidth, value => width.Value = value).Start());
         return new VStack(
             new If(_hasChips, () => FilterChip.CreateRow(_pane.View)) { HorizontalAlignment = HorizontalAlignment.Stretch },
             cards,

@@ -95,8 +95,8 @@ public sealed class Folder
     /// <summary>Gets or sets how somebody wants to see it, or <see langword="null"/> when the app chooses.</summary>
     internal FolderLook? Look { get; set; }
 
-    /// <summary>Gets the number that the system gives it, by which it is found when it has another name.</summary>
-    internal FileNumber? Number { get; set; }
+    /// <summary>Gets what the disk has said of it the last time, by which it is found when it has another name.</summary>
+    internal EntryStamp? Stamp { get; set; }
 
     /// <summary>Gets the folders in it that the app knows, also those that the tree does not show.</summary>
     internal Dictionary<string, Folder> Known { get; } = new(StringComparer.Ordinal);

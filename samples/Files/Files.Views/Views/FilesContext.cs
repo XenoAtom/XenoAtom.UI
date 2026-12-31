@@ -37,6 +37,17 @@ internal sealed class FilesContext
     /// <summary>Gets how large the texts are, 1 for the usual size.</summary>
     public double TextScale => _application.Theme.TextScale;
 
+    /// <summary>Says something at the edge of the window. What has waited for a disk or another app can come after the window has gone, and then nobody hears it.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="command">What somebody can do about it.</param>
+    public void Say(string text, Command? command = null)
+    {
+        if (!Session.HasEnded)
+        {
+            _ = command is null ? Toast.Show(Window, text) : Toast.Show(Window, text, command);
+        }
+    }
+
     /// <summary>Gets the color of a folder in a list. One without a color of its own has the one of the folder around it.</summary>
     public ThemeColor GetColor(FileEntry entry, Folder? around)
     {
