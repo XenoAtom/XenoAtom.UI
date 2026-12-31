@@ -161,7 +161,7 @@ internal sealed class KeyDrop(Application application)
     /// <summary>Finds who takes it, from the visual outwards, as a drag does at the place of the pointer.</summary>
     private void Drop(Window window, Visual start, DragData data, DropEffect effect, bool isFromOutside)
     {
-        string? refusal = null;
+        (Visual Visual, string Reason)? refusal = null;
         for (var visual = start; visual is not null; visual = DragParts.GetAround(visual))
         {
             if (visual.Input?.Drag is not DragParts { Targets: { Count: > 0 } targets } || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.SystemWindow, window) || !window.CanUse(visual))
@@ -169,10 +169,9 @@ internal sealed class KeyDrop(Application application)
                 continue;
             }
 
-            var refusedOrder = -1;
             for (var i = 0; i < targets.Count; i++)
             {
-                if (targets[i].Order == refusedOrder || !targets[i].TryFind(data, out var content) || content is null)
+                if (!targets[i].TryFind(data, out var content) || content is null)
                 {
                     continue;
                 }
@@ -187,9 +186,14 @@ internal sealed class KeyDrop(Application application)
                 targets[i].Over(_event, data, content);
                 if (_event.Effect == DropEffect.None || !ReferenceEquals(visual.SystemWindow, window))
                 {
-                    refusedOrder = _event.Refusal is null ? refusedOrder : targets[i].Order;
-                    refusal ??= _event.Refusal;
-                    continue;
+                    if (_event.Refusal is not { } reason)
+                    {
+                        continue;
+                    }
+
+                    // It is not taken as something else either, such as the text of a document.
+                    refusal ??= (visual, reason);
+                    break;
                 }
 
                 Take(targets[i], data, content);
@@ -198,9 +202,9 @@ internal sealed class KeyDrop(Application application)
         }
 
         _event.End();
-        if (refusal is not null)
+        if (refusal is var (refuser, words))
         {
-            window.Announce(refusal);
+            DragSession.TellRefusal(window, refuser, words);
         }
     }
 

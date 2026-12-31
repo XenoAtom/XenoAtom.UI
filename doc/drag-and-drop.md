@@ -62,10 +62,11 @@ new DropZone("Drop pictures here") { Hint = "JPG or PNG", Icon = Icons.Image }
 ```
 
 - **Filters** leave out the files that do not fit. When none fits, the zone refuses them and says "Only Pictures".
+- **It asks for a copy of files,** because the source of a move would remove them. When a source allows only a move, the zone takes all files or none, and only with a function that is not `async`.
 - **Something of the app** comes with `Take<TData>(take)`. A second function says why something does not fit, or returns `null`: `Take<Item>(Add, item => item.IsOpen ? null : "It is closed")`. A zone can take several types, and files too.
 - **Paste** works as for each other target, while the focus is on the button or in the content.
 
-**With something in it,** a zone shows its `Content`, and its own words are in one line below. A new item in a list there is where the picture goes. What somebody drags out of the content is in the zone already, so the zone does not take it again.
+**With something in it,** a zone shows its `Content`, and its own words are in one line below. A new item in a list there is where the picture goes. What somebody drags out of a list there is in the zone already, so the zone does not take it again.
 
 ```csharp
 var zone = new DropZone("Drop files to send them") { Content = pictures };
@@ -81,13 +82,15 @@ zone.TakeFiles(async files =>
 });
 ```
 
-While the `Task` runs, the zone shows a bar. Then it says "2 added" for a moment. The message of an exception stays until the next drop.
+While the `Task` runs, the zone shows a bar, and what is dropped meanwhile belongs to the same work. Then it says "2 added" for a moment. The message of an exception stays until the next drop.
 
 **A whole window** can be one. With `IsOverlay` the content fills the zone, and the words lie over it only while something is dragged there:
 
 ```csharp
 new DropZone("Let go to open them") { IsOverlay = true, Content = content }.TakeFiles(files => Open(files));
 ```
+
+The message of an exception goes away there after a few seconds, so that the content can be used again.
 
 ## What is dragged
 
@@ -119,7 +122,7 @@ list.Drop(
 
 - **`over` runs for each move.** It should be quick, and changes nothing but the event.
 - **`Effect`** is what the user wants: a move in the app, a copy from outside, or what the [keys](#keys) say. `None` refuses, and then the visual around this one is asked. The innermost visual that takes it gets the drop. A `drop` that has failed sets `None`, and `Ended` hears that.
-- **`e.Refuse("The folder is full")`** refuses with a reason, which the person sees beside the pointer. Then the visual does not take it as another type either, such as the text of a file.
+- **`e.Refuse("The folder is full")`** refuses with a reason, which the person sees beside the pointer. Then no other handler of the visual is asked, so a document does not come as its text.
 - **`Mark`** is the part with an edge around it, by default the whole visual. A part without a height or a width is a line, for a place between two things. The rows of a list [make room](#the-rows-of-a-list) by themselves.
 - **What comes from another app is `null` in `over`** while the system does not tell what it is. With SDL this is always so. `IsFromOutside` says where it comes from.
 - **The framework moves nothing.** `drop` is the answer of the user, and the app does the rest.

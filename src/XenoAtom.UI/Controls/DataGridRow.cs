@@ -31,6 +31,15 @@ public sealed class DataGridRow : ItemRow
 
     internal IDataGrid Grid { get; }
 
+    /// <inheritdoc/>
+    internal override void MakeParts()
+    {
+        if (Grid.Columns.Bind.Places.Peek() is not null)
+        {
+            UpdateParts();
+        }
+    }
+
     /// <summary>Makes what the columns of now need. It runs before the row is measured.</summary>
     internal void UpdateParts()
     {

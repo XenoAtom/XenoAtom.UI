@@ -164,21 +164,22 @@ internal sealed partial class ItemRows : Visual
     {
         // So many rows are seen in the room. More would push away what is around it.
         const int MostRows = 3;
-        double height = 0, taken = 0;
-        for (var i = 0; i < lifted?.Count; i += HasSides ? _heights.Items.GetLine(0).Last + 1 : 1)
+        var height = 0d;
+        if (GetTaken(lifted) > Viewer.Bind.Viewport.Peek().Height)
         {
-            taken += GetPlace(lifted[i]).Height;
-        }
-
-        if (lifted is not null && taken > Viewer.Bind.Viewport.Peek().Height * Around)
-        {
-            // Without them there would not be enough rows to see.
+            // The rows that come in their places would be too many to make.
             lifted = null;
         }
 
         for (var i = 0; i < (HasSides ? 1 : Math.Min(lifted?.Count ?? size.Count, MostRows)); i++)
         {
             height += lifted is not null || HasSides ? GetPlace(lifted?[i] ?? 0).Height : size.Height > 0 ? size.Height : Count > 0 ? GetPlace(Math.Min(index, Count - 1)).Height : Scope!.Sizes.Row;
+        }
+
+        for (var i = 0; i < lifted?.Count; i++)
+        {
+            // Each of them has its place in the room.
+            height = Math.Max(height, GetPlace(lifted[i]).Height);
         }
 
         var room = new RowRoom(index, Math.Round(height * _scale) / _scale, lifted);
@@ -189,7 +190,25 @@ internal sealed partial class ItemRows : Visual
 
         KeepPlacesForDrop();
         (_room, Landed) = (room, null);
+        if (lifted is not null)
+        {
+            // Those that come in their places need rows.
+            Invalidate();
+        }
+
         OpenSlot();
+    }
+
+    /// <summary>Gets how high the room is that some rows leave free.</summary>
+    private double GetTaken(List<int>? lifted)
+    {
+        var taken = 0d;
+        for (var i = 0; i < lifted?.Count; i += HasSides ? _heights.Items.GetLine(0).Last + 1 : 1)
+        {
+            taken += GetPlace(lifted[i]).Height;
+        }
+
+        return taken;
     }
 
     /// <summary>The items have changed while the room is open. It stays where it is until the next move of the pointer, but not behind the last row.</summary>
@@ -201,7 +220,7 @@ internal sealed partial class ItemRows : Visual
             return;
         }
 
-        if (room.Lifted is not null && lifted is not { Count: > 0 })
+        if (lifted is { Count: 0 } || (lifted is null && room.Lifted is not null))
         {
             // Nothing is left that could land.
             _room = null;
@@ -733,7 +752,10 @@ internal sealed partial class ItemRows : Visual
         else if (_slot is not null && Landed is var (first, count) && first + count <= Count)
         {
             var (marked, last) = (GetBounds(first), GetBounds(HasSides ? first : first + count - 1));
-            context.Arrange(_slot, new RectF64(marked.Left, marked.Top, marked.Right, last.Bottom), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            var place = new RectF64(marked.Left, marked.Top, marked.Right, last.Bottom);
+
+            // The place is one from left to right, and the layout mirrors what it gets.
+            context.Arrange(_slot, IsRightToLeft ? RectF64.FromSize(context.Bounds.Width - place.Right, place.Top, place.Width, place.Height) : place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
         if (_frame is { } frame)
@@ -1061,6 +1083,9 @@ internal sealed partial class ItemRows : Visual
             from = Math.Max(target, seen - (viewport * Ahead)) - (viewport * Around);
         }
 
+        // Rows that a drag has lifted leave their places to those behind or before them.
+        var more = Math.Max(0, GetTaken(_room?.Lifted) - (viewport * Around));
+        (from, to) = (from - more, to + more);
         return (FindIndex(from), GetLine(FindIndex(Math.Max(from, to - (1 / _scale)))).Last);
     }
 
@@ -1215,7 +1240,7 @@ internal sealed partial class ItemRows : Visual
         }
 
         var made = _owner.CreateRow(index);
-        made.Index = index;
+        (made.Index, made.IsLifted) = (index, _owner.IsLifted(index));
         try
         {
             AddChild(made);

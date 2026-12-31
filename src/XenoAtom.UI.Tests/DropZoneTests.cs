@@ -99,6 +99,9 @@ public sealed class DropZoneTests
         // What the system tells only at the drop can still be the wrong kind.
         app.System.Drag.Drop("/tmp/b.txt");
         AssertSaid();
+        Assert.AreEqual(DropZoneState.Refused, zone.State);
+        app.Find(Role.Text, "Only Pictures");
+        app.Advance(TimeSpan.FromSeconds(3));
         Assert.AreEqual(DropZoneState.Rest, zone.State);
     }
 
@@ -232,7 +235,10 @@ public sealed class DropZoneTests
             app.PointerUp();
         }
 
+        // With the keys, nobody has seen it before.
         AssertSaid();
+        Assert.AreEqual(byKeys ? DropZoneState.Refused : DropZoneState.Rest, zone.State);
+        app.Advance(TimeSpan.FromSeconds(3));
         Assert.AreEqual(DropZoneState.Rest, zone.State);
     }
 
