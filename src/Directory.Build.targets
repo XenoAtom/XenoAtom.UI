@@ -13,6 +13,14 @@
   </ItemGroup>
 
   <!--
+    XenoAtom.Reactive is in the reference of XenoAtom.UI (site/config.scriban). When another package builds XenoAtom.UI for its own reference, its types are
+    not there, and lunet stops at a page about a namespace that it does not know.
+  -->
+  <ItemGroup Condition="'$(UIApiReference)' == 'true' and '$(LunetApiDotNetIncludeAssemblies)' == ''">
+    <AdditionalFiles Remove="$(MSBuildProjectDirectory)/apidocs/XenoAtom.Reactive.md" />
+  </ItemGroup>
+
+  <!--
     lunet 1.2.0 cannot write an attribute with a double into the API reference: its JsonSerializer knows bool, int, string and enums, and the whole
     package is then missing from the website. So the reference is made from a copy of the files without these attributes. Nobody runs what is built
     from it. Remove this target when lunet writes them.
