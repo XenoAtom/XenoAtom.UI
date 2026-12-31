@@ -310,11 +310,16 @@ public partial class Window
     }
 
     /// <summary>Gives the keyboard to the first control in what has just come, such as a popup or the page of a tab. A structure in it gets its content only with the next frame.</summary>
-    internal void FocusIn(Visual visual) => _focusesLater = FocusFirst(visual) ? null : visual;
+    internal void FocusIn(Visual visual) => _focusesLater = (visual.WantedFocus is not { } target || visual.IsSelfOrAround(target)) && FocusFirst(visual) ? null : visual;
 
     /// <summary>Gives the keyboard to the first control in a visual, as Tab does.</summary>
     internal bool FocusFirst(Visual visual)
     {
+        if (visual.WantedFocus is { } target && visual.IsSelfOrAround(target) && FocusFirst(target))
+        {
+            return true;
+        }
+
         // A group in it, such as radio buttons, says itself which of its items this is.
         if (FindIn(visual) is not { } first || !SetFocus(FindGroup(first, visual) is { } group && !ReferenceEquals(group, visual) ? FindIn(group) ?? first : first))
         {

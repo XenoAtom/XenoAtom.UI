@@ -35,10 +35,14 @@ internal sealed record FluentMethodModel(FluentTypeModel Type, string Name, stri
             return null;
         }
 
-        return IsVisual(property.ContainingType) && GetAccessibility(property) is { } modifier
+        return (IsVisual(property.ContainingType) || IsDockPane(property.ContainingType)) && GetAccessibility(property) is { } modifier
             ? new FluentMethodModel(FluentTypeModel.Create(property.ContainingType), property.Name, property.Type.ToDisplayString(FluentTypeModel.NullableFormat), property.GetDocumentationCommentId() ?? "", modifier)
             : null;
     }
+
+    // It is no visual, but an app writes it into its view like one: what its tab shows follows the content.
+    private static bool IsDockPane(INamedTypeSymbol type)
+        => type is { Name: "DockPane", ContainingNamespace: { Name: "Docking", ContainingNamespace: { Name: "UI", ContainingNamespace: { Name: "XenoAtom", ContainingNamespace.IsGlobalNamespace: true } } } };
 
     public static bool IsVisual(INamedTypeSymbol type)
     {

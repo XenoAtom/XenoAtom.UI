@@ -7,7 +7,10 @@ sealed class Editor(DockKey key) : Component { protected override Visual Build()
 DockView dock = null!;
 DockLayout layout = null!;
 DockPane output = null!;
+LogDocument log = null!;
+ExampleRun run = null!;
 string? saved = null;
+sealed class ExampleRun { public bool IsRunning { get; set; } public int FaultCount { get; set; } }
 Task<bool> AskToSaveAsync(IReadOnlyList<DockPane> panes) => Task.FromResult(true);
 void Track(string text) { }
 -->
@@ -27,6 +30,7 @@ var dock = new DockView(key => key.Name switch
 ```
 
 - **The app says what a pane is,** once for each name in the layout. Its content is made when somebody sees it for the first time. From then on it is moved and never made again, so a text keeps its caret and a list its place.
+- **The keyboard** goes to the control of a pane that had it last, and at first to the first one. A pane with buttons above its text sets `FocusTarget` to the text.
 - **A document** is in the middle, and it is gone when it is closed. **A tool** is at one of the four sides, and keeps its place there when it is closed.
 - **`null` is right** for a pane that is not there now, such as the tool of a plugin. The layout keeps its place. `dock.Refresh("todo")` asks again.
 
@@ -96,9 +100,9 @@ dock.Layout = dock.Layout.Move("output", DockPlace.Window(new SizeF64(700, 400))
 ## The head of a pane, and the strips
 
 ```csharp
-output.Tools = new SearchBox { Width = 180 };
-output.IsBusy = true;
-output.Badge = "3";
+output = new DockPane("Output", () => new LogView(log)) { Tools = new SearchBox { Width = 180 } }
+    .IsBusy(() => run.IsRunning)
+    .Badge(() => run.FaultCount > 0 ? $"{run.FaultCount}" : null);
 output.WantsAttention = true;
 ```
 

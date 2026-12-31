@@ -32,6 +32,9 @@ internal sealed class TabPage : Visual
         }
     }
 
+    /// <inheritdoc/>
+    internal override Visual? WantedFocus => _tab.FocusTarget;
+
     /// <summary>Makes the content when it is not there.</summary>
     public void Fill()
     {
@@ -50,7 +53,7 @@ internal sealed class TabPage : Visual
         }
     }
 
-    /// <summary>Gives the keyboard to the control that had it last here, or to the first one. One that comes with this frame gets it then.</summary>
+    /// <summary>Gives the keyboard to the control that had it last here, or to the one that the app has named, or to the first one. One that comes with this frame gets it then.</summary>
     /// <returns>Whether one has it now.</returns>
     public bool TakeFocus()
     {
