@@ -52,6 +52,14 @@ public sealed class TestingDriverTests
         CollectionAssert.AreEqual(new[] { KeyModifiers.AltGr | KeyModifiers.Shift, KeyModifiers.None }, keys.Modifiers);
     }
 
+    [TestMethod]
+    public void ANameOfAWindow_FindsIt()
+    {
+        using var app = new TestApplication(static () => new Window("report.txt - Editor") { Name = "Editor" });
+        Assert.AreEqual("Editor", app.FindWindow("Editor").Name);
+        Assert.AreEqual("Editor", app.Window.Name);
+    }
+
     private sealed class KeyLog : Visual
     {
         public List<KeyModifiers> Modifiers { get; } = [];

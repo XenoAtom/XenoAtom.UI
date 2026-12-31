@@ -19,9 +19,9 @@ public sealed class TestWindow : TestScope
     /// <param name="title">The title, or <see langword="null"/> for the only window.</param>
     internal TestWindow(ITestDriver driver, string? title) => (_driver, _title) = (driver, title);
 
-    /// <summary>Gets the title.</summary>
+    /// <summary>Gets the name, by which <see cref="TestApplication.FindWindow"/> finds it: the title, or the <see cref="Visual.Name"/> when the window has one.</summary>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
-    public string Title => FindNode().Name ?? "";
+    public string Name => FindNode().Name ?? "";
 
     /// <summary>Gets the size, in units of the layout.</summary>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>

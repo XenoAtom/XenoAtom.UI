@@ -300,6 +300,7 @@ sealed class TestSystem // only the library creates one
 
 enum TestThreads { One, Two }
 
+  string Name { get; }
 sealed class TestTrash : IPlatformTrash // only the library creates one
   Func<FileGrant, Exception?> Answer { get; set; }
   IReadOnlyList<FileGrant> Files { get; }
@@ -312,7 +313,6 @@ sealed class TestWindow : TestScope // only the library creates one
   bool IsActive { get; }
   double Scale { get; }
   SizeF64 Size { get; }
-  string Title { get; }
   void Activate()
   Bitmap Capture()
   Bitmap Capture(CaptureOptions options)
