@@ -25,19 +25,16 @@ public class TimbreDocumentEditor : ControlRenderer<DocumentEditor>
     public override SizeHints Measure(DocumentEditor control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        return control.MeasureContent(context, Padding, CornerSpace);
+        return control.MeasureContent(context, Padding);
     }
 
     /// <inheritdoc/>
     public override void Arrange(DocumentEditor control, ArrangeContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        context.Arrange(control.ScrollPart, context.Bounds, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
-        if (control.CornerPart is { } corner)
-        {
-            // The scroll bar stays free.
-            context.Arrange(corner, context.Bounds.Deflate(CornerSpace), HorizontalAlignment.End, VerticalAlignment.Top);
-        }
+
+        // The scroll bar stays free.
+        control.ArrangeContent(context, context.Bounds, CornerSpace);
     }
 
     /// <inheritdoc/>

@@ -31,7 +31,7 @@ public class TimbreTextArea : ControlRenderer<TextArea>
         // The sign of an error has its room at all times: the text would wrap at other places while somebody writes.
         var sign = context.Sizes.SmallIcon + Gap;
         var end = control.Error is null ? Side + sign : Side;
-        var hints = control.MeasureContent(context, control.IsRightToLeft ? new InsetsF64(end, Top, Side, Top) : new InsetsF64(Side, Top, end, Top), s_cornerSpace);
+        var hints = control.MeasureContent(context, control.IsRightToLeft ? new InsetsF64(end, Top, Side, Top) : new InsetsF64(Side, Top, end, Top));
         return hints with { Natural = new SizeF64(UsualWidth, hints.Natural.Height) };
     }
 
@@ -41,11 +41,7 @@ public class TimbreTextArea : ControlRenderer<TextArea>
         ArgumentNullException.ThrowIfNull(control);
         var bounds = context.Bounds;
         var right = control.Error is null ? bounds.Right : Math.Max(bounds.Left, bounds.Right - context.Round(context.Sizes.SmallIcon + Gap));
-        context.Arrange(control.ScrollPart, new RectF64(bounds.Left, bounds.Top, right, bounds.Bottom), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
-        if (control.CornerPart is { } corner)
-        {
-            context.Arrange(corner, bounds.Deflate(s_cornerSpace), HorizontalAlignment.End, VerticalAlignment.Top);
-        }
+        control.ArrangeContent(context, new RectF64(bounds.Left, bounds.Top, right, bounds.Bottom), s_cornerSpace);
     }
 
     /// <inheritdoc/>
