@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 internal static class KindChecks
 {
     public static (string Name, Action<CheckOptions> Run)[] All { get; } =
-        [("kind-place", OpensAtItsOwner), ("kind-leave", LeavesItsArea), ("kind-flags", TellsTheSystem), ("kind-moved", MovesWithItsContent), ("kind-shape", ShowsWhatIsBehind), ("kind-shape-first", HasAShapeAsTheFirstWindow)];
+        [("kind-place", OpensAtItsOwner), ("kind-leave", LeavesItsArea), ("kind-flags", TellsTheSystem), ("kind-moved", MovesWithItsContent), ("kind-menu", HasTheMenuOfTheApp), ("kind-shape", ShowsWhatIsBehind), ("kind-shape-first", HasAShapeAsTheFirstWindow)];
 
     private static void OpensAtItsOwner(CheckOptions options)
     {
@@ -131,6 +131,33 @@ internal static class KindChecks
             run.User.Click(button);
             await run.Until(() => clicks == 2);
         });
+    }
+
+    // The content moves this window and is no title, so a right click on it opens the menu of the app and not the one of the system.
+    private static void HasTheMenuOfTheApp(CheckOptions options)
+    {
+        var text = new TextBlock("Now playing");
+        var opened = 0;
+        CheckRun.Start(options, () => new Window("Player") { Width = 240, Height = 160, IsMovedByContent = true, Content = text }.ContextMenu(CreateMenu), async (run, window) =>
+        {
+            await run.ShowsItsScene(window);
+            if (!run.User.CanActivate)
+            {
+                return;
+            }
+
+            run.User.Move(window, RealUser.GetCenter(text));
+            run.User.Press(PointerButton.Right);
+            await run.Settle();
+            run.User.Release(PointerButton.Right);
+            await run.Until(() => opened == 1);
+        });
+
+        Menu CreateMenu()
+        {
+            opened++;
+            return new Menu(new MenuItem("Next song", static () => { }));
+        }
     }
 
     private static void ShowsWhatIsBehind(CheckOptions options)

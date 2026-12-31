@@ -245,9 +245,15 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
 
     /// <summary>Gets what a visual is for the window system. The title of a window in an area is not the one of the window around it.</summary>
     private WindowPart? GetPart(Visual visual)
-        => visual.WindowPart is { } part && (part == WindowPart.Content || window.Inner is null || ReferenceEquals(visual.Window, window)) ? part
-            : visual.WindowPart is null ? null
-            : WindowPart.Content;
+    {
+        if (ReferenceEquals(visual, window) || visual.WindowPart is not { } part)
+        {
+            // The window itself, such as one with a menu, takes the pointer only where nothing else does. This does not keep its content from moving it.
+            return null;
+        }
+
+        return part == WindowPart.Content || window.Inner is null || ReferenceEquals(visual.Window, window) ? part : WindowPart.Content;
+    }
 
     /// <summary>Gets whether a control had a state the last time, or still fades. All others share their pictures.</summary>
     private bool HasOldLook(Control control)

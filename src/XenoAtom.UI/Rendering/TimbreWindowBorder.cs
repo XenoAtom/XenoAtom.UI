@@ -42,7 +42,10 @@ public class TimbreWindowBorder : ControlRenderer<WindowBorder>
             context.Draw(control.ShownWindow);
             if (control.Scrim is { } scrim)
             {
-                context.Fill(edge, scrim);
+                using (context.FadingIn(Layer.ScrimPart, control.ControlMotions.Dialog))
+                {
+                    context.Fill(edge, scrim);
+                }
             }
 
             if (control.HasEdge && control.IsWindowActive)

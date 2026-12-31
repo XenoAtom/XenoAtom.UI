@@ -72,6 +72,11 @@ public sealed class WindowKindsTests
         Assert.AreEqual(new WindowPartArea(RectF64.FromSize(0, 0, 200, 80), WindowPart.Title), parts[0]);
         Assert.IsTrue(parts.Any(part => part.Part == WindowPart.Content && part.Bounds.Contains(new PointF64(24, 24))));
 
+        // A menu of the app takes the pointer for the window itself, which is what moves it.
+        player.ContextMenu(new Menu(new MenuItem("Next song", static () => { })));
+        test.Turn();
+        Assert.IsFalse(test.Window.Parts.Any(static part => part.Part == WindowPart.Content && part.Bounds.Contains(new PointF64(150, 60))));
+
         player.IsMovedByContent = false;
         test.Turn();
         Assert.IsFalse(test.Window.Parts.Any(static part => part.Part == WindowPart.Title));
