@@ -48,6 +48,8 @@ The window asks whether to stop the work or to keep the window open. The questio
 
 After "Stop and close" the window waits for the work, at most five seconds. `Window.Close` does not ask: it cancels the work and closes at once.
 
+Work that begins while the window closes, for example in `OnDetached`, goes on to its end, and nobody asks about it. Its error is in a `TaskList` of another window. Without one no message shows it, and your app has to look at `Completion`.
+
 At the end of the app, nobody is asked. All work is canceled, and `Application.Run` waits for it, at most five seconds. So work that must not be cut in the middle, such as writing a file, writes another file first and takes its name at the end. The app does not wait again for work whose window has done so already. `Completion` ends in each case, when the work does.
 
 `Application.BackgroundTasks` has all work that has not ended, and what a `TaskList` still shows.

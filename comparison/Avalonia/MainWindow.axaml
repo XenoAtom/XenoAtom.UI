@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Compare" x:Class="Compare.MainWindow" x:DataType="c:MainModel"
+        Title="Compare" Width="1000" Height="700">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="48" Spacing="8" Margin="12,0">
+      <TextBox Width="300" Height="32" Text="{Binding Name}" VerticalAlignment="Center" />
+      <Button Content="Add" />
+      <Button Content="Remove" />
+      <CheckBox Content="Running" />
+    </StackPanel>
+    <DockPanel DockPanel.Dock="Bottom" Height="28">
+      <Border DockPanel.Dock="Right" Width="12" Height="12" Margin="0,8,8,8" Background="#1060F0" />
+      <TextBlock Text="100,000 services" Margin="12,4" />
+    </DockPanel>
+    <ListBox DockPanel.Dock="Left" Width="500" ItemsSource="{Binding Rows}">
+      <ListBox.Styles>
+        <Style Selector="ListBoxItem">
+          <Setter Property="Padding" Value="0" />
+          <Setter Property="Height" Value="32" />
+        </Style>
+      </ListBox.Styles>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="c:Row">
+          <Grid ColumnDefinitions="12,160,*,Auto" ColumnSpacing="10">
+            <Border Width="12" Height="12">
+              <Border.Background>
+                <SolidColorBrush Color="{Binding Color, Converter={x:Static c:Colors.FromNumber}}" />
+              </Border.Background>
+            </Border>
+            <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" Text="{Binding Machine}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="3" Text="{Binding Memory}" VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <TextBox Margin="8,0" AcceptsReturn="True" Text="{Binding Notes, Mode=OneTime}" VerticalContentAlignment="Top" />
+  </DockPanel>
+</Window>

@@ -28,6 +28,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private SizeF64 _normalSize;
     private bool _restoresSize;
 
+    // The limits have to be set as soon as somebody sees the window again.
+    private bool _awaitsLimits;
+
     // A frame, a new size or another limit of the application is on its way to the window system, which can send events meanwhile.
     private bool _isChanging;
 
@@ -277,7 +280,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public void SetSize(SizeF64 size)
     {
-        if (!IsPopup && !_request.SizeToContent && GetSizeState() == 0)
+        if (!IsPopup && !_request.SizeToContent && HasOwnSize)
         {
             ChangeSize(size);
         }
@@ -784,6 +787,12 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _frameRequest = null;
             _pace.EndLate();
         }
+        else if (_awaitsLimits)
+        {
+            _isChanging = true;
+            SetLimits(_request);
+            _isChanging = false;
+        }
 
         TellState();
     }
@@ -855,6 +864,12 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
     }
 
+    /// <summary>
+    /// Gets whether the window has a size of its own, and not the one of its state. SDL forgets that a window is maximized while it is hidden. A Wayland
+    /// compositor remembers it, and ends the application when the window then gets another size.
+    /// </summary>
+    private bool HasOwnSize => (GetSizeState() | (_state & (WindowState.Maximized | WindowState.FullScreen))) == 0;
+
     private WindowState GetSizeState()
     {
         var flags = SDL_GetWindowFlags(_handle);
@@ -863,6 +878,13 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     private void SetLimits(in WindowRequest request)
     {
+        // With the limits SDL sets the size again. It leaves out a maximized window, but does not know it while the window is hidden: see HasOwnSize.
+        _awaitsLimits = (_state & WindowState.Hidden) != 0 && !HasOwnSize;
+        if (_awaitsLimits)
+        {
+            return;
+        }
+
         var scale = 1 / UnitsPerPoint;
         // SDL refuses a minimum above the last maximum.
         SDL_SetWindowMaximumSize(_handle, 0, 0);
@@ -913,7 +935,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     private void UpdateMetrics()
     {
-        var isNormal = !IsPopup && (GetSizeState() | (_state & (WindowState.Maximized | WindowState.FullScreen))) == 0;
+        var isNormal = !IsPopup && HasOwnSize;
         var units = UnitsPerPoint;
         if (units != _units && !IsPopup)
         {

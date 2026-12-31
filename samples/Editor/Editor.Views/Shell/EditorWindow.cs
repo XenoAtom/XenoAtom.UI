@@ -377,6 +377,12 @@ public sealed class EditorWindow
 
     private async Task<bool> AskAsync(OpenText[] texts)
     {
+        // Something else can have closed the window while a text was written, and then nobody is left to answer.
+        if (_session.HasEnded)
+        {
+            return false;
+        }
+
         var (question, details) = texts is [var one]
             ? (one.Outside == OutsideChange.Gone ? $"Write {one.Name} again?" : $"Save the changes in {one.Name}?", one.Outside == OutsideChange.Gone ? "The file is not on the disk any more. This is the only copy of its text." : "Nobody can bring them back later.")
             : ($"Save the changes in {texts.Length} files?", string.Join(", ", texts.Take(6).Select(static text => text.Name)) + (texts.Length > 6 ? " and others" : ""));
@@ -521,7 +527,7 @@ public sealed class EditorWindow
     {
         var view = new Computed<FileView?>(() => Active.Active?.View);
         var branch = new HStack(new Icon(Icons.Branch) { Color = ThemeColor.InkFaint }, new TextBlock(() => _session.Folder?.Branch) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft }) { Spacing = 5, Margin = new InsetsF64(6, 0) };
-        var place = new StatusItem(new Command("Go to a line", () => view.Value?.Editor.ShowLineBar())).Text(() => view.Value?.Editor is { } editor ? $"{editor.Line}:{editor.Column}" : "");
+        var place = new StatusItem(new Command("Go to a line", () => view.Value?.Editor.ShowLineBar()) { CanExecute = () => view.Value is { HasText: true } }).Text(() => view.Value is { HasText: true, Editor: var editor } ? $"{editor.Line}:{editor.Column}" : "");
         var indent = CreateChoice("Indent", () => view.Value?.Text.Indent.Text, [.. ((Indent[])[new(2, false), new(3, false), new(4, false), new(8, false), new(4, true)]).Select(choice => (choice.Text, (Func<OpenText, bool>)(text => text.Indent == choice || (choice.HasTabs && text.Indent.HasTabs)), (Action<OpenText>)(text => text.Indent = choice)))]);
         var encoding = CreateChoice("Encoding, for the next save", () => view.Value?.Text.Document.Format is { } format ? GetName(format) : null, [.. ((TextFormat[])[new(TextEncoding.Utf8, false, default), new(TextEncoding.Utf8, true, default), new(TextEncoding.Utf16, true, default), new(TextEncoding.Latin1, false, default)]).Select(choice => (GetName(choice), (Func<OpenText, bool>)(text => text.Document.Format with { LineBreak = default } == choice), (Action<OpenText>)(text => text.Document.Format = choice with { LineBreak = text.Document.Format.LineBreak })))]);
         var lines = CreateChoice("Ends of the lines", () => view.Value?.Text.Document.Format.LineBreak switch { LineBreak.CarriageReturnLineFeed => "CRLF", LineBreak.CarriageReturn => "CR", LineBreak.LineFeed => "LF", _ => null }, [
@@ -620,7 +626,7 @@ public sealed class EditorWindow
         _window.Commands.Add(commands.RunCommand);
         _window.Commands.Add(new Command("Run a command", () => _palette.Open(_window)) { Gesture = KeyGesture.Primary(Key.P, KeyModifiers.Shift) });
         _palette.Add("Files", () => [.. all, _find.UndoReplacement, _tree.NewFile, _tree.NewFolder]);
-        _palette.Add("Text", () => Active.Active?.View.Editor.Commands.Where(command => command != commands.RunCommand) ?? []);
+        _palette.Add("Text", () => Active.Active?.View is { HasText: true } view ? view.Editor.Commands.Where(command => command != commands.RunCommand) : []);
         return commands;
     }
 
@@ -683,7 +689,7 @@ public sealed class EditorWindow
         }
 
         return _session.Folder is { } folder
-            && await NameDialog.AskAsync(_context, $"Save {text.Name}", "Save", $"A name in {folder.Name}, such as notes/ideas.txt", name, NameDialog.CheckWay) is { } way
+            && !_session.HasEnded && await NameDialog.AskAsync(_context, $"Save {text.Name}", "Save", $"A name in {folder.Name}, such as notes/ideas.txt", name, NameDialog.CheckWay) is { } way
             && await text.SaveAsync(folder.GetPath(way), replacesChanges: false);
     }
 

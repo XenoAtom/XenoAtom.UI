@@ -105,6 +105,12 @@ public sealed class BackgroundTask
     /// <summary>Gets or sets whether its window has waited for its end in vain, so that the application does not wait once more.</summary>
     internal bool HadItsTime { get; set; }
 
+    /// <summary>
+    /// Gets whether the window has closed since the work has begun, or was closing then: it takes the keyboard from a field, and the app can write what is in it. Such work goes on to its end, and has
+    /// nothing to do with the window when that is opened once more.
+    /// </summary>
+    internal bool HasLeftWindow { get; private set; }
+
     /// <summary>Gets the work itself, which ends without an error.</summary>
     internal Task Work { get; private set; } = Task.CompletedTask;
 
@@ -129,7 +135,7 @@ public sealed class BackgroundTask
             throw new InvalidOperationException($"{owner} is not in a window.");
         }
 
-        var task = new BackgroundTask(TaskBoard.Get(application), window, name, work);
+        var task = new BackgroundTask(TaskBoard.Get(application), window, name, work) { HasLeftWindow = window.IsClosing };
         task._board.Add(task);
         task.Begin();
         return task;
@@ -177,7 +183,7 @@ public sealed class BackgroundTask
             throw new InvalidOperationException($"The window of {this} has closed.");
         }
 
-        (_cancel, _completion, HadItsTime) = (new CancellationTokenSource(), CreateCompletion(), false);
+        (_cancel, _completion, HadItsTime, HasLeftWindow) = (new CancellationTokenSource(), CreateCompletion(), false, Window.IsClosing);
         _board.Add(this);
         _state.Value = (BackgroundTaskState.Running, null);
         Begin();
@@ -217,9 +223,13 @@ public sealed class BackgroundTask
         _completion.TrySetResult(_end);
     }
 
+    /// <summary>Gets whether the work belongs to a window as it is open now.</summary>
+    internal bool IsOf(Window window) => ReferenceEquals(Window, window) && !HasLeftWindow;
+
     /// <summary>The window has closed.</summary>
     internal void Leave()
     {
+        HasLeftWindow = true;
         _timer.Stop();
         if (IsWorking)
         {
@@ -235,7 +245,7 @@ public sealed class BackgroundTask
     internal void UpdateToast()
     {
         var state = _state.Peek().State;
-        var isWanted = !_board.HasList && !_isDismissed && Window.Application is not null && state switch
+        var isWanted = !_board.HasList && !_isDismissed && !HasLeftWindow && Window.Application is not null && state switch
         {
             BackgroundTaskState.Failed => true,
             BackgroundTaskState.Done => _toast is not null,
@@ -277,7 +287,7 @@ public sealed class BackgroundTask
         return _state.Value switch
         {
             (BackgroundTaskState.Done, _) => $"{Name}: {strings.TaskIsDone}",
-            (BackgroundTaskState.Failed, { } error) => $"{Name}: {error.Message}",
+            (BackgroundTaskState.Failed, { } error) => $"{Name}: {VisibleText.OfLines(error.Message)}",
             _ => Name,
         };
     }
@@ -378,7 +388,7 @@ public sealed class BackgroundTask
         }
 
         UpdateToast();
-        if (Window.Application is null || (state != BackgroundTaskState.Failed && !_board.HasList))
+        if (!_board.HasList && (state != BackgroundTaskState.Failed || HasLeftWindow || Window.Application is null))
         {
             _board.Remove(this);
         }

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Immutable;
+using XenoAtom.UI;
 
 namespace Files.Model;
 
@@ -137,7 +138,7 @@ public sealed class FolderPane
         }
         catch (Exception exception) when (DiskThread.IsFromDisk(exception))
         {
-            return exception.Message;
+            return VisibleText.OfLines(exception.Message);
         }
 
         if (_session.Find(path) is not { } folder)

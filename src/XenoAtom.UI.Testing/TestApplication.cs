@@ -36,6 +36,10 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     // An application that still has something to do then will never end.
     private const int MaxTurns = 10_000;
 
+    // How many turns of such an application are looked at, and how many of its changes the message has.
+    private const int ExplainedTurns = 5;
+    private const int MaxExplained = 40;
+
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(5);
 
     // A motion that takes longer is one without an end.
@@ -248,14 +252,22 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         }
 
         var before = BeginCount();
+        IDisposable? listening = null;
         try
         {
-            var turns = 0;
+            var (turns, known) = (0, 0L);
             do
             {
-                if (++turns > MaxTurns)
+                if (++turns == MaxTurns - ExplainedTurns)
                 {
-                    throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"The application is not quiet after {MaxTurns} turns: in each one it posts something, sets a timer for now, or changes a value that asks for a frame."));
+                    // Somebody else can listen already.
+                    listening = Inspector.Changes.Listen();
+                    known = Inspector.Changes.GetEntries() is [.., var last] ? last.Number : 0;
+                }
+                else if (turns > MaxTurns)
+                {
+                    var changes = Inspector.Changes.GetEntries(known);
+                    throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"The application is not quiet after {MaxTurns} turns: in each one it posts something, sets a timer for now, or changes a value that asks for a frame.\n{(changes.IsEmpty ? "No value has changed in the last turns." : $"The last changes:\n{ChangeLog.Write([.. changes.TakeLast(MaxExplained)])}")}"));
                 }
 
                 _clock.RunDueTimers();
@@ -265,6 +277,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         }
         finally
         {
+            listening?.Dispose();
             EndCount(before);
         }
     }

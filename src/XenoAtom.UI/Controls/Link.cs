@@ -97,7 +97,7 @@ public sealed partial class Link : Pressable, IOpenedLink
 
     /// <inheritdoc/>
     /// <remarks>Two addresses that differ only after the # are equal for .NET.</remarks>
-    bool IOpenedLink.IsCurrent(Uri address, int number) => number == _opened && Bind.Address.Peek() is { } now && LinkOpener.GetText(address) == LinkOpener.GetText(now);
+    bool IOpenedLink.IsCurrent(Uri address, int number) => number == _opened && Bind.Address.Peek() is { } now && LinkOpener.GetAddress(address) == LinkOpener.GetAddress(now);
 
     /// <inheritdoc/>
     protected override void OnDetached()

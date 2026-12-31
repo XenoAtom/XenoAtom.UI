@@ -116,6 +116,7 @@ public sealed class FileChanges
     /// <param name="undone">What it takes back.</param>
     private BackgroundTask Start(string name, Func<Func<string, string>, Action<WorkRun>> create, IReadOnlyList<(string From, string To)>? renames = null, UndoEntry? undone = null)
     {
+        name = VisibleText.Of(name);
         var isQuick = renames is not null;
         QuickWork[] before = undone is null ? [.. _quick] : [];
         Action<WorkRun>? work = null;
@@ -175,7 +176,7 @@ public sealed class FileChanges
                     await place.Before.WaitAsync(token).ConfigureAwait(false);
                 }
 
-                run = new WorkRun(_source, _createQuestions(task), task.Report, token) { Steps = quick?.Steps ?? [] };
+                run = new WorkRun(_source, _createQuestions(task), (progress, detail) => task.Report(progress, detail is null ? null : VisibleText.Of(detail)), token) { Steps = quick?.Steps ?? [] };
                 await DiskThread.Run(() =>
                 {
                     work(run);

@@ -47,6 +47,21 @@ A new panel, structure or property belongs into `RandomWorld.cs`.
 
 `ExploreControlsTests` uses the controls instead, with clicks and keys, in a window that has all of them. The same variable makes it longer: 300,000 actions take a bit more than a minute on an Apple M4 Pro. A new control belongs into its window. `Page_CanBeUsedAtRandom` of `GalleryTests` does the same with each page of the gallery, and the variable has the actions for one page.
 
+## Long runs
+
+`XenoAtom.UI.LongRuns` plays random actions for hours: all controls, the gallery, the apps Editor, Files, Settings and System with their played data, and an editor with 100,000 lines. Windows open and close, and the theme, the scale, the size of the letters and the displays change. No CI job runs it. Run it before a release, and after a change of windows, popups or memory:
+
+```sh
+dotnet run --project XenoAtom.UI.LongRuns -c Release -- --offline --minutes 180 --seed 1 --file numbers.csv
+```
+
+- **It fails** when a window that has closed stays in memory, when the memory, the handles or the threads still grow after the first quarter, when an exception comes, and when the app hangs or never comes to rest. The exit code is 1 then, and 3 when it hangs. The last actions are in the output.
+- **The numbers** of each minute are in the file. Growth needs at least 12 of them. What only begins to grow in the last minutes, or grows by less than 16 MB outside of .NET, does not make the run fail, so look at the file too.
+- **`--software` and `--vulkan`** open real windows, which take the keyboard. Use them where nobody works, such as in the container of [Real windows](#real-windows).
+- **`--world Files`** plays only one of the apps.
+- **`--hold`** keeps the process after a failure. In Linux, `dotnet-dump collect -p <id>` and its command `gcroot` say who holds the window.
+- **The same seed plays the same actions.** Editor, Files, Settings and the large text also work on real threads, so after a while two runs of them can differ.
+
 ## Two threads
 
 `XenoAtom.UI.Tests` runs an app on one thread, and `XenoAtom.UI.Checked.Tests` runs the same tests with a [window thread of its own](testing.md#two-threads). There a turn still waits for the frame. `RestlessTests` does not: the app goes on while the window thread draws, scrolls and moves, as in a real app. So its result can depend on the moment. A fault that it finds needs a test of its own, which shows it each time. For a long run it has the same variable as the random test.

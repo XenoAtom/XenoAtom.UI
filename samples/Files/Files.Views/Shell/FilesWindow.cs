@@ -101,7 +101,7 @@ public sealed class FilesWindow
 
         // The keys work in the files whenever they work nowhere else: at the start, in a new tab, and when the list becomes tiles. What a small window shows in their place gets the keys, too.
         var last = Side.None;
-        _ = new Follower<(bool IsFree, Visual Main, bool IsThere, Side Front)>(() => (_window.FocusedVisual is null, Main, Main.Size.Height > 0, Front), state =>
+        new Follower<(bool IsFree, Visual Main, bool IsThere, Side Front)>(() => (_window.FocusedVisual is null, Main, Main.Size.Height > 0, Front), state =>
         {
             var isNew = state.Front != last || (state.Front == Side.None && Active.IsNew);
             if (state.IsThere && (isNew || _window.FocusedVisual is null) && (state.Main is ItemsView ? state.Main.Focus() : state.Main.FocusFirst()))
@@ -109,7 +109,7 @@ public sealed class FilesWindow
                 last = state.Front;
                 Active.IsNew &= state.Front != Side.None;
             }
-        }).Start();
+        }).StartWith(_session);
         Watch();
         Start(folder);
     }
@@ -163,6 +163,9 @@ public sealed class FilesWindow
     };
 
     /// <summary>Gets what fills the middle of the window.</summary>
+    /// <summary>Gets whether the preview has the place of the files, because there is no room beside them.</summary>
+    internal bool ShowsPreviewInFront => Front == Side.Preview;
+
     private Visual Main => Front switch
     {
         Side.Places => _side.Visual,
@@ -227,7 +230,7 @@ public sealed class FilesWindow
             new ZStack(tab.First.Visual).IsVisible(() => hasRoom.Value || tab.Active == tab.First),
             new ComputedVisual(() => hasRoom.Value || tab.Active == tab.Second ? tab.Second?.Visual : null));
         tab.Tab = new Tab("", content) { Mark = new HStack(Drawing.ForFolder(_context, () => tab.First.Pane.Current, 17), new If(() => isTwo.Value, () => Drawing.ForFolder(_context, () => tab.Second?.Pane.Current, 17))) { Spacing = 3 } };
-        tab.Tab.Text(() => tab.Second?.Pane.Current is { } beside ? $"{tab.First.Pane.Current?.Name} | {beside.Name}" : tab.First.Pane.Current?.Name ?? "Files");
+        tab.Tab.Text(() => tab.Second?.Pane.Current is { } beside ? VisibleText.Of($"{tab.First.Pane.Current?.Name} | {beside.Name}") : VisibleText.Of(tab.First.Pane.Current?.Name ?? "Files"));
         tab.Tab.Tint(() => FileHues.Get(tab.First.Pane.Current?.Color ?? FolderColor.Blue));
         tab.Tab.CanClose(() => _open.Count > 1);
         tab.Tab.Closed += (_, _) => Close(tab);
@@ -296,7 +299,7 @@ public sealed class FilesWindow
         {
             if (!await launcher.OpenAsync(new FileGrant(path)))
             {
-                _context.Say($"No app opens {entry.Name}.");
+                _context.Say($"No app opens {VisibleText.Of(entry.Name)}.");
             }
         }
         else
@@ -424,7 +427,7 @@ public sealed class FilesWindow
         _isReady = true;
         if (_store is not null)
         {
-            _ = new Follower<string>(() => GetMemory().Write(), Save).Start();
+            new Follower<string>(() => GetMemory().Write(), Save).StartWith(_session);
         }
     }
 

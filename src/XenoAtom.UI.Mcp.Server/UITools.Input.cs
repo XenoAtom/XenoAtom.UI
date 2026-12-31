@@ -112,7 +112,7 @@ partial class UITools
         var result = await RecordAsync(
             entry,
             () => app.ActAsync(new ActRequest(probe?.Node ?? node, action, value, way, pace), cancellationToken),
-            result => TestWriter.WriteAction(probe?.Locator, action, value, result?.IsSecret ?? false, result?.Way == ActWay.Pointer)).ConfigureAwait(false);
+            result => TestWriter.WriteAction(probe?.Locator, action, value, result?.IsSecret ?? true, result?.Way == ActWay.Pointer)).ConfigureAwait(false);
         return Write(result, result.Way != ActWay.Pointer ? "Done." : action.Equals(nameof(SemanticActions.SetValue), StringComparison.OrdinalIgnoreCase) ? "Done. It was written with the keyboard." : "Done. It was a click.", result.IsDone ? "" : $"It was not done: {await FindReasonAsync().ConfigureAwait(false)}");
 
         async Task<string> FindReasonAsync()

@@ -5,6 +5,7 @@ on:
     paths-ignore:
     - '.alta/**'
     - 'artifacts/**'
+    - 'comparison/**'
     - 'doc/**'
     - 'img/**'
     - 'readme.md'

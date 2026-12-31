@@ -145,12 +145,12 @@ internal sealed partial class DragOverlay : Visual
 
         if (data.Find<FileList>() is { } files)
         {
-            return files.Count == 1 ? Create(files[0].Name) : new TextBlock { MaxWidth = 240 }.Text(() => UIStrings.Of(this).GetFileCount(files.Count.ToString(CultureInfo.CurrentCulture)));
+            return files.Count == 1 ? Create(VisibleText.Of(files[0].Name)) : new TextBlock { MaxWidth = 240 }.Text(() => UIStrings.Of(this).GetFileCount(files.Count.ToString(CultureInfo.CurrentCulture)));
         }
 
         // Of a long text only the beginning says what it is.
         return Create(data.Find<string>() is { } content ? content.Trim() is { Length: > 80 } trimmed ? trimmed[..80] : content.Trim() : data.DefaultText ?? "");
 
-        static TextBlock Create(string text) => new(text) { MaxWidth = 240, MaxLines = 1 };
+        static TextBlock Create(string text) => new(VisibleText.OfLines(text)) { MaxWidth = 240, MaxLines = 1 };
     }
 }

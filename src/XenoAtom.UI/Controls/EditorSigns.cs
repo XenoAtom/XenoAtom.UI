@@ -18,7 +18,7 @@ public sealed class EditorSigns : EditorMargin
     }
 
     /// <inheritdoc/>
-    protected override double GetWidth(double characterWidth) => Editor.Lines.RowHeight * RowsWide;
+    protected override double GetWidth(double characterWidth) => Editor.Lines.NextRowHeight * RowsWide;
 
     /// <inheritdoc/>
     protected internal override void OnPointerPressed(ref PointerEvent e)

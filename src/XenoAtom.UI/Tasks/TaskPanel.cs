@@ -19,7 +19,7 @@ internal sealed class TaskPanel : Visual
             new HStack(
                 new TextBlock(task.Name) { MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center }.Grow(1),
                 new If(() => task.State is BackgroundTaskState.Running or BackgroundTaskState.Canceling, () => new Button(new TextBlock().Text(() => UIStrings.Of(this).Cancel)).Kind(ButtonKind.Quiet).IsEnabled(() => task.State == BackgroundTaskState.Running).Click(task.Cancel)),
-                new If(() => task.State is BackgroundTaskState.Failed or BackgroundTaskState.Canceled, () => new Button(new TextBlock().Text(() => UIStrings.Of(this).TryAgain)).Kind(ButtonKind.Quiet).Click(task.TryAgain)),
+                new If(() => task.State is BackgroundTaskState.Failed or BackgroundTaskState.Canceled && task.Window.Application is not null, () => new Button(new TextBlock().Text(() => UIStrings.Of(this).TryAgain)).Kind(ButtonKind.Quiet).Click(task.TryAgain)),
                 new If(() => task.State is BackgroundTaskState.Failed or BackgroundTaskState.Canceled or BackgroundTaskState.Done, () => new Button(new Icon(Icons.Close)) { Kind = ButtonKind.Quiet }.Name(() => UIStrings.Of(this).Close).Click(task.Remove)))
             { Spacing = 4, MinHeight = 28 },
             new ProgressBar { Name = task.Name }.Value(() => task.Progress).IsFailed(() => task.State == BackgroundTaskState.Failed).IsVisible(() => task.State is not (BackgroundTaskState.Done or BackgroundTaskState.Canceled)),
@@ -38,7 +38,11 @@ internal sealed class TaskPanel : Visual
 
     protected override void OnDetached() => Left?.Invoke();
 
-    protected internal override void Describe(ref Semantics semantics) => semantics.Role = IsItem ? Role.ListItem : Role.Group;
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        semantics.Role = IsItem ? Role.ListItem : Role.Group;
+        semantics.Error = _task.State == BackgroundTaskState.Failed ? GetDetail() : null;
+    }
 
     private string GetDetail()
     {
@@ -48,7 +52,7 @@ internal sealed class TaskPanel : Visual
             BackgroundTaskState.Canceling => strings.TaskIsStopping,
             BackgroundTaskState.Canceled => strings.TaskIsCanceled,
             BackgroundTaskState.Done => strings.TaskIsDone,
-            BackgroundTaskState.Failed => _task.Error!.Message,
+            BackgroundTaskState.Failed => VisibleText.OfLines(_task.Error!.Message),
             _ => _task.Detail ?? "",
         };
     }

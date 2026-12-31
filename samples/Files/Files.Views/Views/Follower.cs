@@ -6,7 +6,7 @@ using Files.Model;
 
 namespace Files.Views;
 
-/// <summary>Reads something, and gives it to a function each time when it is another one. It is for what is no visual, such as the disk.</summary>
+/// <summary>Reads something, and gives it to a function each time when it is another one. It is for what is no visual, such as the disk. One that follows what stays longer than its window has to be disposed with it: otherwise it keeps the window in memory.</summary>
 internal sealed class Follower<T>(Func<T> read, Action<T> use) : Run
 {
     private bool _isPosted;

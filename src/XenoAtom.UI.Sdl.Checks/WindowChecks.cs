@@ -23,6 +23,7 @@ internal static class WindowChecks
         ("content", IsAsLargeAsItsContent),
         ("sizes", FollowsManySizes),
         ("states", ChangesItsState),
+        ("hidden-maximized", ChangesWhileItIsHiddenAndMaximized),
         ("windows", OpensSeveral),
     ];
 
@@ -230,6 +231,36 @@ internal static class WindowChecks
         // Larger and smaller in turn, as a list that opens and closes.
         static SizeF64 GetSize(int i) => i % 2 == 0 ? new SizeF64(200 + (i * 8), 100 + (i * 5)) : new SizeF64(480 - (i * 8), 320 - (i * 5));
     }
+
+    /// <summary>A Wayland compositor ends an application whose window is maximized and has another size.</summary>
+    private static void ChangesWhileItIsHiddenAndMaximized(CheckOptions options)
+        => CheckRun.Start(options, () => new Window("Hidden") { Width = 320, Height = 160, Content = "Maximized" }, async (run, window) =>
+        {
+            var size = window.Size;
+            window.State = WindowState.Maximized;
+            await run.Until(() => (window.State & WindowState.Maximized) != 0 && window.Size.Width > size.Width);
+            await run.Settle();
+            var maximized = window.Size;
+
+            window.State = WindowState.Hidden;
+            await run.Until(() => run.Platform.Do(() => (SDL_GetWindowFlags(run.Platform.Get(window).Inner.NativeWindow) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) != 0).Result);
+            (window.Title, window.MinSize) = ("Another title", new SizeF64(200, 100));
+            window.Resize(new SizeF64(400, 200));
+            await run.Settle();
+
+            // The compositor hears of a wrong size here.
+            window.State = WindowState.Maximized;
+            await run.Settle();
+            CheckRun.AreEqual(maximized, window.Size);
+            if (run.User.CanRestore)
+            {
+                await run.Until(() => (window.State & (WindowState.Maximized | WindowState.Hidden)) == WindowState.Maximized, $"{window.State}");
+                window.State = WindowState.None;
+                await run.Until(() => window.Size == size, $"{window.Size}");
+                CheckRun.AreEqual((200, 100), run.Platform.Do(() => SDL_GetWindowMinimumSize(run.Platform.Get(window).Inner.NativeWindow, out var width, out var height) ? (width, height) : default).Result);
+                await run.ShowsItsScene(window);
+            }
+        });
 
     private static void ChangesItsState(CheckOptions options)
     {

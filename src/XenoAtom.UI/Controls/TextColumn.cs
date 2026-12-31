@@ -35,6 +35,12 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
     /// </summary>
     public Func<T, string?>? Detail { get; init; }
 
+    /// <summary>
+    /// Gets what gets the text that stands in the cell, or <see langword="null"/> when it is the text itself. A name from somebody else can have signs that nobody sees: <c>Shown = VisibleText.Of</c>.
+    /// The editor, the order, the filter and the clipboard work with the text itself.
+    /// </summary>
+    public Func<string, string>? Shown { get; init; }
+
     /// <summary>Gets the style of the text.</summary>
     [System.ComponentModel.DefaultValue(TextKind.Body)]
     public TextKind Kind { get; init; } = TextKind.Body;
@@ -63,7 +69,7 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
             cell.Icon(icon, color);
         }
 
-        cell.Text(Get(item), color, Kind, Detail?.Invoke(item));
+        cell.Text(GetShown(item), color, Kind, Detail?.Invoke(item));
     }
 
     /// <inheritdoc/>
@@ -78,6 +84,9 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
 
     /// <inheritdoc/>
     protected internal override string GetText(T item) => Get(item);
+
+    /// <inheritdoc/>
+    internal override string GetText(T item, UIStrings words) => GetShown(item);
 
     /// <inheritdoc/>
     internal override string? GetDetail(T item) => Detail?.Invoke(item);
@@ -97,6 +106,8 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
     }
 
     private protected override Visual CreateEditor(State<string> value) => new TextBox().Text(value).Validate(value => Check?.Invoke(value));
+
+    private string GetShown(T item) => Shown is { } show ? show(Get(item)) : Get(item);
 
     private static Func<T, string> ToText(Func<T, string?> get)
     {

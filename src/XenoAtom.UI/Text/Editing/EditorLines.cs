@@ -103,6 +103,9 @@ internal sealed class EditorLines
     /// <summary>Gets the height of a row.</summary>
     public double RowHeight => _look.RowHeight / _look.Scale;
 
+    /// <summary>Gets the height of a row in the look that comes next. It is known from <see cref="Measure"/> on, when the look still waits for the width of the margins.</summary>
+    public double NextRowHeight => _measured.LineHeight;
+
     /// <summary>Gets the width of a digit.</summary>
     public double CharacterWidth { get; private set; }
 
@@ -756,14 +759,7 @@ internal sealed class EditorLines
                 continue;
             }
 
-            c = c switch
-            {
-                < ' ' => (char)('\u2400' + c),
-                '\x7F' => '\u2421',
-                < '\xA0' or '\u2028' or '\u2029' => '\uFFFD',
-                >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069' when _look.IsCode => '\uFFFD',
-                _ => c,
-            };
+            c = _look.IsCode && VisibleText.IsDirection(c) ? '\uFFFD' : VisibleText.GetSign(c);
         }
     }
 

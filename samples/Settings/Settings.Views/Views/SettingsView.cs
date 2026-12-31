@@ -79,7 +79,7 @@ public sealed partial class SettingsView : Component
         {
             Find();
             return Task.CompletedTask;
-        }, static () => true, KeyGesture.Primary(Key.F));
+        }, () => Window is not null, KeyGesture.Primary(Key.F));
     }
 
     /// <summary>Gets the settings.</summary>
@@ -135,6 +135,12 @@ public sealed partial class SettingsView : Component
                 }
             }
 
+            // Something else can have closed the window meanwhile, and then nobody is left to answer.
+            if (Window is null)
+            {
+                return true;
+            }
+
             // Somebody can have gone on writing while a question was open, so it looks again until nothing is left.
             var changed = Session.Groups.Where(static group => group.IsChanged).ToArray();
             if (changed.Length == 0)
@@ -153,7 +159,7 @@ public sealed partial class SettingsView : Component
             var groups = changed.Where(group => group == asking || !CanAsk(group)).ToArray();
             Open(asking ?? changed[0]);
             await Task.WhenAll(groups.Select(static group => group.SaveAsync()));
-            if (groups.FirstOrDefault(static group => group.Notice is not null || group.HasProblem) is { } wrong)
+            if (Window is not null && groups.FirstOrDefault(static group => group.Notice is not null || group.HasProblem) is { } wrong)
             {
                 Open(wrong, wrong.GetErrors().FirstOrDefault());
                 return false;
@@ -406,12 +412,18 @@ public sealed partial class SettingsView : Component
 
     private void OpenList()
     {
+        // The list has just lost its room, and the button comes with the next frame.
+        if (_listPlace is not { Window: not null } place)
+        {
+            return;
+        }
+
         // What somebody has looked for last time would hide the pages.
         _popupFilter.Value = "";
         _popup ??= new Popup(new VStack(CreateSide(_popupFilter, CreateSearch(_popupFilter), () => _popup!.Close())) { MaxHeight = 480 }.Width(static () => 260 * TextScale)) { Padding = default };
 
         // Its place goes when there is room for the list, and the popup with it. At the button itself, Enter in the search would press it when the popup closes.
-        _popup.Open(_listPlace!);
+        _popup.Open(place);
     }
 
     private Visual CreateNothing() => new VStack(

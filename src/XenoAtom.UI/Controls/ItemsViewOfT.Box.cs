@@ -32,8 +32,10 @@ public abstract partial class ItemsView<T, TKey>
             }
         }
 
-        private protected override void Select(in TouchedLines old, in TouchedLines now, bool isOther)
-            => list.Select((Box: this, Old: old, Now: now, IsOther: isOther), static (selection, change) =>
+        private protected override bool Select(in TouchedLines old, in TouchedLines now, bool isOther)
+        {
+            var (selection, version) = (list.Bind.Selection.Peek(), list.Bind.Selection.Peek().Version);
+            list.Select((Box: this, Old: old, Now: now, IsOther: isOther), static (selection, change) =>
             {
                 var box = change.Box;
                 var hasChanged = box._isFirst && box._keeps && selection.CopyFrom(box._before!);
@@ -51,6 +53,8 @@ public abstract partial class ItemsView<T, TKey>
                     selection.Change(hasChanged);
                 }
             });
+            return selection.Version != version;
+        }
 
         private protected override void Restore() => list.Select(_before!, static (selection, before) => selection.Change(selection.CopyFrom(before)));
 

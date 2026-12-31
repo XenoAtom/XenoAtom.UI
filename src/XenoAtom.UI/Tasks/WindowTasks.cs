@@ -14,6 +14,7 @@ internal sealed class WindowTasks : Run
     private readonly TaskBoard _board;
     private readonly Window _window;
     private WindowProgress _shown;
+    private bool _hasClosed;
 
     public WindowTasks(TaskBoard board, Window window)
     {
@@ -36,7 +37,7 @@ internal sealed class WindowTasks : Run
         var (working, known, failed, sum) = (0, 0, 0, 0.0);
         foreach (var task in _board.All)
         {
-            if (!ReferenceEquals(task.Window, _window))
+            if (!task.IsOf(_window))
             {
                 continue;
             }
@@ -74,8 +75,8 @@ internal sealed class WindowTasks : Run
 
     private async ValueTask OnClosing(WindowClosingEvent e)
     {
-        // The app can start more while the user thinks.
-        while (_board.GetWorking(_window) is { Count: > 0 } tasks)
+        // The app can start more while the user thinks. Or it closes the window itself, and what begins after that is asked about by another one of this kind.
+        while (!_hasClosed && _board.GetWorking(_window) is { Count: > 0 } tasks)
         {
             var strings = UIStrings.Of(_window);
             var ends = Task.WhenAll(tasks.Select(static task => task.Completion));
@@ -131,6 +132,7 @@ internal sealed class WindowTasks : Run
     public new void Dispose()
     {
         base.Dispose();
+        _hasClosed = true;
         _window.Closing -= OnClosing;
     }
 }

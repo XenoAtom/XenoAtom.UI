@@ -25,10 +25,10 @@ internal sealed class FolderTree
         (_session, _getPane) = (session, getPane);
         Tree = new TreeView<Folder, long>(session.Places, static folder => folder.Id, static folder => folder.Children, item => new HStack(
             Drawing.ForFolder(context, () => item.Value, 17),
-            new TextBlock(() => item.Value.Name) { MaxLines = 1, Trimming = TextTrimming.End }) { Spacing = 8 })
+            new TextBlock(() => VisibleText.Of(item.Value.Name)) { MaxLines = 1, Trimming = TextTrimming.End }) { Spacing = 8 })
         {
             Name = "Folders",
-            ItemText = static folder => folder.Name,
+            ItemText = static folder => VisibleText.Of(folder.Name),
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
@@ -43,15 +43,15 @@ internal sealed class FolderTree
         Tree.OnActivatedApart(e => open(e.Value, true));
 
         // The first place is open from the start, so that nobody begins with a single line.
-        _ = new Follower<Folder?>(() => session.Places.Count > 0 ? session.Places[0] : null, place =>
+        new Follower<Folder?>(() => session.Places.Count > 0 ? session.Places[0] : null, place =>
         {
             if (place is not null)
             {
                 Tree.Expanded.Add(place.Id);
             }
-        }).Start();
-        _ = new Follower<HashSet<Folder>>(GetOpen, session.SetOpen).Start();
-        _ = new Follower<Folder?>(() => getPane().Current, Follow).Start();
+        }).StartWith(session);
+        new Follower<HashSet<Folder>>(GetOpen, session.SetOpen).StartWith(session);
+        new Follower<Folder?>(() => getPane().Current, Follow).StartWith(session);
     }
 
     /// <summary>Gets the tree.</summary>

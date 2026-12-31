@@ -138,7 +138,10 @@ public sealed partial class Splitter : Visual, ISplit
     {
         var (first, second, isVertical, room) = (First, Second, IsVertical, context.Constraints);
         var seam = GetLength(context.Measure(_handle, room).Natural, isVertical);
-        var parts = Deflate(room, seam, isVertical);
+
+        // In the direction in which the seam moves, a part is asked without a limit, as in a stack. With the room of the splitter it would hear two sizes
+        // for each one that the splitter hears, so twice as many with each splitter in another one.
+        var parts = WithLength(room, double.PositiveInfinity, isVertical);
         var firstHints = context.Measure(_first, parts);
         var secondHints = context.Measure(_second, parts);
         if (!HasSeam)
@@ -175,7 +178,7 @@ public sealed partial class Splitter : Visual, ISplit
     {
         var (isVertical, bounds) = (IsVertical, context.Bounds);
         var seam = GetLength(context.Measure(_handle, new LayoutConstraints(bounds.Size)).Natural, isVertical);
-        var parts = Deflate(new LayoutConstraints(bounds.Size), seam, isVertical);
+        var parts = WithLength(new LayoutConstraints(bounds.Size), double.PositiveInfinity, isVertical);
         var firstHints = context.Measure(_first, parts);
         var secondHints = context.Measure(_second, parts);
         SplitterRoom room = default;
@@ -237,8 +240,6 @@ public sealed partial class Splitter : Visual, ISplit
     }
 
     private static double GetLength(SizeF64 size, bool isVertical) => isVertical ? size.Height : size.Width;
-
-    private static LayoutConstraints Deflate(LayoutConstraints room, double seam, bool isVertical) => WithLength(room, Math.Max(0, (isVertical ? room.MaxHeight : room.MaxWidth) - seam), isVertical);
 
     private static LayoutConstraints WithLength(LayoutConstraints room, double length, bool isVertical) => isVertical ? room with { MaxHeight = length } : room with { MaxWidth = length };
 }

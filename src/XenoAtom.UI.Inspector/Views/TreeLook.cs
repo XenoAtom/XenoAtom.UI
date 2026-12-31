@@ -22,11 +22,11 @@ internal static class TreeLook
 
         var end = text.AsSpan().IndexOfAny('\r', '\n');
         var line = end < 0 ? text : text[..end];
-        return line.Length > LongestText || end >= 0 ? $"{line.AsSpan(0, Math.Min(line.Length, LongestText))}…" : line;
+        return VisibleText.Of(line.Length > LongestText || end >= 0 ? $"{line.AsSpan(0, Math.Min(line.Length, LongestText))}…" : line);
     }
 
     /// <summary>Gets a name by which a person finds a node.</summary>
-    public static string GetName(NodeInfo node) => string.Join(' ', new[] { node.Type, node.Id is { } id ? $"#{id}" : null, GetText(node) }.Where(static part => part is not null));
+    public static string GetName(NodeInfo node) => string.Join(' ', new[] { node.Type, node.Id is { } id ? $"#{VisibleText.Of(id)}" : null, GetText(node) }.Where(static part => part is not null));
 
     public static string GetNumber(double value) => double.IsFinite(value) ? value.ToString("0.##", CultureInfo.CurrentCulture) : "Not set";
 

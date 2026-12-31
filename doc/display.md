@@ -106,6 +106,23 @@ var logo = new Image(new PictureImage(file.Picture, new RectF64(PointF64.Zero, f
 - **`BlendSpace.EncodedSrgb` mixes transparent colors as a browser does.** SVG files are made for that.
 - **Read a file once** and keep it. All images and windows can share it.
 - **Fonts:** a file has only the names of its fonts. With `SvgOptions.Fonts` its texts look the same on each computer.
+- **It opens nothing:** a link in the file to another file or to an address is left out, unless you give an `SvgOptions.LoadImage`.
+
+A file from somebody else can be small and still ask for hours of drawing. `Load` refuses one that is too large or too deep, and throws an `InvalidDataException`. The drawing needs a limit of its own:
+
+```csharp
+var foreign = SvgPicture.Load("from-the-web.svg");
+var recorder = new PictureRecorder();
+recorder.Draw(foreign.Picture, maxWork: 4_000L * 100 * 100);
+var avatar = new Image(new PictureImage(recorder.Finish(), new RectF64(0, 0, 100, 100), new Size32(100, 100)))
+{
+    Width = 100,
+    Height = 100,
+};
+```
+
+- **`maxWork`** counts pixels that are filled once. This is enough to fill the whole image 4,000 times, or for about 5,000 small shapes. What does not fit any more is left out.
+- **The size** of the image is the one of the app. The one that the file gives can be a billion pixels.
 
 ## Link
 
@@ -115,7 +132,7 @@ var links = new VStack(
     new Link("Show the log").Click(() => isLogShown.Value = true)) { Spacing = 4 };
 ```
 
-- **What it opens:** `http`, `https` and `mailto`, with the app that the user has chosen for it. It never opens another address, such as a file, so an address from outside of your app cannot start a program.
+- **What it opens:** `http`, `https` and `mailto`, with the app that the user has chosen for it. It never opens another address, such as a file, so an address from outside of your app cannot start a program. A `mailto` that asks the mail program to attach a file does not open either.
 - **When nothing opens it,** the link shows its address, with a button that copies it.
 - **What your app does instead:** `Click`, or a handler of `Clicked` that sets `IsHandled`.
 - **Hint:** the address is the hint of the link, so a user sees where it goes before they press it.

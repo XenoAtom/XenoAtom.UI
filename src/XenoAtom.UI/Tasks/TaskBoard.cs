@@ -47,7 +47,7 @@ internal sealed class TaskBoard
             All.Add(task);
         }
 
-        if (!_windows.ContainsKey(task.Window))
+        if (!task.HasLeftWindow && !_windows.ContainsKey(task.Window))
         {
             _windows.Add(task.Window, new WindowTasks(this, task.Window));
         }
@@ -71,7 +71,7 @@ internal sealed class TaskBoard
         var tasks = new List<BackgroundTask>();
         foreach (var task in All)
         {
-            if (ReferenceEquals(task.Window, window) && task.IsWorking)
+            if (task.IsOf(window) && task.IsWorking)
             {
                 tasks.Add(task);
             }
@@ -84,7 +84,7 @@ internal sealed class TaskBoard
     {
         foreach (var task in All.ToArray())
         {
-            if (!HasList && !task.IsWorking && task.State != BackgroundTaskState.Failed)
+            if (!HasList && !task.IsWorking && (task.State != BackgroundTaskState.Failed || task.HasLeftWindow))
             {
                 All.Remove(task);
             }
@@ -95,15 +95,19 @@ internal sealed class TaskBoard
 
     private void OnLeaving(Visual visual)
     {
-        if (visual is not Window window || !_windows.Remove(window, out var tasks))
+        if (visual is not Window window)
         {
             return;
         }
 
-        tasks.Dispose();
+        if (_windows.Remove(window, out var tasks))
+        {
+            tasks.Dispose();
+        }
+
         foreach (var task in All.ToArray())
         {
-            if (ReferenceEquals(task.Window, window))
+            if (task.IsOf(window))
             {
                 task.Leave();
             }

@@ -400,8 +400,11 @@ internal sealed partial class ItemRows : Visual
         }
     }
 
-    /// <summary>Gets whether several items stand in a line. Then another width gives other lines, and tiles of another size.</summary>
-    internal override bool IsMeasuredForRoom => HasSides;
+    /// <summary>
+    /// Gets whether each width needs an answer of its own: tiles stand in other lines there, and rows without a fixed height have another one, which only an
+    /// answer for this width finds for rows that are new. The one without a limit would fit into each width in which the widest row has room.
+    /// </summary>
+    internal override bool IsMeasuredForRoom => HasSides || _fixedHeight == 0;
 
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)

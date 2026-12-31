@@ -239,7 +239,7 @@ public sealed partial class Window : Visual
             // Code of the app has failed when the visuals were in the window already.
             try
             {
-                Detach();
+                DetachAll();
             }
             finally
             {
@@ -272,7 +272,7 @@ public sealed partial class Window : Visual
                 (_groups, _requestRun, _begun) = (null, null, null);
                 try
                 {
-                    Detach();
+                    DetachAll();
                 }
                 finally
                 {
@@ -287,6 +287,21 @@ public sealed partial class Window : Visual
             (Application, View, Frames, Overlay, LastScene) = (null, null, null, null, null);
             LeaveInput();
             LeaveHosting();
+        }
+    }
+
+    // Work that the app begins while the visuals leave does not belong to this window any more.
+    private void DetachAll()
+    {
+        var wasClosing = IsClosing;
+        IsClosing = true;
+        try
+        {
+            Detach();
+        }
+        finally
+        {
+            IsClosing = wasClosing;
         }
     }
 

@@ -44,14 +44,19 @@ public sealed partial class CodeEditor
         Add(new WordAccessor(static words => words.GoToBracket), KeyGesture.Primary(Key.Backslash, shift), GoToBracket, canExecute: null);
     }
 
+    /// <summary>Gets whether the commands for the text work. A palette can still have them when the editor has left the window, and then nobody would see what they do.</summary>
+    private bool TakesKeys => Window is not null && !IsCornerUsed;
+
     private void Add(WordAccessor word, KeyGesture keys, Action execute, bool isRepeatable = false) => Add(word, keys, execute, isRepeatable, () => CanEdit);
 
     /// <summary>Adds a command for the text. While somebody writes in the bar for a search, it is off, and its keys do nothing.</summary>
     private void Add(WordAccessor word, KeySequence keys, Action execute, bool isRepeatable = false, Func<bool>? canExecute = null)
-        => AddForAll(word, keys, execute, isRepeatable, canExecute is null ? () => !IsCornerUsed : () => !IsCornerUsed && canExecute());
+        => AddForAll(word, keys, execute, isRepeatable, canExecute is null ? () => TakesKeys : () => TakesKeys && canExecute());
 
+    /// <summary>Adds a command that works in the bar for a search too.</summary>
     private void AddForAll(WordAccessor word, KeySequence keys, Action execute, bool isRepeatable = false, Func<bool>? canExecute = null)
     {
+        canExecute ??= () => Window is not null;
         var command = new Command("", execute) { Gesture = keys, IsDefault = true, IsRepeatable = isRepeatable, CanExecute = canExecute };
         command.Bind.Text.BindTo(word.For(this));
         Commands.Add(command);

@@ -264,7 +264,16 @@ internal sealed class FileActions
         var paths = View.GetSelected().Select(static entry => entry.Path).ToArray();
         if (paths.Length > 0 && _application.Clipboard is { } clipboard)
         {
-            await clipboard.SetTextAsync(string.Join('\n', paths));
+            try
+            {
+                await clipboard.SetTextAsync(string.Join('\n', paths));
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
+            {
+                _context.Say("The clipboard does not take it. Another app can hold it for a moment.");
+                return;
+            }
+
             _context.Say(paths.Length == 1 ? "The path is on the clipboard" : $"{paths.Length} paths are on the clipboard");
         }
     }
@@ -300,7 +309,7 @@ internal sealed class FileActions
         }
         else if (!await launcher.ShowInFolderAsync(new FileGrant(path)))
         {
-            _context.Say($"No app shows {entry.Name}.");
+            _context.Say($"No app shows {VisibleText.Of(entry.Name)}.");
         }
     }
 
