@@ -61,7 +61,7 @@ internal sealed class FileView : IDisposable
                 reveal(way);
             }
         });
-        var find = new Command("Find in this file", Editor.ShowFindBar) { Icon = Icons.Search, CanExecute = () => HasText };
+        var find = new Command("Find in this file", Editor.ShowFindBar) { Icon = Icons.Search, CanExecute = () => CanShowBar };
         var tools = new ToolBar(find, context.Commands.Split);
         tools.Add(ViewOptions.CreateButton(context, () => text));
         var head = new Ground(text, new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(10, 5, 6, 5) }.Right(tools).Center(Way.VerticalAlignment(VerticalAlignment.Center)), isJoined, isActive);
@@ -77,6 +77,9 @@ internal sealed class FileView : IDisposable
 
     /// <summary>Gets whether <see cref="Editor"/> is there. A file that is no text, or that nobody can read, has a page in its place.</summary>
     public bool HasText => Text.Document.LoadError is null;
+
+    /// <summary>Gets whether <see cref="Editor"/> can show a bar. A key can come before the next frame, which brings the editor of a tab that somebody has just chosen.</summary>
+    public bool CanShowBar => HasText && Editor.Window is not null;
 
     /// <summary>Gets what somebody writes in.</summary>
     public CodeEditor Editor { get; }
