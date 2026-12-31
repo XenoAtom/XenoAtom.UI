@@ -53,8 +53,11 @@ public class FolderWalkTests
     [TestMethod]
     public void FilesOfThisRepository_AreThoseOfGit()
     {
+        // Of another repository in this one, as the build machine has it, git tells only the folder. Editor also shows its files.
         var root = PictureTests.FindRoot();
-        Assert.AreEqual(string.Join('\n', GetFilesOfGit(root)), string.Join('\n', GetFiles(root)));
+        var others = TempFolder.RunGit(root, "ls-files", "-o", "--exclude-standard", "-z").Split('\0').Where(static way => way.EndsWith('/')).ToArray();
+        var files = GetFiles(root).Where(way => !others.Any(other => way.StartsWith(other, StringComparison.Ordinal)));
+        Assert.AreEqual(string.Join('\n', GetFilesOfGit(root)), string.Join('\n', files));
     }
 
     [TestMethod]
