@@ -246,6 +246,13 @@ internal sealed class WindowMotions(Window window)
         return found;
     }
 
+    /// <summary>Gets whether a part of a visual is in the last scene, so that the user has seen it. A renderer asks before the next one is made.</summary>
+    public bool WasSeen(Visual visual, int part)
+    {
+        LookAt(visual);
+        return !IsUnseen && FindPart(visual.Number, part) is { } found && found.IsIn(Scenes.Last);
+    }
+
     /// <summary>Gets a fade from an old look to a new one. It gives itself back.</summary>
     public LookFade RentFade() => _freeFades.TryPop(out var fade) ? fade : new LookFade(this);
 

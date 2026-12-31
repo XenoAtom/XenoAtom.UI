@@ -66,7 +66,7 @@ public sealed class GalleryTests
             Visual Tile(Theme theme) => new Plate(CreateContent(page, shelf)) { Width = 430 }.Use(theme);
         });
         app.FinishMotion();
-        if (name is "Image" or "Tiles" or "Drag and drop")
+        if (name is "Image" or "Tiles" or "Drag and drop" or "Windows")
         {
             app.WaitForImages();
         }

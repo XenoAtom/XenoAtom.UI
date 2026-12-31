@@ -48,5 +48,6 @@ What the hand holds never glides. What makes room or lands takes `Motions.Room`.
 - [x] Tests: the first frame, no allocation while the pointer moves, no frame when nothing changes
 - [x] Docs, `skills/`, `api/`, Timbre
 - [ ] The size of `Counter`
-- [ ] After plan 22 is merged: a drag into, out of and between windows of an area, and over one that a dialog blocks
-- [ ] Two reviews, the full checks
+- [x] After plan 22 is merged: a drag into, out of and between windows of an area, and over one that a dialog blocks (`DropInnerWindowTests`)
+- [x] Two reviews: 35 findings, repaired with tests
+- [ ] The full checks on the joined main

@@ -79,7 +79,7 @@ internal static class ProgressBarPage
         // Half a second at the end, so that somebody sees it.
         var pause = 0;
         return new Stage(
-            new Measuring(s_step, Go, new VStack(wall, uses).Spacing(20)),
+            new Measuring(s_step, Go, () => runs.Value && work.Value == Work.Runs, new VStack(wall, uses).Spacing(20)),
             Knob.Choice("State", work, ("At work", Work.Runs), ("Paused", Work.Paused), ("Failed", Work.Failed), ("Nobody knows", Work.Unknown)),
             Knob.Switch("Runs by itself", runs),
             Slide("Value", value, 0, 1, .01, .42, static number => number.ToString("P0", CultureInfo.CurrentCulture)),
@@ -90,11 +90,6 @@ internal static class ProgressBarPage
 
         void Go()
         {
-            if (!runs.Value || work.Value != Work.Runs)
-            {
-                return;
-            }
-
             if (value.Value < 1)
             {
                 (value.Value, pause) = (Math.Min(1, Math.Round(value.Value + .01, 2)), 0);

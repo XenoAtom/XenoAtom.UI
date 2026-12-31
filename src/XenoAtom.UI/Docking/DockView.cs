@@ -380,7 +380,12 @@ public sealed partial class DockView : Visual, IDockRoom
 
         if (ReferenceEquals(_main.Parent, this))
         {
-            context.Arrange(_main, new RectF64(left, 0, Math.Max(left, bounds.Width - right), bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            var middle = new RectF64(left, 0, Math.Max(left, bounds.Width - right), bounds.Height);
+            context.Arrange(_main, middle, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            if (_area is not null)
+            {
+                context.Arrange(_area, middle, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            }
         }
     }
 
@@ -391,7 +396,15 @@ public sealed partial class DockView : Visual, IDockRoom
         var children = Children;
         for (var i = children.Length - 1; i >= 0; i--)
         {
-            context.Draw(children[i]);
+            if (!ReferenceEquals(children[i], _area))
+            {
+                context.Draw(children[i]);
+            }
+        }
+
+        if (_area is { } area && ReferenceEquals(area.Parent, this))
+        {
+            context.Draw(area);
         }
     }
 
@@ -416,13 +429,19 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <summary>Decides which icons are at the edges.</summary>
     private void Update()
     {
-        var (layout, strips, above) = (Shown, Strips, Peeked);
+        // Not what a drag shows: a strip that comes or goes moves all panes, and what was below the pointer would not be there any more.
+        var (layout, strips, above) = (Layout, Strips, Peeked);
         ReadPanes();
         _first ??= layout;
         using var untracked = Run.Untracked();
         var children = new List<Visual>();
         UpdateStrips(layout, strips, GetPeeked(layout, above), children);
         children.Add(_main);
+        if (_area is not null)
+        {
+            children.Add(_area);
+        }
+
         SetChildren(CollectionsMarshal.AsSpan(children));
     }
 
@@ -461,6 +480,7 @@ public sealed partial class DockView : Visual, IDockRoom
             if (ReferenceEquals(row.Parent, ground) || row.Parent is null)
             {
                 row.IsAbove = ReferenceEquals(row, ground.PeekView);
+                row.IsFloating = ground.IsInside;
                 (row.EndPart as DockHead)?.Show(row.OpenTab is { } tab && _byTab.TryGetValue(tab, out var pane) ? pane.Tools : null, row.IsAbove);
             }
         }

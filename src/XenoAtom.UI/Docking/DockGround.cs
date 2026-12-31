@@ -47,8 +47,8 @@ internal sealed partial class DockGround : Visual
         (_shown, _base) = (new DockArranger(view), new DockArranger(view));
 
         // On a light ground the same part of the color is hardly seen.
-        _room = new DockMark(this, mode => !IsRoomEmpty ? 0 : mode == ThemeMode.Light ? .1 : .035);
-        _roomTab = new DockMark(this, mode => !IsRoomEmpty ? .4 : mode == ThemeMode.Light ? .24 : .1);
+        _room = new DockMark(mode => !IsRoomEmpty ? 0 : mode == ThemeMode.Light ? .1 : .035, () => ControlMotions.Room);
+        _roomTab = new DockMark(mode => !IsRoomEmpty ? .4 : mode == ThemeMode.Light ? .24 : .1, () => ControlMotions.Room);
         _peekSeam = new DockSeamPlace(this);
         _peekHandle = new SplitterHandle(this, _peekSeam);
         HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -62,6 +62,9 @@ internal sealed partial class DockGround : Visual
 
     /// <summary>Gets the view.</summary>
     public DockView View => _view;
+
+    /// <summary>Gets whether its window floats inside of the main one.</summary>
+    public bool IsInside => WindowId is not null && Window is { IsInner: true };
 
     /// <summary>Gets the groups that are seen, and their places.</summary>
     public DockArranger Seen => _shown;

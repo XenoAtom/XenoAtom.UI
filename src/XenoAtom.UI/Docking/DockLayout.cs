@@ -378,6 +378,10 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         return layout;
     }
 
+    /// <summary>Makes a layout with another place of a window that floats inside of the main one.</summary>
+    internal DockLayout WithWindowPlace(string id, RectF64 place)
+        => FindWindow(id) is { } window ? new(Current with { Windows = Windows.Replace(window, window with { Size = place.Size, Place = place.TopLeft }) }) : this;
+
     /// <summary>Makes a layout with other shares of a split. The view calls it while a seam is dragged.</summary>
     internal DockLayout WithShares(DockSplit split, ImmutableArray<double> shares) => new(Current.Replace(split, new DockSplit(split.Id, split.IsVertical, split.Children, shares)));
 

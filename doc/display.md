@@ -61,6 +61,7 @@ var copy = new VStack(
 - **Steps:** a value that comes in steps glides evenly from one to the next, for an eighth at most. It takes only a little longer than the steps are apart, so the bar does not lag behind a value that comes often.
 - **Text:** the bar has no text of its own. Put one beside it which says what goes on, and in the end what came of it.
 - **Paused and failed:** `IsPaused` and `IsFailed` leave the bar at its value, in another color and with two marks or a cross at its end. Nothing repeats then.
+- **Less motion:** a bar without a value stands still. The one at work has no sign, so it does not look paused.
 - **Done:** at 1 the bar is green, and a soft light runs over it once. It does this only when somebody could see the last step.
 - **A second value:** `SecondValue` is a weaker part behind the first one, such as what is loaded of a film that plays.
 - **Steps of the work:** `Steps` has their names. Each has an equal part of the value, and a screen reader says which one is at work.

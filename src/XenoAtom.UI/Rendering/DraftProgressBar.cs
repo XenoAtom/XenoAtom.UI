@@ -59,12 +59,13 @@ public class DraftProgressBar : ControlRenderer<ProgressBar>
 
             if (done is { } value)
             {
-                using (ProgressShape.Follow(control, context, ProgressShape.Piece, Math.Max(0, value - (room / width)), width, Line))
+                var ways = ProgressShape.GetWays(value, width, room, Line);
+                using (ProgressShape.Follow(control, context, ProgressShape.Piece, value, ways.Piece))
                 {
                     DrawPiece(control, context, top, ProgressShape.Start, width, color);
                 }
 
-                using (ProgressShape.Follow(control, context, ProgressShape.Light, value, width, Math.Max(Line, room)))
+                using (ProgressShape.Follow(control, context, ProgressShape.Light, value, ways.Sign))
                 {
                     if (value > 0)
                     {
@@ -74,6 +75,7 @@ public class DraftProgressBar : ControlRenderer<ProgressBar>
             }
             else if (ProgressShape.Runs(control))
             {
+                ProgressShape.Wait(control, context, ProgressShape.Piece, width);
                 using (ProgressShape.Run(control, context, width, width / 4))
                 {
                     DrawPiece(control, context, top, 0, width / 4, color);

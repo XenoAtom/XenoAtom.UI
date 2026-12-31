@@ -58,7 +58,7 @@ var disk = new VStack(
 - **No value:** with `double.NaN`, such as for a disk that is gone, the meter is empty.
 - **Target:** `Target` has a mark at a value that somebody wants to reach.
 - **From the middle:** `FillFrom` is the value from which it is lit, such as 0 for a correction that goes to both sides.
-- **Several values in one:** `Parts` are values that share the range, such as what is on a disk. As long as `Value` is 0 or none, the level is their sum. A screen reader says each of them.
+- **Several values in one:** `Parts` are values that share the range, such as what is on a disk. As long as `Value` is 0 or none, the level is their sum. Otherwise the light ends at `Value`: with `MeterLooks.Parts`, what is more than the sum is grey. A screen reader says each of them.
 
 `MeterLooks` has eleven looks. The [gallery](getting-started.md#the-gallery) shows all of them at the same level:
 
@@ -70,7 +70,7 @@ var microphone = new Meter { Name = "Battery", Look = MeterLooks.Battery, Trend 
 - **Which one counts:** the `Look` of the meter, then the nearest `Use`, then the [skin](looks.md#skins). `Application.Current.Use(MeterLooks.Solid)` sets one for the whole app.
 - **`Blocks`, `Dots` and `Leaning`** light only whole segments, and change at once.
 - **`Marker`** shows all zones at full strength and a marker at the value, so it needs limits or `Colors`.
-- **`Battery`** is red when a fifth or less is left, and has a bolt while `Trend` is `Rising`. Without a value, `Battery` and `Signal` have a cross.
+- **`Battery`** is red when a fifth or less is left (`Low` of its look), and never when it is full. `CautionFrom` and `FaultFrom` are for values that are bad when they are large, so for more colors give it zones: `Colors = ColorScale.Zones((0, ThemeColor.Fault), (.2, ThemeColor.Caution), (.4, ThemeColor.Ok))`. It has a bolt while `Trend` is `Rising`. Without a value, `Battery` and `Signal` have a cross.
 - **`Channel`** has a lamp at its end for a value that reaches `Maximum`. With `HoldsPeak` it stays lit for two seconds.
 
 ### Your own meter

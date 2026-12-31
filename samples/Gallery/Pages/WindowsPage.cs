@@ -26,12 +26,12 @@ internal sealed class WindowsPage
     {
         _area.Content = new Surface(CloseAll);
         Open("Note", DeskWindows.CreateNote);
-        Move("Note", 686, 28, 200, 164);
+        Move("Note", 704, 28, 200, 164);
         Open("Letters", DeskWindows.CreateLetters);
         Move("Letters", 384, 206, 504, 236);
         OpenPalette();
         Move("Picture", 20, 20, 400, 290);
-        Move("Colors", 446, 20, 212, 200);
+        Move("Photos", 446, 20, 226, 176);
 
         void Move(string name, double left, double top, double width, double height)
             => _area.SetPlace(_open.First(open => open.Name == name).Window, RectF64.FromSize(left, top, width, height));
@@ -43,12 +43,12 @@ internal sealed class WindowsPage
     {
         var openers = new WrapStack { Spacing = 8, LineSpacing = 8 };
         Add("Picture", "Its title has a button of the app", Icons.Image, "#2F7DE1", () => Open("Picture", _windows.CreatePicture));
-        Add("Colors", "A tool of the picture: it stays above it, and changes its colors", Icons.Palette, "#C2489B", () => OpenPalette());
+        Add("Photos", "A tool of the picture: it stays above it, and chooses the photo", Icons.Grid, "#C2489B", () => OpenPalette());
         Add("Letters", "With a search on its title", Icons.Mail, "#1E8E6A", () => Open("Letters", DeskWindows.CreateLetters));
         Add("Note", "It has no title: drag the paper", Icons.Pin, "#B97A00", () => Open("Note", DeskWindows.CreateNote));
         Add("Player", "It stays above all others", Icons.Play, "#7A55D6", () => Open("Player", DeskWindows.CreatePlayer));
         Add("Question", "The picture waits for the answer, and the others do not", Icons.Help, "#D4522A", () => _ = _windows.AskCopiesAsync(Open("Picture", _windows.CreatePicture)));
-        Add("Start", "The picture that an app shows while it starts", Icons.Star, "#0C7F93", () => Open("Start", _windows.CreateStart));
+        Add("Start", "The picture that an app shows while it starts", Icons.Star, "#0C7F93", () => Open("Start", DeskWindows.CreateStart));
 
         var tools = new WrapStack { Spacing = 8, LineSpacing = 8 };
         if ((Application.Current.Features & PlatformFeatures.SeveralWindows) != 0)
@@ -68,7 +68,7 @@ internal sealed class WindowsPage
     private Window OpenPalette()
     {
         var picture = Open("Picture", _windows.CreatePicture);
-        return Open("Colors", () => _windows.CreatePalette(picture));
+        return Open("Photos", () => _windows.CreatePalette(picture));
     }
 
     /// <summary>Opens a window, or brings the one that is open to the front.</summary>

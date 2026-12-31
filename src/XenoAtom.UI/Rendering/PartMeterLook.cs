@@ -7,7 +7,10 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>Draws the <see cref="Meter.Parts"/> of a meter one after the other, with their names below. A vertical one has no names.</summary>
+/// <summary>
+/// Draws the <see cref="Meter.Parts"/> of a meter one after the other, with their names below. A vertical one, and one that is too low for them, has no names. With a <see cref="LevelControl.Value"/>
+/// the light ends there: what is more than the sum of the parts belongs to none of them and is grey, and what is less cuts them.
+/// </summary>
 public class PartMeterLook : MeterLook
 {
     private const double Space = 6;
@@ -25,7 +28,7 @@ public class PartMeterLook : MeterLook
     public override SizeHints Measure(Meter control, MeasureContext context)
     {
         var size = base.Measure(control, context);
-        return !HasNames(control) ? size
+        return !WantsNames(control) ? size
             : MeterShape.Measure(control, context, Breadth + (2 * Over) + Space + context.MeasureText("Ag", TextKind.Caption).Height);
     }
 
@@ -56,6 +59,8 @@ public class PartMeterLook : MeterLook
 
         var sum = control.Minimum;
         var length = MeterShape.GetLength(control, track);
+        var level = control.Fraction * length;
+        var last = 0.0;
         using (context.ClippingRound(track, GetWindowRadius(track)))
         {
             for (var i = 0; i < parts.Count; i++)
@@ -68,15 +73,27 @@ public class PartMeterLook : MeterLook
                 // The space belongs to the end of each part, so that the first one begins at the edge. One at the end of the bar needs none. A small part is still seen.
                 var start = control.GetFraction(sum) * length;
                 sum += parts[i].Value;
-                var end = control.GetFraction(sum) * length;
+                var end = Math.Min(level, control.GetFraction(sum) * length);
+                if (start >= level)
+                {
+                    break;
+                }
+
+                last = end;
                 context.Fill(MeterShape.GetPart(control, track, start, Math.Max(start + 1, end < length - .5 ? end - Gap : length)), GetPartColor(control, i));
+            }
+
+            if (level > last + 1)
+            {
+                context.Fill(MeterShape.GetPart(control, track, last, level), control.IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff);
             }
         }
     }
 
-    private static bool HasNames(Meter control, bool showsNames) => showsNames && !control.IsVertical && control.Parts is { Count: > 0 };
+    private bool WantsNames(Meter control) => ShowsNames && !control.IsVertical && control.Parts is { Count: > 0 };
 
-    private bool HasNames(Meter control) => HasNames(control, ShowsNames);
+    private bool HasNames(Meter control)
+        => WantsNames(control) && control.Size.Height + .5 >= Breadth + (2 * Over) + Space + control.Scope!.Sizes.GetText(TextKind.Caption).LineHeight;
 
     private static ThemeColor GetPartColor(Meter control, int index)
         => !control.IsEffectivelyEnabled ? ThemeColor.InkOff

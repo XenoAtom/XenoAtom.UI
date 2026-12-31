@@ -126,6 +126,7 @@ internal static class PlacePages
                     dock,
                     Knob.Choice("Strips", dock.Bind.Strips),
                     Knob.Switch("IsLocked", dock.Bind.IsLocked),
+                    Knob.Switch("CanHaveWindows", dock.Bind.CanHaveWindows),
                     Knob.Value("ActivePane", () => dock.ActivePane?.Title ?? "None"),
                     Knob.Value("ActiveDocument", () => dock.ActiveDocument?.Title ?? "None")) { FillsWidth = true };
             },
@@ -133,6 +134,7 @@ internal static class PlacePages
             [
                 new("Strips of icons", "A folded tool leaves its icon at the edge. One click shows it above the others, and it goes when it is done.", static () => CreateFolded(DockStripMode.Folded)),
                 new("Always there", "Each tool has an icon. It folds and opens the group, and says how far a tool is, or that it wants somebody.", static () => CreateFolded(DockStripMode.Always)),
+                new("Windows inside", "Without windows of the system, a pane that is dropped in the middle floats above the others.", CreateFloating),
             ],
             Sample = ("DockViewSample.cs", DockViewSample.Create),
             Keys =
@@ -309,17 +311,25 @@ internal static class PlacePages
         return grid;
     }
 
-    private static DockView CreateFolded(DockStripMode strips) => new(static key => key.Name switch
+    private static DockView CreateFolded(DockStripMode strips) => new(CreateSongPane)
+    {
+        Name = "Song", Height = 220, Strips = strips,
+        Layout = new DockLayout(new DockGroup("Song 7")).WithTools(DockSide.Left, new DockGroup("takes", "mixer"), 130).WithTools(DockSide.Right, new DockGroup("render", "messages"), 130)
+            .Fold(DockSide.Left, strips == DockStripMode.Folded).Fold(DockSide.Right, true),
+    };
+
+    private static DockView CreateFloating() => new(CreateSongPane)
+    {
+        Name = "Floating", Height = 260, CanHaveWindows = false,
+        Layout = new DockLayout(new DockGroup("Song 7", "Song 8")).WithTools(DockSide.Left, new DockGroup("takes"), 130).Show("mixer", DockPlace.Floating(new RectF64(150, 90, 200, 130))),
+    };
+
+    private static DockPane CreateSongPane(DockKey key) => key.Name switch
     {
         "mixer" => new DockPane("Mixer", static () => new Plate("8 channels")) { Icon = Icons.Faders, Tint = ThemeColor.Ok },
         "takes" => new DockPane("Takes", static () => new Plate("12 takes")) { Icon = Icons.Folder, Tint = ThemeColor.Signal, Badge = "12" },
         "render" => new DockPane("Render", static () => new Plate("Bar 38 of 64")) { Icon = Icons.Clock, Progress = .6 },
         "messages" => new DockPane("Messages", static () => new Plate("The disk is nearly full")) { Icon = Icons.Message, WantsAttention = true },
         _ => new DockPane(key.Name, static () => new Plate("Verse, chorus, bridge")) { IsDocument = true, Icon = Icons.File },
-    })
-    {
-        Name = "Song", Height = 220, Strips = strips,
-        Layout = new DockLayout(new DockGroup("Song 7")).WithTools(DockSide.Left, new DockGroup("takes", "mixer"), 130).WithTools(DockSide.Right, new DockGroup("render", "messages"), 130)
-            .Fold(DockSide.Left, strips == DockStripMode.Folded).Fold(DockSide.Right, true),
     };
 }
