@@ -33,6 +33,9 @@ internal sealed class DockDrag(DockView view, DockPane pane, Tab tab, PointF64 g
     /// <summary>Gets or sets where it goes when the user lets it go now, or <see langword="null"/> for back to its place.</summary>
     public DockPlace? Place { get; set; }
 
+    /// <summary>Gets or sets where the pointer is in the view, as the layout has it: from right to left it is not mirrored.</summary>
+    public PointF64 Point { get; set; } = new(-1, -1);
+
     /// <summary>Gets or sets whether the tab is at the pointer.</summary>
     public bool IsLifted { get; set; }
 }

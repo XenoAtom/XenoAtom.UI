@@ -108,6 +108,27 @@ public sealed class DockViewTests
     }
 
     [TestMethod]
+    public void TheMarks_AreWhereTheUserSeesThePanes()
+    {
+        using var ide = new Stage(Ide);
+        ide.Lift("outline");
+        ide.App.MovePointer(new PointF64(600, 250));
+        var signs = ide.Dock.Children.ToArray().OfType<DockSigns>().Single();
+        Assert.IsFalse(signs.HasUsedOnly);
+        Assert.AreEqual(ide.Place("a.cs").Right, signs.Pane!.Value.Right);
+
+        // The pane has made room: the mark that is used is in the new one, and no other lies over the text.
+        ide.App.MovePointer(new PointF64(950, 250));
+        Assert.IsTrue(signs.HasUsedOnly);
+        Assert.AreEqual(DockSide.Right, signs.Place!.Value.Side);
+        Assert.IsGreaterThanOrEqualTo(ide.Place("a.cs").Right, signs.Pane!.Value.Left);
+
+        ide.App.MovePointer(new PointF64(600, 250));
+        Assert.IsFalse(signs.HasUsedOnly);
+        ide.App.PressKey(Key.Escape);
+    }
+
+    [TestMethod]
     public void AHandThatShakes_DoesNotChangeThePlace()
     {
         using var ide = new Stage(Ide);

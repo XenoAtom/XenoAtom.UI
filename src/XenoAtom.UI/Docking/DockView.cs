@@ -68,7 +68,11 @@ public sealed partial class DockView : Visual, IDockRoom
         ArgumentNullException.ThrowIfNull(create);
         _create = create;
         (_shown, _base) = (new DockArranger(this), new DockArranger(this));
-        (_room, _roomTab, _signs) = (new DockMark(this, () => IsRoomEmpty ? .035 : 0), new DockMark(this, () => IsRoomEmpty ? .1 : .4), new DockSigns());
+
+        // On a light ground the same part of the color is hardly seen.
+        _room = new DockMark(this, mode => !IsRoomEmpty ? 0 : mode == ThemeMode.Light ? .14 : .035);
+        _roomTab = new DockMark(this, mode => !IsRoomEmpty ? .4 : mode == ThemeMode.Light ? .28 : .1);
+        _signs = new DockSigns();
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
         AddDropTarget();

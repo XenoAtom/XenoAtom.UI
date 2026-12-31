@@ -24,6 +24,10 @@ internal sealed partial class DockSigns : Visual
     [Bindable(Kind = PropertyKind.Picture)]
     public partial RectF64? Pane { get; set; }
 
+    /// <summary>Gets or sets whether only the side is there that is used.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial bool HasUsedOnly { get; set; }
+
     /// <summary>Gets or sets the area at whose edges a new side begins.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
     public partial RectF64? Whole { get; set; }
@@ -39,20 +43,25 @@ internal sealed partial class DockSigns : Visual
         var place = Place;
         if (Whole is { } whole)
         {
-            Draw(context, whole, WholeInset, place is { Kind: DockPlace.PlaceKind.Edge or DockPlace.PlaceKind.DocumentsEdge } ? place.Value.Side : null);
+            Draw(context, whole, WholeInset, place is { Kind: DockPlace.PlaceKind.Edge or DockPlace.PlaceKind.DocumentsEdge } ? place.Value.Side : null, usedOnly: false);
         }
 
         if (Pane is { } group)
         {
-            Draw(context, group, Inset, place is { Kind: DockPlace.PlaceKind.Beside } ? place.Value.Side : null);
+            Draw(context, group, Inset, place is { Kind: DockPlace.PlaceKind.Beside } ? place.Value.Side : null, HasUsedOnly);
         }
     }
 
-    private void Draw(DrawContext context, RectF64 area, double inset, DockSide? lit)
+    private void Draw(DrawContext context, RectF64 area, double inset, DockSide? lit, bool usedOnly)
     {
         for (var side = DockSide.Left; side <= DockSide.Bottom; side++)
         {
             var isLit = side == lit;
+            if (usedOnly && !isLit)
+            {
+                continue;
+            }
+
             var length = isLit ? LitLength : Length;
             var line = side switch
             {

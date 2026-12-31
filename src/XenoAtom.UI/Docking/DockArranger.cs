@@ -145,6 +145,48 @@ internal sealed class DockArranger(IDockRoom room)
         return false;
     }
 
+    /// <summary>Finds the group at a point.</summary>
+    public DockPlaced? FindAt(PointF64 point)
+    {
+        foreach (var placed in Groups)
+        {
+            if (placed.Bounds.Contains(point))
+            {
+                return placed;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Finds the place of a group by its number.</summary>
+    public RectF64? FindPlace(int id)
+    {
+        foreach (var placed in Groups)
+        {
+            if (placed.Group.Id == id)
+            {
+                return placed.Bounds;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Finds the group of a pane that is seen.</summary>
+    public DockPlaced? Find(DockKey key)
+    {
+        foreach (var placed in Groups)
+        {
+            if (placed.Group.IndexOf(key) >= 0)
+            {
+                return placed;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Makes a layout in which a seam is at another place.</summary>
     /// <param name="layout">The layout that was arranged last.</param>
     /// <param name="seam">The seam.</param>

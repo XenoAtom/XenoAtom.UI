@@ -129,13 +129,8 @@ public partial class DockView
     {
         var (room, tab) = (default(RectF64), default(RectF64));
         var overlap = context.Round(TimbreTabView.Overlap);
-        foreach (var (group, place) in _shown.Groups)
+        if (_shown.Find(drag.Key) is var (group, place))
         {
-            if (group.IndexOf(drag.Key) < 0)
-            {
-                continue;
-            }
-
             var top = Math.Min(place.Bottom, place.Top + drag.TabSize.Height);
             room = new RectF64(place.Left, Math.Max(place.Top, top - overlap), place.Right, place.Bottom);
             var row = _views.TryGetValue(group.Id, out var view) && ReferenceEquals(view.Parent, this) ? view : null;
@@ -144,6 +139,7 @@ public partial class DockView
             tab = new RectF64(left, place.Top, Math.Max(left, Math.Min(place.Right, left + drag.TabSize.Width)), top);
         }
 
+        ShowSigns(drag);
         context.Arrange(_signs, context.Bounds, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         context.Arrange(_room, room, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         context.Arrange(_roomTab, tab, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
@@ -170,7 +166,8 @@ public partial class DockView
             point = new PointF64(_size.Width - point.X, point.Y);
         }
 
-        ShowSigns(drag, point);
+        drag.Point = point;
+        ShowSigns(drag);
         var next = Hit(drag, point);
         if (next == drag.Place || Bind.Previewed.Peek() is null)
         {
@@ -188,20 +185,25 @@ public partial class DockView
         return next;
     }
 
-    /// <summary>Shows the sides at which the pane can go: those of the group below the pointer, and those of the whole area.</summary>
-    private void ShowSigns(DockDrag drag, PointF64 point)
+    /// <summary>Shows where the pane can go, in the layout that the user sees: at the sides of the group below the pointer, and at those of the whole area.</summary>
+    private void ShowSigns(DockDrag drag)
     {
+        var isWhole = drag.Place is { Kind: DockPlace.PlaceKind.Edge or DockPlace.PlaceKind.DocumentsEdge };
+        var isBeside = drag.Place is { Kind: DockPlace.PlaceKind.Beside };
         var area = default(RectF64?);
-        foreach (var (group, place) in _base.Groups)
+        if (isBeside)
         {
-            if (place.Contains(point) && CanJoin(drag, group))
-            {
-                area = new RectF64(place.Left, place.Top + drag.TabSize.Height, place.Right, place.Bottom);
-            }
+            // The panes have made room, so of the four sides only the one is left that is used.
+            area = _shown.Find(drag.Key)?.Bounds;
+        }
+        else if (!isWhole && _base.FindAt(drag.Point) is var (over, _) && CanJoin(drag, over))
+        {
+            area = _shown.FindPlace(over.Id);
         }
 
-        _signs.Pane = area;
-        _signs.Whole = !drag.Pane.IsDocument ? new RectF64(default, _size) : Bind.Layout.Peek().Documents is DockSplit ? _base.Documents : (RectF64?)null;
+        _signs.Pane = area is { } place ? new RectF64(place.Left, Math.Min(place.Bottom, place.Top + drag.TabSize.Height), place.Right, place.Bottom) : null;
+        _signs.HasUsedOnly = isBeside;
+        _signs.Whole = !drag.Pane.IsDocument ? new RectF64(default, _size) : Bind.Layout.Peek().Documents is DockSplit ? _shown.Documents : (RectF64?)null;
     }
 
     /// <summary>Gets whether a pane can go beside or into a group. A document stays among the documents, and a group needs another pane.</summary>
@@ -210,12 +212,7 @@ public partial class DockView
     private DockPlace? Hit(DockDrag drag, PointF64 point)
     {
         var (isDocument, bounds) = (drag.Pane.IsDocument, new RectF64(default, _size));
-        var over = default(DockPlaced?);
-        foreach (var placed in _base.Groups)
-        {
-            over = placed.Bounds.Contains(point) ? placed : over;
-        }
-
+        var over = _base.FindAt(point);
         var band = over is { } row && point.Y < row.Bounds.Top + drag.TabSize.Height ? RowBand : Band;
         if (!isDocument && bounds.Contains(point) && FindSide(bounds, point, band, band) is { } edge)
         {
@@ -320,12 +317,9 @@ public partial class DockView
         var isUpright = edge is DockSide.Left or DockSide.Right;
         var all = isUpright ? _size.Width : _size.Height;
         var length = DockRules.GetDefaultLength(edge);
-        foreach (var (group, place) in _base.Groups)
+        if (_base.Find(drag.Key) is var (_, place) && Bind.Layout.Peek().SideOf(drag.Key) is { } old && (old is DockSide.Left or DockSide.Right) == isUpright)
         {
-            if (group.IndexOf(drag.Key) >= 0 && Bind.Layout.Peek().SideOf(drag.Key) is { } old && (old is DockSide.Left or DockSide.Right) == isUpright)
-            {
-                length = isUpright ? place.Width : place.Height;
-            }
+            length = isUpright ? place.Width : place.Height;
         }
 
         return Math.Max(1, Math.Round(Math.Min(length, all * LargestEdge)));

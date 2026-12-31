@@ -11,8 +11,8 @@ namespace XenoAtom.UI.Docking;
 internal sealed class DockMark : Visual
 {
     /// <param name="view">The view.</param>
-    /// <param name="getStrength">Gets how much of the color is seen.</param>
-    public DockMark(DockView view, Func<double> getStrength)
+    /// <param name="getStrength">Gets how much of the color is seen in a theme.</param>
+    public DockMark(DockView view, Func<ThemeMode, double> getStrength)
     {
         IsHitTestVisible = false;
         var effects = GetEffects();
@@ -21,7 +21,7 @@ internal sealed class DockMark : Visual
         {
             Surface = new SceneFrame
             {
-                Theme = scope.Theme, Radius = scope.Sizes.PlateRadius, Relief = Relief.None, Color = ThemeColor.Accent, Strength = getStrength(), Line = ThemeColor.Accent, LineWidth = 1.5,
+                Theme = scope.Theme, Radius = scope.Sizes.PlateRadius, Relief = Relief.None, Color = ThemeColor.Accent, Strength = getStrength(scope.Theme.Mode), Line = ThemeColor.Accent, LineWidth = 1.5,
             },
         }));
     }
