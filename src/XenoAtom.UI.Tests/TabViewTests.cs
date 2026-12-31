@@ -228,6 +228,26 @@ public sealed class TabViewTests
         Assert.AreEqual("[Two]", GetShown(view));
     }
 
+    /// <summary>The app can have turned it off while somebody thought about the answer.</summary>
+    [TestMethod]
+    public void ATabThatCannotBeClosedAnyMore_StaysAfterTheAnswer()
+    {
+        var answer = new TaskCompletionSource();
+        var view = CreateView("One", "Two");
+        view.Tabs[0].Closing += async _ => await answer.Task;
+        using var app = Show(view);
+        view.Tabs[0].RequestClose();
+        view.CanCloseTabs = false;
+        answer.SetResult();
+        for (var i = 0; i < 20; i++)
+        {
+            app.Turn();
+            Thread.Sleep(1);
+        }
+
+        Assert.AreEqual("[One] Two", GetShown(view));
+    }
+
     /// <summary>The app itself is not asked, also not while a question is open.</summary>
     [TestMethod]
     public void RemovedTab_CanGoToAnotherView_WhileItAsks()
