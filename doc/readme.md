@@ -1,5 +1,7 @@
 # XenoAtom.UI documentation
 
+You want to build an app? Begin with the [guide](../site/docs/readme.md): it has one short page for each question. The pages here are longer, and say more about how things work.
+
 | Page | What it is about |
 | :--- | :--- |
 | [Getting started](getting-started.md) | An app, its window, values that change, layout, hot reload |

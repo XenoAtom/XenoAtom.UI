@@ -4,6 +4,7 @@
 
 using XenoAtom.UI;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Tests;
 
@@ -102,5 +103,24 @@ public class ViewTests
         bench.Row("melody.printing").DoubleClick();
         bench.Pass(2);
         bench.App.FindWindow("melody.printing").Verify();
+    }
+
+    /// <summary>A curve that leaves its scale at the top looks as if the load were steady.</summary>
+    [TestMethod]
+    [DataRow(12, 25)]
+    [DataRow(31, 50)]
+    [DataRow(97, 100)]
+    public void TheCurveOfTheLoad_HasRoomForTheHighestValue(double highest, double top)
+    {
+        using var bench = new SystemBench();
+        var row = bench.App.FindAll(Role.Row).First(static row => row.Name is not null);
+        var entry = bench.Entry(row.Name!.Split(',')[0]);
+        bench.App.Run(() => entry.Loads.Fill([4, highest, 5]));
+        row.Click();
+        bench.App.FinishMotion();
+        var scope = bench.App.FindAll<Scope>().First(static scope => scope.Name == "Load");
+        var maximum = 0d;
+        bench.App.Run(() => maximum = ((Scope)scope.Visual).Maximum);
+        Assert.AreEqual(top, maximum);
     }
 }

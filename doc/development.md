@@ -104,13 +104,13 @@ When two branches have changed a file, merge the code first and then write the f
 
 ## Code in the docs
 
-`XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `SECURITY.md`, `doc/` and `skills/`, and each `<code>` in the XML docs of the packages, with the generators and the analyzers that an app gets. It takes some seconds:
+`XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `SECURITY.md`, `doc/`, `site/` and `skills/`, and each `<code>` in the XML docs of the packages, with the generators and the analyzers that an app gets. It takes some seconds:
 
 ```sh
 dotnet test XenoAtom.UI.Docs.Tests -c Release
 ```
 
-A block is what a reader copies: statements, one expression without a semicolon, members or types. An example with `using` lines is a whole file and has only these. All others see each namespace of the library but `XenoAtom.Drawing.Text`.
+A block is what a reader copies: statements, one expression without a semicolon, members or types. An example with `using` lines is a whole file and has only these, and its namespace is that of the page. All others see each namespace of the library but `XenoAtom.Drawing.Text`.
 
 What the code needs and does not show is in a comment on the same page, which only the author sees. Put it below the title:
 

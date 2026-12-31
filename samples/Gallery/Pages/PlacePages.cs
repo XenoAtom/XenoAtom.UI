@@ -19,7 +19,7 @@ internal static class PlacePages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Plate", Group, Icons.Panel, "A pane of the window. Plates lie side by side with a thin seam between them, and never on each other.")
+        new("Plate", Group, Icons.Panel, "A pane of the window. Plates sit side by side with a thin seam between them, and never on top of each other.")
         {
             Stage = static () =>
             {
@@ -29,7 +29,7 @@ internal static class PlacePages
             Sample = ("PlateSample.cs", PlateSample.Create),
             Doc = "doc/looks.md",
         },
-        new("Group", Group, Icons.List, "Controls that belong together, below a title.")
+        new("Group", Group, Icons.List, "Controls that belong together, under a title.")
         {
             Stage = static () =>
             {
@@ -39,7 +39,7 @@ internal static class PlacePages
             Sample = ("GroupSample.cs", GroupSample.Create),
             Doc = "doc/display.md",
         },
-        new("Collapsible", Group, Icons.ChevronDown, "A title that opens and closes what is below it. In an accordion one is open, and the others say in a word what is in them.")
+        new("Collapsible", Group, Icons.ChevronDown, "A title that shows or hides what is below it. In an accordion one part is open, and the others sum up their content in a few words.")
         {
             Stage = static () =>
             {
@@ -67,7 +67,7 @@ internal static class PlacePages
             Sample = ("RuleSample.cs", RuleSample.Create),
             Doc = "doc/display.md",
         },
-        new("Stacks", Group, Icons.List, "Things in a row, in a column, in lines, or on top of each other.")
+        new("Stacks", Group, Icons.List, "Arrange things in a row, in a column, in wrapping lines, on top of each other, or along the edges.")
         {
             Stage = static () =>
             {
@@ -94,7 +94,7 @@ internal static class PlacePages
             Sample = ("StackSample.cs", StackSample.Create),
             Doc = "doc/getting-started.md",
         },
-        new("Grid", Group, Icons.Table, "Rows and columns that know of each other, such as in a form.")
+        new("Grid", Group, Icons.Table, "Rows and columns that line up, such as in a form.")
         {
             Examples =
             [
@@ -106,7 +106,7 @@ internal static class PlacePages
             Sample = ("GridSample.cs", GridSample.Create),
             Doc = "doc/getting-started.md",
         },
-        new("Splitter", Group, Icons.Split, "Two parts and a seam between them. The user moves it with the pointer, with a finger or with the arrow keys.")
+        new("Splitter", Group, Icons.Split, "Two parts with a seam between them. Move it with the pointer, a finger or the arrow keys.")
         {
             Stage = static () =>
             {
@@ -117,7 +117,7 @@ internal static class PlacePages
             Keys = [("Left, Right", "Move the seam"), ("Up, Down", "Move it between parts one below the other"), ("Home, End", "As far as the parts allow")],
             Doc = "doc/getting-started.md",
         },
-        new("Dock view", Group, Icons.Columns, "Documents in the middle and tools around them. The user drags each one by its tab, and sees where it lands before the button goes up.")
+        new("Dock view", Group, Icons.Columns, "Documents in the middle and tools around them. Drag each one by its tab, and see where it will land before you let go.")
         {
             Stage = static () =>
             {
@@ -144,7 +144,7 @@ internal static class PlacePages
             ],
             Doc = "doc/docking.md",
         },
-        new("Title bar", Group, Icons.Panel, "The title of a window that belongs to the app. The system moves the window with it, and the app has room for its own controls.")
+        new("Title bar", Group, Icons.Panel, "A window title that belongs to the app. The system still moves the window with it, and the app has room for its own controls.")
         {
             Stage = static () =>
             {
@@ -154,7 +154,7 @@ internal static class PlacePages
             Sample = ("TitleBarSample.cs", TitleBarSample.Create),
             Doc = "doc/window-systems.md",
         },
-        new("Windows", Group, Icons.Layers, "A note, a tool, a question: each is a Window. The app shows it on the screen or in an area of another window, and it can go from one to the other while it is open.")
+        new("Windows", Group, Icons.Layers, "A note, a tool or a question: each is a Window. The app shows it on the screen or in an area of another window, and it can move between them while it is open.")
         {
             Body = static _ => WindowsPage.Create(),
             IsWide = true,
@@ -162,7 +162,7 @@ internal static class PlacePages
             Keys = [("Ctrl+F6", "Goes to the next window on the desk"), ("Ctrl+F4", "Closes it"), ("Alt+-", "Opens the menu of its title"), ("Esc", "Ends a move, and the window goes back")],
             Doc = "doc/window-systems.md",
         },
-        new("Window area", Group, Icons.Panel, "A place with windows in it. A person moves them, changes their size, puts them away and brings them back, and none of them leaves it.")
+        new("Window area", Group, Icons.Panel, "A place with windows inside. People can move, resize, minimize and restore them, and they always stay inside.")
         {
             Stage = static () =>
             {
@@ -176,9 +176,10 @@ internal static class PlacePages
                 return new Stage(area, Knob.Number("Width", area.Bind.Width, 200, 360), Knob.Number("Height", area.Bind.Height, 160, 320), Knob.Switch("CanResize", sheet.Bind.CanResize), Knob.Value("ActiveWindow", () => area.ActiveWindow?.Title ?? Knob.NotSet));
             },
             Sample = ("WindowAreaSample.cs", WindowAreaSample.Create),
+            Keys = [("Ctrl+F6", "Goes to the next window, with Shift to the one before"), ("Ctrl+F4", "Closes the window"), ("Alt+-, Ctrl+- on a Mac", "Opens the menu of its title, which can also move and resize it")],
             Doc = "doc/window-systems.md",
         },
-        new("Menu bar", Group, Icons.Menu, "The menus of an app beside each other. On macOS they are in the menu bar of the system.")
+        new("Menu bar", Group, Icons.Menu, "The menus of an app, side by side. On macOS they are in the menu bar of the system.")
         {
             Stage = static () =>
             {
@@ -194,7 +195,7 @@ internal static class PlacePages
             Keys = [("F10, Alt", "Goes to the bar and back"), ("Alt + letter", "Opens a menu"), ("Left, Right", "Goes to the menu beside it"), ("Down, Enter", "Opens the menu"), ("Esc", "Closes the menu, then goes back")],
             Doc = "doc/popups.md",
         },
-        new("Tool bar", Group, Icons.Tool, "The commands of a view beside each other. What has no room goes into a menu at the end, the least important first.")
+        new("Tool bar", Group, Icons.Tool, "The commands of a view, side by side. What does not fit goes into a menu at the end, the least important first.")
         {
             Stage = static () =>
             {
@@ -210,7 +211,7 @@ internal static class PlacePages
             Keys = [("Tab", "Goes to the bar and leaves it"), ("Left, Right", "Goes to the button beside it"), ("Home, End", "The first and the last one")],
             Doc = "doc/around.md",
         },
-        new("Navigation list", Group, Icons.Sidebar, "The places of an app, of which one is open. In a narrow window it is a strip of icons.")
+        new("Navigation list", Group, Icons.Sidebar, "The places in an app, one of them open. Where there is little room, it can show only the icons.")
         {
             Stage = static () =>
             {
@@ -230,7 +231,7 @@ internal static class PlacePages
             Keys = [("Up, Down", "Opens the place above or below"), ("Home, End", "The first and the last one"), ("Letters", "Opens the place that begins with them")],
             Doc = "doc/around.md",
         },
-        new("Breadcrumb", Group, Icons.ChevronRight, "Where somebody is, with all places around. A press on a part goes there. In a narrow window the middle is in a menu.")
+        new("Breadcrumb", Group, Icons.ChevronRight, "Shows the way to where you are. Click a part to go there. In a narrow window the middle moves into a menu.")
         {
             Stage = static () =>
             {
@@ -252,7 +253,7 @@ internal static class PlacePages
             Keys = [("Tab", "Goes to the parts and leaves them"), ("Left, Right", "Goes to the part beside it"), ("Enter", "Goes to this place"), ("F2", "Writes a path, when the app takes one"), ("Esc", "Shows the parts again")],
             Doc = "doc/around.md",
         },
-        new("Tab view", Group, Icons.Code, "Documents side by side, of which one is open. Tabs without room are in the list at the end.")
+        new("Tab view", Group, Icons.Code, "Documents side by side, one of them open. Tabs that do not fit are in the list at the end.")
         {
             Stage = static () =>
             {
@@ -272,7 +273,7 @@ internal static class PlacePages
             Keys = [("Ctrl + Tab", "The next tab, with Shift the one before"), ("Ctrl + W", "Closes the open tab"), ("Left, Right", "Opens the tab beside it"), ("Delete", "Closes the tab")],
             Doc = "doc/around.md",
         },
-        new("Status bar", Group, Icons.Info, "The lowest line of a window: what goes on, what was measured, and what the keys do now.")
+        new("Status bar", Group, Icons.Info, "The bottom line of a window: what is going on, what was measured, and what the keys do right now.")
         {
             Stage = static () =>
             {
@@ -285,7 +286,7 @@ internal static class PlacePages
             Keys = [("Tab", "Goes to the first item with a command"), ("Left, Right", "Goes to the one beside it"), ("Enter, Space", "Runs the command")],
             Doc = "doc/around.md",
         },
-        new("Scroll area", Group, Icons.Swap, "Shows a part of something larger. It follows the wheel, the finger and the keys, and the bar says where you are.")
+        new("Scroll area", Group, Icons.Swap, "Shows part of something larger. It follows the wheel, a finger and the keys, and the bar shows where you are.")
         {
             Examples =
             [

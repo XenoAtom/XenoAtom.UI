@@ -23,7 +23,7 @@ internal static class DataPages
 
     public static GalleryPage[] All { get; } =
     [
-        new("List", Group, Icons.List, "Items from top to bottom, each one in a row with any content. A million of them cost no more than a few.")
+        new("List", Group, Icons.List, "Items from top to bottom, each in a row with any content. A million of them cost no more than a few.")
         {
             Stage = static () =>
             {
@@ -82,7 +82,7 @@ internal static class DataPages
             ],
             Doc = Doc,
         },
-        new("Tiles", Group, Icons.Grid, "Items beside each other, such as the pictures of a folder. The tiles grow until they fill the line, or keep the shape of their pictures.")
+        new("Tiles", Group, Icons.Grid, "Items side by side, such as the pictures in a folder. The tiles grow to fill the line, or keep the shape of their pictures.")
         {
             Stage = static () =>
             {
@@ -121,7 +121,7 @@ internal static class DataPages
             ],
             Doc = Doc,
         },
-        new("Tree", Group, Icons.Folder, "Items with others in them. Somebody opens an item to see them, and they can be read only then.")
+        new("Tree", Group, Icons.Folder, "Items with other items inside. Open one to see them. The app can wait until then to load them.")
         {
             Stage = static () =>
             {
@@ -184,7 +184,7 @@ internal static class DataPages
             Keys = [("Up, Down", "Goes to another item"), ("Space", "Turns its check on or off"), ("Tab", "Goes from the line for all to the items"), ("A letter", "Goes to the next item that begins with it")],
             Doc = "doc/lists.md",
         },
-        new("Data grid", Group, Icons.Grid, "Items in rows, with a column for each value. Somebody sorts and filters them, changes the columns, and writes in the cells.")
+        new("Data grid", Group, Icons.Grid, "Items in rows, with a column for each value. People can sort and filter them, change the columns, and edit the cells.")
         {
             Stage = static () =>
             {
@@ -232,7 +232,7 @@ internal static class DataPages
             ],
             Doc = "doc/grids.md",
         },
-        new("Log", Group, Icons.File, "The lines of a program that goes on. It shows the newest one until somebody scrolls away, and takes 100,000 lines each second from any thread.")
+        new("Log", Group, Icons.File, "The output of a running program. It follows the newest line until someone scrolls away, and takes 100,000 lines a second from any thread.")
         {
             Stage = static () =>
             {

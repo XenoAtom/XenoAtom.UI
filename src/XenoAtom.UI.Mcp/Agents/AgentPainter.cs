@@ -58,6 +58,9 @@ internal static class AgentPainter
         return new AgentPicture(recorder.Finish(), box.Size);
     }
 
+    /// <summary>Makes a label with the texts of an application.</summary>
+    public static AgentPicture CreateLabel(Application application, string text, int color, double scale) => CreateLabel(application.Texts, text, color, scale);
+
     /// <summary>Draws the drop with its tip at a place.</summary>
     /// <param name="frame">The frame.</param>
     /// <param name="tip">The place.</param>

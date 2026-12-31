@@ -11,4 +11,29 @@
     <!-- MSBuild compiles again when this changes. It does not look at Features itself. -->
     <CoreCompileCache Include="$(Features)" />
   </ItemGroup>
+
+  <!--
+    XenoAtom.Reactive is in the reference of XenoAtom.UI (site/config.scriban). When another package builds XenoAtom.UI for its own reference, its types are
+    not there, and lunet stops at a page about a namespace that it does not know.
+  -->
+  <ItemGroup Condition="'$(UIApiReference)' == 'true' and '$(LunetApiDotNetIncludeAssemblies)' == ''">
+    <AdditionalFiles Remove="$(MSBuildProjectDirectory)/apidocs/XenoAtom.Reactive.md" />
+  </ItemGroup>
+
+  <!--
+    lunet 1.2.0 cannot write an attribute with a double into the API reference: its JsonSerializer knows bool, int, string and enums, and the whole
+    package is then missing from the website. So the reference is made from a copy of the files without these attributes. Nobody runs what is built
+    from it. Remove this target when lunet writes them.
+  -->
+  <Target Name="LeaveOutDoubleAttributes" BeforeTargets="CoreCompile" Condition="'$(UIApiReference)' == 'true' and ('$(MSBuildProjectName)' == 'XenoAtom.UI' or '$(MSBuildProjectName)' == 'XenoAtom.UI.Mcp')">
+    <PropertyGroup>
+      <_DoubleAttribute>, (DefaultValue\((double\.\w+|[\d.]+d|\d+\.\d+)\)|Deadline\(\d+\))|\[Deadline\(\d+\)\]</_DoubleAttribute>
+    </PropertyGroup>
+    <ItemGroup>
+      <_WithDouble Include="%(Compile.Identity)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($([System.IO.File]::ReadAllText('%(Compile.FullPath)')), $(_DoubleAttribute)))" />
+      <Compile Remove="@(_WithDouble)" />
+      <Compile Include="@(_WithDouble->'$(IntermediateOutputPath)%(Filename).cs')" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)%(_WithDouble.Filename).cs" Overwrite="true" WriteOnlyWhenDifferent="true" Lines="$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('%(_WithDouble.FullPath)')), $(_DoubleAttribute), '').Replace(';', '%3B'))" />
+  </Target>
 </Project>

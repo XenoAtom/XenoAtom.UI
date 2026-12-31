@@ -24,9 +24,12 @@ internal static class CommandSample
             CheckedWhen = () => isStarred.Value,
         };
 
+        // The same command in a button and in a menu, with its icon, its keys and its state
+        var menu = new Menu(new MenuItem(star));
+        var more = new Button("More");
         return new HStack(
             new Button(star),
-            Button.IconOnly(star),
+            more.Click(() => menu.Open(more)),
             new TextBlock(() => isStarred.Value ? "Kept" : "Not kept")).Spacing(8);
     }
 }

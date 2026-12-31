@@ -27,4 +27,16 @@
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
     <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.ThreadsToKeepAlive" Value="-1" />
   </ItemGroup>
+
+  <!--
+    The API reference of the website (site/config.scriban) cleans the projects before it builds them, so it does that in folders of its own. lunet
+    only finds them below the project.
+  -->
+  <PropertyGroup Condition="'$(UIApiReference)' == 'true'">
+    <BaseIntermediateOutputPath>obj/api-reference/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/api-reference/</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+    <!-- Without its deadlines (Directory.Build.targets) the contract of XenoAtom.UI.Mcp is not the published one, so nothing is compared. -->
+    <JsonRpcContractsFolder>obj/api-reference/contracts</JsonRpcContractsFolder>
+  </PropertyGroup>
 </Project>
