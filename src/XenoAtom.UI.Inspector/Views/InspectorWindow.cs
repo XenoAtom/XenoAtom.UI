@@ -56,6 +56,7 @@ internal sealed class InspectorWindow
             .Center(_tabs.ContentPart)
             .Margin(new InsetsF64(3, 0, 3, 3));
         _window.Closing += CloseAsync;
+        _window.Closed += (_, _) => End();
         _window.StateChanged += (_, _) => TellShown();
         TellShown();
         Start(app);
@@ -147,6 +148,16 @@ internal sealed class InspectorWindow
 
         // The process ends with the window, and a file would be cut off.
         await Task.WhenAll([_ending, .. _open.Select(static tab => EndAsync(tab.Session))]);
+    }
+
+    /// <summary>Ends all connections. Nobody is asked when the application ends, and what goes on after that has no thread of its own any more.</summary>
+    private void End()
+    {
+        foreach (var tab in _open)
+        {
+            tab.Session.Dispose();
+        }
+
         _source.Dispose();
     }
 

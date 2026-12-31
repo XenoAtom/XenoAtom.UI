@@ -182,6 +182,22 @@ public sealed class TabLifeTests
     }
 
     [TestMethod]
+    public void TheEndOfTheInspector_EndsAllConnections()
+    {
+        using var app = new WatchedApp("Shop", Shop.Create);
+        var bench = new InspectorBench(app);
+        Record(bench, app);
+        bench.App.PressKey(Key.N, KeyModifiers.Control);
+        Assert.IsTrue(bench.Links.All(static link => !link.Closed.IsCancellationRequested));
+
+        // Nobody asks the window here.
+        bench.Dispose();
+        Assert.IsTrue(bench.IsSourceDisposed);
+        Assert.IsNotEmpty(bench.Links);
+        Assert.IsTrue(SpinWait.SpinUntil(() => bench.Links.All(static link => link.Closed.IsCancellationRequested), TimeSpan.FromSeconds(15)));
+    }
+
+    [TestMethod]
     public void AWindowAsksBeforeARecordingGoes()
     {
         using var app = new WatchedApp("Shop", Shop.Create);

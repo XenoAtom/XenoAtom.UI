@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
@@ -56,6 +57,11 @@ internal sealed class InspectorBench : IDisposable
 
     /// <summary>Lets other apps run without a word of the system.</summary>
     public void SetAppsSilently(params WatchedApp[] apps) => _source.Apps = apps;
+
+    /// <summary>Gets all connections that the inspector has opened.</summary>
+    public IReadOnlyCollection<AppLink> Links => _source.Links;
+
+    public bool IsSourceDisposed => _source.IsDisposed;
 
     /// <summary>Gets how often somebody has looked for apps.</summary>
     public int Looks => _source.Looks;
@@ -134,6 +140,10 @@ internal sealed class InspectorBench : IDisposable
 
         public int Looks => Volatile.Read(ref _looks);
 
+        public ConcurrentQueue<AppLink> Links { get; } = [];
+
+        public bool IsDisposed { get; private set; }
+
         public IReadOnlyList<RunningApp> Find()
         {
             Interlocked.Increment(ref _looks);
@@ -150,11 +160,11 @@ internal sealed class InspectorBench : IDisposable
         {
             var watched = Apps.FirstOrDefault(other => other.Info == app) ?? throw new IOException($"{app.Name} takes no connection.");
             var connection = await Task.Run(watched.Connect, cancellationToken);
-            return new AppLink(connection.GetClient<IInspectedApp>(), connection.Closed, connection);
+            var link = new AppLink(connection.GetClient<IInspectedApp>(), connection.Closed, connection);
+            Links.Enqueue(link);
+            return link;
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() => IsDisposed = true;
     }
 }

@@ -22,8 +22,11 @@ public sealed class HotReloadTests
         app.Screen.Resize(500, 300);
         app.Turn();
         var (screen, old, scene) = (app.Screen, app.Window, app.Window.SceneNumber);
+        var closed = 0;
+        old.Closed += (_, _) => closed++;
         app.Create = static () => new Window("After") { Width = 100, Content = new VStack(new TextBlock("After"), new Button("After")) };
         Assert.IsTrue(app.Reload());
+        Assert.AreEqual(1, closed, "What belongs to it has to end.");
         app.Turn();
         var window = app.Window;
         Assert.AreNotSame(old, window);
