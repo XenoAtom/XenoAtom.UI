@@ -18,10 +18,10 @@ internal sealed partial class SdlWindow
     // It is where it was when it was closed.
     private bool _hasPlace;
 
-    /// <summary>Changes a request to the size and the state that the window had when it was closed.</summary>
+    /// <summary>Changes a request to the size and the state that the window had when it was closed. One that the user holds comes to the pointer.</summary>
     private static WindowRequest Remember(SdlPlatform platform, in WindowRequest request, out SdlPlacement? placement)
     {
-        placement = request is { Key: { } key, Kind: WindowKind.Normal } ? platform.Placements.Find(key) : null;
+        placement = request is { Key: { } key, Kind: WindowKind.Normal, Grip: null } ? platform.Placements.Find(key) : null;
         if (placement is not { } last)
         {
             return request;
@@ -49,6 +49,7 @@ internal sealed partial class SdlWindow
             _hasPlace = true;
         }
 
+        UpdateGrip();
         UpdatePlacement();
     }
 
@@ -57,7 +58,7 @@ internal sealed partial class SdlWindow
     /// </summary>
     private void PlaceAtOwner()
     {
-        if (IsPopup || _hasPlace || _platform.IsWayland || _request.Owner is not SdlWindow { _isDisposed: false } owner || GetSizeState() != 0
+        if (IsPopup || _hasPlace || IsHeld || _platform.IsWayland || _request.Owner is not SdlWindow { _isDisposed: false } owner || GetSizeState() != 0
             || !SDL_GetWindowPosition(owner._handle, out var x, out var y) || !SDL_GetWindowSize(owner._handle, out var ownerWidth, out var ownerHeight)
             || !SDL_GetWindowSize(_handle, out var width, out var height) || !SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(owner._handle), out var room))
         {

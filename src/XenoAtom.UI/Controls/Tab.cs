@@ -130,7 +130,7 @@ public sealed partial class Tab : Control
     }
 
     /// <summary>Gets whether it is the open one.</summary>
-    public bool IsSelected => View is { } view && ReferenceEquals(view.SelectedTab, this);
+    public bool IsSelected => IsLifted || (View is { } view && ReferenceEquals(view.SelectedTab, this));
 
     /// <summary>Gets whether the user moves it with the pointer now.</summary>
     [Bindable]
@@ -142,6 +142,22 @@ public sealed partial class Tab : Control
     /// <summary>Gets the visual that closes the tab when somebody presses it. A renderer gives it its place, draws a cross or a dot there, and draws the visual itself, so that the pointer finds it. It is not visible for a tab that cannot be closed.</summary>
     public Visual ClosePart { get; }
 
+    /// <summary>Gets or sets whether a docking area has it at the pointer, outside of a view. Then it looks like the open one.</summary>
+    [Bindable]
+    internal partial bool IsLifted { get; set; }
+
+    /// <summary>Gets or sets whether a docking area keeps it before the others. Its close part lets it go.</summary>
+    [Bindable]
+    internal partial bool IsPinned { get; set; }
+
+    /// <summary>Gets or sets whether the next document takes its place in a docking area.</summary>
+    [Bindable]
+    internal partial bool IsPreview { get; set; }
+
+    /// <summary>Gets or sets whether the user should look at it in a docking area.</summary>
+    [Bindable]
+    internal partial bool WantsAttention { get; set; }
+
     internal TabPage Page { get; }
 
     /// <summary>Gets the view in which it is, or <see langword="null"/>.</summary>
@@ -149,7 +165,7 @@ public sealed partial class Tab : Control
     internal partial TabView? View { get; set; }
 
     /// <summary>Gets whether the user can close it now.</summary>
-    internal bool CanBeClosed => CanClose && View is { CanCloseTabs: true };
+    internal bool CanBeClosed => CanClose && (IsLifted || View is { CanCloseTabs: true });
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;
@@ -192,6 +208,18 @@ public sealed partial class Tab : Control
         }
     }
 
+    /// <summary>The user has pressed the part that closes it, which lets go of a tab that is pinned.</summary>
+    internal void UseClosePart()
+    {
+        if (Bind.IsPinned.Peek() && View?.Dock is { } dock)
+        {
+            dock.Pin(this, isPinned: false);
+            return;
+        }
+
+        RequestClose();
+    }
+
     /// <summary>The tab is in no view any more.</summary>
     internal void Leave()
     {
@@ -222,9 +250,10 @@ public sealed partial class Tab : Control
             semantics.States |= SemanticStates.Selected;
         }
 
-        if (IsChanged)
+        if (IsChanged || IsPinned || IsPreview)
         {
-            semantics.Value = UIStrings.Of(this).TabIsNotSaved;
+            var strings = UIStrings.Of(this);
+            semantics.Value = IsChanged ? strings.TabIsNotSaved : IsPinned ? strings.TabIsPinned : strings.TabIsPreview;
         }
     }
 
@@ -254,7 +283,12 @@ public sealed partial class Tab : Control
                     View?.Open(this, takesFocus: true);
                 }
 
-                View?.BeginDrag(this, e.GetPosition(this).X);
+                View?.BeginDrag(this, e.GetPosition(this));
+                if (e.ClickCount == 2)
+                {
+                    View?.Dock?.Keep(this);
+                }
+
                 break;
             case PointerButton.Middle:
                 e.IsHandled = CanBeClosed;
@@ -268,7 +302,10 @@ public sealed partial class Tab : Control
         if (e.IsDragging && View is { } view && view.IsHeld(this))
         {
             e.IsHandled = true;
-            view.Drag(e.GetHeldPosition(view.TabsPart).X);
+            if (view.Dock?.TryLift(view, this, e) != true)
+            {
+                view.Drag(e.GetHeldPosition(view.TabsPart).X);
+            }
         }
     }
 

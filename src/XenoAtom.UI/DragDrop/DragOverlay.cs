@@ -55,9 +55,9 @@ internal partial class DragOverlay : Visual
     /// <summary>Gets whether it marks the visual that takes it, and the others.</summary>
     private protected virtual bool HasMark => true;
 
-    /// <summary>Gets where the pointer is in the window.</summary>
+    /// <summary>Gets or sets where the pointer is in the window.</summary>
     [Bindable]
-    public partial PointF64 Place { get; private set; }
+    public partial PointF64 Place { get; set; }
 
     /// <summary>Gets where the picture is, so that it does not cover what somebody looks at now.</summary>
     [Bindable]

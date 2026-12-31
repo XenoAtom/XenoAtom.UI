@@ -1455,7 +1455,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             HandleDrag(new UIMessage(this, UIMessageKind.Drag) { Input = _outsideDrag with { Kind = InputEventKind.DragMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider) } });
         }
 
-        if (isNew && _hasPointer && IsDragging && FindDropTarget(_pointer) is var next && next.Target != _pointer.Target)
+        // A window that the user holds has moved since the last event, so the place in it says nothing any more.
+        if (isNew && _hasPointer && IsDragging && request.Grip is null && FindDropTarget(_pointer) is var next && next.Target != _pointer.Target)
         {
             _pointer = next with { Kind = InputEventKind.PointerMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider), Button = PointerButton.None, Scroll = default };
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });

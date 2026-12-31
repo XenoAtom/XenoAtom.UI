@@ -83,6 +83,10 @@ internal sealed partial class OverflowRow : Panel
     [Bindable(Kind = PropertyKind.Picture)]
     private partial int ShownVersion { get; set; }
 
+    /// <summary>Gets or sets the room that the others leave for one that comes: before which visual, and how wide. The count of the visuals is the end of the row.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial (int Index, double Width)? Gap { get; set; }
+
     // Where the held visual is, from the start of the line.
     [Bindable(Kind = PropertyKind.Content)]
     private partial double HeldLeft { get; set; }
@@ -228,6 +232,7 @@ internal sealed partial class OverflowRow : Panel
             }
         }
 
+        width += Gap is var (_, gap) ? context.Round(gap) + spacing : 0;
         var more = _more is null ? default : context.Measure(_more, LayoutConstraints.Unbounded).Natural;
         return new SizeHints
         {
@@ -247,7 +252,8 @@ internal sealed partial class OverflowRow : Panel
         var next = buffer.Span[..items.Length];
         next.Fill(true);
         SetRules(items, next);
-        var width = GetWidth(context, items, next, spacing);
+        var (gapIndex, gap) = Gap is var (at, wanted) ? (at, Math.Min(context.Round(wanted), bounds.Width / 2)) : (-1, 0);
+        var width = GetWidth(context, items, next, spacing) + (gapIndex >= 0 ? gap + spacing : 0);
 
         // The least important ones go until the others fit beside what stands for them.
         var hasLeftOut = width > bounds.Width + RoundingTolerance;
@@ -257,13 +263,19 @@ internal sealed partial class OverflowRow : Panel
         {
             next[least] = false;
             SetRules(items, next);
-            width = GetWidth(context, items, next, spacing);
+            width = GetWidth(context, items, next, spacing) + (gapIndex >= 0 ? gap + spacing : 0);
         }
 
         var isTooNarrow = showsMore && width > room + RoundingTolerance && GetWidth(context, items, next, spacing, ofMin: true) > room + RoundingTolerance;
         if (isTooNarrow)
         {
             next.Clear();
+        }
+
+        if (showsMore && !isTooNarrow && !LeavesOut(items, next))
+        {
+            // Only one is there, and it gets narrower. Nothing has to stand for others.
+            (showsMore, room) = (false, bounds.Width);
         }
 
         if (hasLeftOut != _hasLeftOut || showsMore != _showsMore || isTooNarrow != _isTooNarrow || !next.SequenceEqual(_isShown))
@@ -279,6 +291,7 @@ internal sealed partial class OverflowRow : Panel
         var (held, end) = (Held, room);
         for (var i = 0; i < items.Length; i++)
         {
+            LeaveGap(i);
             if (!next[i] || items[i].IsCollapsed)
             {
                 context.Arrange(items[i], default);
@@ -294,6 +307,7 @@ internal sealed partial class OverflowRow : Panel
             }
         }
 
+        LeaveGap(items.Length);
         if (_more is null)
         {
             return;
@@ -306,6 +320,11 @@ internal sealed partial class OverflowRow : Panel
         else
         {
             context.Arrange(_more, default);
+        }
+
+        void LeaveGap(int index)
+        {
+            left += index == gapIndex ? gap + spacing : 0;
         }
     }
 
@@ -396,6 +415,19 @@ internal sealed partial class OverflowRow : Panel
         foreach (var item in items)
         {
             if (!item.IsCollapsed && canStandFor(item))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool LeavesOut(ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown)
+    {
+        for (var i = 0; i < items.Length; i++)
+        {
+            if (!isShown[i] && items[i] is not Rule && !items[i].IsCollapsed)
             {
                 return true;
             }

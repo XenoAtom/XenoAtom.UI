@@ -1,0 +1,290 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Collections.Immutable;
+using XenoAtom.UI.DragDrop;
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI.Docking;
+
+public partial class DockView : IDragOutside
+{
+    // The windows beside the main one that are open now, by their name in the layout.
+    private readonly Dictionary<string, (Window Window, DockGround Ground)> _windows = [];
+
+    // They open and close also while the main window is minimized and has no frames.
+    private IDisposable? _windowFollower;
+
+    /// <summary>Gets or sets whether a pane can have a window of its own. By default <see langword="true"/>. It needs a window system with several windows.</summary>
+    [Bindable]
+    public partial bool CanHaveWindows { get; set; } = true;
+
+    private bool HasSeveralWindows => CanHaveWindows && (Application.Current.Features & PlatformFeatures.SeveralWindows) != 0;
+
+    /// <inheritdoc/>
+    bool IDragOutside.HoldsSource => _drag is { HomeWindow: not null };
+
+    /// <summary>Gets the groups of the window beside the main one with which the user works, or <see langword="null"/>.</summary>
+    private DockGround? ActiveGround
+    {
+        get
+        {
+            foreach (var (window, ground) in _windows.Values)
+            {
+                if (window.IsActive)
+                {
+                    return ground;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>Gets the window in which a part of the layout is, when it is open.</summary>
+    internal Window? FindOpenWindow(string? id) => id is null ? Window : _windows.TryGetValue(id, out var open) ? open.Window : null;
+
+    /// <inheritdoc/>
+    void IDragOutside.MoveOutside(PointF64 position)
+    {
+        if (_drag is not { } drag)
+        {
+            return;
+        }
+
+        if (!drag.IsOutside)
+        {
+            if (drag.HomeWindow is null && drag.Ground?.SystemWindow is { } last && ReferenceEquals(last, drag.Source) && IsAtEdge(last.Bind.Size.Peek(), position))
+            {
+                // A hand that shakes at the edge would open and close a window again and again.
+                return;
+            }
+
+            LeaveGround(drag);
+            (drag.IsOutside, drag.IsLifted) = (true, false);
+
+            // It flies from the hand only inside of a window.
+            drag.Tab.GetEffects().Flight = null;
+            drag.Tab.Page.GetEffects().Flight = null;
+            Version++;
+        }
+
+        // A pane that is alone in its window has all that it could get.
+        Preview(drag.IsAlone ? null : DockPlace.Window(drag.WindowSize));
+        HoldWindow(drag);
+    }
+
+    private static bool IsAtEdge(SizeF64 size, PointF64 point) => new RectF64(-DockGround.Shake, -DockGround.Shake, size.Width + DockGround.Shake, size.Height + DockGround.Shake).Contains(point);
+
+    /// <inheritdoc/>
+    void IDragOutside.Miss()
+    {
+        if (_drag is { } drag)
+        {
+            LeaveGround(drag);
+            Preview(null);
+            HoldWindow(drag);
+        }
+    }
+
+    /// <inheritdoc/>
+    bool IDragOutside.DropOutside()
+    {
+        if (_drag is not { } drag || (!drag.IsAlone && drag.Place is null))
+        {
+            return false;
+        }
+
+        drag.IsDropped = true;
+        if (!drag.IsAlone && Bind.Previewed.Peek() is { } next && CanChange)
+        {
+            Change(next);
+            SystemWindow?.Announce(Describe(drag.Pane, drag.Place));
+        }
+
+        return true;
+    }
+
+    /// <summary>Says to the window at the pointer how it is held.</summary>
+    private void HoldWindow(DockDrag drag)
+    {
+        var id = !drag.HoldsWindows ? null : drag.HomeWindow ?? (drag.IsOutside ? Bind.Previewed.Peek()?.WindowOf(drag.Key)?.Id : null);
+        if (id is not null && _windows.TryGetValue(id, out var open))
+        {
+            open.Window.Grip = CreateGrip(drag, open.Ground);
+        }
+    }
+
+    private WindowGrip CreateGrip(DockDrag drag, DockGround? ground) => new((ground?.GetTabCorner(drag.Tab) ?? default) + new SizeF64(drag.Grip.X, drag.Grip.Y)) { IsUnseen = drag.HomeWindow is not null && !drag.IsOutside };
+
+    /// <summary>The user holds no window any more.</summary>
+    private void LetWindowGo(DockDrag drag)
+    {
+        if (!drag.IsDropped && FindOpenWindow(drag.HomeWindow) is { Grip: { } grip } home)
+        {
+            home.Grip = grip with { IsCanceled = true, IsUnseen = false };
+        }
+
+        // During the drag none has closed that was kept for the pointer, and none has opened that nobody could hold.
+        Application.Current.Dispatcher.Post(() =>
+        {
+            foreach (var (window, _) in _windows.Values)
+            {
+                window.Grip = null;
+            }
+
+            if (_drag is null && _windowFollower is not null)
+            {
+                ShowWindows(HasSeveralWindows ? Bind.Layout.Peek().Windows : []);
+            }
+        });
+    }
+
+    /// <summary>Opens the windows that the layout has, and closes those that it does not have any more.</summary>
+    private void ShowWindows(ImmutableArray<DockWindow> wanted)
+    {
+        foreach (var (id, open) in _windows)
+        {
+            if (_drag?.SourceId != id && !Has(wanted, id))
+            {
+                _windows.Remove(id);
+                open.Window.Close();
+            }
+        }
+
+        var later = _drag is { HoldsWindows: false } drag ? Bind.Previewed.Peek()?.WindowOf(drag.Key)?.Id : null;
+        foreach (var window in wanted)
+        {
+            if (!_windows.ContainsKey(window.Id) && window.Id != later && HasThere(window.Content))
+            {
+                Open(window);
+            }
+        }
+
+        bool Has(ImmutableArray<DockWindow> windows, string id)
+        {
+            foreach (var window in windows)
+            {
+                if (window.Id == id)
+                {
+                    return HasThere(window.Content);
+                }
+            }
+
+            return false;
+        }
+    }
+
+    private bool HasThere(DockNode content)
+    {
+        foreach (var group in DockLayout.GroupsOf(content))
+        {
+            if (GetOpen(group).Count > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void Open(DockWindow wanted)
+    {
+        var id = wanted.Id;
+        var ground = new DockGround(this, id);
+        var hasDocument = false;
+        foreach (var group in DockLayout.GroupsOf(wanted.Content))
+        {
+            hasDocument |= GetOpen(group).Exists(static pane => pane.IsDocument);
+        }
+
+        var window = new Window("")
+        {
+            Content = ground,
+            TitleBar = null,
+            Width = wanted.Size.Width,
+            Height = wanted.Size.Height,
+            PlacementKey = $"{(string.IsNullOrEmpty(Name) ? "dock" : Name)}/{id}",
+
+            // Tools stay above the documents to which they belong.
+            Owner = hasDocument ? null : SystemWindow,
+            ScopeAround = Scope,
+            PlaceOfKeys = this,
+        };
+        window.Bind.FlowDirection.BindTo(new Computed<FlowDirection>(() => IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight));
+        window.Bind.Title.BindTo(new Computed<string>(() => GetTitle(id)));
+        window.Closing += async e =>
+        {
+            if (Bind.Layout.Peek().FindWindow(id) is { } content && !await CloseAsync(DockLayout.GroupsOf(content.Content).SelectMany(GetOpen)).ConfigureAwait(true))
+            {
+                e.IsCanceled = true;
+            }
+        };
+        window.Closed += (_, _) =>
+        {
+            if (_windows.TryGetValue(id, out var open) && ReferenceEquals(open.Window, window))
+            {
+                _windows.Remove(id);
+            }
+        };
+        if (_drag is { IsOutside: true, HomeWindow: null } drag && Bind.Previewed.Peek()?.WindowOf(drag.Key)?.Id == id)
+        {
+            window.Grip = CreateGrip(drag, null);
+        }
+
+        _windows.Add(id, (window, ground));
+        Application.Current.Show(window);
+    }
+
+    /// <inheritdoc/>
+    internal override void OnScopeChanged()
+    {
+        foreach (var (window, _) in _windows.Values)
+        {
+            window.ScopeAround = Scope;
+        }
+    }
+
+    /// <summary>Gets what the system shows for a window: the pane that was used last in it.</summary>
+    private string GetTitle(string id)
+    {
+        // While its only pane is at the pointer over another window, it is there still, and has its name.
+        if ((Shown.FindWindow(id) ?? Layout.FindWindow(id)) is { } window)
+        {
+            foreach (var group in DockLayout.GroupsOf(window.Content))
+            {
+                if (group.Selected is { } selected && Find(selected) is { } pane)
+                {
+                    return pane.Title;
+                }
+            }
+        }
+
+        return "";
+    }
+
+    private void StartWindows()
+    {
+        _windowFollower ??= Application.Current.Dispatcher.Follow(
+            () =>
+            {
+                ReadPanes();
+                return HasSeveralWindows ? Shown.Windows : [];
+            },
+            ShowWindows);
+    }
+
+    /// <summary>The view leaves its window, and the others with its panes close. The layout keeps them.</summary>
+    private void EndWindows()
+    {
+        _windowFollower?.Dispose();
+        _windowFollower = null;
+        var windows = _windows.Values.ToArray();
+        _windows.Clear();
+        foreach (var (window, _) in windows)
+        {
+            window.Close();
+        }
+    }
+}

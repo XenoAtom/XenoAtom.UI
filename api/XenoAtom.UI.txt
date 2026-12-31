@@ -819,6 +819,7 @@ class UIStrings
   virtual string AddCaretAbove { get; }
   virtual string AddCaretBelow { get; }
   virtual string AllTabs { get; }
+  virtual string AllTools { get; }
   virtual string Alpha { get; }
   virtual string BlackTextContrast { get; }
   virtual string Blue { get; }
@@ -832,6 +833,8 @@ class UIStrings
   virtual string Clear { get; }
   virtual string Close { get; }
   virtual string CloseAllWindows { get; }
+  virtual string CloseAllTabs { get; }
+  virtual string CloseOtherTabs { get; }
   virtual string CloseTab { get; }
   virtual string CloseWindow { get; }
   virtual string ColorBefore { get; }
@@ -852,6 +855,7 @@ class UIStrings
   virtual string FindPrevious { get; }
   virtual string FoldAll { get; }
   virtual string FoldLines { get; }
+  virtual string FoldPane { get; }
   virtual string GoToBracket { get; }
   virtual string GoToLine { get; }
   virtual string GoToNextNote { get; }
@@ -869,20 +873,27 @@ class UIStrings
   virtual string ItemHasFailed { get; }
   virtual string ItemIsLoading { get; }
   virtual string KeepRunning { get; }
+  virtual string KeepTab { get; }
   virtual CultureInfo Language { get; }
   virtual string LastUsed { get; }
   virtual string LeaveWithTab { get; }
   virtual string Lightness { get; }
   virtual string LinesFolded { get; }
   virtual string LinesShown { get; }
+  virtual string MainWindow { get; }
   virtual string MatchCase { get; }
   virtual string Maximize { get; }
+  virtual string MaximizePane { get; }
   virtual string Minimize { get; }
   virtual string More { get; }
   virtual string MoveLinesDown { get; }
   virtual string MoveLinesUp { get; }
   virtual string MoveNode { get; }
   virtual string MoveWindow { get; }
+  virtual string MovePane { get; }
+  virtual string MoveWithKeys { get; }
+  virtual string MoveWithKeysHint { get; }
+  virtual string NextGroup { get; }
   virtual string NextMonth { get; }
   virtual string NextTab { get; }
   virtual string NextWindow { get; }
@@ -898,12 +909,20 @@ class UIStrings
   virtual string Ok { get; }
   virtual string OtherActions { get; }
   virtual string OtherCommands { get; }
+  virtual string OwnWindow { get; }
+  virtual string PaneMenu { get; }
   virtual string PartHasFailed { get; }
   virtual string Paste { get; }
   virtual string Path { get; }
   virtual string Pattern { get; }
   virtual string Paused { get; }
   virtual string PickColor { get; }
+  virtual string PinPane { get; }
+  virtual string PinTab { get; }
+  virtual string PlaceBefore { get; }
+  virtual string PlaceInDocuments { get; }
+  virtual string PlaceInWindow { get; }
+  virtual string PlaceWith { get; }
   virtual string PreviousMonth { get; }
   virtual string PreviousTab { get; }
   virtual string PreviousWindow { get; }
@@ -916,11 +935,13 @@ class UIStrings
   virtual string ResizeParts { get; }
   virtual string ResizeWindow { get; }
   virtual string Restore { get; }
+  virtual string RestorePane { get; }
   virtual string RunHint { get; }
   virtual string Saturation { get; }
   virtual string SaturationAndBrightness { get; }
   virtual string Save { get; }
   virtual string Search { get; }
+  virtual string SecondView { get; }
   virtual string SelectAll { get; }
   virtual string SelectAllMatches { get; }
   virtual string SelectLines { get; }
@@ -934,8 +955,12 @@ class UIStrings
   virtual string SortedAscending { get; }
   virtual string SortedDescending { get; }
   virtual string StopAndClose { get; }
+  virtual string SwitchPane { get; }
+  virtual string SwitchPaneBack { get; }
   virtual string SystemDialogIsOpen { get; }
   virtual string TabIsNotSaved { get; }
+  virtual string TabIsPinned { get; }
+  virtual string TabIsPreview { get; }
   virtual string TaskIsCanceled { get; }
   virtual string TaskIsDone { get; }
   virtual string TaskIsStopping { get; }
@@ -946,8 +971,10 @@ class UIStrings
   virtual string ToggleComment { get; }
   virtual string TryAgain { get; }
   virtual string Undo { get; }
+  virtual string UndoMove { get; }
   virtual string UnfoldAll { get; }
   virtual string UnfoldLines { get; }
+  virtual string UnpinTab { get; }
   virtual string ValueIsReadOnly { get; }
   virtual string WhiteTextContrast { get; }
   virtual string WholeWords { get; }
@@ -970,6 +997,10 @@ class UIStrings
   virtual string GetNewLines(long count)
   virtual string GetNumberRange(string? minimum, string? maximum)
   virtual string GetOnly(string names)
+  virtual string GetNewGroup(DockSide side)
+  virtual string GetNewLines(long count)
+  virtual string GetNumberRange(string? minimum, string? maximum)
+  virtual string GetPlaceBeside(DockSide side)
   virtual string GetReadableText(bool isBlack, bool isWhite)
   virtual string GetResetName(string name)
   virtual string GetResultCount(string count, string? total)
@@ -979,6 +1010,7 @@ class UIStrings
   virtual string GetStep(string name, int step, int count)
   virtual string GetTimeLeft(TimeSpan left)
   virtual string GetTimeRange(string? first, string? last)
+  virtual string GetWindowSide(DockSide side)
   virtual string GetWrongPattern(string place)
   static UIStrings Of(Visual visual)
 
@@ -3061,6 +3093,168 @@ sealed class WrapStack : Panel
 sealed class ZStack : Panel
   ZStack(params ReadOnlySpan<Visual> children)
 
+namespace XenoAtom.UI.Docking
+
+readonly record struct DockChange(DockPane Pane, DockChangeKind Kind)
+
+enum DockChangeKind { Opened, Closed, Moved }
+
+sealed class DockClosingEvent
+  DockClosingEvent(IReadOnlyList<DockPane> panes)
+  bool IsCanceled { get; set; }
+  IReadOnlyList<DockPane> Panes { get; }
+
+[Flags] enum DockCorners { None, TopLeft, TopRight, BottomLeft = 4, BottomRight = 8, Top = 3, Bottom = 12 }
+
+sealed class DockGroup : DockNode, IEquatable<DockGroup>
+  DockGroup(params ImmutableArray<DockItem> items)
+  bool IsFolded { get; }
+  ImmutableArray<DockItem> Items { get; }
+  DockKey? Selected { get; }
+  bool Equals(DockGroup? other)
+
+readonly record struct DockItem(DockKey Key)
+  bool IsClosed { get; init; }
+  bool IsPinned { get; init; }
+  bool IsPreview { get; init; }
+  static implicit operator DockItem(DockKey key)
+  static implicit operator DockItem(string name)
+
+readonly record struct DockKey
+  DockKey(string name)
+  DockKey(string name, int view)
+  string Name { get; }
+  int View { get; }
+  static implicit operator DockKey(string name)
+
+sealed class DockLayout : IEquatable<DockLayout>
+  DockLayout(DockNode documents)
+  DockCorners Corners { get; }
+  DockNode Documents { get; }
+  static DockLayout Empty { get; }
+  IEnumerable<DockGroup> Groups { get; }
+  IEnumerable<DockItem> Items { get; }
+  DockKey? Maximized { get; }
+  ImmutableArray<DockKey> Recent { get; }
+  ImmutableArray<DockWindow> Windows { get; }
+  DockTools? this[DockSide side] { get; }
+  DockLayout Activate(DockKey key)
+  DockLayout Add(DockItem item, DockPlace place)
+  DockLayout Close(DockKey key)
+  bool Equals(DockLayout? other)
+  DockItem? Find(DockKey key)
+  DockLayout Fold(DockKey key, bool isFolded)
+  DockLayout Fold(DockSide side, bool isFolded)
+  DockGroup? GroupOf(DockKey key)
+  DockLayout Maximize(DockKey? key)
+  DockLayout Move(DockKey key, DockPlace place)
+  DockLayout MoveGroup(DockKey key, DockPlace place)
+  static DockLayout Parse(string json)
+  static DockLayout ReadFrom(ref Utf8JsonReader reader)
+  DockLayout Remove(DockKey key)
+  DockLayout Show(DockItem item, DockPlace place)
+  DockLayout Show(DockKey key)
+  DockSide? SideOf(DockKey key)
+  string ToJson()
+  static bool TryParse([NotNullWhen(true)] string? json, [NotNullWhen(true)] out DockLayout? layout)
+  DockWindow? WindowOf(DockKey key)
+  DockLayout WithCorners(DockCorners corners)
+  DockLayout WithDocumentsOf(DockLayout current, Func<DockKey, bool> isDocument)
+  DockLayout WithItem(DockItem item)
+  DockLayout WithNewToolsOf(DockLayout defaults)
+  DockLayout WithTools(DockSide side, DockNode? content, double length)
+  DockLayout WithWindow(DockWindow window)
+  void WriteTo(Utf8JsonWriter writer)
+
+abstract class DockNode
+  static implicit operator DockNode(string name)
+
+sealed class DockPane
+  DockPane(string title, Func<Visual> create)
+  [Bindable] string? Badge { get; set; }
+  [Bindable] bool CanClose { get; set; }
+  [Bindable] bool CanMove { get; set; }
+  Func<IEnumerable<Visual>>? CreateMenuItems { get; init; }
+  bool HasSeveralViews { get; init; }
+  [Bindable] IconData? Icon { get; set; }
+  [Bindable] bool IsBusy { get; set; }
+  [Bindable] bool IsChanged { get; set; }
+  bool IsDocument { get; init; }
+  DockKey Key { get; }
+  [Bindable] double MinHeight { get; set; }
+  [Bindable] double MinWidth { get; set; }
+  [Bindable] double? Progress { get; set; }
+  [Bindable] ThemeColor? Tint { get; set; }
+  [Bindable] string Title { get; set; }
+  [Bindable] Visual? Tools { get; set; }
+  [Bindable] bool WantsAttention { get; set; }
+  event EventHandler Closed
+  event Func<TabClosingEvent, ValueTask> Closing
+
+readonly record struct DockPlace
+  static DockPlace Documents { get; }
+  static DockPlace Before(DockKey key)
+  static DockPlace Beside(DockKey key, DockSide side)
+  static DockPlace DocumentsEdge(DockSide side)
+  static DockPlace Edge(DockSide side)
+  static DockPlace Edge(DockSide side, double length)
+  static DockPlace Floating(RectF64 place)
+  static DockPlace Tools(DockSide side)
+  static DockPlace Window(SizeF64 size)
+  static DockPlace With(DockKey key)
+
+enum DockSide { Left, Top, Right, Bottom }
+
+sealed class DockSplit : DockNode, IEquatable<DockSplit>
+  DockSplit(bool isVertical, ImmutableArray<DockNode> children, ImmutableArray<double> shares = default)
+  ImmutableArray<DockNode> Children { get; }
+  bool IsVertical { get; }
+  ImmutableArray<double> Shares { get; }
+  static DockSplit Column(params ImmutableArray<DockNode> children)
+  bool Equals(DockSplit? other)
+  static DockSplit Row(params ImmutableArray<DockNode> children)
+
+sealed class DockStripItem : Pressable // only the library creates one
+  Visual BusyPart { get; }
+  [Bindable] bool IsOpen { get; }
+  DockPane Pane { get; }
+
+enum DockStripMode { Folded, Always }
+
+sealed record DockTools(DockNode Content, double Length)
+
+sealed class DockView : Visual
+  DockView(Func<DockKey, DockPane?> create)
+  Func<DockPane, DockLayout, bool>? Accepts { get; set; }
+  DockPane? ActiveDocument { get; }
+  DockPane? ActivePane { get; }
+  [Bindable] bool CanHaveWindows { get; set; }
+  bool CanUndo { get; }
+  [Bindable] Visual? EmptyContent { get; set; }
+  [Bindable] bool IsLocked { get; set; }
+  [Bindable] DockLayout Layout { get; set; }
+  [Bindable] string? LayoutName { get; }
+  IReadOnlyList<string> LayoutNames { get; }
+  IEnumerable<DockPane> Panes { get; }
+  [Bindable] DockStripMode Strips { get; set; }
+  event Action<DockChange> Changed
+  event Func<DockClosingEvent, ValueTask> Closing
+  void AddLayout(string name, DockLayout defaults)
+  Task<bool> CloseAsync(IEnumerable<DockPane> panes)
+  DockPane? Find(DockKey key)
+  bool LoadLayouts(string? json)
+  void Refresh(DockKey key)
+  void ResetLayout()
+  string SaveLayouts()
+  void Show(DockItem item, DockPlace place)
+  void Show(DockKey key)
+  bool ShowLayout(string name)
+  bool Undo()
+
+sealed record DockWindow(DockNode Content, SizeF64 Size)
+  string Id { get; init; }
+  PointF64? Place { get; init; }
+
 namespace XenoAtom.UI.Hosting
 
 readonly record struct ActivationRequest
@@ -3241,6 +3435,7 @@ enum NativeWindowKind { Other, Windows, MacOS, X11, Wayland }
   SilentTitle = 2048
   SystemMenu = 4096
   DragOut = 8192
+  HeldWindows = 16384
 
 [Flags] enum PopupChanges { None, Flip, Slide, Shrink = 4 }
 
@@ -3289,6 +3484,10 @@ readonly ref struct WindowFrame
 
 enum WindowFrameKind { System, Content, None }
 
+readonly record struct WindowGrip(PointF64 Place)
+  bool IsCanceled { get; init; }
+  bool IsUnseen { get; init; }
+
 enum WindowKind { Normal, Popup }
 
 readonly record struct WindowMetrics(SizeF64 Size, Size32 Pixels, double Scale)
@@ -3308,6 +3507,7 @@ enum WindowProgressKind { None, Unknown, Known, Failed }
 readonly record struct WindowRequest(string Title, SizeF64 Size)
   WindowFrameKind Frame { get; init; }
   bool HasFixedSize { get; init; }
+  WindowGrip? Grip { get; init; }
   Bitmap? Icon { get; init; }
   InsetsF64 Insets { get; init; }
   bool IsAlwaysOnTop { get; init; }
@@ -4286,6 +4486,9 @@ class DraftDropLook : DropLook
 class DraftDropZone : TimbreDropZone
   DraftDropZone()
   static DraftDropZone Default { get; }
+class DraftDockStripItem : TimbreDockStripItem
+  DraftDockStripItem()
+  static DraftDockStripItem Default { get; }
 
 class DraftEditorPart : TimbreEditorPart
   DraftEditorPart()
@@ -4681,6 +4884,7 @@ class Skin
   virtual ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row)
   virtual ControlRenderer<DataGridTitle> GetDataGridTitle(DataGridTitle title)
   virtual ControlRenderer<Dial> GetDial(Dial dial)
+  virtual ControlRenderer<DockStripItem> GetDockStripItem(DockStripItem item)
   virtual ControlRenderer<DocumentEditor> GetDocumentEditor(DocumentEditor editor)
   virtual ControlRenderer<DocumentFlow> GetDocumentFlow(DocumentFlow flow)
   virtual DropLook GetDropLook()
@@ -4948,6 +5152,13 @@ class TimbreDial : ControlRenderer<Dial>
   protected virtual void DrawLights(Dial control, DrawContext context, in ArcPlace place)
   protected virtual void DrawModulation(Dial control, DrawContext context, in ArcPlace place)
   protected virtual void DrawValue(Dial control, DrawContext context, in ArcPlace place)
+class TimbreDockStripItem : ControlRenderer<DockStripItem>
+  TimbreDockStripItem()
+  static TimbreDockStripItem Default { get; }
+  protected virtual void DrawBadge(DockStripItem control, DrawContext context, RectF64 place, string text)
+  protected virtual void DrawFace(DockStripItem control, DrawContext context)
+  protected virtual void DrawProgress(DockStripItem control, DrawContext context, RectF64 place, double progress)
+  protected virtual ThemeColor GetInk(DockStripItem control)
 
 class TimbreDocumentEditor : ControlRenderer<DocumentEditor>
   TimbreDocumentEditor()
@@ -5286,6 +5497,7 @@ class TimbreTab : ControlRenderer<Tab>
   protected virtual void DrawDot(Tab control, DrawContext context, RectF64 place)
   protected virtual void DrawFace(Tab control, DrawContext context)
   protected virtual void DrawMark(Tab control, DrawContext context, RectF64 place)
+  protected virtual void DrawPreview(Tab control, DrawContext context, RectF64 name)
   protected static ThemeColor GetGround(Tab control, DrawContext context)
   protected virtual ThemeColor GetInk(Tab control)
 

@@ -65,7 +65,7 @@ Application.Run(Desktop.Vulkan, static () =>
 - **The UI thread** owns all of it. Use `await` in a handler, and `Dispatcher.Post` from another thread.
 - An `Id` on what a test or an agent needs: `.Id("save")`.
 
-[Getting started](../../doc/getting-started.md) has the layout, [Values](../../doc/values.md) and [Text](../../doc/text.md) the controls, [Popups](../../doc/popups.md) menus and dialogs, [Controls](../../doc/controls.md) a visual of your own.
+[Getting started](../../doc/getting-started.md) has the layout, [Values](../../doc/values.md) and [Text](../../doc/text.md) the controls, [Popups](../../doc/popups.md) menus and dialogs, [Docking](../../doc/docking.md) tools around documents as in an IDE, [Controls](../../doc/controls.md) a visual of your own.
 
 ## Write a test
 

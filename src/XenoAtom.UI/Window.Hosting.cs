@@ -461,6 +461,10 @@ public partial class Window
         (Application, View, Frames, Overlay, LastScene, Inner, _opening) = (null, null, null, null, null, null, null);
     }
 
+    /// <summary>Gets or sets how the user holds the window, or <see langword="null"/>. Only with <see cref="PlatformFeatures.HeldWindows"/> it goes with the pointer.</summary>
+    [Bindable]
+    internal partial WindowGrip? Grip { get; set; }
+
     internal WindowRequest CreateRequest()
     {
         return _request = new WindowRequest(Title, new SizeF64(Choose(Width, 960), Choose(Height, 640)))
@@ -479,6 +483,7 @@ public partial class Window
             IsAlwaysOnTop = IsAlwaysOnTop,
             IsTransparent = IsTransparent,
             Placement = TakeStart(default),
+            Grip = Grip,
         };
 
         static double Choose(double value, double other) => value >= 1 && double.IsFinite(value) ? value : other;
@@ -596,7 +601,7 @@ public partial class Window
 
     /// <summary>Gets what the system should know now. The size stays, because the user or the content chooses it.</summary>
     private WindowRequest GetNewRequest()
-        => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops, HasFixedSize = !CanResize, IsAlwaysOnTop = IsAlwaysOnTop };
+        => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops, HasFixedSize = !CanResize, IsAlwaysOnTop = IsAlwaysOnTop, Grip = Grip };
 
     /// <summary>Tells the application that the window has closed. An error of a handler comes out.</summary>
     internal void TellClosed() => Closed?.Invoke(this, EventArgs.Empty);

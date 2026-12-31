@@ -38,6 +38,9 @@ internal sealed class DragSession : DragController
     private PointF64 _position;
     private Visual? _found;
 
+    // Whether it is outside of all windows, for a drag that does something there.
+    private bool _isOutside;
+
     // Who takes it, and what.
     private DropTarget? _target;
     private object? _content;
@@ -311,7 +314,13 @@ internal sealed class DragSession : DragController
 
     private void Move(in InputEvent input)
     {
-        if (input.TargetWindow == 0 || (_data?.Target is { } first && ReferenceEquals(first.SystemWindow, _source) && _application.FindWindow(input.TargetWindow) is null))
+        _isOutside = _data?.Outside is { } outside && (input.TargetWindow == 0 ? outside.HoldsSource : _application.FindWindow(input.TargetWindow) is null);
+        if (_isOutside)
+        {
+            Leave();
+            _data!.Outside!.MoveOutside(input.Position);
+        }
+        else if (input.TargetWindow == 0 || (_data?.Target is { } first && ReferenceEquals(first.SystemWindow, _source) && _application.FindWindow(input.TargetWindow) is null))
         {
             // What hears each move also hears that the pointer has left the window.
             MoveTo(_source!, input.Position, input.Target, input.Modifiers);
@@ -406,6 +415,11 @@ internal sealed class DragSession : DragController
         if (!ReferenceEquals(last, _target))
         {
             last?.Leave();
+        }
+
+        if (_target is null)
+        {
+            _data?.Outside?.Miss();
         }
 
         _target?.Enter(_event, _data);
@@ -572,15 +586,37 @@ internal sealed class DragSession : DragController
     private void Drop()
     {
         var (target, content, data) = (_target, _content, _data);
+        if (_isOutside && data is { Outside: { } outside })
+        {
+            _data = null;
+            End(DropEffect.None);
+            var isDone = false;
+            try
+            {
+                isDone = outside.DropOutside();
+            }
+            finally
+            {
+                data.Ended?.Invoke(isDone ? DropEffect.Move : DropEffect.None);
+            }
+
+            return;
+        }
+
         if (target is null || content is null || data is null)
         {
             End(DropEffect.None);
             return;
         }
 
-        // The marks go first: the app can open a dialog, or work for a while.
-        var (layer, overlay, window) = (_layer, _overlay, _window);
-        (_layer, _overlay, _data) = (null, null, null);
+        // The marks go first: the app can open a dialog, or work for a while. A picture that is the pane itself goes back to its owner before the drop.
+        var (layer, overlay, window) = data.CreateOverlay is null ? (_layer, _overlay, _window) : default;
+        _data = null;
+        if (layer is not null)
+        {
+            (_layer, _overlay) = (null, null);
+        }
+
         var effect = DropEffect.None;
         Func<RectF64?>? landing = null;
         try

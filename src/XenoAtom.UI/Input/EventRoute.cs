@@ -12,6 +12,9 @@ internal readonly ref struct EventRoute
     private readonly Visual[] _visuals;
     private readonly Window? _window;
 
+    // The window to which a key goes on.
+    private readonly Window? _around;
+
     /// <summary>Finds the way from a visual to the outside.</summary>
     /// <param name="source">The visual where it happens.</param>
     /// <param name="isKey">
@@ -20,6 +23,7 @@ internal readonly ref struct EventRoute
     public EventRoute(Visual source, bool isKey = false)
     {
         _window = source.SystemWindow;
+        _around = isKey ? _window?.PlaceOfKeys?.SystemWindow : null;
         for (var visual = source; visual is not null; visual = GetNext(visual, isKey))
         {
             Count++;
@@ -45,7 +49,7 @@ internal readonly ref struct EventRoute
     public int OwnCount { get; }
 
     /// <summary>Gets a visual, or <see langword="null"/> when it has left the window meanwhile. The source is the first one.</summary>
-    public Visual? this[int index] => _visuals[index] is var visual && ReferenceEquals(visual.SystemWindow, _window) && !visual.IsLeaving ? visual : null;
+    public Visual? this[int index] => _visuals[index] is { SystemWindow: { } window, IsLeaving: false } visual && (ReferenceEquals(window, _window) || ReferenceEquals(window, _around)) ? visual : null;
 
     public void Dispose()
     {
@@ -55,5 +59,7 @@ internal readonly ref struct EventRoute
 
     // What is behind a dialog or a menu hears of no key.
     private static Visual? GetNext(Visual visual, bool isKey)
-        => !isKey ? visual.ShowsWindow ? null : visual.PlaceParent : visual is Layer { IsModal: true } or Layer { KeepsKeys: true } or Window { IsModal: true } ? null : visual.Parent;
+        => !isKey ? visual.ShowsWindow ? null : visual.PlaceParent
+            : visual is Layer { IsModal: true } or Layer { KeepsKeys: true } or Window { IsModal: true } ? null
+            : visual is Window { PlaceOfKeys: { } place } ? place : visual.Parent;
 }
