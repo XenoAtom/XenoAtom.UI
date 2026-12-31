@@ -123,6 +123,7 @@ public class TimbreLever : ControlRenderer<Lever>
 
 - **Colors are roles**, `ThemeColor.Accent`, and never values. **Edges are reliefs**: `context.Surface(rect, radius, color, Relief.Key)` draws the color with its light and its shade, and in a high contrast a line. So there is no `if` for a theme.
 - **Sizes come from `context.Sizes`** when a density or a larger text changes them, such as the height of a control or of an icon. The rest are constants in the renderer, with the numbers of the recipe.
+- **Whole pixels.** At a scale of 1.25 or 1.5, a pixel is no whole unit. So measure with `context.RoundUp`, which takes the scale, and never with `Math.Ceiling`. A renderer that places visuals beside each other rounds each distance with `context.Round`, adds these numbers, and asks `context.Fits(length, room)` instead of `length <= room`: a sum of whole pixels can be a little more than the room that was measured for it. [One test](../src/XenoAtom.UI.Tests/ScaledTextTests.cs) looks at the texts of all pages of the Gallery at each scale.
 - **Texts** are written with `context.Text(text, place, TextKind.Numeric, color)`, and `context.MeasureText` says how large they get. [A control with a number](controls.md#a-control-with-a-number) shows both, and a curve.
 - **Disabled** has no body: a line with `ThemeColor.Line`, and `ThemeColor.InkOff` for what is on it.
 - **From right to left** the layout mirrors the children. What the renderer draws, it mirrors itself with `IsRightToLeft`.

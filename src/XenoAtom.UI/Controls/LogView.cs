@@ -195,7 +195,7 @@ public sealed partial class LogView : ItemsView<LogLine, long>
         if (offset != _offset && offset != Rows.OwnOffset)
         {
             // Somebody has scrolled.
-            IsFollowing = offset >= ScrollPart.PeekMaxOffset().Y;
+            IsFollowing = ScrollPart.IsAtBottom(offset);
         }
 
         _offset = offset;

@@ -64,10 +64,13 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     {
         _columns = new GridColumns<T>(this);
         ScrollPart.Directions = ScrollDirections.Both;
-        ScrollPart.GetWidthAcross = width => Rows.Padding.Size.Width is var around ? _columns.GetTotal(Math.Max(0, width - around)) + around : 0;
+        ScrollPart.GetWidthAcross = width => BesideColumns is var around ? _columns.GetTotal(Math.Max(0, width - around)) + around : 0;
         HeaderPart = new DataGridHeader(this, _columns);
         AddChild(HeaderPart);
     }
+
+    /// <summary>Gets the room at both sides of the columns, in the whole pixels that the rows and the titles leave free.</summary>
+    private double BesideColumns => Visual.Round(Rows.Padding, SystemWindow?.Scale ?? 1).Size.Width;
 
     /// <summary>Gets the columns, in their order. The user changes this order.</summary>
     public BindableList<DataGridColumn<T>> Columns => _columns.Items;
@@ -319,7 +322,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     /// <inheritdoc/>
     private protected override void OnRowsFound(double seen)
     {
-        var room = ScrollPart.Viewport.Width - Rows.Padding.Size.Width;
+        var room = ScrollPart.Viewport.Width - BesideColumns;
         _columns.Update(Math.Max(0, room), ScrollPart.Offset.X, seen);
         ((DataGridHeader)HeaderPart!).Update();
         foreach (var row in Rows.Rows)
