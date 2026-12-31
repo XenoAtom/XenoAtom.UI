@@ -73,7 +73,7 @@ public partial class Window
 
         // Also when nobody takes it now: its result can come after the next one has got the keyboard.
         _hasComposed |= input is { Kind: TextInputEventKind.Composition, Text.Length: > 0 };
-        if (_focused is { IsEffectivelyEnabled: true } focused && GetModalWindow() is null)
+        if (_focused is { IsEffectivelyEnabled: true } focused && CanUse(focused))
         {
             _isComposing = input.Kind switch
             {
@@ -88,7 +88,7 @@ public partial class Window
 
     /// <summary>Gets the visual that takes a letter now, or <see langword="null"/>. A field that has just come has no place yet, and so no request.</summary>
     private Visual? FindWriter()
-        => !_isComposing && _focused is { IsEffectivelyEnabled: true } focused && GetModalWindow() is null && (focused.IsTextTarget || focused.GetTextInput() is not null) ? focused : null;
+        => !_isComposing && _focused is { IsEffectivelyEnabled: true } focused && CanUse(focused) && (focused.IsTextTarget || focused.GetTextInput() is not null) ? focused : null;
 
     /// <summary>Gets whether a text that comes now can be the result of a text in work. Otherwise it is a letter of the keyboard.</summary>
     internal bool HasComposed => _hasComposed;

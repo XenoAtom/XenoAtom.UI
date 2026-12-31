@@ -12,22 +12,19 @@ using XenoAtom.UI.Text;
 
 namespace Editor.Views;
 
-/// <summary>A text at one side: the way to its file, what somebody can do with it, and the code.</summary>
-internal sealed class FileView : IDisposable
+/// <summary>A view of a text: the way to its file, what somebody can do with it, and the code.</summary>
+internal sealed class FileView : IDisposable, IOutlined
 {
     private const string ProblemSource = "problems";
 
     private readonly IDisposable _problems;
     private readonly Func<bool> _isInWork;
-    private IDisposable? _follower;
 
     /// <summary>Initializes a new instance of the <see cref="FileView"/> class.</summary>
     /// <param name="context">What the window shares.</param>
     /// <param name="text">The text.</param>
-    /// <param name="isJoined">Whether the open tab is just above the first corner.</param>
-    /// <param name="isActive">Whether it is the one of two sides in which the keys work, or <see langword="null"/> when there is only one.</param>
     /// <param name="reveal">Shows a file or a folder in the tree.</param>
-    public FileView(EditorContext context, OpenText text, Func<bool> isJoined, Func<bool?> isActive, Action<string> reveal)
+    public FileView(EditorContext context, OpenText text, Action<string> reveal)
     {
         Text = text;
         var session = context.Session;
@@ -60,19 +57,31 @@ internal sealed class FileView : IDisposable
                 reveal(way);
             }
         });
-        var find = new Command("Find in this file", () => ShowBar(static editor => editor.ShowFindBar())) { Icon = Icons.Search, CanExecute = () => HasText };
+        var find = new Command("Find in this file", () => Do(static editor => editor.ShowFindBar())) { Icon = Icons.Search, CanExecute = () => HasText };
         var tools = new ToolBar(find, context.Commands.Split);
         tools.Add(ViewOptions.CreateButton(context, () => text));
-        var head = new Ground(text, new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(10, 5, 6, 5) }.Right(tools).Center(Way.VerticalAlignment(VerticalAlignment.Center)), isJoined, isActive);
-        Visual = new Plate(new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+        var head = new Ground(text, new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(10, 5, 6, 5) }.Right(tools).Center(Way.VerticalAlignment(VerticalAlignment.Center)));
+        Visual = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Top(head)
             .Top(new If(() => text.Outside == OutsideChange.Changed, () => CreateNews(context, text, isGone: false)) { HorizontalAlignment = HorizontalAlignment.Stretch })
             .Top(new If(() => text.Outside == OutsideChange.Gone, () => CreateNews(context, text, isGone: true)) { HorizontalAlignment = HorizontalAlignment.Stretch })
-            .Center(new If(() => HasText, () => Editor, () => CreateError(context, text)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })) { Padding = default };
+            .Center(new If(() => HasText, () => Editor, () => CreateError(context, text)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
     }
 
     /// <summary>Gets the text.</summary>
     public OpenText Text { get; }
+
+    /// <inheritdoc/>
+    string IOutlined.Name => Text.Name;
+
+    /// <inheritdoc/>
+    FileKind IOutlined.Kind => Text.Kind;
+
+    /// <inheritdoc/>
+    TextDocument? IOutlined.Document => Text.Document;
+
+    /// <inheritdoc/>
+    int IOutlined.Line => Editor.Line;
 
     /// <summary>Gets whether <see cref="Editor"/> is there. A file that is no text, or that nobody can read, has a page in its place.</summary>
     public bool HasText => Text.Document.LoadError is null;
@@ -86,33 +95,21 @@ internal sealed class FileView : IDisposable
     /// <summary>Gets the visual.</summary>
     public Visual Visual { get; }
 
-    /// <summary>Shows a bar in the editor. A key can come before the next frame, which brings the editor of a tab that somebody has just chosen: then nothing happens.</summary>
-    public void ShowBar(Action<CodeEditor> show)
+    /// <summary>Does something in the editor. A key can come before the next frame, which brings the editor of a tab that somebody has just chosen: then nothing happens.</summary>
+    public void Do(Action<CodeEditor> run)
     {
         if (Editor.Window is not null)
         {
-            show(Editor);
+            run(Editor);
         }
     }
 
     /// <summary>Follows nothing any more.</summary>
     public void Dispose()
     {
-        _follower?.Dispose();
-        _follower = null;
         _problems.Dispose();
         Text.InputMethods.Remove(_isInWork);
     }
-
-    /// <summary>Calls something as soon as the text has changes, until the view goes.</summary>
-    /// <param name="action">What it calls.</param>
-    public void WhenChanged(Action action) => _follower = Dispatcher.Current.Follow(() => Text.IsChanged, isChanged =>
-    {
-        if (isChanged)
-        {
-            action();
-        }
-    });
 
     /// <summary>Makes what stands above a text whose file another program has changed.</summary>
     private static Visual CreateNews(EditorContext context, OpenText text, bool isGone)
@@ -152,48 +149,29 @@ internal sealed class FileView : IDisposable
     private sealed class Ground : Visual
     {
         private readonly OpenText _text;
-        private readonly Func<bool> _isJoined;
-        private readonly Func<bool?> _isActive;
 
         // It is recorded with the bars of the editor, so in each frame that scrolls.
         private LinearGradient? _gradient;
         private (double Height, Color Top, Color Bottom) _gradientOf;
 
-        public Ground(OpenText text, Visual content, Func<bool> isJoined, Func<bool?> isActive)
+        public Ground(OpenText text, Visual content)
         {
-            (_text, _isJoined, _isActive) = (text, isJoined, isActive);
+            _text = text;
             HorizontalAlignment = HorizontalAlignment.Stretch;
             AddChild(content);
         }
 
         protected override void OnRender(DrawContext context)
         {
-            var (bounds, radius) = (context.Bounds, context.Theme.Sizes.PlateRadius);
+            var bounds = context.Bounds;
             var tint = context.Theme.GetTint(_text.Kind.Hue);
-            var line = context.Theme.Mode == ThemeMode.HighContrast ? 1.5 : 0;
             var look = (bounds.Height, tint, context.GetColor(ThemeColor.Plate));
             if (_gradient is null || _gradientOf != look)
             {
                 (_gradient, _gradientOf) = (new LinearGradient(new(0, 0), new(0, bounds.Height), tint, look.Item3), look);
             }
 
-            // The ground follows the round corners of the plate below it.
-            using (context.Recorder.Clip(new RoundedRectF64(new RectF64(line, line, bounds.Width - line, bounds.Height + 30), radius - line), context.Transform))
-            using (context.Recorder.Clip(bounds, context.Transform))
-            {
-                context.Recorder.FillRect(bounds, _gradient, context.Transform);
-            }
-
-            if (_isJoined())
-            {
-                context.Recorder.FillRect(RectF64.FromSize(IsRightToLeft ? bounds.Width - radius : 0, 0, radius, radius), tint, context.Transform);
-            }
-
-            if (_isActive() == true)
-            {
-                context.Fill(new RectF64(radius, 0, bounds.Width - radius, 3), 1.5, _text.Kind.Hue);
-            }
-
+            context.Recorder.FillRect(bounds, _gradient, context.Transform);
             base.OnRender(context);
         }
     }

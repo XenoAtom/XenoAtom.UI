@@ -94,6 +94,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         set => _firstWindow = value is null ? null : new WeakReference<Window>(value);
     }
 
+    /// <summary>Gets whether there was a first window, also when nothing is left of it.</summary>
+    public bool HasFirstWindow => _firstWindow is not null;
+
     /// <summary>Gets how often another thread has posted something. A test wants to know whether one was in between.</summary>
     public int OtherPosts => Volatile.Read(ref _otherPosts);
 

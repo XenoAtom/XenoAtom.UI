@@ -1792,6 +1792,7 @@ abstract class DocumentEditor : Control
   [Bindable] TextSearchStatus SearchStatus { get; }
   [Bindable] EditorSpaceMarks SpaceMarks { get; set; }
   [Bindable] [DefaultValue(4)] int TabSize { get; set; }
+  protected virtual TextKind TextKind { get; }
   [Bindable] bool WrapsLines { get; set; }
   [RoutedEvent] event EventHandler<ChosenEventArgs<int>> SignPressed
   void AddBelowLine(int line, Visual visual)
@@ -3252,6 +3253,7 @@ sealed class DockView : Visual
   void ResetLayout()
   string SaveLayouts()
   void Show(DockItem item, DockPlace place)
+  void Show(DockItem item, DockPlace place, bool takesFocus)
   void Show(DockKey key)
   bool ShowLayout(string name)
   bool Undo()

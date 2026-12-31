@@ -225,6 +225,43 @@ public sealed class MeterLookTests
     }
 
     [TestMethod]
+    [DynamicData(nameof(Looks))]
+    public void ALevelOfParts_LooksLikeTheSameValue(string name)
+    {
+        if (name == nameof(MeterLooks.Parts))
+        {
+            return;     // It shows each of them.
+        }
+
+        // Also below the start of the light, and in the other skin.
+        var look = Create(name, 0).Look;
+        foreach (var other in new[] { look, DraftMeter.Default })
+        {
+            var (value, parts) = (new Meter { Look = other, Value = .2, FillFrom = .5, Width = 200 }, new Meter { Look = other, Value = double.NaN, FillFrom = .5, Width = 200, Parts = [new("Photos", .125), new("Apps", .075)] });
+            Assert.IsTrue(BitmapComparison.Compare(Capture(value), Capture(parts), tolerance: 1).IsEqual, $"{other}");
+        }
+
+        static Drawing.Bitmap Capture(Meter meter)
+        {
+            using var app = Show(meter);
+            return app.Capture();
+        }
+    }
+
+    [TestMethod]
+    public void PartsThatFillTheMeter_EndAtItsEnd()
+    {
+        foreach (var isRightToLeft in new[] { false, true })
+        {
+            var meter = new Meter { Look = new PartMeterLook { ShowsNames = false }, Width = 200, Parts = [new("Films", .75, Colors.Blue), new("Other", .25, Colors.Red)] };
+            using var app = Show(meter, isRightToLeft);
+            var (bitmap, bounds) = (app.Capture(), meter.GetSeenBounds());
+            var last = isRightToLeft ? (int)bounds.Left : (int)bounds.Right - 1;
+            Assert.AreEqual(255, bitmap.Pixels[((int)bounds.Center.Y * bitmap.Stride) + (last * 4)], 1.0, $"{isRightToLeft}");
+        }
+    }
+
+    [TestMethod]
     public void NamesOfParts_StayInTheirPlace()
     {
         // With all numbers, without them, and with only some of the names. Nothing is drawn beside the meter.

@@ -127,7 +127,7 @@ public sealed partial class ProgressBar : Control
             semantics.Value = GetShownPart(done).ToString("P0", CultureInfo.CurrentCulture);
             if (Steps is { Count: > 0 } steps && done < 1)
             {
-                var step = (int)Math.Floor((done * steps.Count) + 1e-9);
+                var step = Math.Min((int)Math.Floor((done * steps.Count) + 1e-9), steps.Count - 1);
                 semantics.Value = $"{UIStrings.Of(this).GetStep(steps[step], step + 1, steps.Count)}, {semantics.Value}";
             }
         }

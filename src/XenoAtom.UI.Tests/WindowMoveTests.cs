@@ -115,6 +115,23 @@ public sealed class WindowMoveTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AWindowThatJustOpens_CannotBeMoved(bool isOwner)
+    {
+        using var app = Start();
+        var owner = Create("A");
+        var window = Create("B", owner);
+        window.Content = new Hook { Attached = () => app.Application.Show(isOwner ? owner : window) };
+        Show(app, owner);
+        app.Run(() => Assert.ThrowsExactly<InvalidOperationException>(() => _area.Show(window)));
+        Assert.IsFalse(window.IsOpen);
+        CollectionAssert.AreEqual(new[] { app.Window, owner }, app.Application.OpenWindows.ToArray());
+        CollectionAssert.AreEqual(new[] { owner }, _area.Windows.ToArray());
+        Assert.HasCount(1, app.Application.Windows.Where(static other => !other.IsInner).ToArray());
+    }
+
+    [TestMethod]
     public void WindowsInAnAreaWithoutWindow_ComeWithTheirOwner()
     {
         var owner = Create("A");

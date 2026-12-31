@@ -23,11 +23,53 @@ internal sealed class WindowMove(Application? application, Action<Window> open)
 
     private readonly List<Window> _taken = [];
     private readonly long _start = Window.LastOpening;
+    private WindowMove? _outer;
     private ExceptionDispatchInfo? _error;
     private int _new;
 
     /// <summary>Moves a window.</summary>
+    /// <exception cref="InvalidOperationException">The visuals of a window that belongs to it come into their place at this moment.</exception>
     public void Run(Window window)
+    {
+        VerifyCanGo(window);
+        if (application is null)
+        {
+            Go(window);
+        }
+        else
+        {
+            // Code of the app can move another one on the way.
+            (_outer, application.Move) = (application.Move, this);
+            try
+            {
+                Go(window);
+            }
+            finally
+            {
+                application.Move = _outer;
+            }
+        }
+
+        _error?.Throw();
+    }
+
+    /// <summary>Closes the windows that stand nowhere now and belong to one that closes.</summary>
+    public void CloseOwned(Window window)
+    {
+        for (var i = _taken.Count - 1; i >= 0; i--)
+        {
+            if (_taken[i] is { IsMoving: true } owned && ReferenceEquals(owned.Owner, window) && IsNowhere(owned))
+            {
+                Close(owned);
+            }
+        }
+
+        _outer?.CloseOwned(window);
+    }
+
+    private static bool IsNowhere(Window window) => window.InnerPlace is null && window.View is null;
+
+    private void Go(Window window)
     {
         TakeOut(window, _taken);
         for (var i = 0; i < _taken.Count; i++)
@@ -45,6 +87,9 @@ internal sealed class WindowMove(Application? application, Action<Window> open)
                 continue;
             }
 
+            // It can close when it arrives, and then it has told so.
+            var hasClosed = false;
+            next.Closed += OnClosed;
             next.IsMoving = false;
             try
             {
@@ -53,14 +98,37 @@ internal sealed class WindowMove(Application? application, Action<Window> open)
             catch (Exception exception)
             {
                 Keep(exception);
-                if (next.InnerPlace is null && next.View is null)
+                if (!hasClosed && IsNowhere(next))
                 {
                     Close(next);
                 }
             }
+            finally
+            {
+                next.Closed -= OnClosed;
+            }
+
+            void OnClosed(object? sender, EventArgs e) => hasClosed = true;
+        }
+    }
+
+    private void VerifyCanGo(Window window)
+    {
+        if (application is null)
+        {
+            return;
         }
 
-        _error?.Throw();
+        foreach (var other in application.OpenWindows)
+        {
+            for (var owner = other.IsOpening ? other.Owner : null; owner is not null; owner = owner.Owner)
+            {
+                if (ReferenceEquals(owner, window))
+                {
+                    other.VerifyCanGo();
+                }
+            }
+        }
     }
 
     /// <summary>Takes a window out of its place. The window system closes what belongs to a window together with it, so this goes first.</summary>
@@ -99,7 +167,7 @@ internal sealed class WindowMove(Application? application, Action<Window> open)
 
     private void TakeOwned(Window window, WindowArea? area, List<Window> taken)
     {
-        while (_new < MaxNew && FindOwned(window, area) is { } owned)
+        while (FindOwned(window, area) is { } owned)
         {
             _new += owned.OpenedAt > _start ? 1 : 0;
             TakeOut(owned, taken);
@@ -124,22 +192,38 @@ internal sealed class WindowMove(Application? application, Action<Window> open)
         return area?.Borders.FindLast(border => IsOwned(border.ShownWindow))?.ShownWindow;
 
         // One in an area of the window itself comes along with it.
-        bool IsOwned(Window other) => ReferenceEquals(other.Owner, window) && other is { IsClosing: false, IsMoving: false } && !window.IsSelfOrAround(other);
+        bool IsOwned(Window other)
+        {
+            if (other is { IsClosing: false, IsMoving: false } && (_new < MaxNew || other.OpenedAt <= _start) && !window.IsSelfOrAround(other))
+            {
+                for (var owner = other.Owner; owner is not null; owner = owner.Owner)
+                {
+                    if (ReferenceEquals(owner, window))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
     }
 
     /// <summary>Closes a window that stands nowhere, and before it those that belong to it.</summary>
     private void Close(Window window)
     {
-        window.IsMoving = false;
-        for (var i = _taken.Count - 1; i >= 0; i--)
+        (window.IsMoving, window.IsClosing) = (false, true);
+        if (application is not null)
         {
-            if (_taken[i] is { IsMoving: true } owned && ReferenceEquals(owned.Owner, window))
-            {
-                Close(owned);
-            }
+            Keep(application.RemoveOwned(window));
+        }
+        else
+        {
+            CloseOwned(window);
         }
 
-        window.HasToClose = false;
+        Keep(WindowArea.CloseIn(window));
+        window.IsClosing = false;
         window.EndOpen();
         try
         {
@@ -150,6 +234,8 @@ internal sealed class WindowMove(Application? application, Action<Window> open)
             Keep(exception);
         }
     }
+
+    private void Keep(ExceptionDispatchInfo? error) => _error ??= error;
 
     private void Keep(Exception exception) => _error ??= ExceptionDispatchInfo.Capture(exception);
 }

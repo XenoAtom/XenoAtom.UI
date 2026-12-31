@@ -56,6 +56,15 @@ public sealed class EditorExtendingTests
     }
 
     [TestMethod]
+    public void AnEditor_ChoosesItsLetters()
+    {
+        var editor = new CodeLettersEditor(new TextDocument("iiii\nWWWW"));
+        using var app = DocumentEditorTests.Start(editor);
+        app.Turn();
+        Assert.AreEqual(editor.GetPlaceOf(4)!.Value.Left, editor.GetPlaceOf(9)!.Value.Left, .01);
+    }
+
+    [TestMethod]
     public void AnEditor_DrawsItsLinesItself()
     {
         var editor = new RuledEditor(new TextDocument("one\n\nthree"));
@@ -349,6 +358,11 @@ public sealed class EditorExtendingTests
         }
 
         protected internal override void DrawOverLine(DrawContext context, EditorLinePlace line) => Over.Add(line.Line);
+    }
+
+    private sealed class CodeLettersEditor(TextDocument document) : DocumentEditor(document)
+    {
+        protected override TextKind TextKind => TextKind.Code;
     }
 
     private sealed class PressMargin(DocumentEditor editor) : EditorMargin(editor)

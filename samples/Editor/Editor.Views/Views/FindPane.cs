@@ -41,8 +41,7 @@ internal sealed class FindPane : IDisposable
     /// <summary>Initializes a new instance of the <see cref="FindPane"/> class.</summary>
     /// <param name="context">What the window shares.</param>
     /// <param name="open">Shows a line in its file, and says whether the file stays open.</param>
-    /// <param name="close">Takes the pane away.</param>
-    public FindPane(EditorContext context, Action<FoundLine, bool> open, Command close)
+    public FindPane(EditorContext context, Action<FoundLine, bool> open)
     {
         (_context, _open) = (context, open);
         Question = new TextBox { Name = "Find in files", Placeholder = "Find in files", HorizontalAlignment = HorizontalAlignment.Stretch }.Text(_text);
@@ -50,23 +49,20 @@ internal sealed class FindPane : IDisposable
         _replacementField = new TextBox { Name = "Replace with", Placeholder = "Replace with", HorizontalAlignment = HorizontalAlignment.Stretch }.Text(_replacement);
         _replaceAll = new Command("Replace all", () => ReplaceAsync(GetLines(null))) { CanExecute = () => CanReplace };
         UndoReplacement = new Command("Undo the last replacement in files", UndoAsync) { Icon = Icons.Undo, CanExecute = () => _done.Value is { FileCount: > 0 } && _progress.Value is null };
-        var replaces = new Command("Replace", () => _replaces.Value = !_replaces.Value) { Icon = Icons.Swap, CheckedWhen = () => _replaces.Value };
-        var head = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
-            .Right(new HStack(Button.IconOnly(replaces).Kind(ButtonKind.Quiet), Button.IconOnly(close).Kind(ButtonKind.Quiet)))
-            .Center(new TextBlock("Find in files") { Kind = TextKind.Heading, VerticalAlignment = VerticalAlignment.Center });
+        Tools = Button.IconOnly(new Command("Replace", () => _replaces.Value = !_replaces.Value) { Icon = Icons.Swap, CheckedWhen = () => _replaces.Value }).Kind(ButtonKind.Quiet);
         var options = new HStack(
             CreateOption("Aa", "Capital and small letters are not the same", TextSearchOptions.MatchesCase),
             CreateOption("Word", "Only whole words", TextSearchOptions.WholeWords),
             CreateOption(".*", "The text is a pattern of .NET", TextSearchOptions.Pattern)) { Spacing = 4 };
         var replace = new HStack(
             new Button(_replaceAll) { Kind = ButtonKind.Primary },
-            new TextBlock(() => _progress.Value is { } files ? $"{EditorContext.GetCount(files, "file", "files")} done" : "Files without changes are saved") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center }) { Spacing = 10 };
+            new TextBlock(() => _progress.Value is { } files ? $"{EditorContext.GetCount(files, "file", "files")} done" : "Files without changes are saved") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, Wrapping = TextWrapping.Wrap, MaxLines = 2, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center }) { Spacing = 10 };
         var form = new VStack(
-            head,
             Question,
             _replacementField.IsVisible(() => _replaces.Value),
             files,
-            new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Left(options).Right(CreateState()),
+            options,
+            CreateState(),
             replace.IsVisible(() => _replaces.Value),
             new If(() => _isShown.Value && _done.Value is not null, CreateDone) { HorizontalAlignment = HorizontalAlignment.Stretch }) { Spacing = 8, Margin = new InsetsF64(12, 8, 10, 10), HorizontalAlignment = HorizontalAlignment.Stretch };
         Visual = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
@@ -81,6 +77,9 @@ internal sealed class FindPane : IDisposable
 
     /// <summary>Gets the visual.</summary>
     public Visual Visual { get; }
+
+    /// <summary>Gets what stands beside its tab.</summary>
+    public Visual Tools { get; }
 
     /// <summary>Gets the field with the text.</summary>
     public TextBox Question { get; }
@@ -236,7 +235,7 @@ internal sealed class FindPane : IDisposable
         }) { Icon = Icons.Stop };
         return new HStack(
             new TextBlock(() => GetState()) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, VerticalAlignment = VerticalAlignment.Center },
-            new If(() => Search is { IsRunning: true } || _progress.Value is not null, () => Button.IconOnly(cancel).Kind(ButtonKind.Quiet))) { Spacing = 6 };
+            new If(() => Search is { IsRunning: true } || _progress.Value is not null, () => Button.IconOnly(cancel).Kind(ButtonKind.Quiet))) { Spacing = 6, MinHeight = 20 };
     }
 
     private string GetState()
@@ -320,7 +319,7 @@ internal sealed class FindPane : IDisposable
             .Left(Drawing.ForKind(_context, () => get()?.Kind ?? FileKind.Other).VerticalAlignment(VerticalAlignment.Center))
             .Right(new TextBlock(() => $"{get()?.Count}") { Kind = TextKind.Numeric, Color = ThemeColor.InkFaint, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 6, 0) })
             .Center(new VStack(
-                new TextBlock(() => VisibleText.Of(get()?.Name ?? "")) { Kind = TextKind.LabelStrong, MaxLines = 1, Trimming = TextTrimming.Middle },
+                new TextBlock(() => VisibleText.Of(get()?.Name ?? "")) { Kind = TextKind.LabelStrong, Wrapping = TextWrapping.Wrap, MaxLines = 2, Trimming = TextTrimming.End },
                 new TextBlock(() => VisibleText.Of(get()?.Folder ?? "")) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle }.IsVisible(() => get()?.Folder.Length > 0)) { Margin = new InsetsF64(8, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center })
             .Tooltip(() => get() is { } file ? VisibleText.Of(file.Way) : null);
     }

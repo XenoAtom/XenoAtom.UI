@@ -30,7 +30,7 @@ public class NumberTests
         Tell("window without a folder", watch);
         bench.App.Run(() => bench.Editor.OpenFolder(root));
         var file = bench.Get(() => bench.Editor.Open(Path.Join(root, "src/XenoAtom.UI/Window.cs")));
-        bench.App.WaitUntil(() => !file.View.Text.Document.IsReadOnly);
+        bench.App.WaitUntil(() => !file.Text.Document.IsReadOnly);
         var opened = Tell("folder and the first file that can be written", watch);
         bench.App.WaitUntil(() => bench.Folder.Files.IsThere, TimeSpan.FromSeconds(30));
         Tell($"names of {bench.Get(() => bench.Folder.Files.Files.Length)} files", watch);

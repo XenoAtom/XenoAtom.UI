@@ -65,11 +65,11 @@ public class PartMeterLook : MeterLook
                     continue;
                 }
 
-                // The space belongs to the end of each part, so that the first one begins at the edge. A small part is still seen.
+                // The space belongs to the end of each part, so that the first one begins at the edge. One at the end of the bar needs none. A small part is still seen.
                 var start = control.GetFraction(sum) * length;
                 sum += parts[i].Value;
                 var end = control.GetFraction(sum) * length;
-                context.Fill(MeterShape.GetPart(control, track, start, Math.Max(start + 1, end - Gap)), GetPartColor(control, i));
+                context.Fill(MeterShape.GetPart(control, track, start, Math.Max(start + 1, end < length - .5 ? end - Gap : length)), GetPartColor(control, i));
             }
         }
     }

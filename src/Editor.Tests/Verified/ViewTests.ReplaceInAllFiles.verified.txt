@@ -2,15 +2,9 @@
   TitleBar
     Button "Open folder"
     ToolBar
-      Button "Go to a file"
       ToggleButton "Find in files" = on
       Button "Run a command"
-    Group "Open files"
-      TabList
-        Tab "Station.cs", 1 of 2
-          Button "Close tab"
-        Tab "TideTable.cs", 2 of 2 (Selected)
-          Button "Close tab"
+    Button "Go to a file"
     Button "Minimize"
     Button "Maximize"
     Button "Close"
@@ -21,36 +15,49 @@
     Button "UTF-8" help "Encoding, for the next save"
     Button "LF" help "Ends of the lines"
     Status "C#"
-  Group "Files and code"
-    Button "Options of the tree"
-    SearchBox "Filter files" = ""
-    Tree "Files", 20 items
-      ScrollArea
-        TreeItem "charts", 1 of 9, level 1 (Collapsed)
-        TreeItem "data", 2 of 9, level 1 (Collapsed)
-        TreeItem "eng", 3 of 9, level 1 (Collapsed)
-        TreeItem "src", 4 of 9, level 1 (Expanded)
-        TreeItem "Tideline", 1 of 3, level 2 (Expanded)
-        TreeItem "Station.cs", 1 of 5, level 3
-        TreeItem "StationReader.cs", 2 of 5, level 3
-        TreeItem "Tideline.csproj", 3 of 5, level 3
-        TreeItem "TideTable.cs", 4 of 5, level 3 (Selected)
-        TreeItem "Wave.cs", 5 of 5, level 3
-        TreeItem "Tideline.Cli", 2 of 3, level 2 (Collapsed)
-        TreeItem "Directory.Build.props", 3 of 3, level 2
-        TreeItem "tests", 5 of 9, level 1 (Expanded)
-        TreeItem "Tideline.Tests", 1 of 1, level 2 (Expanded)
-        TreeItem "Tideline.Tests.csproj", 1 of 2, level 3
-        TreeItem "TideTableTests.cs", 2 of 2, level 3
-        TreeItem ".gitignore", 6 of 9, level 1
-        TreeItem "license.txt", 7 of 9, level 1
-        TreeItem "readme.md", 8 of 9, level 1
-        TreeItem "Tideline.slnx", 9 of 9, level 1
-    Group "Code and what was found"
+  Group "panes"
+    ToolBar "Tools"
+      ToggleButton "Problems" = off
+    Group
+      TabList
+        Tab "Files", 1 of 1 (Selected)
+          Button "Close tab"
+      TabPanel "Files"
+        Button "Options of the tree"
+        SearchBox "Filter files" = ""
+        Tree "Files", 20 items
+          ScrollArea
+            TreeItem "charts", 1 of 9, level 1 (Collapsed)
+            TreeItem "data", 2 of 9, level 1 (Collapsed)
+            TreeItem "eng", 3 of 9, level 1 (Collapsed)
+            TreeItem "src", 4 of 9, level 1 (Expanded)
+            TreeItem "Tideline", 1 of 3, level 2 (Expanded)
+            TreeItem "Station.cs", 1 of 5, level 3
+            TreeItem "StationReader.cs", 2 of 5, level 3
+            TreeItem "Tideline.csproj", 3 of 5, level 3
+            TreeItem "TideTable.cs", 4 of 5, level 3 (Selected)
+            TreeItem "Wave.cs", 5 of 5, level 3
+            TreeItem "Tideline.Cli", 2 of 3, level 2 (Collapsed)
+            TreeItem "Directory.Build.props", 3 of 3, level 2
+            TreeItem "tests", 5 of 9, level 1 (Expanded)
+            TreeItem "Tideline.Tests", 1 of 1, level 2 (Expanded)
+            TreeItem "Tideline.Tests.csproj", 1 of 2, level 3
+            TreeItem "TideTableTests.cs", 2 of 2, level 3
+            TreeItem ".gitignore", 6 of 9, level 1
+            TreeItem "license.txt", 7 of 9, level 1
+            TreeItem "readme.md", 8 of 9, level 1
+            TreeItem "Tideline.slnx", 9 of 9, level 1
+      Button "More for this pane"
+    Group
+      TabList
+        Tab "Station.cs", 1 of 2
+          Button "Close tab"
+        Tab "TideTable.cs", 2 of 2 (Selected)
+          Button "Close tab"
       TabPanel "TideTable.cs"
         ToolBar
           Button "Find in this file"
-          ToggleButton "Two sides" = off
+          Button "Open beside"
           Button "View"
         Navigation "Way"
           Link "src"
@@ -58,29 +65,36 @@
           Link "TideTable.cs" (Selected)
         TextBox "Text of TideTable.cs" = "using System.Globalization;\n\nnamespace Tideline;\n\n/// <summary>The times of high and low water at a station.</summary>\npublic sealed class TideTable(Station station)\n{\n    // Between two of them the water never turns twice.\n    private static readonly TimeSpan s_step = TimeSpan.FromMinutes(20);\n\n    /// <summary>Gets the station.</summary>\n    public Station Station => station;\n\n    /// <summary>Finds each time at which the water turns.</summary>\n    /// <param name=\"from\">The start.</param>\n    /// <param name=\"days\">The number of days.</param>\n    public IEnumerable<Tide> Find(DateTimeOffset from, int days)\n    {\n        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(days);\n        var end = from.AddDays(days);\n        var (before, level) = (station.GetLevel(from - s_step), station.GetLevel(from));\n        for (var time = from; time < end; time += s_step)\n        {\n            var next = station.GetLevel(time + s_step);\n            if (level > before != next > level)\n            {\n                // The turn is in one of the two steps around this time.\n                var turn = Narrow(time - s_step, time + s_step, isHigh: level > before);\n                yield return new Tide(turn, station.GetLevel(turn), level > before);\n            }\n\n            (before, level) = (level, next);\n        }\n    }\n\n    /// <summary>Writes a line for each tide, as a table that a person can read.</summary>\n    public string Format(DateTimeOffset from, int days, TimeZoneInfo zone)\n    {\n        var lines = Find(from, days).Select(tide =>\n        {\n            var time = TimeZoneInfo.ConvertTime(tide.Time, zone);\n            return string.Create(CultureInfo.InvariantCulture, $\"{time:ddd dd MMM HH:mm}  {(tide.IsHigh ? \"high\" : \"low \"),4}  {tide.Level,5:0.00} m\");\n        });\n        return string.Join('\\n', lines);\n    }\n\n    /// <summary>Cuts the time into three parts again and again, and keeps the two with the turn.</summary>\n    private DateTimeOffset Narrow(DateTimeOffset from, DateTimeOffset to, bool isHigh)\n    {\n        while (to - from > TimeSpan.FromSeconds(30))\n        {\n            var third = (to - from) / 3;\n            var (first, second) = (station.GetLevel(from + third), station.GetLevel(to - third));\n            if (first < second == isHigh)\n            {\n                from += third;\n            }\n            else\n            {\n                to -= third;\n            }\n        }\n\n        return from + ((to - from) / 2);\n    }\n}\n\n/// <summary>A time at which the water turns.</summary>\n/// <param name=\"Time\">When it is.</param>\n/// <param name=\"Level\">The height of the water in meters.</param>\n/// <param name=\"IsHigh\">Whether it is high water.</param>\npublic readonly record struct Tide(DateTimeOffset Time, double Level, bool IsHigh);\n" help "Press Esc and then Tab to leave the editor"
           ScrollArea
-            ScrollBar = 0 in 0..657
-            ScrollBar = 0 in 0..427
+            ScrollBar = 0 in 0..688
+            ScrollBar = 0 in 0..324
+      Button "More for this pane"
+    Group
+      TabList
+        Tab "Outline", 1 of 2
+          Button "Close tab"
+        Tab "Search", 2 of 2 (Selected)
+          Button "Close tab"
+      TabPanel "Search"
+        TextBox "Find in files" = "GetLevel"
+        TextBox "Replace with" = "GetHeight" (Focused)
+        TextBox "In which files" = "" help "All files, or such as *.cs, src/, !tests/"
+        ToggleButton "Capital and small letters are not the same" = off
+        ToggleButton "Only whole words" = off
+        ToggleButton "The text is a pattern of .NET" = off
+        Text "7 matches in 2 files"
+        Button "Replace all"
+        Text "Files without changes are saved"
+        Separator
+        Tree "What was found", 7 items
+          ScrollArea
+            TreeItem "Station.cs, src/Tideline, 1 match", 1 of 2, level 1 (Expanded)
+            TreeItem "22: public double GetLevel(DateTimeOffset time)", 1 of 1, level 2
+            TreeItem "TideTable.cs, src/Tideline, 6 matches", 2 of 2, level 1 (Expanded)
+            TreeItem "21: var (before, level) = (station.GetLevel(from - s_step), station.GetLevel(from));", 1 of 4, level 2
+            TreeItem "24: var next = station.GetLevel(time + s_step);", 2 of 4, level 2
+            TreeItem "29: yield return new Tide(turn, station.GetLevel(turn), level > before);", 3 of 4, level 2
+            TreeItem "53: var (first, second) = (station.GetLevel(from + third), station.GetLevel(to - third));", 4 of 4, level 2
       ToggleButton "Replace" = on
-      Button "Close the panel"
-      Text "Find in files"
-      TextBox "Find in files" = "GetLevel"
-      TextBox "Replace with" = "GetHeight" (Focused)
-      TextBox "In which files" = "" help "All files, or such as *.cs, src/, !tests/"
-      ToggleButton "Capital and small letters are not the same" = off
-      ToggleButton "Only whole words" = off
-      ToggleButton "The text is a pattern of .NET" = off
-      Text "7 matches in 2 files"
-      Button "Replace all"
-      Text "Files without changes are saved"
-      Separator
-      Tree "What was found", 7 items
-        ScrollArea
-          TreeItem "Station.cs, src/Tideline, 1 match", 1 of 2, level 1 (Expanded)
-          TreeItem "22: public double GetLevel(DateTimeOffset time)", 1 of 1, level 2
-          TreeItem "TideTable.cs, src/Tideline, 6 matches", 2 of 2, level 1 (Expanded)
-          TreeItem "21: var (before, level) = (station.GetLevel(from - s_step), station.GetLevel(from));", 1 of 4, level 2
-          TreeItem "24: var next = station.GetLevel(time + s_step);", 2 of 4, level 2
-          TreeItem "29: yield return new Tide(turn, station.GetLevel(turn), level > before);", 3 of 4, level 2
-          TreeItem "53: var (first, second) = (station.GetLevel(from + third), station.GetLevel(to - third));", 4 of 4, level 2
-      Splitter "Resize" = 0.669672131147541 in 0.26229508196721313..0.7704918032786885
-    Splitter "Resize" = 0.17974513749161636 in 0.12072434607645875..0.5955734406438632
+      Button "More for this pane"
+    Splitter "Resize" = 0.1717032967032967 in 0.08241758241758242..0.6387362637362637
+    Splitter "Resize" = 0.8056318681318682 in 0.3385989010989011..0.8193681318681318

@@ -92,6 +92,7 @@ internal static class HotReload
         }
 
         var kept = GetCommands(application);
+        var start = Window.LastOpening;
         try
         {
             var window = loop.Create() ?? throw new InvalidOperationException("The application has created no window.");
@@ -109,13 +110,28 @@ internal static class HotReload
         catch (Exception exception)
         {
             Restore(application, before);
+            foreach (var early in FindEarly(old, start))
+            {
+                early.Close();
+            }
+
             Report("The window stays as it was, because the new one has failed.", exception);
             return false;
         }
 
         var next = loop.FirstWindow;
         var (focused, active) = (old.FocusedVisual, old.Inner?.Active);
+
+        // The new one has its view, so code of the app that closes the old one now must not close this.
+        old.IsClosing = true;
         Go(static (application, old, next) => MoveOverlay(application, old, next));
+        Go((_, old, next) =>
+        {
+            foreach (var early in FindEarly(old, start))
+            {
+                InnerWindows.GetOver(next).Show(early);
+            }
+        });
         Go(static (_, old, next) => MoveWindows(old, next));
         Go((_, old, next) => MoveFocus(old, next, focused, active));
 
@@ -123,7 +139,10 @@ internal static class HotReload
         Go(static (_, old, next) => next.Motions.Main.Hear(old));
         Go(static (_, old, _) => old.Leave());
         Go(static (_, old, next) => HandOver(old, next));
-        Go(static (_, old, _) => CloseWindows(old));
+
+        // The new code has opened the same ones.
+        Go(static (_, old, _) => WindowArea.CloseIn(old)?.Throw());
+        old.IsClosing = false;
         old.EndOpen();
         Go(static (_, old, _) => old.TellClosed());
         if (next.HasToClose)
@@ -176,22 +195,11 @@ internal static class HotReload
         }
     }
 
-    /// <summary>Closes the windows in areas of the window before. The new code has opened the same ones.</summary>
-    private static void CloseWindows(Visual old)
-    {
-        if (old is WindowArea area)
-        {
-            while (area.Borders is [.., var border])
-            {
-                border.Close();
-            }
-        }
-
-        for (var i = 0; i < old.UntrackedChildren.Length; i++)
-        {
-            CloseWindows(old.UntrackedChildren[i]);
-        }
-    }
+    /// <summary>Finds the windows that the function of the app has shown before it has returned the new window. Where the system shows only one, they stand over the old one.</summary>
+    /// <param name="old">The old window.</param>
+    /// <param name="start">The number of the last window before the function has run.</param>
+    private static Window[] FindEarly(Window old, long start)
+        => old.Over is WindowArea over ? [.. over.Borders.Select(static border => border.ShownWindow).Where(window => window.OpenedAt > start)] : [];
 
     private static void MoveFocus(Window old, Window next, Visual? focused, Window? active)
     {

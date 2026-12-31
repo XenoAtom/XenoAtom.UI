@@ -37,6 +37,8 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
     // Where each pane is, made when somebody asks for the first time. A view asks for each of its panes, and an IDE can have hundreds.
     private Dictionary<DockKey, Found>? _found;
 
+    private readonly int _paneCount;
+
     /// <summary>Initializes a new instance of the <see cref="DockLayout"/> class with documents only.</summary>
     /// <param name="documents">The documents.</param>
     /// <exception cref="ArgumentNullException"><paramref name="documents"/> is <see langword="null"/>.</exception>
@@ -46,7 +48,7 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
 
     private DockLayout(in Parts parts)
     {
-        var rules = new DockRules(parts.Recent);
+        var rules = new DockRules(parts.Recent, parts.PaneCount);
         Documents = rules.ApplyToDocuments(parts.Documents);
 
         var tools = ImmutableArray.CreateBuilder<DockTools?>(4);
@@ -59,6 +61,7 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         Windows = rules.ApplyToWindows(parts.Windows, s_windowSize);
         Corners = parts.Corners & (DockCorners.Top | DockCorners.Bottom);
         Recent = rules.ApplyToRecent();
+        _paneCount = rules.PaneCount;
         Maximized = parts.Maximized is { } key && rules.IsOpen(key) && Locate(key) is { Group.IsFolded: false, Root: < FirstWindow } ? key : (DockKey?)null;
     }
 
@@ -92,7 +95,7 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
 
     private IEnumerable<DockNode> Roots => [Documents, .. _tools.OfType<DockTools>().Select(tools => tools.Content), .. Windows.Select(window => window.Content)];
 
-    private Parts Current => new() { Documents = Documents, Tools = _tools, Windows = Windows, Corners = Corners, Recent = Recent, Maximized = Maximized };
+    private Parts Current => new() { Documents = Documents, Tools = _tools, Windows = Windows, Corners = Corners, Recent = Recent, Maximized = Maximized, PaneCount = _paneCount };
 
     /// <summary>Finds the group of a pane.</summary>
     /// <param name="key">The pane.</param>
@@ -402,7 +405,7 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
     {
         if (_found is not { } all)
         {
-            all = [];
+            all = new Dictionary<DockKey, Found>(_paneCount);
             Add(Documents, 0);
             for (var i = 0; i < _tools.Length; i++)
             {
@@ -726,6 +729,9 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         public DockCorners Corners { get; init; }
 
         public DockKey? Maximized { get; init; }
+
+        /// <summary>Gets how many panes the layout before had, so that a table of them need not grow.</summary>
+        public int PaneCount { get; init; }
 
         /// <summary>Puts another part at the place of one. Only the parts above it are made again.</summary>
         public Parts Replace(DockNode node, DockNode other)

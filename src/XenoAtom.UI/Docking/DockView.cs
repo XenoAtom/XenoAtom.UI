@@ -158,11 +158,31 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <param name="item">The pane.</param>
     /// <param name="place">Where it goes when the layout does not have it.</param>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the layout follows a function.</exception>
-    public void Show(DockItem item, DockPlace place)
+    public void Show(DockItem item, DockPlace place) => Show(item, place, takesFocus: true);
+
+    /// <summary>Shows a pane wherever it is. When the layout does not have it, it goes to a place.</summary>
+    /// <param name="item">The pane. One with <see cref="DockItem.IsPreview"/> takes the place of the last preview, except when that has changes that are not saved.</param>
+    /// <param name="place">Where it goes when the layout does not have it.</param>
+    /// <param name="takesFocus">Whether it gets the keyboard. Without it, the keyboard stays where it is.</param>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the layout follows a function.</exception>
+    public void Show(DockItem item, DockPlace place, bool takesFocus)
     {
         VerifyAccess();
-        Layout = Bind.Layout.Peek().Show(item, place);
-        FocusLater(item.Key);
+        var layout = Bind.Layout.Peek();
+        foreach (var known in layout.Items)
+        {
+            // Somebody can have written in it since the last frame, and then its tab has not heard of it yet.
+            if (known.IsPreview && _panes.GetValueOrDefault(known.Key) is { IsChanged: true })
+            {
+                layout = layout.WithItem(known with { IsPreview = false });
+            }
+        }
+
+        Layout = layout.Show(item, place);
+        if (takesFocus)
+        {
+            FocusLater(item.Key);
+        }
     }
 
     /// <summary>Shows a pane that the layout has, wherever it is, and gives it the keyboard.</summary>

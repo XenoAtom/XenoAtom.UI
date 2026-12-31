@@ -22,7 +22,6 @@ internal sealed class WindowTasks : Run
     {
         (_board, _window) = (board, window);
         window.Closing += OnClosing;
-        window.Closed += OnClosed;
 
         // Also while the window is minimized: this is when the user looks at the task bar.
         board.Application.Queue.Enqueue(this);
@@ -37,10 +36,11 @@ internal sealed class WindowTasks : Run
     /// <inheritdoc/>
     protected override void Execute()
     {
+        // The window can go to the screen, or leave with its area and come back.
+        _ = _board.Application.Windows;
         var root = _window.SystemWindow ?? _window;
         if (_root is not null && !ReferenceEquals(_root, root))
         {
-            // The window has gone from an area to the screen, or back.
             Show(_root);
         }
 
@@ -48,10 +48,10 @@ internal sealed class WindowTasks : Run
         Show(root);
     }
 
-    /// <summary>The tasks of the window do not count any more for the window around it.</summary>
-    public void ShowOthers()
+    /// <summary>The tasks of the window do not count any more.</summary>
+    public void ShowRest()
     {
-        if (_root is not null && !ReferenceEquals(_root, _window))
+        if (_root is not null)
         {
             Show(_root);
         }
@@ -151,15 +151,11 @@ internal sealed class WindowTasks : Run
         }
     }
 
-    // One in an area that is in no window leaves nothing when it closes, so the board has not heard of it.
-    private void OnClosed(object? sender, EventArgs e) => _board.Forget(_window);
-
     /// <summary>The window has closed.</summary>
     public new void Dispose()
     {
         base.Dispose();
         _hasClosed = true;
         _window.Closing -= OnClosing;
-        _window.Closed -= OnClosed;
     }
 }

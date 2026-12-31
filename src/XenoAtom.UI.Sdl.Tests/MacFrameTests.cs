@@ -13,4 +13,10 @@ public sealed class MacFrameTests
     [DataRow(477, 431, 422)]
     public void Buttons_AreAtTheStartOfTheLanguageOfTheSystem(double close, double zoom, double left)
         => Assert.AreEqual((left, 78d), MacFrame.GetRoom(close, zoom, 14, 500));
+
+    [TestMethod]
+    [DataRow(9, 0)]
+    [DataRow(477, 468)]
+    public void TheOnlyButtonOfATool_IsThereToo(double close, double left)
+        => Assert.AreEqual((left, 32d), MacFrame.GetRoom(close, close, 14, 500));
 }

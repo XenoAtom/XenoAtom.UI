@@ -66,9 +66,14 @@ internal sealed class WindowStage(Application application, PostingPlatform platf
         }
     }
 
+    // A window that is as large as its content has no edge that a user could drag.
     public void Resize(Window window, SizeF64 size) => Do(() =>
     {
-        window.Resize(size);
+        if (!window.SizeToContent)
+        {
+            window.Resize(size);
+        }
+
         return true;
     });
 

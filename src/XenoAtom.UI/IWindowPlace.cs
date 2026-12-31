@@ -48,10 +48,8 @@ internal interface IInnerWindows
     /// <summary>Finds the window in an area that has to be closed before another one can be used.</summary>
     Window? FindModal(Window owner);
 
-    /// <summary>Gets whether a window in an area lies over a part of a visual.</summary>
-    /// <param name="visual">The visual.</param>
-    /// <param name="bounds">Its place in the window of the system.</param>
-    bool IsCovered(Visual visual, RectF64 bounds);
+    /// <summary>Adds the places of the windows in areas that lie above a visual, in the window of the system.</summary>
+    void AddAbove(Visual visual, ref List<RectF64>? places);
 
     /// <summary>The keyboard is somewhere else.</summary>
     void OnFocusMoved();

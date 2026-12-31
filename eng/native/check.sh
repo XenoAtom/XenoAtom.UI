@@ -16,7 +16,7 @@ lacks() { # program, names
   for name in "$@"; do
     if grep -q "$name" "$map"; then
       echo "error: $program contains $name:"
-      grep -o "Name=\"[^\"]*$name[^\"]*\"" "$map" | head -5
+      grep -o -m 5 "Name=\"[^\"]*$name[^\"]*\"" "$map"
       failed=1
     fi
   done
@@ -69,6 +69,9 @@ unused_by_counter=(
   TextDocument
   SecretText
   EditorKey
+  Controls_WindowArea___ctor
+  Controls_WindowBorder___ctor
+  WindowCommands
   ScrollViewer
   ScrollBar
   ScrollInput

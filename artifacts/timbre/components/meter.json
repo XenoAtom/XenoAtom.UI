@@ -3,11 +3,12 @@
   "id": "meter",
   "name": "Meter",
   "category": "Show",
-  "description": "A level against a limit, in segments, as on a mixing desk. The thin line holds the highest value of the last two seconds. Yellow and red begin at fixed places, so the place alone says it too.",
+  "description": "A level against a limit, in segments, as on a mixing desk. The thin line holds the highest value of the last two seconds. Yellow and red begin at fixed places, so the place alone says it too. Other looks show the same value and limits: solid, line, blocks, dots, leaning marks, a marker, and a channel with a lamp that says when it was too loud. Several values in one bar have their names below. A battery and a signal are small enough for a row of a list.",
   "states": [
     "normal",
     "near the limit",
-    "over the limit"
+    "over the limit",
+    "no value"
   ],
   "variants": [
     {
@@ -121,7 +122,266 @@
           }
         ]
       }
+    },
+    {
+      "id": "looks",
+      "label": "Looks",
+      "root": {
+        "tag": "div",
+        "className": "looks",
+        "children": [
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "nm",
+                "text": "Solid"
+              },
+              {
+                "tag": "div",
+                "className": "bar solid",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "Solid"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "nm",
+                "text": "Blocks"
+              },
+              {
+                "tag": "div",
+                "className": "bar blocks",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "Blocks"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "nm",
+                "text": "Dots"
+              },
+              {
+                "tag": "div",
+                "className": "bar dots",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "Dots"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "nm",
+                "text": "Leaning"
+              },
+              {
+                "tag": "div",
+                "className": "bar lean",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "Leaning"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "nm",
+                "text": "Parts"
+              },
+              {
+                "tag": "div",
+                "className": "",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "bar parts",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "p1"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "p2"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "p3"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "meter",
+                      "aria-label": "Disk"
+                    }
+                  },
+                  {
+                    "tag": "div",
+                    "className": "keys",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "key",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "className": "dot p1"
+                          },
+                          {
+                            "tag": "span",
+                            "text": "Photos"
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "span",
+                        "className": "key",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "className": "dot p2"
+                          },
+                          {
+                            "tag": "span",
+                            "text": "Apps"
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "span",
+                        "className": "key",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "className": "dot p3"
+                          },
+                          {
+                            "tag": "span",
+                            "text": "System"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "nm",
+                "text": "Battery"
+              },
+              {
+                "tag": "div",
+                "className": "bat",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "Battery"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "nm",
+                "text": "Signal"
+              },
+              {
+                "tag": "div",
+                "className": "sig",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "on"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "on"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "on"
+                  },
+                  {
+                    "tag": "span",
+                    "className": ""
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "Signal"
+                }
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
-  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .rows{display:grid;gap:6px;} .m{display:grid;grid-template-columns:30px 1fr 44px;gap:var(--ds-space-sm);align-items:center;} .m .num{text-align:right;} .level{position:relative;height:10px;} .seg{position:absolute;inset:0;-webkit-mask:repeating-linear-gradient(90deg,#000 0 4px,#0000 4px 6px) 0 0/100% 100% no-repeat;mask:repeating-linear-gradient(90deg,#000 0 4px,#0000 4px 6px) 0 0/100% 100% no-repeat;background:linear-gradient(90deg,var(--ds-color-signal) 74%,var(--ds-color-caution) 0 90%,var(--ds-color-fault) 0);} .seg::after{content:\"\";position:absolute;inset:0;background:var(--ds-color-rest);} .peak{position:absolute;top:-1px;bottom:-1px;width:2px;background:var(--ds-color-ink-soft);} .a .seg::after{left:60%;} .a .peak{left:72%;} .b .seg::after{left:84%;} .b .peak{left:93%;} .c .seg::after{left:61.2%;} .c .peak{left:66%;}"
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .rows{display:grid;gap:6px;} .m{display:grid;grid-template-columns:30px 1fr 44px;gap:var(--ds-space-sm);align-items:center;} .m .num{text-align:right;} .level{position:relative;height:10px;} .seg{position:absolute;inset:0;-webkit-mask:repeating-linear-gradient(90deg,#000 0 4px,#0000 4px 6px) 0 0/100% 100% no-repeat;mask:repeating-linear-gradient(90deg,#000 0 4px,#0000 4px 6px) 0 0/100% 100% no-repeat;background:linear-gradient(90deg,var(--ds-color-signal) 74%,var(--ds-color-caution) 0 90%,var(--ds-color-fault) 0);} .seg::after{content:\"\";position:absolute;inset:0;background:var(--ds-color-rest);} .peak{position:absolute;top:-1px;bottom:-1px;width:2px;background:var(--ds-color-ink-soft);} .a .seg::after{left:60%;} .a .peak{left:72%;} .b .seg::after{left:84%;} .b .peak{left:93%;} .c .seg::after{left:61.2%;} .c .peak{left:66%;} .looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--ds-space-md) var(--ds-space-lg,24px);} .lk{display:grid;grid-template-columns:72px 1fr;align-items:center;min-width:0;} .nm{color:var(--ds-color-ink-soft);} .bar{position:relative;height:10px;border-radius:4px;background:var(--ds-color-rest);overflow:hidden;} .bar .f{position:absolute;inset:0 38% 0 0;border-radius:inherit;background:var(--ds-color-signal);} .bar.blocks,.bar.dots,.bar.lean{border-radius:0;} .bar.blocks{width:calc(round(down,100% + 3px,13px) - 3px);-webkit-mask:repeating-linear-gradient(90deg,#000 0 10px,#0000 10px 13px);mask:repeating-linear-gradient(90deg,#000 0 10px,#0000 10px 13px);} .bar.dots{width:calc(round(down,100% + 5px,13px) - 5px);height:8px;-webkit-mask:radial-gradient(circle at 4px 4px,#000 3.6px,#0000 4px) 0 0/13px 8px;mask:radial-gradient(circle at 4px 4px,#000 3.6px,#0000 4px) 0 0/13px 8px;} .bar.blocks .f,.bar.dots .f{inset:0 auto 0 0;width:round(down,62%,13px);} .bar.lean{-webkit-mask:repeating-linear-gradient(110.556deg,#000 0 3.7px,#0000 3.7px 6.55px);mask:repeating-linear-gradient(110.556deg,#000 0 3.7px,#0000 3.7px 6.55px);} .bar.parts{height:12px;display:flex;gap:2px;} .p1{width:38%;background:var(--ds-color-chart-1);} .p2{width:20%;background:var(--ds-color-chart-2);} .p3{width:8%;background:var(--ds-color-chart-3);} .keys{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px;font:var(--ds-typography-caption);color:var(--ds-color-ink-soft);} .key{display:inline-flex;align-items:center;gap:5px;} .dot{width:8px;height:8px;border-radius:2px;} .bat{position:relative;width:31px;height:16px;border:1.5px solid var(--ds-color-ink-soft);border-radius:4px;padding:2px;} .bat::after{content:\"\";position:absolute;right:-4.5px;top:4px;width:2px;height:5px;border-radius:1px;background:var(--ds-color-ink-soft);} .bat .f{display:block;width:64%;height:100%;border-radius:1.5px;background:var(--ds-color-ok);} .sig{display:flex;align-items:end;gap:2px;height:16px;} .sig span{width:3.5px;border-radius:1px;background:var(--ds-color-rest);} .sig span:nth-child(1){height:5px;} .sig span:nth-child(2){height:9px;} .sig span:nth-child(3){height:12px;} .sig span:nth-child(4){height:16px;} .sig .on{background:var(--ds-color-ink);}"
 }

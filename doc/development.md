@@ -223,6 +223,18 @@ The text library remembers each text that it sees for the first time. So a new l
 | Tree: an item comes on level 25, or goes | 66 µs | 4 µs | 72 µs |
 | Tree: an item with 2,000 others opens or closes | 397 µs | 4 µs | 400 µs |
 
+**Docking** with panes that have one text, in a window of 1500 x 900, with `-- docks`. An IDE makes only the panes that are seen, 6 of 340 here and 11 with the windows:
+
+| What happens | 4 documents, 4 tools | 300 documents, 40 tools | The same in 6 windows |
+| :--- | ---: | ---: | ---: |
+| The view is made, until its first frame | 0.5 ms | 8.3 ms | 10 ms |
+| Another document opens | 53 µs | 1.3 ms | 1.3 ms |
+| A pane goes to another group | 0.11 ms | 1.5 ms | 1.4 ms |
+| A pane goes beside another group | 0.13 ms | 0.5 ms | 0.7 ms |
+| A side gets another width | 69 µs | 0.34 ms | 0.5 ms |
+
+A layout never changes, so each of these makes a new one: 8 to 41 KB with 8 panes, and 59 to 87 KB with 340 in one window. The pointer moves without one, until the place for the pane is another one.
+
 **A form opens** when its visuals are made, come into the window, and are laid out and drawn. As a native program, with 200 fields of 10 kinds, this takes 4 to 10 ms the first time and 3.5 ms later. With 1,000 fields it takes 29 ms and 19 ms. In a real window with Vulkan on macOS, 200 fields took 6 to 9 ms until the GPU got the frame. The same form is in `LargeFormTests`.
 
 ```sh
@@ -232,7 +244,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 
 `-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 4.7 KB for a button with a text.
 
-**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. A `LineChart` has two lines of 60 points, and a `BarChart` three bars. A `DocumentFlow` has three texts. Both charts in one program add 472 KB, and a `TimeAxis` 19 KB more. 64 KB of the memory of the log are the first block of its document. A `TextArea` adds only 23 KB to a program with a `CodeEditor`. `PagedItems<T>` adds 116 KB to a program with a list.
+**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. A `LineChart` has two lines of 60 points, and a `BarChart` three bars. A `DocumentFlow` has three texts. Both charts in one program add 472 KB, and a `TimeAxis` 19 KB more. 64 KB of the memory of the log are the first block of its document. The first bar or meter with another look, such as `ProgressBarLooks.Solid`, adds about 20 KB more. A `TextArea` adds only 23 KB to a program with a `CodeEditor`. `PagedItems<T>` adds 116 KB to a program with a list.
 
 | Control | Program | Memory |
 | :--- | ---: | ---: |
@@ -241,9 +253,11 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `CheckBox` | 34 KB | 3.8 KB |
 | `CommandPalette` | 747 KB | – |
 | `DataGrid` | 873 KB | 98.9 KB |
+| `Dial` | 93 KB | 5.8 KB |
 | `Dialog` | 124 KB | – |
 | `DocumentFlow` | 720 KB | 56.8 KB |
 | `Form` and `Field` | 44 KB | 14.4 KB |
+| `Gauge` | 89 KB | 15.4 KB |
 | `Group` | 12 KB | 4.0 KB |
 | `Icon` | 22 KB | 1.0 KB |
 | `Image` | 252 KB | 2.0 KB |
@@ -256,13 +270,13 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `MaskedInput` | 353 KB | 9.7 KB |
 | `Menu` | 153 KB | – |
 | `MenuBar` | 240 KB | 40.2 KB |
-| `Meter` | 25 KB | 11.8 KB |
+| `Meter` | 48 KB | 13.6 KB |
 | `NavigationList` | 456 KB | 51.2 KB |
 | `NumberBox` | 366 KB | 17.6 KB |
 | `PasswordBox` | 308 KB | 7.0 KB |
 | `Plate` | 5 KB | 1.6 KB |
 | `Popup` | 75 KB | – |
-| `ProgressBar` | 14 KB | 15.1 KB |
+| `ProgressBar` | 40 KB | 16.7 KB |
 | `RadioGroup` | 25 KB | 16.4 KB |
 | `Rule` | 3 KB | 1.1 KB |
 | `Scope` | 53 KB | 52.0 KB |
@@ -270,7 +284,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `SearchBox` | 347 KB | 17.5 KB |
 | `SegmentedControl` | 19 KB | 21.3 KB |
 | `Select` | 151 KB | 6.5 KB |
-| `Slider` | 28 KB | 3.1 KB |
+| `Slider` | 44 KB | 3.3 KB |
 | `Sparkline` | 28 KB | 2.6 KB |
 | `Spinner` | 48 KB | 1.8 KB |
 | `Splitter` | 28 KB | 12.7 KB |

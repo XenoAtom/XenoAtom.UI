@@ -19,6 +19,9 @@ internal sealed class TaskBoard
     {
         Application = application;
         application.Leaving += OnLeaving;
+
+        // One in an area that is in no window leaves nothing when it closes.
+        application.WindowClosed += Forget;
         application.Ended += OnEnded;
     }
 
@@ -95,18 +98,8 @@ internal sealed class TaskBoard
 
     private void OnLeaving(Visual visual)
     {
-        if (visual is Window { IsMoving: true } or Window { IsInner: true, IsClosing: false } && visual is Window moving)
-        {
-            // It stays open, also when its area leaves the window. The button of the system there does not show its tasks any more.
-            if (_windows.TryGetValue(moving, out var going))
-            {
-                going.Invalidate();
-            }
-
-            return;
-        }
-
-        if (visual is Window { IsClosing: true } window)
+        // One that goes to another place stays open.
+        if (visual is Window { IsClosing: true, IsMoving: false } window)
         {
             Forget(window);
         }
@@ -128,7 +121,7 @@ internal sealed class TaskBoard
             }
         }
 
-        tasks?.ShowOthers();
+        tasks?.ShowRest();
     }
 
     /// <summary>The application ends. Work that writes a file gets the time to end in order.</summary>

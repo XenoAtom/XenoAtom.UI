@@ -39,22 +39,25 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
         }
     }
 
-    public bool IsBlocked(Visual visual)
+    public bool IsBlocked(Visual visual) => FindBlocking(visual) is not null;
+
+    /// <summary>Finds the window that has to be closed before a visual can be used. It can be on the screen.</summary>
+    private Window? FindBlocking(Visual? visual)
     {
         if (!HasModal())
         {
-            return false;
+            return null;
         }
 
         for (var around = visual; around is not null; around = around.Parent)
         {
-            if (around is Window window && FindModal(window, visual) is not null)
+            if (around is Window window && FindModal(window, visual!) is { } modal)
             {
-                return true;
+                return FindModal(modal) ?? modal;
             }
         }
 
-        return false;
+        return null;
     }
 
     public Window? FindModal(Window owner) => FindModal(owner, owner) is { } modal ? FindModal(modal) ?? modal : null;
@@ -106,7 +109,7 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
         return false;
     }
 
-    public bool IsCovered(Visual visual, RectF64 bounds)
+    public void AddAbove(Visual visual, ref List<RectF64>? places)
     {
         var layer = Window.GetLayer(visual);
 
@@ -130,28 +133,17 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
             for (var i = area.Borders.FindIndex(border => border.IsSelfOrAround(visual)) + 1; i < area.Borders.Count; i++)
             {
                 var border = area.Borders[i];
-                if (border.IsEffectivelyVisible && SeenPart.IsCovered(new RectF64(border.ShownWindow.GetPositionInWindow(), border.ShownWindow.Bind.Size.Peek()), visual, bounds))
+                if (border.IsEffectivelyVisible)
                 {
-                    return true;
+                    (places ??= []).Add(new RectF64(border.ShownWindow.GetPositionInWindow(), border.ShownWindow.Bind.Size.Peek()));
                 }
             }
         }
-
-        return false;
     }
 
     public void OnPressed(Visual? found)
     {
-        for (var around = found; around is not null; around = around.Parent)
-        {
-            if (around is Window window && FindModal(window) is { } modal && !IsOf(modal, found!))
-            {
-                Activate(modal);
-                return;
-            }
-        }
-
-        if (FindInner(found) is { } pressed)
+        if ((FindBlocking(found) ?? FindInner(found)) is { } pressed)
         {
             Activate(pressed);
         }
@@ -160,15 +152,18 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
     /// <summary>Brings a window to the front and gives it the keyboard, or the one that has to be closed before it.</summary>
     public void Activate(Window window)
     {
-        if (FindModal(window) is { } modal)
+        window = FindBlocking(window) ?? window;
+        if (!window.IsInner)
         {
-            if (!ReferenceEquals(modal.SystemWindow, system))
-            {
-                modal.Activate();
-                return;
-            }
+            // It is on the screen, where another one can wait for its answer again.
+            (window.GetModalWindow() ?? window).Activate();
+            return;
+        }
 
-            window = modal;
+        if (!ReferenceEquals(window.SystemWindow, system))
+        {
+            window.Activate();
+            return;
         }
 
         for (Visual? around = window; around is not null; around = around.Parent)
@@ -300,9 +295,9 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
         {
             Activate(next.ShownWindow);
         }
-        else
+        else if (!GoOutside())
         {
-            GoOutside();
+            system.FocusNothingIn(system);
         }
     }
 
@@ -368,13 +363,7 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
             return true;
         }
 
-        if (system.FocusFirst(system))
-        {
-            return true;
-        }
-
-        system.FocusRoot(system);
-        return false;
+        return system.FocusFirst(system);
     }
 
     public void Navigate(in InputEvent input)
@@ -400,11 +389,16 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
     public void GoToNext(bool isBackwards)
     {
         system.DismissLayers();
-        var windows = system.Application!.OpenWindows;
+        if (system.Application is not { OpenWindows: var windows } || system.FindModalLayer(inner: null) is not null)
+        {
+            // A menu that closes can close the window, and a dialog over all of them comes first.
+            return;
+        }
+
         var index = Active is { } active ? IndexOf(windows, active) : isBackwards ? windows.Count : -1;
         for (index += isBackwards ? -1 : 1; index >= 0 && index < windows.Count; index += isBackwards ? -1 : 1)
         {
-            if (windows[index] is { IsInner: true, IsEffectivelyVisible: true } next && ReferenceEquals(next.SystemWindow, system) && FindModal(next) is null)
+            if (windows[index] is { IsInner: true, IsEffectivelyVisible: true } next && ReferenceEquals(next.SystemWindow, system) && !IsBlocked(next))
             {
                 Activate(next);
                 system.ShowFocus();

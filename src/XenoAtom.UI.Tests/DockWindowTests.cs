@@ -310,6 +310,17 @@ public sealed class DockWindowTests
         Assert.AreEqual("outline", ide.Tab("outline").Window!.Title);
     }
 
+    /// <summary>What the windows beside the main one have, is there again after the next start.</summary>
+    [TestMethod]
+    public void WhenTheMainWindowCloses_TheLayoutKeepsAllWindows()
+    {
+        var layout = DockStage.Ide.Move("outline", DockPlace.Window(new SizeF64(300, 200))).Move("b.cs", DockPlace.Window(new SizeF64(300, 200)));
+        using var ide = new DockStage(layout);
+        ide.App.FindWindow("Test").RequestClose();
+        Assert.HasCount(0, ide.App.Platform.Windows);
+        Assert.AreEqual(layout, ide.Dock.Layout);
+    }
+
     [TestMethod]
     public void TheMenu_GivesAPaneAWindow_AndBringsItBack()
     {

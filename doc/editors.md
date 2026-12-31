@@ -211,6 +211,7 @@ Derive from `DocumentEditor`. It has the document, the carets, the keys, the cli
 What it shows can be changed too:
 
 - **A margin of your own** stands before the text: derive from `EditorMargin`, draw the lines that `GetShownLine` tells, and add it with `AddMargin`. `FindLineAt` says which line somebody presses.
+- **The letters** have the size and the font of `TextKind`. With `TextKind.Code` all have the same width.
 - `DrawBehindLine` and `DrawOverLine` draw behind and above the letters of each line that is seen. A property that they read draws them again, and so does `InvalidateLines`.
 - `GetPlaceOf` says where a character is in the editor, and `GetPositionAt` which one is at a point. So an app can put something of its own at a word.
 - `AddBelowLine` puts any visual between two lines, such as a comment of a review. It goes with its line.
