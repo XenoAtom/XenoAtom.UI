@@ -86,6 +86,18 @@ public sealed class InputMaskTests
     [DataRow("00 %", "4|", "2", "42 %|")]
     [DataRow("00 %", "42 %|", "<", "42 |%")]
     [DataRow("00 %", "42| %", "<", "4|")]
+    [DataRow("LL-00", "|AB-12", ">", null)]
+    [DataRow("LL-00", "|AB|-12", "<", null)]
+    [DataRow("LL-00", "|AB-12|", "<", "|")]
+    [DataRow(@"+\4\9 0000", "|+49 1234", ">", "|+49 1234")]
+    [DataRow(@"+\4\9 0000", "|+49 1|234", "5", "+49 5|234")]
+    [DataRow(Address, "1.|2|.3.4", "192.168", "1.192.|3.4")]
+    [DataRow(Address, "1.|2|.3.4", "192", "1.192|.3.4")]
+    [DataRow(Address, "1.|2|.3", "192.168", "1.192.168|.3")]
+    [DataRow(Address, "1.|2|.3.4", "<", "1.|3.4")]
+    [DataRow(Serial, "AB12-C|", "<", "AB12|")]
+    [DataRow(Address, "10.7|", "<", "10.|")]
+    [DataRow("00 / 00", "12 / 3|", "<", "12|")]
     public void AChange_KeepsTheForm(string mask, string text, string act, string? expected)
     {
         var (first, last) = (text.IndexOf('|'), text.LastIndexOf('|') - 1);
