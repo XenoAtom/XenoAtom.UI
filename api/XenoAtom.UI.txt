@@ -2174,7 +2174,7 @@ sealed class NumberAxis : ChartAxis
 sealed class NumberBox<T> : ValueField<T> where T : struct, INumber<T>, IMinMaxValue<T>
   NumberBox()
   NumberBox(Source<T> value)
-  [Bindable] string? Format { get; set; }
+  [Bindable] [StringSyntax("NumericFormat")] string? Format { get; set; }
   [Bindable] string? InvalidText { get; set; }
   [Bindable] T Maximum { get; set; }
   [Bindable] T Minimum { get; set; }
@@ -2186,7 +2186,7 @@ sealed class NumberBox<T> : ValueField<T> where T : struct, INumber<T>, IMinMaxV
 sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue> where TValue : struct, INumber<TValue>, IMinMaxValue<TValue>
   NumberColumn(string name, Func<T, TValue> get)
   Func<State<TValue>, Visual>? Editor { get; init; }
-  string? Format { get; init; }
+  [StringSyntax("NumericFormat")] string? Format { get; init; }
   Func<T, bool>? HasValue { get; init; }
   string? Unit { get; init; }
 

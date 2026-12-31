@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
 
@@ -28,6 +29,7 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
     }
 
     /// <summary>Gets a format of .NET for the numbers, such as "0.0" or "N0", or <see langword="null"/> for the shortest text.</summary>
+    [StringSyntax(StringSyntaxAttribute.NumericFormat)]
     public string? Format { get; init; }
 
     /// <summary>Gets the unit after each number, such as "MiB". A unit that is the same everywhere can stand in the title instead.</summary>

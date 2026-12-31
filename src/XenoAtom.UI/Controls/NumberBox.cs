@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
 using XenoAtom.UI.Accessibility;
@@ -86,6 +87,7 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     /// can be read again, so a format has no words and no percent.
     /// </summary>
     [Bindable]
+    [StringSyntax(StringSyntaxAttribute.NumericFormat)]
     public partial string? Format { get; set; }
 
     /// <summary>
