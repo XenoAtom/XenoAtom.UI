@@ -49,14 +49,32 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     // The last call of RevealAsync.
     private int _reveal;
 
+    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are all here. It shows the <see cref="ItemsView{T, TKey}.ItemText"/> of each one.</summary>
+    /// <param name="items">The items that are in no other one.</param>
+    /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
+    /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
+    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren) : this(items, getKey, getChildren, create: null)
+    {
+    }
+
     /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are all here.</summary>
     /// <param name="items">The items that are in no other one.</param>
     /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
     /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
     /// <param name="create">Makes the visual of an item behind its icon, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. As in a <see cref="ListView{T, TKey}"/>, another item can get it later.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create = null)
+    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create)
         : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), Wrap(getChildren)), getKey, create)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are read when somebody opens the one around them. It shows the <see cref="ItemsView{T, TKey}.ItemText"/> of each one.</summary>
+    /// <param name="items">The items that are in no other one.</param>
+    /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
+    /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
+    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren) : this(items, getKey, getChildren, create: null)
     {
     }
 
@@ -66,7 +84,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
     /// <param name="create">Makes the visual of an item behind its icon, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. As in a <see cref="ListView{T, TKey}"/>, another item can get it later.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create = null)
+    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create)
         : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), Wrap(getChildren)), getKey, create)
     {
     }

@@ -207,12 +207,20 @@ public sealed class RemoteProperty : Property
     private readonly State<string?> _refused = new(null);
     private int _writes;
 
+    /// <summary>Initializes a new instance of the <see cref="RemoteProperty"/> class for a value that nobody can change.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="read">Gets the value as text, or <see langword="null"/> when there is none. The row follows what it reads.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> or <paramref name="read"/> is <see langword="null"/>.</exception>
+    public RemoteProperty(string name, Func<string?> read) : this(name, read, write: null)
+    {
+    }
+
     /// <summary>Initializes a new instance of the <see cref="RemoteProperty"/> class.</summary>
     /// <param name="name">The name.</param>
     /// <param name="read">Gets the value as text, or <see langword="null"/> when there is none. The row follows what it reads.</param>
-    /// <param name="write">Writes a value when somebody has finished it, and gets what is wrong, or <see langword="null"/>. Without it nobody can change the value.</param>
+    /// <param name="write">Writes a value when somebody has finished it, and gets what is wrong, or <see langword="null"/>. With <see langword="null"/> nobody can change the value.</param>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> or <paramref name="read"/> is <see langword="null"/>.</exception>
-    public RemoteProperty(string name, Func<string?> read, Func<string?, Task<string?>>? write = null) : base(name)
+    public RemoteProperty(string name, Func<string?> read, Func<string?, Task<string?>>? write) : base(name)
     {
         ArgumentNullException.ThrowIfNull(read);
         (_read, _write) = (read, write);

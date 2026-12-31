@@ -1864,7 +1864,8 @@ abstract class ItemRow : Control
   bool ShowsCurrent { get; }
 
 sealed class ItemSelection<TKey> where TKey : notnull
-  ItemSelection(IEqualityComparer<TKey>? comparer = null)
+  ItemSelection()
+  ItemSelection(IEqualityComparer<TKey>? comparer)
   IEqualityComparer<TKey> Comparer { get; }
   bool HasAll { get; }
   bool IsEmpty { get; }
@@ -2321,7 +2322,8 @@ sealed class RadioGroup<T> : RadioGroup
   [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Chosen
 
 sealed class RemoteProperty : Property
-  RemoteProperty(string name, Func<string?> read, Func<string?, Task<string?>>? write = null)
+  RemoteProperty(string name, Func<string?> read)
+  RemoteProperty(string name, Func<string?> read, Func<string?, Task<string?>>? write)
   Func<bool>? ChangedWhen { get; init; }
   IReadOnlyList<string>? Choices { get; init; }
   string? Default { get; init; }
@@ -2413,7 +2415,8 @@ sealed class SelectItem : Control // only the library creates one
   TextBlock Label { get; }
 
 sealed class SelectionList<T, TKey> : ItemsView<T, TKey> where TKey : notnull
-  SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create = null)
+  SelectionList(BindableList<T> items, Func<T, TKey> getKey)
+  SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create)
   [Bindable] ItemSelection<TKey> Checked { get; set; }
   [Bindable] bool ShowsAll { get; set; }
   [RoutedEvent] event EventHandler<RoutedEventArgs> CheckedChanged
@@ -2766,8 +2769,10 @@ sealed class TreeRow : ItemRow // only the library creates one
   [Bindable] Spinner? SpinnerPart { get; }
 
 sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create = null)
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create = null)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create)
   [Bindable] ItemSelection<TKey> Expanded { get; set; }
   [Bindable] bool IsRenaming { get; }
   [Bindable] Func<T, IconData?>? ItemIcon { get; set; }

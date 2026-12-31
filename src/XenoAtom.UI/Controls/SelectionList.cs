@@ -40,12 +40,20 @@ public sealed partial class SelectionList<T, TKey> : ItemsView<T, TKey>, ICheckL
     // Whether somebody has changed what is checked. Only then it outlives a hot reload.
     private bool _isUsed;
 
+    /// <summary>Initializes a new instance of the <see cref="SelectionList{T, TKey}"/> class that shows the <see cref="ItemsView{T, TKey}.ItemText"/> of the items.</summary>
+    /// <param name="items">The items.</param>
+    /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/> or <paramref name="getKey"/> is <see langword="null"/>.</exception>
+    public SelectionList(BindableList<T> items, Func<T, TKey> getKey) : this(items, getKey, create: null)
+    {
+    }
+
     /// <summary>Initializes a new instance of the <see cref="SelectionList{T, TKey}"/> class.</summary>
     /// <param name="items">The items.</param>
     /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
     /// <param name="create">Makes the visual of an item beside its check box, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. As in a <see cref="ListView{T, TKey}"/>, another item can get it later.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/> or <paramref name="getKey"/> is <see langword="null"/>.</exception>
-    public SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create = null) : base(new ListItems<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
+    public SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create) : base(new ListItems<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
     {
         _create = create;
         SelectionMode = SelectionMode.None;
