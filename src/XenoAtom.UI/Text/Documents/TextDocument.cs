@@ -389,7 +389,8 @@ public sealed partial class TextDocument
     /// <param name="before">The carets before it, for <see cref="Undo()"/>.</param>
     /// <param name="ranges">The parts that each letter replaces, in their order. Only for a kind that can go on.</param>
     /// <param name="textLength">What comes for each of them.</param>
-    internal void BeginStep(EditKind kind, TimeSpan time, ReadOnlySpan<EditorSelection> before, ReadOnlySpan<TextRange> ranges, int textLength)
+    /// <param name="main">The index of the main caret.</param>
+    internal void BeginStep(EditKind kind, TimeSpan time, ReadOnlySpan<EditorSelection> before, ReadOnlySpan<TextRange> ranges, int textLength, int main = 0)
     {
         _version.VerifyAccess();
         VerifyIsReady();
@@ -406,12 +407,13 @@ public sealed partial class TextDocument
 
         // From here on nobody changes the nodes of the root before.
         _owner = GetNewOwner();
-        _step = new Step(_root, kind, before.ToArray()) { Time = time };
+        _step = new Step(_root, kind, new StepCarets(before.ToArray(), main)) { Time = time };
     }
 
     /// <summary>Ends a step.</summary>
     /// <param name="after">The carets after it, for <see cref="Redo()"/>.</param>
-    internal void EndStep(ReadOnlySpan<EditorSelection> after)
+    /// <param name="main">The index of the main one.</param>
+    internal void EndStep(ReadOnlySpan<EditorSelection> after, int main = 0)
     {
         Debug.Assert(_depth > 0);
         if (--_depth > 0)
@@ -428,13 +430,13 @@ public sealed partial class TextDocument
         var changes = CollectionsMarshal.AsSpan(_stepChanges);
         if (_extends)
         {
-            _steps[_done - 1].Extend(changes, after);
+            _steps[_done - 1].Extend(changes, after, main);
         }
         else
         {
             ForgetUndone();
             var step = _step!;
-            (step.Changes, step.After) = (changes.ToArray(), after.ToArray());
+            (step.Changes, step.After) = (changes.ToArray(), new StepCarets(after.ToArray(), main));
             _steps.Add(step);
             if (++_done > MaxSteps)
             {
@@ -453,10 +455,10 @@ public sealed partial class TextDocument
     /// <summary>Lets the next letter begin another step, because a caret was moved.</summary>
     internal void CloseStep() => _isStepOpen = false;
 
-    internal bool TryUndo(out ReadOnlyMemory<EditorSelection> carets) => Take(isUndo: true, out carets);
+    internal bool TryUndo(out StepCarets carets) => Take(isUndo: true, out carets);
 
     /// <summary>Undoes the last step as if it had never been: there is nothing to redo.</summary>
-    internal bool TryTakeBack(out ReadOnlyMemory<EditorSelection> carets)
+    internal bool TryTakeBack(out StepCarets carets)
     {
         if (!TryUndo(out carets))
         {
@@ -467,7 +469,7 @@ public sealed partial class TextDocument
         return true;
     }
 
-    internal bool TryRedo(out ReadOnlyMemory<EditorSelection> carets) => Take(isUndo: false, out carets);
+    internal bool TryRedo(out StepCarets carets) => Take(isUndo: false, out carets);
 
     // ---- The parts
 
@@ -569,7 +571,7 @@ public sealed partial class TextDocument
         return true;
     }
 
-    private bool Take(bool isUndo, out ReadOnlyMemory<EditorSelection> carets)
+    private bool Take(bool isUndo, out StepCarets carets)
     {
         _version.VerifyAccess();
         if (_depth > 0)
@@ -651,19 +653,19 @@ public sealed partial class TextDocument
     }
 
     /// <summary>One step of undo.</summary>
-    private sealed class Step(TextNode? root, EditKind kind, EditorSelection[] before)
+    private sealed class Step(TextNode? root, EditKind kind, StepCarets before)
     {
         /// <summary>The text before the step, and after an undo the one after it.</summary>
         public TextNode? Root = root;
 
         public readonly EditKind Kind = kind;
-        public readonly EditorSelection[] Before = before;
-        public EditorSelection[] After = [];
+        public readonly StepCarets Before = before;
+        public StepCarets After;
         public TextChange[] Changes = [];
         public TimeSpan Time;
 
         /// <summary>Adds the next letter at each caret.</summary>
-        public void Extend(ReadOnlySpan<TextChange> next, ReadOnlySpan<EditorSelection> after)
+        public void Extend(ReadOnlySpan<TextChange> next, ReadOnlySpan<EditorSelection> after, int main)
         {
             // A change is told as if those before it were done. So the letters before it move it now.
             var (length, lines) = (0, 0);
@@ -675,16 +677,24 @@ public sealed partial class TextDocument
                 lines += next[i].LineDelta;
             }
 
-            if (After.Length == after.Length)
-            {
-                after.CopyTo(After);
-            }
-            else
-            {
-                After = after.ToArray();
-            }
+            // The next letter needs no other array.
+            var items = After.Length == after.Length ? After.Items! : new EditorSelection[after.Length];
+            after.CopyTo(items);
+            After = new StepCarets(items, main);
         }
     }
+}
+
+/// <summary>The carets before or after a step of a <see cref="TextDocument"/>. There are none when no editor has made it.</summary>
+/// <param name="Items">The carets, in the order of the text.</param>
+/// <param name="Main">The index of the main one.</param>
+internal readonly record struct StepCarets(EditorSelection[]? Items, int Main)
+{
+    public ReadOnlySpan<EditorSelection> Span => Items;
+
+    public int Length => Items?.Length ?? 0;
+
+    public bool IsEmpty => Length == 0;
 }
 
 /// <summary>Ends a step of a <see cref="TextDocument"/> when it is disposed, see <see cref="TextDocument.BeginStep()"/>.</summary>

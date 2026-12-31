@@ -137,7 +137,7 @@ internal sealed class CompletionPart(DocumentEditor editor)
         }
     }
 
-    /// <summary>Writes what somebody has chosen, at each caret with the same letters before it.</summary>
+    /// <summary>Writes what somebody has chosen, at each caret with the same word before it.</summary>
     public bool Take(int index)
     {
         if (!editor.CanEdit || (uint)index >= (uint)_all.Count || GetWord() is not { } word)
@@ -150,11 +150,12 @@ internal sealed class CompletionPart(DocumentEditor editor)
         var text = item.NewText ?? item.Text;
         var rest = text.Length - Math.Clamp(item.CaretOffset ?? text.Length, 0, text.Length);
         var edits = new CaretEdits();
+        var main = editor.CaretList.MainIndex;
         for (var i = 0; i < editor.CaretCount; i++)
         {
             var caret = editor.GetCaret(i);
             var start = caret.Position - word.Length;
-            if (caret.IsEmpty && start >= edits.End && editor.Document.GetText(start, word.Length) == word)
+            if (caret.IsEmpty && start >= edits.End && editor.Document.GetText(start, word.Length) == word && (i == main || word.Length == 0 || start == 0 || !IsInWord(editor.Document[start - 1])))
             {
                 edits.Replace(start, word.Length, text);
                 edits.AddCaret(caret.Position - rest, caret.Position - rest);
@@ -200,7 +201,7 @@ internal sealed class CompletionPart(DocumentEditor editor)
         }
 
         editor.Sync();
-        if (GetWord() is { } word && editor.IsFocused)
+        if (GetWord() is { } word && editor.IsFocused && editor.CanEdit && !editor.IsComposing)
         {
             Show(word);
         }

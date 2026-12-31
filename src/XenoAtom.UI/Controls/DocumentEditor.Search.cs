@@ -76,6 +76,12 @@ public abstract partial class DocumentEditor
     /// <summary>Gets whether another thread works for a command, for a test.</summary>
     internal bool HasSearchJob => _searchJob is not null;
 
+    // The match that was selected last, and when. A caret stands only between two characters, so what is selected can be more than the match, such as both halves of an emoji.
+    private (TextRange Match, int Version, int Carets) _selectedMatch = (default, -1, -1);
+
+    /// <summary>Gets the match that is selected, or what is selected when no command has found it.</summary>
+    private TextRange SelectedMatch => _selectedMatch.Version == _version && _selectedMatch.Carets == CaretList.Version ? _selectedMatch.Match : new TextRange(CaretList.Main.Start, CaretList.Main.End);
+
     /// <summary>Gets a number that changes with the matches.</summary>
     [Bindable(Kind = PropertyKind.Picture, IsCorrected = true)]
     internal partial int SearchVersion { get; private set; }
@@ -86,10 +92,8 @@ public abstract partial class DocumentEditor
     public void FindNext()
     {
         BeginCommand();
-        var main = CaretList.Main;
-
-        // An empty match, such as the start of a line, would be found again and again.
-        Find(main.IsEmpty && _matches?.GetNumber(new TextRange(main.Start, main.End)) > 0 ? Math.Min(main.End + 1, TextLength) : main.End, isBackward: false);
+        var match = SelectedMatch;
+        Find(match.End, isBackward: false, skipsEmpty: match.Length == 0);
     }
 
     /// <summary>Selects the last match before the main caret, and shows it. Before the first one it goes on at the end of the text.</summary>
@@ -98,8 +102,8 @@ public abstract partial class DocumentEditor
     public void FindPrevious()
     {
         BeginCommand();
-        var main = CaretList.Main;
-        Find(main.IsEmpty && _matches?.GetNumber(new TextRange(main.Start, main.End)) > 0 ? Math.Max(main.Start - 1, 0) : main.Start, isBackward: true);
+        var match = SelectedMatch;
+        Find(match.Start, isBackward: true, skipsEmpty: match.Length == 0);
     }
 
     /// <summary>Selects the first match at or behind a place, as a field does while somebody writes what to look for.</summary>
@@ -111,7 +115,7 @@ public abstract partial class DocumentEditor
     {
         BeginCommand();
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)start, (uint)TextLength, nameof(start));
-        Find(start, isBackward: false);
+        Find(start, isBackward: false, skipsEmpty: false);
     }
 
     /// <summary>Replaces the match that is selected, and selects the next one. When none is selected, it only does the second part.</summary>
@@ -128,8 +132,7 @@ public abstract partial class DocumentEditor
             return;
         }
 
-        var main = CaretList.Main;
-        var match = new TextRange(main.Start, main.End);
+        var match = SelectedMatch;
         if (!CanEditNow || (matches.IsRight && !matches.HasMore && matches.GetNumber(match) == 0))
         {
             FindNext();
@@ -143,7 +146,7 @@ public abstract partial class DocumentEditor
             return;
         }
 
-        Ask((snapshot, cancel) => search.FindNext(snapshot, match.Start, cancel) == match ? search.GetReplacement(snapshot, match, replacement) : null, Replace, isOnlyForPlace: true);
+        Ask((snapshot, cancel) => search.FindNext(snapshot, match.Start, cancel) == match ? search.GetReplacement(snapshot, match, replacement) : null, Replace, (SearchAct.Replace, match.Start, replacement));
 
         void Replace(string? text)
         {
@@ -153,8 +156,8 @@ public abstract partial class DocumentEditor
                 Edit([new TextEdit(match.Start, match.Length, text)], [new EditorCaret(end)], 0);
             }
 
-            // Behind what was written, so that it is not found in itself.
-            FindFrom(CaretList.Main.End);
+            // Behind what was written, so that it is not found in itself. In the place of an empty match, such as the end of a line, there is still one.
+            Find(CaretList.Main.End, isBackward: false, skipsEmpty: match.Length == 0);
         }
     }
 
@@ -172,7 +175,9 @@ public abstract partial class DocumentEditor
             return;
         }
 
-        Ask((snapshot, cancel) => FindReplacements(snapshot, search, replacement, cancel), edits => Edit(CollectionsMarshal.AsSpan(edits)), isOnlyForPlace: false);
+        Ask((snapshot, cancel) => FindReplacements(snapshot, search, replacement, cancel), Replace, act: null);
+
+        void Replace((List<TextEdit> Edits, List<TextEdit> Moves) found) => Edit(CollectionsMarshal.AsSpan(found.Edits), CollectionsMarshal.AsSpan(found.Moves), default, 0);
     }
 
     /// <summary>Selects all matches, each with a caret of its own. When there are more than 10,000, those far from the main caret are left out.</summary>
@@ -197,19 +202,24 @@ public abstract partial class DocumentEditor
             var found = new List<TextRange>();
             search.FindAll(snapshot, 0, snapshot.Length, found, EditorMatches.MaxCount, cancel);
             return found.ToArray();
-        }, SelectAll, isOnlyForPlace: true);
+        }, SelectAll, (SearchAct.SelectAll, 0, null));
 
         void SelectAll(TextRange[] found)
         {
             if (found.Length > 0)
             {
-                var carets = Array.ConvertAll(found, static match => new EditorCaret(match.Start, match.End));
-                SelectQuietly(carets, Math.Min(EditorMatches.FindFirst(found, CaretList.Main.Start), found.Length - 1));
+                var main = Math.Min(EditorMatches.FindFirst(found, CaretList.Main.Start), found.Length - 1);
+                SelectQuietly(Array.ConvertAll(found, GetCharacters), main);
+                RememberMatch(found[main]);
             }
         }
     }
 
-    private void Find(int start, bool isBackward)
+    /// <summary>Selects the next match from a place, or the one before it.</summary>
+    /// <param name="start">The place.</param>
+    /// <param name="isBackward">Whether it goes to the start of the text.</param>
+    /// <param name="skipsEmpty">Whether an empty match at the place itself does not count. It would be found again and again.</param>
+    private void Find(int start, bool isBackward, bool skipsEmpty)
     {
         if (_matches is not { Search: { } search } matches)
         {
@@ -225,15 +235,22 @@ public abstract partial class DocumentEditor
                 return;
             }
 
+            // Only an empty match can begin and end at the place.
             var index = EditorMatches.FindFirst(all, start);
+            var isEmptyThere = index < all.Length && all[index] == new TextRange(start, start);
             if (isBackward)
             {
-                while (index > 0 && all[index - 1].End > start)
+                index -= isEmptyThere && !skipsEmpty ? 0 : 1;
+                while (index >= 0 && all[index].End > start)
                 {
                     index--;
                 }
 
-                index = (index == 0 ? all.Length : index) - 1;
+                index = index < 0 ? all.Length - 1 : index;
+            }
+            else
+            {
+                index += isEmptyThere && skipsEmpty ? 1 : 0;
             }
 
             Show(all[index % all.Length]);
@@ -244,55 +261,84 @@ public abstract partial class DocumentEditor
         }
         else
         {
-            Ask(FindAround, Show, isOnlyForPlace: true);
+            Ask(FindAround, Show, (isBackward ? SearchAct.FindPrevious : SearchAct.FindNext, start, null));
         }
 
-        TextRange? FindAround(TextSnapshot snapshot, CancellationToken cancel) => isBackward
-            ? search.FindPrevious(snapshot, start, cancel) ?? search.FindPrevious(snapshot, snapshot.Length, cancel)
-            : search.FindNext(snapshot, start, cancel) ?? search.FindNext(snapshot, 0, cancel);
+        TextRange? FindAround(TextSnapshot snapshot, CancellationToken cancel)
+        {
+            if (isBackward)
+            {
+                return (start == 0 && skipsEmpty ? null : search.FindPrevious(snapshot, start, skipsEmpty ? start - 1 : start, cancel)) ?? search.FindPrevious(snapshot, snapshot.Length, cancel);
+            }
+
+            var found = search.FindNext(snapshot, start, cancel);
+            if (skipsEmpty && found == new TextRange(start, start))
+            {
+                found = start < snapshot.Length ? search.FindNext(snapshot, start + 1, cancel) : null;
+            }
+
+            return found ?? search.FindNext(snapshot, 0, cancel);
+        }
 
         void Show(TextRange? match)
         {
             if (match is { } found)
             {
-                Select(found.Start, found.End);
+                var shown = GetCharacters(found);
+                Select(shown.Anchor, shown.Position);
+                RememberMatch(found);
             }
         }
     }
 
-    /// <summary>Finds what to change. Matches that are near to each other become one part when there are very many.</summary>
-    private static List<TextEdit> FindReplacements(TextSnapshot snapshot, TextSearch search, string replacement, CancellationToken cancel)
+    private void RememberMatch(TextRange match)
+    {
+        _selectedMatch = (match, _version, CaretList.Version);
+        TellMatchNumber();
+    }
+
+    /// <summary>Gets the characters of a match. A pattern finds halves of a pair, and <c>\n</c> is one of <c>\r\n</c>.</summary>
+    private EditorCaret GetCharacters(TextRange match)
+    {
+        var text = new TextOfNode(Root);
+        var (start, end) = (TextCharacters.FindStart(text, match.Start), TextCharacters.FindStart(text, match.End));
+        return new EditorCaret(start, end == match.End || match.Length == 0 ? end : TextCharacters.FindEnd(text, end));
+    }
+
+    /// <summary>Finds what to change. Matches that are near to each other become one part when there are very many, but the carets still move with each of them.</summary>
+    private static (List<TextEdit> Edits, List<TextEdit> Moves) FindReplacements(TextSnapshot snapshot, TextSearch search, string replacement, CancellationToken cancel)
     {
         var matches = new List<TextRange>();
         search.FindAll(snapshot, 0, snapshot.Length, matches, int.MaxValue, cancel);
-        var edits = new List<TextEdit>(Math.Min(matches.Count, MaxReplacedParts));
-        if (matches.Count <= MaxReplacedParts)
-        {
-            foreach (var match in matches)
-            {
-                cancel.ThrowIfCancellationRequested();
-                edits.Add(new TextEdit(match.Start, match.Length, search.GetReplacement(snapshot, match, replacement)));
-            }
-
-            return edits;
-        }
-
-        var (text, count) = (new StringBuilder(), (matches.Count + MaxReplacedParts - 1) / MaxReplacedParts);
-        for (var i = 0; i < matches.Count; i += count)
+        var moves = new List<TextEdit>(matches.Count);
+        foreach (var match in matches)
         {
             cancel.ThrowIfCancellationRequested();
-            var (start, end) = (matches[i].Start, matches[i].Start);
+            moves.Add(new TextEdit(match.Start, match.Length, search.GetReplacement(snapshot, match, replacement)));
+        }
+
+        if (moves.Count <= MaxReplacedParts)
+        {
+            return (moves, moves);
+        }
+
+        var edits = new List<TextEdit>(MaxReplacedParts);
+        var (text, count) = (new StringBuilder(), (moves.Count + MaxReplacedParts - 1) / MaxReplacedParts);
+        for (var i = 0; i < moves.Count; i += count)
+        {
+            cancel.ThrowIfCancellationRequested();
+            var (start, end) = (moves[i].Start, moves[i].Start);
             text.Clear();
-            for (var k = i; k < Math.Min(matches.Count, i + count); k++)
+            for (var k = i; k < Math.Min(moves.Count, i + count); k++)
             {
-                text.Append(snapshot.GetText(end, matches[k].Start - end)).Append(search.GetReplacement(snapshot, matches[k], replacement));
-                end = matches[k].End;
+                text.Append(snapshot.GetText(end, moves[k].Start - end)).Append(moves[k].Text);
+                end = moves[k].End;
             }
 
             edits.Add(new TextEdit(start, end - start, text.ToString()));
         }
 
-        return edits;
+        return (edits, moves);
     }
 
     /// <summary>Tells the pictures and the app of other matches.</summary>
@@ -314,7 +360,7 @@ public abstract partial class DocumentEditor
     {
         if (_matches is { } matches)
         {
-            MatchNumber = matches.GetNumber(new TextRange(CaretList.Main.Start, CaretList.Main.End));
+            MatchNumber = matches.GetNumber(SelectedMatch);
         }
     }
 
@@ -332,17 +378,19 @@ public abstract partial class DocumentEditor
     /// <summary>Does something with the text on another thread, and then something with the result.</summary>
     /// <param name="work">What needs time.</param>
     /// <param name="done">What comes then, on the UI thread.</param>
-    /// <param name="isOnlyForPlace">Whether the result is worth nothing when the user has gone somewhere else or has written something. Otherwise it begins again after a change of the text.</param>
-    private void Ask<T>(Func<TextSnapshot, CancellationToken, T> work, Action<T> done, bool isOnlyForPlace)
+    /// <param name="act">
+    /// What it is for, when the result is worth nothing after the user has gone somewhere else or has written something. Without it, the work begins again after a change of the text.
+    /// </param>
+    private void Ask<T>(Func<TextSnapshot, CancellationToken, T> work, Action<T> done, (SearchAct Act, int Start, string? Text)? act)
     {
-        if (isOnlyForPlace && _searchJob is { IsOnlyForPlace: true } last && last.Carets == CaretList.Version && last.Version == _version)
+        if (act is not null && _searchJob is { } last && last.Act == act && last.Carets == CaretList.Version && last.Version == _version)
         {
             // A key that is held down would end each search before it finds something.
             return;
         }
 
         _searchJob?.Cancel();
-        var job = new SearchJob<T>(this, Window?.Application, _shownDocument!.CurrentSnapshot, work, done) { IsOnlyForPlace = isOnlyForPlace, Carets = CaretList.Version, Version = _version };
+        var job = new SearchJob<T>(this, Window?.Application, _shownDocument!.CurrentSnapshot, work, done) { Act = act, Carets = CaretList.Version, Version = _version };
         if (job.Application is null)
         {
             return;
@@ -352,13 +400,21 @@ public abstract partial class DocumentEditor
         _ = Task.Run(job.Run);
     }
 
+    private enum SearchAct
+    {
+        FindNext,
+        FindPrevious,
+        Replace,
+        SelectAll,
+    }
+
     private abstract class SearchJob(DocumentEditor owner, Application? application)
     {
         protected CancellationTokenSource Source { get; } = new();
 
         public Application? Application => application;
 
-        public bool IsOnlyForPlace { get; init; }
+        public (SearchAct Act, int Start, string? Text)? Act { get; init; }
 
         public int Carets { get; init; }
 
@@ -411,7 +467,7 @@ public abstract partial class DocumentEditor
 
             owner._searchJob = null;
             var isSameText = Version == owner._version;
-            if (!hasResult || (IsOnlyForPlace && (!isSameText || Carets != owner.CaretList.Version)))
+            if (!hasResult || (Act is not null && (!isSameText || Carets != owner.CaretList.Version)))
             {
                 return;
             }
@@ -442,6 +498,6 @@ public abstract partial class DocumentEditor
 
         protected override void Finish() => done(_result!);
 
-        protected override void Again() => _owner.Ask(work, done, IsOnlyForPlace);
+        protected override void Again() => _owner.Ask(work, done, Act);
     }
 }

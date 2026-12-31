@@ -181,7 +181,7 @@ internal sealed class NameCompleter(Compiler compiler) : ITextCompleter
 }
 ```
 
-It is asked once for a word. The editor looks for the letters that come then, first at the start of a text and then inside it. The keyboard stays in the editor: the arrows go through the list, Enter and Tab write what is chosen at each caret, and Esc closes the list.
+It is asked once for a word. The editor looks for the letters that come then, first at the start of a text and then inside it. The keyboard stays in the editor: the arrows go through the list, Enter and Tab write what is chosen at each caret behind the same word, and Esc closes the list.
 
 ## An editor of your own
 

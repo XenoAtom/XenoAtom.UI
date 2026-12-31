@@ -111,10 +111,19 @@ public sealed class TextSearch
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)end, (uint)snapshot.Length, nameof(end));
+        return FindPrevious(snapshot, end, end, cancellationToken);
+    }
 
+    /// <summary>Finds the last match that ends at or before a place.</summary>
+    /// <param name="snapshot">The text to look at.</param>
+    /// <param name="end">The place.</param>
+    /// <param name="lastStart">A match that begins behind this place does not count, such as an empty one at <paramref name="end"/>.</param>
+    /// <param name="cancellationToken">Ends the search.</param>
+    internal TextRange? FindPrevious(TextSnapshot snapshot, int end, int lastStart, CancellationToken cancellationToken)
+    {
         // From some lines to more and more of them. The end of a match can be beyond the lines in which it begins.
         var found = new List<TextRange>();
-        for (var (last, size) = (end, Window); ; size *= 2)
+        for (var (last, size) = (lastStart, Window); ; size *= 2)
         {
             var first = Math.Max(0, last - size);
             if (snapshot.Root is { } root)
