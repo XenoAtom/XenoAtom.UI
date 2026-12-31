@@ -151,13 +151,13 @@ public sealed partial class TextDocument
         {
             // What follows needs the thread of the document, so this method comes back to it after each wait.
             await before;
-            var (known, asks) = (_stamp, !replacesChanges && IsSameFile(file, File));
-            if (asks && await HasChangedAsync(file, known, cancellationToken))
+            var known = replacesChanges || File is null ? null : new KnownFile(File, _stamp);
+            if (known is not null && await known.HasChangedAsync(file, cancellationToken))
             {
                 return false;
             }
 
-            var (isWritten, stamp) = await Task.Run(() => WriteAsync(file, content, known, asks, cancellationToken), cancellationToken);
+            var (isWritten, stamp) = await Task.Run(() => WriteAsync(file, content, known, cancellationToken), cancellationToken);
             if (!isWritten)
             {
                 return false;
@@ -184,7 +184,7 @@ public sealed partial class TextDocument
     public async Task<bool> HasFileChangedAsync(CancellationToken cancellationToken = default)
     {
         await _saving;
-        return File is { } file && !IsLoading && await HasChangedAsync(file, _stamp, cancellationToken);
+        return File is { } file && !IsLoading && await new KnownFile(file, _stamp).HasChangedAsync(file, cancellationToken);
     }
 
     /// <summary>Reads <see cref="File"/> again. The steps of undo are gone after it. Until then <see cref="IsLoading"/> is <see langword="true"/>, so that nobody writes into the text that goes away.</summary>
@@ -308,13 +308,8 @@ public sealed partial class TextDocument
         }
     }
 
-    private static bool IsSameFile(FileGrant file, FileGrant? other) => ReferenceEquals(file, other) || (file.Path is { } path && path == other?.Path);
-
-    private static async Task<bool> HasChangedAsync(FileGrant file, FileStamp? stamp, CancellationToken cancellationToken)
-        => await file.GetStampAsync(cancellationToken).ConfigureAwait(false) is { } now && now != stamp;
-
-    /// <summary>Writes the file. When it asks, it writes nothing when somebody else has changed the file meanwhile.</summary>
-    private static async Task<(bool IsWritten, FileStamp? Stamp)> WriteAsync(FileGrant file, TextContent content, FileStamp? known, bool asks, CancellationToken cancellationToken)
+    /// <summary>Writes the file. It writes nothing when it is the known one, and somebody else has changed it meanwhile.</summary>
+    private static async Task<(bool IsWritten, FileStamp? Stamp)> WriteAsync(FileGrant file, TextContent content, KnownFile? known, CancellationToken cancellationToken)
     {
         var hasChanged = false;
         var length = 0L;
@@ -332,7 +327,7 @@ public sealed partial class TextDocument
             length = await content.WriteAndCountAsync(stream, cancel).ConfigureAwait(false);
 
             // A large text takes a while. This is the last moment in which an error leaves the old file.
-            if (asks && await HasChangedAsync(file, known, cancel).ConfigureAwait(false))
+            if (known is not null && await known.HasChangedAsync(file, cancel).ConfigureAwait(false))
             {
                 hasChanged = true;
                 throw new IOException("Somebody else has changed the file.");
@@ -348,6 +343,22 @@ public sealed partial class TextDocument
         await using (stream.ConfigureAwait(false))
         {
             return (await TextContent.ReadAsync(stream, encoding, cancellationToken).ConfigureAwait(false), stamp);
+        }
+    }
+
+    /// <summary>The file of the document, as it was when it was read or saved.</summary>
+    private sealed record KnownFile(FileGrant File, FileStamp? Stamp)
+    {
+        /// <summary>Gets whether a file is this one, and somebody else has changed it.</summary>
+        public async Task<bool> HasChangedAsync(FileGrant file, CancellationToken cancellationToken)
+        {
+            if (await file.GetStampAsync(cancellationToken).ConfigureAwait(false) is not { } now || now == Stamp)
+            {
+                return false;
+            }
+
+            // A file has many paths: a link, a link to a folder around it, a second name, or other letters where these are the same. All of them have the same stamp.
+            return ReferenceEquals(file, File) || (file.Path is { } path && path == File.Path) || now == await File.GetStampAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
