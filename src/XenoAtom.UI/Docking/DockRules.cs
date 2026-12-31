@@ -9,8 +9,9 @@ namespace XenoAtom.UI.Docking;
 
 /// <summary>What is always true of a <see cref="DockLayout"/>. Its constructor sends all parts through this, so no function that makes a layout has to think of it.</summary>
 /// <param name="recent">The panes in the order in which they were used.</param>
+/// <param name="paneCount">About how many panes there are.</param>
 /// <remarks>A part that is right already stays the same object, so a view sees at once what has not changed.</remarks>
-internal sealed class DockRules(ImmutableArray<DockKey> recent)
+internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
 {
     /// <summary>The smallest share. It is only there so that a part never gets lost: what a part needs at least is decided with the size of the view.</summary>
     private const double SmallestShare = 1e-6;
@@ -18,9 +19,11 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent)
     private static int s_lastId;
 
     // Each pane that was seen, and whether it is open. A pane is only in the first group that has it.
-    private readonly Dictionary<DockKey, bool> _panes = [];
+    private readonly Dictionary<DockKey, bool> _panes = new(paneCount);
 
     public static double GetDefaultLength(DockSide side) => side is DockSide.Left or DockSide.Right ? 280 : 220;
+
+    public int PaneCount => _panes.Count;
 
     public bool IsOpen(DockKey key) => _panes.GetValueOrDefault(key);
 

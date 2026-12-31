@@ -223,6 +223,18 @@ The text library remembers each text that it sees for the first time. So a new l
 | Tree: an item comes on level 25, or goes | 66 µs | 4 µs | 72 µs |
 | Tree: an item with 2,000 others opens or closes | 397 µs | 4 µs | 400 µs |
 
+**Docking** with panes that have one text, in a window of 1500 x 900, with `-- docks`. An IDE makes only the panes that are seen, 6 of 340 here and 11 with the windows:
+
+| What happens | 4 documents, 4 tools | 300 documents, 40 tools | The same in 6 windows |
+| :--- | ---: | ---: | ---: |
+| The view is made, until its first frame | 0.5 ms | 8.3 ms | 10 ms |
+| Another document opens | 53 µs | 1.3 ms | 1.3 ms |
+| A pane goes to another group | 0.11 ms | 1.5 ms | 1.4 ms |
+| A pane goes beside another group | 0.13 ms | 0.5 ms | 0.7 ms |
+| A side gets another width | 69 µs | 0.34 ms | 0.5 ms |
+
+A layout never changes, so each of these makes a new one: 8 to 41 KB with 8 panes, and 59 to 87 KB with 340 in one window. The pointer moves without one, until the place for the pane is another one.
+
 **A form opens** when its visuals are made, come into the window, and are laid out and drawn. As a native program, with 200 fields of 10 kinds, this takes 4 to 10 ms the first time and 3.5 ms later. With 1,000 fields it takes 29 ms and 19 ms. In a real window with Vulkan on macOS, 200 fields took 6 to 9 ms until the GPU got the frame. The same form is in `LargeFormTests`.
 
 ```sh
