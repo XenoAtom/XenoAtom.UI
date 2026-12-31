@@ -246,7 +246,7 @@ public class TimbreGauge : ControlRenderer<Gauge>
             return;
         }
 
-        var (outer, half) = (place.Radius + GaugeShape.Outside + 2, 3.5 / place.Radius);
+        var (outer, half) = (place.Radius + GaugeShape.Outside, 3.5 / place.Radius);
         var path = GetPaint(control).Path.Clear();
         path.MoveTo(place.GetPoint(angle - half, outer)).LineTo(place.GetPoint(angle + half, outer)).LineTo(place.GetPoint(angle, place.Radius - 3)).Close();
         context.Recorder.Fill(path, context.GetColor(ink), context.Transform);

@@ -15,6 +15,9 @@ public readonly record struct ArcPlace(PointF64 Center, double Radius, double Th
     /// <summary>Gets the room for the numbers of the scale: outside of the arc of a needle, and inside of another one. It is 0 where there are none.</summary>
     internal double LabelRoom { get; init; }
 
+    /// <summary>Gets whether a gauge has room for more than its arc.</summary>
+    internal bool HasDetails { get; init; }
+
     /// <summary>Gets the inner radius.</summary>
     public double InnerRadius => Math.Max(0, Radius - Thickness);
 

@@ -177,11 +177,11 @@ internal static class GaugeShape
     {
         var radius = Math.Max(0, whole - GetOutside(control, 2 * whole));
         var (start, sweep) = GetArc(control);
-        return new ArcPlace(center, radius, Math.Min(radius, GetThickness(control, 2 * whole)), start, sweep);
+        return new ArcPlace(center, radius, Math.Min(radius, GetThickness(control, 2 * whole)), start, sweep) { HasDetails = 2 * whole >= Detailed };
     }
 
     /// <summary>Gets whether there is room for more than the arc.</summary>
-    public static bool HasDetails(in ArcPlace place) => place.Radius >= (Detailed / 2) - Outside;
+    public static bool HasDetails(in ArcPlace place) => place.HasDetails;
 
     /// <summary>Gets the place in the middle for the number or a content.</summary>
     public static GaugeRoom GetRoom(Gauge control, in ArcPlace place)

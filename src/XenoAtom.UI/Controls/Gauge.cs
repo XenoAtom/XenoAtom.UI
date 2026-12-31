@@ -59,6 +59,9 @@ public sealed partial class Gauge : LevelControl
     }
 
     /// <inheritdoc/>
+    private protected override string? GetName(double value) => Marks?.GetName(value);
+
+    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

@@ -12,6 +12,9 @@ internal readonly record struct ScaledRange(double Minimum, double Maximum, Valu
     /// <summary>Gets whether the same distance is the same difference everywhere.</summary>
     public bool IsLinear => ReferenceEquals(Scale, ValueScale.Linear);
 
+    /// <summary>Gets whether there is more than one place. Half of each end, because the whole range can be larger than the largest number.</summary>
+    private bool HasPlaces => (Maximum / 2) - (Minimum / 2) is > 0 and < double.PositiveInfinity;
+
     /// <summary>Gets where a value is, from 0 to 1. One outside of the range is at its end.</summary>
     public double GetFraction(double value)
     {
@@ -20,7 +23,7 @@ internal readonly record struct ScaledRange(double Minimum, double Maximum, Valu
             return RangeMath.GetFraction(value, Minimum, Maximum);
         }
 
-        if (!(value > Minimum) || !double.IsFinite(Maximum - Minimum))
+        if (!(value > Minimum) || !HasPlaces)
         {
             return 0;
         }
@@ -30,7 +33,7 @@ internal readonly record struct ScaledRange(double Minimum, double Maximum, Valu
 
     /// <summary>Gets the value at a place, from 0 to 1.</summary>
     public double GetValue(double fraction)
-        => IsLinear || !(fraction > 0) || fraction >= 1 || !double.IsFinite(Maximum - Minimum)
+        => IsLinear || !(fraction > 0) || fraction >= 1 || !HasPlaces
             ? RangeMath.GetValue(fraction, Minimum, Maximum, step: 0)
             : RangeMath.Clamp(Scale.GetValue(fraction, Minimum, Maximum), Minimum, Maximum);
 
@@ -46,16 +49,25 @@ internal readonly record struct ScaledRange(double Minimum, double Maximum, Valu
         value = RangeMath.Clamp(value, Minimum, Maximum);
         var next = GetValue(GetFraction(value) + part);
         var way = Math.Abs(next - value);
-        if (!(way > 0) || next == Minimum || next == Maximum)
+        if (!(way > 0) || !double.IsFinite(way) || next == Minimum || next == Maximum)
         {
             return next;
         }
 
         // The rest is less than half of the way, so it never stays where it is. Below 1 the digits are rounded, because 3 times 0.1 is not 0.3.
         const int MostDigits = 15;
-        var digits = -(int)Math.Floor(Math.Log10(way));
-        var unit = Math.Pow(10, -digits);
-        next = digits > MostDigits ? next : digits > 0 ? Math.Round(next, digits) : Math.Round(next / unit) * unit;
-        return RangeMath.Clamp(next, Minimum, Maximum);
+        for (var digits = -(int)Math.Floor(Math.Log10(way)); digits <= MostDigits; digits++)
+        {
+            var unit = Math.Pow(10, -digits);
+            var rounded = digits > 0 ? Math.Round(next, digits) : Math.Round(next / unit) * unit;
+            if (rounded >= Minimum && rounded <= Maximum)
+            {
+                return rounded;
+            }
+
+            // Where a step is a large factor, such as from 1e20 to 1e10, so few digits are 0, which is not in the range.
+        }
+
+        return next;
     }
 }

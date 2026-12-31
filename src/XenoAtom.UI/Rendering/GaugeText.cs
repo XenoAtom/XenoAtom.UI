@@ -205,7 +205,7 @@ internal static class GaugeText
     private static void DrawBelow(Gauge control, DrawContext context, in ArcPlace place, string name)
     {
         var small = context.Sizes.GetText(TextKind.Caption);
-        var size = Math.Clamp(place.Radius * .16, LeastUnit, small.Size * 1.5);
+        var size = GetSmallSize(place.Radius * .16, small.Size * 1.5);
         if (GaugeShape.HasDetails(place) && place.Radius > 3 * size)
         {
             // The ends of the arc are as far down.
@@ -219,12 +219,15 @@ internal static class GaugeText
     private static void DrawFace(Gauge control, DrawContext context, in ArcPlace place, in GaugeRoom room, string? text)
     {
         var small = context.Sizes.GetText(TextKind.Label);
-        var size = Math.Clamp(place.Radius * .13, LeastUnit, small.Size * 1.6);
+        var size = GetSmallSize(place.Radius * .13, small.Size * 1.6);
         if (!string.IsNullOrEmpty(text) && room.Radius > size)
         {
             DrawLine(context, text, room.Center.X, room.Center.Y + (size * Digit / 2), 2.4 * room.Radius, small with { Size = size, LineHeight = Math.Ceiling(size * 1.3) }, control.IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff);
         }
     }
+
+    /// <summary>Gets the size of a word beside the number. It can be read also when the texts of the app are very small.</summary>
+    private static double GetSmallSize(double size, double most) => Math.Max(LeastUnit, Math.Min(size, most));
 
     private static UIText Write(double value, string? format)
     {

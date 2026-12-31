@@ -82,7 +82,7 @@ public class DraftMeter : ControlRenderer<Meter>
         var zones = LevelShape.GetZones(control);
         while (zones.MoveNext())
         {
-            if (!zones.Color.IsInherited)
+            if (!zones.IsBlend)
             {
                 Fill(control, context, track, zones.From * length, zones.To * length, Line, control.IsEffectivelyEnabled ? zones.Color : ThemeColor.InkOff);
                 continue;

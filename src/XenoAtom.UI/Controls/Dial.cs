@@ -31,6 +31,9 @@ public sealed partial class Dial : RangeControl
     private PointF64 _hand;
     private double _held;
 
+    // How far the dot of the live value has turned, in whole turns. Only the drawing asks for it.
+    private double _liveTurn;
+
     // A finger that has only pressed can be about to scroll.
     private bool _isWaiting;
 
@@ -86,7 +89,7 @@ public sealed partial class Dial : RangeControl
     [Bindable(Kind = PropertyKind.Picture)]
     public partial double LiveValue { get; set; } = double.NaN;
 
-    /// <summary>Gets or sets what is on the face of the knob, such as an icon. It takes the place of the number. By default <see langword="null"/>. The pointer finds the dial there, and not the content.</summary>
+    /// <summary>Gets or sets what is on the face of the knob, such as an icon. It takes the place of the number. By default <see langword="null"/>. The pointer finds the dial there, unless the content takes it, as a button does.</summary>
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Content
     {
@@ -97,6 +100,13 @@ public sealed partial class Dial : RangeControl
     /// <summary>Gets where the value is in the range, from 0 to 1. One without an end goes around.</summary>
     public double Fraction => GetFraction(Value);
 
+    /// <summary>Gets how far the dot of <see cref="LiveValue"/> has turned, in whole turns. Without an end it goes the shorter way to a new value, so this can be more than 1 or less than 0.</summary>
+    internal double GetLiveTurn()
+    {
+        var turn = GetFraction(LiveValue);
+        return _liveTurn = IsEndless ? _liveTurn + Math.IEEERemainder(turn - _liveTurn, 1) : turn;
+    }
+
     /// <inheritdoc/>
     /// <remarks>A finger turns it up and down, and scrolls to the side. One without an end is turned in each direction.</remarks>
     protected internal override DragDirections TouchDrag => IsEndless ? DragDirections.Vertical | DragDirections.Horizontal : DragDirections.Vertical;
@@ -105,7 +115,7 @@ public sealed partial class Dial : RangeControl
     internal override ScaledRange Range => IsEndless ? new(Minimum, Maximum, ValueScale.Linear) : base.Range;
 
     /// <inheritdoc/>
-    private protected override double Largest => IsEndless ? GetNearest(Maximum - KeyStep) : base.Largest;
+    private protected override double Largest => IsEndless ? RangeMath.StepAround(Minimum, -1, Minimum, Maximum, KeyStep) : base.Largest;
 
     /// <summary>Gets where a value is in the range.</summary>
     /// <param name="value">The value.</param>
@@ -121,30 +131,23 @@ public sealed partial class Dial : RangeControl
 
     /// <inheritdoc/>
     private protected override double GetNext(int steps, double step)
-    {
-        if (!IsEndless)
-        {
-            return base.GetNext(steps, step);
-        }
-
-        // From the last step the next one is the first, also when the last one is shorter.
-        var value = RangeMath.Wrap(Value, Minimum, Maximum);
-        var next = RangeMath.StepBy(value, steps, Minimum, Maximum, step);
-        var way = steps * step;
-        return next > Minimum && next < Maximum ? next
-            : value + way is var beyond && (beyond >= Maximum || beyond < Minimum) ? GetNearest(RangeMath.Wrap(beyond, Minimum, Maximum), step)
-            : next;
-    }
+        => IsEndless ? RangeMath.StepAround(Value, steps, Minimum, Maximum, step) : base.GetNext(steps, step);
 
     /// <inheritdoc/>
     private protected override double GetAt(double fraction)
+        => IsEndless ? GetNearest(RangeMath.GetValue(fraction, Minimum, Maximum, step: 0)) : base.GetAt(fraction);
+
+    /// <inheritdoc/>
+    private protected override double GetNearest(double value)
     {
-        var value = base.GetAt(fraction);
-        return IsEndless && !(value < Maximum) ? Minimum : value;
+        var nearest = base.GetNearest(ToRange(value));
+
+        // The end is the start, so from the last step on this can be the nearest one.
+        return IsEndless && !(nearest < Maximum && Math.Abs(nearest - ToRange(value)) <= Maximum - ToRange(value)) ? Minimum : nearest;
     }
 
     /// <inheritdoc/>
-    private protected override double GetNearest(double value) => IsEndless ? GetNearest(RangeMath.Wrap(value, Minimum, Maximum), Step) : base.GetNearest(value);
+    private protected override double ToRange(double value) => IsEndless ? RangeMath.Wrap(value, Minimum, Maximum) : base.ToRange(value);
 
     /// <inheritdoc/>
     private protected override void Hold(in PointerEvent e)
@@ -182,8 +185,7 @@ public sealed partial class Dial : RangeControl
         _hand = hand;
         if (_isWaiting)
         {
-            _isWaiting = false;
-            PointTo(hand);
+            LetGo(e);
             return;
         }
 
@@ -198,17 +200,25 @@ public sealed partial class Dial : RangeControl
         }
     }
 
+    /// <inheritdoc/>
+    private protected override void LetGo(in PointerEvent e)
+    {
+        if (_isWaiting)
+        {
+            // It was no way to scroll, so the finger means the place.
+            _isWaiting = false;
+            PointTo(e.GetPosition(this));
+            return;
+        }
+
+        Drag(e);
+    }
+
     /// <summary>Gets how far something has turned around a center, from half a turn back to half a turn on. Near the center there is no direction.</summary>
     private static double GetTurn(PointF64 center, PointF64 from, PointF64 to)
     {
         var (a, b) = (new PointF64(from.X - center.X, from.Y - center.Y), new PointF64(to.X - center.X, to.Y - center.Y));
         return double.Hypot(a.X, a.Y) < DialShape.Dead || double.Hypot(b.X, b.Y) < DialShape.Dead ? 0 : Math.Atan2((a.X * b.Y) - (a.Y * b.X), (a.X * b.X) + (a.Y * b.Y));
-    }
-
-    private double GetNearest(double value, double step)
-    {
-        var nearest = RangeMath.GetValue(RangeMath.GetFraction(value, Minimum, Maximum), Minimum, Maximum, step);
-        return nearest < Maximum ? nearest : Minimum;
     }
 
     /// <summary>Brings the mark of one without an end below the hand.</summary>

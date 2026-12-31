@@ -99,9 +99,15 @@ internal static class DialShape
     {
         const int Most = 48;
         var most = (int)Math.Clamp((place.Sweep * (place.Radius - (place.Thickness / 2)) / (place.Thickness * 1.9)) + (place.IsRing ? 0 : 1), 3, Most);
-        if (control.Step > 0 && Math.Round(((control.Maximum / 2) - (control.Minimum / 2)) / control.Step * 2) + (place.IsRing ? 0 : 1) is >= 2 and var steps && steps <= most)
+        if (control.Step > 0 && control.Range.IsLinear)
         {
-            return (int)steps;
+            // One for each value, unless the last step is shorter. Then the lights would not be where the values are.
+            var steps = ((control.Maximum / 2) - (control.Minimum / 2)) / control.Step * 2;
+            var count = Math.Round(steps);
+            if (Math.Abs(steps - count) < 1e-6 && count + (place.IsRing ? 0 : 1) is >= 2 and var lights && lights <= most)
+            {
+                return (int)lights;
+            }
         }
 
         // An odd number has one in the middle.
@@ -147,6 +153,7 @@ internal static class DialShape
         var hasNames = ShowsNames(control, context.Bounds);
         var marks = new MarkList(control.Marks, control.MarkDistance, control.Range, place.Sweep * place.Radius);
         var last = double.NegativeInfinity;
+        var (firstName, lastName) = (default(RectF64), default(RectF64));
         for (var i = 0; i < marks.Count; i++)
         {
             var (at, name) = marks[i];
@@ -161,10 +168,12 @@ internal static class DialShape
             last = way;
             var angle = place.GetAngle(fraction);
             place.DrawSpoke(context, angle, inner, inner + (length * .6), 1, color);
-            if (hasNames && name is not null)
+            if (hasNames && name is not null && GetNamePlace(control, context.Bounds, angle, name) is var space && !space.IntersectsWith(lastName) && !space.IntersectsWith(firstName))
             {
+                // One that would lie on another name is left out. On a whole ring the last one can be beside the first one.
+                (firstName, lastName) = (firstName.IsEmpty ? space : firstName, space);
                 var ink = !control.IsEffectivelyEnabled ? ThemeColor.InkOff : at == control.Value ? ThemeColor.Ink : ThemeColor.InkFaint;
-                context.Text(name, GetNamePlace(control, context.Bounds, angle, name), TextKind.Caption, ink, TextAlign.Center);
+                context.Text(name, space, TextKind.Caption, ink, TextAlign.Center);
             }
         }
 
@@ -194,7 +203,7 @@ internal static class DialShape
         if (double.IsFinite(control.LiveValue))
         {
             var radius = outer - (ModulationWidth / 2);
-            using (context.Turning(LivePart, place.Center, radius, place.GetAngle(control.GetFraction(control.LiveValue)), Motion.Eighth))
+            using (context.Turning(LivePart, place.Center, radius, place.GetAngle(control.GetLiveTurn()), Motion.Eighth))
             {
                 context.Fill(RectF64.FromSize(place.Center.X + radius - ModulationWidth, place.Center.Y - ModulationWidth, 2 * ModulationWidth, 2 * ModulationWidth), ModulationWidth, dot);
             }
@@ -240,6 +249,11 @@ internal static class DialShape
             {
                 var (size, (sin, cos)) = (MeasureName(control, name), GetDirection(control, value));
                 var space = NameSpace + GetReach(size, sin, cos);
+                if (size.Width > room.Width || size.Height > room.Height)
+                {
+                    return 0;
+                }
+
                 most = Math.Min(most, cos > .01 ? ((room.Width - size.Width) / 2 / cos) - space : double.PositiveInfinity);
                 most = Math.Min(most, sin > .01 ? ((room.Height - size.Height) / 2 / sin) - space : double.PositiveInfinity);
             }

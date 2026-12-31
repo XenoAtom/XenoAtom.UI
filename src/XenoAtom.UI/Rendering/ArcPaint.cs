@@ -62,7 +62,7 @@ internal sealed class ArcPaint
         while (zones.MoveNext())
         {
             var paint = !control.IsEffectivelyEnabled ? context.GetColor(ThemeColor.InkOff)
-                : zones.Color.IsInherited ? GetBlend(context, control.Colors!, place, control.Range)
+                : zones.IsBlend ? GetBlend(context, control.Colors!, place, control.Range)
                 : context.GetColor(control.Kind == GaugeKind.Needle && zones.IsBase ? ThemeColor.Rest : zones.Color);
             DrawZone(context, place, radius, width, zones.From, zones.To, gap, paint);
         }
@@ -81,7 +81,7 @@ internal sealed class ArcPaint
         while (zones.MoveNext())
         {
             var (start, end) = (Math.Max(from, zones.From), Math.Min(to, zones.To));
-            DrawZone(context, place, place.Radius, place.Thickness, start, end, gap: 0, zones.Color.IsInherited ? GetBlend(context, colors, place, control.Range) : context.GetColor(zones.Color));
+            DrawZone(context, place, place.Radius, place.Thickness, start, end, gap: 0, zones.IsBlend ? GetBlend(context, colors, place, control.Range) : context.GetColor(zones.Color));
         }
     }
 

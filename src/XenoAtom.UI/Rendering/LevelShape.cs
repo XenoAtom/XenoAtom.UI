@@ -29,7 +29,7 @@ internal static class LevelShape
     {
         var stops = colors.Stops;
         var next = 0;
-        while (next < stops.Length && range.GetStop(stops[next].From) <= fraction)
+        while (next < stops.Length && range.GetStop(stops[next].From) <= fraction && (colors.IsBlend || !(stops[next].From > range.Maximum)))
         {
             next++;
         }
@@ -91,7 +91,7 @@ internal static class LevelShape
     }
 }
 
-/// <summary>Reads the parts of a range that have a color of their own. A blend is one part without a color.</summary>
+/// <summary>Reads the parts of a range that have a color of their own. A blend is one part.</summary>
 internal ref struct ZoneReader
 {
     private readonly ColorScale? _colors;
@@ -109,8 +109,11 @@ internal ref struct ZoneReader
     /// <summary>Gets where it ends. It is more than <see cref="From"/>.</summary>
     public double To { get; private set; }
 
-    /// <summary>Gets its color, or <see cref="ThemeColor.Inherited"/> for a blend.</summary>
+    /// <summary>Gets its color. A blend has none.</summary>
     public ThemeColor Color { get; private set; }
+
+    /// <summary>Gets whether it is a blend of all colors.</summary>
+    public readonly bool IsBlend => _colors is { IsBlend: true };
 
     /// <summary>Gets whether it is the part below both limits, which needs no mark.</summary>
     public readonly bool IsBase => _control is not null && _next == 1;
@@ -137,7 +140,7 @@ internal ref struct ZoneReader
     {
         if (_colors is { } colors)
         {
-            return colors.IsBlend ? (0, 1, ThemeColor.Inherited)
+            return colors.IsBlend ? (0, 1, default)
                 : (index == 0 ? 0 : GetEnd(colors.Stops[index].From), index == count - 1 ? 1 : GetEnd(colors.Stops[index + 1].From), colors.Stops[index].Color);
         }
 

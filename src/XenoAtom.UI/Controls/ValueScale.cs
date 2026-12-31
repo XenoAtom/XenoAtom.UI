@@ -64,10 +64,11 @@ public abstract class ValueScale
     private sealed class LogarithmicScale : ValueScale
     {
         protected internal override double GetFraction(double value, double minimum, double maximum)
-            => minimum > 0 ? Math.Log(value / minimum) / Math.Log(maximum / minimum) : Linear.GetFraction(value, minimum, maximum);
+            => minimum > 0 ? (Math.Log(value) - Math.Log(minimum)) / (Math.Log(maximum) - Math.Log(minimum)) : Linear.GetFraction(value, minimum, maximum);
 
         protected internal override double GetValue(double fraction, double minimum, double maximum)
-            => minimum > 0 ? minimum * Math.Pow(maximum / minimum, fraction) : Linear.GetValue(fraction, minimum, maximum);
+            // Both ends for themselves, because one divided by the other can be larger than the largest number.
+            => minimum > 0 ? Math.Pow(minimum, 1 - fraction) * Math.Pow(maximum, fraction) : Linear.GetValue(fraction, minimum, maximum);
     }
 
     private sealed class DecibelScale : ValueScale
@@ -75,14 +76,27 @@ public abstract class ValueScale
         // A value counts as 2 to the power of a twelfth of it, measured from the end, so that no range is too far away.
         private const double Halving = 12;
 
+        // In a smaller range the scale is straight, and the powers of its ends would be the same number.
+        private const double Least = 1e-5;
+
         protected internal override double GetFraction(double value, double minimum, double maximum)
         {
+            if (maximum - minimum < Least)
+            {
+                return Linear.GetFraction(value, minimum, maximum);
+            }
+
             var least = Math.Pow(2, (minimum - maximum) / Halving);
             return (Math.Pow(2, (value - maximum) / Halving) - least) / (1 - least);
         }
 
         protected internal override double GetValue(double fraction, double minimum, double maximum)
         {
+            if (maximum - minimum < Least)
+            {
+                return Linear.GetValue(fraction, minimum, maximum);
+            }
+
             var least = Math.Pow(2, (minimum - maximum) / Halving);
             return Math.Max(minimum, maximum + (Halving * Math.Log2(least + (fraction * (1 - least)))));
         }

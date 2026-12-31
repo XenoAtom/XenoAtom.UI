@@ -107,6 +107,9 @@ public abstract partial class LevelControl : Control
     /// <returns>0 for the smallest one, 1 for the largest one, and the nearest of both for one outside of the range.</returns>
     public double GetFraction(double value) => Range.GetFraction(value);
 
+    /// <summary>Gets the name of the mark at a value, or <see langword="null"/>.</summary>
+    private protected virtual string? GetName(double value) => null;
+
     /// <summary>Gets the range with its scale.</summary>
     internal ScaledRange Range => new(Minimum, Maximum, Scale);
 
@@ -169,7 +172,7 @@ public abstract partial class LevelControl : Control
     {
         var value = Value;
         semantics.Role = Role.Meter;
-        semantics.Value = MeasureText.Get(this, value, Minimum, Maximum, Unit, Format, Trend);
+        semantics.Value = GetName(value) is { } name ? UIStrings.Of(this).GetMeasureTrend(name, Trend) : MeasureText.Get(this, value, Minimum, Maximum, Unit, Format, Trend);
         if (double.IsFinite(value))
         {
             semantics.Range = new SemanticRange(value, Minimum, Maximum, 0);

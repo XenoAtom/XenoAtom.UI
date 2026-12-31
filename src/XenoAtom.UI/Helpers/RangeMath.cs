@@ -76,6 +76,27 @@ internal static class RangeMath
         return AtStep((steps > 0 ? Math.Floor(at + near) : Math.Ceiling(at - near)) + steps, minimum, maximum, step);
     }
 
+    /// <summary>Goes some steps from a number in a range whose end is its start. After the last step comes the first one, also when the way between them is shorter.</summary>
+    public static double StepAround(double value, int steps, double minimum, double maximum, double step)
+    {
+        value = Wrap(value, minimum, maximum);
+        if (!(step > 0) || !(maximum > minimum))
+        {
+            return value;
+        }
+
+        const double near = 1e-6;
+        var (at, end) = (GetIndex(value, minimum, step), GetIndex(maximum, minimum, step));
+        if (!(end < MaxIndex))
+        {
+            return Wrap(value + (steps * step), minimum, maximum);
+        }
+
+        var count = Math.Max(1, Math.Ceiling(end - near));
+        var index = (steps > 0 ? Math.Floor(at + near) : Math.Ceiling(at - near)) + steps;
+        return AtStep(index - (Math.Floor(index / count) * count), minimum, maximum, step);
+    }
+
     /// <summary>Gets how many steps a number is from the smallest one. Half of each, because the way can be longer than the largest number.</summary>
     private static double GetIndex(double value, double minimum, double step) => ((value / 2) - (minimum / 2)) / step * 2;
 

@@ -2388,7 +2388,7 @@ sealed class RadioGroup<T> : RadioGroup
 
 abstract class RangeControl : Control
   [Bindable] double DefaultValue { get; set; }
-  Func<double, string>? Format { get; set; }
+  [Bindable] Func<double, string>? Format { get; set; }
   [Bindable] bool IsPressed { get; }
   [Bindable] double MarkDistance { get; set; }
   [Bindable] ValueMarks? Marks { get; set; }

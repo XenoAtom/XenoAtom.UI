@@ -398,11 +398,13 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     /// Whether it follows a value that the machine tells in steps, always with the same speed. Otherwise it answers the user: it goes like a spring when the theme lets
     /// controls do this, and is there at once when not.
     /// </param>
-    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven)
+    /// <param name="center">The center of its sector, when it has one.</param>
+    /// <param name="radius">The radius of its sector, or 0.</param>
+    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven, PointF64 center = default, double radius = 0)
     {
         var moving = window.Motions.GetPart(visual.Number, part);
         var theme = visual.Scope!.Theme;
-        moving.SetTarget(offset, isEven ? motion : theme.GetControlMotion(motion), theme.Tempo, isEven, visual);
+        moving.SetTarget(offset, isEven ? motion : theme.GetControlMotion(motion), theme.Tempo, isEven, visual, center, radius);
         Close();
         _items.Add(new Item(ItemKind.Part) { Part = moving });
     }
@@ -445,7 +447,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     /// <param name="turns">Whether it turns by the first side, and is seen as a whole.</param>
     public void BeginSector(Visual visual, int part, PointF64 center, double radius, PointF64 sides, Motion longest, bool turns)
     {
-        BeginPart(visual, part, sides, longest, isEven: true);
+        BeginPart(visual, part, sides, longest, isEven: true, center, radius);
         ref var item = ref _items.UnsafeGetRefAt(_items.Count - 1);
         item = item with { Offset = center, Radius = radius, Turns = turns };
     }

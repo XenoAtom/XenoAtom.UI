@@ -81,7 +81,8 @@ public abstract partial class RangeControl : Control
     public partial bool IsPressed { get; private set; }
 
     /// <summary>Gets or sets what a screen reader says for a value, such as "3 dB". By default the name of its mark in <see cref="Marks"/>, or else the number.</summary>
-    public Func<double, string>? Format { get; set; }
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial Func<double, string>? Format { get; set; }
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;
@@ -120,7 +121,7 @@ public abstract partial class RangeControl : Control
     {
         var value = Value;
         semantics.Role = Role.Slider;
-        semantics.Range = new SemanticRange(value, Minimum, Maximum, HasEqualSteps ? KeyStep : Math.Max(0, GetNext(1, isFine: false) - value));
+        semantics.Range = new SemanticRange(value, Minimum, Maximum, HasEqualSteps ? KeyStep : Math.Max(0, GetNext(1, isFine: false) - RangeMath.Clamp(value, Minimum, Maximum)));
         semantics.Value = GetWords(value);
         if (IsPressed)
         {
@@ -187,7 +188,7 @@ public abstract partial class RangeControl : Control
         Commit();
         if (e.ClickCount == 2 && double.IsFinite(DefaultValue))
         {
-            Change(RangeMath.Clamp(DefaultValue, Minimum, Maximum));
+            Change(ToRange(DefaultValue));
             Commit();
             return;
         }
@@ -213,7 +214,7 @@ public abstract partial class RangeControl : Control
         if (e.Button == PointerButton.Left && IsPressed)
         {
             e.IsHandled = true;
-            Drag(e);
+            LetGo(e);
             Commit();
         }
     }
@@ -302,6 +303,12 @@ public abstract partial class RangeControl : Control
     /// <summary>The hand that holds it is somewhere else.</summary>
     private protected abstract void Drag(in PointerEvent e);
 
+    /// <summary>The hand lets it go at a place.</summary>
+    private protected virtual void LetGo(in PointerEvent e) => Drag(e);
+
+    /// <summary>Brings a value into the range.</summary>
+    private protected virtual double ToRange(double value) => RangeMath.Clamp(value, Minimum, Maximum);
+
     /// <summary>Gets the value some steps further.</summary>
     /// <param name="steps">The number of steps, less than 0 for back.</param>
     /// <param name="isFine">Whether a step is a fine one. With a <see cref="Step"/> there is nothing between two of them.</param>
@@ -322,7 +329,7 @@ public abstract partial class RangeControl : Control
     internal string? GetWords(double value) => Format is { } format ? format(value) : Marks?.GetName(value);
 
     /// <summary>Gets the nearest value to a number that a person can choose.</summary>
-    private protected virtual double GetNearest(double value) => RangeMath.GetValue(RangeMath.GetFraction(value, Minimum, Maximum), Minimum, Maximum, Step);
+    private protected virtual double GetNearest(double value) => Step > 0 ? RangeMath.GetValue(RangeMath.GetFraction(value, Minimum, Maximum), Minimum, Maximum, Step) : ToRange(value);
 
     private void Begin()
     {
