@@ -71,6 +71,7 @@ public sealed class Application
         _windowLoop = windowLoop;
         _settings = new State<SystemSettings>(windowLoop.FirstSettings);
         Queue = CreateQueue();
+        Dispatcher.LoopDetected += WarnOfLoop;
         FrameClock = new FrameClock(this);
         t_current = this;
         UpdateTheme();
@@ -831,7 +832,7 @@ public sealed class Application
     internal RunQueue CreateQueue()
     {
         var queue = new RunQueue(Loop.RequestFrame);
-        queue.LoopDetected += found => Warn($"values change each other without an end. {found}");
+        queue.LoopDetected += WarnOfLoop;
         return queue;
     }
 
@@ -986,6 +987,8 @@ public sealed class Application
         Noticed?.Invoke(message, null);
     }
 
+    private void WarnOfLoop(RunLoop loop) => Warn($"values change each other without an end. {loop}");
+
     /// <summary>The end on the UI thread, also after an exception.</summary>
     internal void Release()
     {
@@ -1008,6 +1011,7 @@ public sealed class Application
         Ending?.Invoke();
         Ended?.Invoke();
         Texts.Dispose();
+        Dispatcher.LoopDetected -= WarnOfLoop;
         t_current = null;
     }
 }

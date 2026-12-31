@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using Files.Model;
-using Files.Views;
 using XenoAtom.UI;
 using XenoAtom.UI.Text;
 
@@ -34,12 +33,12 @@ internal sealed class ProblemFinder : IDisposable
 
     private readonly EditorSession _session;
     private readonly Dictionary<OpenText, Entry> _entries = [];
-    private readonly Follower<OpenText[]> _follower;
+    private readonly IDisposable _follower;
 
     public ProblemFinder(EditorSession session)
     {
         _session = session;
-        _follower = new Follower<OpenText[]>(() => [.. session.Texts], Follow).Start();
+        _follower = Dispatcher.Current.Follow<OpenText[]>(() => [.. session.Texts], Follow);
     }
 
     public void Dispose()
@@ -62,7 +61,7 @@ internal sealed class ProblemFinder : IDisposable
             if (!_entries.ContainsKey(text))
             {
                 var entry = _entries[text] = new Entry();
-                entry.Follower = new Follower<(int, bool, FileKind)>(() => (text.Document.Version, text.Document.IsReadOnly, text.Kind), state => CheckLater(text, entry, isReadOnly: state.Item2)).Start();
+                entry.Follower = Dispatcher.Current.Follow(() => (text.Document.Version, text.Document.IsReadOnly, text.Kind), state => CheckLater(text, entry, isReadOnly: state.Item2));
             }
         }
     }
@@ -105,7 +104,7 @@ internal sealed class ProblemFinder : IDisposable
 
     private sealed class Entry
     {
-        public Run? Follower;
+        public IDisposable? Follower;
         public int Asked;
         public bool IsChecked;
     }

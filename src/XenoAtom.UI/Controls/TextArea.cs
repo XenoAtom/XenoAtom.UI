@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
@@ -100,7 +99,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
 
     /// <inheritdoc/>
     private protected override bool CanWriteText
-        => !Bind.Text.IsBound || IsOwnDocument() || ReactiveInspector.GetOrigin(Bind.Text).Kind is ValueOriginKind.Writable or ValueOriginKind.Override;
+        => Bind.Text.CanWrite || IsOwnDocument();
 
     /// <summary>Sets what the text must be.</summary>
     /// <param name="check">Gets the error of a text, or <see langword="null"/>. It says what is wrong and what works.</param>

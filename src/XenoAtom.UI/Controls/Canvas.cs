@@ -146,7 +146,7 @@ public sealed partial class Canvas : Visual
     private bool CanGo => CanNavigate && CanChangeView;
 
     /// <summary>Gets whether what is seen can change. It cannot while it follows a function. One for <see cref="ShowsAll"/> counts only while it says yes.</summary>
-    private bool CanChangeView => Bind.Zoom.CanBeWritten() && Bind.Origin.CanBeWritten() && (Bind.ShowsAll.CanBeWritten() || !ShowsAll);
+    private bool CanChangeView => Bind.Zoom.CanWrite && Bind.Origin.CanWrite && (Bind.ShowsAll.CanWrite || !ShowsAll);
 
     /// <inheritdoc/>
     internal override bool StartsPictures => true;
@@ -387,7 +387,7 @@ public sealed partial class Canvas : Visual
             case Key.Minus:
                 ZoomBy(1 / WheelZoom, center);
                 break;
-            case Key.D0 when FindExtent() is not null && !ShowsAll && Bind.ShowsAll.CanBeWritten():
+            case Key.D0 when FindExtent() is not null && !ShowsAll && Bind.ShowsAll.CanWrite:
                 ShowsAll = true;
                 break;
             default:
@@ -496,7 +496,7 @@ public sealed partial class Canvas : Visual
     private void SetView(double zoom, PointF64 origin, bool showsAll = false)
     {
         (Zoom, Origin) = (zoom, origin);
-        if (Bind.ShowsAll.CanBeWritten())
+        if (Bind.ShowsAll.CanWrite)
         {
             ShowsAll = showsAll;
         }
