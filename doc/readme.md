@@ -37,6 +37,7 @@
 | [Diagnostics](diagnostics.md) | Why something changed, what each frame costs, and F12 |
 | [Inspector](inspector.md) | A window with the tree, the properties and the reasons of a running app |
 | [Agents](agents.md) | An agent sees and drives a running app through MCP |
+| [Safety](safety.md) | What is protected from whom: files, links, names and secrets, agents, and what is left to your app |
 | [Window systems](window-systems.md) | The two threads of an app, SDL, Vulkan, and a window system of your own |
 | [Ship your app](shipping.md) | One native program for Windows, macOS and Linux, its driver, its icon, and how large it gets |
 | [Development](development.md) | How to build the project, and its rules for the code |
