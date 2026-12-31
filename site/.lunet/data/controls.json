@@ -803,7 +803,7 @@
         "text": "Closes the list"
       }
     ],
-    "tree": "Text \"Sample rate\"\nComboBox \"Sample rate\" = \"44.1 kHz\" (Expanded)\n  List \"Sample rate\", 4 items\n    ScrollArea\n      ListItem \"44.1 kHz\", 1 of 4 (Focused, Selected)\n      ListItem \"48 kHz\", 2 of 4\n      ListItem \"96 kHz\", 3 of 4\n      ListItem \"192 kHz\", 4 of 4"
+    "tree": "Text \"Sample rate\"\nComboBox \"Sample rate\" = \"48 kHz\" (Expanded)\n  List \"Sample rate\", 4 items\n    ScrollArea\n      ListItem \"44.1 kHz\", 1 of 4\n      ListItem \"48 kHz\", 2 of 4 (Focused, Selected)\n      ListItem \"96 kHz\", 3 of 4\n      ListItem \"192 kHz\", 4 of 4"
   },
   {
     "name": "Combo box",

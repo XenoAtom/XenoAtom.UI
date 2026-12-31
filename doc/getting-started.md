@@ -276,7 +276,7 @@ An app that you publish contains nothing of this.
 
 ## The gallery
 
-![The first page of the gallery](../img/gallery.png)
+![The first page of the gallery](../site/img/shots/gallery-dark-1500.webp)
 
 [`samples/Gallery`](../samples/Gallery) has a page for each control: a live one with its properties, its kinds, its keys, and code to copy. The bar at the right changes the look of the whole app.
 

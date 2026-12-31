@@ -109,6 +109,7 @@ internal static class AppShots
             app.WaitUntil(() => app.Exists(Role.Button, "Keep them"));
             app.Advance(TimeSpan.FromSeconds(4));
         }) { Size = new SizeF64(1040, 640), Widths = [800, 1500, 2080] },
+        new Shot<bool>("gallery", static () => (MainWindow.Create(new GalleryOptions { Theme = IsDark ? ThemeChoice.Nocturne : ThemeChoice.Aubade }), true), static (_, _) => { }) { Size = new SizeF64(1180, 780), Widths = [800, 1500, 2360] },
         new Shot<bool>("synthesizer", static () => (new Window("Synthesizer") { Content = SynthPage.Create().Margin(new InsetsF64(20, 12, 20, 20)) }, true), static (app, _) =>
         {
             for (var i = 0; i < 40; i++)

@@ -54,7 +54,7 @@ internal static class ControlCards
 
     public static Visual Rate() => new HStack(
         new TextBlock("Sample rate") { VerticalAlignment = VerticalAlignment.Center },
-        new Select<int>(new State<int>(44100), static rate => $"{rate / 1000.0} kHz", 44100, 48000, 96000, 192000) { Name = "Sample rate" }) { Spacing = 32 }; // The open list is wider than the control
+        new Select<int>(new State<int>(48000), static rate => $"{rate / 1000.0} kHz", 44100, 48000, 96000, 192000) { Name = "Sample rate" }) { Spacing = 32 }; // The open list is wider than the control
 
     public static Visual Cities() => new ComboBox<string>(new State<string>("Kyoto"), ["Aachen", "Bergen", "Genève", "Kyoto", "Oslo"]) { Name = "City", Width = 220 };
 
@@ -114,7 +114,7 @@ internal static class ControlCards
         new Slider(new State<double>(.35)) { Name = "Middle", Width = 250, Color = ThemeColor.Chart1 },
         new Slider(new State<double>(.55)) { Name = "Treble", Width = 250, Color = ThemeColor.Chart6 }) { Spacing = 24 };
 
-    public static Visual Colors() => new ColorPanel(new State<Color>(Color.Parse("#C25B3F"))) { Models = [ColorModel.Hsv], Width = 240 };
+    public static Visual Colors() => new ColorPanel(new State<Color>(Color.Parse("#C25B3F"))) { Models = [ColorModel.Hsv], HasAlpha = false, Width = 240 };
 
     public static Visual Password()
     {

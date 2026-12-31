@@ -36,6 +36,10 @@ public partial class ShotTests
     }
 
     [TestMethod]
+    public void LinkPreview_ShowsTheLibraryAsItIs()
+        => Assert.IsTrue(ShotColors.AreSame(ShotColors.Get(Bitmap.Load(LinkPreview.GetFile(ShotFolder.Find()))), ShotColors.Get(LinkPreview.Draw())), "The picture beside a link is old. Take all pictures again: dotnet run --project eng/site/Shots -c Release");
+
+    [TestMethod]
     public void AColorOfTheTheme_IsFound_AndARoundingIsNot()
     {
         var shot = ShotList.All.First(static shot => shot.Name == "control-button");
@@ -73,12 +77,13 @@ public partial class ShotTests
         Assert.IsEmpty(unused, $"No page shows these shots: {string.Join(", ", unused)}");
     }
 
-    /// <summary>Finds the names of the shots in the pages, the layouts and what they include.</summary>
+    /// <summary>Finds the names of the shots in the pages, the layouts and what they include, in the readme and in the docs.</summary>
     private static IEnumerable<(string Name, string Page)> GetUsed()
     {
         var site = ShotFolder.Find();
         var build = Path.Join(site, ".lunet", "build");
-        foreach (var path in Directory.EnumerateFiles(site, "*", SearchOption.AllDirectories).Where(path => !path.StartsWith(build, StringComparison.Ordinal) && Path.GetExtension(path) is ".md" or ".sbn-html" or ".html"))
+        foreach (var path in Directory.EnumerateFiles(site, "*", SearchOption.AllDirectories).Where(path => !path.StartsWith(build, StringComparison.Ordinal) && Path.GetExtension(path) is ".md" or ".sbn-html" or ".html")
+            .Concat(Directory.EnumerateFiles(Path.Join(site, "..", "doc"), "*.md")).Append(Path.Join(site, "..", "readme.md")))
         {
             foreach (Match match in ShotName().Matches(File.ReadAllText(path)))
             {
@@ -87,7 +92,7 @@ public partial class ShotTests
         }
     }
 
-    // include "shot.sbn-html" "files" …, or ../img/shots/files-dark.webp
-    [GeneratedRegex("""(?:"shot\.sbn-html" "|img/shots/)([a-z0-9]+(?:-[a-z0-9]+)*?)(?:"|-(?:dark|light)\.webp)""")]
+    // include "shot.sbn-html" "files" …, or ../img/shots/files-dark.webp, or ../img/shots/look-draft-800.webp
+    [GeneratedRegex("""(?:"shot\.sbn-html" "(?=[a-z0-9-]+")|img/shots/(?=[a-z0-9-]+\.webp))([a-z0-9]+(?:-[a-z0-9]+)*?)(?:-(?:dark|light))?(?:-\d{3,4})?(?:"|\.webp)""")]
     private static partial Regex ShotName();
 }
