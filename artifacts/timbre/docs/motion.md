@@ -1,36 +1,39 @@
 # Motion
 
-> What you do is there in the next frame. Nothing moves by itself.
+> What the hand holds is there in the next frame. What follows from a finished action takes a short moment.
 
-An instrument answers the hand at once. A picture that follows a moment later feels slow, also when it is smooth. So a control moves only when an app asks for it, with `Theme.AnimatesControls`. Then its value still changes at once, and only the picture takes time: a switch that you press is on while its thumb still moves, and the next click counts.
+An instrument answers the hand at once. A picture that follows a moment later feels slow, also when it is smooth. So nothing glides below the hand: no scroll bar, no slider, no row that the pointer crosses. What appears, leaves or changes its state after a finished action moves, because that shows where it came from. Its value has changed at once, and only the picture takes time: a switch that you press is on while its thumb still moves, and the next click counts.
 
-## One tempo
+## One family of times
 
-| Note | At 120 beats | Token | For |
+| Note | Time | Token | For |
 |---|---|---|---|
 | Grace | 62 ms | `duration.grace` | A press, a menu that closes |
 | Sixteenth | 125 ms | `duration.sixteenth` | Hover that leaves, the thumb of a switch, a menu that opens |
-| Eighth | 250 ms | `duration.eighth` | A pane that opens, a row that moves |
+| Dotted sixteenth | 188 ms | | A dialog, a pane that opens |
+| Eighth | 250 ms | `duration.eighth` | A row that moves |
 | Quarter | 500 ms | `duration.quarter` | A page, a large plate |
 
-An app sets the tempo, never a single time. At 144 beats everything is faster, and still fits together.
+An app sets one speed for everything with `Application.Motions`, and can change the time of a purpose there, such as all that opens. A control never has a time of its own.
 
-## What moves when an app asks for it
+## What moves
 
 | Event | Picture | Time |
 |---|---|---|
 | The pointer comes, a key goes down | Changes at once | 0 |
 | The pointer leaves | Cross-fade | Sixteenth |
+| It leaves a row of a list, a menu, a tree | Changes at once, so no trail follows the pointer | 0 |
 | A switch | The thumb glides, its ground fades | Sixteenth |
-| A menu opens, closes | Fades, with a slide of 4 units from its key | Sixteenth, grace |
-| A step of the wheel, a page, a key that scrolls | A short spring | Eighth |
-| A tooltip | Waits an eighth in any case, then fades in. The next ones come at once | Sixteenth |
-| A pane, a group | The plate grows and shows more. Text never stretches | Eighth |
-| A row that moves | Glides to its place | Eighth |
-| A dialog | Grows from the place that asked | Eighth |
-| A toast | Fades. It stays for eight beats in any case, longer below the pointer | Eighth |
+| A menu opens, closes | Opaque from the first frame. It slides 6 units from the side of its key, and goes back there | Sixteenth, grace |
+| A step of the wheel, a page, a key that scrolls | Changes at once. An app can ask for a short spring | 0 |
+| A tooltip | Waits an eighth in any case, then slides in like a menu. The next ones come at once | Sixteenth |
+| A pane, a group | The plate grows and shows more. Text never stretches | Dotted sixteenth |
+| A row that moves | Is there at once. An app can let it glide | 0 |
+| A dialog | Opaque from the first frame. It grows from the place that asked, and what is behind it gets dark | Dotted sixteenth |
+| A toast | Comes up 6 units. It stays for 4 seconds, longer below the pointer | Sixteenth |
+| Another theme or accent | The old colors fade. Another density is there at once | Sixteenth |
 
-Some things move without being asked, because they say something that nobody has done by hand:
+Some things move also when an app has turned the rest off, because they say something that nobody has done by hand:
 
 | What | How | Time |
 |---|---|---|

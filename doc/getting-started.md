@@ -291,8 +291,9 @@ dotnet run --project samples/Gallery -- --page Button --theme Aubade --density C
 | `--density` | `Compact`, `Regular`, `Touch` |
 | `--text` | The size of texts in percent, such as `150` |
 | `--skin` | `Timbre`, `Draft` |
-| `--tempo` | Beats per minute, such as `120` |
-| `--animated` | [Controls glide and fade](motion.md). Otherwise they answer at once |
+| `--speed` | The speed of all [motion](motion.md) in percent, from `5` to `400` |
+| `--still` | No control moves by itself |
+| `--softscroll` | The wheel and the keys scroll with a soft way |
 | `--motion` | `System`, `Full`, `Less` |
 | `--rtl` | From right to left |
 | `--software` | Without the GPU |

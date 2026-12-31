@@ -39,7 +39,7 @@ public sealed record MotionSettings
     /// <summary>Gets how long the look of a state that has ended still fades, such as the light on a button that the pointer has left. A state that begins is there at once.</summary>
     public Motion State { get; init; } = Motion.Sixteenth;
 
-    /// <summary>Gets how long a part of a control glides to its new place, such as the thumb of a switch or the mark of the open tab.</summary>
+    /// <summary>Gets how long a part of a control glides to its new place, such as the thumb of a switch or the mark of segments.</summary>
     public Motion Glide { get; init; } = Motion.Sixteenth;
 
     /// <summary>Gets how long it takes until something is there that opens, such as a menu, a list, a hint or a message.</summary>

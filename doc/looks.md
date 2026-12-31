@@ -42,8 +42,8 @@ Take the first row that does what you want. None needs what a later one knows, a
 | Change | Code |
 | :--- | :--- |
 | Another accent | `app.Use(Theme.Nocturne.WithAccent(color))` |
-| Density, size of the text, tempo | `app.Use(Theme.Nocturne with { Density = Density.Compact, TextScale = 1.25 })` |
-| Controls that [glide and fade](motion.md) | `app.Use(app.Theme with { AnimatesControls = true })` |
+| Density, size of the text | `app.Use(Theme.Nocturne with { Density = Density.Compact, TextScale = 1.25 })` |
+| How fast controls [glide and fade](motion.md#speed-and-times) | `app.Motions = app.Motions with { Speed = 1.5 }` |
 | The numbers of one type of control | `toolbar.Use(new ButtonStyle { Height = 24 })` |
 | One part of a control | `save.Use(new FlatButton())`, which overrides [`DrawFace`](#one-part-of-a-control) |
 | How a control is drawn | `pin.Use(RailButton.Default)`, a [renderer](#renderers) |
@@ -75,7 +75,7 @@ An app that says nothing about its theme follows the system, also while it runs:
 | `app.Use(light, dark)` | The same, and which of the two themes counts |
 | `app.FollowSystem = SystemLook.None` | Nothing |
 
-- **Strong contrasts** mean `Theme.Marcato`, with the density, size of texts, fonts and tempo of the theme of the app. Leave this on: who asks for it cannot read the app without it.
+- **Strong contrasts** mean `Theme.Marcato`, with the density, size of texts and fonts of the theme of the app. Leave this on: who asks for it cannot read the app without it.
 - **A size or a density that the app chooses** counts more than that of the system: `Theme.Nocturne with { TextScale = 1.25 }`.
 - **A part with a theme of its own** keeps it.
 - **Less motion** is not a part of the look. `app.ReducesMotion` is `null` by default, so the system decides. An app with a setting for it says `true` or `false`.
@@ -143,7 +143,7 @@ sealed class RailButton : ControlRenderer<Button>
 - `context.Surface(rect, radius, color, Relief.Key)` draws a color with its edges: light and shade as the theme wants them, and lines in a high contrast.
 - `Measure`, `Arrange` and `DrawFocus` can be replaced too.
 - It only reads. A write to a property is an error, so another look never changes what a control does.
-- It says nothing about time. Hover ends at once, and [fades away](motion.md#in-a-renderer) only when the theme lets controls do so. `context.Moving` lets a part glide in the same case.
+- It says nothing about time. The framework lets a hover [fade away](motion.md#in-a-renderer), and `context.Moving` lets a part glide, with the times of the app.
 
 ### One part of a control
 
