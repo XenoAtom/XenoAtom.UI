@@ -180,8 +180,8 @@ app.RequestClose();                                       // the user closes the
 
 ## Pictures and allocations
 
-- **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. `CaptureOptions` has a scale to see the details, and masks for places that change. A secret such as a password is covered, also in the files of `Verify`: `ShowSecrets` shows it for a test of the look. The font is in the library, so the picture is the same on each computer but for rounding.
-- **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. With `TestThreads.Two`, `AllocationsByThread` tells the bytes of each. The method describes how to compile such a test, because code that is not optimized creates more. `Press` and the other actions of a screen reader cannot be counted: use the pointer, a key or `app.Run`.
+- **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. A dialog covers its window with a shade, so its picture is as large as the window. `CaptureOptions` has a scale to see the details, and masks for places that change. A secret such as a password is covered, also in the files of `Verify`: `ShowSecrets` shows it for a test of the look. The font is in the library, so the picture is the same on each computer but for rounding.
+- **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. With `TestThreads.Two`, `AllocationsByThread` tells the bytes of each. Such a test runs in Release, and its project has `ConcurrentGarbageCollection` and `TieredCompilation` set to `false`: code that is not optimized creates more. `Press` and the other actions of a screen reader cannot be counted: use the pointer, a key or `app.Run`.
 - **Work:** `CountWork` counts scenes, frames, measured visuals, recorded groups and drawn pixels for an action. These numbers are the same on each computer, and times are not: `Assert.AreEqual(1, app.CountWork(button.Hover).RecordedGroups)`. A renderer without a GPU draws the frames for `DrawnPixels`. While an earlier hover still fades there are more, so call `FinishMotion` first.
 - **Memory:** `app.ExpectCollected(reference)` fails when something keeps a closed window or another object.
 - **Many tests:** an app belongs to its test, so tests run at the same time. 1,000 apps with a button and a click take less than a second on an Apple M4 Pro.
@@ -292,7 +292,7 @@ The message has all rules that it breaks. When a rule makes no sense for a contr
 
 In an editor for code Tab writes. Say so with `new ContractOptions { WritesTab = true }`. Then the contract checks that Esc and Tab come out of it, and that its help says so.
 
-`StateSheet.Capture(() => new Knob())` draws a control in all its states, themes and densities into one picture. Look at it, and then keep it in a file. `Skins` adds other skins, and a theme with a `TextScale` larger texts. A state of your own is a name and a function that brings the control there:
+`StateSheet.Capture(() => new Knob())` draws a control in all its states, themes and densities into one picture. Look at it, and then keep it in a file. `Skins` adds other skins, and a theme with a `TextScale` larger texts. The rows have the names of the themes, so give this one its own: `Theme.Nocturne with { Name = "Nocturne, 200 %", TextScale = 2 }`. A state of your own is a name and a function that brings the control there:
 
 ```csharp
 var on = new ControlState("On", (app, node) => node.Toggle());

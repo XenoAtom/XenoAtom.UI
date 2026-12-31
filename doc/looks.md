@@ -139,7 +139,7 @@ sealed class RailButton : ControlRenderer<Button>
 ```
 
 - It says nothing about updates. It reads `IsHovered`, so the button is drawn again when the pointer comes.
-- One object serves all buttons, so it keeps nothing about one of them. For something costly, such as a shaped text, `Keep(control, create)` has a place in each control. It is dropped with the renderer, and nothing made of a secret belongs there.
+- One object serves all buttons, so it keeps nothing about one of them. For something costly, such as a path, `Keep(control, create)` has a place in each control. It is dropped with the renderer, and nothing made of a secret belongs there.
 - `context.Surface(rect, radius, color, Relief.Key)` draws a color with its edges: light and shade as the theme wants them, and lines in a high contrast.
 - `Measure`, `Arrange` and `DrawFocus` can be replaced too.
 - It only reads. A write to a property is an error, so another look never changes what a control does.

@@ -8,10 +8,14 @@ namespace XenoAtom.UI;
 
 /// <summary>What a control asks about its properties when a person changes one of them.</summary>
 /// <example><code>
-/// protected override void OnPress()
+/// public sealed partial class Pin : Pressable
 /// {
-///     Bind.IsOn.SetByUser(!IsOn);
-///     Raise(ToggledEvent);
+///     [Bindable]
+///     public partial bool IsOn { get; set; }
+///
+///     protected override ControlRenderer GetRenderer(Skin skin) => throw new NotImplementedException();
+///
+///     protected override void OnPress() => Bind.IsOn.SetByUser(!IsOn);
 /// }
 /// </code></example>
 public static class BindingExtensions
