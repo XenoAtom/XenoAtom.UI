@@ -286,6 +286,21 @@ public sealed class DockViewTests
         Assert.IsTrue(IsSame(other.App.Capture(), landed));
     }
 
+    [TestMethod]
+    public void WithMotion_TheFirstFrameShowsAQuarterOfTheWay()
+    {
+        using var ide = new DockStage(DockStage.Ide, new TestOptions { HasMotion = true });
+        ide.App.FinishMotion();
+        var view = ide.Tab("a.cs").View!;
+        var before = view.GetSeenBounds().Left;
+        ide.App.Run(() => ide.Dock.Layout = ide.Dock.Layout.Move("files", DockPlace.Edge(DockSide.Right)).Move("outline", DockPlace.Edge(DockSide.Right)));
+        var after = view.GetPositionInWindow().X;
+        Assert.IsLessThan(before - 100, after);
+        Assert.AreEqual(before + ((after - before) / 4), view.GetSeenBounds().Left, 2);
+        ide.App.FinishMotion();
+        Assert.AreEqual(after, view.GetSeenBounds().Left, .01);
+    }
+
     private static Bitmap GetLanded(out DockLayout layout)
     {
         using var ide = new DockStage(DockStage.Ide, new TestOptions { HasMotion = true });

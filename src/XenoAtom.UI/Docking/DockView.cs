@@ -414,7 +414,7 @@ public sealed partial class DockView : Visual, IDockRoom
         }
 
         // The hand is at a seam, or at the edge of the window: then all follows at once.
-        PaneMotion = bounds.Size == _size && !_isSeamMoved ? ControlMotions.Room : Motion.None;
+        PaneMotion = bounds.Size == _size && !_isSeamMoved && ControlMotions.Room is var room && room != Motion.None ? room with { HasFirstStep = true } : Motion.None;
         (_size, _isSeamMoved, _arranged) = (bounds.Size, false, layout);
         foreach (var (group, place) in _shown.Groups)
         {
