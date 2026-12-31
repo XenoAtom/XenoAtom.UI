@@ -203,7 +203,11 @@ internal sealed class Player(IStage stage, Random random, Window main, TextWrite
                     stage.Application.Motions = accent % 4 == 0 ? MotionSettings.None : MotionSettings.Default with { Scroll = accent % 4 == 1 ? Motion.Eighth : Motion.None };
                     foreach (var window in stage.Application.SystemWindows)
                     {
-                        window.FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+                        // The window of a pane that floats follows the window of its DockView.
+                        if (!window.Bind.FlowDirection.IsBound)
+                        {
+                            window.FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+                        }
                     }
 
                     return true;
