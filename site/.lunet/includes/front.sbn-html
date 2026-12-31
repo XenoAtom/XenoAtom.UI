@@ -50,7 +50,7 @@
 </section>
 <section class="section front-facts" aria-labelledby="facts">
 <h2 id="facts">Measured</h2>
-<dl><div><dt>80<small>ms</small></dt><dd>from launch to the first frame</dd></div><div><dt>46<small>MiB</small></dt><dd>of memory after use</dd></div><div><dt>16.6<small>MB</small></dt><dd>for all files of the app</dd></div><div><dt>2.0<small>ms</small></dt><dd>per wheel step in 100,000 rows</dd></div><div><dt>0<small>bytes</small></dt><dd>allocated while the pointer moves</dd></div></dl><p>The first four come from a small app with a list of 100,000 rows, compiled with NativeAOT. It ran on Linux in December 2026, drawn by the processor and without a real screen. Tests check the last one. <a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md">How it was measured, and where XenoAtom.UI is slower than others</a></p>
+<dl><div><dt>82<small>ms</small></dt><dd>from launch to the first frame</dd></div><div><dt>46<small>MiB</small></dt><dd>of memory after use</dd></div><div><dt>16.6<small>MB</small></dt><dd>for all files of the app</dd></div><div><dt>2.1<small>ms</small></dt><dd>per wheel step in 100,000 rows</dd></div><div><dt>0<small>bytes</small></dt><dd>allocated while the pointer moves</dd></div></dl><p>The first four come from a small app with a list of 100,000 rows, compiled with NativeAOT. It ran on Linux in December 2026, drawn by the processor and without a real screen. Tests check the last one. <a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md">How it was measured, and where XenoAtom.UI is slower than others</a></p>
 </section>
 <section class="section front-end">
 {{ include "bands-end.html" }}

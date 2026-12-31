@@ -1,556 +1,556 @@
 round;app;renderer;measure;unit;values
-1;XenoAtom;cpu;first picture;ms;58.064
-1;XenoAtom;cpu;first picture;ms;61.701
-1;XenoAtom;cpu;first picture;ms;80.267
-1;XenoAtom;cpu;memory after the first picture: resident;MiB;43.75
-1;XenoAtom;cpu;memory after the first picture: private;MiB;36.328
-1;XenoAtom;cpu;at rest: processor;ms in a second;0.107
-1;XenoAtom;cpu;at rest: threads that wake up;in a second;1.2
+1;XenoAtom;cpu;first picture;ms;58.461
+1;XenoAtom;cpu;first picture;ms;75.972
+1;XenoAtom;cpu;first picture;ms;82.458
+1;XenoAtom;cpu;memory after the first picture: resident;MiB;43.914
+1;XenoAtom;cpu;memory after the first picture: private;MiB;36.398
+1;XenoAtom;cpu;at rest: processor;ms in a second;0.119
+1;XenoAtom;cpu;at rest: threads that wake up;in a second;1
 1;XenoAtom;cpu;at rest: changes of the screen;in a second;0.1
-1;XenoAtom;cpu;one step of the wheel: first change;ms;0.592 2.258 2.224 1.85 1.759 2.045 1.965 2.327 2.226 2.186 2.074 2.555 2.132 2.248 2.414 1.748 1.925 2.246 1.735 2.331 1.669 1.903 1.129 2.028 1.955 2.107 1.899 2.104 1.812 2.531 2.41 2.769 2.149 2.191 1.986 2.113 1.711 2.08 2.086 1.699
-1;XenoAtom;cpu;one step of the wheel: last change;ms;0.592 2.258 2.224 1.85 1.759 2.045 1.965 2.327 2.226 2.186 2.074 2.555 2.132 2.248 2.414 1.748 1.925 2.246 1.735 2.331 1.669 1.903 1.129 2.028 1.955 2.107 1.899 2.104 1.812 2.531 2.41 2.769 2.149 2.191 1.986 2.113 1.711 2.08 2.086 1.699
-1;XenoAtom;cpu;one step of the wheel: processor for each;ms;4.353
-1;XenoAtom;cpu;one row further, with a key: first change;ms;3.678 2.696 2.869 3.252 3.734 3.784 3.559 3.534 2.937 4.008 2.708 2.855 3.642 3.203 3.644 3.242 3.246 3.195 1.64 2.305
-1;XenoAtom;cpu;one row further, with a key: last change;ms;3.678 2.696 2.869 3.252 3.734 3.784 3.559 3.534 2.937 4.008 2.708 2.855 3.642 3.203 3.644 3.242 3.246 3.195 1.64 2.305
-1;XenoAtom;cpu;one row further, with a key: processor for each;ms;4.734
-1;XenoAtom;cpu;one page further: first change;ms;3.307 5.051 4.475 4.034 2.966 4.096 3.66 2.183 3.659 3.868 4.031 4.032 3.065 3.867 4.486 3.94 4.518 3.361 4.983 4.52 2.824 4.002 5.001 4.26 4.82 4.162 3.779 4.202 3.234 4.352 1.97 3.405 4.041 4.85 3.735 4.452 4.56 4.239 4.148 4.068
-1;XenoAtom;cpu;one page further: last change;ms;3.307 5.051 4.475 4.034 2.966 4.096 3.66 2.183 3.659 3.868 4.031 4.032 3.065 3.867 4.486 3.94 4.518 3.361 4.983 4.52 2.824 4.002 5.001 4.26 4.82 4.162 3.779 4.202 3.234 4.352 1.97 3.405 4.041 4.85 3.735 4.452 4.56 4.239 4.148 4.068
-1;XenoAtom;cpu;one page further: processor for each;ms;5.35
-1;XenoAtom;cpu;to the last row, and back: first change;ms;4.342 3.561 5.968 4.957 4.03 3.478 5.614 6.673 4.561 4.318
-1;XenoAtom;cpu;to the last row, and back: last change;ms;4.342 3.561 5.968 4.957 4.03 3.478 5.614 6.673 4.561 4.318
-1;XenoAtom;cpu;to the last row, and back: processor for each;ms;5.944
-1;XenoAtom;cpu;a letter in a field: first change;ms;1.699 1.567 1.521 1.795 1.606 1.881 1.637 2.12 1.803 1.668 1.654 1.352 1.901 1.781 1.925 1.473 1.856 1.577 1.392 1.789 1.827 1.757 2.002 2.017 1.767 1.275 2.054 0.9 2.096 2.184 1.797 1.558 1.687 1.626 1.453 1.956 1.752 1.419 1.68 1.42
-1;XenoAtom;cpu;a letter in a field: last change;ms;1.699 1.567 1.521 1.795 1.606 1.881 1.637 2.12 1.803 1.668 1.654 1.352 1.901 1.781 1.925 1.473 1.856 1.577 1.392 1.789 1.827 1.757 2.002 2.017 1.767 1.275 2.054 0.9 2.096 2.184 1.797 1.558 1.687 1.626 1.453 1.956 1.752 1.419 1.68 1.42
-1;XenoAtom;cpu;a letter in a field: processor for each;ms;1.651
-1;XenoAtom;cpu;at rest, with a caret: processor;ms in a second;3.519
-1;XenoAtom;cpu;at rest, with a caret: threads that wake up;in a second;11.5
+1;XenoAtom;cpu;one step of the wheel: first change;ms;0.491 1.926 2.39 1.73 2.448 2.784 2.373 1.767 2.291 0.946 2.531 1.868 2.421 2.294 2.418 2.353 2.427 2.036 1.027 0.843 1.902 1.974 1.744 1.873 2.282 2.695 1.993 2.567 2.351 1.832 1.192 4.843 2.054 1.935 2.158 1.76 1.801 2.142 2.051 2.285
+1;XenoAtom;cpu;one step of the wheel: last change;ms;0.491 1.926 2.39 1.73 2.448 2.784 2.373 1.767 2.291 0.946 2.531 1.868 2.421 2.294 2.418 2.353 2.427 2.036 1.027 0.843 1.902 1.974 1.744 1.873 2.282 2.695 1.993 2.567 2.351 1.832 1.192 4.843 2.054 1.935 2.158 1.76 1.801 2.142 2.051 2.285
+1;XenoAtom;cpu;one step of the wheel: processor for each;ms;4.384
+1;XenoAtom;cpu;one row further, with a key: first change;ms;2.576 2.519 2.922 3.382 2.956 3.084 3.007 3.087 3.689 2.252 2.976 2.723 3.804 3.558 3.537 3.36 1.632 2.739 2.217 1.941
+1;XenoAtom;cpu;one row further, with a key: last change;ms;2.576 2.519 2.922 3.382 2.956 3.084 3.007 3.087 3.689 2.252 2.976 2.723 3.804 3.558 3.537 3.36 1.632 2.739 2.217 1.941
+1;XenoAtom;cpu;one row further, with a key: processor for each;ms;4.423
+1;XenoAtom;cpu;one page further: first change;ms;4.781 4.668 4.494 5.562 4.963 3.32 2.001 4.431 3.834 2.053 4.113 4.512 5.151 3.151 3.906 4.047 4.429 3.948 4.945 3.619 2.385 4.516 5.29 4.303 3.412 4.013 4.173 3.723 3.653 4.895 3.698 4.838 4.676 4.655 3.397 4.092 4.597 1.998 4.4 4.87
+1;XenoAtom;cpu;one page further: last change;ms;4.781 4.668 4.494 5.562 4.963 3.32 2.001 4.431 3.834 2.053 4.113 4.512 5.151 3.151 3.906 4.047 4.429 3.948 4.945 3.619 2.385 4.516 5.29 4.303 3.412 4.013 4.173 3.723 3.653 4.895 3.698 4.838 4.676 4.655 3.397 4.092 4.597 1.998 4.4 4.87
+1;XenoAtom;cpu;one page further: processor for each;ms;5.297
+1;XenoAtom;cpu;to the last row, and back: first change;ms;4.637 5.508 4.586 5.614 4.709 4.912 6.128 5.291 5.398 5.921
+1;XenoAtom;cpu;to the last row, and back: last change;ms;4.637 5.508 4.586 5.614 4.709 4.912 6.128 5.291 5.398 5.921
+1;XenoAtom;cpu;to the last row, and back: processor for each;ms;6.396
+1;XenoAtom;cpu;a letter in a field: first change;ms;1.481 1.773 1.491 1.747 1.643 1.453 1.273 2.191 1.524 1.693 2.075 1.727 1.608 1.483 1.921 1.857 1.719 0.783 0.77 1.778 2.055 1.626 1.8 1.599 0.801 1.896 1.676 1.802 2.239 1.92 1.502 1.869 1.84 1.219 2.437 1.549 1.371 1.051 1.387 1.801
+1;XenoAtom;cpu;a letter in a field: last change;ms;1.481 1.773 1.491 1.747 1.643 1.453 1.273 2.191 1.524 1.693 2.075 1.727 1.608 1.483 1.921 1.857 1.719 0.783 0.77 1.778 2.055 1.626 1.8 1.599 0.801 1.896 1.676 1.802 2.239 1.92 1.502 1.869 1.84 1.219 2.437 1.549 1.371 1.051 1.387 1.801
+1;XenoAtom;cpu;a letter in a field: processor for each;ms;1.582
+1;XenoAtom;cpu;at rest, with a caret: processor;ms in a second;3.246
+1;XenoAtom;cpu;at rest, with a caret: threads that wake up;in a second;17.3
 1;XenoAtom;cpu;at rest, with a caret: changes of the screen;in a second;2
-1;XenoAtom;cpu;a letter in a text of 20 lines: first change;ms;0.705 2.583 2.261 2.45 2.855 1.583 2.739 1.943 2.403 1.716 1.506 1.779 2.166 2.415 2.007 2.125 2.164 1.97 1.93 1.922 2.308 2.148 2.195 2.188 2.465 1.94 1.922 1.805 2.32 2.466 2.742 2.456 2.219 1.977 1.983 2.476 2.13 1.612 2.288 2.361
-1;XenoAtom;cpu;a letter in a text of 20 lines: last change;ms;0.705 2.583 2.261 2.45 2.855 1.583 2.739 1.943 2.403 1.716 1.506 1.779 2.166 2.415 2.007 2.125 2.164 1.97 1.93 1.922 2.308 2.148 2.195 2.188 2.465 1.94 1.922 1.805 2.32 2.466 2.742 2.456 2.219 1.977 1.983 2.476 2.13 1.612 2.288 2.361
-1;XenoAtom;cpu;a letter in a text of 20 lines: processor for each;ms;2.095
-1;XenoAtom;cpu;another size of the window: complete;ms;10.237 9.667 9.406 7.089 9.946 26.151 9.451 6.411 8.643 8.134 7.054 7.248 6.921 5.538 7.287 5.738 7.156 6.589 8.022 6.667
-1;XenoAtom;cpu;another size of the window: processor for each;ms;7.057
-1;XenoAtom;cpu;memory after use: resident;MiB;45.547
-1;XenoAtom;cpu;memory after use: private;MiB;37.875
-1;XenoAtom;cpu;first picture, 5,000 lines;ms;83.424
-1;XenoAtom;cpu;a letter in a text of 5,000 lines: first change;ms;2.222 2.335 2.702 2.942 2.65 2.76 2.274 2.385 2.27 2.854 2.487 2.378 1.928 2.471 2.315 2.653 2.917 2.043 2.104 1.935
-1;XenoAtom;cpu;a letter in a text of 5,000 lines: last change;ms;2.222 2.335 2.702 2.942 2.65 2.76 2.274 2.385 2.27 2.854 2.487 2.378 1.928 2.471 2.315 2.653 2.917 2.043 2.104 1.935
-1;XenoAtom;cpu;a letter in a text of 5,000 lines: processor for each;ms;2.352
-1;XenoAtom;cpu;memory with 5,000 lines: resident;MiB;45.938
-1;XenoAtom;cpu;memory with 5,000 lines: private;MiB;38.441
-1;Avalonia;cpu;first picture;ms;68.691
-1;Avalonia;cpu;first picture;ms;85.511
-1;Avalonia;cpu;first picture;ms;86.034
-1;Avalonia;cpu;memory after the first picture: resident;MiB;65.801
-1;Avalonia;cpu;memory after the first picture: private;MiB;60.984
-1;Avalonia;cpu;at rest: processor;ms in a second;0.175
+1;XenoAtom;cpu;a letter in a text of 20 lines: first change;ms;0.662 2.157 2.132 2.619 2.817 3.138 2.314 2.239 2.38 2.61 2.899 1.009 1.003 2.336 1.998 1.102 2.574 2.3 1.969 1.758 1.844 1.442 2.12 0.924 2.4 1.524 2.105 2.094 2.465 2.603 2.613 2.022 1.637 1.337 2.222 2.58 2.114 1.935 1.959 1.772
+1;XenoAtom;cpu;a letter in a text of 20 lines: last change;ms;0.662 2.157 2.132 2.619 2.817 3.138 2.314 2.239 2.38 2.61 2.899 1.009 1.003 2.336 1.998 1.102 2.574 2.3 1.969 1.758 1.844 1.442 2.12 0.924 2.4 1.524 2.105 2.094 2.465 2.603 2.613 2.022 1.637 1.337 2.222 2.58 2.114 1.935 1.959 1.772
+1;XenoAtom;cpu;a letter in a text of 20 lines: processor for each;ms;1.962
+1;XenoAtom;cpu;another size of the window: complete;ms;9.659 9.046 9.086 6.661 14.07 29.046 6.035 4.984 5.801 7.437 8.475 7.794 15.43 7.521 9.72 8.429 8.682 5.659 7.828 25.55
+1;XenoAtom;cpu;another size of the window: processor for each;ms;7.585
+1;XenoAtom;cpu;memory after use: resident;MiB;45.563
+1;XenoAtom;cpu;memory after use: private;MiB;37.922
+1;XenoAtom;cpu;first picture, 5,000 lines;ms;77.381
+1;XenoAtom;cpu;a letter in a text of 5,000 lines: first change;ms;2.239 2.608 2.344 1.646 2.81 2.179 2.592 1.227 2.685 2.939 2.469 2.023 2.068 2.247 2.53 2.642 2.171 2.05 2.191 1.794
+1;XenoAtom;cpu;a letter in a text of 5,000 lines: last change;ms;2.239 2.608 2.344 1.646 2.81 2.179 2.592 1.227 2.685 2.939 2.469 2.023 2.068 2.247 2.53 2.642 2.171 2.05 2.191 1.794
+1;XenoAtom;cpu;a letter in a text of 5,000 lines: processor for each;ms;2.202
+1;XenoAtom;cpu;memory with 5,000 lines: resident;MiB;46.141
+1;XenoAtom;cpu;memory with 5,000 lines: private;MiB;38.563
+1;Avalonia;cpu;first picture;ms;63.441
+1;Avalonia;cpu;first picture;ms;66.269
+1;Avalonia;cpu;first picture;ms;65.391
+1;Avalonia;cpu;memory after the first picture: resident;MiB;65.895
+1;Avalonia;cpu;memory after the first picture: private;MiB;61.082
+1;Avalonia;cpu;at rest: processor;ms in a second;0.214
 1;Avalonia;cpu;at rest: threads that wake up;in a second;1
 1;Avalonia;cpu;at rest: changes of the screen;in a second;0.1
-1;Avalonia;cpu;one step of the wheel: first change;ms;11.699 20.032 24.144 13.741 31.386 21.879 27.443 24.909 10.795 15.482 26.592 15.614 11.293 24.51 27.711 14.653 44.648 16.911 17.417 31.421 22.378 33.59 15.638 27.467 10.412 19.972 32.352 20.864 30.974 29.41 12.624 30.62 28.811 27.891 13.924 29.683 25.148 16.035 27.505 21
-1;Avalonia;cpu;one step of the wheel: last change;ms;11.699 20.032 24.144 13.741 31.386 21.879 27.443 24.909 10.795 15.482 26.592 15.614 11.293 24.51 27.711 14.653 44.648 16.911 17.417 31.421 22.378 33.59 15.638 27.467 10.412 19.972 32.352 20.864 30.974 29.41 12.624 30.62 28.811 27.891 13.924 29.683 25.148 16.035 27.505 21
-1;Avalonia;cpu;one step of the wheel: processor for each;ms;21.212
-1;Avalonia;cpu;one row further, with a key: first change;ms;6.33 20.341 39.078 25.778 30.119 27.707 16.071 16.927 21.565 29.482 26.527 28.919 18.803 35.626 20.127 21.971 20.535 21.98 28.493 30.971
-1;Avalonia;cpu;one row further, with a key: last change;ms;6.33 20.341 39.078 25.778 30.119 27.707 16.071 16.927 21.565 29.482 26.527 28.919 18.803 35.626 20.127 21.971 20.535 21.98 28.493 30.971
-1;Avalonia;cpu;one row further, with a key: processor for each;ms;23.174
-1;Avalonia;cpu;one page further: first change;ms;11.537 30.316 28.419 28.229 13.694 31.145 16.959 12.594 29.641 21.212 27.684 27.442 33.269 18.082 20.197 20.333 24.184 21.095 23.175 22.941 14.22 21.48 31.346 28.01 17.635 27.76 23.986 38.121 37.625 16.606 21.082 22.798 19.915 17.516 18.274 14.473 31.415 22.771 17.453 21.708
-1;Avalonia;cpu;one page further: last change;ms;11.537 30.316 28.419 28.229 13.694 31.145 16.959 12.594 29.641 21.212 27.684 27.442 33.269 18.082 20.197 20.333 24.184 21.095 23.175 22.941 14.22 21.48 31.346 28.01 17.635 27.76 23.986 38.121 37.625 16.606 21.082 22.798 19.915 17.516 18.274 14.473 31.415 22.771 17.453 21.708
-1;Avalonia;cpu;one page further: processor for each;ms;22.746
-1;Avalonia;cpu;to the last row, and back: first change;ms;12.516 19.065 15.17 25.998 35.456 16.197 38.279 22.44 27.395 30.419
-1;Avalonia;cpu;to the last row, and back: last change;ms;12.516 19.065 15.17 25.998 35.456 16.197 38.279 22.44 27.395 30.419
-1;Avalonia;cpu;to the last row, and back: processor for each;ms;25.66
-1;Avalonia;cpu;a letter in a field: first change;ms;22.995 21.054 7.096 10.621 12.14 23.741 25.223 22.143 23.774 17.16 11.506 17.795 14.872 16.233 19.965 21.253 9.127 26.366 27.996 6.758 17.997 27.256 18.599 22.544 6.587 29.495 7.751 17.013 17.362 19.17 10.078 23.13 25.207 29.663 22.195 14.389 19.733 27.525 18.458 22.08
-1;Avalonia;cpu;a letter in a field: last change;ms;22.995 21.054 7.096 10.621 12.14 23.741 25.223 22.143 23.774 17.16 11.506 17.795 14.872 16.233 19.965 21.253 9.127 26.366 27.996 6.758 17.997 27.256 18.599 22.544 6.587 29.495 7.751 17.013 17.362 19.17 10.078 23.13 25.207 29.663 22.195 14.389 19.733 27.525 18.458 22.08
-1;Avalonia;cpu;a letter in a field: processor for each;ms;12.258
-1;Avalonia;cpu;at rest, with a caret: processor;ms in a second;25.085
-1;Avalonia;cpu;at rest, with a caret: threads that wake up;in a second;54.8
-1;Avalonia;cpu;at rest, with a caret: changes of the screen;in a second;19.3
-1;Avalonia;cpu;a letter in a text of 20 lines: first change;ms;17.637 27.087 11.747 29.031 28.444 15.586 20.349 18.599 27.243 33.042 29.103 11.61 13.2 24.796 10.233 11.97 28.035 12.41 9.301 17.912 29.812 21.803 9.032 22.187 19.904 14.256 28.789 19.982 12.18 31.31 10.656 27.241 13.998 14.384 20.156 12.785 26.309 9.743 25.189 17.583
-1;Avalonia;cpu;a letter in a text of 20 lines: last change;ms;17.637 27.087 11.747 29.031 28.444 15.586 20.349 18.599 27.243 33.042 29.103 11.61 13.2 24.796 10.233 11.97 28.035 12.41 9.301 17.912 29.812 21.803 9.032 22.187 19.904 14.256 28.789 19.982 12.18 31.31 10.656 27.241 13.998 14.384 20.156 12.785 26.309 9.743 25.189 17.583
-1;Avalonia;cpu;a letter in a text of 20 lines: processor for each;ms;14.119
-1;Avalonia;cpu;another size of the window: complete;ms;37.496 22.945 23.788 22.961 19.711 24.223 19.863 26.123 33.053 28.614 25.589 13.29 23.121 16.63 31.744 43.015 42.447 30.084 38.052 29.097
-1;Avalonia;cpu;another size of the window: processor for each;ms;12.524
-1;Avalonia;cpu;memory after use: resident;MiB;78.074
-1;Avalonia;cpu;memory after use: private;MiB;73.258
-1;Avalonia;cpu;first picture, 5,000 lines;ms;162.908
-1;Avalonia;cpu;a letter in a text of 5,000 lines: first change;ms;98.075 103.964 124.556 100.188 103.274 119.322 98.953 119.544 105.168 124.3 99.716 89.706 114.247 106.906 98.364 100.541 125.347 98.519 114.234 117.849
-1;Avalonia;cpu;a letter in a text of 5,000 lines: last change;ms;98.075 103.964 124.556 100.188 103.274 119.322 98.953 119.544 105.168 124.3 99.716 89.706 114.247 106.906 98.364 100.541 125.347 98.519 114.234 117.849
-1;Avalonia;cpu;a letter in a text of 5,000 lines: processor for each;ms;112.571
-1;Avalonia;cpu;memory with 5,000 lines: resident;MiB;165.969
-1;Avalonia;cpu;memory with 5,000 lines: private;MiB;161.152
-1;Uno;cpu;first picture;ms;198.84
-1;Uno;cpu;first picture;ms;222.93
-1;Uno;cpu;first picture;ms;220.957
-1;Uno;cpu;memory after the first picture: resident;MiB;114.113
-1;Uno;cpu;memory after the first picture: private;MiB;108.379
-1;Uno;cpu;at rest: processor;ms in a second;4.917
-1;Uno;cpu;at rest: threads that wake up;in a second;35.1
-1;Uno;cpu;at rest: changes of the screen;in a second;10.8
+1;Avalonia;cpu;one step of the wheel: first change;ms;19.491 29.034 28.949 17.08 31.736 33.05 33.878 31.708 32.076 23.656 26.049 29.947 23.46 33.879 17.773 11.236 43.099 19.996 25.261 23.626 12.855 4.094 23.485 9.608 11.376 30.513 25.239 25.216 24.358 21.57 13.902 13.76 14.234 28.067 28.465 18.289 27.751 21.566 27.087 13.619
+1;Avalonia;cpu;one step of the wheel: last change;ms;19.491 29.034 28.949 17.08 31.736 33.05 33.878 31.708 32.076 23.656 26.049 29.947 23.46 33.879 17.773 11.236 43.099 19.996 25.261 23.626 12.855 4.094 23.485 9.608 11.376 30.513 25.239 25.216 24.358 21.57 13.902 13.76 14.234 28.067 28.465 18.289 27.751 21.566 27.087 13.619
+1;Avalonia;cpu;one step of the wheel: processor for each;ms;20.886
+1;Avalonia;cpu;one row further, with a key: first change;ms;28.196 30.372 13.791 29.831 24.432 24.821 29.755 15.448 22.01 9.812 15.067 30.707 28.424 22.808 38.288 28.442 33.502 23.013 30.065 29.165
+1;Avalonia;cpu;one row further, with a key: last change;ms;28.196 30.372 13.791 29.831 24.432 24.821 29.755 15.448 22.01 9.812 15.067 30.707 28.424 22.808 38.288 28.442 33.502 23.013 30.065 29.165
+1;Avalonia;cpu;one row further, with a key: processor for each;ms;23.277
+1;Avalonia;cpu;one page further: first change;ms;11.289 29.098 21.414 18.478 20.583 18.494 32.507 28.488 14.192 21.739 20.896 29.733 21.991 26.102 21.793 14.712 16.933 20.989 37.631 21.526 9.092 17.344 39.955 35.869 27.131 26.542 30.902 24.271 23.162 19.473 39.133 21.333 22.718 19.336 24.261 22.674 24.331 18.801 30.453 24.105
+1;Avalonia;cpu;one page further: last change;ms;11.289 29.098 21.414 18.478 20.583 18.494 32.507 28.488 14.192 21.739 20.896 29.733 21.991 26.102 21.793 14.712 16.933 20.989 37.631 21.526 9.092 17.344 39.955 35.869 27.131 26.542 30.902 24.271 23.162 19.473 39.133 21.333 22.718 19.336 24.261 22.674 24.331 18.801 30.453 24.105
+1;Avalonia;cpu;one page further: processor for each;ms;22.717
+1;Avalonia;cpu;to the last row, and back: first change;ms;19.5 22.2 41.286 17.186 27.255 34.949 39.821 20.648 24.781 19.881
+1;Avalonia;cpu;to the last row, and back: last change;ms;19.5 22.2 41.286 17.186 27.255 34.949 39.821 20.648 24.781 19.881
+1;Avalonia;cpu;to the last row, and back: processor for each;ms;25.436
+1;Avalonia;cpu;a letter in a field: first change;ms;12.052 23.544 26.415 14.33 12.034 17.787 15.32 14.002 17.386 29.071 23.614 19.161 23.463 29.944 29.802 29.895 4.4 5.728 10.434 21.939 7.259 24.938 14.5 11.624 12.722 16.584 12.368 28.384 16.139 23.891 7.592 8.111 21.364 15.297 24.144 10.537 24.769 20.321 29.518 14.71
+1;Avalonia;cpu;a letter in a field: last change;ms;12.052 23.544 26.415 14.33 12.034 17.787 15.32 14.002 17.386 29.071 23.614 19.161 23.463 29.944 29.802 29.895 4.4 5.728 10.434 21.939 7.259 24.938 14.5 11.624 12.722 16.584 12.368 28.384 16.139 23.891 7.592 8.111 21.364 15.297 24.144 10.537 24.769 20.321 29.518 14.71
+1;Avalonia;cpu;a letter in a field: processor for each;ms;12.141
+1;Avalonia;cpu;at rest, with a caret: processor;ms in a second;22.516
+1;Avalonia;cpu;at rest, with a caret: threads that wake up;in a second;56.3
+1;Avalonia;cpu;at rest, with a caret: changes of the screen;in a second;20.2
+1;Avalonia;cpu;a letter in a text of 20 lines: first change;ms;15.55 16.437 10.627 16.737 18.079 27.579 18.215 18.525 27.976 17.027 20.083 16.001 29.569 14.919 25.865 29.967 29.508 23.746 30.131 7.071 17.801 29.917 26.39 21.736 20.041 20.534 15.657 28.284 24.814 11.245 14.67 35.4 18.095 13.527 25.892 15.242 14.673 13.005 20.123 14.386
+1;Avalonia;cpu;a letter in a text of 20 lines: last change;ms;15.55 16.437 10.627 16.737 18.079 27.579 18.215 18.525 27.976 17.027 20.083 16.001 29.569 14.919 25.865 29.967 29.508 23.746 30.131 7.071 17.801 29.917 26.39 21.736 20.041 20.534 15.657 28.284 24.814 11.245 14.67 35.4 18.095 13.527 25.892 15.242 14.673 13.005 20.123 14.386
+1;Avalonia;cpu;a letter in a text of 20 lines: processor for each;ms;14.085
+1;Avalonia;cpu;another size of the window: complete;ms;47.236 31.47 41.208 19.635 24.632 16.507 28.121 28.705 24.216 23.061 28.579 36.432 42.745 19.668 27.248 25.61 37.582 18.014 26.834 36.053
+1;Avalonia;cpu;another size of the window: processor for each;ms;13.684
+1;Avalonia;cpu;memory after use: resident;MiB;78.066
+1;Avalonia;cpu;memory after use: private;MiB;73.254
+1;Avalonia;cpu;first picture, 5,000 lines;ms;148.511
+1;Avalonia;cpu;a letter in a text of 5,000 lines: first change;ms;102.209 90.147 123.389 100.533 109.959 116.143 98.398 115.445 103.302 122.114 97.454 104.709 115.877 106.585 106.658 95.895 106.786 96.744 108.901 110.028
+1;Avalonia;cpu;a letter in a text of 5,000 lines: last change;ms;102.209 90.147 123.389 100.533 109.959 116.143 98.398 115.445 103.302 122.114 97.454 104.709 115.877 106.585 106.658 95.895 106.786 96.744 108.901 110.028
+1;Avalonia;cpu;a letter in a text of 5,000 lines: processor for each;ms;111.023
+1;Avalonia;cpu;memory with 5,000 lines: resident;MiB;172.988
+1;Avalonia;cpu;memory with 5,000 lines: private;MiB;168.172
+1;Uno;cpu;first picture;ms;242.669
+1;Uno;cpu;first picture;ms;219.173
+1;Uno;cpu;first picture;ms;230.445
+1;Uno;cpu;memory after the first picture: resident;MiB;114.453
+1;Uno;cpu;memory after the first picture: private;MiB;108.684
+1;Uno;cpu;at rest: processor;ms in a second;3.986
+1;Uno;cpu;at rest: threads that wake up;in a second;35.7
+1;Uno;cpu;at rest: changes of the screen;in a second;14.2
 1;Uno;cpu;one step of the wheel: first change;ms;NaN
-1;Uno;cpu;one row further, with a key: first change;ms;22.585 28.377 23.786 27.049 25.009 26.21 30.68 25.523 27.214 24.017 25.365 28.081 22.883 25.058 23.281 21.774 24.28 21.953 28.929 27.486
-1;Uno;cpu;one row further, with a key: last change;ms;22.585 28.377 23.786 27.049 25.009 26.21 30.68 25.523 27.214 24.017 25.365 28.081 22.883 25.058 23.281 21.774 24.28 21.953 28.929 27.486
-1;Uno;cpu;one row further, with a key: processor for each;ms;12.417
+1;Uno;cpu;one row further, with a key: first change;ms;21.814 6.069 21.807 29.119 28.803 29.334 23.02 23.988 22.814 30.371 26.835 39.65 26.819 21.195 22.406 27.433 26.46 25.927 23.679 28.544
+1;Uno;cpu;one row further, with a key: last change;ms;21.814 6.069 21.807 29.119 28.803 29.334 23.02 23.988 22.814 30.371 26.835 39.65 26.819 21.195 22.406 27.433 26.46 25.927 23.679 28.544
+1;Uno;cpu;one row further, with a key: processor for each;ms;12.796
 1;Uno;cpu;one page further: first change;ms;NaN
 1;Uno;cpu;to the last row, and back: first change;ms;NaN
-1;Uno;cpu;a letter in a field: first change;ms;21.218 24.353 27.9 2.796 5.328 22.762 5.284 5.303 4.631 27.561 21.35 22.866 28.947 27.198 27.75 22.203 23.511 23.123 22.912 28.649 27.188 21.97 23.367 4.202 23.497 3.099 4.922 21.603 3.053 24.084 4.927 23.189 26.6 25.743 23.964 5.136 3.145 27.667 21.415 5.175
-1;Uno;cpu;a letter in a field: last change;ms;21.218 24.353 27.9 2.796 5.328 22.762 5.284 5.303 4.631 27.561 21.35 22.866 28.947 27.198 27.75 22.203 23.511 23.123 22.912 28.649 27.188 21.97 23.367 4.202 23.497 3.099 4.922 21.603 3.053 24.084 4.927 23.189 26.6 25.743 23.964 5.136 3.145 27.667 21.415 5.175
-1;Uno;cpu;a letter in a field: processor for each;ms;9.394
-1;Uno;cpu;at rest, with a caret: processor;ms in a second;18.747
-1;Uno;cpu;at rest, with a caret: threads that wake up;in a second;86.2
-1;Uno;cpu;at rest, with a caret: changes of the screen;in a second;41.1
-1;Uno;cpu;a letter in a text of 20 lines: first change;ms;53.188 8.069 27.756 24.481 25.727 25.289 27.524 27.063 25.074 9.831 30.341 6.255 30.167 25.485 31.843 30.778 28.635 29.941 26.848 29.231 31.492 24.875 28.218 24.959 29.78 5.598 9.16 22.863 32.317 6.274 8.225 7.563 6.695 6.363 25.266 30.957 30.689 28.956 4.337 7.682
-1;Uno;cpu;a letter in a text of 20 lines: last change;ms;53.188 8.069 27.756 24.481 25.727 25.289 27.524 27.063 25.074 9.831 30.341 6.255 30.167 25.485 31.843 30.778 28.635 29.941 26.848 29.231 31.492 24.875 28.218 24.959 29.78 5.598 9.16 22.863 32.317 6.274 8.225 7.563 6.695 6.363 25.266 30.957 30.689 28.956 4.337 7.682
-1;Uno;cpu;a letter in a text of 20 lines: processor for each;ms;10.643
-1;Uno;cpu;another size of the window: complete;ms;339.38 32.283 327.401 33.062 321.584 33.584 322.637 33.89 331.292 33.39 327.845 29.246 321.068 31.004 45.503 27.709 130.717 33.968 328.544 32.189
-1;Uno;cpu;another size of the window: processor for each;ms;26.209
-1;Uno;cpu;memory after use: resident;MiB;129.352
-1;Uno;cpu;memory after use: private;MiB;123.492
-1;Uno;cpu;first picture, 5,000 lines;ms;407.424
-1;Uno;cpu;a letter in a text of 5,000 lines: first change;ms;177.025 242.906 172.292 219.849 202.351 142.242 219.47 221.951 156.186 220.935 204.334 153.578 189.807 166.872 204.837 217.364 241.932 162.906 207.64 206.69
-1;Uno;cpu;a letter in a text of 5,000 lines: last change;ms;177.025 242.906 172.292 219.849 202.351 142.242 219.47 221.951 156.186 220.935 204.334 153.578 189.807 166.872 204.837 217.364 241.932 162.906 207.64 206.69
-1;Uno;cpu;a letter in a text of 5,000 lines: processor for each;ms;214.397
-1;Uno;cpu;memory with 5,000 lines: resident;MiB;406.16
-1;Uno;cpu;memory with 5,000 lines: private;MiB;400.426
-2;Avalonia;cpu;first picture;ms;69.008
-2;Avalonia;cpu;first picture;ms;66.669
-2;Avalonia;cpu;first picture;ms;88.027
-2;Avalonia;cpu;memory after the first picture: resident;MiB;65.816
-2;Avalonia;cpu;memory after the first picture: private;MiB;61
-2;Avalonia;cpu;at rest: processor;ms in a second;0.245
+1;Uno;cpu;a letter in a field: first change;ms;24.039 27.731 20.811 24.338 25.425 26.915 26.369 25.14 26 25.718 25.166 2.705 6.049 28.034 25.67 29.095 28.096 29.122 2.613 25.545 21.726 28.365 27.657 26.079 25.38 3.477 22.227 23.18 2.464 5.305 28.7 5.173 26.113 27.71 28.815 22.607 23.6 27.492 23.203 27.516
+1;Uno;cpu;a letter in a field: last change;ms;24.039 27.731 20.811 24.338 25.425 26.915 26.369 25.14 26 25.718 25.166 2.705 6.049 28.034 25.67 29.095 28.096 29.122 2.613 25.545 21.726 28.365 27.657 26.079 25.38 3.477 22.227 23.18 2.464 5.305 28.7 5.173 26.113 27.71 28.815 22.607 23.6 27.492 23.203 27.516
+1;Uno;cpu;a letter in a field: processor for each;ms;9.859
+1;Uno;cpu;at rest, with a caret: processor;ms in a second;18.98
+1;Uno;cpu;at rest, with a caret: threads that wake up;in a second;79.7
+1;Uno;cpu;at rest, with a caret: changes of the screen;in a second;41.6
+1;Uno;cpu;a letter in a text of 20 lines: first change;ms;27.753 27.015 30.177 24.464 31.677 31.596 25.211 27.56 4.682 30.536 24.601 30.741 24.332 25.547 24.336 6.188 25.194 29.827 36.63 30.713 6.392 25.461 26.632 29.087 27.355 28.842 34.403 5.125 5.86 8.92 29.068 6.253 29.138 23.388 29.021 7.171 4.936 6.876 28.616 7.791
+1;Uno;cpu;a letter in a text of 20 lines: last change;ms;27.753 27.015 30.177 24.464 31.677 31.596 25.211 27.56 4.682 30.536 24.601 30.741 24.332 25.547 24.336 6.188 25.194 29.827 36.63 30.713 6.392 25.461 26.632 29.087 27.355 28.842 34.403 5.125 5.86 8.92 29.068 6.253 29.138 23.388 29.021 7.171 4.936 6.876 28.616 7.791
+1;Uno;cpu;a letter in a text of 20 lines: processor for each;ms;10.366
+1;Uno;cpu;another size of the window: complete;ms;353.329 33.061 318.247 33.953 318.372 32.506 334.704 31.338 317.868 34.88 322.55 34.222 301.42 29.356 331.544 34.778 326.763 32.022 341.619 33.872
+1;Uno;cpu;another size of the window: processor for each;ms;27.622
+1;Uno;cpu;memory after use: resident;MiB;130.574
+1;Uno;cpu;memory after use: private;MiB;124.68
+1;Uno;cpu;first picture, 5,000 lines;ms;411.694
+1;Uno;cpu;a letter in a text of 5,000 lines: first change;ms;170.751 212.021 198.2 203.97 194.278 162.682 236.721 152.556 208.047 213.286 156.127 214.537 214.675 204.127 185.18 157.194 209.841 191.067 158.896 214.646
+1;Uno;cpu;a letter in a text of 5,000 lines: last change;ms;170.751 212.021 198.2 203.97 194.278 162.682 236.721 152.556 208.047 213.286 156.127 214.537 214.675 204.127 185.18 157.194 209.841 191.067 158.896 214.646
+1;Uno;cpu;a letter in a text of 5,000 lines: processor for each;ms;210.203
+1;Uno;cpu;memory with 5,000 lines: resident;MiB;437.965
+1;Uno;cpu;memory with 5,000 lines: private;MiB;432.195
+2;Avalonia;cpu;first picture;ms;67.643
+2;Avalonia;cpu;first picture;ms;69.795
+2;Avalonia;cpu;first picture;ms;69.377
+2;Avalonia;cpu;memory after the first picture: resident;MiB;65.887
+2;Avalonia;cpu;memory after the first picture: private;MiB;61.066
+2;Avalonia;cpu;at rest: processor;ms in a second;0.246
 2;Avalonia;cpu;at rest: threads that wake up;in a second;1
 2;Avalonia;cpu;at rest: changes of the screen;in a second;0.1
-2;Avalonia;cpu;one step of the wheel: first change;ms;8.082 9.344 18.502 22.205 13.591 22.067 23.838 19.262 20.769 22.213 21.271 27.757 26.272 26.589 30.4 16.95 13.487 27.443 30.508 29.32 30.509 11.319 19.081 20.533 19.552 11.657 17.105 30.348 16.955 15.131 31.18 21.776 19.542 34.562 10.757 22.649 22.747 21.019 17.263 28.878
-2;Avalonia;cpu;one step of the wheel: last change;ms;8.082 9.344 18.502 22.205 13.591 22.067 23.838 19.262 20.769 22.213 21.271 27.757 26.272 26.589 30.4 16.95 13.487 27.443 30.508 29.32 30.509 11.319 19.081 20.533 19.552 11.657 17.105 30.348 16.955 15.131 31.18 21.776 19.542 34.562 10.757 22.649 22.747 21.019 17.263 28.878
-2;Avalonia;cpu;one step of the wheel: processor for each;ms;22.034
-2;Avalonia;cpu;one row further, with a key: first change;ms;29.344 41.218 29.304 27.114 20.65 20.323 27.766 16.364 11.628 22.876 13.635 20.854 25.857 23.086 19.62 21.929 28.228 27.446 22.371 18.866
-2;Avalonia;cpu;one row further, with a key: last change;ms;29.344 41.218 29.304 27.114 20.65 20.323 27.766 16.364 11.628 22.876 13.635 20.854 25.857 23.086 19.62 21.929 28.228 27.446 22.371 18.866
-2;Avalonia;cpu;one row further, with a key: processor for each;ms;25.147
-2;Avalonia;cpu;one page further: first change;ms;15.986 25.268 19.078 40.058 30.884 20.944 14.715 13.344 28.364 24.813 17.074 27.3 31.182 11.975 35.803 39.673 29.321 17.95 23.075 41.31 33.397 25.305 22.17 23.569 28.301 20.72 19.079 36.703 27.157 22.694 14.8 31.673 25.249 24.318 40.707 36.05 32.702 36.082 31.61 23.032
-2;Avalonia;cpu;one page further: last change;ms;15.986 25.268 19.078 40.058 30.884 20.944 14.715 13.344 28.364 24.813 17.074 27.3 31.182 11.975 35.803 39.673 29.321 17.95 23.075 41.31 33.397 25.305 22.17 23.569 28.301 20.72 19.079 36.703 27.157 22.694 14.8 31.673 25.249 24.318 40.707 36.05 32.702 36.082 31.61 23.032
-2;Avalonia;cpu;one page further: processor for each;ms;23.192
-2;Avalonia;cpu;to the last row, and back: first change;ms;19.868 30.82 23.504 39.641 20.505 25.582 23.887 15.787 23.356 12.221
-2;Avalonia;cpu;to the last row, and back: last change;ms;19.868 30.82 23.504 39.641 20.505 25.582 23.887 15.787 23.356 12.221
-2;Avalonia;cpu;to the last row, and back: processor for each;ms;24.758
-2;Avalonia;cpu;a letter in a field: first change;ms;17.141 8.992 14.09 20.411 27.582 13.487 7.053 20.786 23.351 21.358 12.268 27.85 23.451 20.559 19.007 19.661 15.935 23.727 24.365 10.846 14.85 28.646 9.378 8.594 21.833 10.545 5.775 14.695 22.248 27.25 9.628 10.471 23.013 13.752 16.907 18.98 5.659 20.463 10.308 15.813
-2;Avalonia;cpu;a letter in a field: last change;ms;17.141 8.992 14.09 20.411 27.582 13.487 7.053 20.786 23.351 21.358 12.268 27.85 23.451 20.559 19.007 19.661 15.935 23.727 24.365 10.846 14.85 28.646 9.378 8.594 21.833 10.545 5.775 14.695 22.248 27.25 9.628 10.471 23.013 13.752 16.907 18.98 5.659 20.463 10.308 15.813
-2;Avalonia;cpu;a letter in a field: processor for each;ms;12.387
-2;Avalonia;cpu;at rest, with a caret: processor;ms in a second;24.809
-2;Avalonia;cpu;at rest, with a caret: threads that wake up;in a second;57.6
-2;Avalonia;cpu;at rest, with a caret: changes of the screen;in a second;21.1
-2;Avalonia;cpu;a letter in a text of 20 lines: first change;ms;23.803 22.314 14.115 24.727 31.062 17.883 21.714 11.087 23.969 28.039 28.506 22.426 13.012 8.393 22.725 13.052 29.447 24.341 21.362 11.027 25.76 20.947 13.488 27.357 25.4 18.773 31.367 29.533 24.057 28.917 27.566 22.291 10.302 16.227 18.732 30.936 16.91 13.646 22.658 28.307
-2;Avalonia;cpu;a letter in a text of 20 lines: last change;ms;23.803 22.314 14.115 24.727 31.062 17.883 21.714 11.087 23.969 28.039 28.506 22.426 13.012 8.393 22.725 13.052 29.447 24.341 21.362 11.027 25.76 20.947 13.488 27.357 25.4 18.773 31.367 29.533 24.057 28.917 27.566 22.291 10.302 16.227 18.732 30.936 16.91 13.646 22.658 28.307
-2;Avalonia;cpu;a letter in a text of 20 lines: processor for each;ms;14.655
-2;Avalonia;cpu;another size of the window: complete;ms;48.62 27.542 26.787 27.341 35.895 26.566 30.661 26.658 40.3 34.463 25.199 27.041 22.637 37.142 24.761 20.053 28.036 23.171 27.809 27.524
-2;Avalonia;cpu;another size of the window: processor for each;ms;15.309
-2;Avalonia;cpu;memory after use: resident;MiB;77.484
-2;Avalonia;cpu;memory after use: private;MiB;72.668
-2;Avalonia;cpu;first picture, 5,000 lines;ms;149.782
-2;Avalonia;cpu;a letter in a text of 5,000 lines: first change;ms;112.313 102.079 120.13 102.461 88.611 118.699 97.597 117.854 105.595 122.053 102.786 107.002 114.751 107.996 109.206 108.157 102.525 98.121 99.078 113.039
-2;Avalonia;cpu;a letter in a text of 5,000 lines: last change;ms;112.313 102.079 120.13 102.461 88.611 118.699 97.597 117.854 105.595 122.053 102.786 107.002 114.751 107.996 109.206 108.157 102.525 98.121 99.078 113.039
-2;Avalonia;cpu;a letter in a text of 5,000 lines: processor for each;ms;112.162
-2;Avalonia;cpu;memory with 5,000 lines: resident;MiB;155.344
-2;Avalonia;cpu;memory with 5,000 lines: private;MiB;150.543
-2;Uno;cpu;first picture;ms;206.565
-2;Uno;cpu;first picture;ms;198.623
-2;Uno;cpu;first picture;ms;215.255
-2;Uno;cpu;memory after the first picture: resident;MiB;114.285
-2;Uno;cpu;memory after the first picture: private;MiB;108.551
-2;Uno;cpu;at rest: processor;ms in a second;5.26
-2;Uno;cpu;at rest: threads that wake up;in a second;35.3
-2;Uno;cpu;at rest: changes of the screen;in a second;11.1
+2;Avalonia;cpu;one step of the wheel: first change;ms;11.826 22.585 26.588 25.046 31.883 13.445 21.411 15.936 26.55 13.672 27.182 23.46 18.69 29.189 29.721 28.881 30.583 27.945 32.278 17.144 15.5 19.379 25.195 14.458 34.213 26.713 13.24 20.862 26.352 23.293 13.506 14.181 28.802 23.551 23.747 17.194 17.265 34.945 16.693 23.979
+2;Avalonia;cpu;one step of the wheel: last change;ms;11.826 22.585 26.588 25.046 31.883 13.445 21.411 15.936 26.55 13.672 27.182 23.46 18.69 29.189 29.721 28.881 30.583 27.945 32.278 17.144 15.5 19.379 25.195 14.458 34.213 26.713 13.24 20.862 26.352 23.293 13.506 14.181 28.802 23.551 23.747 17.194 17.265 34.945 16.693 23.979
+2;Avalonia;cpu;one step of the wheel: processor for each;ms;20.088
+2;Avalonia;cpu;one row further, with a key: first change;ms;18.443 41.846 18.847 18.793 27.165 17.75 29.508 16.596 39.916 33.662 38.54 27.431 15.986 37.444 26.502 23.844 28.189 15.69 29.776 14.192
+2;Avalonia;cpu;one row further, with a key: last change;ms;18.443 41.846 18.847 18.793 27.165 17.75 29.508 16.596 39.916 33.662 38.54 27.431 15.986 37.444 26.502 23.844 28.189 15.69 29.776 14.192
+2;Avalonia;cpu;one row further, with a key: processor for each;ms;23.331
+2;Avalonia;cpu;one page further: first change;ms;14.565 31.756 15.576 36.754 13.256 30.952 18.719 31.972 41.175 30.257 26.316 25.9 28.022 34.577 35.606 21.532 23.174 34.252 38.851 26.612 23.596 19.273 31.298 17.792 14.706 20.273 27.156 23.617 41.551 21.681 24.632 40.736 27.584 40.547 22.015 24.327 30.972 33.851 29.913 14.339
+2;Avalonia;cpu;one page further: last change;ms;14.565 31.756 15.576 36.754 13.256 30.952 18.719 31.972 41.175 30.257 26.316 25.9 28.022 34.577 35.606 21.532 23.174 34.252 38.851 26.612 23.596 19.273 31.298 17.792 14.706 20.273 27.156 23.617 41.551 21.681 24.632 40.736 27.584 40.547 22.015 24.327 30.972 33.851 29.913 14.339
+2;Avalonia;cpu;one page further: processor for each;ms;24.104
+2;Avalonia;cpu;to the last row, and back: first change;ms;14.523 29.033 22.449 36.805 26.503 23.643 37.194 16.359 15.458 39.734
+2;Avalonia;cpu;to the last row, and back: last change;ms;14.523 29.033 22.449 36.805 26.503 23.643 37.194 16.359 15.458 39.734
+2;Avalonia;cpu;to the last row, and back: processor for each;ms;23.847
+2;Avalonia;cpu;a letter in a field: first change;ms;19.478 25.151 22.778 12.78 23.385 18.6 10.881 21.581 4.939 10.27 26.646 22.589 14.795 27.508 13.001 23.022 7.71 14.2 10.403 26.059 15.115 20.014 16.519 25.024 29.193 17.683 9.07 17.765 8.519 17.135 19.979 13.861 11.94 22.955 12.404 23.383 11.806 9.618 23.366 16.931
+2;Avalonia;cpu;a letter in a field: last change;ms;19.478 25.151 22.778 12.78 23.385 18.6 10.881 21.581 4.939 10.27 26.646 22.589 14.795 27.508 13.001 23.022 7.71 14.2 10.403 26.059 15.115 20.014 16.519 25.024 29.193 17.683 9.07 17.765 8.519 17.135 19.979 13.861 11.94 22.955 12.404 23.383 11.806 9.618 23.366 16.931
+2;Avalonia;cpu;a letter in a field: processor for each;ms;11.832
+2;Avalonia;cpu;at rest, with a caret: processor;ms in a second;23.465
+2;Avalonia;cpu;at rest, with a caret: threads that wake up;in a second;54
+2;Avalonia;cpu;at rest, with a caret: changes of the screen;in a second;20.1
+2;Avalonia;cpu;a letter in a text of 20 lines: first change;ms;21.998 23.924 22.363 21.463 22.035 18.36 23.73 25.372 20.829 20.849 16.084 22.03 8.424 30.042 29.408 31.179 14.231 17.217 10.569 22.173 18.256 16.845 15.768 21.529 10.319 24.505 21.563 7.492 33.228 25.512 26.776 21.216 15.46 28.721 12.927 29.846 23.359 28.707 29.242 24.182
+2;Avalonia;cpu;a letter in a text of 20 lines: last change;ms;21.998 23.924 22.363 21.463 22.035 18.36 23.73 25.372 20.829 20.849 16.084 22.03 8.424 30.042 29.408 31.179 14.231 17.217 10.569 22.173 18.256 16.845 15.768 21.529 10.319 24.505 21.563 7.492 33.228 25.512 26.776 21.216 15.46 28.721 12.927 29.846 23.359 28.707 29.242 24.182
+2;Avalonia;cpu;a letter in a text of 20 lines: processor for each;ms;14.659
+2;Avalonia;cpu;another size of the window: complete;ms;23.696 36.961 29.294 15.769 20.697 32.228 40.397 17.412 28.355 33.141 28.494 18.07 35.48 21.442 29.103 30.851 14.207 14.688 13.873 22.815
+2;Avalonia;cpu;another size of the window: processor for each;ms;12.955
+2;Avalonia;cpu;memory after use: resident;MiB;77.926
+2;Avalonia;cpu;memory after use: private;MiB;73.105
+2;Avalonia;cpu;first picture, 5,000 lines;ms;146.072
+2;Avalonia;cpu;a letter in a text of 5,000 lines: first change;ms;101.649 101.715 120.454 98.773 103.527 119.192 96.452 114.319 103.266 120.757 97.705 107.237 115.277 106.699 109.071 96.126 112.503 96.25 99.614 118.538
+2;Avalonia;cpu;a letter in a text of 5,000 lines: last change;ms;101.649 101.715 120.454 98.773 103.527 119.192 96.452 114.319 103.266 120.757 97.705 107.237 115.277 106.699 109.071 96.126 112.503 96.25 99.614 118.538
+2;Avalonia;cpu;a letter in a text of 5,000 lines: processor for each;ms;111.726
+2;Avalonia;cpu;memory with 5,000 lines: resident;MiB;162.039
+2;Avalonia;cpu;memory with 5,000 lines: private;MiB;157.23
+2;Uno;cpu;first picture;ms;221.844
+2;Uno;cpu;first picture;ms;205.146
+2;Uno;cpu;first picture;ms;228.152
+2;Uno;cpu;memory after the first picture: resident;MiB;114.676
+2;Uno;cpu;memory after the first picture: private;MiB;108.906
+2;Uno;cpu;at rest: processor;ms in a second;5.172
+2;Uno;cpu;at rest: threads that wake up;in a second;35.2
+2;Uno;cpu;at rest: changes of the screen;in a second;11
 2;Uno;cpu;one step of the wheel: first change;ms;NaN
-2;Uno;cpu;one row further, with a key: first change;ms;22.708 45.049 26.127 30.174 29.328 29.477 26.739 26.423 27.461 24.345 27.508 25.7 29.954 24.681 29.436 22.884 27.847 29.8 24.86 23.564
-2;Uno;cpu;one row further, with a key: last change;ms;22.708 45.049 26.127 30.174 29.328 29.477 26.739 26.423 27.461 24.345 27.508 25.7 29.954 24.681 29.436 22.884 27.847 29.8 24.86 23.564
-2;Uno;cpu;one row further, with a key: processor for each;ms;15.379
+2;Uno;cpu;one row further, with a key: first change;ms;22.742 22.265 29.349 28.679 22.912 27.423 25.583 22.743 29.528 29.749 28.972 28.659 27.371 29.433 22.512 29.121 23.066 23.562 30.412 24.492
+2;Uno;cpu;one row further, with a key: last change;ms;22.742 22.265 29.349 28.679 22.912 27.423 25.583 22.743 29.528 29.749 28.972 28.659 27.371 29.433 22.512 29.121 23.066 23.562 30.412 24.492
+2;Uno;cpu;one row further, with a key: processor for each;ms;15.475
 2;Uno;cpu;one page further: first change;ms;NaN
 2;Uno;cpu;to the last row, and back: first change;ms;NaN
-2;Uno;cpu;a letter in a field: first change;ms;22.009 21.448 26.025 23.729 25.291 23.35 5.653 26.461 24.014 28.79 25.044 28.135 20.64 4.836 22.347 25.283 3.404 23.646 5.057 27.024 24.261 22.37 28.626 25.219 5.224 24.255 21.555 4.977 3.378 21.328 20.509 26.897 26.918 2.992 24.503 25.356 22.795 27.743 28.347 21.91
-2;Uno;cpu;a letter in a field: last change;ms;22.009 21.448 26.025 23.729 25.291 23.35 5.653 26.461 24.014 28.79 25.044 28.135 20.64 4.836 22.347 25.283 3.404 23.646 5.057 27.024 24.261 22.37 28.626 25.219 5.224 24.255 21.555 4.977 3.378 21.328 20.509 26.897 26.918 2.992 24.503 25.356 22.795 27.743 28.347 21.91
-2;Uno;cpu;a letter in a field: processor for each;ms;8.047
-2;Uno;cpu;at rest, with a caret: processor;ms in a second;18.24
-2;Uno;cpu;at rest, with a caret: threads that wake up;in a second;88
-2;Uno;cpu;at rest, with a caret: changes of the screen;in a second;42.5
-2;Uno;cpu;a letter in a text of 20 lines: first change;ms;6.222 31.242 31.283 29.694 26.739 28.642 24.862 26.693 29.819 25.742 12.654 32.069 28.371 6.055 31.021 27.464 26.882 29.465 30.837 24.446 31.818 24.952 23.244 25.283 25.512 23.551 24.75 22.561 25.067 5.075 5.697 29.631 27.078 8.035 29.873 10.462 5.612 25.676 8.166 5.487
-2;Uno;cpu;a letter in a text of 20 lines: last change;ms;6.222 31.242 31.283 29.694 26.739 28.642 24.862 26.693 29.819 25.742 12.654 32.069 28.371 6.055 31.021 27.464 26.882 29.465 30.837 24.446 31.818 24.952 23.244 25.283 25.512 23.551 24.75 22.561 25.067 5.075 5.697 29.631 27.078 8.035 29.873 10.462 5.612 25.676 8.166 5.487
-2;Uno;cpu;a letter in a text of 20 lines: processor for each;ms;10.297
-2;Uno;cpu;another size of the window: complete;ms;343.649 33.588 315.038 31.596 327.164 31.29 42.871 33.194 130.895 29.806 331.914 31.122 325.077 31.343 46.658 32.742 118.557 33.065 46.193 33.077
-2;Uno;cpu;another size of the window: processor for each;ms;23.956
-2;Uno;cpu;memory after use: resident;MiB;129.133
-2;Uno;cpu;memory after use: private;MiB;123.273
-2;Uno;cpu;first picture, 5,000 lines;ms;396.295
-2;Uno;cpu;a letter in a text of 5,000 lines: first change;ms;169.431 159.873 221.492 199.877 157.224 211.917 211.868 156.974 207.942 215.257 160.519 210.849 217.617 203.55 180.418 227.419 160.669 210.916 219.936 197.28
-2;Uno;cpu;a letter in a text of 5,000 lines: last change;ms;169.431 159.873 221.492 199.877 157.224 211.917 211.868 156.974 207.942 215.257 160.519 210.849 217.617 203.55 180.418 227.419 160.669 210.916 219.936 197.28
-2;Uno;cpu;a letter in a text of 5,000 lines: processor for each;ms;215.293
-2;Uno;cpu;memory with 5,000 lines: resident;MiB;374.008
-2;Uno;cpu;memory with 5,000 lines: private;MiB;368.285
-2;XenoAtom;cpu;first picture;ms;84.218
-2;XenoAtom;cpu;first picture;ms;84.223
-2;XenoAtom;cpu;first picture;ms;74.357
-2;XenoAtom;cpu;memory after the first picture: resident;MiB;43.734
-2;XenoAtom;cpu;memory after the first picture: private;MiB;36.242
-2;XenoAtom;cpu;at rest: processor;ms in a second;0.128
+2;Uno;cpu;a letter in a field: first change;ms;19.994 21.335 4.013 2.622 20.777 28.281 22.275 21.793 24.325 21.994 25.762 21.013 21.672 20.115 25.658 5.245 21.278 24.015 25.438 5.183 22.413 28.004 26.802 21.17 27.52 25.733 26.392 25.889 25.904 23.728 25.157 2.419 20.71 4.088 28.523 25.985 22.315 26.505 25.29 24.887
+2;Uno;cpu;a letter in a field: last change;ms;19.994 21.335 4.013 2.622 20.777 28.281 22.275 21.793 24.325 21.994 25.762 21.013 21.672 20.115 25.658 5.245 21.278 24.015 25.438 5.183 22.413 28.004 26.802 21.17 27.52 25.733 26.392 25.889 25.904 23.728 25.157 2.419 20.71 4.088 28.523 25.985 22.315 26.505 25.29 24.887
+2;Uno;cpu;a letter in a field: processor for each;ms;9.029
+2;Uno;cpu;at rest, with a caret: processor;ms in a second;17.138
+2;Uno;cpu;at rest, with a caret: threads that wake up;in a second;83
+2;Uno;cpu;at rest, with a caret: changes of the screen;in a second;43
+2;Uno;cpu;a letter in a text of 20 lines: first change;ms;7.496 37.702 31.265 26.49 31.963 30.937 25.18 29.649 28.259 28.222 14.341 22.944 27.128 30.515 30.774 29.922 26.685 32.185 31.878 30.836 4.152 3.593 25.604 24.394 28.665 31.555 30.444 24.76 6.145 26.568 7.979 22.32 29.952 31.382 31.867 7.903 26.902 32.424 6.242 5.758
+2;Uno;cpu;a letter in a text of 20 lines: last change;ms;7.496 37.702 31.265 26.49 31.963 30.937 25.18 29.649 28.259 28.222 14.341 22.944 27.128 30.515 30.774 29.922 26.685 32.185 31.878 30.836 4.152 3.593 25.604 24.394 28.665 31.555 30.444 24.76 6.145 26.568 7.979 22.32 29.952 31.382 31.867 7.903 26.902 32.424 6.242 5.758
+2;Uno;cpu;a letter in a text of 20 lines: processor for each;ms;10.398
+2;Uno;cpu;another size of the window: complete;ms;353.5 31.235 42.778 29.71 84.98 30.79 336.601 31.507 328.517 29.772 333.84 26.44 47.939 16.029 121.266 33.671 45.761 7.358 131.773 34.725
+2;Uno;cpu;another size of the window: processor for each;ms;23.159
+2;Uno;cpu;memory after use: resident;MiB;129.422
+2;Uno;cpu;memory after use: private;MiB;123.527
+2;Uno;cpu;first picture, 5,000 lines;ms;386.279
+2;Uno;cpu;a letter in a text of 5,000 lines: first change;ms;150.543 156.171 219.337 213.175 159.52 218.258 218.476 165.218 214.699 219.046 215.894 170.905 224.686 222.154 218.913 166.388 220.941 225.87 160.954 209.658
+2;Uno;cpu;a letter in a text of 5,000 lines: last change;ms;150.543 156.171 219.337 213.175 159.52 218.258 218.476 165.218 214.699 219.046 215.894 170.905 224.686 222.154 218.913 166.388 220.941 225.87 160.954 209.658
+2;Uno;cpu;a letter in a text of 5,000 lines: processor for each;ms;216.955
+2;Uno;cpu;memory with 5,000 lines: resident;MiB;459.488
+2;Uno;cpu;memory with 5,000 lines: private;MiB;453.719
+2;XenoAtom;cpu;first picture;ms;81.656
+2;XenoAtom;cpu;first picture;ms;82.653
+2;XenoAtom;cpu;first picture;ms;81.563
+2;XenoAtom;cpu;memory after the first picture: resident;MiB;43.855
+2;XenoAtom;cpu;memory after the first picture: private;MiB;36.293
+2;XenoAtom;cpu;at rest: processor;ms in a second;0.146
 2;XenoAtom;cpu;at rest: threads that wake up;in a second;1
 2;XenoAtom;cpu;at rest: changes of the screen;in a second;0.1
-2;XenoAtom;cpu;one step of the wheel: first change;ms;2.974 2.429 2.635 2.08 1.98 1.851 2.057 1.915 1.83 2.378 2.405 1.94 1.121 1.088 2.221 2.276 2.064 1.822 2.44 2.342 1.35 1.536 1.786 2.049 1.981 2.462 1.883 1.918 1.815 1.885 1.934 2.336 2.187 0.908 1.91 1.956 2.162 1.824 2.078 1.964
-2;XenoAtom;cpu;one step of the wheel: last change;ms;2.974 2.429 2.635 2.08 1.98 1.851 2.057 1.915 1.83 2.378 2.405 1.94 1.121 1.088 2.221 2.276 2.064 1.822 2.44 2.342 1.35 1.536 1.786 2.049 1.981 2.462 1.883 1.918 1.815 1.885 1.934 2.336 2.187 0.908 1.91 1.956 2.162 1.824 2.078 1.964
-2;XenoAtom;cpu;one step of the wheel: processor for each;ms;4.288
-2;XenoAtom;cpu;one row further, with a key: first change;ms;2.3 3.091 3.495 2.746 2.722 2.703 2.582 3.06 1.961 3.482 2.681 1.807 3.042 3.129 3.332 3.503 3.057 3.643 2.891 3.594
-2;XenoAtom;cpu;one row further, with a key: last change;ms;2.3 3.091 3.495 2.746 2.722 2.703 2.582 3.06 1.961 3.482 2.681 1.807 3.042 3.129 3.332 3.503 3.057 3.643 2.891 3.594
-2;XenoAtom;cpu;one row further, with a key: processor for each;ms;4.448
-2;XenoAtom;cpu;one page further: first change;ms;4.351 5.22 3.963 4.885 3.754 3.548 3.003 3.918 3.788 3.527 3.991 3.894 4.303 4.032 4.075 3.305 3.624 3.774 3.472 4.576 2.592 3.918 3.738 3.813 3.758 3.34 2.246 3.116 4.165 2.93 4.611 4.376 3.955 3.909 3.525 4.13 4.933 4.158 4.179 3.562
-2;XenoAtom;cpu;one page further: last change;ms;4.351 5.22 3.963 4.885 3.754 3.548 3.003 3.918 3.788 3.527 3.991 3.894 4.303 4.032 4.075 3.305 3.624 3.774 3.472 4.576 2.592 3.918 3.738 3.813 3.758 3.34 2.246 3.116 4.165 2.93 4.611 4.376 3.955 3.909 3.525 4.13 4.933 4.158 4.179 3.562
-2;XenoAtom;cpu;one page further: processor for each;ms;5.205
-2;XenoAtom;cpu;to the last row, and back: first change;ms;4.817 5.001 6.06 4.252 5.629 3.864 6.082 4.8 4.906 4.634
-2;XenoAtom;cpu;to the last row, and back: last change;ms;4.817 5.001 6.06 4.252 5.629 3.864 6.082 4.8 4.906 4.634
-2;XenoAtom;cpu;to the last row, and back: processor for each;ms;6.13
-2;XenoAtom;cpu;a letter in a field: first change;ms;1.762 1.433 1.476 1.426 1.518 1.464 1.307 1.892 1.478 1.798 1.559 2.031 1.932 1.573 0.978 1.773 0.956 1.962 1.589 1.527 1.397 1.778 1.879 1.755 1.719 1.436 2.045 1.089 1.767 1.721 1.666 1.937 1.764 2.022 1.77 2.142 1.918 1.538 1.83 1.508
-2;XenoAtom;cpu;a letter in a field: last change;ms;1.762 1.433 1.476 1.426 1.518 1.464 1.307 1.892 1.478 1.798 1.559 2.031 1.932 1.573 0.978 1.773 0.956 1.962 1.589 1.527 1.397 1.778 1.879 1.755 1.719 1.436 2.045 1.089 1.767 1.721 1.666 1.937 1.764 2.022 1.77 2.142 1.918 1.538 1.83 1.508
-2;XenoAtom;cpu;a letter in a field: processor for each;ms;1.62
-2;XenoAtom;cpu;at rest, with a caret: processor;ms in a second;3.125
-2;XenoAtom;cpu;at rest, with a caret: threads that wake up;in a second;10.3
+2;XenoAtom;cpu;one step of the wheel: first change;ms;2.175 2.414 3.159 2.188 2.092 1.701 2.38 2.461 2.236 2.095 1.399 1.755 1.672 2.423 2.389 2.252 1.809 1.626 1.054 1.628 1.974 1.922 2.524 2.113 1.853 2.016 3.151 2.006 2.076 1.9 2.012 2.486 1.967 2.298 1.616 2.164 1.836 1.713 1.879 1.764
+2;XenoAtom;cpu;one step of the wheel: last change;ms;2.175 2.414 3.159 2.188 2.092 1.701 2.38 2.461 2.236 2.095 1.399 1.755 1.672 2.423 2.389 2.252 1.809 1.626 1.054 1.628 1.974 1.922 2.524 2.113 1.853 2.016 3.151 2.006 2.076 1.9 2.012 2.486 1.967 2.298 1.616 2.164 1.836 1.713 1.879 1.764
+2;XenoAtom;cpu;one step of the wheel: processor for each;ms;4.417
+2;XenoAtom;cpu;one row further, with a key: first change;ms;2.906 3.741 4.222 3.257 3.343 3.411 2.551 3.599 3.587 3.664 3.396 3.572 3.376 2.709 2.79 1.541 1.49 2.624 3.483 2.785
+2;XenoAtom;cpu;one row further, with a key: last change;ms;2.906 3.741 4.222 3.257 3.343 3.411 2.551 3.599 3.587 3.664 3.396 3.572 3.376 2.709 2.79 1.541 1.49 2.624 3.483 2.785
+2;XenoAtom;cpu;one row further, with a key: processor for each;ms;4.639
+2;XenoAtom;cpu;one page further: first change;ms;4.272 4.606 4.68 4.395 4.651 3.82 4.365 3.945 4.346 4.955 3.511 3.892 3.515 4.761 4.989 2.002 4.345 3.673 4.098 3.706 3.474 4.386 4.046 4.166 2.372 1.939 4.427 4.028 4.265 4.059 4.804 4.374 4.262 4.717 4.192 4.048 3.927 3.932 4.741 4.327
+2;XenoAtom;cpu;one page further: last change;ms;4.272 4.606 4.68 4.395 4.651 3.82 4.365 3.945 4.346 4.955 3.511 3.892 3.515 4.761 4.989 2.002 4.345 3.673 4.098 3.706 3.474 4.386 4.046 4.166 2.372 1.939 4.427 4.028 4.265 4.059 4.804 4.374 4.262 4.717 4.192 4.048 3.927 3.932 4.741 4.327
+2;XenoAtom;cpu;one page further: processor for each;ms;5.346
+2;XenoAtom;cpu;to the last row, and back: first change;ms;4.495 5.608 5.712 5.114 5.802 4.635 5.799 5.148 6.215 4.446
+2;XenoAtom;cpu;to the last row, and back: last change;ms;4.495 5.608 5.712 5.114 5.802 4.635 5.799 5.148 6.215 4.446
+2;XenoAtom;cpu;to the last row, and back: processor for each;ms;6.474
+2;XenoAtom;cpu;a letter in a field: first change;ms;1.794 1.952 2.306 0.938 1.671 2.189 1.508 1.881 2.253 1.98 0.998 1.993 1.525 1.655 1.771 1.409 2.129 1.787 1.569 1.424 1.76 1.357 1.97 2.011 1.812 1.876 1.571 1.417 1.995 1.953 1.125 1.829 1.701 1.679 1.586 1.195 1.252 1.758 1.779 1.347
+2;XenoAtom;cpu;a letter in a field: last change;ms;1.794 1.952 2.306 0.938 1.671 2.189 1.508 1.881 2.253 1.98 0.998 1.993 1.525 1.655 1.771 1.409 2.129 1.787 1.569 1.424 1.76 1.357 1.97 2.011 1.812 1.876 1.571 1.417 1.995 1.953 1.125 1.829 1.701 1.679 1.586 1.195 1.252 1.758 1.779 1.347
+2;XenoAtom;cpu;a letter in a field: processor for each;ms;1.676
+2;XenoAtom;cpu;at rest, with a caret: processor;ms in a second;3.298
+2;XenoAtom;cpu;at rest, with a caret: threads that wake up;in a second;12.2
 2;XenoAtom;cpu;at rest, with a caret: changes of the screen;in a second;2
-2;XenoAtom;cpu;a letter in a text of 20 lines: first change;ms;2.396 2.587 2.296 2.164 2.009 2.32 2.75 2.382 2.155 2.087 2.048 2.432 2.08 2.009 2.144 2.382 2.23 2.031 1.99 1.906 1.893 1.941 2.025 2.146 2.673 2.014 1.616 2.477 2.65 1.181 1.899 2.217 2.289 1.21 2.211 1.822 2.457 2.265 2.468 1.627
-2;XenoAtom;cpu;a letter in a text of 20 lines: last change;ms;2.396 2.587 2.296 2.164 2.009 2.32 2.75 2.382 2.155 2.087 2.048 2.432 2.08 2.009 2.144 2.382 2.23 2.031 1.99 1.906 1.893 1.941 2.025 2.146 2.673 2.014 1.616 2.477 2.65 1.181 1.899 2.217 2.289 1.21 2.211 1.822 2.457 2.265 2.468 1.627
-2;XenoAtom;cpu;a letter in a text of 20 lines: processor for each;ms;2.099
-2;XenoAtom;cpu;another size of the window: complete;ms;7.771 6.171 10.637 7.741 10.467 30.654 9.182 6.81 9.19 7.43 8.465 9.191 9.784 6.965 9.01 7.035 8.702 6.893 9.152 12.187
-2;XenoAtom;cpu;another size of the window: processor for each;ms;7.58
-2;XenoAtom;cpu;memory after use: resident;MiB;45.512
-2;XenoAtom;cpu;memory after use: private;MiB;37.832
-2;XenoAtom;cpu;first picture, 5,000 lines;ms;85.488
-2;XenoAtom;cpu;a letter in a text of 5,000 lines: first change;ms;2.229 2.165 2.134 2.671 2.223 2.023 2.237 2.403 2.344 2.531 2.327 2.805 2.607 2.74 2.639 2.414 2.799 2.548 2.531 2.194
-2;XenoAtom;cpu;a letter in a text of 5,000 lines: last change;ms;2.229 2.165 2.134 2.671 2.223 2.023 2.237 2.403 2.344 2.531 2.327 2.805 2.607 2.74 2.639 2.414 2.799 2.548 2.531 2.194
-2;XenoAtom;cpu;a letter in a text of 5,000 lines: processor for each;ms;2.338
-2;XenoAtom;cpu;memory with 5,000 lines: resident;MiB;45.957
-2;XenoAtom;cpu;memory with 5,000 lines: private;MiB;38.461
-3;Uno;cpu;first picture;ms;195.646
-3;Uno;cpu;first picture;ms;204.538
-3;Uno;cpu;first picture;ms;206.867
-3;Uno;cpu;memory after the first picture: resident;MiB;114.566
-3;Uno;cpu;memory after the first picture: private;MiB;108.832
-3;Uno;cpu;at rest: processor;ms in a second;5.081
-3;Uno;cpu;at rest: threads that wake up;in a second;36.4
-3;Uno;cpu;at rest: changes of the screen;in a second;12.8
+2;XenoAtom;cpu;a letter in a text of 20 lines: first change;ms;2.485 2.25 2.646 2.315 1.932 1.773 2.515 2.004 1.991 2.845 2.061 1.887 2.455 2.499 2.734 1.678 2.519 2.706 2.464 2.543 1.961 1.942 2.268 1.391 1.047 2.368 2.43 2.558 1.862 1.527 2.457 2.715 2.03 1.822 2.135 1.334 2.296 2.254 2.021 2.142
+2;XenoAtom;cpu;a letter in a text of 20 lines: last change;ms;2.485 2.25 2.646 2.315 1.932 1.773 2.515 2.004 1.991 2.845 2.061 1.887 2.455 2.499 2.734 1.678 2.519 2.706 2.464 2.543 1.961 1.942 2.268 1.391 1.047 2.368 2.43 2.558 1.862 1.527 2.457 2.715 2.03 1.822 2.135 1.334 2.296 2.254 2.021 2.142
+2;XenoAtom;cpu;a letter in a text of 20 lines: processor for each;ms;2.119
+2;XenoAtom;cpu;another size of the window: complete;ms;6.847 7.201 8.503 8.352 11.011 7.64 9.331 8.6 13.32 9.028 9.08 7.352 8.992 8.565 10.5 7.958 8.694 7.869 9.316 32.91
+2;XenoAtom;cpu;another size of the window: processor for each;ms;8.149
+2;XenoAtom;cpu;memory after use: resident;MiB;45.648
+2;XenoAtom;cpu;memory after use: private;MiB;37.898
+2;XenoAtom;cpu;first picture, 5,000 lines;ms;82.287
+2;XenoAtom;cpu;a letter in a text of 5,000 lines: first change;ms;2.381 2.321 2.231 2.24 2.846 2.67 2.9 4.646 2.496 2.411 2.627 2.236 2.758 2.284 2.807 2.576 2.828 2.289 2.464 2.61
+2;XenoAtom;cpu;a letter in a text of 5,000 lines: last change;ms;2.381 2.321 2.231 2.24 2.846 2.67 2.9 4.646 2.496 2.411 2.627 2.236 2.758 2.284 2.807 2.576 2.828 2.289 2.464 2.61
+2;XenoAtom;cpu;a letter in a text of 5,000 lines: processor for each;ms;2.55
+2;XenoAtom;cpu;memory with 5,000 lines: resident;MiB;46.129
+2;XenoAtom;cpu;memory with 5,000 lines: private;MiB;38.559
+3;Uno;cpu;first picture;ms;231.83
+3;Uno;cpu;first picture;ms;222.383
+3;Uno;cpu;first picture;ms;236.426
+3;Uno;cpu;memory after the first picture: resident;MiB;114.492
+3;Uno;cpu;memory after the first picture: private;MiB;108.723
+3;Uno;cpu;at rest: processor;ms in a second;5.41
+3;Uno;cpu;at rest: threads that wake up;in a second;33.9
+3;Uno;cpu;at rest: changes of the screen;in a second;11.8
 3;Uno;cpu;one step of the wheel: first change;ms;NaN
-3;Uno;cpu;one row further, with a key: first change;ms;23.89 40.574 28.538 23.533 22.173 29.142 29.148 22.84 22.739 23.687 27.477 24.623 21.936 29.163 27.03 25.722 25.98 29.142 25.766 25.719
-3;Uno;cpu;one row further, with a key: last change;ms;23.89 40.574 28.538 23.533 22.173 29.142 29.148 22.84 22.739 23.687 27.477 24.623 21.936 29.163 27.03 25.722 25.98 29.142 25.766 25.719
-3;Uno;cpu;one row further, with a key: processor for each;ms;14.77
+3;Uno;cpu;one row further, with a key: first change;ms;23.323 23.194 23.913 28.891 23.047 23.176 28.229 28.694 24.447 24.696 22.87 25.489 25.088 29.173 29.163 23.348 24.337 27.41 30.755 27.839
+3;Uno;cpu;one row further, with a key: last change;ms;23.323 23.194 23.913 28.891 23.047 23.176 28.229 28.694 24.447 24.696 22.87 25.489 25.088 29.173 29.163 23.348 24.337 27.41 30.755 27.839
+3;Uno;cpu;one row further, with a key: processor for each;ms;12.291
 3;Uno;cpu;one page further: first change;ms;NaN
 3;Uno;cpu;to the last row, and back: first change;ms;NaN
-3;Uno;cpu;a letter in a field: first change;ms;25.822 22.944 21.572 4.725 22.54 4.919 24.173 22.727 28.192 2.514 22.861 38.757 28.384 22.472 23.679 20.851 20.865 4.791 5.187 23.388 25.658 27.064 28.014 23.314 21.614 3.815 21.787 25.649 25.211 27.728 21.796 26.084 28.316 20.755 3.237 5.235 24.018 23.867 22.181 6.387
-3;Uno;cpu;a letter in a field: last change;ms;25.822 22.944 21.572 4.725 22.54 4.919 24.173 22.727 28.192 2.514 22.861 38.757 28.384 22.472 23.679 20.851 20.865 4.791 5.187 23.388 25.658 27.064 28.014 23.314 21.614 3.815 21.787 25.649 25.211 27.728 21.796 26.084 28.316 20.755 3.237 5.235 24.018 23.867 22.181 6.387
-3;Uno;cpu;a letter in a field: processor for each;ms;8.511
-3;Uno;cpu;at rest, with a caret: processor;ms in a second;19.035
-3;Uno;cpu;at rest, with a caret: threads that wake up;in a second;84.9
-3;Uno;cpu;at rest, with a caret: changes of the screen;in a second;42.9
-3;Uno;cpu;a letter in a text of 20 lines: first change;ms;26.881 35.133 28.421 31.356 31.483 23.676 24.896 23.688 28.603 27.211 13.981 26.118 26.219 24.556 29.678 23.915 25.198 24.902 29.661 29.563 5.026 23.939 25.846 29.584 28.193 30.071 31.937 24.6 23.436 8.741 8.696 31.371 7.931 24.9 28.854 5.907 26.73 25.836 7.174 5.304
-3;Uno;cpu;a letter in a text of 20 lines: last change;ms;26.881 35.133 28.421 31.356 31.483 23.676 24.896 23.688 28.603 27.211 13.981 26.118 26.219 24.556 29.678 23.915 25.198 24.902 29.661 29.563 5.026 23.939 25.846 29.584 28.193 30.071 31.937 24.6 23.436 8.741 8.696 31.371 7.931 24.9 28.854 5.907 26.73 25.836 7.174 5.304
-3;Uno;cpu;a letter in a text of 20 lines: processor for each;ms;10.417
-3;Uno;cpu;another size of the window: complete;ms;45.907 26.003 154.528 31.014 324.427 30.835 319.081 34.844 322.385 32.325 322.561 31.874 317.672 35.148 315.821 33.779 315.213 31.5 340.473 29.905
-3;Uno;cpu;another size of the window: processor for each;ms;25.489
-3;Uno;cpu;memory after use: resident;MiB;127.348
-3;Uno;cpu;memory after use: private;MiB;121.488
-3;Uno;cpu;first picture, 5,000 lines;ms;391.375
-3;Uno;cpu;a letter in a text of 5,000 lines: first change;ms;166.639 251.282 177.097 223.605 192.505 158.09 225.383 227.12 216.67 171.845 231.96 205.546 166.048 194.149 175.419 249.129 166.653 212.485 227.304 161.105
-3;Uno;cpu;a letter in a text of 5,000 lines: last change;ms;166.639 251.282 177.097 223.605 192.505 158.09 225.383 227.12 216.67 171.845 231.96 205.546 166.048 194.149 175.419 249.129 166.653 212.485 227.304 161.105
-3;Uno;cpu;a letter in a text of 5,000 lines: processor for each;ms;216.963
-3;Uno;cpu;memory with 5,000 lines: resident;MiB;389.582
-3;Uno;cpu;memory with 5,000 lines: private;MiB;383.859
-3;XenoAtom;cpu;first picture;ms;77.792
-3;XenoAtom;cpu;first picture;ms;75.382
-3;XenoAtom;cpu;first picture;ms;84.679
-3;XenoAtom;cpu;memory after the first picture: resident;MiB;43.738
-3;XenoAtom;cpu;memory after the first picture: private;MiB;36.242
-3;XenoAtom;cpu;at rest: processor;ms in a second;0.122
+3;Uno;cpu;a letter in a field: first change;ms;22.216 20.195 24.429 26.136 28.072 3.06 28.509 25.829 2.541 28.648 28.706 24.406 3.5 19.491 3.578 28.868 22.603 3.905 21.174 26.79 20.438 29.028 22.675 24.317 24.941 3.708 3.435 24.027 20.834 22.759 21.941 4.529 2.809 3.11 4.332 4.994 1.874 27.173 4.703 2.457
+3;Uno;cpu;a letter in a field: last change;ms;22.216 20.195 24.429 26.136 28.072 3.06 28.509 25.829 2.541 28.648 28.706 24.406 3.5 19.491 3.578 28.868 22.603 3.905 21.174 26.79 20.438 29.028 22.675 24.317 24.941 3.708 3.435 24.027 20.834 22.759 21.941 4.529 2.809 3.11 4.332 4.994 1.874 27.173 4.703 2.457
+3;Uno;cpu;a letter in a field: processor for each;ms;8.923
+3;Uno;cpu;at rest, with a caret: processor;ms in a second;18.817
+3;Uno;cpu;at rest, with a caret: threads that wake up;in a second;90.4
+3;Uno;cpu;at rest, with a caret: changes of the screen;in a second;41.1
+3;Uno;cpu;a letter in a text of 20 lines: first change;ms;25.887 31.734 5.949 32.002 28.854 32.045 23.124 31.714 24.339 32.094 31.746 3.937 25.447 7.429 27.403 7.201 28.803 27.259 30.212 26.717 29.846 6.669 26.717 5.546 28.237 30.484 7.361 27.904 24.971 5.706 5.986 23.69 7.335 6.857 31.543 25.784 27.01 4.991 6.111 5.426
+3;Uno;cpu;a letter in a text of 20 lines: last change;ms;25.887 31.734 5.949 32.002 28.854 32.045 23.124 31.714 24.339 32.094 31.746 3.937 25.447 7.429 27.403 7.201 28.803 27.259 30.212 26.717 29.846 6.669 26.717 5.546 28.237 30.484 7.361 27.904 24.971 5.706 5.986 23.69 7.335 6.857 31.543 25.784 27.01 4.991 6.111 5.426
+3;Uno;cpu;a letter in a text of 20 lines: processor for each;ms;10.779
+3;Uno;cpu;another size of the window: complete;ms;353.709 33.027 321.441 33.239 338.013 28.889 47.516 30.67 139.894 32.159 336.223 32.473 307.65 33.542 307.662 32.537 44.919 26.663 136.486 33.159
+3;Uno;cpu;another size of the window: processor for each;ms;24.905
+3;Uno;cpu;memory after use: resident;MiB;130.824
+3;Uno;cpu;memory after use: private;MiB;124.93
+3;Uno;cpu;first picture, 5,000 lines;ms;386.236
+3;Uno;cpu;a letter in a text of 5,000 lines: first change;ms;164.454 152.338 218.223 208.742 162.204 217.423 207.226 164.617 216.075 211.419 160.108 227.93 213.902 161.903 217.366 217.564 163.376 210.719 207.36 157.356
+3;Uno;cpu;a letter in a text of 5,000 lines: last change;ms;164.454 152.338 218.223 208.742 162.204 217.423 207.226 164.617 216.075 211.419 160.108 227.93 213.902 161.903 217.366 217.564 163.376 210.719 207.36 157.356
+3;Uno;cpu;a letter in a text of 5,000 lines: processor for each;ms;209.015
+3;Uno;cpu;memory with 5,000 lines: resident;MiB;385.543
+3;Uno;cpu;memory with 5,000 lines: private;MiB;379.773
+3;XenoAtom;cpu;first picture;ms;81.532
+3;XenoAtom;cpu;first picture;ms;84.309
+3;XenoAtom;cpu;first picture;ms;64.821
+3;XenoAtom;cpu;memory after the first picture: resident;MiB;43.898
+3;XenoAtom;cpu;memory after the first picture: private;MiB;36.336
+3;XenoAtom;cpu;at rest: processor;ms in a second;0.101
 3;XenoAtom;cpu;at rest: threads that wake up;in a second;1
 3;XenoAtom;cpu;at rest: changes of the screen;in a second;0.1
-3;XenoAtom;cpu;one step of the wheel: first change;ms;1.986 2.375 2.29 1.835 2.249 1.551 2.198 2.852 2.173 1.989 2.185 1.889 2.594 2.279 1.37 2.287 2.446 1.607 2.083 2.154 1.835 2.493 2.226 2.033 2.353 2.3 2.193 2.338 2.429 2.061 1.949 1.949 2.083 2.191 1.981 2.133 1.546 2.165 2.484 2.046
-3;XenoAtom;cpu;one step of the wheel: last change;ms;1.986 2.375 2.29 1.835 2.249 1.551 2.198 2.852 2.173 1.989 2.185 1.889 2.594 2.279 1.37 2.287 2.446 1.607 2.083 2.154 1.835 2.493 2.226 2.033 2.353 2.3 2.193 2.338 2.429 2.061 1.949 1.949 2.083 2.191 1.981 2.133 1.546 2.165 2.484 2.046
-3;XenoAtom;cpu;one step of the wheel: processor for each;ms;4.668
-3;XenoAtom;cpu;one row further, with a key: first change;ms;2.316 2.907 2.838 2.607 2.879 3.233 3.116 3.436 2.865 2.373 3.252 3.005 2.936 3.439 3.9 2.681 3.041 1.954 1.846 2.59
-3;XenoAtom;cpu;one row further, with a key: last change;ms;2.316 2.907 2.838 2.607 2.879 3.233 3.116 3.436 2.865 2.373 3.252 3.005 2.936 3.439 3.9 2.681 3.041 1.954 1.846 2.59
-3;XenoAtom;cpu;one row further, with a key: processor for each;ms;4.411
-3;XenoAtom;cpu;one page further: first change;ms;4.717 4.447 4.442 4.338 3.909 2.434 3.622 4.583 3.757 4.195 2.563 3.659 4.538 4.937 4.323 3.048 4.726 4.324 3.802 4.226 3.123 4.259 3.572 4.589 4.268 4.209 4.284 4.116 4.048 4.863 3.442 3.568 3.763 2.149 3.647 3.707 4.378 3.859 4.734 4.48
-3;XenoAtom;cpu;one page further: last change;ms;4.717 4.447 4.442 4.338 3.909 2.434 3.622 4.583 3.757 4.195 2.563 3.659 4.538 4.937 4.323 3.048 4.726 4.324 3.802 4.226 3.123 4.259 3.572 4.589 4.268 4.209 4.284 4.116 4.048 4.863 3.442 3.568 3.763 2.149 3.647 3.707 4.378 3.859 4.734 4.48
-3;XenoAtom;cpu;one page further: processor for each;ms;5.346
-3;XenoAtom;cpu;to the last row, and back: first change;ms;4.442 5.538 6.026 4.117 5.326 4.261 4.722 5.061 4.525 4.146
-3;XenoAtom;cpu;to the last row, and back: last change;ms;4.442 5.538 6.026 4.117 5.326 4.261 4.722 5.061 4.525 4.146
-3;XenoAtom;cpu;to the last row, and back: processor for each;ms;5.94
-3;XenoAtom;cpu;a letter in a field: first change;ms;1.487 1.44 0.849 2.111 1.809 2.16 2.171 1.784 1.879 1.622 1.581 2.198 1.943 0.874 1.889 0.786 1.426 1.692 1.39 1.336 1.218 1.721 1.537 2.018 1.975 1.75 1.556 1.597 2.142 2.137 2.054 1.763 2.016 1.645 1.596 2.052 1.749 1.931 1.862 1.261
-3;XenoAtom;cpu;a letter in a field: last change;ms;1.487 1.44 0.849 2.111 1.809 2.16 2.171 1.784 1.879 1.622 1.581 2.198 1.943 0.874 1.889 0.786 1.426 1.692 1.39 1.336 1.218 1.721 1.537 2.018 1.975 1.75 1.556 1.597 2.142 2.137 2.054 1.763 2.016 1.645 1.596 2.052 1.749 1.931 1.862 1.261
-3;XenoAtom;cpu;a letter in a field: processor for each;ms;1.661
-3;XenoAtom;cpu;at rest, with a caret: processor;ms in a second;3.08
-3;XenoAtom;cpu;at rest, with a caret: threads that wake up;in a second;16.6
+3;XenoAtom;cpu;one step of the wheel: first change;ms;2.38 2.865 2.102 2.03 2.294 2.061 1.784 2.401 1.902 1.611 2.048 2.149 1.759 2.294 2.349 1.939 1.787 1.026 2.306 2.473 2.267 1.785 2.117 1.965 1.908 2.165 2.578 2.131 2.013 2.181 2.222 2.507 2.071 2.206 2.369 1.928 1.807 2.212 2.521 2.452
+3;XenoAtom;cpu;one step of the wheel: last change;ms;2.38 2.865 2.102 2.03 2.294 2.061 1.784 2.401 1.902 1.611 2.048 2.149 1.759 2.294 2.349 1.939 1.787 1.026 2.306 2.473 2.267 1.785 2.117 1.965 1.908 2.165 2.578 2.131 2.013 2.181 2.222 2.507 2.071 2.206 2.369 1.928 1.807 2.212 2.521 2.452
+3;XenoAtom;cpu;one step of the wheel: processor for each;ms;4.597
+3;XenoAtom;cpu;one row further, with a key: first change;ms;2.168 2.641 3.087 2.825 1.518 1.586 3.217 3.019 3.712 2.657 3.496 2.077 3.389 3.594 3.716 3.127 3.654 3.773 3.381 3.647
+3;XenoAtom;cpu;one row further, with a key: last change;ms;2.168 2.641 3.087 2.825 1.518 1.586 3.217 3.019 3.712 2.657 3.496 2.077 3.389 3.594 3.716 3.127 3.654 3.773 3.381 3.647
+3;XenoAtom;cpu;one row further, with a key: processor for each;ms;4.583
+3;XenoAtom;cpu;one page further: first change;ms;4.095 4.425 4.308 4.179 4.581 4.092 3.854 3.952 4.371 4.781 3.648 4.909 4.6 1.92 2.055 4.673 4.515 3.814 4.799 3.908 1.851 4.447 3.715 4.29 4.114 4.65 3.636 4.326 5.07 4.173 4.727 4.824 4.692 3.827 3.934 4.239 4.056 3.769 3.85 3.376
+3;XenoAtom;cpu;one page further: last change;ms;4.095 4.425 4.308 4.179 4.581 4.092 3.854 3.952 4.371 4.781 3.648 4.909 4.6 1.92 2.055 4.673 4.515 3.814 4.799 3.908 1.851 4.447 3.715 4.29 4.114 4.65 3.636 4.326 5.07 4.173 4.727 4.824 4.692 3.827 3.934 4.239 4.056 3.769 3.85 3.376
+3;XenoAtom;cpu;one page further: processor for each;ms;5.425
+3;XenoAtom;cpu;to the last row, and back: first change;ms;5.246 7.209 5.311 4.988 2.481 2.429 3.728 6.854 4.768 4.782
+3;XenoAtom;cpu;to the last row, and back: last change;ms;5.246 7.209 5.311 4.988 2.481 2.429 3.728 6.854 4.768 4.782
+3;XenoAtom;cpu;to the last row, and back: processor for each;ms;5.945
+3;XenoAtom;cpu;a letter in a field: first change;ms;2.005 1.549 1.914 1.645 1.459 2.252 2.003 1.901 1.934 2.246 2.119 2.276 1.914 1.76 1.889 1.242 1.958 1.959 1.675 1.698 1.616 1.306 1.933 1.815 0.917 0.808 1.96 1.583 1.504 1.837 2.288 2.099 1.974 2.109 1.966 2.07 1.02 2.011 1.978 1.868
+3;XenoAtom;cpu;a letter in a field: last change;ms;2.005 1.549 1.914 1.645 1.459 2.252 2.003 1.901 1.934 2.246 2.119 2.276 1.914 1.76 1.889 1.242 1.958 1.959 1.675 1.698 1.616 1.306 1.933 1.815 0.917 0.808 1.96 1.583 1.504 1.837 2.288 2.099 1.974 2.109 1.966 2.07 1.02 2.011 1.978 1.868
+3;XenoAtom;cpu;a letter in a field: processor for each;ms;1.806
+3;XenoAtom;cpu;at rest, with a caret: processor;ms in a second;3.242
+3;XenoAtom;cpu;at rest, with a caret: threads that wake up;in a second;10.7
 3;XenoAtom;cpu;at rest, with a caret: changes of the screen;in a second;2
-3;XenoAtom;cpu;a letter in a text of 20 lines: first change;ms;2.205 1.874 2.026 2.462 2.771 2.057 2.059 2.059 2.708 0.952 2.406 1.939 1.941 2.102 1.972 2.592 1.987 1.898 1.884 1.787 1.743 1.826 2.21 2.634 2.088 1.918 2.039 1.15 1.937 2.234 1.695 1.473 1.808 1.821 2.347 2.667 2.571 2.009 2.232 1.958
-3;XenoAtom;cpu;a letter in a text of 20 lines: last change;ms;2.205 1.874 2.026 2.462 2.771 2.057 2.059 2.059 2.708 0.952 2.406 1.939 1.941 2.102 1.972 2.592 1.987 1.898 1.884 1.787 1.743 1.826 2.21 2.634 2.088 1.918 2.039 1.15 1.937 2.234 1.695 1.473 1.808 1.821 2.347 2.667 2.571 2.009 2.232 1.958
-3;XenoAtom;cpu;a letter in a text of 20 lines: processor for each;ms;2.006
-3;XenoAtom;cpu;another size of the window: complete;ms;10.091 8.795 8.925 8.461 10.165 8.411 10.11 6.779 8.689 7.471 8.582 7.514 8.751 7.815 9.091 8.176 9.461 6.675 8.723 26.447
-3;XenoAtom;cpu;another size of the window: processor for each;ms;7.486
-3;XenoAtom;cpu;memory after use: resident;MiB;45.5
-3;XenoAtom;cpu;memory after use: private;MiB;37.816
-3;XenoAtom;cpu;first picture, 5,000 lines;ms;84.281
-3;XenoAtom;cpu;a letter in a text of 5,000 lines: first change;ms;2.259 2.152 2.571 2.44 1.837 2.676 2.438 2.183 2.388 2.513 2.103 2.165 2.006 2.1 2.165 2.548 2.063 2.2 2.272 2.183
-3;XenoAtom;cpu;a letter in a text of 5,000 lines: last change;ms;2.259 2.152 2.571 2.44 1.837 2.676 2.438 2.183 2.388 2.513 2.103 2.165 2.006 2.1 2.165 2.548 2.063 2.2 2.272 2.183
-3;XenoAtom;cpu;a letter in a text of 5,000 lines: processor for each;ms;2.195
-3;XenoAtom;cpu;memory with 5,000 lines: resident;MiB;45.945
-3;XenoAtom;cpu;memory with 5,000 lines: private;MiB;38.449
-3;Avalonia;cpu;first picture;ms;84.577
-3;Avalonia;cpu;first picture;ms;92.634
-3;Avalonia;cpu;first picture;ms;83.809
-3;Avalonia;cpu;memory after the first picture: resident;MiB;68.445
-3;Avalonia;cpu;memory after the first picture: private;MiB;63.629
-3;Avalonia;cpu;at rest: processor;ms in a second;0.222
+3;XenoAtom;cpu;a letter in a text of 20 lines: first change;ms;3.099 2.523 2.623 1.33 2.175 1.883 1.854 1.928 2.602 2.074 2.333 1.936 2.31 2.009 2.505 1.987 2.627 1.905 1.746 1.759 1.974 1.74 2.682 2.319 2.212 2.487 2.001 2.202 2.108 1.548 2.526 2.568 2.026 1.313 2.208 2.022 1.857 2.415 2.51 2.153
+3;XenoAtom;cpu;a letter in a text of 20 lines: last change;ms;3.099 2.523 2.623 1.33 2.175 1.883 1.854 1.928 2.602 2.074 2.333 1.936 2.31 2.009 2.505 1.987 2.627 1.905 1.746 1.759 1.974 1.74 2.682 2.319 2.212 2.487 2.001 2.202 2.108 1.548 2.526 2.568 2.026 1.313 2.208 2.022 1.857 2.415 2.51 2.153
+3;XenoAtom;cpu;a letter in a text of 20 lines: processor for each;ms;2.058
+3;XenoAtom;cpu;another size of the window: complete;ms;9.479 8.388 8.979 8.63 9.052 18.493 8.9 8.013 8.263 6.622 4.726 7.481 8.506 7.64 8.711 7.133 7.758 8.795 9.959 9.556
+3;XenoAtom;cpu;another size of the window: processor for each;ms;7.633
+3;XenoAtom;cpu;memory after use: resident;MiB;45.688
+3;XenoAtom;cpu;memory after use: private;MiB;37.938
+3;XenoAtom;cpu;first picture, 5,000 lines;ms;84.465
+3;XenoAtom;cpu;a letter in a text of 5,000 lines: first change;ms;2.806 2.684 2.369 2.434 2.824 2.365 2.515 2.214 2.173 2.027 1.448 2.182 2.342 2.945 1.09 2.731 1.596 2.538 2.303 1.103
+3;XenoAtom;cpu;a letter in a text of 5,000 lines: last change;ms;2.806 2.684 2.369 2.434 2.824 2.365 2.515 2.214 2.173 2.027 1.448 2.182 2.342 2.945 1.09 2.731 1.596 2.538 2.303 1.103
+3;XenoAtom;cpu;a letter in a text of 5,000 lines: processor for each;ms;2.143
+3;XenoAtom;cpu;memory with 5,000 lines: resident;MiB;46.133
+3;XenoAtom;cpu;memory with 5,000 lines: private;MiB;38.555
+3;Avalonia;cpu;first picture;ms;68.907
+3;Avalonia;cpu;first picture;ms;69.995
+3;Avalonia;cpu;first picture;ms;69.375
+3;Avalonia;cpu;memory after the first picture: resident;MiB;65.922
+3;Avalonia;cpu;memory after the first picture: private;MiB;61.102
+3;Avalonia;cpu;at rest: processor;ms in a second;0.239
 3;Avalonia;cpu;at rest: threads that wake up;in a second;1
 3;Avalonia;cpu;at rest: changes of the screen;in a second;0.1
-3;Avalonia;cpu;one step of the wheel: first change;ms;10.054 14.689 20.045 10.737 25.483 10.032 27.891 25.774 18.504 25.033 24.059 17.327 21.409 30.697 23.609 19.872 12.661 32.012 32.147 27.38 29.711 23.522 32.911 9.784 28.728 11.056 32.128 14.904 11.08 17.136 16.211 15.66 35.436 20.854 23.019 28.634 20.17 24.59 27.239 27.435
-3;Avalonia;cpu;one step of the wheel: last change;ms;10.054 14.689 20.045 10.737 25.483 10.032 27.891 25.774 18.504 25.033 24.059 17.327 21.409 30.697 23.609 19.872 12.661 32.012 32.147 27.38 29.711 23.522 32.911 9.784 28.728 11.056 32.128 14.904 11.08 17.136 16.211 15.66 35.436 20.854 23.019 28.634 20.17 24.59 27.239 27.435
-3;Avalonia;cpu;one step of the wheel: processor for each;ms;22.625
-3;Avalonia;cpu;one row further, with a key: first change;ms;7.639 30.987 21.444 28.901 20.876 18.833 14.892 29.1 36.225 8.797 34.206 27.87 23.795 24.492 21.698 16.728 34.76 14.548 8.783 15.763
-3;Avalonia;cpu;one row further, with a key: last change;ms;7.639 30.987 21.444 28.901 20.876 18.833 14.892 29.1 36.225 8.797 34.206 27.87 23.795 24.492 21.698 16.728 34.76 14.548 8.783 15.763
-3;Avalonia;cpu;one row further, with a key: processor for each;ms;23.524
-3;Avalonia;cpu;one page further: first change;ms;12.404 13.922 27.289 23.008 22.285 32.334 29.575 13.708 16.197 20.953 15.617 31.333 29.117 26.809 30.49 23.576 30.779 24.842 14.851 32.632 15.296 28.858 23.303 30.764 24.197 39.173 24.811 32.314 27.34 33.065 19.677 16.897 15.161 32.395 16.087 24.831 38.989 18.568 13.646 18.741
-3;Avalonia;cpu;one page further: last change;ms;12.404 13.922 27.289 23.008 22.285 32.334 29.575 13.708 16.197 20.953 15.617 31.333 29.117 26.809 30.49 23.576 30.779 24.842 14.851 32.632 15.296 28.858 23.303 30.764 24.197 39.173 24.811 32.314 27.34 33.065 19.677 16.897 15.161 32.395 16.087 24.831 38.989 18.568 13.646 18.741
-3;Avalonia;cpu;one page further: processor for each;ms;23.156
-3;Avalonia;cpu;to the last row, and back: first change;ms;26.733 25.546 33.917 32.843 37.132 13.193 35.673 42.154 36.414 35.628
-3;Avalonia;cpu;to the last row, and back: last change;ms;26.733 25.546 33.917 32.843 37.132 13.193 35.673 42.154 36.414 35.628
-3;Avalonia;cpu;to the last row, and back: processor for each;ms;27.267
-3;Avalonia;cpu;a letter in a field: first change;ms;30.219 16.995 6.602 9.268 12.791 24.261 16.717 28.14 23.749 15.234 9.222 15.914 24.331 23.072 7.696 7.771 19.688 13.167 18.415 6.997 20.394 26.456 16.117 10.852 9.922 19.194 27.634 19.873 8.24 28.977 19.261 17.177 10.925 17.556 19.47 16.789 15.903 13.717 22.238 19.185
-3;Avalonia;cpu;a letter in a field: last change;ms;30.219 16.995 6.602 9.268 12.791 24.261 16.717 28.14 23.749 15.234 9.222 15.914 24.331 23.072 7.696 7.771 19.688 13.167 18.415 6.997 20.394 26.456 16.117 10.852 9.922 19.194 27.634 19.873 8.24 28.977 19.261 17.177 10.925 17.556 19.47 16.789 15.903 13.717 22.238 19.185
-3;Avalonia;cpu;a letter in a field: processor for each;ms;12.654
-3;Avalonia;cpu;at rest, with a caret: processor;ms in a second;24.61
-3;Avalonia;cpu;at rest, with a caret: threads that wake up;in a second;55.7
-3;Avalonia;cpu;at rest, with a caret: changes of the screen;in a second;19.6
-3;Avalonia;cpu;a letter in a text of 20 lines: first change;ms;23.65 31.914 24.409 28.42 18.165 7.739 16.58 26.304 23.166 23.168 21.262 9.254 22.197 9.494 19.164 18.097 15.066 27.336 13.293 28.069 19.604 26.664 13.445 11.88 29.862 31.077 23.332 19.688 25.789 17.557 10.287 24.805 25.57 14.491 8.403 8.036 14.614 19.041 31.162 11.003
-3;Avalonia;cpu;a letter in a text of 20 lines: last change;ms;23.65 31.914 24.409 28.42 18.165 7.739 16.58 26.304 23.166 23.168 21.262 9.254 22.197 9.494 19.164 18.097 15.066 27.336 13.293 28.069 19.604 26.664 13.445 11.88 29.862 31.077 23.332 19.688 25.789 17.557 10.287 24.805 25.57 14.491 8.403 8.036 14.614 19.041 31.162 11.003
-3;Avalonia;cpu;a letter in a text of 20 lines: processor for each;ms;14.848
-3;Avalonia;cpu;another size of the window: complete;ms;39.806 39.494 25.451 22.67 42.785 26.466 26.507 19.451 25.411 28.263 25.415 32.849 26.61 34.918 34.191 32.406 36.057 29.917 27.244 26.796
-3;Avalonia;cpu;another size of the window: processor for each;ms;14.126
-3;Avalonia;cpu;memory after use: resident;MiB;75.418
-3;Avalonia;cpu;memory after use: private;MiB;70.602
-3;Avalonia;cpu;first picture, 5,000 lines;ms;147.292
-3;Avalonia;cpu;a letter in a text of 5,000 lines: first change;ms;107.625 104.198 122.354 101.678 108.276 119.638 101.909 114.772 104.841 123.012 99.95 108.27 109.088 106.267 106.695 98.102 109.428 99.216 108.789 118.355
-3;Avalonia;cpu;a letter in a text of 5,000 lines: last change;ms;107.625 104.198 122.354 101.678 108.276 119.638 101.909 114.772 104.841 123.012 99.95 108.27 109.088 106.267 106.695 98.102 109.428 99.216 108.789 118.355
-3;Avalonia;cpu;a letter in a text of 5,000 lines: processor for each;ms;113.297
-3;Avalonia;cpu;memory with 5,000 lines: resident;MiB;173.477
-3;Avalonia;cpu;memory with 5,000 lines: private;MiB;168.66
-4;XenoAtom;cpu;first picture;ms;73.802
-4;XenoAtom;cpu;first picture;ms;80.342
-4;XenoAtom;cpu;first picture;ms;83.186
-4;XenoAtom;cpu;memory after the first picture: resident;MiB;43.723
-4;XenoAtom;cpu;memory after the first picture: private;MiB;36.238
-4;XenoAtom;cpu;at rest: processor;ms in a second;0.113
+3;Avalonia;cpu;one step of the wheel: first change;ms;20.901 11.062 27.85 10.706 10.678 17.829 19.916 10.324 20.1 26.397 23.825 26.034 24.954 30.45 25.147 39.866 29.97 31.828 20.2 19.043 28.413 13.404 12.586 33.521 25.987 15.088 25.687 24.982 15.639 18.609 16.848 8.808 5.504 27.571 27.885 18.585 26.35 11.808 20.017 16.379
+3;Avalonia;cpu;one step of the wheel: last change;ms;20.901 11.062 27.85 10.706 10.678 17.829 19.916 10.324 20.1 26.397 23.825 26.034 24.954 30.45 25.147 39.866 29.97 31.828 20.2 19.043 28.413 13.404 12.586 33.521 25.987 15.088 25.687 24.982 15.639 18.609 16.848 8.808 5.504 27.571 27.885 18.585 26.35 11.808 20.017 16.379
+3;Avalonia;cpu;one step of the wheel: processor for each;ms;21.443
+3;Avalonia;cpu;one row further, with a key: first change;ms;7.047 21.103 19.992 29.241 21.593 21.488 28.631 21.289 20.009 27.215 36.977 18.326 12.628 18.123 37.253 11.346 20.519 33.169 30.175 13.325
+3;Avalonia;cpu;one row further, with a key: last change;ms;7.047 21.103 19.992 29.241 21.593 21.488 28.631 21.289 20.009 27.215 36.977 18.326 12.628 18.123 37.253 11.346 20.519 33.169 30.175 13.325
+3;Avalonia;cpu;one row further, with a key: processor for each;ms;23.244
+3;Avalonia;cpu;one page further: first change;ms;15.705 19.922 30.287 23.155 23.842 21.018 41.679 14.731 16.361 24.703 31.689 14.589 19.097 19.083 35.24 29.562 13.116 15.914 14.655 41.678 18.799 23.342 34.293 11.652 19.326 18.943 27.56 20.884 36.047 35.528 20.62 33.933 26.759 27.378 28.793 29.956 25.421 20.317 17.894 29.118
+3;Avalonia;cpu;one page further: last change;ms;15.705 19.922 30.287 23.155 23.842 21.018 41.679 14.731 16.361 24.703 31.689 14.589 19.097 19.083 35.24 29.562 13.116 15.914 14.655 41.678 18.799 23.342 34.293 11.652 19.326 18.943 27.56 20.884 36.047 35.528 20.62 33.933 26.759 27.378 28.793 29.956 25.421 20.317 17.894 29.118
+3;Avalonia;cpu;one page further: processor for each;ms;22.877
+3;Avalonia;cpu;to the last row, and back: first change;ms;15.721 17.1 43.462 38.297 17.205 32.924 22.655 32.861 27.486 34.721
+3;Avalonia;cpu;to the last row, and back: last change;ms;15.721 17.1 43.462 38.297 17.205 32.924 22.655 32.861 27.486 34.721
+3;Avalonia;cpu;to the last row, and back: processor for each;ms;24.167
+3;Avalonia;cpu;a letter in a field: first change;ms;14.629 12.94 5.005 19.301 4.974 14.691 9.047 22.099 9.503 12.376 18.956 21.473 6.893 13.248 26.187 13.118 19.845 18.326 19.605 24.635 22.727 25.803 19.166 17.292 8.237 15.151 5.866 26.976 10.63 8.63 6.335 23.643 15.746 9.275 13.272 10.158 16.456 15.628 22.973 23.862
+3;Avalonia;cpu;a letter in a field: last change;ms;14.629 12.94 5.005 19.301 4.974 14.691 9.047 22.099 9.503 12.376 18.956 21.473 6.893 13.248 26.187 13.118 19.845 18.326 19.605 24.635 22.727 25.803 19.166 17.292 8.237 15.151 5.866 26.976 10.63 8.63 6.335 23.643 15.746 9.275 13.272 10.158 16.456 15.628 22.973 23.862
+3;Avalonia;cpu;a letter in a field: processor for each;ms;11.88
+3;Avalonia;cpu;at rest, with a caret: processor;ms in a second;25.644
+3;Avalonia;cpu;at rest, with a caret: threads that wake up;in a second;56.6
+3;Avalonia;cpu;at rest, with a caret: changes of the screen;in a second;21
+3;Avalonia;cpu;a letter in a text of 20 lines: first change;ms;22.514 25.757 25.192 8.981 24.543 22.241 23.087 26.608 16.276 21.14 32.457 13.827 27.035 24.145 30.37 8.587 28.633 8.362 15.32 19.934 12.581 26.641 21.167 14.316 16.929 16.02 28.206 22.577 25.626 22.99 19.461 6.624 15.232 30.691 25.494 27.226 12.321 22.526 16.862 11.094
+3;Avalonia;cpu;a letter in a text of 20 lines: last change;ms;22.514 25.757 25.192 8.981 24.543 22.241 23.087 26.608 16.276 21.14 32.457 13.827 27.035 24.145 30.37 8.587 28.633 8.362 15.32 19.934 12.581 26.641 21.167 14.316 16.929 16.02 28.206 22.577 25.626 22.99 19.461 6.624 15.232 30.691 25.494 27.226 12.321 22.526 16.862 11.094
+3;Avalonia;cpu;a letter in a text of 20 lines: processor for each;ms;14.185
+3;Avalonia;cpu;another size of the window: complete;ms;37.713 14.921 44.937 29.965 29.745 27.395 38.059 24.45 26.823 40.183 28.06 20.624 36.109 24.223 37.076 7.365 27.398 35.612 42.073 25.777
+3;Avalonia;cpu;another size of the window: processor for each;ms;13.628
+3;Avalonia;cpu;memory after use: resident;MiB;78.027
+3;Avalonia;cpu;memory after use: private;MiB;73.207
+3;Avalonia;cpu;first picture, 5,000 lines;ms;146.318
+3;Avalonia;cpu;a letter in a text of 5,000 lines: first change;ms;112.028 101.41 121.606 99.874 104.606 118.924 76.782 115.676 102.911 114.444 98.916 102.878 118.523 107.582 103.58 96.723 118.856 96.957 99.892 117.512
+3;Avalonia;cpu;a letter in a text of 5,000 lines: last change;ms;112.028 101.41 121.606 99.874 104.606 118.924 76.782 115.676 102.911 114.444 98.916 102.878 118.523 107.582 103.58 96.723 118.856 96.957 99.892 117.512
+3;Avalonia;cpu;a letter in a text of 5,000 lines: processor for each;ms;111.032
+3;Avalonia;cpu;memory with 5,000 lines: resident;MiB;162.848
+3;Avalonia;cpu;memory with 5,000 lines: private;MiB;158.027
+4;XenoAtom;cpu;first picture;ms;83.669
+4;XenoAtom;cpu;first picture;ms;76.845
+4;XenoAtom;cpu;first picture;ms;83.965
+4;XenoAtom;cpu;memory after the first picture: resident;MiB;43.852
+4;XenoAtom;cpu;memory after the first picture: private;MiB;36.273
+4;XenoAtom;cpu;at rest: processor;ms in a second;0.131
 4;XenoAtom;cpu;at rest: threads that wake up;in a second;1
 4;XenoAtom;cpu;at rest: changes of the screen;in a second;0.1
-4;XenoAtom;cpu;one step of the wheel: first change;ms;1.572 1.784 2.401 1.909 2.18 1.848 1.781 1.847 2.064 1.976 2.173 1.994 1.792 2.483 1.951 2.317 1.946 1.806 1.911 1.435 1.786 2.248 1.303 2.188 1.907 1.929 1.79 1.491 2.075 1.878 2.318 2.388 2.18 1.926 2.021 1.942 1.804 2.225 2.018 2.324
-4;XenoAtom;cpu;one step of the wheel: last change;ms;1.572 1.784 2.401 1.909 2.18 1.848 1.781 1.847 2.064 1.976 2.173 1.994 1.792 2.483 1.951 2.317 1.946 1.806 1.911 1.435 1.786 2.248 1.303 2.188 1.907 1.929 1.79 1.491 2.075 1.878 2.318 2.388 2.18 1.926 2.021 1.942 1.804 2.225 2.018 2.324
-4;XenoAtom;cpu;one step of the wheel: processor for each;ms;4.355
-4;XenoAtom;cpu;one row further, with a key: first change;ms;1.369 2.654 3.677 2.698 3.855 3.305 3.221 3.102 2.99 3.092 3.663 3.231 2.887 2.708 2.79 2.755 1.843 3.162 3.328 3.211
-4;XenoAtom;cpu;one row further, with a key: last change;ms;1.369 2.654 3.677 2.698 3.855 3.305 3.221 3.102 2.99 3.092 3.663 3.231 2.887 2.708 2.79 2.755 1.843 3.162 3.328 3.211
-4;XenoAtom;cpu;one row further, with a key: processor for each;ms;4.438
-4;XenoAtom;cpu;one page further: first change;ms;4.004 4.807 4.472 4.328 3.978 4.556 4.39 4.125 4.023 4.702 4.127 3.994 4.738 4.834 4.541 3.929 4.889 4.368 3.007 4.377 1.331 4.098 3.724 3.634 4.43 3.38 3.049 3.854 4.219 3.838 4.232 4.903 2.975 4.513 3.049 3.49 5.103 3.447 3.811 4.208
-4;XenoAtom;cpu;one page further: last change;ms;4.004 4.807 4.472 4.328 3.978 4.556 4.39 4.125 4.023 4.702 4.127 3.994 4.738 4.834 4.541 3.929 4.889 4.368 3.007 4.377 1.331 4.098 3.724 3.634 4.43 3.38 3.049 3.854 4.219 3.838 4.232 4.903 2.975 4.513 3.049 3.49 5.103 3.447 3.811 4.208
-4;XenoAtom;cpu;one page further: processor for each;ms;5.514
-4;XenoAtom;cpu;to the last row, and back: first change;ms;4.117 6.002 6.114 5.169 5.546 5.236 5.077 4.931 4.581 4.782
-4;XenoAtom;cpu;to the last row, and back: last change;ms;4.117 6.002 6.114 5.169 5.546 5.236 5.077 4.931 4.581 4.782
-4;XenoAtom;cpu;to the last row, and back: processor for each;ms;6.372
-4;XenoAtom;cpu;a letter in a field: first change;ms;0.965 1.33 1.803 1.823 1.921 2.062 0.794 0.966 2.178 1.805 2.066 1.855 1.551 1.865 2.106 1.477 2.004 1.726 1.916 1.444 1.819 1.86 1.391 1.605 1.464 1.489 2.004 1.946 1.961 2.093 1.93 1.399 1.613 1.545 1.56 1.948 1.714 1.924 1.859 1.392
-4;XenoAtom;cpu;a letter in a field: last change;ms;0.965 1.33 1.803 1.823 1.921 2.062 0.794 0.966 2.178 1.805 2.066 1.855 1.551 1.865 2.106 1.477 2.004 1.726 1.916 1.444 1.819 1.86 1.391 1.605 1.464 1.489 2.004 1.946 1.961 2.093 1.93 1.399 1.613 1.545 1.56 1.948 1.714 1.924 1.859 1.392
-4;XenoAtom;cpu;a letter in a field: processor for each;ms;1.685
-4;XenoAtom;cpu;at rest, with a caret: processor;ms in a second;3.37
-4;XenoAtom;cpu;at rest, with a caret: threads that wake up;in a second;9.3
+4;XenoAtom;cpu;one step of the wheel: first change;ms;1.839 2.009 2.298 2.286 1.637 2.635 2.361 2.547 2.018 1.908 2.565 2.481 1.716 2.281 1.855 2.322 2.296 1.839 2.134 2.295 2.037 2.266 1.655 2.022 2.33 2.667 2.045 1.912 2.109 1.75 2.484 2.445 2.395 2.431 1.308 2.322 2.129 2.197 2.262 2.034
+4;XenoAtom;cpu;one step of the wheel: last change;ms;1.839 2.009 2.298 2.286 1.637 2.635 2.361 2.547 2.018 1.908 2.565 2.481 1.716 2.281 1.855 2.322 2.296 1.839 2.134 2.295 2.037 2.266 1.655 2.022 2.33 2.667 2.045 1.912 2.109 1.75 2.484 2.445 2.395 2.431 1.308 2.322 2.129 2.197 2.262 2.034
+4;XenoAtom;cpu;one step of the wheel: processor for each;ms;4.703
+4;XenoAtom;cpu;one row further, with a key: first change;ms;3.382 3.101 3.194 2.974 4.738 3.293 1.683 3.089 3.8 3.294 3.92 3.054 3.804 3.111 3.018 2.888 3.44 3.459 3.053 3.046
+4;XenoAtom;cpu;one row further, with a key: last change;ms;3.382 3.101 3.194 2.974 4.738 3.293 1.683 3.089 3.8 3.294 3.92 3.054 3.804 3.111 3.018 2.888 3.44 3.459 3.053 3.046
+4;XenoAtom;cpu;one row further, with a key: processor for each;ms;4.816
+4;XenoAtom;cpu;one page further: first change;ms;4.754 4.014 5.118 4.519 3.946 3.789 4.763 4.807 4.89 4.175 3.58 4.293 4.31 5.161 4.709 1.96 1.937 4.881 4.065 3.697 3.228 4.028 3.836 3.592 4.89 4.71 4.78 4.033 4.706 3.909 4.595 6.056 4.582 4.672 4.173 4.645 4.354 4.082 3.473 3.874
+4;XenoAtom;cpu;one page further: last change;ms;4.754 4.014 5.118 4.519 3.946 3.789 4.763 4.807 4.89 4.175 3.58 4.293 4.31 5.161 4.709 1.96 1.937 4.881 4.065 3.697 3.228 4.028 3.836 3.592 4.89 4.71 4.78 4.033 4.706 3.909 4.595 6.056 4.582 4.672 4.173 4.645 4.354 4.082 3.473 3.874
+4;XenoAtom;cpu;one page further: processor for each;ms;5.582
+4;XenoAtom;cpu;to the last row, and back: first change;ms;4.55 4.28 4.742 5.321 5.795 4.842 2.654 2.472 4.998 5.851
+4;XenoAtom;cpu;to the last row, and back: last change;ms;4.55 4.28 4.742 5.321 5.795 4.842 2.654 2.472 4.998 5.851
+4;XenoAtom;cpu;to the last row, and back: processor for each;ms;5.736
+4;XenoAtom;cpu;a letter in a field: first change;ms;1.643 1.312 1.797 0.691 1.887 2.138 2.06 2.032 2.578 2.065 1.474 1.659 1.431 2.009 1.756 1.862 1.735 1.486 1.277 1.827 1.918 1.913 1.759 1.384 2.554 1.893 1.522 0.847 1.607 1.689 1.451 1.522 1.833 1.915 1.985 1.676 1.351 1.969 1.716 1.745
+4;XenoAtom;cpu;a letter in a field: last change;ms;1.643 1.312 1.797 0.691 1.887 2.138 2.06 2.032 2.578 2.065 1.474 1.659 1.431 2.009 1.756 1.862 1.735 1.486 1.277 1.827 1.918 1.913 1.759 1.384 2.554 1.893 1.522 0.847 1.607 1.689 1.451 1.522 1.833 1.915 1.985 1.676 1.351 1.969 1.716 1.745
+4;XenoAtom;cpu;a letter in a field: processor for each;ms;1.687
+4;XenoAtom;cpu;at rest, with a caret: processor;ms in a second;3.129
+4;XenoAtom;cpu;at rest, with a caret: threads that wake up;in a second;17.2
 4;XenoAtom;cpu;at rest, with a caret: changes of the screen;in a second;2
-4;XenoAtom;cpu;a letter in a text of 20 lines: first change;ms;2.347 2.047 1.966 2.318 2.212 2.259 2.368 2.37 2.468 2.051 2.583 2.094 2.621 2.187 2.403 2.238 1.804 2.554 2.187 2.536 2.759 2.178 3.136 2.405 2.024 2.084 1.2 2.241 2.607 2.844 2.532 1.606 2.606 2.703 2.43 2.438 2.622 2.066 2.748 2.109
-4;XenoAtom;cpu;a letter in a text of 20 lines: last change;ms;2.347 2.047 1.966 2.318 2.212 2.259 2.368 2.37 2.468 2.051 2.583 2.094 2.621 2.187 2.403 2.238 1.804 2.554 2.187 2.536 2.759 2.178 3.136 2.405 2.024 2.084 1.2 2.241 2.607 2.844 2.532 1.606 2.606 2.703 2.43 2.438 2.622 2.066 2.748 2.109
-4;XenoAtom;cpu;a letter in a text of 20 lines: processor for each;ms;2.26
-4;XenoAtom;cpu;another size of the window: complete;ms;10.515 8.586 8.95 6.957 9.164 22.381 8.959 7.33 8.502 7.261 8.908 8.216 8.321 7.731 10.837 6.788 9.533 7.441 8.772 7.729
-4;XenoAtom;cpu;another size of the window: processor for each;ms;7.772
-4;XenoAtom;cpu;memory after use: resident;MiB;45.5
-4;XenoAtom;cpu;memory after use: private;MiB;37.828
-4;XenoAtom;cpu;first picture, 5,000 lines;ms;84.495
-4;XenoAtom;cpu;a letter in a text of 5,000 lines: first change;ms;2.548 2.13 2.409 1.49 1.873 2.288 2.328 1.195 2.824 2.79 2.318 2.289 2.642 2.791 1.953 1.862 2.703 2.331 2.151 2.081
-4;XenoAtom;cpu;a letter in a text of 5,000 lines: last change;ms;2.548 2.13 2.409 1.49 1.873 2.288 2.328 1.195 2.824 2.79 2.318 2.289 2.642 2.791 1.953 1.862 2.703 2.331 2.151 2.081
-4;XenoAtom;cpu;a letter in a text of 5,000 lines: processor for each;ms;2.175
-4;XenoAtom;cpu;memory with 5,000 lines: resident;MiB;45.93
-4;XenoAtom;cpu;memory with 5,000 lines: private;MiB;38.434
-4;Avalonia;cpu;first picture;ms;64.707
-4;Avalonia;cpu;first picture;ms;84.977
-4;Avalonia;cpu;first picture;ms;69.97
-4;Avalonia;cpu;memory after the first picture: resident;MiB;65.793
-4;Avalonia;cpu;memory after the first picture: private;MiB;60.977
-4;Avalonia;cpu;at rest: processor;ms in a second;0.233
+4;XenoAtom;cpu;a letter in a text of 20 lines: first change;ms;2.165 2.565 2.127 2.539 2.668 2.706 2.779 2.067 2.741 2.221 2.57 2.267 2.353 2.015 2.677 1.874 2.336 2.393 1.666 1.36 2.298 1.031 1.055 2.147 2.669 2.543 2.639 2.404 2.481 2.435 1.982 1.72 2.357 2.471 1.848 2.096 2.693 1.64 2.308 2.643
+4;XenoAtom;cpu;a letter in a text of 20 lines: last change;ms;2.165 2.565 2.127 2.539 2.668 2.706 2.779 2.067 2.741 2.221 2.57 2.267 2.353 2.015 2.677 1.874 2.336 2.393 1.666 1.36 2.298 1.031 1.055 2.147 2.669 2.543 2.639 2.404 2.481 2.435 1.982 1.72 2.357 2.471 1.848 2.096 2.693 1.64 2.308 2.643
+4;XenoAtom;cpu;a letter in a text of 20 lines: processor for each;ms;2.141
+4;XenoAtom;cpu;another size of the window: complete;ms;9.8 7.483 7.699 6.962 8.696 22.072 10.145 7.761 11.391 9.004 9.253 7.482 10.15 8.633 8.342 5.854 8.394 5.529 8.379 6.523
+4;XenoAtom;cpu;another size of the window: processor for each;ms;7.559
+4;XenoAtom;cpu;memory after use: resident;MiB;45.703
+4;XenoAtom;cpu;memory after use: private;MiB;37.938
+4;XenoAtom;cpu;first picture, 5,000 lines;ms;83.345
+4;XenoAtom;cpu;a letter in a text of 5,000 lines: first change;ms;2.464 2.176 2.897 2.851 2.537 2.288 1.891 2.772 2.784 1.98 2.325 2.392 2.3 2.585 2.364 2.073 1.16 2.026 1.962 2.543
+4;XenoAtom;cpu;a letter in a text of 5,000 lines: last change;ms;2.464 2.176 2.897 2.851 2.537 2.288 1.891 2.772 2.784 1.98 2.325 2.392 2.3 2.585 2.364 2.073 1.16 2.026 1.962 2.543
+4;XenoAtom;cpu;a letter in a text of 5,000 lines: processor for each;ms;2.229
+4;XenoAtom;cpu;memory with 5,000 lines: resident;MiB;46.133
+4;XenoAtom;cpu;memory with 5,000 lines: private;MiB;38.566
+4;Avalonia;cpu;first picture;ms;65.908
+4;Avalonia;cpu;first picture;ms;68.422
+4;Avalonia;cpu;first picture;ms;64.049
+4;Avalonia;cpu;memory after the first picture: resident;MiB;65.863
+4;Avalonia;cpu;memory after the first picture: private;MiB;61.051
+4;Avalonia;cpu;at rest: processor;ms in a second;0.232
 4;Avalonia;cpu;at rest: threads that wake up;in a second;1
 4;Avalonia;cpu;at rest: changes of the screen;in a second;0.1
-4;Avalonia;cpu;one step of the wheel: first change;ms;23.522 20.76 15.904 19.329 27.123 27.002 20.588 22.395 26.906 19.378 24.643 11.783 22.459 7.888 24.984 34.013 34.3 23.504 16.985 30.203 20.597 28.379 12.569 10.674 23.601 30.67 19.15 14.662 13.379 22.559 21.264 25.28 11.908 17.898 26.962 15.604 14.243 24.218 30.602 22.858
-4;Avalonia;cpu;one step of the wheel: last change;ms;23.522 20.76 15.904 19.329 27.123 27.002 20.588 22.395 26.906 19.378 24.643 11.783 22.459 7.888 24.984 34.013 34.3 23.504 16.985 30.203 20.597 28.379 12.569 10.674 23.601 30.67 19.15 14.662 13.379 22.559 21.264 25.28 11.908 17.898 26.962 15.604 14.243 24.218 30.602 22.858
-4;Avalonia;cpu;one step of the wheel: processor for each;ms;21.409
-4;Avalonia;cpu;one row further, with a key: first change;ms;6.378 29.392 39.124 24.949 30.566 19.584 38.568 37.94 13.478 22.566 30.693 33.117 21.004 39.5 38.879 31.3 28.627 20.778 34.834 33.748
-4;Avalonia;cpu;one row further, with a key: last change;ms;6.378 29.392 39.124 24.949 30.566 19.584 38.568 37.94 13.478 22.566 30.693 33.117 21.004 39.5 38.879 31.3 28.627 20.778 34.834 33.748
-4;Avalonia;cpu;one row further, with a key: processor for each;ms;25.331
-4;Avalonia;cpu;one page further: first change;ms;12.838 24.661 20.642 16.776 16.331 28.865 27.181 27.216 35.244 21.081 30.156 21.725 18.874 26.69 29.685 36.668 24.685 32.864 23.488 19.916 26.19 31.933 36.191 23.592 21.952 25.678 30.429 32.737 33.222 27.425 39.229 23.625 25.36 21.697 43.454 30.161 17.987 18.17 22.393 31.647
-4;Avalonia;cpu;one page further: last change;ms;12.838 24.661 20.642 16.776 16.331 28.865 27.181 27.216 35.244 21.081 30.156 21.725 18.874 26.69 29.685 36.668 24.685 32.864 23.488 19.916 26.19 31.933 36.191 23.592 21.952 25.678 30.429 32.737 33.222 27.425 39.229 23.625 25.36 21.697 43.454 30.161 17.987 18.17 22.393 31.647
-4;Avalonia;cpu;one page further: processor for each;ms;23.054
-4;Avalonia;cpu;to the last row, and back: first change;ms;34.177 36.819 16.655 24.137 41.71 25.435 25.914 19.879 33.034 20.344
-4;Avalonia;cpu;to the last row, and back: last change;ms;34.177 36.819 16.655 24.137 41.71 25.435 25.914 19.879 33.034 20.344
-4;Avalonia;cpu;to the last row, and back: processor for each;ms;26.23
-4;Avalonia;cpu;a letter in a field: first change;ms;28.653 29.663 24.013 27.999 12.02 23.997 18.948 25.769 28.012 28.531 16.212 16.219 22.194 14.083 21.094 19.015 19.681 15.837 25.56 18.257 29.417 23.064 4.942 6.11 16.109 10.269 22.954 27.861 7.076 25.114 12.007 23.837 5.403 8.517 22.301 7.504 12.096 18.718 7.391 8.39
-4;Avalonia;cpu;a letter in a field: last change;ms;28.653 29.663 24.013 27.999 12.02 23.997 18.948 25.769 28.012 28.531 16.212 16.219 22.194 14.083 21.094 19.015 19.681 15.837 25.56 18.257 29.417 23.064 4.942 6.11 16.109 10.269 22.954 27.861 7.076 25.114 12.007 23.837 5.403 8.517 22.301 7.504 12.096 18.718 7.391 8.39
-4;Avalonia;cpu;a letter in a field: processor for each;ms;12.289
-4;Avalonia;cpu;at rest, with a caret: processor;ms in a second;24.928
-4;Avalonia;cpu;at rest, with a caret: threads that wake up;in a second;55.1
-4;Avalonia;cpu;at rest, with a caret: changes of the screen;in a second;19.6
-4;Avalonia;cpu;a letter in a text of 20 lines: first change;ms;15.279 26.128 19.886 10.633 13.598 20.621 18.673 18.462 26.218 10.263 24.72 15.298 16.812 14.03 30.035 10.967 31.883 15.6 20.895 28.937 17.29 19.882 16.005 23.124 13.436 18.007 23.183 17.202 26.169 15.206 16.419 19.685 28.812 19.179 20.667 31.278 9.508 13.652 15.411 13.244
-4;Avalonia;cpu;a letter in a text of 20 lines: last change;ms;15.279 26.128 19.886 10.633 13.598 20.621 18.673 18.462 26.218 10.263 24.72 15.298 16.812 14.03 30.035 10.967 31.883 15.6 20.895 28.937 17.29 19.882 16.005 23.124 13.436 18.007 23.183 17.202 26.169 15.206 16.419 19.685 28.812 19.179 20.667 31.278 9.508 13.652 15.411 13.244
-4;Avalonia;cpu;a letter in a text of 20 lines: processor for each;ms;14.432
-4;Avalonia;cpu;another size of the window: complete;ms;26.51 34.195 24.155 25.528 31.369 24.346 25.623 27.166 17.904 12.672 24.603 25.617 27.375 33.923 36.449 26.809 17.78 22.893 25.327 33.131
-4;Avalonia;cpu;another size of the window: processor for each;ms;14.603
-4;Avalonia;cpu;memory after use: resident;MiB;77.922
-4;Avalonia;cpu;memory after use: private;MiB;73.105
-4;Avalonia;cpu;first picture, 5,000 lines;ms;152.124
-4;Avalonia;cpu;a letter in a text of 5,000 lines: first change;ms;112.648 103.176 121.804 101.329 107.001 116.98 97.043 117.937 102.25 109.606 100.436 86.883 114.789 106.984 110.885 96.123 115.317 93.207 102.41 114.37
-4;Avalonia;cpu;a letter in a text of 5,000 lines: last change;ms;112.648 103.176 121.804 101.329 107.001 116.98 97.043 117.937 102.25 109.606 100.436 86.883 114.789 106.984 110.885 96.123 115.317 93.207 102.41 114.37
-4;Avalonia;cpu;a letter in a text of 5,000 lines: processor for each;ms;111.242
-4;Avalonia;cpu;memory with 5,000 lines: resident;MiB;169.305
-4;Avalonia;cpu;memory with 5,000 lines: private;MiB;164.504
-4;Uno;cpu;first picture;ms;223.986
-4;Uno;cpu;first picture;ms;221.342
-4;Uno;cpu;first picture;ms;227.148
-4;Uno;cpu;memory after the first picture: resident;MiB;114.316
+4;Avalonia;cpu;one step of the wheel: first change;ms;33.25 27.498 19.087 17.699 23.458 25.178 11.52 25.188 23.655 23.808 32.346 30.045 17.637 26.207 22.966 26.568 14.564 20.686 24.448 22.436 12.904 33.752 22.877 15.365 31.998 21.426 19.516 22.355 30.992 22.099 14.732 15.19 22.367 23.106 21.852 20.364 15.426 27.043 31.636 26.141
+4;Avalonia;cpu;one step of the wheel: last change;ms;33.25 27.498 19.087 17.699 23.458 25.178 11.52 25.188 23.655 23.808 32.346 30.045 17.637 26.207 22.966 26.568 14.564 20.686 24.448 22.436 12.904 33.752 22.877 15.365 31.998 21.426 19.516 22.355 30.992 22.099 14.732 15.19 22.367 23.106 21.852 20.364 15.426 27.043 31.636 26.141
+4;Avalonia;cpu;one step of the wheel: processor for each;ms;21.657
+4;Avalonia;cpu;one row further, with a key: first change;ms;21.355 37.543 24.943 24.216 32.421 23.88 26.797 37.688 28.66 18.262 17.581 20.535 21.394 14.436 28.159 26.681 21.766 15.621 21.268 14.746
+4;Avalonia;cpu;one row further, with a key: last change;ms;21.355 37.543 24.943 24.216 32.421 23.88 26.797 37.688 28.66 18.262 17.581 20.535 21.394 14.436 28.159 26.681 21.766 15.621 21.268 14.746
+4;Avalonia;cpu;one row further, with a key: processor for each;ms;23.509
+4;Avalonia;cpu;one page further: first change;ms;15.767 14.962 17.608 20.433 28.949 16.111 16.829 13.7 31.19 23.654 27.255 34.943 19.892 29.007 19.319 23.029 26.88 21.156 28.291 39.507 29.321 31.469 39.59 32.736 31.162 17.921 18.385 25.822 18.798 15.13 18.896 41.975 21.669 22.903 18.198 34.288 23.073 24.808 19.441 33.58
+4;Avalonia;cpu;one page further: last change;ms;15.767 14.962 17.608 20.433 28.949 16.111 16.829 13.7 31.19 23.654 27.255 34.943 19.892 29.007 19.319 23.029 26.88 21.156 28.291 39.507 29.321 31.469 39.59 32.736 31.162 17.921 18.385 25.822 18.798 15.13 18.896 41.975 21.669 22.903 18.198 34.288 23.073 24.808 19.441 33.58
+4;Avalonia;cpu;one page further: processor for each;ms;23.495
+4;Avalonia;cpu;to the last row, and back: first change;ms;35.026 32.439 40.67 40.753 25.761 32.292 23.638 24.375 23.205 24.519
+4;Avalonia;cpu;to the last row, and back: last change;ms;35.026 32.439 40.67 40.753 25.761 32.292 23.638 24.375 23.205 24.519
+4;Avalonia;cpu;to the last row, and back: processor for each;ms;27.673
+4;Avalonia;cpu;a letter in a field: first change;ms;24.92 15.002 16.639 28.865 28.888 20.035 20.08 8.961 8.615 17.581 21.007 26.211 25.171 22.547 6.46 27.34 27.636 15.754 21.589 19.747 10.112 17.607 10.467 28.231 13.009 12.842 28.11 21.449 15.428 26.843 4.07 15.646 24.858 23.282 7.544 22.168 19.446 6.097 17.353 6.598
+4;Avalonia;cpu;a letter in a field: last change;ms;24.92 15.002 16.639 28.865 28.888 20.035 20.08 8.961 8.615 17.581 21.007 26.211 25.171 22.547 6.46 27.34 27.636 15.754 21.589 19.747 10.112 17.607 10.467 28.231 13.009 12.842 28.11 21.449 15.428 26.843 4.07 15.646 24.858 23.282 7.544 22.168 19.446 6.097 17.353 6.598
+4;Avalonia;cpu;a letter in a field: processor for each;ms;12.809
+4;Avalonia;cpu;at rest, with a caret: processor;ms in a second;22.712
+4;Avalonia;cpu;at rest, with a caret: threads that wake up;in a second;55
+4;Avalonia;cpu;at rest, with a caret: changes of the screen;in a second;18.9
+4;Avalonia;cpu;a letter in a text of 20 lines: first change;ms;21.031 25.433 13.032 21.08 10.846 29.188 11.018 20.859 22.337 15.359 16.525 17.602 19.579 7.466 10.323 16.97 26.54 19.626 25.009 12.667 12.989 15.467 23.553 26.62 29.768 8.361 24.395 23.472 24.968 29.725 7.842 29.047 14.058 26.062 7.074 24.558 15.198 12.343 20.265 30.597
+4;Avalonia;cpu;a letter in a text of 20 lines: last change;ms;21.031 25.433 13.032 21.08 10.846 29.188 11.018 20.859 22.337 15.359 16.525 17.602 19.579 7.466 10.323 16.97 26.54 19.626 25.009 12.667 12.989 15.467 23.553 26.62 29.768 8.361 24.395 23.472 24.968 29.725 7.842 29.047 14.058 26.062 7.074 24.558 15.198 12.343 20.265 30.597
+4;Avalonia;cpu;a letter in a text of 20 lines: processor for each;ms;14.254
+4;Avalonia;cpu;another size of the window: complete;ms;34.082 33.809 27.68 28.843 28.596 17.583 42.155 27.128 35.893 32.089 20.307 19.88 22.704 19.78 29.135 24.426 25.906 28.853 20.844 25.775
+4;Avalonia;cpu;another size of the window: processor for each;ms;15.26
+4;Avalonia;cpu;memory after use: resident;MiB;78.145
+4;Avalonia;cpu;memory after use: private;MiB;73.332
+4;Avalonia;cpu;first picture, 5,000 lines;ms;162.002
+4;Avalonia;cpu;a letter in a text of 5,000 lines: first change;ms;112.056 90.767 121.366 98.084 108.646 117.851 100.852 95.141 102.339 121.962 103.497 105.131 113.158 103.308 122.714 96.125 111.09 107.417 113.326 99.173
+4;Avalonia;cpu;a letter in a text of 5,000 lines: last change;ms;112.056 90.767 121.366 98.084 108.646 117.851 100.852 95.141 102.339 121.962 103.497 105.131 113.158 103.308 122.714 96.125 111.09 107.417 113.326 99.173
+4;Avalonia;cpu;a letter in a text of 5,000 lines: processor for each;ms;112.743
+4;Avalonia;cpu;memory with 5,000 lines: resident;MiB;152.203
+4;Avalonia;cpu;memory with 5,000 lines: private;MiB;147.383
+4;Uno;cpu;first picture;ms;204.682
+4;Uno;cpu;first picture;ms;220.838
+4;Uno;cpu;first picture;ms;227.419
+4;Uno;cpu;memory after the first picture: resident;MiB;114.355
 4;Uno;cpu;memory after the first picture: private;MiB;108.586
-4;Uno;cpu;at rest: processor;ms in a second;5.995
-4;Uno;cpu;at rest: threads that wake up;in a second;37.5
-4;Uno;cpu;at rest: changes of the screen;in a second;11.1
+4;Uno;cpu;at rest: processor;ms in a second;5.867
+4;Uno;cpu;at rest: threads that wake up;in a second;36.8
+4;Uno;cpu;at rest: changes of the screen;in a second;11
 4;Uno;cpu;one step of the wheel: first change;ms;NaN
-4;Uno;cpu;one row further, with a key: first change;ms;26.935 28.39 25.153 23.448 23.111 29.441 28.563 27.516 28.461 27.029 22.513 29.686 25.386 23.056 27.056 26.401 30.795 22.253 28.58 30.32
-4;Uno;cpu;one row further, with a key: last change;ms;26.935 28.39 25.153 23.448 23.111 29.441 28.563 27.516 28.461 27.029 22.513 29.686 25.386 23.056 27.056 26.401 30.795 22.253 28.58 30.32
-4;Uno;cpu;one row further, with a key: processor for each;ms;12.575
+4;Uno;cpu;one row further, with a key: first change;ms;26.077 45.161 29.52 28.212 25.162 22.563 27.152 23.659 28.487 24.869 26.666 23.019 28.875 27.554 27.485 28.322 24.158 26.907 28.139 23.122
+4;Uno;cpu;one row further, with a key: last change;ms;26.077 45.161 29.52 28.212 25.162 22.563 27.152 23.659 28.487 24.869 26.666 23.019 28.875 27.554 27.485 28.322 24.158 26.907 28.139 23.122
+4;Uno;cpu;one row further, with a key: processor for each;ms;15.685
 4;Uno;cpu;one page further: first change;ms;NaN
 4;Uno;cpu;to the last row, and back: first change;ms;NaN
-4;Uno;cpu;a letter in a field: first change;ms;26.829 22.257 2.936 22.625 27.005 23.253 23.176 4.528 24.2 28.213 27.786 2.535 5.758 22.664 20.754 27.68 26.425 21.072 26.279 21.087 4.977 26.229 27.733 3.556 4.631 22.995 27.437 23.092 22.689 25.523 21.696 3.47 25.288 21.946 28.229 20.32 22.781 27.616 24.156 4.654
-4;Uno;cpu;a letter in a field: last change;ms;26.829 22.257 2.936 22.625 27.005 23.253 23.176 4.528 24.2 28.213 27.786 2.535 5.758 22.664 20.754 27.68 26.425 21.072 26.279 21.087 4.977 26.229 27.733 3.556 4.631 22.995 27.437 23.092 22.689 25.523 21.696 3.47 25.288 21.946 28.229 20.32 22.781 27.616 24.156 4.654
-4;Uno;cpu;a letter in a field: processor for each;ms;10.187
-4;Uno;cpu;at rest, with a caret: processor;ms in a second;18.563
-4;Uno;cpu;at rest, with a caret: threads that wake up;in a second;82.7
-4;Uno;cpu;at rest, with a caret: changes of the screen;in a second;41.7
-4;Uno;cpu;a letter in a text of 20 lines: first change;ms;25.219 30.595 25.964 4.584 24.419 23.037 27.307 24.193 25.092 32.72 26.644 29.785 23.577 30.147 22.944 31.09 29.941 25.652 11.351 31.25 27.987 27.571 32.296 29.614 28.037 27.296 31.813 28.11 31.818 7.08 5.376 24.38 7.057 28.891 5.542 9.911 7.453 6.899 31.228 29.948
-4;Uno;cpu;a letter in a text of 20 lines: last change;ms;25.219 30.595 25.964 4.584 24.419 23.037 27.307 24.193 25.092 32.72 26.644 29.785 23.577 30.147 22.944 31.09 29.941 25.652 11.351 31.25 27.987 27.571 32.296 29.614 28.037 27.296 31.813 28.11 31.818 7.08 5.376 24.38 7.057 28.891 5.542 9.911 7.453 6.899 31.228 29.948
-4;Uno;cpu;a letter in a text of 20 lines: processor for each;ms;11.469
-4;Uno;cpu;another size of the window: complete;ms;323.624 33.21 44.509 35.031 45.164 34.361 359.023 29.461 329.273 32.171 341.958 31.41 312.623 29.256 322.409 28.302 322.727 33.386 322.242 36.615
-4;Uno;cpu;another size of the window: processor for each;ms;25.767
-4;Uno;cpu;memory after use: resident;MiB;128.461
-4;Uno;cpu;memory after use: private;MiB;122.605
-4;Uno;cpu;first picture, 5,000 lines;ms;381.23
-4;Uno;cpu;a letter in a text of 5,000 lines: first change;ms;165.611 197.421 226.341 145.607 217.848 196.018 154.785 219.596 193.974 164.227 221.477 202.248 153.969 190.627 219.958 157.591 223.766 195.74 166.927 205.856
-4;Uno;cpu;a letter in a text of 5,000 lines: last change;ms;165.611 197.421 226.341 145.607 217.848 196.018 154.785 219.596 193.974 164.227 221.477 202.248 153.969 190.627 219.958 157.591 223.766 195.74 166.927 205.856
-4;Uno;cpu;a letter in a text of 5,000 lines: processor for each;ms;208.64
-4;Uno;cpu;memory with 5,000 lines: resident;MiB;455.461
-4;Uno;cpu;memory with 5,000 lines: private;MiB;449.734
-5;Avalonia;cpu;first picture;ms;84.055
-5;Avalonia;cpu;first picture;ms;84.485
-5;Avalonia;cpu;first picture;ms;87.317
-5;Avalonia;cpu;memory after the first picture: resident;MiB;65.852
-5;Avalonia;cpu;memory after the first picture: private;MiB;61.035
-5;Avalonia;cpu;at rest: processor;ms in a second;0.226
+4;Uno;cpu;a letter in a field: first change;ms;20.528 21.164 4.477 23.956 24.329 27.705 25.096 25.367 24.519 27.456 27.053 38.26 29.08 27.533 24.889 22.325 24.502 28.254 20.791 24.25 22.392 27.001 21.763 26.61 20.501 19.823 3.461 24.205 23.862 2.843 2.598 22.947 28.788 24.806 28.473 24.164 24.895 28.399 23.591 20.842
+4;Uno;cpu;a letter in a field: last change;ms;20.528 21.164 4.477 23.956 24.329 27.705 25.096 25.367 24.519 27.456 27.053 38.26 29.08 27.533 24.889 22.325 24.502 28.254 20.791 24.25 22.392 27.001 21.763 26.61 20.501 19.823 3.461 24.205 23.862 2.843 2.598 22.947 28.788 24.806 28.473 24.164 24.895 28.399 23.591 20.842
+4;Uno;cpu;a letter in a field: processor for each;ms;9.312
+4;Uno;cpu;at rest, with a caret: processor;ms in a second;19.105
+4;Uno;cpu;at rest, with a caret: threads that wake up;in a second;80.6
+4;Uno;cpu;at rest, with a caret: changes of the screen;in a second;43.2
+4;Uno;cpu;a letter in a text of 20 lines: first change;ms;32.667 38.144 28.513 26.61 26.945 32.714 30.135 28.734 31.309 31.926 16.173 30.44 28.016 30.469 25.644 29.617 28.922 29.166 30.116 4.77 31.489 24.857 33.142 29.867 29.914 24.007 30.091 31.136 28.837 29.279 7.939 30.787 26.505 8.773 25.686 7.872 30.392 27.793 31.014 6.617
+4;Uno;cpu;a letter in a text of 20 lines: last change;ms;32.667 38.144 28.513 26.61 26.945 32.714 30.135 28.734 31.309 31.926 16.173 30.44 28.016 30.469 25.644 29.617 28.922 29.166 30.116 4.77 31.489 24.857 33.142 29.867 29.914 24.007 30.091 31.136 28.837 29.279 7.939 30.787 26.505 8.773 25.686 7.872 30.392 27.793 31.014 6.617
+4;Uno;cpu;a letter in a text of 20 lines: processor for each;ms;11.233
+4;Uno;cpu;another size of the window: complete;ms;366.269 28.431 46.678 23.862 45.469 31.432 380.451 26.972 344.324 34.966 323.969 37.345 309.187 30.041 317.624 31.22 320.448 30.261 338.586 10.639
+4;Uno;cpu;another size of the window: processor for each;ms;24.19
+4;Uno;cpu;memory after use: resident;MiB;127.375
+4;Uno;cpu;memory after use: private;MiB;121.48
+4;Uno;cpu;first picture, 5,000 lines;ms;414.888
+4;Uno;cpu;a letter in a text of 5,000 lines: first change;ms;163.428 155.099 223.884 206.062 159.556 217.467 216.621 165.994 206.933 220.888 161.836 196.477 211.841 217.842 171.193 228.458 170.781 210.447 214.022 194.936
+4;Uno;cpu;a letter in a text of 5,000 lines: last change;ms;163.428 155.099 223.884 206.062 159.556 217.467 216.621 165.994 206.933 220.888 161.836 196.477 211.841 217.842 171.193 228.458 170.781 210.447 214.022 194.936
+4;Uno;cpu;a letter in a text of 5,000 lines: processor for each;ms;214.037
+4;Uno;cpu;memory with 5,000 lines: resident;MiB;363.699
+4;Uno;cpu;memory with 5,000 lines: private;MiB;357.93
+5;Avalonia;cpu;first picture;ms;63.178
+5;Avalonia;cpu;first picture;ms;66.798
+5;Avalonia;cpu;first picture;ms;86.451
+5;Avalonia;cpu;memory after the first picture: resident;MiB;68.582
+5;Avalonia;cpu;memory after the first picture: private;MiB;63.762
+5;Avalonia;cpu;at rest: processor;ms in a second;0.248
 5;Avalonia;cpu;at rest: threads that wake up;in a second;1
 5;Avalonia;cpu;at rest: changes of the screen;in a second;0.1
-5;Avalonia;cpu;one step of the wheel: first change;ms;30.383 23.836 31.685 20.478 17.006 31.518 11.776 14.571 25.582 21.907 26.576 31.476 20.518 9.448 21.79 18.203 30.018 25.41 20.77 15.19 16.798 32.628 26.112 22.676 21.814 24.366 30.556 25.86 26.859 30.628 10.28 14.205 18.514 12.668 29.207 32.621 20.534 24.69 24.541 19.946
-5;Avalonia;cpu;one step of the wheel: last change;ms;30.383 23.836 31.685 20.478 17.006 31.518 11.776 14.571 25.582 21.907 26.576 31.476 20.518 9.448 21.79 18.203 30.018 25.41 20.77 15.19 16.798 32.628 26.112 22.676 21.814 24.366 30.556 25.86 26.859 30.628 10.28 14.205 18.514 12.668 29.207 32.621 20.534 24.69 24.541 19.946
-5;Avalonia;cpu;one step of the wheel: processor for each;ms;22.084
-5;Avalonia;cpu;one row further, with a key: first change;ms;20.633 20.181 28.758 18.164 27.81 14.799 26.811 33.178 28.791 21.385 22.66 31.748 20.048 23.937 29.776 20.607 31.021 21.392 31.104 27.269
-5;Avalonia;cpu;one row further, with a key: last change;ms;20.633 20.181 28.758 18.164 27.81 14.799 26.811 33.178 28.791 21.385 22.66 31.748 20.048 23.937 29.776 20.607 31.021 21.392 31.104 27.269
-5;Avalonia;cpu;one row further, with a key: processor for each;ms;25.539
-5;Avalonia;cpu;one page further: first change;ms;19.13 21.635 39.626 31.932 31.66 22.553 21.465 16.563 25.716 21.779 38.19 28.453 26.41 23.959 16.526 27.611 37.589 28.287 31.149 20.817 11.359 41.244 33.436 24.619 23.223 36.46 20.084 25.686 18.058 24.116 38.956 31.427 17.223 21.432 15.655 36.11 39.295 27.579 14.441 38.077
-5;Avalonia;cpu;one page further: last change;ms;19.13 21.635 39.626 31.932 31.66 22.553 21.465 16.563 25.716 21.779 38.19 28.453 26.41 23.959 16.526 27.611 37.589 28.287 31.149 20.817 11.359 41.244 33.436 24.619 23.223 36.46 20.084 25.686 18.058 24.116 38.956 31.427 17.223 21.432 15.655 36.11 39.295 27.579 14.441 38.077
-5;Avalonia;cpu;one page further: processor for each;ms;24.189
-5;Avalonia;cpu;to the last row, and back: first change;ms;25.987 19.055 29.8 20.386 32.109 33.808 27.919 22.083 39.044 21.498
-5;Avalonia;cpu;to the last row, and back: last change;ms;25.987 19.055 29.8 20.386 32.109 33.808 27.919 22.083 39.044 21.498
-5;Avalonia;cpu;to the last row, and back: processor for each;ms;24.579
-5;Avalonia;cpu;a letter in a field: first change;ms;7.023 13.942 19.747 13.705 6.38 20.881 18.532 22.426 27.443 23.788 20.984 26.334 20.615 12.205 19.749 30.542 26.514 24.619 28.026 22.329 19.733 16.765 12.753 22.62 21.289 22.893 27.353 19.721 23.126 10.772 23.085 16.603 4.756 12.185 18.701 24.418 10.839 16.101 27.192 21.484
-5;Avalonia;cpu;a letter in a field: last change;ms;7.023 13.942 19.747 13.705 6.38 20.881 18.532 22.426 27.443 23.788 20.984 26.334 20.615 12.205 19.749 30.542 26.514 24.619 28.026 22.329 19.733 16.765 12.753 22.62 21.289 22.893 27.353 19.721 23.126 10.772 23.085 16.603 4.756 12.185 18.701 24.418 10.839 16.101 27.192 21.484
-5;Avalonia;cpu;a letter in a field: processor for each;ms;12.784
-5;Avalonia;cpu;at rest, with a caret: processor;ms in a second;24.351
-5;Avalonia;cpu;at rest, with a caret: threads that wake up;in a second;57.3
-5;Avalonia;cpu;at rest, with a caret: changes of the screen;in a second;21.2
-5;Avalonia;cpu;a letter in a text of 20 lines: first change;ms;28.454 24.637 24.243 6.601 23.96 19.304 11.249 24.596 32.518 38.254 24.06 12.896 23.335 29.165 19.49 11.595 21.426 11.035 30.806 28.121 26.56 11.837 20.93 28.6 30.517 30.498 22.593 21.322 13.614 25.058 9.835 29.979 12.417 13.279 23.83 9.009 22.999 10.484 24.936 10.612
-5;Avalonia;cpu;a letter in a text of 20 lines: last change;ms;28.454 24.637 24.243 6.601 23.96 19.304 11.249 24.596 32.518 38.254 24.06 12.896 23.335 29.165 19.49 11.595 21.426 11.035 30.806 28.121 26.56 11.837 20.93 28.6 30.517 30.498 22.593 21.322 13.614 25.058 9.835 29.979 12.417 13.279 23.83 9.009 22.999 10.484 24.936 10.612
-5;Avalonia;cpu;a letter in a text of 20 lines: processor for each;ms;15.294
-5;Avalonia;cpu;another size of the window: complete;ms;35.705 27.899 34.903 36.969 34.419 35.238 38.365 26.45 31.654 27.772 44.525 28.637 29.271 38.361 27.118 21.849 34.17 24.447 25.158 29.748
-5;Avalonia;cpu;another size of the window: processor for each;ms;15.938
-5;Avalonia;cpu;memory after use: resident;MiB;77.969
-5;Avalonia;cpu;memory after use: private;MiB;73.152
-5;Avalonia;cpu;first picture, 5,000 lines;ms;152.446
-5;Avalonia;cpu;a letter in a text of 5,000 lines: first change;ms;113.325 108.355 113.708 94.016 112.255 118.124 99.103 117.26 104.33 113.41 98.145 108.9 108.023 111.133 113.194 82.959 121.386 93.243 101.14 117.801
-5;Avalonia;cpu;a letter in a text of 5,000 lines: last change;ms;113.325 108.355 113.708 94.016 112.255 118.124 99.103 117.26 104.33 113.41 98.145 108.9 108.023 111.133 113.194 82.959 121.386 93.243 101.14 117.801
-5;Avalonia;cpu;a letter in a text of 5,000 lines: processor for each;ms;112.139
-5;Avalonia;cpu;memory with 5,000 lines: resident;MiB;170.801
-5;Avalonia;cpu;memory with 5,000 lines: private;MiB;165.984
-5;Uno;cpu;first picture;ms;230.411
-5;Uno;cpu;first picture;ms;223.521
-5;Uno;cpu;first picture;ms;205.059
-5;Uno;cpu;memory after the first picture: resident;MiB;114.215
-5;Uno;cpu;memory after the first picture: private;MiB;108.48
-5;Uno;cpu;at rest: processor;ms in a second;5.831
-5;Uno;cpu;at rest: threads that wake up;in a second;39.3
-5;Uno;cpu;at rest: changes of the screen;in a second;10.4
+5;Avalonia;cpu;one step of the wheel: first change;ms;11.276 14.446 30.054 29.663 17.39 31.078 20.496 16.303 32.215 17.773 14.617 29.886 12.759 21.818 29.845 15.655 15.399 24.876 21.873 31.985 12.468 14.533 32.034 13.976 29.263 16.927 12.758 46.938 25.036 28.23 28.955 21.764 16.586 17.228 20.258 24.455 29.57 22.312 17.852 15.65
+5;Avalonia;cpu;one step of the wheel: last change;ms;11.276 14.446 30.054 29.663 17.39 31.078 20.496 16.303 32.215 17.773 14.617 29.886 12.759 21.818 29.845 15.655 15.399 24.876 21.873 31.985 12.468 14.533 32.034 13.976 29.263 16.927 12.758 46.938 25.036 28.23 28.955 21.764 16.586 17.228 20.258 24.455 29.57 22.312 17.852 15.65
+5;Avalonia;cpu;one step of the wheel: processor for each;ms;23.267
+5;Avalonia;cpu;one row further, with a key: first change;ms;21.044 27.54 14.166 15.999 22.682 21.522 21.284 37.909 22.074 33.416 24.586 27.884 12.599 28.382 38.456 36.524 21.237 16.866 26.694 24.597
+5;Avalonia;cpu;one row further, with a key: last change;ms;21.044 27.54 14.166 15.999 22.682 21.522 21.284 37.909 22.074 33.416 24.586 27.884 12.599 28.382 38.456 36.524 21.237 16.866 26.694 24.597
+5;Avalonia;cpu;one row further, with a key: processor for each;ms;24.771
+5;Avalonia;cpu;one page further: first change;ms;11.952 31.293 19.939 15.322 16.333 31.297 16.344 25.743 16.651 10.021 14.475 37.716 31.466 22.704 36.326 24.834 32.34 25.196 30 17.865 20.418 14.745 41.484 19.852 32.446 40.891 23.659 40.452 27.501 27.029 21.454 27.026 31.759 13.917 17.177 14.588 21.781 25.219 23.941 31.229
+5;Avalonia;cpu;one page further: last change;ms;11.952 31.293 19.939 15.322 16.333 31.297 16.344 25.743 16.651 10.021 14.475 37.716 31.466 22.704 36.326 24.834 32.34 25.196 30 17.865 20.418 14.745 41.484 19.852 32.446 40.891 23.659 40.452 27.501 27.029 21.454 27.026 31.759 13.917 17.177 14.588 21.781 25.219 23.941 31.229
+5;Avalonia;cpu;one page further: processor for each;ms;23.615
+5;Avalonia;cpu;to the last row, and back: first change;ms;40.542 22.958 14.42 20.532 21 32.513 20.798 18.697 39.597 35.25
+5;Avalonia;cpu;to the last row, and back: last change;ms;40.542 22.958 14.42 20.532 21 32.513 20.798 18.697 39.597 35.25
+5;Avalonia;cpu;to the last row, and back: processor for each;ms;25.912
+5;Avalonia;cpu;a letter in a field: first change;ms;24.817 22.856 18.894 18.157 6.906 26.565 20.313 23.443 6.369 7.538 8.573 9.231 14.185 21.098 11.878 12.963 5.853 5.926 10.251 29.81 16.994 20.515 14.691 10.502 22.929 16.877 20.679 22.237 21.309 13.399 27.473 22.119 18.921 21.894 13.98 29.314 8.055 21.571 12.633 7.243
+5;Avalonia;cpu;a letter in a field: last change;ms;24.817 22.856 18.894 18.157 6.906 26.565 20.313 23.443 6.369 7.538 8.573 9.231 14.185 21.098 11.878 12.963 5.853 5.926 10.251 29.81 16.994 20.515 14.691 10.502 22.929 16.877 20.679 22.237 21.309 13.399 27.473 22.119 18.921 21.894 13.98 29.314 8.055 21.571 12.633 7.243
+5;Avalonia;cpu;a letter in a field: processor for each;ms;12.32
+5;Avalonia;cpu;at rest, with a caret: processor;ms in a second;25.349
+5;Avalonia;cpu;at rest, with a caret: threads that wake up;in a second;55.2
+5;Avalonia;cpu;at rest, with a caret: changes of the screen;in a second;19.9
+5;Avalonia;cpu;a letter in a text of 20 lines: first change;ms;20.822 10.142 10.906 29.743 12.308 18.883 27.147 21.648 8.987 22.196 23.793 22.187 8.845 25.655 14 26.628 15.959 14.803 26.706 23.844 18.331 13.619 19.324 10.585 17.623 24.457 24.438 27.516 30.524 11.65 36.506 23.732 26.09 9.035 25.046 10.737 13.444 23.301 11.898 18.633
+5;Avalonia;cpu;a letter in a text of 20 lines: last change;ms;20.822 10.142 10.906 29.743 12.308 18.883 27.147 21.648 8.987 22.196 23.793 22.187 8.845 25.655 14 26.628 15.959 14.803 26.706 23.844 18.331 13.619 19.324 10.585 17.623 24.457 24.438 27.516 30.524 11.65 36.506 23.732 26.09 9.035 25.046 10.737 13.444 23.301 11.898 18.633
+5;Avalonia;cpu;a letter in a text of 20 lines: processor for each;ms;15.289
+5;Avalonia;cpu;another size of the window: complete;ms;30.444 34.268 37.807 21.974 28.566 28.879 26.821 25.498 19.96 34.492 30.414 24.89 34.349 34.835 32.853 32.685 32.018 30.446 28.34 26.304
+5;Avalonia;cpu;another size of the window: processor for each;ms;14.79
+5;Avalonia;cpu;memory after use: resident;MiB;75.438
+5;Avalonia;cpu;memory after use: private;MiB;70.617
+5;Avalonia;cpu;first picture, 5,000 lines;ms;152.417
+5;Avalonia;cpu;a letter in a text of 5,000 lines: first change;ms;112.075 105.298 118.418 100.481 109.37 120.613 96.831 117.359 106.705 121.057 100.922 108.165 113.848 105.731 108.712 84.585 119.895 99.051 99.981 118.897
+5;Avalonia;cpu;a letter in a text of 5,000 lines: last change;ms;112.075 105.298 118.418 100.481 109.37 120.613 96.831 117.359 106.705 121.057 100.922 108.165 113.848 105.731 108.712 84.585 119.895 99.051 99.981 118.897
+5;Avalonia;cpu;a letter in a text of 5,000 lines: processor for each;ms;112.92
+5;Avalonia;cpu;memory with 5,000 lines: resident;MiB;168.113
+5;Avalonia;cpu;memory with 5,000 lines: private;MiB;163.293
+5;Uno;cpu;first picture;ms;220.052
+5;Uno;cpu;first picture;ms;196.76
+5;Uno;cpu;first picture;ms;221.629
+5;Uno;cpu;memory after the first picture: resident;MiB;114.238
+5;Uno;cpu;memory after the first picture: private;MiB;108.473
+5;Uno;cpu;at rest: processor;ms in a second;5.217
+5;Uno;cpu;at rest: threads that wake up;in a second;37.4
+5;Uno;cpu;at rest: changes of the screen;in a second;10.7
 5;Uno;cpu;one step of the wheel: first change;ms;NaN
-5;Uno;cpu;one row further, with a key: first change;ms;26.688 43.286 29.011 29.357 23.989 27.83 29.563 29.02 28.365 21.829 29.552 22.133 21.966 28.857 21.627 26.001 23.703 28.972 27.391 26.724
-5;Uno;cpu;one row further, with a key: last change;ms;26.688 43.286 29.011 29.357 23.989 27.83 29.563 29.02 28.365 21.829 29.552 22.133 21.966 28.857 21.627 26.001 23.703 28.972 27.391 26.724
-5;Uno;cpu;one row further, with a key: processor for each;ms;15.781
+5;Uno;cpu;one row further, with a key: first change;ms;27.653 29 28.834 27.52 28.05 29.224 27.904 27.146 23.631 29.108 21.997 41.408 22.871 23.128 23.912 27.334 23.685 26.844 25.851 25.983
+5;Uno;cpu;one row further, with a key: last change;ms;27.653 29 28.834 27.52 28.05 29.224 27.904 27.146 23.631 29.108 21.997 41.408 22.871 23.128 23.912 27.334 23.685 26.844 25.851 25.983
+5;Uno;cpu;one row further, with a key: processor for each;ms;12.492
 5;Uno;cpu;one page further: first change;ms;NaN
 5;Uno;cpu;to the last row, and back: first change;ms;NaN
-5;Uno;cpu;a letter in a field: first change;ms;26.494 4.516 20.722 27.399 25.141 21.949 26.886 23.373 5.19 22.354 21.164 35.376 25.329 3.541 2.765 25.693 27.851 25.553 27.699 27.726 25.265 21.55 3.074 20.692 23.961 21.763 27.513 5.088 25.755 23.644 27.84 28.562 26.892 23.8 22.712 3.278 27.561 21.359 3.524 21.07
-5;Uno;cpu;a letter in a field: last change;ms;26.494 4.516 20.722 27.399 25.141 21.949 26.886 23.373 5.19 22.354 21.164 35.376 25.329 3.541 2.765 25.693 27.851 25.553 27.699 27.726 25.265 21.55 3.074 20.692 23.961 21.763 27.513 5.088 25.755 23.644 27.84 28.562 26.892 23.8 22.712 3.278 27.561 21.359 3.524 21.07
-5;Uno;cpu;a letter in a field: processor for each;ms;8.436
-5;Uno;cpu;at rest, with a caret: processor;ms in a second;18.944
-5;Uno;cpu;at rest, with a caret: threads that wake up;in a second;84.4
-5;Uno;cpu;at rest, with a caret: changes of the screen;in a second;43.5
-5;Uno;cpu;a letter in a text of 20 lines: first change;ms;32.267 37.471 31.901 24.864 26.652 27.609 25.843 26.531 23.643 27.925 15.614 7.562 24.507 27.809 27.525 24.819 29.234 5.246 27.653 30.63 25.109 24.635 5.62 31.288 6.152 25.128 31.389 27.241 25.747 26.994 7.243 8.638 6.414 8.151 8.648 27.164 24.013 23.764 6.631 7.104
-5;Uno;cpu;a letter in a text of 20 lines: last change;ms;32.267 37.471 31.901 24.864 26.652 27.609 25.843 26.531 23.643 27.925 15.614 7.562 24.507 27.809 27.525 24.819 29.234 5.246 27.653 30.63 25.109 24.635 5.62 31.288 6.152 25.128 31.389 27.241 25.747 26.994 7.243 8.638 6.414 8.151 8.648 27.164 24.013 23.764 6.631 7.104
-5;Uno;cpu;a letter in a text of 20 lines: processor for each;ms;10.283
-5;Uno;cpu;another size of the window: complete;ms;348.221 31.123 315.505 29.299 316.252 32.417 325.207 32.817 312.094 25.236 330.982 33.944 328.757 37.557 317.042 34.551 43.229 32.779 135.572 32.274
-5;Uno;cpu;another size of the window: processor for each;ms;24.67
-5;Uno;cpu;memory after use: resident;MiB;128.086
-5;Uno;cpu;memory after use: private;MiB;122.227
-5;Uno;cpu;first picture, 5,000 lines;ms;383.141
-5;Uno;cpu;a letter in a text of 5,000 lines: first change;ms;174.373 249.22 167.96 217.511 214.505 195.042 164.867 220.307 224.043 164.186 257.569 169.125 222.763 202.547 138.563 192.87 214.631 155.012 217.842 227.957
-5;Uno;cpu;a letter in a text of 5,000 lines: last change;ms;174.373 249.22 167.96 217.511 214.505 195.042 164.867 220.307 224.043 164.186 257.569 169.125 222.763 202.547 138.563 192.87 214.631 155.012 217.842 227.957
-5;Uno;cpu;a letter in a text of 5,000 lines: processor for each;ms;213.024
-5;Uno;cpu;memory with 5,000 lines: resident;MiB;397.039
-5;Uno;cpu;memory with 5,000 lines: private;MiB;391.309
-5;XenoAtom;cpu;first picture;ms;83.791
-5;XenoAtom;cpu;first picture;ms;78.601
-5;XenoAtom;cpu;first picture;ms;82.869
-5;XenoAtom;cpu;memory after the first picture: resident;MiB;43.758
-5;XenoAtom;cpu;memory after the first picture: private;MiB;36.262
-5;XenoAtom;cpu;at rest: processor;ms in a second;0.116
+5;Uno;cpu;a letter in a field: first change;ms;20.05 21.728 27.965 27.158 29.132 27.827 3.284 21.148 27.388 28.652 4.889 23.774 2.622 2.543 20.087 20.654 2.34 2.411 28.477 20.477 21.722 27.896 27.212 26.109 27.34 4.663 22.993 5.268 27.394 28.856 3.868 28.123 20.993 27.17 21.729 28.424 23.655 3.41 22.165 27.173
+5;Uno;cpu;a letter in a field: last change;ms;20.05 21.728 27.965 27.158 29.132 27.827 3.284 21.148 27.388 28.652 4.889 23.774 2.622 2.543 20.087 20.654 2.34 2.411 28.477 20.477 21.722 27.896 27.212 26.109 27.34 4.663 22.993 5.268 27.394 28.856 3.868 28.123 20.993 27.17 21.729 28.424 23.655 3.41 22.165 27.173
+5;Uno;cpu;a letter in a field: processor for each;ms;9.7
+5;Uno;cpu;at rest, with a caret: processor;ms in a second;18.324
+5;Uno;cpu;at rest, with a caret: threads that wake up;in a second;83.7
+5;Uno;cpu;at rest, with a caret: changes of the screen;in a second;42.6
+5;Uno;cpu;a letter in a text of 20 lines: first change;ms;32.018 53.305 26.319 22.234 24.003 31.708 28.388 5.65 23.707 29.456 31.554 24.079 30.624 24.609 21.693 25.633 23.73 30.436 34.822 30.513 25.905 28.948 29.537 28.825 31.751 23.18 24.271 29.834 26.732 5.821 5.54 6.784 30.049 6.573 8.05 9.286 5.021 30.016 7.167 6.18
+5;Uno;cpu;a letter in a text of 20 lines: last change;ms;32.018 53.305 26.319 22.234 24.003 31.708 28.388 5.65 23.707 29.456 31.554 24.079 30.624 24.609 21.693 25.633 23.73 30.436 34.822 30.513 25.905 28.948 29.537 28.825 31.751 23.18 24.271 29.834 26.732 5.821 5.54 6.784 30.049 6.573 8.05 9.286 5.021 30.016 7.167 6.18
+5;Uno;cpu;a letter in a text of 20 lines: processor for each;ms;10.823
+5;Uno;cpu;another size of the window: complete;ms;48.647 9.212 44.938 25.738 46.344 31.811 184.227 32.435 318.412 33.516 320.817 33.331 308.231 12.543 295.317 38.018 328.149 32.983 323.781 33.11
+5;Uno;cpu;another size of the window: processor for each;ms;24.043
+5;Uno;cpu;memory after use: resident;MiB;128.449
+5;Uno;cpu;memory after use: private;MiB;122.559
+5;Uno;cpu;first picture, 5,000 lines;ms;384.213
+5;Uno;cpu;a letter in a text of 5,000 lines: first change;ms;161.473 152.068 216.04 206.641 151.825 206.01 214.639 152.482 207.597 211.155 161.234 211.513 214.912 158.197 210.638 222.344 157.136 206.7 211.77 154.55
+5;Uno;cpu;a letter in a text of 5,000 lines: last change;ms;161.473 152.068 216.04 206.641 151.825 206.01 214.639 152.482 207.597 211.155 161.234 211.513 214.912 158.197 210.638 222.344 157.136 206.7 211.77 154.55
+5;Uno;cpu;a letter in a text of 5,000 lines: processor for each;ms;206.02
+5;Uno;cpu;memory with 5,000 lines: resident;MiB;392.375
+5;Uno;cpu;memory with 5,000 lines: private;MiB;386.605
+5;XenoAtom;cpu;first picture;ms;82.945
+5;XenoAtom;cpu;first picture;ms;81.323
+5;XenoAtom;cpu;first picture;ms;83.849
+5;XenoAtom;cpu;memory after the first picture: resident;MiB;43.914
+5;XenoAtom;cpu;memory after the first picture: private;MiB;36.336
+5;XenoAtom;cpu;at rest: processor;ms in a second;0.143
 5;XenoAtom;cpu;at rest: threads that wake up;in a second;1
 5;XenoAtom;cpu;at rest: changes of the screen;in a second;0.1
-5;XenoAtom;cpu;one step of the wheel: first change;ms;2.276 2.159 2.287 1.864 1.937 2.031 1.749 2.217 2.42 1.842 1.959 1.807 1.798 1.911 1.708 1.755 1.883 2.342 0.991 1.784 2.015 1.735 1.787 1.666 1.645 2.345 0.996 2.058 2.328 2.249 2.041 1.904 2.306 1.86 1.771 1.991 1.802 2.28 2.382 1.889
-5;XenoAtom;cpu;one step of the wheel: last change;ms;2.276 2.159 2.287 1.864 1.937 2.031 1.749 2.217 2.42 1.842 1.959 1.807 1.798 1.911 1.708 1.755 1.883 2.342 0.991 1.784 2.015 1.735 1.787 1.666 1.645 2.345 0.996 2.058 2.328 2.249 2.041 1.904 2.306 1.86 1.771 1.991 1.802 2.28 2.382 1.889
-5;XenoAtom;cpu;one step of the wheel: processor for each;ms;4.216
-5;XenoAtom;cpu;one row further, with a key: first change;ms;2.199 2.725 3.769 3.002 3.06 3.187 3.893 3.072 3.041 3.005 2.572 3.128 2.783 2.5 3.049 3.072 2.979 2.907 2.711 2.841
-5;XenoAtom;cpu;one row further, with a key: last change;ms;2.199 2.725 3.769 3.002 3.06 3.187 3.893 3.072 3.041 3.005 2.572 3.128 2.783 2.5 3.049 3.072 2.979 2.907 2.711 2.841
-5;XenoAtom;cpu;one row further, with a key: processor for each;ms;4.575
-5;XenoAtom;cpu;one page further: first change;ms;4.508 5.209 4.068 4.178 3.732 3.504 3.966 4.777 3.334 4.522 3.312 4.236 4.41 4.454 3.557 3.947 3.889 3.182 4.67 3.866 2.486 4.148 4.108 4.764 3.922 4.673 3.586 4.196 4.296 3.745 4.884 4.615 1.838 3.425 4.046 3.341 4.096 3.958 4.189 4.036
-5;XenoAtom;cpu;one page further: last change;ms;4.508 5.209 4.068 4.178 3.732 3.504 3.966 4.777 3.334 4.522 3.312 4.236 4.41 4.454 3.557 3.947 3.889 3.182 4.67 3.866 2.486 4.148 4.108 4.764 3.922 4.673 3.586 4.196 4.296 3.745 4.884 4.615 1.838 3.425 4.046 3.341 4.096 3.958 4.189 4.036
-5;XenoAtom;cpu;one page further: processor for each;ms;5.358
-5;XenoAtom;cpu;to the last row, and back: first change;ms;4.718 4.505 5.307 5.14 3.988 4.982 4.08 4.993 5.569 4.888
-5;XenoAtom;cpu;to the last row, and back: last change;ms;4.718 4.505 5.307 5.14 3.988 4.982 4.08 4.993 5.569 4.888
-5;XenoAtom;cpu;to the last row, and back: processor for each;ms;6.122
-5;XenoAtom;cpu;a letter in a field: first change;ms;1.45 1.851 1.954 2.194 1.534 1.5 1.423 1.436 1.375 1.66 1.575 1.499 2.17 1.503 1.926 1.376 1.281 1.824 1.82 1.399 1.375 0.899 1.455 2.064 1.962 1.61 1.861 1.552 1.659 1.922 2.042 1.887 1.959 1.909 1.499 1.463 1.944 1.822 1.857 1.316
-5;XenoAtom;cpu;a letter in a field: last change;ms;1.45 1.851 1.954 2.194 1.534 1.5 1.423 1.436 1.375 1.66 1.575 1.499 2.17 1.503 1.926 1.376 1.281 1.824 1.82 1.399 1.375 0.899 1.455 2.064 1.962 1.61 1.861 1.552 1.659 1.922 2.042 1.887 1.959 1.909 1.499 1.463 1.944 1.822 1.857 1.316
-5;XenoAtom;cpu;a letter in a field: processor for each;ms;1.622
-5;XenoAtom;cpu;at rest, with a caret: processor;ms in a second;3.555
-5;XenoAtom;cpu;at rest, with a caret: threads that wake up;in a second;16.6
+5;XenoAtom;cpu;one step of the wheel: first change;ms;2.513 2.494 2.475 2.425 1.975 2.635 2.332 1.687 2.403 2.235 1.924 2.023 1.036 2.464 1.767 2.231 2.176 2.511 2.224 2.101 1.78 2.285 1.904 2.477 2.451 2.034 1.724 2.35 2.614 1.58 1.958 1.971 2.16 1.787 0.777 2.181 2.056 1.933 2.363 2.17
+5;XenoAtom;cpu;one step of the wheel: last change;ms;2.513 2.494 2.475 2.425 1.975 2.635 2.332 1.687 2.403 2.235 1.924 2.023 1.036 2.464 1.767 2.231 2.176 2.511 2.224 2.101 1.78 2.285 1.904 2.477 2.451 2.034 1.724 2.35 2.614 1.58 1.958 1.971 2.16 1.787 0.777 2.181 2.056 1.933 2.363 2.17
+5;XenoAtom;cpu;one step of the wheel: processor for each;ms;4.608
+5;XenoAtom;cpu;one row further, with a key: first change;ms;1.335 2.687 2.968 3.411 3.588 3.274 3.368 3.173 3.059 3.506 3.207 3.32 3.49 2.855 2.866 3.415 3.84 3.717 4.006 3.972
+5;XenoAtom;cpu;one row further, with a key: last change;ms;1.335 2.687 2.968 3.411 3.588 3.274 3.368 3.173 3.059 3.506 3.207 3.32 3.49 2.855 2.866 3.415 3.84 3.717 4.006 3.972
+5;XenoAtom;cpu;one row further, with a key: processor for each;ms;4.832
+5;XenoAtom;cpu;one page further: first change;ms;4.621 4.189 4.105 4.621 3.414 4.011 3.551 3.158 4.041 3.064 2.003 4.295 5.074 3.506 4.174 3.636 4.257 3.527 4.905 3.829 1.918 3.239 3.938 4.322 3.17 4.259 4.199 4.622 3.315 4.337 4.927 3.646 4.267 4.027 3.981 4.822 4.558 4.118 3.858 4.012
+5;XenoAtom;cpu;one page further: last change;ms;4.621 4.189 4.105 4.621 3.414 4.011 3.551 3.158 4.041 3.064 2.003 4.295 5.074 3.506 4.174 3.636 4.257 3.527 4.905 3.829 1.918 3.239 3.938 4.322 3.17 4.259 4.199 4.622 3.315 4.337 4.927 3.646 4.267 4.027 3.981 4.822 4.558 4.118 3.858 4.012
+5;XenoAtom;cpu;one page further: processor for each;ms;5.21
+5;XenoAtom;cpu;to the last row, and back: first change;ms;2.834 6.306 4.583 6.001 5.174 4.458 4.771 5.803 5.424 5.75
+5;XenoAtom;cpu;to the last row, and back: last change;ms;2.834 6.306 4.583 6.001 5.174 4.458 4.771 5.803 5.424 5.75
+5;XenoAtom;cpu;to the last row, and back: processor for each;ms;6.141
+5;XenoAtom;cpu;a letter in a field: first change;ms;1.725 1.15 2.019 1.84 2.001 1.369 1.391 1.858 2.054 1.701 1.954 1.775 1.779 1.476 0.658 1.904 1.729 1.814 1.537 1.483 0.737 1.407 1.805 1.616 1.81 1.458 2.009 1.977 2.139 2.178 1.65 1.506 1.592 1.421 1.532 2.071 1.519 1.475 1.509 1.429
+5;XenoAtom;cpu;a letter in a field: last change;ms;1.725 1.15 2.019 1.84 2.001 1.369 1.391 1.858 2.054 1.701 1.954 1.775 1.779 1.476 0.658 1.904 1.729 1.814 1.537 1.483 0.737 1.407 1.805 1.616 1.81 1.458 2.009 1.977 2.139 2.178 1.65 1.506 1.592 1.421 1.532 2.071 1.519 1.475 1.509 1.429
+5;XenoAtom;cpu;a letter in a field: processor for each;ms;1.61
+5;XenoAtom;cpu;at rest, with a caret: processor;ms in a second;3.26
+5;XenoAtom;cpu;at rest, with a caret: threads that wake up;in a second;17.4
 5;XenoAtom;cpu;at rest, with a caret: changes of the screen;in a second;2
-5;XenoAtom;cpu;a letter in a text of 20 lines: first change;ms;2.368 2.066 2.047 1.207 1.28 1.331 2.715 2.041 2.618 2.349 2.288 2.163 2.469 2.587 2.716 1.866 1.032 2.685 2.534 1.39 2.124 2.562 1.798 2.364 2.31 2.444 2.123 2.214 2.131 2.033 1.867 1.832 2.142 2.232 1.489 2.336 2.463 1.955 1.891 1.814
-5;XenoAtom;cpu;a letter in a text of 20 lines: last change;ms;2.368 2.066 2.047 1.207 1.28 1.331 2.715 2.041 2.618 2.349 2.288 2.163 2.469 2.587 2.716 1.866 1.032 2.685 2.534 1.39 2.124 2.562 1.798 2.364 2.31 2.444 2.123 2.214 2.131 2.033 1.867 1.832 2.142 2.232 1.489 2.336 2.463 1.955 1.891 1.814
-5;XenoAtom;cpu;a letter in a text of 20 lines: processor for each;ms;2.043
-5;XenoAtom;cpu;another size of the window: complete;ms;10.227 7.338 8.897 6.541 9.487 16.995 9.48 8.614 10.742 7.666 4.971 5.92 8.796 7.08 10.542 7.115 8.684 6.574 8.987 7.7
-5;XenoAtom;cpu;another size of the window: processor for each;ms;7.329
-5;XenoAtom;cpu;memory after use: resident;MiB;45.52
-5;XenoAtom;cpu;memory after use: private;MiB;37.836
-5;XenoAtom;cpu;first picture, 5,000 lines;ms;85.908
-5;XenoAtom;cpu;a letter in a text of 5,000 lines: first change;ms;2.919 2.396 2.191 2.966 2.45 2.274 2.042 2.971 2.445 2.226 2.003 2.38 2.779 2.765 2.186 1.995 2.198 2.153 2.823 2.506
-5;XenoAtom;cpu;a letter in a text of 5,000 lines: last change;ms;2.919 2.396 2.191 2.966 2.45 2.274 2.042 2.971 2.445 2.226 2.003 2.38 2.779 2.765 2.186 1.995 2.198 2.153 2.823 2.506
-5;XenoAtom;cpu;a letter in a text of 5,000 lines: processor for each;ms;2.323
-5;XenoAtom;cpu;memory with 5,000 lines: resident;MiB;45.953
-5;XenoAtom;cpu;memory with 5,000 lines: private;MiB;38.457
+5;XenoAtom;cpu;a letter in a text of 20 lines: first change;ms;2.088 2.146 2.846 1.799 2.933 1.974 2.245 2.534 2.145 2.318 2.251 2.115 2.13 2.207 1.025 2.583 2.082 1.923 2.094 1.993 1.999 2.006 2.559 2.771 2.437 2.033 2.351 2.34 1.937 2.58 2.053 2.172 2.046 2.046 2.073 1.554 2.049 1.95 2.449 2.204
+5;XenoAtom;cpu;a letter in a text of 20 lines: last change;ms;2.088 2.146 2.846 1.799 2.933 1.974 2.245 2.534 2.145 2.318 2.251 2.115 2.13 2.207 1.025 2.583 2.082 1.923 2.094 1.993 1.999 2.006 2.559 2.771 2.437 2.033 2.351 2.34 1.937 2.58 2.053 2.172 2.046 2.046 2.073 1.554 2.049 1.95 2.449 2.204
+5;XenoAtom;cpu;a letter in a text of 20 lines: processor for each;ms;2.101
+5;XenoAtom;cpu;another size of the window: complete;ms;9.188 7.458 9.05 9.082 7.933 21.577 9.47 6.752 9.013 6.977 9.343 8.593 5.777 4.78 5.931 6.983 8.47 8.791 9.314 32.165
+5;XenoAtom;cpu;another size of the window: processor for each;ms;7.441
+5;XenoAtom;cpu;memory after use: resident;MiB;45.707
+5;XenoAtom;cpu;memory after use: private;MiB;37.941
+5;XenoAtom;cpu;first picture, 5,000 lines;ms;75.549
+5;XenoAtom;cpu;a letter in a text of 5,000 lines: first change;ms;2.268 1.868 2.617 2.543 2.819 2.41 1.744 2.137 2.352 2.225 1.211 2.831 1.942 2.088 2.473 2.369 2.792 2.548 2.151 2.209
+5;XenoAtom;cpu;a letter in a text of 5,000 lines: last change;ms;2.268 1.868 2.617 2.543 2.819 2.41 1.744 2.137 2.352 2.225 1.211 2.831 1.942 2.088 2.473 2.369 2.792 2.548 2.151 2.209
+5;XenoAtom;cpu;a letter in a text of 5,000 lines: processor for each;ms;2.22
+5;XenoAtom;cpu;memory with 5,000 lines: resident;MiB;46.152
+5;XenoAtom;cpu;memory with 5,000 lines: private;MiB;38.574
