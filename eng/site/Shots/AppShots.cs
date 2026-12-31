@@ -120,6 +120,7 @@ internal static class AppShots
 
     private static void Open(TestApplication app, FilesWindow files, string folder)
     {
+        app.WaitUntil(() => files.Active.Pane.Current is not null); // The places come from another thread, and then the first folder opens
         var path = Path.Join(files.Session.Places[0].Path, folder);
         app.Run(() => _ = files.Active.Pane.GoToAsync(path));
         app.WaitUntil(() => files.Active.Pane.Current?.Path == path);
