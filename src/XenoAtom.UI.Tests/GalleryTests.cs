@@ -211,6 +211,20 @@ public sealed class GalleryTests
     }
 
     [TestMethod]
+    public void TheTimesOfMotion_ChangeWhileTheAppRuns()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Motion" }), s_light);
+        app.Find(Role.ComboBox, "Opens").Click();
+        app.Find(Role.ListItem, "At once").Click();
+        app.Find(Role.RadioButton, "200 %").Click();
+        Assert.AreEqual(MotionSettings.Default with { Open = Motion.None, Speed = 2 }, app.Application.Motions);
+        app.Find(Role.Button, "All at once").Click();
+        Assert.AreEqual(MotionSettings.None with { Speed = 2 }, app.Application.Motions);
+        app.Find(Role.Button, "Reset").Click();
+        Assert.AreEqual(MotionSettings.Default with { Speed = 2 }, app.Application.Motions);
+    }
+
+    [TestMethod]
     public void TheLook_ChangesTheWholeApp()
     {
         using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions()), s_light);

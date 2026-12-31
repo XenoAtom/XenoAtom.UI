@@ -28,9 +28,9 @@ internal static class LookPanel
             Row("Text size", Choices(look, look.TextSize, 100, 125, 150, 200)),
             Row("Skin", Choices(look, look.Skin, SkinChoice.Timbre, SkinChoice.Draft)),
             Row("Direction", Choices(look, new SegmentedControl<bool>(look.IsRightToLeft, static value => value ? "Right to left" : "Left to right", false, true))),
-            Row("Speed of motion", Choices(look, new SegmentedControl<int>(look.Speed, static value => $"{value} %", 10, 50, 100, 200))),
-            Row("Controls", Choices(look, new SegmentedControl<bool>(look.MovesControls, static value => value ? "Move" : "At once", true, false))),
-            Row("Wheel and keys", Choices(look, new SegmentedControl<bool>(look.HasSoftScrolling, static value => value ? "Soft" : "At once", false, true))),
+            new TextBlock("Motion").Kind(TextKind.Title),
+            Row("Speed", Choices(look, new SegmentedControl<int>(look.Speed, static value => $"{value} %", 10, 50, 100, 200))),
+            Row("Times", CreateTimes(look)),
             Row("All motion", Choices(look, look.Motion, MotionChoice.System, MotionChoice.Full, MotionChoice.Less)))
         {
             Spacing = 16,
@@ -68,6 +68,37 @@ internal static class LookPanel
         }
 
         return row;
+    }
+
+    // Each time of the settings, with what a person sees of it.
+    private static Visual CreateTimes(GalleryLook look)
+    {
+        return new VStack(
+            Time("Opens", "MotionSettings.Open: a menu, a list, a hint, a message", static times => times.Open, static (times, motion) => times with { Open = motion }),
+            Time("Closes", "MotionSettings.Close: the same when it goes", static times => times.Close, static (times, motion) => times with { Close = motion }),
+            Time("Dialog", "MotionSettings.Dialog", static times => times.Dialog, static (times, motion) => times with { Dialog = motion }),
+            Time("Makes room", "MotionSettings.Room: what stands below something that opens", static times => times.Room, static (times, motion) => times with { Room = motion }),
+            Time("Glides", "MotionSettings.Glide: the thumb of a switch, a tick, a mark", static times => times.Glide, static (times, motion) => times with { Glide = motion }),
+            Time("Pointer leaves", "MotionSettings.State: the light on a button", static times => times.State, static (times, motion) => times with { State = motion }),
+            Time("Colors", "MotionSettings.Look: another theme or accent", static times => times.Look, static (times, motion) => times with { Look = motion }),
+            Time("Wheel and keys", "MotionSettings.Scroll", static times => times.Scroll, static (times, motion) => times with { Scroll = motion }),
+            new WrapStack(
+                new Button("Reset").Tooltip("The times that an app has when it says nothing").Click(() => Set(look, look.Times, MotionSettings.Default)).IsEnabled(() => look.Times.Value != MotionSettings.Default).Grow(1),
+                new Button("All at once").Tooltip("MotionSettings.None: no control moves by itself").Click(() => Set(look, look.Times, MotionSettings.None)).IsEnabled(() => look.Times.Value != MotionSettings.None).Grow(1)).Spacing(6).HorizontalAlignment(HorizontalAlignment.Stretch))
+            .Spacing(6)
+            .HorizontalAlignment(HorizontalAlignment.Stretch)
+            .IsEnabled(() => look.Motion.Value != MotionChoice.Less);
+
+        Visual Time(string name, string hint, Func<MotionSettings, Motion> get, Func<MotionSettings, Motion, MotionSettings> set)
+        {
+            var choice = new Select<Motion>(default, GetText, Motion.None, Motion.Grace, Motion.Sixteenth, Motion.DottedSixteenth, Motion.Eighth, Motion.Quarter) { Name = name }
+                .Value(() => get(look.Times.Value))
+                .OnChosen(e => Set(look, look.Times, set(look.Times.Value, e.Value)))
+                .Width(() => 104 * look.TextScale);
+            return new EdgeLayout().Right(choice).Center(new TextBlock(name) { Color = ThemeColor.InkSoft, VerticalAlignment = VerticalAlignment.Center }).HorizontalAlignment(HorizontalAlignment.Stretch).Tooltip(hint);
+        }
+
+        static string GetText(Motion motion) => motion == Motion.None ? "At once" : string.Create(CultureInfo.CurrentCulture, $"{motion.Duration.TotalMilliseconds:0} ms");
     }
 
     private static void Set<T>(GalleryLook look, State<T> state, T value)
