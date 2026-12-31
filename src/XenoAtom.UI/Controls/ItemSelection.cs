@@ -85,11 +85,13 @@ public sealed class ItemSelection<TKey>
     /// <param name="key">The key of the item.</param>
     /// <returns>Whether it was not selected before.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The selection belongs to another thread.</exception>
     public bool Add(TKey key) => Change(Put(key, isSelected: true));
 
     /// <summary>Selects some items more.</summary>
     /// <param name="keys">The keys of the items.</param>
     /// <exception cref="ArgumentNullException"><paramref name="keys"/> or one of them is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The selection belongs to another thread.</exception>
     public void Add(IEnumerable<TKey> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
@@ -140,6 +142,7 @@ public sealed class ItemSelection<TKey>
     /// <param name="key">The key of the item.</param>
     /// <returns>Whether it was selected.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The selection belongs to another thread.</exception>
     public bool Remove(TKey key) => Change(Put(key, isSelected: false));
 
     /// <summary>Does not select some items any more. This is one change.</summary>
@@ -157,9 +160,11 @@ public sealed class ItemSelection<TKey>
     /// <summary>Selects one item and no other one.</summary>
     /// <param name="key">The key of the item.</param>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The selection belongs to another thread.</exception>
     public void Set(TKey key)
     {
         ArgumentNullException.ThrowIfNull(key);
+        _version.VerifyAccess();
         if (_hasAll || _keys.Count != 1 || !_keys.Contains(key))
         {
             _keys.Clear();
@@ -170,8 +175,10 @@ public sealed class ItemSelection<TKey>
     }
 
     /// <summary>Selects all items, also those that come later. It costs the same for each list.</summary>
+    /// <exception cref="InvalidOperationException">The selection belongs to another thread.</exception>
     public void SetAll()
     {
+        _version.VerifyAccess();
         if (!_hasAll || _keys.Count > 0)
         {
             _keys.Clear();
@@ -181,8 +188,10 @@ public sealed class ItemSelection<TKey>
     }
 
     /// <summary>Selects nothing any more.</summary>
+    /// <exception cref="InvalidOperationException">The selection belongs to another thread.</exception>
     public void Clear()
     {
+        _version.VerifyAccess();
         if (_hasAll || _keys.Count > 0)
         {
             _keys.Clear();
@@ -211,6 +220,7 @@ public sealed class ItemSelection<TKey>
     /// <returns>Whether other items were selected.</returns>
     internal bool CopyFrom(ItemSelection<TKey> other)
     {
+        _version.VerifyAccess();
         if (_hasAll == other._hasAll && _keys.SetEquals(other._keys))
         {
             return false;
@@ -226,6 +236,7 @@ public sealed class ItemSelection<TKey>
     internal bool Put(TKey key, bool isSelected)
     {
         ArgumentNullException.ThrowIfNull(key);
+        _version.VerifyAccess();
         return isSelected != _hasAll ? _keys.Add(key) : _keys.Remove(key);
     }
 
