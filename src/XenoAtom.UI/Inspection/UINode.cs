@@ -19,7 +19,7 @@ public readonly record struct UINode
     public int Parent { get; init; }
 
     /// <summary>Gets the name of the type, such as <c>Button</c>.</summary>
-    public string Type { get; init; }
+    public string Type { get => field ?? ""; init; }
 
     /// <summary>Gets <see cref="Visual.Id"/>, or <see langword="null"/>.</summary>
     public string? Id { get; init; }
