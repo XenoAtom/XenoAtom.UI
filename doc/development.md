@@ -156,7 +156,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `CommandPalette` | 747 KB | – |
 | `DataGrid` | 873 KB | 98.9 KB |
 | `Dialog` | 124 KB | – |
-| `DocumentFlow` | 720 KB | 56.5 KB |
+| `DocumentFlow` | 720 KB | 56.8 KB |
 | `Form` and `Field` | 44 KB | 14.4 KB |
 | `Group` | 12 KB | 4.0 KB |
 | `Icon` | 22 KB | 1.0 KB |
@@ -191,7 +191,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `StatusBar` | 22 KB | 8.9 KB |
 | `Switch` | 16 KB | 9.0 KB |
 | `TabView` | 244 KB | 63.0 KB |
-| `TextArea` | 542 KB | 48.3 KB |
+| `TextArea` | 954 KB | 49.2 KB |
 | `TextBox` | 327 KB | 7.3 KB |
 | `TitleBar` | 47 KB | 15.0 KB |
 | `Toast` | 78 KB | – |
