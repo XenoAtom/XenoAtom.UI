@@ -47,11 +47,11 @@ internal sealed partial class DockSwitcher : Visual
     protected internal override bool IsFocusable => true;
 
     /// <summary>Opens the list.</summary>
-    /// <param name="view">The view with the panes.</param>
+    /// <param name="view">What it stands over, in the window with the keyboard: this one hears when Ctrl goes up.</param>
     /// <param name="panes">The panes, the active one first.</param>
     /// <param name="step">1 for the pane that was used before the active one, and -1 for the last one.</param>
     /// <param name="choose">Goes to a pane.</param>
-    public static DockSwitcher Open(DockView view, List<DockPane> panes, int step, Action<DockPane> choose)
+    public static DockSwitcher Open(Visual view, List<DockPane> panes, int step, Action<DockPane> choose)
     {
         var switcher = new DockSwitcher(panes, (step + panes.Count) % panes.Count, choose);
         var size = view.Bind.Size.Peek();

@@ -25,6 +25,23 @@ public partial class DockView : IDragOutside
     /// <inheritdoc/>
     bool IDragOutside.HoldsSource => _drag is { HomeWindow: not null };
 
+    /// <summary>Gets the groups of the window beside the main one with which the user works, or <see langword="null"/>.</summary>
+    private DockGround? ActiveGround
+    {
+        get
+        {
+            foreach (var (window, ground) in _windows.Values)
+            {
+                if (window.IsActive)
+                {
+                    return ground;
+                }
+            }
+
+            return null;
+        }
+    }
+
     /// <summary>Gets the window in which a part of the layout is, when it is open.</summary>
     internal Window? FindOpenWindow(string? id) => id is null ? Window : _windows.TryGetValue(id, out var open) ? open.Window : null;
 
@@ -193,6 +210,7 @@ public partial class DockView : IDragOutside
             // Tools stay above the documents to which they belong.
             Owner = hasDocument ? null : SystemWindow,
             ScopeAround = Scope,
+            PlaceOfKeys = this,
         };
         window.Bind.FlowDirection.BindTo(new Computed<FlowDirection>(() => IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight));
         window.Bind.Title.BindTo(new Computed<string>(() => GetTitle(id)));

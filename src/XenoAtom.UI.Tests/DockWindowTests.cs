@@ -213,6 +213,34 @@ public sealed class DockWindowTests
         Assert.IsGreaterThan(own.Size.Width / 2, ide.Tab("b.cs").GetPositionInWindow().X);
     }
 
+    /// <summary>As in one window: the pane, the dock, the main window, the application.</summary>
+    [TestMethod]
+    public void AKey_FindsTheCommandsOfTheMainWindow()
+    {
+        using var ide = new DockStage(WithWindow);
+        var (main, saved) = (ide.Dock.Window!, 0);
+        ide.App.Run(() => main.Commands(new Command("Save", () => saved++) { Gesture = KeyGesture.Primary(Key.S) }));
+        var own = ide.App.FindWindow("b.cs");
+        own.Activate();
+        ide.App.Run(() => ide.Content("b.cs").Focus());
+        ide.PressPrimary(Key.S);
+        Assert.AreEqual(1, saved);
+        ide.App.Run(() => Assert.IsTrue(ide.Tab("b.cs").Window!.GetCommands().Any(static command => command.Text == "Save")));
+
+        // The documents in the order of their last use, also those of other windows.
+        ide.HoldControl(true);
+        ide.PressPrimary(Key.Tab);
+        ide.HoldControl(false);
+        Assert.IsTrue(ide.Content("a.cs").IsFocused);
+        Assert.IsTrue(main.IsActive);
+
+        // A dialog of the main window keeps all that is behind it.
+        own.Activate();
+        ide.App.Run(() => _ = new Dialog("Wait", null, DialogButton.Ok).ShowAsync(ide.Dock));
+        ide.PressPrimary(Key.S);
+        Assert.AreEqual(1, saved);
+    }
+
     [TestMethod]
     public void ItsWindow_ClosesWithItsPanes_WhenNobodySaysNo()
     {
