@@ -27,8 +27,10 @@ internal sealed class WindowMove(Application? application, Action<Window> open)
     private int _new;
 
     /// <summary>Moves a window.</summary>
+    /// <exception cref="InvalidOperationException">The visuals of a window that belongs to it come into their place at this moment.</exception>
     public void Run(Window window)
     {
+        VerifyCanGo(window);
         TakeOut(window, _taken);
         for (var i = 0; i < _taken.Count; i++)
         {
@@ -61,6 +63,25 @@ internal sealed class WindowMove(Application? application, Action<Window> open)
         }
 
         _error?.Throw();
+    }
+
+    private void VerifyCanGo(Window window)
+    {
+        if (application is null)
+        {
+            return;
+        }
+
+        foreach (var other in application.OpenWindows)
+        {
+            for (var owner = other.IsOpening ? other.Owner : null; owner is not null; owner = owner.Owner)
+            {
+                if (ReferenceEquals(owner, window))
+                {
+                    other.VerifyCanGo();
+                }
+            }
+        }
     }
 
     /// <summary>Takes a window out of its place. The window system closes what belongs to a window together with it, so this goes first.</summary>

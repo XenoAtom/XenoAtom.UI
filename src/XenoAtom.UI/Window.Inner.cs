@@ -100,15 +100,37 @@ public partial class Window
     {
         if (_place is not null)
         {
-            Application?.RemoveOpen(this);
+            LeaveAround();
+        }
+    }
+
+    private void LeaveAround()
+    {
+        if (Application is { } application)
+        {
+            application.RemoveOpen(this);
             Application = null;
             MirrorFocus(null, isFocusVisible: false);
+
+            // Nobody sees it until it is in a window again.
+            LeaveWatches();
+        }
+    }
+
+    /// <exception cref="InvalidOperationException">The visuals of the window come into its place or leave it at this moment.</exception>
+    internal void VerifyCanGo()
+    {
+        if (IsOpening || IsClosing || IsMoving)
+        {
+            throw new InvalidOperationException($"{this} opens, closes or goes to another place at this moment. Show it later.");
         }
     }
 
     /// <summary>The window leaves its area for good, or for another place.</summary>
     internal void LeaveArea()
     {
+        // Code of the app can close it while its visuals still leave with the area.
+        LeaveAround();
         _place = null;
         LeaveHosting();
     }

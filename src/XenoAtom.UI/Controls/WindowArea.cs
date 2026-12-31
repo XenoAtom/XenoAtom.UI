@@ -107,7 +107,7 @@ public sealed partial class WindowArea : Visual
     /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The window is around this area, or the window around this area belongs to it.</exception>
     /// <exception cref="InvalidOperationException">
-    /// The window is in this area already, it closes or goes to another place at this moment, its owner is not open, the calling thread is not the UI thread, or the windows open new ones again and again while the application ends.
+    /// The window is in this area already, it opens, closes or goes to another place at this moment, its owner is not open, the calling thread is not the UI thread, or the windows open new ones again and again while the application ends.
     /// </exception>
     public void Show(Window window)
     {
@@ -581,10 +581,7 @@ public sealed partial class WindowArea : Visual
     /// <summary>Does what <see cref="Application.VerifyCanOpen"/> does, for an area that is in no window. The owner can open later, together with the area.</summary>
     private void VerifyCanOpen(Window window)
     {
-        if (window.IsClosing || window.IsMoving)
-        {
-            throw new InvalidOperationException($"{window} closes, or goes to another place.");
-        }
+        window.VerifyCanGo();
 
         if (_opensLeft-- <= 0)
         {

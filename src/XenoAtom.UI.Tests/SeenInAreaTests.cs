@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -77,6 +78,32 @@ public sealed class SeenInAreaTests
         Assert.AreEqual(TimeSpan.Zero, Wait(app, seen));
         app.Run(menu.Close);
         Assert.AreEqual(s_second, Wait(app, seen), "It begins again, and does not count the time below the menu.");
+    }
+
+    [TestMethod]
+    public void AnAreaThatComesBack_BeginsAgain()
+    {
+        // Nothing in the question takes the keyboard, so no change of the focus begins the time again.
+        using var app = Start(_area);
+        var question = new Window("Question") { TitleBar = null, Content = new TextBlock("Delete everything? Press Enter.") };
+        var seen = Show(app, question, RectF64.FromSize(20, 20, 200, 120));
+        bool? isAnswered = null;
+        question.KeyDown += (_, ref e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                isAnswered = seen.IsAnsweredByPerson(2 * s_second);
+            }
+        };
+
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        app.Run(() => app.Window.Content = null);
+        app.Advance(5 * s_second);
+        app.Run(() => app.Window.Content = _area);
+        app.Run(question.Activate);
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        app.PressKey(Key.Enter);
+        Assert.IsFalse(isAnswered);
     }
 
     [TestMethod]

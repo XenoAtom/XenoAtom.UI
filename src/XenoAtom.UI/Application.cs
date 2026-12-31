@@ -823,10 +823,7 @@ public sealed class Application
     /// <summary>A window in an area counts as the others.</summary>
     internal void VerifyCanOpen(Window window)
     {
-        if (window.IsClosing || window.IsMoving)
-        {
-            throw new InvalidOperationException($"{window} closes, or goes to another place.");
-        }
+        window.VerifyCanGo();
 
         if (window.Owner is { IsOpen: false } owner)
         {
