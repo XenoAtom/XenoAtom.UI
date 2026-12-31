@@ -82,6 +82,123 @@ public sealed class EditorColorsTests
         }
     }
 
+    /// <summary>A comment that begins above the view ends below it, before the next line whose state the editor remembers. So this state is as before.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AChangeAboveTheView_ChangesTheColorsInIt(bool isQuick)
+    {
+        foreach (var lineCount in new[] { 300, 62 })
+        {
+            var editor = new CodeEditor(new TextDocument(string.Join('\n', Enumerable.Range(1, lineCount).Select(static line => line == 60 ? ")" : "text")))) { Colorizer = new CommentColorizer(isQuick), Height = 200 };
+            using var app = DocumentEditorTests.Start(editor);
+            app.Run(() => editor.GoTo(45));
+            app.WaitUntil(() => editor.Colors.IsDone);
+            Assert.IsGreaterThan(20, editor.Lines.Shown[0].Index);
+            foreach (var (edit, count) in new[] { (new TextEdit(5, 0, "("), 1), (new TextEdit(5, 1, ""), 0) })
+            {
+                app.Run(() => editor.Document.Replace(edit.Start, edit.Length, edit.Text));
+                app.WaitUntil(() => editor.Colors.IsDone);
+                Assert.HasCount(count, editor.Lines.Shown[0].Colors.Spans, $"{lineCount} lines");
+            }
+        }
+    }
+
+    /// <summary>After any edits, the colors are those of the text read from its start.</summary>
+    [TestMethod]
+    [DataRow(1, true)]
+    [DataRow(2, false)]
+    [DataRow(3, true)]
+    [DataRow(4, false)]
+    public void RandomEdits_LeaveTheRightColors(int seed, bool isQuick)
+    {
+        var random = new Random(seed);
+        string[] pieces = ["", "(", ")", "#", "\n", "\r\n", "word", "a # b\n(c\nd) e\n", "((\n\n))"];
+        var editor = new CodeEditor(new TextDocument(string.Concat(Enumerable.Repeat("a line # end\n( open\nshut ) x\n", 100)))) { Colorizer = new CommentColorizer(isQuick), WrapsLines = seed > 2 };
+        using var app = DocumentEditorTests.Start(editor);
+        for (var step = 0; step < 300; step++)
+        {
+            app.Run(() =>
+            {
+                var document = editor.Document;
+                switch (random.Next(8))
+                {
+                    case 0:
+                        document.Undo();
+                        break;
+                    case 1:
+                        editor.GoTo(random.Next(document.LineCount) + 1);
+                        break;
+                    default:
+                        var start = random.Next(document.Length + 1);
+                        document.Replace(start, Math.Min(random.Next(random.Next(60) + 1), document.Length - start), pieces[random.Next(pieces.Length)]);
+                        break;
+                }
+            });
+
+            if (step % 3 == 0)
+            {
+                app.WaitUntil(() => editor.Colors.IsDone);
+                Verify(step);
+            }
+        }
+
+        void Verify(int step)
+        {
+            var (model, state) = (new List<string>(), 0);
+            for (var i = 0; i < editor.Document.LineCount; i++)
+            {
+                var line = editor.Document.GetLine(i);
+                model.Add(FindComments(editor.Document.GetText(line.Start, line.Length), ref state));
+            }
+
+            foreach (var line in editor.Lines.Shown)
+            {
+                Assert.AreEqual(model[line.Index], string.Join(',', line.Colors.Spans.Select(static span => FormattableString.Invariant($"{span.Start}+{span.Length}"))), $"line {line.Index} after step {step} of the seed {seed}");
+            }
+        }
+
+        // Letter by letter, so that it shares nothing with the colorizer.
+        static string FindComments(string line, ref int state)
+        {
+            var spans = new List<(int Start, int End)>();
+            var (start, isRest) = (state == 1 && line.Length > 0 ? 0 : -1, false);
+            for (var i = 0; i < line.Length; i++)
+            {
+                if (start < 0 && (line[i] is '#' or '('))
+                {
+                    (start, isRest) = (i, line[i] == '#');
+                    state = isRest ? 0 : 1;
+                }
+                else if (start >= 0 && !isRest && line[i] == ')')
+                {
+                    Add(start, i + 1);
+                    (start, state) = (-1, 0);
+                }
+            }
+
+            if (start >= 0)
+            {
+                Add(start, line.Length);
+            }
+
+            return string.Join(',', spans.Select(static span => FormattableString.Invariant($"{span.Start}+{span.End - span.Start}")));
+
+            void Add(int first, int end)
+            {
+                // Two that touch each other are one.
+                if (spans is [.., var last] && last.End == first)
+                {
+                    spans[^1] = (last.Start, end);
+                }
+                else
+                {
+                    spans.Add((first, end));
+                }
+            }
+        }
+    }
+
     [TestMethod]
     public void OldColors_MoveWithTheText_UntilTheNewOnesCome()
     {
