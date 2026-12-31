@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// <para>
 /// The visuals at the edges get their places in the order in which they were added. Each one takes the whole length of its edge that is left, and as
-/// much from there to the middle as it asks for. So with <c>new DockLayout().Top(bar).Left(rail)</c> the bar goes over the whole width, and the rail is
+/// much from there to the middle as it asks for. So with <c>new EdgeLayout().Top(bar).Left(rail)</c> the bar goes over the whole width, and the rail is
 /// below it. An edge can have several visuals: the first one is the outermost.
 /// </para>
 /// <para>
@@ -27,17 +27,17 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 /// <example>
 /// <code>
-/// new DockLayout().Top(bar).Left(pages).Center(new ScrollViewer(content))
+/// new EdgeLayout().Top(bar).Left(pages).Center(new ScrollViewer(content))
 /// </code>
 /// </example>
-public sealed partial class DockLayout : Panel
+public sealed partial class EdgeLayout : Panel
 {
     // It does not keep a visual that has left the layout.
     private readonly ConditionalWeakTable<Visual, StrongBox<Edge>> _edges = new();
     private int _version;
 
-    /// <summary>Initializes a new instance of the <see cref="DockLayout"/> class that fills its room.</summary>
-    public DockLayout()
+    /// <summary>Initializes a new instance of the <see cref="EdgeLayout"/> class that fills its room.</summary>
+    public EdgeLayout()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
@@ -61,24 +61,24 @@ public sealed partial class DockLayout : Panel
     /// <exception cref="ArgumentNullException"><paramref name="visual"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="visual"/> is a window, or is around this layout.</exception>
     /// <exception cref="InvalidOperationException"><paramref name="visual"/> is in another visual, or belongs to another app.</exception>
-    public DockLayout Left(Visual visual) => Dock(visual, Edge.Left);
+    public EdgeLayout Left(Visual visual) => Put(visual, Edge.Left);
 
     /// <summary>Puts a visual at the upper edge. One that is in this layout already moves there and keeps its place in the order.</summary>
     /// <inheritdoc cref="Left"/>
-    public DockLayout Top(Visual visual) => Dock(visual, Edge.Top);
+    public EdgeLayout Top(Visual visual) => Put(visual, Edge.Top);
 
     /// <summary>Puts a visual at the right edge. One that is in this layout already moves there and keeps its place in the order.</summary>
     /// <inheritdoc cref="Left"/>
-    public DockLayout Right(Visual visual) => Dock(visual, Edge.Right);
+    public EdgeLayout Right(Visual visual) => Put(visual, Edge.Right);
 
     /// <summary>Puts a visual at the lower edge. One that is in this layout already moves there and keeps its place in the order.</summary>
     /// <inheritdoc cref="Left"/>
-    public DockLayout Bottom(Visual visual) => Dock(visual, Edge.Bottom);
+    public EdgeLayout Bottom(Visual visual) => Put(visual, Edge.Bottom);
 
     /// <summary>Puts a visual in the middle. Several are on top of each other, and the last one is in front.</summary>
     /// <remarks>It does not matter whether it is added before or after those at the edges.</remarks>
     /// <inheritdoc cref="Left"/>
-    public DockLayout Center(Visual visual) => Dock(visual, Edge.None);
+    public EdgeLayout Center(Visual visual) => Put(visual, Edge.None);
 
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
@@ -203,7 +203,7 @@ public sealed partial class DockLayout : Panel
         }
     }
 
-    private DockLayout Dock(Visual visual, Edge edge)
+    private EdgeLayout Put(Visual visual, Edge edge)
     {
         ArgumentNullException.ThrowIfNull(visual);
         VerifyAccess();

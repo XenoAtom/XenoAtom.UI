@@ -66,11 +66,11 @@ internal sealed class StartView : Component
             new TextBlock(() => session.Recent.Count == 0 ? "Open a folder, or drop one here. The next time it is in this place." : "Go on in a folder of the last time, or open another one.") { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap },
             begin.Margin(new InsetsF64(0, 16, 0, 0))) { Spacing = 6, Margin = new InsetsF64(0, 0, 0, 26) };
         var last = new If(() => Size.Width >= RoomForLast * _context.TextScale && session.Recent.Any(static folder => folder.Files.Length > 0), CreateLast);
-        return new Backdrop(new DockLayout { Padding = new InsetsF64(40, 44, 40, 20), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+        return new Backdrop(new EdgeLayout { Padding = new InsetsF64(40, 44, 40, 20), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .MaxWidth(() => WidestPage * _context.TextScale)
             .Top(head)
             .Right(last)
-            .Center(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+            .Center(new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
                 .Top(new TextBlock(() => session.Recent.Count > 0 ? "Folders" : "Four keys to begin with") { Kind = TextKind.Heading, Margin = new InsetsF64(0, 0, 0, 8) })
                 .Center(new If(() => session.Recent.Count > 0, () => tiles, () => KeyList.Create(_context)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })));
     }
@@ -82,7 +82,7 @@ internal sealed class StartView : Component
         {
             // Many projects have a file with the same name, so each says its own.
             var project = new TextBlock(() => VisibleText.Of(item.Value.Folder.Name)) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 0, 0) };
-            var name = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Left(new TextBlock(() => VisibleText.Of(item.Value.Way[(item.Value.Way.LastIndexOf('/') + 1)..])) { MaxLines = 1, Trimming = TextTrimming.Middle }).Center(project);
+            var name = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Left(new TextBlock(() => VisibleText.Of(item.Value.Way[(item.Value.Way.LastIndexOf('/') + 1)..])) { MaxLines = 1, Trimming = TextTrimming.Middle }).Center(project);
             var place = new TextBlock(() => item.Value.Way.LastIndexOf('/') is > 0 and var end ? VisibleText.Of(item.Value.Way[..end]) : "at the top") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle };
             return new Button(new HStack(Drawing.ForKind(_context, () => FileKind.Get(item.Value.Way), 22), new VStack(name, place) { Spacing = 1 }) { Spacing = 11, HorizontalAlignment = HorizontalAlignment.Stretch }) { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Stretch }
                 .Name(() => VisibleText.Of($"{item.Value.Way}, {item.Value.Folder.Name}")).MinHeight(() => 44 * _context.TextScale).Click(() => _openFile(item.Value.Folder.Path, item.Value.Way));
@@ -168,12 +168,12 @@ internal sealed class StartView : Component
                 new Icon(Icons.Branch) { Color = ThemeColor.InkFaint, VerticalAlignment = VerticalAlignment.Center },
                 new TextBlock(() => VisibleText.Of(_item.Value.Branch ?? "")) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.Middle }) { Spacing = 5 };
             var kinds = new HStack(new ForEach<string, string>(() => _item.Value.Shares.Take(MostKinds).Select(static share => share.Kind.Name), static name => name, name => CreateKind(name.Value), new HStack { Spacing = 14 }));
-            return new Card(() => main.Value, new DockLayout { Padding = new InsetsF64(16, 14, 16, 14), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+            return new Card(() => main.Value, new EdgeLayout { Padding = new InsetsF64(16, 14, 16, 14), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
                 .Top(name)
                 .Top(new TextBlock(() => VisibleText.Of(GetPath(_item.Value.Path))) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle, Margin = new InsetsF64(0, 4, 0, 0) })
                 .Bottom(kinds.Margin(new InsetsF64(0, 8, 0, 0)))
                 .Bottom(new ShareBar(() => _item.Value.Shares) { HorizontalAlignment = HorizontalAlignment.Stretch })
-                .Bottom(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(0, 0, 0, 9) }
+                .Bottom(new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(0, 0, 0, 9) }
                     .Right(new TextBlock(() => _item.Value.FileCount > 0 ? EditorContext.GetCount(_item.Value.FileCount, "file", "files") : "") { Kind = TextKind.Caption, Color = ThemeColor.InkSoft })
                     .Center(branch.IsVisible(() => _item.Value.Branch is not null))));
         }

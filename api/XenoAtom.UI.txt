@@ -1635,14 +1635,6 @@ sealed class DatePicker : PickerField<DateOnly>
   [Bindable] DateOnly? Value { get; set; }
   DatePicker Validate(Func<DateOnly?, string?> check)
 
-sealed class DockLayout : Panel
-  DockLayout()
-  DockLayout Bottom(Visual visual)
-  DockLayout Center(Visual visual)
-  DockLayout Left(Visual visual)
-  DockLayout Right(Visual visual)
-  DockLayout Top(Visual visual)
-
 abstract class DocumentEditor : Control
   protected DocumentEditor(TextDocument document)
   bool CanEdit { get; }
@@ -1730,6 +1722,14 @@ sealed class DocumentFlow : ItemsView<FlowPart, FlowPart>
   string GetSelectedText()
   bool GoTo(FlowPart part)
   void SelectAllText()
+
+sealed class EdgeLayout : Panel
+  EdgeLayout()
+  EdgeLayout Bottom(Visual visual)
+  EdgeLayout Center(Visual visual)
+  EdgeLayout Left(Visual visual)
+  EdgeLayout Right(Visual visual)
+  EdgeLayout Top(Visual visual)
 
 readonly record struct EditorCaret(int Anchor, int Position)
   EditorCaret(int position)

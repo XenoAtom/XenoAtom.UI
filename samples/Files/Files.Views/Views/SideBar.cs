@@ -51,7 +51,7 @@ internal sealed class SideBar
         Places.Watch(() => (Folder: getPane().Current, _places.Count), state => Follow(state.Folder));
 
         var kinds = new SegmentedControl<bool>(ShowsTree, static isTree => new TextBlock(isTree ? "Folders" : "Places"), false, true) { Name = "Side bar", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(9, 9, 9, 6) };
-        Visual = new DockLayout()
+        Visual = new EdgeLayout()
             .Top(kinds.IsVisible(() => !isRail()))
             .Center(new ZStack(Places.IsVisible(() => isRail() || !ShowsTree.Value), tree.Tree.IsVisible(() => !isRail() && ShowsTree.Value)));
     }
@@ -155,7 +155,7 @@ internal sealed class SideBar
             var sign = Drawing.ForFolder(_context, () => _item.Value.Folder, 23);
             var isDisk = new Computed<bool>(() => _item.Value.Group == SideGroup.Disk && _item.Value.Folder.Space is not null);
             var free = new TextBlock(() => $"{(_item.Value.Folder.Space is { } space ? FileTexts.GetSize(space.Free) : "")} free") { Kind = TextKind.Caption, MaxLines = 1, Margin = new InsetsF64(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }.Color(() => DiskBar.IsNearlyFull(_item.Value.Folder.Space) ? ThemeColor.Fault : ThemeColor.InkFaint);
-            var row = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+            var row = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
                 .Left(sign.Margin(new InsetsF64(0, 0, 10, 0)))
                 .Right(free.IsVisible(() => isDisk.Value))
                 .Center(new TextBlock(() => VisibleText.Of(_item.Value.Folder.Name)) { MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center });

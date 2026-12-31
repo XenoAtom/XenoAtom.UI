@@ -90,7 +90,7 @@ public sealed class EditorWindow
         var split = new Splitter(
             _sides[0].Visual.IsVisible(() => second.Value || ActiveIndex == 0),
             _sides[1].Visual.IsVisible(() => second.Value || ActiveIndex == 1)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Share(_share);
-        var code = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+        var code = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Bottom(new Plate(_problems.Visual) { Padding = default, Margin = new InsetsF64(0, Seam, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch }.IsVisible(() => _showsProblems.Value))
             .Center(split);
         _right = new Splitter(
@@ -99,7 +99,7 @@ public sealed class EditorWindow
         _work = new Splitter(
             new Plate(_tree.Visual) { IsQuiet = true, Padding = default }.IsVisible(() => HasTree).MinWidth(() => LeastTree * _context.TextScale),
             _right.IsVisible(() => HasCode || HasFind)) { Name = "Files and code" }.Share(_treeShare);
-        var body = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(Seam, 0, Seam, 0) }
+        var body = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(Seam, 0, Seam, 0) }
             .Bottom(CreateStatus().IsVisible(() => !IsStart))
             .Center(new If(() => IsStart, () => new Plate(new If(() => _isReady.Value, () => new StartView(_context, OpenFolder, OpenLast)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }) { Padding = default }, () => _work) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
         body.Drop((DropEvent e, FileList? _) => e.Effect = e.IsFromOutside && _session.Disk.IsOfComputer ? DropEffect.Copy : DropEffect.None, (DropEvent _, FileList files) => OpenAll(files));
@@ -475,7 +475,7 @@ public sealed class EditorWindow
         var tabs = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Columns(Track.Auto, Track.Share(1)).Rows(Track.Share(1))
             .Cell(0, 0, _sides[0].Tabs.IsVisible(() => HasTwo || ActiveIndex == 0).Width(() => HasTwo ? _sides[0].Visual.Size.Width + (Seam * 2) : double.NaN))
             .Cell(0, 1, _sides[1].Tabs.IsVisible(() => HasTwo || ActiveIndex == 1));
-        bar.Content = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+        bar.Content = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Left(new ZStack(CreateLead())
                 .Width(() => HasTree && HasCode ? Math.Max(0, CodeStart - start.Value) : double.NaN)
                 .MaxWidth(() => HasTree && HasCode ? double.PositiveInfinity : LeadWidth * _context.TextScale))

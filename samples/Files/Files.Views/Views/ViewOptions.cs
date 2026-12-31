@@ -113,7 +113,7 @@ internal sealed class ViewOptions
             CreateSwitch("Hidden files", () => Options.ShowsHidden, value => Options = Options with { ShowsHidden = value })) { Spacing = 12 }.Width(() => FlyoutWidth * _context.TextScale);
     }
 
-    private DockLayout CreateRow(string text, Visual control) => new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+    private EdgeLayout CreateRow(string text, Visual control) => new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
         .Left(new TextBlock(text) { Color = ThemeColor.InkSoft, VerticalAlignment = VerticalAlignment.Center }.Width(() => 76 * _context.TextScale))
         .Center(control);
 
@@ -127,11 +127,11 @@ internal sealed class ViewOptions
         return button.OnToggled(_ => set(!get()));
     }
 
-    private static DockLayout CreateSwitch(string text, Func<bool> get, Action<bool> set)
+    private static EdgeLayout CreateSwitch(string text, Func<bool> get, Action<bool> set)
     {
         var button = new Switch { Name = text, HorizontalAlignment = HorizontalAlignment.End };
         button.IsOn(new Computed<bool>(get));
-        return new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Right(button.OnToggled(_ => set(!get()))).Center(new TextBlock(text) { VerticalAlignment = VerticalAlignment.Center });
+        return new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Right(button.OnToggled(_ => set(!get()))).Center(new TextBlock(text) { VerticalAlignment = VerticalAlignment.Center });
     }
 
     private HStack CreateColors()

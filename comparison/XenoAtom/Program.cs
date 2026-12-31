@@ -51,7 +51,7 @@ internal static class MainWindow
 
         var text = new TextArea { Name = "Notes", Text = Sample.CreateText(args), Margin = new InsetsF64(8, 0, 8, 0), WrapsLines = false };
 
-        var status = new DockLayout()
+        var status = new EdgeLayout()
             .Right(new Square { Color = Sample.CornerColor, Margin = new InsetsF64(0, 8, 8, 8) })
             .Center(new TextBlock("100,000 services") { Margin = new InsetsF64(12, 4, 0, 4) });
         status.Height = 28;
@@ -63,7 +63,7 @@ internal static class MainWindow
 
             // The other apps have the title of the window manager, so this one takes it too.
             FrameKind = WindowFrameKind.System,
-            Content = new DockLayout().Top(tools).Bottom(status).Left(list).Center(text),
+            Content = new EdgeLayout().Top(tools).Bottom(status).Left(list).Center(text),
         };
     }
 }

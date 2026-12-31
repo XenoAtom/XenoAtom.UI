@@ -241,10 +241,10 @@ public sealed class TextSelectionAreaTests
 
     /// <summary>In a dock layout the status below the page comes after it, although it was added before.</summary>
     [TestMethod]
-    public void Tabs_AndADockLayout_AreReadInTheirOrder()
+    public void Tabs_AndAEdgeLayout_AreReadInTheirOrder()
     {
         var tabs = new TabView(new Tab("First", new TextBlock("page")), new Tab("Second", new TextBlock("hidden")));
-        var area = new TextSelectionArea(new DockLayout().Top(new TextBlock("title")).Bottom(new TextBlock("status")).Right(new TextBlock("aside")).Center(tabs));
+        var area = new TextSelectionArea(new EdgeLayout().Top(new TextBlock("title")).Bottom(new TextBlock("status")).Right(new TextBlock("aside")).Center(tabs));
         using var app = Show(area, 160);
         app.Run(area.SelectAllText);
         Assert.AreEqual("title\npage\naside\nstatus", area.GetSelectedText());
