@@ -31,8 +31,20 @@ internal static partial class NodeText
             {
                 if (Application.Current.Clipboard is { } clipboard)
                 {
-                    await clipboard.SetTextAsync(e.Address.AbsolutePath);
-                    Toast.Show(text, $"{e.Address.AbsolutePath} is on the clipboard");
+                    var message = $"{e.Address.AbsolutePath} is on the clipboard";
+                    try
+                    {
+                        await clipboard.SetTextAsync(e.Address.AbsolutePath);
+                    }
+                    catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
+                    {
+                        message = "The clipboard does not take it. Another app can hold it for a moment.";
+                    }
+
+                    if (text.Window is not null)
+                    {
+                        Toast.Show(text, message);
+                    }
                 }
 
                 return;
