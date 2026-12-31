@@ -8,6 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\Pictures\SamplePhoto.cs" Link="Pictures\SamplePhoto.cs" />
+    <EmbeddedResource Include="..\..\Pictures\*.jpg" LogicalName="Pictures/%(Filename)%(Extension)" />
     <Using Include="XenoAtom.Drawing" />
     <InternalsVisibleTo Include="Files.Tests" />
     <ProjectReference Include="..\..\..\src\XenoAtom.UI\XenoAtom.UI.csproj" />

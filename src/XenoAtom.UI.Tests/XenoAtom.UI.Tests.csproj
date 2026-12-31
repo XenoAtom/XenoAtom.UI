@@ -51,4 +51,6 @@
     <!-- An app gets it from the package: the controls of the tests have fluent methods and can be inspected too. -->
     <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
+
+  <Import Project="..\..\samples\Pictures\GalleryPictures.targets" />
 </Project>
