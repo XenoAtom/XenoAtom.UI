@@ -1,8 +1,8 @@
 {
   "bill-dark": {"width":380,"height":290,"files":[380,760],"hash":"a6b5ce8c21e1935e"},
   "bill-light": {"width":380,"height":290,"files":[380,760],"hash":"1ff462a4d3057f6e"},
-  "editor-dark": {"width":1500,"height":900,"files":[800,1500,2400],"hash":"cc112d17a6dec67e"},
-  "editor-light": {"width":1500,"height":900,"files":[800,1500,2400],"hash":"847bdc429f2b44d0"},
+  "editor-dark": {"width":1500,"height":900,"files":[800,1500,2400],"hash":"a5a0af74b707f4ce"},
+  "editor-light": {"width":1500,"height":900,"files":[800,1500,2400],"hash":"464c6ef58b7e2f97"},
   "files-dark": {"width":1500,"height":900,"files":[800,1500,2400],"hash":"6883ceb8877b4e9f"},
   "files-light": {"width":1500,"height":900,"files":[800,1500,2400],"hash":"925ccd0eb9860dd5"},
   "look-aubade": {"width":1500,"height":900,"files":[800,1500,2400],"hash":"925ccd0eb9860dd5"},

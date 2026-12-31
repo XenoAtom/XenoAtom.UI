@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using Editor.Model;
 using Editor.Shell;
 using Editor.Sources;
 using Files.Model;
@@ -14,6 +15,7 @@ using Settings.Sources;
 using SystemApp.Shell;
 using XenoAtom.UI;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Docking;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
@@ -37,23 +39,23 @@ internal static class AppShots
                 new("green", Theme.Nocturne.WithAccent(Colors.SeaGreen)), new("rose", Theme.Aubade.WithAccent(Colors.HotPink)), new("large", Theme.Aubade with { TextScale = 1.5 }),
             ],
         },
+        // A build has failed. Below is what it has written and found, and in the middle is a file with its changes.
         new Shot<EditorWindow>("editor", CreateEditor, static (app, editor) =>
         {
             app.WaitUntil(() => editor.IsReady && editor.Session.Folder is { IsLoaded: true, Files.IsThere: true });
-            foreach (var folder in (string[])["src/", "src/Tideline/", "data/", "tests/", "tests/Tideline.Tests/"])
-            {
-                app.Run(() => editor.Tree.Expanded.Add(folder));
-                app.WaitUntil(() => editor.Session.Folder!.Find(folder) is { Children.IsLoaded: true });
-            }
-
             foreach (var file in (string[])["src/Tideline/Station.cs", "data/stations.json", "src/Tideline/TideTable.cs"])
             {
                 app.Run(() => editor.Open(editor.Session.Folder!.GetPath(file)));
                 app.WaitUntil(() => !editor.Active!.Text.Document.IsLoading);
             }
 
-            app.Run(() => editor.Active!.Editor.GoTo(20, 9));
-            app.Run(() => editor.Context.Commands.ShowProblems.Execute());
+            app.Run(() => _ = editor.RunAsync(RunKind.Build));
+            app.WaitUntil(() => editor.Session.Run!.State == RunState.Failed);
+            app.Run(() => editor.Dock.Layout = editor.Dock.Layout.Fold(DockSide.Left, false).Fold(DockSide.Right, false).Show(EditorWindow.ChangesKey));
+            app.WaitUntil(() => editor.Session.Changes!.Status is not null);
+            app.FinishMotion();
+            app.FindAll(Role.ListItem).First(static item => item.Name?.StartsWith("changed TideTable.cs", StringComparison.Ordinal) == true).Click();
+            app.WaitUntil(() => editor.Documents.ActiveChanges is not null);
         }),
         new Shot<SystemWindow>("system", static () => (SystemWindow.Create(new StudioSource(Application.Current.TimeProvider), out var system), system), static (app, system) =>
         {
@@ -67,11 +69,17 @@ internal static class AppShots
             app.WaitUntil(() => system.Session.Snapshot is not null);
             Pass(app, 66);
             app.PressKey(Key.D1, KeyModifiers.Control);
-        }) { Size = new SizeF64(1300, 780) },
+        }) { Size = new SizeF64(1000, 560), Widths = [800, 1500, 2000] },
+        // A new address was saved, and the question is whether somebody still reaches the machine.
         new Shot<Settings.Views.SettingsView>("settings", CreateSettings, static (app, view) =>
         {
             app.WaitUntil(() => view.Session.Groups.Count == 6 && view.Session.Groups.All(static group => group.IsReady));
-        }) { Size = new SizeF64(1040, 700), Widths = [800, 1500, 2080] },
+            app.FinishMotion();
+            app.Find(Role.TextBox, "Gateway").Fill("192.168.1.9");
+            app.PressKey(Key.S, KeyModifiers.Control);
+            app.WaitUntil(() => app.Exists(Role.Button, "Keep them"));
+            app.Advance(TimeSpan.FromSeconds(4));
+        }) { Size = new SizeF64(1040, 640), Widths = [800, 1500, 2080] },
         new Shot<bool>("synthesizer", static () => (MainWindow.Create(new GalleryOptions { Page = "Synthesizer", Theme = IsDark ? ThemeChoice.Nocturne : ThemeChoice.Aubade }), true), static (app, _) =>
         {
             for (var i = 0; i < 40; i++)
@@ -89,6 +97,7 @@ internal static class AppShots
     private static (Window, EditorWindow) CreateEditor()
     {
         var disk = Editor.Sources.PracticeDisk.CreateSample(Application.Current.TimeProvider, out var project);
+        disk.Programs = new PlayedPrograms(project);
         return (EditorWindow.Create(disk, null, project, out var editor), editor);
     }
 
@@ -100,7 +109,7 @@ internal static class AppShots
         machine.Latency = TimeSpan.Zero;
         var look = new SettingsLook { Theme = IsDark ? "Nocturne" : "Aubade" };
         computer.ChangeElsewhere("look", new SettingEdit("theme", SettingEditKind.Set, $"\"{look.Theme}\""));
-        return (SettingsWindow.Create(new SeveralSettings(computer, machine), look, "gallery", out var view), view);
+        return (SettingsWindow.Create(new SeveralSettings(computer, machine), look, "practice.network", out var view), view);
     }
 
     private static void ShowPictures(TestApplication app, FilesWindow files)

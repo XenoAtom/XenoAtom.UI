@@ -19,13 +19,18 @@ internal static class HomeShots
         return new Window("Share a bill")
         {
             Content = new VStack(
-                new TextBlock(() => $"{bill.Value / people.Value:0.00} each").Kind(TextKind.Display),
+                new TextBlock(() => $"{bill.Value / people.Value:0.00} each")
+                    .Kind(TextKind.Display),
                 new TextBlock(() => $"The bill is {bill.Value:0.00}"),
-                new Slider(bill) { Name = "Bill", Maximum = 200, Step = .1, Width = 300 },
+                new Slider(bill)
+                    { Name = "Bill", Maximum = 200, Step = .1, Width = 300 },
                 new HStack(
-                    new Button("One less").Click(() => people.Value--).IsEnabled(() => people.Value > 1),
+                    new Button("One less").Click(() => people.Value--)
+                        .IsEnabled(() => people.Value > 1),
                     new TextBlock(() => $"{people.Value} people"),
-                    new Button("One more").Primary().Click(() => people.Value++)).Spacing(12)).Spacing(16).Padding(24),
+                    new Button("One more").Primary().Click(() => people.Value++))
+                    .Spacing(12))
+                .Spacing(16).Padding(24),
         };
     }
 }
