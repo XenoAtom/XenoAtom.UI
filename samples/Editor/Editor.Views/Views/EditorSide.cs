@@ -147,7 +147,7 @@ internal sealed class FileTab
                 draw.DrawKind(place, text.Kind);
             }
         });
-        Tab = new Tab("", view.Visual) { Mark = sign }.Text(() => text.Name).Tint(() => text.Kind.Hue).IsChanged(() => text.IsChanged);
+        Tab = new Tab("", view.Visual) { Mark = sign }.Text(() => VisibleText.Of(text.Name)).Tint(() => text.Kind.Hue).IsChanged(() => text.IsChanged);
 
         // A text in which somebody has written stays, also when it is saved.
         view.WhenChanged(() => IsPassing = false);

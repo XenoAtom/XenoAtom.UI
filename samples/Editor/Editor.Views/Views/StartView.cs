@@ -44,7 +44,7 @@ internal sealed class StartView : Component
         var tiles = new TileView<RecentFolder, string>(session.Recent, static folder => folder.Path, item => new FolderTile(_context, item))
         {
             Name = "Recent folders",
-            ItemText = static folder => folder.Name,
+            ItemText = static folder => VisibleText.Of(folder.Name),
             TilePadding = default,
             Spacing = 12,
             SelectionMode = SelectionMode.One,
@@ -81,11 +81,11 @@ internal sealed class StartView : Component
         var files = new ForEach<(RecentFolder Folder, string Way), string>(GetLast, static file => $"{file.Folder.Path}\n{file.Way}", item =>
         {
             // Many projects have a file with the same name, so each says its own.
-            var project = new TextBlock(() => item.Value.Folder.Name) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 0, 0) };
-            var name = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Left(new TextBlock(() => item.Value.Way[(item.Value.Way.LastIndexOf('/') + 1)..]) { MaxLines = 1, Trimming = TextTrimming.Middle }).Center(project);
-            var place = new TextBlock(() => item.Value.Way.LastIndexOf('/') is > 0 and var end ? item.Value.Way[..end] : "at the top") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle };
+            var project = new TextBlock(() => VisibleText.Of(item.Value.Folder.Name)) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 0, 0) };
+            var name = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Left(new TextBlock(() => VisibleText.Of(item.Value.Way[(item.Value.Way.LastIndexOf('/') + 1)..])) { MaxLines = 1, Trimming = TextTrimming.Middle }).Center(project);
+            var place = new TextBlock(() => item.Value.Way.LastIndexOf('/') is > 0 and var end ? VisibleText.Of(item.Value.Way[..end]) : "at the top") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle };
             return new Button(new HStack(Drawing.ForKind(_context, () => FileKind.Get(item.Value.Way), 22), new VStack(name, place) { Spacing = 1 }) { Spacing = 11, HorizontalAlignment = HorizontalAlignment.Stretch }) { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Stretch }
-                .Name(() => $"{item.Value.Way}, {item.Value.Folder.Name}").MinHeight(() => 44 * _context.TextScale).Click(() => _openFile(item.Value.Folder.Path, item.Value.Way));
+                .Name(() => VisibleText.Of($"{item.Value.Way}, {item.Value.Folder.Name}")).MinHeight(() => 44 * _context.TextScale).Click(() => _openFile(item.Value.Folder.Path, item.Value.Way));
         });
         return new VStack(new TextBlock("Files") { Kind = TextKind.Heading, Margin = new InsetsF64(10, 0, 0, 8) }, files) { Margin = new InsetsF64(28, 0, 0, 0) }.Width(() => LastWidth * _context.TextScale);
     }
@@ -163,14 +163,14 @@ internal sealed class StartView : Component
             var main = new Computed<ThemeColor>(() => _item.Value.Shares is [var first, ..] ? first.Kind.Hue : ThemeColor.InkFaint);
             var name = new HStack(
                 Drawing.ForFolder(_context, static () => false, () => main.Value),
-                new TextBlock(() => _item.Value.Name) { Kind = TextKind.Heading, MaxLines = 1, Trimming = TextTrimming.End }) { Spacing = 9 };
+                new TextBlock(() => VisibleText.Of(_item.Value.Name)) { Kind = TextKind.Heading, MaxLines = 1, Trimming = TextTrimming.End }) { Spacing = 9 };
             var branch = new HStack(
                 new Icon(Icons.Branch) { Color = ThemeColor.InkFaint, VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock(() => _item.Value.Branch) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.Middle }) { Spacing = 5 };
+                new TextBlock(() => VisibleText.Of(_item.Value.Branch ?? "")) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.Middle }) { Spacing = 5 };
             var kinds = new HStack(new ForEach<string, string>(() => _item.Value.Shares.Take(MostKinds).Select(static share => share.Kind.Name), static name => name, name => CreateKind(name.Value), new HStack { Spacing = 14 }));
             return new Card(() => main.Value, new DockLayout { Padding = new InsetsF64(16, 14, 16, 14), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
                 .Top(name)
-                .Top(new TextBlock(() => GetPath(_item.Value.Path)) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle, Margin = new InsetsF64(0, 4, 0, 0) })
+                .Top(new TextBlock(() => VisibleText.Of(GetPath(_item.Value.Path))) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle, Margin = new InsetsF64(0, 4, 0, 0) })
                 .Bottom(kinds.Margin(new InsetsF64(0, 8, 0, 0)))
                 .Bottom(new ShareBar(() => _item.Value.Shares) { HorizontalAlignment = HorizontalAlignment.Stretch })
                 .Bottom(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(0, 0, 0, 9) }
