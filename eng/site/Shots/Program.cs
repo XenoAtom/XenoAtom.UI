@@ -56,12 +56,14 @@ Parallel.ForEach(work, new ParallelOptions { MaxDegreeOfParallelism = 4 }, item 
         Console.Error.WriteLine($"{item.shot.Name}-{item.look.Ending} fails: {exception}");
     }
 });
+
+// After a failure the list still has the pictures that were written, and no file is taken for one that is gone
+folder.WriteList(isAll: names.Count == 0 && failures == 0);
 if (failures > 0)
 {
     return 1;
 }
 
-folder.WriteList(isAll: names.Count == 0);
 if (names.Count == 0)
 {
     ControlData.Write(ShotFolder.Find());

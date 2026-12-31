@@ -12,7 +12,7 @@ The public website, <https://xenoatom.github.io/ui>, built with [lunet](https://
 | :--- | :--- |
 | `readme.md` | The front page, in HTML |
 | `docs/*.md` | The user guide |
-| `controls/` | The pages of the controls |
+| `controls/` | A page for each control, see below |
 | `docs/menu.yml`, `menu.yml` | The menu of the guide, and the one at the top. A new page needs an entry |
 | `img/shots/` | The pictures of apps. `../eng/site/Shots` takes them. Nobody edits one by hand |
 | `fonts/` | Recursive, the font of the framework, from `../artifacts/timbre`, and Outfit, the font of the logo, for headings |
@@ -36,6 +36,29 @@ lunet build                          # the whole site, in .lunet/build/www
 ## Pictures
 
 A page names the dark picture of a shot: `![Files with a folder of photos](../img/shots/files-dark.webp)`. The layout adds the light one, and a reader sees the one of their mode. The text in the brackets says what the picture shows.
+
+```sh
+dotnet run --project eng/site/Shots -c Release                 # from the root of the repository: all pictures, in half a minute. It needs the program cwebp
+dotnet run --project eng/site/Shots -c Release -- files look   # only these shots
+dotnet run --project eng/site/Shots -c Release -- --data       # no pictures, only the data and the menu of the controls
+dotnet test src/XenoAtom.UI.Site.Tests -c Release    # fails for a picture that is old, missing or that no page shows
+```
+
+When a control changes how it looks, the test names the pictures to take again. Look at them before you commit them.
+
+## The controls
+
+`eng/site/Shots/ControlList.cs` names each control with its classes. The rest of its page comes from what is there already:
+
+| What | From |
+| :--- | :--- |
+| Summary, code, forms and keys | Its page in `samples/Gallery` |
+| Properties | The first sentence of their XML docs |
+| Pictures of the states | `One` in the list |
+| What a screen reader gets | The tree of the picture at the top |
+| Which control fits better | `controls/<name>.md`, by hand |
+
+A new control needs an entry in the list and this file. The test fails until both are there.
 
 ## Parts of the guide
 

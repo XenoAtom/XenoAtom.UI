@@ -89,6 +89,7 @@
     .look-keys label:has(:checked) { background: var(--ink); color: var(--ground); }
     .look-keys label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
     .look-line, .look-picture { display: none; }
+    .look-keys ~ .code-toolbar > .toolbar { display: none; } /* One short line, and seven that wait */
     @each $look in system, nocturne, aubade, green, rose, marcato, large, draft {
         body:has([name="look"][value="#{$look}"]:checked) & [data-for="#{$look}"] { display: block; }
     }

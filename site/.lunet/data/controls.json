@@ -10,7 +10,7 @@
         "address": "XenoAtom.UI.Controls.Button"
       }
     ],
-    "code": "internal static class ButtonSample\n{\n    public static Visual Create()\n    {\n        var takes = new State<int>(0);\n        return new HStack(\n            new Button(\"Record\").Primary().Click(() => takes.Value++),\n            new Button(\"Clear\").Click(() => takes.Value = 0)\n                .IsEnabled(() => takes.Value > 0),\n            new TextBlock(() => takes.Value == 1 ? \"1 take\" : $\"{takes.Value} takes\"))\n                .Spacing(8);\n    }\n}",
+    "code": "var takes = new State<int>(0);\nreturn new HStack(\n    new Button(\"Record\").Primary().Click(() => takes.Value++),\n    new Button(\"Clear\").Click(() => takes.Value = 0).IsEnabled(() => takes.Value > 0),\n    new TextBlock(() => takes.Value == 1 ? \"1 take\" : $\"{takes.Value} takes\")).Spacing(8);",
     "states": [
       {
         "title": "Normal",
@@ -84,7 +84,7 @@
         "text": "Goes to the next one"
       }
     ],
-    "tree": "Button \"Record\"\nButton \"Clear\" (Disabled)\nText \"0 takes\""
+    "tree": "Button \"Record\" (Focused)\nButton \"Clear\"\nText \"3 takes\""
   },
   {
     "name": "Split button",
@@ -97,7 +97,7 @@
         "address": "XenoAtom.UI.Controls.SplitButton"
       }
     ],
-    "code": "internal static class SplitButtonSample\n{\n    public static Visual Create()\n    {\n        var said = new State<string>(\"Nothing is installed\");\n        return new VStack(\n            new SplitButton(\"Install\", new Menu(\n                new MenuItem(\"Install for all users\",\n                    () => said.Value = \"Installed for all users\"),\n                new MenuItem(\"Download only\", () => said.Value = \"Downloaded\")))\n            {\n                Kind = ButtonKind.Primary,\n                MenuName = \"More ways to install\",\n            }.Click(() => said.Value = \"Installed for you\"),\n            new TextBlock(() => said.Value)) { Spacing = 8 };\n    }\n}",
+    "code": "var said = new State<string>(\"Nothing is installed\");\nreturn new VStack(\n    new SplitButton(\"Install\", new Menu(\n        new MenuItem(\"Install for all users\", () => said.Value = \"Installed for all users\"),\n        new MenuItem(\"Download only\", () => said.Value = \"Downloaded\")))\n    {\n        Kind = ButtonKind.Primary,\n        MenuName = \"More ways to install\",\n    }.Click(() => said.Value = \"Installed for you\"),\n    new TextBlock(() => said.Value)) { Spacing = 8 };",
     "states": [
       {
         "title": "Normal",
@@ -179,7 +179,7 @@
         "address": "XenoAtom.UI.Input.Command"
       }
     ],
-    "code": "internal static class CommandSample\n{\n    public static Visual Create()\n    {\n        var isStarred = new State<bool>(false);\n        void Change() => isStarred.Value = !isStarred.Value;\n\n        var star = new Command(\"Star\", Change)\n        {\n            Icon = Icons.Star,\n            Description = \"Keep this take\",\n            Gesture = KeyGesture.Primary(Key.D),\n            CheckedWhen = () => isStarred.Value,\n        };\n\n        return new HStack(\n            new Button(star),\n            Button.IconOnly(star),\n            new TextBlock(() => isStarred.Value ? \"Kept\" : \"Not kept\")).Spacing(8);\n    }\n}",
+    "code": "var isStarred = new State<bool>(false);\nvoid Change() => isStarred.Value = !isStarred.Value;\n\nvar star = new Command(\"Star\", Change)\n{\n    Icon = Icons.Star,\n    Description = \"Keep this take\",\n    Gesture = KeyGesture.Primary(Key.D),\n    CheckedWhen = () => isStarred.Value,\n};\n\nreturn new HStack(\n    new Button(star),\n    Button.IconOnly(star),\n    new TextBlock(() => isStarred.Value ? \"Kept\" : \"Not kept\")).Spacing(8);",
     "states": [],
     "examples": [
       {
@@ -234,7 +234,7 @@
     ],
     "hasMoreProperties": false,
     "keys": [],
-    "tree": "ToggleButton \"Star\" = off help \"Keep this take\"\nToggleButton \"Star\" = off help \"Keep this take\"\nText \"Not kept\""
+    "tree": "ToggleButton \"Star\" = on (Focused) help \"Keep this take\"\nToggleButton \"Star\" = on help \"Keep this take\"\nText \"Kept\""
   },
   {
     "name": "Drag and drop",
@@ -348,7 +348,7 @@
         "address": "XenoAtom.UI.Controls.Link"
       }
     ],
-    "code": "internal static class LinkSample\n{\n    public static Visual Create()\n    {\n        var isShown = new State<bool>(false);\n        return new VStack(\n            new Link(\"The project\", new Uri(\"https://github.com/XenoAtom/XenoAtom.UI\")),\n            new Link(null, new Uri(\"mailto:somebody@example.com\")),\n            new Link(\"Show more\").Text(() => isShown.Value ? \"Show less\" : \"Show more\")\n                .Click(() => isShown.Value = !isShown.Value),\n            new If(() => isShown.Value,\n                static () => \"A link can lead to a place in the app.\")) { Spacing = 8 };\n    }\n}",
+    "code": "var isShown = new State<bool>(false);\nreturn new VStack(\n    new Link(\"The project\", new Uri(\"https://github.com/XenoAtom/XenoAtom.UI\")),\n    new Link(null, new Uri(\"mailto:somebody@example.com\")),\n    new Link(\"Show more\").Text(() => isShown.Value ? \"Show less\" : \"Show more\")\n        .Click(() => isShown.Value = !isShown.Value),\n    new If(() => isShown.Value,\n        static () => \"A link can lead to a place in the app.\")) { Spacing = 8 };",
     "states": [
       {
         "title": "Normal",
@@ -421,7 +421,7 @@
         "address": "XenoAtom.UI.Controls.MenuSeparator"
       }
     ],
-    "code": "internal static class MenuSample\n{\n    public static Visual Create()\n    {\n        var last = new State<string>(\"Nothing yet\");\n        var menu = new Menu(\n            new MenuItem(\"Copy\", () => last.Value = \"Copy\").Icon(Icons.Copy),\n            new MenuItem(\"Paste\", () => last.Value = \"Paste\").Icon(Icons.Paste),\n            new MenuSeparator(),\n            new MenuItem(\n                \"Send to\",\n                new MenuItem(\"Mail\", () => last.Value = \"Mail\"),\n                new MenuItem(\"Printer\", () => last.Value = \"Printer\")),\n            new MenuItem(\"Remove\", () => last.Value = \"Remove\")\n            {\n                IsDanger = true,\n                Icon = Icons.Trash,\n            });\n\n        var button = new Button(\"Edit\");\n        return new HStack(\n            button.Click(() => menu.Open(button)),\n            new TextBlock(() => last.Value)).Spacing(8).ContextMenu(menu);\n    }\n}",
+    "code": "var last = new State<string>(\"Nothing yet\");\nvar menu = new Menu(\n    new MenuItem(\"Copy\", () => last.Value = \"Copy\").Icon(Icons.Copy),\n    new MenuItem(\"Paste\", () => last.Value = \"Paste\").Icon(Icons.Paste),\n    new MenuSeparator(),\n    new MenuItem(\n        \"Send to\",\n        new MenuItem(\"Mail\", () => last.Value = \"Mail\"),\n        new MenuItem(\"Printer\", () => last.Value = \"Printer\")),\n    new MenuItem(\"Remove\", () => last.Value = \"Remove\")\n    {\n        IsDanger = true,\n        Icon = Icons.Trash,\n    });\n\nvar button = new Button(\"Edit\");\nreturn new HStack(\n    button.Click(() => menu.Open(button)),\n    new TextBlock(() => last.Value)).Spacing(8).ContextMenu(menu);",
     "states": [],
     "examples": [],
     "properties": [],
@@ -461,7 +461,7 @@
         "address": "XenoAtom.UI.Controls.CheckBox"
       }
     ],
-    "code": "internal static class CheckBoxSample\n{\n    public static Visual Create()\n    {\n        State<bool>[] services = [new(true), new(false)];\n        var all = new CheckBox(\"All services\")\n            .IsOn(() => services.All(static service => service.Value))\n            .IsMixed(() => services[0].Value != services[1].Value);\n        all.Toggled += (_, _) =>\n        {\n            // The box follows the services, so a press changes these.\n            var isOn = !services.All(static service => service.Value);\n            foreach (var service in services)\n            {\n                service.Value = isOn;\n            }\n        };\n        return new VStack(\n            all,\n            new VStack(\n                new CheckBox(\"Printing\").IsOn(services[0]),\n                new CheckBox(\"Sound\").IsOn(services[1])).Spacing(8)\n                    .Padding(new InsetsF64(24, 0, 0, 0))).Spacing(8);\n    }\n}",
+    "code": "State<bool>[] services = [new(true), new(false)];\nvar all = new CheckBox(\"All services\")\n    .IsOn(() => services.All(static service => service.Value))\n    .IsMixed(() => services[0].Value != services[1].Value);\nall.Toggled += (_, _) =>\n{\n    // The box follows the services, so a press changes these.\n    var isOn = !services.All(static service => service.Value);\n    foreach (var service in services)\n    {\n        service.Value = isOn;\n    }\n};\nreturn new VStack(\n    all,\n    new VStack(\n        new CheckBox(\"Printing\").IsOn(services[0]),\n        new CheckBox(\"Sound\").IsOn(services[1])).Spacing(8)\n            .Padding(new InsetsF64(24, 0, 0, 0))).Spacing(8);",
     "states": [
       {
         "title": "Normal",
@@ -530,7 +530,7 @@
         "address": "XenoAtom.UI.Controls.Switch"
       }
     ],
-    "code": "internal static class SwitchSample\n{\n    public static Visual Create()\n    {\n        var isShared = new State<bool>(true);\n        var isQuiet = new State<bool>(false);\n        return new VStack(\n            new Switch(\"Share with this network\", \"Others see this computer\")\n                .IsOn(isShared).HorizontalAlignment(HorizontalAlignment.Stretch),\n            new Switch(\"Do not disturb\").IsOn(isQuiet)\n                .HorizontalAlignment(HorizontalAlignment.Stretch),\n            new TextBlock(() => isShared.Value ? \"Others see this computer now\"\n                : \"Nobody sees this computer\").Color(ThemeColor.InkSoft)) { Spacing = 12,\n                Width = 320 };\n    }\n}",
+    "code": "var isShared = new State<bool>(true);\nvar isQuiet = new State<bool>(false);\nreturn new VStack(\n    new Switch(\"Share with this network\", \"Others see this computer\").IsOn(isShared)\n        .HorizontalAlignment(HorizontalAlignment.Stretch),\n    new Switch(\"Do not disturb\").IsOn(isQuiet)\n        .HorizontalAlignment(HorizontalAlignment.Stretch),\n    new TextBlock(() => isShared.Value ? \"Others see this computer now\"\n        : \"Nobody sees this computer\").Color(ThemeColor.InkSoft)) { Spacing = 12,\n        Width = 320 };",
     "states": [
       {
         "title": "Normal",
@@ -595,7 +595,7 @@
         "address": "XenoAtom.UI.Controls.ToggleButton"
       }
     ],
-    "code": "internal static class ToggleSample\n{\n    public static Visual Create()\n    {\n        var isFollowing = new State<bool>(true);\n        return new HStack(\n            new ToggleButton(\"Follow\").IsOn(isFollowing),\n            new TextBlock(() => isFollowing.Value ? \"The log stays at its end\"\n                : \"The log stays where it is\")).Spacing(12);\n    }\n}",
+    "code": "var isFollowing = new State<bool>(true);\nreturn new HStack(\n    new ToggleButton(\"Follow\").IsOn(isFollowing),\n    new TextBlock(() => isFollowing.Value ? \"The log stays at its end\"\n        : \"The log stays where it is\")).Spacing(12);",
     "states": [
       {
         "title": "Normal",
@@ -748,7 +748,7 @@
         "address": "XenoAtom.UI.Controls.Select-1"
       }
     ],
-    "code": "internal static class SelectSample\n{\n    public static Visual Create()\n    {\n        var rate = new State<int>(48000);\n        return new VStack(\n            new Select<int>(rate, static rate => $\"{rate / 1000.0} kHz\", 44100, 48000,\n                96000, 192000) { Name = \"Sample rate\" },\n            new TextBlock(() => $\"{rate.Value} samples in a second\")\n                .Color(ThemeColor.InkSoft)) { Spacing = 12 };\n    }\n}",
+    "code": "var rate = new State<int>(48000);\nreturn new VStack(\n    new Select<int>(rate, static rate => $\"{rate / 1000.0} kHz\", 44100, 48000, 96000,\n        192000) { Name = \"Sample rate\" },\n    new TextBlock(() => $\"{rate.Value} samples in a second\")\n        .Color(ThemeColor.InkSoft)) { Spacing = 12 };",
     "states": [],
     "examples": [
       {
@@ -908,7 +908,7 @@
         "address": "XenoAtom.UI.Controls.Slider"
       }
     ],
-    "code": "internal static class SliderSample\n{\n    public static Visual Create()\n    {\n        var (gain, saved) = (new State<double>(-6), new State<double>(-6));\n        var fader = new Slider(gain)\n        {\n            Name = \"Gain\",\n            Minimum = -60,\n            Maximum = 12,\n            Step = .5,\n            DefaultValue = 0,\n            Width = 240,\n            Format = static value => $\"{value:0.0} dB\",\n        };\n        fader.Committed += (_, _) => saved.Value = gain.Value;\n        return new VStack(\n            new HStack(fader, new TextBlock(() => $\"{gain.Value:0.0} dB\")\n                .Kind(TextKind.Numeric)).Spacing(12),\n            new TextBlock(() => $\"Saved: {saved.Value:0.0} dB\")\n                .Color(ThemeColor.InkSoft)) { Spacing = 12 };\n    }\n}",
+    "code": "var (gain, saved) = (new State<double>(-6), new State<double>(-6));\nvar fader = new Slider(gain)\n{\n    Name = \"Gain\",\n    Minimum = -60,\n    Maximum = 12,\n    Step = .5,\n    DefaultValue = 0,\n    Width = 240,\n    Format = static value => $\"{value:0.0} dB\",\n};\nfader.Committed += (_, _) => saved.Value = gain.Value;\nreturn new VStack(\n    new HStack(fader, new TextBlock(() => $\"{gain.Value:0.0} dB\").Kind(TextKind.Numeric))\n        .Spacing(12),\n    new TextBlock(() => $\"Saved: {saved.Value:0.0} dB\")\n        .Color(ThemeColor.InkSoft)) { Spacing = 12 };",
     "states": [
       {
         "title": "Normal",
@@ -1183,7 +1183,7 @@
         "address": "XenoAtom.UI.Controls.TextBox-1"
       }
     ],
-    "code": "internal static class TextBoxSample\n{\n    public static Visual Create()\n    {\n        var host = new State<string>(\"melody.local\");\n        return new VStack(\n            new TextBox { Name = \"Host\", Width = 260, IsClearable = true }\n                .Text(host)\n                .Validate(static text => text.Contains(' ') ? \"A name has no space.\"\n                    : null),\n            new TextBlock(() => host.Value.Length == 0\n                ? \"No host yet\"\n                : $\"Connects to {host.Value}\")).Spacing(8);\n    }\n}",
+    "code": "var host = new State<string>(\"melody.local\");\nreturn new VStack(\n    new TextBox { Name = \"Host\", Width = 260, IsClearable = true }\n        .Text(host)\n        .Validate(static text => text.Contains(' ') ? \"A name has no space.\" : null),\n    new TextBlock(() => host.Value.Length == 0\n        ? \"No host yet\"\n        : $\"Connects to {host.Value}\")).Spacing(8);",
     "states": [
       {
         "title": "Normal",
@@ -1392,7 +1392,7 @@
         "address": "XenoAtom.UI.Controls.SearchBox"
       }
     ],
-    "code": "internal static class SearchBoxSample\n{\n    public static Visual Create()\n    {\n        var trees = new BindableList<string>([\"Alder\", \"Apple\", \"Ash\", \"Beech\", \"Birch\",\n            \"Cedar\", \"Cherry\", \"Elm\", \"Fir\", \"Hazel\", \"Larch\", \"Lime\", \"Maple\", \"Oak\",\n            \"Pine\", \"Plum\", \"Poplar\", \"Rowan\", \"Spruce\", \"Willow\"]);\n        var search = new SearchBox { Name = \"Search trees\", Width = 260 };\n        var list = new ListView<string,\n            string>(trees, static tree => tree,\n            static tree => new TextBlock(() => tree.Value))\n        {\n            Name = \"Trees\",\n            Height = 150,\n            EmptyContent = static () => new TextBlock(\"No tree has this in its name\")\n                .Color(ThemeColor.InkSoft),\n        }.Filter(() =>\n        {\n            // Read outside of the filter, so that the list looks at its items again when\n            // the term is another one.\n            var term = search.Term;\n            return tree => tree.Contains(term, StringComparison.CurrentCultureIgnoreCase);\n        });\n\n        search.ResultCount(() => list.ItemCount).TotalCount(() => trees.Count)\n            .Results = list;\n        return new VStack(search, list) { Spacing = 8,\n            HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n}",
+    "code": "var trees = new BindableList<string>([\"Alder\", \"Apple\", \"Ash\", \"Beech\", \"Birch\", \"Cedar\",\n    \"Cherry\", \"Elm\", \"Fir\", \"Hazel\", \"Larch\", \"Lime\", \"Maple\", \"Oak\", \"Pine\", \"Plum\",\n    \"Poplar\", \"Rowan\", \"Spruce\", \"Willow\"]);\nvar search = new SearchBox { Name = \"Search trees\", Width = 260 };\nvar list = new ListView<string, string>(trees, static tree => tree,\n    static tree => new TextBlock(() => tree.Value))\n{\n    Name = \"Trees\",\n    Height = 150,\n    EmptyContent = static () => new TextBlock(\"No tree has this in its name\")\n        .Color(ThemeColor.InkSoft),\n}.Filter(() =>\n{\n    // Read outside of the filter, so that the list looks at its items again when the term\n    // is another one.\n    var term = search.Term;\n    return tree => tree.Contains(term, StringComparison.CurrentCultureIgnoreCase);\n});\n\nsearch.ResultCount(() => list.ItemCount).TotalCount(() => trees.Count).Results = list;\nreturn new VStack(search, list) { Spacing = 8,\n    HorizontalAlignment = HorizontalAlignment.Stretch };",
     "states": [
       {
         "title": "Normal",
@@ -1486,7 +1486,7 @@
         "text": "Searches at once"
       }
     ],
-    "tree": "SearchBox \"Search trees\" = \"\" help \"Search\"\nList \"Trees\", 20 items\n  ScrollArea\n    ListItem \"Alder\", 1 of 20\n    ListItem \"Apple\", 2 of 20\n    ListItem \"Ash\", 3 of 20\n    ListItem \"Beech\", 4 of 20\n    ListItem \"Birch\", 5 of 20\n    ListItem \"Cedar\", 6 of 20\n    ListItem \"Cherry\", 7 of 20\n    ListItem \"Elm\", 8 of 20\n    ScrollBar = 0 in 0..418"
+    "tree": "SearchBox \"Search trees\" = \"ch\" help \"Search\"\n  Status \"4 of 20\" (Live)\n  Button \"Clear\"\nList \"Trees\", 4 items\n  ScrollArea\n    ListItem \"Beech\", 1 of 4\n    ListItem \"Birch\", 2 of 4\n    ListItem \"Cherry\", 3 of 4\n    ListItem \"Larch\", 4 of 4"
   },
   {
     "name": "Number box",
@@ -1499,7 +1499,7 @@
         "address": "XenoAtom.UI.Controls.NumberBox-1"
       }
     ],
-    "code": "internal static class NumberSample\n{\n    public static Visual Create()\n    {\n        var memory = new State<int>(512);\n        return new HStack(\n            new NumberBox<int>(memory)\n            {\n                Name = \"Memory\",\n                Unit = \"MiB\",\n                Minimum = 64,\n                Maximum = 65536,\n                Step = 64,\n            },\n            new TextBlock(() => $\"{memory.Value / 1024.0:0.00} GiB\")).Spacing(12);\n    }\n}",
+    "code": "var memory = new State<int>(512);\nreturn new HStack(\n    new NumberBox<int>(memory)\n    {\n        Name = \"Memory\",\n        Unit = \"MiB\",\n        Minimum = 64,\n        Maximum = 65536,\n        Step = 64,\n    },\n    new TextBlock(() => $\"{memory.Value / 1024.0:0.00} GiB\")).Spacing(12);",
     "states": [
       {
         "title": "Normal",
@@ -1620,7 +1620,7 @@
         "address": "XenoAtom.UI.Controls.DatePicker"
       }
     ],
-    "code": "internal static class DateSample\n{\n    public static Visual Create()\n    {\n        var first = new State<DateOnly>(new DateOnly(2027, 1, 7));\n        var last = new State<DateOnly?>(null);\n        return new Form(\n            new Field(\"From\", new DatePicker(first)),\n            new Field(\"Until\", new DatePicker(last) { IsOptional = true }.Minimum(() =>\n                first.Value))\n                .Help(() => last.Value is { } day\n                    ? $\"{day.DayNumber - first.Value.DayNumber + 1} days\"\n                    : \"Without an end\"));\n    }\n}",
+    "code": "var first = new State<DateOnly>(new DateOnly(2027, 1, 7));\nvar last = new State<DateOnly?>(null);\nreturn new Form(\n    new Field(\"From\", new DatePicker(first)),\n    new Field(\"Until\", new DatePicker(last) { IsOptional = true }.Minimum(() =>\n        first.Value))\n        .Help(() => last.Value is { } day\n            ? $\"{day.DayNumber - first.Value.DayNumber + 1} days\" : \"Without an end\"));",
     "states": [
       {
         "title": "Normal",
@@ -1745,7 +1745,7 @@
         "address": "XenoAtom.UI.Controls.TimePicker"
       }
     ],
-    "code": "internal static class TimeSample\n{\n    public static Visual Create()\n    {\n        var start = new State<TimeOnly>(new TimeOnly(9, 30));\n        return new Field(\"Meeting\", new TimePicker(start)\n        {\n            Minimum = new TimeOnly(8, 0),\n            Maximum = new TimeOnly(18, 0),\n            Step = TimeSpan.FromMinutes(15),\n        }).Help(() => $\"It ends at {start.Value.AddHours(1):t}.\");\n    }\n}",
+    "code": "var start = new State<TimeOnly>(new TimeOnly(9, 30));\nreturn new Field(\"Meeting\", new TimePicker(start)\n{\n    Minimum = new TimeOnly(8, 0),\n    Maximum = new TimeOnly(18, 0),\n    Step = TimeSpan.FromMinutes(15),\n}).Help(() => $\"It ends at {start.Value.AddHours(1):t}.\");",
     "states": [],
     "examples": [
       {
@@ -1856,7 +1856,7 @@
         "address": "XenoAtom.UI.Controls.ColorSwatch"
       }
     ],
-    "code": "internal static class ColorSample\n{\n    public static Visual Create()\n    {\n        var accent = new State<Color>(Color.FromSrgb(0x4B, 0xB6, 0xFF));\n        return new HStack(\n            new ColorPicker(accent) { Name = \"Accent\" },\n            new TextBlock(\"Melody\") { Kind = TextKind.Heading }.Color(() => accent.Value))\n                .Spacing(12);\n    }\n}",
+    "code": "var accent = new State<Color>(Color.FromSrgb(0x4B, 0xB6, 0xFF));\nreturn new HStack(\n    new ColorPicker(accent) { Name = \"Accent\" },\n    new TextBlock(\"Melody\") { Kind = TextKind.Heading }.Color(() => accent.Value))\n        .Spacing(12);",
     "states": [],
     "examples": [
       {
@@ -1940,7 +1940,7 @@
         "address": "XenoAtom.UI.Controls.Form"
       }
     ],
-    "code": "internal static class FieldSample\n{\n    public static Visual Create()\n    {\n        var (name, port, isShared) = (new State<string>(\"cedar\"), new State<int>(70000),\n            new State<bool>(true));\n\n        return new Form(\n            new Field(\"Name\", new TextBox()\n                .Text(name)) { Help = \"Other machines see this name\" },\n            new Field(\"Port\", TextBox.For<int>().Value(port)\n                .Validate(static port => port is > 0 and < 65536 ? null\n                : \"Use a number from 1 to 65535.\"))\n            {\n                Help = \"The server listens here\",\n                Action = new Button(\"Default\").Click(() => port.Value = 5432),\n            },\n            new Field(\"Network\", new CheckBox(\"Share the library\")\n                .IsOn(isShared))) { MaxWidth = 420 };\n    }\n}",
+    "code": "var (name, port, isShared) = (new State<string>(\"cedar\"), new State<int>(70000),\n    new State<bool>(true));\n\nreturn new Form(\n    new Field(\"Name\", new TextBox().Text(name)) { Help = \"Other machines see this name\" },\n    new Field(\"Port\", TextBox.For<int>().Value(port)\n        .Validate(static port => port is > 0 and < 65536 ? null\n        : \"Use a number from 1 to 65535.\"))\n    {\n        Help = \"The server listens here\",\n        Action = new Button(\"Default\").Click(() => port.Value = 5432),\n    },\n    new Field(\"Network\", new CheckBox(\"Share the library\")\n        .IsOn(isShared))) { MaxWidth = 420 };",
     "states": [],
     "examples": [
       {
@@ -1986,7 +1986,7 @@
         "address": "XenoAtom.UI.Controls.PropertyGrid"
       }
     ],
-    "code": "internal static class PropertyGridSample\n{\n    public static Visual Create()\n    {\n        var memory = new State<int>(80);\n        var restarts = new State<bool>(true);\n        var level = new State<string>(\"Info\");\n        return new PropertyGrid(\n            new NumberProperty<int>(\"Memory\", memory) { Group = \"Limits\", Unit = \"MiB\",\n                Minimum = 16, Default = 64 },\n            new SwitchProperty(\"Restart\", restarts) { Group = \"Start\", Default = true },\n            new ChoiceProperty<string>(\"Log level\", level, \"Error\", \"Info\",\n                \"Debug\") { Group = \"Start\", Default = \"Info\" },\n            new Property<double>(\"Share\", new State<double>(.5),\n                static share => new Slider(share)) { Group = \"Start\",\n                Default = .5 }) { Width = 300, Height = 240 };\n    }\n}",
+    "code": "var memory = new State<int>(80);\nvar restarts = new State<bool>(true);\nvar level = new State<string>(\"Info\");\nreturn new PropertyGrid(\n    new NumberProperty<int>(\"Memory\", memory) { Group = \"Limits\", Unit = \"MiB\",\n        Minimum = 16, Default = 64 },\n    new SwitchProperty(\"Restart\", restarts) { Group = \"Start\", Default = true },\n    new ChoiceProperty<string>(\"Log level\", level, \"Error\", \"Info\",\n        \"Debug\") { Group = \"Start\", Default = \"Info\" },\n    new Property<double>(\"Share\", new State<double>(.5),\n        static share => new Slider(share)) { Group = \"Start\", Default = .5 }) { Width = 300,\n        Height = 240 };",
     "states": [],
     "examples": [
       {
@@ -2037,7 +2037,7 @@
         "address": "XenoAtom.UI.Controls.MaskedInput"
       }
     ],
-    "code": "internal static class MaskedSample\n{\n    public static Visual Create()\n    {\n        var address = new State<string>(\"192.168.1.24\");\n        var serial = new State<string>(\"KX40-B7Q2\");\n        var phone = new State<string>(\"0301234567\");\n\n        var addressField = new MaskedInput(\"099.099.099.099\").Text(address);\n        addressField.Validate(static text =>\n            Array.Exists(text.Split('.'),\n            static part => part.Length > 0 && int.Parse(part) > 255)\n            ? \"Each number goes up to 255\" : null);\n        var serialField = new MaskedInput(\">AAAA-AAAA-AAAA\").Text(serial);\n        var phoneField = new MaskedInput(\"(000) 000-0000\") { KeepsSeparators = false }.Text(\n            phone);\n        return new VStack(\n            new Form(\n                new Field(\"Address\", addressField) { Help = \"In your network\" },\n                new Field(\"Hardware\", new MaskedInput(\n                    \">HH:HH:HH:HH:HH:HH\") { Text = \"3C:07:54:1A:9E:F2\" }) { Help = \"On the back of the printer\" },\n                new Field(\"Serial number\",\n                    serialField) { Help = \"Twelve signs, on the same label\" },\n                new Field(\"Service\", phoneField) { Help = \"Without the separators in the data\" }),\n            new Button(\"Add the printer\").Primary()\n                .IsEnabled(() => addressField.IsComplete && addressField.Error is null\n                && serialField.IsComplete && phoneField.IsComplete)) { Spacing = 12,\n                HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n}",
+    "code": "var address = new State<string>(\"192.168.1.24\");\nvar serial = new State<string>(\"KX40-B7Q2\");\nvar phone = new State<string>(\"0301234567\");\n\nvar addressField = new MaskedInput(\"099.099.099.099\").Text(address);\naddressField.Validate(static text =>\n    Array.Exists(text.Split('.'), static part => part.Length > 0 && int.Parse(part) > 255)\n    ? \"Each number goes up to 255\" : null);\nvar serialField = new MaskedInput(\">AAAA-AAAA-AAAA\").Text(serial);\nvar phoneField = new MaskedInput(\"(000) 000-0000\") { KeepsSeparators = false }.Text(phone);\nreturn new VStack(\n    new Form(\n        new Field(\"Address\", addressField) { Help = \"In your network\" },\n        new Field(\"Hardware\", new MaskedInput(\n            \">HH:HH:HH:HH:HH:HH\") { Text = \"3C:07:54:1A:9E:F2\" }) { Help = \"On the back of the printer\" },\n        new Field(\"Serial number\",\n            serialField) { Help = \"Twelve signs, on the same label\" },\n        new Field(\"Service\", phoneField) { Help = \"Without the separators in the data\" }),\n    new Button(\"Add the printer\").Primary()\n        .IsEnabled(() => addressField.IsComplete && addressField.Error is null\n        && serialField.IsComplete && phoneField.IsComplete)) { Spacing = 12,\n        HorizontalAlignment = HorizontalAlignment.Stretch };",
     "states": [],
     "examples": [],
     "properties": [
@@ -2093,7 +2093,7 @@
         "address": "XenoAtom.UI.Controls.PasswordBox"
       }
     ],
-    "code": "internal static class PasswordSample\n{\n    public static Visual Create()\n    {\n        var password = new PasswordBox { Name = \"Password\", Width = 220 };\n        return new WrapStack(\n            password,\n            new Button(\"Sign in\")\n                .Primary()\n                .IsEnabled(() => password.Length > 0)\n                .Click(() =>\n                {\n                    password.Use(static characters =>\n                    {\n                        // Send the characters.\n                    });\n                    password.Clear();\n                })) { Spacing = 8, LineSpacing = 8 };\n    }\n}",
+    "code": "var password = new PasswordBox { Name = \"Password\", Width = 220 };\nreturn new WrapStack(\n    password,\n    new Button(\"Sign in\")\n        .Primary()\n        .IsEnabled(() => password.Length > 0)\n        .Click(() =>\n        {\n            password.Use(static characters =>\n            {\n                // Send the characters.\n            });\n            password.Clear();\n        })) { Spacing = 8, LineSpacing = 8 };",
     "states": [],
     "examples": [],
     "properties": [
@@ -2124,7 +2124,7 @@
     ],
     "hasMoreProperties": false,
     "keys": [],
-    "tree": "PasswordBox \"Password\" = \"\"\nButton \"Sign in\" (Disabled)"
+    "tree": "PasswordBox \"Password\" = \"•••••••••••••\" (Focused)\nButton \"Sign in\""
   },
   {
     "name": "Code editor",
@@ -2274,7 +2274,7 @@
         "address": "XenoAtom.UI.Controls.TextBlock"
       }
     ],
-    "code": "internal static class TextSample\n{\n    public static Visual Create()\n    {\n        var text = \"The build takes 3.8 seconds with -m:6.\";\n        return new VStack(\n            new TextBlock(\"Build\").Kind(TextKind.Title),\n            new TextBlock(text)\n            {\n                IsSelectable = true,\n                Spans =\n                [\n                    new TextSpan(text.IndexOf(\"3.8\"), 11) { Weight = 700 },\n                    new TextSpan(text.IndexOf(\"-m\"), 4) { IsMono = true },\n                ],\n            }).Spacing(4);\n    }\n}",
+    "code": "var text = \"The build takes 3.8 seconds with -m:6.\";\nreturn new VStack(\n    new TextBlock(\"Build\").Kind(TextKind.Title),\n    new TextBlock(text)\n    {\n        IsSelectable = true,\n        Spans =\n        [\n            new TextSpan(text.IndexOf(\"3.8\"), 11) { Weight = 700 },\n            new TextSpan(text.IndexOf(\"-m\"), 4) { IsMono = true },\n        ],\n    }).Spacing(4);",
     "states": [],
     "examples": [],
     "properties": [
@@ -2419,7 +2419,7 @@
         "address": "XenoAtom.UI.Controls.Lamp"
       }
     ],
-    "code": "internal static class LampSample\n{\n    public static Visual Create()\n    {\n        var isRunning = new State<bool>(true);\n        return new HStack(\n            new Button(new TextBlock(() => isRunning.Value ? \"Stop\" : \"Start\"))\n                .Click(() => isRunning.Value = !isRunning.Value),\n            new Lamp().Text(() => isRunning.Value ? \"Running\" : \"Stopped\")\n                .State(() => isRunning.Value ? LampState.Ok\n                : LampState.Off)) { Spacing = 12 };\n    }\n}",
+    "code": "var isRunning = new State<bool>(true);\nreturn new HStack(\n    new Button(new TextBlock(() => isRunning.Value ? \"Stop\" : \"Start\"))\n        .Click(() => isRunning.Value = !isRunning.Value),\n    new Lamp().Text(() => isRunning.Value ? \"Running\" : \"Stopped\")\n        .State(() => isRunning.Value ? LampState.Ok : LampState.Off)) { Spacing = 12 };",
     "states": [],
     "examples": [
       {
@@ -2453,7 +2453,7 @@
         "address": "XenoAtom.UI.Controls.Paragraph"
       }
     ],
-    "code": "internal static class ParagraphSample\n{\n    public static Visual Create()\n    {\n        var guide = new Uri(\"https://xenoatom.github.io\");\n        return new VStack(\n            new TextBlock(\"Before the first build\").Kind(TextKind.Subheading),\n            new Paragraph(\n                \"Install the \",\n                new ParagraphRun(\"SDK\") { IsStrong = true },\n                \" and run \",\n                new ParagraphRun(\"dotnet build\") { IsCode = true },\n                \" once. The \",\n                new ParagraphRun(\"guide\") { Link = guide },\n                \" says what to do when it fails. It takes \",\n                new ParagraphRun(\"ten\") { IsStruck = true },\n                \" four minutes.\")\n            {\n                IsSelectable = true,\n                MaxWidth = 420,\n            }) { Spacing = 8 };\n    }\n}",
+    "code": "var guide = new Uri(\"https://xenoatom.github.io\");\nreturn new VStack(\n    new TextBlock(\"Before the first build\").Kind(TextKind.Subheading),\n    new Paragraph(\n        \"Install the \",\n        new ParagraphRun(\"SDK\") { IsStrong = true },\n        \" and run \",\n        new ParagraphRun(\"dotnet build\") { IsCode = true },\n        \" once. The \",\n        new ParagraphRun(\"guide\") { Link = guide },\n        \" says what to do when it fails. It takes \",\n        new ParagraphRun(\"ten\") { IsStruck = true },\n        \" four minutes.\")\n    {\n        IsSelectable = true,\n        MaxWidth = 420,\n    }) { Spacing = 8 };",
     "states": [],
     "examples": [],
     "properties": [
@@ -2518,7 +2518,7 @@
         "address": "XenoAtom.UI.Controls.TextSelectionArea"
       }
     ],
-    "code": "internal static class TextSelectionAreaSample\n{\n    public static Visual Create()\n    {\n        var details = new Grid { ColumnSpacing = 16, RowSpacing = 4 }\n            .Columns(Track.Auto, Track.Auto)\n            .Cell(0, 0, new TextBlock(\"Version\"))\n            .Cell(0, 1, new TextBlock(\"2.4.1\"))\n            .Cell(1, 0, new TextBlock(\"System\"))\n            .Cell(1, 1, new TextBlock(\"macOS 27.3\"))\n            .Cell(2, 0, new TextBlock(\"Memory\"))\n            .Cell(2, 1, new TextBlock(\"32 GiB\"));\n        return new TextSelectionArea(new VStack(\n            new TextBlock(\"About this program\").Kind(TextKind.Subheading),\n            new Paragraph(\"Send these lines with a \",\n                new ParagraphRun(\"report\") { Link = new Uri(\"https://xenoatom.github.io\") },\n                \".\"),\n            details) { Spacing = 8 });\n    }\n}",
+    "code": "var details = new Grid { ColumnSpacing = 16, RowSpacing = 4 }\n    .Columns(Track.Auto, Track.Auto)\n    .Cell(0, 0, new TextBlock(\"Version\"))\n    .Cell(0, 1, new TextBlock(\"2.4.1\"))\n    .Cell(1, 0, new TextBlock(\"System\"))\n    .Cell(1, 1, new TextBlock(\"macOS 27.3\"))\n    .Cell(2, 0, new TextBlock(\"Memory\"))\n    .Cell(2, 1, new TextBlock(\"32 GiB\"));\nreturn new TextSelectionArea(new VStack(\n    new TextBlock(\"About this program\").Kind(TextKind.Subheading),\n    new Paragraph(\"Send these lines with a \",\n        new ParagraphRun(\"report\") { Link = new Uri(\"https://xenoatom.github.io\") }, \".\"),\n    details) { Spacing = 8 });",
     "states": [],
     "examples": [
       {
@@ -2830,13 +2830,13 @@
         "address": "XenoAtom.UI.Controls.TaskList"
       }
     ],
-    "code": "internal static class TaskListSample\n{\n    public static Visual Create()\n    {\n        var button = new Button(\"Copy 40 takes\");\n        button.Click(() => BackgroundTask.Start(button, \"Copy 40 takes\", async task =>\n        {\n            for (var i = 1; i <= 40; i++)\n            {\n                task.Report(i - 1, 40, $\"Take {i}.wav\");\n                await Task.Delay(150, task.CancellationToken);\n            }\n        }));\n        return new VStack(button, new TaskList()).Spacing(12);\n    }\n}",
+    "code": "var button = new Button(\"Copy 40 takes\");\nbutton.Click(() => BackgroundTask.Start(button, \"Copy 40 takes\", async task =>\n{\n    for (var i = 1; i <= 40; i++)\n    {\n        task.Report(i - 1, 40, $\"Take {i}.wav\");\n        await Task.Delay(150, task.CancellationToken);\n    }\n}));\nreturn new VStack(button, new TaskList()).Spacing(12);",
     "states": [],
     "examples": [],
     "properties": [],
     "hasMoreProperties": false,
     "keys": [],
-    "tree": "Button \"Copy 40 takes\"\nList"
+    "tree": "Button \"Copy 40 takes\" (Focused)\nList\n  ListItem \"Copy 40 takes\"\n    Button \"Cancel\"\n    ProgressBar \"Copy 40 takes\" = \"65 %\" = 0.65 in 0..1"
   },
   {
     "name": "Scope",
@@ -2899,7 +2899,7 @@
         "address": "XenoAtom.UI.Controls.Sparkline"
       }
     ],
-    "code": "internal static class SparklineSample\n{\n    private sealed record Service(string Name, int Number, LiveHistory Load);\n\n    public static Visual Create()\n    {\n        string[] names = [\"Mail\", \"Search\", \"Backup\", \"Sync\", \"Web\", \"Print\"];\n        var services = new BindableList<Service>(names.Select(static (name, i) =>\n        {\n            var load = new LiveHistory(TimeSpan.FromSeconds(1), 40);\n            load.Fill([.. Enumerable.Range(-40, 40).Select(step => GetLoad(i, step))]);\n            return new Service(name, i, load);\n        }));\n\n        var step = 0;\n        var list = new ListView<Service,\n            string>(services, static service => service.Name, static service => new HStack(\n            new TextBlock(() => service.Value.Name).Grow(1),\n            new Sparkline { Minimum = 0, Maximum = 100,\n                Unit = \"%\" }.Name(() => service.Value.Name)\n                .History(() => service.Value.Load)\n                .IsLive(() => service.Value.Load.Value > 50),\n            new TextBlock(() => $\"{service.Value.Load.Value:0} %\") { Width = 48,\n                TextAlign = TextAlign.End }.Color(ThemeColor.InkSoft)) { Spacing = 12 })\n        {\n            Name = \"Services\",\n            ItemText = static service => service.Name,\n            Height = 180,\n        };\n\n        return new Measuring(TimeSpan.FromSeconds(1), Measure,\n            new Plate(list) { Padding = new InsetsF64(4),\n            HorizontalAlignment = HorizontalAlignment.Stretch });\n\n        void Measure()\n        {\n            step++;\n            foreach (var service in services)\n            {\n                service.Load.Add(GetLoad(service.Number, step));\n            }\n        }\n    }\n\n    private static double GetLoad(int service, int step) =>\n        45 + (30 * Math.Sin((step + (service * 9)) / (3d + service))) + (\n        12 * Math.Sin(step * (1.3 + service)));\n}",
+    "code": "internal static class SparklineSample\n{\n    private sealed record Service(string Name, int Number, LiveHistory Load);\n\n    public static Visual Create()\n    {\n        string[] names = [\"Mail\", \"Search\", \"Backup\", \"Sync\", \"Web\", \"Print\"];\n        var services = new BindableList<Service>(names.Select(static (name, i) =>\n        {\n            var load = new LiveHistory(TimeSpan.FromSeconds(1), 40);\n            load.Fill([.. Enumerable.Range(-40, 40).Select(step => GetLoad(i, step))]);\n            return new Service(name, i, load);\n        }));\n\n        var step = 0;\n        var list = new ListView<Service, string>(services, static service => service.Name,\n            static service => new HStack(\n            new TextBlock(() => service.Value.Name).Grow(1),\n            new Sparkline { Minimum = 0, Maximum = 100,\n                Unit = \"%\" }.Name(() => service.Value.Name)\n                .History(() => service.Value.Load)\n                .IsLive(() => service.Value.Load.Value > 50),\n            new TextBlock(() => $\"{service.Value.Load.Value:0} %\") { Width = 48,\n                TextAlign = TextAlign.End }.Color(ThemeColor.InkSoft)) { Spacing = 12 })\n        {\n            Name = \"Services\",\n            ItemText = static service => service.Name,\n            Height = 180,\n        };\n\n        return new Measuring(TimeSpan.FromSeconds(1), Measure,\n            new Plate(list) { Padding = new InsetsF64(4),\n            HorizontalAlignment = HorizontalAlignment.Stretch });\n\n        void Measure()\n        {\n            step++;\n            foreach (var service in services)\n            {\n                service.Load.Add(GetLoad(service.Number, step));\n            }\n        }\n    }\n\n    private static double GetLoad(int service, int step) =>\n        45 + (30 * Math.Sin((step + (service * 9)) / (3d + service))) + (\n        12 * Math.Sin(step * (1.3 + service)));\n}",
     "states": [],
     "examples": [
       {
@@ -3349,7 +3349,7 @@
         "address": "XenoAtom.UI.Controls.ListView-2"
       }
     ],
-    "code": "internal static class ListSample\n{\n    private sealed record TakeFile(int Number, int Seconds, bool IsGood);\n\n    public static Visual Create()\n    {\n        var files = new BindableList<TakeFile>(Enumerable.Range(1, 5000)\n            .Select(static i => new TakeFile(i, 20 + (i * 37 % 200), i % 7 != 0)));\n        var selected = new ItemSelection<int>();\n        var list = new ListView<TakeFile,\n            int>(files, static file => file.Number, static file => new HStack(\n            new Lamp().State(() => file.Value.IsGood ? LampState.Ok : LampState.Fault)\n                .Text(() => file.Value.IsGood ? \"Good\" : \"Clipped\"),\n            new TextBlock(() => $\"Take {file.Value.Number}\").Grow(1),\n            new TextBlock(() => $\"{file.Value.Seconds / 60}:{file.Value.Seconds % 60:00}\")\n                .Color(ThemeColor.InkSoft)) { Spacing = 12 })\n        {\n            Name = \"Takes\",\n            ItemText = static file => $\"Take {file.Number}\",\n            SelectionMode = SelectionMode.Several,\n            Selection = selected,\n            EmptyContent = static () => new TextBlock(\"No takes any more\")\n                .Color(ThemeColor.InkSoft),\n            Height = 220,\n        };\n\n        void RemoveSelected()\n        {\n            for (var i = files.Count - 1; i >= 0; i--)\n            {\n                if (selected.Contains(files[i].Number))\n                {\n                    files.RemoveAt(i);\n                }\n            }\n\n            selected.Clear();\n        }\n\n        return new VStack(\n            new Plate(list) { Padding = new InsetsF64(4) },\n            new HStack(\n                new Button(\"Remove\").IsEnabled(() => !selected.IsEmpty && files.Count > 0)\n                    .Click(RemoveSelected),\n                new TextBlock(() => $\"{files.Count} takes\")\n                    .Color(ThemeColor.InkSoft)) { Spacing = 12 }) { Spacing = 8,\n                    HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n}",
+    "code": "internal static class ListSample\n{\n    private sealed record TakeFile(int Number, int Seconds, bool IsGood);\n\n    public static Visual Create()\n    {\n        var files = new BindableList<TakeFile>(Enumerable.Range(1, 5000)\n            .Select(static i => new TakeFile(i, 20 + (i * 37 % 200), i % 7 != 0)));\n        var selected = new ItemSelection<int>();\n        var list = new ListView<TakeFile, int>(files, static file => file.Number,\n            static file => new HStack(\n            new Lamp().State(() => file.Value.IsGood ? LampState.Ok : LampState.Fault)\n                .Text(() => file.Value.IsGood ? \"Good\" : \"Clipped\"),\n            new TextBlock(() => $\"Take {file.Value.Number}\").Grow(1),\n            new TextBlock(() => $\"{file.Value.Seconds / 60}:{file.Value.Seconds % 60:00}\")\n                .Color(ThemeColor.InkSoft)) { Spacing = 12 })\n        {\n            Name = \"Takes\",\n            ItemText = static file => $\"Take {file.Number}\",\n            SelectionMode = SelectionMode.Several,\n            Selection = selected,\n            EmptyContent = static () => new TextBlock(\"No takes any more\")\n                .Color(ThemeColor.InkSoft),\n            Height = 220,\n        };\n\n        void RemoveSelected()\n        {\n            for (var i = files.Count - 1; i >= 0; i--)\n            {\n                if (selected.Contains(files[i].Number))\n                {\n                    files.RemoveAt(i);\n                }\n            }\n\n            selected.Clear();\n        }\n\n        return new VStack(\n            new Plate(list) { Padding = new InsetsF64(4) },\n            new HStack(\n                new Button(\"Remove\").IsEnabled(() => !selected.IsEmpty && files.Count > 0)\n                    .Click(RemoveSelected),\n                new TextBlock(() => $\"{files.Count} takes\")\n                    .Color(ThemeColor.InkSoft)) { Spacing = 12 }) { Spacing = 8,\n                    HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n}",
     "states": [],
     "examples": [
       {
@@ -3463,7 +3463,7 @@
         "address": "XenoAtom.UI.Controls.TileView-2"
       }
     ],
-    "code": "internal static class TileSample\n{\n    public static Visual Create()\n    {\n        BindableList<SamplePhoto> photos =\n            [.. SamplePhoto.All.Reverse()];\n        return new TileView<SamplePhoto, string>(\n            photos,\n            static p => p.Path,\n            static p => new Image()\n                .Fit(ImageFit.Cover)\n                .Path(() => p.Value.Path)\n                .Name(() => p.Value.Description))\n        {\n            Name = \"Photo wall\",\n            ItemText = static p => p.Name,\n            ItemShape = static p => p.Shape,\n            TilePadding = default,\n            Spacing = 3,\n            RowHeight = 100,\n            Height = 300,\n        };\n    }\n}",
+    "code": "BindableList<SamplePhoto> photos =\n    [.. SamplePhoto.All.Reverse()];\nreturn new TileView<SamplePhoto, string>(\n    photos,\n    static p => p.Path,\n    static p => new Image()\n        .Fit(ImageFit.Cover)\n        .Path(() => p.Value.Path)\n        .Name(() => p.Value.Description))\n{\n    Name = \"Photo wall\",\n    ItemText = static p => p.Name,\n    ItemShape = static p => p.Shape,\n    TilePadding = default,\n    Spacing = 3,\n    RowHeight = 100,\n    Height = 300,\n};",
     "states": [],
     "examples": [
       {
@@ -3570,7 +3570,7 @@
         "address": "XenoAtom.UI.Controls.TreeView-2"
       }
     ],
-    "code": "internal static class TreeSample\n{\n    private sealed class Folder(string name, Func<CancellationToken,\n        Task<IReadOnlyList<Folder>>>? read = null)\n    {\n        public string Name { get; set; } = name;\n\n        public LazyItems<Folder>? Children { get; } = read is null ? null\n            : new LazyItems<Folder>(read);\n    }\n\n    public static Visual Create()\n    {\n        var hasFailed = false;\n        var folders = new BindableList<Folder>(\n        [\n            new Folder(\"Projects\", static token =>\n                ReadAsync(token, new Folder(\"Melody\",\n                static token => ReadAsync(token, new Folder(\"apps\"),\n                new Folder(\"drivers\"))), new Folder(\"Drawing\"))),\n            new Folder(\"Server\", async token =>\n            {\n                await Task.Delay(600, token);\n                if (!hasFailed)\n                {\n                    hasFailed = true;\n                    throw new IOException(\"The server does not answer\");\n                }\n\n                return [new Folder(\"Backups\"), new Folder(\"Shared\")];\n            }),\n            new Folder(\"Trash\"),\n        ]);\n        return new Plate(new TreeView<Folder,\n            Folder>(folders, static folder => folder, static folder => folder.Children)\n        {\n            Name = \"Folders\",\n            ItemText = static folder => folder.Name,\n            ItemIcon = static folder => folder.Name == \"Trash\" ? Icons.Trash : Icons.Folder,\n            Height = 220,\n        }) { Padding = new InsetsF64(4) };\n    }\n\n    private static async Task<IReadOnlyList<Folder>> ReadAsync(CancellationToken token,\n        params Folder[] folders)\n    {\n        await Task.Delay(400, token);\n        return folders;\n    }\n}",
+    "code": "internal static class TreeSample\n{\n    private sealed class Folder(string name,\n        Func<CancellationToken, Task<IReadOnlyList<Folder>>>? read = null)\n    {\n        public string Name { get; set; } = name;\n\n        public LazyItems<Folder>? Children { get; } = read is null ? null\n            : new LazyItems<Folder>(read);\n    }\n\n    public static Visual Create()\n    {\n        var hasFailed = false;\n        var folders = new BindableList<Folder>(\n        [\n            new Folder(\"Projects\", static token =>\n                ReadAsync(token, new Folder(\"Melody\",\n                static token => ReadAsync(token, new Folder(\"apps\"),\n                new Folder(\"drivers\"))), new Folder(\"Drawing\"))),\n            new Folder(\"Server\", async token =>\n            {\n                await Task.Delay(600, token);\n                if (!hasFailed)\n                {\n                    hasFailed = true;\n                    throw new IOException(\"The server does not answer\");\n                }\n\n                return [new Folder(\"Backups\"), new Folder(\"Shared\")];\n            }),\n            new Folder(\"Trash\"),\n        ]);\n        return new Plate(new TreeView<Folder, Folder>(folders, static folder => folder,\n            static folder => folder.Children)\n        {\n            Name = \"Folders\",\n            ItemText = static folder => folder.Name,\n            ItemIcon = static folder => folder.Name == \"Trash\" ? Icons.Trash : Icons.Folder,\n            Height = 220,\n        }) { Padding = new InsetsF64(4) };\n    }\n\n    private static async Task<IReadOnlyList<Folder>> ReadAsync(CancellationToken token,\n        params Folder[] folders)\n    {\n        await Task.Delay(400, token);\n        return folders;\n    }\n}",
     "states": [],
     "examples": [
       {
@@ -3657,7 +3657,7 @@
         "text": "Opens what the item stands for"
       }
     ],
-    "tree": "Tree \"Folders\", 3 items\n  ScrollArea\n    TreeItem \"Projects\", 1 of 3, level 1 (Collapsed)\n    TreeItem \"Server\", 2 of 3, level 1 (Collapsed)\n    TreeItem \"Trash\", 3 of 3, level 1"
+    "tree": "Tree \"Folders\", 7 items\n  ScrollArea\n    TreeItem \"Projects\", 1 of 3, level 1 (Expanded)\n    TreeItem \"Melody\", 1 of 2, level 2 (Expanded)\n    TreeItem \"apps\", 1 of 2, level 3\n    TreeItem \"drivers\", 2 of 2, level 3\n    TreeItem \"Drawing\", 2 of 2, level 2\n    TreeItem \"Server\", 2 of 3, level 1 (Collapsed)\n    TreeItem \"Trash\", 3 of 3, level 1"
   },
   {
     "name": "Selection list",
@@ -3670,7 +3670,7 @@
         "address": "XenoAtom.UI.Controls.SelectionList-2"
       }
     ],
-    "code": "internal static class SelectionListSample\n{\n    public static Visual Create()\n    {\n        var folders = new BindableList<string>([\"Documents\", \"Drawings\", \"Mail\", \"Music\",\n            \"Pictures\", \"Projects\"]);\n        var chosen = new ItemSelection<string>();\n        chosen.Add([\"Documents\", \"Projects\"]);\n        var search = new State<string>(\"\");\n        var list = new SelectionList<string,\n            string>(folders, static folder => folder) { Name = \"Folders\", Checked = chosen,\n            ShowsAll = true, Height = 210 };\n        list.Bind.ItemFilter.BindTo(new Computed<Func<string, bool>?>(() =>\n        {\n            var term = search.Value;\n            return folder => folder.Contains(term,\n                StringComparison.CurrentCultureIgnoreCase);\n        }));\n        return new VStack(\n            new SearchBox { Name = \"Find a folder\" }.Text(search),\n            new Plate(list),\n            new Button(\"Back up\").IsEnabled(() => !chosen.IsEmpty)) { Spacing = 8,\n                HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n}",
+    "code": "var folders = new BindableList<string>([\"Documents\", \"Drawings\", \"Mail\", \"Music\",\n    \"Pictures\", \"Projects\"]);\nvar chosen = new ItemSelection<string>();\nchosen.Add([\"Documents\", \"Projects\"]);\nvar search = new State<string>(\"\");\nvar list = new SelectionList<string, string>(folders,\n    static folder => folder) { Name = \"Folders\", Checked = chosen, ShowsAll = true,\n    Height = 210 };\nlist.Bind.ItemFilter.BindTo(new Computed<Func<string, bool>?>(() =>\n{\n    var term = search.Value;\n    return folder => folder.Contains(term, StringComparison.CurrentCultureIgnoreCase);\n}));\nreturn new VStack(\n    new SearchBox { Name = \"Find a folder\" }.Text(search),\n    new Plate(list),\n    new Button(\"Back up\").IsEnabled(() => !chosen.IsEmpty)) { Spacing = 8,\n        HorizontalAlignment = HorizontalAlignment.Stretch };",
     "states": [],
     "examples": [],
     "properties": [
@@ -3755,7 +3755,7 @@
         "address": "XenoAtom.UI.Controls.DataGrid-2"
       }
     ],
-    "code": "internal static class DataGridSample\n{\n    private sealed record Service(int Id, string Name, LampState Lamp, string State,\n        double Memory, int Priority, bool StartsAlone);\n\n    private static readonly string[] s_names = [\"display\", \"audio\", \"network\", \"packages\",\n        \"bluetooth\", \"printing\", \"session\"];\n\n    public static Visual Create()\n    {\n        var services = new BindableList<Service>(Enumerable.Range(0, 5000)\n            .Select(static i => (i * 37 % 11) switch\n        {\n            0 => new Service(i, GetName(i), LampState.Fault, \"Failed\", 0, i % 10,\n                i % 3 != 0),\n            < 3 => new Service(i, GetName(i), LampState.Off, \"Stopped\", 0, i % 10,\n                i % 3 != 0),\n            _ => new Service(i, GetName(i), LampState.Ok, \"Running\",\n                (i * 71 % 900 / 10d) + 1, i % 10, i % 3 != 0),\n        }));\n\n        var grid = new DataGrid<Service, int>(services, static service => service.Id)\n        {\n            Name = \"Services\",\n            SelectionMode = SelectionMode.Several,\n            ShowsFilters = true,\n            FrozenColumns = 1,\n            Columns =\n            {\n                new TextColumn<Service>(\"Name\",\n                    static service => service.Name) { Width = Track.Share(1).Min(140) },\n                new LampColumn<Service>(\"State\", static service => service.Lamp,\n                    static service => service.State),\n                new NumberColumn<Service,\n                    double>(\"Memory\", static service => service.Memory) { Format = \"0.0\",\n                    Unit = \"MiB\", HasValue = static service => service.Memory > 0 },\n                new NumberColumn<Service,\n                    int>(\"Priority\", static service => service.Priority)\n                {\n                    Write = (service, priority) =>\n                        Replace(service, service with { Priority = priority }),\n                    Validate = static priority => priority is >= 0 and <= 9 ? null\n                        : \"Use 0 to 9.\",\n                },\n                new CheckColumn<Service>(\"Auto\",\n                    static service => service.StartsAlone) { Write = (service, isOn) =>\n                    Replace(service, service with { StartsAlone = isOn }) },\n            },\n            EmptyContent = static () => new TextBlock(\"No service has these values\")\n                .Color(ThemeColor.InkSoft),\n            Height = 280,\n        };\n\n        return new Plate(grid) { Padding = new InsetsF64(4),\n            HorizontalAlignment = HorizontalAlignment.Stretch };\n\n        // The grid changes no item. The app puts the changed one into its list.\n        void Replace(Service old, Service service) =>\n            services[services.IndexOf(old)] = service;\n\n        static string GetName(int i) => i < s_names.Length ? $\"melody.{s_names[i]}\"\n            : $\"{s_names[i % s_names.Length]}.{i}\";\n    }\n}",
+    "code": "internal static class DataGridSample\n{\n    private sealed record Service(int Id, string Name, LampState Lamp, string State,\n        double Memory, int Priority, bool StartsAlone);\n\n    private static readonly string[] s_names = [\"display\", \"audio\", \"network\", \"packages\",\n        \"bluetooth\", \"printing\", \"session\"];\n\n    public static Visual Create()\n    {\n        var services = new BindableList<Service>(Enumerable.Range(0, 5000)\n            .Select(static i => (i * 37 % 11) switch\n        {\n            0 => new Service(i, GetName(i), LampState.Fault, \"Failed\", 0, i % 10,\n                i % 3 != 0),\n            < 3 => new Service(i, GetName(i), LampState.Off, \"Stopped\", 0, i % 10,\n                i % 3 != 0),\n            _ => new Service(i, GetName(i), LampState.Ok, \"Running\",\n                (i * 71 % 900 / 10d) + 1, i % 10, i % 3 != 0),\n        }));\n\n        var grid = new DataGrid<Service, int>(services, static service => service.Id)\n        {\n            Name = \"Services\",\n            SelectionMode = SelectionMode.Several,\n            ShowsFilters = true,\n            FrozenColumns = 1,\n            Columns =\n            {\n                new TextColumn<Service>(\"Name\",\n                    static service => service.Name) { Width = Track.Share(1).Min(140) },\n                new LampColumn<Service>(\"State\", static service => service.Lamp,\n                    static service => service.State),\n                new NumberColumn<Service, double>(\"Memory\",\n                    static service => service.Memory) { Format = \"0.0\", Unit = \"MiB\",\n                    HasValue = static service => service.Memory > 0 },\n                new NumberColumn<Service, int>(\"Priority\",\n                    static service => service.Priority)\n                {\n                    Write = (service, priority) =>\n                        Replace(service, service with { Priority = priority }),\n                    Validate = static priority => priority is >= 0 and <= 9 ? null\n                        : \"Use 0 to 9.\",\n                },\n                new CheckColumn<Service>(\"Auto\",\n                    static service => service.StartsAlone) { Write = (service, isOn) =>\n                    Replace(service, service with { StartsAlone = isOn }) },\n            },\n            EmptyContent = static () => new TextBlock(\"No service has these values\")\n                .Color(ThemeColor.InkSoft),\n            Height = 280,\n        };\n\n        return new Plate(grid) { Padding = new InsetsF64(4),\n            HorizontalAlignment = HorizontalAlignment.Stretch };\n\n        // The grid changes no item. The app puts the changed one into its list.\n        void Replace(Service old, Service service) =>\n            services[services.IndexOf(old)] = service;\n\n        static string GetName(int i) => i < s_names.Length ? $\"melody.{s_names[i]}\"\n            : $\"{s_names[i % s_names.Length]}.{i}\";\n    }\n}",
     "states": [],
     "examples": [
       {
@@ -4035,7 +4035,7 @@
         "address": "XenoAtom.UI.Controls.Accordion"
       }
     ],
-    "code": "internal static class CollapsibleSample\n{\n    public static Visual Create()\n    {\n        var restarts = new State<double>(3);\n        var hasNetwork = new State<bool>(true);\n        return new Plate(new Accordion(\n            new Collapsible(\"Restart\",\n                new Field(\"Attempts\",\n                new NumberBox<double>(restarts) { Minimum = 0,\n                Maximum = 10 })) { IsExpanded = true }\n                .Summary(() => restarts.Value == 0 ? \"never\"\n                    : $\"at most {restarts.Value} times\"),\n            new Collapsible(\"Permissions\", () => new CheckBox(\"Use the network\")\n                .IsOn(hasNetwork))\n                .Summary(() => hasNetwork.Value ? \"network\" : \"none\"),\n            new Collapsible(\"Environment\",\n                static () => new TextBlock(\"No variables\")) { Summary = \"empty\" }))\n        {\n            Padding = new InsetsF64(12, 0),\n        };\n    }\n}",
+    "code": "var restarts = new State<double>(3);\nvar hasNetwork = new State<bool>(true);\nreturn new Plate(new Accordion(\n    new Collapsible(\"Restart\",\n        new Field(\"Attempts\",\n        new NumberBox<double>(restarts) { Minimum = 0,\n        Maximum = 10 })) { IsExpanded = true }\n        .Summary(() => restarts.Value == 0 ? \"never\" : $\"at most {restarts.Value} times\"),\n    new Collapsible(\"Permissions\", () => new CheckBox(\"Use the network\").IsOn(hasNetwork))\n        .Summary(() => hasNetwork.Value ? \"network\" : \"none\"),\n    new Collapsible(\"Environment\",\n        static () => new TextBlock(\"No variables\")) { Summary = \"empty\" }))\n{\n    Padding = new InsetsF64(12, 0),\n};",
     "states": [],
     "examples": [
       {
@@ -4222,7 +4222,7 @@
         "address": "XenoAtom.UI.Controls.Splitter"
       }
     ],
-    "code": "internal static class SplitterSample\n{\n    public static Visual Create()\n    {\n        // A setting of the app. The user changes it, and it can be saved.\n        var share = new State<double>(.3);\n\n        // A button is never narrower than its text, so the first plate keeps whole words\n        // with larger texts too.\n        return new Splitter(\n            new Plate(new ScrollViewer(\n                new VStack(new Button(\"Overview\") { Kind = ButtonKind.Quiet },\n                new Button(\"Services\") { Kind = ButtonKind.Quiet },\n                new Button(\"Settings\") { Kind = ButtonKind.Quiet }) { Spacing = 4 })) { MinWidth = 100 },\n            new Plate(new ScrollViewer(\n                new TextBlock(\"Take the seam between the two plates.\"))) { MinWidth = 100 }) { Height = 120 }.Share(share);\n    }\n}",
+    "code": "// A setting of the app. The user changes it, and it can be saved.\nvar share = new State<double>(.3);\n\n// A button is never narrower than its text, so the first plate keeps whole words with\n// larger texts too.\nreturn new Splitter(\n    new Plate(new ScrollViewer(\n        new VStack(new Button(\"Overview\") { Kind = ButtonKind.Quiet },\n        new Button(\"Services\") { Kind = ButtonKind.Quiet },\n        new Button(\"Settings\") { Kind = ButtonKind.Quiet }) { Spacing = 4 })) { MinWidth = 100 },\n    new Plate(new ScrollViewer(\n        new TextBlock(\"Take the seam between the two plates.\"))) { MinWidth = 100 }) { Height = 120 }.Share(share);",
     "states": [],
     "examples": [],
     "properties": [
@@ -4271,7 +4271,7 @@
         "address": "XenoAtom.UI.Docking.DockView"
       }
     ],
-    "code": "internal static class DockViewSample\n{\n    private static readonly Dictionary<string, string> s_scripts = new()\n    {\n        [\"Backup.cs\"] = \"\"\"\n            // Copies the samples of last night, and says how many there were.\n            var folder = new DirectoryInfo(\"samples/2026-12-30\");\n            var count = 0;\n            foreach (var file in folder.EnumerateFiles(\"*.wav\"))\n            {\n                file.CopyTo(Path.Combine(\"archive\", file.Name));\n                count++;\n            }\n\n            Console.WriteLine($\"{count} samples\");\n            \"\"\",\n        [\"Names.cs\"] = \"\"\"\n            // Gives each sample the name of its key.\n            string[] keys = [\"C\", \"C#\", \"D\", \"D#\", \"E\", \"F\", \"F#\", \"G\", \"G#\", \"A\", \"A#\",\n                \"B\"];\n            for (var note = 21; note <= 108; note++)\n            {\n                File.Move($\"{note}.wav\", $\"{keys[note % 12]}{(note / 12) - 1}.wav\");\n            }\n            \"\"\",\n        [\"Loudness.cs\"] = \"\"\"\n            // The loudest value of each sample.\n            foreach (var path in Directory.EnumerateFiles(\"archive\"))\n            {\n                Console.WriteLine($\"{Path.GetFileName(path)}: {Peak(path):0.00}\");\n            }\n            \"\"\",\n    };\n\n    public static Visual Create()\n    {\n        var dock = CreateView();\n        var isRunning = new State<bool>(false);\n        return new VStack(\n            new WrapStack(\n                new Button(\"Start\").IsEnabled(() => !isRunning.Value)\n                    .Click(() => Run(true)),\n                new Button(\"Stop\").IsEnabled(() => isRunning.Value).Click(() => Run(false)),\n                new Button(\"Undo\").IsEnabled(() => dock.CanUndo).Click(() => dock.Undo()),\n                new Button(\"Reset the tools\").Click(dock.ResetLayout),\n                new TextBlock(() => dock.ActiveDocument?.Title ?? \"Nothing is open\") { VerticalAlignment = VerticalAlignment.Center }) { Spacing = 8, LineSpacing = 8 },\n            dock) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };\n\n        void Run(bool runs)\n        {\n            isRunning.Value = runs;\n            dock.ShowLayout(runs ? \"Run\" : \"Edit\");\n            dock.Find(\"output\")?.IsBusy = runs;\n        }\n    }\n\n    public static DockView CreateView()\n    {\n        DockView? made = null;\n        var dock = made = new DockView(CreatePane) { Name = \"Scripts\", Height = 420 };\n        dock.EmptyContent = new TextBlock(\n            \"Choose a file at the left\") { Color = ThemeColor.InkFaint,\n            HorizontalAlignment = HorizontalAlignment.Center,\n            VerticalAlignment = VerticalAlignment.Center };\n\n        // Each layout remembers what the user has changed in it. SaveLayouts writes all of\n        // them for the next start of the app.\n        dock.AddLayout(\"Edit\", new DockLayout(new DockGroup(\"Backup.cs\", \"Names.cs\"))\n            .WithTools(DockSide.Left, new DockGroup(\"files\"), 170)\n            .WithTools(DockSide.Bottom, new DockGroup(\"output\", \"problems\"), 130));\n        dock.AddLayout(\"Run\", new DockLayout(new DockGroup())\n            .WithTools(DockSide.Left, new DockGroup(\"files\"), 170).Fold(DockSide.Left, true)\n            .WithTools(DockSide.Right, DockSplit.Column(\"output\", \"variables\"), 240));\n        return dock;\n\n        // Called once for each name in the layout. The content is made when somebody sees\n        // it.\n        DockPane? CreatePane(DockKey key) => key.Name switch\n        {\n            \"files\" => new DockPane(\"Files\", CreateFiles) { Icon = Icons.Folder,\n                Tint = ThemeColor.Signal },\n            \"output\" => new DockPane(\"Output\", CreateOutput) { Icon = Icons.Terminal },\n            \"problems\" => new DockPane(\"Problems\",\n                static () => CreateNote(\"No problems in 3 files\")) { Icon = Icons.Warning,\n                Tint = ThemeColor.Caution },\n            \"variables\" => new DockPane(\"Variables\",\n                static () => CreateNote(\"count = 412\")) { Icon = Icons.Tag,\n                Tint = ThemeColor.Ok },\n            var name when s_scripts.TryGetValue(name, out var text) =>\n                new DockPane(name, () => CreateEditor(name, text)) { IsDocument = true,\n                Icon = Icons.Code },\n\n            // A plugin that is not there now. The layout keeps its place.\n            _ => null,\n        };\n\n        Visual CreateFiles()\n        {\n            var files = new ListView<string,\n                string>(new BindableList<string>(s_scripts.Keys.Order()),\n                static name => name,\n                static name => new TextBlock(() => name.Value) { MaxLines = 1 })\n            {\n                Name = \"Files\", HorizontalAlignment = HorizontalAlignment.Stretch,\n                    VerticalAlignment = VerticalAlignment.Stretch,\n            };\n\n            // One look at a file replaces the last one, until somebody wants to keep it.\n            files.SelectionChanged += (_, _) =>\n            {\n                if (files.TryGetCurrent(out var name))\n                {\n                    made!.Show(new DockItem(\n                        name) { IsPreview = made.Layout.Find(name) is null },\n                        DockPlace.Documents, takesFocus: false);\n                }\n            };\n            files.Activated += (_, e) =>\n                made!.Show(new DockItem(e.Value), DockPlace.Documents);\n            return files;\n        }\n    }\n\n    private static CodeEditor CreateEditor(string name, string text)\n        => new(new TextDocument(text)) { Name = name, Colorizer = CSharpColorizer.Default,\n            LineComment = \"//\", HorizontalAlignment = HorizontalAlignment.Stretch,\n            VerticalAlignment = VerticalAlignment.Stretch };\n\n    private static LogView CreateOutput()\n    {\n        var log = new LogDocument();\n        var start = new DateTimeOffset(2026, 12, 31, 7, 30, 0, TimeSpan.Zero);\n        string[] lines = [\"C3.wav is copied\", \"D#3.wav is copied\", \"F#3.wav is copied\",\n            \"412 samples\"];\n        foreach (var line in lines)\n        {\n            log.Add(LogSeverity.Info, start += TimeSpan.FromMilliseconds(340), \"backup\",\n                line);\n        }\n\n        return new LogView(log) { Name = \"Output\", ShowsTime = false,\n            HorizontalAlignment = HorizontalAlignment.Stretch,\n            VerticalAlignment = VerticalAlignment.Stretch };\n    }\n\n    private static TextBlock CreateNote(string text) =>\n        new(text) { Color = ThemeColor.InkSoft, Margin = new InsetsF64(12) };\n}",
+    "code": "internal static class DockViewSample\n{\n    private static readonly Dictionary<string, string> s_scripts = new()\n    {\n        [\"Backup.cs\"] = \"\"\"\n            // Copies the samples of last night, and says how many there were.\n            var folder = new DirectoryInfo(\"samples/2026-12-30\");\n            var count = 0;\n            foreach (var file in folder.EnumerateFiles(\"*.wav\"))\n            {\n                file.CopyTo(Path.Combine(\"archive\", file.Name));\n                count++;\n            }\n\n            Console.WriteLine($\"{count} samples\");\n            \"\"\",\n        [\"Names.cs\"] = \"\"\"\n            // Gives each sample the name of its key.\n            string[] keys = [\"C\", \"C#\", \"D\", \"D#\", \"E\", \"F\", \"F#\", \"G\", \"G#\", \"A\", \"A#\",\n                \"B\"];\n            for (var note = 21; note <= 108; note++)\n            {\n                File.Move($\"{note}.wav\", $\"{keys[note % 12]}{(note / 12) - 1}.wav\");\n            }\n            \"\"\",\n        [\"Loudness.cs\"] = \"\"\"\n            // The loudest value of each sample.\n            foreach (var path in Directory.EnumerateFiles(\"archive\"))\n            {\n                Console.WriteLine($\"{Path.GetFileName(path)}: {Peak(path):0.00}\");\n            }\n            \"\"\",\n    };\n\n    public static Visual Create()\n    {\n        var dock = CreateView();\n        var isRunning = new State<bool>(false);\n        return new VStack(\n            new WrapStack(\n                new Button(\"Start\").IsEnabled(() => !isRunning.Value)\n                    .Click(() => Run(true)),\n                new Button(\"Stop\").IsEnabled(() => isRunning.Value).Click(() => Run(false)),\n                new Button(\"Undo\").IsEnabled(() => dock.CanUndo).Click(() => dock.Undo()),\n                new Button(\"Reset the tools\").Click(dock.ResetLayout),\n                new TextBlock(() => dock.ActiveDocument?.Title ?? \"Nothing is open\") { VerticalAlignment = VerticalAlignment.Center }) { Spacing = 8, LineSpacing = 8 },\n            dock) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };\n\n        void Run(bool runs)\n        {\n            isRunning.Value = runs;\n            dock.ShowLayout(runs ? \"Run\" : \"Edit\");\n            dock.Find(\"output\")?.IsBusy = runs;\n        }\n    }\n\n    public static DockView CreateView()\n    {\n        DockView? made = null;\n        var dock = made = new DockView(CreatePane) { Name = \"Scripts\", Height = 420 };\n        dock.EmptyContent = new TextBlock(\n            \"Choose a file at the left\") { Color = ThemeColor.InkFaint,\n            HorizontalAlignment = HorizontalAlignment.Center,\n            VerticalAlignment = VerticalAlignment.Center };\n\n        // Each layout remembers what the user has changed in it. SaveLayouts writes all of\n        // them for the next start of the app.\n        dock.AddLayout(\"Edit\", new DockLayout(new DockGroup(\"Backup.cs\", \"Names.cs\"))\n            .WithTools(DockSide.Left, new DockGroup(\"files\"), 170)\n            .WithTools(DockSide.Bottom, new DockGroup(\"output\", \"problems\"), 130));\n        dock.AddLayout(\"Run\", new DockLayout(new DockGroup())\n            .WithTools(DockSide.Left, new DockGroup(\"files\"), 170).Fold(DockSide.Left, true)\n            .WithTools(DockSide.Right, DockSplit.Column(\"output\", \"variables\"), 240));\n        return dock;\n\n        // Called once for each name in the layout. The content is made when somebody sees\n        // it.\n        DockPane? CreatePane(DockKey key) => key.Name switch\n        {\n            \"files\" => new DockPane(\"Files\", CreateFiles) { Icon = Icons.Folder,\n                Tint = ThemeColor.Signal },\n            \"output\" => new DockPane(\"Output\", CreateOutput) { Icon = Icons.Terminal },\n            \"problems\" => new DockPane(\"Problems\",\n                static () => CreateNote(\"No problems in 3 files\")) { Icon = Icons.Warning,\n                Tint = ThemeColor.Caution },\n            \"variables\" => new DockPane(\"Variables\",\n                static () => CreateNote(\"count = 412\")) { Icon = Icons.Tag,\n                Tint = ThemeColor.Ok },\n            var name when s_scripts.TryGetValue(name, out var text) =>\n                new DockPane(name, () => CreateEditor(name, text)) { IsDocument = true,\n                Icon = Icons.Code },\n\n            // A plugin that is not there now. The layout keeps its place.\n            _ => null,\n        };\n\n        Visual CreateFiles()\n        {\n            var files = new ListView<string, string>(\n                new BindableList<string>(s_scripts.Keys.Order()), static name => name,\n                static name => new TextBlock(() => name.Value) { MaxLines = 1 })\n            {\n                Name = \"Files\", HorizontalAlignment = HorizontalAlignment.Stretch,\n                    VerticalAlignment = VerticalAlignment.Stretch,\n            };\n\n            // One look at a file replaces the last one, until somebody wants to keep it.\n            files.SelectionChanged += (_, _) =>\n            {\n                if (files.TryGetCurrent(out var name))\n                {\n                    made!.Show(new DockItem(\n                        name) { IsPreview = made.Layout.Find(name) is null },\n                        DockPlace.Documents, takesFocus: false);\n                }\n            };\n            files.Activated += (_, e) =>\n                made!.Show(new DockItem(e.Value), DockPlace.Documents);\n            return files;\n        }\n    }\n\n    private static CodeEditor CreateEditor(string name, string text)\n        => new(new TextDocument(text)) { Name = name, Colorizer = CSharpColorizer.Default,\n            LineComment = \"//\", HorizontalAlignment = HorizontalAlignment.Stretch,\n            VerticalAlignment = VerticalAlignment.Stretch };\n\n    private static LogView CreateOutput()\n    {\n        var log = new LogDocument();\n        var start = new DateTimeOffset(2026, 12, 31, 7, 30, 0, TimeSpan.Zero);\n        string[] lines = [\"C3.wav is copied\", \"D#3.wav is copied\", \"F#3.wav is copied\",\n            \"412 samples\"];\n        foreach (var line in lines)\n        {\n            log.Add(LogSeverity.Info, start += TimeSpan.FromMilliseconds(340), \"backup\",\n                line);\n        }\n\n        return new LogView(log) { Name = \"Output\", ShowsTime = false,\n            HorizontalAlignment = HorizontalAlignment.Stretch,\n            VerticalAlignment = VerticalAlignment.Stretch };\n    }\n\n    private static TextBlock CreateNote(string text) =>\n        new(text) { Color = ThemeColor.InkSoft, Margin = new InsetsF64(12) };\n}",
     "states": [],
     "examples": [
       {
@@ -4352,7 +4352,7 @@
         "address": "XenoAtom.UI.Controls.TitleBar"
       }
     ],
-    "code": "internal static class TitleBarSample\n{\n    public static Visual Create()\n    {\n        Window? window = null;\n        return new Button(\"Open a window\").Click(() =>\n        {\n            if (window is { Application: not null })\n            {\n                window.Activate();\n                return;\n            }\n\n            window = new Window(\"Letters\")\n            {\n                Width = 480,\n                Height = 240,\n                TitleBar = new TitleBar\n                {\n                    Icon = new Icon(Icons.Message),\n                    Subtitle = \"Inbox\",\n                    Content = new TextBox { Name = \"Search\", Placeholder = \"Search\",\n                        Width = 140 },\n                },\n                Content = new TextBlock(\"Drag the window by its title.\").Margin(16),\n            };\n            Application.Current.Show(window);\n        });\n    }\n}",
+    "code": "Window? window = null;\nreturn new Button(\"Open a window\").Click(() =>\n{\n    if (window is { Application: not null })\n    {\n        window.Activate();\n        return;\n    }\n\n    window = new Window(\"Letters\")\n    {\n        Width = 480,\n        Height = 240,\n        TitleBar = new TitleBar\n        {\n            Icon = new Icon(Icons.Message),\n            Subtitle = \"Inbox\",\n            Content = new TextBox { Name = \"Search\", Placeholder = \"Search\", Width = 140 },\n        },\n        Content = new TextBlock(\"Drag the window by its title.\").Margin(16),\n    };\n    Application.Current.Show(window);\n});",
     "states": [],
     "examples": [],
     "properties": [
@@ -4473,7 +4473,7 @@
         "address": "XenoAtom.UI.Controls.WindowArea"
       }
     ],
-    "code": "internal static class WindowAreaSample\n{\n    public static Visual Create()\n    {\n        var count = 0;\n        var area = new WindowArea { Height = 260,\n            HorizontalAlignment = HorizontalAlignment.Stretch };\n        area.PlaceChanged += (_, e) =>\n            e.Window.Title = $\"Sheet at {area.GetPlace(e.Window).Left:0}, {area.GetPlace(e.Window).Top:0}\";\n        Add();\n        Add();\n        return new VStack(\n            new WrapStack(\n                new Button(\"Add\").Click(Add),\n                new Button(\"Side by side\").Click(area.Tile),\n                new Button(\"In steps\").Click(area.Cascade)) { Spacing = 8,\n                    LineSpacing = 8 },\n            area) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };\n\n        void Add() => area.Show(new Window($\"Sheet {++count}\") { Width = 220, Height = 130,\n            Content = new TextBlock(\"Drag my title.\").Margin(12) });\n    }\n}",
+    "code": "var count = 0;\nvar area = new WindowArea { Height = 260,\n    HorizontalAlignment = HorizontalAlignment.Stretch };\narea.PlaceChanged += (_, e) =>\n    e.Window.Title = $\"Sheet at {area.GetPlace(e.Window).Left:0}, {area.GetPlace(e.Window).Top:0}\";\nAdd();\nAdd();\nreturn new VStack(\n    new WrapStack(\n        new Button(\"Add\").Click(Add),\n        new Button(\"Side by side\").Click(area.Tile),\n        new Button(\"In steps\").Click(area.Cascade)) { Spacing = 8, LineSpacing = 8 },\n    area) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };\n\nvoid Add() => area.Show(new Window($\"Sheet {++count}\") { Width = 220, Height = 130,\n    Content = new TextBlock(\"Drag my title.\").Margin(12) });",
     "states": [],
     "examples": [],
     "properties": [
@@ -4497,7 +4497,7 @@
         "address": "XenoAtom.UI.Controls.MenuBar"
       }
     ],
-    "code": "internal static class MenuBarSample\n{\n    public static Visual Create()\n    {\n        var last = new State<string>(\"Nothing yet\");\n        var hasDetails = new State<bool>(true);\n        var save = new Command(\"Save\", () => last.Value = \"Saved\")\n        {\n            Gesture = KeyGesture.Primary(Key.S),\n        };\n        var details = new Command(\"Details\", () => hasDetails.Value = !hasDetails.Value)\n        {\n            CheckedWhen = () => hasDetails.Value,\n        };\n\n        var bar = new MenuBar(\n            new MenuBarItem(\n                \"File\",\n                new MenuItem(save),\n                new MenuItem(\"Export\", new MenuItem(\"Picture\",\n                    () => last.Value = \"A picture\"))),\n            new MenuBarItem(\"View\", new MenuItem(details)));\n\n        // The menus of a window are in the menu bar of macOS. These belong to a page.\n        bar.UsesSystemMenu = false;\n\n        var view = new VStack(bar, new TextBlock(() => last.Value)).Spacing(8);\n        view.Commands.Add(save);\n        return view;\n    }\n}",
+    "code": "var last = new State<string>(\"Nothing yet\");\nvar hasDetails = new State<bool>(true);\nvar save = new Command(\"Save\", () => last.Value = \"Saved\")\n{\n    Gesture = KeyGesture.Primary(Key.S),\n};\nvar details = new Command(\"Details\", () => hasDetails.Value = !hasDetails.Value)\n{\n    CheckedWhen = () => hasDetails.Value,\n};\n\nvar bar = new MenuBar(\n    new MenuBarItem(\n        \"File\",\n        new MenuItem(save),\n        new MenuItem(\"Export\", new MenuItem(\"Picture\", () => last.Value = \"A picture\"))),\n    new MenuBarItem(\"View\", new MenuItem(details)));\n\n// The menus of a window are in the menu bar of macOS. These belong to a page.\nbar.UsesSystemMenu = false;\n\nvar view = new VStack(bar, new TextBlock(() => last.Value)).Spacing(8);\nview.Commands.Add(save);\nreturn view;",
     "states": [],
     "examples": [],
     "properties": [
@@ -4529,7 +4529,7 @@
         "text": "Closes the menu, then goes back"
       }
     ],
-    "tree": "MenuBar\n  MenuItem \"File\" (Collapsed)\n  MenuItem \"View\" (Collapsed)\nText \"Nothing yet\""
+    "tree": "MenuBar\n  MenuItem \"File\" (Expanded)\n    Menu (Focused)\n      ScrollArea\n        MenuItem \"Save\"\n        MenuItem \"Export\" (Collapsed)\n  MenuItem \"View\" (Collapsed)\nText \"Nothing yet\""
   },
   {
     "name": "Tool bar",
@@ -4542,7 +4542,7 @@
         "address": "XenoAtom.UI.Controls.ToolBar"
       }
     ],
-    "code": "internal static class ToolBarSample\n{\n    public static Visual Create()\n    {\n        var steps = new State<int>(0);\n        var isBold = new State<bool>(false);\n        var write = new Command(\"Write\", () => steps.Value++)\n        {\n            Icon = Icons.Edit,\n            Importance = CommandImportance.High,\n        };\n        var undo = new Command(\"Undo\", () => steps.Value--)\n        {\n            Icon = Icons.Undo,\n            CanExecute = () => steps.Value > 0,\n        };\n        var bold = new Command(\"Bold\", () => isBold.Value = !isBold.Value)\n        {\n            Icon = Icons.Star,\n            CheckedWhen = () => isBold.Value,\n        };\n\n        return new VStack(\n            new Plate(new ToolBar([write, undo], [bold])) { Padding = new InsetsF64(5) },\n            new TextBlock(() => $\"{steps.Value} steps, {(isBold.Value ? \"bold\" : \"not bold\")}\")).Spacing(8);\n    }\n}",
+    "code": "var steps = new State<int>(0);\nvar isBold = new State<bool>(false);\nvar write = new Command(\"Write\", () => steps.Value++)\n{\n    Icon = Icons.Edit,\n    Importance = CommandImportance.High,\n};\nvar undo = new Command(\"Undo\", () => steps.Value--)\n{\n    Icon = Icons.Undo,\n    CanExecute = () => steps.Value > 0,\n};\nvar bold = new Command(\"Bold\", () => isBold.Value = !isBold.Value)\n{\n    Icon = Icons.Star,\n    CheckedWhen = () => isBold.Value,\n};\n\nreturn new VStack(\n    new Plate(new ToolBar([write, undo], [bold])) { Padding = new InsetsF64(5) },\n    new TextBlock(() => $\"{steps.Value} steps, {(isBold.Value ? \"bold\" : \"not bold\")}\"))\n        .Spacing(8);",
     "states": [],
     "examples": [],
     "properties": [],
@@ -4561,7 +4561,7 @@
         "text": "The first and the last one"
       }
     ],
-    "tree": "ToolBar\n  Button \"Write\"\n  Button \"Undo\" (Disabled)\n  Separator\n  ToggleButton \"Bold\" = off\nText \"0 steps, not bold\""
+    "tree": "ToolBar\n  Button \"Write\"\n  Button \"Undo\"\n  Separator\n  ToggleButton \"Bold\" = off\nText \"3 steps, not bold\""
   },
   {
     "name": "Navigation list",
@@ -4768,7 +4768,7 @@
         "text": "Closes the tab"
       }
     ],
-    "tree": "Group\n  TabList\n    Tab \"Note 1\", 1 of 2\n      Button \"Close tab\"\n    Tab \"Note 2\", 2 of 2 (Selected)\n      Button \"Close tab\"\n  TabPanel \"Note 2\"\n    TextBox \"Note\" = \"\"\n  Button \"New note\""
+    "tree": "Group\n  TabList\n    Tab \"Note 1\", 1 of 2\n      Button \"Close tab\"\n    Tab \"Note 2\" = \"Not saved\", 2 of 2 (Selected)\n      Button \"Close tab\"\n  TabPanel \"Note 2\"\n    TextBox \"Note\" = \"Buy strings for the guitar\"\n  Button \"New note\""
   },
   {
     "name": "Status bar",
@@ -4785,7 +4785,7 @@
         "address": "XenoAtom.UI.Controls.StatusItem"
       }
     ],
-    "code": "internal static class StatusBarSample\n{\n    public static Visual Create()\n    {\n        var failed = new State<int>(1);\n        var repair = new Command(\"Repair\", () => failed.Value = 0)\n        {\n            Gesture = KeyGesture.Primary(Key.R),\n            Importance = CommandImportance.High,\n            CanExecute = () => failed.Value > 0,\n        };\n\n        var bar = new StatusBar(\n            new StatusItem(\"45 running\") { Lamp = LampState.Ok },\n            new StatusItem(repair).Text(() => $\"{failed.Value} failed\")\n                .Lamp(() => failed.Value > 0 ? LampState.Fault : LampState.Off))\n        {\n            ShowsKeys = true,\n        }.End(new StatusItem(\"MEM\") { Value = \"412\", Unit = \"MiB\" });\n\n        var view = new VStack(new Button(\"Break\").Click(() => failed.Value++), bar)\n            .Spacing(8);\n        view.Commands.Add(repair);\n        return view;\n    }\n}",
+    "code": "var failed = new State<int>(1);\nvar repair = new Command(\"Repair\", () => failed.Value = 0)\n{\n    Gesture = KeyGesture.Primary(Key.R),\n    Importance = CommandImportance.High,\n    CanExecute = () => failed.Value > 0,\n};\n\nvar bar = new StatusBar(\n    new StatusItem(\"45 running\") { Lamp = LampState.Ok },\n    new StatusItem(repair).Text(() => $\"{failed.Value} failed\")\n        .Lamp(() => failed.Value > 0 ? LampState.Fault : LampState.Off))\n{\n    ShowsKeys = true,\n}.End(new StatusItem(\"MEM\") { Value = \"412\", Unit = \"MiB\" });\n\nvar view = new VStack(new Button(\"Break\").Click(() => failed.Value++), bar).Spacing(8);\nview.Commands.Add(repair);\nreturn view;",
     "states": [],
     "examples": [],
     "properties": [
@@ -4826,7 +4826,7 @@
         "address": "XenoAtom.UI.Controls.ScrollBar"
       }
     ],
-    "code": "internal static class ScrollSample\n{\n    public static Visual Create()\n    {\n        var rows = new VStack().Spacing(4).Padding(8);\n        for (var i = 1; i <= 40; i++)\n        {\n            rows.Add(new TextBlock($\"Take {i}\"));\n        }\n\n        return new ScrollViewer(rows) { Height = 120, Width = 220 };\n    }\n}",
+    "code": "var rows = new VStack().Spacing(4).Padding(8);\nfor (var i = 1; i <= 40; i++)\n{\n    rows.Add(new TextBlock($\"Take {i}\"));\n}\n\nreturn new ScrollViewer(rows) { Height = 120, Width = 220 };",
     "states": [],
     "examples": [
       {
@@ -4895,7 +4895,7 @@
         "address": "XenoAtom.UI.Popup"
       }
     ],
-    "code": "internal static class PopupSample\n{\n    public static Visual Create()\n    {\n        var volume = new State<int>(60);\n        var button = new Button(new TextBlock(() => $\"Volume {volume.Value} %\"));\n        var popup = new Popup(new HStack(\n            new Button(\"Lower\") { IsRepeating = true }\n                .Click(() => volume.Value = Math.Max(0, volume.Value - 5)),\n            new Button(\"Higher\") { IsRepeating = true }\n                .Click(() => volume.Value = Math.Min(100, volume.Value + 5))).Spacing(8));\n        return button.Click(() => popup.Open(button));\n    }\n}",
+    "code": "var volume = new State<int>(60);\nvar button = new Button(new TextBlock(() => $\"Volume {volume.Value} %\"));\nvar popup = new Popup(new HStack(\n    new Button(\"Lower\") { IsRepeating = true }\n        .Click(() => volume.Value = Math.Max(0, volume.Value - 5)),\n    new Button(\"Higher\") { IsRepeating = true }\n        .Click(() => volume.Value = Math.Min(100, volume.Value + 5))).Spacing(8));\nreturn button.Click(() => popup.Open(button));",
     "states": [],
     "examples": [],
     "properties": [
@@ -4936,7 +4936,7 @@
         "address": "XenoAtom.UI.CommandPalette"
       }
     ],
-    "code": "internal static class CommandPaletteSample\n{\n    public static Visual Create()\n    {\n        var last = new State<string>(\"Nothing was run\");\n        string[] services = [\"network\", \"notes\", \"players\", \"sound\", \"updates\"];\n\n        var palette = new CommandPalette()\n            .Add(\"Services\", () => services.Select(name =>\n                CreateCommand($\"Restart {name}\", Icons.Sync)))\n            .Add(\"System\", () => [CreateCommand(\"Restart now…\", Icons.Sync),\n                CreateCommand(\"Lock the screen\", Icons.Lock)]);\n\n        var button = new Button(new Command(\"Find a command\",\n            context => palette.Open(context.Source!.Window!))\n        {\n            Icon = Icons.Search,\n            Gesture = KeyGesture.Primary(Key.K),\n        });\n        return new WrapStack(button, new TextBlock(() => last.Value)) { Spacing = 12,\n            LineSpacing = 8 };\n\n        Command CreateCommand(string text, IconData icon)\n            => new(text, () => last.Value = $\"{text} was run\") { Icon = icon };\n    }\n}",
+    "code": "var last = new State<string>(\"Nothing was run\");\nstring[] services = [\"network\", \"notes\", \"players\", \"sound\", \"updates\"];\n\nvar palette = new CommandPalette()\n    .Add(\"Services\", () => services.Select(name =>\n        CreateCommand($\"Restart {name}\", Icons.Sync)))\n    .Add(\"System\", () => [CreateCommand(\"Restart now…\", Icons.Sync),\n        CreateCommand(\"Lock the screen\", Icons.Lock)]);\n\nvar button = new Button(new Command(\"Find a command\",\n    context => palette.Open(context.Source!.Window!))\n{\n    Icon = Icons.Search,\n    Gesture = KeyGesture.Primary(Key.K),\n});\nreturn new WrapStack(button, new TextBlock(() => last.Value)) { Spacing = 12,\n    LineSpacing = 8 };\n\nCommand CreateCommand(string text, IconData icon)\n    => new(text, () => last.Value = $\"{text} was run\") { Icon = icon };",
     "states": [],
     "examples": [],
     "properties": [
@@ -5005,7 +5005,7 @@
         "address": "XenoAtom.UI.Toast"
       }
     ],
-    "code": "internal static class ToastSample\n{\n    public static Visual Create()\n    {\n        var takes = new State<int>(3);\n        var button = new Button(\"Remove a take\").IsEnabled(() => takes.Value > 0);\n        button.Click(() =>\n        {\n            takes.Value--;\n            Toast.Show(\n                button,\n                \"The take is removed\",\n                new Command(\"Undo\", () => takes.Value++));\n        });\n        return new HStack(\n            button,\n            new TextBlock(() => takes.Value == 1 ? \"1 take\" : $\"{takes.Value} takes\"))\n                .Spacing(8);\n    }\n}",
+    "code": "var takes = new State<int>(3);\nvar button = new Button(\"Remove a take\").IsEnabled(() => takes.Value > 0);\nbutton.Click(() =>\n{\n    takes.Value--;\n    Toast.Show(\n        button,\n        \"The take is removed\",\n        new Command(\"Undo\", () => takes.Value++));\n});\nreturn new HStack(\n    button,\n    new TextBlock(() => takes.Value == 1 ? \"1 take\" : $\"{takes.Value} takes\")).Spacing(8);",
     "states": [],
     "examples": [],
     "properties": [

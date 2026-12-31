@@ -31,7 +31,7 @@ internal static class CodeWrap
     {
         var (best, bestDepth, depth) = (0, int.MaxValue, 0);
         var isText = false;
-        for (var i = indent; i < Math.Min(line.Length - 1, MostLetters); i++)
+        for (var i = Math.Max(indent, 1); i < Math.Min(line.Length - 1, MostLetters); i++)
         {
             var letter = line[i];
             if (isComment)
@@ -52,6 +52,16 @@ internal static class CodeWrap
             if (isText)
             {
                 continue;
+            }
+
+            // A type with arguments, such as Dictionary<int, string>
+            if (letter == '<' && char.IsLetterOrDigit(line[i - 1]))
+            {
+                depth += 4;
+            }
+            else if (letter == '>' && line[i - 1] != '=' && line[i - 1] != ' ')
+            {
+                depth -= 4;
             }
 
             if (letter is '(' or '[' or '{')

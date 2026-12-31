@@ -33,3 +33,8 @@
         }
     }
 })();
+
+// The button that copies a code block shows only a sign, so it says to a screen reader what it does
+window.Prism?.hooks.add("complete", ({ element }) => {
+    element.closest(".code-toolbar")?.querySelector(".copy-to-clipboard-button")?.setAttribute("aria-label", "Copy the code");
+});

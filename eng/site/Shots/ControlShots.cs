@@ -20,6 +20,9 @@ internal static class ControlShots
     private const double CardWidth = 360;
     private const double CardHeight = 260;
 
+    // Two for each unit of a card in a row of three
+    private const int CardPixels = 780;
+
     // A small control is drawn larger, so that it does not look lost in its card. The letters of a large one stay readable.
     private const double SmallestCardScale = .86;
     private const double LargestCardScale = 1.7;
@@ -44,10 +47,10 @@ internal static class ControlShots
         var sample = page.Gallery.Sample?.Create ?? (() => page.Gallery.Stage!().Control);
         yield return new Shot<bool>($"control-{page.Slug}-card", () => (CreateWindow(page.Card ?? sample, isCard: true), true), OpenCard)
         {
-            Size = new SizeF64(page.CardPart is null ? CardWidth - 40 + (2 * Margin) : page.Room.Width, CardHeight + (2 * Margin)), Widths = [2 * (int)CardWidth], Quality = 80,
+            Size = new SizeF64(page.CardPart is null ? CardWidth - 40 + (2 * Margin) : page.Room.Width, CardHeight + (2 * Margin)), Widths = [CardPixels], Quality = 80,
             Part = app => GetCard(page.Card is null && page.CardPart is { } part ? part(app) : FindContent(app)),
         };
-        yield return new Shot<bool>($"control-{page.Slug}", () => (CreateWindow(sample, isCard: false), true), Open)
+        yield return new Shot<bool>($"control-{page.Slug}", () => (CreateWindow(page.Main ?? sample, isCard: false), true), Open)
         {
             Size = GetSize(page), Scale = 2, Quality = 80, Looks = s_looks, Title = page.Opens,
             Part = app => page.Opens is { } title ? RectF64.FromSize(0, 0, app.FindWindow(title).Size.Width, app.FindWindow(title).Size.Height) : Inflate(FindContent(app), 24),
