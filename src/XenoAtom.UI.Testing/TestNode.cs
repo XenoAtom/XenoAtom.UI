@@ -241,6 +241,7 @@ public class TestNode : TestScope
     /// <returns>The picture.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A number of the options makes no sense, or the picture would be too large.</exception>
+    /// <exception cref="NotSupportedException">The options ask for secrets, and the application runs in another process.</exception>
     /// <exception cref="TestFailedException">There is no match, more than one, or nothing of it can be seen.</exception>
     public Bitmap Capture(CaptureOptions options) => Render(options, Target);
 

@@ -28,7 +28,7 @@ namespace XenoAtom.UI.Testing;
 /// </para>
 /// <para>
 /// Nobody gets the visuals themselves, so <c>Find&lt;T&gt;</c> throws a <see cref="NotSupportedException"/>, and so does what only a test platform can do: the
-/// scale and the state of a window. The system can refuse another size, and then <see cref="TestWindow.Resize"/> fails. A picture always covers secrets.
+/// scale, the state, the progress, the activation and the closing of a window. The system can refuse another size, and then <see cref="TestWindow.Resize"/> fails. A picture always covers secrets.
 /// A control gets each action from an agent, <see cref="ActionSource.Agent"/>, because it comes through the endpoint for them.
 /// </para>
 /// </remarks>
