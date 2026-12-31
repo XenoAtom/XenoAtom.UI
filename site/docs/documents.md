@@ -90,7 +90,7 @@ var save = new Command("Save", async () =>
 };
 ```
 
-- **`SaveAsync`** keeps the old file until the new one is complete. It returns `false` if someone else has changed the file, and then it writes nothing.
+- **`SaveAsync`** keeps the old file until the new one is complete. It returns `false` if someone else has changed the file, and then it writes nothing. A full disk or a missing permission is an exception: [catch it](errors.md), or the app ends with the text unsaved.
 - **`IsModified`** is `false` again when the user undoes everything.
 - **`LoadError`** says why a file could not be read.
 

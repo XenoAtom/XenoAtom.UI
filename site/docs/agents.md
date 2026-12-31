@@ -39,7 +39,7 @@ You can watch: the pointer of the agent moves through your window, with its name
 | :--- | :--- |
 | `app_list`, `app_start`, `app_stop` | Finds, starts and stops apps |
 | `ui_tree`, `ui_find`, `ui_get` | Reads what is there, and where a value comes from |
-| `ui_screenshot` | Takes a picture, and compares it with an earlier one |
+| `ui_screenshot` | Takes a picture, or marks what has changed since an earlier one |
 | `ui_act`, `ui_input` | Clicks, types and drags |
 | `ui_set`, `ui_look` | Tries another value, theme, text size or direction |
 | `ui_wait` | Waits until something is there |

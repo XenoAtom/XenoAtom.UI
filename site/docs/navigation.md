@@ -66,7 +66,7 @@ var tabs = new TabView(tab, new Tab("Reply", () => CreateEditor(reply)));
 
 - **The content** is created when the tab opens for the first time. Then it stays, with everything the user has done in it.
 - **`IsChanged`** shows a dot on the tab.
-- **`Closing`** can keep the tab open, even after an `await`.
+- **`Closing`** can keep the tab open, even after an `await`. Do that also when saving fails, so that no text is lost.
 
 The user can reorder the tabs and switch with <kbd>Ctrl</kbd>+<kbd>Tab</kbd>. To put the tabs into the title bar, see [The title bar](title-bar.md).
 

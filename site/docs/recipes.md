@@ -16,6 +16,7 @@ BindableList<Person> people = [new("Ada", "London"), new("Linus", "Helsinki")];
 ItemSelection<string> selected = new();
 Visual CreateRow(State<Person> person) => new TextBlock(() => person.Value.Name);
 Task SaveAsync() => Task.CompletedTask;
+Task<bool> TrySaveAsync() => Task.FromResult(true);
 void Refresh() { }
 void Search(string text) { }
 void Remove(Person person) { }
@@ -33,15 +34,13 @@ window.Closing += async e =>
     {
         var answer = await Dialog.AskAsync(window, "Save the changes?",
             DialogButton.Save, DialogButton.Discard, DialogButton.Cancel);
-        if (answer == DialogButton.Save)
-        {
-            await SaveAsync();
-        }
-
-        e.IsCanceled = answer == DialogButton.Cancel;
+        e.IsCanceled = answer == DialogButton.Cancel
+            || (answer == DialogButton.Save && !await TrySaveAsync());
     }
 };
 ```
+
+When saving fails, `TrySaveAsync` tells the user and returns `false`, so the window stays open with the text in it. Do not let the exception out: [it would end the app](errors.md).
 
 ### Reopen the window where it was
 
@@ -232,8 +231,11 @@ var clock = new UITimer(TimeSpan.FromSeconds(1), () => time.Value = DateTime.Now
     IsRepeating = true,
 };
 clock.Start();
-new TextBlock(() => $"{time.Value:T}");
+window.Closed += (_, _) => clock.Stop();
+window.Content = new TextBlock(() => $"{time.Value:T}");
 ```
+
+Stop it when nobody sees the clock any more, or it runs until the app ends.
 
 ### Load something when the window opens
 

@@ -28,6 +28,8 @@ if (answer == DialogButton.Save)
 
 The code continues after the answer. Until then, the window keeps drawing, but nothing behind the dialog can be used.
 
+To ask this before a window closes, see [the recipe](recipes.md#ask-before-closing). It keeps the window open if saving fails.
+
 ## Which one do I use?
 
 | You want to | Use |

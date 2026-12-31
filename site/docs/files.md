@@ -53,6 +53,8 @@ var save = new Button("Save as").Click(async () =>
 
 `SaveAsync` only asks for the place, and `OpenWriteAsync` starts with an empty file. For a file that exists, `ReplaceAsync` is safer: the old content stays until the new one is complete.
 
+Reading and writing can fail, for example because the disk is full. [When something fails](errors.md) shows how to catch this and tell the user.
+
 `file.Path` is `null` on systems that give your app a file without its path. So work with the `FileGrant`, and use `Path` only when you must.
 
 ## Files the user opens with your app

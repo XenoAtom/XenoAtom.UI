@@ -84,7 +84,7 @@ dock.Closing += async e =>
 };
 ```
 
-`Closing` is raised once, even when the user closes ten documents at the same time.
+`Closing` is raised once, even when the user closes ten documents at the same time. `AskToSaveAsync` is your code: let it return `false` if the user cancels or if saving fails, and the documents stay open.
 
 ## What the user can do
 

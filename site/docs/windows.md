@@ -9,7 +9,7 @@ A `Window` is a visual like any other. Create one and show it.
 <!-- given:
 Task<bool> AskToSaveAsync() => Task.FromResult(true);
 Window main = null!, editor = null!;
-void SaveDraft() { }
+UITimer clock = new(TimeSpan.FromSeconds(1), static () => { });
 Window CreateWindow() => new("Letters");
 -->
 
@@ -84,10 +84,12 @@ For a question with a few buttons, a `Dialog` is less work.
 
 ```csharp
 editor.Closing += async e => e.IsCanceled = !await AskToSaveAsync();
-editor.Closed += (_, _) => SaveDraft();
+editor.Closed += (_, _) => clock.Stop();
 ```
 
-`Closing` can keep the window open, even after an `await`. `Closed` is always raised, so use it for cleanup.
+`Closing` can keep the window open, even after an `await`. `AskToSaveAsync` is your code: it returns `false` if the user cancels, and also if saving fails. [Ask before closing](recipes.md#ask-before-closing) has it in full.
+
+`Closed` is always raised, so use it for cleanup. It is too late to save there: if that fails, the text is gone.
 
 `Close()` closes a window without asking. `RequestClose()` raises `Closing` first, as when the user closes it.
 
