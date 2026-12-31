@@ -87,8 +87,17 @@ internal abstract class Shot(string name)
         }
     }
 
+    /// <summary>Gets the computer on which the app runs.</summary>
+    public TestOptions Options { get; init; } = s_desktop;
+
+    /// <summary>Gets whether the picture shows a motion as the steps leave it.</summary>
+    public bool IsMoving { get; init; }
+
+    /// <summary>Gets whether the picture has what is drawn above the app, such as the pointer of an agent. It is then the last frame of the only window, in the scale of its display.</summary>
+    public bool HasTools { get; init; }
+
     /// <summary>Draws the app.</summary>
-    public Bitmap Capture(TestApplication app, CaptureOptions options) => Title is { } title ? app.FindWindow(title).Capture(options) : app.Capture(options);
+    public Bitmap Capture(TestApplication app, CaptureOptions options) => HasTools ? app.Capture() : Title is { } title ? app.FindWindow(title).Capture(options) : app.Capture(options);
 
     /// <summary>Writes what a screen reader gets of the app.</summary>
     public string ReadTree(ShotLook look)
@@ -100,7 +109,8 @@ internal abstract class Shot(string name)
     /// <summary>Opens the app and does the steps.</summary>
     public abstract TestApplication Open(ShotLook look);
 
-    protected static TestOptions Desktop => s_desktop;
+    /// <summary>Gets the computer of most pictures.</summary>
+    public static TestOptions Desktop => s_desktop;
 }
 
 /// <summary>A picture of an app whose steps need more than its window.</summary>
@@ -125,13 +135,17 @@ internal sealed class Shot<T>(string name, Func<(Window Window, T App)> create, 
             (var window, model) = create();
             (window.Width, window.Height) = (Size.Width, Size.Height);
             return window;
-        }, Desktop);
+        }, Options);
         try
         {
             app.Activate();
             app.FinishMotion();
             steps(app, model);
-            app.FinishMotion();
+            if (!IsMoving)
+            {
+                app.FinishMotion();
+            }
+
             return app;
         }
         catch

@@ -28,7 +28,7 @@ Window CreateWindow()
 }
 ```
 
-Click three times and look at the log. "The window is built" appears once. "The text is made" appears four times: at the start, and after each click. The button did no work at all, because nothing it shows has changed.
+Click three times and look at the log. "The window is built" appears once. "The text is made" appears four times: at the start, and after each click. Neither the window nor the button is built again.
 
 ## Visuals
 
@@ -56,7 +56,7 @@ var a = new Button("Save") { IsEnabled = false, Margin = new InsetsF64(8) };
 var b = new Button("Save").IsEnabled(false).Margin(new InsetsF64(8));
 ```
 
-Every property also has a method with the same name, which returns the visual. The method also accepts a function or a `State`, so use it for a value that changes:
+Most properties also have a method with the same name, which returns the visual. The method also accepts a function or a `State`, so use it for a value that changes:
 
 ```csharp
 var isReady = new State<bool>(false);
@@ -72,7 +72,7 @@ A function can change a text or a color, but it cannot add a button. These visua
 | `If` | One thing or another |
 | `ForEach` | One visual for each item of a list |
 | `ComputedVisual` | What your function returns. It creates this part again after each change |
-| `ListView` | A long list. Only the visible items have visuals |
+| `ListView` | A long list. Only the items in view and a few around them have visuals |
 
 ```csharp
 var isOpen = new State<bool>(false);

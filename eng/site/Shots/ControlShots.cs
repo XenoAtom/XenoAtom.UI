@@ -108,7 +108,9 @@ internal static class ControlShots
     }
 
     /// <summary>Finds the part of the window in which there is anything, also a menu or a shadow.</summary>
-    private static RectF64 FindContent(TestApplication app)
+    /// <param name="app">The app.</param>
+    /// <param name="tolerance">How far a pixel can be from the ground and still counts as ground, from 0 to 255. A few leave out the end of a large shadow.</param>
+    public static RectF64 FindContent(TestApplication app, int tolerance = 0)
     {
         var bitmap = app.Capture(new CaptureOptions { Scale = 1, ShowSecrets = true });
         var (width, height) = (bitmap.Size.Width, bitmap.Size.Height);
@@ -120,7 +122,7 @@ internal static class ControlShots
         {
             for (var x = 0; x < width; x++)
             {
-                if (!pixels.Slice(((y * width) + x) * size, size).SequenceEqual(ground))
+                if (IsOther(pixels.Slice(((y * width) + x) * size, size), ground, tolerance))
                 {
                     (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x + 1), Math.Max(bottom, y + 1));
                 }
@@ -128,6 +130,19 @@ internal static class ControlShots
         }
 
         return right == 0 ? throw new InvalidOperationException("The window shows nothing.") : new RectF64(left, top, right, bottom);
+    }
+
+    private static bool IsOther(ReadOnlySpan<byte> pixel, ReadOnlySpan<byte> ground, int tolerance)
+    {
+        for (var i = 0; i < pixel.Length; i++)
+        {
+            if (Math.Abs(pixel[i] - ground[i]) > tolerance)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Gets the part for a card. What fits stands in the middle. Something larger begins in the card and leaves it at the right or below.</summary>
@@ -141,6 +156,6 @@ internal static class ControlShots
         return RectF64.FromSize(Math.Max(0, x), Math.Max(0, y), width, height);
     }
 
-    private static RectF64 Inflate(RectF64 content, double distance)
+    public static RectF64 Inflate(RectF64 content, double distance)
         => new(Math.Max(0, content.Left - distance), Math.Max(0, content.Top - distance), content.Right + distance, content.Bottom + distance);
 }

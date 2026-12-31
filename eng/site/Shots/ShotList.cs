@@ -7,5 +7,5 @@ namespace Shots;
 /// <summary>All pictures of the website.</summary>
 internal static class ShotList
 {
-    public static Shot[] All { get; } = [.. AppShots.All, .. HomeShots.All, .. ControlShots.All];
+    public static Shot[] All { get; } = [.. AppShots.All, .. HomeShots.All, .. ControlShots.All, .. GuideShots.All];
 }

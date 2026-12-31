@@ -25,22 +25,35 @@ public sealed partial class PackingItem(string name)
 }
 ```
 
-`[Bindable]` makes a property that notifies its readers when it changes. The property and its class must be `partial`, because a source generator writes the rest.
+`[Bindable]` makes a property that notifies its readers when it changes. The property and its class must be `partial`, because a C# source generator writes the rest.
 
 A `BindableList` does the same for items that come and go:
 
 <!-- file: samples/Packing/PackingList.cs -->
 ```csharp
-public BindableList<PackingItem> Items { get; } = [];
+public sealed class PackingList
+{
+    public PackingList(params ReadOnlySpan<string> names)
+    {
+        foreach (var name in names)
+        {
+            Items.Add(new PackingItem(name));
+        }
+    }
 
-public int PackedCount => Items.Count(static item => item.IsPacked);
+    public BindableList<PackingItem> Items { get; } = [];
+
+    public int PackedCount => Items.Count(static item => item.IsPacked);
+}
 ```
 
-`PackedCount` is plain C#. It still stays up to date on the screen, because the values it reads report their changes.
+`PackedCount` is a normal property. It still stays up to date on the screen, because the values it reads report their changes.
 
 ## A row for each item
 
-`ForEach` creates a row for each item. This code goes into `MainWindow.cs`:
+The window needs the list, so change the method in `MainWindow.cs` to `Create(PackingList list)`. Everything from here on goes into this class.
+
+`ForEach` creates a row for each item. This is the start of `Create`:
 
 <!-- file: samples/Packing/MainWindow.cs -->
 ```csharp
@@ -51,7 +64,7 @@ var rows = new ForEach<PackingItem, PackingItem>(
     item => CreateRow(list, item.Value));
 ```
 
-- **The first function** returns the items to show. It reads `showsAll`, the list and `IsPacked`, and runs again when any of them changes.
+- **The first function** returns the items to show. It reads `showsAll` and the list, and `IsPacked` when it has to filter. It runs again when one that it has read changes.
 - **The second** returns the key that identifies an item. Here, it is the item itself.
 - **The third** creates the row. It runs once per item, and the row stays as long as the item is shown.
 
@@ -94,7 +107,7 @@ These controls share the same data and do not know about each other. The `Segmen
 
 ## Add an item
 
-An action of the app is a `Command`. A button and a key can both run it:
+An action of the app is a `Command`. A button and a key can both run it. This continues `Create`:
 
 <!-- file: samples/Packing/MainWindow.cs -->
 ```csharp
@@ -132,7 +145,7 @@ A `Toast` is a short message in the corner of the window. Its owner is any visua
 
 ## Put it together
 
-`EdgeLayout` places bars at the edges and gives the rest to the center:
+`EdgeLayout` places bars at the edges and gives the rest to the center. This is the end of `Create`:
 
 <!-- file: samples/Packing/MainWindow.cs -->
 ```csharp

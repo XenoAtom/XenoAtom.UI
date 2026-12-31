@@ -11,9 +11,6 @@ using Files.Sources;
 using Gallery.Pages;
 using Gallery.Samples;
 using Gallery.Shell;
-using Settings.Model;
-using Settings.Shell;
-using Settings.Sources;
 using SystemApp.Shell;
 using XenoAtom.UI;
 using XenoAtom.UI.Accessibility;
@@ -68,13 +65,6 @@ internal static class AppShots
             app.FindAll(Role.ListItem).First(static item => item.Name?.StartsWith("changed TideTable.cs", StringComparison.Ordinal) == true).Click();
             app.WaitUntil(() => editor.Documents.ActiveChanges is not null);
         }) { Size = new SizeF64(1200, 760) },
-        new Shot<SystemWindow>("system", static () => (SystemWindow.Create(new StudioSource(Application.Current.TimeProvider), out var system), system), static (app, system) =>
-        {
-            app.WaitUntil(() => system.Session.Snapshot is not null);
-            Pass(app, 64);
-            app.FindAll(Role.Row).First(static row => row.Name?.StartsWith("render", StringComparison.Ordinal) == true).Click();
-            Pass(app, 2);
-        }) { Size = new SizeF64(1300, 780) },
         new Shot<SystemWindow>("system-overview", static () => (SystemWindow.Create(new StudioSource(Application.Current.TimeProvider), out var system), system), static (app, system) =>
         {
             app.WaitUntil(() => system.Session.Snapshot is not null);
@@ -99,16 +89,6 @@ internal static class AppShots
                 film.Pass(3);
             },
         },
-        // A new address was saved, and the question is whether somebody still reaches the machine.
-        new Shot<Settings.Views.SettingsView>("settings", CreateSettings, static (app, view) =>
-        {
-            app.WaitUntil(() => view.Session.Groups.Count == 6 && view.Session.Groups.All(static group => group.IsReady));
-            app.FinishMotion();
-            app.Find(Role.TextBox, "Gateway").Fill("192.168.1.9");
-            app.PressKey(Key.S, KeyModifiers.Control);
-            app.WaitUntil(() => app.Exists(Role.Button, "Keep them"));
-            app.Advance(TimeSpan.FromSeconds(4));
-        }) { Size = new SizeF64(1040, 640), Widths = [800, 1500, 2080] },
         new Shot<bool>("gallery", static () => (MainWindow.Create(new GalleryOptions { Theme = IsDark ? ThemeChoice.Nocturne : ThemeChoice.Aubade }), true), static (_, _) => { }) { Size = new SizeF64(1180, 780), Widths = [800, 1500, 2360] },
         new Shot<bool>("synthesizer", static () => (new Window("Synthesizer") { Content = SynthPage.Create().Margin(new InsetsF64(20, 12, 20, 20)) }, true), static (app, _) =>
         {
@@ -142,17 +122,6 @@ internal static class AppShots
         var disk = Editor.Sources.PracticeDisk.CreateSample(Application.Current.TimeProvider, out var project);
         disk.Programs = new PlayedPrograms(project);
         return (EditorWindow.Create(disk, null, project, out var editor), editor);
-    }
-
-    private static (Window, Settings.Views.SettingsView) CreateSettings()
-    {
-        var clock = Application.Current.TimeProvider;
-        var computer = new PracticeSettings(clock, "This computer", Schemas.Read("look"), Schemas.Read("gallery")) { Latency = TimeSpan.Zero };
-        var machine = PracticeSettings.CreateMachine(clock);
-        machine.Latency = TimeSpan.Zero;
-        var look = new SettingsLook { Theme = IsDark ? "Nocturne" : "Aubade" };
-        computer.ChangeElsewhere("look", new SettingEdit("theme", SettingEditKind.Set, $"\"{look.Theme}\""));
-        return (SettingsWindow.Create(new SeveralSettings(computer, machine), look, "practice.network", out var view), view);
     }
 
     private static void ShowPictures(TestApplication app, FilesWindow files)

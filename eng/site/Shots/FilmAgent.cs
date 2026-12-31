@@ -24,7 +24,7 @@ internal sealed class FilmAgent
     {
         (_film, _room) = (film, room);
         _pointer = new AgentPointer(new Agent(1) { Name = name, ShortName = name }) { Position = start, IsShown = true, IsActing = true };
-        film.App.Run(() => _pointer.Label = AgentPainter.CreateLabel(Application.Current.Texts, name, _pointer.Agent.Color, scale: 1));
+        film.App.Run(() => _pointer.Label = AgentPainter.CreateLabel(Application.Current, name, _pointer.Agent.Color, scale: 1));
         film.Over = (PictureRecorder frame, in Matrix3x2F64 transform) => _pointer.Draw(frame, _room, transform, film.Time, hasMotion: true);
     }
 

@@ -27,7 +27,7 @@ app.Use(Theme.Aubade);
 | `Theme.Aubade` | Light |
 | `Theme.Marcato` | High contrast |
 
-**If you do not choose one, the app follows the system:** dark or light, the accent color, the text size, and high contrast when the user has turned it on. It also follows changes while the app runs.
+**If you do not choose one, the app follows the system:** dark or light, the accent color, the text size, and high contrast when the user has turned it on. It also follows changes while the app runs. Not every desktop tells apps all of these. macOS, for example, has no text size.
 
 A theme is a record. To change part of it, create a copy:
 
@@ -84,4 +84,4 @@ A renderer asks for `ThemeColor.Accent` and gets the color of the current theme.
 
 ## Next step
 
-That is all of the concepts. Next, use them to build a window.
+That is all of the concepts. Next, build a window, beginning with its [layout](layout.md).

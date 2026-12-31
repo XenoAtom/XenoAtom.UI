@@ -35,7 +35,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="Shots" />
     <InternalsVisibleTo Include="XenoAtom.UI.AccessKit" />
     <InternalsVisibleTo Include="XenoAtom.UI.AccessKit.Tests" />
     <InternalsVisibleTo Include="XenoAtom.UI.Inspector" />

@@ -1,0 +1,107 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+// The guide and the pages of the controls as plain Markdown, for agents. Run it after lunet has built the site:
+//
+//   node eng/site/markdown.mjs [address]
+//
+// docs/lists/ is then also docs/lists.md, and llms.txt has all pages with the sentence that says what each is for.
+
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const address = process.argv[2] ?? "https://xenoatom.github.io/ui";
+const site = fileURLToPath(new URL("../../site/", import.meta.url));
+const docs = join(site, "docs");
+const output = join(site, ".lunet/build/www");
+
+const read = (...path) => readFileSync(join(...path), "utf8");
+
+/** The text that a reader gets: without the front matter and the comments for the test of the code. */
+function convert(text) {
+  return text
+    .replace(/^---\n.*?\n---\n+/s, "")
+    .replace(/\{\{ include "([a-z-]+\.md)" \}\}/g, (_, name) => read(site, ".lunet/includes", name).trim())
+    .replace(/<!--\s*(?:given|file|in|wrong):.*?-->\n*/gs, "");
+}
+
+/** The first paragraph after the title. Links stay out of it. */
+const getSummary = text => text.split(/\n{2,}/)[1].replace(/\n/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+
+const lines = [
+  "# XenoAtom.UI",
+  "",
+  "> A .NET framework for desktop apps on Windows, macOS and Linux. The interface is written in code and follows its data.",
+  "",
+  "The guide has one short page for each question, and each control has a page with an example, its properties and its keys. Each page here is plain Markdown.",
+];
+const listed = new Set();
+let part = "Start";
+for (const line of read(docs, "menu.yml").split("\n")) {
+  const title = line.match(/title: "([^"]+)"/)?.[1];
+  const path = line.match(/path: ([a-z-]+\.md)/)?.[1];
+  if (path === undefined) {
+    part = title ?? part;
+    continue;
+  }
+
+  if (part !== "") {
+    lines.push("", `## ${part}`, "");
+    part = "";
+  }
+
+  const text = convert(read(docs, path));
+  if (text.includes("{{")) {
+    throw new Error(`${path} still has a part for lunet.`);
+  }
+
+  mkdirSync(join(output, "docs"), { recursive: true });
+  writeFileSync(join(output, "docs", path), text);
+  lines.push(`- [${title}](${address}/docs/${path}): ${getSummary(text)}`);
+  listed.add(path);
+}
+
+const missing = readdirSync(docs).filter(name => name.endsWith(".md") && !listed.has(name));
+if (missing.length > 0) {
+  throw new Error(`Not in site/docs/menu.yml: ${missing.join(", ")}`);
+}
+
+/** The page of a control. Its text comes from the list that eng/site/Shots writes, and from the file with what to use instead. */
+function getControl(control) {
+  const parts = [`# ${control.name}`, control.summary, "```csharp\n" + control.code + "\n```"];
+  const other = convert(read(site, "controls", `${control.slug}.md`)).trim();
+  if (other !== "") {
+    parts.push("## When another one fits better", other);
+  }
+
+  if (control.examples.length > 0) {
+    parts.push("## Forms", control.examples.map(({ title, text }) => text ? `- **${title}:** ${text}` : `- **${title}**`).join("\n"));
+  }
+
+  if (control.properties.length > 0) {
+    parts.push("## Properties", control.properties.map(({ name, text }) => `- \`${name}\`: ${text}`).join("\n"));
+  }
+
+  if (control.keys.length > 0) {
+    parts.push("## Keys", control.keys.map(({ keys, text }) => `- ${keys}: ${text}`).join("\n"));
+  }
+
+  if (control.tree) {
+    parts.push("## For a screen reader", "```text\n" + control.tree + "\n```");
+  }
+
+  return parts.join("\n\n") + "\n";
+}
+
+const controls = JSON.parse(read(site, ".lunet/data/controls.json"));
+mkdirSync(join(output, "controls"), { recursive: true });
+lines.push("", "## Controls", "");
+for (const control of controls) {
+  writeFileSync(join(output, "controls", `${control.slug}.md`), getControl(control));
+  lines.push(`- [${control.name}](${address}/controls/${control.slug}.md): ${control.summary}`);
+}
+
+writeFileSync(join(output, "llms.txt"), lines.join("\n") + "\n");
+console.log(`${listed.size} pages of the guide, ${controls.length} of controls and llms.txt are in ${output}`);
