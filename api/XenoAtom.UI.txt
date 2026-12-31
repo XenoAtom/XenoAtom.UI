@@ -1035,6 +1035,7 @@ enum VerticalAlignment : byte { Auto, Top, Center, Bottom, Stretch }
 
 static class VisibleText
   static string Of(string text)
+  static string Of(string text, int maxLength)
   static string OfLines(string text)
 
 abstract class Visual : DispatcherObject, IRunNotifier

@@ -7,16 +7,19 @@ using System.Globalization;
 
 namespace XenoAtom.UI.LongRuns;
 
-/// <summary>What the process uses when the app rests: only the first window is open, and the garbage is collected.</summary>
-internal readonly record struct ResourceSample(TimeSpan Time, long Actions, double ManagedMiB, double OwnMiB, int Handles, int Threads, int Windows, int Visuals, int ClosedVisuals)
+/// <summary>
+/// What the process uses when the app rests: only the first window is open, and the garbage is collected. <c>PicturesMiB</c> is what the app keeps of image files.
+/// It has a limit, and grows for hours when a file is shown larger than before. So it has a number of its own, and the managed memory is without it.
+/// </summary>
+internal readonly record struct ResourceSample(TimeSpan Time, long Actions, double ManagedMiB, double PicturesMiB, double OwnMiB, int Handles, int Threads, int Windows, int Visuals, int ClosedVisuals)
 {
-    public const string Header = "minutes;actions;managed MiB;own MiB;handles;threads;windows;visuals;visuals of closed windows";
+    public const string Header = "minutes;actions;managed MiB without pictures;pictures MiB;own MiB;handles;threads;windows;visuals;visuals of closed windows";
 
     public override string ToString() => string.Create(CultureInfo.InvariantCulture,
-        $"{Time.TotalMinutes:0.0};{Actions};{ManagedMiB:0.00};{OwnMiB:0.0};{Handles};{Threads};{Windows};{Visuals};{ClosedVisuals}");
+        $"{Time.TotalMinutes:0.0};{Actions};{ManagedMiB:0.00};{PicturesMiB:0.00};{OwnMiB:0.0};{Handles};{Threads};{Windows};{Visuals};{ClosedVisuals}");
 
     /// <summary>Reads what the system knows of this process.</summary>
-    public static ResourceSample Read(TimeSpan time, long actions, int windows, int visuals, int closedVisuals)
+    public static ResourceSample Read(TimeSpan time, long actions, long pictureBytes, int windows, int visuals, int closedVisuals)
     {
         using var process = Process.GetCurrentProcess();
         var (own, handles) = (process.WorkingSet64 / (1024.0 * 1024), 0);
@@ -36,7 +39,9 @@ internal readonly record struct ResourceSample(TimeSpan Time, long Actions, doub
             handles = process.HandleCount;
         }
 
-        return new ResourceSample(time, actions, GC.GetTotalMemory(forceFullCollection: false) / (1024.0 * 1024), own, handles, process.Threads.Count, windows, visuals, closedVisuals);
+        var pictures = pictureBytes / (1024.0 * 1024);
+        var managed = (GC.GetTotalMemory(forceFullCollection: false) / (1024.0 * 1024)) - pictures;
+        return new ResourceSample(time, actions, managed, pictures, own, handles, process.Threads.Count, windows, visuals, closedVisuals);
     }
 }
 
@@ -77,8 +82,8 @@ internal sealed class ResourceLog(TextWriter writer)
         var quarter = _samples.Count / 4;
         var (early, middle, late) = (_samples[^(3 * quarter)..^(2 * quarter)], _samples[^(2 * quarter)..^quarter], _samples[^quarter..]);
         var grown = new List<string>();
-        Compare("managed memory in MiB", static sample => sample.ManagedMiB, share: .05, atLeast: 1.5);
-        Compare("own memory in MiB", static sample => sample.OwnMiB, share: .1, atLeast: 16);
+        Compare("managed memory without pictures in MiB", static sample => sample.ManagedMiB, share: .05, atLeast: 1.5);
+        Compare("own memory without pictures in MiB", static sample => sample.OwnMiB - sample.PicturesMiB, share: .1, atLeast: 16);
         Compare("handles", static sample => sample.Handles, share: 0, atLeast: 4);
         Compare("threads", static sample => sample.Threads, share: 0, atLeast: 4);
         Compare("visuals", static sample => sample.Visuals, share: 0, atLeast: 1);
