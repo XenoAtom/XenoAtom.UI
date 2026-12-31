@@ -38,7 +38,11 @@ internal sealed class TaskPanel : Visual
 
     protected override void OnDetached() => Left?.Invoke();
 
-    protected internal override void Describe(ref Semantics semantics) => semantics.Role = IsItem ? Role.ListItem : Role.Group;
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        semantics.Role = IsItem ? Role.ListItem : Role.Group;
+        semantics.Error = _task.State == BackgroundTaskState.Failed ? GetDetail() : null;
+    }
 
     private string GetDetail()
     {

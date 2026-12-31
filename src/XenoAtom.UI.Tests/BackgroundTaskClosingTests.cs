@@ -80,6 +80,9 @@ public class BackgroundTaskClosingTests
         app.Run(() => end.SetException(new IOException("The disk is full.")));
         app.WaitUntil(() => app.FindAll<TextBlock>().Any(static text => text.Visual.Text == "The disk is full."));
 
+        // Who does not see the text hears it.
+        Assert.AreEqual("The disk is full.", app.Find(Role.ListItem, "Rename").Error);
+
         // Nobody can start it again without its window.
         Assert.IsFalse(app.Exists(Role.Button, "Try again"));
         app.FindAll(Role.Button).Single(static button => button.Name == "Close").Click();
