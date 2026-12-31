@@ -12,6 +12,7 @@ namespace XenoAtom.UI.Vulkan
 sealed class VulkanGraphics : IDisposable
   VulkanGraphics()
   VulkanGraphics(GraphicsDevice device)
+  VulkanGraphics(string pipelineCachePath, Func<ReadOnlyMemory<byte>, GraphicsDevice> createDevice)
   VulkanGraphics(string? pipelineCachePath)
   GraphicsDevice Device { get; }
   event Action Restarted

@@ -63,6 +63,33 @@ public sealed class VulkanGraphics : IDisposable
     }
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="VulkanGraphics"/> class with a device of somebody else, and keeps in a file what the driver has compiled
+    /// for it. The next run then starts faster.
+    /// </summary>
+    /// <param name="pipelineCachePath">
+    /// The path of the file, in a folder that only the user can write: the driver trusts it. Two applications do not share a file. One that is missing,
+    /// damaged or made by another driver is ignored and written again, and an error of the disk is no error here.
+    /// </param>
+    /// <param name="createDevice">
+    /// Creates the device. It is called once, before this constructor returns, with what the file has for
+    /// <see cref="GraphicsDeviceOptions.PipelineCacheData"/>, or with nothing. The device must live longer than this object, which does not dispose it. When
+    /// it is lost, <see cref="VulkanPresenter.Present"/> throws, and its owner makes a new device and new objects of these classes.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="pipelineCachePath"/> or <paramref name="createDevice"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="pipelineCachePath"/> is empty, or no path.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="createDevice"/> has returned <see langword="null"/>.</exception>
+    public VulkanGraphics(string pipelineCachePath, Func<ReadOnlyMemory<byte>, GraphicsDevice> createDevice)
+    {
+        ArgumentNullException.ThrowIfNull(pipelineCachePath);
+        ArgumentNullException.ThrowIfNull(createDevice);
+        var cache = new PipelineCache(Path.GetFullPath(pipelineCachePath));
+        var device = createDevice(cache.Load()) ?? throw new InvalidOperationException("The function that creates the device has returned null.");
+        cache.OnCreated(device);
+        (_pipelineCache, _device) = (cache, device);
+        _renderer = new VulkanRenderer(device);
+    }
+
+    /// <summary>
     /// Called when the device was lost and all windows need their last frame again, inside of <see cref="VulkanPresenter.Present"/>. Do not draw in it.
     /// </summary>
     public event Action? Restarted;
