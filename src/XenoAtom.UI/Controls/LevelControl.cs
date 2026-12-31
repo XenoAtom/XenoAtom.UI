@@ -54,10 +54,11 @@ public abstract partial class LevelControl : Control
     public partial double FaultFrom { get; set; } = double.NaN;
 
     /// <summary>
-    /// Gets or sets the color of the light below the limits, to tell several of them apart. Write beside them which one is which. By default <see cref="ThemeColor.Signal"/>.
+    /// Gets or sets the color of the light below the limits, to tell several of them apart. Write beside them which one is which. By default the look decides, which takes
+    /// <see cref="ThemeColor.Signal"/> in most cases.
     /// </summary>
     [Bindable(Kind = PropertyKind.Picture)]
-    public partial ThemeColor Color { get; set; } = ThemeColor.Signal;
+    public partial ThemeColor Color { get; set; }
 
     /// <summary>
     /// Gets or sets several colors for the light, as zones or as a blend. They take the place of <see cref="Color"/> and of the colors of the limits, which keep their marks. By default
@@ -97,7 +98,10 @@ public abstract partial class LevelControl : Control
     public partial ValueTrend Trend { get; set; }
 
     /// <summary>Gets where the value is in the range, from 0 to 1. Without a value it is 0.</summary>
-    public double Fraction => GetFraction(Value);
+    public double Fraction => GetFraction(ShownValue);
+
+    /// <summary>Gets the value that is shown, which can come from something else when <see cref="Value"/> is none.</summary>
+    internal virtual double ShownValue => Value;
 
     /// <summary>Gets where a value is in the range.</summary>
     /// <param name="value">The value.</param>
@@ -118,7 +122,7 @@ public abstract partial class LevelControl : Control
     /// <exception cref="InvalidOperationException">The control is in no window that is shown.</exception>
     public ReadOnlySpan<MeterPeak> GetPeaks()
     {
-        var value = Value;
+        var value = ShownValue;
         if (!HoldsPeak || !double.IsFinite(value))
         {
             _peakCount = 0;
@@ -167,7 +171,7 @@ public abstract partial class LevelControl : Control
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
     {
-        var value = Value;
+        var value = ShownValue;
         semantics.Role = Role.Meter;
         semantics.Value = GetName(value) is { } name ? UIStrings.Of(this).GetMeasureTrend(name, Trend) : MeasureText.Get(this, value, Minimum, Maximum, Unit, Format, Trend);
         if (double.IsFinite(value))

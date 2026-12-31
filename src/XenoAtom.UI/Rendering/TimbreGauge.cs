@@ -215,7 +215,7 @@ public class TimbreGauge : ControlRenderer<Gauge>
         var path = GetPaint(control).Path.Clear();
         path.MoveTo(new PointF64(center.X + tail, center.Y - half)).LineTo(new PointF64(center.X + tip, center.Y - .6)).LineTo(new PointF64(center.X + tip, center.Y + .6));
         path.LineTo(new PointF64(center.X + tail, center.Y + half)).Close();
-        var color = !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.Colors is null ? control.Color : ThemeColor.Ink;
+        var color = !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.Colors is null ? LevelShape.GetLight(control) : ThemeColor.Ink;
         context.Recorder.Fill(path, context.GetColor(color), context.Transform);
     }
 

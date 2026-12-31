@@ -27,17 +27,7 @@ internal sealed class ArcPaint
         var key = (colors, context.Theme, place, range);
         if (_gradient is null || !ReferenceEquals(_key.Colors, colors) || !ReferenceEquals(_key.Theme, context.Theme) || !_key.Equals(key))
         {
-            var stops = new List<GradientStop> { new(0, context.GetColor(LevelShape.GetColor(colors, context.Theme, 0, range))) };
-            foreach (var (from, color) in colors.Stops)
-            {
-                if (range.GetStop(from) is > 0 and < 1 and var offset)
-                {
-                    stops.Add(new GradientStop(offset, context.GetColor(color)));
-                }
-            }
-
-            stops.Add(new GradientStop(1, context.GetColor(LevelShape.GetColor(colors, context.Theme, 1, range))));
-            _gradient = new SweepGradient(place.Center, place.Start, place.Start + place.Sweep, stops.ToArray()) { Interpolation = ColorSpace.Oklab };
+            _gradient = new SweepGradient(place.Center, place.Start, place.Start + place.Sweep, LevelShape.GetStops(context, colors, range)) { Interpolation = ColorSpace.Oklab };
             _key = key;
         }
 
