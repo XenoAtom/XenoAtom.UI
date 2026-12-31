@@ -73,7 +73,8 @@ It has all that a `Meter` has, and:
 - **`Kind`:** `Marks` are lit up to the value. A `Band` is a thin arc with round ends. A `Needle` points to the value.
 - **`Arc`:** three quarters, a half, a flat quarter as on a VU meter, or a whole ring. It goes clockwise in each language.
 - **Size:** it is as large as its `Width` or its `Height`. The number gets smaller with it. Below about 48 units there is none, so write it beside the gauge there.
-- **Scale:** `MarkDistance` has a mark for each such step, with its number where there is room.
+- **Marks:** `MarkDistance` has a mark for each such step, with its number where there is room. `Marks` has chosen ones, also with names. A needle has the numbers outside of its arc, so that it never lies on one.
+- **Scale:** `Scale` gives a part of the range more room, such as `ValueScale.Decibels` for a level. A `Meter` has it too. See [Scales and marks](values.md#scales-and-marks).
 - **The middle:** `Content` takes the place of the number.
 
 Several rings are a gauge in a gauge. Each one has its own name, range and limits, also for a screen reader. `FromTop` leaves a corner open, and with `ShowsName` the names stand there:

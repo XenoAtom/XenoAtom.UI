@@ -291,6 +291,12 @@ sealed record Disk(BindableList<Folder> Folders);
 BindableList<Service> services = null!;
 sealed record Service(int Priority);
 
+// only for: src/XenoAtom.UI/Controls/ValueMarks.cs
+State<double> cutoff = new(640), wave = new(0);
+
+// only for: src/XenoAtom.UI/Controls/ValueScale.cs
+State<double> cutoff = new(640);
+
 // only for: src/XenoAtom.UI/Controls/VisualColumn.cs
 void Restart(Service service) { }
 

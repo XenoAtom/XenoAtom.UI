@@ -1651,6 +1651,8 @@ sealed class Dial : RangeControl
   double Fraction { get; }
   [Bindable] bool IsEndless { get; set; }
   [Bindable] DialKind Kind { get; set; }
+  [Bindable] double LiveValue { get; set; }
+  [Bindable] double Modulation { get; set; }
   [Bindable] bool ShowsValue { get; set; }
   double GetFraction(double value)
 
@@ -1847,6 +1849,7 @@ sealed class Gauge : LevelControl
   Visual? Content { get; set; }
   [Bindable] GaugeKind Kind { get; set; }
   [Bindable] double MarkDistance { get; set; }
+  [Bindable] ValueMarks? Marks { get; set; }
   [Bindable] bool ShowsName { get; set; }
 
 enum GaugeArc { ThreeQuarters, Half, Flat, Ring, FromTop }
@@ -2000,6 +2003,7 @@ abstract class LevelControl : Control
   [Bindable] bool HoldsPeak { get; set; }
   [Bindable] double Maximum { get; set; }
   [Bindable] double Minimum { get; set; }
+  [Bindable] ValueScale Scale { get; set; }
   [Bindable] double Target { get; set; }
   [Bindable] ValueTrend Trend { get; set; }
   [Bindable] string? Unit { get; set; }
@@ -2387,8 +2391,10 @@ abstract class RangeControl : Control
   Func<double, string>? Format { get; set; }
   [Bindable] bool IsPressed { get; }
   [Bindable] double MarkDistance { get; set; }
+  [Bindable] ValueMarks? Marks { get; set; }
   [Bindable] double Maximum { get; set; }
   [Bindable] double Minimum { get; set; }
+  [Bindable] ValueScale Scale { get; set; }
   [Bindable] double Step { get; set; }
   [Bindable] double Value { get; set; }
   [RoutedEvent] event EventHandler<RoutedEventArgs> Committed
@@ -2505,6 +2511,7 @@ class Slider : RangeControl
   Slider()
   Slider(Source<double> value)
   RectF64 Cap { get; }
+  [Bindable] ThemeColor Color { get; set; }
   [Bindable] bool IsVertical { get; set; }
   double GetPlace(double value)
   protected override void VisitProperties(PropertyVisitor visitor)
@@ -2860,6 +2867,20 @@ abstract class ValueColumn<T, TValue> : DataGridColumn<T>
 
 abstract class ValueField<T> : TextField
   void ShowValue()
+
+sealed class ValueMarks // only the library creates one
+  ReadOnlySpan<(double Value, string? Name)> All { get; }
+  static ValueMarks At(params ReadOnlySpan<double> values)
+  static ValueMarks Named(params ReadOnlySpan<(double Value, string Name)> marks)
+
+abstract class ValueScale
+  protected ValueScale()
+  static ValueScale Decibels { get; }
+  static ValueScale Linear { get; }
+  static ValueScale Logarithmic { get; }
+  protected abstract double GetFraction(double value, double minimum, double maximum)
+  protected abstract double GetValue(double fraction, double minimum, double maximum)
+  static ValueScale Power(double exponent)
 
 sealed class VisualColumn<T> : DataGridColumn<T>
   VisualColumn(string name, Func<State<T>, Visual> create, Func<T, string?> getText)
@@ -4661,6 +4682,7 @@ class TimbreDial : ControlRenderer<Dial>
   protected virtual void DrawFill(Dial control, DrawContext context, in ArcPlace place)
   protected virtual void DrawHandle(Dial control, DrawContext context, in ArcPlace place)
   protected virtual void DrawLights(Dial control, DrawContext context, in ArcPlace place)
+  protected virtual void DrawModulation(Dial control, DrawContext context, in ArcPlace place)
   protected virtual void DrawValue(Dial control, DrawContext context, in ArcPlace place)
 
 class TimbreDocumentEditor : ControlRenderer<DocumentEditor>
