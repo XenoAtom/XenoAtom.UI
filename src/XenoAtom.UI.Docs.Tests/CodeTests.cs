@@ -115,6 +115,15 @@ public sealed partial class CodeTests
         }
     }
 
+    [TestMethod]
+    public async Task ANamespace_IsTheOneOfThePage()
+    {
+        var problems = await PageCompiler.CompileAsync([new DocPage("a.md", "```csharp\nusing XenoAtom.UI;\n\nnamespace Letters;\n\nstatic class Main { public static Window Create() => new(1); }\n```\n```csharp\nMain.Create().Missing();\n```")]);
+        Assert.HasCount(2, problems, string.Join('\n', problems));
+        Assert.StartsWith("a.md:6: CS1503", problems[0]);
+        Assert.StartsWith("a.md:9: CS1061", problems[1]);
+    }
+
     /// <summary>The compiler tells some errors only when it writes the program.</summary>
     [TestMethod]
     public async Task Problems_OfTheProgram_AreFoundToo()

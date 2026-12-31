@@ -15,7 +15,7 @@ public sealed partial class LinkTests
     [TestMethod]
     [DynamicData(nameof(Pages))]
     public void Links_Exist(string path) => CodeTests.Check(from link in GetLinks(DocPage.Get(path))
-                                                            where !Exists(path, link.Target)
+                                                            where !Exists(path, link.Target) && !IsShot(path, link.Target)
                                                             select $"{path}:{link.Line}: {link.Target}");
 
     [TestMethod]
@@ -44,6 +44,10 @@ public sealed partial class LinkTests
     [TestMethod]
     public void Readme_HasWholeAddresses()
         => CodeTests.Check(GetLinks(DocPage.Get("readme.md")).Where(static link => !Scheme.IsMatch(link.Target) && !link.Target.StartsWith('#')).Select(static link => $"readme.md:{link.Line}: {link.Target}"));
+
+    // eng/site/Shots takes these pictures, and its own test tells when a page has one that nobody takes.
+    private static bool IsShot(string page, string target)
+        => page.StartsWith("site/", StringComparison.Ordinal) && target.StartsWith("../img/shots/", StringComparison.Ordinal);
 
     private static bool Exists(string page, string target)
     {
