@@ -18,7 +18,7 @@ dotnet test -c Release
 | `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
 | `XenoAtom.UI.Templates` | What `dotnet new xenoui` creates: see [below](#the-template) |
-| `XenoAtom.UI.Docs.Tests` | Compiles the code of the docs and follows their links: see [below](#code-in-the-docs) |
+| `XenoAtom.UI.Docs.Tests` | Compiles the code of the docs and follows their links: see [below](#code-in-the-docs). It also compares the packages with the files of their [public API](#the-public-api) |
 | `XenoAtom.UI.Checked.Tests` | The tests of `XenoAtom.UI` once more, with a check for updates that were forgotten |
 | `XenoAtom.UI.Benchmarks` | Measures what a change costs in a window with 10,000 visuals |
 
@@ -81,6 +81,26 @@ When the two differ, a window shows an old value, and nothing tells. So `XenoAto
 The compiler of the runtime can leave out an object that nobody keeps, such as the list in `foreach (var mark in _marks ?? [])`. It does so on one processor and not on another one, so a test that counts allocations passes on one computer and fails on the next. `XenoAtom.UI.Checked.Tests` runs with [this optimization turned off](../src/XenoAtom.UI.Checked.Tests/Checked.runsettings), and sees each allocation on every computer.
 
 To go through a list that can be null, use `if (_marks is { } marks)`. An empty array is free, an empty `List<T>` is not.
+
+## The public API
+
+`api/` has a file for each package with all that others can use of it: types, members, defaults and the attributes that count for a caller. A test of `XenoAtom.UI.Docs.Tests` compares them with the code, so nobody changes the API without seeing it, and a review reads the change there. When you want the change, write the files again in `src` and commit them with the code:
+
+```sh
+XAUI_API=write dotnet test XenoAtom.UI.Docs.Tests -c Release --filter PublicApi
+```
+
+The files are for a person, so they leave out what follows from something else:
+
+- **No `public`:** only `protected` is written. Names are short, and have a namespace only when two of ours are the same.
+- **`[Bindable]` and `[RoutedEvent]`** stand for what the generators add: the binding, the field of the event and the fluent methods. When one of these is missing or different, the file says so.
+- **`record A(int X)`** has the property `X` and what the compiler writes for a record.
+- **An override** is only there when it changes something for a caller.
+- **At the end** are the types of other packages in this API. A new one binds us to the versions of that package.
+
+When two branches have changed a file, merge the code first and then write the file again.
+
+**After the first release**, a new package is also compared with the one before it. Write its version into `PackageValidationBaselineVersion` of [Library.props](../src/Library.props), after each release. From then on `dotnet pack` takes this version from nuget.org, and fails with `CP0002` and the name of the member when a program that was compiled with it would not run any more. It is empty now, because there is no version yet. To allow a change that breaks, pack once with `-p:ApiCompatGenerateSuppressionFile=true` and commit the file `CompatibilitySuppressions.xml` beside the project.
 
 ## Code in the docs
 

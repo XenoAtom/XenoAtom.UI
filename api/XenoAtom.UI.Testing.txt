@@ -1,0 +1,348 @@
+// What others can use of XenoAtom.UI.Testing
+//
+// doc/development.md, "The public API", says how this file is written. A test compares it with the code.
+//
+// [Bindable]     Bind has the property. A visual has two fluent methods too, X(Source<T>) and X(Func<T>), when others can set it and it is no delegate.
+// [RoutedEvent]  There is the field XEvent and the fluent method OnX(handler).
+// record A(...)  The parameters are properties too, and the members that the compiler writes are there.
+// Not here:      what is public without the word "public", and an override that changes nothing for a caller.
+
+namespace XenoAtom.UI.Testing
+
+sealed class ActionProbe
+  ActionProbe()
+  int Count { get; }
+  bool? IsFromProgram { get; }
+  void Acted()
+  void Acted(RoutedEventArgs e)
+
+sealed record CaptureOptions
+  CaptureOptions()
+  ImmutableArray<RectF64> Masks { get; init; }
+  double? Padding { get; init; }
+  RectF64? Region { get; init; }
+  double Scale { get; init; }
+  bool ShowSecrets { get; init; }
+
+enum ContractCheck
+  Meaning
+  Tab
+  FreeKeys
+  Actions
+  CanceledPress
+  Disabled
+  WhoActs
+  FocusIsSeen
+  RightToLeft
+  Scales
+  Looks
+  Allocations
+  Leaving
+  Reload
+  Secret
+  Random
+
+sealed record ContractOptions
+  ContractOptions()
+  TestOptions Application { get; init; }
+  Action<Visual>? Change { get; init; }
+  bool WritesTab { get; init; }
+  ContractOptions Skip(ContractCheck check, string reason)
+
+static class ControlContract
+  static void Verify(Func<ActionProbe, Visual> create)
+  static void Verify(Func<ActionProbe, Visual> create, ContractOptions options)
+  static void Verify(Func<Visual> create)
+  static void Verify(Func<Visual> create, ContractOptions options)
+
+sealed record ControlState(string Name, Action<TestApplication, TestNode> Set)
+  static ControlState Disabled { get; }
+  static ControlState Focused { get; }
+  static ControlState Hovered { get; }
+  static ControlState Normal { get; }
+  static ControlState Pressed { get; }
+
+static class PlatformTests
+  static IEnumerable<string> Names { get; }
+  static bool Run(string name, Func<IWindowPlatform> create)
+  static bool Run(string name, Func<IWindowPlatform> create, TimeProvider timeProvider, Action<TimeSpan>? advance)
+
+sealed class RemoteApplication : TestScope, IDisposable // only the library creates one
+  bool IsRunning { get; }
+  Bitmap Capture()
+  Bitmap Capture(CaptureOptions options)
+  Bitmap Capture(RectF64 region)
+  static RemoteApplication Connect(IJsonRpcTransport transport)
+  void Dispose()
+  TestWindow FindWindow(string title)
+  void FinishMotion()
+  void HoldKeys(KeyModifiers modifiers)
+  void MovePointer(PointF64 position)
+  void PointerDown()
+  void PointerDown(PointerButton button)
+  void PointerUp()
+  void PointerUp(PointerButton button)
+  void PressKey(Key key)
+  void PressKey(Key key, KeyModifiers modifiers)
+  static RemoteApplication Start(string path)
+  static RemoteApplication Start(string path, IReadOnlyList<string> arguments)
+  static RemoteApplication Start(string path, IReadOnlyList<string> arguments, OfflineOptions offline)
+  void Type(string text)
+  void WaitUntil(Func<bool> condition, TimeSpan timeout, [CallerArgumentExpression("condition")] string? text = null)
+  void WaitUntil(Func<bool> condition, [CallerArgumentExpression("condition")] string? text = null)
+
+static class StateSheet
+  static Bitmap Capture(Func<Visual> create)
+  static Bitmap Capture(Func<Visual> create, StateSheetOptions options)
+
+sealed record StateSheetOptions
+  StateSheetOptions()
+  ImmutableArray<Density> Densities { get; init; }
+  double Scale { get; init; }
+  ImmutableArray<Skin> Skins { get; init; }
+  ImmutableArray<ControlState> States { get; init; }
+  ImmutableArray<Theme> Themes { get; init; }
+
+sealed class TestApplication : TestScope, IDisposable
+  TestApplication(Func<Window> create)
+  TestApplication(Func<Window> create, TestOptions options)
+  TestApplication(Func<Window> create, double scale)
+  Application Application { get; }
+  CursorShape Cursor { get; }
+  int FrameCount { get; }
+  AppInspector Inspector { get; }
+  bool IsRunning { get; }
+  TestSystem System { get; }
+  TextInputRequest? TextInput { get; }
+  Window Window { get; }
+  void Activate()
+  void Advance(TimeSpan time)
+  long Allocations(Action action)
+  ThreadAllocations AllocationsByThread(Action action)
+  Bitmap Capture()
+  Bitmap Capture(CaptureOptions options)
+  Bitmap Capture(RectF64 region)
+  void ChangeState(WindowState state)
+  WorkCount CountWork(Action action)
+  void Dispose()
+  void ExpectCollected(WeakReference reference)
+  static void Explore(Func<Window> create, int seed, int actions)
+  static void Explore(Func<Window> create, int seed, int actions, TestOptions options)
+  TestWindow FindWindow(string title)
+  void FinishMotion()
+  void HoldKeys(KeyModifiers modifiers)
+  void LeavePointer()
+  void MovePointer(PointF64 position)
+  void PointerDown()
+  void PointerDown(PointerButton button)
+  void PointerUp()
+  void PointerUp(PointerButton button)
+  void PressKey(Key key)
+  void PressKey(Key key, KeyModifiers modifiers)
+  void RequestClose()
+  void Resize(SizeF64 size)
+  void Run(Action action)
+  string SaveRecord(string folder)
+  void Send(in InputEvent input)
+  void Send(in TextInputEvent text)
+  void SetScale(double scale)
+  static TestApplication Show(Visual content)
+  void Turn()
+  void Type(string text)
+  void WaitUntil(Func<bool> condition, TimeSpan timeout, [CallerArgumentExpression("condition")] string? text = null)
+  void WaitUntil(Func<bool> condition, [CallerArgumentExpression("condition")] string? text = null)
+
+sealed class TestClipboard : IPlatformClipboard // only the library creates one
+  ClipboardData? Data { get; set; }
+  bool Fails { get; set; }
+  bool IsBusy { get; set; }
+  string? Text { get; set; }
+  ValueTask<byte[]?> GetAsync(string format, CancellationToken cancellationToken = default)
+  ValueTask<ClipboardFiles> GetFilesAsync(CancellationToken cancellationToken = default)
+  ValueTask<string?> GetTextAsync(CancellationToken cancellationToken = default)
+  ValueTask SetAsync(ClipboardData data, CancellationToken cancellationToken = default)
+  ValueTask SetTextAsync(string text, CancellationToken cancellationToken = default)
+
+sealed class TestColorSampler : IPlatformColorSampler // only the library creates one
+  TaskCompletionSource<bool>? Availability { get; set; }
+  bool IsOpen { get; }
+  bool IsThere { get; set; }
+  void Answer(Color color)
+  void Cancel()
+  void Fail(string reason)
+
+sealed class TestDialogs : IPlatformDialogs // only the library creates one
+  IReadOnlyList<FileDialogRequest> Open { get; }
+  void Answer(FileList files)
+  void Answer(params IEnumerable<string> paths)
+  void Cancel()
+  void Fail(string reason)
+
+sealed class TestDrag // only the library creates one
+  DropContent? Known { get; set; }
+  KeyModifiers Modifiers { get; set; }
+  DropContent? Out { get; }
+  void Drop(DropContent content)
+  void Drop(params IEnumerable<string> paths)
+  void EndOut(DropEffect effect)
+  void Leave()
+  void MoveTo(TestNode target)
+  void MoveTo(TestWindow window, PointF64 position)
+
+sealed class TestFailedException : Exception
+  TestFailedException(string message)
+  TestFailedException(string message, Exception? innerException)
+
+sealed class TestLauncher : IPlatformLauncher // only the library creates one
+  Func<Uri, ValueTask<bool>> Answer { get; set; }
+  Func<FileGrant, ValueTask<bool>> AnswerForFile { get; set; }
+  IReadOnlyList<FileGrant> Files { get; }
+  IReadOnlyList<Uri> Links { get; }
+  IReadOnlyList<FileGrant> ShownFiles { get; }
+  ValueTask<bool> OpenAsync(FileGrant file, CancellationToken cancellationToken = default)
+  ValueTask<bool> OpenAsync(Uri link, CancellationToken cancellationToken = default)
+  ValueTask<bool> ShowInFolderAsync(FileGrant file, CancellationToken cancellationToken = default)
+
+class TestNode : TestScope // only the library creates one
+  RectF64 Bounds { get; }
+  string? Error { get; }
+  string? Help { get; }
+  bool IsChecked { get; }
+  bool IsEnabled { get; }
+  bool IsFocused { get; }
+  bool IsSelected { get; }
+  bool IsVisible { get; }
+  string? Name { get; }
+  UINode Node { get; }
+  int Number { get; }
+  Role Role { get; }
+  SemanticStates States { get; }
+  NodeRef Target { get; }
+  string? Value { get; }
+  Bitmap Capture()
+  Bitmap Capture(CaptureOptions options)
+  void Click()
+  void Collapse()
+  void Decrease()
+  void Dismiss()
+  void DoubleClick()
+  void DragTo(PointF64 position)
+  void DragTo(TestNode target)
+  void Expand()
+  void Fill(string value)
+  void Focus()
+  void GoToItem(int index)
+  void Hover()
+  void Hover(PointF64 place)
+  void HoverText(int index)
+  void Increase()
+  void Press()
+  void RightClick()
+  void ScrollIntoView()
+  void Select()
+  void ShowMenu()
+  void Toggle()
+  void Wheel(double x, double y)
+
+sealed class TestNode<T> : TestNode where T : Visual // only the library creates one
+  T Visual { get; }
+
+sealed record TestOptions
+  TestOptions()
+  CultureInfo Culture { get; init; }
+  PlatformFeatures Features { get; init; }
+  KeyboardStyle KeyboardStyle { get; init; }
+  string? RecordFolder { get; init; }
+  bool RecordsChanges { get; init; }
+  double Scale { get; init; }
+  bool ShowsFailedParts { get; init; }
+  DateTimeOffset Start { get; init; }
+  SystemSettings SystemSettings { get; init; }
+  TestThreads Threads { get; init; }
+
+abstract class TestScope
+  bool Exists(Role role)
+  bool Exists(Role role, Func<UINode, bool> predicate)
+  bool Exists(Role role, string name)
+  bool Exists(string id)
+  bool Exists<T>() where T : Visual
+  void ExpectTree(string expected)
+  TestNode Find(Role role)
+  TestNode Find(Role role, Func<UINode, bool> predicate)
+  TestNode Find(Role role, string name)
+  TestNode Find(string id)
+  TestNode<T> Find<T>() where T : Visual
+  TestNode<T> Find<T>(Func<T, bool> predicate) where T : Visual
+  IReadOnlyList<TestNode> FindAll(Role role)
+  IReadOnlyList<TestNode> FindAll(Role role, Func<UINode, bool> predicate)
+  IReadOnlyList<TestNode> FindAll(Role role, string name)
+  IReadOnlyList<TestNode<T>> FindAll<T>() where T : Visual
+  string GetTree()
+
+sealed class TestSystem // only the library creates one
+  Color? Accent { get; set; }
+  TimeSpan? CaretBlinkTime { get; set; }
+  TestClipboard Clipboard { get; }
+  TestColorSampler ColorSampler { get; }
+  Density? Density { get; set; }
+  TestDialogs Dialogs { get; }
+  TimeSpan? DoubleClickTime { get; set; }
+  TestDrag Drag { get; }
+  bool? HasReducedMotion { get; set; }
+  bool? IsDark { get; set; }
+  bool? IsHighContrast { get; set; }
+  TestLauncher Launcher { get; }
+  double? TextScale { get; set; }
+  TestTrash Trash { get; }
+  void Open(ActivationRequest request)
+  void Open(params IReadOnlyList<string> paths)
+  void Stop()
+
+enum TestThreads { One, Two }
+
+sealed class TestTrash : IPlatformTrash // only the library creates one
+  Func<FileGrant, Exception?> Answer { get; set; }
+  IReadOnlyList<FileGrant> Files { get; }
+  IReadOnlyList<FileGrant> Restored { get; }
+  bool TellsPlaces { get; set; }
+  ValueTask<ImmutableArray<TrashResult>> MoveAsync(FileList files, CancellationToken cancellationToken = default)
+  ValueTask RestoreAsync(TrashResult moved, CancellationToken cancellationToken = default)
+
+sealed class TestWindow : TestScope // only the library creates one
+  bool IsActive { get; }
+  double Scale { get; }
+  SizeF64 Size { get; }
+  string Title { get; }
+  void Activate()
+  Bitmap Capture()
+  Bitmap Capture(CaptureOptions options)
+  Bitmap Capture(RectF64 region)
+  void ChangeState(WindowState state)
+  void MovePointer(PointF64 position)
+  void RequestClose()
+  void Resize(SizeF64 size)
+  void SetScale(double scale)
+
+readonly record struct ThreadAllocations(long UIThread, long WindowThread)
+  long Total { get; }
+
+readonly record struct WorkCount
+  int Arranged { get; init; }
+  long DrawnPixels { get; init; }
+  int Frames { get; init; }
+  int Measured { get; init; }
+  int RecordedGroups { get; init; }
+  int ReusedGroups { get; init; }
+  int Rounds { get; init; }
+  int Scenes { get; init; }
+
+// Types of other packages in this API
+//   XenoAtom.Drawing: Bitmap
+//   XenoAtom.Drawing.Primitives: Color, PointF64, RectF64, SizeF64
+//   XenoAtom.JsonRpc: IJsonRpcTransport
+//   XenoAtom.UI: ActivationRequest, AppInspector, Application, ClipboardData, ClipboardFiles, CursorShape, Density, DropContent, DropEffect,
+//     FileDialogRequest, FileGrant, FileList, IPlatformClipboard, IPlatformColorSampler, IPlatformDialogs, IPlatformLauncher,
+//     IPlatformTrash, IWindowPlatform, InputEvent, Key, KeyModifiers, KeyboardStyle, NodeRef, PlatformFeatures, PointerButton, Role,
+//     RoutedEventArgs, SemanticStates, Skin, SystemSettings, TextInputEvent, TextInputRequest, Theme, TrashResult, UINode, Visual, Window,
+//     WindowState
+//   XenoAtom.UI.Mcp: OfflineOptions
