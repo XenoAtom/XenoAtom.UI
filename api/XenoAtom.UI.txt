@@ -91,6 +91,7 @@ sealed class ClipboardData
   ReadOnlyMemory<byte> this[string format] { init; }
 
 readonly record struct ClipboardFiles(FileList Files, bool IsCut)
+  FileList Files { get; init; }
   static ClipboardFiles None { get; }
 
 static class Clock

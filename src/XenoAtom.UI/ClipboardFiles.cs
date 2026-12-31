@@ -12,6 +12,9 @@ namespace XenoAtom.UI;
 /// <param name="IsCut">Whether the user has cut them, and wants them to move. The one who pastes moves them.</param>
 public readonly record struct ClipboardFiles(FileList Files, bool IsCut)
 {
+    /// <summary>Gets the files. There are none in the default value.</summary>
+    public FileList Files { get => field ?? FileList.Empty; init; } = Files;
+
     /// <summary>Gets a value without files.</summary>
     public static ClipboardFiles None => new(FileList.Empty, false);
 }
