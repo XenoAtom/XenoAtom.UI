@@ -4,9 +4,16 @@
 
 using XenoAtom.UI;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace Shots;
+
+/// <summary>A look in which a picture is taken.</summary>
+/// <param name="Ending">The end of the names of its files.</param>
+/// <param name="Theme">The theme.</param>
+/// <param name="Skin">The skin, or <see langword="null"/> for the usual one.</param>
+internal sealed record ShotLook(string Ending, Theme Theme, Skin? Skin = null);
 
 /// <summary>A picture of the website: an app, what somebody does in it, and the part that is shown. It is taken in each of its themes.</summary>
 /// <param name="name">The name of its files, such as <c>files</c> for <c>files-dark.webp</c>.</param>
@@ -25,8 +32,8 @@ internal abstract class Shot(string name)
     /// <summary>Gets the size of the window, in units.</summary>
     public SizeF64 Size { get; init; } = new(1500, 900);
 
-    /// <summary>Gets the looks, with the ending of the file for each.</summary>
-    public (string Ending, Theme Theme)[] Looks { get; init; } = [("dark", Theme.Nocturne), ("light", Theme.Aubade)];
+    /// <summary>Gets the looks. A page has the first one in the dark mode and the second one in the light mode, unless it asks for one of them by its name.</summary>
+    public ShotLook[] Looks { get; init; } = [new("dark", Theme.Nocturne), new("light", Theme.Aubade)];
 
     /// <summary>Gets the widths of the files in pixels, the smallest first. The app is drawn again for each, so its texts are as sharp as in a window.</summary>
     public int[] Widths { get; init; } = [800, 1500, 2400];
@@ -38,7 +45,7 @@ internal abstract class Shot(string name)
     public Func<TestApplication, RectF64>? Part { get; init; }
 
     /// <summary>Opens the app and does the steps.</summary>
-    public abstract TestApplication Open(Theme theme);
+    public abstract TestApplication Open(ShotLook look);
 
     protected static TestOptions Desktop => s_desktop;
 }
@@ -51,12 +58,17 @@ internal abstract class Shot(string name)
 internal sealed class Shot<T>(string name, Func<(Window Window, T App)> create, Action<TestApplication, T> steps) : Shot(name)
 {
     /// <inheritdoc/>
-    public override TestApplication Open(Theme theme)
+    public override TestApplication Open(ShotLook look)
     {
         T model = default!;
         var app = new TestApplication(() =>
         {
-            Application.Current.Use(theme);
+            Application.Current.Use(look.Theme);
+            if (look.Skin is { } skin)
+            {
+                Application.Current.Use(skin);
+            }
+
             (var window, model) = create();
             (window.Width, window.Height) = (Size.Width, Size.Height);
             return window;

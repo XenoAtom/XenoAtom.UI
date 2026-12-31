@@ -9,7 +9,6 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using XenoAtom.UI;
 using XenoAtom.UI.Testing;
 
 namespace Shots;
@@ -41,19 +40,19 @@ internal sealed class ShotFolder(string site)
         => File.Exists(List) ? JsonSerializer.Deserialize<Dictionary<string, ShotEntry>>(File.ReadAllText(List), JsonSerializerOptions.Web)! : [];
 
     /// <summary>Takes a picture without writing it.</summary>
-    public static ShotEntry Take(Shot shot, Theme theme)
+    public static ShotEntry Take(Shot shot, ShotLook look)
     {
-        using var app = shot.Open(theme);
+        using var app = shot.Open(look);
         return Describe(shot, app);
     }
 
     /// <summary>Takes a picture and writes its files.</summary>
     /// <returns>The sizes of the files.</returns>
-    public long[] Save(Shot shot, string ending, Theme theme, string? raw)
+    public long[] Save(Shot shot, ShotLook look, string? raw)
     {
         Directory.CreateDirectory(Pictures);
-        var name = $"{shot.Name}-{ending}";
-        using var app = shot.Open(theme);
+        var name = $"{shot.Name}-{look.Ending}";
+        using var app = shot.Open(look);
         var entry = Describe(shot, app);
         var part = GetPart(shot, app);
         var sizes = new long[entry.Files.Length];

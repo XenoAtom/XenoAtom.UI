@@ -33,19 +33,19 @@ if (unknown.Length > 0)
 var shots = names.Count == 0 ? ShotList.All : [.. ShotList.All.Where(shot => names.Contains(shot.Name))];
 var folder = new ShotFolder(ShotFolder.Find());
 var failures = 0;
-var work = shots.SelectMany(static shot => shot.Looks.Select(look => (shot, look.Ending, look.Theme)));
+var work = shots.SelectMany(static shot => shot.Looks.Select(look => (shot, look)));
 Parallel.ForEach(work, new ParallelOptions { MaxDegreeOfParallelism = 4 }, item =>
 {
     var begin = Stopwatch.GetTimestamp();
     try
     {
-        var bytes = folder.Save(item.shot, item.Ending, item.Theme, raw);
-        Console.WriteLine($"{item.shot.Name}-{item.Ending}: {string.Join(" + ", bytes.Select(static count => $"{count / 1024}"))} KB, {Stopwatch.GetElapsedTime(begin).TotalSeconds:0.0} s");
+        var bytes = folder.Save(item.shot, item.look, raw);
+        Console.WriteLine($"{item.shot.Name}-{item.look.Ending}: {string.Join(" + ", bytes.Select(static count => $"{count / 1024}"))} KB, {Stopwatch.GetElapsedTime(begin).TotalSeconds:0.0} s");
     }
     catch (Exception exception)
     {
         Interlocked.Increment(ref failures);
-        Console.Error.WriteLine($"{item.shot.Name}-{item.Ending} fails: {exception}");
+        Console.Error.WriteLine($"{item.shot.Name}-{item.look.Ending} fails: {exception}");
     }
 });
 if (failures > 0)

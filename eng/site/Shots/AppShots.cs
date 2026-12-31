@@ -15,6 +15,7 @@ using SystemApp.Shell;
 using XenoAtom.UI;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace Shots;
@@ -24,12 +25,18 @@ internal static class AppShots
 {
     public static IEnumerable<Shot> All =>
     [
-        new Shot<FilesWindow>("files", CreateFiles, static (app, files) =>
+        new Shot<FilesWindow>("files", CreateFiles, ShowPictures) { Quality = 78 },
+
+        // The same app again and again: beside each picture, the front page has the one line of code that makes it.
+        new Shot<FilesWindow>("look", CreateFiles, ShowPictures)
         {
-            Open(app, files, "Pictures");
-            Click(app, "First light.jpg");
-            WaitForFiles(app, files);
-        }) { Quality = 78 },
+            Quality = 78,
+            Looks =
+            [
+                new("nocturne", Theme.Nocturne), new("aubade", Theme.Aubade), new("marcato", Theme.Marcato), new("draft", Theme.Nocturne, new DraftSkin()),
+                new("green", Theme.Nocturne.WithAccent(Colors.SeaGreen)), new("rose", Theme.Aubade.WithAccent(Colors.HotPink)), new("large", Theme.Aubade with { TextScale = 1.5 }),
+            ],
+        },
         new Shot<EditorWindow>("editor", CreateEditor, static (app, editor) =>
         {
             app.WaitUntil(() => editor.IsReady && editor.Session.Folder is { IsLoaded: true, Files.IsThere: true });
@@ -54,12 +61,6 @@ internal static class AppShots
             Pass(app, 64);
             app.FindAll(Role.Row).First(static row => row.Name?.StartsWith("render", StringComparison.Ordinal) == true).Click();
             Pass(app, 2);
-        }) { Size = new SizeF64(1300, 780) },
-        new Shot<SystemWindow>("system-overview", static () => (SystemWindow.Create(new StudioSource(Application.Current.TimeProvider), out var system), system), static (app, system) =>
-        {
-            app.WaitUntil(() => system.Session.Snapshot is not null);
-            Pass(app, 66);
-            app.PressKey(Key.D1, KeyModifiers.Control);
         }) { Size = new SizeF64(1300, 780) },
         new Shot<Settings.Views.SettingsView>("settings", CreateSettings, static (app, view) =>
         {
@@ -94,6 +95,13 @@ internal static class AppShots
         var look = new SettingsLook { Theme = IsDark ? "Nocturne" : "Aubade" };
         computer.ChangeElsewhere("look", new SettingEdit("theme", SettingEditKind.Set, $"\"{look.Theme}\""));
         return (SettingsWindow.Create(new SeveralSettings(computer, machine), look, "gallery", out var view), view);
+    }
+
+    private static void ShowPictures(TestApplication app, FilesWindow files)
+    {
+        Open(app, files, "Pictures");
+        Click(app, "First light.jpg");
+        WaitForFiles(app, files);
     }
 
     private static void Open(TestApplication app, FilesWindow files, string folder)
