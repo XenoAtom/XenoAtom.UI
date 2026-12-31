@@ -31,12 +31,10 @@
     Text "60 s"
     Meter "Processor" = "12.9 %" = 12.886612822543245 in 0..100
     Chart "Processor over time" = "12.9 %, steady"
-      Text "No signal"
     Text "Memory"
     Text "60 s"
     Meter "Memory" = "3.3 of 16.0 GiB" = 3.285160538740456 in 0..16
     Chart "Memory over time" = "3.3 of 16.0 GiB, steady"
-      Text "No signal"
     Group "Most at work"
       Text "Most at work"
       Link "melody.network"
