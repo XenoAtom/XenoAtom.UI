@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Docking;
 
 namespace XenoAtom.UI.Rendering;
 
@@ -444,6 +445,11 @@ public class Skin
     /// <param name="tab">The tab.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Tab> GetTab(Tab tab) => TimbreTab.Default;
+
+    /// <summary>Gets what draws the icon of a tool in a strip of a docking area.</summary>
+    /// <param name="item">The icon.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DockStripItem> GetDockStripItem(DockStripItem item) => TimbreDockStripItem.Default;
 
     /// <summary>Gets what draws a view with tabs: the plate below them.</summary>
     /// <param name="view">The view.</param>

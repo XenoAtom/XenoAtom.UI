@@ -13,16 +13,10 @@ namespace XenoAtom.UI.Tests;
 [TestClass]
 public sealed class DockViewTests
 {
-    private static readonly SizeF64 s_size = new(1000, 600);
-
-    private static DockLayout Ide => new DockLayout(new DockGroup("a.cs", "b.cs"))
-        .WithTools(DockSide.Left, DockSplit.Column("files", "outline"), 200)
-        .WithTools(DockSide.Bottom, new DockGroup("output", "problems"), 150);
-
     [TestMethod]
     public void OnlyWhatIsSeen_IsMade()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         CollectionAssert.AreEquivalent(new[] { "a.cs", "files", "outline", "output" }, ide.Made);
         ide.Dock.Show("problems");
         ide.App.Turn();
@@ -35,7 +29,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void ActiveDocument_StaysWhileAToolHasTheKeyboard()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         ide.Click(ide.Content("a.cs"));
         Assert.AreEqual("a.cs", ide.Dock.ActiveDocument!.Title);
         ide.Click(ide.Content("files"));
@@ -46,7 +40,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void ATabBesideADocument_IsThereAsThePreviewHasShownIt()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         var content = ide.Content("outline");
         ide.Lift("outline");
         ide.App.MovePointer(new PointF64(980 - 30, 250));
@@ -66,7 +60,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void Escape_BringsAllBack()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         var place = ide.Place("a.cs");
         ide.Lift("a.cs");
 
@@ -85,7 +79,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void ARow_TakesATabAtItsPlace()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         var second = ide.Tab("b.cs");
         ide.Lift("outline");
         ide.App.MovePointer(second.GetPositionInWindow() + new SizeF64(2, 10));
@@ -97,7 +91,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void TheEdgeOfTheArea_IsANewSide_AndADocumentStaysAmongTheDocuments()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         ide.Drag("problems", new PointF64(995, 300));
         Assert.AreEqual(DockSide.Right, ide.Dock.Layout.SideOf("problems"));
 
@@ -110,7 +104,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void TheMarks_AreWhereTheUserSeesThePanes()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         ide.Lift("outline");
         ide.App.MovePointer(new PointF64(600, 250));
         var signs = ide.Dock.Children.ToArray().OfType<DockSigns>().Single();
@@ -131,7 +125,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void AHandThatShakes_DoesNotChangeThePlace()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         ide.Lift("problems");
 
         // From the middle to the right until the place changes.
@@ -159,7 +153,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void AShakeOfThreePixels_ChangesThePreviewOnceAtMost()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         ide.Lift("problems");
 
         // Along two lines that cross all kinds of borders: the row of tabs, the sides of each group, and the edges of the area.
@@ -185,7 +179,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void OutOfTheWindow_TheTabStaysAtThePointer_AndNothingWouldChange()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         var before = ide.Places;
         ide.Lift("problems");
         ide.App.MovePointer(new PointF64(950, 230));
@@ -201,7 +195,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void ATabInItsRow_GivesTheLayoutItsOrder()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         var (first, second) = (ide.Tab("a.cs"), ide.Tab("b.cs"));
         ide.App.MovePointer(first.GetPositionInWindow() + new SizeF64(20, 12));
         ide.App.PointerDown();
@@ -215,7 +209,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void AClosedTool_KeepsItsPlace_AndADocumentIsGone()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         ide.App.Run(() => ide.Tab("outline").RequestClose());
         Assert.IsTrue(ide.Dock.Layout.Find("outline")!.Value.IsClosed);
         ide.Dock.Show("outline");
@@ -234,7 +228,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void AToolOfAPlugin_ComesToItsPlace()
     {
-        using var ide = new Stage(Ide, "outline");
+        using var ide = new DockStage(DockStage.Ide, "outline");
         Assert.AreEqual(600, ide.Place("files").Bottom);
         ide.Missing.Clear();
         ide.App.Run(() => ide.Dock.Refresh("outline"));
@@ -251,7 +245,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void ASeam_IsMovedWithTheHand_FromEachSide()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         Move(new PointF64(201, 200), 60, 0);
         Assert.AreEqual(260, ide.Dock.Layout[DockSide.Left]!.Length, 1);
         Assert.AreEqual(260, ide.Place("files").Right, 1);
@@ -284,7 +278,7 @@ public sealed class DockViewTests
         var landed = GetLanded(out var layout);
 
         // At the end nothing of the flight is left: a window that never had a drag looks the same.
-        using var other = new Stage(layout, new TestOptions { HasMotion = true });
+        using var other = new DockStage(layout, new TestOptions { HasMotion = true });
         other.App.MovePointer(new PointF64(950, 250));
         other.App.Run(() => other.Dock.Show("outline"));
         other.App.FinishMotion();
@@ -293,7 +287,7 @@ public sealed class DockViewTests
 
     private static Bitmap GetLanded(out DockLayout layout)
     {
-        using var ide = new Stage(Ide, new TestOptions { HasMotion = true });
+        using var ide = new DockStage(DockStage.Ide, new TestOptions { HasMotion = true });
         ide.Lift("outline");
         ide.App.MovePointer(new PointF64(950, 250));
         ide.App.FinishMotion();
@@ -314,7 +308,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void WhatIsBelowADraggedPane_DoesNotScrollOrOpen()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         ide.Lift("outline");
         ide.App.MovePointer(ide.Tab("b.cs").GetPositionInWindow() + new SizeF64(20, 10));
         ide.App.Advance(TimeSpan.FromSeconds(3));
@@ -331,7 +325,7 @@ public sealed class DockViewTests
     [DoNotParallelize]
     public void MovesOverTheSamePlace_AllocateNothing()
     {
-        using var ide = new Stage(Ide);
+        using var ide = new DockStage(DockStage.Ide);
         ide.Lift("outline");
         for (var i = 0; i < 20; i++)
         {
@@ -347,102 +341,5 @@ public sealed class DockViewTests
         });
         Assert.AreEqual(0, allocated);
         ide.App.PressKey(Key.Escape);
-    }
-
-    /// <summary>A window with panes that tell what was made of them.</summary>
-    private sealed class Stage : IDisposable
-    {
-        private readonly Dictionary<string, Button> _contents = [];
-
-        public Stage(DockLayout layout, params string[] missing) : this(layout, new TestOptions(), missing)
-        {
-        }
-
-        public Stage(DockLayout layout, TestOptions options, params string[] missing)
-        {
-            Missing.AddRange(missing);
-            Dock = null!;
-            App = new TestApplication(() => new Window("Test") { Width = s_size.Width, Height = s_size.Height, Content = Dock = new DockView(Create) { Layout = layout } }, options);
-            App.Turn();
-        }
-
-        public TestApplication App { get; }
-
-        public DockView Dock { get; private set; }
-
-        public List<string> Made { get; } = [];
-
-        public List<string> Missing { get; } = [];
-
-        public ScrollViewer Scroller { get; private set; } = null!;
-
-        public bool Refuses { get; set; }
-
-        public double TabHeight => Tab("a.cs").Size.Height;
-
-        public string Documents => string.Join(" | ", DockLayout.GroupsOf(Dock.Layout.Documents).Select(group => string.Join(", ", group.Items.Select(item => item.Key))));
-
-        /// <summary>Gets where all contents are except the one at the pointer, to see whether something has moved.</summary>
-        public string Places => string.Join("; ", Dock.Layout.Items.Where(item => Dock.Find(item.Key)?.Tab is { IsLifted: false, Page.Window: not null }).Select(item => Place(item.Key.Name)));
-
-        public Visual Content(string name) => _contents[name];
-
-        public Tab Tab(string name) => Dock.Find(name)!.Tab!;
-
-        /// <summary>Gets where the content of a pane is, in the window.</summary>
-        public RectF64 Place(string name) => new(Tab(name).Page.GetPositionInWindow(), Tab(name).Page.Size);
-
-        public void Click(Visual visual)
-        {
-            App.MovePointer(visual.GetPositionInWindow() + new SizeF64(10, 10));
-            App.PointerDown();
-            App.PointerUp();
-        }
-
-        public void Lift(string name)
-        {
-            var place = Tab(name).GetPositionInWindow() + new SizeF64(20, 12);
-            App.MovePointer(place);
-            App.PointerDown();
-            App.MovePointer(place + new SizeF64(4, 12));
-            App.MovePointer(place + new SizeF64(8, 40));
-            Assert.IsTrue(Tab(name).IsLifted);
-        }
-
-        public void Drag(string name, PointF64 to)
-        {
-            Lift(name);
-            App.MovePointer(to);
-            App.PointerUp();
-        }
-
-        public void Dispose() => App.Dispose();
-
-        private DockPane? Create(DockKey key)
-        {
-            if (Missing.Contains(key.Name))
-            {
-                return null;
-            }
-
-            var pane = new DockPane(key.Name, () =>
-            {
-                Made.Add(key.Name);
-                var button = _contents[key.Name] = new Button(key.Name) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
-                if (key.Name != "a.cs")
-                {
-                    return button;
-                }
-
-                button.Height = 3000;
-                return Scroller = new ScrollViewer(button) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
-            }) { IsDocument = key.Name.EndsWith(".cs", StringComparison.Ordinal) };
-            pane.Closing += e =>
-            {
-                e.IsCanceled = Refuses;
-                return ValueTask.CompletedTask;
-            };
-            return pane;
-        }
     }
 }

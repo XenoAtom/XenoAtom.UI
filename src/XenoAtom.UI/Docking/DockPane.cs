@@ -54,6 +54,49 @@ public sealed partial class DockPane
     [Bindable]
     public partial bool CanClose { get; set; } = true;
 
+    /// <summary>Gets or sets whether the user can take it to another place. By default <see langword="true"/>. See also <see cref="DockView.Accepts"/>.</summary>
+    [Bindable]
+    public partial bool CanMove { get; set; } = true;
+
+    /// <summary>Gets or sets whether something goes on in it. Then a spinner is in the place of its icon.</summary>
+    [Bindable]
+    public partial bool IsBusy { get; set; }
+
+    /// <summary>Gets or sets a short text at its icon while it is folded, such as the number of problems, or <see langword="null"/>.</summary>
+    [Bindable]
+    public partial string? Badge { get; set; }
+
+    /// <summary>Gets or sets how much of its work is done, from 0 to 1, or <see langword="null"/>. A folded tool shows it at its icon.</summary>
+    [Bindable]
+    public partial double? Progress { get; set; }
+
+    /// <summary>Gets or sets whether the user should look at it. It has a mark until it is the active pane: then the view sets this to <see langword="false"/>.</summary>
+    [Bindable]
+    public partial bool WantsAttention { get; set; }
+
+    /// <summary>Gets or sets the smallest width of its group. By default 0: the view has a smallest width of its own.</summary>
+    [Bindable]
+    public partial double MinWidth { get; set; }
+
+    /// <summary>Gets or sets the smallest height of its group, with the tabs. By default 0: the view has a smallest height of its own.</summary>
+    [Bindable]
+    public partial double MinHeight { get; set; }
+
+    /// <summary>
+    /// Gets or sets what stands at the end of the row of tabs while the pane is open, such as a <see cref="ToolBar"/> or a <see cref="SearchBox"/>, or <see langword="null"/>. It gets narrower
+    /// before a tab does.
+    /// </summary>
+    [Bindable]
+    public partial Visual? Tools { get; set; }
+
+    /// <summary>
+    /// Gets a function that makes the first items of the menu of the pane, or <see langword="null"/>. What the view can do with the pane stands below them. It is called each time the menu opens.
+    /// </summary>
+    public Func<IEnumerable<Visual>>? CreateMenuItems { get; init; }
+
+    /// <summary>Gets whether the user can open the document twice, side by side. Then the view asks for a pane with the same name and another <see cref="DockKey.View"/>. By default <see langword="false"/>.</summary>
+    public bool HasSeveralViews { get; init; }
+
     /// <summary>Gets whether it is a document. A document that is closed is gone, and a tool keeps its place in the layout. By default <see langword="false"/>.</summary>
     public bool IsDocument { get; init; }
 
@@ -81,17 +124,34 @@ public sealed partial class DockPane
         tab.Bind.Tint.BindTo(Bind.Tint);
         tab.Bind.IsChanged.BindTo(Bind.IsChanged);
         tab.Bind.CanClose.BindTo(Bind.CanClose);
-        tab.Closing += AskAsync;
-        tab.Closed += (_, _) =>
+        tab.Bind.WantsAttention.BindTo(Bind.WantsAttention);
+        tab.Watch(() => IsBusy, isBusy => tab.Mark = isBusy ? new Spinner() : null);
+        tab.Watch(() => IsChanged, isChanged =>
         {
-            view.OnClosed(this);
-            Closed?.Invoke(this, EventArgs.Empty);
-        };
+            // The next file does not replace one in which somebody has written.
+            if (isChanged)
+            {
+                view.Keep(tab);
+            }
+        });
+        tab.Watch(() => Tools, _ => view.UpdateLater());
+        tab.ContextMenu(() => view.CreateMenu(this));
+        tab.Closing += e => view.AskAsync([this], e);
+        tab.Closed += (_, _) => view.OnClosed(this);
         return tab;
     }
 
-    private async ValueTask AskAsync(TabClosingEvent e)
+    /// <summary>Tells the app that the user has closed it.</summary>
+    internal void TellClosed() => Closed?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Asks the app whether it can be closed.</summary>
+    internal async ValueTask AskAsync(TabClosingEvent e)
     {
+        if (Closing is null)
+        {
+            return;
+        }
+
         foreach (var handler in Delegate.EnumerateInvocationList(Closing))
         {
             await handler(e).ConfigureAwait(true);

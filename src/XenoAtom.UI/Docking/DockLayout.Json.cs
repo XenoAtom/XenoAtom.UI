@@ -15,7 +15,7 @@ public sealed partial class DockLayout
     private const int Version = 1;
 
     // Each split in a split needs two levels.
-    private const int MaxDepth = 1000;
+    internal const int MaxDepth = 1000;
 
     private static readonly string[] s_sides = ["left", "top", "right", "bottom"];
     private static readonly string[] s_corners = ["topLeft", "topRight", "bottomLeft", "bottomRight"];

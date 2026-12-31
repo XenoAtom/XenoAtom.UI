@@ -207,6 +207,24 @@ public sealed partial class TabView : Control
     /// <summary>Gets the docking area whose tabs these are, or <see langword="null"/>. It decides what is open and in which order, and draws the plate as a frame.</summary>
     internal Docking.DockView? Dock { get; init; }
 
+    /// <summary>Gets what a docking area shows at the end of the row, or <see langword="null"/>.</summary>
+    internal Visual? EndPart
+    {
+        get;
+        init
+        {
+            field = value;
+            if (value is not null)
+            {
+                AddChild(value);
+            }
+        }
+    }
+
+    /// <summary>Gets or sets whether a docking area shows it above the others, while its tools are folded. Then it has a ground of its own.</summary>
+    [Bindable]
+    internal partial bool IsAbove { get; set; }
+
     /// <summary>Gets where the pointer has taken the tab that it holds.</summary>
     internal PointF64 Grip => _grip;
 
@@ -338,6 +356,37 @@ public sealed partial class TabView : Control
             OpenNext(e.Key == Key.PageDown ? 1 : -1);
         }
     }
+
+    /// <inheritdoc/>
+    protected internal override bool IsPointerTarget => Dock is not null;
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerPressed(ref PointerEvent e)
+    {
+        if (e.Button == PointerButton.Left && Dock is { } dock && e.Kind != PointerKind.Touch && IsOverRow(e))
+        {
+            e.IsHandled = true;
+            if (OpenTab is { } tab)
+            {
+                Open(tab, takesFocus: true);
+                if (e.ClickCount == 2)
+                {
+                    dock.MaximizeGroup(tab);
+                }
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerMoved(ref PointerEvent e)
+    {
+        if (e.IsDragging && Dock?.TryLiftGroup(this) == true)
+        {
+            e.IsHandled = true;
+        }
+    }
+
+    private bool IsOverRow(in PointerEvent e) => new RectF64(default, TabsPart.Bind.Size.Peek()).Contains(e.GetPosition(TabsPart)) || e.GetPosition(this).Y < TabsPart.Bind.Size.Peek().Height;
 
     /// <inheritdoc/>
     protected internal override void OnReloaded(Visual old)

@@ -2,8 +2,10 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.DragDrop;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Scenes;
 
@@ -29,6 +31,15 @@ internal sealed class DockCard : DragOverlay
         AddChild(_body = new Body(drag));
     }
 
+    /// <summary>Gets or sets what a key does while the keyboard moves it, or <see langword="null"/> while the pointer does. It says whether the key was for it.</summary>
+    public Func<Key, bool>? KeyPressed { get; set; }
+
+    /// <inheritdoc/>
+    protected internal override bool IsFocusable => KeyPressed is not null;
+
+    /// <inheritdoc/>
+    protected internal override void OnKeyDown(ref KeyEvent e) => e.IsHandled = KeyPressed?.Invoke(e.Key) ?? false;
+
     /// <inheritdoc/>
     /// <remarks>The view shows where the pane lands.</remarks>
     private protected override bool HasMark => false;
@@ -53,6 +64,9 @@ internal sealed class DockCard : DragOverlay
         private readonly DockDrag _drag;
         private readonly Sheet _sheet;
 
+        // How many panes of a group are not seen.
+        private readonly TextBlock? _others;
+
         public Body(DockDrag drag)
         {
             _drag = drag;
@@ -61,6 +75,11 @@ internal sealed class DockCard : DragOverlay
             var zoom = Math.Min(Largest, Widest / Math.Max(1, drag.From.Width));
             AddChild(_sheet = new Sheet(drag, zoom));
             AddChild(drag.Tab);
+            if (drag.Panes.Count > 1)
+            {
+                AddChild(_others = new TextBlock(string.Create(CultureInfo.CurrentCulture, $"+{drag.Panes.Count - 1}")) { Kind = TextKind.LabelStrong, Color = ThemeColor.AccentInk });
+            }
+
             WantedSize = new SizeF64(Math.Max(drag.From.Width * zoom, drag.TabSize.Width + 40), drag.TabSize.Height + (_sheet.SeenSize.Height * zoom));
         }
 
@@ -95,6 +114,10 @@ internal sealed class DockCard : DragOverlay
             var (tab, seen) = (_drag.TabSize, _sheet.SeenSize);
             context.Arrange(_sheet, RectF64.FromSize(0, tab.Height - TimbreTabView.Overlap, seen.Width, seen.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
             context.Arrange(_drag.Tab, RectF64.FromSize(context.Sizes.PlateRadius, 0, tab.Width, tab.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            if (_others is not null)
+            {
+                context.Arrange(_others, RectF64.FromSize(context.Sizes.PlateRadius + tab.Width + 6, 0, 40, tab.Height), HorizontalAlignment.Start, VerticalAlignment.Center);
+            }
         }
     }
 

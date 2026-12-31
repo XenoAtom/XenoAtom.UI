@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Docking;
 
 namespace XenoAtom.UI.Rendering;
 
@@ -149,6 +150,9 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<Tab> GetTab(Tab tab) => DraftTab.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<DockStripItem> GetDockStripItem(DockStripItem item) => DraftDockStripItem.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<TabView> GetTabView(TabView view) => DraftTabView.Default;

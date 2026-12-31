@@ -15,6 +15,9 @@ public class TimbreTabView : ControlRenderer<TabView>
     // Between the last tab and the button behind it.
     private const double ButtonGap = 2;
 
+    // So much room the tabs keep beside what is at the end of the row.
+    private const double LeastTabs = 90;
+
     /// <summary>Gets the renderer.</summary>
     public static TimbreTabView Default { get; } = new();
 
@@ -25,6 +28,12 @@ public class TimbreTabView : ControlRenderer<TabView>
         var tabs = context.Measure(control.TabsPart, new LayoutConstraints(context.Constraints.MaxWidth, double.PositiveInfinity), TextKind.Label);
         var button = control.NewTabPart is { } part ? context.Measure(part, LayoutConstraints.Unbounded).Natural : default;
         var room = button.Width > 0 ? button.Width + context.Round(ButtonGap) : 0;
+        if (control.EndPart is { } end)
+        {
+            var size = context.Measure(end, LayoutConstraints.Unbounded);
+            (room, button) = (room + size.Min.Width, new SizeF64(button.Width, Math.Max(button.Height, size.Natural.Height)));
+        }
+
         tabs = tabs with { Min = new SizeF64(tabs.Min.Width + room, tabs.Min.Height), Natural = new SizeF64(tabs.Natural.Width + room, Math.Max(tabs.Natural.Height, button.Height)) };
         if (control.HasContentApart)
         {
@@ -64,6 +73,17 @@ public class TimbreTabView : ControlRenderer<TabView>
             context.Arrange(plus, RectF64.FromSize(Math.Min(width + gap, Math.Max(0, bounds.Width - button.Width)), line, Math.Min(button.Width, bounds.Width), height), HorizontalAlignment.Center, VerticalAlignment.Center);
         }
 
+        if (control.EndPart is { } end)
+        {
+            // The tabs come first, until the end has only what it needs.
+            var hints = context.Measure(end, LayoutConstraints.Unbounded);
+            var free = bounds.Width - context.Round(ButtonGap);
+            var length = Math.Clamp(free - tabs.Natural.Width, hints.Min.Width, Math.Max(hints.Min.Width, hints.Natural.Width));
+            length = Math.Clamp(length, 0, Math.Max(0, free - Math.Min(tabs.Natural.Width, LeastTabs)));
+            width = Math.Max(0, free - length);
+            context.Arrange(end, RectF64.FromSize(bounds.Width - length, line, length, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
         context.Arrange(control.TabsPart, RectF64.FromSize(0, line, width, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         if (control.HasContentApart)
         {
@@ -91,6 +111,17 @@ public class TimbreTabView : ControlRenderer<TabView>
         {
             context.Draw(part, ThemeColor.InkSoft);
         }
+
+        if (control.EndPart is { } end)
+        {
+            context.Draw(end, ThemeColor.InkSoft);
+        }
+
+        if (control.IsAbove)
+        {
+            // What lies below it has the same color, and a shadow is hardly seen on a dark ground.
+            context.Outline(context.Bounds, context.Theme.Sizes.PlateRadius, 1, ThemeColor.Line);
+        }
     }
 
     /// <summary>Draws the plate without the tabs.</summary>
@@ -101,7 +132,7 @@ public class TimbreTabView : ControlRenderer<TabView>
     {
         ArgumentNullException.ThrowIfNull(control);
         var radius = context.Theme.Sizes.PlateRadius;
-        if (control.Dock is null)
+        if (control.Dock is null || control.IsAbove)
         {
             // In a docking area it is a frame, which is as large as the user sees it.
             context.Surface(plate, radius, ThemeColor.Plate, Relief.Plate);

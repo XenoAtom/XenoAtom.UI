@@ -40,14 +40,55 @@ public partial class DockView
     internal bool TryLift(TabView view, Tab tab, in PointerEvent e)
     {
         var (row, place) = (view.TabsPart.Bind.Size.Peek(), e.GetPosition(view.TabsPart));
-        if (_drag is not null || !CanChange || !_byTab.TryGetValue(tab, out var pane) || (place.X > -LiftX && place.X < row.Width + LiftX && place.Y > -LiftY && place.Y < row.Height + LiftY))
+        if (_drag is not null || !_byTab.TryGetValue(tab, out var pane) || !CanLift(pane) || (place.X > -LiftX && place.X < row.Width + LiftX && place.Y > -LiftY && place.Y < row.Height + LiftY))
         {
             return false;
         }
 
         var (grip, corner) = (view.Grip, view.ContentPart.GetPositionInWindow());
         view.CancelDrag();
-        var drag = _drag = new DockDrag(this, pane, tab, grip, new RectF64(corner, view.ContentPart.Bind.Size.Peek()));
+        return Start(new DockDrag(this, [pane], tab, grip, new RectF64(corner, view.ContentPart.Bind.Size.Peek())));
+    }
+
+    /// <summary>The pointer takes a whole group by the free part of its row.</summary>
+    internal bool TryLiftGroup(TabView view)
+    {
+        if (_drag is not null || view.OpenTab is not { } tab || !_byTab.TryGetValue(tab, out var open))
+        {
+            return false;
+        }
+
+        if (Bind.Layout.Peek().GroupOf(open.Key) is not { } group)
+        {
+            return false;
+        }
+
+        var panes = GetOpen(group);
+        panes.Remove(open);
+        panes.Insert(0, open);
+        if (!panes.TrueForAll(CanLift))
+        {
+            return false;
+        }
+
+        // The open tab goes to the pointer, wherever it was in the row.
+        var (size, width) = (tab.Bind.Size.Peek(), 0d);
+        foreach (var other in view.Tabs)
+        {
+            width += other.Bind.Size.Peek().Width + view.Row.Bind.Spacing.Peek();
+        }
+
+        return Start(new DockDrag(this, panes, tab, new PointF64(size.Width / 2, size.Height / 2), new RectF64(view.ContentPart.GetPositionInWindow(), view.ContentPart.Bind.Size.Peek()))
+        {
+            IsGroup = true, RowWidth = Math.Max(size.Width, width - view.Row.Bind.Spacing.Peek()),
+        });
+    }
+
+    private bool CanLift(DockPane pane) => CanChange && !Bind.IsLocked.Peek() && pane.Bind.CanMove.Peek();
+
+    private bool Start(DockDrag drag)
+    {
+        _drag = drag;
         var data = new DragData(drag)
         {
             Allowed = DropEffect.Move,
@@ -55,7 +96,7 @@ public partial class DockView
             CreateOverlay = () => Lift(drag),
             Ended = _ => End(drag),
         };
-        if (!Window!.StartDrag(tab, data))
+        if (!Window!.StartDrag(drag.IsGroup ? this : drag.Tab, data))
         {
             End(drag);
             return false;
@@ -68,13 +109,36 @@ public partial class DockView
     /// <param name="place">The place, or <see langword="null"/> when it goes back.</param>
     internal void Preview(DockPlace? place)
     {
-        if (_drag is { } drag && (drag.Place != place || Bind.Previewed.Peek() is null))
+        if (_drag is not { } drag || (drag.Wanted == place && Bind.Previewed.Peek() is not null))
         {
-            var layout = Bind.Layout.Peek();
-            drag.Place = place;
-            _signs.Place = place;
-            Previewed = place is { } next ? layout.Move(drag.Key, next) : layout;
+            return;
         }
+
+        var layout = Bind.Layout.Peek();
+        drag.Wanted = place;
+        drag.Place = place is { } wanted && IsRight(drag, wanted) ? place : null;
+        _signs.Place = drag.Place;
+        Previewed = drag.Place is { } next ? drag.GetNext(layout, next) : layout;
+    }
+
+    /// <summary>Gets whether the app lets it go to a place.</summary>
+    private bool IsRight(DockDrag drag, DockPlace place)
+    {
+        if (Accepts is not { } accepts)
+        {
+            return true;
+        }
+
+        var next = drag.GetNext(Bind.Layout.Peek(), place);
+        foreach (var pane in drag.Panes)
+        {
+            if (!accepts(pane, next))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void AddDropTarget()
@@ -96,7 +160,8 @@ public partial class DockView
             {
                 if (drag.Place is not null && Bind.Previewed.Peek() is { } next && CanChange)
                 {
-                    Layout = next;
+                    Change(next);
+                    Window?.Announce(Describe(drag.Pane, drag.Place));
                 }
             });
     }
@@ -106,6 +171,7 @@ public partial class DockView
         drag.Tab.View?.Remove(drag.Tab);
         drag.Tab.IsLifted = true;
         drag.IsLifted = true;
+        Peeked = null;
         Previewed ??= Bind.Layout.Peek();
         Version++;
         return new DockCard(drag);
@@ -120,8 +186,10 @@ public partial class DockView
 
         _drag = null;
         Previewed = null;
-        _focusNext = drag.IsLifted ? drag.Key : (DockKey?)null;
-        Version++;
+        if (drag.IsLifted)
+        {
+            FocusLater(drag.Key);
+        }
     }
 
     /// <summary>Gives the light the place where the pane lands.</summary>
@@ -136,7 +204,7 @@ public partial class DockView
             var row = _views.TryGetValue(group.Id, out var view) && ReferenceEquals(view.Parent, this) ? view : null;
             IsRoomEmpty = row is null;
             var left = place.Left + (row is null ? 0 : GetGapLeft(row));
-            tab = new RectF64(left, place.Top, Math.Max(left, Math.Min(place.Right, left + drag.TabSize.Width)), top);
+            tab = new RectF64(left, place.Top, Math.Max(left, Math.Min(place.Right, left + drag.RowWidth)), top);
         }
 
         ShowSigns(drag);
@@ -169,16 +237,16 @@ public partial class DockView
         drag.Point = point;
         ShowSigns(drag);
         var next = Hit(drag, point);
-        if (next == drag.Place || Bind.Previewed.Peek() is null)
+        if (next == drag.Wanted || Bind.Previewed.Peek() is null)
         {
             return next;
         }
 
         foreach (var shift in (ReadOnlySpan<SizeF64>)[new(-Shake, 0), new(Shake, 0), new(0, -Shake), new(0, Shake)])
         {
-            if (Hit(drag, point + shift) == drag.Place)
+            if (Hit(drag, point + shift) == drag.Wanted)
             {
-                return drag.Place;
+                return drag.Wanted;
             }
         }
 
@@ -203,15 +271,15 @@ public partial class DockView
 
         _signs.Pane = area is { } place ? new RectF64(place.Left, Math.Min(place.Bottom, place.Top + drag.TabSize.Height), place.Right, place.Bottom) : null;
         _signs.HasUsedOnly = isBeside;
-        _signs.Whole = !drag.Pane.IsDocument ? new RectF64(default, _size) : Bind.Layout.Peek().Documents is DockSplit ? _shown.Documents : (RectF64?)null;
+        _signs.Whole = !drag.Pane.IsDocument ? _area : Bind.Layout.Peek().Documents is DockSplit ? _shown.Documents : (RectF64?)null;
     }
 
     /// <summary>Gets whether a pane can go beside or into a group. A document stays among the documents, and a group needs another pane.</summary>
-    private bool CanJoin(DockDrag drag, DockGroup group) => FindOther(group, drag.Key) is { } other && !(drag.Pane.IsDocument && Bind.Layout.Peek().SideOf(other) is not null);
+    private bool CanJoin(DockDrag drag, DockGroup group) => FindOther(group, drag) is { } other && !(drag.Pane.IsDocument && Bind.Layout.Peek().SideOf(other) is not null);
 
     private DockPlace? Hit(DockDrag drag, PointF64 point)
     {
-        var (isDocument, bounds) = (drag.Pane.IsDocument, new RectF64(default, _size));
+        var (isDocument, bounds) = (drag.Pane.IsDocument, _area);
         var over = _base.FindAt(point);
         var band = over is { } row && point.Y < row.Bounds.Top + drag.TabSize.Height ? RowBand : Band;
         if (!isDocument && bounds.Contains(point) && FindSide(bounds, point, band, band) is { } edge)
@@ -235,7 +303,7 @@ public partial class DockView
     private DockPlace? HitGroup(DockDrag drag, DockGroup group, RectF64 place, PointF64 point)
     {
         // A place is named after another pane.
-        if (!CanJoin(drag, group) || FindOther(group, drag.Key) is not { } other)
+        if (!CanJoin(drag, group) || FindOther(group, drag) is not { } other)
         {
             return null;
         }
@@ -298,6 +366,19 @@ public partial class DockView
         return ways[least] < 1 ? (DockSide)least : null;
     }
 
+    private DockKey? FindOther(DockGroup group, DockDrag drag)
+    {
+        foreach (var item in group.Items)
+        {
+            if (!drag.Has(item.Key) && !item.IsClosed && Find(item.Key) is not null)
+            {
+                return item.Key;
+            }
+        }
+
+        return null;
+    }
+
     private DockKey? FindOther(DockGroup group, DockKey key)
     {
         foreach (var item in group.Items)
@@ -315,7 +396,7 @@ public partial class DockView
     private double GetEdgeLength(DockSide edge, DockDrag drag)
     {
         var isUpright = edge is DockSide.Left or DockSide.Right;
-        var all = isUpright ? _size.Width : _size.Height;
+        var all = isUpright ? _area.Width : _area.Height;
         var length = DockRules.GetDefaultLength(edge);
         if (_base.Find(drag.Key) is var (_, place) && Bind.Layout.Peek().SideOf(drag.Key) is { } old && (old is DockSide.Left or DockSide.Right) == isUpright)
         {

@@ -198,7 +198,9 @@ internal sealed class DockArranger(IDockRoom room)
         {
             var side = (DockSide)seam.First;
             var tools = layout[side]!;
-            return layout.WithTools(side, tools.Content, length / GetSeenShare(tools.Content, side));
+            // A folded group above the others has the whole length.
+            var share = GetSeenShare(tools.Content, side);
+            return layout.WithTools(side, tools.Content, share > 0 ? length / share : length);
         }
 
         // Only the two parts beside the seam change. What is not seen keeps its share.

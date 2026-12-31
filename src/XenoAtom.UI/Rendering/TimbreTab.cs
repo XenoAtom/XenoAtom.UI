@@ -61,6 +61,12 @@ public class TimbreTab : ControlRenderer<Tab>
         ArgumentNullException.ThrowIfNull(control);
         DrawFace(control, context);
         context.Draw(control.LabelPart, GetInk(control));
+        if (control.IsPreview)
+        {
+            var label = control.LabelPart;
+            DrawPreview(control, context, RectF64.FromSize(label.Position.X, label.Position.Y, label.Size.Width, label.Size.Height));
+        }
+
         if (control.ClosePart is { IsVisible: true } close)
         {
             DrawMark(control, context, RectF64.FromSize(close.Position.X, close.Position.Y, close.Size.Width, close.Size.Height));
@@ -68,7 +74,7 @@ public class TimbreTab : ControlRenderer<Tab>
             // It draws nothing itself, and the pointer finds only what is drawn.
             context.Draw(close);
         }
-        else if (control.IsChanged)
+        else if (control.IsChanged || control.WantsAttention)
         {
             // It cannot be closed, and has the dot at its end.
             DrawMark(control, context, RectF64.FromSize(control.IsRightToLeft ? 0 : context.Bounds.Width - Side, 0, Side, context.Bounds.Height));
@@ -110,19 +116,34 @@ public class TimbreTab : ControlRenderer<Tab>
         const double Dot = 7;
         var close = control.ClosePart;
         var isOver = close.IsVisible && control.IsEffectivelyEnabled && (control.IsHovered || close.IsHovered);
-        if (control.IsChanged && !isOver)
+        if ((control.IsChanged || control.WantsAttention) && !isOver)
         {
             var (left, top) = (place.Center.X - (Dot / 2), place.Center.Y - (Dot / 2));
             DrawDot(control, context, RectF64.FromSize(left, top, Dot, Dot));
         }
-        else if (close.IsVisible && (isOver || control.IsSelected))
+        else if (close.IsVisible && (isOver || control.IsSelected || control.IsPinned))
         {
             if (close.IsHovered && isOver)
             {
                 context.Fill(place, context.Theme.Sizes.CapRadius, ThemeColor.Hover);
             }
 
-            context.Icon(Icons.Close, place.Deflate(3), !control.IsEffectivelyEnabled ? ThemeColor.InkOff : close.IsHovered ? ThemeColor.Ink : ThemeColor.InkFaint);
+            context.Icon(control.IsPinned ? Icons.Pin : Icons.Close, place.Deflate(3), !control.IsEffectivelyEnabled ? ThemeColor.InkOff : close.IsHovered ? ThemeColor.Ink : ThemeColor.InkFaint);
+        }
+    }
+
+    /// <summary>Draws the dashes below the name of a document that gives its place to the next one.</summary>
+    /// <param name="control">The tab.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="name">The place of the name.</param>
+    protected virtual void DrawPreview(Tab control, DrawContext context, RectF64 name)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        const double Dash = 5;
+        const double Step = 9;
+        for (var left = name.Left; left + Dash <= name.Right; left += Step)
+        {
+            context.Fill(RectF64.FromSize(left, name.Bottom, Dash, 1), ThemeColor.InkFaint);
         }
     }
 
@@ -133,8 +154,11 @@ public class TimbreTab : ControlRenderer<Tab>
     protected virtual void DrawDot(Tab control, DrawContext context, RectF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);
-        context.Fill(place, 2, control.IsEffectivelyEnabled ? ThemeColor.Accent : ThemeColor.InkOff);
+        context.Fill(place, control.WantsAttention ? place.Width / 2 : 2, GetDotColor(control));
     }
+
+    /// <summary>Gets the color of the dot. One that wants attention has another one than one that is not saved.</summary>
+    private protected static ThemeColor GetDotColor(Tab control) => !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.WantsAttention ? ThemeColor.Signal : ThemeColor.Accent;
 
     /// <summary>Gets the color of the name and of the icon.</summary>
     /// <param name="control">The tab.</param>
