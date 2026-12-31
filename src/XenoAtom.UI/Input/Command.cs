@@ -4,6 +4,7 @@
 
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
+using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Input;
 
@@ -189,6 +190,7 @@ public sealed partial class Command
     {
         // The code can run because of something else that a person has done.
         using var act = isFromProgram ? ProgramAct.Begin() : default;
+        using var context = LoopContext.Enter();
 
         // The function is asked again: it can have read something that tells nobody of its changes.
         if (Bind.IsRunning.Peek() || CanExecute?.Invoke() == false)

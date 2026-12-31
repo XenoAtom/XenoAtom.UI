@@ -203,6 +203,7 @@ public sealed partial class Tab : Control
         }
 
         var stay = _stay;
+        using var context = LoopContext.Enter();
         var canClose = AskAsync(stay);
         if (!canClose.IsCompleted)
         {
