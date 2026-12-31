@@ -1,0 +1,53 @@
+# The website of XenoAtom.UI: https://xenoatom.github.io/ui
+# See AGENTS.md in this folder for how to build it.
+
+# The template of XenoAtom, which extends lunet-io/templates
+extend "XenoAtom/lunet_template"
+
+site_project_name = "XenoAtom.UI"
+site_project_description = "A reactive UI framework for desktop apps in .NET. Written in C#, without markup, and drawn on the GPU."
+site_project_logo_path = "/img/XenoAtom.UI.svg"
+site_project_package_id = "XenoAtom.UI"
+site_project_github_user = "XenoAtom"
+site_project_github_repo = "XenoAtom.UI"
+site_project_basepath = "/ui"
+site_project_owner_name = "Alexandre Mutel"
+site_project_owner_alias = "xoofx"
+site_project_owner_url = "https://xoofx.github.io"
+site_project_content_license_name = "CC BY 4.0"
+site_project_content_license_url = "https://creativecommons.org/licenses/by/4.0/"
+
+# All sites of XenoAtom share one address, so a mode that a reader has chosen on another one would come here too without a key of our own.
+template_theme_default_mode = "system"
+template_theme_storage_key = "xenoatom-ui-theme"
+template_theme_override_styles = ["/css/ui.scss"]
+
+with bundle
+    js "/js/ui.js"
+end
+
+site_project_init
+html.head.includes.add "description.sbn-html"
+
+# The API reference builds the projects, which takes most of the time. To work on the pages: lunet --define skip_api=true serve
+if !skip_api
+    with api.dotnet
+        title = "XenoAtom.UI .NET API Reference"
+        path = "/api"
+        menu_name = "api"
+        menu_title = "API Reference"
+        properties = {
+            TargetFramework: "net11.0"
+        }
+        # One project for each package. The start page shows the summaries.
+        projects = [
+            { name: "XenoAtom.UI", summary: "The tree of visuals, layout, input, the controls, themes and motion.", path: "../src/XenoAtom.UI/XenoAtom.UI.csproj" },
+            { name: "XenoAtom.UI.Sdl", summary: "Windows for Windows, macOS and Linux.", path: "../src/XenoAtom.UI.Sdl/XenoAtom.UI.Sdl.csproj" },
+            { name: "XenoAtom.UI.Vulkan", summary: "Shows the frames with the GPU.", path: "../src/XenoAtom.UI.Vulkan/XenoAtom.UI.Vulkan.csproj" },
+            { name: "XenoAtom.UI.AccessKit", summary: "Connects windows with the screen readers of the system.", path: "../src/XenoAtom.UI.AccessKit/XenoAtom.UI.AccessKit.csproj" },
+            { name: "XenoAtom.UI.Testing", summary: "Runs an app in a test, without a window.", path: "../src/XenoAtom.UI.Testing/XenoAtom.UI.Testing.csproj" },
+            { name: "XenoAtom.UI.Mcp", summary: "The endpoint in an app through which an agent sees and drives it.", path: "../src/XenoAtom.UI.Mcp/XenoAtom.UI.Mcp.csproj" },
+            { name: "XenoAtom.UI.Mcp.Server", summary: "The tools for an MCP server that looks at apps.", path: "../src/XenoAtom.UI.Mcp.Server/XenoAtom.UI.Mcp.Server.csproj" }
+        ]
+    end
+end

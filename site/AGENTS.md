@@ -1,0 +1,50 @@
+---
+discard: true # No page of the website
+---
+
+# The website
+
+The public website, <https://xenoatom.github.io/ui>, built with [lunet](https://github.com/lunet-io/lunet). The rules for the whole repository are in [`../AGENTS.md`](../AGENTS.md).
+
+## Where things are
+
+| Path | What it is |
+| :--- | :--- |
+| `readme.md` | The front page, in HTML |
+| `docs/*.md` | The user guide |
+| `controls/` | The pages of the controls |
+| `docs/menu.yml`, `menu.yml` | The menu of the guide, and the one at the top. A new page needs an entry |
+| `img/shots/` | The pictures of apps. `../eng/site/Shots` takes them. Nobody edits one by hand |
+| `fonts/` | Recursive, the font of the framework, from `../artifacts/timbre` |
+| `.lunet/layouts`, `.lunet/css`, `.lunet/js` | The look, over the [template of XenoAtom](https://github.com/XenoAtom/lunet_template). The colors are those of [Timbre](../artifacts/timbre/DESIGN.md) |
+| `config.scriban` | The name, the address, and the packages of the API reference with a line about each |
+
+How the library works inside, and how to work on it, is in [`../doc`](../doc/readme.md). It does not belong here.
+
+## Build
+
+```sh
+cd site
+lunet --define skip_api=true build   # the pages without the API reference, in seconds
+node ../eng/site/serve.mjs 4100      # http://localhost:4100/ui/ shows what was built. A second session takes another port
+lunet build                          # the whole site, in .lunet/build/www
+```
+
+`lunet --define skip_api=true serve` also builds after each change, always on port 4000.
+
+## Pictures
+
+A page names the dark picture of a shot: `![Files with a folder of photos](../img/shots/files-dark.webp)`. The layout adds the light one, and a reader sees the one of their mode. The text in the brackets says what the picture shows.
+
+## Writing
+
+- **Write for someone who uses the library.** Say what they can do and how, not how the library does it.
+- **Start a page with one sentence** that says what it is for, then the smallest complete example with its picture.
+- **Short sentences, one idea each.** Use `you` and active verbs. Prefer common words.
+- **Code before prose.** All C# compiles in a test.
+- **A list has up to six points.** Use a table to choose between things.
+- **Length:** 300 to 1,000 words. Above 1,300, split the page or cut it.
+- **No praise and no promise.** A number comes from a test, a benchmark or `../doc/comparison.md`, with a link. What nobody has tried is not called tested.
+- **Front matter** has a `title`. The first heading repeats it.
+- **Headings** start with a letter and have only letters, digits, spaces, commas and hyphens. Their links are then the same on GitHub and on the website.
+- **Links between pages** are relative, with `.md`.
