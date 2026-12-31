@@ -904,6 +904,8 @@ sealed class UITimer
   void Start()
   void Stop()
 
+enum ValueTrend { None, Steady, Rising, Falling }
+
 enum VerticalAlignment : byte { Auto, Top, Center, Bottom, Stretch }
 
 static class VisibleText
@@ -2796,8 +2798,6 @@ abstract class ValueColumn<T, TValue> : DataGridColumn<T>
 
 abstract class ValueField<T> : TextField
   void ShowValue()
-
-enum ValueTrend { None, Steady, Rising, Falling }
 
 sealed class VisualColumn<T> : DataGridColumn<T>
   VisualColumn(string name, Func<State<T>, Visual> create, Func<T, string?> getText)

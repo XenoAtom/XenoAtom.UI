@@ -385,11 +385,11 @@ public class UIStrings
     /// <param name="measure">The value, as <see cref="GetMeasure"/> has written it, or in percent.</param>
     /// <param name="trend">To which side it goes.</param>
     /// <returns>The text, such as "12.4 of 32 GiB, rising".</returns>
-    public virtual string GetMeasureTrend(string measure, Controls.ValueTrend trend) => trend switch
+    public virtual string GetMeasureTrend(string measure, ValueTrend trend) => trend switch
     {
-        Controls.ValueTrend.Steady => $"{measure}, steady",
-        Controls.ValueTrend.Rising => $"{measure}, rising",
-        Controls.ValueTrend.Falling => $"{measure}, falling",
+        ValueTrend.Steady => $"{measure}, steady",
+        ValueTrend.Rising => $"{measure}, rising",
+        ValueTrend.Falling => $"{measure}, falling",
         _ => measure,
     };
 
