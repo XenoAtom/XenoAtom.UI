@@ -179,6 +179,38 @@ public sealed class EditorExtendingTests
         }
     }
 
+    /// <summary>What somebody reads stays where it is, also when something above it comes, grows or goes.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AVisualBelowALineAboveTheView_MovesNothing(bool wraps)
+    {
+        var editor = new CodeEditor(new TextDocument(DocumentEditorTests.MakeLines(200))) { WrapsLines = wraps };
+        using var app = DocumentEditorTests.Start(editor);
+        app.Run(() => editor.GoTo(100));
+        app.Turn();
+        var place = GetPlace();
+        var comment = new Button("Comment") { Height = 100 };
+        app.Run(() => editor.AddBelowLine(5, comment));
+        Verify();
+        app.Run(() => comment.Height = 200);
+        Verify();
+        app.Run(() => comment.Height = 30);
+        Verify();
+        app.Run(() => editor.RemoveBelowLine(comment));
+        Verify();
+
+        void Verify()
+        {
+            Assert.AreEqual(place, GetPlace(), .51);
+            app.Turn();
+            Assert.AreEqual(place, GetPlace(), .51);
+            DocumentEditorViewTests.AssertView(editor);
+        }
+
+        double GetPlace() => editor.GetPlaceOf(editor.Document.GetLine(99).Start)?.Top ?? double.NaN;
+    }
+
     [TestMethod]
     public void AVisualBelowALine_GoesWithIt_WhenTheTextStaysAsHigh()
     {

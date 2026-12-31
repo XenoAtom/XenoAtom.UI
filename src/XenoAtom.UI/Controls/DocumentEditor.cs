@@ -40,7 +40,7 @@ public abstract partial class DocumentEditor : Control
         Document = document;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
-        Colors = new EditorColors(Lines, () => Surface!.Invalidate());
+        Colors = new EditorColors(Lines, KeepText, () => Surface!.Invalidate());
         Surface = new EditorSurface(this);
         ScrollPart = new ScrollViewer(Surface) { Directions = ScrollDirections.Both, LeavesKeys = true, FlowDirection = FlowDirection.LeftToRight };
         ScrollPart.GetWidthAcross = width => Math.Max(width, ScrollPart.NeededWidth);

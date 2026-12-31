@@ -263,6 +263,12 @@ public sealed class CodeEditorTests
         Assert.AreEqual((1, 8), editor.FindPair(2));
         Assert.AreEqual((1, 8), editor.FindPair(9));
         Assert.IsNull(editor.FindPair(15));
+
+        // The one in a text has no partner in the code.
+        app.Run(() => editor.Document = new TextDocument("f(\"(\")"));
+        app.Turn();
+        Assert.IsNull(editor.FindPair(4));
+        Assert.AreEqual((1, 5), editor.FindPair(6));
     }
 
     /// <summary>Each command is one step, and gives the carets back.</summary>

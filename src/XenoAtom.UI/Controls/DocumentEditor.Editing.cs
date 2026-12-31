@@ -175,6 +175,7 @@ public abstract partial class DocumentEditor
             ForgetFolds();
             ForgetLineVisuals();
             _completions?.Close();
+            _hint?.Close();
             CaretList.Set(new EditorSelection(0));
             ForgetView();
             OnDocumentChanged(default);
@@ -188,6 +189,14 @@ public abstract partial class DocumentEditor
         }
 
         Follow(movesCarets: true);
+    }
+
+    /// <summary>Lets the text stay as it is for another thread. The next change makes other nodes.</summary>
+    /// <returns>Whether the lines have this text already.</returns>
+    private bool KeepText()
+    {
+        using var untracked = Run.Untracked();
+        return _shownDocument is { } document && document.Version == _version && document.CurrentSnapshot.Version == _version;
     }
 
     /// <summary>Lets a run hear of the text and of the carets, and brings them up to date.</summary>
@@ -222,6 +231,7 @@ public abstract partial class DocumentEditor
             ForgetFolds();
             ForgetLineVisuals();
             _completions?.Close();
+            _hint?.Close();
             var wasComposing = ForgetComposition();
             DropPastes();
             using var buffer = new PooledBuffer<EditorSelection>(CaretList.Count);

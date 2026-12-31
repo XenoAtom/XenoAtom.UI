@@ -48,7 +48,7 @@ public abstract partial class DocumentEditor
     /// </code>
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="source"/> is empty.</exception>
-    /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> or a note is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A note is not in the text.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void SetNotes(string source, ReadOnlySpan<EditorNote> notes)
@@ -65,7 +65,7 @@ public abstract partial class DocumentEditor
     /// <param name="snapshot">The text in which they were found, a snapshot of <see cref="Document"/>.</param>
     /// <returns>Whether they are shown. They are not when the editor has another document now, or when so much has changed since then that nobody knows their places.</returns>
     /// <exception cref="ArgumentException"><paramref name="source"/> is empty.</exception>
-    /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="snapshot"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/>, a note or <paramref name="snapshot"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A note is not in the snapshot.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public bool SetNotes(string source, ReadOnlySpan<EditorNote> notes, TextSnapshot snapshot)

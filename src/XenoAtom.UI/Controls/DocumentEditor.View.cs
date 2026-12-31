@@ -144,7 +144,7 @@ public abstract partial class DocumentEditor
             SetLook(new EditorLinesLook(window.Application.Texts, style, wraps && viewport.Width > 0 ? room : double.PositiveInfinity, scale, tabSize, IsCode));
             var part = Surface.TextPart;
             Colors.Set(colorizer, part.Scope!.GetRenderer(part) as EditorPartRenderer);
-            Colors.Update(window.Application);
+            Colors.Update();
             UpdateFolds(window.Application);
             UpdateLineVisuals();
             if (_reveals && viewport.Height > 0)
