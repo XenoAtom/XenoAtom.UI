@@ -229,7 +229,9 @@ public sealed partial class PracticeFiles : IFileSource
     /// <param name="path">The path.</param>
     /// <param name="size">The number of bytes.</param>
     /// <param name="sample">Fills a part of the content, from a place on.</param>
-    internal void AddFile(string path, long size, SampleContent sample) => Change(path, node => (node.Content, node.Length, node.Sample) = (null, size, sample), FileKind.File);
+    /// <param name="description">What a screen reader says about a picture.</param>
+    internal void AddFile(string path, long size, SampleContent sample, string? description = null)
+        => Change(path, node => (node.Content, node.Length, node.Sample) = (null, size, new SampleFile(sample, description)), FileKind.File);
 
     /// <summary>Creates a link.</summary>
     /// <param name="path">The path of the link.</param>
@@ -444,7 +446,7 @@ public sealed partial class PracticeFiles : IFileSource
         public byte[]? Content { get; set; }
 
         /// <summary>Gets or sets what makes the content, when it is not in memory. Without it there are zeros.</summary>
-        public SampleContent? Sample { get; set; }
+        public SampleFile? Sample { get; set; }
 
         public DateTime Created { get; init; }
 

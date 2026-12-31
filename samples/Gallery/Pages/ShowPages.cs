@@ -5,6 +5,7 @@
 using Gallery.Looks;
 using Gallery.Samples;
 using Gallery.Shell;
+using Pictures;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
@@ -22,11 +23,7 @@ internal static class ShowPages
     [
         new("Image", Group, Icons.Image, "A photo or another image, from a file or from memory. It loads for the size in which it is shown, and the app never waits.")
         {
-            Stage = static () =>
-            {
-                var image = new Image(ImageSample.CreateEvening()) { Name = "An evening", Width = 160, Height = 100 };
-                return new Stage(image, Knob.Choice("Fit", image.Bind.Fit), Knob.Number("Width", image.Bind.Width, 20, 300), Knob.Number("Height", image.Bind.Height, 20, 300));
-            },
+            Stage = CreateImageStage,
             Sample = ("ImageSample.cs", ImageSample.Create),
             Doc = Doc,
         },
@@ -243,6 +240,42 @@ internal static class ShowPages
             Doc = Doc,
         },
     ];
+
+    private static Stage CreateImageStage()
+    {
+        var poppy = SamplePhoto.All.Single(static p => p.Name == "Poppy");
+        var photo = new Select<SamplePhoto>(poppy, static p => p.Name, SamplePhoto.All) { Name = "Photo" };
+        var image = Picture(ImageFit.Contain).Name(() => photo.Value.Description);
+        var frame = new Plate(image)
+        {
+            Width = 420, Height = 216, Padding = new InsetsF64(6), HorizontalAlignment = HorizontalAlignment.Center,
+        }.Use(CodePlate.Default);
+
+        var compare = new Grid { ColumnSpacing = 8, Width = 420, HorizontalAlignment = HorizontalAlignment.Center }
+            .Columns(Track.Share(1), Track.Share(1), Track.Share(1))
+            .Cell(0, 0, Example(ImageFit.Contain))
+            .Cell(0, 1, Example(ImageFit.Cover))
+            .Cell(0, 2, Example(ImageFit.Fill));
+        var room = new VStack(frame, compare) { Spacing = 16, HorizontalAlignment = HorizontalAlignment.Stretch };
+        frame.MaxWidth(() => room.Size.Width);
+        compare.MaxWidth(() => room.Size.Width);
+        return new Stage(
+            room,
+            new Knob("Photo", photo),
+            Knob.Choice("Fit", image.Bind.Fit),
+            Knob.Number("Width", frame.Bind.Width, 32, 4096),
+            Knob.Number("Height", frame.Bind.Height, 32, 4096)) { FillsWidth = true };
+
+        Image Picture(ImageFit fit) => new Image
+        {
+            Fit = fit, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
+        }.Path(() => photo.Value.Path);
+
+        Visual Example(ImageFit fit) => new VStack(
+            new Plate(Picture(fit)) { Height = 60, Padding = new InsetsF64(4) }.Use(CodePlate.Default),
+            new TextBlock(fit.ToString()) { Kind = TextKind.Caption, HorizontalAlignment = HorizontalAlignment.Center })
+            { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Stretch };
+    }
 
     private static LiveHistory CreateHistory(TimeSpan interval, int count, Func<int, double> read)
     {

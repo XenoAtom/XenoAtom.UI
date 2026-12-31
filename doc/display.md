@@ -170,7 +170,8 @@ var alps = new Image("photos/alps.jpg") { Name = "The Alps", Width = 240, Height
 ```
 
 - **Files:** PNG, JPEG, WebP, GIF, BMP and ICO. A path that is not complete begins in the folder of the app. For an image in memory, such as a `Bitmap`, use `Source`.
-- **Size:** set `Width` and `Height` when you know them, and nothing moves when the file is there. With one of them, the other one follows. `Fit` says what happens when the shapes differ.
+- Set **`Width` and `Height`** when you know them, and nothing moves when the file is there. With one of them, the other one follows.
+- **`Fit`** controls how the image fills its frame. `Contain` shows the whole picture and leaves space around it. `Cover` crops the edges to fill the frame. `Fill` stretches the picture to the frame. The Image page of Gallery shows all three side by side for any [sample photo](../samples/Pictures/readme.md).
 - **Loading:** other threads read and decode the file, for the size in which it is shown: a small image of a large photo needs little memory. A cache of 64 MB keeps the last ones, so an image that comes again is there in the same frame. A hidden image loads nothing.
 - **Errors:** a file that is missing or damaged leaves a quiet field with an icon, and `Error` says why. A file with more than 64 million pixels is refused, and so is one that promises far more pixels than its length can have.
 - **Changes of the file:** `Reload` reads it again. An image that comes back into the window looks at the file by itself.

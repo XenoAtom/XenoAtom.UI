@@ -161,7 +161,7 @@ The GPU starts on another thread while the app makes its first window, and compi
 
 When the driver loses the GPU, all windows get their last frame again on a new device, and the app does not notice it. When this fails twice, or the window system takes the window from Vulkan three times in a row, the app gets the error, or `Desktop.Default` goes on with the CPU.
 
-`XenoAtom.UI.Vulkan` has what a window system needs to show frames with Vulkan. `VulkanGraphics` is the GPU for all windows, and `VulkanPresenter` shows the frames of one window. A compositor gives it a function that creates its own swapchain, and `LastChanges` says which pixels of a frame are new. `Present` answers `Later` when no image is free, and with a `Patience` it waits that long first.
+`XenoAtom.UI.Vulkan` has what a window system needs to show frames with Vulkan. `VulkanGraphics` is the GPU for all windows, and `VulkanPresenter` shows the frames of one window. A window system with a GPU device of its own gives `VulkanGraphics` that device, or a file and a function that creates the device with what the file has from earlier runs. A compositor gives `VulkanPresenter` a function that creates its own swapchain, and `LastChanges` says which pixels of a frame are new. `Present` answers `Later` when no image is free, and with a `Patience` it waits that long first.
 
 ## Your own
 

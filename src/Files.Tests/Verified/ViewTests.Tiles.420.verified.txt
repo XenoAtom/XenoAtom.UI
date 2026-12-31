@@ -16,24 +16,24 @@
       Link "Ada"
       Link "Pictures" (Selected)
     Text "Pictures"
-    Text "21 items   560 MB   newest: Today 12:07"
+    Text "19 items   512 MB   newest: Today 12:07"
     Button "New folder"
     Button "Sort: Newest first"
     SearchBox "Search" = ""
     Button "View options"
-    List "Files", 21 items (Focused)
+    List "Files", 19 items (Focused)
       ScrollArea
         Heading "Folders 2"
-        ListItem "Summer by the sea", 1 of 21
-        ListItem "Winter in the hut", 2 of 21
+        ListItem "Power stations", 1 of 19
+        ListItem "Water", 2 of 19
         Heading "Today 7"
-        ListItem "First light.png 2.4 MB", 3 of 21 (Selected)
-        ListItem "Lake in the morning.png 3.6 MB", 4 of 21
-        ListItem "Balloons over the valley.mp4 412 MB", 5 of 21
-        ListItem "Red dunes.png 3.4 MB", 6 of 21
-        ListItem "City at ten.png 2.9 MB", 7 of 21
-        ListItem "Fog in the forest.png 2.4 MB", 8 of 21
-        ScrollBar = 5 in 0..1819
+        ListItem "First light.jpg 241 KB", 3 of 19 (Selected)
+        ListItem "Lake in the morning.jpg 250 KB", 4 of 19
+        ListItem "Balloons over the valley.mp4 412 MB", 5 of 19
+        ListItem "Red dunes.jpg 238 KB", 6 of 19
+        ListItem "Harbor at dusk.jpg 245 KB", 7 of 19
+        ListItem "Fog in the forest.jpg 237 KB", 8 of 19
+        ScrollBar = 5 in 0..1618
     Group "Selected"
       ToggleButton "Show preview" = off
       Button "Copy"

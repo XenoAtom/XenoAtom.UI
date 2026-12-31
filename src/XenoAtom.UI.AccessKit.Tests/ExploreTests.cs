@@ -24,7 +24,7 @@ public class ExploreTests
 
     private static void Explore(ModelBridge bridge, string name, int seed, Func<PlatformFeatures, PlatformFeatures> choose)
     {
-        var options = new TestOptions { ScreenReaders = bridge };
+        var options = new TestOptions { ScreenReaders = bridge, WaitsForImages = true };
         TestApplication.Explore(() => MainWindow.Create(new GalleryOptions { Page = name }), seed, actions: 60, options with { Features = choose(options.Features) });
         Assert.IsNull(bridge.Failure, $"{bridge.Failure}");
         Assert.IsTrue(bridge.Windows.TrueForAll(static window => window.Updates.Count > 0));

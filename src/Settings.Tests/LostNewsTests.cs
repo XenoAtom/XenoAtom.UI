@@ -48,14 +48,13 @@ public sealed class LostNewsTests
         using var app = Open(out var view);
         app.ChangeState(state);
 
-        // One step can still be on its way.
+        // One step can still be on its way. It reads the file on another thread, perhaps only after the write below, so what the view has then says nothing.
         app.Advance(TimeSpan.FromSeconds(5));
         var count = Volatile.Read(ref _lookCount);
         Write("Marcato");
         var work = app.CountWork(() => app.Advance(TimeSpan.FromHours(1)));
         Assert.AreEqual(0, work.Frames);
         Assert.AreEqual(count, Volatile.Read(ref _lookCount));
-        Assert.AreEqual("\"System\"", GetTheme(view));
 
         // Who comes back sees what counts, and does not wait for the next step.
         app.ChangeState(WindowState.Active);
