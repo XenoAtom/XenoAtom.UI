@@ -244,29 +244,28 @@ public sealed class RemoteProperty : Property
     public override bool IsChanged => ChangedWhen is { } changed ? changed() : _hasDefault && _read() != _default;
 
     /// <inheritdoc/>
-    /// <remarks>An error of <c>write</c> is one of its handler, as with each press of a button.</remarks>
-    public override async void Reset()
+    /// <remarks>This is for a press, which waits for nothing. An error of <c>write</c> is one of its handler, as with each press of a button. See <see cref="ResetAsync"/>.</remarks>
+    public override async void Reset() => await ResetAsync();
+
+    /// <summary>Brings the <see cref="Default"/> back, or does what <see cref="GoBack"/> says, and waits for the other side.</summary>
+    /// <returns>What is wrong, or <see langword="null"/>. It is <see langword="null"/> too when there is nothing to go back to, or when nobody can change the value.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public async Task<string?> ResetAsync()
     {
         // What was chosen before and has no answer yet is over.
         var write = ++_writes;
         _chosen.Value = default;
-        var refused = await ResetAsync();
+        var refused = IsReadOnly ? null : GoBack is { } goBack ? await goBack() : _hasDefault ? await _write!(_default) : null;
         if (write == _writes)
         {
             _refused.Value = refused;
         }
+
+        return refused;
     }
 
     /// <summary>Gets what was wrong with the last one of the <see cref="Choices"/> that somebody has chosen. A field for a text says it itself.</summary>
     internal string? Refused => _refused.Value;
-
-    /// <summary>Brings the default back.</summary>
-    /// <returns>What is wrong, or <see langword="null"/>.</returns>
-    internal Task<string?> ResetAsync()
-        => IsReadOnly ? Task.FromResult<string?>(null)
-            : GoBack is { } goBack ? goBack()
-            : _hasDefault ? _write!(_default)
-            : Task.FromResult<string?>(null);
 
     /// <inheritdoc/>
     internal override Visual CreateEditor()

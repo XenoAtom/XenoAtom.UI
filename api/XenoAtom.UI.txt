@@ -2322,6 +2322,7 @@ sealed class RemoteProperty : Property
   IReadOnlyList<string>? Choices { get; init; }
   string? Default { get; init; }
   Func<Task<string?>>? GoBack { get; init; }
+  Task<string?> ResetAsync()
 
 sealed class Rule : Control
   Rule()
