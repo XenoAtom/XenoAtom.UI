@@ -32,7 +32,7 @@ public sealed class WordCompleter(EditorSession session, OpenText text) : ITextC
     {
         // While somebody writes sentences, a list is only in the way. Ctrl+Space shows it there too.
         var kind = text.Kind;
-        if (!request.IsWanted && (!session.Options.Completes || !kind.CompletesWords || (kind.IsCode && IsInWords(request.Text, request.Start, kind.LineComment))))
+        if (!request.IsWanted && (!session.Options.Completes || !kind.CompletesWords || IsInWords(request.Text, request.Start, kind)))
         {
             return new([]);
         }
@@ -44,22 +44,26 @@ public sealed class WordCompleter(EditorSession session, OpenText text) : ITextC
         return new(Task.Run(() => Find(request, kind.Keywords, others, cancellationToken), cancellationToken));
     }
 
-    /// <summary>Gets whether a place is in a comment or in quotes, as far as its line tells.</summary>
-    internal static bool IsInWords(TextSnapshot text, int position, string? comment)
+    /// <summary>Gets whether a place is in a comment or in quotes, as far as its line tells. In data, such as JSON, quotes are where the words are.</summary>
+    internal static bool IsInWords(TextSnapshot text, int position, FileKind kind)
     {
+        var comment = kind.LineComment;
         var start = text.GetLine(text.GetLineIndex(position)).Start;
         var line = text.GetText(start, position - start).AsSpan();
-        if (line.TrimStart() is ['*', ..])
+        if (comment == "//" && line.TrimStart() is ['*', ..])
         {
             return true;
         }
 
         var quote = '\0';
+
+        // In @"C:\" of C# a \ is a letter, and "" is a quote.
+        var isVerbatim = false;
         for (var i = 0; i < line.Length; i++)
         {
             if (quote != 0)
             {
-                if (line[i] == '\\')
+                if (isVerbatim ? line[i..].StartsWith("\"\"") : line[i] == '\\')
                 {
                     i++;
                 }
@@ -75,10 +79,11 @@ public sealed class WordCompleter(EditorSession session, OpenText text) : ITextC
             else if (line[i] is '"' or '\'')
             {
                 quote = line[i];
+                isVerbatim = kind == FileKind.CSharp && quote == '"' && (line[..i].EndsWith("@") || line[..i].EndsWith("@$"));
             }
         }
 
-        return quote != 0;
+        return quote != 0 && kind.IsCode;
     }
 
     private static IReadOnlyList<TextCompletion> Find(TextCompletionRequest request, IReadOnlyList<string> keywords, (string Name, TextSnapshot Text)[] others, CancellationToken cancellationToken)

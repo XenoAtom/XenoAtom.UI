@@ -24,8 +24,8 @@ public sealed class WorkFolder : IDisposable
     private readonly State<string?> _branch = new(null);
     private readonly State<bool> _showsIgnored = new(false);
     private readonly State<int> _version = new(0);
-    private IgnoreRules? _around;
     private IgnoreRules? _rules;
+    private int _readCount;
     private bool _isWaiting;
     private bool _isDisposed;
 
@@ -185,38 +185,19 @@ public sealed class WorkFolder : IDisposable
     internal async Task<IReadOnlyList<TreeNode>> ReadAsync(TreeNode folder, CancellationToken cancellationToken)
     {
         var (around, showsIgnored) = (GetRules(folder.Parent), _showsIgnored.Peek());
-        var (entries, rules) = await DiskThread.Run(() => _walk.ReadFolder(around, folder.Way, showsIgnored)).WaitAsync(cancellationToken).ConfigureAwait(false);
+        var (entries, rules) = await DiskThread.Run(() => _walk.ReadFolder(around, folder.Way, showsIgnored)).WaitAsync(cancellationToken);
         folder.Rules = rules;
         return [.. entries.Select(entry => new TreeNode(this, folder, entry))];
     }
 
     private static IEnumerable<TreeNode> GetRead(IEnumerable<TreeNode> nodes)
-        => nodes.Where(static node => node.Children is { IsLoaded: true }).SelectMany(static node => GetRead(node.Children!.Items).Prepend(node));
+        => nodes.Where(static node => node.Children is { IsLoaded: true } or { IsLoading: true }).SelectMany(static node => GetRead(node.Children!.Items).Prepend(node));
 
     private IgnoreRules? GetRules(TreeNode? folder) => folder is null ? _rules : folder.Rules;
 
     private async Task ReadAsync()
     {
-        var showsIgnored = _showsIgnored.Peek();
-        try
-        {
-            var (around, entries, rules, branch) = await DiskThread.Run(() =>
-            {
-                var around = _walk.ReadRulesAround();
-                var (entries, rules) = _walk.ReadFolder(around, "", showsIgnored);
-                return (around, entries, rules, _walk.ReadBranch());
-            });
-            if (!_isDisposed)
-            {
-                (_around, _rules, _branch.Value, _error.Value) = (around, rules, branch, null);
-                Apply(null, entries);
-            }
-        }
-        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
-        {
-            _error.Value = exception.Message;
-        }
-
+        await ReadAgainAsync(null);
         _isLoaded.Value = true;
     }
 
@@ -255,25 +236,46 @@ public sealed class WorkFolder : IDisposable
     /// <param name="way">Its way, or an empty text for the open one.</param>
     internal async Task RefreshAsync(string way)
     {
-        var folder = way.Length > 0 ? Find(way) : null;
-        if (_isDisposed || (way.Length > 0 && folder is not { Children.IsLoaded: true }))
+        if (way.Length == 0)
         {
-            return;
+            await ReadAgainAsync(null);
         }
+        else if (Find(way) is { Children: { } children } folder)
+        {
+            if (children.IsLoading)
+            {
+                // It can have begun with other rules.
+                await children.LoadAsync();
+            }
 
-        var (around, showsIgnored) = (folder is null ? _around : GetRules(folder.Parent), _showsIgnored.Peek());
+            if (children.IsLoaded)
+            {
+                await ReadAgainAsync(folder);
+            }
+        }
+    }
+
+    /// <summary>Reads a folder, and those in it that are open when they have other rules now.</summary>
+    /// <param name="folder">The folder, or <see langword="null"/> for the open one.</param>
+    private async Task ReadAgainAsync(TreeNode? folder)
+    {
+        var (around, showsIgnored) = (GetRules(folder?.Parent), _showsIgnored.Peek());
+        var count = folder is null ? ++_readCount : ++folder.ReadCount;
         try
         {
             var (entries, rules, branch) = await DiskThread.Run(() =>
             {
-                var (entries, rules) = _walk.ReadFolder(around, way, showsIgnored);
-                return (entries, rules, way.Length == 0 ? _walk.ReadBranch() : null);
+                var (entries, rules) = _walk.ReadFolder(folder is null ? _walk.ReadRulesAround() : around, folder?.Way ?? "", showsIgnored);
+                return (entries, rules, folder is null ? _walk.ReadBranch() : null);
             });
-            if (_isDisposed || (folder is not null && Find(way) != folder) || showsIgnored != _showsIgnored.Peek())
+
+            // A disk can give the older answer last.
+            if (_isDisposed || count != (folder?.ReadCount ?? _readCount) || (folder is not null && Find(folder.Way) != folder))
             {
                 return;
             }
 
+            var hasOtherRules = !IgnoreRules.AreSame(rules, folder is null ? _rules : folder.Rules);
             if (folder is null)
             {
                 (_rules, _branch.Value, _error.Value) = (rules, branch, null);
@@ -284,11 +286,16 @@ public sealed class WorkFolder : IDisposable
             }
 
             Apply(folder, entries);
+            if (hasOtherRules)
+            {
+                var items = folder is null ? Items : folder.Children!.Items;
+                await Task.WhenAll(items.Where(static node => node.Children is not null).ToArray().Select(node => RefreshAsync(node.Way)));
+            }
         }
         catch (Exception exception) when (DiskThread.IsFromDisk(exception))
         {
             // A folder that has gone goes from the one around it, which gets a hint of its own.
-            if (folder is null && !_isDisposed)
+            if (folder is null && !_isDisposed && count == _readCount)
             {
                 _error.Value = exception.Message;
             }

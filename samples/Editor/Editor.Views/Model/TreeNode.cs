@@ -45,6 +45,9 @@ public sealed class TreeNode
     /// <summary>Gets or sets the rules that count in a folder.</summary>
     internal IgnoreRules? Rules { get; set; }
 
+    /// <summary>Gets or sets how often the folder was read again. Only the last answer counts.</summary>
+    internal int ReadCount { get; set; }
+
     /// <inheritdoc/>
     public override string ToString() => Way;
 
