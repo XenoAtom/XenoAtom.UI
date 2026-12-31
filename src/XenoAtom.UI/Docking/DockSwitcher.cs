@@ -6,6 +6,7 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
@@ -54,9 +55,12 @@ internal sealed partial class DockSwitcher : Visual
     public static DockSwitcher Open(Visual view, List<DockPane> panes, int step, Action<DockPane> choose)
     {
         var switcher = new DockSwitcher(panes, (step + panes.Count) % panes.Count, choose);
-        var size = view.Bind.Size.Peek();
-        var left = Math.Max(0, (size.Width - ListWidth) / 2);
-        var place = new FloatPlace(view, PopupSide.Bottom, default, new PointF64(view.IsRightToLeft ? size.Width - left - 1 : left, Math.Round(size.Height * Top)));
+
+        // The panes can be scrolled away, in part or as a whole, and the keys go to the list all the same. So it belongs to the window, and does not go with the panes.
+        var window = view.SystemWindow!;
+        var seen = SnapshotBuilder.GetVisibleBounds(view) is { Width: > 0, Height: > 0 } part ? part : new RectF64(default, window.Bind.Size.Peek());
+        var side = Math.Max(0, (seen.Width - ListWidth) / 2);
+        var place = new FloatPlace(window, PopupSide.Bottom, default, new PointF64(Math.Round(view.IsRightToLeft ? seen.Right - side - 1 : seen.Left + side), Math.Round(seen.Top + (seen.Height * Top))));
         Layer.OpenFloat(FloatKind.List, new FloatPlate(switcher), view, place, isDismissedOutside: true, layer => switcher._layer = layer);
         if (switcher.IsOpen)
         {

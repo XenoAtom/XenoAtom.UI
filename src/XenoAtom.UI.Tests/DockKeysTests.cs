@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Drawing;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Docking;
@@ -42,6 +43,39 @@ public sealed class DockKeysTests
             ide.HoldControl(isDown: false);
             Assert.IsEmpty(ide.App.FindAll(Role.List, UIStrings.English.SwitchPane));
         }
+    }
+
+    /// <summary>The keyboard stays in a pane that is scrolled away, and the list that gets it is seen.</summary>
+    [TestMethod]
+    [DataRow(0, false)]
+    [DataRow(250, false)]
+    [DataRow(250, true)]
+    [DataRow(900, false)]
+    [DataRow(900, true)]
+    public void ControlTab_ShowsItsListInTheWindow_AlsoWhenThePanesAreScrolledAway(int offset, bool isRightToLeft)
+    {
+        var contents = new Dictionary<string, Button>();
+        ScrollViewer viewer = null!;
+        using var app = new TestApplication(() => new Window("Test")
+        {
+            Width = 600,
+            Height = 400,
+            FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            Content = viewer = new ScrollViewer(new VStack(
+                new DockView(key => new DockPane(key.Name, () => contents[key.Name] = new Button(key.Name)) { IsDocument = true }) { Height = 300, Layout = new DockLayout(new DockGroup("a", "b", "c")) },
+                new Button("Far below") { Height = 1500 })),
+        });
+        app.Turn();
+        app.Run(() => contents["a"].Focus());
+        app.Run(() => viewer.Offset = new PointF64(0, offset));
+        app.PressKey(Key.Tab, KeyModifiers.Control);
+        var list = app.Find(Role.List, UIStrings.English.SwitchPane);
+        Assert.IsTrue(list.IsFocused);
+        Assert.AreEqual(list.Bounds, RectF64.Intersect(list.Bounds, new RectF64(0, 0, 600, 400)));
+        Assert.AreEqual(new PointF64(0, offset), viewer.Offset, "The list has not scrolled the page.");
+        app.PressKey(Key.Enter);
+        Assert.IsTrue(contents["b"].IsFocused);
+        Assert.IsTrue(app.Find(Role.Button, "b").IsVisible);
     }
 
     [TestMethod]
