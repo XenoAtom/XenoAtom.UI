@@ -131,11 +131,11 @@ public sealed class FileKind
 
     /// <summary>Finds the kind of a file.</summary>
     /// <param name="name">Its name or its path.</param>
-    public static FileKind Get(string name)
+    public static FileKind Get(ReadOnlySpan<char> name)
     {
-        // The first use of a kind fills both tables, and this is one of them.
+        // The first use of a kind fills both tables, and this is one of them. A frame that draws a kind asks here, so it makes no strings.
         name = Path.GetFileName(name);
-        if (s_byName.TryGetValue(name, out var kind) || s_byEnding.TryGetValue(Path.GetExtension(name), out kind))
+        if (s_byName.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out var kind) || s_byEnding.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(Path.GetExtension(name), out kind))
         {
             return kind;
         }

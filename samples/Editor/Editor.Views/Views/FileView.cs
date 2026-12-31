@@ -139,6 +139,10 @@ internal sealed class FileView : IDisposable
         private readonly Func<bool> _isJoined;
         private readonly Func<bool?> _isActive;
 
+        // It is recorded with the bars of the editor, so in each frame that scrolls.
+        private LinearGradient? _gradient;
+        private (double Height, Color Top, Color Bottom) _gradientOf;
+
         public Ground(OpenText text, Visual content, Func<bool> isJoined, Func<bool?> isActive)
         {
             (_text, _isJoined, _isActive) = (text, isJoined, isActive);
@@ -151,12 +155,17 @@ internal sealed class FileView : IDisposable
             var (bounds, radius) = (context.Bounds, context.Theme.Sizes.PlateRadius);
             var tint = context.Theme.GetTint(_text.Kind.Hue);
             var line = context.Theme.Mode == ThemeMode.HighContrast ? 1.5 : 0;
+            var look = (bounds.Height, tint, context.GetColor(ThemeColor.Plate));
+            if (_gradient is null || _gradientOf != look)
+            {
+                (_gradient, _gradientOf) = (new LinearGradient(new(0, 0), new(0, bounds.Height), tint, look.Item3), look);
+            }
 
             // The ground follows the round corners of the plate below it.
             using (context.Recorder.Clip(new RoundedRectF64(new RectF64(line, line, bounds.Width - line, bounds.Height + 30), radius - line), context.Transform))
             using (context.Recorder.Clip(bounds, context.Transform))
             {
-                context.Recorder.FillRect(bounds, new LinearGradient(new(0, 0), new(0, bounds.Height), tint, context.GetColor(ThemeColor.Plate)), context.Transform);
+                context.Recorder.FillRect(bounds, _gradient, context.Transform);
             }
 
             if (_isJoined())
