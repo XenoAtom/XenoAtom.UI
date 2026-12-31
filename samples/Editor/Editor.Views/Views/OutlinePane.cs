@@ -25,6 +25,7 @@ internal sealed class OutlinePane
     private readonly BindableList<Row> _rows = [];
     private readonly State<TextDocument?> _of = new(null);
     private int _asked;
+    private int _shown;
     private int _following;
 
     /// <summary>Initializes a new instance of the <see cref="OutlinePane"/> class.</summary>
@@ -59,6 +60,9 @@ internal sealed class OutlinePane
 
     /// <summary>Gets the list.</summary>
     public ListView<Row, int> List { get; }
+
+    /// <summary>Gets whether the list does not have the parts of the newest text yet.</summary>
+    public bool IsBehind => _shown != _asked;
 
     // Like a handler of an event: nobody waits for the end.
     private async void ReadLater(TextDocument? text, FileKind kind, string name)
@@ -115,6 +119,7 @@ internal sealed class OutlinePane
         }
 
         _of.Value = text;
+        _shown = _asked;
         _following--;
     }
 

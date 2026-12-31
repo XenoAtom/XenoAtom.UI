@@ -138,12 +138,19 @@ public class ViewTests
     private static void Verify(EditorBench bench, string? name = null, [CallerMemberName] string method = "")
     {
         bench.App.Advance(TimeSpan.FromSeconds(1));
-        bench.App.WaitUntil(() => bench.Session.Texts.All(static text => text.Kind.Checker is null || text.Problems.Text.Version == text.Document.Version));
+        bench.App.WaitUntil(() => bench.Session.Texts.All(static text => text.Kind.Checker is null || text.Problems.Text.Version == text.Document.Version) && !bench.Editor.Outline.IsBehind);
         bench.App.FinishMotion();
         bench.App.Verify(name, method: method);
     }
 
-    private static EditorBench Create(int width, int height, Theme theme) => new(new SizeF64(width, height), theme);
+    private static EditorBench Create(int width, int height, Theme theme)
+    {
+        var bench = new EditorBench(new SizeF64(width, height), theme);
+
+        // How long the test waits for other threads must not decide whether the caret is there.
+        bench.App.System.CaretBlinkTime = TimeSpan.Zero;
+        return bench;
+    }
 
     private static Theme GetTheme(string look) => look switch { "Nocturne" => Theme.Nocturne, "Aubade" => Theme.Aubade, _ => Theme.Marcato };
 
