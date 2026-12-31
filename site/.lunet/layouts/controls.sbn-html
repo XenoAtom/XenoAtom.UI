@@ -23,7 +23,7 @@ layout: home
 <div class="cards">
 {{~ for control in site.data.controls ~}}
 {{~ if control.group == group[0] ~}}
-<a class="card-link" href="{{ site.basepath }}/controls/{{ control.slug }}/" data-find="{{ control.name + " " + control.summary | html.escape }}{{ for class in control.classes }} {{ class.name | html.escape }}{{ end }}">{{ include "shot.sbn-html" ("control-" + control.slug + "-card") "" "(max-width: 700px) 92vw, 300px" }}<span>{{ control.name }}</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/{{ control.slug }}/" data-find="{{ control.name + " " + control.summary | html.escape }}{{ for class in control.classes }} {{ class.name | html.escape }}{{ end }}">{{ include "shot.sbn-html" ("control-" + control.slug + "-card") "" "(max-width: 700px) 92vw, 390px" }}<span>{{ control.name }}</span></a>
 {{~ end ~}}
 {{~ end ~}}
 </div>
