@@ -54,7 +54,7 @@ internal static class DockViewSample
                 new Button("Start").IsEnabled(() => !isRunning.Value).Click(() => Run(true)),
                 new Button("Stop").IsEnabled(() => isRunning.Value).Click(() => Run(false)),
                 new Button("Undo").IsEnabled(() => dock.CanUndo).Click(() => dock.Undo()),
-                new Button("Tools at their first places").Click(dock.ResetLayout),
+                new Button("Reset the tools").Click(dock.ResetLayout),
                 new TextBlock(() => dock.ActiveDocument?.Title ?? "Nothing is open") { VerticalAlignment = VerticalAlignment.Center }) { Spacing = 8, LineSpacing = 8 },
             dock) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
 
