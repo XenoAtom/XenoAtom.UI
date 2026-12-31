@@ -102,4 +102,4 @@ German and Finnish words are often much longer than English ones. Do not give bu
 
 ## Next step
 
-Your app now works for many people. The next part is about work that takes longer than a click.
+Your app now works for many people. Next, see how it [works on other threads](threads.md) while they use it.

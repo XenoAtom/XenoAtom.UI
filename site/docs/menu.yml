@@ -63,3 +63,8 @@ doc:
   - {path: keyboard.md, title: "Without a pointer"}
   - {path: readable.md, title: "Contrast, text size and less motion"}
   - {path: languages.md, title: "Languages and direction"}
+
+  - {separator: true, title: "Work that takes long"}
+  - {path: threads.md, title: "Work on other threads"}
+  - {path: long-work.md, title: "Progress and cancel"}
+  - {path: errors.md, title: "When something fails"}
