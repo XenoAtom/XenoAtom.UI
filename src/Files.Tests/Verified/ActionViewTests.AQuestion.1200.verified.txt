@@ -1,0 +1,76 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    Text "Files"
+    Group "Open folders"
+      TabList
+        Tab "Code", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  RadioGroup "Side bar"
+    RadioButton "Places", 1 of 2 (Selected)
+    RadioButton "Folders", 2 of 2
+  List "Places", 1 items
+    ScrollArea
+      Heading "DISKS"
+      ListItem "Practice disk", 1 of 1
+  TabPanel "Code"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Practice disk"
+      Link "Code" (Selected)
+    Text "Code"
+    ToggleButton "Pin this folder" = off
+    Text "6 items   48.3 KB   newest: Today 16:20"
+    Button "New folder" help "New folder"
+    Button "Sort: By name"
+    SearchBox "Search" = ""
+    Button "View options"
+    Group "Filters"
+      ToggleButton "All" = on = "6 items"
+      ToggleButton "Folders" = off = "1 item"
+      ToggleButton "Documents" = off = "3 items"
+      ToggleButton "Code" = off = "1 item"
+      ToggleButton "Archives" = off = "1 item"
+      ToggleButton "Last 7 days" = off = "2 items"
+    Grid "Files", 6 items
+      ScrollArea
+        Row "data, Folder, March 29", 1 of 6
+        Row "Contract.pdf, Document, PDF, 7 B, Today 16:20", 2 of 6
+        Row "Garden.txt, Document, TXT, 7 B, Today 16:20", 3 of 6
+        Row "kettle.cs, Code, CS, 78 B, March 23", 4 of 6
+        Row "kettle.zip, Archive, ZIP, 48.1 KB, April 04", 5 of 6
+        Row "readme.md, Document, MD, 58 B, March 20", 6 of 6
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name" = "Sorted ascending", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed", 4 of 4
+  ScrollArea "Preview"
+    Text "Code"
+    Text "In it"
+    Text "6 items"
+    Text "Size"
+    Text "48.3 KB"
+    Text "Newest"
+    Text "Today 16:20"
+    Text "WHAT TAKES THE ROOM"
+    Text "Archives"
+    Text "48.1 KB"
+    Text "Code"
+    Text "78 B"
+    Text "Documents"
+    Text "72 B"
+  Dialog "Contract.pdf is in Code already" (Modal)
+    ScrollArea
+      Text "Contract.pdf is in Code already"
+      Text "New: 184 KB, changed 03/14/2026 11:08\nThere: 7 B, changed 07/09/2026 16:20, newer"
+      CheckBox "Do the same for all others like this" = off (Focused)
+    Button "Keep both"
+    Button "Replace"
+    Button "Skip"
+    Button "Cancel"

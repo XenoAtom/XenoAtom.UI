@@ -20,7 +20,7 @@ namespace XenoAtom.UI.Mcp;
 /// sends it only when it needs it.
 /// </para>
 /// </remarks>
-[JsonRpcContract("xenoatom.ui.app", 1, Minor = 2, Json = typeof(InspectedAppJson))]
+[JsonRpcContract("xenoatom.ui.app", 1, Minor = 3, Json = typeof(InspectedAppJson))]
 public interface IInspectedApp
 {
     /// <summary>Tells which application it is. It answers also when the UI thread hangs.</summary>
@@ -132,7 +132,59 @@ public interface IInspectedApp
     /// <exception cref="JsonRpcException">There is no such window.</exception>
     [Idempotent]
     Task<ChangePage> GetChangesAsync(ChangeQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Says who the reader is. From then on it has a name and a color that no other reader has, and the user sees its pointer in the windows of the application. A later call
+    /// gives it another name.
+    /// </summary>
+    /// <param name="request">Who it is.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>What it is called here.</returns>
+    [Idempotent]
+    Task<AgentInfo> IntroduceAsync(AgentRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets who is connected, and what each has done last. <see cref="AppState.Agents"/> says when there is something new.</summary>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>The readers, in the order in which they came.</returns>
+    [Idempotent]
+    Task<AgentList> GetAgentsAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>Says who a reader is.</summary>
+/// <param name="Name">Its name, such as <c>Claude: tests of the dialog</c>. It is cut to one line with at most 40 characters.</param>
+/// <param name="IsPerson">Whether a person uses it, such as an inspector. Then it has no pointer, and what it does is not slower for somebody who watches.</param>
+public sealed record AgentRequest(string Name, bool IsPerson = false);
+
+/// <summary>Who a reader is, as people see it.</summary>
+/// <param name="Number">The number of its connection.</param>
+/// <param name="Name">Its name. The part before a colon stands beside its pointer. When another one has this part already, there is a number behind it.</param>
+/// <param name="Color">Its color, as <c>#RRGGBB</c>. It is empty for the tool of a person.</param>
+/// <param name="ColorName">The word for the color.</param>
+/// <param name="IsPerson">Whether a person uses it.</param>
+/// <param name="HasPointer">Whether the user sees a pointer of it.</param>
+public sealed record AgentInfo(int Number, string Name, string Color, string ColorName, bool IsPerson = false, bool HasPointer = false);
+
+/// <summary>What a reader has done. The times are microseconds on the clock of <see cref="FramePage"/>.</summary>
+/// <param name="What">What it was, such as <c>press</c>. It never has a text that was written.</param>
+/// <param name="Window">The window.</param>
+/// <param name="Node">The node, or <see langword="null"/>.</param>
+/// <param name="Start">When it began. No other step of the same reader has this time.</param>
+/// <param name="End">When it ended, or <see langword="null"/> while it goes on.</param>
+public sealed record AgentStep(string What, string Window, string? Node, long Start, long? End);
+
+/// <summary>A reader with what it has done.</summary>
+/// <param name="Agent">Who it is.</param>
+/// <param name="Steps">What it has done, the oldest first, with at most <see cref="MaxSteps"/>.</param>
+public sealed record AgentEntry(AgentInfo Agent, IReadOnlyList<AgentStep> Steps)
+{
+    /// <summary>The largest number of <see cref="Steps"/>.</summary>
+    public const int MaxSteps = 30;
+}
+
+/// <summary>Who is connected.</summary>
+/// <param name="Agents">The readers.</param>
+/// <param name="Own">The number of the one who asks.</param>
+public sealed record AgentList(IReadOnlyList<AgentEntry> Agents, int Own);
 
 /// <summary>The codes of the errors of <see cref="IInspectedApp"/>, beside those of <see cref="JsonRpcErrorCodes"/>.</summary>
 public static class InspectedAppErrors
@@ -439,7 +491,9 @@ public sealed record PropertyInfo(
 /// <param name="ShowNumbers">Whether each node has a frame with its number.</param>
 /// <param name="MaxPixels">The largest number of pixels, or 0 for <see cref="DefaultMaxPixels"/>. A larger picture gets a smaller scale.</param>
 /// <param name="Padding">The space around a node, or <see langword="null"/> for <see cref="PictureRequest.DefaultPadding"/>.</param>
-public sealed record CaptureRequest(string? Node = null, Box? Region = null, double Scale = 0, bool ShowNumbers = false, int MaxPixels = 0, double? Padding = null)
+/// <param name="HasPointers">Whether the pointers of the readers are in it, or <see langword="null"/> for no.</param>
+public sealed record CaptureRequest(string? Node = null, Box? Region = null, double Scale = 0, bool ShowNumbers = false, int MaxPixels = 0, double? Padding = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? HasPointers = null)
 {
     /// <summary>The largest number of pixels when nobody asks for more.</summary>
     public const int DefaultMaxPixels = 1_500_000;
@@ -463,11 +517,41 @@ public sealed record CapturePart(ReadOnlyMemory<byte> Data, CaptureInfo? Info = 
 /// <param name="CoveredBy">The topmost popup or dialog that lies over the target, or <see langword="null"/>. It is in the picture.</param>
 public sealed record CaptureInfo(long Scene, int Width, int Height, double X, double Y, double Scale, bool IsCut, int Length, string Window, string? CoveredBy = null);
 
+/// <summary>How to do an action.</summary>
+public static class ActWay
+{
+    /// <summary>The control does it, as for a screen reader.</summary>
+    public const string Direct = "Direct";
+
+    /// <summary>With the pointer and the keyboard, as a person does it. When the pointer does not reach the node, the control does it.</summary>
+    public const string Pointer = "Pointer";
+}
+
+/// <summary>How fast the pointer goes and a text is written.</summary>
+public static class InputPace
+{
+    /// <summary>So that somebody who watches can follow it. This is the default for a reader with a pointer in a window that is seen.</summary>
+    public const string Person = "Person";
+
+    /// <summary>In a third of the time.</summary>
+    public const string Fast = "Fast";
+
+    /// <summary>The same steps without time between them. This is always so when nobody can see the window.</summary>
+    public const string Now = "Now";
+}
+
 /// <summary>Asks for an action.</summary>
 /// <param name="Node">The node.</param>
 /// <param name="Action">A name of <see cref="Accessibility.SemanticActions"/>.</param>
 /// <param name="Value">The value for <see cref="Accessibility.SemanticActions.SetValue"/>.</param>
-public sealed record ActRequest(string Node, string Action, string? Value = null);
+/// <param name="Way">How to do it, a name in <see cref="ActWay"/>, or <see langword="null"/> for <see cref="ActWay.Direct"/>.</param>
+/// <param name="Pace">How fast, a name in <see cref="InputPace"/>, or <see langword="null"/> for the default.</param>
+public sealed record ActRequest(
+    string Node,
+    string Action,
+    string? Value = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Way = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pace = null);
 
 /// <summary>How to change a property. The names are text and no enum, as all names in this contract.</summary>
 public static class PropertyChange
@@ -509,6 +593,82 @@ public static class InputKind
 
     /// <summary>Writes a text with the keyboard, one character after the other.</summary>
     public const string Text = "Text";
+
+    /// <summary>Does the steps of <see cref="InputRequest.Steps"/>, one after the other.</summary>
+    public const string Steps = "Steps";
+
+    /// <summary>
+    /// Gives files to the application. <see cref="InputRequest.Text"/> has their full paths, one in each line. With a node they are dropped on it, as from another application. Without
+    /// one they answer the dialog for files of an application that runs without a window, and no path cancels it.
+    /// </summary>
+    public const string Files = "Files";
+}
+
+/// <summary>What one step of a gesture does.</summary>
+public static class InputStepKind
+{
+    /// <summary>Moves the pointer to a place. A button that is down stays down, so this is a drag.</summary>
+    public const string Move = "Move";
+
+    /// <summary>Presses a button and holds it. With a place, the pointer goes there first.</summary>
+    public const string Press = "Press";
+
+    /// <summary>Lets a button go. With a place, the pointer goes there first.</summary>
+    public const string Release = "Release";
+
+    /// <summary>Presses a button and lets it go. With a place, the pointer goes there first.</summary>
+    public const string Click = "Click";
+
+    /// <summary>Presses a key and holds it.</summary>
+    public const string KeyDown = "KeyDown";
+
+    /// <summary>Lets a key go.</summary>
+    public const string KeyUp = "KeyUp";
+
+    /// <summary>Presses a key and lets it go.</summary>
+    public const string Key = "Key";
+
+    /// <summary>Writes a text with the keyboard.</summary>
+    public const string Text = "Text";
+
+    /// <summary>Turns the wheel.</summary>
+    public const string Wheel = "Wheel";
+
+    /// <summary>Lets time pass, for a long press or a stop over a target.</summary>
+    public const string Wait = "Wait";
+}
+
+/// <summary>One step of a gesture. The place is a node, a place in a node, a place in the text of a node, or a place in the window.</summary>
+/// <param name="Kind">What to do, a name in <see cref="InputStepKind"/>.</param>
+/// <param name="Node">The node of the place, or the one that gets the keyboard before a key or a text.</param>
+/// <param name="X">With <paramref name="Node"/>: how far from its left side, otherwise the place in the window. Without it, it is the center of the node.</param>
+/// <param name="Y">With <paramref name="Node"/>: how far from its top, otherwise the place in the window.</param>
+/// <param name="Index">The place before a character of the text of <paramref name="Node"/>, from 0. A larger number is the end of the text.</param>
+/// <param name="Button">A name of <see cref="Input.PointerButton"/>, or <see langword="null"/> for the left one.</param>
+/// <param name="Key">A name of <see cref="Input.Key"/>, or one of <c>Shift</c>, <c>Control</c>, <c>Alt</c> and <c>System</c>.</param>
+/// <param name="Modifiers">Names of <see cref="Input.KeyModifiers"/>, with a comma between them, for this step only.</param>
+/// <param name="Text">The text to write.</param>
+/// <param name="DeltaX">The steps of the wheel to the right.</param>
+/// <param name="DeltaY">The steps of the wheel down.</param>
+/// <param name="Count">How many times, for a click, a key and the wheel.</param>
+/// <param name="Seconds">How long to wait, at most <see cref="MaxSeconds"/>.</param>
+public sealed record InputStep(
+    string Kind,
+    string? Node = null,
+    double? X = null,
+    double? Y = null,
+    int? Index = null,
+    string? Button = null,
+    string? Key = null,
+    string? Modifiers = null,
+    string? Text = null,
+    double DeltaX = 0,
+    double DeltaY = 0,
+    int Count = 1,
+    double Seconds = 0)
+{
+    /// <summary>The largest <see cref="Seconds"/>.</summary>
+    public const double MaxSeconds = 5;
 }
 
 /// <summary>Asks for input of the pointer or the keyboard.</summary>
@@ -527,7 +687,13 @@ public static class InputKind
 /// <param name="Key">A name of <see cref="Input.Key"/>.</param>
 /// <param name="Modifiers">Names of <see cref="Input.KeyModifiers"/>, with a comma between them.</param>
 /// <param name="Button">A name of <see cref="Input.PointerButton"/>, or <see langword="null"/> for the left one.</param>
-/// <param name="Text">The text to write, with at most <see cref="MaxTextLength"/> characters. Lines and tabs are keys.</param>
+/// <param name="Text">The text to write, with at most <see cref="MaxTextLength"/> characters. Lines and tabs are keys. For <see cref="InputKind.Files"/> the paths.</param>
+/// <param name="Steps">
+/// The steps of <see cref="InputKind.Steps"/>, at most <see cref="MaxSteps"/>. <paramref name="Node"/> is then the window of places without a node. When a button or a key is still down
+/// at the end, the next call of the reader goes on with it. After 10 seconds without one the gesture is canceled.
+/// </param>
+/// <param name="Pace">How fast, a name in <see cref="InputPace"/>, or <see langword="null"/> for the default.</param>
+/// <param name="Pointer">What moves the pointer, a name of <see cref="Input.PointerKind"/>, or <see langword="null"/> for the mouse.</param>
 public sealed record InputRequest(
     string Kind,
     string? Node = null,
@@ -541,16 +707,19 @@ public sealed record InputRequest(
     string? Key = null,
     string? Modifiers = null,
     string? Button = null,
-    string? Text = null)
+    string? Text = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<InputStep>? Steps = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pace = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pointer = null)
 {
+    /// <summary>The largest number of <see cref="Steps"/>.</summary>
+    public const int MaxSteps = 200;
+
     /// <summary>The largest <see cref="Count"/>.</summary>
     public const int MaxCount = 100;
 
     /// <summary>The largest length of <see cref="Text"/>. Each character is a key, so a long text comes at once with <see cref="Accessibility.SemanticActions.SetValue"/>.</summary>
     public const int MaxTextLength = 1000;
-
-    /// <summary>The number of movements from the start of a drag to its end.</summary>
-    internal const int DragSteps = 4;
 }
 
 /// <summary>Which nodes to find. All that is given must match, and case does not count but for the id.</summary>
@@ -669,12 +838,18 @@ public sealed record LookRequest(
 /// <param name="IsSecret">Whether a text, a key or a value has gone to a secret, or nobody knows where. Then it is written down nowhere.</param>
 /// <param name="HasEnded">Whether the application has ended because of it, for example with its last window.</param>
 /// <param name="HasMessages">Whether the application has reported an exception or a warning meanwhile, see <see cref="IInspectedApp.GetMessagesAsync"/>.</param>
-public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool IsSecret, bool HasEnded = false, bool HasMessages = false);
+/// <param name="Way">How it was done, a name in <see cref="ActWay"/>.</param>
+/// <param name="Note">What else there is to say in one or two sentences, such as why a gesture has ended early, or <see langword="null"/>.</param>
+/// <param name="Message">The beginning of the newest message, when there are some.</param>
+/// <param name="Held">The buttons and keys that are still down, or <see langword="null"/>. The next call of the reader goes on with them.</param>
+/// <param name="StepsDone">How many steps of a gesture were done, when these are not all.</param>
+public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool IsSecret, bool HasEnded = false, bool HasMessages = false, string? Way = null, string? Note = null, string? Held = null, string? Message = null, int? StepsDone = null);
 
 /// <summary>Asks for the state of an application, again and again.</summary>
 /// <param name="HasPointer">Whether to tell the node under the pointer, and each time that it is another one.</param>
 /// <param name="HasFrames">Whether to tell of frames that the window thread makes alone, such as those of a motion.</param>
-public sealed record WatchRequest(bool HasPointer = false, bool HasFrames = false);
+/// <param name="IsLive">Whether somebody follows the pictures of the application. The states then come up to 25 times a second, and otherwise 4 times.</param>
+public sealed record WatchRequest(bool HasPointer = false, bool HasFrames = false, bool IsLive = false);
 
 /// <summary>The state of an application. What is in it is enough to know whether another look is worth it.</summary>
 /// <param name="Windows">The windows.</param>
@@ -687,8 +862,9 @@ public sealed record WatchRequest(bool HasPointer = false, bool HasFrames = fals
 /// nobody has seen them yet.
 /// </param>
 /// <param name="ActivitySeconds">For how long it has worked on this at least.</param>
+/// <param name="Agents">Another number when a reader has come, gone or done something, see <see cref="IInspectedApp.GetAgentsAsync"/>.</param>
 public sealed record AppState(
-    IReadOnlyList<WindowInfo> Windows, long Change, long Messages, long Frames = 0, string? PointerTarget = null, string? Activity = null, double ActivitySeconds = 0);
+    IReadOnlyList<WindowInfo> Windows, long Change, long Messages, long Frames = 0, string? PointerTarget = null, string? Activity = null, double ActivitySeconds = 0, long Agents = 0);
 
 /// <summary>Asks for what a window has done. The numbers come from the page before, and are 0 for the first one.</summary>
 /// <param name="Window">The window.</param>
@@ -861,6 +1037,9 @@ public sealed record ChangeInfo(
 [JsonSerializable(typeof(CaptureRequest))]
 [JsonSerializable(typeof(CapturePart))]
 [JsonSerializable(typeof(ActRequest))]
+[JsonSerializable(typeof(AgentRequest))]
+[JsonSerializable(typeof(AgentInfo))]
+[JsonSerializable(typeof(AgentList))]
 [JsonSerializable(typeof(PropertyRequest))]
 [JsonSerializable(typeof(InputRequest))]
 [JsonSerializable(typeof(WaitQuery))]

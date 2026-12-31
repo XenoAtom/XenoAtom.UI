@@ -75,6 +75,7 @@ A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees. For a
 - **Line breaks** of a pasted text become spaces, so the user never writes one into a field. A text of the app keeps its own, and they are seen as spaces.
 - **`Prefix` and `Suffix`** are visuals beside the text, such as an icon or a unit. `IsClearable(true)` shows a cross at the end that deletes the text. A field whose text is wrong has a warning at its end, beside its red ring.
 - **`IsReadOnly`** lets the user select, and change nothing.
+- **`Select(start, length)`** selects a part, such as a file name without its ending. `SelectAll` selects everything.
 - **Size:** a field is 200 units wide, or what the layout gives it. It does not grow with its text: a long text goes to the side, so that the caret is seen.
 
 ### Errors and values

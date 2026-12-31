@@ -188,7 +188,7 @@ public sealed class ExploreControlsTests
             Content = new ScrollViewer(new VStack(
                 new HStack(menuBar).Width(() => 60 + (count.Value * 37 % 200)),
                 new HStack(tools).Width(() => 30 + (count.Value * 53 % 260)),
-                new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 380)),
+                new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 240)),
                 breadcrumb.Width(() => 30 + (count.Value * 61 % 240)),
                 new Button("Go in").Click(() => folder.Value = folder.Value is { Length: < 30 } path ? $"{path}/{count.Value}" : "one"),
                 article.Width(() => 60 + (count.Value * 43 % 180)),
@@ -197,7 +197,9 @@ public sealed class ExploreControlsTests
                 combos,
                 values,
                 places.Width(() => 40 + (count.Value * 59 % 200)),
-                new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 330)),
+
+                // Not wider than the smallest window: the page scrolls only down, and Tab would go to a button that nobody can see.
+                new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 220)),
                 new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),
                 new WrapStack(owner, menuOwner, ask, new Button("Find").Click(() => palette.Open(owner.Window!)), new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),

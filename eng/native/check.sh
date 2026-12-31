@@ -322,6 +322,21 @@ unused_by_counter=(
   ReusableTexts
   MaskedInput
   InputMask
+  DocumentEditor
+  CodeEditor
+  EditorSurface
+  EditorLines
+  EditorCarets
+  EditorPart
+  EditorMargin
+  CaretShape
+  EditorColors
+  ColorStates
+  CaretEdits
+  TextSearch
+  EditorMatches
+  FindBar
+  LineBar
 )
 lacks Counter "${unused_by_counter[@]}"
 

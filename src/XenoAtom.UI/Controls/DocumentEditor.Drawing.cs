@@ -33,6 +33,9 @@ public abstract partial class DocumentEditor
         }
     }
 
+    /// <summary>Finds the two brackets at the main caret, for those that know what a bracket is.</summary>
+    internal virtual (int First, int Second)? FindMarkedPair() => null;
+
     /// <summary>Gets whether the glyphs at a caret are there: its line is not folded, and its part of a long line is in view.</summary>
     internal bool IsShown(TextPosition caret)
     {

@@ -111,21 +111,9 @@ public sealed class PlaceTests
         scope.App.FinishMotion();
         var query = new WaitQuery(Seconds: 1);
 
-        // The first turn begins to listen, and in the second one the UI thread says that it has nothing to do. Then the question to the window thread
-        // comes, which is this thread here, and it sleeps for longer than the call waits.
-        var turns = 0;
-        void Stall()
-        {
-            if (++turns == 2)
-            {
-                Thread.Sleep(1500);
-            }
-        }
-
-        var inspector = AppInspector.Get(scope.App.Application);
-        inspector.TurnEnded += Stall;
+        // It sleeps for longer than the call waits.
+        scope.App.Platform.Do(static () => Thread.Sleep(1500));
         Assert.IsFalse(scope.Wait(scope.Client.WaitAsync(query)).IsMet);
-        inspector.TurnEnded -= Stall;
         Assert.IsTrue(scope.Wait(scope.Client.WaitAsync(query)).IsMet);
     }
 
@@ -155,7 +143,7 @@ public sealed class PlaceTests
     {
         var control = new Failing { Width = 50, Height = 50 };
         using var scope = new ToolScope(() => new Window("Test") { Content = control });
-        var answer = scope.Call("ui_act", $$"""{ "node": "{{scope.App.Inspector.GetNode(control)}}", "action": "press" }""");
+        var answer = scope.Call("ui_act", $$"""{ "node": "{{scope.App.Inspector.GetNode(control)}}", "action": "press", "way": "direct" }""");
         Assert.Contains("Done.", answer);
         Assert.Contains("What has changed cannot be told", answer);
         Assert.Contains("It cannot say what it is.", answer);

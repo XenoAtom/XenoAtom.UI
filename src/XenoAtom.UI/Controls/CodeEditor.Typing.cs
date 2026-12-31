@@ -432,6 +432,9 @@ public sealed partial class CodeEditor
         }
     }
 
+    /// <inheritdoc/>
+    internal override (int First, int Second)? FindMarkedPair() => CaretCount == 1 && CaretList.Main.IsEmpty && IsEffectivelyEnabled ? FindPair(CaretList.Main.Start) : null;
+
     /// <summary>Finds the pair of brackets that a caret touches. The one before the caret comes first.</summary>
     internal (int First, int Second)? FindPair(int position)
     {

@@ -47,6 +47,9 @@ public abstract class DataGridColumn<T> : DataGridColumn
     /// <summary>Gets a cell as a text for a screen reader.</summary>
     internal virtual string GetText(T item, UIStrings words) => GetText(item);
 
+    /// <summary>Gets the second line of the cell, for a screen reader.</summary>
+    internal virtual string? GetDetail(T item) => null;
+
     /// <summary>Gets what compares two items.</summary>
     /// <param name="language">The language of the app.</param>
     internal virtual Comparison<T>? GetOrder(CultureInfo language) => _order;
@@ -64,6 +67,11 @@ public abstract class DataGridColumn<T> : DataGridColumn
 
     /// <summary>Makes what somebody writes with in a cell.</summary>
     internal virtual CellEditor<T> CreateEditor(T item) => throw new NotSupportedException();
+
+    /// <summary>Selects a part of the text when somebody begins to write. All of it is selected before.</summary>
+    internal virtual void SelectForEdit(T item, Visual editor)
+    {
+    }
 
     /// <summary>Turns what is in a cell on or off.</summary>
     internal virtual void Toggle(T item)

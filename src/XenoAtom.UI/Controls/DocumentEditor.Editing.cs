@@ -169,6 +169,7 @@ public abstract partial class DocumentEditor
             DropPastes();
             Lines.Load(document.Root);
             Colors.Load(document.Root);
+            _matches?.Apply(document, default);
             CaretList.Set(new EditorSelection(0));
             ForgetView();
             OnDocumentChanged(default);
@@ -211,6 +212,7 @@ public abstract partial class DocumentEditor
             KeepPlace();
             Lines.Load(document.Root);
             Colors.Load(document.Root);
+            _matches?.Apply(document, default);
             var wasComposing = ForgetComposition();
             DropPastes();
             using var buffer = new PooledBuffer<EditorSelection>(CaretList.Count);
@@ -232,6 +234,7 @@ public abstract partial class DocumentEditor
         MovePlace(changes);
         Lines.Apply(document.Root, changes);
         Colors.Apply(document.Root, changes);
+        _matches?.Apply(document, changes);
         if (!isRead)
         {
             MoveDrag(changes);
@@ -247,6 +250,11 @@ public abstract partial class DocumentEditor
         if (haveMoved)
         {
             TellCarets();
+        }
+        else
+        {
+            // At the same place in the text, a caret can be in another line, such as after a space before it has become a line break.
+            TellLine();
         }
 
         Surface.Invalidate();
@@ -290,10 +298,16 @@ public abstract partial class DocumentEditor
     private void TellCarets()
     {
         CaretsVersion = CaretList.Version;
+        TellLine();
+        TellMatchNumber();
+        OnSelectionChanged();
+    }
+
+    private void TellLine()
+    {
         var caret = CaretList.Main.Caret.Index;
         var line = Root is { } root ? TextNode.GetLineIndex(root, caret) : 0;
         (Line, Column) = (line + 1, caret - (Root is null ? 0 : TextNode.GetLineStart(Root, line)) + 1);
-        OnSelectionChanged();
     }
 
     /// <summary>Moves all carets.</summary>
@@ -356,7 +370,7 @@ public abstract partial class DocumentEditor
     }
 
     /// <summary>Sets carets without a scroll.</summary>
-    private protected void SelectQuietly(ReadOnlySpan<EditorCaret> carets, int main)
+    internal void SelectQuietly(ReadOnlySpan<EditorCaret> carets, int main)
     {
         BeginCommand();
         using var buffer = new PooledBuffer<EditorSelection>(carets.Length);

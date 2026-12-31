@@ -20,5 +20,7 @@
   <ItemGroup>
     <!-- The same app is played in a test without a window. -->
     <Compile Include="..\XenoAtom.UI.Tests\DocumentForm.cs" Link="DocumentForm.cs" />
+    <Compile Include="..\XenoAtom.UI.Mcp.Tests\AgentRound.cs" Link="AgentRound.cs" />
+    <None Include="..\XenoAtom.UI.Mcp.Tests\Round.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

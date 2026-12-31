@@ -35,6 +35,9 @@ public readonly record struct TextInputEvent
 
     /// <summary>Gets whether a program sent this, and not a person.</summary>
     public bool IsFromProgram { get; init; }
+
+    /// <summary>Gets the number of the only visual that may get this, or 0 for the one that has the keyboard then.</summary>
+    internal int Target { get; init; }
 }
 
 /// <summary>What a <see cref="TextInputEvent"/> says.</summary>

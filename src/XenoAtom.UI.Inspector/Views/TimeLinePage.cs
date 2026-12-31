@@ -21,7 +21,8 @@ internal sealed class TimeLinePage
     public TimeLinePage(InspectorSession session, Func<bool> isWide)
     {
         _session = session;
-        Line = new TimeLine().Frames(() => session.Frames).SelectedFrame(() => session.SelectedFrame);
+        var hasAgents = new Computed<bool>(() => session.Frames is { } frames && session.Agents.Work.Any(work => work.Step.Window == frames.Window));
+        Line = new TimeLine().Frames(() => session.Frames).SelectedFrame(() => session.SelectedFrame).Agents(() => session.Agents).HasAgents(() => hasAgents.Value);
         Line.Clicked += Select;
         var history = new Computed<FrameHistory?>(() => session.Frames);
         Content = new DockLayout()
@@ -29,10 +30,10 @@ internal sealed class TimeLinePage
             .Center(new If(() => session.Frames is { Version: > 0 }, () => new DockLayout()
                 .Top(new FrameBars(Line) { Margin = new InsetsF64(12, 0) }.Frames(() => session.Frames))
                 .Top(new DockLayout()
-                    .Left(new VStack(CreateLabel("UI thread"), CreateLabel("Window"), CreateLabel("GPU"), CreateLabel("Display")) { Padding = new InsetsF64(12, 0, 8, 0) })
+                    .Left(new VStack(CreateLabel("UI thread"), CreateLabel("Window"), CreateLabel("GPU"), CreateLabel("Display"), CreateLabel("Agents").IsVisible(hasAgents)) { Padding = new InsetsF64(12, 0, 8, 0) })
                     .Center(Line)
                     .Padding(new InsetsF64(0, 6, 12, 0)))
-                .Top(CreateLegend())
+                .Top(CreateLegend(session))
                 .Center(new Splitter(new ComputedVisual(() => history.Value is { } frames ? CreateGrid(frames) : null), new DockLayout().Center(FrameView.Create(session)).Padding(new InsetsF64(12, 8)))
                     { Share = .5 }.IsVertical(() => !isWide())), () => new TextBlock("The app has drawn nothing since you look. Move the pointer over its window.") { Color = ThemeColor.InkSoft, Margin = new InsetsF64(12) }) { KeepsContent = true });
     }
@@ -86,7 +87,7 @@ internal sealed class TimeLinePage
         { Padding = new InsetsF64(12, 7) }.Color(color).MinWidth(() => 86 * Application.Current.Theme.TextScale).Tooltip($"Each time is the one in the middle of the last {FrameNumbers.Last} frames").IsVisible(() => value().Length > 0);
     }
 
-    private static WrapStack CreateLegend()
+    private static WrapStack CreateLegend(InspectorSession session)
     {
         var legend = new WrapStack { Spacing = 14, LineSpacing = 2, Padding = new InsetsF64(12, 6, 12, 10) };
         foreach (var (name, color) in FrameSteps.Legend)
@@ -94,6 +95,9 @@ internal sealed class TimeLinePage
             legend.Add(new HStack(new Swatch(color) { VerticalAlignment = VerticalAlignment.Center }, new TextBlock(name) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft }) { Spacing = 5 });
         }
 
+        legend.Add(new ForEach<AgentInfo, int>(() => session.Agents.Workers, static agent => agent.Number, static agent => new HStack(
+            new AgentDrop { VerticalAlignment = VerticalAlignment.Center }.Agent(() => agent.Value),
+            new TextBlock(() => agent.Value.Name) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft }) { Spacing = 5 }, new HStack { Spacing = 14 }));
         return legend;
     }
 

@@ -1,0 +1,30 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    ToggleButton "Show places" = off
+    Group "Open folders"
+      TabList
+        Tab "Downloads", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Button "Back to the files"
+  ScrollArea "Preview"
+    Text "Wallpaper.png"
+    Text "Size"
+    Text "4.0 MB"
+    Text "Dimensions"
+    Text "1600 × 1000"
+    Text "Kind"
+    Text "Picture, PNG"
+    Text "Changed"
+    Text "Yesterday 20:55"
+    Text "Place"
+    Text "Downloads"
+    Text "COLORS IN IT"
+    Button "Open" (Focused)
+    Button "Copy" help "Copy"
+    Button "Copy path" help "Copy path"
+    Button "Move to trash" help "Move to trash"
+    ScrollBar = 0 in 0..33

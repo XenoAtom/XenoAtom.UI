@@ -174,4 +174,10 @@ internal enum ColorRole : byte
 
     /// <summary>The sixth curve of a chart.</summary>
     Chart6,
+
+    /// <summary>The name of a type in code.</summary>
+    CodeType,
+
+    /// <summary>The name of a method or a property in code.</summary>
+    CodeName,
 }

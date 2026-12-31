@@ -145,6 +145,11 @@ internal sealed class PictureDrawing
             AddNumbers(recorder, window, scale);
         }
 
+        if (request.Above is { } above)
+        {
+            recorder.Draw(above, Matrix3x2F64.Identity);
+        }
+
         return recorder.Finish();
     }
 

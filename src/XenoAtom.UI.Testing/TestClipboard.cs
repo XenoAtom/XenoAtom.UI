@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Mcp.Offline;
 
 namespace XenoAtom.UI.Testing;
 
@@ -10,12 +11,17 @@ namespace XenoAtom.UI.Testing;
 public sealed class TestClipboard : IPlatformClipboard
 {
     private readonly TestApplication _app;
+    private readonly PlayedClipboard _clipboard = new();
     private readonly List<TaskCompletionSource> _waiting = [];
 
     internal TestClipboard(TestApplication app) => _app = app;
 
     /// <summary>Gets or sets all that is in it, or <see langword="null"/> when there is nothing. A test sets it as another application does.</summary>
-    public ClipboardData? Data { get; set; }
+    public ClipboardData? Data
+    {
+        get => _clipboard.Data;
+        set => _clipboard.Data = value;
+    }
 
     /// <summary>Gets or sets the text in it, or <see langword="null"/> when there is none. A new text takes the place of everything.</summary>
     public string? Text
@@ -92,14 +98,14 @@ public sealed class TestClipboard : IPlatformClipboard
     {
         ArgumentException.ThrowIfNullOrEmpty(format);
         await Answer(cancellationToken).ConfigureAwait(false);
-        return Data?.Formats.TryGetValue(format, out var bytes) == true ? bytes.ToArray() : null;
+        return await _clipboard.GetAsync(format, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
     public async ValueTask<ClipboardFiles> GetFilesAsync(CancellationToken cancellationToken = default)
     {
         await Answer(cancellationToken).ConfigureAwait(false);
-        return Data?.Files is { } files ? new ClipboardFiles(files, Data.IsCut) : ClipboardFiles.None;
+        return await _clipboard.GetFilesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask Answer(CancellationToken cancellationToken)

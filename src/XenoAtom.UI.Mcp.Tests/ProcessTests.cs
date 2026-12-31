@@ -79,7 +79,7 @@ public class ProcessTests
         try
         {
             await using var apps = new LocalApps(folder);
-            var answer = await apps.StartAsync(s_app, ["slow"], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            var answer = await apps.StartAsync(s_app, ["slow"], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             Assert.Contains("first picture", answer);
         }
         finally
@@ -97,8 +97,8 @@ public class ProcessTests
         {
             await using var apps = new LocalApps(folder);
             var tools = new UITools(apps, folder);
-            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
-            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            await apps.StartAsync(s_app, [], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            await apps.StartAsync(s_app, [], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             var entries = await apps.ListAsync(TestContext.CancellationToken);
             Assert.HasCount(2, entries);
             Assert.Contains("Several apps fit", await CallAsync("{}", isError: true));
@@ -137,7 +137,7 @@ public class ProcessTests
         try
         {
             await using var apps = new LocalApps(folder);
-            await apps.StartAsync(s_app, ["linger"], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            await apps.StartAsync(s_app, ["linger"], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             var key = (await apps.ListAsync(TestContext.CancellationToken))[0].Key;
             var client = await apps.ConnectAsync(key, TestContext.CancellationToken);
             var node = (await client.GetTreeAsync(new TreeQuery(), TestContext.CancellationToken)).Nodes.First(static node => node.Name == "Crash").Node;
@@ -159,7 +159,7 @@ public class ProcessTests
         try
         {
             await using var apps = new LocalApps(folder);
-            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            await apps.StartAsync(s_app, [], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             var key = (await apps.ListAsync(TestContext.CancellationToken))[0].Key;
             using (var process = Process.GetProcessById(int.Parse(key, CultureInfo.InvariantCulture)))
             {
@@ -167,7 +167,7 @@ public class ProcessTests
                 await process.WaitForExitAsync(TestContext.CancellationToken);
             }
 
-            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            await apps.StartAsync(s_app, [], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             Assert.Contains("is stopped", await apps.StopAsync(null));
             Assert.Contains($"{key} had ended already", await apps.StopAsync(null));
         }
@@ -186,7 +186,7 @@ public class ProcessTests
         try
         {
             await using var apps = new LocalApps(folder);
-            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            await apps.StartAsync(s_app, [], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             var other = (await apps.ListAsync(TestContext.CancellationToken))[0].Key;
             using var process = Process.GetCurrentProcess();
             var silent = new RunningApp(Guid.NewGuid().ToString("N"), "Silent", process.Id, process.StartTime.ToUniversalTime(), "xaui-" + Guid.NewGuid().ToString("N"));
@@ -213,7 +213,7 @@ public class ProcessTests
         try
         {
             await using var apps = new LocalApps(folder);
-            Assert.Contains("first picture", await apps.StartAsync(s_app, ["starter", s_app], configuration: null, TimeSpan.FromSeconds(20), TestContext.CancellationToken));
+            Assert.Contains("first picture", await apps.StartAsync(s_app, ["starter", s_app], configuration: null, offline: null, TimeSpan.FromSeconds(20), TestContext.CancellationToken));
             var key = (await apps.ListAsync(TestContext.CancellationToken))[0].Key;
             Assert.AreEqual(s_app, RunningApp.Find(folder).Single().Program);
             Assert.Contains("is stopped", await apps.StopAsync(key));
@@ -233,7 +233,7 @@ public class ProcessTests
         try
         {
             var apps = new LocalApps(folder);
-            var starting = apps.StartAsync(s_app, ["slow"], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            var starting = apps.StartAsync(s_app, ["slow"], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             while (RunningApp.Find(folder).Count == 0)
             {
                 await Task.Delay(5, TestContext.CancellationToken);

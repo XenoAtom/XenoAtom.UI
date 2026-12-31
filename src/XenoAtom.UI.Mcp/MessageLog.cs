@@ -51,6 +51,9 @@ internal sealed class MessageLog
         return (lines, _omitted);
     });
 
+    /// <summary>Writes the newest message, or <see langword="null"/> when there is none.</summary>
+    public string? WriteLast(AppInspector inspector) => _messages is [.., var last] ? inspector.Read(_ => inspector.QuotesSecret(last.Text) ? last.WithoutTexts : last.Text) : null;
+
     private void Add(string? text, Exception? exception)
     {
         // To write an exception runs its code, which can fail. Its type can always be told.

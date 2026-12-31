@@ -40,7 +40,8 @@ public interface IInspectedApps
 /// <param name="Program">The path of its program, with which a test starts it again, or <see langword="null"/> when this is not possible.</param>
 /// <param name="Arguments">The arguments of its program, or <see langword="null"/> when nobody knows them.</param>
 /// <param name="IsStartedHere">Whether this source has started it. A call that names no app means such a one, and not an app of somebody else.</param>
-public sealed record InspectedAppEntry(string Key, string Name, string? Description = null, string? Program = null, IReadOnlyList<string>? Arguments = null, bool IsStartedHere = false);
+/// <param name="Offline">How it runs without a window, or <see langword="null"/>.</param>
+public sealed record InspectedAppEntry(string Key, string Name, string? Description = null, string? Program = null, IReadOnlyList<string>? Arguments = null, bool IsStartedHere = false, OfflineOptions? Offline = null);
 
 /// <summary>What an application has written to its standard output and its standard error.</summary>
 /// <param name="Key">The <see cref="InspectedAppEntry.Key"/> of the application.</param>

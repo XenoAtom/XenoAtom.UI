@@ -1,0 +1,44 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    ToggleButton "Show places" = off
+    Group "Open folders"
+      TabList
+        Tab "Code", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  TabPanel "Code"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Practice disk"
+      Link "Code" (Selected)
+    Button "New folder"
+    Button "Sort: By name"
+    SearchBox "Search" = ""
+    Button "View options"
+    Grid "Files", 6 items
+      ScrollArea
+        Row "data, Folder", 1 of 6
+        Row "Contract.pdf, Document, PDF, 7 B", 2 of 6
+        Row "Garden.txt, Document, TXT, 7 B", 3 of 6
+        Row "kettle.cs, Code, CS, 78 B", 4 of 6
+        Row "kettle.zip, Archive, ZIP, 48.1 KB", 5 of 6
+        Row "readme.md, Document, MD, 58 B", 6 of 6
+        ScrollBar = 0 in 0..44
+      Row
+        ColumnHeader "Picture", 1 of 3
+        ColumnHeader "Name" = "Sorted ascending", 2 of 3
+        ColumnHeader "Size", 3 of 3
+  Dialog "Contract.pdf is in Code already" (Modal)
+    ScrollArea
+      Text "Contract.pdf is in Code already"
+      Text "New: 184 KB, changed 03/14/2026 11:08\nThere: 7 B, changed 07/09/2026 16:20, newer"
+      CheckBox "Do the same for all others like this" = off (Focused)
+    Button "Keep both"
+    Button "Replace"
+    Button "Skip"
+    Button "Cancel"

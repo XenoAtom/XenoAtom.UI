@@ -21,7 +21,8 @@ public sealed class EditorNumbers : EditorMargin
     {
     }
 
-    private protected override double GetWidth(double characterWidth)
+    /// <inheritdoc/>
+    protected override double GetWidth(double characterWidth)
     {
         // The text does not move with each line that comes. From 100 lines on, a few more digits have room already.
         var digits = 3;
@@ -47,7 +48,8 @@ public sealed class EditorNumbers : EditorMargin
     /// <param name="currentInk">The color of the number of the line with the main caret.</param>
     public void DrawNumbers(DrawContext context, double padding, ThemeColor ink, ThemeColor currentInk)
     {
-        var lines = GetShownLines(out var top);
+        _ = Editor.LinesVersion;
+        var lines = Editor.Lines.Shown;
         var (texts, style, current) = (Editor.Lines.Look.Texts, Editor.Lines.Look.Style, Editor.Line);
         if (texts is null)
         {
@@ -83,7 +85,7 @@ public sealed class EditorNumbers : EditorMargin
                 made.Number = number;
             }
 
-            context.Text(made.Layout, new PointF64(context.Bounds.Width - padding - made.Layout.Width, Editor.Lines.GetTop(line.Index) - top), number == current ? currentInk : ink);
+            context.Text(made.Layout, new PointF64(context.Bounds.Width - padding - made.Layout.Width, Editor.Lines.GetTop(line.Index) - Origin), number == current ? currentInk : ink);
         }
     }
 }

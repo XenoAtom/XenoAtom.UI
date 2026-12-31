@@ -71,9 +71,18 @@ public sealed partial class SearchBox : TextBox
     private protected override string? DefaultPlaceholder => UIStrings.Of(this).Search;
 
     /// <summary>Gets the text for the number of results, or <see langword="null"/>.</summary>
-    internal string? CountText => _hasTerm.Value && ResultCount is { } count
+    internal string? CountText => CountSource is { } source ? source() : _hasTerm.Value && ResultCount is { } count
         ? UIStrings.Of(this).GetResultCount(count.ToString("N0", CultureInfo.CurrentCulture), TotalCount?.ToString("N0", CultureInfo.CurrentCulture))
         : null;
+
+    /// <summary>Gets what writes the number of results in another way, or <see langword="null"/>.</summary>
+    internal Func<string?>? CountSource { get; init; }
+
+    /// <summary>Gets whether Escape closes what is around the field, and does not empty it.</summary>
+    internal bool LeavesEscape { get; init; }
+
+    /// <summary>Gets what is called after somebody has written something, or <see langword="null"/>.</summary>
+    internal Action? Written { get; init; }
 
     /// <summary>Gets or sets whether a key was only a moment ago.</summary>
     [Bindable]
@@ -141,7 +150,7 @@ public sealed partial class SearchBox : TextBox
                 StopWaiting();
             }
 
-            e.IsHandled = (e.Key == Key.Escape && CanClear && ClearByUser()) || Results?.Focus() == true;
+            e.IsHandled = (e.Key == Key.Escape && !LeavesEscape && CanClear && ClearByUser()) || Results?.Focus() == true;
             if (e.IsHandled)
             {
                 return;
@@ -199,6 +208,7 @@ public sealed partial class SearchBox : TextBox
         }
 
         base.TellText();
+        Written?.Invoke();
     }
 
     private void StopWaiting()

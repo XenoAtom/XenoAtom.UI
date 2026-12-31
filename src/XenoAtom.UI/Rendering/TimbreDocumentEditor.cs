@@ -18,11 +18,14 @@ public class TimbreDocumentEditor : ControlRenderer<DocumentEditor>
     /// <summary>Gets the space around the text. It scrolls with it.</summary>
     protected virtual InsetsF64 Padding => new(8);
 
+    /// <summary>Gets the space around what stands in the corner above the text.</summary>
+    protected virtual InsetsF64 CornerSpace => new(16, 8, 16, 8);
+
     /// <inheritdoc/>
     public override SizeHints Measure(DocumentEditor control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        return control.MeasureContent(context, Padding);
+        return control.MeasureContent(context, Padding, CornerSpace);
     }
 
     /// <inheritdoc/>
@@ -30,6 +33,11 @@ public class TimbreDocumentEditor : ControlRenderer<DocumentEditor>
     {
         ArgumentNullException.ThrowIfNull(control);
         context.Arrange(control.ScrollPart, context.Bounds, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        if (control.CornerPart is { } corner)
+        {
+            // The scroll bar stays free.
+            context.Arrange(corner, context.Bounds.Deflate(CornerSpace), HorizontalAlignment.End, VerticalAlignment.Top);
+        }
     }
 
     /// <inheritdoc/>

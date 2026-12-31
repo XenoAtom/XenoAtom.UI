@@ -71,4 +71,24 @@ public static class DragDropFluent
             return self;
         }
     }
+
+    /// <summary>Methods that do from code what the keys for Cut, Copy and Paste do, for a menu.</summary>
+    /// <param name="self">The visual. When it has nothing to do with the clipboard, the ones around it are asked.</param>
+    extension(Visual self)
+    {
+        /// <summary>Puts what <c>Drag</c> or <c>DragItems</c> gives into the clipboard. It goes from its place when somebody pastes it.</summary>
+        /// <returns>Whether there was something.</returns>
+        /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+        public bool CutToClipboard() => DragParts.Use(self, KeyDrop.Command.Cut);
+
+        /// <summary>Puts what <c>Drag</c> or <c>DragItems</c> gives into the clipboard.</summary>
+        /// <returns>Whether there was something.</returns>
+        /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+        public bool CopyToClipboard() => DragParts.Use(self, KeyDrop.Command.Copy);
+
+        /// <summary>Gives what is in the clipboard to the first one that takes it, as a drop does. The system can answer later.</summary>
+        /// <returns>Whether there is a visual with a <c>Drop</c>. It can still take nothing of what is there.</returns>
+        /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+        public bool PasteFromClipboard() => DragParts.Use(self, KeyDrop.Command.Paste);
+    }
 }
