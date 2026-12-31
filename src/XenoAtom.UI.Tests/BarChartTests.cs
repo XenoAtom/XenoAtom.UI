@@ -176,6 +176,27 @@ public sealed class BarChartTests
         Assert.AreEqual(-1, chart.CurrentSeries);
     }
 
+    /// <summary>The names, the numbers and the lines beside the bars can leave less than one pixel for all bars.</summary>
+    [TestMethod]
+    public void Keys_WorkWithoutRoomForABar()
+    {
+        using var app = Show(Create(isHorizontal: true, isStacked: false), out var chart);
+        app.SetScale(1.75);
+        app.Find(Role.Chart, "Load").Focus();
+        var least = double.MaxValue;
+        for (var size = 20.0; size < 220; size += .5)
+        {
+            app.Run(() => chart.Height = size);
+            least = Math.Min(least, chart.Frame.Seen);
+            app.PressKey(Key.End);
+            app.PressKey(Key.Left);
+            app.PressKey(Key.Down);
+            app.PressKey(Key.Home);
+        }
+
+        Assert.IsLessThan(1, least);
+    }
+
     /// <summary>Not all items have room. A wheel, a drag and the keys move them, and the current one is always seen.</summary>
     [TestMethod]
     [DataRow(true)]

@@ -66,6 +66,10 @@ public abstract partial class DocumentEditor : Control
     [Bindable, DefaultValue(4)]
     public partial int TabSize { get; set; } = 4;
 
+    /// <summary>Gets or sets which spaces and tabs have a mark: a point for a space and a line for a tab. By default none.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial EditorSpaceMarks SpaceMarks { get; set; }
+
     /// <summary>Gets or sets what finds the words, texts and comments of a language, or <see langword="null"/> for a text of one color. By default <see langword="null"/>.</summary>
     [Bindable]
     public partial ITextColorizer? Colorizer { get; set; }
@@ -313,6 +317,20 @@ public abstract partial class DocumentEditor : Control
         Clamp(buffer.Span);
         SetCarets(buffer.Span, editor.CaretList.MainIndex, reveals: false);
         editor._takeBarOver?.Invoke(this);
+        if (ReferenceEquals(document, before) || TextLength == editor.TextLength)
+        {
+            _folds.TakeOver(editor._folds, TextLength);
+            HideLines();
+            TellFolds();
+
+            // The app can have made them again, and then they are at the places of the text it began with.
+            if (editor._notes is { } notes)
+            {
+                SetNotes("", default, default(ReadOnlySpan<TextChange>));
+                _notes!.TakeOver(notes);
+                TellNotes();
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -340,6 +358,9 @@ public abstract partial class DocumentEditor : Control
         semantics.Role = Role.TextBox;
         semantics.Value = TextNode.GetText(Root, start, end - start);
         semantics.Help = Placeholder;
+        DescribeNotes(ref semantics);
+        _ = CompletionsVersion;
+        semantics.ActiveItem = _completions?.CurrentRow;
         if (IsFocused)
         {
             var (from, to) = (Math.Clamp(main.Start, start, end), Math.Clamp(main.End, start, end));

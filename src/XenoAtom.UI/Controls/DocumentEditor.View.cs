@@ -148,10 +148,16 @@ public abstract partial class DocumentEditor
             var part = Surface.TextPart;
             Colors.Set(colorizer, part.Scope!.GetRenderer(part) as EditorPartRenderer);
             Colors.Update(window.Application);
+            UpdateFolds(window.Application);
+            UpdateLineVisuals();
             if (_reveals && viewport.Height > 0)
             {
                 _reveals = false;
                 GoToCaret(viewport, room);
+            }
+            else if (viewport.Height > 0)
+            {
+                KeepShownVisual(viewport);
             }
         }
 
@@ -170,6 +176,8 @@ public abstract partial class DocumentEditor
             Colors.Start(window.Application);
             UpdateMatches(window.Application);
             TellPlaces(seen, margins, scale);
+            UpdateHint(window.Application);
+            UpdateCompletions(window.Application);
         }
     }
 
@@ -195,6 +203,7 @@ public abstract partial class DocumentEditor
         if (!HasLook || seen is not > 0)
         {
             Lines.SetLook(look);
+            HideLines();
             _kept = null;
             return;
         }
@@ -204,6 +213,7 @@ public abstract partial class DocumentEditor
         var (position, _, _) = Lines.HitTest(new PointF64(0, y));
         var rest = (y - Lines.GetCaret(position).Top) / Lines.RowHeight;
         Lines.SetLook(look);
+        HideLines();
         y = Lines.GetCaret(position).Top + (rest * Lines.RowHeight);
         _kept = (Lines.GetAnchor(y), seen.Value);
     }
@@ -388,7 +398,7 @@ public abstract partial class DocumentEditor
         }
 
         Surface.Places = new EditorPlaces(origin, top, bottom, Lines.Height, width, margins,
-            IsAtStart: first == 0 || !Lines.TryGetPrevious(first, out _), IsAtEnd: !Lines.TryGetNext(end, out _), moves);
+            IsAtStart: first == 0 || !Lines.TryGetPrevious(first, out _), IsAtEnd: !Lines.TryGetNext(end, out _), moves, last.Spaces + (HaveLineVisualsMoved() ? 1 : 0));
         if (_shownLines != (Lines.Version, top, origin))
         {
             _shownLines = (Lines.Version, top, origin);

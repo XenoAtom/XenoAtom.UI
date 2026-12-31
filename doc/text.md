@@ -109,6 +109,7 @@ A `TextArea` is the field for a description, a comment or a message. `Text`, `Ma
 - **`EnterCommits`** is for a chat: Enter finishes, and Shift+Enter begins a new line.
 - **All lines stand at one side**: at the left, or at the right in an app that goes from right to left. This is the rule of all texts, see [`TextAlign`](#text-to-read). In each line the text goes the way of its first letter.
 - **It is an [editor](editors.md)** of a [`TextDocument`](documents.md), with its carets, its keys and its `Edit`. `ShowFindBar` shows its bar for a search, for which a `TextArea` has no key. A long text needs no `string` for each key as long as `Text` has no source: read the `Document` when you need it. With a source, change the source and not the document.
+- **For code it has nothing of its own:** no numbers of lines, no margin and no keys such as F8, so the app can use them. What it can use is there. [Notes](editors.md#notes) mark words, for example those with a wrong spelling, without a sign before the line. A [`Completer`](editors.md#completions) helps with names in a chat: Enter writes the name, and the next Enter sends the message.
 
 ### A text with a fixed form
 

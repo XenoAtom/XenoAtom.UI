@@ -38,6 +38,9 @@ public sealed class TextSnapshot
     /// <summary>Gets a text without a character.</summary>
     public static TextSnapshot Empty { get; } = new(null, 0);
 
+    /// <summary>Gets the document that had this text, or <see langword="null"/> for a text of its own.</summary>
+    internal TextDocument? Document { get; init; }
+
     /// <summary>Gets the number of the document when it had this text, see <see cref="TextDocument.Version"/>.</summary>
     public int Version { get; }
 

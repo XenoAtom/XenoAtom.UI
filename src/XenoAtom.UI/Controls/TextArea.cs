@@ -123,7 +123,11 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     protected internal override void Describe(ref Semantics semantics)
     {
         base.Describe(ref semantics);
-        semantics.Error = Error;
+        if (Error is { } error)
+        {
+            // Beside what a note says about the line.
+            semantics.Error = semantics.Error is { } note ? JoinSaid(error, note) : error;
+        }
     }
 
     /// <inheritdoc/>
@@ -146,7 +150,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
         var command = Window!.Application!.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
-        if (e.Key == Key.Enter && (e.Modifiers == command || (e.Modifiers == KeyModifiers.None && EnterCommits)))
+        if (e.Key == Key.Enter && (e.Modifiers == command || (e.Modifiers == KeyModifiers.None && EnterCommits && Completions is not { IsOpen: true })))
         {
             // It stays free, as in the other fields: a dialog closes with it.
             if (!e.IsRepeat)
@@ -203,6 +207,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     /// <summary>Tells the app that somebody has finished.</summary>
     private void Commit(bool isKey)
     {
+        Completions?.Close();
         if (_isEdited || isKey)
         {
             using var act = ProgramAct.BeginIf(_isOfProgram);

@@ -65,6 +65,46 @@ public class TimbreEditorPart : EditorPartRenderer
     };
 
     /// <inheritdoc/>
+    protected internal override void DrawWave(EditorPart control, DrawContext context, RectF64 place, EditorNoteKind kind) => WaveShape.Draw(context, place, EditorNoteLook.GetColor(kind));
+
+    /// <inheritdoc/>
+    /// <remarks>Three points on a small plate, as a button with more behind it.</remarks>
+    protected internal override void DrawFoldMark(EditorPart control, DrawContext context, RectF64 place)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var plate = place.Deflate(new InsetsF64(0, 3));
+        context.Fill(plate, 3, ThemeColor.Hover);
+        context.Outline(plate, 3, 1, ThemeColor.Line);
+        var (x, y) = (Math.Round(plate.Center.X) - 1, Math.Round(plate.Center.Y) - 1);
+        for (var i = -1; i <= 1; i++)
+        {
+            context.Fill(RectF64.FromSize(x + (i * 4), y, 2, 2), control.IsEffectivelyEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff);
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>It is ember, because the machine stands there.</remarks>
+    protected internal override void DrawActiveLine(EditorPart control, DrawContext context, RectF64 place) => context.Fill(place, new ThemeColor(GetActiveLineColor(context.Theme)));
+
+    /// <summary>Gets the ground of the line where a program stands. All colors of code are readable on it.</summary>
+    internal static Color GetActiveLineColor(Theme theme) => theme.Mode == ThemeMode.HighContrast ? theme[ThemeColor.SignalSoft] : theme[ThemeColor.SignalSoft].WithAlpha(.7f);
+
+    /// <inheritdoc/>
+    /// <remarks>A point in the middle for a space. A tab has a line that ends where the next letter begins.</remarks>
+    protected internal override void DrawSpace(EditorPart control, DrawContext context, RectF64 place, bool isTab)
+    {
+        var (size, y) = (2 * context.Theme.Sizes.TextScale, (place.Top + place.Bottom) / 2);
+        if (!isTab)
+        {
+            context.Fill(RectF64.FromSize(((place.Left + place.Right) / 2) - (size / 2), y - (size / 2), size, size), size / 2, ThemeColor.InkFaint);
+            return;
+        }
+
+        context.Fill(new RectF64(place.Left + 2, y - .5, Math.Max(place.Left + 3, place.Right - 2), y + .5), ThemeColor.InkFaint);
+        context.Fill(RectF64.FromSize(Math.Max(place.Left + 2, place.Right - 3), y - (1.5 * size), 1, 3 * size), ThemeColor.InkFaint);
+    }
+
+    /// <inheritdoc/>
     protected internal override void DrawPlaceholder(EditorPart control, DrawContext context, string text, PointF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);

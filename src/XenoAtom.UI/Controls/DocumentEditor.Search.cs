@@ -186,7 +186,7 @@ public abstract partial class DocumentEditor
     }
 
     /// <summary>Gets whether a replacement can be written. A part of it would be another word, so without room the text stays.</summary>
-    private bool HasRoom(int replaced, int added) => added <= replaced || added <= GetRoom(replaced, count: 1);
+    internal bool HasRoom(int replaced, int added) => added <= replaced || added <= GetRoom(replaced, count: 1);
 
     /// <summary>Selects all matches, each with a caret of its own. When there are more than 10,000, those far from the main caret are left out.</summary>
     /// <inheritdoc cref="FindNext" path="/remarks"/>

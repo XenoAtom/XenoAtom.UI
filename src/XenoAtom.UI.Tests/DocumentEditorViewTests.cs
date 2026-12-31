@@ -130,11 +130,12 @@ public sealed class DocumentEditorViewTests
 
     [TestMethod]
     [DoNotParallelize]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void AScroll_AllocatesNothing(bool wraps)
+    [DataRow(false, EditorSpaceMarks.None)]
+    [DataRow(true, EditorSpaceMarks.None)]
+    [DataRow(false, EditorSpaceMarks.All)]
+    public void AScroll_AllocatesNothing(bool wraps, EditorSpaceMarks spaces)
     {
-        var editor = new CodeEditor(new TextDocument(MakeText(100_000))) { WrapsLines = wraps };
+        var editor = new CodeEditor(new TextDocument(MakeText(100_000))) { WrapsLines = wraps, SpaceMarks = spaces };
         using var app = Start(editor, new TestOptions { Threads = TestThreads.Two });
         Action down = () => editor.ScrollPart.ScrollBy(0, 57, Motion.None);
         Action up = () => editor.ScrollPart.ScrollBy(0, -57, Motion.None);
