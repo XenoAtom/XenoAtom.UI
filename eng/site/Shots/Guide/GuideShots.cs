@@ -31,7 +31,7 @@ internal static class GuideShots
     private static readonly (string Old, string New) s_slowCopy = ("Task CopyAsync(string file, CancellationToken cancel) => Task.CompletedTask;",
         "Application app = Application.Current;\nTask CopyAsync(string file, CancellationToken cancel) => Task.Delay(TimeSpan.FromSeconds(2), app.TimeProvider, cancel);");
 
-    private static readonly (string Old, string New) s_waitFirst = ("task.Report(i, photos.Length, photos[i]);\n        await CopyAsync(photos[i], task.CancellationToken);", "var copied = CopyAsync(photos[i], task.CancellationToken);\n        task.Report(i, photos.Length, photos[i]);\n        app.Dispatcher.Post(() => { });\n        await copied;");
+    private static readonly (string Old, string New) s_waitFirst = ("task.Report(i, photos.Length, photos[i]);\n        await CopyAsync(photos[i], task.CancellationToken);", "var copied = CopyAsync(photos[i], task.CancellationToken);\n        task.Report(i, photos.Length, photos[i]);\n        await copied;");
 
     public static IEnumerable<Shot> All =>
     [
@@ -250,7 +250,7 @@ internal static class GuideShots
 
     /// <summary>
     /// Lets the work of the examples run until it copies the third photo. It runs on another thread, so the clock moves only when this thread waits for it: <see cref="s_waitFirst"/> begins the wait
-    /// before it tells the name of the photo. A window shows such a report at most once in a frame, and no frame comes while the clock stands still. What is posted after the report brings it at once.
+    /// before it tells the name of the photo.
     /// </summary>
     private static void CopyPhotos(TestApplication app)
     {
