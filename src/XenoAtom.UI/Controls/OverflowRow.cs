@@ -371,16 +371,16 @@ internal sealed partial class OverflowRow : Panel
             width = GetWidth(context, items, next, spacing) + taken;
         }
 
+        if (showsMore && !LeavesOut(items, next) && GetWidth(context, items, next, spacing, ofMin: true) <= all + RoundingTolerance)
+        {
+            // Only one is there, and it gets narrower. Nothing has to stand for others.
+            (showsMore, room) = (false, all);
+        }
+
         var isTooNarrow = showsMore && width > room + RoundingTolerance && GetWidth(context, items, next, spacing, ofMin: true) > room + RoundingTolerance;
         if (isTooNarrow)
         {
             next.Clear();
-        }
-
-        if (showsMore && !isTooNarrow && !LeavesOut(items, next))
-        {
-            // Only one is there, and it gets narrower. Nothing has to stand for others.
-            (showsMore, room) = (false, all);
         }
 
         return (room, hasLeftOut, showsMore, isTooNarrow);

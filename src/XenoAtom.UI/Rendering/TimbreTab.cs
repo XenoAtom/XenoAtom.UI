@@ -216,7 +216,7 @@ public class TimbreTab : ControlRenderer<Tab>
     protected static ThemeColor GetGround(Tab control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        return control.Tint is { } tint ? context.Theme.GetTint(tint) : ThemeColor.Plate;
+        return control.Tint is { } tint ? context.Theme.GetTint(tint) : control.View?.PlateColor ?? ThemeColor.Plate;
     }
 
     private static double GetTextWidth(Tab control, MeasureContext context, TextKind kind)

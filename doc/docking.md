@@ -93,9 +93,19 @@ dock.Layout = dock.Layout.Move("output", DockPlace.Window(new SizeF64(700, 400))
 - **Such a window** has its tabs in the title, the look of the dock, and takes other panes as the main window does. It closes with its last pane. When the user closes it, its panes close, with the same question, and `Undo` brings them back.
 - **Tools** stay in front of the main window. A window with a document is one beside it.
 - **Keys** that nobody wants there go on to the dock and to its window, so all shortcuts work.
-- **The layout** has the windows with their sizes. Where they are on the screen is remembered by the name of the dock, `dock.Name`.
+- **The layout** has the windows with their sizes. Where they are on the screen is remembered by the name of the dock, `dock.Name`. When the main window closes, the layout keeps them for the next start.
 - **With Wayland** no window can go with the pointer. It opens at the drop, where the desktop puts it.
-- **An app that wants none** sets `dock.CanHaveWindows = false` at its start. A pane then stays in the window, as on a window system with one window.
+
+### Windows inside of the main one
+
+```csharp
+dock.CanHaveWindows = false;   // no windows of the system
+dock.Layout = dock.Layout.Move("outline", DockPlace.Floating(new RectF64(300, 120, 700, 440)));
+```
+
+- **A pane floats** above the others in the same cases, when `CanHaveWindows` is `false` or the window system has one window only. The user drops it in the middle of a pane, and moves the window by the free part of its title. The row of tabs is where a pane joins a group.
+- **`DockPlace.Floating`** puts a pane there from code, also beside windows of the system. The place counts from the corner of the panes, at the start of the text, and is a part of the layout.
+- **An app that wants neither** refuses it: `dock.Accepts = (pane, next) => next.WindowOf(pane.Key) is null;`.
 
 ## The head of a pane, and the strips
 

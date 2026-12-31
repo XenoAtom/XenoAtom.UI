@@ -5,8 +5,11 @@
 using Editor.Model;
 using Editor.Shell;
 using Editor.Sources;
+using Editor.Views;
 using XenoAtom.UI;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Testing;
 
 namespace Editor.Tests;
 
@@ -67,6 +70,48 @@ public sealed class DifferenceTests
     [TestMethod]
     public void EndsOfLines_MakeNoOthers()
         => Assert.AreEqual("…\na\nb␍c", Difference.Read("@@ -0,0 +1,2 @@\n+a\r\n+b\rc\r\n").Text);
+
+    /// <summary>Nobody needs the ground and the signs.</summary>
+    [TestMethod]
+    public void AScreenReader_HearsWhichLinesWereAddedAndRemoved()
+    {
+        var said = new List<string>();
+        var editor = new DifferenceEditor { Name = "Changes" };
+        using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 300, Content = editor });
+        app.Run(() =>
+        {
+            editor.Show(Difference.Read("@@ -7,2 +7,3 @@\n same\n-old\n+new\n+more\n"));
+            editor.Focus();
+        });
+        using var reading = app.Inspector.Semantics.Listen(update => said.AddRange(update.Announcements.Select(static one => one.Text)));
+        foreach (var (help, words) in ((string, string[])[])
+        [
+            ("Next part, from line 7 on", []),
+            ("Not changed, line 7", ["Not changed"]),
+            ("Removed, line 8 of the last commit", ["Removed"]),
+            ("Added, line 8", ["Added"]),
+            ("Added, line 9", []),
+        ])
+        {
+            Assert.AreEqual(help, app.Find(Role.TextBox).Help);
+            CollectionAssert.AreEqual(words, said, help);
+            said.Clear();
+            app.PressKey(Key.Down);
+        }
+
+        // The same text can have other lines, and it is told once at the place where the caret stands.
+        said.Clear();
+        app.Run(() => editor.Show(Difference.Read("@@ -7,4 +7,1 @@\n same\n-old\n-new\n-more\n")));
+        Assert.AreEqual("Removed, line 10 of the last commit", app.Find(Role.TextBox).Help);
+        CollectionAssert.AreEqual(new[] { "Removed" }, said);
+
+        // Lines that come before the caret or behind it leave it where it is.
+        foreach (var patch in (string[])["@@ -1,1 +1,2 @@\n first\n+second\n@@ -7,4 +8,1 @@\n same\n-old\n-new\n-more\n", "@@ -1,1 +1,2 @@\n first\n+second\n@@ -7,4 +8,1 @@\n same\n-old\n-new\n-more\n@@ -20,0 +18,1 @@\n+last\n"])
+        {
+            app.Run(() => editor.Show(Difference.Read(patch)));
+            Assert.AreEqual("Removed, line 10 of the last commit", app.Find(Role.TextBox).Help);
+        }
+    }
 
     [TestMethod]
     public void TheOutline_ShowsThePartsOfTheFile_AndLeadsToThem()
