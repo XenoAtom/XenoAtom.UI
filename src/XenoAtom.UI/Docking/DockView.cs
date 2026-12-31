@@ -89,7 +89,7 @@ public sealed partial class DockView : Visual, IDockRoom
 
     /// <summary>Gets or sets where everything is. When it follows a function, only the app changes it.</summary>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
-    /// <remarks>When a pane goes that has the keyboard, its neighbor gets it and is the active one from then on.</remarks>
+    /// <remarks>When a pane goes that has the keyboard, its neighbor gets it and is the active one from then on. One that only moves stays the active one.</remarks>
     [Bindable(Kind = PropertyKind.Content, IsCorrected = true)]
     public partial DockLayout Layout { get; set; } = DockLayout.Empty;
 
