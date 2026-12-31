@@ -5,6 +5,8 @@
 using System.Globalization;
 using Gallery.Samples;
 using Gallery.Shell;
+using Pictures;
+using XenoAtom.Drawing.Text;
 using XenoAtom.Reactive;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
@@ -84,33 +86,20 @@ internal static class DataPages
         {
             Stage = static () =>
             {
-                var tiles = CreateTiles(10_000);
-                (tiles.Height, tiles.RowHeight) = (260, 64);
+                var wall = new State<bool>(false);
+                var tiles = CreatePhotos(wall);
                 return new Stage(
                     tiles,
+                    new Knob("As a wall", new Switch { Name = "As a wall" }.IsOn(wall)),
                     Knob.Number("TileWidth", tiles.Bind.TileWidth, 60, 240),
                     Knob.Number("Spacing", tiles.Bind.Spacing, 0, 24),
-                    Knob.Number("RowHeight", tiles.Bind.RowHeight, 40, 200),
+                    Knob.Number("RowHeight", tiles.Bind.RowHeight, 64, 200),
                     Knob.Choice("SelectionMode", tiles.Bind.SelectionMode),
                     Knob.Index("CurrentIndex", () => tiles.CurrentIndex),
                     Knob.Switch("IsEnabled", tiles.Bind.IsEnabled)) { FillsWidth = true };
             },
             Examples =
             [
-                new("A wall", "Each line has its own height, so that the tiles fill it and nothing is cut off a picture.", static () => new TileView<TileSample.Photo, int>(
-                    TileSample.CreatePhotos(30),
-                    static photo => photo.Number,
-                    static photo => new Image { Fit = ImageFit.Cover, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Source(() => photo.Value.Picture))
-                    {
-                        Name = "Wall",
-                        HorizontalAlignment = HorizontalAlignment.Stretch,
-                        Height = 220,
-                        RowHeight = 80,
-                        Spacing = 3,
-                        TilePadding = default,
-                        ItemShape = static photo => photo.Shape,
-                        ItemText = static photo => photo.Name,
-                    }),
                 new("Groups", "The header of a group has a line of its own, and stays at the top.", static () =>
                 {
                     var tiles = CreateTiles(400);
@@ -386,6 +375,34 @@ internal static class DataPages
         RowHeight = 28,
         ItemText = static number => number.ToString(CultureInfo.InvariantCulture),
     };
+
+    internal static TileView<int, int> CreatePhotos(State<bool> wall)
+    {
+        // Each tile has its own key, even when it shows the same file.
+        var items = new BindableList<int>(Enumerable.Range(0, 60));
+        var tiles = new TileView<int, int>(items, static i => i, CreateTile)
+        {
+            Name = "Photos",
+            ItemText = static i => Photo(i).Name,
+            SelectionMode = SelectionMode.Several,
+            Height = 390,
+            TileWidth = 144,
+            RowHeight = 122,
+        };
+        return tiles.ShapeBy(() => wall.Value ? static i => Photo(i).Shape : null)
+            .TilePadding(() => new InsetsF64(wall.Value ? 0 : 5));
+
+        static SamplePhoto Photo(int index) => SamplePhoto.All[index % SamplePhoto.All.Length];
+
+        Visual CreateTile(State<int> item) => new VStack(
+            new Image { Fit = ImageFit.Cover, HorizontalAlignment = HorizontalAlignment.Stretch }
+                .Path(() => Photo(item.Value).Path)
+                .Name(() => Photo(item.Value).Description)
+                .Grow(1).Shrink(1),
+            new TextBlock(() => Photo(item.Value).Name) { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }
+                .IsVisible(() => !wall.Value))
+            { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+    }
 
     private static TileView<int, int> CreateTiles(int count) => new(
         new BindableList<int>(Enumerable.Range(1, count)),
