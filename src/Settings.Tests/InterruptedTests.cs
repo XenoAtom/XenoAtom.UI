@@ -92,6 +92,26 @@ public sealed class InterruptedTests
     }
 
     [TestMethod]
+    public void AWindowThatIsClosedWhileItWaits_AsksNothingMore()
+    {
+        using var bench = new ViewBench(Backup);
+        var app = bench.App;
+        Fill(bench, "Server", "nas");
+        bench.Machine.Latency = TimeSpan.FromSeconds(2);
+        app.PressKey(Key.S, KeyModifiers.Control);
+        Fill(bench, "Server", "nas2");
+        app.RequestClose();
+        app.FinishMotion();
+        app.Run(() =>
+        {
+            app.Application.Show(new Window("Other"));
+            app.Window.Close();
+        });
+        app.Advance(TimeSpan.FromSeconds(3));
+        Assert.HasCount(1, app.Application.Windows);
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void ClosingDuringTheTrialOfAnUndo_ShowsTheQuestion(bool isKept)

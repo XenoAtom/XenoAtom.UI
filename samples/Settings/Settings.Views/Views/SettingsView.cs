@@ -135,6 +135,12 @@ public sealed partial class SettingsView : Component
                 }
             }
 
+            // Something else can have closed the window meanwhile, and then nobody is left to answer.
+            if (Window is null)
+            {
+                return true;
+            }
+
             // Somebody can have gone on writing while a question was open, so it looks again until nothing is left.
             var changed = Session.Groups.Where(static group => group.IsChanged).ToArray();
             if (changed.Length == 0)
@@ -153,7 +159,7 @@ public sealed partial class SettingsView : Component
             var groups = changed.Where(group => group == asking || !CanAsk(group)).ToArray();
             Open(asking ?? changed[0]);
             await Task.WhenAll(groups.Select(static group => group.SaveAsync()));
-            if (groups.FirstOrDefault(static group => group.Notice is not null || group.HasProblem) is { } wrong)
+            if (Window is not null && groups.FirstOrDefault(static group => group.Notice is not null || group.HasProblem) is { } wrong)
             {
                 Open(wrong, wrong.GetErrors().FirstOrDefault());
                 return false;
