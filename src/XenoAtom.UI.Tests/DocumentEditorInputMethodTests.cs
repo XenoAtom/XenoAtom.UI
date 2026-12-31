@@ -36,6 +36,20 @@ public sealed class DocumentEditorInputMethodTests
     }
 
     [TestMethod]
+    public void TextInWork_LeavesTheDocumentAsItWas_WhenAnotherOneComes()
+    {
+        var first = new TextDocument("before");
+        var editor = new CodeEditor(first);
+        using var app = Start(editor);
+        app.Run(() => editor.Select(0, 3));
+        Compose(app, "に", 1);
+        app.Run(() => editor.Document = new TextDocument("other"));
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Cancel });
+        Assert.AreEqual("other", GetShownText(editor));
+        Assert.AreEqual(("before", false, false), (first.ToString(), first.CanUndo, first.CanRedo));
+    }
+
+    [TestMethod]
     public void NoKey_ReachesTheEditor_DuringTheTextInWork()
     {
         var editor = new CodeEditor(new TextDocument("ab\ncd"));

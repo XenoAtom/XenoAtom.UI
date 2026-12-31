@@ -164,6 +164,12 @@ public abstract partial class DocumentEditor
         if (!ReferenceEquals(document, _shownDocument))
         {
             ArgumentNullException.ThrowIfNull(document, nameof(Document));
+            if (_clearedVersion >= 0 && _shownDocument is { } old && old.Version == _clearedVersion)
+            {
+                // The text in work has no result, so what was selected before it goes back into the old document.
+                old.TryTakeBack(out _);
+            }
+
             (_shownDocument, _version, _around) = (document, document.Version, (-1, 0, ""));
             _wasLoading = document.IsLoading;
             var wasComposing = ForgetComposition();
