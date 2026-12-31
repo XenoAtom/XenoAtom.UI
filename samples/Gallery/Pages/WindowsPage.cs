@@ -8,6 +8,7 @@ using Gallery.Shell;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Rendering;
 
 namespace Gallery.Pages;
 
@@ -23,6 +24,7 @@ internal sealed class WindowsPage
 
     private WindowsPage()
     {
+        _area.Content = new Surface(CloseAll);
         Open("Note", DeskWindows.CreateNote);
         Move("Note", 686, 28, 200, 164);
         Open("Letters", DeskWindows.CreateLetters);
@@ -122,5 +124,13 @@ internal sealed class WindowsPage
         {
             window.Close();
         }
+    }
+
+    /// <summary>What is behind the windows. Those on the screen close when the page goes.</summary>
+    private sealed class Surface(Action left) : Visual
+    {
+        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, ThemeColor.Chassis);
+
+        protected override void OnDetached() => left();
     }
 }

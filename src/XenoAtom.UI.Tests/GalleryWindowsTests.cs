@@ -63,6 +63,16 @@ public sealed class GalleryWindowsTests
         Assert.HasCount(7, app.Application.Windows, "One that is open comes to the front.");
     }
 
+    [TestMethod]
+    public void AnotherPage_ClosesThem()
+    {
+        using var app = Start();
+        app.Find(Role.RadioButton, "On the screen").Click();
+        Assert.HasCount(5, app.Application.Windows);
+        app.Find(Role.ListItem, "Grid").Click();
+        Assert.AreEqual("Gallery", string.Join(" ", app.Application.Windows.Select(static window => window.Title)));
+    }
+
     private static TestApplication Start()
     {
         var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Windows" }));
