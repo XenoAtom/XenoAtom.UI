@@ -6,6 +6,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using XenoAtom.UI.Testing;
@@ -23,16 +24,13 @@ internal sealed record ShotEntry(int Width, int Height, int[] Files, bool Moves)
 /// <param name="site">The folder <c>site</c>.</param>
 internal sealed class ShotFolder(string site)
 {
-    // One frame of this many is compared, about two in a second
-    private const int FramesToCompare = 10;
-
-    private readonly ConcurrentDictionary<string, (ShotEntry Entry, string Colors)> _new = new();
+    private readonly ConcurrentDictionary<string, (ShotEntry Entry, string Hash, string Colors)> _new = new();
 
     public string Pictures { get; } = Path.Join(site, "img", "shots");
 
     public string List { get; } = Path.Join(site, ".lunet", "data", "shots.json");
 
-    /// <summary>Gets the file with the <see cref="ShotColors"/> of all pictures, a line for each.</summary>
+    /// <summary>Gets the file with a line for each picture: the hash of its files, and its <see cref="ShotColors"/>.</summary>
     public string Colors { get; } = Path.GetFullPath(Path.Join(site, "..", "eng", "site", "Shots", "colors.json"));
 
     /// <summary>Gets the size of all files.</summary>
@@ -46,21 +44,33 @@ internal sealed class ShotFolder(string site)
     public Dictionary<string, ShotEntry> ReadList()
         => File.Exists(List) ? JsonSerializer.Deserialize<Dictionary<string, ShotEntry>>(File.ReadAllText(List), JsonSerializerOptions.Web)! : [];
 
-    public Dictionary<string, string> ReadColors() => File.Exists(Colors) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Colors))! : [];
+    public Dictionary<string, (string Hash, string Colors)> ReadColors()
+        => File.Exists(Colors) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Colors))!.ToDictionary(static pair => pair.Key, static pair => pair.Value.Split(' ') is [var hash, var colors] ? (hash, colors) : ("", "")) : [];
+
+    /// <summary>Gets a hash of all files of a picture, so that a test finds one that this program has not written.</summary>
+    public string GetHash(string name, ShotEntry entry)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var file in GetFileNames(name, entry))
+        {
+            hash.AppendData(File.ReadAllBytes(Path.Join(Pictures, file)));
+        }
+
+        return Convert.ToHexStringLower(hash.GetHashAndReset().AsSpan(0, 8));
+    }
 
     /// <summary>Takes a picture without writing it.</summary>
     public static (ShotEntry Entry, byte[] Colors) Take(Shot shot, ShotLook look)
     {
         using var app = shot.Open(look);
-        var (entry, colors) = Describe(shot, look, app);
+        var (entry, still) = Describe(shot, look, app);
+        var colors = new List<byte>(still);
         if (shot.MovesIn(look))
         {
-            // Some moments of the moving picture say whether it is old
-            var frame = 0;
-            shot.TakeFrames(app, new CaptureOptions { Region = GetPart(shot, app), Scale = 1, ShowSecrets = true }, picture => colors = frame++ % FramesToCompare == 0 ? [.. colors, .. ShotColors.Get(picture)] : colors);
+            shot.TakeFrames(app, GetMovingOptions(shot, GetPart(shot, app)), picture => colors.AddRange(ShotColors.Get(picture)));
         }
 
-        return (entry, colors);
+        return (entry, [.. colors]);
     }
 
     /// <summary>Takes a picture and writes its files.</summary>
@@ -69,8 +79,9 @@ internal sealed class ShotFolder(string site)
     {
         Directory.CreateDirectory(Pictures);
         var name = $"{shot.Name}-{look.Ending}";
-        var (entry, colors) = Take(shot, look);
         using var app = shot.Open(look);
+        var (entry, still) = Describe(shot, look, app);
+        var colors = new List<byte>(still);
         var part = GetPart(shot, app);
         var sizes = new long[entry.Files.Length];
         for (var i = 0; i < sizes.Length; i++)
@@ -89,11 +100,11 @@ internal sealed class ShotFolder(string site)
 
         if (shot.MovesIn(look))
         {
-            SaveMoving(shot, app, part, Path.Join(Pictures, GetMovingName(name)), raw is null ? null : Path.Join(raw, $"{name}-moving"));
+            SaveMoving(shot, app, part, Path.Join(Pictures, GetMovingName(name)), raw is null ? null : Path.Join(raw, $"{name}-moving"), colors);
             sizes = [.. sizes, new FileInfo(Path.Join(Pictures, GetMovingName(name))).Length];
         }
 
-        _new[name] = (entry, ShotColors.Write(colors));
+        _new[name] = (entry, GetHash(name, entry), ShotColors.Write([.. colors]));
         return sizes;
     }
 
@@ -102,15 +113,15 @@ internal sealed class ShotFolder(string site)
     public void WriteList(bool isAll)
     {
         var all = new SortedDictionary<string, ShotEntry>(isAll ? [] : ReadList(), StringComparer.Ordinal);
-        var colors = new SortedDictionary<string, string>(isAll ? [] : ReadColors(), StringComparer.Ordinal);
-        foreach (var (name, (entry, text)) in _new)
+        var colors = new SortedDictionary<string, (string Hash, string Colors)>(isAll ? [] : ReadColors(), StringComparer.Ordinal);
+        foreach (var (name, (entry, hash, text)) in _new)
         {
-            (all[name], colors[name]) = (entry, text);
+            (all[name], colors[name]) = (entry, (hash, text));
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(List)!);
         WriteLines(List, all.Select(static pair => (pair.Key, JsonSerializer.Serialize(pair.Value, JsonSerializerOptions.Web))));
-        WriteLines(Colors, colors.Select(static pair => (pair.Key, $"\"{pair.Value}\"")));
+        WriteLines(Colors, colors.Select(static pair => (pair.Key, $"\"{pair.Value.Hash} {pair.Value.Colors}\"")));
 
         var files = all.SelectMany(static pair => GetFileNames(pair.Key, pair.Value)).ToHashSet(StringComparer.Ordinal);
         foreach (var file in Directory.EnumerateFiles(Pictures, "*.webp").Where(file => !files.Contains(Path.GetFileName(file))))
@@ -132,15 +143,16 @@ internal sealed class ShotFolder(string site)
         => [.. entry.Files.Select(width => GetFileName(name, entry, width)), .. entry.Moves ? [GetMovingName(name)] : Array.Empty<string>()];
 
     /// <summary>Writes the moving picture, which begins again at its end.</summary>
-    private static void SaveMoving(Shot shot, TestApplication app, RectF64 part, string file, string? raw)
+    private static void SaveMoving(Shot shot, TestApplication app, RectF64 part, string file, string? raw, List<byte> colors)
     {
         var folder = raw is null ? Directory.CreateTempSubdirectory("xaui-film-") : Directory.CreateDirectory(raw);
         try
         {
             List<string> arguments = ["-loop", "0", "-min_size", "-lossy", "-q", shot.MovingQuality.ToString(CultureInfo.InvariantCulture), "-m", "4", "-d", Film.FrameTime.TotalMilliseconds.ToString(CultureInfo.InvariantCulture)];
             var count = 0;
-            shot.TakeFrames(app, new CaptureOptions { Region = part, Scale = shot.MovingScale, ShowSecrets = true }, picture =>
+            shot.TakeFrames(app, GetMovingOptions(shot, part), picture =>
             {
+                colors.AddRange(ShotColors.Get(picture));
                 var png = Path.Join(folder.FullName, string.Create(CultureInfo.InvariantCulture, $"{count++:0000}.png"));
                 picture.Save(png);
                 arguments.Add(png);
@@ -155,6 +167,8 @@ internal sealed class ShotFolder(string site)
             }
         }
     }
+
+    private static CaptureOptions GetMovingOptions(Shot shot, RectF64 part) => new() { Region = part, Scale = shot.MovingScale, ShowSecrets = true };
 
     private static RectF64 GetPart(Shot shot, TestApplication app) => shot.Part?.Invoke(app) ?? RectF64.FromSize(0, 0, shot.Size.Width, shot.Size.Height);
 

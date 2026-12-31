@@ -43,7 +43,7 @@ internal static class AppShots
             Quality = 78,
             Looks =
             [
-                new("nocturne", Theme.Nocturne), new("aubade", Theme.Aubade), new("marcato", Theme.Marcato), new("draft", Theme.Nocturne, new DraftSkin()),
+                new("marcato", Theme.Marcato), new("draft", Theme.Nocturne, new DraftSkin()),
                 new("green", Theme.Nocturne.WithAccent(Colors.SeaGreen)), new("rose", Theme.Aubade.WithAccent(Colors.HotPink)), new("large", Theme.Aubade with { TextScale = 1.5 }),
             ],
         },
@@ -64,6 +64,7 @@ internal static class AppShots
             app.FinishMotion();
             app.FindAll(Role.ListItem).First(static item => item.Name?.StartsWith("changed TideTable.cs", StringComparison.Ordinal) == true).Click();
             app.WaitUntil(() => editor.Documents.ActiveChanges is not null);
+            app.WaitUntil(() => app.FindAll(Role.ListItem, "Tideline").Any(static item => item.IsSelected)); // The outline follows a moment later
         }) { Size = new SizeF64(1200, 760) },
         new Shot<SystemWindow>("system-overview", static () => (SystemWindow.Create(new StudioSource(Application.Current.TimeProvider), out var system), system), static (app, system) =>
         {
