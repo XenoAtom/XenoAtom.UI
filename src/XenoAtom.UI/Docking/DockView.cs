@@ -41,7 +41,7 @@ public sealed partial class DockView : Visual, IDockRoom
 
     // The groups that were seen, by their number in the layout.
     private readonly Dictionary<int, TabView> _rows = [];
-    // The place of the main window, between the strips.
+    // The place of the main window. The strips lie over its sides.
     private readonly DockGround _main;
 
     private DockUpdate? _update;
@@ -367,25 +367,37 @@ public sealed partial class DockView : Visual, IDockRoom
     {
         _ = Children;
         var (bounds, strip) = (context.Bounds, DockStrip.GetWidth(context));
-        var (left, right) = (ReferenceEquals(_left.Parent, this) ? strip : 0, ReferenceEquals(_right.Parent, this) ? strip : 0);
-        if (left > 0)
+        if (ReferenceEquals(_left.Parent, this))
         {
-            context.Arrange(_left, new RectF64(0, 0, left, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            context.Arrange(_left, new RectF64(0, 0, strip, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
-        if (right > 0)
+        if (ReferenceEquals(_right.Parent, this))
         {
-            context.Arrange(_right, new RectF64(bounds.Width - right, 0, bounds.Width, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            context.Arrange(_right, new RectF64(bounds.Width - strip, 0, bounds.Width, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
         if (ReferenceEquals(_main.Parent, this))
         {
-            var middle = new RectF64(left, 0, Math.Max(left, bounds.Width - right), bounds.Height);
-            context.Arrange(_main, middle, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            // It is as large as the view also below the strips. So nothing of it moves for the pointer when a drag shows one that comes.
+            context.Arrange(_main, bounds, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
             if (_area is not null)
             {
-                context.Arrange(_area, middle, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+                context.Arrange(_area, GetAreas(context).Now, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
             }
+        }
+    }
+
+    /// <summary>Gets the room between the strips: as the layout has it, and as a drag shows it.</summary>
+    internal (RectF64 Now, RectF64 Shown) GetAreas(ArrangeContext context)
+    {
+        var (bounds, strip) = (new RectF64(default, context.Bounds.Size), DockStrip.GetWidth(context));
+        return (GetArea(LayoutStrips), GetArea(ShownStrips));
+
+        RectF64 GetArea((bool Left, bool Right) strips)
+        {
+            var left = strips.Left ? strip : 0;
+            return new RectF64(left, 0, Math.Max(left, bounds.Width - (strips.Right ? strip : 0)), bounds.Height);
         }
     }
 
@@ -429,13 +441,13 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <summary>Decides which icons are at the edges.</summary>
     private void Update()
     {
-        // Not what a drag shows: a strip that comes or goes moves all panes, and what was below the pointer would not be there any more.
-        var (layout, strips, above) = (Layout, Strips, Peeked);
+        var (layout, shown, strips, above) = (Layout, Shown, Strips, Peeked);
         ReadPanes();
         _first ??= layout;
         using var untracked = Run.Untracked();
         var children = new List<Visual>();
-        UpdateStrips(layout, strips, GetPeeked(layout, above), children);
+        UpdateStrips(shown, strips, GetPeeked(shown, above), children);
+        LayoutStrips = ReferenceEquals(layout, shown) ? ShownStrips : (HasIcons(layout, strips, DockSide.Left) || HasIcons(layout, strips, DockSide.Top) || HasIcons(layout, strips, DockSide.Bottom), HasIcons(layout, strips, DockSide.Right));
         children.Add(_main);
         if (_area is not null)
         {
@@ -636,6 +648,7 @@ public sealed partial class DockView : Visual, IDockRoom
         }
 
         view!.Row.Gap = gap;
+        view.Row.WidthBefore = drag?.Rows.TryGetValue(group.Id, out var before) == true ? before.Width : null;
         var open = group.Selected is { } selected && Find(selected) is { } wanted && drag?.Has(selected) != true && wanted.Tab is { } wantedTab && ReferenceEquals(wantedTab.View, view)
             ? wantedTab
             : FindOpen(view, layout);

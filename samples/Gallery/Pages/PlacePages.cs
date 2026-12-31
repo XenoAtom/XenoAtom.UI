@@ -321,7 +321,7 @@ internal static class PlacePages
     private static DockView CreateFloating() => new(CreateSongPane)
     {
         Name = "Floating", Height = 260, CanHaveWindows = false,
-        Layout = new DockLayout(new DockGroup("Song 7", "Song 8")).WithTools(DockSide.Left, new DockGroup("takes"), 130).Show("mixer", DockPlace.Floating(new RectF64(150, 90, 200, 130))),
+        Layout = new DockLayout(new DockGroup("Song 7", "Song 8")).WithTools(DockSide.Left, new DockGroup("takes"), 130).Show("mixer", DockPlace.Floating(RectF64.FromSize(130, 90, 200, 120))),
     };
 
     private static DockPane CreateSongPane(DockKey key) => key.Name switch

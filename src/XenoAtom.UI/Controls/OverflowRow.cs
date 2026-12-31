@@ -25,7 +25,7 @@ internal sealed partial class OverflowRow : Panel
     // Whether also one that stays the longest has no room.
     private bool _isTooNarrow;
 
-    // How wide each one would be without the gap. It is empty while there is none.
+    // What GetWidthWithoutGap says. It is empty while the visuals have just these widths.
     private double[] _widthsWithoutGap = [];
 
     /// <param name="more">What stands for the visuals that are left out, or <see langword="null"/>. It is only there when there are some.</param>
@@ -95,8 +95,15 @@ internal sealed partial class OverflowRow : Panel
     private partial double HeldLeft { get; set; }
 
     /// <summary>
+    /// Gets or sets how wide the row was before the drag of something that can come into it, or <see langword="null"/> without one. What the drag shows can make the row wider or narrower, and
+    /// <see cref="GetWidthWithoutGap"/> does not count this.
+    /// </summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial double? WidthBefore { get; set; }
+
+    /// <summary>
     /// Gets how wide a visual is while no room is made for another one, and 0 for one that is left out then. A row that is full leaves out others for its gap, so what looks for the
-    /// place of the gap asks this: the answer does not change by the gap.
+    /// place of the gap asks this: the answer does not change by the gap, nor by the width that the row has during a drag.
     /// </summary>
     /// <param name="index">Which one of the <see cref="UntrackedItems"/>.</param>
     public double GetWidthWithoutGap(int index)
@@ -271,7 +278,7 @@ internal sealed partial class OverflowRow : Panel
         var next = buffer.Span[..items.Length];
         var (gapIndex, gap) = Gap is var (at, wanted) ? (at, Math.Min(context.Round(wanted), bounds.Width / 2)) : (-1, 0);
         SetWidthsWithoutGap(context, items, next, spacing, gapIndex >= 0);
-        var (room, hasLeftOut, showsMore, isTooNarrow) = Choose(context, items, next, spacing, gapIndex >= 0 ? gap + spacing : 0);
+        var (room, hasLeftOut, showsMore, isTooNarrow) = Choose(context, items, next, bounds.Width, spacing, gapIndex >= 0 ? gap + spacing : 0);
         if (hasLeftOut != _hasLeftOut || showsMore != _showsMore || isTooNarrow != _isTooNarrow || !next.SequenceEqual(_isShown))
         {
             _isShown = _isShown.Length == items.Length ? _isShown : new bool[items.Length];
@@ -351,14 +358,14 @@ internal sealed partial class OverflowRow : Panel
     /// <param name="context">The arrange of the row.</param>
     /// <param name="items">The visuals.</param>
     /// <param name="next">Gets which ones are there.</param>
+    /// <param name="all">How wide the row is.</param>
     /// <param name="spacing">The space between them.</param>
     /// <param name="taken">What the gap takes.</param>
     /// <returns>Where they end, and what else the row has to know.</returns>
-    private (double Room, bool HasLeftOut, bool ShowsMore, bool IsTooNarrow) Choose(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> next, double spacing, double taken)
+    private (double Room, bool HasLeftOut, bool ShowsMore, bool IsTooNarrow) Choose(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> next, double all, double spacing, double taken)
     {
         next.Fill(true);
         SetRules(items, next);
-        var all = context.Bounds.Width;
         var width = GetWidth(context, items, next, spacing) + taken;
 
         // The least important ones go until the others fit beside what stands for them.
@@ -388,13 +395,14 @@ internal sealed partial class OverflowRow : Panel
 
     private void SetWidthsWithoutGap(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> next, double spacing, bool hasGap)
     {
-        if (!hasGap)
+        var before = WidthBefore;
+        if (!hasGap && before is null)
         {
             _widthsWithoutGap = [];
             return;
         }
 
-        var room = Choose(context, items, next, spacing, taken: 0).Room;
+        var room = Choose(context, items, next, before ?? context.Bounds.Width, spacing, taken: 0).Room;
         _widthsWithoutGap = _widthsWithoutGap.Length == items.Length ? _widthsWithoutGap : new double[items.Length];
         var left = 0d;
         for (var i = 0; i < items.Length; i++)
