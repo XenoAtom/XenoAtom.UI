@@ -79,6 +79,20 @@ dock.Changed += change => Track($"{change.Kind} {change.Pane.Title}");
 
 `CloseAsync` closes panes as the user does. To close without a question, change the layout.
 
+## Windows of their own
+
+```csharp
+dock.Layout = dock.Layout.Move("output", DockPlace.Window(new SizeF64(700, 400)));
+```
+
+- **A tab that leaves the window** is a window at the pointer, and goes with the hand until the button is up. Over a window with panes it is a tab again. A pane that is alone in its window takes the window with it.
+- **Such a window** has its tabs in the title, the look of the dock, and takes other panes as the main window does. It closes with its last pane. When the user closes it, its panes close, with the same question, and `Undo` brings them back.
+- **Tools** stay in front of the main window. A window with a document is one beside it.
+- **Keys** that nobody wants there go on to the dock and to its window, so all shortcuts work.
+- **The layout** has the windows with their sizes. Where they are on the screen is remembered by the name of the dock, `dock.Name`.
+- **With Wayland** no window can go with the pointer. It opens at the drop, where the desktop puts it.
+- **An app that wants none** sets `dock.CanHaveWindows = false` at its start. A pane then stays in the window, as on a window system with one window.
+
 ## The head of a pane, and the strips
 
 ```csharp
@@ -110,7 +124,7 @@ The tools go to their places in the other layout, and the documents stay open. E
 
 | | |
 | :--- | :--- |
-| Drag a tab | To another place in its row, into another group, to a side of a group or to an edge of the window. Esc brings it back |
+| Drag a tab | To another place in its row, into another group, to a side of a group, to an edge of the window, or out of it. Esc brings it back |
 | Drag the free part of a row | The whole group goes |
 | Two clicks there | Makes the group large, and small again |
 | Ctrl+Tab | Goes through the panes in the order of their last use |
@@ -135,5 +149,3 @@ dock.IsLocked = true;
 ## Looks
 
 `Skin.GetDockStripItem` gives the renderer of an icon in a strip. The tabs and their plate have the renderers of [`TabView`](around.md#tabview). How fast the panes make room is `Room` in the [settings of the motion](motion.md).
-
-A window of its own for a pane comes later.
