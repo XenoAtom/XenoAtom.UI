@@ -99,7 +99,7 @@ internal sealed class FilesBench : IDisposable
     /// <summary>Waits until all that somebody looks at was read, and the list shows it.</summary>
     public void WaitForFiles()
     {
-        App.WaitUntil(() => Pane.Current is not null && !View.IsReading && Files.Context.Contents.Waiting == 0 && Session.Readers.Values.All(static reader => reader.Last is not null));
+        App.WaitUntil(() => Pane.Current is not null && !View.IsReading && Files.Context.Contents.Waiting == 0 && !Files.Active.List.Shapes.IsReading && Session.Readers.Values.All(static reader => reader.Last is not null));
         App.FinishMotion();
     }
 
