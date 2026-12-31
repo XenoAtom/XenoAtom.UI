@@ -189,6 +189,17 @@ internal sealed class ImageCache
         }
     }
 
+    /// <summary>Lets go of all images. Those that are shown stay with who shows them.</summary>
+    public void Clear()
+    {
+        lock (_images)
+        {
+            _images.Clear();
+            _order.Clear();
+            _byteCount = 0;
+        }
+    }
+
     /// <summary>Makes a bitmap smaller by a whole number, for the formats that only give all pixels.</summary>
     internal static Bitmap Shrink(Bitmap bitmap, Size32 size)
     {
