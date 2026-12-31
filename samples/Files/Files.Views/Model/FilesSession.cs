@@ -32,7 +32,7 @@ public sealed class FilesSession : IDisposable
 
     // The folders that have a color or a look of their own, and what is known of those that nobody has met yet.
     private readonly HashSet<Folder> _marked = [];
-    private readonly Dictionary<FileNumber, (Folder Folder, long Time)> _gone = [];
+    private readonly Dictionary<ItemId, (Folder Folder, long Time)> _gone = [];
     private readonly Dictionary<string, KnownFolder> _known = new(StringComparer.Ordinal);
     private DateOnly _day;
     private HashSet<Folder> _open = [];
@@ -113,6 +113,9 @@ public sealed class FilesSession : IDisposable
             Step();
         }
     }
+
+    /// <summary>Gets whether the window has gone, so that nobody looks at anything any more. What waits for the disk goes on after that, on any thread.</summary>
+    internal bool HasEnded => _end.IsCancellationRequested;
 
     /// <summary>Gets the folders that are followed.</summary>
     internal IReadOnlyDictionary<Folder, FolderReader> Readers => _readers;
@@ -479,7 +482,7 @@ public sealed class FilesSession : IDisposable
             return;
         }
 
-        folder.Number = reading.Stamp?.Number ?? folder.Number;
+        folder.Stamp = reading.Stamp ?? folder.Stamp;
         if (reading.Error is not null)
         {
             if (folder.Children.IsLoaded)
@@ -512,27 +515,27 @@ public sealed class FilesSession : IDisposable
         }
     }
 
-    /// <summary>Finds the folders that the app knows in what is there now. One with the same number and another name is the same one.</summary>
+    /// <summary>Finds the folders that the app knows in what is there now. One with the same number, made at the same time, is the same one with another name.</summary>
     private void Take(Folder parent, ImmutableArray<SubFolder> folders)
     {
-        var byNumber = new Dictionary<FileNumber, Folder>();
-        foreach (var (number, (gone, time)) in _gone)
+        var byId = new Dictionary<ItemId, Folder>();
+        foreach (var (id, (gone, time)) in _gone)
         {
             if (_time.GetElapsedTime(time) > s_longestGone)
             {
-                _gone.Remove(number);
+                _gone.Remove(id);
             }
             else if (gone.Parent == parent)
             {
-                byNumber.Add(number, gone);
+                byId.Add(id, gone);
             }
         }
 
         foreach (var known in parent.Known.Values)
         {
-            if (known.Number is { } number)
+            if (known.Stamp?.Id is { } id)
             {
-                byNumber[number] = known;
+                byId[id] = known;
             }
         }
 
@@ -540,9 +543,9 @@ public sealed class FilesSession : IDisposable
         var taken = new HashSet<Folder>();
         foreach (var sub in folders)
         {
-            if (sub.Number is { } number && byNumber.TryGetValue(number, out var folder) && taken.Add(folder))
+            if (sub.Stamp?.Id is { } id && byId.TryGetValue(id, out var folder) && taken.Add(folder))
             {
-                _gone.Remove(number);
+                _gone.Remove(id);
                 next[sub.Name] = folder;
             }
         }
@@ -558,7 +561,7 @@ public sealed class FilesSession : IDisposable
             }
 
             hasRenamed |= folder.Name != sub.Name;
-            (folder.Name, folder.Number, folder.IsLink, folder.IsHidden) = (sub.Name, sub.Number ?? folder.Number, sub.IsLink, sub.IsHidden);
+            (folder.Name, folder.Stamp, folder.IsLink, folder.IsHidden) = (sub.Name, sub.Stamp ?? folder.Stamp, sub.IsLink, sub.IsHidden);
         }
 
         foreach (var (name, folder) in parent.Known)
@@ -569,9 +572,9 @@ public sealed class FilesSession : IDisposable
             }
 
             // The open folder can have gone. It stays known until its own reading says so.
-            if (!(_panes.Any(pane => folder.IsAround(pane.OpenFolder)) && next.TryAdd(name, folder)) && folder.Number is { } number)
+            if (!(_panes.Any(pane => folder.IsAround(pane.OpenFolder)) && next.TryAdd(name, folder)) && folder.Stamp?.Id is { } id)
             {
-                _gone[number] = (folder, _time.GetTimestamp());
+                _gone[id] = (folder, _time.GetTimestamp());
             }
         }
 

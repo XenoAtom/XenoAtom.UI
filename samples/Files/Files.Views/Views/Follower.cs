@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using Files.Model;
+
 namespace Files.Views;
 
 /// <summary>Reads something, and gives it to a function each time when it is another one. It is for what is no visual, such as the disk.</summary>
@@ -29,10 +31,13 @@ internal sealed class Follower<T>(Func<T> read, Action<T> use) : Run
         if (!_isPosted)
         {
             _isPosted = true;
-            Dispatcher.Post(static follower =>
+            DiskThread.Tell(Dispatcher, static follower =>
             {
                 follower._isPosted = false;
-                follower.Start();
+                if (!follower.IsDisposed)
+                {
+                    follower.Start();
+                }
             }, this);
         }
     }

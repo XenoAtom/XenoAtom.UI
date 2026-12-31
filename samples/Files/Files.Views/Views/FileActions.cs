@@ -15,7 +15,6 @@ internal sealed class FileActions
     private readonly Application _application = Application.Current;
     private readonly FilesContext _context;
     private readonly FilesSession _session;
-    private readonly Window _window;
     private readonly Func<PaneView> _getView;
     private readonly Action<Folder, bool> _open;
 
@@ -29,7 +28,7 @@ internal sealed class FileActions
     public FileActions(FilesContext context, Func<PaneView> getView, Action<Folder, bool> open)
     {
         var (session, window) = (context.Session, context.Window);
-        (_context, _session, _window, _getView, _open) = (context, session, window, getView, open);
+        (_context, _session, _getView, _open) = (context, session, getView, open);
         Changes = new FileChanges(session.Source, window, task => new FileQuestions(window, session.Zone, task));
         Changes.Ended += OnEnded;
         Undo = new Command("Undo", () => { Changes.Undo(); }) { Icon = Icons.Undo, Gesture = KeyGesture.Primary(Key.Z), CanExecute = () => Changes.UndoName is not null };
@@ -266,7 +265,7 @@ internal sealed class FileActions
         if (paths.Length > 0 && _application.Clipboard is { } clipboard)
         {
             await clipboard.SetTextAsync(string.Join('\n', paths));
-            Toast.Show(_window, paths.Length == 1 ? "The path is on the clipboard" : $"{paths.Length} paths are on the clipboard");
+            _context.Say(paths.Length == 1 ? "The path is on the clipboard" : $"{paths.Length} paths are on the clipboard");
         }
     }
 
@@ -297,17 +296,22 @@ internal sealed class FileActions
 
         if (_session.Source.GetLocalPath(entry.Path) is not { } path || _application.Launcher is not { } launcher)
         {
-            Toast.Show(_window, "This disk is only played, so no other app can show its files.");
+            _context.Say("This disk is only played, so no other app can show its files.");
         }
         else if (!await launcher.ShowInFolderAsync(new FileGrant(path)))
         {
-            Toast.Show(_window, $"No app shows {entry.Name}.");
+            _context.Say($"No app shows {entry.Name}.");
         }
     }
 
     /// <summary>A work has ended, so the folders are read again, and what is new is selected.</summary>
     private void OnEnded(WorkRun run, BackgroundTask task)
     {
+        if (_session.HasEnded)
+        {
+            return;
+        }
+
         _session.RefreshAll();
         _session.ReadSpaces();
         var view = _getView();
@@ -324,11 +328,11 @@ internal sealed class FileActions
         var trashed = run.Steps.Count(static step => step is UndoStep.Trashed);
         if (run.Notes.Count > 0)
         {
-            Toast.Show(_window, string.Join('\n', run.Notes.Take(3)));
+            _context.Say(string.Join('\n', run.Notes.Take(3)));
         }
         else if (trashed > 0 && run.Placed.Count == 0)
         {
-            Toast.Show(_window, $"{FileTexts.GetCount(trashed, "item is", "items are")} in the trash", Undo);
+            _context.Say($"{FileTexts.GetCount(trashed, "item is", "items are")} in the trash", Undo);
         }
     }
 
@@ -340,7 +344,7 @@ internal sealed class FileActions
     private DragData CreateDrag(IReadOnlyList<string> paths, Folder? folder)
     {
         var isTogether = folder is not null && paths.All(path => Path.GetDirectoryName(path) == folder.Path);
-        var set = new FileSet(paths, isTogether ? folder!.Path : null, folder?.Number?.Disk);
+        var set = new FileSet(paths, isTogether ? folder!.Path : null, folder?.Stamp?.Number.Disk);
         var names = string.Join('\n', paths.Select(Path.GetFileName));
 
         // Other apps need a path of this computer. A disk that is only played has none, and gives them the names.
@@ -362,7 +366,7 @@ internal sealed class FileActions
         if (!e.IsPaste && e.Modifiers == KeyModifiers.None)
         {
             // As in each file manager: on one disk it moves, which takes no time. To another one, or where nobody knows, it is a copy.
-            e.Effect = set.Disk is { } disk && !target.IsLink && target.Number?.Disk == disk ? DropEffect.Move : DropEffect.Copy;
+            e.Effect = set.Disk is { } disk && !target.IsLink && target.Stamp?.Number.Disk == disk ? DropEffect.Move : DropEffect.Copy;
         }
 
         // The work itself asks the disk. This is only for the sign at the pointer.
@@ -397,7 +401,7 @@ internal sealed class FileActions
         {
             // All or nothing: the user would not see which ones are missing.
             e.Effect = DropEffect.None;
-            Toast.Show(_window, _session.Source.GetPath(Path.GetTempPath()) is null ? "This disk is only played, so no file of the computer can come here." : "Some of these files have no place on this computer.");
+            _context.Say(_session.Source.GetPath(Path.GetTempPath()) is null ? "This disk is only played, so no file of the computer can come here." : "Some of these files have no place on this computer.");
             return;
         }
 

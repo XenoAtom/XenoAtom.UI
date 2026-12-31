@@ -54,8 +54,8 @@ internal sealed record NameRule
 
     /// <summary>Gets the new name of each file, and what is wrong with it.</summary>
     /// <param name="files">The files, in the order of their numbers.</param>
-    /// <param name="others">The names of all that is in the folders of the files, by the path. A disk can refuse a name for another reason, and then nothing is renamed.</param>
-    public IReadOnlyList<NewName> Apply(IReadOnlyList<FileEntry> files, IReadOnlySet<string> others)
+    /// <param name="others">What is in the folders of the files. A disk can refuse a name for another reason, and then nothing is renamed.</param>
+    public IReadOnlyList<NewName> Apply(IReadOnlyList<FileEntry> files, TakenNames others)
     {
         var digits = Math.Max(1, (Start + files.Count - 1).ToString(CultureInfo.InvariantCulture).Length);
         var names = new string[files.Count];
@@ -75,7 +75,7 @@ internal sealed record NameRule
             names[i] = next == stem ? files[i].Name : next.Trim() + ending;
             var path = GetPath(files[i], names[i]);
             count[path] = count.GetValueOrDefault(path) + 1;
-            free.Add(FileNames.GetLike(files[i].Path));
+            free.Add(others.GetLike(files[i].Path));
         }
 
         var result = new NewName[files.Count];
@@ -87,13 +87,13 @@ internal sealed record NameRule
                 : names[i].Length == Split(files[i]).Ending.Length ? "Nothing is left of the name."
                 : FileNames.Check(names[i]) is { } error ? error
                 : count[path] > 1 ? "Another one gets this name too."
-                : others.Contains(path) && !free.Contains(path) ? "This name is taken."
+                : others.Paths.Contains(path) && !free.Contains(path) ? "This name is taken."
                 : null);
         }
 
         return result;
 
-        static string GetPath(FileEntry file, string name) => FileNames.GetLike(Path.Join(file.Folder, name));
+        string GetPath(FileEntry file, string name) => others.GetLike(Path.Join(file.Folder, name));
     }
 
     // .gitignore is a name and no ending, and a folder has none.
@@ -101,6 +101,48 @@ internal sealed record NameRule
     {
         var ending = file.IsFolder || file.Name.LastIndexOf('.') <= 0 ? "" : Path.GetExtension(file.Name);
         return (file.Name[..^ending.Length], ending);
+    }
+}
+
+/// <summary>The names that are in some folders already.</summary>
+/// <param name="Paths">Their paths, as <see cref="GetLike"/> gives them.</param>
+/// <param name="SeesCase">Whether the disk sees a difference between <c>a</c> and <c>A</c>.</param>
+internal sealed record TakenNames(IReadOnlySet<string> Paths, bool SeesCase)
+{
+    /// <summary>What counts while nobody has asked the disk.</summary>
+    public static TakenNames None { get; } = new(new HashSet<string>(), SeesCase: false);
+
+    /// <summary>Reads what is in some folders. It asks the disk, so it does not run on the UI thread.</summary>
+    public static TakenNames Read(IFileSource source, IReadOnlyList<string> folders)
+    {
+        var paths = folders.SelectMany(folder => source.Read(folder, new EntryTable(folder))).Select(static entry => entry.Path).ToHashSet(StringComparer.Ordinal);
+        var seesCase = folders.All(folder => SeesCaseIn(source, folder, paths));
+        return new TakenNames(paths.Select(path => FileNames.GetLike(path, seesCase)).ToHashSet(), seesCase);
+    }
+
+    /// <summary>Gets the text by which two names are compared.</summary>
+    public string GetLike(string path) => FileNames.GetLike(path, SeesCase);
+
+    // No system says it for each folder in the same way. A file that is also there under its name in the other case says it.
+    private static bool SeesCaseIn(IFileSource source, string folder, HashSet<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            if (Path.GetDirectoryName(path) != folder)
+            {
+                continue;
+            }
+
+            var name = Path.GetFileName(path);
+            var upper = name.ToUpperInvariant();
+            var other = Path.Join(folder, upper != name ? upper : name.ToLowerInvariant());
+            if (other != path)
+            {
+                return paths.Contains(other) || source.Look(other) is null;
+            }
+        }
+
+        return false;
     }
 }
 

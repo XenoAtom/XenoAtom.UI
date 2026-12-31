@@ -76,11 +76,13 @@ internal static class FileNames
     }
 
     /// <summary>Gets a text that is the same for two paths between which some disks see no difference.</summary>
-    public static string GetLike(string path)
+    /// <param name="path">The path.</param>
+    /// <param name="seesCase">Whether the disk sees a difference between <c>a</c> and <c>A</c>.</param>
+    public static string GetLike(string path, bool seesCase = false)
     {
         try
         {
-            return path.Normalize().ToUpperInvariant();
+            return seesCase ? path.Normalize() : path.Normalize().ToUpperInvariant();
         }
         catch (ArgumentException)
         {

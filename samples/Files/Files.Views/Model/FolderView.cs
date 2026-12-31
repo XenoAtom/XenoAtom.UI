@@ -277,6 +277,11 @@ public sealed class FolderView
         {
             search.Found.AddRange(found);
             _work.Changes.Add(new EntryChange([], found));
+        }
+
+        if (found.Count > 0 || isLast)
+        {
+            // At the end also what only the search before has found has to go.
             Arrange();
         }
 

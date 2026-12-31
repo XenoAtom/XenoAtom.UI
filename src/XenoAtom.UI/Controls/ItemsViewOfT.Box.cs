@@ -14,6 +14,9 @@ public abstract partial class ItemsView<T, TKey>
     {
         private ItemSelection<TKey>? _before;
         private bool _keeps;
+
+        // Whether nothing was drawn yet. The press on an item has selected something, which a rectangle that keeps the others does not mean.
+        private bool _isFirst;
         private HashSet<TKey> _inside = [];
         private HashSet<TKey> _next = [];
 
@@ -21,7 +24,7 @@ public abstract partial class ItemsView<T, TKey>
         {
             list.EndLater();
             var selection = list.Bind.Selection.Peek();
-            (_before, _keeps) = (new ItemSelection<TKey>(selection.Comparer), keeps);
+            (_before, _keeps, _isFirst) = (new ItemSelection<TKey>(selection.Comparer), keeps, true);
             _before.CopyFrom(selection);
             if (!ReferenceEquals(_inside.Comparer, selection.Comparer))
             {
@@ -32,13 +35,15 @@ public abstract partial class ItemsView<T, TKey>
         private protected override void Select(in TouchedLines old, in TouchedLines now, bool isOther)
             => list.Select((Box: this, Old: old, Now: now, IsOther: isOther), static (selection, change) =>
             {
-                var hasChanged = false;
+                var box = change.Box;
+                var hasChanged = box._isFirst && box._keeps && selection.CopyFrom(box._before!);
+                box._isFirst = false;
                 try
                 {
                     // An item that is not here any more has no key by which it could be taken out.
-                    if (change.IsOther || !change.Box.TryMove(selection, change.Old, change.Now, ref hasChanged))
+                    if (change.IsOther || !box.TryMove(selection, change.Old, change.Now, ref hasChanged))
                     {
-                        change.Box.SelectAgain(selection, change.Now, ref hasChanged);
+                        box.SelectAgain(selection, change.Now, ref hasChanged);
                     }
                 }
                 finally
@@ -47,13 +52,7 @@ public abstract partial class ItemsView<T, TKey>
                 }
             });
 
-        private protected override void Restore() => list.Select(_before!, static (selection, before) =>
-        {
-            if (!selection.IsSame(before))
-            {
-                selection.CopyFrom(before);
-            }
-        });
+        private protected override void Restore() => list.Select(_before!, static (selection, before) => selection.Change(selection.CopyFrom(before)));
 
         private protected override void Complete(in TouchedLines touched)
         {

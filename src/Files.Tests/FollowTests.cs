@@ -110,7 +110,7 @@ public sealed class FollowTests
     private static Folder Expand(FilesBench bench, string path)
     {
         bench.App.Run(() => bench.Disk.AddFolder(bench.Path($"{path}/In it")));
-        bench.PassUntil(() => bench.Session.Find(bench.Path(path)) is { Number: not null }, $"{path} does not come.");
+        bench.PassUntil(() => bench.Session.Find(bench.Path(path)) is { Stamp: not null }, $"{path} does not come.");
         bench.ShowTree();
         var folder = bench.Session.Find(bench.Path(path))!;
         bench.App.Run(() => GetTree(bench).Expanded.Add(folder.Id));
