@@ -305,7 +305,7 @@ public sealed class ExploreControlsTests
                     new Button("Read again").Click(() => _ = twigs[0].Children?.ReloadAsync())) { Spacing = 6 },
                 new WrapStack(
                     new Button("Another line").Click(() => code.Insert(code.GetLine(count.Value % code.LineCount).Start, $"line {count.Value}\n")),
-                    new CodeEditor(code) { Name = "Code", Width = 200, Height = 100 }.WrapsLines(() => count.Value % 2 == 1).TabSize(() => (count.Value % 8) + 1),
+                    CreateNoted(new CodeEditor(code) { Name = "Code", Width = 200, Height = 100, FoldFinder = IndentFoldFinder.Default, Completer = new WordCompleter() }).WrapsLines(() => count.Value % 2 == 1).TabSize(() => (count.Value % 8) + 1).SpaceMarks(() => (EditorSpaceMarks)(count.Value % 3)),
                     new CodeEditor(code) { Name = "The same code", Width = 120, Height = 60 }.ShowsLineNumbers(() => count.Value % 3 == 0).IsReadOnly(() => count.Value % 4 == 3)) { Spacing = 6 },
                 new WrapStack(
                     new Button("Write").Click(() => LogViewTests.AddLines(lines, 20, "\e[1mLine\e[0m")),
@@ -350,5 +350,23 @@ public sealed class ExploreControlsTests
         public LazyItems<Twig>? Children { get; } = key > 200 ? null : new LazyItems<Twig>(_ => count.Peek() % 5 == 4
             ? Task.FromException<IReadOnlyList<Twig>>(new IOException("Not now"))
             : Task.FromResult<IReadOnlyList<Twig>>([.. Enumerable.Range(0, key % 4).Select(i => new Twig((key * 5) + i, count))]));
+    }
+
+    /// <summary>An editor with notes that stand at any place after some edits, and something between its lines.</summary>
+    private static CodeEditor CreateNoted(CodeEditor editor)
+    {
+        editor.SetNotes("test", [new EditorNote(0, 5, EditorNoteKind.Error) { Text = "Wrong", LineText = "wrong" }, new EditorNote(12, 6, EditorNoteKind.Warning) { Text = "Not good" }, new EditorNote(11, 24, EditorNoteKind.Changed)]);
+        editor.SignPressed += static (sender, e) => ((CodeEditor)sender!).SetNotes("marks", [new EditorNote(((CodeEditor)sender).Document.GetLine(e.Value - 1).Start, 0, (EditorNoteKind)(e.Value % 8))]);
+        editor.HintSource = static (position, _) => new(position % 2 == 0 ? new TextBlock($"At {position}") : null);
+        editor.AddBelowLine(2, new Button("Between"));
+        return editor;
+    }
+
+    private sealed class WordCompleter : ITextCompleter
+    {
+        public bool IsTrigger(char character) => character == '.';
+
+        public ValueTask<IReadOnlyList<TextCompletion>> CompleteAsync(TextCompletionRequest request, CancellationToken cancellationToken)
+            => new([new("first"), new("second") { Detail = "2" }, new("both") { NewText = "()", CaretOffset = 1 }]);
     }
 }

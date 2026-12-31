@@ -32,6 +32,9 @@ public enum EditorPartKind
 /// </summary>
 public sealed partial class EditorPart : Control
 {
+    // The space before a text behind the end of a line, in characters.
+    private const int LineTextGap = 4;
+
     /// <summary>The lines of a picture. While the text is scrolled, the pictures in the middle stay the same.</summary>
     internal const int LinesInPicture = 4;
 
@@ -140,6 +143,49 @@ public sealed partial class EditorPart : Control
 
             Editor.DrawOverLine(context, GetPlace(line));
         }
+
+        DrawLineEnds(context, renderer);
+    }
+
+    /// <summary>Draws what is behind the end of the lines: the mark of one that is folded, and what an app says. The first of the most important notes has the place.</summary>
+    private void DrawLineEnds(DrawContext context, EditorPartRenderer renderer)
+    {
+        var notes = Editor.Notes;
+        var shown = Lines.Shown;
+        var next = 0;
+        foreach (var line in shown)
+        {
+            PlacedNote? found = null;
+            for (; next < notes.Length && notes[next].Start <= line.Start + line.Length; next++)
+            {
+                if (notes[next].Start >= line.Start && notes[next].Note is { LineText.Length: > 0 } note && (found is null || found.Note.Rank < note.Rank))
+                {
+                    found = notes[next];
+                }
+            }
+
+            if (line.Parts is not [.., { } last] || last.Number != line.PartCount - 1)
+            {
+                continue;
+            }
+
+            var gap = LineTextGap * Lines.CharacterWidth;
+            if (Editor.IsFolded(line.Index))
+            {
+                var mark = Editor.GetFoldMark(line);
+                renderer.DrawFoldMark(this, context, mark.Offset(new SizeF64(-Origin.X, -Origin.Y)));
+                gap += mark.Width;
+            }
+
+            if (found is null)
+            {
+                continue;
+            }
+
+            var end = Lines.GetCaret(EditorLines.AtEnd(new DocumentLine(line.Index, line.Start, line.Length, 0)));
+            var color = Editor.IsEffectivelyEnabled ? renderer.GetLineTextColor(found.Note.Kind) : ThemeColor.InkOff;
+            context.Text(Lines.GetLayoutOf(found), new PointF64(end.Left + gap - Origin.X, end.Top - Origin.Y), color);
+        }
     }
 
     private EditorLinePlace GetPlace(EditorLine line) => new(line.Index + 1, -Origin.X, Lines.GetTop(line.Index) - Origin.Y, Lines.RowHeight, Lines.GetHeight(line.Index));
@@ -171,7 +217,30 @@ public sealed partial class EditorPart : Control
         {
             if (!carets[i].IsEmpty)
             {
-                DrawSelection(context, renderer, new TextRange(carets[i].Start, carets[i].End), isUsed);
+                var range = new TextRange(carets[i].Start, carets[i].End);
+                DrawSelection(context, renderer, range, isUsed);
+                if (Editor.SpaceMarks == EditorSpaceMarks.Selected)
+                {
+                    DrawSpaces(context, renderer, range);
+                }
+            }
+        }
+
+        if (Editor.SpaceMarks == EditorSpaceMarks.All)
+        {
+            DrawSpaces(context, renderer, new TextRange(start, end));
+        }
+
+        foreach (var note in Editor.Notes)
+        {
+            if (note.Start > end)
+            {
+                break;
+            }
+
+            if (note.Note.IsProblem && note.End >= start)
+            {
+                DrawWave(context, renderer, note);
             }
         }
     }
@@ -194,8 +263,23 @@ public sealed partial class EditorPart : Control
         }
     }
 
-    /// <summary>Draws a mark behind a part of the text, as far as it has glyphs.</summary>
-    private void DrawMark(DrawContext context, EditorPartRenderer renderer, TextRange range, EditorMarkKind kind)
+    private void DrawWave(DrawContext context, EditorPartRenderer renderer, PlacedNote note)
+    {
+        if (note.End > note.Start)
+        {
+            DrawAreas(context, renderer, new TextRange(note.Start, note.End), kind: null, note.Note.Kind);
+        }
+        else if (new TextPosition(note.Start) is var place && Editor.IsShown(place))
+        {
+            var caret = Lines.GetCaret(place);
+            renderer.DrawWave(this, context, RectF64.FromSize(caret.Left - Origin.X, caret.Top - Origin.Y, Lines.CharacterWidth, caret.Height), note.Note.Kind);
+        }
+    }
+
+    private void DrawMark(DrawContext context, EditorPartRenderer renderer, TextRange range, EditorMarkKind kind) => DrawAreas(context, renderer, range, kind, default);
+
+    /// <summary>Draws a mark behind a part of the text or a wave below it, as far as it has glyphs.</summary>
+    private void DrawAreas(DrawContext context, EditorPartRenderer renderer, TextRange range, EditorMarkKind? kind, EditorNoteKind note)
     {
         var shown = Lines.Shown;
         var (first, last) = (0, shown.Length);
@@ -221,7 +305,14 @@ public sealed partial class EditorPart : Control
                     var count = Lines.GetAreas(shown[first], part, range, ref areas);
                     foreach (var area in areas.Span[..count])
                     {
-                        renderer.DrawMark(this, context, area.Offset(shift), kind);
+                        if (kind is { } mark)
+                        {
+                            renderer.DrawMark(this, context, area.Offset(shift), mark);
+                        }
+                        else
+                        {
+                            renderer.DrawWave(this, context, area.Offset(shift), note);
+                        }
                     }
                 }
             }
@@ -261,6 +352,44 @@ public sealed partial class EditorPart : Control
                     // The line break is selected too.
                     var caret = Lines.GetCaret(new TextPosition(end) { IsAfterPrevious = line.Length > 0 });
                     renderer.DrawSelection(this, context, RectF64.FromSize(caret.Left, caret.Top, Lines.CharacterWidth, caret.Height).Offset(shift), isUsed);
+                }
+            }
+        }
+        finally
+        {
+            areas.Dispose();
+        }
+    }
+
+    /// <summary>Draws a mark for each space and each tab in a part of the text.</summary>
+    private void DrawSpaces(DrawContext context, EditorPartRenderer renderer, TextRange range)
+    {
+        var areas = new PooledBuffer<RectF64>(4);
+        try
+        {
+            var shift = new SizeF64(-Origin.X, -Origin.Y);
+            Span<char> letters = stackalloc char[256];
+            foreach (var line in Lines.Shown)
+            {
+                foreach (var part in line.Parts)
+                {
+                    var end = Math.Min(line.Start + part.Start + part.Length, range.End);
+                    for (var start = Math.Max(line.Start + part.Start, range.Start); start < end; start += letters.Length)
+                    {
+                        var read = letters[..Math.Min(letters.Length, end - start)];
+                        TextNode.CopyTo(Editor.Root!, start, read);
+                        for (var i = read.IndexOfAny(' ', '\t'); i >= 0;)
+                        {
+                            var count = Lines.GetAreas(line, part, new TextRange(start + i, start + i + 1), ref areas);
+                            foreach (var area in areas.Span[..count])
+                            {
+                                renderer.DrawSpace(this, context, area.Offset(shift), read[i] == '\t');
+                            }
+
+                            var next = read[(i + 1)..].IndexOfAny(' ', '\t');
+                            i = next < 0 ? -1 : i + 1 + next;
+                        }
+                    }
                 }
             }
         }

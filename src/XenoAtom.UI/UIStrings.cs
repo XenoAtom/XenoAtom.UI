@@ -133,6 +133,36 @@ public class UIStrings
     /// <summary>Gets what a bar for a search says when a pattern needs too long for a line.</summary>
     public virtual string SlowPattern => "The pattern takes too long.";
 
+    /// <summary>Gets the command of an editor that folds the lines around the caret.</summary>
+    public virtual string FoldLines => "Fold";
+
+    /// <summary>Gets the command of an editor that shows folded lines again.</summary>
+    public virtual string UnfoldLines => "Unfold";
+
+    /// <summary>Gets the command of an editor that folds all that can be folded.</summary>
+    public virtual string FoldAll => "Fold all";
+
+    /// <summary>Gets the command of an editor that shows all folded lines again.</summary>
+    public virtual string UnfoldAll => "Unfold all";
+
+    /// <summary>Gets what a screen reader says when lines were folded.</summary>
+    public virtual string LinesFolded => "Folded";
+
+    /// <summary>Gets what a screen reader says when folded lines are shown again.</summary>
+    public virtual string LinesShown => "Unfolded";
+
+    /// <summary>Gets the command of an editor that shows how the word at the caret can go on.</summary>
+    public virtual string ShowCompletions => "Show suggestions";
+
+    /// <summary>Gets the command of an editor that shows what there is to say about the word at the caret.</summary>
+    public virtual string ShowHint => "Show hint";
+
+    /// <summary>Gets the command of an editor that goes to the next error or warning in the text.</summary>
+    public virtual string GoToNextNote => "Next problem";
+
+    /// <summary>Gets the command of an editor that goes to the error or warning before.</summary>
+    public virtual string GoToPreviousNote => "Previous problem";
+
     /// <summary>Gets the command that asks for a line and goes there, and the name of its field.</summary>
     public virtual string GoToLine => "Go to line";
 

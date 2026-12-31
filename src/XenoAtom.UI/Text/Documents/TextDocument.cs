@@ -122,7 +122,7 @@ public sealed partial class TextDocument
             var root = Read();
             if (_snapshot is null)
             {
-                _snapshot = new TextSnapshot(root, _version.Peek());
+                _snapshot = new TextSnapshot(root, _version.Peek()) { Document = this };
                 _owner++;
             }
 
@@ -340,7 +340,25 @@ public sealed partial class TextDocument
         }
     }
 
-    /// <summary>Gets what has changed since the text had a version, such as the one of a <see cref="TextSnapshot"/> that another thread has worked on.</summary>
+    /// <summary>Gets what has changed since a snapshot of this document, such as one that another thread has worked on.</summary>
+    /// <param name="snapshot">The snapshot.</param>
+    /// <param name="changes">The changes, one after the other. They are valid until the next one.</param>
+    /// <returns><see langword="false"/> when the snapshot is not one of this document, or the document does not know the changes any more. Then all of the text has to be read again.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="snapshot"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
+    public bool TryGetChanges(TextSnapshot snapshot, out ReadOnlySpan<TextChange> changes)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (ReferenceEquals(snapshot.Document, this))
+        {
+            return TryGetChanges(snapshot.Version, out changes);
+        }
+
+        changes = default;
+        return false;
+    }
+
+    /// <summary>Gets what has changed since the text had a version.</summary>
     /// <param name="version">The version from which to look.</param>
     /// <param name="changes">The changes, one after the other. They are valid until the next one.</param>
     /// <returns><see langword="false"/> when the document does not know them any more. Then all of the text has to be read again.</returns>

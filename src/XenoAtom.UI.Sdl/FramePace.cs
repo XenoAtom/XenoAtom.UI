@@ -84,6 +84,10 @@ internal sealed class FramePace
     private TimeSpan _catchUpPause = s_slowTime;
     private int _framesSinceCatchUp = MinFramesWithoutWait;
 
+    // A window system that asks for a frame nearly when it was expected is in the same rhythm, which follows it by this part of the difference.
+    private const double MaxUneven = .25;
+    private const double Correction = .125;
+
     /// <summary>Gets or sets the time between two refreshes of the display. What was measured belongs to the one before.</summary>
     public TimeSpan Interval
     {
@@ -203,6 +207,27 @@ internal sealed class FramePace
         _last = start;
         _next = start + next;
         (_lateSince, _isFollowingPointer) = (null, false);
+    }
+
+    /// <summary>
+    /// The window system asks for the next frame, which it does with a refresh. So this is the rhythm, and not the clock: a frame that waits for both comes too late for a refresh again
+    /// and again.
+    /// </summary>
+    public void OnWanted(TimeSpan now)
+    {
+        if (_last is not { } last)
+        {
+            return;
+        }
+
+        // The thread hears of it a little later each time. What moves follows the rhythm without that.
+        var expected = last + (Interval * Math.Max(1, Math.Round((now - last) / Interval)));
+        var late = now - expected;
+        var start = late.Duration() < Interval * MaxUneven ? expected + (late * Correction) : now;
+
+        // One that asks at once and without an end has no display.
+        _next = Max(start, last + (Interval * .5));
+        _last = _next - Interval;
     }
 
     /// <summary>Nothing waits for an image any more: the window is hidden, or its picture is the one that it shows already.</summary>

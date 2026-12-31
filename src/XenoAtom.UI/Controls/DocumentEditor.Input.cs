@@ -45,6 +45,12 @@ public abstract partial class DocumentEditor
             return;
         }
 
+        _hint?.Close();
+        if (_completions?.OnKey(ref e) == true)
+        {
+            return;
+        }
+
         BeginLook();
         var style = Window!.Application!.KeyboardStyle;
         if (GetEditCommands().PressSecondKeys(this, e, style))
@@ -109,6 +115,8 @@ public abstract partial class DocumentEditor
             return;
         }
 
+        _hint?.Close();
+        _completions?.Close();
         CancelComposition();
         BeginLook();
         var point = ToText(e.Position);
@@ -130,6 +138,12 @@ public abstract partial class DocumentEditor
         }
 
         e.IsHandled = true;
+        if (e is { Modifiers: KeyModifiers.None, Source: not EditorMargin } && FindFoldMark(point) is { } folded)
+        {
+            ToggleFold(folded.Index);
+            return;
+        }
+
         _dragPoint = e.Position;
         var (extends, adds) = ((e.Modifiers & KeyModifiers.Shift) != 0, (e.Modifiers & KeyModifiers.Alt) != 0);
         _dragUnit = e.Source is EditorMargin ? DragUnit.Line : (DragUnit)Math.Clamp(e.ClickCount, 1, 3);
@@ -179,6 +193,7 @@ public abstract partial class DocumentEditor
     {
         if (_dragUnit == DragUnit.None)
         {
+            FindHint(e);
             return;
         }
 
@@ -268,6 +283,13 @@ public abstract partial class DocumentEditor
         }
 
         var line = GetLineOf(position);
+        if (IsFolded(line.Index))
+        {
+            // With what is folded below it.
+            var last = Lines.TryGetNext(line.Index, out var next) ? next - 1 : Lines.Count - 1;
+            return new TextRange(line.Start, TextNode.GetLine(Root, last).EndWithBreak);
+        }
+
         return new TextRange(line.Start, line.EndWithBreak);
     }
 

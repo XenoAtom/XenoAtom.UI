@@ -202,6 +202,7 @@ public class AgentSafetyTests
         using var scope = new ToolScope(() => CreateWindow(new Button("Go").Id("go")));
         scope.Call("ui_input", """{ "kind": "steps", "steps": [{ "kind": "press", "node": "#go" }] }""");
         Assert.Contains("mouse", scope.CallWithError("ui_input", """{ "kind": "steps", "pointer": "pen", "steps": [{ "kind": "release" }] }"""));
+        scope.App.Turn();
         Assert.IsFalse(scope.App.Find("go").States.HasFlag(SemanticStates.Pressed));
     }
 

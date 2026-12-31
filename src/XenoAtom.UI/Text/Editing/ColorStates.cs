@@ -98,7 +98,7 @@ internal sealed class ColorStates
     }
 
     /// <summary>Takes what a scan has found.</summary>
-    /// <returns>The lines whose states are other ones or are known now.</returns>
+    /// <returns>The lines whose states can be other ones, or are known now. Those between two of the remembered states are among them also when both are as before.</returns>
     public ColorRange End(ColorScan scan)
     {
         var (rest, isLost) = (_scanned, _isScanLost);
@@ -108,18 +108,12 @@ internal sealed class ColorStates
             return ColorRange.None;
         }
 
-        var result = ColorRange.None;
         var (start, found) = (scan.Start.Line, scan.Found);
         var last = found is [.., var item] ? item.Line : start;
-        var before = scan.Start;
-        foreach (var next in found)
+        var result = ColorRange.None;
+        if (found.Count > 0 || scan.IsAtEnd)
         {
-            if (Find(next.Line) != next)
-            {
-                result.Add(new ColorRange(before.Line, next.Line + 1));
-            }
-
-            before = next;
+            result = new ColorRange(Math.Max(start, rest.First), scan.IsAtEnd ? ColorRange.ToEnd : last + 1);
         }
 
         if (found.Count > 0)
@@ -136,11 +130,6 @@ internal sealed class ColorStates
 
         if (scan.IsAtEnd)
         {
-            if (!_isComplete)
-            {
-                result.Add(new ColorRange(last, int.MaxValue));
-            }
-
             var kept = FindIndex(last) + 1;
             _items.RemoveRange(kept, _items.Count - kept);
             _isComplete = true;
@@ -212,6 +201,9 @@ internal readonly record struct LineState(int Line, int State)
 /// <summary>Some lines, from the first one up to one that is not among them.</summary>
 internal record struct ColorRange(int First, int End)
 {
+    /// <summary>The end of a range up to the last line. It can still move with the text.</summary>
+    public const int ToEnd = int.MaxValue / 2;
+
     public static ColorRange None => new(-1, -1);
 
     public readonly bool IsEmpty => First < 0;

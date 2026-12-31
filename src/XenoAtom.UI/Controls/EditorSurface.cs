@@ -21,7 +21,8 @@ namespace XenoAtom.UI.Controls;
 /// <param name="IsAtStart">Whether the first line has glyphs.</param>
 /// <param name="IsAtEnd">Whether the last line has glyphs.</param>
 /// <param name="Moves">How often the lines above the view have got another height.</param>
-internal readonly record struct EditorPlaces(PointF64 Origin, double Top, double Bottom, double Height, double Width, double MarginWidth, bool IsAtStart, bool IsAtEnd, int Moves);
+/// <param name="Spaces">How often something between two lines has got another place or height.</param>
+internal readonly record struct EditorPlaces(PointF64 Origin, double Top, double Bottom, double Height, double Width, double MarginWidth, bool IsAtStart, bool IsAtEnd, int Moves, int Spaces);
 
 /// <summary>
 /// The content of the scroll viewer in a <see cref="DocumentEditor"/>. It is as high as all lines together, and has a few parts that are as high as the lines with glyphs. What is behind
@@ -66,8 +67,16 @@ internal sealed partial class EditorSurface : Visual
 
     public void RemoveMargin(EditorMargin margin) => RemoveChild(margin);
 
+    /// <summary>Adds what stands between two lines. It is above the text and below nothing.</summary>
+    public void AddBelow(Visual visual) => AddChild(visual);
+
+    public void RemoveBelow(Visual visual) => RemoveChild(visual);
+
     /// <summary>Finds the lines again before the next frame.</summary>
     public void Invalidate() => _run?.Invalidate();
+
+    /// <inheritdoc/>
+    internal override void OnChildShown(Visual child) => _owner.OnLineVisualShown(child);
 
     /// <inheritdoc/>
     internal override void StartBuild(Window window)
@@ -92,7 +101,14 @@ internal sealed partial class EditorSurface : Visual
         viewer.NeededWidth = places.Width > 0 ? context.RoundUp(new SizeF64(needed, 0)).Width : 0;
         var height = places.Height + padding.Top + padding.Bottom;
         viewer.KnownHeight = height;
-        return new SizeHints { Natural = new SizeF64(double.IsPositiveInfinity(context.Constraints.MaxWidth) ? needed : context.Constraints.MaxWidth, height), ShrinkX = 1 };
+        var width = double.IsPositiveInfinity(context.Constraints.MaxWidth) ? needed : context.Constraints.MaxWidth;
+        foreach (var item in _owner.LineVisuals)
+        {
+            // The lines have room for the last height. Another one makes the surface another height, so that it is arranged again and the lines hear of it.
+            height += item.Holder.IsVisible ? context.Measure(item.Holder, GetConstraints(width - places.MarginWidth)).Natural.Height - item.Height : 0;
+        }
+
+        return new SizeHints { Natural = new SizeF64(width, height), ShrinkX = 1 };
     }
 
     /// <inheritdoc/>
@@ -127,9 +143,21 @@ internal sealed partial class EditorSurface : Visual
             x += margin.ShownWidth;
         }
 
+        // The height is the one for this width. The measure can have seen other widths.
+        var room = GetConstraints(bounds.Width - places.MarginWidth);
+        foreach (var item in _owner.LineVisuals)
+        {
+            item.MeasuredHeight = context.Measure(item.Holder, room).Natural.Height;
+            var place = item.Holder.IsVisible ? RectF64.FromSize(places.MarginWidth, padding.Top + _owner.GetTopOf(item), room.MaxWidth, item.Height) : default;
+            context.Arrange(item.Holder, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        _owner.SettleLineVisuals();
         _owner.Settle(bounds.Height);
         _owner.ScrollPart.MadeRows = last <= first ? default : (places.IsAtStart ? 0 : first, places.IsAtEnd ? double.PositiveInfinity : last);
     }
+
+    private static LayoutConstraints GetConstraints(double width) => new(Math.Max(0, width), double.PositiveInfinity);
 
     /// <summary>Finds the lines that are seen, at the start of a frame.</summary>
     private sealed class UpdateRun(DocumentEditor owner, EditorSurface surface) : Run
