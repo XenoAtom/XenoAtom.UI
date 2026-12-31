@@ -33,7 +33,18 @@ public partial class Window
     internal void FindCommands(Action<Visual?, CommandCollection> found)
     {
         VerifyAccess();
-        using var route = new EventRoute(KeySource, isKey: true);
+        if (_place is not null)
+        {
+            (SystemWindow ?? this).FindCommands(IsSelfOrAround(SystemWindow?.KeySource) ? SystemWindow!.KeySource : this, found);
+            return;
+        }
+
+        FindCommands(KeySource, found);
+    }
+
+    private void FindCommands(Visual source, Action<Visual?, CommandCollection> found)
+    {
+        using var route = new EventRoute(source, isKey: true);
         for (var i = 0; i < route.Count; i++)
         {
             if (route[i] is { Input.Commands: CommandCollection commands, IsEffectivelyEnabled: true } visual)
@@ -49,7 +60,19 @@ public partial class Window
     }
 
     // A dialog keeps all that is behind it.
-    private bool HasCommandsOfApplication(EventRoute route) => !IsModal && ReferenceEquals(route[route.Count - 1], this);
+    private bool HasCommandsOfApplication(EventRoute route) => !IsModal && route[route.Count - 1] is Window;
+
+    /// <summary>
+    /// Gets or sets the visual of another window to which a key goes on that nobody in this one wants, or <see langword="null"/>. So the commands there are found from a part that has its own
+    /// window. A dialog there keeps the key away.
+    /// </summary>
+    internal Visual? PlaceOfKeys
+    {
+        get => field is { SystemWindow: { IsDialogOpen: false } window } && !ReferenceEquals(window, this) ? field : null;
+        set;
+    }
+
+    private bool IsDialogOpen => ModalLayer is not null || GetModalWindow() is not null;
 
     /// <summary>Uses the second key of a sequence. Also when no command has it, it is not for the visual with the keyboard: the user meant a command.</summary>
     private void EndSequence(KeyGesture first, in KeyEvent e)

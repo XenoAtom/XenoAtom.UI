@@ -3,7 +3,7 @@
   "id": "spinner",
   "name": "Spinner",
   "category": "Show",
-  "description": "Three sixteenths and a rest: three marks light up one after the other, then a pause, in half a second. It comes only when an answer takes longer than an eighth, so quick work shows no spinner at all.",
+  "description": "An arc that goes round, and grows and shrinks on its way over a weak ring. It takes 1.6 seconds for two turns, and nobody sees where the loop begins. It comes only when an answer takes longer than an eighth, so quick work shows no spinner at all. With less motion it stands still and fades slowly.",
   "states": [
     "running",
     "reduced motion"
@@ -22,18 +22,7 @@
             "children": [
               {
                 "tag": "span",
-                "className": "beat",
-                "children": [
-                  {
-                    "tag": "span"
-                  },
-                  {
-                    "tag": "span"
-                  },
-                  {
-                    "tag": "span"
-                  }
-                ]
+                "className": "sweep"
               },
               {
                 "tag": "span",
@@ -48,18 +37,7 @@
             "children": [
               {
                 "tag": "span",
-                "className": "beat",
-                "children": [
-                  {
-                    "tag": "span"
-                  },
-                  {
-                    "tag": "span"
-                  },
-                  {
-                    "tag": "span"
-                  }
-                ]
+                "className": "sweep"
               },
               {
                 "tag": "span",
@@ -75,5 +53,5 @@
       }
     }
   ],
-  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-sm);min-width:0;} .soft{color:var(--ds-color-ink-soft);} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .wide{gap:var(--ds-space-md) var(--ds-space-xl);} .l{display:inline-flex;align-items:center;gap:var(--ds-space-sm);} .beat{display:inline-flex;gap:2px;padding:0 2px;} .beat span{width:3px;height:9px;transform:skewX(-20.6deg);background:var(--ds-color-rest);animation:beat .5s linear infinite;} .beat span:nth-child(2){animation-delay:.125s;} .beat span:nth-child(3){animation-delay:.25s;} @keyframes beat{0%,24%{background:var(--ds-color-signal);}50%,100%{background:var(--ds-color-rest);}} @media (prefers-reduced-motion:reduce){.beat span{animation:none;background:var(--ds-color-signal);}}"
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-sm);min-width:0;} .soft{color:var(--ds-color-ink-soft);} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .wide{gap:var(--ds-space-md) var(--ds-space-xl);} .l{display:inline-flex;align-items:center;gap:var(--ds-space-sm);} /* The arc is cut out of a ring by a polygon, because a gradient cannot be animated. */ .sweep{position:relative;display:inline-block;flex:none;width:16px;height:16px;color:var(--ds-color-signal);} .key .sweep{color:inherit;} .sweep::before,.sweep::after{content:'';position:absolute;inset:.7px;border-radius:50%;background:currentColor;-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 2.1px),#000 calc(100% - 1.6px));mask:radial-gradient(farthest-side,#0000 calc(100% - 2.1px),#000 calc(100% - 1.6px));} .sweep::before{opacity:.3;} .sweep::after{clip-path:polygon(50% 50%,50% 0,100% 0,100% 100%,91.36% 100%,91.36% 100%);animation:sweep-turn 1.6s ease-in-out infinite,sweep-length 1.6s linear infinite;} @keyframes sweep-turn{0%{transform:rotate(0);}50%{transform:rotate(.72turn);}100%{transform:rotate(2turn);}} @keyframes sweep-length{0%,100%{clip-path:polygon(50% 50%,50% 0,77.49% 0%,77.49% 0%,77.49% 0%,77.49% 0%);}8.2%,91.8%{clip-path:polygon(50% 50%,50% 0,100% 0,100% 7.105e-15%,100% 7.105e-15%,100% 7.105e-15%);}24.2%,75.8%{clip-path:polygon(50% 50%,50% 0,100% 0,100% 100%,100% 100%,100% 100%);}39.1%,60.9%{clip-path:polygon(50% 50%,50% 0,100% 0,100% 100%,0 100%,1.421e-14% 100%);}50%{clip-path:polygon(50% 50%,50% 0,100% 0,100% 100%,0 100%,0% 66.25%);}} @keyframes sweep-calm{50%{opacity:.4;}} @media (prefers-reduced-motion:reduce){.sweep{animation:sweep-calm 3s ease-in-out infinite;} .sweep::after{animation:none;}}"
 }

@@ -27,6 +27,9 @@ public sealed partial class WindowButton : Pressable
     /// <summary>Gets whether the window fills the display, so that the button for it brings the window back to its own size.</summary>
     public bool IsRestoring => _part == Hosting.WindowPart.Maximize && ((Window?.State ?? 0) & (WindowState.Maximized | WindowState.FullScreen)) != 0;
 
+    /// <summary>Gets whether it is on the lower title of a window with tools, see <see cref="Window.IsTool"/>.</summary>
+    public bool IsOnToolTitle => Window is { IsTool: true };
+
     /// <summary>Gets whether the user works with the window. The buttons of another one are quieter.</summary>
     public bool IsWindowActive => Window is { IsActive: true };
 

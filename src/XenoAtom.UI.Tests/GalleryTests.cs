@@ -66,14 +66,14 @@ public sealed class GalleryTests
             Visual Tile(Theme theme) => new Plate(CreateContent(page, shelf)) { Width = 430 }.Use(theme);
         });
         app.FinishMotion();
-        if (name is "Image" or "Tiles")
+        if (name is "Image" or "Tiles" or "Drag and drop")
         {
             app.WaitForImages();
         }
 
-        if (name == "Progress bar")
+        if (name is "Progress bar" or "Spinner")
         {
-            // When the clock begins, the piece of a bar that waits has not come in yet.
+            // When the clock begins, the piece of a bar that waits has not come in yet, and a spinner waits its moment.
             app.Advance(TimeSpan.FromMilliseconds(700));
         }
 
@@ -86,7 +86,7 @@ public sealed class GalleryTests
     {
         // SelectionListTests looks at the memory of a press without the line for all.
         "Selection list" => new ContractOptions().Skip(ContractCheck.Allocations, "A press changes the count in the line for all, which is a new text."),
-        "Tiles" => new ContractOptions { Application = WithPhotos },
+        "Tiles" or "Drag and drop" => new ContractOptions { Application = WithPhotos },
         "Code editor" => new ContractOptions { WritesTab = true },
         _ => new ContractOptions(),
     });

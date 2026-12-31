@@ -10,13 +10,13 @@ public readonly ref struct WindowFrame
     /// <summary>Gets the whole content, in units.</summary>
     public required PictureRecorder Picture { get; init; }
 
-    /// <summary>Gets what is behind it. Only a popup can have one that is not opaque.</summary>
+    /// <summary>Gets what is behind it. Only a popup, or a window with <see cref="WindowRequest.IsTransparent"/>, can have one that is not opaque.</summary>
     public Color Background { get; init; }
 
     /// <summary>Gets the size for which the layout was made. The window can have another one meanwhile.</summary>
     public WindowMetrics Metrics { get; init; }
 
-    /// <summary>Gets what the places of the window are for the system, when the application draws its own title bar.</summary>
+    /// <summary>Gets what the places of the window are for the system, when the system draws no title. In a window without a frame there can be a title too: with it the user moves the window.</summary>
     public ReadOnlySpan<WindowPartArea> Parts { get; init; }
 
     /// <summary>Gets the number of the frame. It grows with each frame of the window, and <see cref="IWindowSink.FrameShown"/> names it.</summary>

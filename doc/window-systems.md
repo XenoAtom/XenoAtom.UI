@@ -1,6 +1,8 @@
 # Window systems
 
 <!-- given:
+Window main = null!;
+Visual colors = null!, colorButton = null!, paper = null!;
 Task<bool> SaveChangesAsync() => Task.FromResult(true);
 Window window = null!;
 Button allow = null!;
@@ -21,7 +23,7 @@ Both threads wait without using the CPU while nothing happens.
 
 ## Windows of an app
 
-`Application.Show` opens another window, when the window system can have [several](#what-a-window-system-can-do). `Owner` keeps a window above another one, and closes it before.
+`Application.Show` opens another window. Where the window system shows [only one](#what-a-window-system-can-do), it stands over the content of the first one. `Owner` keeps a window above another one, and closes it before.
 
 ```csharp
 var editor = new Window("Letter") { PlacementKey = "editor", MinWidth = 320, MinHeight = 200, Content = new Plate("Dear reader") };
@@ -32,10 +34,75 @@ Application.Current.Show(editor);
 - **State:** `State` says whether a window is active, hidden, covered, maximized or fills the display. An app can set `Maximized`, `FullScreen`, `Hidden` (minimized) and `None`. A function that reads it runs again by itself. For anything else, such as to save when the user goes to another app, there is the event `StateChanged`.
 - **Size:** `Width` and `Height` are for the first time, `MinWidth`, `MinHeight`, `MaxWidth` and `MaxHeight` limit what the user can do. `Resize` asks for another size while the window is open, and the system can refuse it. With `SizeToContent` the window is always as large as its content needs, such as for a dialog. Sizes are units, so they stay when the window comes to a display with another scale.
 - **Hidden windows** cost nothing: values change, but nothing is laid out or drawn until somebody can see the window again. A covered window is laid out as always, and not drawn. With Wayland nobody tells that a window is covered, but the compositor asks it for no more frames. So it counts as covered when it has something new to show and nobody has wanted that for half a second.
-- **Closing:** `Closing` can say no, also after an `await`. A user who tries it again meanwhile gets no second question. `RequestClose` asks as the user does, and `Close` closes without a question. When the system ends the app, nobody is asked. `Closed` comes in each case, so what ends with the window belongs there, such as a connection.
-- **Place:** with a `PlacementKey` and an `AppId`, a window opens where it was closed, with its size. The app never learns the place. SDL keeps it in `windows.txt` in the folder for settings. A window whose display is gone opens on another one. With Wayland only the size comes back.
+- **Closing:** `Closing` can say no, also after an `await`. A user who tries it again meanwhile gets no second question. `RequestClose` asks as the user does, and `Close` closes without a question. When the system ends the app, nobody is asked. `Closed` comes in each case, and for each handler, also when one before it fails, so what ends with the window belongs there, such as a connection.
+- **Place:** a window with an `Owner` opens in the middle of it, or beside a visual of it with `Show(window, beside)`. A tool opens beside its owner when there is room. A window that comes from an area stays where the user sees it. With a `PlacementKey` and an `AppId`, a window opens where it was closed, with its size. That place comes first. The app never learns the place. SDL keeps it in `windows.txt` in the folder for settings. A window whose display is gone opens on another one. With Wayland the system chooses each place, and only the size comes back.
 - **Errors:** a window that cannot be created, or a frame that cannot be drawn, is an error of the app like others: `Application.Failed` gets it, or `Application.Run` throws it.
 - **Signals:** SIGTERM and SIGINT, such as Ctrl+C in a terminal, close the windows like the command of the system that ends an app, with `CloseReason.System` for `Closing`. The program goes on after `Application.Run`. When the app hangs, a signal ends it at once, or a second one does. A platform of your own does this itself, as the one of SDL does.
+
+### A window with an answer
+
+`Application.ShowAsync` opens a window and waits until it has closed. The answer is a variable:
+
+```csharp
+int? copies = null;
+var number = new State<int>(1);
+var window = new Window("Print") { Owner = Application.Current.Windows[0], IsModal = true, SizeToContent = true };
+window.Content = new VStack(new NumberBox<int>(number) { Name = "Copies" }, new Button("Print").Click(() =>
+{
+    copies = number.Value;
+    window.Close();
+}));
+await Application.Current.ShowAsync(window);
+```
+
+A question with a text and some buttons needs no window: [`Dialog`](popups.md) has it.
+
+### Tools, notes and other shapes
+
+```csharp
+var palette = new Window("Colors") { Owner = main, IsTool = true, CanResize = false, SizeToContent = true, Content = colors };
+Application.Current.Show(palette, colorButton);   // beside the button
+
+var note = new Window("Note") { TitleBar = null, FrameKind = WindowFrameKind.None, IsMovedByContent = true, IsTransparent = true, Content = paper };
+Application.Current.Show(note);
+```
+
+These properties mean the same on the screen and in an [area](#windows-inside-of-a-window):
+
+| Property | The window |
+| :--- | :--- |
+| `IsTool` | Has a lower title with only the button to close it. The system leaves it out of its list of windows, such as the task bar |
+| `CanResize = false` | Keeps its size. It cannot be maximized |
+| `IsMovedByContent` | Moves with a drag of its content. A button, a field, a text that can be selected and a scroll bar keep their drag |
+| `IsAlwaysOnTop` | Lies above the others, on the screen also above those of other apps. Wayland has no way for this |
+| `FrameKind = WindowFrameKind.None` | Has no title, edge or round corners. In an area also no shadow |
+| `IsTransparent` | Shows what is behind it where it draws nothing, so it can have any shape. Where the system cannot do this, its `Background` is there |
+| `TitleBar = null` | Has only its content, with the edges of a window. A visual with `WindowPart.Title` moves it |
+
+## Windows inside of a window
+
+A `WindowArea` is a place in a window with windows in it: documents, tools, a designer. A `Window` is the same there and on the screen. Whoever shows it decides where it is:
+
+```csharp
+var desk = new WindowArea();
+var letter = new Window("Letter") { Width = 400, Height = 300, Content = new TextBox { Name = "Letter" } };
+desk.Show(letter);                       // in the area
+Application.Current.Show(letter);        // on the screen, with its text, caret and undo
+desk.Show(letter);                       // back again
+```
+
+- **Between the two** a window goes without closing. `Closing` and `Closed` do not come, and nothing in it is made again. The windows that belong to it go along. When code of the app fails on the way, all of them arrive nevertheless, and `Show` throws the first error at the end. One that is closed on the way, or that cannot open in the new place, closes with `Closed`.
+- **The user** moves a window by its title and its edges, in the next frame and without a motion. Two clicks on the title let it fill the area. The button that puts it away leaves a button at the lower edge of the area. A drag ends with Escape, and the window goes back.
+- **The keyboard:** Ctrl+F6 goes to the next window, with Shift to the one before, and after the last one to what is outside. Ctrl+F4 closes one. Alt+- opens the menu of its title, with which the arrows move and resize it. On a Mac, where this key writes a dash, it is Ctrl+-. Tab stays in the window.
+- **Active** is the window in which a key would go, so only while the window around it is active too: `IsActive`. `WindowArea.ActiveWindow` is the one that was used last, also while the user is outside, such as on a toolbar. `StateChanged` comes first for the window around, then for those in it.
+- **The place** is known here: `GetPlace` and `SetPlace` have it from the corner of the area, at the start of the text. `PlaceChanged` comes once at the end of what the user does. A window always lies whole in its area. When this gets too small, the window is shown elsewhere or smaller, and goes back when there is room. With a `PlacementKey` the area keeps the place until the window opens again, and an app that saves its layout keeps `GetPlace` itself. `Tile` and `Cascade` lay the windows out.
+- **Commands:** `new WindowCommands(area).All` has the next and the previous window, "Close window", "Close all windows" and the two layouts, for a menu and the command palette. `CloseAllAsync` asks all windows first, and closes none when one says no.
+- **Tasks:** a `BackgroundTask` belongs to the window in the area that has its owner. Closing this one asks, and the button of the window around it in the task bar shows how far the task is.
+- **Owner and modal:** a window with an `Owner` in an area opens there too, also with `Application.Show`. `IsModal` blocks only the owner, and a dialog only its own window. The neighbors can be used. A menu can lie outside of its window, over the others.
+- **In front:** a window with `IsAlwaysOnTop` lies above the others, and a tool of the window around the area above its documents. Menus and dialogs lie above all of them.
+- **Closing** the window around asks those in it first, beginning with the one that was opened last. When one says no, all stay. Then each gets `Closed`, those that belong to another one before it.
+- **An area that leaves the window** takes its windows along. They stay open, and are there again with the area.
+- **A question:** `WatchSeen` of a window in an area also notices that another window or its menu lies over it, that the edge of the window cuts something off, or that the window is put away.
 
 ## A question that matters
 
@@ -193,7 +260,9 @@ A window system in which each window fills the screen tells it as the state `Win
 
 ### What a window system can do
 
-`Features` says it before the first window, and an app reads it in `Application.Features`. Without `SeveralWindows`, a second `Application.Show` throws a `PlatformNotSupportedException`.
+`Features` says it before the first window, and an app reads it in `Application.Features`. Without `SeveralWindows`, the system gets only the first window. `Application.Show` then opens each other one over the content of this one, as a [`WindowArea`](#windows-inside-of-a-window) does: a title moves it, a modal one keeps its owner from being used, and it closes with the first one. A window that opens while the first one closes takes its place.
+
+Another window can have a `Placement` too: in the coordinates of its owner, or of `PlacedIn`, the window in which the user has seen it until now. Such a window opens there, whatever its `Key` says, so that it seems to stay in its place.
 
 A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor in the owner, and the platform answers with `WindowMetrics.PlaceInOwner`. `PopupPlacement.Find` calculates the place for a platform that does not know how. The edges in `Insets` are only for a shadow. A platform leaves them away when the popup cannot be transparent, and says so with `IsTransparent`. A color in a transparent frame is multiplied by its alpha after the encoding for sRGB, because window systems mix the encoded numbers.
 
@@ -208,6 +277,8 @@ When `Create` throws for a popup, its content stays in the window of the owner. 
 ### Dragging
 
 With `PlatformFeatures.DragAndDrop`, a window with `WindowRequest.TakesDrops` hears of what the user drags from another app: `IWindowSink.Drag` with `DragEntered`, `DragMoved` for each move, and `DragLeft` or `Dropped` at the end. The content can be `null` until the drop. For a [drag](drag-and-drop.md) from one window of the app to another one, `IPlatformWindow.FindWindow` says which window lies on top at a place outside of the one with the press, and no window when one of another app covers the place. Without an own implementation, a drag stays in its window.
+
+With `PlatformFeatures.HeldWindows`, a window goes with the pointer while its `WindowRequest.Grip` is set, as a [pane](docking.md#windows-of-their-own) does that the user drags out of a window. `Place` is the place of the window below the pointer. The press can be in another window, which must hear the pointer until the end: so a new window with a `Grip` does not take the keyboard. `FindWindow` leaves out the window with the `Grip`. With `IsUnseen` nobody sees it, but it stays open, and with `IsCanceled` it goes back to where it was taken.
 
 With `PlatformFeatures.DragOut`, what the user drags out of all windows of the app goes on as a drag of the system. The window thread calls `IPlatformWindow.DragOut` during the move of the pointer that has left them, with the files that have a path, the text, and what the source allows. A platform that starts a drag, now or at the end of its turn, returns `true`, and tells the end with `IWindowSink.DragOutEnded`. Until then the system has the pointer: what it drags over a window of the app comes with `IWindowSink.Drag`, and the app knows that it is its own.
 

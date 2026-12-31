@@ -17,14 +17,18 @@ public class TimbreMeter : ControlRenderer<Meter>
     public static TimbreMeter Default { get; } = new();
 
     /// <inheritdoc/>
-    public override SizeHints Measure(Meter control, MeasureContext context) => MeterShape.Measure(context);
+    public override SizeHints Measure(Meter control, MeasureContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        return MeterShape.Measure(control, context);
+    }
 
     /// <inheritdoc/>
     public override void Render(Meter control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
         var track = MeterShape.GetTrack(control, context);
-        if (!(track.Width > Mark))
+        if (!(MeterShape.GetLength(control, track) > Mark))
         {
             return;
         }
@@ -35,11 +39,25 @@ public class TimbreMeter : ControlRenderer<Meter>
             DrawMarks(control, context, track, isLit: true);
         }
 
+        if (double.IsFinite(control.Value) && LevelShape.TryGetStart(control, out _))
+        {
+            using (MeterShape.Light(control, context, track, isLow: true))
+            {
+                DrawMarks(control, context, track, isLit: true);
+            }
+        }
+
+        if (LevelShape.TryGetTarget(control, out var target))
+        {
+            var place = target * (MeterShape.GetLength(control, track) - Line);
+            DrawTarget(control, context, MeterShape.GetPart(control, track, place, place + Line, over: 1));
+        }
+
         if (MeterShape.TryHoldPeak(control, context, track, Line, out var scope))
         {
             using (scope)
             {
-                DrawPeak(control, context, RectF64.FromSize(0, track.Top - 1, Line, track.Height + 2));
+                DrawPeak(control, context, MeterShape.GetPeak(control, track, Line, over: 1));
             }
         }
     }
@@ -52,21 +70,33 @@ public class TimbreMeter : ControlRenderer<Meter>
     protected virtual void DrawMarks(Meter control, DrawContext context, RectF64 track, bool isLit)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var gaps = Math.Max(1, Math.Round((track.Width - Mark) / Pitch));
-        var pitch = (track.Width - Mark) / gaps;
+        var length = MeterShape.GetLength(control, track);
+        var gaps = Math.Max(1, Math.Round((length - Mark) / Pitch));
+        var pitch = (length - Mark) / gaps;
         for (var i = 0; i <= gaps; i++)
         {
             // A mark has one color, the one of its middle.
-            var place = RectF64.FromSize(i * pitch, track.Top, Mark, track.Height);
-            var color = isLit ? MeterShape.GetColor(control, (place.Left + (Mark / 2)) / track.Width) : ThemeColor.Rest;
-            context.Fill(MeterShape.Mirror(control, context, place), color);
+            var start = i * pitch;
+            var color = isLit ? LevelShape.GetColor(control, context.Theme, (start + (Mark / 2)) / length) : ThemeColor.Rest;
+            context.Fill(MeterShape.GetPart(control, track, start, start + Mark), color);
         }
+    }
+
+    /// <summary>Draws the mark of the value to reach, with a space around it.</summary>
+    /// <param name="control">The meter.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the mark.</param>
+    protected virtual void DrawTarget(Meter control, DrawContext context, RectF64 place)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.Fill(control.IsVertical ? new RectF64(place.Left, place.Top - 2, place.Right, place.Bottom + 2) : new RectF64(place.Left - 2, place.Top, place.Right + 2, place.Bottom), ThemeColor.Plate);
+        context.Fill(place, control.IsEffectivelyEnabled ? ThemeColor.Ink : ThemeColor.InkOff);
     }
 
     /// <summary>Draws the line of the highest value.</summary>
     /// <param name="control">The meter.</param>
     /// <param name="context">What it draws with.</param>
-    /// <param name="place">The place of the line at the left end of the bar. It is moved to the value.</param>
+    /// <param name="place">The place of the line at the left or at the upper end of the bar. It is moved to the value.</param>
     protected virtual void DrawPeak(Meter control, DrawContext context, RectF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);

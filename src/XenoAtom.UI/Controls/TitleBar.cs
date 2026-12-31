@@ -44,8 +44,8 @@ public sealed partial class TitleBar : Control
         AddChild(_subtitle = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Subtitle).IsVisible(() => !string.IsNullOrEmpty(Subtitle)));
         _buttons =
         [
-            new WindowButton(Hosting.WindowPart.Minimize).IsVisible(() => HasButtons && Host!.Owner is null),
-            new WindowButton(Hosting.WindowPart.Maximize).IsVisible(() => HasButtons && (_buttons![1].IsRestoring || CanMaximize(Host!))),
+            new WindowButton(Hosting.WindowPart.Minimize).IsVisible(() => HasButtons && Host!.CanMinimize),
+            new WindowButton(Hosting.WindowPart.Maximize).IsVisible(() => HasButtons && (_buttons![1].IsRestoring || Host!.CanMaximize)),
             new WindowButton(Hosting.WindowPart.Close).IsVisible(() => HasButtons),
         ];
         foreach (var button in _buttons)
@@ -108,8 +108,11 @@ public sealed partial class TitleBar : Control
     /// <summary>Gets whether the user works with the window. The title of another one is quieter.</summary>
     public bool IsWindowActive => Host is { IsActive: true };
 
+    /// <summary>Gets whether this is the title of a window with tools, see <see cref="Window.IsTool"/>. It is lower than another one.</summary>
+    public bool IsToolTitle => IsTitle && Host!.IsTool;
+
     /// <summary>Gets whether the system draws its buttons over this bar.</summary>
-    public bool HasSystemButtons => IsTitle && (Host!.Application!.Features & PlatformFeatures.SystemButtons) != 0;
+    public bool HasSystemButtons => IsTitle && !Host!.IsInner && (Host.Application!.Features & PlatformFeatures.SystemButtons) != 0;
 
     /// <summary>Gets where the system draws its buttons, in units of the window. It is empty where there are none, such as in full screen, and where the bar has them.</summary>
     public RectF64 SystemButtons => IsTitle ? Host!.SystemButtons : default;
@@ -131,7 +134,7 @@ public sealed partial class TitleBar : Control
         }
     }
 
-    private bool HasButtons => IsTitle && (Host!.Application!.Features & PlatformFeatures.SystemButtons) == 0;
+    private bool HasButtons => IsTitle && !HasSystemButtons;
 
     /// <summary>Gets the icon that the window has, for a bar without one of its own.</summary>
     internal Bitmap? WindowIcon => Host?.Icon;
@@ -175,9 +178,6 @@ public sealed partial class TitleBar : Control
 
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.TitleBar;
-
-    /// <summary>Gets whether a window can fill the display: not one with a size of its own or with a limit.</summary>
-    private static bool CanMaximize(Window window) => !window.SizeToContent && !window.HasLargestSize;
 
     private void Replace(Visual? old, Visual? value, int index)
     {

@@ -73,7 +73,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
         var watched = new WatchedWindow(this, sink);
-        watched.Inner = (SdlWindow)inner.Create(request with { Owner = (request.Owner as WatchedWindow)?.Inner }, watched);
+        watched.Inner = (SdlWindow)inner.Create(request with { Owner = (request.Owner as WatchedWindow)?.Inner, PlacedIn = (request.PlacedIn as WatchedWindow)?.Inner }, watched);
         _windows[sink] = watched;
         return watched;
     }

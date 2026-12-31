@@ -8,13 +8,13 @@ using XenoAtom.UI.Input;
 namespace XenoAtom.UI.Benchmarks;
 
 /// <summary>A window system without a screen. A frame ends where it would go to the GPU, or is drawn with the CPU.</summary>
-internal sealed class BenchmarkPlatform(bool drawsPixels) : IWindowPlatform
+internal sealed class BenchmarkPlatform(bool drawsPixels, PlatformFeatures features) : IWindowPlatform
 {
-    private IWindowSink? _sink;
+    // The first one is the main window.
+    private readonly List<BenchmarkWindow> _windows = [];
     private bool _isWoken;
-    private bool _isFrameWanted;
 
-    public PlatformFeatures Features => default;
+    public PlatformFeatures Features => features;
 
     public bool DrawsPixels => drawsPixels;
 
@@ -27,20 +27,25 @@ internal sealed class BenchmarkPlatform(bool drawsPixels) : IWindowPlatform
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
-        _sink = sink;
-        return new BenchmarkWindow(this, CreateMetrics(request.Size));
+        var window = new BenchmarkWindow(this, sink, CreateMetrics(request.Size));
+        _windows.Add(window);
+        return window;
     }
 
-    public void Resize(SizeF64 size) => _sink!.Resized(CreateMetrics(size));
+    public void Resize(SizeF64 size) => _windows[0].Sink.Resized(CreateMetrics(size));
 
-    /// <summary>Tells the window that it is time for the next frame, when it has asked for one.</summary>
+    /// <summary>Tells each window that it is time for the next frame, when it has asked for one.</summary>
+    /// <returns>Whether one has.</returns>
     public bool Tick()
     {
-        var isWanted = _isFrameWanted;
-        _isFrameWanted = false;
-        if (isWanted)
+        var isWanted = false;
+        foreach (var window in _windows)
         {
-            _sink!.FrameDue(default);
+            if (window.IsFrameWanted)
+            {
+                (isWanted, window.IsFrameWanted) = (true, false);
+                window.Sink.FrameDue(default);
+            }
         }
 
         return isWanted;
@@ -56,11 +61,15 @@ internal sealed class BenchmarkPlatform(bool drawsPixels) : IWindowPlatform
 
     private static WindowMetrics CreateMetrics(SizeF64 size) => new(size, new Size32((int)size.Width, (int)size.Height), 1);
 
-    private sealed class BenchmarkWindow(BenchmarkPlatform platform, WindowMetrics metrics) : IPlatformWindow
+    private sealed class BenchmarkWindow(BenchmarkPlatform platform, IWindowSink sink, WindowMetrics metrics) : IPlatformWindow
     {
         private readonly BitmapRenderer? _renderer = platform.DrawsPixels ? new BitmapRenderer() : null;
         private readonly RedrawHistory _history = new();
         private WritableBitmap? _pixels;
+
+        public IWindowSink Sink => sink;
+
+        public bool IsFrameWanted { get; set; }
 
         public WindowMetrics? Metrics => metrics;
 
@@ -94,7 +103,7 @@ internal sealed class BenchmarkPlatform(bool drawsPixels) : IWindowPlatform
             return PresentResult.Shown;
         }
 
-        public void RequestFrame() => platform._isFrameWanted = true;
+        public void RequestFrame() => IsFrameWanted = true;
 
         public void SetCursor(CursorShape cursor)
         {
@@ -104,8 +113,6 @@ internal sealed class BenchmarkPlatform(bool drawsPixels) : IWindowPlatform
         {
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() => platform._windows.Remove(this);
     }
 }

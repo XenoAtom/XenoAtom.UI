@@ -146,6 +146,12 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         for (var visual = over; visual is not null && visual != stage.Holder; visual = visual.Parent)
         {
             var semantics = SnapshotBuilder.Describe(visual);
+            // The press brings a window in an area to the front, and so does this action.
+            if (semantics.Role == Role.Window && (semantics.Actions & SemanticActions.Focus) != 0)
+            {
+                return null;
+            }
+
             // The press can have opened it.
             if ((semantics.Actions & (Uses | SemanticActions.Collapse)) != 0 || (semantics.Role != Role.None && (semantics.States & (SemanticStates.ReadOnly | SemanticStates.Disabled)) != 0))
             {

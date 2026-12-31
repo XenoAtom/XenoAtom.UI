@@ -73,7 +73,7 @@ public sealed class FirstFrameTests
     {
         // A caret begins to blink with the first frame that has it, and this can be another one.
         using var app = new TestApplication(
-            () => new Window("Test") { Width = 600, Height = 400, Content = new VStack(PageList.Find(page)!.Stage!().Control) { Padding = new InsetsF64(16) } },
+            () => new Window("Test") { Width = 600, Height = 400, Content = new VStack(CreateControl(page)) { Padding = new InsetsF64(16) } },
             new TestOptions { HasMotion = hasMotion, WaitsForImages = true, SystemSettings = new() { CaretBlinkTime = TimeSpan.Zero } });
         return Array.ConvertAll(s_actions, action =>
         {
@@ -85,6 +85,18 @@ public sealed class FirstFrameTests
             app.Advance(TimeSpan.FromMilliseconds(600));
             return new Step(before, first, app.Capture(), tree);
         });
+    }
+
+    /// <summary>Creates what a page shows. A value that changes by itself has no end, so it stands still here.</summary>
+    private static Visual CreateControl(string page)
+    {
+        var stage = PageList.Find(page)!.Stage!();
+        if (Array.Find(stage.Knobs, static knob => knob.Name == "Runs by itself") is { Editor: Switch runs })
+        {
+            runs.IsOn = false;
+        }
+
+        return stage.Control;
     }
 
     private static PointF64 GetCenter(TestApplication app) => ((Panel)app.Window.Content!).Children[0].GetSeenBounds().Center;

@@ -56,7 +56,7 @@ public class TimbreSlider : ControlRenderer<Slider>
     protected virtual void DrawFill(Slider control, DrawContext context, RectF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);
-        context.Fill(place, Thickness / 2, control.IsEffectivelyEnabled ? ThemeColor.Accent : ThemeColor.Line);
+        context.Fill(place, Thickness / 2, control.IsEffectivelyEnabled ? control.Color : ThemeColor.Line);
     }
 
     /// <summary>Draws the cap.</summary>
@@ -66,7 +66,8 @@ public class TimbreSlider : ControlRenderer<Slider>
     protected virtual void DrawCap(Slider control, DrawContext context, RectF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);
-        SliderShape.DrawCap(control, context, place, ThemeColor.CapValue);
+        // As the mark of a dial.
+        SliderShape.DrawCap(control, context, place, context.Theme.Mode == ThemeMode.HighContrast || control.Color == ThemeColor.Accent ? ThemeColor.CapValue : control.Color);
     }
 
     /// <inheritdoc/>

@@ -317,10 +317,10 @@ public partial class Window
         if ((input.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.System)) == 0)
         {
             // Ctrl and S is no way through the window.
-            IsFocusVisible = true;
+            SetFocusVisible(true);
         }
 
-        if (input.Key == Key.Escape && _press.IsDragging && _captured is { IsEffectivelyEnabled: true } held && !held.IsSelfOrAround(KeySource))
+        if (input.Key == Key.Escape && _press.IsDragging && _captured is { IsEffectivelyEnabled: true } held && (held.ShowsWindow || !held.IsSelfOrAround(KeySource)))
         {
             // The hand holds something, and Escape means this, wherever the keyboard is.
             held.OnKeyDown(ref e);

@@ -130,7 +130,7 @@ public sealed class BackgroundTask
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(work);
         owner.VerifyAccess();
-        if ((owner as Window ?? owner.SystemWindow) is not { Application: { } application } window)
+        if ((owner as Window ?? owner.Window) is not { Application: { } application } window)
         {
             throw new InvalidOperationException($"{owner} is not in a window.");
         }

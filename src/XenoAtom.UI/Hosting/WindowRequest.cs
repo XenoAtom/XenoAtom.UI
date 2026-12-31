@@ -51,8 +51,45 @@ public readonly record struct WindowRequest(string Title, SizeF64 Size)
     /// <summary>Gets who draws the frame of the window.</summary>
     public WindowFrameKind Frame { get; init; }
 
-    /// <summary>Gets where a popup wants to be.</summary>
+    /// <summary>
+    /// Gets whether the window is a small one with tools. The system has it in no list of windows, such as the task bar. A platform that cannot do this shows it as another window with an
+    /// <see cref="Owner"/>.
+    /// </summary>
+    public bool IsTool { get; init; }
+
+    /// <summary>Gets whether the user cannot change the size, neither at an edge nor by filling the display. <see cref="IPlatformWindow.Update"/> can change this.</summary>
+    public bool HasFixedSize { get; init; }
+
+    /// <summary>
+    /// Gets whether the window stays above those of all applications. <see cref="IPlatformWindow.Update"/> can change this. A platform that cannot do it shows the window as another one.
+    /// </summary>
+    public bool IsAlwaysOnTop { get; init; }
+
+    /// <summary>
+    /// Gets whether what is behind the window should be seen where a frame is transparent. The platform says with <see cref="WindowMetrics.IsTransparent"/> whether it is so. This does not change
+    /// while the window is open.
+    /// </summary>
+    public bool IsTransparent { get; init; }
+
+    /// <summary>
+    /// Gets how the user holds the window, or <see langword="null"/>. While it is there, the platform moves the window with the mouse, from when it opens and also outside of the windows of the
+    /// application, and <see cref="IPlatformWindow.FindWindow"/> does not find it. A new one opens at the pointer, and not where the platform remembers it by the <see cref="Key"/>. It comes only
+    /// with <see cref="PlatformFeatures.HeldWindows"/>.
+    /// </summary>
+    public WindowGrip? Grip { get; init; }
+
+    /// <summary>
+    /// Gets where a popup wants to be. A window with an <see cref="Owner"/> can have a place too: it opens there, and in the middle of its owner without one. A place that the platform remembers by
+    /// the <see cref="Key"/> comes first.
+    /// </summary>
     public PopupPlacement Placement { get; init; }
+
+    /// <summary>
+    /// Gets the window in which this one was seen until now, or <see langword="null"/>. It is there when a window leaves an area of another one, or when the user tears something out. The new window
+    /// then opens where <see cref="Placement"/> says in the coordinates of that window, so that it seems to stay where it is. This comes before the place and the size of the <see cref="Key"/>.
+    /// A platform that knows no places leaves it out, and needs it no more after <see cref="IWindowPlatform.Create"/>.
+    /// </summary>
+    public IPlatformWindow? PlacedIn { get; init; }
 
     /// <summary>
     /// Gets the edges of a popup that are only for its shadow. They are in <see cref="Size"/>, and do not count for the place: they can lie over the

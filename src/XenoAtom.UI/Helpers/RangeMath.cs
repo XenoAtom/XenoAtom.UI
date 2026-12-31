@@ -11,6 +11,22 @@ internal static class RangeMath
     public static double Clamp(double value, double minimum, double maximum)
         => !(value > minimum) ? minimum : value < maximum ? value : Math.Max(minimum, maximum);
 
+    /// <summary>Brings a number into a range whose end is its start, such as 370 degrees to 10. What is no number becomes the smallest one.</summary>
+    public static double Wrap(double value, double minimum, double maximum)
+    {
+        if (value >= minimum && value < maximum)
+        {
+            return value;
+        }
+
+        var range = maximum - minimum;
+        var rest = (value - minimum) % range;
+        rest = rest < 0 ? rest + range : rest;
+
+        // Next to the largest number that is less than the range, the sum can be the end itself.
+        return range > 0 && double.IsFinite(rest) && minimum + rest < maximum ? minimum + rest : minimum;
+    }
+
     /// <summary>Gets where a number is in a range: 0 at its start, and 1 at its end.</summary>
     public static double GetFraction(double value, double minimum, double maximum)
     {
@@ -58,6 +74,27 @@ internal static class RangeMath
         }
 
         return AtStep((steps > 0 ? Math.Floor(at + near) : Math.Ceiling(at - near)) + steps, minimum, maximum, step);
+    }
+
+    /// <summary>Goes some steps from a number in a range whose end is its start. After the last step comes the first one, also when the way between them is shorter.</summary>
+    public static double StepAround(double value, int steps, double minimum, double maximum, double step)
+    {
+        value = Wrap(value, minimum, maximum);
+        if (!(step > 0) || !(maximum > minimum))
+        {
+            return value;
+        }
+
+        const double near = 1e-6;
+        var (at, end) = (GetIndex(value, minimum, step), GetIndex(maximum, minimum, step));
+        if (!(end < MaxIndex))
+        {
+            return Wrap(value + (steps * step), minimum, maximum);
+        }
+
+        var count = Math.Max(1, Math.Ceiling(end - near));
+        var index = (steps > 0 ? Math.Floor(at + near) : Math.Ceiling(at - near)) + steps;
+        return AtStep(index - (Math.Floor(index / count) * count), minimum, maximum, step);
     }
 
     /// <summary>Gets how many steps a number is from the smallest one. Half of each, because the way can be longer than the largest number.</summary>

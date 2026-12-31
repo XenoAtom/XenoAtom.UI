@@ -50,7 +50,7 @@ public sealed partial class TabView : Control
 
     // The tab that the pointer holds, where it was taken, and its place before.
     private Tab? _held;
-    private double _grip;
+    private PointF64 _grip;
     private int _heldFrom;
 
     private Visual? _newTab;
@@ -204,6 +204,41 @@ public sealed partial class TabView : Control
         }
     }
 
+    /// <summary>Gets the docking area whose tabs these are, or <see langword="null"/>. It decides what is open and in which order, and draws the plate as a frame.</summary>
+    internal Docking.DockView? Dock { get; init; }
+
+    /// <summary>Gets or sets whether the row is in the title of a window. Then its free part moves the window.</summary>
+    [Bindable]
+    internal partial bool IsInTitle { get; set; }
+
+    /// <summary>Gets or sets how much of the row at its start and at its end is for the buttons of the window.</summary>
+    [Bindable(Kind = PropertyKind.Place)]
+    internal partial InsetsF64 RowInsets { get; set; }
+
+    /// <summary>Gets what a docking area shows at the end of the row, or <see langword="null"/>.</summary>
+    internal Visual? EndPart
+    {
+        get;
+        init
+        {
+            field = value;
+            if (value is not null)
+            {
+                AddChild(value);
+            }
+        }
+    }
+
+    /// <summary>Gets or sets whether a docking area shows it above the others, while its tools are folded. Then it has a ground of its own.</summary>
+    [Bindable]
+    internal partial bool IsAbove { get; set; }
+
+    /// <summary>Gets where the pointer has taken the tab that it holds.</summary>
+    internal PointF64 Grip => _grip;
+
+    /// <summary>Gets the row of the tabs.</summary>
+    internal OverflowRow Row => _row;
+
     /// <summary>Gets the visual with the tabs. A renderer gives it its place and draws it.</summary>
     public Visual TabsPart => _row;
 
@@ -331,6 +366,37 @@ public sealed partial class TabView : Control
     }
 
     /// <inheritdoc/>
+    protected internal override bool IsPointerTarget => Dock is not null && !Bind.IsInTitle.Peek();
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerPressed(ref PointerEvent e)
+    {
+        if (e.Button == PointerButton.Left && Dock is { } dock && e.Kind != PointerKind.Touch && IsOverRow(e))
+        {
+            e.IsHandled = true;
+            if (OpenTab is { } tab)
+            {
+                Open(tab, takesFocus: true);
+                if (e.ClickCount == 2)
+                {
+                    dock.MaximizeGroup(tab);
+                }
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerMoved(ref PointerEvent e)
+    {
+        if (e.IsDragging && Dock?.TryLiftGroup(this) == true)
+        {
+            e.IsHandled = true;
+        }
+    }
+
+    private bool IsOverRow(in PointerEvent e) => new RectF64(default, TabsPart.Bind.Size.Peek()).Contains(e.GetPosition(TabsPart)) || e.GetPosition(this).Y < TabsPart.Bind.Size.Peek().Height;
+
+    /// <inheritdoc/>
     protected internal override void OnReloaded(Visual old)
     {
         if (old is TabView { _isUsed: true } view && view.IndexOf(view.SelectedTab) is >= 0 and var index && index < _tabs.UntrackedCount && _tabs.Get(index) is var tab && tab.Text == view.SelectedTab!.Text)
@@ -438,13 +504,24 @@ public sealed partial class TabView : Control
         }
     }
 
+    /// <summary>Brings the tabs into another order.</summary>
+    /// <param name="tab">A tab of this view.</param>
+    /// <param name="index">Its new place.</param>
+    internal void MoveTo(Tab tab, int index) => _row.Move(_row.UntrackedItems.IndexOf(tab), index);
+
+    /// <summary>Opens a tab without a word to anybody.</summary>
+    internal void ChooseFromDock(Tab? tab) => Choose(tab);
+
+    /// <summary>Gives the keyboard to what is in the open tab, as soon as it is there.</summary>
+    internal void FocusContent() => _body.TakeFocus();
+
     /// <summary>Gets whether the pointer holds a tab.</summary>
     internal bool IsHeld(Tab tab) => ReferenceEquals(_held, tab);
 
     /// <summary>The pointer has taken a tab.</summary>
     /// <param name="tab">The tab.</param>
     /// <param name="grip">Where it was taken, from its left side.</param>
-    internal void BeginDrag(Tab tab, double grip) => (_held, _grip, _heldFrom) = (tab, grip, _row.UntrackedItems.IndexOf(tab));
+    internal void BeginDrag(Tab tab, PointF64 grip) => (_held, _grip, _heldFrom) = (tab, grip, _row.UntrackedItems.IndexOf(tab));
 
     /// <summary>The pointer moves the tab that it holds.</summary>
     /// <param name="pointer">Where the pointer is, from the left side of the row.</param>
@@ -456,7 +533,7 @@ public sealed partial class TabView : Control
         }
 
         var width = tab.Bind.Size.Peek().Width;
-        var left = pointer - _grip;
+        var left = pointer - _grip.X;
         tab.IsDragged = true;
         _row.MoveHeld(tab, Bind.IsRightToLeft.Peek() ? _row.Bind.Size.Peek().Width - left - width : left);
     }
@@ -464,26 +541,35 @@ public sealed partial class TabView : Control
     /// <summary>The pointer lets the tab go, which goes to its place.</summary>
     internal void EndDrag()
     {
-        if (_held is { } tab)
+        if (Release() is { } tab)
         {
-            _held = null;
-            tab.IsDragged = false;
-            _row.Held = null;
+            Dock?.OnTabMoved(this, tab);
         }
     }
 
     /// <summary>The user does not want to move the tab any more.</summary>
     internal void CancelDrag()
     {
-        if (_held is { } tab)
+        if (Release() is { } tab)
         {
-            var isMoved = tab.Bind.IsDragged.Peek();
-            EndDrag();
-            if (isMoved)
-            {
-                _row.Move(_row.UntrackedItems.IndexOf(tab), Math.Min(_heldFrom, _tabs.UntrackedCount - 1));
-            }
+            _row.Move(_row.UntrackedItems.IndexOf(tab), Math.Min(_heldFrom, _tabs.UntrackedCount - 1));
         }
+    }
+
+    /// <summary>Takes the tab from the pointer.</summary>
+    /// <returns>The tab when the pointer has moved it.</returns>
+    private Tab? Release()
+    {
+        if (_held is not { } tab)
+        {
+            return null;
+        }
+
+        var isMoved = tab.Bind.IsDragged.Peek();
+        _held = null;
+        tab.IsDragged = false;
+        _row.Held = null;
+        return isMoved ? tab : null;
     }
 
     private void AddCommands()
@@ -583,6 +669,7 @@ public sealed partial class TabView : Control
             if (_tabs.Get(to).Bind.IsVisible.Peek())
             {
                 _row.Move(from, to);
+                Dock?.OnTabMoved(this, tab);
                 return;
             }
         }

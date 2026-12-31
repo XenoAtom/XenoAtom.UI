@@ -83,6 +83,10 @@ internal sealed partial class OverflowRow : Panel
     [Bindable(Kind = PropertyKind.Picture)]
     private partial int ShownVersion { get; set; }
 
+    /// <summary>Gets or sets the room that the others leave for one that comes: before which visual, and how wide. The count of the visuals is the end of the row.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial (int Index, double Width)? Gap { get; set; }
+
     // Where the held visual is, from the start of the line.
     [Bindable(Kind = PropertyKind.Content)]
     private partial double HeldLeft { get; set; }
@@ -228,6 +232,7 @@ internal sealed partial class OverflowRow : Panel
             }
         }
 
+        width += Gap is var (_, gap) ? context.Round(gap) + spacing : 0;
         var more = _more is null ? default : context.Measure(_more, LayoutConstraints.Unbounded).Natural;
         return new SizeHints
         {
@@ -247,23 +252,30 @@ internal sealed partial class OverflowRow : Panel
         var next = buffer.Span[..items.Length];
         next.Fill(true);
         SetRules(items, next);
-        var width = GetWidth(context, items, next, spacing);
+        var (gapIndex, gap) = Gap is var (at, wanted) ? (at, Math.Min(context.Round(wanted), bounds.Width / 2)) : (-1, 0);
+        var width = GetWidth(context, items, next, spacing) + (gapIndex >= 0 ? gap + spacing : 0);
 
         // The least important ones go until the others fit beside what stands for them.
         var hasLeftOut = width > bounds.Width + RoundingTolerance;
         var showsMore = hasLeftOut && CanStandForSome(items);
         var room = showsMore ? bounds.Width - context.Measure(_more!, LayoutConstraints.Unbounded).Natural.Width - spacing : bounds.Width;
-        while (width > room + RoundingTolerance && FindLeast(items, next) is >= 0 and var least)
+        if (hasLeftOut)
         {
-            next[least] = false;
-            SetRules(items, next);
-            width = GetWidth(context, items, next, spacing);
+            var taken = gapIndex >= 0 ? gap + spacing : 0;
+            LeaveOut(context, items, next, spacing, width - taken, room - taken);
+            width = GetWidth(context, items, next, spacing) + taken;
         }
 
         var isTooNarrow = showsMore && width > room + RoundingTolerance && GetWidth(context, items, next, spacing, ofMin: true) > room + RoundingTolerance;
         if (isTooNarrow)
         {
             next.Clear();
+        }
+
+        if (showsMore && !isTooNarrow && !LeavesOut(items, next))
+        {
+            // Only one is there, and it gets narrower. Nothing has to stand for others.
+            (showsMore, room) = (false, bounds.Width);
         }
 
         if (hasLeftOut != _hasLeftOut || showsMore != _showsMore || isTooNarrow != _isTooNarrow || !next.SequenceEqual(_isShown))
@@ -279,6 +291,7 @@ internal sealed partial class OverflowRow : Panel
         var (held, end) = (Held, room);
         for (var i = 0; i < items.Length; i++)
         {
+            LeaveGap(i);
             if (!next[i] || items[i].IsCollapsed)
             {
                 context.Arrange(items[i], default);
@@ -294,6 +307,7 @@ internal sealed partial class OverflowRow : Panel
             }
         }
 
+        LeaveGap(items.Length);
         if (_more is null)
         {
             return;
@@ -306,6 +320,11 @@ internal sealed partial class OverflowRow : Panel
         else
         {
             context.Arrange(_more, default);
+        }
+
+        void LeaveGap(int index)
+        {
+            left += index == gapIndex ? gap + spacing : 0;
         }
     }
 
@@ -404,17 +423,65 @@ internal sealed partial class OverflowRow : Panel
         return false;
     }
 
-    private int FindLeast(ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown)
+    private static bool LeavesOut(ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown)
     {
-        var (least, importance) = (-1, int.MaxValue);
-        for (var i = items.Length - 1; i >= 0; i--)
+        for (var i = 0; i < items.Length; i++)
         {
-            if (isShown[i] && items[i] is not Rule && !items[i].IsCollapsed && (GetImportance?.Invoke(items[i]) ?? 0) is var own && own < importance)
+            if (!isShown[i] && items[i] is not Rule && !items[i].IsCollapsed)
             {
-                (least, importance) = (i, own);
+                return true;
             }
         }
 
-        return least;
+        return false;
+    }
+
+    /// <summary>Leaves out visuals until the others fit: the least important ones first, and among the same ones the last.</summary>
+    private void LeaveOut(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> isShown, double spacing, double width, double room)
+    {
+        // One that cannot go has the largest number.
+        using var buffer = new Helpers.PooledBuffer<int>(items.Length);
+        var importances = buffer.Span[..items.Length];
+        var hasRules = false;
+        for (var i = 0; i < items.Length; i++)
+        {
+            var isRule = items[i] is Rule;
+            hasRules |= isRule;
+            importances[i] = isRule || items[i].IsCollapsed ? int.MaxValue : GetImportance?.Invoke(items[i]) ?? 0;
+        }
+
+        // One pass for all of the same importance. A row can have hundreds of tabs, and looking at all of them for each one that goes takes milliseconds.
+        while (width > room + RoundingTolerance && GetLeast(importances) is < int.MaxValue and var least)
+        {
+            for (var i = items.Length - 1; i >= 0 && width > room + RoundingTolerance; i--)
+            {
+                if (importances[i] != least)
+                {
+                    continue;
+                }
+
+                (importances[i], isShown[i]) = (int.MaxValue, false);
+                if (hasRules)
+                {
+                    SetRules(items, isShown);
+                    width = GetWidth(context, items, isShown, spacing);
+                }
+                else
+                {
+                    width -= context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Natural.Width + spacing;
+                }
+            }
+        }
+
+        static int GetLeast(ReadOnlySpan<int> importances)
+        {
+            var least = int.MaxValue;
+            foreach (var importance in importances)
+            {
+                least = Math.Min(least, importance);
+            }
+
+            return least;
+        }
     }
 }

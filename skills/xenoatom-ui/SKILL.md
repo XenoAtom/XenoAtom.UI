@@ -57,14 +57,16 @@ Application.Run(Desktop.Vulkan, static () =>
 - **Names help you later:** `new State<int>(0) { Name = "count" }`, and a `ToString` for a type of your own, are what the tools show.
 - **What a visual reads while it is drawn** makes it run again. For the offset of a list or the time, put the part that counts into a `Computed<T>`.
 - **The title bar** comes by itself, and is in the `Height`. More on it: `TitleBar = new TitleBar { Subtitle = "Inbox", Content = search }` of the [window](../../doc/window-systems.md#the-title-bar). Never put a second one into the content.
+- **Another window** is a `new Window(...)` with an `Owner`: `Application.Current.Show(window)` opens it on the screen, and [`WindowArea.Show`](../../doc/window-systems.md#windows-inside-of-a-window) in an area of a window. `ShowAsync` waits for its answer. `IsTool`, `IsModal`, `CanResize` and the [others](../../doc/window-systems.md#tools-notes-and-other-shapes) say what it is. A question with a text and buttons is a [`Dialog`](../../doc/popups.md).
 - **Colors** are names of the theme, such as `ThemeColor.Accent`. A color of your own does not follow the theme, and nobody checks its contrast.
 - **Sizes** come from what is in a visual. A fixed `Width` cuts off a longer text, another language or a larger font. `MinWidth`, `Grow` and `Stretch` do not.
 - **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`. From about a hundred items on use a [`ListView`](../../doc/lists.md): it has visuals only for what can be seen, and gives them to other items. As tiles beside each other it is a [`TileView`](../../doc/lists.md#tiles). With items in items it is a [`TreeView`](../../doc/trees.md). With a column for each value it is a [`DataGrid`](../../doc/grids.md). The output of a program goes into a [`LogView`](../../doc/logs.md).
+- **A place for files** is a [`DropZone`](../../doc/drag-and-drop.md#a-place-for-files), with a button for the dialog and all states. Any other visual takes something with `.Drop(…)`, and shows it by itself.
 - **Motion** of controls is there by default, and never for what the hand holds or scrolls. Give no control a time of its own: [`app.Motions`](../../doc/motion.md) has the speed and the times of the whole app. `.Animate(motion)` lets a visual of yours glide.
 - **The UI thread** owns all of it. Use `await` in a handler, and `Dispatcher.Post` from another thread.
 - An `Id` on what a test or an agent needs: `.Id("save")`.
 
-[Getting started](../../doc/getting-started.md) has the layout, [Values](../../doc/values.md) and [Text](../../doc/text.md) the controls, [Popups](../../doc/popups.md) menus and dialogs, [Controls](../../doc/controls.md) a visual of your own.
+[Getting started](../../doc/getting-started.md) has the layout, [Values](../../doc/values.md) and [Text](../../doc/text.md) the controls, [Popups](../../doc/popups.md) menus and dialogs, [Docking](../../doc/docking.md) tools around documents as in an IDE, [Controls](../../doc/controls.md) a visual of your own.
 
 ## Write a test
 

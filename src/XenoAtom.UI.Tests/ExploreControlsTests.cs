@@ -4,6 +4,8 @@
 
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Docking;
+using XenoAtom.UI.DragDrop;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
@@ -180,6 +182,22 @@ public sealed class ExploreControlsTests
             await Task.Yield();
             e.IsCanceled = count.Value % 3 == 0;
         };
+        var dock = new DockView(key => key.Name == "far" && count.Value % 3 == 0 ? null : new DockPane(key.Name, () => new VStack(new TextBox { Name = $"In {key}" }, new Button("More").Click(() => count.Value++)))
+        {
+            IsDocument = key.Name.StartsWith("doc", StringComparison.Ordinal), Icon = Icons.File, HasSeveralViews = true, Tools = key.Name == "log" ? new Button("Clear") : null, Badge = key.Name == "log" ? "3" : null,
+        })
+        {
+            Name = "Panes", Height = 260, EmptyContent = new Button("Open one"),
+        }.Strips(() => count.Value % 4 < 2 ? DockStripMode.Folded : DockStripMode.Always).IsLocked(() => count.Value % 7 == 6);
+        dock.AddLayout("Edit", new DockLayout(new DockGroup("doc 1", "doc 2")).WithTools(DockSide.Left, DockSplit.Column("files", "far"), 90).WithTools(DockSide.Bottom, new DockGroup("log", "find"), 80));
+        dock.AddLayout("Run", new DockLayout(new DockGroup()).WithTools(DockSide.Right, new DockGroup("log", "far"), 100).Fold(DockSide.Right, true));
+        var docks = new WrapStack(
+            new Button("Preview").Click(() => dock.Show(new DockItem($"doc {count.Value++ % 6}") { IsPreview = true }, DockPlace.Documents)),
+            new Button("Other layout").Click(() => dock.ShowLayout(dock.LayoutName == "Run" ? "Edit" : "Run")),
+            new Button("Take back").IsEnabled(() => dock.CanUndo).Click(() => dock.Undo()),
+            new Button("Look again").Click(() => dock.Refresh("far")),
+            new Button("Reset").Click(dock.ResetLayout),
+            new Button("Save").Click(() => dock.LoadLayouts(dock.SaveLayouts()))) { Spacing = 6 };
         var ask = new Button("Ask");
         ask.Click(async () => log.Text = $"{(await new Dialog("Really?", "It cannot be undone.").ShowAsync(ask))?.GetType().Name}");
         var window = new Window("Everything")
@@ -204,14 +222,23 @@ public sealed class ExploreControlsTests
 
                 // Not wider than the smallest window: the page scrolls only down, and Tab would go to a button that nobody can see.
                 new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 220)),
+                new HStack(dock.Grow(1)).Width(() => 160 + (count.Value * 47 % 110)),
+                docks,
                 new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),
                 new WrapStack(owner, menuOwner, ask, new Button("Find").Click(() => palette.Open(owner.Window!)), new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
-                new Group(null, new VStack(new HStack(new Lamp().Text(() => $"Lamp {count.Value}").State(() => (LampState)(count.Value % 5)), new Rule { IsVertical = true }, new If(() => count.Value % 2 == 1, static () => new Spinner())) { Spacing = 6 }, new Rule(), new ProgressBar { Name = "Progress" }.Value(() => count.Value % 4 == 3 ? null : count.Value / 12d).IsFailed(() => isOpen.Value)) { Spacing = 6 }).Title(() => count.Value % 3 == 0 ? null : "Group"),
+                new Group(null, new VStack(new HStack(new Lamp().Text(() => $"Lamp {count.Value}").State(() => (LampState)(count.Value % 5)), new Rule { IsVertical = true }, new If(() => count.Value % 2 == 1, static () => new Spinner())) { Spacing = 6 }, new Rule(), new ProgressBar { Name = "Progress" }.Value(() => count.Value % 4 == 3 ? null : count.Value / 12d).IsFailed(() => isOpen.Value), new ProgressBar { Name = "In each look", Steps = ["Read", "Check", "Write"] }.Look(() => GetProgressLook(count.Value)).Value(() => load.Value < 0 || double.IsNaN(load.Value) ? null : load.Value / 9).SecondValue(() => count.Value % 3 == 1 ? .8 : null).IsPaused(() => !isOn.Value).IsFailed(() => isOpen.Value)) { Spacing = 6 }).Title(() => count.Value % 3 == 0 ? null : "Group"),
 
                 new WrapStack(
                     new Button("Measure").Click(() => load.Add(count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
                     new Meter { Name = "Load", Maximum = 10, CautionFrom = 6, FaultFrom = 8, HoldsPeak = true, Width = 80 }.Value(() => load.Value),
+                    new Meter { Name = "Balance", Minimum = -10, Maximum = 10, FillFrom = 0, Target = 5, IsVertical = true, Height = 60, Colors = ColorScale.Zones((-10, ThemeColor.Chart1), (0, ThemeColor.Chart2)) }.Value(() => load.Value),
+                    new Meter { Name = "Level in each look", Maximum = 10, Unit = "GB", CautionFrom = 6, FaultFrom = 8 }
+                        .Look(() => GetMeterLook(count.Value)).Value(() => load.Value).HoldsPeak(isOn).IsVertical(() => isOpen.Value).Parts(() => count.Value % 5 == 2 ? [new("Photos", 3), new("Apps", count.Value % 7)] : null),
+                    new Gauge { Name = "Round load", Maximum = 10, CautionFrom = 6, FaultFrom = 8, HoldsPeak = true, MarkDistance = 2, ShowsName = true, Content = new Gauge { Name = "In it", Color = ThemeColor.Chart1 }.Value(() => count.Value / 9d) }
+                        .Value(() => load.Value).Kind(() => (GaugeKind)(count.Value % 3)).Arc(() => (GaugeArc)(count.Value % 5)).Width(() => 20 + (count.Value * 37 % 180)),
+                    new Gauge { Name = "Goal", FillFrom = .5, Target = .7, Unit = "x", Colors = ColorScale.Blend((0, ThemeColor.Chart1), (1, ThemeColor.Chart3)) }
+                        .Value(() => count.Value / 9d).Kind(() => (GaugeKind)(count.Value % 3)).Arc(() => (GaugeArc)(count.Value % 5)).IsEnabled(() => isOn.Value),
                     new Sparkline { Name = "Small load", History = load }.IsLive(() => count.Value % 2 == 0),
                     new Scope { Name = "Large load", History = load, Maximum = 10, Unit = "W", Width = 140, Height = 60 }.IsPaused(() => isOpen.Value),
                     new Button("Add points").Click(() => points.Add(count.Value * 5, count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
@@ -273,7 +300,7 @@ public sealed class ExploreControlsTests
                 new WrapStack(new CheckBox("Check").IsOn(isOn), new CheckBox("Part").IsMixed(() => isOn.Value), new Switch("Switch", "Follows a function").IsOn(() => isOpen.Value).OnToggled(_ => isOpen.Value = !isOpen.Value), new ToggleButton("Toggle").IsOn(isOn)) { Spacing = 6 },
                 new RadioGroup<int>(count, new RadioButton<int>(1, "One"), new If(() => isOn.Value, static () => new RadioButton<int>(2, "Two", "Comes and goes")), new HStack(new RadioButton<int>(3, "Three"), new TextBox { Name = "Of three" })),
                 new HStack(new SegmentedControl<int>(count, 1, 2, 3, 4), new Select<int>(count, 0, 1, 2, 3, 4, 5) { Name = "One of six", Filter = static number => number != 3 }, new Select<int>(count, static number => $"Row {number}") { Name = "Row", Choices = rows, Placeholder = "No row" }),
-                new HStack(new Slider(level) { Step = .1, DefaultValue = .5, MarkDistance = .5, Name = "Level" }, new Slider(level) { IsVertical = true, Height = 60, Name = "Fader" }, new TextBlock(() => $"{level.Value:0.00}")),
+                new HStack(new Slider(level) { Step = .1, DefaultValue = .5, MarkDistance = .5, Name = "Level" }, new Slider(level) { IsVertical = true, Height = 60, Name = "Fader" }, new Dial(level) { Name = "Knob", Step = .05, DefaultValue = .5, MarkDistance = .1 }.Kind(() => (DialKind)(count.Value % 3)).ShowsValue(() => isOn.Value), new Dial(level) { Name = "Angle", IsEndless = true, Width = 30 }, new Dial(level) { Name = "Names", Minimum = -1, Scale = ValueScale.Power(2), Marks = ValueMarks.Named((-1, "Low"), (0, "Off"), (1, "High")), Width = 90, LiveValue = .3 }.Modulation(() => level.Value - .5), new TextBlock(() => $"{level.Value:0.00}")),
                 new WrapStack(new Button("Insert").Click(() => rows.Insert(count.Value % (rows.Count + 1), next++)), new Button("Remove").Click(() =>
                 {
                     if (rows.Count > 0)
@@ -322,6 +349,15 @@ public sealed class ExploreControlsTests
                     new Button("Graft").Click(() => (twigs[0].Children is { IsLoaded: true } inner ? inner.Items : twigs).Insert(0, new Twig(1000 + next++, count))),
                     new Button("Prune").IsEnabled(() => twigs.Count > 1).Click(() => twigs.RemoveAt(count.Value % twigs.Count)),
                     new Button("Read again").Click(() => _ = twigs[0].Children?.ReloadAsync())) { Spacing = 6 },
+                new HStack(
+                    new TextBlock("A word").Drag(() => new DragData($"Word {count.Value}")),
+                    new DropZone("Words and files") { Content = new TextBlock(() => $"Count {count.Value}"), Height = 170 }
+                        .Hint(() => count.Value % 2 == 0 ? "Not each of them" : null)
+                        .ShowsContent(() => count.Value % 3 == 1)
+                        .IsOverlay(() => count.Value % 5 == 4)
+                        .Take<string>(_ => count.Value++, text => text.EndsWith('3') ? "No 3" : null)
+                        .TakeFiles(_ => count.Value % 2 == 0 ? Task.CompletedTask : Task.FromException(new IOException("Not there")), new FileDialogFilter("Texts", ["txt"]))
+                        .Grow(1)) { Spacing = 6 }.Width(() => 200 + (count.Value * 41 % 90)),
                 new WrapStack(
                     new Button("Another line").Click(() => code.Insert(code.GetLine(count.Value % code.LineCount).Start, $"line {count.Value}\n")),
                     CreateNoted(new CodeEditor(code) { Name = "Code", Width = 200, Height = 100, FoldFinder = IndentFoldFinder.Default, Completer = new WordCompleter() }).WrapsLines(() => count.Value % 2 == 1).TabSize(() => (count.Value % 8) + 1).SpaceMarks(() => (EditorSpaceMarks)(count.Value % 3)),
@@ -389,4 +425,28 @@ public sealed class ExploreControlsTests
         public ValueTask<IReadOnlyList<TextCompletion>> CompleteAsync(TextCompletionRequest request, CancellationToken cancellationToken)
             => new([new("first"), new("second") { Detail = "2" }, new("both") { NewText = "()", CaretOffset = 1 }]);
     }
+
+    // A look that changes takes all that the one before it has drawn and kept.
+    private static ControlRenderer<ProgressBar> GetProgressLook(int number) => (number % 8) switch
+    {
+        0 => ProgressBarLooks.Solid,
+        1 => ProgressBarLooks.Percent,
+        2 => ProgressBarLooks.Blocks,
+        3 => ProgressBarLooks.Wave,
+        4 => ProgressBarLooks.Gradient,
+        5 => ProgressBarLooks.Steps,
+        6 => ProgressBarLooks.Ring,
+        _ => ProgressBarLooks.Stripes,
+    };
+
+    private static ControlRenderer<Meter> GetMeterLook(int number) => (number % 7) switch
+    {
+        0 => MeterLooks.Solid,
+        1 => MeterLooks.Dots,
+        2 => MeterLooks.Parts,
+        3 => MeterLooks.Marker,
+        4 => MeterLooks.Battery,
+        5 => MeterLooks.Signal,
+        _ => MeterLooks.Channel,
+    };
 }

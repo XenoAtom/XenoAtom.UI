@@ -33,7 +33,7 @@ public sealed class SplitButtonPart : Pressable
     protected override bool TakesEnter => true;
 
     /// <inheritdoc/>
-    protected override int FadingStates => base.FadingStates | (IsDown ? 2 : 0);
+    protected override int FadingStates => Owner.Kind == ButtonKind.Quiet ? 0 : base.FadingStates | (IsDown ? 2 : 0);
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

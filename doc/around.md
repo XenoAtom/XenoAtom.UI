@@ -59,7 +59,7 @@ It has the places of an app, and one of them is open. `Value` is this place, and
 - **The keys:** the arrows, Home, End and letters open a place at once. The keyboard stays in the list.
 - **A place that is not in the list**, or that the filter hides, stays open, and no row is chosen.
 
-`ListView` is for things that somebody selects and works with, and `TabView` for documents that somebody closes.
+`ListView` is for things that somebody selects and works with, and `TabView` for documents that somebody closes. When the user should put them beside each other, or tools around them, use a [`DockView`](docking.md).
 
 ## Breadcrumb
 

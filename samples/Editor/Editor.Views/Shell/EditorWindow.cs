@@ -101,9 +101,13 @@ public sealed class EditorWindow
         var body = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(Seam, 0, Seam, 0) }
             .Bottom(CreateStatus().IsVisible(() => !IsStart))
             .Center(new If(() => IsStart, () => new Plate(new If(() => _isReady.Value, () => new StartView(_context, OpenFolder, OpenLast)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }) { Padding = default }, () => _work) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
-        body.Drop((DropEvent e, FileList? _) => e.Effect = e.IsFromOutside && _session.Disk.IsOfComputer ? DropEffect.Copy : DropEffect.None, (DropEvent _, FileList files) => OpenAll(files));
+
+        // A disk that is only played has no place for the files of the computer.
+        Visual all = _session.Disk.IsOfComputer
+            ? new DropZone("Let go to open it") { Hint = "A folder, or files", Icon = Icons.FolderOpen, IsOverlay = true, Content = body }.TakeFiles(OpenAll)
+            : body;
         _window.TitleBar = CreateTitle();
-        _window.Content = new ZStack(body, _files.Anchor) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        _window.Content = new ZStack(all, _files.Anchor) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         _window.StateChanged += (_, _) =>
         {
             if (_window.IsActive)

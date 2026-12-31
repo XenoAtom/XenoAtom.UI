@@ -16,7 +16,11 @@ namespace XenoAtom.UI.Sdl;
 internal static unsafe partial class X11Errors
 {
     private const byte BadWindow = 3;
+    private const byte BadDrawable = 9;
     private const byte SendEvent = 25;
+
+    [ThreadStatic]
+    private static bool t_isLooking;
 
     private static readonly Lock s_lock = new();
     private static delegate* unmanaged[Cdecl]<nint, ErrorEvent*, int> s_next;
@@ -33,9 +37,20 @@ internal static unsafe partial class X11Errors
         }
     }
 
+    /// <summary>Gets or sets whether this thread goes through the windows of all programs now. One of them can close at any time, and then there is no answer instead of an error.</summary>
+    public static bool IsLooking
+    {
+        get => t_isLooking;
+        set
+        {
+            IgnoreEventsToDeadWindows();
+            t_isLooking = value;
+        }
+    }
+
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int Handle(nint display, ErrorEvent* error)
-        => error->Code == BadWindow && error->Request == SendEvent || s_next is null ? 0 : s_next(display, error);
+        => error->Code == BadWindow && error->Request == SendEvent || (t_isLooking && error->Code is BadWindow or BadDrawable) || s_next is null ? 0 : s_next(display, error);
 
     [LibraryImport("libX11.so.6")]
     private static partial delegate* unmanaged[Cdecl]<nint, ErrorEvent*, int> XSetErrorHandler(delegate* unmanaged[Cdecl]<nint, ErrorEvent*, int> handler);

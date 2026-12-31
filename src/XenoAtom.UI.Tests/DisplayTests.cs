@@ -176,8 +176,10 @@ public sealed class DisplayTests
         app.Turn();
         app.FinishMotion();
 
-        // The three marks of the spinner go on and off, and then there is a rest: four times in a beat.
-        Assert.IsTrue(Count().Frames is 8 or 9);
+        // The spinner alone does so too, and the application sleeps.
+        seen = Count();
+        Assert.IsTrue(seen.Frames is 60 or 61, $"{seen}");
+        Assert.AreEqual((0, 0, 0), (seen.Scenes, seen.Measured, seen.RecordedGroups));
         bar.Value = null;
         place.IsVisible = false;
         app.Turn();
@@ -195,7 +197,7 @@ public sealed class DisplayTests
     [TestMethod]
     public void WithReducedMotion_NothingMoves()
     {
-        using var app = new TestApplication(static () => new Window("Test") { Content = new VStack(new ProgressBar(), new Spinner()) }, new TestOptions { SystemSettings = new() { HasReducedMotion = true } });
+        using var app = new TestApplication(static () => new Window("Test") { Content = new ProgressBar() }, new TestOptions { SystemSettings = new() { HasReducedMotion = true } });
         app.Advance(TimeSpan.FromSeconds(1));
         Assert.AreEqual(0, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(3))).Frames);
     }

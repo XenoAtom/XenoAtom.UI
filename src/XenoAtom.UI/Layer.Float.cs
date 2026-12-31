@@ -28,6 +28,7 @@ internal sealed partial class Layer
 
         var layer = new Layer
         {
+            Kind = kind,
             Content = content,
             Anchor = place.Anchor,
             AnchorPoint = place.Point,

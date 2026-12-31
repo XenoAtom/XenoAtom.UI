@@ -13,13 +13,16 @@ internal sealed class WindowTasks : Run
 {
     private readonly TaskBoard _board;
     private readonly Window _window;
-    private WindowProgress _shown;
+
+    // The window of the system in whose button they are.
+    private Window? _root;
     private bool _hasClosed;
 
     public WindowTasks(TaskBoard board, Window window)
     {
         (_board, _window) = (board, window);
         window.Closing += OnClosing;
+        window.Closed += OnClosed;
 
         // Also while the window is minimized: this is when the user looks at the task bar.
         board.Application.Queue.Enqueue(this);
@@ -34,10 +37,35 @@ internal sealed class WindowTasks : Run
     /// <inheritdoc/>
     protected override void Execute()
     {
+        var root = _window.SystemWindow ?? _window;
+        if (_root is not null && !ReferenceEquals(_root, root))
+        {
+            // The window has gone from an area to the screen, or back.
+            Show(_root);
+        }
+
+        _root = root;
+        Show(root);
+    }
+
+    /// <summary>The tasks of the window do not count any more for the window around it.</summary>
+    public void ShowOthers()
+    {
+        if (_root is not null && !ReferenceEquals(_root, _window))
+        {
+            Show(_root);
+        }
+    }
+
+    private void Show(Window root) => root.View?.SetProgress(GetProgress(root));
+
+    /// <summary>Gets how far all tasks in a window of the system are, also those of the windows in its areas.</summary>
+    private WindowProgress GetProgress(Window root)
+    {
         var (working, known, failed, sum) = (0, 0, 0, 0.0);
         foreach (var task in _board.All)
         {
-            if (!task.IsOf(_window))
+            if (task.HasLeftWindow || !ReferenceEquals(task.Window.SystemWindow ?? task.Window, root))
             {
                 continue;
             }
@@ -62,12 +90,7 @@ internal sealed class WindowTasks : Run
         // The bar is as wide as a button, so a hundredth is enough.
         var value = known == 0 ? 0 : Math.Round(sum / working, 2);
         var kind = failed > 0 ? WindowProgressKind.Failed : known > 0 ? WindowProgressKind.Known : working > 0 ? WindowProgressKind.Unknown : WindowProgressKind.None;
-        var shown = new WindowProgress(kind, kind == WindowProgressKind.Failed && known == 0 ? 1 : value);
-        if (shown != _shown)
-        {
-            _shown = shown;
-            _window.View?.SetProgress(shown);
-        }
+        return new WindowProgress(kind, kind == WindowProgressKind.Failed && known == 0 ? 1 : value);
     }
 
     /// <inheritdoc/>
@@ -128,11 +151,15 @@ internal sealed class WindowTasks : Run
         }
     }
 
+    // One in an area that is in no window leaves nothing when it closes, so the board has not heard of it.
+    private void OnClosed(object? sender, EventArgs e) => _board.Forget(_window);
+
     /// <summary>The window has closed.</summary>
     public new void Dispose()
     {
         base.Dispose();
         _hasClosed = true;
         _window.Closing -= OnClosing;
+        _window.Closed -= OnClosed;
     }
 }

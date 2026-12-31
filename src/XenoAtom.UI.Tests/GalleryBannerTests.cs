@@ -64,10 +64,9 @@ public sealed partial class GalleryBannerTests
     [TestMethod]
     public void ItStandsStill_AlsoUnderThePointer()
     {
-        using var app = Show(1100, "");
+        using var app = Show(1100, "", hasMotion: true);
         Assert.IsNull(app.Platform.NextFrame);
         app.Find(Role.Image, "XenoAtom.UI").Hover();
-        app.FinishMotion();
         Assert.IsNull(app.Platform.NextFrame);
     }
 
@@ -126,10 +125,10 @@ public sealed partial class GalleryBannerTests
         }
     }
 
-    private static TestApplication Show(double width, string args)
+    private static TestApplication Show(double width, string args, bool hasMotion = false)
     {
         Assert.IsTrue(GalleryOptions.TryParse(args.Split(' ', StringSplitOptions.RemoveEmptyEntries), out var options, out var error), error);
-        var app = new TestApplication(() => MainWindow.Create(options));
+        var app = new TestApplication(() => MainWindow.Create(options), new TestOptions { HasMotion = hasMotion });
         app.Resize(new SizeF64(width, 700));
         app.FinishMotion();
         if (app.Exists(Role.RadioButton, "Touch"))

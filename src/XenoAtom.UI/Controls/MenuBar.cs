@@ -511,7 +511,7 @@ public sealed partial class MenuBar : Control, IMenuHost
     {
         foreach (var child in _row.PlacedChildren)
         {
-            if (child is MenuBarItem { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } item && new RectF64(item.GetPositionInWindow(), item.Size).Contains(position))
+            if (child is MenuBarItem { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } item && item.GetSeenBounds().Contains(position))
             {
                 return item;
             }

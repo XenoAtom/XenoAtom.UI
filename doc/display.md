@@ -26,7 +26,7 @@ var services = new Plate(new VStack(
 | `Rule` | A thin line. `IsVertical` for one between visuals side by side |
 | `Lamp` | A state, as a light and a word |
 | `ProgressBar` | How far something is, or that nobody knows |
-| `Spinner` | That something goes on |
+| [`Spinner`](#spinner) | That something goes on |
 | `Image` | A file with an image, or one that the app has made |
 | `Link` | A text that leads somewhere |
 
@@ -60,7 +60,59 @@ var copy = new VStack(
 - **Value:** from 0 to 1. Something that has begun is never empty, and only 1 is full. Without a value a piece runs through the bar.
 - **Steps:** a value that comes in steps glides evenly from one to the next, for an eighth at most. It takes only a little longer than the steps are apart, so the bar does not lag behind a value that comes often.
 - **Text:** the bar has no text of its own. Put one beside it which says what goes on, and in the end what came of it.
-- **Error:** `IsFailed` colors the bar and leaves it at its value.
+- **Paused and failed:** `IsPaused` and `IsFailed` leave the bar at its value, in another color and with two marks or a cross at its end. Nothing repeats then.
+- **Done:** at 1 the bar is green, and a soft light runs over it once. It does this only when somebody could see the last step.
+- **A second value:** `SecondValue` is a weaker part behind the first one, such as what is loaded of a film that plays.
+- **Steps of the work:** `Steps` has their names. Each has an equal part of the value, and a screen reader says which one is at work.
+
+A bar without a value moves on the window thread: the app draws nothing again for it. It is drawn in each refresh of the display, so that it runs smoothly, and only its own place is drawn again. It costs no frame while it is hidden or scrolled away. With reduced motion it stands still.
+
+`ProgressBarLooks` has eleven looks. The [gallery](getting-started.md#the-gallery) shows all of them at the same work:
+
+```csharp
+var install = new ProgressBar { Look = ProgressBarLooks.Steps, Steps = ["Download", "Check", "Install"] }.Value(() => progress.Value);   // This one
+details.Use(ProgressBarLooks.Line);                                                                                                      // All in a part of the window
+Application.Current.Use(ProgressBarLooks.Solid);                                                                                         // All in the app
+```
+
+- **Which one counts:** the `Look` of the bar, then the nearest `Use`, then the [skin](looks.md#skins), as for a [spinner](#spinner). All looks have the same states, so an app can change the look and nothing else.
+- **Size:** each look has its own height, and `Height` sets another. `Ring` is as wide as it is high: 16 beside a text, and from about 40 on with its number.
+- **Color and speed:** `Color` is the one while it is at work, and `Speed` is for what repeats, such as stripes.
+- **In a narrow place** `Steps` shows only the name of the step at work, and signs for the others.
+
+### Your own progress bar
+
+A class derived from `ProgressBarLook` draws the bar as if all was done. The bar shows as much of it as there is, moves its end evenly, and has all states:
+
+```csharp
+using XenoAtom.Drawing;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
+
+// Bars that rise.
+sealed class StairsLook : ProgressBarLook
+{
+    protected override void DrawRest(ProgressBar control, DrawContext context, RectF64 track) => DrawStairs(context, track, RestColor);
+
+    protected override void DrawFill(ProgressBar control, DrawContext context, RectF64 track, ThemeColor color) => DrawStairs(context, track, color);
+
+    private static void DrawStairs(DrawContext context, RectF64 track, ThemeColor color)
+    {
+        for (var x = 0.0; x < track.Width; x += 8)
+        {
+            var height = track.Height * (.25 + (.75 * x / track.Width));
+            context.Fill(RectF64.FromSize(track.Left + x, track.Bottom - height, 5, height), color);
+        }
+    }
+}
+```
+
+- **Without a class,** `new ProgressBarLook { Height = 12, Radius = 3, Gap = 4, Glows = true }` changes the plain bar. `StripedProgressLook`, `BlockProgressLook`, `GradientProgressLook` and the others have properties of their own too.
+- **What travels** in the filling goes into `using (Travel(control, context, way, period))`. The window thread moves it, and it stands still when the work does.
+- **Something quite different** is a [renderer](looks.md#renderers) that draws freely.
+
+## Spinner
 
 A `Spinner` is for an answer that comes soon. It is seen only an eighth after it has come into the window, so quick work does not make it flash:
 
@@ -68,9 +120,96 @@ A `Spinner` is for an answer that comes soon. It is seen only an eighth after it
 var packages = new If(() => isLoading.Value, () => new HStack(new Spinner(), "Reading the packages") { Spacing = 8 });
 ```
 
-Both move on the window thread: the app draws nothing again for them. They cost no frame while they are hidden or scrolled away. With reduced motion they stand still.
+`SpinnerLooks` has sixteen looks. The [gallery](getting-started.md#the-gallery) shows all of them at work, and lets you play with them:
 
-A bar without a value is drawn in each refresh of the display, so that it runs smoothly. Only its own place is drawn again. The marks of a spinner stay where they are and go on and off in the beat, so it needs only four frames in half a second.
+```csharp
+var listening = new Spinner { Look = SpinnerLooks.Voice, Height = 48 };   // This one
+details.Use(SpinnerLooks.Dots);                                           // All in a part of the window
+Application.Current.Use(SpinnerLooks.Comet);                              // All in the app
+```
+
+- **Which one counts:** the `Look` of the spinner, then the nearest `Use`, then the [skin](looks.md#skins). A `Look` that is `null`, the default, means that what is around it decides. Timbre has `Sweep`, and Draft has `Spokes`.
+- **Size:** as high as a line of text, 16 units at 100 %. `Height` or `Width` makes it larger, and the other side follows. `Duet`, `Orbit` and `Ripple` are meant for 24 and more. `Voice` and `Metronome` have a simpler picture below that.
+- **Color:** `ThemeColor.Signal`, the color of what the machine does. On a surface with a color of its own for texts, such as a primary button, it is this one. `Color` sets another.
+- **Speed:** 2 takes half of the time, and with 0 it stands still where it is, until it goes on from there.
+- **Less motion:** it stands still, and only fades slowly. So somebody still sees that the app has not stopped.
+- **Costs:** the window thread draws it, and the app does nothing for it. One up to 80 pixels high leaves out refreshes of the display as long as 60 in a second remain: 60 of 120, and 72 of 144. A larger one goes with the display. It draws nothing while it is hidden or scrolled away.
+
+### Your own spinner
+
+A look is a time and some marks. The marks stand on a grid of 24 x 24 with 0, 0 in its middle, and each number can be a `LoopValue`, which changes during the loop:
+
+```csharp
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
+
+static class Looks
+{
+    // Eight lines around the middle. A light goes from one to the next.
+    public static SpinnerLook Sun { get; } = new(
+        TimeSpan.FromSeconds(1),
+        LoopMark.Bar(2.4, 6).Opacity(LoopValue.Flash(.3, 1)).Ring(8, radius: 8));
+
+    // A dot that beats, in a ring that turns.
+    public static SpinnerLook Heart { get; } = new(
+        TimeSpan.FromSeconds(1.2),
+        LoopMark.Arc(radius: 10, line: 2, length: .8).Turn(LoopValue.Line(0, 1)),
+        LoopMark.Dot(LoopValue.Through((0, 6), (.2, 10), (.5, 6), (1, 6))));
+}
+```
+
+`Looks.Sun` is used as each other look: with `Look`, with `Use`, or from `GetSpinner` of a skin.
+
+| Mark | |
+| :--- | :--- |
+| `Dot`, `Bar`, `Icon` | A circle, a rectangle with round corners, an icon |
+| `Arc`, `Tail` | A part of a ring, and one that fades to its end. A length of 1 is the whole ring |
+| `Wave` | A line that swings, and is still at both ends |
+
+- **Each mark** can be changed with `X`, `Y`, `Turn` (around itself), `Orbit` (around the middle), `Scale`, `Opacity` and `Delay`.
+- **Several of them** come from `Ring`, `Row` and `Grid`. Each begins its loop a little later than the one before it.
+- **A `LoopValue`** goes there and back (`Wave`), always on (`Line`), comes at once and fades (`Flash`), or goes through values of your own, each with its moment from 0 to 1 (`Through`). A number alone stays.
+- **No jerk at the end:** the last value has to be the first one again. For a turn, a whole turn more is the same place.
+- **`Opacity` is a part of the contrast.** So .3 is seen as well in a light theme as in a dark one.
+- **Not square:** `new SpinnerLook(new LoopPicture(period, marks) { Width = 36 })`. There `RestTime` is the moment that is seen with less motion, and `IsDirectional` mirrors it where the text goes from right to left.
+- **Not harder than three times in a second:** a large mark that goes on and off faster can hurt people with epilepsy.
+- **In another control** a renderer draws the same marks with [`context.Loop`](motion.md#in-a-renderer).
+
+A look is a [renderer](looks.md#renderers), so for a picture that no mark describes, or one with several colors, write one that draws freely. What moves in it is for the window thread too, see [In a renderer](motion.md#in-a-renderer):
+
+```csharp
+using XenoAtom.Drawing;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
+
+// The sign of the app in its two colors. It breathes.
+sealed class SignLook : ControlRenderer<Spinner>
+{
+    public static SignLook Default { get; } = new();
+
+    public override SizeHints Measure(Spinner control, MeasureContext context) => new(new SizeF64(24, 24));
+
+    public override void Render(Spinner control, DrawContext context)
+    {
+        if (!control.IsShown)
+        {
+            return;     // Not in its first moment
+        }
+
+        using (context.Pulsing(Pulse.Breathe(new Motion(TimeSpan.FromSeconds(1.5)), low: .3)))
+        {
+            context.Fill(RectF64.FromSize(0, 0, 10, 24), 3, ThemeColor.Accent);
+            context.Fill(RectF64.FromSize(14, 8, 10, 16), 3, ThemeColor.Signal);
+        }
+    }
+}
+```
+
+It is used in the same way: `new Spinner { Look = SignLook.Default }`, or `app.Use(SignLook.Default)`. `Color` and `Speed` do only what it makes of them.
+
+A native app contains only the looks that its code names.
 
 ## Image
 

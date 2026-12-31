@@ -1,0 +1,8 @@
+Load of the computer (14 cores) in the last 1, 5 and 15 minutes. Before the first line, builds and tests had run.
+13:20:19 load 1.77 2.35 16.40
+13:22:22 load 0.99 1.83 14.27
+13:24:22 load 1.05 1.59 12.53
+13:26:22 load 1.08 1.41 11.07
+13:28:22 load 0.80 1.30 9.76
+13:30:22 load 1.33 1.29 8.64
+13:31:28 load 1.46 1.32 8.11

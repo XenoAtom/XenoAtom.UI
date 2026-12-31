@@ -185,6 +185,10 @@ public sealed partial class LogView : ItemsView<LogLine, long>
     }
 
     /// <inheritdoc/>
+    /// <remarks>What stands before a text decides how much room it has, and so where it wraps.</remarks>
+    internal override int RowLook => ((int)Wrapping << 2) | (ShowsTime ? 2 : 0) | (Document.HasSources ? 1 : 0);
+
+    /// <inheritdoc/>
     internal override void UpdateItems()
     {
         var (offset, viewport) = (ScrollPart.Offset.Y, ScrollPart.Viewport.Height);
