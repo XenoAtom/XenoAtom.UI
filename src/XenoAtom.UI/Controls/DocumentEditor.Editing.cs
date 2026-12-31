@@ -860,7 +860,7 @@ public abstract partial class DocumentEditor
                 var isTyped = !Window!.HasComposed && e.Text.Length <= 2;
                 if (!isTyped || !OnTyped(e.Text))
                 {
-                    Insert(e.Text, isTyped && !CaretList.HasSelection ? EditKind.Typing : EditKind.Other, e.Time);
+                    Insert(e.Text, isTyped ? EditKind.Typing : EditKind.Other, e.Time);
                 }
 
                 if (isTyped)
