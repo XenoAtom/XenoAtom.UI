@@ -226,9 +226,15 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
         var running = await apps.ListAsync(cancellationToken).ConfigureAwait(false);
         var ended = (await apps.GetOutputsAsync(cancellationToken).ConfigureAwait(false)).Where(static output => output.HasEnded).ToArray();
         var entries = running.Where(entry => !ended.Any(output => output.Key == entry.Key)).ToArray();
+        var note = await apps.GetNoteAsync(entries.Length > 0, cancellationToken).ConfigureAwait(false);
         var text = new StringBuilder(entries.Length == 0
-            ? "No app runs that can be seen. app_start starts one, by the path of a project or of a program. It has to call McpEndpoint.Start."
+            ? note ?? "No app runs that can be seen. app_start starts one, by the path of a project or of a program. It has to call McpEndpoint.Start."
             : string.Join('\n', await Task.WhenAll(entries.Select(entry => DescribeAsync(entry, cancellationToken))).ConfigureAwait(false)));
+        if (entries.Length > 0 && note is not null)
+        {
+            text.Append('\n').Append(note);
+        }
+
         foreach (var output in ended)
         {
             text.Append(CultureInfo.InvariantCulture, $"\n{output.Name}, app: \"{output.Key}\", {WriteCode(output)} ui_messages tells its last lines.");
