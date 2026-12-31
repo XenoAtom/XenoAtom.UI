@@ -35,6 +35,9 @@ public class RandomTests
         }
 
         using var bench = new EditorBench(disk: disk, folder: s_root);
+
+        // Somebody who watches the app, such as an agent, reads it in the middle of a change.
+        using var listening = seed % 2 == 0 ? bench.App.Inspector.Changes.Listen() : null;
         var log = new List<string>();
         for (var i = 0; i < steps; i++)
         {
