@@ -119,7 +119,7 @@ public sealed class Popup
 
         if (TakesKeyboard && IsOpen)
         {
-            owner.Window?.FocusIn(_layer!);
+            owner.SystemWindow?.FocusIn(_layer!);
         }
     }
 

@@ -309,6 +309,9 @@ public sealed class Application
     /// <summary>Gets the windows that are open.</summary>
     public IReadOnlyList<Window> Windows => _windows;
 
+    /// <summary>Gets the windows that the window system knows. Each one has its own queue, scene and keyboard.</summary>
+    internal IReadOnlyList<Window> SystemWindows => _windows;
+
     /// <summary>Gets the theme of the application. A window or a visual can use another one.</summary>
     public Theme Theme => Scope.Theme;
 

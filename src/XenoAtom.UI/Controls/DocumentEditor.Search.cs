@@ -404,7 +404,7 @@ public abstract partial class DocumentEditor
         }
 
         _searchJob?.Cancel();
-        var job = new SearchJob<T>(this, Window?.Application, _shownDocument!.CurrentSnapshot, work, done) { Act = act, Carets = CaretList.Version, Version = _version };
+        var job = new SearchJob<T>(this, SystemWindow?.Application, _shownDocument!.CurrentSnapshot, work, done) { Act = act, Carets = CaretList.Version, Version = _version };
         if (job.Application is null)
         {
             return;

@@ -128,7 +128,7 @@ internal sealed partial class DockSwitcher : Visual
     }
 
     // The keyboard stays at the list, so a screen reader does not see where it is.
-    private void Tell() => Window?.Announce(_rows[Bind.Current.Peek()].Pane.Bind.Title.Peek());
+    private void Tell() => SystemWindow?.Announce(_rows[Bind.Current.Peek()].Pane.Bind.Title.Peek());
 
     private void Choose(DockPane pane)
     {

@@ -77,5 +77,5 @@ public partial class Visual
     }
 
     /// <summary>Gets the value by which the outside knows this visual. It has to be in a window.</summary>
-    internal NodeRef GetNodeRef() => new(Window!.GetNumber(this), NodeVersion);
+    internal NodeRef GetNodeRef() => new(SystemWindow!.GetNumber(this), NodeVersion);
 }

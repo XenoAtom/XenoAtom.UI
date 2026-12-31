@@ -155,7 +155,7 @@ public sealed partial class MenuBarItem : Control
         switch (request.Action)
         {
             case SemanticActions.Press or SemanticActions.Expand:
-                Bar?.Open(this, isByKey: Window!.IsFocusVisible);
+                Bar?.Open(this, isByKey: SystemWindow!.IsFocusVisible);
                 return IsOpen;
             case SemanticActions.Collapse:
                 Menu.Close();

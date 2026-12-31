@@ -152,7 +152,7 @@ internal sealed partial class OverflowRow : Panel
     public void MoveHeld(Visual item, double left)
     {
         // The places come from the widths, because more than one move can come before the next layout.
-        var spacing = Visual.Round(Bind.Spacing.Peek(), Window!.Scale);
+        var spacing = Visual.Round(Bind.Spacing.Peek(), SystemWindow!.Scale);
         var width = item.Bind.Size.Peek().Width;
         var place = 0d;
         var items = UntrackedItems;

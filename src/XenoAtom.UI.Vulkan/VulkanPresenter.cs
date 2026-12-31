@@ -137,6 +137,13 @@ public sealed class VulkanPresenter : IDisposable
     /// <summary>Gets how many frames the window system has got. One that is the same as the last one is not given to it.</summary>
     public long FrameCount { get; private set; }
 
+    /// <summary>Gets which pixels of the last frame can differ from the one that the window system got before it, for a compositor that draws only these again.</summary>
+    /// <remarks>
+    /// It is set before <see cref="Swapchain.Present"/>, so a swapchain from outside can read it there. All pixels can differ in the first frame, and in the first one of new images.
+    /// What a frame has changed that the window system has refused is also in the next one.
+    /// </remarks>
+    public PixelArea LastChanges { get; private set; }
+
     /// <summary>
     /// Gets how long the driver took for the last frame that the window system got, without the time for drawing it. Some drivers wait for an image also when they should not:
     /// KosmicKrisp while it gives one, and MoltenVK while it takes the commands.
@@ -263,14 +270,14 @@ public sealed class VulkanPresenter : IDisposable
             _commands.Begin();
             var renderer = _graphics.Renderer;
             _meter?.Begin(renderer);
-            var changes = _meter is not { IsOn: true } ? default : _history.GetArea(size, age: 1);
+            LastChanges = _history.GetArea(size, age: 1);
 
             // The renderer has to draw what the history has compared, also when another thread gives an image slot something else meanwhile.
             var result = renderer.Render(_commands, swapchain.Framebuffer, frame.Picture, options with { Area = _history.GetArea(size, swapchain.ImageAge), History = _history });
             _commands.End();
             var start = Stopwatch.GetTimestamp();
             _graphics.Device.Submit(_commands, swapchain);
-            _meter?.End(renderer, changes, frame.FrameId);
+            _meter?.End(renderer, LastChanges, frame.FrameId);
             status = swapchain.Present();
             LastWait = wait + Stopwatch.GetElapsedTime(start);
             if (status is SwapchainStatus.Success or SwapchainStatus.Suboptimal)

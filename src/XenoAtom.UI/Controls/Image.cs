@@ -142,8 +142,8 @@ public sealed partial class Image : Control
     /// <inheritdoc/>
     protected override void OnAttached()
     {
-        _loader = new ImageLoader(this, Window!);
-        Window!.Queue.Enqueue(_loader);
+        _loader = new ImageLoader(this, SystemWindow!);
+        SystemWindow!.Queue.Enqueue(_loader);
     }
 
     /// <inheritdoc/>

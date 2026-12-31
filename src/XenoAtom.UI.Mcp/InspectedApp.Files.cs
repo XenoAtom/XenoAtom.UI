@@ -92,7 +92,7 @@ internal sealed partial class InspectedApp
                     inspector =>
                     {
                         var visual = inspector.GetVisual(Resolve(inspector, node))!;
-                        window = visual.Window!;
+                        window = visual.SystemWindow!;
                         place = (GetShown(visual, window) ?? throw new JsonRpcException(InspectedAppErrors.NotVisible, "Nobody can see the node, so nothing can be dropped on it.")).Center;
                         return (true, false);
                     },

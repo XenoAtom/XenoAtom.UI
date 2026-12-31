@@ -197,7 +197,7 @@ public partial class Window
 
         static bool IsScrolledAway(Layer layer)
         {
-            if (layer is { IsModal: true } or not { Anchor.Window: not null })
+            if (layer is { IsModal: true } or not { Anchor.SystemWindow: not null })
             {
                 return false;
             }
@@ -333,7 +333,7 @@ public partial class Window
         if (_focusesLater is { } visual)
         {
             _focusesLater = null;
-            if (ReferenceEquals(visual.Window, this) && !visual.IsSelfOrAround(_focused))
+            if (ReferenceEquals(visual.SystemWindow, this) && !visual.IsSelfOrAround(_focused))
             {
                 FocusFirst(visual);
             }

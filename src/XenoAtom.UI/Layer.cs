@@ -116,7 +116,7 @@ internal sealed partial class Layer : Visual
     /// <summary>Gets whether it belongs to a visual that is a secret, although its owner is another one.</summary>
     public bool IsOfSecret { get; init; }
 
-    public bool IsOpen => Window is not null;
+    public bool IsOpen => SystemWindow is not null;
 
     /// <summary>Gets the content with its shadow.</summary>
     internal LayerFrame Frame { get; }
@@ -140,7 +140,7 @@ internal sealed partial class Layer : Visual
     public void Open(Visual owner)
     {
         VerifyAccess();
-        if (owner.Window is not { } window)
+        if (owner.SystemWindow is not { } window)
         {
             throw new InvalidOperationException($"{owner} is not in a window.");
         }
@@ -169,7 +169,7 @@ internal sealed partial class Layer : Visual
 
         try
         {
-            if (ReferenceEquals(owner.Window, window))
+            if (ReferenceEquals(owner.SystemWindow, window))
             {
                 window.OnLayerOpened(this);
             }
@@ -189,7 +189,7 @@ internal sealed partial class Layer : Visual
             throw;
         }
 
-        if (_closesWith is not null || !ReferenceEquals(owner.Window, window))
+        if (_closesWith is not null || !ReferenceEquals(owner.SystemWindow, window))
         {
             Close(_closesWith ?? CloseReason.Dismissed);
         }
@@ -226,7 +226,7 @@ internal sealed partial class Layer : Visual
     {
         var last = _lastFocused;
         _lastFocused = null;
-        return last?.Window is { } window && ReferenceEquals(window, Window) && window.SetFocus(last);
+        return last?.SystemWindow is { } window && ReferenceEquals(window, SystemWindow) && window.SetFocus(last);
     }
 
     /// <summary>Gets whether a place in the window is on the content.</summary>
@@ -234,7 +234,7 @@ internal sealed partial class Layer : Visual
 
     internal void Close(CloseReason reason)
     {
-        if (Window is not { } window || _isClosing)
+        if (SystemWindow is not { } window || _isClosing)
         {
             return;
         }
@@ -283,7 +283,7 @@ internal sealed partial class Layer : Visual
         try
         {
             // A layer in this one that has closed can have opened another one, which has the keyboard now.
-            if (hadFocus && window.FocusedVisual is null && _lastFocused is { } last && !(ReferenceEquals(last.Window, window) && window.SetFocus(last)) && owner is not null)
+            if (hadFocus && window.FocusedVisual is null && _lastFocused is { } last && !(ReferenceEquals(last.SystemWindow, window) && window.SetFocus(last)) && owner is not null)
             {
                 // It has gone meanwhile.
                 window.FocusNear(owner);
@@ -324,7 +324,7 @@ internal sealed partial class Layer : Visual
     {
         var room = context.Bounds;
         RectF64 place;
-        if (Anchor is { } anchor && ReferenceEquals(anchor.Window, Window))
+        if (Anchor is { } anchor && ReferenceEquals(anchor.SystemWindow, SystemWindow))
         {
             // A window of its own can be larger than this one.
             var owner = GetAnchorArea(anchor);
@@ -404,7 +404,7 @@ internal sealed partial class Layer : Visual
         if (_following != following)
         {
             _following = following;
-            Window!.InvalidateScene();
+            SystemWindow!.InvalidateScene();
         }
     }
 
@@ -493,7 +493,7 @@ internal sealed partial class Layer : Visual
     /// <summary>Gets the content of the <see cref="Anchor"/> when it is not in a layer above this one. So layers that stand at each other are no circle.</summary>
     private Visual? GetAnchorBelow()
     {
-        if (Anchor is not { Window: not null } anchor)
+        if (Anchor is not { SystemWindow: not null } anchor)
         {
             return null;
         }

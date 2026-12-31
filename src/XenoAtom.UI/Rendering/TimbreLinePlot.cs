@@ -72,7 +72,7 @@ public class TimbreLinePlot : ControlRenderer<LinePlot>
     protected virtual void DrawGrid(LinePlot control, DrawContext context, RectF64 plot)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var (chart, pixel) = (control.Chart, 1 / control.Window!.Scale);
+        var (chart, pixel) = (control.Chart, 1 / control.SystemWindow!.Scale);
         var (frame, texts, color) = (chart.Frame, chart.Texts, chart.IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff);
         if (frame.Unit >= 0)
         {

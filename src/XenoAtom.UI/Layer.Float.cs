@@ -90,7 +90,7 @@ internal sealed partial class Layer
     private static Theme GetTheme(Visual owner)
     {
         owner.VerifyAccess();
-        return owner is { Window: not null, Scope.Theme: { } theme } ? theme : throw new InvalidOperationException($"{owner} is not in a window.");
+        return owner is { SystemWindow: not null, Scope.Theme: { } theme } ? theme : throw new InvalidOperationException($"{owner} is not in a window.");
     }
 }
 

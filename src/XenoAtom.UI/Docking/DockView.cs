@@ -371,7 +371,7 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <inheritdoc/>
     protected override void OnArrange(ArrangeContext context)
     {
-        var (layout, shown, bounds, scale) = (Layout, Shown, context.Bounds, Window!.Scale);
+        var (layout, shown, bounds, scale) = (Layout, Shown, context.Bounds, SystemWindow!.Scale);
         _ = Children;
         _ = Version;
         _ = Peeked;
@@ -785,6 +785,6 @@ public sealed partial class DockView : Visual, IDockRoom
             }
         }
 
-        protected override void OnInvalidated(in RunInvalidation invalidation) => view.Window?.Queue.Enqueue(this, invalidation);
+        protected override void OnInvalidated(in RunInvalidation invalidation) => view.SystemWindow?.Queue.Enqueue(this, invalidation);
     }
 }

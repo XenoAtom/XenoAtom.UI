@@ -60,7 +60,7 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
     private protected abstract ReadOnlySpan<DatePart> Parts { get; }
 
     /// <summary>Gets the time of now where the user is.</summary>
-    private protected DateTimeOffset Now => (Window?.Application?.TimeProvider ?? TimeProvider.System).GetLocalNow();
+    private protected DateTimeOffset Now => (SystemWindow?.Application?.TimeProvider ?? TimeProvider.System).GetLocalNow();
 
     /// <summary>Gets or sets whether the text is a value that is outside of the limits.</summary>
     [Bindable]
@@ -97,7 +97,7 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
         IsOpen = _popup.IsOpen;
         if (IsOpen)
         {
-            _follow = Window!.Queue.Add(() =>
+            _follow = SystemWindow!.Queue.Add(() =>
             {
                 var value = ValueProperty.GetValue();
                 using var untracked = Run.Untracked();

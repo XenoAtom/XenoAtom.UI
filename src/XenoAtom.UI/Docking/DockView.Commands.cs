@@ -357,7 +357,7 @@ public partial class DockView
     {
         Change(Bind.Layout.Peek().Move(pane.Key, place));
         FocusLater(pane.Key);
-        Window?.Announce(Describe(pane, place));
+        SystemWindow?.Announce(Describe(pane, place));
     }
 
     private void OpenSecondView(DockPane pane)

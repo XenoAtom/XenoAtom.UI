@@ -63,7 +63,7 @@ internal static class DetailsReader
             }
         }
 
-        Add(visual.Window!.Application!.Scope, default);
+        Add(visual.SystemWindow!.Application!.Scope, default);
         return styles.DrainToImmutable();
 
         void Add(StyleScope scope, NodeRef setBy)

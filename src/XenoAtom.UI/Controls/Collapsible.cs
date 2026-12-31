@@ -182,7 +182,7 @@ internal sealed class CollapsibleBody(Collapsible owner) : Structure
         if (isExpanded == Content is null)
         {
             // What closes gives its room back faster than what opens takes it.
-            Window!.Motions.Room.Keep(owner, isExpanded ? motions.Room : motions.Glide);
+            SystemWindow!.Motions.Room.Keep(owner, isExpanded ? motions.Room : motions.Glide);
         }
 
         if (isExpanded)
@@ -199,7 +199,7 @@ internal sealed class CollapsibleBody(Collapsible owner) : Structure
             return;
         }
 
-        if (Window!.FocusedVisual is { } focused && IsSelfOrAround(focused))
+        if (SystemWindow!.FocusedVisual is { } focused && IsSelfOrAround(focused))
         {
             owner.HeaderPart.Focus();
         }

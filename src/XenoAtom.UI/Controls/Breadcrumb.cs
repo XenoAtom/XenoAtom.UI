@@ -56,7 +56,7 @@ public abstract partial class Breadcrumb : Control
     public bool BeginEdit()
     {
         VerifyAccess();
-        if (_edit is not null || !CanEdit || !IsEffectivelyEnabled || Window is null)
+        if (_edit is not null || !CanEdit || !IsEffectivelyEnabled || SystemWindow is null)
         {
             return _edit is not null;
         }

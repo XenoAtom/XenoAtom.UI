@@ -312,7 +312,7 @@ public sealed partial class TabView : Control
         if (HasContentApart && HasKeys)
         {
             // The keyboard is in the content, and that is not in this view.
-            (Window!.TabsApart ??= []).Insert(0, this);
+            (SystemWindow!.TabsApart ??= []).Insert(0, this);
             AddKeysToWindow();
         }
     }
@@ -324,11 +324,11 @@ public sealed partial class TabView : Control
         {
             foreach (var command in Commands)
             {
-                Window!.Commands.Remove(command);
+                SystemWindow!.Commands.Remove(command);
             }
 
-            Window!.TabsApart!.Remove(this);
-            if (Window.TabsApart is [var other, ..])
+            SystemWindow!.TabsApart!.Remove(this);
+            if (SystemWindow.TabsApart is [var other, ..])
             {
                 other.AddKeysToWindow();
             }
@@ -583,9 +583,9 @@ public sealed partial class TabView : Control
         foreach (var command in Commands)
         {
             // Another view can have added the same keys. They find the right one of all views.
-            if (!Window!.Commands.Contains(command))
+            if (!SystemWindow!.Commands.Contains(command))
             {
-                Window.Commands.Add(command);
+                SystemWindow.Commands.Add(command);
             }
         }
     }
@@ -593,7 +593,7 @@ public sealed partial class TabView : Control
     /// <summary>Finds the view that the keys of the window mean: the one with the keyboard, and otherwise the one of those that can be used that had it last.</summary>
     private TabView FindTarget()
     {
-        if (!HasContentApart || Window is not { TabsApart: { Count: > 1 } views } window)
+        if (!HasContentApart || SystemWindow is not { TabsApart: { Count: > 1 } views } window)
         {
             return this;
         }
@@ -622,7 +622,7 @@ public sealed partial class TabView : Control
     /// <summary>The keyboard has left the tabs or their content.</summary>
     internal void KeepAsLast()
     {
-        if (HasContentApart && Window?.TabsApart is { } views && views.Remove(this))
+        if (HasContentApart && SystemWindow?.TabsApart is { } views && views.Remove(this))
         {
             views.Add(this);
         }
@@ -647,7 +647,7 @@ public sealed partial class TabView : Control
         if (FindUsable(_row.UntrackedItems.IndexOf(Bind.SelectedTab.Peek()!) + step, step, wraps: true) is { } tab)
         {
             // The keyboard can go to a tab, and these keys alone do not show where it is.
-            Window?.ShowFocus();
+            SystemWindow?.ShowFocus();
             Open(tab, takesFocus: true);
         }
     }

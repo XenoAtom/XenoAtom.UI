@@ -119,7 +119,7 @@ public sealed partial class StatusBar : Control
     /// <summary>Finds what a key does for the visual with the keyboard, and for what is around it.</summary>
     private List<Command> FindCommands()
     {
-        if (Window is not { } window || (window.FocusedVisual is { } focused && IsSelfOrAround(focused)))
+        if (SystemWindow is not { } window || (window.FocusedVisual is { } focused && IsSelfOrAround(focused)))
         {
             // Who has gone to an item with Tab finds it there.
             return _found;

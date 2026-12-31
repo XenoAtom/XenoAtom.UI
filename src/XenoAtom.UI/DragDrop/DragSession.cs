@@ -149,7 +149,7 @@ internal sealed class DragSession : DragController
                 return true;
             case InputEventKind.PointerReleased when _rest is var (pressed, position):
                 End(DropEffect.None);
-                if (ReferenceEquals(pressed.Window, window) && window.CanUse(pressed))
+                if (ReferenceEquals(pressed.SystemWindow, window) && window.CanUse(pressed))
                 {
                     pressed.RequestContext(position);
                 }
@@ -357,7 +357,7 @@ internal sealed class DragSession : DragController
 
         for (var visual = _data?.Target is { } first && ReferenceEquals(first.Window, window) ? first : _found; visual is not null && _target is null; visual = visual.PlaceParent)
         {
-            if (visual.Input?.Drag is not DragParts { Targets: { Count: > 0 } targets } || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.Window, window) || !window.CanUse(visual))
+            if (visual.Input?.Drag is not DragParts { Targets: { Count: > 0 } targets } || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.SystemWindow, window) || !window.CanUse(visual))
             {
                 continue;
             }
@@ -371,7 +371,7 @@ internal sealed class DragSession : DragController
 
                 _event.Begin(visual, _position, _modifiers, _data?.Allowed ?? DropEffect.Copy, _isFromOutside, _application.KeyboardStyle);
                 targets[i].Over(_event, _data, content);
-                if (_event.Effect != DropEffect.None && ReferenceEquals(visual.Window, window))
+                if (_event.Effect != DropEffect.None && ReferenceEquals(visual.SystemWindow, window))
                 {
                     (_target, _content) = (targets[i], content);
                     break;

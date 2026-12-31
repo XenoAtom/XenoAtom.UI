@@ -85,7 +85,7 @@ internal sealed class MeasureRun(Visual visual, int index) : Run, IVisualRun
         if (IsInvalid)
         {
             // It has corrected a value that it had read. The queue runs it again, and then the one who asked hears of it like all others.
-            visual.Window?.Queue.Enqueue(this);
+            visual.SystemWindow?.Queue.Enqueue(this);
         }
 
         return Result;
@@ -93,7 +93,7 @@ internal sealed class MeasureRun(Visual visual, int index) : Run, IVisualRun
 
     protected override void Execute()
     {
-        visual.Window?.Frames?.Measured(isAsked: _waiting >= 0);
+        visual.SystemWindow?.Frames?.Measured(isAsked: _waiting >= 0);
         visual.ForgetAnswersFor(index);
         SizeHints result;
         try
@@ -106,7 +106,7 @@ internal sealed class MeasureRun(Visual visual, int index) : Run, IVisualRun
             result = default;
         }
 
-        visual.Window?.Application?.Changes?.Measured(this, visual, HasResult ? Result.Natural : null, result.Natural);
+        visual.SystemWindow?.Application?.Changes?.Measured(this, visual, HasResult ? Result.Natural : null, result.Natural);
         var isChanged = !HasResult || result != Result;
         (Result, HasResult) = (result, true);
         visual.InvalidateArrange();
@@ -121,7 +121,7 @@ internal sealed class MeasureRun(Visual visual, int index) : Run, IVisualRun
         // An answer that nobody uses runs again when somebody asks for it.
         if (_waiting < 0 && Askers != 0)
         {
-            visual.Window?.Queue.Enqueue(this, invalidation);
+            visual.SystemWindow?.Queue.Enqueue(this, invalidation);
         }
     }
 }

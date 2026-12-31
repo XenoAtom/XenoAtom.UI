@@ -54,7 +54,7 @@ internal sealed class TabPage : Visual
     /// <returns>Whether one has it now.</returns>
     public bool TakeFocus()
     {
-        if (Window is not { } window)
+        if (SystemWindow is not { } window)
         {
             return false;
         }
@@ -97,7 +97,7 @@ internal sealed class TabBody(TabView view) : Structure
 
         // What the functions of the app read belongs to the visuals, and must not make them again.
         using var untracked = Run.Untracked();
-        var takesFocus = TakesFocus || Window!.HasFocusPlaceIn(this);
+        var takesFocus = TakesFocus || SystemWindow!.HasFocusPlaceIn(this);
         TakesFocus = false;
         if (!ReferenceEquals(tab, _shown))
         {

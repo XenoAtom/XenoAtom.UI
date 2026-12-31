@@ -89,6 +89,9 @@ public sealed partial class Window : Visual
         }
     }
 
+    /// <summary>Gets or sets whether there can be windows in this one. While there are none, each visual knows its window without looking for it.</summary>
+    internal bool HasInnerWindows { get; set; }
+
     /// <summary>Gets whether this is the window with which the user works.</summary>
     public bool IsActive => (State & WindowState.Active) != 0;
 

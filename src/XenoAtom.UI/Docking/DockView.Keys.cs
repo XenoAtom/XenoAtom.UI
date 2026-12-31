@@ -106,7 +106,7 @@ public partial class DockView
         };
         layer.Open(this);
         card.Focus();
-        Window?.Announce(UIStrings.Of(this).MoveWithKeysHint);
+        SystemWindow?.Announce(UIStrings.Of(this).MoveWithKeysHint);
 
         void Step(SizeF64 way)
         {
@@ -115,7 +115,7 @@ public partial class DockView
                 drag.Point = point;
                 Preview(next);
                 card.Place = GetPlaceInWindow(point);
-                Window?.Announce(Describe(pane, drag.Place));
+                SystemWindow?.Announce(Describe(pane, drag.Place));
             }
         }
 

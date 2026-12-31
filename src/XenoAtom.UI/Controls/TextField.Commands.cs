@@ -21,7 +21,7 @@ public abstract partial class TextField : IEditTarget
     // The texts of the clipboard that have not come yet.
     private List<PasteRequest>? _pastes;
 
-    private IPlatformClipboard? Clipboard => Window?.Application?.Clipboard;
+    private IPlatformClipboard? Clipboard => SystemWindow?.Application?.Clipboard;
 
     /// <summary>Gets whether somebody is at this field: it has the keyboard, or its menu has it for a while. It is not observed.</summary>
     internal bool IsUsed => Bind.IsFocused.Peek() || _menu is not null;
@@ -96,7 +96,7 @@ public abstract partial class TextField : IEditTarget
     {
         if (_editCommands is null)
         {
-            _editCommands = new EditCommands(this, this, Window!.Application!.KeyboardStyle);
+            _editCommands = new EditCommands(this, this, SystemWindow!.Application!.KeyboardStyle);
             _editCommands.AddTo(this);
         }
 
@@ -168,7 +168,7 @@ public abstract partial class TextField : IEditTarget
         }
 
         // The answer can take a while, because another program gives it. What somebody writes until then stays behind the text.
-        var request = new PasteRequest(this, Editor.Mark(), Window?.PersonActedAt is null);
+        var request = new PasteRequest(this, Editor.Mark(), SystemWindow?.PersonActedAt is null);
         (_pastes ??= []).Add(request);
         Paste(clipboard, request);
     }

@@ -73,7 +73,7 @@ public abstract class Component : Structure
         {
             // What fails after the first one in this frame often fails because of it.
             _error = exception;
-            Window!.Application!.ReportPart(exception, ToString());
+            SystemWindow!.Application!.ReportPart(exception, ToString());
             InvalidateContent();
         }
 

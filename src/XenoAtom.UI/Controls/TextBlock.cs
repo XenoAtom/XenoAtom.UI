@@ -177,7 +177,7 @@ public sealed partial class TextBlock : Visual, ISelectableText, ITextRegion
         // this style was there from before. The function of the text runs only then a second time.
         var style = GetStyle(context.TextKind, context.Sizes);
         var width = context.Bounds.Width;
-        var lines = _lines.Newest is { } newest && newest.Style == style ? _lines.Get(Window!.Application!, newest, GetLook(style), GetRoom(width)) : ReadLines(style, width);
+        var lines = _lines.Newest is { } newest && newest.Style == style ? _lines.Get(SystemWindow!.Application!, newest, GetLook(style), GetRoom(width)) : ReadLines(style, width);
         Layout = new ShownText(lines, lines.Version, TextSides.Get(TextAlign, IsRightToLeft));
     }
 
@@ -248,10 +248,10 @@ public sealed partial class TextBlock : Visual, ISelectableText, ITextRegion
         }
     }
 
-    private TextLines GetLines(ReadOnlySpan<char> text, in ThemeText style, double maxWidth) => _lines.Get(Window!.Application!, text, GetLook(style), GetRoom(maxWidth));
+    private TextLines GetLines(ReadOnlySpan<char> text, in ThemeText style, double maxWidth) => _lines.Get(SystemWindow!.Application!, text, GetLook(style), GetRoom(maxWidth));
 
     /// <summary>A size ends on a pixel, and there a text can lose the last bits of its width. It must not get a second line for this.</summary>
-    private double GetRoom(double maxWidth) => maxWidth + (RoundingTolerance / Window!.Scale);
+    private double GetRoom(double maxWidth) => maxWidth + (RoundingTolerance / SystemWindow!.Scale);
 
     private TextLook GetLook(in ThemeText style) => new(style)
     {

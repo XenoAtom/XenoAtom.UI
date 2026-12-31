@@ -35,7 +35,7 @@ public readonly ref struct DrawContext
     public Theme Theme { get; }
 
     /// <summary>Gets how fast everything moves, see <see cref="MotionSettings.Speed"/>.</summary>
-    internal double MotionSpeed => _visual.Window!.Application!.MotionSpeed;
+    internal double MotionSpeed => _visual.SystemWindow!.Application!.MotionSpeed;
 
     /// <summary>Gets the sizes of the theme.</summary>
     public ThemeSizes Sizes => _visual.Scope!.Sizes;
@@ -135,7 +135,7 @@ public readonly ref struct DrawContext
         }
 
         // From a whole pixel on, so that the same icon looks the same everywhere. One that is mirrored begins at the right.
-        var pixels = _visual.Window!.Scale;
+        var pixels = _visual.SystemWindow!.Scale;
         var isMirrored = icon.IsDirectional && _visual.IsRightToLeft;
         var start = Math.Round((_offset.X + place.Left + ((place.Width + (isMirrored ? side : -side)) / 2)) * pixels) / pixels;
         var top = Math.Round((_offset.Y + place.Top + ((place.Height - side) / 2)) * pixels) / pixels;
@@ -227,7 +227,7 @@ public readonly ref struct DrawContext
         var isRightToLeft = _visual.IsRightToLeft;
         var side = TextSides.Get(align, isRightToLeft);
         var look = new TextLook(style) { Rules = TextRules.ForPlace(side, place.Height, style.LineHeight) };
-        var lines = _visual.Window!.Application!.Texts.CreateForNow(text, look, place.Width);
+        var lines = _visual.SystemWindow!.Application!.Texts.CreateForNow(text, look, place.Width);
         lines.Draw(this, new PointF64(place.Left + TextSides.GetLeft(lines, side, place.Width, isRightToLeft), place.Top), color);
         return lines.Height;
     }
@@ -528,7 +528,7 @@ public readonly ref struct DrawContext
     /// <summary>Gets where a text goes in the <see cref="Recorder"/>, with its first line on a whole pixel.</summary>
     internal PointF64 PlaceText(ReadOnlySpan<TextLine> lines, PointF64 position)
     {
-        var scale = _visual.Window!.Scale;
+        var scale = _visual.SystemWindow!.Scale;
         var y = _offset.Y + position.Y;
         if (lines is [var line, ..])
         {

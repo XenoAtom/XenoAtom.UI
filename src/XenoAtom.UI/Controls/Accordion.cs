@@ -83,7 +83,7 @@ public sealed partial class Accordion : Panel, IOwnItems
             if (!isFirst)
             {
                 // From one side to the other, whatever the space around the titles is.
-                using (context.Moving(part, new PointF64(0, child.Position.Y - Line), Window!.Motions.Room.MotionNow))
+                using (context.Moving(part, new PointF64(0, child.Position.Y - Line), SystemWindow!.Motions.Room.MotionNow))
                 {
                     context.Fill(new RectF64(0, 0, context.Bounds.Right, Line), ThemeColor.Line);
                 }

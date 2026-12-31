@@ -96,7 +96,7 @@ public partial class DockView
             CreateOverlay = () => Lift(drag),
             Ended = _ => End(drag),
         };
-        if (!Window!.StartDrag(drag.IsGroup ? this : drag.Tab, data))
+        if (!SystemWindow!.StartDrag(drag.IsGroup ? this : drag.Tab, data))
         {
             End(drag);
             return false;
@@ -161,7 +161,7 @@ public partial class DockView
                 if (drag.Place is not null && Bind.Previewed.Peek() is { } next && CanChange)
                 {
                     Change(next);
-                    Window?.Announce(Describe(drag.Pane, drag.Place));
+                    SystemWindow?.Announce(Describe(drag.Pane, drag.Place));
                 }
             });
     }

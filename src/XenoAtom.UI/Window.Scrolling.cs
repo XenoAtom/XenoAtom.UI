@@ -48,7 +48,7 @@ public partial class Window
         }
 
         _scrollsTo = null;
-        if (!ReferenceEquals(visual.Window, this) || !visual.IsEffectivelyVisible)
+        if (!ReferenceEquals(visual.SystemWindow, this) || !visual.IsEffectivelyVisible)
         {
             return false;
         }

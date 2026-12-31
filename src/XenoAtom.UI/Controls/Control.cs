@@ -109,7 +109,7 @@ public abstract class Control : Visual
         if (!IsComposedFor(renderer))
         {
             // The queue does this before it goes on, and then measures again. One of the two is composed.
-            Window!.Queue.Enqueue((renderer.IsComposed ? renderer : Composition!.Renderer).CreateComposeRun(this));
+            SystemWindow!.Queue.Enqueue((renderer.IsComposed ? renderer : Composition!.Renderer).CreateComposeRun(this));
             return default;
         }
 
@@ -121,7 +121,7 @@ public abstract class Control : Visual
 
     /// <inheritdoc/>
     protected sealed override void OnRender(DrawContext context)
-        => Scope!.GetRenderer(this).RenderControl(this, context, showsFocus: IsFocused && Window!.IsFocusVisible);
+        => Scope!.GetRenderer(this).RenderControl(this, context, showsFocus: IsFocused && SystemWindow!.IsFocusVisible);
 
     private bool IsComposedFor(ControlRenderer renderer) => ReferenceEquals(Composition?.Renderer, renderer.IsComposed ? renderer : null);
 

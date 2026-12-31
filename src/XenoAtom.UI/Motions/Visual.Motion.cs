@@ -93,11 +93,11 @@ public partial class Visual
     internal Mover StartGlide()
     {
         KeepReadyToGlide();
-        Window!.InvalidateScene();
+        SystemWindow!.InvalidateScene();
 
         // Something else can have effects for it already.
         HasMover(out var owner);
-        return Window.Motions.Get(this, owner);
+        return SystemWindow.Motions.Get(this, owner);
     }
 
     /// <summary>Makes this visual a group of its own already now, so that something in it can leave while it glides.</summary>
@@ -165,21 +165,21 @@ public partial class Visual
         {
             if (visual.ScrolledBy is not null || visual.PlaceParent is { CanBringIntoView: true })
             {
-                Window!.ScrollLater(this, motion);
+                SystemWindow!.ScrollLater(this, motion);
                 return;
             }
         }
     }
 
     /// <summary>Gets how long what a control does by itself takes. Out of a window it takes no time.</summary>
-    internal MotionSettings ControlMotions => Window?.Application?.ControlMotions ?? MotionSettings.None;
+    internal MotionSettings ControlMotions => SystemWindow?.Application?.ControlMotions ?? MotionSettings.None;
 
     /// <summary>
     /// Gets whether no scroll viewer around this visual hides it, now or on the way to where its content goes. The window can still be behind another one, and the visual behind something else.
     /// </summary>
     internal bool CanBeSeen()
     {
-        if (Window is not { } window || !IsEffectivelyVisible)
+        if (SystemWindow is not { } window || !IsEffectivelyVisible)
         {
             return false;
         }
@@ -215,7 +215,7 @@ public partial class Visual
     /// <summary>Gets where this visual is in the last frame that the user has seen. Something that moves is not at its place in the layout yet.</summary>
     internal RectF64 GetSeenBounds()
     {
-        if (Window is not { Motions: { IsEmpty: false } motions })
+        if (SystemWindow is not { Motions: { IsEmpty: false } motions })
         {
             return new RectF64(GetPositionInWindow(), Size);
         }

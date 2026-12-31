@@ -370,7 +370,7 @@ public partial class Slider : Control
         if (!value.Equals(Value))
         {
             _isMoved = _isUsed = true;
-            _isOfProgram |= Window?.PersonActedAt is null;
+            _isOfProgram |= SystemWindow?.PersonActedAt is null;
             Write(value);
         }
     }

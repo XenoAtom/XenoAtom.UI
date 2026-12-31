@@ -341,7 +341,7 @@ public sealed partial class ColorArea : Control
         if (!next.IsAt(point) && _panel.CanChange)
         {
             _isMoved = true;
-            _isOfProgram |= Window?.PersonActedAt is null;
+            _isOfProgram |= SystemWindow?.PersonActedAt is null;
             _panel.Set(next);
         }
     }

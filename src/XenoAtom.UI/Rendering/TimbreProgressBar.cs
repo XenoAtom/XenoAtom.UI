@@ -28,7 +28,7 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
     {
         ArgumentNullException.ThrowIfNull(control);
         var lean = LeaningMarks.GetLean(Height);
-        var track = RectF64.FromSize(0, Visual.Round((context.Bounds.Height - Height) / 2, control.Window!.Scale), context.Bounds.Width - lean, Height);
+        var track = RectF64.FromSize(0, Visual.Round((context.Bounds.Height - Height) / 2, control.SystemWindow!.Scale), context.Bounds.Width - lean, Height);
         if (!(track.Width > 0))
         {
             return;
