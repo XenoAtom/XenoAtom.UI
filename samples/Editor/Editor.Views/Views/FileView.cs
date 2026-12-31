@@ -39,7 +39,7 @@ internal sealed class FileView : IDisposable
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
-        Editor.Name(() => $"Text of {text.Name}");
+        Editor.Name(() => $"Text of {VisibleText.Of(text.Name)}");
         _isInWork = () => Editor.IsComposing;
         text.InputMethods.Add(_isInWork);
         Editor.Colorizer(() => text.Kind.Colorizer).LineComment(() => text.Kind.LineComment).Brackets(() => text.Kind.Brackets).Quotes(() => text.Kind.Quotes);
@@ -52,8 +52,8 @@ internal sealed class FileView : IDisposable
         Editor.Commands.Add(new Command("Unfold all", Editor.UnfoldAll));
 
         // The notes move with the text until the next look at it.
-        _problems = new Follower<FoundProblems>(() => text.Problems, found => Editor.SetNotes(ProblemSource, [.. found.Items.Select(static item => new EditorNote(item.Problem.Start, item.Problem.Length, item.Problem.IsWarning ? EditorNoteKind.Warning : EditorNoteKind.Error) { Text = item.Problem.Text })], found.Text)).Start();
-        Way = new Breadcrumb<WayPart>(new Computed<WayPart?>(() => WayPart.Get(session.Folder, text)), static part => part.Parent, static part => part.Name) { Name = "Way", HorizontalAlignment = HorizontalAlignment.Start };
+        _problems = new Follower<FoundProblems>(() => text.Problems, found => Editor.SetNotes(ProblemSource, [.. found.Items.Select(static item => new EditorNote(item.Problem.Start, item.Problem.Length, item.Problem.IsWarning ? EditorNoteKind.Warning : EditorNoteKind.Error) { Text = VisibleText.Of(item.Problem.Text) })], found.Text)).Start();
+        Way = new Breadcrumb<WayPart>(new Computed<WayPart?>(() => WayPart.Get(session.Folder, text)), static part => part.Parent, static part => VisibleText.Of(part.Name)) { Name = "Way", HorizontalAlignment = HorizontalAlignment.Start };
         Way.OnChosen(e =>
         {
             if (e.Value.Way is { } way)
@@ -61,7 +61,7 @@ internal sealed class FileView : IDisposable
                 reveal(way);
             }
         });
-        var find = new Command("Find in this file", Editor.ShowFindBar) { Icon = Icons.Search, CanExecute = () => HasText };
+        var find = new Command("Find in this file", () => ShowBar(static editor => editor.ShowFindBar())) { Icon = Icons.Search, CanExecute = () => HasText };
         var tools = new ToolBar(find, context.Commands.Split);
         tools.Add(ViewOptions.CreateButton(context, () => text));
         var head = new Ground(text, new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(10, 5, 6, 5) }.Right(tools).Center(Way.VerticalAlignment(VerticalAlignment.Center)), isJoined, isActive);
@@ -86,6 +86,15 @@ internal sealed class FileView : IDisposable
 
     /// <summary>Gets the visual.</summary>
     public Visual Visual { get; }
+
+    /// <summary>Shows a bar in the editor. A key can come before the next frame, which brings the editor of a tab that somebody has just chosen: then nothing happens.</summary>
+    public void ShowBar(Action<CodeEditor> show)
+    {
+        if (Editor.Window is not null)
+        {
+            show(Editor);
+        }
+    }
 
     /// <summary>Follows nothing any more.</summary>
     public void Dispose()
@@ -125,6 +134,7 @@ internal sealed class FileView : IDisposable
     private static Visual CreateError(EditorContext context, OpenText text)
     {
         var isNoText = text.Document.LoadError is InvalidDataException;
+        var name = VisibleText.Of(text.Name);
         var open = new Command("Open with another app", async () =>
         {
             if (context.Application.Launcher is not { } launcher || !context.Session.Disk.IsOfComputer || !await launcher.OpenAsync(new FileGrant(text.Path!)))
@@ -134,8 +144,8 @@ internal sealed class FileView : IDisposable
         }) { Icon = Icons.External };
         return new VStack(
             Drawing.ForKind(context, () => text.Kind, 56).HorizontalAlignment(HorizontalAlignment.Center),
-            new TextBlock(isNoText ? $"{text.Name} is no text" : $"{text.Name} cannot be read") { Kind = TextKind.Heading, HorizontalAlignment = HorizontalAlignment.Center },
-            new TextBlock(isNoText ? text.Kind.Name : text.Document.LoadError?.Message) { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center },
+            new TextBlock(isNoText ? $"{name} is no text" : $"{name} cannot be read") { Kind = TextKind.Heading, HorizontalAlignment = HorizontalAlignment.Center },
+            new TextBlock(isNoText ? text.Kind.Name : VisibleText.OfLines(text.Document.LoadError?.Message ?? "")) { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center },
             new HStack(new Button(open), new Button("Read it again").Click(() => _ = text.ReloadAsync())) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new InsetsF64(0, 8, 0, 0) }) { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     }
 

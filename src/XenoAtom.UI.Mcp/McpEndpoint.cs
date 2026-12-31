@@ -26,8 +26,7 @@ public sealed class McpEndpoint : IDisposable
     // One for an agent, and some for others such as an inspector. The next one waits.
     private const int MaxConnections = 8;
 
-    // So long can an application that ends wait for those who follow it, and then for its connections to close. Both take some milliseconds. Nobody can hold it open for longer.
-    private static readonly TimeSpan s_lastTime = TimeSpan.FromMilliseconds(300);
+    // So long can an application that ends wait for its connections to close, after McpEndpointOptions.LastTime. It takes some milliseconds.
     private static readonly TimeSpan s_closeTime = TimeSpan.FromMilliseconds(200);
 
     // Hot reload runs the function that starts it again.
@@ -43,6 +42,7 @@ public sealed class McpEndpoint : IDisposable
     private readonly Application _application;
     private readonly string _file;
     private readonly Task[] _listening;
+    private readonly TimeSpan _lastTime;
 
     // Who creates a pipe or removes its file has it.
     private readonly Lock _pipeLock = new();
@@ -51,7 +51,7 @@ public sealed class McpEndpoint : IDisposable
 
     private McpEndpoint(Application application, McpEndpointOptions options)
     {
-        _application = application;
+        (_application, _lastTime) = (application, options.LastTime);
         using var process = Process.GetCurrentProcess();
         App = new RunningApp(
             Guid.NewGuid().ToString("N"),
@@ -164,7 +164,7 @@ public sealed class McpEndpoint : IDisposable
 
         void Close()
         {
-            WaitForLast(application, reader.WaitForLastAsync());
+            WaitForLast(application, reader.WaitForLastAsync(), options.LastTime);
             _ = connection.CloseAsync();
         }
     }
@@ -196,15 +196,15 @@ public sealed class McpEndpoint : IDisposable
             last = Task.WhenAll([.. _readers.Select(static reader => reader.WaitForLastAsync())]);
         }
 
-        WaitForLast(_application, last);
+        WaitForLast(_application, last, _lastTime);
         Dispose();
         Task.WaitAll(_listening, s_closeTime);
     }
 
     /// <summary>Waits for a reader. All of them read at the same time, so the limit is one for the application and not one for each.</summary>
-    private static void WaitForLast(Application application, Task last)
+    private static void WaitForLast(Application application, Task last, TimeSpan time)
     {
-        var end = s_waits.GetValue(application, static _ => new StrongBox<long>(Environment.TickCount64 + (long)s_lastTime.TotalMilliseconds)).Value;
+        var end = s_waits.GetValue(application, _ => new StrongBox<long>(Environment.TickCount64 + (long)time.TotalMilliseconds)).Value;
         last.Wait((int)Math.Max(0, end - Environment.TickCount64));
     }
 

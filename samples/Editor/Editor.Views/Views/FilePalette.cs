@@ -41,7 +41,7 @@ internal sealed class FilePalette
         _list = new ListView<string, string>(_found, static way => way, CreateRow)
         {
             Name = "Files",
-            ItemText = static way => way,
+            ItemText = VisibleText.Of,
             SelectionMode = SelectionMode.One,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             EmptyContent = () => new TextBlock(() => context.Session.Folder?.Files is { IsThere: false } ? "The names are still read…" : _text.Value.Length == 0 ? "Write some letters" : "No file has such a name") { Color = ThemeColor.InkSoft, Margin = new InsetsF64(10) },
@@ -168,8 +168,8 @@ internal sealed class FilePalette
             .Left(Drawing.ForKind(_context, () => FileKind.Get(item.Value), 22).VerticalAlignment(VerticalAlignment.Center))
             .Right(new KeyCap(new KeyGesture(Key.Enter)) { Name = "", VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 4, 0) }.IsVisible(() => _list.Selection.Contains(item.Value)))
             .Center(new VStack(
-                new TextBlock(() => name.Value) { MaxLines = 1, Trimming = TextTrimming.Middle }.Spans(() => GetSpans(name.Value)),
-                new TextBlock(() => folder.Value.Length > 0 ? folder.Value : "at the top") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle }) { VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(11, 0, 0, 0) });
+                new TextBlock(() => VisibleText.Of(name.Value)) { MaxLines = 1, Trimming = TextTrimming.Middle }.Spans(() => GetSpans(name.Value)),
+                new TextBlock(() => folder.Value.Length > 0 ? VisibleText.Of(folder.Value) : "at the top") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle }) { VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(11, 0, 0, 0) });
     }
 
     /// <summary>The letters that fit are strong, so nobody has to guess why a file is here.</summary>

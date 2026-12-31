@@ -5,6 +5,7 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Text;
 
@@ -39,7 +40,7 @@ public sealed class WordCompleter(EditorSession session, OpenText text) : ITextC
 
         var others = session.Texts.Where(other => other != text && !other.Document.IsReadOnly && other.Document.Length <= LongestPart)
             .OrderByDescending(other => other.Kind == kind)
-            .Select(static other => (other.Name, Text: other.Document.CurrentSnapshot))
+            .Select(static other => (Name: VisibleText.Of(other.Name), Text: other.Document.CurrentSnapshot))
             .ToArray();
         return new(Task.Run(() => Find(request, kind.Keywords, others, cancellationToken), cancellationToken));
     }

@@ -170,7 +170,7 @@ internal sealed class FindPane : IDisposable
     private static string GetLeft(IReadOnlyList<LeftFile> left)
     {
         const int Named = 3;
-        return string.Join(" ", left.Take(Named).Select(static file => $"{file.Way} {file.Reason}{(file.Reason.EndsWith('.') ? "" : ".")}")) + (left.Count > Named ? $" And {left.Count - Named} more." : "");
+        return VisibleText.Of(string.Join(" ", left.Take(Named).Select(static file => $"{file.Way} {file.Reason}{(file.Reason.EndsWith('.') ? "" : ".")}"))) + (left.Count > Named ? $" And {left.Count - Named} more." : "");
     }
 
     /// <summary>Gets the lines of the list, or those of one item.</summary>
@@ -249,7 +249,7 @@ internal sealed class FindPane : IDisposable
 
         if (search.Error is { } error)
         {
-            return error;
+            return VisibleText.OfLines(error);
         }
 
         if (search.MatchCount == 0 && _isShown.Value)
@@ -272,7 +272,7 @@ internal sealed class FindPane : IDisposable
         var tree = Tree = new TreeView<FoundItem, string>(search.Files, static item => item.Key, static item => item is FoundFile file ? file.Lines : null, CreateRow)
         {
             Name = "What was found",
-            ItemText = static item => item is FoundFile file ? $"{file.Name}, {(file.Folder.Length > 0 ? $"{file.Folder}, " : "")}{EditorContext.GetCount(file.Count, "match", "matches")}" : $"{((FoundLine)item).Index + 1}: {((FoundLine)item).Text}",
+            ItemText = static item => item is FoundFile file ? VisibleText.Of($"{file.Name}, {(file.Folder.Length > 0 ? $"{file.Folder}, " : "")}{EditorContext.GetCount(file.Count, "match", "matches")}") : VisibleText.OfLines($"{((FoundLine)item).Index + 1}: {((FoundLine)item).Text}"),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
@@ -321,19 +321,21 @@ internal sealed class FindPane : IDisposable
             .Left(Drawing.ForKind(_context, () => get()?.Kind ?? FileKind.Other).VerticalAlignment(VerticalAlignment.Center))
             .Right(new TextBlock(() => $"{get()?.Count}") { Kind = TextKind.Numeric, Color = ThemeColor.InkFaint, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 6, 0) })
             .Center(new VStack(
-                new TextBlock(() => get()?.Name) { Kind = TextKind.LabelStrong, MaxLines = 1, Trimming = TextTrimming.Middle },
-                new TextBlock(() => get()?.Folder) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle }.IsVisible(() => get()?.Folder.Length > 0)) { Margin = new InsetsF64(8, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center })
-            .Tooltip(() => get()?.Way);
+                new TextBlock(() => VisibleText.Of(get()?.Name ?? "")) { Kind = TextKind.LabelStrong, MaxLines = 1, Trimming = TextTrimming.Middle },
+                new TextBlock(() => VisibleText.Of(get()?.Folder ?? "")) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle }.IsVisible(() => get()?.Folder.Length > 0)) { Margin = new InsetsF64(8, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center })
+            .Tooltip(() => get() is { } file ? VisibleText.Of(file.Way) : null);
     }
 
     private DockLayout CreateLine(State<FoundItem> item)
     {
         var get = () => item.Value as FoundLine;
         var shown = new Computed<(string Text, TextSpan[] Spans)>(() => GetShown(get()));
+
+        // A sign takes the place of one letter, so the matches stay where they are.
         return new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(new TextBlock(() => $"{get()?.Index + 1}") { Kind = TextKind.Code, Color = ThemeColor.InkFaint, TextAlign = TextAlign.End, VerticalAlignment = VerticalAlignment.Center }.MinWidth(() => 30 * _context.TextScale))
-            .Center(new TextBlock(() => shown.Value.Text) { Kind = TextKind.Code, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(10, 0, 0, 0) }.Spans(() => shown.Value.Spans))
-            .Tooltip(() => get()?.Text);
+            .Center(new TextBlock(() => VisibleText.OfLines(shown.Value.Text)) { Kind = TextKind.Code, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(10, 0, 0, 0) }.Spans(() => shown.Value.Spans))
+            .Tooltip(() => get() is { } line ? VisibleText.OfLines(line.Text) : null);
     }
 
     /// <summary>Gets a line with its matches. They are strong, and what goes away has a line through it, so nobody needs the colors.</summary>
