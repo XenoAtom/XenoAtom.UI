@@ -146,6 +146,16 @@ public sealed class OfflineTests
 
     [TestMethod]
     [Timeout(120_000)]
+    public async Task AFunctionHasItsFileAndLine_AlsoInAnAppThatCanBecomeANativeProgram()
+    {
+        await using var apps = new LocalApps(_folder);
+        var tools = new UITools(apps, _folder);
+        await StartAsync(apps, new OfflineOptions());
+        Assert.Contains("function in OrdinaryApp.cs:", await CallAsync(tools, "ui_get", new { node = "#state" }));
+    }
+
+    [TestMethod]
+    [Timeout(120_000)]
     public async Task TimeGoesForTheAppAndForOthers()
     {
         await using var apps = new LocalApps(_folder);

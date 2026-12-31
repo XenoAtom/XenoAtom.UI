@@ -94,7 +94,7 @@ internal sealed class WindowMotions(Window window)
 
         // A popup opens while the user looks. A window appears complete.
         HasNoWays = (!view.Refresh() && ReferenceEquals(view, Main)) || IsUnseen || application.IsStill;
-        IsReduced = application.HasReducedMotion;
+        IsReduced = application.PeekReducedMotion;
         var now = ApplicationInfo.GetTime(application.TimeProvider);
 
         // The last frame can be one that the user sees in a moment.

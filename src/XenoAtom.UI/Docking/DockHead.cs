@@ -55,6 +55,9 @@ internal sealed partial class DockHead : Visual
     [Bindable]
     public partial DockGround? Ground { get; set; }
 
+    /// <summary>Gets what the open pane brings, as it is shown.</summary>
+    public Visual? Tools => _tools;
+
     /// <summary>Shows what belongs to the open pane.</summary>
     /// <param name="tools">What it brings, or <see langword="null"/>.</param>
     /// <param name="isAbove">Whether the group is folded, and above the others now.</param>

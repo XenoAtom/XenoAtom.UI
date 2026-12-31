@@ -10,6 +10,7 @@ namespace XenoAtom.UI.Generators;
 internal static class FluentWriter
 {
     private const string Library = "global::XenoAtom.Reactive";
+    private const string ThemeColor = "global::XenoAtom.UI.ThemeColor";
 
     public static string Write(EquatableArray<FluentMethodModel> methods)
     {
@@ -116,5 +117,22 @@ internal static class FluentWriter
                     }
 
             """.Replace("\r", ""));
+
+        // C# does not chain the conversions from a color to a color of the theme, and from there to what a property follows.
+        if (method.PropertyType.TrimEnd('?') == ThemeColor)
+        {
+            text.Append($$"""
+
+                        /// <summary>Sets <see cref="{{method.DocumentationId}}"/> to a color that is the same in each theme.</summary>
+                        /// <param name="value">The color.</param>
+                        /// <returns>The object.</returns>
+                        {{method.Modifier}} {{self}} @{{method.Name}}(global::XenoAtom.Drawing.Color value)
+                        {
+                            self.Bind.@{{method.Name}}.BindTo(({{ThemeColor}})value);
+                            return self;
+                        }
+
+                """.Replace("\r", ""));
+        }
     }
 }

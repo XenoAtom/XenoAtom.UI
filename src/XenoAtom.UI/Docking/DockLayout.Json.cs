@@ -498,7 +498,7 @@ public sealed partial class DockLayout
             return false;
         }
 
-        name = reader.GetString()!;
+        name = GetText(ref reader);
         Advance(ref reader);
         return true;
     }
@@ -535,6 +535,12 @@ public sealed partial class DockLayout
     private static string ReadString(ref Utf8JsonReader reader)
     {
         Expect(ref reader, JsonTokenType.String);
+        return GetText(ref reader);
+    }
+
+    /// <summary>Gets a text, or the name of a property. Half of a letter is none.</summary>
+    private static string GetText(ref Utf8JsonReader reader)
+    {
         try
         {
             return reader.GetString()!;

@@ -4,8 +4,12 @@
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>The numbers and colors of buttons. What is <see langword="null"/> comes from the theme.</summary>
-/// <remarks><code>toolbar.Use(new ButtonStyle { Height = 24, Radius = 3 });</code></remarks>
+/// <summary>The numbers of buttons. What is <see langword="null"/> comes from the theme.</summary>
+/// <remarks>
+/// <code>toolbar.Use(new ButtonStyle { Height = 24, Radius = 3 });</code>
+/// The colors come from the theme. For a button in a color of its own, such as the one of a brand, override <c>DrawFace</c> and <c>GetInk</c> of
+/// <see cref="Rendering.TimbreButton"/>: a color for each state, and a text that can be read on it.
+/// </remarks>
 public sealed record ButtonStyle : IControlStyle
 {
     /// <summary>Gets the height.</summary>
@@ -13,7 +17,4 @@ public sealed record ButtonStyle : IControlStyle
 
     /// <summary>Gets the radius of the corners.</summary>
     public double? Radius { get; init; }
-
-    /// <summary>Gets the color of a normal button that nobody touches.</summary>
-    public ThemeColor? Face { get; init; }
 }

@@ -101,6 +101,10 @@ internal sealed partial class OverflowRow : Panel
     [Bindable(Kind = PropertyKind.Content)]
     public partial double? WidthBefore { get; set; }
 
+    /// <summary>Gets or sets how wide the visuals were at that time, or <see langword="null"/>. One that is not in it counts as it is now.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial IReadOnlyDictionary<Visual, double>? WidthsBefore { get; set; }
+
     /// <summary>
     /// Gets how wide a visual is while no room is made for another one, and 0 for one that is left out then. A row that is full leaves out others for its gap, so what looks for the
     /// place of the gap asks this: the answer does not change by the gap, nor by the width that the row has during a drag.
@@ -361,12 +365,13 @@ internal sealed partial class OverflowRow : Panel
     /// <param name="all">How wide the row is.</param>
     /// <param name="spacing">The space between them.</param>
     /// <param name="taken">What the gap takes.</param>
+    /// <param name="widths">How wide some of the visuals count, or <see langword="null"/>.</param>
     /// <returns>Where they end, and what else the row has to know.</returns>
-    private (double Room, bool HasLeftOut, bool ShowsMore, bool IsTooNarrow) Choose(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> next, double all, double spacing, double taken)
+    private (double Room, bool HasLeftOut, bool ShowsMore, bool IsTooNarrow) Choose(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> next, double all, double spacing, double taken, IReadOnlyDictionary<Visual, double>? widths = null)
     {
         next.Fill(true);
         SetRules(items, next);
-        var width = GetWidth(context, items, next, spacing) + taken;
+        var width = GetWidth(context, items, next, spacing, widths) + taken;
 
         // The least important ones go until the others fit beside what stands for them.
         var hasLeftOut = width > all + RoundingTolerance;
@@ -374,8 +379,8 @@ internal sealed partial class OverflowRow : Panel
         var room = showsMore ? all - context.Measure(_more!, LayoutConstraints.Unbounded).Natural.Width - spacing : all;
         if (hasLeftOut)
         {
-            LeaveOut(context, items, next, spacing, width - taken, room - taken);
-            width = GetWidth(context, items, next, spacing) + taken;
+            LeaveOut(context, items, next, spacing, width - taken, room - taken, widths);
+            width = GetWidth(context, items, next, spacing, widths) + taken;
         }
 
         if (showsMore && !LeavesOut(items, next) && GetWidth(context, items, next, spacing, ofMin: true) <= all + RoundingTolerance)
@@ -395,20 +400,20 @@ internal sealed partial class OverflowRow : Panel
 
     private void SetWidthsWithoutGap(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> next, double spacing, bool hasGap)
     {
-        var before = WidthBefore;
+        var (before, widths) = (WidthBefore, WidthsBefore);
         if (!hasGap && before is null)
         {
             _widthsWithoutGap = [];
             return;
         }
 
-        var room = Choose(context, items, next, before ?? context.Bounds.Width, spacing, taken: 0).Room;
+        var room = Choose(context, items, next, before ?? context.Bounds.Width, spacing, taken: 0, widths).Room;
         _widthsWithoutGap = _widthsWithoutGap.Length == items.Length ? _widthsWithoutGap : new double[items.Length];
         var left = 0d;
         for (var i = 0; i < items.Length; i++)
         {
             var isThere = next[i] && !items[i].IsCollapsed;
-            _widthsWithoutGap[i] = isThere ? Math.Min(context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Natural.Width, Math.Max(0, room - left)) : 0;
+            _widthsWithoutGap[i] = isThere ? Math.Min(GetNatural(context, items[i], widths), Math.Max(0, room - left)) : 0;
             left += isThere ? _widthsWithoutGap[i] + spacing : 0;
         }
     }
@@ -448,15 +453,17 @@ internal sealed partial class OverflowRow : Panel
         }
     }
 
-    private static double GetWidth(ArrangeContext context, ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown, double spacing, bool ofMin = false)
+    private static double GetNatural(ArrangeContext context, Visual item, IReadOnlyDictionary<Visual, double>? widths)
+        => widths is not null && widths.TryGetValue(item, out var width) ? width : context.Measure(item, new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Natural.Width;
+
+    private static double GetWidth(ArrangeContext context, ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown, double spacing, IReadOnlyDictionary<Visual, double>? widths = null, bool ofMin = false)
     {
         var (width, hasBefore) = (0d, false);
         for (var i = 0; i < items.Length; i++)
         {
             if (isShown[i] && !items[i].IsCollapsed)
             {
-                var hints = context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height));
-                width += (ofMin ? hints.Min : hints.Natural).Width + (hasBefore ? spacing : 0);
+                width += (ofMin ? context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Min.Width : GetNatural(context, items[i], widths)) + (hasBefore ? spacing : 0);
                 hasBefore = true;
             }
         }
@@ -497,7 +504,7 @@ internal sealed partial class OverflowRow : Panel
     }
 
     /// <summary>Leaves out visuals until the others fit: the least important ones first, and among the same ones the last.</summary>
-    private void LeaveOut(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> isShown, double spacing, double width, double room)
+    private void LeaveOut(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> isShown, double spacing, double width, double room, IReadOnlyDictionary<Visual, double>? widths)
     {
         // One that cannot go has the largest number.
         using var buffer = new Helpers.PooledBuffer<int>(items.Length);
@@ -524,11 +531,11 @@ internal sealed partial class OverflowRow : Panel
                 if (hasRules)
                 {
                     SetRules(items, isShown);
-                    width = GetWidth(context, items, isShown, spacing);
+                    width = GetWidth(context, items, isShown, spacing, widths);
                 }
                 else
                 {
-                    width -= context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Natural.Width + spacing;
+                    width -= GetNatural(context, items[i], widths) + spacing;
                 }
             }
         }
