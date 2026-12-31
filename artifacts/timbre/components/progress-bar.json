@@ -3,11 +3,13 @@
   "id": "progress-bar",
   "name": "ProgressBar",
   "category": "Show",
-  "description": "A solid piece lies over marks with the slope of the logo, 3 : 8. Its front leans too, shines, and is exactly where the work is, also between two marks. When the length is unknown, a shorter piece runs from left to right in three beats, always with the same speed. It ends without a flash: the text says that it is done.",
+  "description": "A solid piece lies over marks with the slope of the logo, 3 : 8. Its front leans too, shines, and is exactly where the work is, also between two marks. When nobody knows how long, a shorter piece runs from left to right, always with the same speed. Work that is paused or has failed has a sign at the end of what is done, so nobody has to know the colors. When all is done the bar is green, and one soft light has run over it. All other looks show the same states: solid, line, percent, stripes, blocks, dots, wave, gradient, steps and ring. An app chooses one for a single bar or for all.",
   "states": [
     "running",
     "unknown length",
+    "paused",
     "failed",
+    "done",
     "reduced motion"
   ],
   "variants": [
@@ -113,11 +115,57 @@
             "children": [
               {
                 "tag": "div",
+                "className": "pg held",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "marks"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "sign two"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "piece"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "Paused"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "pct",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "Paused"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "num faint",
+                    "text": "38 %"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "children": [
+              {
+                "tag": "div",
                 "className": "pg bad",
                 "children": [
                   {
                     "tag": "div",
                     "className": "marks"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "sign cross"
                   },
                   {
                     "tag": "span",
@@ -148,10 +196,238 @@
                 ]
               }
             ]
+          },
+          {
+            "tag": "div",
+            "children": [
+              {
+                "tag": "div",
+                "className": "pg all",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "marks"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "piece"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "Copied"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "pct",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "Copied"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "num faint",
+                    "text": "2.1 GB"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "looks",
+      "label": "Looks",
+      "root": {
+        "tag": "div",
+        "className": "looks",
+        "children": [
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Solid"
+              },
+              {
+                "tag": "div",
+                "className": "bar solid",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "Solid"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Line"
+              },
+              {
+                "tag": "div",
+                "className": "bar line",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "Line"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Percent"
+              },
+              {
+                "tag": "div",
+                "className": "bar percent",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "n",
+                    "text": "64 %"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "Percent"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Stripes"
+              },
+              {
+                "tag": "div",
+                "className": "bar stripes",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "Stripes"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Blocks"
+              },
+              {
+                "tag": "div",
+                "className": "bar blocks",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "Blocks"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Dots"
+              },
+              {
+                "tag": "div",
+                "className": "bar dots",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "Dots"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lk",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Gradient"
+              },
+              {
+                "tag": "div",
+                "className": "bar blend",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "f"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "Gradient"
+                }
+              }
+            ]
           }
         ]
       }
     }
   ],
-  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .stack{display:grid;gap:var(--ds-space-md);min-width:0;} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .unit{font-weight:400;color:var(--ds-color-ink-faint);margin-left:3px;} .faint{color:var(--ds-color-ink-faint);} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.quiet{background:none;box-shadow:none;color:var(--ds-color-ink-soft);} .key.quiet:hover,.key.quiet.is-hover{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .key.quiet:disabled{box-shadow:none;color:var(--ds-color-ink-off);} .pg{position:relative;height:8px;} .marks{position:absolute;inset:0;-webkit-mask:repeating-linear-gradient(110.556deg,#000 0 2.809px,#0000 2.809px 4.682px) 3px 0/100% 100%;mask:repeating-linear-gradient(110.556deg,#000 0 2.809px,#0000 2.809px 4.682px) 3px 0/100% 100%;clip-path:polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%);background:var(--ds-color-rest);} .pct{display:flex;justify-content:space-between;gap:var(--ds-space-sm);margin-top:var(--ds-space-xs);color:var(--ds-color-ink-soft);} .piece{position:absolute;inset:0;clip-path:polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%);} .piece::before{content:\"\";position:absolute;inset:0;clip-path:inherit;background:var(--ds-color-signal);} .p64 .piece::before{transform:translateX(-36%);} .head{position:absolute;left:calc(64% - 5px);top:0;width:4px;height:8px;border-radius:2px;box-shadow:var(--ds-shadow-live);} .wait .piece::before{right:75%;animation:go 1.5s linear infinite;} .bad .piece::before{transform:translateX(-60%);background:var(--ds-color-fault);} .pct{align-items:center;min-height:20px;} .pct .key{height:20px;padding:0 6px;margin-right:-6px;} @keyframes go{from{transform:translateX(-100%);}to{transform:translateX(400%);}} @media (prefers-reduced-motion:reduce){.wait .piece::before{animation:none;transform:translateX(150%);}}"
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .stack{display:grid;gap:var(--ds-space-md);min-width:0;} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .unit{font-weight:400;color:var(--ds-color-ink-faint);margin-left:3px;} .faint{color:var(--ds-color-ink-faint);} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.quiet{background:none;box-shadow:none;color:var(--ds-color-ink-soft);} .key.quiet:hover,.key.quiet.is-hover{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .key.quiet:disabled{box-shadow:none;color:var(--ds-color-ink-off);} .pg{position:relative;height:8px;} .marks{position:absolute;inset:0;-webkit-mask:repeating-linear-gradient(110.556deg,#000 0 2.809px,#0000 2.809px 4.682px) 3px 0/100% 100%;mask:repeating-linear-gradient(110.556deg,#000 0 2.809px,#0000 2.809px 4.682px) 3px 0/100% 100%;clip-path:polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%);background:var(--ds-color-rest);} .pct{display:flex;justify-content:space-between;gap:var(--ds-space-sm);margin-top:var(--ds-space-xs);color:var(--ds-color-ink-soft);} .piece{position:absolute;inset:0;clip-path:polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%);} .piece::before{content:\"\";position:absolute;inset:0;clip-path:inherit;background:var(--ds-color-signal);} .p64 .piece::before{transform:translateX(-36%);} .head{position:absolute;left:calc(64% - 5px);top:0;width:4px;height:8px;border-radius:2px;box-shadow:var(--ds-shadow-live);} .wait .piece::before{right:75%;animation:go 1.5s linear infinite;} .bad .piece::before{transform:translateX(-60%);background:var(--ds-color-fault);} .held .piece::before{transform:translateX(-62%);background:var(--ds-color-ink-soft);} .all .piece::before{background:var(--ds-color-ok);} .bad .marks{clip-path:polygon(calc(40% + 14px) 0,100% 0,calc(100% - 3px) 100%,calc(40% + 11px) 100%);} .held .marks{clip-path:polygon(calc(38% + 13px) 0,100% 0,calc(100% - 3px) 100%,calc(38% + 10px) 100%);} .sign{position:absolute;top:0;width:8px;height:8px;} .two{left:calc(38% + 2px);border:solid var(--ds-color-ink-soft);border-width:0 2px;width:7px;} .cross{left:calc(40% + 2px);background:linear-gradient(45deg,#0000 43%,var(--ds-color-fault) 43% 57%,#0000 57%),linear-gradient(-45deg,#0000 43%,var(--ds-color-fault) 43% 57%,#0000 57%);} .pct{align-items:center;min-height:20px;} .pct .key{height:20px;padding:0 6px;margin-right:-6px;} @keyframes go{from{transform:translateX(-100%);}to{transform:translateX(400%);}} @media (prefers-reduced-motion:reduce){.wait .piece::before{animation:none;transform:translateX(150%);}} .looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--ds-space-md) var(--ds-space-lg,24px);} .lk{display:grid;grid-template-columns:72px 1fr;align-items:center;min-width:0;} .name{color:var(--ds-color-ink-soft);} .bar{position:relative;height:8px;border-radius:4px;background:var(--ds-color-rest);overflow:hidden;} .bar .f{position:absolute;inset:0 36% 0 0;border-radius:inherit;background:var(--ds-color-signal);} .bar.line{height:3px;} .bar.percent{height:22px;border-radius:6px;} .bar .n{position:absolute;left:8px;top:0;font:var(--ds-typography-numeric);line-height:22px;color:var(--ds-color-on-signal);} .bar.stripes{height:12px;border-radius:6px;} .bar.stripes .f{background:repeating-linear-gradient(110.556deg,#fff4 0 7px,#0000 7px 14px),var(--ds-color-signal);} .bar.blocks{width:calc(round(down,100% + 3px,13px) - 3px);height:12px;border-radius:0;-webkit-mask:repeating-linear-gradient(90deg,#000 0 10px,#0000 10px 13px);mask:repeating-linear-gradient(90deg,#000 0 10px,#0000 10px 13px);} .bar.blocks .f{inset:0 auto 0 0;width:round(down,64%,13px);} .bar.dots{width:calc(round(down,100% + 5px,13px) - 5px);border-radius:0;-webkit-mask:radial-gradient(circle at 4px 4px,#000 3.6px,#0000 4px) 0 0/13px 8px;mask:radial-gradient(circle at 4px 4px,#000 3.6px,#0000 4px) 0 0/13px 8px;} .bar.dots .f{inset:0 auto 0 0;width:round(down,64%,13px);} .bar.blend .f{background:linear-gradient(90deg,var(--ds-color-chart-5),var(--ds-color-chart-3),var(--ds-color-signal));}"
 }

@@ -18,6 +18,9 @@ internal sealed class PreviewPane
     private const int MostLines = 60;
     private const int MostStacked = 5;
 
+    // The names and sizes are below it already.
+    private static readonly PartMeterLook s_typeLook = new() { ShowsNames = false, Breadth = 8 };
+
     private readonly FilesContext _context;
     private readonly Func<FolderPane> _getPane;
     private readonly FileActions _actions;
@@ -151,8 +154,14 @@ internal sealed class PreviewPane
             .Cell(0, 1, new TextBlock(() => FileTypes.GetName((FileType)item.Value)))
             .Cell(0, 2, new TextBlock(() => $"{(item.Value < sizes.Value.Count ? FileTexts.GetSize(sizes.Value[item.Value]) : "")}") { Kind = TextKind.Numeric, Color = ThemeColor.InkSoft }), new VStack { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Stretch }) { HorizontalAlignment = HorizontalAlignment.Stretch };
         return CreatePart("What takes the room", new VStack(
-            new TypeBar(() => new TypeBar.Parts(sizes.Value, sizes.Value.Sum(), sizes.Value.Sum())) { HorizontalAlignment = HorizontalAlignment.Stretch },
+            new Meter { Name = "What takes the room", Look = s_typeLook }.Parts(() => GetParts(sizes.Value)),
             rows) { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch });
+    }
+
+    private static MeterPart[] GetParts(IReadOnlyList<long> sizes)
+    {
+        var sum = (double)sizes.Sum();
+        return [.. sizes.Select((size, type) => new MeterPart(FileTypes.GetName((FileType)type), size / sum, FileHues.Get((FileType)type)))];
     }
 
     private VStack CreateActions() => new(

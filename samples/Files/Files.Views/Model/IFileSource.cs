@@ -130,7 +130,11 @@ public sealed record FilePlace(string Path, string Name, PlaceKind Kind);
 /// <param name="Total">The number of bytes that it can have.</param>
 /// <param name="Free">The number of bytes that are free for this user.</param>
 /// <param name="ByType">How many bytes the files of each type have, by the number of the <see cref="FileType"/>, or <see langword="null"/> when nobody has counted: on a real disk this takes minutes.</param>
-public sealed record DiskSpace(long Total, long Free, IReadOnlyList<long>? ByType = null);
+public sealed record DiskSpace(long Total, long Free, IReadOnlyList<long>? ByType = null)
+{
+    /// <summary>Gets whether so little is free that somebody should know.</summary>
+    public bool IsNearlyFull => Total > 0 && Free < Total / 10;
+}
 
 /// <summary>What a place is. The tree begins with the first two, and the others are folders in them.</summary>
 public enum PlaceKind

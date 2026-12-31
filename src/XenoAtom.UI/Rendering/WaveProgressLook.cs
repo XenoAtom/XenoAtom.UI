@@ -81,10 +81,10 @@ public class WaveProgressLook : ProgressBarLook
         if (!IsCalm(control) && IsAtWork(control) && !control.SystemWindow!.Application!.TracksReducedMotion)
         {
             // A dot that goes up and down as the line does at this place.
-            var period = Period / control.Speed / context.MotionSpeed;
+            var period = Period / ProgressShape.GetSpeed(control) / context.MotionSpeed;
             var sign = control.IsRightToLeft ? -1 : 1;
             var start = sign * (((x - track.Left) / WaveLength) - .25) * period;
-            context.Loop(Keep(control, static () => new Water()).GetEnd(line, height, Period), RectF64.FromSize(x - (line / 2), track.Top, line, track.Height), color, control.Speed, start, rest: double.NaN, shift is null ? 0 : sign / WaveLength);
+            context.Loop(Keep(control, static () => new Water()).GetEnd(line, height, Period), RectF64.FromSize(x - (line / 2), track.Top, line, track.Height), color, ProgressShape.GetSpeed(control), start, rest: double.NaN, shift is null ? 0 : sign / WaveLength);
             return;
         }
 

@@ -23,7 +23,9 @@
       ListItem "Films", 7 of 9
       Heading "DISKS"
       ListItem "154 GB free Practice disk", 8 of 9
+        Meter "Used" = "38 %" = 0.38261727324 in 0..1
       ListItem "5.7 GB free Stick", 9 of 9
+        Meter "Used" = "64 %" = 0.644325003 in 0..1
   TabPanel "Downloads"
     Button "Back"
     Button "Forward" (Disabled)
@@ -82,6 +84,7 @@
     Text "Free"
     Text "154 GB of 250 GB"
     Text "WHAT TAKES THE ROOM"
+    Meter "What takes the room" = "100 %, Pictures 0 %, Films 60 %, Documents 3 %, Archives 25 %, Other files 12 %" = 1 in 0..1
     Text "Films"
     Text "734 MB"
     Text "Archives"
