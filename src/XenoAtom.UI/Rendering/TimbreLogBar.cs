@@ -97,7 +97,7 @@ public class TimbreLogBar : ControlRenderer<LogBar>
     /// <param name="place">The place of the key.</param>
     protected virtual void DrawKey(LogBar control, DrawContext context, RectF64 place) => context.Surface(place, context.Theme.Sizes.CapRadius, ThemeColor.Key, Relief.Key);
 
-    private static double GetKeyWidth(SizeF64 label) => Math.Max(KeyHeight, Math.Ceiling(label.Width) + (2 * KeyPadding));
+    private static double GetKeyWidth(SizeF64 label) => Math.Max(KeyHeight, label.Width + (2 * KeyPadding));
 
     private static RectF64 GetKeyPlace(RectF64 bounds, SizeF64 label)
     {

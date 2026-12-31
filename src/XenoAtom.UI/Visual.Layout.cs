@@ -531,4 +531,7 @@ public partial class Visual
 
     /// <summary>Gets whether a length has room, see <see cref="ArrangeContext.Fits"/>.</summary>
     internal static bool FitsInto(double length, double room) => length <= room + RoundingTolerance;
+
+    /// <summary>Gets how many parts of the same size have room.</summary>
+    internal static int CountFitting(double size, double room) => (int)Math.Max(0, Math.Floor((room + RoundingTolerance) / size));
 }

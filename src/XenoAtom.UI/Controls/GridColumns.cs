@@ -167,7 +167,7 @@ internal abstract partial class GridColumns(ItemsView grid)
             }
         }
 
-        column.Width = With(column.Width, Math.Round(width));
+        column.Width = With(column.Width, Visual.Round(width, places.Scale));
 
         static Track With(Track old, double width)
             => Track.Fixed(Math.Min(Math.Max(width, Math.Max(old.Minimum, Step * 2)), Math.Max(old.Maximum, old.Minimum))).Min(old.Minimum).Max(old.Maximum);

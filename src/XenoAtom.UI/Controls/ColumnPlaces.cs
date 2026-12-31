@@ -80,7 +80,7 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
             TrackKind.Share => Math.Max(track.Minimum, Math.Min(Smallest, track.Maximum)),
             _ => Math.Min(column.ContentWidth, double.IsPositiveInfinity(track.Maximum) ? LargestAuto : track.Maximum),
         };
-        return new Wish(Math.Max(track.Minimum, Math.Min(least, track.Maximum)), track.Kind == TrackKind.Share ? track.Value : 0, Math.Max(track.Minimum, track.Maximum), column.Priority);
+        return new Wish(Math.Max(track.Minimum, Math.Min(least, track.Maximum)), track.Kind == TrackKind.Share ? track.Value : 0, Math.Max(track.Minimum, track.Maximum), column.Priority, track.Kind == TrackKind.Auto);
     }
 
     /// <summary>Gives the columns their places.</summary>
@@ -99,8 +99,9 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
 
     private ColumnPlaces Create(double width, double scale)
     {
-        // A column has all pixels that its content needs a part of. So no edge between two columns takes one of them away.
-        var wishes = Array.ConvertAll(declared, wish => wish with { Least = Visual.RoundUp(wish.Least, scale) });
+        // A column by content has all pixels that its content needs a part of, so no edge between two columns takes one of them away.
+        // The others keep their widths until the end: rounded up one by one they would need more room than all of them together.
+        var wishes = Array.ConvertAll(declared, wish => wish.IsByContent ? wish with { Least = Visual.RoundUp(wish.Least, scale) } : wish);
 
         // Those that are not important go until the others have room.
         var isThere = new bool[columns.Length];
@@ -156,7 +157,7 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
         }
 
         // Without room beside them nobody could see the others.
-        stay = stay > 0 && !Visual.FitsInto(left, width) && places[stay - 1].Right > width - RoomToScroll ? 0 : stay;
+        stay = stay > 0 && !Visual.FitsInto(left, width) && !Visual.FitsInto(places[stay - 1].Right + RoomToScroll, width) ? 0 : stay;
         return new ColumnPlaces(places, stay, width, scale);
     }
 
@@ -217,5 +218,6 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
     /// <param name="Share">Its share of what is left, or 0.</param>
     /// <param name="Most">The largest width.</param>
     /// <param name="Priority">Which one goes first.</param>
-    public readonly record struct Wish(double Least, double Share, double Most, int Priority);
+    /// <param name="IsByContent">Whether its content says how wide it is.</param>
+    public readonly record struct Wish(double Least, double Share, double Most, int Priority, bool IsByContent);
 }

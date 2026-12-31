@@ -108,8 +108,8 @@ public sealed partial class ScrollViewer : Control
         {
             var (extent, viewport, directions) = (Extent, Viewport, Directions);
             return new PointF64(
-                (directions & ScrollDirections.Horizontal) != 0 ? Math.Max(0, extent.Width - viewport.Width) : 0,
-                (directions & ScrollDirections.Vertical) != 0 ? Math.Max(0, extent.Height - viewport.Height) : 0);
+                (directions & ScrollDirections.Horizontal) != 0 && !FitsInto(extent.Width, viewport.Width) ? extent.Width - viewport.Width : 0,
+                (directions & ScrollDirections.Vertical) != 0 && !FitsInto(extent.Height, viewport.Height) ? extent.Height - viewport.Height : 0);
         }
     }
 
@@ -425,6 +425,9 @@ public sealed partial class ScrollViewer : Control
         using var untracked = Run.Untracked();
         return MaxOffset;
     }
+
+    /// <summary>Gets whether nothing is below what a place shows. The largest offset is a difference, so its last bits can be others than those of the place.</summary>
+    internal bool IsAtBottom(double offset) => FitsInto(PeekMaxOffset().Y, offset);
 
     private LayoutConstraints GetConstraints(SizeF64 room, bool isHorizontal, bool isVertical)
         => new(isHorizontal && GetWidthAcross is null ? double.PositiveInfinity : Math.Max(0, room.Width), isVertical ? double.PositiveInfinity : Math.Max(0, room.Height));

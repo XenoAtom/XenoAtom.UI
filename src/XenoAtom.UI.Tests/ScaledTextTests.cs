@@ -126,14 +126,29 @@ public sealed partial class ScaledTextTests
             return;
         }
 
-        foreach (var text in texts.Where(text => text.IsCut && !right.Exists(look => look.Texts.Exists(text.IsSameCutText))))
+        foreach (var text in texts.Where(text => text.IsCut && right.TrueForAll(look => look.Texts.Count(text.IsSameCutText) < texts.Count(text.IsSameCutText))))
         {
             Add($"'{text.Text}' at {text.Ink} is cut.");
         }
 
-        foreach (var (text, lines) in look.Lines.Where(pair => pair.Value > 1 && right.TrueForAll(look => look.Lines.GetValueOrDefault(pair.Key) == 1)))
+        foreach (var text in texts.Where(text => text.IsClipped && !text.IsCut && right.TrueForAll(look => CountClipped(look.Texts, text) < CountClipped(texts, text))))
         {
-            Add($"'{text}' has {lines} lines and not one.");
+            Add($"'{text.Text}' at {text.Ink} has no room for all its letters.");
+        }
+
+        foreach (var (text, count) in look.Wrapped.Where(pair => right.TrueForAll(look => look.Counts.ContainsKey(pair.Key) && look.Wrapped.GetValueOrDefault(pair.Key) < pair.Value)))
+        {
+            Add($"'{text}' has more than one line {count} times.");
+        }
+
+        // Cells and charts draw their texts without a text block. The lines of a paragraph can end at other words, and what is at the edge of the window or of a list can go out of it.
+        var all = string.Join(' ', texts.Select(static text => text.Text));
+        foreach (var text in right[0].Texts.Where(static text => text is { IsClipped: false, IsCut: false, IsAtEdge: false, Ink.Bottom: < Height - 40 } && !SizeText().IsMatch(text.Text)))
+        {
+            if (!all.Contains(text.Text, StringComparison.Ordinal) && right.TrueForAll(look => look.Texts.Exists(other => other.Text == text.Text)))
+            {
+                Add($"'{text.Text}' at {text.Ink} is not drawn.");
+            }
         }
 
         // What has no room can also go, such as an item of a status bar. A page with the size of a control shows another number.
@@ -151,6 +166,8 @@ public sealed partial class ScaledTextTests
             Add($"{visual} is not in the one around it: {place}.");
         }
 
+        static int CountClipped(List<DrawnText> texts, DrawnText like) => texts.Count(text => text.IsClipped && text.Text == like.Text);
+
         void Add(string text) => faults.Add(string.Create(CultureInfo.InvariantCulture, $"{scale}, {state}: {text}"));
     }
 
@@ -163,7 +180,10 @@ public sealed partial class ScaledTextTests
         {
             var text = lines.Text.ToString();
             look.Counts[text] = look.Counts.GetValueOrDefault(text) + (isCounted ? 1 : 0);
-            look.Lines[text] = Math.Max(look.Lines.GetValueOrDefault(text), lines.Lines.Length);
+            if (lines.Lines.Length > 1)
+            {
+                look.Wrapped[text] = look.Wrapped.GetValueOrDefault(text) + 1;
+            }
         }
 
         // How many rows of a list are in view depends on a pixel.
@@ -187,8 +207,8 @@ public sealed partial class ScaledTextTests
 
     /// <summary>What a window shows.</summary>
     /// <param name="Texts">The texts in its picture.</param>
-    /// <param name="Lines">The number of lines of each text block.</param>
+    /// <param name="Wrapped">How many text blocks with the same text have more than one line.</param>
     /// <param name="Counts">How many text blocks have the same text.</param>
     /// <param name="Outside">The kinds of visuals that are larger than the ones around them.</param>
-    private sealed record Look(List<DrawnText> Texts, Dictionary<string, int> Lines, Dictionary<string, int> Counts, Dictionary<string, string> Outside);
+    private sealed record Look(List<DrawnText> Texts, Dictionary<string, int> Wrapped, Dictionary<string, int> Counts, Dictionary<string, string> Outside);
 }

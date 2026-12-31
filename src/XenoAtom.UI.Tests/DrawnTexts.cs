@@ -14,7 +14,9 @@ namespace XenoAtom.UI.Tests;
 /// <param name="Ink">Where its glyphs are in the window, without what is cut off around them.</param>
 /// <param name="Baseline">Where the glyphs stand.</param>
 /// <param name="Order">What is drawn later has a larger number.</param>
-internal sealed record DrawnText(string Text, RectF64 Ink, double Baseline, int Order)
+/// <param name="IsClipped">Whether a part of its glyphs is cut off at the left or at the right.</param>
+/// <param name="IsAtEdge">Whether a part of its glyphs is cut off above or below, as in the last row of a list.</param>
+internal sealed record DrawnText(string Text, RectF64 Ink, double Baseline, int Order, bool IsClipped, bool IsAtEdge)
 {
     /// <summary>Gets whether an ellipsis stands for a part of the text.</summary>
     public bool IsCut => Text.Contains('\u2026', StringComparison.Ordinal);
@@ -33,9 +35,10 @@ internal sealed class DrawnTexts
     private readonly Dictionary<uint, char> _characters;
     private readonly List<DrawnText> _texts = [];
     private readonly List<(RectF64 Place, int Order)> _grounds = [];
+    private readonly double _pixel;
     private int _order;
 
-    private DrawnTexts(Dictionary<uint, char> characters) => _characters = characters;
+    private DrawnTexts(Dictionary<uint, char> characters, double pixel) => (_characters, _pixel) = (characters, pixel);
 
     /// <summary>Gets the texts of the only window and of its popups. What moves is where it goes to.</summary>
     public static List<DrawnText> Read(TestApplication app) => Look(app)._texts;
@@ -44,7 +47,7 @@ internal sealed class DrawnTexts
     public static (List<DrawnText> Texts, List<(DrawnText First, DrawnText Second)> Over) ReadWithOver(TestApplication app)
     {
         var drawn = Look(app);
-        return (drawn._texts, drawn.FindOver(1 / app.Window.Scale));
+        return (drawn._texts, drawn.FindOver(drawn._pixel));
     }
 
     private static DrawnTexts Look(TestApplication app)
@@ -59,7 +62,7 @@ internal sealed class DrawnTexts
             scene.Resolve(window.Motions.LookAtAll());
             scene.DrawTo(recorder);
         });
-        var drawn = new DrawnTexts(GetCharacters(app.Application.Texts, window.Scope!.Sizes.GetText(TextKind.Body)));
+        var drawn = new DrawnTexts(GetCharacters(app.Application.Texts, window.Scope!.Sizes.GetText(TextKind.Body)), 1 / window.Scale);
         drawn.Read(recorder.Finish(), Matrix3x2F64.Identity, window.Bounds);
         return drawn;
     }
@@ -76,7 +79,11 @@ internal sealed class DrawnTexts
                     clips.Push(clip);
                     clip = RectF64.Intersect(clip, (reader.Transform * transform).TransformBounds(reader.Rect));
                     break;
-                case PictureItemKind.ClipRoundedRect or PictureItemKind.ClipPath or PictureItemKind.ClipUnion:
+                case PictureItemKind.ClipRoundedRect:
+                    clips.Push(clip);
+                    clip = RectF64.Intersect(clip, (reader.Transform * transform).TransformBounds(reader.RoundedRect.Rect));
+                    break;
+                case PictureItemKind.ClipPath or PictureItemKind.ClipUnion:
                     clips.Push(clip);
                     break;
                 case PictureItemKind.EndClip:
@@ -100,22 +107,25 @@ internal sealed class DrawnTexts
 
     private void Add(GlyphRun run, in Matrix3x2F64 place, RectF64 clip)
     {
-        var ink = RectF64.Intersect(clip, place.TransformBounds(run.Bounds));
+        var whole = place.TransformBounds(run.Bounds);
+        var ink = RectF64.Intersect(clip, whole);
         if (!(ink.Width > 0 && ink.Height > 0))
         {
             return;
         }
 
         var text = string.Concat(run.Glyphs.ToArray().Select(glyph => _characters.GetValueOrDefault(glyph, '?')));
+        var isClipped = ink.Left - whole.Left > _pixel || whole.Right - ink.Right > _pixel;
+        var isAtEdge = ink.Top - whole.Top > _pixel || whole.Bottom - ink.Bottom > _pixel;
         var baseline = place.Transform(run.Positions[0]).Y;
-        if (_texts is [.., var last] && Math.Abs(last.Baseline - baseline) < .01 && ink.Left - last.Ink.Right is > -2 and < 3)
+        if (_texts is [.., var last] && Math.Abs(last.Baseline - baseline) < .01 && ink.Left - last.Ink.Right is var space && (text[0] == '\u2026' ? space is > -2 and < 6 : space > -_pixel && space < 3))
         {
             // An ellipsis and a word in another weight are runs of their own.
-            _texts[^1] = new DrawnText(last.Text + text, RectF64.Union(last.Ink, ink), baseline, _order++);
+            _texts[^1] = new DrawnText(last.Text + text, RectF64.Union(last.Ink, ink), baseline, _order++, last.IsClipped || isClipped, last.IsAtEdge || isAtEdge);
         }
         else
         {
-            _texts.Add(new DrawnText(text, ink, baseline, _order++));
+            _texts.Add(new DrawnText(text, ink, baseline, _order++, isClipped, isAtEdge));
         }
     }
 
@@ -152,7 +162,8 @@ internal sealed class DrawnTexts
             {
                 if (run.Glyphs is { Count: 1 } glyphs)
                 {
-                    characters.TryAdd(glyphs.Glyphs[0], character);
+                    // The font has the same empty glyph for a space and for a hyphen that nobody sees.
+                    characters.TryAdd(glyphs.Glyphs[0], character is '\u00A0' or '\u00AD' ? ' ' : character);
                 }
             }
         }
