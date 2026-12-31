@@ -7,7 +7,7 @@ description: Write, look at, debug and test a desktop app with XenoAtom.UI, the 
 
 <!-- given: Window CreateWindow() => new("Connection"); -->
 
-The docs are in [doc/readme.md](../../doc/readme.md). Read the page that you need, and look at the result: an app that compiles can still look wrong.
+The guide is in [site/docs](../../site/docs/readme.md), one short page for each question, and its [menu](../../site/docs/menu.yml) names them all. Read the page that you need, and look at the result: an app that compiles can still look wrong.
 
 A new app begins with `dotnet new xenoui -n <Name>`, or with `--empty` for a window without a sample. It has the tests and the endpoint for agents.
 
@@ -20,7 +20,7 @@ The tools `app_…` and `ui_…` come from the MCP server [`xenoatom-ui-mcp`](..
 3. Do what a person does: `ui_act` to press and fill, `ui_input` for the rest, such as a drag or a selection as a list of `steps`. When the answer of `ui_act` says that the control did it itself, a person cannot do it like that: the node is covered or cut off.
 4. After a change of the code: `app_stop`, `app_start`, and the same steps again. `ui_screenshot` with `keep` before and `compare` after tells what is different, also after a restart.
 
-A person who wants to look for themselves opens the [inspector](../../doc/inspector.md) with `inspect`. It works beside you on the same app, so a value can change that you have not set.
+A person who wants to look for themselves opens the [inspector](../../site/docs/inspector.md) with `inspect`. It works beside you on the same app, so a value can change that you have not set.
 
 | What is wrong | Ask |
 | :--- | :--- |
@@ -37,7 +37,7 @@ A person who wants to look for themselves opens the [inspector](../../doc/inspec
 ## Write a view
 
 ```csharp
-Application.Run(Desktop.Vulkan, static () =>
+Application.Run(Desktop.Default, static () =>
 {
     var count = new State<int>(0);
     return new Window("Counter")
@@ -56,17 +56,18 @@ Application.Run(Desktop.Vulkan, static () =>
 - **Functions and phases read, and handlers write.** `OnMeasure`, `OnArrange` and `OnRender` never write a value, and create no objects.
 - **Names help you later:** `new State<int>(0) { Name = "count" }`, and a `ToString` for a type of your own, are what the tools show.
 - **What a visual reads while it is drawn** makes it run again. For the offset of a list or the time, put the part that counts into a `Computed<T>`.
-- **The title bar** comes by itself, and is in the `Height`. More on it: `TitleBar = new TitleBar { Subtitle = "Inbox", Content = search }` of the [window](../../doc/window-systems.md#the-title-bar). Never put a second one into the content.
-- **Another window** is a `new Window(...)` with an `Owner`: `Application.Current.Show(window)` opens it on the screen, and [`WindowArea.Show`](../../doc/window-systems.md#windows-inside-of-a-window) in an area of a window. `ShowAsync` waits for its answer. `IsTool`, `IsModal`, `CanResize` and the [others](../../doc/window-systems.md#tools-notes-and-other-shapes) say what it is. A question with a text and buttons is a [`Dialog`](../../doc/popups.md).
+- **The title bar** comes by itself, and is in the `Height`. More on it: `TitleBar = new TitleBar { Subtitle = "Inbox", Content = search }` of the [window](../../site/docs/title-bar.md). Never put a second one into the content.
+- **Another window** is a `new Window(...)` with an `Owner`: `Application.Current.Show(window)` opens it on the screen, and [`WindowArea.Show`](../../site/docs/more-windows.md#windows-inside-a-window) in an area of a window. `ShowAsync` waits for its answer. `IsTool`, `IsModal`, `CanResize` and the [others](../../site/docs/more-windows.md#what-a-window-can-be) say what it is. A question with a text and buttons is a [`Dialog`](../../site/docs/dialogs.md).
 - **Colors** are names of the theme, such as `ThemeColor.Accent`. A color of your own does not follow the theme, and nobody checks its contrast.
 - **Sizes** come from what is in a visual. A fixed `Width` cuts off a longer text, another language or a larger font. `MinWidth`, `Grow` and `Stretch` do not.
-- **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`. From about a hundred items on use a [`ListView`](../../doc/lists.md): it has visuals only for what can be seen, and gives them to other items. As tiles beside each other it is a [`TileView`](../../doc/lists.md#tiles). With items in items it is a [`TreeView`](../../doc/trees.md). With a column for each value it is a [`DataGrid`](../../doc/grids.md). The output of a program goes into a [`LogView`](../../doc/logs.md).
-- **A place for files** is a [`DropZone`](../../doc/drag-and-drop.md#a-place-for-files), with a button for the dialog and all states. Any other visual takes something with `.Drop(…)`, and shows it by itself.
-- **Motion** of controls is there by default, and never for what the hand holds or scrolls. Give no control a time of its own: [`app.Motions`](../../doc/motion.md) has the speed and the times of the whole app. `.Animate(motion)` lets a visual of yours glide.
+- **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`. From about a hundred items on use a [`ListView`](../../site/docs/lists.md): it has visuals only for what can be seen, and gives them to other items. As tiles beside each other it is a [`TileView`](../../site/docs/lists.md#tiles). With items in items it is a [`TreeView`](../../site/docs/trees.md). With a column for each value it is a [`DataGrid`](../../site/docs/grids.md). The output of a program goes into a [`LogView`](../../site/docs/logs.md).
+- **A place for files** is a [`DropZone`](../../site/docs/drag-and-drop.md#files-from-other-apps), with a button for the dialog and all states. Any other visual takes something with `.Drop(…)`, and shows it by itself.
+- **Motion** of controls is there by default, and never for what the hand holds or scrolls. Give no control a time of its own: [`app.Motions`](../../site/docs/motion.md) has the speed and the times of the whole app. `.Animate(motion)` lets a visual of yours glide.
 - **The UI thread** owns all of it. Use `await` in a handler, and `Dispatcher.Post` from another thread.
+- **An exception that leaves a handler** ends the app, unless somebody listens to [`Application.Failed`](../../site/docs/errors.md). So catch what can fail, such as saving, and [keep the window open](../../site/docs/recipes.md#ask-before-closing) when the text was not saved.
 - An `Id` on what a test or an agent needs: `.Id("save")`.
 
-[Getting started](../../doc/getting-started.md) has the layout, [Values](../../doc/values.md) and [Text](../../doc/text.md) the controls, [Popups](../../doc/popups.md) menus and dialogs, [Docking](../../doc/docking.md) tools around documents as in an IDE, [Controls](../../doc/controls.md) a visual of your own.
+[Layout](../../site/docs/layout.md) says who gets the room, [Buttons and choices](../../site/docs/buttons.md) and [Text fields](../../site/docs/text-fields.md) which control to use, [Forms](../../site/docs/forms.md) how to check what the user types, [Docking](../../site/docs/docking.md) how to put tools around documents, [A control of your own](../../site/docs/own-control.md) how to draw one, and [Recipes](../../site/docs/recipes.md) has short answers to copy.
 
 ## Write a test
 
@@ -79,4 +80,4 @@ app.Find(Role.Text, "Saved melody");   // fails with the tree when it is not the
 
 - It needs `XenoAtom.UI.Testing`, no window and no waiting: `app.Advance(time)` moves the clock.
 - **`ui_test` writes the test** from what you have just done with the tools. Do it before you fix a fault, and see that the test fails first.
-- [Testing](../../doc/testing.md) has pictures, all themes, and `Explore`, which presses everything at random.
+- [Testing](../../site/docs/testing.md) has pictures, all themes, and `Explore`, which presses everything at random.
