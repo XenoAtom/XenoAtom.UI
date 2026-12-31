@@ -100,7 +100,7 @@ dock.Layout = dock.Layout.Move("output", DockPlace.Window(new SizeF64(700, 400))
 
 ```csharp
 dock.CanHaveWindows = false;   // no windows of the system
-dock.Layout = dock.Layout.Move("outline", DockPlace.Floating(new RectF64(300, 120, 700, 440)));
+dock.Layout = dock.Layout.Move("outline", DockPlace.Floating(RectF64.FromSize(300, 120, 400, 320)));
 ```
 
 - **A pane floats** above the others in the same cases, when `CanHaveWindows` is `false` or the window system has one window only. The user drops it in the middle of a pane, and moves the window by the free part of its title. The row of tabs is where a pane joins a group.
