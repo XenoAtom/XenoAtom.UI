@@ -26,7 +26,7 @@ namespace XenoAtom.UI.Controls;
 /// new Field("Notes", new TextArea { MaxLength = 500 }.Text(notes));
 /// </code>
 /// </example>
-public sealed partial class TextArea : DocumentEditor, IHasError
+public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
 {
     private static readonly DocumentAccessor s_document = new();
 
@@ -91,7 +91,14 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     private partial Func<string, string?>? Validator { get; set; }
 
     /// <summary>Gets what is wrong with the text, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
-    public string? Error => Validator?.Invoke(Text);
+    /// <remarks>In a <see cref="Field"/> with <see cref="Field.IsRequired"/> it is <see langword="null"/> as long as nobody has had the chance to fill it in. <see cref="Form.IsComplete"/> knows already.</remarks>
+    public string? Error => Field.GetShownError(this, Problem);
+
+    string? IHasError.Problem => Problem;
+
+    bool ICanBeEmpty.HasNoValue => CanEdit && string.IsNullOrWhiteSpace(Text);
+
+    private string? Problem => Validator?.Invoke(Text);
 
     private protected override bool IsField => true;
 
@@ -135,6 +142,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     /// <inheritdoc/>
     protected internal override bool OnAction(in SemanticRequest request)
     {
+        BeginInput();
         if (!base.OnAction(request))
         {
             return false;
@@ -151,6 +159,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
+        BeginInput();
         var command = SystemWindow!.Application!.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
         if (e.Key == Key.Enter && (e.Modifiers == command || (e.Modifiers == KeyModifiers.None && EnterCommits && Completions is not { IsOpen: true })))
         {
@@ -165,6 +174,23 @@ public sealed partial class TextArea : DocumentEditor, IHasError
 
         base.OnKeyDown(ref e);
     }
+
+    /// <inheritdoc/>
+    protected internal override void OnTextInput(in TextInputEvent e)
+    {
+        BeginInput();
+        base.OnTextInput(e);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnFocusGot()
+    {
+        BeginInput();
+        base.OnFocusGot();
+    }
+
+    /// <summary>What has changed until now was the app. A document changes before the app hears of an edit, so nobody could tell it later.</summary>
+    private void BeginInput() => Field.FindRequired(this)?.Settle();
 
     /// <inheritdoc/>
     protected internal override void OnReloaded(Visual old)
@@ -202,6 +228,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
         // Code of the app can take long. The new text is on its way to the screen before it runs.
         SystemWindow?.FrameNow();
         TellText();
+        Field.FindRequired(this)?.OnEdited();
     }
 
     private protected override void OnLeft() => Commit(isKey: false);
@@ -219,6 +246,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
                 _isEdited = _isOfProgram = false;
             }
 
+            Field.FindRequired(this)?.OnLeft();
             Raise(CommittedEvent);
         }
     }

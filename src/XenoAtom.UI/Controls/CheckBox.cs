@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Controls;
 /// new CheckBox("Restart when it fails").IsOn(service.Bind.Restarts)
 /// </code>
 /// </remarks>
-public sealed partial class CheckBox : Toggleable
+public sealed partial class CheckBox : Toggleable, ICanBeEmpty
 {
     /// <summary>Initializes a new instance of the <see cref="CheckBox"/> class. Without a label it needs a <see cref="Visual.Name"/>.</summary>
     public CheckBox()
@@ -36,6 +36,9 @@ public sealed partial class CheckBox : Toggleable
     /// </summary>
     [Bindable(Kind = PropertyKind.Picture)]
     public partial bool IsMixed { get; set; }
+
+    /// <summary>What is off is not accepted.</summary>
+    bool ICanBeEmpty.HasNoValue => !IsOn && !IsMixed;
 
     /// <inheritdoc/>
     /// <remarks><see cref="IsMixed"/> has the bit 8.</remarks>

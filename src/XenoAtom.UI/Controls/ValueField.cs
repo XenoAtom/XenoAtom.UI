@@ -37,7 +37,11 @@ public abstract partial class ValueField<T> : TextField
     private protected FieldDocument Document => (FieldDocument)Editor.Text;
 
     /// <inheritdoc/>
-    public override string? Error => IsValid ? GetError(ValueProperty.GetValue()) : GetInvalidText();
+    private protected override string? Problem => IsValid ? GetError(ValueProperty.GetValue()) : GetInvalidText();
+
+    /// <inheritdoc/>
+    /// <remarks>The text can be behind the value of the app until the next frame.</remarks>
+    private protected override bool HasNoText => IsValid ? ValueProperty.GetValue() is not { } value || string.IsNullOrWhiteSpace(Write(value)) : !View.Shown.HasText;
 
     /// <summary>Gets or sets whether the text stands for a value.</summary>
     [Bindable]

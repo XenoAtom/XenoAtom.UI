@@ -50,6 +50,35 @@ public partial class Window
     /// <summary>Gets whether the last press has given the keyboard to another visual, before anybody has heard of the press.</summary>
     internal bool HasPressMovedFocus { get; private set; }
 
+    // What waits until the button is up. The press moves the keyboard before it is known as one.
+    private List<Action>? _afterPress;
+    private bool _isPressing;
+
+    /// <summary>Does something when no button is down: at once, or after the click. It is for what would move what is pressed away below the pointer.</summary>
+    internal void AfterPress(Action action)
+    {
+        if (_isPressing || _press.IsDown)
+        {
+            (_afterPress ??= []).Add(action);
+        }
+        else
+        {
+            action();
+        }
+    }
+
+    private void EndAfterPress()
+    {
+        if (_afterPress is { } actions && !_isPressing && !_press.IsDown)
+        {
+            _afterPress = null;
+            foreach (var action in actions)
+            {
+                action();
+            }
+        }
+    }
+
     /// <summary>Gives all events of the pointer to a visual until its button goes up. Who had them before gets no click.</summary>
     internal void Capture(Visual visual)
     {
@@ -146,8 +175,17 @@ public partial class Window
 
             ClosePassed(target);
             var focused = _focused;
-            Inner?.OnPressed(found);
-            FocusFrom(target);
+            _isPressing = true;
+            try
+            {
+                Inner?.OnPressed(found);
+                FocusFrom(target);
+            }
+            finally
+            {
+                _isPressing = false;
+            }
+
             HasPressMovedFocus = !ReferenceEquals(_focused, focused);
 
             if (Application is null)
@@ -307,6 +345,7 @@ public partial class Window
         {
             // A finger that is up is nowhere.
             SetHovered(input.PointerKind != PointerKind.Touch && CanHavePointer(target) ? target : null);
+            EndAfterPress();
         }
     }
 
@@ -488,6 +527,7 @@ public partial class Window
         (_press, _captured) = (default, null);
         _holding?.Stop();
         captured?.OnPointerCanceled();
+        EndAfterPress();
     }
 
     /// <summary>Shows the picture of the pointer that belongs to what is under it.</summary>

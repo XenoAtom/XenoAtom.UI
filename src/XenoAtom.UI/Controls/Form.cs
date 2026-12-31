@@ -29,6 +29,108 @@ public sealed partial class Form : Panel
     [Bindable(Kind = PropertyKind.Content)]
     public partial double Spacing { get; set; } = 8;
 
+    /// <summary>
+    /// Gets whether nothing is missing in a field and nothing is wrong, also when this is not shown yet. A command can depend on it. A function that reads it runs again when it changes.
+    /// </summary>
+    /// <remarks>
+    /// What is hidden or disabled does not count, and neither does what is not in the form now, such as a field in a closed <see cref="Collapsible"/> or in another tab.
+    /// <code>
+    /// var save = new Command("Save", Save) { CanExecute = () => form.IsComplete };
+    /// </code>
+    /// </remarks>
+    public bool IsComplete => FindProblem(this, showsAll: false) is null;
+
+    /// <summary>Shows what is missing and what is wrong in all fields, and gives the keyboard to the first one of them. It does nothing when the form is complete.</summary>
+    /// <returns><see cref="IsComplete"/>.</returns>
+    /// <remarks>
+    /// This is for a button that is always on and says why it cannot do its work yet. In a dialog it is the <see cref="DialogButton.Check"/> of the button.
+    /// <code>
+    /// new Button("Save").Click(() => { if (form.Check()) Save(); });
+    /// </code>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">This is not the UI thread.</exception>
+    public bool Check()
+    {
+        VerifyAccess();
+        using var untracked = Run.Untracked();
+        if (SystemWindow?.FocusedVisual is TextField writing && IsSelfOrAround(writing))
+        {
+            // A shortcut does not take the keyboard from it, so nobody has said that the text is whole.
+            writing.CommitEdit();
+        }
+
+        if (FindProblem(this, showsAll: true) is not { } first)
+        {
+            return true;
+        }
+
+        first.FocusFirst();
+        return false;
+    }
+
+    /// <summary>Makes the form a new one: an empty field with <see cref="Field.IsRequired"/> is quiet until somebody has left it. The values stay as they are.</summary>
+    /// <remarks>
+    /// Only a form that somebody empties while it shows errors needs this, such as with a button "Clear". A field that the app empties is a new one anyway, and so is each field of a dialog that
+    /// opens again. A value that is wrong still shows its error.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">This is not the UI thread.</exception>
+    public void BeginNew()
+    {
+        VerifyAccess();
+        BeginNew(this);
+
+        static void BeginNew(Visual around)
+        {
+            foreach (var child in around.UntrackedChildren)
+            {
+                (child as Field)?.BeginNew();
+                BeginNew(child);
+            }
+        }
+    }
+
+    /// <summary>Finds the first field, or control without a field, with a problem that somebody can solve.</summary>
+    /// <param name="around">Where to look.</param>
+    /// <param name="showsAll">Whether all fields with one show it from now on.</param>
+    private static Visual? FindProblem(Visual around, bool showsAll)
+    {
+        // Not from a list of the fields: a form is also asked before it is in a window, and after its dialog has closed.
+        Visual? first = null;
+        foreach (var child in around.Children)
+        {
+            if (!child.IsVisible || !child.IsEnabled)
+            {
+                continue;
+            }
+
+            if (child is IHasError known)
+            {
+                // Its parts are no controls of the form. One that has no field for itself says too what is wrong.
+                first ??= known.Problem is not null ? child : null;
+            }
+            else if (child is Field field && field.Control is not ({ IsVisible: false } or { IsEnabled: false }) && field.Problem is not null)
+            {
+                first ??= field;
+                if (showsAll)
+                {
+                    field.ShowProblem();
+                }
+            }
+            else
+            {
+                var found = FindProblem(child, showsAll);
+                first ??= found;
+            }
+
+            if (first is not null && !showsAll)
+            {
+                return first;
+            }
+        }
+
+        return first;
+    }
+
     /// <summary>Gets the width of all labels.</summary>
     [Bindable(Kind = PropertyKind.Content)]
     private partial double LabelWidth { get; set; }

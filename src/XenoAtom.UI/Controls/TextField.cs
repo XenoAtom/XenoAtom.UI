@@ -16,7 +16,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// It has the keys of the system on which it runs, shows the text in work of an input method, and scrolls to the side when the text is longer than the field.
 /// </remarks>
-public abstract partial class TextField : Control, IHasError, ISelectsText
+public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISelectsText
 {
     private static readonly TimeSpan s_dragInterval = TimeSpan.FromMilliseconds(50);
 
@@ -115,7 +115,21 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
     }
 
     /// <summary>Gets what is wrong with the text, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
-    public virtual string? Error => null;
+    /// <remarks>In a <see cref="Field"/> with <see cref="Field.IsRequired"/> it is <see langword="null"/> as long as nobody has had the chance to fill it in. <see cref="Form.IsComplete"/> knows already.</remarks>
+    public string? Error => Field.GetShownError(this, ShownProblem);
+
+    string? IHasError.Problem => Problem;
+
+    bool ICanBeEmpty.HasNoValue => CanEdit && HasNoText;
+
+    /// <summary>Gets what is wrong with the text, also while somebody writes it.</summary>
+    private protected virtual string? Problem => null;
+
+    /// <summary>Gets the part of <see cref="Problem"/> that can be said while somebody writes.</summary>
+    private protected virtual string? ShownProblem => Problem;
+
+    /// <summary>Gets whether the text says nothing.</summary>
+    private protected abstract bool HasNoText { get; }
 
     /// <summary>Gets the visual with the text. A renderer gives it its place, and finds the others with <c>GetChildren</c>: those before it belong to the start of the field, and those after it to the end.</summary>
     public Visual TextPart => _view;
@@ -554,6 +568,8 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
             ReadText();
             Editor.MaxLength = MaxLength;
         }
+
+        Field.FindRequired(this)?.Settle();
     }
 
     /// <summary>Shows a text that the app has written.</summary>
@@ -584,6 +600,8 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
             {
                 TellText();
             }
+
+            Field.FindRequired(this)?.OnEdited();
         }
     }
 
@@ -631,6 +649,7 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
             }
 
             FinishText();
+            Field.FindRequired(this)?.OnLeft();
             Raise(CommittedEvent);
         }
     }

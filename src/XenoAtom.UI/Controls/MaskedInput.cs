@@ -58,9 +58,12 @@ public sealed partial class MaskedInput : TextBox
 
     /// <inheritdoc/>
     /// <remarks>
-    /// A text to which something is missing is an error, but not while somebody writes it. An empty one is none: use <see cref="TextBox.Validate"/> for a field that needs a text.
+    /// A text to which something is missing is an error, but not while somebody writes it. An empty one is none, except in a <see cref="Field"/> with <see cref="Field.IsRequired"/>.
     /// </remarks>
-    public override string? Error => base.Error ?? (IsWriting || string.IsNullOrEmpty(Text) || IsComplete ? null : UIStrings.Of(this).Incomplete);
+    private protected override string? Problem => base.Problem ?? (string.IsNullOrEmpty(Text) || IsComplete ? null : UIStrings.Of(this).Incomplete);
+
+    /// <inheritdoc/>
+    private protected override string? ShownProblem => IsWriting ? base.Problem : Problem;
 
     /// <summary>Gets or sets whether somebody writes and has not finished yet.</summary>
     [Bindable]

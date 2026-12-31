@@ -281,7 +281,7 @@ public sealed class ExploreControlsTests
                 new Splitter(new Plate("Left") { MinWidth = 60 }, new Plate(new Button("Right").Click(() => count.Value++)) { MinWidth = 60 }) { Height = 70 }.IsVertical(() => count.Value % 7 == 6),
                 new TitleBar { Icon = new Icon(Icons.Star), Content = new Button("On the title").Click(() => count.Value++) }.Subtitle(() => count.Value % 2 == 0 ? null : $"Number {count.Value}"),
                 new Form(
-                    new Field("Own", new TextBox().Validate(static text => text.Length > 1 ? "Too long" : null)) { Help = "One letter" },
+                    new Field("Own", new TextBox().Validate(static text => text.Length > 1 ? "Too long" : null)) { IsRequired = true, Help = "One letter" },
                     new If(() => count.Value % 3 == 1, static () => new Field("Comes and goes", new CheckBox("In a field")))),
                 new TextBox { Name = "Host", IsClearable = true },
                 new TextArea { Name = "Message", EnterCommits = true, MaxLength = 200, Text = "Some words\nin two lines" }.Validate(static text => text.EndsWith(' ') ? "A space" : null).MinRows(() => 1 + (count.Value % 3)).MaxRows(() => 2 + (count.Value % 5)).Width(() => 80 + (count.Value * 43 % 200)).OnCommitted(_ => count.Value++),

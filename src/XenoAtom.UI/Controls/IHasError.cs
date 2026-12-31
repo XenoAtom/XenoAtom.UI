@@ -7,6 +7,9 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A control that knows itself what is wrong with its value. A <see cref="Field"/> around it shows it.</summary>
 internal interface IHasError
 {
-    /// <summary>Gets what is wrong, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
+    /// <summary>Gets what is wrong, as far as it is shown now, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
     string? Error { get; }
+
+    /// <summary>Gets what is wrong, also while it is too early to show it, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
+    string? Problem { get; }
 }

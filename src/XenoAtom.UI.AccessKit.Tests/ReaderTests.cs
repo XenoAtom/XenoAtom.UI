@@ -173,6 +173,21 @@ public class ReaderTests
     }
 
     [TestMethod]
+    public void ARequiredField_IsSaid_AndIsNoErrorWhileItIsNew()
+    {
+        var bridge = new ModelBridge();
+        using var app = Create(bridge, () => new VStack(new Field("Name", new TextBox()) { IsRequired = true }, new Button("Go")));
+        var field = bridge.Window.Model.Find("Name");
+        Assert.IsTrue(field.IsRequired && !field.IsInvalid);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Tab);
+        app.Turn();
+        field = bridge.Window.Model.Find("Name");
+        Assert.IsTrue(field.IsRequired && field.IsInvalid);
+        Assert.AreEqual("This is required.", field.Description);
+    }
+
+    [TestMethod]
     public void AText_IsSentOnlyWhereItChanges()
     {
         var bridge = new ModelBridge();

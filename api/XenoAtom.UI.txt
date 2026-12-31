@@ -127,6 +127,7 @@ sealed class Dialog
 sealed record DialogButton(string Text)
   Func<bool>? CanChoose { get; init; }
   static DialogButton Cancel { get; }
+  Func<bool>? Check { get; init; }
   static DialogButton Close { get; }
   static DialogButton Discard { get; }
   bool IsDangerous { get; init; }
@@ -933,6 +934,7 @@ class UIStrings
   virtual string ReplaceAll { get; }
   virtual string ReplaceInText { get; }
   virtual string ReplaceWith { get; }
+  virtual string Required { get; }
   virtual string ResizeParts { get; }
   virtual string ResizeWindow { get; }
   virtual string Restore { get; }
@@ -1940,6 +1942,7 @@ class Field : Control
   Visual? Content { get; set; }
   [Bindable] string? Error { get; set; }
   [Bindable] string? Help { get; set; }
+  [Bindable] bool IsRequired { get; set; }
   [Bindable] string? Label { get; set; }
   Visual LabelPart { get; }
   Visual NotePart { get; }
@@ -1976,7 +1979,10 @@ sealed class ForEach<T, TKey> : Structure where TKey : notnull
 
 sealed class Form : Panel
   Form(params ReadOnlySpan<Visual> children)
+  bool IsComplete { get; }
   [Bindable] double Spacing { get; set; }
+  void BeginNew()
+  bool Check()
 
 sealed class Gauge : LevelControl
   Gauge()
@@ -2854,7 +2860,7 @@ readonly record struct TextEdit(int Start, int Length, string Text)
   int End { get; }
 
 abstract class TextField : Control
-  virtual string? Error { get; }
+  string? Error { get; }
   bool IsClearable { get; set; }
   [Bindable] bool IsReadOnly { get; set; }
   [Bindable] int MaxLength { get; set; }
