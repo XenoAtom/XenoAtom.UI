@@ -58,6 +58,20 @@ public sealed class WindowCloseTests
     }
 
     [TestMethod]
+    public void AWindowThatClosesWhileItsAreaLeaves_IsGone()
+    {
+        using var app = Start();
+        var a = new Window("A");
+        a.Content = new Hook { Detached = a.Close };
+        Show(app, a);
+        app.Run(() => app.Window.Content = null);
+        Assert.IsFalse(a.IsOpen);
+        Assert.IsNull(a.Application);
+        Assert.IsEmpty(_area.Windows);
+        CollectionAssert.AreEqual(new[] { app.Window }, app.Application.OpenWindows.ToArray());
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void AWindowThatFailsToOpen_TakesItsOwnWithIt(bool isDetached)

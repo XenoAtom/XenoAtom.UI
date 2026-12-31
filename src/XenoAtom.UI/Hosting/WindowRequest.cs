@@ -39,7 +39,9 @@ public readonly record struct WindowRequest(string Title, SizeF64 Size)
     /// <summary>Gets the icon, or <see langword="null"/> for the one of the program.</summary>
     public Bitmap? Icon { get; init; }
 
-    /// <summary>Gets whether the user must close this window before the <see cref="Owner"/> can be used again.</summary>
+    /// <summary>
+    /// Gets whether the user must close this window before the <see cref="Owner"/> can be used again. It is <see langword="false"/> when it blocks only a window in an area of the owner: the framework does this itself.
+    /// </summary>
     public bool IsModal { get; init; }
 
     /// <summary>

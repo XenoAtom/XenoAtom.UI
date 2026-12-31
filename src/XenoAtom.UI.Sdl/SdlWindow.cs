@@ -234,8 +234,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
         if (IsFixed(request) != IsFixed(old))
         {
-            SDL_SetWindowResizable(_handle, !IsFixed(request));
+            // Windows asks for the style of the window during the call.
             _isResizable = _hasEdges && !IsFixed(request);
+            SDL_SetWindowResizable(_handle, !IsFixed(request));
         }
 
         if (request.IsAlwaysOnTop != old.IsAlwaysOnTop)

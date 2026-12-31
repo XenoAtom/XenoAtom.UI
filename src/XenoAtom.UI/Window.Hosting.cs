@@ -382,7 +382,7 @@ public partial class Window
     }
 
     /// <summary>Gets the window that the user must close before this one can be used, or <see langword="null"/>.</summary>
-    private Window? GetModalWindow()
+    internal Window? GetModalWindow()
     {
         if (Application is { OpenWindows: { Count: > 1 } windows })
         {
@@ -441,14 +441,20 @@ public partial class Window
             Application!.LastActive = this;
         }
 
-        // The last steps, because a handler of the application can fail.
-        if ((old & ~state & WindowState.Active) != 0)
+        // The last steps, because a handler of the application can fail. The windows in this one get their state nevertheless: nobody looks at a question in a window that is behind.
+        try
         {
-            Deactivate();
-        }
+            if ((old & ~state & WindowState.Active) != 0)
+            {
+                Deactivate();
+            }
 
-        TellState(old);
-        Inner?.UpdateStates();
+            TellState(old);
+        }
+        finally
+        {
+            Inner?.UpdateStates();
+        }
     }
 
     private void TellState(WindowState old)
@@ -487,7 +493,9 @@ public partial class Window
         return _request = new WindowRequest(Title, Seen is { } last && !SizeToContent ? last.Place.Size : new SizeF64(Choose(Width, 960), Choose(Height, 640)))
         {
             Key = PlacementKey,
-            IsModal = IsModal,
+
+            // The system would keep the whole window around the owner from its user. The owner waits, and its neighbours go on.
+            IsModal = IsModal && Owner is not { IsInner: true },
             MinSize = LeastSize,
             MaxSize = LargestSize,
             Icon = Icon,
@@ -625,6 +633,8 @@ public partial class Window
     /// <summary>Tells the application that the window has closed. An error of a handler comes out.</summary>
     internal void TellClosed()
     {
+        Application.CurrentOrNull?.OnWindowClosed(this);
+
         // Each handler hears of it: one that waits for the end must not wait for ever because of another one.
         ExceptionDispatchInfo? error = null;
         foreach (var handler in Delegate.EnumerateInvocationList(Closed))
@@ -644,16 +654,7 @@ public partial class Window
 
     private void LeaveHosting()
     {
-        // One that goes to another place is still asked whether it can close, and still has to.
         _isHidden = false;
-        _isAsking &= IsMoving;
-        HasToClose &= IsMoving;
-        if (!IsMoving && Input is { } input)
-        {
-            // When it opens again, it begins anew.
-            input.LastFocused = null;
-        }
-
         (_contentSize, _askedAt, _refusedSize, _sizeRounds, _hasAskedAgain) = (default, default, default, 0, false);
         _sizeTimer?.Stop();
         SystemDialog?.Cancel();
@@ -728,14 +729,23 @@ public partial class Window
         }
 
         // One that opens because another one has closed was not asked, and stays.
+        ExceptionDispatchInfo? error = null;
         foreach (var border in area.Borders.Where(border => asked.Contains(border.ShownWindow)).OrderByDescending(static border => border.Opened).ToArray())
         {
-            if (asked.Contains(border.ShownWindow))
+            try
             {
-                border.ShownWindow.Close();
+                if (asked.Contains(border.ShownWindow))
+                {
+                    border.ShownWindow.Close();
+                }
+            }
+            catch (Exception exception)
+            {
+                error ??= ExceptionDispatchInfo.Capture(exception);
             }
         }
 
+        error?.Throw();
         return true;
 
         Window? FindNext()
@@ -749,7 +759,8 @@ public partial class Window
     /// <remarks>The one that was opened last comes first. A window in an area belongs to the window around it when it has no owner.</remarks>
     private Window? FindOwned(AskedWindows asked)
     {
-        if (Application is not { OpenWindows: var windows })
+        // One in an area that is in no window has windows on the screen too.
+        if ((Application ?? Application.CurrentOrNull) is not { OpenWindows: var windows })
         {
             return null;
         }

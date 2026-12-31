@@ -53,7 +53,7 @@ public partial class Window
 
             foreach (var layer in system._layers)
             {
-                if (layer.IsWindowCovered && layer.IsEffectivelyVisible)
+                if (layer.IsWindowCovered && IsOwn(layer) && layer.IsEffectivelyVisible)
                 {
                     return false;
                 }
@@ -208,13 +208,13 @@ public partial class Window
     private bool IsOwn(Layer layer) => ReferenceEquals(layer.InnerOwner ?? SystemWindow, this);
 
     /// <summary>
-    /// Gets whether something lies over a visual of this window: the menu or the dialog of another one, or a message or a tooltip. A menu or a dialog of this window is a part of its
+    /// Finds what lies above a visual of this window: other windows, the menu or the dialog of another one, or a message or a tooltip. A menu or a dialog of this window is a part of its
     /// question: the user answers there.
     /// </summary>
-    /// <param name="visual">The visual.</param>
-    /// <param name="bounds">Its place in the window of the system.</param>
-    internal bool IsBelowLayer(Visual visual, RectF64 bounds)
+    /// <returns>The places in the window of the system, or <see langword="null"/> when there is nothing.</returns>
+    internal List<RectF64>? FindAbove(Visual visual)
     {
+        List<RectF64>? places = null;
         var layers = SystemWindow!._layers;
         var (own, isInWindow) = (GetLayer(visual), false);
         var index = -1;
@@ -234,14 +234,11 @@ public partial class Window
             }
 
             // The scrim of a dialog that belongs to no inner window lies over all.
-            var place = !layer.Scrim.IsInherited && layer.InnerOwner is null ? SystemWindow.Bounds : new RectF64(layer.Content.GetPositionInWindow(), layer.Content.Bind.Size.Peek());
-            if (SeenPart.IsCovered(place, visual, bounds))
-            {
-                return true;
-            }
+            (places ??= []).Add(!layer.Scrim.IsInherited && layer.InnerOwner is null ? SystemWindow.Bounds : new RectF64(layer.Content.GetPositionInWindow(), layer.Content.Bind.Size.Peek()));
         }
 
-        return false;
+        SystemWindow.Inner?.AddAbove(visual, ref places);
+        return places;
     }
 
     /// <summary>Tells the watches of this window and of those in it whether a person can look at them now.</summary>

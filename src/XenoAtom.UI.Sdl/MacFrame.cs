@@ -113,7 +113,9 @@ internal static partial class MacFrame
     internal static (double Left, double Width) GetRoom(double first, double last, double button, double window)
     {
         var (left, right) = (Math.Min(first, last), Math.Max(first, last) + button);
-        var isAtRight = first > last;
+
+        // A tool has only the button that closes it, and then its half of the title tells the side.
+        var isAtRight = first > last || (first == last && first + (button / 2) > window / 2);
         var edge = isAtRight ? window - right : left;
         return (isAtRight ? left - edge : 0, right - left + (2 * edge));
     }
