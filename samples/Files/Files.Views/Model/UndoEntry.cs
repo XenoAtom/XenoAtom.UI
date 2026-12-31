@@ -9,6 +9,9 @@ namespace Files.Model;
 /// <param name="steps">The steps, the first one first.</param>
 internal sealed class UndoEntry(string name, List<UndoStep> steps)
 {
+    // The folders that this has made again, by their paths. They have other numbers than those in the steps, also when somebody presses Undo once more after an error.
+    private readonly Dictionary<string, FileNumber> _again = new(StringComparer.Ordinal);
+
     /// <summary>Gets what the user reads.</summary>
     public string Name => name;
 
@@ -71,9 +74,11 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
     private static bool IsHidden(string path) => FileNames.IsPart(Path.GetFileName(path.AsSpan()));
 
     /// <summary>Does some renames again, so that no file keeps a hidden name after a stop.</summary>
-    /// <returns>What went wrong, or <see langword="null"/>.</returns>
+    /// <returns>Which files have a hidden name all the same, or <see langword="null"/>.</returns>
     private string? GoOn(WorkRun run, List<UndoStep.Renamed> open)
     {
+        // One that fails does not stop the others: each of them can be the one that gives a file its name.
+        var left = new List<string>();
         for (var i = open.Count - 1; i >= 0; i--)
         {
             var step = open[i];
@@ -89,13 +94,31 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
                     steps.Add(step with { To = place });
                 }
 
-                return $"{Path.GetFileName(step.To)} is called {Path.GetFileName(place)} now: {exception.Message}";
+                if (IsHidden(place) && TryLook(run, place, step.Stamp) is { } there && there.IsSameItem(step.Stamp))
+                {
+                    left.Add($"{Path.GetFileName(step.To)} is called {Path.GetFileName(place)} now: {exception.Message}");
+                }
+
+                continue;
             }
 
             steps.Add(step);
         }
 
-        return null;
+        return left.Count > 0 ? string.Join('\n', left) : null;
+    }
+
+    /// <summary>Looks at a path. A disk that does not answer leaves the file where it was, so the user hears of it all the same.</summary>
+    private static EntryStamp? TryLook(WorkRun run, string path, EntryStamp stamp)
+    {
+        try
+        {
+            return run.Source.Look(path);
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        {
+            return stamp;
+        }
     }
 
     /// <summary>Plays all steps back without doing anything, and compares each with the disk.</summary>
@@ -203,8 +226,8 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
         // Nothing may be at the old place, and the folder around it has to be there, and not another one with its name.
         string? CheckPlace(string path, FileNumber around)
             => Look(path) is not null ? $"There is another {Path.GetFileName(path)} at the old place."
-                : Path.GetDirectoryName(path) is { } folder && Look(folder) is { Kind: FileKind.Folder or FileKind.Link } && (played.ContainsKey(folder) || run.GetAround(folder)[0] == around) ? null
-                : $"The folder with {Path.GetFileName(path)} is not there any more.";
+                : Path.GetDirectoryName(path) is { } folder && Look(folder) is { Kind: FileKind.Folder or FileKind.Link } && (played.ContainsKey(folder) || run.GetAround(folder)[0] == GetNumber(folder, around)) ? null
+                : GetMissing(path);
 
         bool IsInTrash(string place, EntryStamp stamp)
         {
@@ -222,16 +245,41 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
 
     private static string GetChanged(string path) => $"{Path.GetFileName(path)} is not as it was left.";
 
+    private static string GetMissing(string path) => $"The folder with {Path.GetFileName(path)} is not there any more.";
+
+    /// <summary>Gets the number that a folder has to have.</summary>
+    private FileNumber GetNumber(string folder, FileNumber before) => _again.GetValueOrDefault(folder, before);
+
+    /// <summary>Looks whether the folder at the old place is still the one of before. The steps before this one can have taken an hour.</summary>
+    private void CheckFolder(WorkRun run, string path, FileNumber around)
+    {
+        var folder = Path.GetDirectoryName(path)!;
+        try
+        {
+            if (run.Source.GetNumbersAround(folder)[0] == GetNumber(folder, around))
+            {
+                return;
+            }
+        }
+        catch (DirectoryNotFoundException)
+        {
+        }
+
+        throw new FileException(GetMissing(path));
+    }
+
     private void Undo(WorkRun run, UndoStep step)
     {
         var source = run.Source;
         switch (step)
         {
             case UndoStep.Trashed trashed:
+                CheckFolder(run, trashed.Path, trashed.Around);
                 source.Restore(trashed.File, trashed.Path);
                 run.Placed.Add(trashed.Path);
                 break;
             case UndoStep.Renamed renamed:
+                CheckFolder(run, renamed.From, renamed.Around);
                 FileSteps.Move(run, renamed.To, renamed.From, renamed.Stamp, place => steps[^1] = renamed with { To = place });
                 run.Placed.Add(renamed.From);
                 break;
@@ -251,15 +299,34 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
                     throw new FileException(GetChanged(across.Tree.Path));
                 }
 
-                RunPart(run, new FileTransfer(across.Tree.Path, across.From, across.Names).Run);
-                run.Placed.Add(across.From);
+                CheckFolder(run, across.From, across.Around);
+                var part = RunPart(run, new FileTransfer(across.Tree.Path, across.From, across.Names).Run);
+                if (source.Look(across.Tree.Path) is not null)
+                {
+                    if (part.Steps.Count > 0)
+                    {
+                        // Another try would find something else than this work has left, so there is none.
+                        steps[^1] = new UndoStep.Impossible($"A part of {Path.GetFileName(across.Tree.Path)} is at its old place, and a part is not.");
+                    }
+
+                    throw new FileException($"{Path.GetFileName(across.Tree.Path)} stays, so this is not undone.");
+                }
+
+                run.Placed.AddRange(part.Placed);
                 break;
             case UndoStep.RemovedFolder removed:
+                CheckFolder(run, removed.Path, removed.Around);
                 source.CreateFolder(removed.Path, isPrivate: false);
+                _again[removed.Path] = run.Look(removed.Path).Number;
                 break;
         }
     }
 
     /// <summary>Does something that has steps of its own. Nobody takes back an undo.</summary>
-    private static void RunPart(WorkRun run, Action<WorkRun> work) => work(new WorkRun(run.Source, run.Questions, run.Report, run.CancellationToken));
+    private static WorkRun RunPart(WorkRun run, Action<WorkRun> work)
+    {
+        var part = new WorkRun(run.Source, run.Questions, run.Report, run.CancellationToken);
+        work(part);
+        return part;
+    }
 }

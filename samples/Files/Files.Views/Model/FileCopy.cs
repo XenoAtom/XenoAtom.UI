@@ -74,6 +74,9 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
                 }
 
                 Source.FinishFolder(part.From, part.To);
+
+                // Some systems move the day on which it was made too, when it gets an older date.
+                _parts[i] = run.Look(part.To) is var copy && copy.Number == part.Number ? part with { Copy = copy } : throw new FileException($"The copy of {Path.GetFileName(part.From)} is another folder now.");
             }
         }
     }
@@ -122,8 +125,7 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
 
         if (!hasAll)
         {
-            run.HasLeftovers = true;
-            run.AddProblem($"What was copied until then could not be deleted. It is in {Path.GetDirectoryName(place)} and is called {Path.GetFileName(place)}.");
+            run.AddLeftover($"What was copied until then could not be deleted. It is in {Path.GetDirectoryName(place)} and is called {Path.GetFileName(place)}.");
         }
     }
 
@@ -153,10 +155,11 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
                     throw new FileException($"{Path.GetFileName(_parts[i].From)} is not there any more.");
                 }
 
-                // Its date and its size do not tell all: a program that has the file open can write without another date.
-                if (_parts[i].Hash is { } hash && !hash.AsSpan().SequenceEqual(GetHash(aside + _parts[i].From[from.Length..], Path.GetFileName(_parts[i].From))))
+                // Its date and its size do not tell all: a program that has one of the two files open can write without another date.
+                var name = Path.GetFileName(_parts[i].From);
+                if (_parts[i].Hash is { } hash && !(hash.AsSpan().SequenceEqual(GetHash(aside + _parts[i].From[from.Length..], name)) && hash.AsSpan().SequenceEqual(GetHash(target + _parts[i].To[Place.Length..], name))))
                 {
-                    throw new FileException($"{Path.GetFileName(_parts[i].From)} has changed meanwhile.");
+                    throw new FileException($"{name} has changed meanwhile.");
                 }
             }
         }
@@ -296,7 +299,7 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
 
     private void Make(string from, EntryStamp stamp, string to, string detail)
     {
-        // Which file the copy is, as soon as there is one. After an error nothing else with its name is deleted.
+        // Which file the copy is, from the system that has made it. After an error nothing else with its name is deleted, and what nobody knows for sure stays.
         FileNumber? number = null;
         try
         {
@@ -307,9 +310,8 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
                     break;
                 case FileKind.File:
                     var done = 0L;
-                    Source.CopyFile(from, to, count =>
+                    Source.CopyFile(from, to, copied => number = copied, count =>
                     {
-                        number = number is { } known && known.File != 0 ? known : TryGetNumber(to);
                         advance(count - done, detail);
                         done = count;
                     }, run.CancellationToken);
@@ -324,8 +326,8 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
         }
         catch (Exception exception) when (exception is not FileException { Error: FileError.NameTaken or FileError.NameNotAllowed })
         {
-            // A part of the file can be there. It is ours: the disk would have said that the name is taken.
-            _parts.Add(new Part(from, to, stamp, Copy: null, number ?? TryGetNumber(to)));
+            // A part of the file can be there.
+            _parts.Add(new Part(from, to, stamp, Copy: null, number));
 
             // Nobody knows the hidden name.
             var hidden = Path.GetFileName(to);
@@ -335,8 +337,13 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
         }
 
         // Known before the next look, which can fail.
-        _parts.Add(new Part(from, to, stamp, Copy: null, number ?? TryGetNumber(to)));
+        _parts.Add(new Part(from, to, stamp, Copy: null, number ??= TryGetNumber(to)));
         var copy = run.Look(to);
+        if (copy.Kind != stamp.Kind || (number is { } made && copy.Number != made))
+        {
+            throw new FileException($"The copy of {detail} is another file now.");
+        }
+
         var part = _parts[^1] = new Part(from, to, stamp, copy, copy.Number);
         CheckSource(part);
         if (stamp.Kind == FileKind.File)

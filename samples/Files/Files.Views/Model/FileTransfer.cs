@@ -7,8 +7,8 @@ namespace Files.Model;
 /// <summary>Copies or moves files into a folder. It asks its questions before the long part, and goes on with what is missing when it runs once more.</summary>
 internal sealed class FileTransfer
 {
-    // A file that moves to another disk is read twice more to compare the copy with it, and once more before it goes.
-    private const int MoveCost = 4;
+    // A file that moves to another disk is written once. Then it and its copy are read and compared, and once more before it goes.
+    private const int MoveCost = 5;
 
     private readonly bool _isMove;
     private readonly List<Item> _items = [];
@@ -106,6 +106,7 @@ internal sealed class FileTransfer
     {
         CheckFolders(run, item.Around);
         var stamp = run.Look(item.From);
+        item.First = stamp;
         if (_isMove && stamp.Kind == FileKind.Folder && stamp.Number.Disk != (item.Around?.Stamp.Number ?? run.GetFolderOf(item.From)).Disk)
         {
             throw new FileException($"{item.Name} is a disk of its own. It cannot move, but it can be copied.");
@@ -142,7 +143,7 @@ internal sealed class FileTransfer
             var around = run.GetFolderOf(item.From);
             try
             {
-                if (Put(run, item, item.From, stamp) is { } target)
+                if (Put(run, item, item.From, stamp, stamp) is { } target)
                 {
                     // Another name changes nothing of the file, so nobody has to look, which could fail.
                     run.Steps.Add(new UndoStep.Renamed(item.From, target, stamp, around));
@@ -165,6 +166,11 @@ internal sealed class FileTransfer
     {
         CheckFolders(run, item.Around);
         var (stamp, around) = (run.Look(item.From), run.GetFolderOf(item.From));
+        if (_isMove && !stamp.IsSameItem(item.First))
+        {
+            throw CreateOther(item);
+        }
+
         var copy = new FileCopy(run, _isMove, (count, detail) =>
         {
             _done += count;
@@ -174,7 +180,7 @@ internal sealed class FileTransfer
         try
         {
             copy.Make(item.From, item.Folder);
-            target = Put(run, item, copy.Place, stamp);
+            target = Put(run, item, copy.Place, copy.GetTree(copy.Place).Parts[0].Stamp, stamp);
         }
         catch (Exception)
         {
@@ -198,8 +204,7 @@ internal sealed class FileTransfer
             {
                 // The copy is complete, so another try has nothing to do. The user hears of it after a cancel too.
                 var isCanceled = gone == 0 && run.CancellationToken.IsCancellationRequested;
-                run.HasLeftovers |= isCanceled;
-                run.AddProblem($"{item.Name} was copied, but {(gone == 0 ? "it is" : "a part of it is")} still at its old place too: {(isCanceled ? "the move was canceled before its end." : "it has changed meanwhile, or nobody may delete it.")}");
+                run.AddLeftover($"{item.Name} was copied, but {(gone == 0 ? "it is" : "a part of it is")} still at its old place too: {(isCanceled ? "the move was canceled before its end." : "it has changed meanwhile, or nobody may delete it.")}");
             }
         }
         else
@@ -214,9 +219,10 @@ internal sealed class FileTransfer
     /// <param name="run">The run.</param>
     /// <param name="item">What it is.</param>
     /// <param name="ready">Where it is now, on the same disk.</param>
+    /// <param name="readyStamp">What is there.</param>
     /// <param name="stamp">What it was at its old place.</param>
     /// <returns>Its new path, or <see langword="null"/> when it does not go there.</returns>
-    private string? Put(WorkRun run, Item item, string ready, EntryStamp stamp)
+    private string? Put(WorkRun run, Item item, string ready, EntryStamp readyStamp, EntryStamp stamp)
     {
         const int MostTries = 100;
         for (var i = 0; ; i++)
@@ -229,17 +235,12 @@ internal sealed class FileTransfer
             // The question can have taken an hour.
             run.CancellationToken.ThrowIfCancellationRequested();
             CheckFolders(run, item.Around);
-            if (ready == item.From && !run.Look(ready).IsSameItem(stamp))
-            {
-                throw new FileException($"{item.Name} is another file now, so it stays.");
-            }
-
             var target = item.Target;
             try
             {
                 if (item.Replaced is { } old && run.Source.Look(target) is { } there && there.IsSame(old))
                 {
-                    if (!Replace(run, item, ready, target, there))
+                    if (!Replace(run, item, ready, readyStamp, target, there))
                     {
                         item.IsDone = true;
                         return null;
@@ -247,7 +248,7 @@ internal sealed class FileTransfer
                 }
                 else
                 {
-                    run.Source.Rename(ready, target);
+                    GiveName(run, item, ready, readyStamp, target);
                 }
 
                 return target;
@@ -270,9 +271,22 @@ internal sealed class FileTransfer
         }
     }
 
+    /// <summary>Gives a complete file its name, when it is still the same. A question can have come just before.</summary>
+    private static void GiveName(WorkRun run, Item item, string ready, EntryStamp stamp, string target)
+    {
+        if (!run.Look(ready).IsSameItem(stamp))
+        {
+            throw CreateOther(item);
+        }
+
+        run.Source.Rename(ready, target);
+    }
+
+    private static FileException CreateOther(Item item) => new($"{Path.GetFileName(item.From)} is another file now, so it stays.");
+
     /// <summary>Puts a file in the place of an old one, which goes into the trash.</summary>
     /// <returns><see langword="false"/> when the user wants to keep the old one.</returns>
-    private static bool Replace(WorkRun run, Item item, string ready, string target, EntryStamp old)
+    private static bool Replace(WorkRun run, Item item, string ready, EntryStamp stamp, string target, EntryStamp old)
     {
         TrashedFile trashed;
         var around = run.GetFolderOf(target);
@@ -289,14 +303,14 @@ internal sealed class FileTransfer
 
             // What the user agrees to is what is there now.
             var tree = FileTree.Read(run.Source, target, old, run.CancellationToken);
-            return run.Questions.AskDelete([target], exception.Message, isReplaced: true, run.CancellationToken) && ReplaceForGood(run, item, ready, tree);
+            return run.Questions.AskDelete([target], exception.Message, isReplaced: true, run.CancellationToken) && ReplaceForGood(run, item, ready, stamp, tree);
         }
 
         var step = new UndoStep.Trashed(target, old, trashed, around);
         run.Steps.Add(step);
         try
         {
-            run.Source.Rename(ready, target);
+            GiveName(run, item, ready, stamp, target);
         }
         catch (Exception exception) when (DiskThread.IsFromDisk(exception))
         {
@@ -317,7 +331,7 @@ internal sealed class FileTransfer
         return true;
     }
 
-    private static bool ReplaceForGood(WorkRun run, Item item, string ready, FileTree old)
+    private static bool ReplaceForGood(WorkRun run, Item item, string ready, EntryStamp stamp, FileTree old)
     {
         // The old one goes only when the new one has its name.
         var (target, aside) = (old.Path, Path.Join(item.Folder, FileNames.GetPart()));
@@ -330,7 +344,7 @@ internal sealed class FileTransfer
                 throw new FileException($"{item.Name} has changed meanwhile, so it stays.");
             }
 
-            run.Source.Rename(ready, target);
+            GiveName(run, item, ready, stamp, target);
         }
         catch (Exception exception) when (exception is OperationCanceledException || DiskThread.IsFromDisk(exception))
         {
@@ -345,8 +359,7 @@ internal sealed class FileTransfer
         }
         catch (Exception exception) when (DiskThread.IsFromDisk(exception) || exception is OperationCanceledException)
         {
-            run.HasLeftovers = true;
-            run.AddProblem($"The {item.Name} that was there before could not be deleted. It is in {item.Folder} and is called {Path.GetFileName(aside)}.");
+            run.AddLeftover($"The {item.Name} that was there before could not be deleted. It is in {item.Folder} and is called {Path.GetFileName(aside)}.");
         }
 
         return true;
@@ -361,8 +374,7 @@ internal sealed class FileTransfer
         }
         catch (Exception exception) when (DiskThread.IsFromDisk(exception))
         {
-            run.HasLeftovers = true;
-            run.AddProblem($"{Path.GetFileName(target)} has another name now. It is in {Path.GetDirectoryName(target)} and is called {Path.GetFileName(aside)}.");
+            run.AddLeftover($"{Path.GetFileName(target)} has another name now. It is in {Path.GetDirectoryName(target)} and is called {Path.GetFileName(aside)}.");
         }
     }
 
@@ -531,6 +543,9 @@ internal sealed class FileTransfer
         public string Wanted { get; set; } = name;
 
         public string From => from;
+
+        /// <summary>Gets or sets what was there when this run has looked first. Another file with its name does not go away for it.</summary>
+        public EntryStamp First { get; set; }
 
         public string Folder => folder;
 
