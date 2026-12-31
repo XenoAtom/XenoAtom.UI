@@ -35,6 +35,7 @@ internal static class ViewOptions
             CreateSwitch("Points for spaces", () => session.Options.ShowsSpaces, value => session.Options = session.Options with { ShowsSpaces = value }),
             CreateSwitch("Numbers of the lines", () => session.Options.ShowsNumbers, value => session.Options = session.Options with { ShowsNumbers = value }),
             CreateSwitch("Offer words while I write", () => session.Options.Completes, value => session.Options = session.Options with { Completes = value }),
+            CreateSwitch("Another layout during a build", () => session.Options.FollowsRuns, value => session.Options = session.Options with { FollowsRuns = value }).IsVisible(() => session.Run is not null),
             new Rule(),
             CreateRow("Indent", new SegmentedControl<Indent>(new Computed<Indent>(() => getText()?.Indent ?? default), static indent => new TextBlock(indent.HasTabs ? "Tabs" : $"{indent.Size}") , new Indent(2, false), new Indent(4, false), new Indent(4, true)) { Name = "Indent" }
                 .OnChosen(e =>

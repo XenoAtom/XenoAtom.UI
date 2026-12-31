@@ -62,7 +62,7 @@ public class ViewTests
     {
         using var bench = Create(1500, 860, Theme.Aubade);
         OpenProject(bench);
-        bench.App.Run(bench.Editor.ToggleTwo);
+        bench.App.Run(() => bench.Editor.Documents.OpenBeside());
         bench.Open("data/stations.json");
         bench.App.Run(() => bench.View.Editor.GoTo(3, 1));
         bench.App.Type(" ");

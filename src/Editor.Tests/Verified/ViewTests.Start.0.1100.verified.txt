@@ -1,8 +1,6 @@
 ﻿Window "Editor"
   TitleBar
     Button "Open folder"
-    Group "Open files"
-      TabList
     Button "Minimize"
     Button "Maximize"
     Button "Close"
@@ -25,7 +23,7 @@
   Text "Ctrl+K"
     Text "Ctrl"
     Text "K"
-  Text "Two sides"
+  Text "Open beside"
   Text "Ctrl+\\"
     Text "Ctrl"
     Text "\\"

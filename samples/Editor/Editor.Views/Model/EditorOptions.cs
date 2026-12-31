@@ -18,4 +18,7 @@ public sealed record EditorOptions
 
     /// <summary>Gets whether words are offered while somebody writes.</summary>
     public bool Completes { get; init; } = true;
+
+    /// <summary>Gets whether the window goes to the layout for runs when one starts, and back when all was right.</summary>
+    public bool FollowsRuns { get; init; } = true;
 }

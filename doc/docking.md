@@ -59,10 +59,10 @@ ide = ide.Fold(DockSide.Left, true);
 ```csharp
 dock.Show("search");
 dock.Show(new DockItem("Theme.cs") { IsPreview = true }, DockPlace.Documents);
-dock.Layout = dock.Layout.Show("Notes.cs", DockPlace.Beside("Program.cs", DockSide.Right));
+dock.Show("Notes.cs", DockPlace.Beside("Program.cs", DockSide.Right), takesFocus: false);
 ```
 
-`Show` finds a pane wherever it is, unfolds it and gives it the keyboard. A change of `Layout` shows it and leaves the keyboard where it is.
+`Show` finds a pane wherever it is, unfolds it and gives it the keyboard, or leaves that where it is with `takesFocus: false`.
 
 `ActivePane` had the keyboard last. `ActiveDocument` stays the same while a tool has it, so a menu or a status bar follows it:
 

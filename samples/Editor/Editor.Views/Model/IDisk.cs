@@ -16,6 +16,9 @@ public interface IDisk
     /// <summary>Gets whether other programs find the files under the same paths.</summary>
     bool IsOfComputer { get; }
 
+    /// <summary>Gets the programs that can work with the files, or <see langword="null"/> when no other program finds them.</summary>
+    IPrograms? Programs { get; }
+
     /// <summary>Reads what is in a folder, in the order of the disk.</summary>
     /// <param name="folder">The path of the folder.</param>
     IReadOnlyList<DiskEntry> Read(string folder);

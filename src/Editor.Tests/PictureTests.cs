@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using Editor.Model;
+using Editor.Shell;
 using Editor.Sources;
 using XenoAtom.UI;
 
@@ -67,10 +68,9 @@ public class PictureTests
             bench.Expand("src/", "src/Tideline/", "data/", "tests/", "tests/Tideline.Tests/");
             bench.Open("src/Tideline/Station.cs");
             bench.Open("src/Tideline/TideTable.cs");
-            bench.App.Run(bench.Editor.ToggleTwo);
+            bench.App.Run(() => bench.Editor.Documents.OpenBeside());
             bench.Open("data/stations.json");
-            var first = bench.Editor.Sides[1].Files.First(static file => file.View.Text.Name == "TideTable.cs");
-            bench.App.Run(() => bench.Editor.Sides[1].Remove(first));
+            bench.App.Run(() => bench.Editor.Dock.Layout = bench.Editor.Dock.Layout.Items.Where(static item => item.Key.View == 1).Aggregate(bench.Editor.Dock.Layout, static (layout, item) => layout.Close(item.Key)));
             bench.App.Run(() => bench.View.Editor.GoTo(31, 20));
             bench.App.Type(" ");
             Save(bench, $"two-{look}");
@@ -79,7 +79,6 @@ public class PictureTests
             bench.App.Type("ti");
             Save(bench, $"files-{look}");
             bench.App.PressKey(XenoAtom.UI.Input.Key.Escape);
-            bench.App.Run(bench.Editor.ToggleTwo);
             bench.Find("station");
             bench.App.Run(() => bench.Editor.Find.Ask("", replaces: true));
             bench.App.Run(() => bench.App.Find(XenoAtom.UI.Accessibility.Role.TextBox, "Replace with").Focus());
@@ -88,8 +87,7 @@ public class PictureTests
             bench.App.Find(XenoAtom.UI.Accessibility.Role.Button, "Replace all").Press();
             bench.App.WaitUntil(() => bench.Editor.Find.Replacement is not null);
             Save(bench, $"replaced-{look}");
-            bench.App.Run(() => bench.Editor.Context.Commands.FindInFiles.Execute());
-            bench.App.Run(() => bench.App.Find(XenoAtom.UI.Accessibility.Role.Button, "Close the panel").Press());
+            bench.App.Run(() => bench.Editor.Dock.Show("outline"));
             var json = bench.Open("data/stations.json");
             bench.App.Run(() => json.Text.Document.Replace(json.Text.Document.ToString().IndexOf("48.383,", StringComparison.Ordinal), 7, "048.383"));
             bench.App.Run(() => json.Text.Document.Replace(json.Text.Document.ToString().IndexOf("\"longitude\": -2.028", StringComparison.Ordinal), 11, "\"latitude\""));
@@ -102,6 +100,41 @@ public class PictureTests
             bench.App.Type("s");
             bench.App.WaitUntil(() => bench.App.FindAll(XenoAtom.UI.Accessibility.Role.ListItem).Any(static item => item.Name!.Contains("static", StringComparison.Ordinal)));
             Save(bench, $"words-{look}");
+        }
+
+        // The project of the practice on the disk: a real build with a real fault, and real changes against git.
+        using (var folder = new TempFolder())
+        {
+            var disk = PracticeDisk.CreateSample(TimeProvider.System, out var sample);
+            CopyFiles(disk, sample, "", folder);
+            TempFolder.RunGit(folder.Path, "init", "-q", "-b", "main");
+            TempFolder.RunGit(folder.Path, "add", ".");
+            TempFolder.RunGit(folder.Path, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "-m", "Add");
+            using var bench = new EditorBench(s_size, theme, new ComputerDisk(null), folder.Path);
+            bench.Expand("src/", "src/Tideline/");
+            bench.Open("src/Tideline/Wave.cs");
+            var code = bench.Open("src/Tideline/TideTable.cs");
+            bench.App.Run(() =>
+            {
+                code.Text.Document.Replace(code.Text.Document.ToString().IndexOf("AddDays(days)", StringComparison.Ordinal), 13, "AddDays(count)");
+                code.Text.Document.Insert(0, "using System.Collections.Generic;\n");
+                bench.Session.Run!.Target = "src/Tideline/Tideline.csproj";
+                bench.Editor.Context.Commands.Build.Execute();
+            });
+            bench.App.WaitUntil(() => bench.Session.Run!.State is RunState.Failed or RunState.Succeeded, TimeSpan.FromMinutes(2));
+            Save(bench, $"run-{look}");
+            bench.App.Find(XenoAtom.UI.Accessibility.Role.ListItem, static item => item.Name!.StartsWith("TideTable.cs:", StringComparison.Ordinal)).Click();
+            Save(bench, $"run-click-{look}");
+            bench.App.Run(() =>
+            {
+                bench.Editor.Dock.ShowLayout(EditorWindow.WriteLayout);
+                bench.Editor.Dock.Show(EditorWindow.ChangesKey);
+            });
+            bench.App.WaitUntil(() => bench.Session.Changes?.Status is { Changes.Length: > 0 });
+            bench.App.FinishMotion();
+            bench.App.Find(XenoAtom.UI.Accessibility.Role.ListItem, static item => item.Name!.Contains("TideTable.cs", StringComparison.Ordinal)).Click();
+            bench.App.WaitUntil(() => bench.App.FindAll(XenoAtom.UI.Accessibility.Role.TextBox).Any(static box => box.Value?.Contains("AddDays(count)", StringComparison.Ordinal) == true));
+            Save(bench, $"changes-{look}");
         }
 
         // The first start, one folder, and as many as somebody has after a year.
@@ -127,6 +160,21 @@ public class PictureTests
             Save(bench, $"small-{look}");
             bench.Find("tide");
             Save(bench, $"small-find-{look}");
+        }
+
+        static void CopyFiles(PracticeDisk disk, string from, string way, TempFolder to)
+        {
+            foreach (var entry in disk.Read(from))
+            {
+                if (entry.IsFolder)
+                {
+                    CopyFiles(disk, Path.Join(from, entry.Name), $"{way}{entry.Name}/", to);
+                }
+                else
+                {
+                    to.Write(way + entry.Name, disk.TryRead(Path.Join(from, entry.Name))!);
+                }
+            }
         }
 
         void Save(EditorBench bench, string name)

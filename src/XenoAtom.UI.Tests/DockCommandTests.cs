@@ -106,6 +106,15 @@ public sealed class DockCommandTests
         Preview("e.cs");
         Assert.AreEqual("a.cs, c.cs, d.cs, e.cs", ide.Documents);
 
+        // Its tab has not heard of the change yet. The keyboard stays in the tool.
+        ide.Dock.Show("outline", DockPlace.Tools(DockSide.Right));
+        ide.App.Turn();
+        ide.Dock.Find("e.cs")!.IsChanged = true;
+        ide.Dock.Show(new DockItem("f.cs") { IsPreview = true }, DockPlace.Documents, takesFocus: false);
+        ide.App.Turn();
+        Assert.AreEqual("a.cs, c.cs, d.cs, e.cs, f.cs", ide.Documents);
+        Assert.IsTrue(ide.Content("outline").IsFocused);
+
         void Preview(string name)
         {
             ide.Dock.Show(new DockItem(name) { IsPreview = true }, DockPlace.Documents);

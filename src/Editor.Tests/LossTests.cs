@@ -44,7 +44,7 @@ public sealed class LossTests
             }
             else
             {
-                bench.Editor.Active.Active!.Tab.RequestClose();
+                bench.RequestClose();
             }
         });
         bench.App.FinishMotion();
@@ -69,7 +69,7 @@ public sealed class LossTests
         var all = GetSaveAll(bench);
         bench.App.Run(() => all.Execute());
         bench.App.WaitUntil(() => first.IsSaving);
-        bench.App.Run(() => bench.Editor.Active.Active!.Tab.RequestClose());
+        bench.App.Run(bench.RequestClose);
         Answer(bench, "Discard");
         bench.App.WaitUntil(() => bench.Get(() => bench.Session.Texts.Count == 1));
         gate.Open();
@@ -106,7 +106,7 @@ public sealed class LossTests
     {
         var disk = CreateDisk(("a.txt", "one"), ("b.txt", "two"));
         using var bench = new EditorBench(disk: disk, folder: s_root);
-        var text = bench.Get(() => bench.Editor.Open(Get("a.txt"), stays: false).View.Text);
+        var text = bench.Get(() => bench.Editor.Open(Get("a.txt"), stays: false).Text);
         bench.App.WaitUntil(() => bench.Get(() => !text.Document.IsLoading));
         bench.App.Run(() =>
         {

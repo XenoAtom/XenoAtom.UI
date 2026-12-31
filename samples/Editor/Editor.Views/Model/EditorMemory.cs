@@ -5,6 +5,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Files.Model;
+using XenoAtom.UI.Docking;
 
 namespace Editor.Model;
 
@@ -20,23 +21,14 @@ public sealed record EditorMemory
     /// <summary>Gets the folders that were open before, the newest first.</summary>
     public IReadOnlyList<KnownFolder> Folders { get; init; } = [];
 
-    /// <summary>Gets the open tabs, side by side and in their order.</summary>
+    /// <summary>Gets what is open. Where it is says <see cref="Layouts"/>.</summary>
     public IReadOnlyList<KnownTab> Tabs { get; init; } = [];
 
-    /// <summary>Gets in which side the keys work.</summary>
-    public int ActiveSide { get; init; }
+    /// <summary>Gets where all panes are in each layout, as <c>DockView.SaveLayouts</c> writes it, or <see langword="null"/> at the first start.</summary>
+    public JsonElement? Layouts { get; init; }
 
-    /// <summary>Gets whether the tree is there.</summary>
-    public bool ShowsTree { get; init; } = true;
-
-    /// <summary>Gets how much of the window the tree has, from 0 to 1.</summary>
-    public double TreeShare { get; init; } = .18;
-
-    /// <summary>Gets how much of the room beside the tree the code has while the panel with what was found is there, from 0 to 1.</summary>
-    public double CodeShare { get; init; } = .67;
-
-    /// <summary>Gets how much of the room for two sides the first one has, from 0 to 1.</summary>
-    public double SideShare { get; init; } = .5;
+    /// <summary>Gets the sides that are folded only because the window was too small for them.</summary>
+    public IReadOnlyList<FoldedSide> Folded { get; init; } = [];
 
     /// <summary>Reads what the app has written.</summary>
     /// <param name="text">The text, or <see langword="null"/> at the first start.</param>
@@ -50,11 +42,8 @@ public sealed record EditorMemory
                 Options = memory.Options ?? new EditorOptions(),
                 Folder = memory.Folder is { } folder && Path.IsPathRooted(folder) ? folder : null,
                 Folders = [.. (memory.Folders ?? []).Where(static folder => folder is not null && Path.IsPathRooted(folder.Path))],
-                Tabs = [.. (memory.Tabs ?? []).Where(static tab => tab is not null && (tab.Kept is not null || Path.IsPathRooted(tab.Path)))],
-                ActiveSide = memory.ActiveSide == 1 ? 1 : 0,
-                TreeShare = GetShare(memory.TreeShare, .18),
-                CodeShare = GetShare(memory.CodeShare, .67),
-                SideShare = GetShare(memory.SideShare, .5),
+                Tabs = [.. (memory.Tabs ?? []).Where(static tab => tab is not null && tab is { Id: > 0, View: >= 0 } && (tab.Kept is not null || Path.IsPathRooted(tab.Path)))],
+                Folded = [.. (memory.Folded ?? []).Where(static side => side is { Layout: not null }).Distinct()],
             };
         }
         catch (JsonException)
@@ -65,8 +54,6 @@ public sealed record EditorMemory
 
     /// <summary>Writes it for <see cref="Read"/>.</summary>
     public string Write() => JsonSerializer.Serialize(this, EditorMemoryContext.Default.EditorMemory);
-
-    private static double GetShare(double share, double usual) => share is >= .05 and <= .95 ? share : usual;
 }
 
 /// <summary>A folder that was open before, see <see cref="RecentFolder"/>.</summary>
@@ -91,23 +78,22 @@ public sealed record KnownFolder(string Path, DateTimeOffset Opened, string? Bra
 /// <param name="Share">The share, from 0 to 1.</param>
 public sealed record KnownShare(string Kind, double Share);
 
+/// <summary>A side of the window that is folded because there was no room for it.</summary>
+/// <param name="Layout">The name of the layout.</param>
+/// <param name="Side">The side.</param>
+public sealed record FoldedSide(string Layout, DockSide Side);
+
 /// <summary>An open tab.</summary>
+/// <param name="Id">The number of its document. Two views of one text have the same one.</param>
+/// <param name="View">The number of the view, 0 for the first one.</param>
 /// <param name="Path">The path of its file, or <see langword="null"/> for a new text.</param>
 /// <param name="Kept">The id of its text among those that nobody has saved, or <see langword="null"/>.</param>
-/// <param name="Side">At which side it is.</param>
 /// <param name="Line">The line of the caret, from 1.</param>
 /// <param name="Column">Its column, from 1.</param>
-public sealed record KnownTab(string? Path, string? Kept, int Side, int Line, int Column)
-{
-    /// <summary>Gets whether it is the one in front of its side.</summary>
-    public bool IsSelected { get; init; }
-
-    /// <summary>Gets whether the next file takes it.</summary>
-    public bool IsPassing { get; init; }
-}
+public sealed record KnownTab(int Id, int View, string? Path, string? Kept, int Line, int Column);
 
 /// <summary>Reads and writes the JSON without reflection.</summary>
-[JsonSourceGenerationOptions(WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(EditorMemory))]
 internal sealed partial class EditorMemoryContext : JsonSerializerContext;
 

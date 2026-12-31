@@ -27,7 +27,7 @@ public class ClosedWindowTests
         bench.App.Run(() =>
         {
             text.Document.Undo();
-            bench.Editor.Active.Active!.Tab.RequestClose();
+            bench.RequestClose();
 
             // Another window keeps the app alive.
             bench.App.Application.Show(new Window("Other"));

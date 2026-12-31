@@ -26,6 +26,9 @@ public sealed class EditorSession : IDisposable
     private readonly IDisposable _watch;
     private readonly ProblemFinder _problems;
     private readonly State<WorkFolder?> _folder = new(null);
+    private readonly State<DotNetRun?> _run = new(null);
+    private readonly State<GitChanges?> _changes = new(null);
+    private readonly List<OpenDocument> _documents = [];
     private readonly State<EditorOptions> _options = new(new EditorOptions());
     private UnsavedKeeper? _keeper;
     private bool _isWaiting;
@@ -43,8 +46,8 @@ public sealed class EditorSession : IDisposable
     /// <summary>Called with a message for the user, and with what somebody can do about it: a name and an action, or nothing.</summary>
     public event Action<string, string?, Action?>? Told;
 
-    /// <summary>Called when a text has gone with its file, because the user has moved it to the trash.</summary>
-    public event Action<OpenText>? Removed;
+    /// <summary>Called when a document has gone with its file, because the user has moved it to the trash.</summary>
+    public event Action<OpenDocument>? Removed;
 
     /// <summary>Gets the disk.</summary>
     public IDisk Disk { get; }
@@ -54,6 +57,12 @@ public sealed class EditorSession : IDisposable
 
     /// <summary>Gets the open folder, or <see langword="null"/>.</summary>
     public WorkFolder? Folder => _folder.Value;
+
+    /// <summary>Gets what builds and tests the open folder, or <see langword="null"/> when no program finds it.</summary>
+    public DotNetRun? Run => _run.Value;
+
+    /// <summary>Gets what is different from the last commit, or <see langword="null"/> when no program finds the folder. Nobody asks git until somebody wants to see it.</summary>
+    public GitChanges? Changes => _changes.Value;
 
     /// <summary>Gets the open texts.</summary>
     public BindableList<OpenText> Texts { get; } = [];
@@ -75,8 +84,13 @@ public sealed class EditorSession : IDisposable
     /// <param name="path">Its path.</param>
     public WorkFolder OpenFolder(string path)
     {
-        _folder.Peek()?.Dispose();
+        CloseFolder();
         var folder = _folder.Value = new WorkFolder(Disk, path, Time);
+        if (Disk.Programs is { } programs)
+        {
+            (_run.Value, _changes.Value) = (new DotNetRun(programs, folder, Time), new GitChanges(programs, path));
+        }
+
         Remember(new RecentFolder(path) { Opened = Time.GetUtcNow() }, static (old, now) => old with { Opened = now.Opened });
         Learn(folder);
         return folder;
@@ -85,8 +99,73 @@ public sealed class EditorSession : IDisposable
     /// <summary>Closes the folder.</summary>
     public void CloseFolder()
     {
+        _run.Peek()?.Dispose();
+        _changes.Peek()?.Dispose();
         _folder.Peek()?.Dispose();
-        _folder.Value = null;
+        (_run.Value, _changes.Value, _folder.Value) = (null, null, null);
+    }
+
+    /// <summary>Finds a document by its number, or <see langword="null"/>.</summary>
+    /// <param name="id">The number.</param>
+    public OpenDocument? FindDocument(int id) => _documents.Find(document => document.Id == id);
+
+    /// <summary>Gets the document of a file. It is the same one each time, and reads nothing.</summary>
+    /// <param name="path">The path.</param>
+    public OpenDocument GetDocument(string path) => _documents.Find(document => document.Path == path) ?? Add(new OpenDocument(GetFreeId(), path, Find(path)));
+
+    /// <summary>Gets the document of an open text.</summary>
+    /// <param name="text">The text.</param>
+    public OpenDocument GetDocument(OpenText text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var document = _documents.Find(document => document.Text == text);
+        if (document is null && text.Path is { } path && _documents.Find(document => document.Text is null && document.Path == path) is { } known)
+        {
+            known.Fill(text);
+            document = known;
+        }
+
+        return document ?? Add(new OpenDocument(GetFreeId(), text.Path, text));
+    }
+
+    /// <summary>Takes a document of the last time, with its number.</summary>
+    /// <param name="id">The number.</param>
+    /// <param name="path">The path of its file, or <see langword="null"/>.</param>
+    /// <param name="text">Its text when it was kept, or <see langword="null"/> to read the file later.</param>
+    /// <returns>The document, or <see langword="null"/> when another one has the number or the file already.</returns>
+    public OpenDocument? RecallDocument(int id, string? path, OpenText? text)
+    {
+        if (FindDocument(id) is not null || _documents.Exists(document => text is null ? document.Path == path : document.Text == text))
+        {
+            return null;
+        }
+
+        return Add(new OpenDocument(id, path, text));
+    }
+
+    /// <summary>Gets the text of a document, and begins to read its file when nobody has done it yet.</summary>
+    /// <param name="document">A document that <see cref="OpenDocument.IsThere"/>.</param>
+    public OpenText Read(OpenDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (document.Text is not { } text)
+        {
+            document.Fill(text = Open(document.Path ?? throw new InvalidOperationException("The text of this document is gone.")));
+        }
+
+        return text;
+    }
+
+    /// <summary>Closes a text without a question.</summary>
+    /// <param name="document">Its document.</param>
+    public void Close(OpenDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (document.Text is { } text)
+        {
+            document.Empty();
+            Texts.Remove(text);
+        }
     }
 
     /// <summary>Opens a file. One that is open already is the same text.</summary>
@@ -257,6 +336,11 @@ public sealed class EditorSession : IDisposable
             {
                 text.MoveTo(to + text.Path![path.Length..]);
             }
+
+            foreach (var document in GetUnreadIn(path))
+            {
+                document.MoveTo(to + document.Path![path.Length..]);
+            }
         }));
     }
 
@@ -281,8 +365,13 @@ public sealed class EditorSession : IDisposable
             }
             else
             {
-                Removed?.Invoke(text);
+                Removed?.Invoke(GetDocument(text));
             }
+        }
+
+        foreach (var document in GetUnreadIn(path))
+        {
+            Removed?.Invoke(document);
         }
 
         await RefreshAsync(around);
@@ -344,12 +433,34 @@ public sealed class EditorSession : IDisposable
         _problems.Dispose();
         _watch.Dispose();
         Watch([]);
+        _run.Peek()?.Dispose();
+        _changes.Peek()?.Dispose();
         _folder.Peek()?.Dispose();
     }
 
     private static bool IsIn(string path, string folder) => path == folder || (path.StartsWith(folder, StringComparison.Ordinal) && path[folder.Length] == Path.DirectorySeparatorChar);
 
     private OpenText[] GetTextsIn(string path) => [.. Texts.Where(text => text.Path is { } file && IsIn(file, path))];
+
+    private OpenDocument[] GetUnreadIn(string path) => [.. _documents.Where(document => document is { Text: null, Path: { } file } && IsIn(file, path))];
+
+    // Not one after the other: what is open before the app has read what it knows must not get a number from the last time.
+    private int GetFreeId()
+    {
+        int id;
+        do
+        {
+            id = Random.Shared.Next(1, int.MaxValue);
+        }
+        while (FindDocument(id) is not null);
+        return id;
+    }
+
+    private OpenDocument Add(OpenDocument document)
+    {
+        _documents.Add(document);
+        return document;
+    }
 
     private string GetFreeName(string name)
     {

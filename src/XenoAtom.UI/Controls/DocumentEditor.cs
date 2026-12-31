@@ -132,8 +132,8 @@ public abstract partial class DocumentEditor : Control, ISelectsText
     /// <summary>Gets whether the text can be changed at all. It cannot when it follows a function.</summary>
     private protected virtual bool CanWriteText => true;
 
-    /// <summary>Gets the look of the text.</summary>
-    private protected virtual TextKind TextKind => TextKind.Body;
+    /// <summary>Gets the size and the font of the text, for an editor of an app. By default it is <see cref="TextKind.Body"/>. With <see cref="TextKind.Code"/> all letters have the same width.</summary>
+    protected virtual TextKind TextKind => TextKind.Body;
 
     /// <summary>Gets whether somebody can write now. A function that reads it runs again when it changes.</summary>
     public bool CanEdit => !IsReadOnly && !Document.IsReadOnly && !Document.IsLoading && CanWriteText;
