@@ -4,7 +4,6 @@
 
 using Editor.Model;
 using Files.Model;
-using Files.Views;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;

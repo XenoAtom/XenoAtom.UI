@@ -163,7 +163,7 @@ internal abstract partial class GridColumns(ItemsView grid)
             var before = places.Items[i];
             if (before.Column.Width.Kind == TrackKind.Share)
             {
-                before.Column.Bind.Width.SetByUser(With(before.Column.Width, before.Width));
+                before.Column.Bind.Width.TrySetValue(With(before.Column.Width, before.Width));
             }
         }
 

@@ -190,7 +190,7 @@ public abstract partial class Chart : Control
     {
         if (e.Key == Key.T && e.Modifiers == KeyModifiers.None && !e.IsRepeat)
         {
-            Bind.ShowsTable.SetByUser(!ShowsTable);
+            Bind.ShowsTable.TrySetValue(!ShowsTable);
             e.IsHandled = true;
             return true;
         }

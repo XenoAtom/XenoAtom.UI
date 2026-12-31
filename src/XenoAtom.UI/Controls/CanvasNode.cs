@@ -67,7 +67,7 @@ public abstract partial class CanvasNode : Visual
     private bool IsMovable => CanMove && HasOwnPlace;
 
     // The app can let it follow a function also while somebody moves it.
-    private bool HasOwnPlace => Bind.Area.CanBeWritten();
+    private bool HasOwnPlace => Bind.Area.CanWrite;
 
     /// <summary>Gets the canvas in which it is, or <see langword="null"/>.</summary>
     public Canvas? Canvas => Parent as Canvas;

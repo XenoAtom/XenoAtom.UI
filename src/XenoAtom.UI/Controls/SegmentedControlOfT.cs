@@ -86,7 +86,7 @@ public sealed partial class SegmentedControl<T> : SegmentedControl
 
     private void Write(T value)
     {
-        if (Bind.Value.CanBeWritten())
+        if (Bind.Value.CanWrite)
         {
             Value = value;
         }
