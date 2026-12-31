@@ -28,6 +28,15 @@ public sealed class GridColumnContractTests
         Assert.AreEqual(3, grid.ItemCount);
     }
 
+    [TestMethod]
+    public void ASortByAColumnOfOtherItems_IsRefused()
+    {
+        var grid = Create(new LengthColumn());
+        grid.Sorts.Add(new DataGridSort(new TextColumn<int>("Number", static number => $"{number}"), IsDescending: false));
+        var error = Assert.Throws<InvalidOperationException>(() => TestApplication.Show(grid).Dispose());
+        Assert.Contains("another type", error.Message);
+    }
+
     private static DataGrid<string, string> Create(DataGridColumn<string> column)
         => new(new BindableList<string>(["Ada", "Adam", "Grace"]), static item => item) { Columns = { column } };
 

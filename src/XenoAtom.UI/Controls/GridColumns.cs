@@ -397,7 +397,12 @@ internal sealed class GridColumns<T>(ItemsView grid) : GridColumns(grid)
         Comparison<T>? all = null;
         foreach (var sort in Sorts)
         {
-            if (sort.Column is DataGridColumn<T> column && column.GetOrder(Language) is { } order)
+            if (sort.Column is not DataGridColumn<T> column)
+            {
+                throw new InvalidOperationException($"{Grid} cannot be sorted by {(sort.Column is null ? "nothing" : $"{sort.Column}, whose items have another type")}.");
+            }
+
+            if (column.GetOrder(Language) is { } order)
             {
                 if (sort.IsDescending)
                 {
