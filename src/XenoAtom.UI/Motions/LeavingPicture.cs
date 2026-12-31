@@ -75,8 +75,19 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, long sce
                 var (x, y) = (_place.X.Curve.Target, _place.Y.Curve.Target);
                 var chosen = motions.Choose(transition);
                 motions.Go(ref _place, new PointF64(x + chosen.Way.Width, y + chosen.Way.Height), motion, tempo);
+                if (chosen.Fades && chosen.Head > 0 && _place.Fade.HasEnded(motions.Clock))
+                {
+                    _place.Fade = new MovingValue(1 - chosen.Head);
+                }
+
                 motions.Fade(ref _place.Fade, chosen.Fades ? 0 : 1, motion, tempo);
                 motions.Grow(ref _place.Scale, chosen.Scale, motion, tempo);
+                if (chosen.Covers)
+                {
+                    // It goes with what glides over it.
+                    motions.MoveEdge(ref _place.Bottom, 0, motions.Room.Motion, tempo);
+                }
+
                 if (_place.HasEnded(motions.Clock))
                 {
                     return false;

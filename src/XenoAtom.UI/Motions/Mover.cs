@@ -33,8 +33,8 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     private int _group;
     private MovingPlace? _last;
 
-    // How far above its place it is now, or that it has just come, when a list sends it to its place.
-    private (double Shift, bool IsComing, Motion Motion)? _glide;
+    // How far above its place it is now, or that it has just come, when something sends it to its place. It can have had another height there.
+    private (double Shift, bool IsComing, double Height, Motion Motion)? _glide;
 
     public Visual Visual => visual;
 
@@ -98,11 +98,17 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     /// <summary>Lets the visual go once from another place to the one that the layout gives it.</summary>
     /// <param name="shift">How far below its place the user has seen it.</param>
     /// <param name="motion">How long it takes.</param>
-    public void GlideFrom(double shift, Motion motion) => _glide = (shift, false, motion);
+    public void GlideFrom(double shift, Motion motion) => _glide = (shift, false, double.NaN, motion);
 
     /// <summary>Lets the visual come at its place.</summary>
     /// <param name="motion">How long it takes.</param>
-    public void Come(Motion motion) => _glide = (0, true, motion);
+    public void Come(Motion motion) => _glide = (0, true, double.NaN, motion);
+
+    /// <summary>Lets the visual go from another place, and be seen up to an edge that goes from its old height to its new one.</summary>
+    /// <param name="shift">How far below its place the user has seen it.</param>
+    /// <param name="height">The height that it had, or <see cref="double.NaN"/> when it is the same.</param>
+    /// <param name="motion">How long it takes.</param>
+    public void MakeRoom(double shift, double height, Motion motion) => _glide = (shift, false, height, motion);
 
     /// <summary>Gets where something in the visual is seen, when nothing around the visual moves.</summary>
     /// <param name="bounds">The place in the visual.</param>
@@ -172,9 +178,9 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
         if (_owner?.Effects is { } owner)
         {
             (_transition, _coming, _leaving) = (owner.Transition, owner.Coming, owner.Leaving);
-            if (visual is Layer { IsOfControl: true } layer)
+            if (_owner.GetControlTransition(application.ControlMotions) is { } times)
             {
-                (_coming, _leaving) = layer.GetMotions(application.ControlMotions);
+                (_coming, _leaving) = times;
                 _transition = _coming == Motion.None && _leaving == Motion.None ? Transition.None : _transition;
             }
 
@@ -200,13 +206,21 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
         IsNew = _scene != _motions.Scenes.Before || _motions.HasNoWays || !ReferenceEquals(_around, around);
         var size = visual.Bind.Size.Peek();
         var edges = (Right: new MovingValue(size.Width), Bottom: new MovingValue(size.Height));
-        if (_glide is var (shift, isComing, motion))
+        if (_glide is var (shift, isComing, height, motion))
         {
             _glide = null;
             if (!_motions.HasNoWays && !_motions.IsResized)
             {
+                var bottom = _place.Bottom;
                 _place = IsNew ? new MovingPlace(offset) : _place;
                 (_place.Right, _place.Bottom) = edges;
+                if (!double.IsNaN(height) && !_motions.IsReduced)
+                {
+                    // One that is still on its way goes on from what is seen.
+                    _place.Bottom = IsNew || bottom.HasEnded(_motions.Clock) ? new MovingValue(height) : bottom;
+                    _motions.MoveEdge(ref _place.Bottom, size.Height, motion, _speed);
+                }
+
                 _place.Y.MoveTo(offset.Y + (_motions.IsReduced ? 0 : shift));
                 _place.Fade = isComing ? new MovingValue(0) : _place.Fade;
                 _motions.Go(ref _place, offset, motion, _speed);

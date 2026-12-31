@@ -68,7 +68,7 @@ internal sealed class LookChange
         if (_old is not null && !_isFadeShown)
         {
             // It begins with the first frame that the user sees.
-            _opacity = MotionCurve.Linear(1, 0, start, scene.Look.Duration);
+            _opacity = MotionCurve.Linear(1 - WindowMotions.FirstStep, 0, start, scene.Look.Duration);
             _end = start + scene.Look.Duration;
         }
 

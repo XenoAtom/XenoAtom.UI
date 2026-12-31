@@ -129,14 +129,15 @@ internal sealed partial class Layer : Visual
     public void SetControlTransition(Transition transition)
     {
         IsOfControl = true;
-        SetTransition(transition, default, default);
+        SetTransition(transition with { Head = WindowMotions.FirstStep }, default, default);
     }
 
     /// <summary>Gets whether the times come from <see cref="Application.Motions"/>.</summary>
     internal bool IsOfControl { get; private set; }
 
     /// <summary>Gets how long this kind of layer takes to come and to go.</summary>
-    internal (Motion Coming, Motion Leaving) GetMotions(MotionSettings motions) => (IsModal ? motions.Dialog : motions.Open, motions.Close);
+    internal override (Motion Coming, Motion Leaving)? GetControlTransition(MotionSettings motions)
+        => IsOfControl ? (IsModal ? motions.Dialog : motions.Open, motions.Close) : null;
 
     /// <summary>Gets the content with its shadow.</summary>
     internal LayerFrame Frame { get; }

@@ -57,7 +57,7 @@ internal struct MovingPlace(PointF64 offset)
     {
         X = new MovingValue(offset.X + transition.Way.Width);
         Y = new MovingValue(offset.Y + transition.Way.Height);
-        Fade = new MovingValue(transition.Fades ? 0 : 1);
+        Fade = new MovingValue(transition.Fades ? transition.Head : 1);
         Scale = new MovingValue(transition.Scale);
     }
 

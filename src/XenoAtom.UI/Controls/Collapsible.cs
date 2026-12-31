@@ -169,12 +169,22 @@ internal sealed class CollapsibleBody(Collapsible owner) : Structure
         InvalidateContent();
     }
 
+    /// <inheritdoc/>
+    internal override (Motion Coming, Motion Leaving)? GetControlTransition(MotionSettings motions) => (Motion.None, motions.Glide);
+
     internal override void UpdateContent()
     {
         var isExpanded = owner.IsExpanded;
 
         // What the function of the app reads belongs to its visuals, and must not make them again.
         using var untracked = Run.Untracked();
+        var motions = ControlMotions;
+        if (isExpanded == Content is null)
+        {
+            // What closes gives its room back faster than what opens takes it.
+            Window!.Motions.Room.Keep(owner, isExpanded ? motions.Room : motions.Glide);
+        }
+
         if (isExpanded)
         {
             if (Create is { } create)
@@ -183,6 +193,8 @@ internal sealed class CollapsibleBody(Collapsible owner) : Structure
                 Create = null;
             }
 
+            SetTransition(Transition.Cover, default, default);
+            owner.KeepReadyToGlide();
             SetContent(Held);
             return;
         }

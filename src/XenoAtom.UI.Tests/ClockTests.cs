@@ -140,7 +140,7 @@ public sealed class ClockTests
         }
     }
 
-    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 200, Content = new VStack(content) }, scale: 1);
+    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 200, Content = new VStack(content) }, Moving.Options);
 
     private sealed class Light(Func<double> read) : Visual
     {

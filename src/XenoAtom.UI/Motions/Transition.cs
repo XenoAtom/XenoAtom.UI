@@ -25,6 +25,17 @@ public readonly record struct Transition
     /// <summary>Gets the one that fades.</summary>
     public static Transition Fade => new(fades: true, default, 1);
 
+    /// <summary>Gets the one of something whose room goes with it: what stands below comes over it.</summary>
+    internal static Transition Cover => new(fades: false, default, 1) { Covers = true };
+
+    /// <summary>
+    /// Gets how much of a fade the first frame shows already. With nothing of it the user would see the answer to a press one frame later than without a motion.
+    /// </summary>
+    internal double Head { get; init; }
+
+    /// <summary>Gets whether what leaves is hidden from its lower edge on.</summary>
+    internal bool Covers { get; private init; }
+
     /// <summary>Gets whether it fades.</summary>
     public bool Fades { get; }
 
@@ -61,5 +72,5 @@ public readonly record struct Transition
     /// <param name="other">The other one.</param>
     /// <returns>The transition.</returns>
     public Transition And(Transition other)
-        => new(Fades || other.Fades, new SizeF64(Way.Width + other.Way.Width, Way.Height + other.Way.Height), Scale * other.Scale);
+        => new(Fades || other.Fades, new SizeF64(Way.Width + other.Way.Width, Way.Height + other.Way.Height), Scale * other.Scale) { Covers = Covers || other.Covers, Head = Math.Max(Head, other.Head) };
 }

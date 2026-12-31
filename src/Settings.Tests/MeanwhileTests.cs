@@ -502,19 +502,19 @@ public sealed class MeanwhileTests
     {
         using var bench = new ViewBench("gallery");
         var app = bench.App;
-        app.Find(Role.NumberBox, "Tempo").Fill("130");
-        app.Find(Role.NumberBox, "Tempo").Fill("120");
+        app.Find(Role.NumberBox, "Speed").Fill("130");
+        app.Find(Role.NumberBox, "Speed").Fill("100");
         app.PressKey(Key.Tab);
         bench.Settle("gallery");
-        var tempo = (ValueSetting)bench.Group("gallery").Find("tempo")!;
-        Assert.AreEqual(SettingOrigin.Here, tempo.Origin);
-        app.Find(Role.NumberBox, "Tempo").Focus();
+        var speed = (ValueSetting)bench.Group("gallery").Find("speed")!;
+        Assert.AreEqual(SettingOrigin.Here, speed.Origin);
+        app.Find(Role.NumberBox, "Speed").Focus();
         app.PressKey(Key.A, KeyModifiers.Control);
         app.Type("x");
-        app.Run(tempo.Reset);
+        app.Run(speed.Reset);
         bench.Settle("gallery");
-        Assert.AreEqual("120", app.Find(Role.NumberBox, "Tempo").Value);
-        Assert.AreEqual(SettingOrigin.Default, tempo.Origin);
+        Assert.AreEqual("100", app.Find(Role.NumberBox, "Speed").Value);
+        Assert.AreEqual(SettingOrigin.Default, speed.Origin);
     }
 
     [TestMethod]

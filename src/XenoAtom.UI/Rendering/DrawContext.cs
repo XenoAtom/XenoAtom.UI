@@ -320,6 +320,12 @@ public readonly ref struct DrawContext
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, or <paramref name="offset"/> is not finite.</exception>
     public PartScope Moving(int part, PointF64 offset) => Moving(part, offset, _visual.ControlMotions.Glide);
 
+    /// <summary>Lets a mark grow from its middle when it was not there before. What is around it, such as the box of a tick, is there at once.</summary>
+    /// <param name="center">Its middle.</param>
+    /// <param name="comes">Whether it was not there before.</param>
+    internal PartScope Coming(PointF64 center, bool comes)
+        => _run.TryBeginComing(_visual, 1, new PointF64(_offset.X + center.X, _offset.Y + center.Y), comes, _visual.ControlMotions.Glide) ? new PartScope(_run) : default;
+
     /// <summary>Does the same, for a control that sometimes wants its part to be there at once.</summary>
     internal PartScope Moving(int part, PointF64 offset, Motion motion)
     {

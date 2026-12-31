@@ -32,9 +32,13 @@ public class TimbreRadioButton : ControlRenderer<RadioButton>
         ArgumentNullException.ThrowIfNull(control);
         var place = GetCircle(control, context);
         DrawFace(control, context, place);
+        var comes = control.TakeNewMark(control.IsOn);
         if (control.IsOn)
         {
-            DrawMark(control, context, place);
+            using (context.Coming(place.Center, comes))
+            {
+                DrawMark(control, context, place);
+            }
         }
 
         context.Content(control, GetInk(control));

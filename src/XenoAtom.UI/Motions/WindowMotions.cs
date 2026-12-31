@@ -21,6 +21,9 @@ internal sealed class WindowMotions(Window window)
     /// <summary>The part of a pixel that nobody sees.</summary>
     private const double Tolerance = .05;
 
+    /// <summary>How much of a fade of a control the first frame shows already. The answer to a press is so in the same frame as without a motion.</summary>
+    public const double FirstStep = .25;
+
     private readonly Dictionary<int, Mover> _movers = [];
     private readonly Dictionary<int, MovingPart> _parts = [];
     private readonly Stack<LookFade> _freeFades = new();
@@ -34,6 +37,9 @@ internal sealed class WindowMotions(Window window)
     private long _lastBatch;
     private TimeSpan _start;
     private long _scene;
+
+    /// <summary>Gets what lets everything glide that stands around something which opens or closes.</summary>
+    public RoomRun Room => field ??= new RoomRun(window);
 
     /// <summary>Gets whether nothing in the window can move.</summary>
     public bool IsEmpty => _movers.Count == 0;
@@ -188,18 +194,18 @@ internal sealed class WindowMotions(Window window)
     }
 
     /// <summary>Gets what remembers where a part of a visual is.</summary>
-    public MovingPart GetPart(int number, int part)
+    public MovingPart GetPart(int number, int part) => FindPart(number, part) ?? (_parts[number] = new MovingPart(this, number, part, _parts.GetValueOrDefault(number)));
+
+    /// <summary>Gets the same, or <see langword="null"/> when nobody has asked for it yet.</summary>
+    public MovingPart? FindPart(int number, int part)
     {
-        _parts.TryGetValue(number, out var first);
-        for (var found = first; found is not null; found = found.Next)
+        var found = _parts.GetValueOrDefault(number);
+        while (found is not null && found.Part != part)
         {
-            if (found.Part == part)
-            {
-                return found;
-            }
+            found = found.Next;
         }
 
-        return _parts[number] = new MovingPart(this, number, part, first);
+        return found;
     }
 
     /// <summary>Gets a fade from an old look to a new one. It gives itself back.</summary>
@@ -284,6 +290,9 @@ internal sealed class WindowMotions(Window window)
         Follow(ref place.X, target.X, duration);
         Follow(ref place.Y, target.Y, duration);
     }
+
+    /// <summary>Moves the edge up to which something is seen.</summary>
+    public void MoveEdge(ref MovingValue edge, double target, Motion motion, double speed) => Go(ref edge, target, motion, speed, Tolerance / window.Scale);
 
     private void Follow(ref MovingValue value, double target, TimeSpan duration)
     {

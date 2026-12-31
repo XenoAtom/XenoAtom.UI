@@ -47,6 +47,7 @@ internal sealed class LookFade(WindowMotions motions)
             }
             else
             {
+                _opacity = new MovingValue(1 - WindowMotions.FirstStep);
                 motions.Fade(ref _opacity, 0, motion, speed);
             }
         }
