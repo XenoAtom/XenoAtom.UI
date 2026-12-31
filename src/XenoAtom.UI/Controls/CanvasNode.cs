@@ -64,7 +64,10 @@ public abstract partial class CanvasNode : Visual
     public partial string? Description { get; set; }
 
     /// <summary>Gets whether somebody can move it now. Nobody can while its place follows a function.</summary>
-    private bool IsMovable => CanMove && ((Binding)Bind.Area).CanBeWritten();
+    private bool IsMovable => CanMove && HasOwnPlace;
+
+    // The app can let it follow a function also while somebody moves it.
+    private bool HasOwnPlace => ((Binding)Bind.Area).CanBeWritten();
 
     /// <summary>Gets the canvas in which it is, or <see langword="null"/>.</summary>
     public Canvas? Canvas => Parent as Canvas;
@@ -163,7 +166,7 @@ public abstract partial class CanvasNode : Visual
         }
 
         e.IsHandled = true;
-        if (!e.IsDragging || !(_isMoving || IsMovable) || Canvas is not { } canvas)
+        if (!e.IsDragging || !(_isMoving ? HasOwnPlace : IsMovable) || Canvas is not { } canvas)
         {
             return;
         }
@@ -204,11 +207,7 @@ public abstract partial class CanvasNode : Visual
     /// <remarks>It goes back to where it was.</remarks>
     protected internal override void OnPointerCanceled()
     {
-        if (_isMoving)
-        {
-            Area = _start;
-        }
-
+        GoBack();
         EndPress();
     }
 
@@ -223,7 +222,9 @@ public abstract partial class CanvasNode : Visual
         if (e.Key == Key.Escape && _isMoving)
         {
             // The button is still down, and does nothing any more.
-            (Area, _isMoving, IsMoving, _isPressed, e.IsHandled) = (_start, false, false, false, true);
+            GoBack();
+            EndPress();
+            e.IsHandled = true;
         }
         else if (e.Key is Key.Enter or Key.Space && e.Modifiers == KeyModifiers.None && !e.IsRepeat && HasListener(ClickedEvent))
         {
@@ -258,6 +259,14 @@ public abstract partial class CanvasNode : Visual
     }
 
     private void EndPress() => (_isPressed, _isMoving, IsMoving) = (false, false, false);
+
+    private void GoBack()
+    {
+        if (_isMoving && HasOwnPlace)
+        {
+            Area = _start;
+        }
+    }
 
     private void MoveTo(PointF64 corner) => Area = RectF64.FromSize(corner.X, corner.Y, Area.Width, Area.Height);
 

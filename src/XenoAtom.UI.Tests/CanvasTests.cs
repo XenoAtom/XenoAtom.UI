@@ -291,6 +291,36 @@ public sealed class CanvasTests
         }));
     }
 
+    /// <summary>The app can take a node away from the user in the middle of a move.</summary>
+    [TestMethod]
+    [DataRow("move")]
+    [DataRow("cancel")]
+    [DataRow("escape")]
+    public void ANodeThatFollowsAFunctionDuringADrag_StaysThere(string next)
+    {
+        using var app = Show(CreateBoard(), out var canvas);
+        var (one, place) = (canvas.Nodes[0], RectF64.FromSize(200, 100, 100, 60));
+        Send(app, canvas, InputEventKind.PointerPressed, new PointF64(60, 60), PointerButton.Left);
+        Send(app, canvas, InputEventKind.PointerMoved, new PointF64(90, 90), PointerButton.None);
+        Assert.IsTrue(one.IsMoving);
+        app.Run(() => one.Area(() => place));
+        switch (next)
+        {
+            case "move":
+                Send(app, canvas, InputEventKind.PointerMoved, new PointF64(120, 90), PointerButton.None);
+                break;
+            case "cancel":
+                app.ChangeState(WindowState.None);
+                break;
+            default:
+                app.PressKey(Key.Escape);
+                break;
+        }
+
+        Send(app, canvas, InputEventKind.PointerReleased, new PointF64(120, 90), PointerButton.Left);
+        Assert.AreEqual((place, false), (one.Area, one.IsMoving));
+    }
+
     /// <summary>A person cannot change what follows a function, and nothing fails when they try.</summary>
     [TestMethod]
     public void WhatFollowsAFunction_StaysAsItIs()
