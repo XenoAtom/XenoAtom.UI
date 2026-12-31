@@ -62,6 +62,12 @@ internal static class AppShots
             app.FindAll(Role.Row).First(static row => row.Name?.StartsWith("render", StringComparison.Ordinal) == true).Click();
             Pass(app, 2);
         }) { Size = new SizeF64(1300, 780) },
+        new Shot<SystemWindow>("system-overview", static () => (SystemWindow.Create(new StudioSource(Application.Current.TimeProvider), out var system), system), static (app, system) =>
+        {
+            app.WaitUntil(() => system.Session.Snapshot is not null);
+            Pass(app, 66);
+            app.PressKey(Key.D1, KeyModifiers.Control);
+        }) { Size = new SizeF64(1300, 780) },
         new Shot<Settings.Views.SettingsView>("settings", CreateSettings, static (app, view) =>
         {
             app.WaitUntil(() => view.Session.Groups.Count == 6 && view.Session.Groups.All(static group => group.IsReady));
