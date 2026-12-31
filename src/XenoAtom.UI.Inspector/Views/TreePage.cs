@@ -69,7 +69,7 @@ internal sealed class TreePage
     private (string Text, IReadOnlyList<TextSpan> Spans) GetTitle(NodeInfo node)
     {
         var type = _session.IsVisual ? node.Type : node.Role;
-        var id = node.Id is { } name ? $" #{name}" : "";
+        var id = node.Id is { } name ? $" #{VisibleText.Of(name)}" : "";
         var text = TreeLook.GetText(node) is { } said ? $"  {said}" : "";
         return ($"{type}{id}{text}", [
             new TextSpan(0, type.Length) { Color = ThemeColor.Ink, Weight = 600 },

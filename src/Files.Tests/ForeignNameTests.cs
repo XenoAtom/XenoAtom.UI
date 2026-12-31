@@ -60,6 +60,33 @@ public class ForeignNameTests
         Check(bench, "Nothing\u240A\u240AThis is safe\uFFFD.txt");
     }
 
+    [TestMethod]
+    public void ARename_KeepsTheRealEnding()
+    {
+        using var bench = new FilesBench(create: static time =>
+        {
+            var disk = SmallDisk.Create(time);
+            disk.Write("Old.t\txt", "a");
+            return disk;
+        });
+        bench.Show(FilesView.List);
+        bench.Row("Old.t\u2409xt").Click();
+        bench.App.PressKey(Key.F2);
+        bench.App.Type("New");
+        bench.App.PressKey(Key.Enter);
+        bench.PassUntil(() => bench.Disk.GetNames("").Contains("New.t\txt"));
+    }
+
+    [TestMethod]
+    public void AFileThatIsFound_ShowsTheNameOfItsFolder()
+    {
+        using var bench = Open();
+        bench.Show(FilesView.List);
+        bench.App.Find(Role.SearchBox, "Search").Fill("a.txt");
+        bench.PassUntil(() => bench.View is { Filter.Term: "a.txt", IsSearching: false });
+        Check(bench, "in\uFFFDside");
+    }
+
     private static FilesBench Open() => new(new SizeF64(1500, 900), create: static time =>
     {
         var disk = SmallDisk.Create(time);

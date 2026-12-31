@@ -133,8 +133,9 @@ internal sealed class FilesList : IDisposable
         var session = _context.Session;
         var picture = new PictureColumn(_context, _pane);
         picture.Bind.Width.BindTo(new Computed<Track>(() => Track.Fixed(picture.WidthNow)));
-        Name = new TextColumn<FileEntry>("Name", static entry => VisibleText.Of(entry.Name))
+        Name = new TextColumn<FileEntry>("Name", static entry => entry.Name)
         {
+            Shown = VisibleText.Of,
             Kind = TextKind.Label,
             Order = static (a, b) => string.CompareOrdinal(a.Name, b.Name),
             Color = static entry => (entry.Marks & FileMarks.Hidden) != 0 ? ThemeColor.InkFaint : ThemeColor.Ink,

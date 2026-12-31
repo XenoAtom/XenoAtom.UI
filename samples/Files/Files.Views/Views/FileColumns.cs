@@ -112,8 +112,8 @@ internal sealed class PlaceColumn(Func<string?> getFolder) : DataGridColumn<File
 
     private ReadOnlySpan<char> GetPlace(FileEntry item)
     {
-        var place = item.Folder.AsSpan();
-        return getFolder() is { } folder && place.StartsWith(folder, StringComparison.Ordinal) ? place[folder.Length..].TrimStart(['/', '\\']) : place;
+        var place = VisibleText.Of(item.Folder).AsSpan();
+        return getFolder() is { } open && VisibleText.Of(open) is var folder && place.StartsWith(folder, StringComparison.Ordinal) ? place[folder.Length..].TrimStart(['/', '\\']) : place;
     }
 }
 

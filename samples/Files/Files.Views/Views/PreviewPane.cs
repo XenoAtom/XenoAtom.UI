@@ -166,7 +166,7 @@ internal sealed class PreviewPane
         {
             _pane = pane;
             HorizontalAlignment = HorizontalAlignment.Stretch;
-            _text = new TextBlock(() => $"{GetLines(pane.Preview.Content?.Text)}") { Name = "Text", Kind = TextKind.Code, Wrapping = TextWrapping.Wrap, Color = ThemeColor.Ink };
+            _text = new TextBlock(() => VisibleText.OfLines(GetLines(pane.Preview.Content?.Text))) { Name = "Text", Kind = TextKind.Code, Wrapping = TextWrapping.Wrap, Color = ThemeColor.Ink };
             AddChild(_text.IsVisible(() => HasText));
         }
 

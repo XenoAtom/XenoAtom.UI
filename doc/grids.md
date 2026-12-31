@@ -34,7 +34,7 @@ A `DataGrid` is a [list](lists.md) with columns. The keys, the selection, `Filte
 
 | Column | A cell shows |
 | :--- | :--- |
-| `TextColumn<T>` | A text in one line. `Color`, `Icon` and `Lamp` go by the item. `Detail` is a quiet second line below it, for a grid whose `RowHeight` has room for both |
+| `TextColumn<T>` | A text in one line. `Color`, `Icon` and `Lamp` go by the item. `Detail` is a quiet second line below it, for a grid whose `RowHeight` has room for both. `Shown` writes the text in another way for reading, such as [a name from somebody else](safety.md#names-from-outside) |
 | `NumberColumn<T, TValue>` | A number at the right side, with `Format` and `Unit`. One for which `HasValue` says no is a dash |
 | `CheckColumn<T>` | A check box. A press on it writes at once |
 | `LampColumn<T>` | A lamp and a word |

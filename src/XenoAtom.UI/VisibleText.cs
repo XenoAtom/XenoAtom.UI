@@ -30,7 +30,13 @@ public static class VisibleText
     /// <param name="text">The text.</param>
     /// <returns>The text to show. It is <paramref name="text"/> itself when each sign in it can be seen.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
-    public static string OfLines(string text) => Replace(text, s_inLines);
+    public static string OfLines(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        // Two signs end a line on Windows, and one of them alone is none.
+        return text.Contains("\r\n", StringComparison.Ordinal) ? string.Join("\r\n", text.Split("\r\n").Select(static line => Replace(line, s_inLines))) : Replace(text, s_inLines);
+    }
 
     /// <summary>Gets whether a sign changes the direction of the letters after it.</summary>
     internal static bool IsDirection(char c) => c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069';

@@ -19,6 +19,13 @@ public class VisibleTextTests
     public void ATextKeepsItsLines() => Assert.AreEqual("Delete a\uFFFDb?\n\tIt is\u240D gone.", VisibleText.OfLines("Delete a\u202Eb?\n\tIt is\r gone."));
 
     [TestMethod]
+    public void TheEndOfALineOnWindows_IsNoSign()
+    {
+        Assert.AreEqual("A\r\nB\uFFFD\r\n\r\n\u240DC", VisibleText.OfLines("A\r\nB\u202E\r\n\r\n\rC"));
+        Assert.AreEqual("A\u240D\u240AB", VisibleText.Of("A\r\nB"));
+    }
+
+    [TestMethod]
     [DataRow("")]
     [DataRow("Letter to Ada (2).txt")]
     [DataRow("שלום\u200F.txt")]

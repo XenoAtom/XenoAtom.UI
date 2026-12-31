@@ -299,7 +299,7 @@ public sealed class FilesWindow
         {
             if (!await launcher.OpenAsync(new FileGrant(path)))
             {
-                _context.Say($"No app opens {entry.Name}.");
+                _context.Say($"No app opens {VisibleText.Of(entry.Name)}.");
             }
         }
         else
