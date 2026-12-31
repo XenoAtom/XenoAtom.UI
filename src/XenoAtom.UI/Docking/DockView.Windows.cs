@@ -20,6 +20,8 @@ public partial class DockView : IDragOutside
     // They open and close also while the main window is minimized and has no frames.
     private IDisposable? _windowFollower;
 
+    private bool _closesWindow;
+
     /// <summary>
     /// Gets or sets whether a pane can have a window of the system. By default <see langword="true"/>. Otherwise, and on a window system with one window, it floats inside of the main one. An app that
     /// wants neither says so with <see cref="Accepts"/>.
@@ -177,7 +179,17 @@ public partial class DockView : IDragOutside
             {
                 _windows.Remove(id);
                 Leave(open.Window);
-                open.Window.Close();
+
+                // The window below gives the keyboard to the control that had it before. The user has not gone there, so the layout stays as it is.
+                _closesWindow = true;
+                try
+                {
+                    open.Window.Close();
+                }
+                finally
+                {
+                    _closesWindow = false;
+                }
             }
         }
 
@@ -211,7 +223,8 @@ public partial class DockView : IDragOutside
     /// <summary>A window closes. When the user has worked there, the pane before gets the keyboard.</summary>
     private void Leave(Window window)
     {
-        if (window.IsActive && _focusNext is null)
+        // One that floats has the keyboard of the main window also while the user works with another app.
+        if ((window.IsActive || (window.IsInner && ReferenceEquals(_area?.ActiveWindow, window))) && _focusNext is null)
         {
             FocusBack();
         }

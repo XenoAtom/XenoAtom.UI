@@ -16,6 +16,25 @@ namespace XenoAtom.UI.Tests;
 [TestClass]
 public sealed class DockShownTests
 {
+    /// <summary>The window that closes gives the keyboard back to the control before, and that is no step of the user.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void APaneThatLeavesItsWindow_IsOpenInItsGroup(bool hasSeveralWindows)
+    {
+        using var ide = new DockStage(DockStage.Ide, new TestOptions { Features = hasSeveralWindows ? new TestOptions().Features : PlatformFeatures.None });
+        ide.Click(ide.Content("files"));
+        ide.App.Run(() => ide.Dock.Layout = ide.Dock.Layout.Move("outline", hasSeveralWindows ? DockPlace.Window(new SizeF64(300, 200)) : DockPlace.Floating(RectF64.FromSize(300, 60, 300, 200))));
+        ide.App.Run(() => ide.Dock.Show("outline"));
+        ide.App.Turn();
+        Assert.IsTrue(ide.Content("outline").IsFocused);
+        ide.App.Run(() => ide.Dock.Layout = ide.Dock.Layout.Move("outline", DockPlace.With("files")));
+        ide.App.Turn();
+        AssertSeen(ide, "outline");
+        Assert.AreEqual((DockKey?)"outline", ide.Dock.Layout.GroupOf("files")!.Selected);
+        Assert.IsTrue(ide.Content("outline").IsFocused);
+    }
+
     // ---- A group that covers all others
 
     [TestMethod]

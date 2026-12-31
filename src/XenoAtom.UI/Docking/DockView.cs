@@ -293,7 +293,7 @@ public sealed partial class DockView : Visual, IDockRoom
     }
 
     // The wheel also scrolls what is not active.
-    private bool CanUse(Visual source) => source is not ScrollViewer && CanChange && Bind.Previewed.Peek() is null;
+    private bool CanUse(Visual source) => source is not ScrollViewer && !_closesWindow && CanChange && Bind.Previewed.Peek() is null;
 
     /// <summary>The user does something in a pane, in whichever window.</summary>
     internal void OnPaneUsed(Visual source)
