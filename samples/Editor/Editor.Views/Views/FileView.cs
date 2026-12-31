@@ -61,7 +61,7 @@ internal sealed class FileView : IDisposable
                 reveal(way);
             }
         });
-        var find = new Command("Find in this file", Editor.ShowFindBar) { Icon = Icons.Search };
+        var find = new Command("Find in this file", Editor.ShowFindBar) { Icon = Icons.Search, CanExecute = () => HasText };
         var tools = new ToolBar(find, context.Commands.Split);
         tools.Add(ViewOptions.CreateButton(context, () => text));
         var head = new Ground(text, new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(10, 5, 6, 5) }.Right(tools).Center(Way.VerticalAlignment(VerticalAlignment.Center)), isJoined, isActive);
@@ -69,11 +69,14 @@ internal sealed class FileView : IDisposable
             .Top(head)
             .Top(new If(() => text.Outside == OutsideChange.Changed, () => CreateNews(context, text, isGone: false)) { HorizontalAlignment = HorizontalAlignment.Stretch })
             .Top(new If(() => text.Outside == OutsideChange.Gone, () => CreateNews(context, text, isGone: true)) { HorizontalAlignment = HorizontalAlignment.Stretch })
-            .Center(new If(() => text.Document.LoadError is not null, () => CreateError(context, text), () => Editor) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })) { Padding = default };
+            .Center(new If(() => HasText, () => Editor, () => CreateError(context, text)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })) { Padding = default };
     }
 
     /// <summary>Gets the text.</summary>
     public OpenText Text { get; }
+
+    /// <summary>Gets whether <see cref="Editor"/> is there. A file that is no text, or that nobody can read, has a page in its place.</summary>
+    public bool HasText => Text.Document.LoadError is null;
 
     /// <summary>Gets what somebody writes in.</summary>
     public CodeEditor Editor { get; }
