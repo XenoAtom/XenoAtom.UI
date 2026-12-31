@@ -16,6 +16,9 @@ namespace Editor.Views;
 /// <summary>A text at one side: the way to its file, what somebody can do with it, and the code.</summary>
 internal sealed class FileView : IDisposable
 {
+    private const string ProblemSource = "problems";
+
+    private readonly Run _problems;
     private Run? _follower;
 
     /// <summary>Initializes a new instance of the <see cref="FileView"/> class.</summary>
@@ -31,6 +34,7 @@ internal sealed class FileView : IDisposable
         Editor = new CodeEditor(text.Document)
         {
             FoldFinder = IndentFoldFinder.Default,
+            Completer = new WordCompleter(session, text),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
@@ -39,6 +43,13 @@ internal sealed class FileView : IDisposable
         Editor.TabSize(() => text.Indent.Size).IndentsWithTabs(() => text.Indent.HasTabs);
         Editor.WrapsLines(() => session.Options.WrapsLines || text.Kind.IndentsAsBefore).ShowsLineNumbers(() => session.Options.ShowsNumbers).SpaceMarks(() => session.Options.ShowsSpaces ? EditorSpaceMarks.All : EditorSpaceMarks.Selected);
 
+        // The editor has pairs of keys that begin with Ctrl+K, and its keys come before those of the window. This command takes their place, so what they did is added without keys.
+        Editor.Commands.Add(context.Commands.RunCommand);
+        Editor.Commands.Add(new Command("Fold all", Editor.FoldAll));
+        Editor.Commands.Add(new Command("Unfold all", Editor.UnfoldAll));
+
+        // The notes move with the text until the next look at it.
+        _problems = new Follower<FoundProblems>(() => text.Problems, found => Editor.SetNotes(ProblemSource, [.. found.Items.Select(static item => new EditorNote(item.Problem.Start, item.Problem.Length, item.Problem.IsWarning ? EditorNoteKind.Warning : EditorNoteKind.Error) { Text = item.Problem.Text })], found.Text)).Start();
         Way = new Breadcrumb<WayPart>(new Computed<WayPart?>(() => WayPart.Get(session.Folder, text)), static part => part.Parent, static part => part.Name) { Name = "Way", HorizontalAlignment = HorizontalAlignment.Start };
         Way.OnChosen(e =>
         {
@@ -74,6 +85,7 @@ internal sealed class FileView : IDisposable
     {
         _follower?.Dispose();
         _follower = null;
+        _problems.Dispose();
     }
 
     /// <summary>Calls something as soon as the text has changes, until the view goes.</summary>

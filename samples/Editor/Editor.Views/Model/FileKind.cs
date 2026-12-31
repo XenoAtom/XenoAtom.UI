@@ -26,41 +26,59 @@ public sealed class FileKind
         }
     }
 
+    private static string[] CSharpWords =>
+    [
+        "abstract", "and", "async", "await", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue", "decimal", "default", "delegate", "double", "else", "enum",
+        "event", "explicit", "extern", "false", "file", "finally", "fixed", "float", "for", "foreach", "get", "global", "goto", "implicit", "init", "int", "interface", "internal", "lock", "long", "nameof",
+        "namespace", "new", "not", "null", "object", "operator", "out", "override", "params", "partial", "private", "protected", "public", "readonly", "record", "ref", "required", "return", "sbyte",
+        "scoped", "sealed", "set", "short", "sizeof", "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort",
+        "using", "var", "virtual", "void", "volatile", "when", "where", "while", "with", "yield",
+    ];
+
     /// <summary>Code in C#.</summary>
-    public static FileKind CSharp { get; } = new("C#", ThemeColor.Chart5, FileSigns.Hash, ".cs", ".csx") { Colorizer = CSharpColorizer.Default, LineComment = "//", IsCode = true };
+    public static FileKind CSharp { get; } = new("C#", ThemeColor.Chart5, FileSigns.Hash, ".cs", ".csx") { Colorizer = CSharpColorizer.Default, LineComment = "//", IsCode = true, CompletesWords = true, Keywords = CSharpWords };
 
     /// <summary>JSON.</summary>
-    public static FileKind Json { get; } = new("JSON", ThemeColor.Chart4, FileSigns.Braces, ".json", ".jsonl", ".webmanifest", ".map") { Colorizer = JsonColorizer.Default, Quotes = "\"", TabSize = 2 };
+    public static FileKind Json { get; } = new("JSON", ThemeColor.Chart4, FileSigns.Braces, ".json", ".webmanifest", ".map") 
+    {
+        Colorizer = JsonColorizer.Default, Quotes = "\"", TabSize = 2, CompletesWords = true, Checker = static text => JsonChecker.Check(text),
+    };
+
+    /// <summary>JSON with one value for each line.</summary>
+    public static FileKind JsonLines { get; } = new("JSON lines", ThemeColor.Chart4, FileSigns.Braces, ".jsonl", ".ndjson")
+    {
+        Colorizer = JsonColorizer.Default, Quotes = "\"", TabSize = 2, CompletesWords = true, Checker = static text => JsonChecker.Check(text, hasManyValues: true),
+    };
 
     /// <summary>JSON with comments, and with a comma after the last value.</summary>
-    public static FileKind JsonWithComments { get; } = new("JSON with comments", ThemeColor.Chart4, FileSigns.Braces, ".jsonc", ".json5", "/appsettings.json", "/tsconfig.json", "/launchSettings.json", "/global.json")
+    public static FileKind JsonWithComments { get; } = new("JSON with comments", ThemeColor.Chart4, FileSigns.Braces, ".jsonc", "/appsettings.json", "/tsconfig.json", "/launchSettings.json", "/global.json")
     {
-        Colorizer = JsonColorizer.Default, Quotes = "\"", LineComment = "//", TabSize = 2,
+        Colorizer = JsonColorizer.Default, Quotes = "\"", LineComment = "//", TabSize = 2, CompletesWords = true, Checker = static text => JsonChecker.Check(text, isRelaxed: true),
     };
 
     /// <summary>XML, also that of projects.</summary>
     public static FileKind Xml { get; } = new("XML", ThemeColor.Chart2, FileSigns.Angles, ".xml", ".csproj", ".fsproj", ".vbproj", ".props", ".targets", ".slnx", ".xaml", ".axaml", ".config", ".nuspec", ".resx", ".xsd", ".svg", ".plist", ".manifest", ".ruleset")
     {
-        Colorizer = XmlColorizer.Default, Brackets = "<>", TabSize = 2,
+        Colorizer = XmlColorizer.Default, Brackets = "<>", TabSize = 2, CompletesWords = true, Checker = XmlChecker.Check,
     };
 
     /// <summary>Text for people.</summary>
     public static FileKind Words { get; } = new("Text", ThemeColor.Chart1, FileSigns.Lines, ".md", ".txt", ".rst", ".adoc", ".tex", ".log", ".csv", ".tsv", "/license", "/readme", "/changelog", "/authors") { Brackets = "()[]", Quotes = "", IndentsAsBefore = true };
 
     /// <summary>Scripts.</summary>
-    public static FileKind Script { get; } = new("Script", ThemeColor.Chart6, FileSigns.Prompt, ".sh", ".zsh", ".bash", ".fish", ".ps1", ".psm1", ".py", ".rb", ".lua", ".pl", "/dockerfile", "/makefile") { LineComment = "#" };
+    public static FileKind Script { get; } = new("Script", ThemeColor.Chart6, FileSigns.Prompt, ".sh", ".zsh", ".bash", ".fish", ".ps1", ".psm1", ".py", ".rb", ".lua", ".pl", "/dockerfile", "/makefile") { LineComment = "#", IsCode = true, CompletesWords = true };
 
     /// <summary>Settings of tools.</summary>
-    public static FileKind Settings { get; } = new("Settings", ThemeColor.Chart3, FileSigns.Sliders, ".yml", ".yaml", ".toml", ".ini", ".cfg", ".conf", ".editorconfig", ".gitignore", ".gitattributes", ".gitmodules", ".env", ".properties", ".sln") { LineComment = "#", TabSize = 2 };
+    public static FileKind Settings { get; } = new("Settings", ThemeColor.Chart3, FileSigns.Sliders, ".yml", ".yaml", ".toml", ".ini", ".cfg", ".conf", ".editorconfig", ".gitignore", ".gitattributes", ".gitmodules", ".env", ".properties", ".sln") { LineComment = "#", TabSize = 2, CompletesWords = true };
 
     /// <summary>Code in another language. It has no colors yet.</summary>
     public static FileKind Code { get; } = new("Code", ThemeColor.Chart6, FileSigns.Angles, ".c", ".h", ".cc", ".cpp", ".hpp", ".m", ".mm", ".rs", ".go", ".java", ".kt", ".swift", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".css", ".scss", ".glsl", ".hlsl", ".vert", ".frag", ".comp", ".metal", ".slang", ".fs", ".php", ".dart", ".zig", ".proto")
     {
-        LineComment = "//", IsCode = true,
+        LineComment = "//", IsCode = true, CompletesWords = true,
     };
 
     /// <summary>A page of the web.</summary>
-    public static FileKind Page { get; } = new("HTML", ThemeColor.Chart2, FileSigns.Angles, ".html", ".htm", ".razor", ".cshtml") { Brackets = "(){}[]<>", TabSize = 2 };
+    public static FileKind Page { get; } = new("HTML", ThemeColor.Chart2, FileSigns.Angles, ".html", ".htm", ".razor", ".cshtml") { Brackets = "(){}[]<>", TabSize = 2, CompletesWords = true };
 
     /// <summary>A picture, a font or a sound. The app does not show it.</summary>
     public static FileKind Media { get; } = new("Picture or sound", ThemeColor.Chart3, FileSigns.Picture, ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".icns", ".tif", ".tiff", ".avif", ".psd", ".wav", ".mp3", ".ogg", ".flac", ".mp4", ".mov", ".webm", ".ttf", ".otf", ".woff", ".woff2");
@@ -95,6 +113,15 @@ public sealed class FileKind
 
     /// <summary>Gets how wide an indent is, when the file does not show it.</summary>
     public int TabSize { get; private init; } = 4;
+
+    /// <summary>Gets whether words are offered while somebody writes. In a text for people they are not.</summary>
+    public bool CompletesWords { get; private init; }
+
+    /// <summary>Gets the words of the language.</summary>
+    public IReadOnlyList<string> Keywords { get; private init; } = [];
+
+    /// <summary>Gets what finds problems, or <see langword="null"/>.</summary>
+    public TextChecker? Checker { get; private init; }
 
     /// <summary>Gets whether names in it are worth more than words.</summary>
     public bool IsCode { get; private init; }

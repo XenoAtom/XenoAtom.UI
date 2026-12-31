@@ -25,6 +25,7 @@ public sealed class EditorSession : IDisposable
     private readonly Dictionary<string, IDisposable?> _watchers = new(StringComparer.Ordinal);
     private readonly HashSet<string> _hinted = new(StringComparer.Ordinal);
     private readonly Run _watch;
+    private readonly ProblemFinder _problems;
     private readonly State<WorkFolder?> _folder = new(null);
     private readonly State<EditorOptions> _options = new(new EditorOptions());
     private UnsavedKeeper? _keeper;
@@ -37,6 +38,7 @@ public sealed class EditorSession : IDisposable
     {
         (Disk, Time) = (disk, time);
         _watch = new Follower<string[]>(() => [.. Texts.Select(static text => Path.GetDirectoryName(text.Path)).OfType<string>().Distinct(StringComparer.Ordinal)], Watch).Start();
+        _problems = new ProblemFinder(this);
     }
 
     /// <summary>Called with a message for the user, and with what somebody can do about it: a name and an action, or nothing.</summary>
@@ -333,6 +335,7 @@ public sealed class EditorSession : IDisposable
         KeepAll();
         HasEnded = true;
         _keeper?.Dispose();
+        _problems.Dispose();
         _watch.Dispose();
         Watch([]);
         _folder.Peek()?.Dispose();

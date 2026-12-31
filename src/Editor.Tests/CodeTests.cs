@@ -1,0 +1,216 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Editor.Model;
+using Editor.Sources;
+using XenoAtom.UI;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Text;
+
+namespace Editor.Tests;
+
+/// <summary>What helps while somebody writes code: words, problems, the form of the file, and the way back.</summary>
+[TestClass]
+public class CodeTests
+{
+    private static readonly string s_root = Path.Join(PracticeDisk.Root, "work");
+
+    [TestMethod]
+    public void Words_ComeFromTheTextAroundTheCaret_TheLanguage_AndOtherFiles()
+    {
+        var disk = new PracticeDisk(TimeProvider.System);
+        disk.Write(Get("a.cs"), $"int tideFar;\n{new string('\n', 2000)}int tideNear;\n// here\n");
+        disk.Write(Get("b.cs"), "class TideTable { string tideOther; }\n");
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        bench.Open("b.cs");
+        var text = bench.Open("a.cs").Text;
+        var found = Complete(bench, text, text.Document.Length);
+        var words = found.Select(static word => word.Text).ToList();
+        CollectionAssert.IsSubsetOf((string[])["here", "tideNear", "int", "return", "tideFar", "tideOther", "TideTable"], words);
+        CollectionAssert.AllItemsAreUnique(words);
+        Assert.IsTrue(words.IndexOf("tideNear") < words.IndexOf("return") && words.IndexOf("return") < words.IndexOf("tideFar") && words.IndexOf("tideFar") < words.IndexOf("tideOther"));
+        Assert.AreEqual("b.cs", found.First(static word => word.Text == "tideOther").Detail);
+        Assert.AreEqual(TextCompletionKind.Keyword, found.First(static word => word.Text == "return").Kind);
+
+        // In a comment they come only when somebody asks.
+        var comment = text.Document.Length - 2;
+        Assert.IsEmpty(Complete(bench, text, comment, isWanted: false));
+        Assert.IsNotEmpty(Complete(bench, text, comment));
+        Assert.DoesNotContain("here", Complete(bench, text, text.Document.Length - 5).Select(static word => word.Text), "The word at the caret is none to offer.");
+    }
+
+    [TestMethod]
+    [DataRow("var a = 1; |", false)]
+    [DataRow("// |", true)]
+    [DataRow("var a = \"b |", true)]
+    [DataRow("var a = \"b\" + |", false)]
+    [DataRow("var a = \"\\\" // |", true)]
+    [DataRow("var a = \"//\"; |", false)]
+    [DataRow("    * |", true)]
+    public void AComment_AndQuotes_AreSeen(string line, bool isIn) => Assert.AreEqual(isIn, WordCompleter.IsInWords(new TextSnapshot("first // x\n" + line.Replace("|", "", StringComparison.Ordinal) + "\nlast"), 11 + line.IndexOf('|'), "//"));
+
+    [TestMethod]
+    public void AWordThatIsChosen_IsWritten()
+    {
+        using var bench = new EditorBench();
+        var view = bench.Open("src/Tideline/Station.cs");
+        bench.App.Run(() => view.Editor.GoTo(3, 1));
+        bench.App.Type("Statio");
+        bench.App.WaitUntil(() => bench.App.FindAll(Role.ListItem).Any(static item => item.Name!.StartsWith("Station", StringComparison.Ordinal)));
+        bench.App.PressKey(Key.Enter);
+        Assert.StartsWith("Station", bench.Get(() => view.Text.Document.GetText(view.Text.Document.GetLine(2))));
+
+        bench.App.Run(() => bench.Session.Options = bench.Session.Options with { Completes = false });
+        bench.App.PressKey(Key.Enter);
+        bench.App.Type("Statio");
+        bench.App.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsFalse(bench.App.FindAll(Role.ListItem).Any(static item => item.Name!.StartsWith("Station", StringComparison.Ordinal) && item.Name!.Length > 11));
+    }
+
+    [TestMethod]
+    public void Problems_AreInTheTextAndInTheList_AndGoWhenTheyAreSolved()
+    {
+        var disk = new PracticeDisk(TimeProvider.System);
+        disk.Write(Get("a.json"), "{\n  \"one\": 1,\n  \"two\": 2,\n  \"three\": [1 2]\n}\n");
+        disk.Write(Get("b.xml"), "<a><b></a>\n");
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        bench.Open("b.xml");
+        var view = bench.Open("a.json");
+        bench.App.WaitUntil(() => bench.Session.Texts.Sum(static text => text.Problems.Items.Count) == 2);
+        var status = bench.App.Find(Role.Button, "2 problems");
+        status.Press();
+        bench.App.FinishMotion();
+        var row = bench.App.FindAll(Role.ListItem).Single(static item => item.Name!.Contains("comma", StringComparison.Ordinal));
+        Assert.Contains("a.json:4", row.Name!);
+        Assert.Contains("Error", row.Name!);
+
+        // F8 is the way of the editor to the next one.
+        bench.App.PressKey(Key.F8);
+        Assert.AreEqual(4, bench.Get(() => view.Editor.Line));
+        bench.App.Run(() => view.Text.Document.Replace(view.Text.Document.ToString().IndexOf("1 2", StringComparison.Ordinal), 3, "1, 2"));
+        bench.App.Advance(TimeSpan.FromSeconds(1));
+        bench.App.WaitUntil(() => view.Text.Problems.Items.Count == 0);
+        bench.App.Find(Role.Button, "1 problem");
+    }
+
+    [TestMethod]
+    public void TheEndsOfLines_ChangeAsOneStep_AndTheEncodingIsAChange()
+    {
+        var disk = new PracticeDisk(TimeProvider.System);
+        disk.Write(Get("a.txt"), "one\ntwo\r\nthree\rfour");
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        var text = bench.Open("a.txt").Text;
+        bench.App.Run(() => text.SetLineBreak(LineBreak.CarriageReturnLineFeed));
+        Assert.AreEqual("one\r\ntwo\r\nthree\r\nfour", bench.GetText(text));
+        bench.App.Run(() => text.Document.Undo());
+        Assert.AreEqual("one\ntwo\r\nthree\rfour", bench.GetText(text));
+        Assert.IsFalse(bench.Get(() => text.IsChanged));
+
+        bench.App.Find(Role.Button, "UTF-8").Press();
+        bench.App.Find(Role.MenuItem, "UTF-8 with mark").Press();
+        Assert.IsTrue(bench.Get(() => text.IsChanged));
+        Assert.IsTrue(bench.Wait(() => text.SaveAsync()));
+        CollectionAssert.AreEqual((byte[])[0xEF, 0xBB, 0xBF, .. "one\ntwo\r\nthree\rfour"u8], disk.TryReadBytes(Get("a.txt")));
+    }
+
+    [TestMethod]
+    public void TheWayBack_GoesThroughFilesAndLines()
+    {
+        var time = new Clock();
+        var trail = new PlaceTrail(time);
+        Assert.IsNull(trail.GoBack());
+        Visit("a", 1);
+        Visit("a", 5);
+        Visit("a", 200);
+        Visit("b", 1, stays: false);
+        Visit("b", 80);
+        Assert.AreEqual(("a", 200), Go(trail.GoBack()));
+        Assert.AreEqual(("a", 5), Go(trail.GoBack()));
+        Assert.IsNull(trail.GoBack());
+        Assert.AreEqual(("a", 200), Go(trail.GoForward()));
+        Assert.AreEqual(("b", 80), Go(trail.GoForward()));
+        Assert.IsNull(trail.GoForward());
+        trail.GoBack();
+        time.Pass();
+
+        // Another way from here on.
+        Visit("c", 1);
+        Assert.AreEqual(0, trail.ForwardCount);
+        Assert.AreEqual(("a", 200), Go(trail.GoBack()));
+
+        void Visit(string file, int line, bool stays = true)
+        {
+            trail.Visit(new TextPlace(null, file, line, 1));
+            if (stays)
+            {
+                time.Pass();
+            }
+        }
+
+        static (string?, int) Go(TextPlace? place) => (place?.Path, place?.Line ?? 0);
+    }
+
+    [TestMethod]
+    public void TheKeysForTheWayBack_OpenAClosedFileAgain()
+    {
+        using var bench = new EditorBench();
+        var first = bench.Open("src/Tideline/Station.cs");
+        bench.App.Run(() => first.Editor.GoTo(20, 3));
+        bench.App.Advance(TimeSpan.FromSeconds(1));
+        bench.Open("readme.md");
+        bench.App.Advance(TimeSpan.FromSeconds(1));
+        bench.App.Run(() => bench.Editor.Active.Remove(bench.Editor.Active.Files.First(static file => file.View.Text.Name == "Station.cs")));
+        bench.App.PressKey(Key.Left, KeyModifiers.Alt);
+        bench.App.WaitUntil(() => bench.View.Text.Name == "Station.cs" && bench.View.Editor.Line == 20);
+        bench.App.FinishMotion();
+        bench.App.Advance(TimeSpan.FromSeconds(1));
+        bench.App.PressKey(Key.Right, KeyModifiers.Alt);
+        bench.App.WaitUntil(() => bench.View.Text.Name == "readme.md");
+    }
+
+    [TestMethod]
+    [DataRow(Key.K, KeyModifiers.Control)]
+    [DataRow(Key.P, KeyModifiers.Control | KeyModifiers.Shift)]
+    public void AllCommands_OpenAtOnce_WhileTheKeyboardIsInTheText(Key key, KeyModifiers modifiers)
+    {
+        using var bench = new EditorBench();
+        bench.Open("readme.md");
+        Assert.AreEqual(1, bench.Get(() => bench.View.Editor.Commands.Count(static command => command.Text == "Fold all")));
+        bench.App.PressKey(key, modifiers);
+        bench.App.FinishMotion();
+        bench.App.Type("two sides");
+        bench.App.PressKey(Key.Enter);
+        bench.App.FinishMotion();
+        Assert.AreEqual(2, bench.Get(() => bench.Editor.Sides.Count(static side => !side.IsEmpty)));
+        Assert.DoesNotContain("two sides", bench.GetText(bench.View.Text));
+    }
+
+    private static string Get(string name) => Path.Join(s_root, name);
+
+    private static IReadOnlyList<TextCompletion> Complete(EditorBench bench, OpenText text, int position, bool isWanted = true)
+        => bench.Wait(async () =>
+        {
+            // The place is behind the letters of a word, as the editor asks.
+            var start = position;
+            while (start > 0 && char.IsLetter(text.Document[start - 1]))
+            {
+                start--;
+            }
+
+            return await new WordCompleter(bench.Session, text).CompleteAsync(new TextCompletionRequest(text.Document.CurrentSnapshot, start, position, isWanted), CancellationToken.None);
+        });
+
+    private sealed class Clock : TimeProvider
+    {
+        private long _now;
+
+        public override long TimestampFrequency => 1000;
+
+        public override long GetTimestamp() => _now;
+
+        public void Pass() => _now += 1000;
+    }
+}

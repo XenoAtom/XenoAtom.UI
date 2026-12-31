@@ -62,4 +62,6 @@ internal sealed class EditorCommands
     public required Command RunCommand { get; init; }
 
     public required Command ShowTree { get; init; }
+
+    public required Command ShowProblems { get; init; }
 }

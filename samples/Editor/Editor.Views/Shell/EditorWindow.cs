@@ -56,6 +56,11 @@ public sealed class EditorWindow
     private readonly State<bool> _isReady = new(false);
     private readonly CommandPalette _palette = new();
     private readonly FilePalette _files;
+    private readonly ProblemPane _problems;
+    private readonly PlaceTrail _trail;
+    private readonly State<bool> _showsProblems = new(false);
+    private readonly State<int> _trailVersion = new(0);
+    private int _going;
     private readonly List<string> _closed = [];
 
     private string? _saved;
@@ -76,6 +81,8 @@ public sealed class EditorWindow
         _tree = new SidePlate(_context, () => Active.Active?.View.Text, (path, stays) => Open(path, stays, takesFocus: stays));
         _find = new FindPane(_context, OpenLine, close);
         _files = new FilePalette(_context, OpenAt);
+        _problems = new ProblemPane(_context, OpenProblem, new Command("Close the problems", () => _showsProblems.Value = false) { Icon = Icons.Close });
+        _trail = new PlaceTrail(_application.TimeProvider);
         _session.Told += (text, action, run) => _context.Say(text, action is null ? null : new Command(action, run!));
         _session.Removed += Remove;
 
@@ -83,8 +90,11 @@ public sealed class EditorWindow
         var split = new Splitter(
             _sides[0].Visual.IsVisible(() => second.Value || ActiveIndex == 0),
             _sides[1].Visual.IsVisible(() => second.Value || ActiveIndex == 1)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Share(_share);
+        var code = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+            .Bottom(new Plate(_problems.Visual) { Padding = default, Margin = new InsetsF64(0, Seam, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch }.IsVisible(() => _showsProblems.Value))
+            .Center(split);
         _right = new Splitter(
-            split.IsVisible(() => HasCode).MinWidth(() => LeastCode * _context.TextScale),
+            code.IsVisible(() => HasCode).MinWidth(() => LeastCode * _context.TextScale),
             new Plate(_find.Visual) { Padding = default }.IsVisible(() => HasFind).MinWidth(() => LeastFind * _context.TextScale)) { Name = "Code and what was found" }.Share(_codeShare);
         _work = new Splitter(
             new Plate(_tree.Visual) { IsQuiet = true, Padding = default }.IsVisible(() => HasTree).MinWidth(() => LeastTree * _context.TextScale),
@@ -114,6 +124,14 @@ public sealed class EditorWindow
                 _next.Value = null;
             }
         }).Start();
+        _ = new Follower<TextPlace?>(GetPlace, place =>
+        {
+            if (place is not null && _going == 0)
+            {
+                _trail.Visit(place);
+                _trailVersion.Value++;
+            }
+        }).Start();
         if (folder is not null)
         {
             OpenFolder(folder);
@@ -131,6 +149,8 @@ public sealed class EditorWindow
     internal FindPane Find => _find;
 
     internal FilePalette Files => _files;
+
+    internal ProblemPane Problems => _problems;
 
     internal IReadOnlyList<EditorSide> Sides => _sides;
 
@@ -288,6 +308,45 @@ public sealed class EditorWindow
         if (!_sides.Any(other => other.Files.Any(open => open.View.Text == text)))
         {
             _session.Texts.Remove(text);
+            _trail.Close(text);
+        }
+    }
+
+    /// <summary>Gets where somebody is, or <see langword="null"/> while a file is still read.</summary>
+    private TextPlace? GetPlace() => Active.Active?.View is { Text: { Document.IsLoading: false } text } view ? new TextPlace(text, text.Path, view.Editor.Line, view.Editor.Column) : null;
+
+    // Like a handler of an event: nobody waits for the end.
+    private async void GoTo(TextPlace? place)
+    {
+        if (place is null)
+        {
+            return;
+        }
+
+        // The way to a place is none that somebody wants to come back to.
+        _going++;
+        var text = place.Text is { } open && _session.Texts.Contains(open) ? open : place.Path is { } path ? _session.Open(path) : null;
+        if (text is not null)
+        {
+            var tab = Active.Open(text, stays: false);
+            _front.Value = Part.Code;
+            Focus(tab.View.Editor);
+            await GoToAsync(tab.View, place.Line, place.Column);
+        }
+
+        _trailVersion.Value++;
+        _application.Dispatcher.Post(() => _going--);
+    }
+
+    private void OpenProblem(FoundProblem found, bool takesFocus)
+    {
+        var tab = Active.Files.FirstOrDefault(file => file.View.Text == found.Text) is not null || !_sides.Any(side => side.Files.Any(file => file.View.Text == found.Text))
+            ? Active.Open(found.Text, stays: true)
+            : _sides.First(side => side.Files.Any(file => file.View.Text == found.Text)).Open(found.Text, stays: true);
+        GoTo(tab.View, found.Line, found.Column);
+        if (takesFocus)
+        {
+            Focus(tab.View.Editor);
         }
     }
 
@@ -444,13 +503,43 @@ public sealed class EditorWindow
     {
         var view = new Computed<FileView?>(() => Active.Active?.View);
         var branch = new HStack(new Icon(Icons.Branch) { Color = ThemeColor.InkFaint }, new TextBlock(() => _session.Folder?.Branch) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft }) { Spacing = 5, Margin = new InsetsF64(6, 0) };
-        var place = new StatusItem("").Text(() => view.Value?.Editor is { } editor ? $"{editor.Line}:{editor.Column}" : "");
-        var indent = new StatusItem("").Text(() => view.Value?.Text.Indent.Text ?? "");
-        var encoding = new StatusItem("").Text(() => view.Value?.Text.Document.Format is { } format ? GetName(format) : "");
-        var lines = new StatusItem("").Text(() => view.Value?.Text.Document.Format.LineBreak switch { LineBreak.CarriageReturnLineFeed => "CRLF", LineBreak.CarriageReturn => "CR", LineBreak.LineFeed => "LF", _ => "" });
+        var place = new StatusItem(new Command("Go to a line", () => view.Value?.Editor.ShowLineBar())).Text(() => view.Value?.Editor is { } editor ? $"{editor.Line}:{editor.Column}" : "");
+        var indent = CreateChoice("Indent", () => view.Value?.Text.Indent.Text, [.. ((Indent[])[new(2, false), new(3, false), new(4, false), new(8, false), new(4, true)]).Select(choice => (choice.Text, (Func<OpenText, bool>)(text => text.Indent == choice || (choice.HasTabs && text.Indent.HasTabs)), (Action<OpenText>)(text => text.Indent = choice)))]);
+        var encoding = CreateChoice("Encoding, for the next save", () => view.Value?.Text.Document.Format is { } format ? GetName(format) : null, [.. ((TextFormat[])[new(TextEncoding.Utf8, false, default), new(TextEncoding.Utf8, true, default), new(TextEncoding.Utf16, true, default), new(TextEncoding.Latin1, false, default)]).Select(choice => (GetName(choice), (Func<OpenText, bool>)(text => text.Document.Format with { LineBreak = default } == choice), (Action<OpenText>)(text => text.Document.Format = choice with { LineBreak = text.Document.Format.LineBreak })))]);
+        var lines = CreateChoice("Ends of the lines", () => view.Value?.Text.Document.Format.LineBreak switch { LineBreak.CarriageReturnLineFeed => "CRLF", LineBreak.CarriageReturn => "CR", LineBreak.LineFeed => "LF", _ => null }, [
+            ("LF, as on macOS and Linux", static text => text.Document.Format.LineBreak == LineBreak.LineFeed, static text => text.SetLineBreak(LineBreak.LineFeed)),
+            ("CRLF, as on Windows", static text => text.Document.Format.LineBreak == LineBreak.CarriageReturnLineFeed, static text => text.SetLineBreak(LineBreak.CarriageReturnLineFeed))]);
+        var count = new Computed<(int Errors, int Warnings)>(() =>
+        {
+            var warnings = _session.Texts.Sum(static text => text.Problems.Items.Count(static item => item.Problem.IsWarning));
+            return (_session.Texts.Sum(static text => text.Problems.Items.Count) - warnings, warnings);
+        });
+        var problems = new StatusItem(_context.Commands.ShowProblems).Text(() => count.Value is (0, 0) ? "No problems" : EditorContext.GetCount(count.Value.Errors + count.Value.Warnings, "problem", "problems")).Lamp(() => count.Value.Errors > 0 ? LampState.Fault : count.Value.Warnings > 0 ? LampState.Caution : LampState.Ok);
         var kind = new StatusItem("").Text(() => view.Value?.Text.Kind.Name ?? "");
-        return new StatusBar(branch.IsVisible(() => _session.Folder?.Branch is not null))
+        return new StatusBar(branch.IsVisible(() => _session.Folder?.Branch is not null), problems.IsVisible(() => count.Value is not (0, 0) || _showsProblems.Value || view.Value?.Text.Kind.Checker is not null))
             .End(place.IsVisible(() => view.Value is not null), indent.IsVisible(() => view.Value is not null), encoding.IsVisible(() => view.Value is not null), lines.IsVisible(() => view.Value is not null), kind.IsVisible(() => view.Value is not null));
+
+        // What the bar says is also where somebody changes it.
+        StatusItem CreateChoice(string name, Func<string?> get, (string Name, Func<OpenText, bool> IsChosen, Action<OpenText> Choose)[] choices)
+        {
+            StatusItem item = null!;
+            return item = new StatusItem(new Command(name, () =>
+            {
+                var menu = new Menu();
+                foreach (var (text, isChosen, choose) in choices)
+                {
+                    menu.Add(new MenuItem(new Command(text, () =>
+                    {
+                        if (view.Value?.Text is { Document.IsReadOnly: false } open)
+                        {
+                            choose(open);
+                        }
+                    }) { CheckedWhen = () => view.Value?.Text is { } open && isChosen(open) }));
+                }
+
+                menu.Open(item);
+            }) { CanExecute = () => view.Value?.Text.Document.IsReadOnly == false }).Text(() => get() ?? "");
+        }
 
         static string GetName(TextFormat format) => (format.Encoding switch
         {
@@ -472,6 +561,7 @@ public sealed class EditorWindow
             FindInFiles = new Command("Find in files", () => FindInFiles(replaces: false)) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.F, KeyModifiers.Shift), CanExecute = () => HasFolder, CheckedWhen = () => HasFind },
             Split = new Command("Two sides", ToggleTwo) { Icon = Icons.Columns, Gesture = KeyGesture.Primary(Key.Backslash), CheckedWhen = () => _hasTwo.Value },
             RunCommand = new Command("Run a command", () => _palette.Open(_window)) { Icon = Icons.Bolt, Gesture = KeyGesture.Primary(Key.K) },
+            ShowProblems = new Command("Show the problems", () => _showsProblems.Value = !_showsProblems.Value) { Icon = Icons.Warning, Gesture = KeyGesture.Primary(Key.M, KeyModifiers.Shift), CheckedWhen = () => _showsProblems.Value },
             ShowTree = new Command("Show the files", () => ShowTree(!HasTree)) { Icon = Icons.Sidebar, Gesture = KeyGesture.Primary(Key.B), CanExecute = () => HasFolder, CheckedWhen = () => HasTree },
         };
         var replace = new Command("Replace in files", () => FindInFiles(replaces: true)) { Icon = Icons.Swap, Gesture = KeyGesture.Primary(Key.H, KeyModifiers.Shift), CanExecute = () => HasFolder };
@@ -495,7 +585,10 @@ public sealed class EditorWindow
             Open(_closed[^1]);
             _closed.RemoveAt(_closed.Count - 1);
         }) { Icon = Icons.History, Gesture = KeyGesture.Primary(Key.T, KeyModifiers.Shift), CanExecute = () => _session.Texts.Count >= 0 && _closed.Count > 0 };
-        Command[] all = [commands.GoToFile, commands.FindInFiles, replace, save, saveAs, saveAll, commands.NewText, commands.OpenFile, commands.OpenFolder, again, commands.Split, commands.ShowTree];
+        var isMac = _application.KeyboardStyle == KeyboardStyle.Mac;
+        var back = new Command("Back to the place before", () => GoTo(_trail.GoBack())) { Icon = Icons.Left, Gesture = isMac ? new KeyGesture(Key.Minus, KeyModifiers.Control) : new KeyGesture(Key.Left, KeyModifiers.Alt), CanExecute = () => _trailVersion.Value >= 0 && _trail.BackCount > 0 };
+        var forward = new Command("Forward again", () => GoTo(_trail.GoForward())) { Icon = Icons.Right, Gesture = isMac ? new KeyGesture(Key.Minus, KeyModifiers.Control | KeyModifiers.Shift) : new KeyGesture(Key.Right, KeyModifiers.Alt), CanExecute = () => _trailVersion.Value >= 0 && _trail.ForwardCount > 0 };
+        Command[] all = [commands.GoToFile, commands.FindInFiles, replace, save, saveAs, saveAll, commands.NewText, commands.OpenFile, commands.OpenFolder, again, commands.Split, commands.ShowTree, commands.ShowProblems, back, forward];
         foreach (var command in all)
         {
             _window.Commands.Add(command);
@@ -504,7 +597,7 @@ public sealed class EditorWindow
         _window.Commands.Add(commands.RunCommand);
         _window.Commands.Add(new Command("Run a command", () => _palette.Open(_window)) { Gesture = KeyGesture.Primary(Key.P, KeyModifiers.Shift) });
         _palette.Add("Files", () => [.. all, _find.UndoReplacement, _tree.NewFile, _tree.NewFolder]);
-        _palette.Add("Text", () => Active.Active?.View.Editor.Commands ?? (IEnumerable<Command>)[]);
+        _palette.Add("Text", () => Active.Active?.View.Editor.Commands.Where(command => command != commands.RunCommand) ?? []);
         return commands;
     }
 
@@ -715,7 +808,9 @@ public sealed class EditorWindow
     }
 
     // Like a handler of an event: nobody waits for the end.
-    private static async void GoTo(FileView view, int line, int column)
+    private static async void GoTo(FileView view, int line, int column) => await GoToAsync(view, line, column);
+
+    private static async Task GoToAsync(FileView view, int line, int column)
     {
         try
         {
@@ -809,6 +904,7 @@ public sealed class EditorWindow
         _session.KeepAll();
         WriteMemory().Wait(s_lastSave);
         _find.Dispose();
+        _problems.Dispose();
         _session.Dispose();
         _store?.Dispose();
     }

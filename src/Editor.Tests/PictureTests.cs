@@ -88,6 +88,20 @@ public class PictureTests
             bench.App.Find(XenoAtom.UI.Accessibility.Role.Button, "Replace all").Press();
             bench.App.WaitUntil(() => bench.Editor.Find.Replacement is not null);
             Save(bench, $"replaced-{look}");
+            bench.App.Run(() => bench.Editor.Context.Commands.FindInFiles.Execute());
+            bench.App.Run(() => bench.App.Find(XenoAtom.UI.Accessibility.Role.Button, "Close the panel").Press());
+            var json = bench.Open("data/stations.json");
+            bench.App.Run(() => json.Text.Document.Replace(json.Text.Document.ToString().IndexOf("48.383,", StringComparison.Ordinal), 7, "048.383"));
+            bench.App.Run(() => json.Text.Document.Replace(json.Text.Document.ToString().IndexOf("\"longitude\": -2.028", StringComparison.Ordinal), 11, "\"latitude\""));
+            bench.App.Advance(TimeSpan.FromSeconds(1));
+            bench.App.WaitUntil(() => json.Text.Problems.Items.Count > 2);
+            bench.App.Run(() => bench.Editor.Context.Commands.ShowProblems.Execute());
+            Save(bench, $"problems-{look}");
+            var code = bench.Open("src/Tideline/TideTable.cs");
+            bench.App.Run(() => code.Editor.GoTo(20, 1));
+            bench.App.Type("s");
+            bench.App.WaitUntil(() => bench.App.FindAll(XenoAtom.UI.Accessibility.Role.ListItem).Any(static item => item.Name!.Contains("static", StringComparison.Ordinal)));
+            Save(bench, $"words-{look}");
         }
 
         // The first start, one folder, and as many as somebody has after a year.

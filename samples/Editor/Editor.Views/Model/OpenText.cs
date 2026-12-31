@@ -31,6 +31,7 @@ public sealed class OpenText
     private readonly State<OutsideChange> _outside = new(OutsideChange.None);
     private readonly State<Indent> _indent;
     private readonly State<int> _saves = new(0);
+    private readonly State<FoundProblems> _problems = new(FoundProblems.None);
     private readonly string _newName;
 
     // One after the other: a file is read, written, looked at or renamed.
@@ -69,6 +70,13 @@ public sealed class OpenText
     /// <summary>Gets what somebody else has done with the file.</summary>
     public OutsideChange Outside => _outside.Value;
 
+    /// <summary>Gets what is wrong in it, as far as its kind can be checked.</summary>
+    public FoundProblems Problems
+    {
+        get => _problems.Value;
+        internal set => _problems.Value = value;
+    }
+
     /// <summary>Gets whether it is written now.</summary>
     public bool IsSaving => _saves.Value > 0;
 
@@ -77,6 +85,30 @@ public sealed class OpenText
 
     /// <summary>Gets the file to which the changes belong. While <see cref="Outside"/> asks, it is the one of before.</summary>
     internal FileStamp? BaseStamp => _base ?? Document.Stamp;
+
+    /// <summary>Gives all lines the same end, as one step.</summary>
+    /// <param name="lineBreak">The end.</param>
+    public void SetLineBreak(LineBreak lineBreak)
+    {
+        if (Document.IsReadOnly)
+        {
+            return;
+        }
+
+        using var step = Document.BeginStep();
+        Document.Format = Document.Format with { LineBreak = lineBreak };
+        var end = Document.Format.LineBreakText;
+        for (var i = Document.LineCount - 2; i >= 0; i--)
+        {
+            // From the last one on, so the lines before it stay where they are.
+            var place = Document.GetLine(i).End;
+            var old = Document[place] == '\r' && place + 1 < Document.Length && Document[place + 1] == '\n' ? 2 : 1;
+            if (old != end.Length || Document[place] != end[0])
+            {
+                Document.Replace(place, old, end);
+            }
+        }
+    }
 
     /// <summary>Writes the text into its file.</summary>
     /// <param name="replacesChanges">Whether it goes over what somebody else has written there. Without it nothing is written until the user has chosen.</param>

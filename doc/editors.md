@@ -204,4 +204,4 @@ What it shows can be changed too:
 - `DrawBehindLine` and `DrawOverLine` draw behind and above the letters of each line that is seen. A property that they read draws them again, and so does `InvalidateLines`.
 - `GetPlaceOf` says where a character is in the editor, and `GetPositionAt` which one is at a point. So an app can put something of its own at a word.
 - `AddBelowLine` puts any visual between two lines, such as a comment of a review. It goes with its line.
-- `Commands` has all commands with their keys. Add one, or give one other keys.
+- `Commands` has all commands with their keys. Add one, or give one other keys. The editor has pairs that begin with Ctrl+K, such as the one for "Fold all". When Ctrl+K opens the `CommandPalette` of your app, add this command to `Commands` too: it takes the place of the pairs.
