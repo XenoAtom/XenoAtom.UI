@@ -133,8 +133,8 @@ public sealed partial class Canvas : Visual
             {
                 var fit = Math.Min((size.Width - (2 * Room)) / Math.Max(1, extent.Width), (size.Height - (2 * Room)) / Math.Max(1, extent.Height));
 
-                // MinZoom is a limit for the user. Here it would leave some out.
-                var small = Math.Clamp(fit, 1e-12, 1);
+                // MinZoom is a limit for the user. Here it would leave some out. A canvas without room for anything shows it very small.
+                var small = fit > 0 ? Math.Min(fit, 1) : 1e-12;
                 return new CanvasView(small, ((size.Width - (extent.Width * small)) / 2) - (extent.Left * small), ((size.Height - (extent.Height * small)) / 2) - (extent.Top * small));
             }
 
@@ -434,7 +434,13 @@ public sealed partial class Canvas : Visual
     }
 
     /// <summary>Gets the nearest place on the lines of <see cref="Grid"/>.</summary>
-    internal PointF64 Snap(PointF64 point) => UsableGrid is { } grid ? new PointF64(Math.Round(point.X / grid) * grid, Math.Round(point.Y / grid) * grid) : point;
+    internal PointF64 Snap(PointF64 point)
+    {
+        return UsableGrid is { } grid ? new PointF64(SnapTo(point.X, grid), SnapTo(point.Y, grid)) : point;
+
+        // A grid can be so fine that its lines have no numbers.
+        static double SnapTo(double value, double grid) => Math.Round(value / grid) is var line && double.IsFinite(line) ? line * grid : value;
+    }
 
     /// <summary>Gets the <see cref="Grid"/>, or <see langword="null"/> without one.</summary>
     internal double? UsableGrid => Grid is > 0 and var grid && double.IsFinite(grid) ? grid : null;

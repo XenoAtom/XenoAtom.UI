@@ -195,7 +195,10 @@ public abstract partial class CanvasNode : Visual
         EndPress();
         if (wasMoving)
         {
-            TellMove(start);
+            if (HasOwnPlace)
+            {
+                TellMove(start);
+            }
         }
         else if (e.IsInside)
         {
