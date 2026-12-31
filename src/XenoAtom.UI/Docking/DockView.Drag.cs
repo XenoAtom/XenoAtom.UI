@@ -37,7 +37,7 @@ public partial class DockView
 
         var (grip, corner) = (view.Grip, view.ContentPart.GetPositionInWindow());
         view.CancelDrag();
-        return Start(new DockDrag(this, [pane], tab, grip, new RectF64(corner, view.ContentPart.Bind.Size.Peek())) { Ground = ground });
+        return Start(new DockDrag(this, [pane], tab, grip, new RectF64(corner, view.ContentPart.Bind.Size.Peek())) { Ground = ground, HomeWindow = HasHeldWindows ? GetWindowOf([pane]) : null });
     }
 
     /// <summary>The pointer takes a whole group by the free part of its row.</summary>
@@ -70,8 +70,27 @@ public partial class DockView
 
         return Start(new DockDrag(this, panes, tab, new PointF64(size.Width / 2, size.Height / 2), new RectF64(view.ContentPart.GetPositionInWindow(), view.ContentPart.Bind.Size.Peek()))
         {
-            Ground = ground, IsGroup = true, RowWidth = Math.Max(size.Width, width - view.Row.Bind.Spacing.Peek()),
+            Ground = ground, HomeWindow = HasHeldWindows ? GetWindowOf(panes) : null, IsGroup = true, RowWidth = Math.Max(size.Width, width - view.Row.Bind.Spacing.Peek()),
         });
+    }
+
+    /// <summary>Gets the window that has nothing else than these panes.</summary>
+    private string? GetWindowOf(List<DockPane> panes)
+    {
+        if (Bind.Layout.Peek().WindowOf(panes[0].Key) is not { } window)
+        {
+            return null;
+        }
+
+        foreach (var group in DockLayout.GroupsOf(window.Content))
+        {
+            if (GetOpen(group).Exists(pane => !panes.Contains(pane)))
+            {
+                return null;
+            }
+        }
+
+        return window.Id;
     }
 
     private bool CanLift(DockPane pane) => CanChange && !Bind.IsLocked.Peek() && pane.Bind.CanMove.Peek();
@@ -84,6 +103,7 @@ public partial class DockView
             Allowed = DropEffect.Move,
             Target = drag.Ground,
             CreateOverlay = () => Lift(drag),
+            Outside = HasHeldWindows && (CanHaveWindows || drag.HomeWindow is not null) ? this : null,
             Ended = _ => End(drag),
         };
         if (!drag.Ground!.SystemWindow!.StartDrag(drag.IsGroup ? drag.Ground : drag.Tab, data))
@@ -100,12 +120,25 @@ public partial class DockView
     {
         if (!ReferenceEquals(drag.Ground, ground))
         {
-            drag.Ground?.HideSigns();
+            LeaveGround(drag);
             drag.Ground = ground;
             Version++;
         }
 
+        drag.IsOutside = false;
         Preview(ground.FindPlace(drag, point));
+        HoldWindow(drag);
+    }
+
+    /// <summary>The pointer leaves a window, or the part of it with the panes.</summary>
+    private void LeaveGround(DockDrag drag)
+    {
+        if (drag.Ground is { } ground)
+        {
+            ground.HideSigns();
+            drag.Ground = null;
+            Version++;
+        }
     }
 
     /// <summary>The user has let a pane go over a window.</summary>
@@ -157,7 +190,7 @@ public partial class DockView
     {
         drag.Tab.View?.Remove(drag.Tab);
         drag.Tab.IsLifted = true;
-        drag.IsLifted = true;
+        (drag.IsLifted, drag.HasLeft) = (true, true);
         Peeked = null;
         Previewed ??= Bind.Layout.Peek();
         Version++;
@@ -173,7 +206,9 @@ public partial class DockView
 
         _drag = null;
         Previewed = null;
-        if (drag.IsLifted)
+        LetWindowGo(drag);
+        Version++;
+        if (drag.HasLeft || drag.IsOutside)
         {
             FocusLater(drag.Key);
         }

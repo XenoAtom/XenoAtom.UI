@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Docking;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
 
@@ -155,18 +156,19 @@ public sealed class DockViewTests
     public void AShakeOfThreePixels_ChangesThePreviewOnceAtMost()
     {
         using var ide = new DockStage(DockStage.Ide);
+        var window = ide.App.FindWindow("Test");
         ide.Lift("problems");
 
         // Along two lines that cross all kinds of borders: the row of tabs, the sides of each group, and the edges of the area.
         var points = Enumerable.Range(0, 100).Select(i => new PointF64(10 * i, 200)).Concat(Enumerable.Range(0, 120).Select(i => new PointF64(500, 5 * i)));
         foreach (var point in points)
         {
-            ide.App.MovePointer(point);
+            window.MovePointer(point);
             var (last, changes) = (ide.Places, 0);
             for (var i = 0; i < 12; i++)
             {
                 var way = i % 2 == 0 ? 3 : -3;
-                ide.App.MovePointer(point + (i % 4 < 2 ? new SizeF64(way, 0) : new SizeF64(0, way)));
+                window.MovePointer(point + (i % 4 < 2 ? new SizeF64(way, 0) : new SizeF64(0, way)));
                 changes += ide.Places == last ? 0 : 1;
                 last = ide.Places;
             }
@@ -180,7 +182,8 @@ public sealed class DockViewTests
     [TestMethod]
     public void OutOfTheWindow_TheTabStaysAtThePointer_AndNothingWouldChange()
     {
-        using var ide = new DockStage(DockStage.Ide);
+        // As with Wayland, where nobody can hold a window.
+        using var ide = new DockStage(DockStage.Ide, new TestOptions { Features = PlatformFeatures.SeveralWindows });
         var before = ide.Places;
         ide.Lift("problems");
         ide.App.MovePointer(new PointF64(950, 230));

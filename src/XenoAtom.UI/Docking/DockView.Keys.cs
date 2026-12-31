@@ -146,6 +146,7 @@ public partial class DockView
             { Kind: DockPlace.PlaceKind.Beside } at => strings.GetPlaceBeside(at.Side).Replace("{0}", GetTitle(at.Key), StringComparison.Ordinal),
             { Kind: DockPlace.PlaceKind.Group or DockPlace.PlaceKind.Before } at => strings.PlaceWith.Replace("{0}", GetTitle(at.Key), StringComparison.Ordinal),
             { Kind: DockPlace.PlaceKind.Edge or DockPlace.PlaceKind.Tools } at => strings.GetWindowSide(at.Side),
+            { Kind: DockPlace.PlaceKind.Window } => strings.PlaceInWindow,
             { Kind: DockPlace.PlaceKind.DocumentsEdge } at => strings.GetNewGroup(at.Side),
             _ => strings.PlaceInDocuments,
         };

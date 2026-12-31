@@ -77,14 +77,15 @@ public class TimbreTabView : ControlRenderer<TabView>
         {
             // The tabs come first, until the end has only what it needs.
             var hints = context.Measure(end, LayoutConstraints.Unbounded);
-            var free = bounds.Width - context.Round(ButtonGap);
+            var (from, to) = (context.Round(control.RowInsets.Left), bounds.Width - context.Round(control.RowInsets.Right));
+            var free = Math.Max(0, to - from) - context.Round(ButtonGap);
             var length = Math.Clamp(free - tabs.Natural.Width, hints.Min.Width, Math.Max(hints.Min.Width, hints.Natural.Width));
             length = Math.Clamp(length, 0, Math.Max(0, free - Math.Min(tabs.Natural.Width, LeastTabs)));
             width = Math.Max(0, free - length);
-            context.Arrange(end, RectF64.FromSize(bounds.Width - length, line, length, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            context.Arrange(end, RectF64.FromSize(Math.Max(0, to - length), line, length, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
-        context.Arrange(control.TabsPart, RectF64.FromSize(0, line, width, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        context.Arrange(control.TabsPart, RectF64.FromSize(context.Round(control.RowInsets.Left), line, width, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         if (control.HasContentApart)
         {
             return;
@@ -145,7 +146,7 @@ public class TimbreTabView : ControlRenderer<TabView>
         }
 
         var (left, right) = (tab.Position.X, tab.Position.X + tab.Size.Width);
-        if (left < radius)
+        if (left < radius && control.RowInsets.Left == 0)
         {
             DrawCorner(context, plate, new RectF64(plate.Left, plate.Top, plate.Left + radius, plate.Top + radius));
         }

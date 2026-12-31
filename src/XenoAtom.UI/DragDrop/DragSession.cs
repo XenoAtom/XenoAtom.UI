@@ -37,6 +37,9 @@ internal sealed class DragSession : DragController
     private PointF64 _position;
     private Visual? _found;
 
+    // Whether it is outside of all windows, for a drag that does something there.
+    private bool _isOutside;
+
     // Who takes it, and what.
     private DropTarget? _target;
     private object? _content;
@@ -294,7 +297,13 @@ internal sealed class DragSession : DragController
 
     private void Move(in InputEvent input)
     {
-        if (input.TargetWindow == 0 || (_data?.Target is { } first && ReferenceEquals(first.Window, _source) && _application.FindWindow(input.TargetWindow) is null))
+        _isOutside = _data?.Outside is { } outside && (input.TargetWindow == 0 ? outside.HoldsSource : _application.FindWindow(input.TargetWindow) is null);
+        if (_isOutside)
+        {
+            Leave();
+            _data!.Outside!.MoveOutside(input.Position);
+        }
+        else if (input.TargetWindow == 0 || (_data?.Target is { } first && ReferenceEquals(first.Window, _source) && _application.FindWindow(input.TargetWindow) is null))
         {
             // What hears each move also hears that the pointer has left the window.
             MoveTo(_source!, input.Position, input.Target, input.Modifiers);
@@ -379,6 +388,11 @@ internal sealed class DragSession : DragController
             }
         }
 
+        if (_target is null)
+        {
+            _data?.Outside?.Miss();
+        }
+
         // What the system drags has its picture, from another app or from this one, and needs only the mark.
         var (hasMark, isOfSystem) = (_target is not null, _source is null);
         if (_overlay is null && (hasMark || !isOfSystem) && ReferenceEquals(_window, window))
@@ -396,6 +410,23 @@ internal sealed class DragSession : DragController
     private void Drop()
     {
         var (target, content, data) = (_target, _content, _data);
+        if (_isOutside && data is { Outside: { } outside })
+        {
+            _data = null;
+            End(DropEffect.None);
+            var isDone = false;
+            try
+            {
+                isDone = outside.DropOutside();
+            }
+            finally
+            {
+                data.Ended?.Invoke(isDone ? DropEffect.Move : DropEffect.None);
+            }
+
+            return;
+        }
+
         if (target is null || content is null || data is null)
         {
             End(DropEffect.None);

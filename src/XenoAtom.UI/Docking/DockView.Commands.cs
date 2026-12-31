@@ -284,6 +284,17 @@ public partial class DockView
             }
         }
 
+        if (HasSeveralWindows && GetWindowOf([pane]) is null)
+        {
+            var size = pane.Tab?.View?.Bind.Size.Peek() ?? default;
+            Add(strings.OwnWindow, DockPlace.Window(size.Width > 0 ? size : new SizeF64(700, 500)));
+        }
+
+        if (layout.WindowOf(key) is not null)
+        {
+            Add(strings.MainWindow, pane.IsDocument ? DockPlace.Documents : DockPlace.Tools(DockSide.Left));
+        }
+
         if (FindNextGroup(key, 1) is { } next)
         {
             Add(strings.NextGroup, DockPlace.With(next));

@@ -29,6 +29,9 @@ internal sealed partial class DockGround : Visual
     private readonly DockMark _roomTab;
     private readonly DockSigns _signs = new();
 
+    // The title of a window of its own. The rows of tabs at its upper edge lie on it.
+    private readonly TitleBar? _title;
+
     private DockUpdate? _update;
     private SizeF64 _size;
     private bool _isSeamMoved;
@@ -50,6 +53,7 @@ internal sealed partial class DockGround : Visual
         _peekHandle = new SplitterHandle(this, _peekSeam);
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
+        _title = windowId is null ? null : new TitleBar { Title = "" };
         AddDropTarget();
     }
 
@@ -139,10 +143,13 @@ internal sealed partial class DockGround : Visual
             context.Arrange(empty, _shown.Documents, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
+        var ends = ArrangeTitle(context);
         foreach (var (group, place) in _shown.Groups)
         {
             if (_view.FindRow(group.Id) is { } row && ReferenceEquals(row.Parent, this))
             {
+                row.IsInTitle = _title is not null && place.Top <= bounds.Top;
+                row.RowInsets = row.IsInTitle ? new InsetsF64(place.Left <= bounds.Left ? ends.Left : 0, 0, place.Right >= bounds.Right ? ends.Right : 0, 0) : default;
                 context.Arrange(row, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
             }
         }
@@ -197,6 +204,39 @@ internal sealed partial class DockGround : Visual
         }
     }
 
+    /// <summary>Gets where a tab is in the window, as it is laid out.</summary>
+    public PointF64? GetTabCorner(Tab tab) => ReferenceEquals(tab.SystemWindow, SystemWindow) && tab.Bind.Size.Peek().Width > 0 ? tab.GetPositionInWindow() : null;
+
+    /// <summary>Gives the title its place above the groups.</summary>
+    /// <returns>What its buttons take at both ends.</returns>
+    private (double Left, double Right) ArrangeTitle(ArrangeContext context)
+    {
+        if (_title is not { } title)
+        {
+            return default;
+        }
+
+        var bounds = context.Bounds;
+        context.Arrange(title, new RectF64(0, 0, bounds.Width, context.Measure(title, LayoutConstraints.Unbounded).Natural.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        var (left, right, system) = (0d, 0d, title.SystemButtons);
+        foreach (var button in title.Buttons)
+        {
+            if (button.IsVisible)
+            {
+                right += context.Measure(button, LayoutConstraints.Unbounded).Natural.Width;
+            }
+        }
+
+        if (system.Width > 0)
+        {
+            // They stay on their side also when the text runs from right to left.
+            var isLeft = system.Center.X < bounds.Width / 2;
+            (left, right) = isLeft != IsRightToLeft ? (isLeft ? system.Right : bounds.Width - system.Left, right) : (left, isLeft ? system.Right : bounds.Width - system.Left);
+        }
+
+        return (left, right);
+    }
+
     /// <summary>Gives out the room to what this window has of a layout.</summary>
     private void Divide(DockArranger arranger, DockLayout layout, RectF64 bounds, double seam, double scale)
     {
@@ -227,6 +267,11 @@ internal sealed partial class DockGround : Visual
         _view.PrepareRows(layout);
 
         var children = new List<Visual>();
+        if (_title is not null)
+        {
+            children.Add(_title);
+        }
+
         if (WindowId is null && _shown.IsEmpty && empty is not null)
         {
             children.Add(empty);

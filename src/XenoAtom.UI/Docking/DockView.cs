@@ -322,6 +322,7 @@ public sealed partial class DockView : Visual, IDockRoom
     {
         _update = new DockUpdate(this, Update);
         window.Queue.Enqueue(_update);
+        StartWindows();
     }
 
     /// <inheritdoc/>
@@ -329,6 +330,7 @@ public sealed partial class DockView : Visual, IDockRoom
     {
         _update?.Dispose();
         _update = null;
+        EndWindows();
     }
 
     /// <inheritdoc/>
@@ -485,6 +487,7 @@ public sealed partial class DockView : Visual, IDockRoom
                 if (IsHere(next))
                 {
                     _focusNext = null;
+                    BringToFront(ground);
                     ground.Focus(_rows[layout.GroupOf(next)!.Id]);
                 }
 
@@ -525,6 +528,24 @@ public sealed partial class DockView : Visual, IDockRoom
 
     /// <summary>Looks again at what the panes say of themselves, with the next frame.</summary>
     internal void UpdateLater() => Version++;
+
+    /// <summary>Makes the window of a pane the active one, when the user works with another one of the app. It takes nothing from other apps.</summary>
+    private static void BringToFront(DockGround ground)
+    {
+        if (ground.SystemWindow is not { IsActive: false } window)
+        {
+            return;
+        }
+
+        foreach (var other in Application.Current.SystemWindows)
+        {
+            if (other.IsActive)
+            {
+                window.Activate();
+                return;
+            }
+        }
+    }
 
     /// <summary>Gives the keyboard to a pane with the next frame.</summary>
     private void FocusLater(DockKey key)

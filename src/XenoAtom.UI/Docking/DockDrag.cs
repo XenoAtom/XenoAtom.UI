@@ -14,6 +14,10 @@ namespace XenoAtom.UI.Docking;
 /// <param name="from">Where its content was seen, in the window.</param>
 internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab tab, PointF64 grip, RectF64 from)
 {
+    // Of a window of its own.
+    private const double LeastWidth = 320;
+    private const double LeastHeight = 240;
+
     public DockView View => view;
 
     /// <summary>Gets the pane that is seen.</summary>
@@ -50,6 +54,24 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
 
     /// <summary>Gets or sets where the pointer is in the <see cref="Ground"/>, as the layout has it: from right to left it is not mirrored.</summary>
     public PointF64 Point { get; set; } = new(-1, -1);
+
+    /// <summary>Gets the window in which the button went down. It hears the pointer until the end.</summary>
+    public Window? Source { get; } = tab.SystemWindow;
+
+    /// <summary>Gets the window of the layout that has only what is dragged, or <see langword="null"/>. It goes with the pointer itself.</summary>
+    public string? HomeWindow { get; init; }
+
+    /// <summary>Gets how large a window of its own is.</summary>
+    public SizeF64 WindowSize { get; } = new(Math.Max(LeastWidth, from.Width), Math.Max(LeastHeight, from.Height + tab.Bind.Size.Peek().Height));
+
+    /// <summary>Gets or sets whether the pointer is outside of all windows.</summary>
+    public bool IsOutside { get; set; }
+
+    /// <summary>Gets or sets whether the user has let a window go.</summary>
+    public bool IsDropped { get; set; }
+
+    /// <summary>Gets or sets whether the pane was at the pointer once.</summary>
+    public bool HasLeft { get; set; }
 
     /// <summary>Gets or sets whether the tab is at the pointer.</summary>
     public bool IsLifted { get; set; }

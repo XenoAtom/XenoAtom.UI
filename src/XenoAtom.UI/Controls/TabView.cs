@@ -207,6 +207,14 @@ public sealed partial class TabView : Control
     /// <summary>Gets the docking area whose tabs these are, or <see langword="null"/>. It decides what is open and in which order, and draws the plate as a frame.</summary>
     internal Docking.DockView? Dock { get; init; }
 
+    /// <summary>Gets or sets whether the row is in the title of a window. Then its free part moves the window.</summary>
+    [Bindable]
+    internal partial bool IsInTitle { get; set; }
+
+    /// <summary>Gets or sets how much of the row at its start and at its end is for the buttons of the window.</summary>
+    [Bindable(Kind = PropertyKind.Place)]
+    internal partial InsetsF64 RowInsets { get; set; }
+
     /// <summary>Gets what a docking area shows at the end of the row, or <see langword="null"/>.</summary>
     internal Visual? EndPart
     {
@@ -358,7 +366,7 @@ public sealed partial class TabView : Control
     }
 
     /// <inheritdoc/>
-    protected internal override bool IsPointerTarget => Dock is not null;
+    protected internal override bool IsPointerTarget => Dock is not null && !Bind.IsInTitle.Peek();
 
     /// <inheritdoc/>
     protected internal override void OnPointerPressed(ref PointerEvent e)

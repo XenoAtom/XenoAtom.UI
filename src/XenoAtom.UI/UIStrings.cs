@@ -523,6 +523,15 @@ public class UIStrings
     /// <summary>Gets the same for the documents.</summary>
     public virtual string PlaceInDocuments => "in the documents";
 
+    /// <summary>Gets the same for a window of its own.</summary>
+    public virtual string PlaceInWindow => "in a window of its own";
+
+    /// <summary>Gets what the command is called that gives a pane a window of its own.</summary>
+    public virtual string OwnWindow => "Window of its own";
+
+    /// <summary>Gets what the command is called that brings a pane back to the main window from another one.</summary>
+    public virtual string MainWindow => "Main window";
+
     /// <summary>Gets the same for a new group beside the one of another pane, whose name stands at <c>{0}</c>.</summary>
     /// <param name="side">On which side of it.</param>
     /// <returns>The words.</returns>

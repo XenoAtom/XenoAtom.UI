@@ -51,6 +51,13 @@ public readonly record struct WindowRequest(string Title, SizeF64 Size)
     /// <summary>Gets who draws the frame of the window.</summary>
     public WindowFrameKind Frame { get; init; }
 
+    /// <summary>
+    /// Gets how the user holds the window, or <see langword="null"/>. While it is there, the platform moves the window with the mouse, from when it opens and also outside of the windows of the
+    /// application, and <see cref="IPlatformWindow.FindWindow"/> does not find it. A new one opens at the pointer, and not where the platform remembers it by the <see cref="Key"/>. It comes only
+    /// with <see cref="PlatformFeatures.HeldWindows"/>.
+    /// </summary>
+    public WindowGrip? Grip { get; init; }
+
     /// <summary>Gets where a popup wants to be.</summary>
     public PopupPlacement Placement { get; init; }
 

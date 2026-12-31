@@ -23,7 +23,7 @@ internal partial class DockGround
     private const double LargestSide = 260;
 
     // So much the hand can shake at the border of two places.
-    private const double Shake = 6;
+    internal const double Shake = 6;
 
     // A new side takes this much of the window at most.
     private const double LargestEdge = .4;
