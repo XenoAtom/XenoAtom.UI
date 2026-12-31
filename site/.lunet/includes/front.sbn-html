@@ -26,15 +26,15 @@
 </section>
 <section class="section front-controls" aria-labelledby="controls">
 <div class="intro"><h2 id="controls">Controls for desktop work</h2><p>From a button to a code editor and a list with a million rows. Each has a page with its picture, its code and its keys.</p></div>
-<div class="cards"><a class="card-link" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "control-dial-card" "" "380px" }}<span>Dial</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "control-line-chart-card" "" "380px" }}<span>Line chart</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "control-date-picker-card" "" "380px" }}<span>Date picker</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "control-code-editor-card" "" "380px" }}<span>Code editor</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "control-switch-card" "" "380px" }}<span>Switch</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "control-data-grid-card" "" "380px" }}<span>Data grid</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "control-gauge-card" "" "380px" }}<span>Gauge</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "control-tiles-card" "" "380px" }}<span>Tiles</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/">{{ include "shot.sbn-html" "control-progress-bar-card" "" "380px" }}<span>Progress bar</span></a></div>
+<div class="cards"><a class="card-link" href="{{ site.basepath }}/controls/dial/">{{ include "shot.sbn-html" "control-dial-card" "" "380px" }}<span>Dial</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/line-chart/">{{ include "shot.sbn-html" "control-line-chart-card" "" "380px" }}<span>Line chart</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/date-picker/">{{ include "shot.sbn-html" "control-date-picker-card" "" "380px" }}<span>Date picker</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/code-editor/">{{ include "shot.sbn-html" "control-code-editor-card" "" "380px" }}<span>Code editor</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/switch/">{{ include "shot.sbn-html" "control-switch-card" "" "380px" }}<span>Switch</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/data-grid/">{{ include "shot.sbn-html" "control-data-grid-card" "" "380px" }}<span>Data grid</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/gauge/">{{ include "shot.sbn-html" "control-gauge-card" "" "380px" }}<span>Gauge</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/tiles/">{{ include "shot.sbn-html" "control-tiles-card" "" "380px" }}<span>Tiles</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/progress-bar/">{{ include "shot.sbn-html" "control-progress-bar-card" "" "380px" }}<span>Progress bar</span></a></div>
 <p class="actions"><a class="button" href="{{ site.basepath }}/controls/">See all controls</a></p>
 </section>
 <section class="section front-code" aria-labelledby="code">

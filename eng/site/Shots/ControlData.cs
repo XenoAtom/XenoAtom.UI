@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Gallery.Shell;
 using XenoAtom.UI;
+using XenoAtom.UI.Controls;
 
 namespace Shots;
 
@@ -19,12 +20,13 @@ namespace Shots;
 /// <param name="Summary">What it is for.</param>
 /// <param name="Classes">The classes that somebody writes.</param>
 /// <param name="Code">The code of the sample.</param>
-/// <param name="Examples">The forms and states. Each has a picture, and the order is the one in their names.</param>
+/// <param name="States">How the pointer and the keyboard change it.</param>
+/// <param name="Examples">The forms. Each has a picture, and the order is the one in their names.</param>
 /// <param name="Properties">The most important properties, with the first sentence of their docs.</param>
 /// <param name="HasMoreProperties">Whether the reference has more.</param>
 /// <param name="Keys">The keys, and what they do.</param>
 /// <param name="Tree">What a screen reader gets of the sample.</param>
-internal sealed record ControlEntry(string Name, string Slug, string Group, string Summary, ControlClass[] Classes, string Code, ControlExample[] Examples, ControlProperty[] Properties, bool HasMoreProperties, ControlKeys[] Keys, string Tree);
+internal sealed record ControlEntry(string Name, string Slug, string Group, string Summary, ControlClass[] Classes, string Code, ControlExample[] States, ControlExample[] Examples, ControlProperty[] Properties, bool HasMoreProperties, ControlKeys[] Keys, string Tree);
 
 /// <summary>A class and the last part of its address in the API reference.</summary>
 internal sealed record ControlClass(string Name, string Address);
@@ -51,8 +53,34 @@ internal static partial class ControlData
     /// <summary>Gets the file for the folder of the website.</summary>
     public static string GetFile(string site) => Path.Join(site, ".lunet", "data", "controls.json");
 
+    /// <summary>Writes both files.</summary>
+    public static void Write(string site)
+    {
+        File.WriteAllText(GetFile(site), Create());
+        File.WriteAllText(GetMenuFile(site), CreateMenu());
+    }
+
     /// <summary>Creates the text of the file.</summary>
     public static string Create() => JsonSerializer.Serialize(ControlList.All.Select(Describe), s_options) + "\n";
+
+    /// <summary>Gets the menu of the pages.</summary>
+    public static string GetMenuFile(string site) => Path.Join(site, "controls", "menu.yml");
+
+    /// <summary>Creates the menu: all pages in the groups of the overview.</summary>
+    public static string CreateMenu()
+    {
+        var text = new System.Text.StringBuilder("# eng/site/Shots writes this file from its list of the controls\ncontrols:\n  - {path: readme.md, title: \"All controls\"}\n");
+        foreach (var group in ControlList.All.GroupBy(static page => page.Group))
+        {
+            text.Append($"\n  - {{separator: true, title: \"{group.Key}\"}}\n");
+            foreach (var page in group)
+            {
+                text.Append($"  - {{path: {page.Slug}.md, title: \"{page.Name}\"}}\n");
+            }
+        }
+
+        return text.ToString();
+    }
 
     private static ControlEntry Describe(ControlPage page)
     {
@@ -61,11 +89,22 @@ internal static partial class ControlData
         return new ControlEntry(
             page.Name, page.Slug, page.Group, page.Gallery.Summary,
             [.. page.Types.Select(static type => new ControlClass(GetName(type), type.FullName!.Replace('`', '-')))],
-            code,
+            CodeWrap.Wrap(GetBody(code)),
+            [.. ControlShots.GetStates(page).Select(static state => new ControlExample(state.State, null, state.Shot))],
             page.HasExamples ? [.. page.Gallery.Examples.Select((example, i) => new ControlExample(example.Title, example.Text, ControlShots.GetExampleName(page, i)))] : [],
             properties, hasMore,
             [.. page.Gallery.Keys.Select(static key => new ControlKeys(key.Keys, key.Text))],
             ReadTree(page));
+    }
+
+    /// <summary>Leaves only what is in the method of a sample, when its class has no other.</summary>
+    private static string GetBody(string code)
+    {
+        const string Method = "    public static Visual Create()";
+        var lines = code.TrimEnd().Split('\n');
+        var begin = Array.FindIndex(lines, static line => line.TrimEnd() == Method);
+        var isAlone = begin == 2 && lines[3] == "    {" && lines[^2] == "    }" && lines[4..^2].All(static line => line.Length == 0 || line.StartsWith("        ", StringComparison.Ordinal));
+        return isAlone ? string.Join('\n', lines[4..^2].Select(static line => line.Length == 0 ? line : line[8..])) : code.TrimEnd();
     }
 
     private static (ControlProperty[] Properties, bool HasMore) GetProperties(ControlPage page, string code)
@@ -76,9 +115,10 @@ internal static partial class ControlData
         }
 
         var type = page.Types[0];
-        var all = type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        var all = GetClasses(type).SelectMany(static owner => owner.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(static property => property.SetMethod is { IsPublic: true } && property.GetIndexParameters().Length == 0)
-            .Select(property => (property.Name, Text: ReadSummary($"P:{type.FullName}.{property.Name}")))
+            .DistinctBy(static property => property.Name)
+            .Select(static property => (property.Name, Text: ReadSummary($"P:{GetDefinition(property.DeclaringType!).FullName}.{property.Name}")))
             .Where(static property => property.Text.Length > 0)
             .ToArray();
 
@@ -86,6 +126,17 @@ internal static partial class ControlData
         var shown = all.OrderByDescending(property => Regex.IsMatch(code, $@"\b{property.Name}\b")).Take(MostProperties).Select(static property => property.Name).ToHashSet();
         return ([.. all.Where(property => shown.Contains(property.Name)).Select(static property => new ControlProperty(property.Name, property.Text))], all.Length > shown.Count);
     }
+
+    /// <summary>Gets the class and those below it that belong to it. What each visual has is in the guide.</summary>
+    private static IEnumerable<Type> GetClasses(Type type)
+    {
+        for (var owner = type; owner is not null && owner != typeof(Visual) && owner != typeof(Control) && owner != typeof(object); owner = owner.BaseType)
+        {
+            yield return owner;
+        }
+    }
+
+    private static Type GetDefinition(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
 
     /// <summary>Gets the first sentence of a summary, without "Gets or sets".</summary>
     private static string ReadSummary(string member)

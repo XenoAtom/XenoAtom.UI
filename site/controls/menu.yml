@@ -1,2 +1,93 @@
+# eng/site/Shots writes this file from its list of the controls
 controls:
   - {path: readme.md, title: "All controls"}
+
+  - {separator: true, title: "Act"}
+  - {path: button.md, title: "Button"}
+  - {path: split-button.md, title: "Split button"}
+  - {path: command.md, title: "Command"}
+  - {path: drag-and-drop.md, title: "Drag and drop"}
+  - {path: drop-zone.md, title: "Drop zone"}
+  - {path: link.md, title: "Link"}
+  - {path: menu.md, title: "Menu"}
+
+  - {separator: true, title: "Choose"}
+  - {path: check-box.md, title: "Check box"}
+  - {path: switch.md, title: "Switch"}
+  - {path: toggle-button.md, title: "Toggle button"}
+  - {path: radio-group.md, title: "Radio group"}
+  - {path: segmented-control.md, title: "Segmented control"}
+  - {path: select.md, title: "Select"}
+  - {path: combo-box.md, title: "Combo box"}
+  - {path: slider.md, title: "Slider"}
+  - {path: dial.md, title: "Dial"}
+
+  - {separator: true, title: "Edit"}
+  - {path: text-box.md, title: "Text box"}
+  - {path: text-area.md, title: "Text area"}
+  - {path: search-box.md, title: "Search box"}
+  - {path: number-box.md, title: "Number box"}
+  - {path: date-picker.md, title: "Date picker"}
+  - {path: time-picker.md, title: "Time picker"}
+  - {path: color-picker.md, title: "Color picker"}
+  - {path: field.md, title: "Field"}
+  - {path: property-grid.md, title: "Property grid"}
+  - {path: masked-input.md, title: "Masked input"}
+  - {path: password-box.md, title: "Password box"}
+  - {path: code-editor.md, title: "Code editor"}
+
+  - {separator: true, title: "Show"}
+  - {path: text.md, title: "Text"}
+  - {path: icons.md, title: "Icons"}
+  - {path: image.md, title: "Image"}
+  - {path: svg.md, title: "SVG"}
+  - {path: lamp.md, title: "Lamp"}
+  - {path: paragraph.md, title: "Paragraph"}
+  - {path: text-selection-area.md, title: "Text selection area"}
+  - {path: key-cap.md, title: "Key cap"}
+  - {path: meter.md, title: "Meter"}
+  - {path: gauge.md, title: "Gauge"}
+  - {path: progress-bar.md, title: "Progress bar"}
+  - {path: task-list.md, title: "Task list"}
+  - {path: scope.md, title: "Scope"}
+  - {path: sparkline.md, title: "Sparkline"}
+  - {path: spinner.md, title: "Spinner"}
+  - {path: line-chart.md, title: "Line chart"}
+  - {path: bar-chart.md, title: "Bar chart"}
+  - {path: canvas.md, title: "Canvas"}
+  - {path: document-flow.md, title: "Document flow"}
+
+  - {separator: true, title: "Data"}
+  - {path: list.md, title: "List"}
+  - {path: tiles.md, title: "Tiles"}
+  - {path: tree.md, title: "Tree"}
+  - {path: selection-list.md, title: "Selection list"}
+  - {path: data-grid.md, title: "Data grid"}
+  - {path: log.md, title: "Log"}
+
+  - {separator: true, title: "Place"}
+  - {path: plate.md, title: "Plate"}
+  - {path: group.md, title: "Group"}
+  - {path: collapsible.md, title: "Collapsible"}
+  - {path: rule.md, title: "Rule"}
+  - {path: stacks.md, title: "Stacks"}
+  - {path: grid.md, title: "Grid"}
+  - {path: splitter.md, title: "Splitter"}
+  - {path: dock-view.md, title: "Dock view"}
+  - {path: title-bar.md, title: "Title bar"}
+  - {path: windows.md, title: "Windows"}
+  - {path: window-area.md, title: "Window area"}
+  - {path: menu-bar.md, title: "Menu bar"}
+  - {path: tool-bar.md, title: "Tool bar"}
+  - {path: navigation-list.md, title: "Navigation list"}
+  - {path: breadcrumb.md, title: "Breadcrumb"}
+  - {path: tab-view.md, title: "Tab view"}
+  - {path: status-bar.md, title: "Status bar"}
+  - {path: scroll-area.md, title: "Scroll area"}
+
+  - {separator: true, title: "Above"}
+  - {path: tooltip.md, title: "Tooltip"}
+  - {path: popup.md, title: "Popup"}
+  - {path: command-palette.md, title: "Command palette"}
+  - {path: dialog.md, title: "Dialog"}
+  - {path: toast.md, title: "Toast"}
