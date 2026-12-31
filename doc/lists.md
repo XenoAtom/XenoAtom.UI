@@ -176,6 +176,8 @@ The function is asked for all items after each change, so it only gives a number
 | Shift with a way or a click | Selects all from the last one to there |
 | Ctrl or ⌘ with a click | Selects one more, or one less |
 | Ctrl+A, ⌘A | Selects all, with `SelectionMode.Several` |
+| A drag from an empty place | [Selects what the rectangle touches](#with-a-rectangle), with `SelectionMode.Several` |
+| A click on an empty place | Selects nothing any more, with `SelectionMode.Several` |
 | Enter, double click | Raises `Activated` |
 | Ctrl+Enter, middle button | Raises `ActivatedApart`, for an app that opens the item in a new tab. The selection stays. With `SelectionMode.One` also Ctrl and a click |
 | Alt with Up or Down, in a `TileView` with Left or Right | Moves the row, or the selected ones, with [`CanMoveItems`](drag-and-drop.md#the-rows-of-a-list). The pointer does it too |
@@ -185,6 +187,18 @@ The function is asked for all items after each change, so it only gives a number
 `ItemSelection` is a value of its own. The app reads it in functions and changes it, and two lists can share one. After ⌘A it has no list of keys, but `HasAll`, and `Keys` are those that are taken out again. So ask it with `Contains`. Its comparer says which keys are the same, also for the list: `new ItemSelection<string>(StringComparer.OrdinalIgnoreCase)`. An item that has left the list stays selected, because it can come back: an app that deletes something removes its key.
 
 `GoTo(index)` moves the current row, and `ScrollTo(index, motion)` only shows an item.
+
+### With a rectangle
+
+With `SelectionMode.Several` the user draws a rectangle with the left button, and each item that it touches is selected at once. An app does nothing for it.
+
+- **It begins at an empty place:** between two tiles, below the last row, on the header of a group. Where the rows [cannot be dragged](drag-and-drop.md#the-rows-of-a-list) it also begins on a row, because a list without room beside its rows has no other place. In a [`DataGrid`](grids.md#what-the-user-does) whose rows can be dragged, it begins where a cell shows nothing and the row is not selected yet.
+- **Ctrl, ⌘ or Shift** keep what was selected before.
+- **Escape** goes back to what was selected before the press.
+- **Near the upper and the lower edge the list scrolls,** and the wheel works too. The first corner stays with its item, also when others come and go.
+- **Afterwards** the item at the pointer is the current one, and Shift goes on from the other end.
+- **[Items that are not here](#items-that-are-not-here)** are selected when they come. What is still missing when the button goes up is asked for with one request.
+- **A finger scrolls** and draws nothing.
 
 ## For screen readers, tests and agents
 

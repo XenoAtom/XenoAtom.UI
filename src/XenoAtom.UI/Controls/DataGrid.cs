@@ -312,6 +312,9 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     }
 
     /// <inheritdoc/>
+    private protected override bool IsFreePart(ItemRow row, in PointerEvent e) => row is DataGridRow cells && cells.IsFree(e);
+
+    /// <inheritdoc/>
     private protected override bool OnRowPressed(ItemRow row, in PointerEvent e)
     {
         // The app can have taken the item out when it heard of the selection.
