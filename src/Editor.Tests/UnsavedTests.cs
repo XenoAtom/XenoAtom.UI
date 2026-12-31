@@ -7,6 +7,7 @@ using System.Globalization;
 using Editor.Model;
 using Editor.Sources;
 using XenoAtom.UI;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Text;
 
 namespace Editor.Tests;
@@ -206,6 +207,55 @@ public class UnsavedTests
         bench.App.WaitUntil(() => bench.Told.Count == 1);
         Assert.Contains("cannot be kept", bench.Told[0]);
         Assert.HasCount(1, bench.Wait(() => bench.Session.KeepAllAsync()));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void WhatAnInputMethodHides_IsKept_UntilItsResultIsThere(bool isFile)
+    {
+        using var folder = new TempFolder();
+        var store = new EditorStore(folder.Path);
+        using var bench = new EditorBench(store: store);
+        if (isFile)
+        {
+            bench.Open(Way);
+        }
+        else
+        {
+            bench.App.Run(() => bench.Editor.Context.Commands.NewText.Execute());
+            bench.App.FinishMotion();
+        }
+
+        bench.App.Type("an idea ");
+        var text = bench.GetText(bench.View.Text);
+        bench.App.Advance(TimeSpan.FromSeconds(1.1));
+        bench.App.WaitUntil(() => GetKept(store) == 1);
+
+        // The letter in work stands in the place of all of it, and only its result takes the text away. The last word was not kept before.
+        bench.App.Type("more ");
+        text = "an idea more " + text["an idea ".Length..];
+        bench.App.Run(() => bench.View.Editor.Select(0, bench.View.Text.Document.Length));
+        bench.App.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "\u00b4", Caret = 1 });
+        Assert.AreEqual(0, bench.Get(() => bench.View.Text.Document.Length));
+        bench.App.Advance(TimeSpan.FromSeconds(2.1));
+        Assert.IsEmpty(bench.Wait(() => bench.Session.KeepAllAsync()));
+        Assert.AreEqual(text, Read());
+
+        bench.App.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "\u00e9" });
+        bench.App.Advance(TimeSpan.FromSeconds(2.1));
+        bench.App.WaitUntil(() => Read() == "\u00e9");
+
+        string? Read()
+        {
+            if (Directory.GetFiles(store.Unsaved.Folder!, "*.text") is not [var file])
+            {
+                return null;
+            }
+
+            using var stream = File.OpenRead(file);
+            return KeptText.Read(stream).Text.ToString();
+        }
     }
 
     [TestMethod]

@@ -88,7 +88,7 @@ internal sealed class UnsavedKeeper : IDisposable
         if (!_entries.TryGetValue(text, out var entry))
         {
             _entries[text] = entry = new Entry(text);
-            entry.Follower = new Follower<(int, bool, string?)>(() => (text.Document.Version, text.IsChanged, text.Path), state => OnChanged(entry, state.Item2)).Start();
+            entry.Follower = new Follower<(int, bool, string?, bool)>(() => (text.Document.Version, text.IsChanged, text.Path, text.IsInWork), state => OnChanged(entry, state.Item2)).Start();
         }
 
         return entry;
@@ -113,6 +113,11 @@ internal sealed class UnsavedKeeper : IDisposable
 
     private void OnChanged(Entry entry, bool isChanged)
     {
+        if (!entry.Text.IsInWork)
+        {
+            entry.Before = isChanged && !entry.Text.Document.IsLoading ? entry.Text.Document.CurrentSnapshot : null;
+        }
+
         if (!isChanged)
         {
             // A text that was saved must not come back at the next start.
@@ -140,8 +145,12 @@ internal sealed class UnsavedKeeper : IDisposable
     /// <summary>Writes the text or deletes what was kept, behind what it did before.</summary>
     private void Work(Entry entry)
     {
+        using var untracked = Run.Untracked();
         var (text, before) = (entry.Text, entry.Last);
-        if (entry.IsClosed || !text.IsChanged)
+
+        // A text in work takes the place of what is selected, and that can come back. So what was there before counts, until there is a result.
+        var isInWork = text.IsInWork;
+        if (entry.IsClosed || !(isInWork ? entry.Before is not null : text.IsChanged))
         {
             entry.Written = null;
             if (entry.IsThere)
@@ -166,15 +175,14 @@ internal sealed class UnsavedKeeper : IDisposable
             return;
         }
 
-        using var untracked = Run.Untracked();
         var document = text.Document;
-        var key = (document.CurrentSnapshot, text.Path);
+        var key = (Text: isInWork ? entry.Before! : document.CurrentSnapshot, text.Path);
         if (document.IsLoading || (key == entry.Written && entry.Last is not { IsCompletedSuccessfully: true, Result: false }))
         {
             return;
         }
 
-        var kept = new KeptText(entry.Id, text.Path, text.Name, text.BaseStamp, document.Format, key.CurrentSnapshot);
+        var kept = new KeptText(entry.Id, text.Path, text.Name, text.BaseStamp, document.Format, key.Text);
         entry.IsThere = true;
         entry.Written = key;
         entry.Last = DiskThread.Run(() =>
@@ -216,6 +224,9 @@ internal sealed class UnsavedKeeper : IDisposable
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
 
         public Run? Follower { get; set; }
+
+        /// <summary>Gets or sets the text with changes as it was when no input method had hidden a part of it, or <see langword="null"/> when it had none.</summary>
+        public TextSnapshot? Before { get; set; }
 
         /// <summary>Gets or sets what the last write was about.</summary>
         public (TextSnapshot, string?)? Written { get; set; }

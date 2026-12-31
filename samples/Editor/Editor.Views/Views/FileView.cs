@@ -19,6 +19,7 @@ internal sealed class FileView : IDisposable
     private const string ProblemSource = "problems";
 
     private readonly Run _problems;
+    private readonly Func<bool> _isInWork;
     private Run? _follower;
 
     /// <summary>Initializes a new instance of the <see cref="FileView"/> class.</summary>
@@ -39,6 +40,8 @@ internal sealed class FileView : IDisposable
             VerticalAlignment = VerticalAlignment.Stretch,
         };
         Editor.Name(() => $"Text of {text.Name}");
+        _isInWork = () => Editor.IsComposing;
+        text.InputMethods.Add(_isInWork);
         Editor.Colorizer(() => text.Kind.Colorizer).LineComment(() => text.Kind.LineComment).Brackets(() => text.Kind.Brackets).Quotes(() => text.Kind.Quotes);
         Editor.TabSize(() => text.Indent.Size).IndentsWithTabs(() => text.Indent.HasTabs);
         Editor.WrapsLines(() => session.Options.WrapsLines || text.Kind.IndentsAsBefore).ShowsLineNumbers(() => session.Options.ShowsNumbers).SpaceMarks(() => session.Options.ShowsSpaces ? EditorSpaceMarks.All : EditorSpaceMarks.Selected);
@@ -86,6 +89,7 @@ internal sealed class FileView : IDisposable
         _follower?.Dispose();
         _follower = null;
         _problems.Dispose();
+        Text.InputMethods.Remove(_isInWork);
     }
 
     /// <summary>Calls something as soon as the text has changes, until the view goes.</summary>

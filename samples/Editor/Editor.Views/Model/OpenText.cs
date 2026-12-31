@@ -51,6 +51,12 @@ public sealed class OpenText
     /// <summary>Gets the text.</summary>
     public TextDocument Document { get; }
 
+    /// <summary>Gets what each view of the text says: whether an input method shows a text in work there, which can hide what was selected.</summary>
+    internal BindableList<Func<bool>> InputMethods { get; } = [];
+
+    /// <summary>Gets whether an input method hides a part of the text, or could.</summary>
+    internal bool IsInWork => InputMethods.Any(static isInWork => isInWork());
+
     /// <summary>Gets the path of its file, or <see langword="null"/> for a new text.</summary>
     public string? Path => _path.Value;
 
