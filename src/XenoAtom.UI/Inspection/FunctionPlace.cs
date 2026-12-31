@@ -23,9 +23,17 @@ internal static class FunctionPlace
 {
     private static readonly ConcurrentDictionary<(System.Reflection.Module Module, int Token), string?> s_places = new();
 
+    /// <summary>
+    /// Gets whether the assembly can have debug information beside it. The trimmer makes it <see langword="false"/>, so a published program does not have the code that
+    /// reads it. <see cref="RuntimeFeature.IsDynamicCodeSupported"/> does not tell this: with <c>PublishAot</c> in the project it is off in each build.
+    /// </summary>
+    [FeatureGuard(typeof(RequiresUnreferencedCodeAttribute))]
+    [UnconditionalSuppressMessage("Trimming", "IL4000", Justification = "Without the trimmer it is true, and nothing is missing then.")]
+    private static bool CanHaveDebugInformation => true;
+
     /// <summary>Gets such as <c>function in MainWindow.cs:42</c>.</summary>
     public static string Describe(Delegate function)
-        => $"function in {(RuntimeFeature.IsDynamicCodeSupported ? Find(function) : null) ?? GetName(function)}";
+        => $"function in {(CanHaveDebugInformation ? Find(function) : null) ?? GetName(function)}";
 
     private static string GetName(Delegate function)
         => DiagnosticMethodInfo.Create(function) is { } method ? $"{method.DeclaringTypeName}.{method.Name}" : "the app";
