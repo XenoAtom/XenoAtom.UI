@@ -509,7 +509,7 @@ public sealed partial class TabView : Control
         }
     }
 
-    /// <summary>Finds the view that the keys of the window mean: the one with the keyboard, and otherwise the one that had it last.</summary>
+    /// <summary>Finds the view that the keys of the window mean: the one with the keyboard, and otherwise the one of those that can be used that had it last.</summary>
     private TabView FindTarget()
     {
         if (!HasContentApart || Window is not { TabsApart: { Count: > 1 } views } window)
@@ -521,6 +521,15 @@ public sealed partial class TabView : Control
         foreach (var view in views)
         {
             if (Window.IsInPlace(view, focused) || Window.IsInPlace(view._body, focused))
+            {
+                return view;
+            }
+        }
+
+        for (var i = views.Count - 1; i >= 0; i--)
+        {
+            // Nobody expects that a key closes a tab that is not to be seen.
+            if (views[i] is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } view)
             {
                 return view;
             }
