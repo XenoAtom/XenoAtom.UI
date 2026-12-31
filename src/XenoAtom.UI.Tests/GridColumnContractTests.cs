@@ -37,6 +37,17 @@ public sealed class GridColumnContractTests
         Assert.Contains("another type", error.Message);
     }
 
+    [TestMethod]
+    public void ADrawingInACell_GrowsWithTheTexts()
+    {
+        var column = new SquareColumn();
+        var grid = Create(column);
+        using var app = TestApplication.Show(grid);
+        Assert.AreEqual(16, column.Side);
+        app.Run(() => grid.Use(Theme.Nocturne with { TextScale = 2 }));
+        Assert.AreEqual(32, column.Side);
+    }
+
     private static DataGrid<string, string> Create(DataGridColumn<string> column)
         => new(new BindableList<string>(["Ada", "Adam", "Grace"]), static item => item) { Columns = { column } };
 
@@ -45,5 +56,15 @@ public sealed class GridColumnContractTests
         protected internal override void Show(string item, in DataGridCell cell) => cell.Text(GetText(item));
 
         protected internal override string GetText(string item) => $"{item.Length} letters";
+    }
+
+    private sealed class SquareColumn() : DataGridColumn<string>("Square")
+    {
+        public double Side { get; private set; }
+
+        protected internal override void Show(string item, in DataGridCell cell)
+            => cell.Drawing(new SizeF64(cell.Sizes.Icon, cell.Sizes.Icon), this, static (context, place, column) => column.Side = place.Width);
+
+        protected internal override string GetText(string item) => item;
     }
 }

@@ -40,7 +40,7 @@ A `DataGrid` is a [list](lists.md) with columns. The keys, the selection, `Filte
 | `LampColumn<T>` | A lamp and a word |
 | `VisualColumn<T>` | Any visual, such as a button or a progress bar |
 
-- **The grid draws the cells itself.** Only a cell of a `VisualColumn` has a visual, and the one in which somebody writes. So take a `VisualColumn` only for what the others cannot do. For another look, make a class from `DataGridColumn<T>` and draw with the `DataGridCell` that its `Show` gets: texts, icons, and with `Drawing` anything of a fixed size, such as a small picture. Its `GetText` says what the cell is for a screen reader, the clipboard and the filter.
+- **The grid draws the cells itself.** Only a cell of a `VisualColumn` has a visual, and the one in which somebody writes. So take a `VisualColumn` only for what the others cannot do. For another look, make a class from `DataGridColumn<T>` and draw with the `DataGridCell` that its `Show` gets: texts, icons, and with `Drawing` anything else, such as a small picture. A size from `cell.Sizes` grows with the texts. Its `GetText` says what the cell is for a screen reader, the clipboard and the filter.
 - **The functions of a column run for each picture and each comparison.** Give them a text that is there already. One that is put together each time costs memory with each scroll, and makes a sort three times slower.
 - **A value that never rests** can be a `State<T>` in the item: `static s => s.Load.Value`. When it changes, the grid draws only this row again.
 
@@ -109,7 +109,7 @@ The grid has the role `Grid`, each row is a `Row` with all its cells in its name
 ```csharp
 app.Find(Role.ColumnHeader, "Memory").Click();
 app.Find(Role.TextBox, "Filter Name").Fill("audio");
-app.Find(Role.Row, "Audio").Select();                      // before DragTo: the middle of a row is often free, and there only a selected one is dragged
+app.Find(Role.Row, row => row.Name!.StartsWith("Audio,")).Select();     // before DragTo: the middle of a row is often free, and there only a selected one is dragged
 ```
 
 ## What it costs

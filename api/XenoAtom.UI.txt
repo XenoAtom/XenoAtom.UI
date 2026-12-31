@@ -1564,6 +1564,7 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   DataGrid<T, TKey> Order(Func<Comparison<T>?> order)
 
 readonly ref struct DataGridCell
+  ThemeSizes Sizes { get; }
   void Check(bool isOn, bool canChange)
   void Drawing<TState>(SizeF64 size, TState state, DataGridDrawing<TState> draw)
   void Icon(IconData icon, ThemeColor color)
@@ -4276,6 +4277,7 @@ readonly ref struct DrawContext
   RectF64 Bounds { get; }
   ThemeColor Ink { get; }
   PictureRecorder Recorder { get; }
+  ThemeSizes Sizes { get; }
   Theme Theme { get; }
   Matrix3x2F64 Transform { get; }
   void BeginPicture()

@@ -28,6 +28,9 @@ public readonly ref struct DataGridCell
         _context = context;
     }
 
+    /// <summary>Gets the sizes of the theme, such as <see cref="ThemeSizes.Icon"/> for a <see cref="Drawing"/> that grows with the texts.</summary>
+    public ThemeSizes Sizes => _cells.Sizes;
+
     /// <summary>Writes a text in the usual color. It is one line, and what has no room is an ellipsis.</summary>
     /// <param name="text">The text.</param>
     public void Text(ReadOnlySpan<char> text) => Text(text, ThemeColor.Inherited, TextKind.Body);
@@ -70,7 +73,7 @@ public readonly ref struct DataGridCell
         }
     }
 
-    /// <summary>Draws something of a fixed size, such as a small picture. It is in the middle of the row, and what comes next is beside it.</summary>
+    /// <summary>Draws something of a fixed size, such as a small picture. With a size from <see cref="Sizes"/> it grows with the texts. It is in the middle of the row, and what comes next is beside it.</summary>
     /// <typeparam name="TState">What the function needs.</typeparam>
     /// <param name="size">The size.</param>
     /// <param name="state">What the function gets. So it can be a static one, and costs no memory for each cell.</param>

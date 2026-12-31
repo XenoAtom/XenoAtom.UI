@@ -34,6 +34,9 @@ public readonly ref struct DrawContext
     /// <summary>Gets the theme.</summary>
     public Theme Theme { get; }
 
+    /// <summary>Gets the sizes of the theme.</summary>
+    public ThemeSizes Sizes => _visual.Scope!.Sizes;
+
     /// <summary>Gets the color that <see cref="ThemeColor.Inherited"/> means here, such as the one of a button for its text.</summary>
     public ThemeColor Ink { get; }
 
