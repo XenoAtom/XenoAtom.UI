@@ -113,6 +113,16 @@ internal sealed partial class TextView : Visual
         }
 
         var isUsed = _field.IsFocused;
+        if (isUsed && !IsAtRight && !layout.Text.IsEmpty && !editor.IsComposing && shown.Placeholder is { } picture && _field.FindRest() is >= 0 and var rest)
+        {
+            // The picture stands so that its rest begins where the text ends.
+            var end = origin.X + layout.GetCaret(new TextPosition(layout.Text.Length) { IsAfterPrevious = true }).Left;
+            using (context.Clipping(new RectF64(end, 0, Math.Max(end, Size.Width), Size.Height)))
+            {
+                picture.Draw(context, new PointF64(end - picture.GetCaret(rest).Left, top), ThemeColor.InkFaint);
+            }
+        }
+
         FillRange(context, editor.SeenSelection, origin, isUsed ? ThemeColor.AccentSoft : ThemeColor.Choice);
         context.Text(layout, origin, ThemeColor.Inherited);
         if (editor.IsComposing)

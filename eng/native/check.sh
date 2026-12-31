@@ -285,6 +285,18 @@ unused_by_counter=(
   TextFile
   FileReplacement
   FieldDocument
+  DocumentEditor
+  CodeEditor
+  EditorSurface
+  EditorLines
+  EditorCarets
+  EditorPart
+  EditorMargin
+  CaretShape
+  EditorColors
+  ColorStates
+  CaretEdits
+  TextSearch
   ChartData
   ChartAxis
   NumberAxis
@@ -304,6 +316,12 @@ unused_by_counter=(
   BarShape
   ChartPlate
   ChartParts
+  Controls_Canvas
+  CanvasContext
+  CanvasView
+  ReusableTexts
+  MaskedInput
+  InputMask
   DocumentEditor
   CodeEditor
   EditorSurface

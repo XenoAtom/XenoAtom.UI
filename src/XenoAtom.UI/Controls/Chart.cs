@@ -90,7 +90,7 @@ public abstract partial class Chart : Control
     internal partial bool HasEnds { get; private protected set; }
 
     /// <summary>Gets the texts of the axes, which are used again for the next ones.</summary>
-    internal ChartTexts Texts { get; } = new();
+    internal ReusableTexts Texts { get; } = new();
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;
@@ -193,7 +193,8 @@ public abstract partial class Chart : Control
     {
         if (e.Key == Key.T && e.Modifiers == KeyModifiers.None && !e.IsRepeat)
         {
-            (ShowsTable, e.IsHandled) = (!ShowsTable, true);
+            Bind.ShowsTable.SetByUser(!ShowsTable);
+            e.IsHandled = true;
             return true;
         }
 
@@ -255,49 +256,4 @@ public abstract partial class Chart : Control
 
     /// <summary>Removes the button for a series.</summary>
     internal void RemoveKey(ChartSeries series) => _keys.Remove(series);
-}
-
-/// <summary>Texts of a chart, one line each. Their memory is used again for the next ones, so a chart that changes all the time allocates nothing.</summary>
-internal sealed class ChartTexts
-{
-    private readonly List<TextLines> _lines = [];
-    private int _count;
-    private int _version;
-
-    /// <summary>Gets a text by its number.</summary>
-    public TextLines this[int index] => _lines[index];
-
-    /// <summary>Gets the number of texts.</summary>
-    public int Count
-    {
-        get => _count;
-        set => _count = Math.Min(value, _count);
-    }
-
-    /// <summary>Adds a text.</summary>
-    /// <returns>Its number.</returns>
-    public int Add(Visual visual, ReadOnlySpan<char> text, TextKind kind, double maxWidth = double.PositiveInfinity)
-    {
-        if (_count == _lines.Count)
-        {
-            _lines.Add(new TextLines(isReusable: true));
-        }
-
-        var lines = _lines[_count];
-        var style = visual.Scope!.Sizes.GetText(kind);
-        var look = new TextLook(style) { Rules = new TextRules { Wrapping = TextWrapping.NoWrap, MaxLines = 1, Trimming = TextTrimming.End } };
-        if (lines.Version == 0 || !lines.AreFor(text, look, maxWidth))
-        {
-            lines.Fill(visual.Window!.Application!.Texts, text, look, maxWidth, ++_version);
-        }
-
-        return _count++;
-    }
-
-    /// <summary>Draws a text with its upper left corner at a place.</summary>
-    public void Draw(Rendering.DrawContext context, int index, double left, double top, ThemeColor color)
-    {
-        var lines = _lines[index];
-        lines.Draw(context, new PointF64(left - (lines.Lines is [var line, ..] ? line.Left : 0), top), color);
-    }
 }

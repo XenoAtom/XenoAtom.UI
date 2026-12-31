@@ -33,6 +33,9 @@ internal sealed class SelectedText(ISelectableText text, TextSelector selector)
         set => _range.Value = value;
     }
 
+    /// <summary>Gets whether something is selected, also in a text without lines.</summary>
+    public bool HasRange => _range.Value.Length > 0;
+
     /// <summary>The text leaves its window.</summary>
     public void Leave()
     {
@@ -44,7 +47,10 @@ internal sealed class SelectedText(ISelectableText text, TextSelector selector)
     {
         if (Range is { Length: > 0 } range)
         {
-            lines.FillRange(context, range, position, Selector?.IsUsed == true ? ThemeColor.AccentSoft : ThemeColor.Choice);
+            lines.FillRange(context, range, position, Color);
         }
     }
+
+    /// <summary>Gets the color behind what is selected.</summary>
+    public ThemeColor Color => Selector?.IsUsed == true ? ThemeColor.AccentSoft : ThemeColor.Choice;
 }

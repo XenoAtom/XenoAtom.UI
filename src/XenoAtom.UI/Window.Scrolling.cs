@@ -73,6 +73,11 @@ public partial class Window
                 var seen = RectF64.Intersect(bounds, scroller.Viewport);
                 bounds = seen.Width > 0 && seen.Height > 0 ? seen : bounds;
             }
+
+            if (inner.PlaceParent is { } around)
+            {
+                bounds = bounds.Offset(around.BringIntoView(bounds));
+            }
         }
 
         return true;
