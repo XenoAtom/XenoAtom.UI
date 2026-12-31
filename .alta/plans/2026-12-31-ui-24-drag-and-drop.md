@@ -50,4 +50,5 @@ What the hand holds never glides. What makes room or lands takes `Motions.Room`.
 - [ ] The size of `Counter`
 - [x] After plan 22 is merged: a drag into, out of and between windows of an area, and over one that a dialog blocks (`DropInnerWindowTests`)
 - [x] Two reviews: 35 findings, repaired with tests
-- [ ] The full checks on the joined main
+- [x] The full checks on the joined main: 12 test projects, 100,000 random actions, all window checks on X11 and Wayland
+- [ ] A person: drag files between the app and the Explorer of Windows
