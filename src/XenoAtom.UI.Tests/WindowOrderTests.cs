@@ -99,11 +99,10 @@ public sealed class WindowOrderTests
         var owner = new Window("Owner");
         var child = new Window("Child") { Owner = owner };
         owner.Content = new Hook(onAttach: () => Application.Current.Show(child));
-        Assert.ThrowsExactly<PlatformNotSupportedException>(() =>
-        {
-            using var run = HostingTests.Start(new ScriptedPlatform { Features = 0 }, owner);
-            run.Turn();
-        });
+        using var run = HostingTests.Start(new ScriptedPlatform { Features = 0 }, owner);
+        run.Turn();
+        Assert.HasCount(1, run.Platform.Windows);
+        Assert.IsTrue(child.IsInner);
     }
 
     [TestMethod]

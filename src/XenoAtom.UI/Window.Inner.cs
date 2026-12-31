@@ -14,6 +14,9 @@ public partial class Window
     // Something else each time that the window opens. It stays when the window goes from the screen into an area, or back.
     private object? _opening;
 
+    // The area for the other windows of the app, the last child. Only a window system with one window needs it.
+    private Visual? _over;
+
     /// <summary>Gets where this window stands in an area of another one, or <see langword="null"/> when the window system knows it.</summary>
     internal IWindowPlace? InnerPlace => _place;
 
@@ -22,6 +25,17 @@ public partial class Window
 
     /// <summary>Gets or sets the windows in this one. It is there as soon as this window has an area for them.</summary>
     internal IInnerWindows? Inner { get; set; }
+
+    /// <summary>Gets or sets the area over the content with the other windows of the app, where the window system shows only this one. It is set once.</summary>
+    internal Visual? Over
+    {
+        get => _over;
+        set
+        {
+            _over = value;
+            AddChild(value!);
+        }
+    }
 
     /// <summary>Gets whether somebody has shown this window and nobody has closed it. One in an area that is in no window now is open too.</summary>
     internal bool IsOpen => _opening is not null;

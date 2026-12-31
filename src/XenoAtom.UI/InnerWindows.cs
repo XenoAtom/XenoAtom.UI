@@ -23,6 +23,9 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
     /// <summary>Gets the windows of a window of the system. The first area makes them.</summary>
     public static InnerWindows Get(Window system) => (InnerWindows)(system.Inner ??= new InnerWindows(system));
 
+    /// <summary>Gets the area over the content of a window, for the other windows of an app on a system that shows only one.</summary>
+    public static WindowArea GetOver(Window system) => (WindowArea)(system.Over ??= new WindowArea(isOver: true));
+
     public void Add(WindowArea area) => _areas.Add(area);
 
     /// <summary>An area leaves the window with all that is in it.</summary>
@@ -111,8 +114,15 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
             }
         }
 
+        // What is in a window over the content lies above all areas in the content.
+        var over = system.Over is { } last && last.IsSelfOrAround(visual) ? last : null;
         foreach (var area in _areas)
         {
+            if (over?.IsSelfOrAround(area) == false)
+            {
+                continue;
+            }
+
             // Those that come later lie above. When the visual is not in one of them, all do.
             for (var i = area.Borders.FindIndex(border => border.IsSelfOrAround(visual)) + 1; i < area.Borders.Count; i++)
             {

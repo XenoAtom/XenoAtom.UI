@@ -43,12 +43,20 @@ public sealed partial class WindowArea : Visual
     private readonly Dictionary<string, RectF64> _places = [];
     private Window[]? _windows;
     private long _opened;
-    private readonly Background _background = new();
+    private readonly Background _background;
     private WindowShelf? _shelf;
 
     /// <summary>Initializes a new instance of the <see cref="WindowArea"/> class.</summary>
     public WindowArea()
+        : this(isOver: false)
     {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="WindowArea"/> class.</summary>
+    /// <param name="isOver">Whether it lies over the content of a window, which is seen and used where no window is.</param>
+    internal WindowArea(bool isOver)
+    {
+        _background = new Background(isOver);
         ClipToBounds = true;
         AddChild(_background);
     }
@@ -711,8 +719,8 @@ public sealed partial class WindowArea : Visual
         ArgumentNullException.ThrowIfNull(window);
         return window.InnerPlace is WindowBorder border && ReferenceEquals(border.Area, this) ? border : throw new ArgumentException($"{window} is not in this area.", nameof(window));
     }
-    /// <summary>What is behind the windows. It has pictures of its own, and shows the chassis where the app has nothing.</summary>
-    private sealed class Background : Visual
+    /// <summary>What is behind the windows. It has pictures of its own, and shows the chassis where the app has nothing, or nothing when it lies over something.</summary>
+    private sealed class Background(bool isOver) : Visual
     {
         public Visual? Content
         {
@@ -734,7 +742,7 @@ public sealed partial class WindowArea : Visual
 
         protected override void OnRender(DrawContext context)
         {
-            if (Content is null)
+            if (Content is null && !isOver)
             {
                 context.Fill(context.Bounds, ThemeColor.Chassis);
             }

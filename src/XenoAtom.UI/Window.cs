@@ -67,7 +67,11 @@ public sealed partial class Window : Visual
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Content
     {
-        get => Children is [.., var last] && !ReferenceEquals(last, _titlePlace) ? last : null;
+        get
+        {
+            _ = Children;
+            return UntrackedContent;
+        }
         set
         {
             VerifyAccess();
@@ -84,7 +88,7 @@ public sealed partial class Window : Visual
 
             if (value is not null)
             {
-                AddChild(value);
+                InsertChild(IndexOfContent, value);
             }
         }
     }
@@ -239,6 +243,11 @@ public sealed partial class Window : Visual
         if (Content is { } content)
         {
             context.Arrange(content, new RectF64(bounds.Left, bounds.Top + top, bounds.Right, bounds.Bottom));
+        }
+
+        if (_over is { } over)
+        {
+            context.Arrange(over, new RectF64(bounds.Left, bounds.Top + top, bounds.Right, bounds.Bottom), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
     }
 

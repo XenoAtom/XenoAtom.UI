@@ -58,7 +58,9 @@ public partial class Window
     /// <summary>Gets whether the window can fill the display: not one with a size of its own or with a limit.</summary>
     internal bool CanMaximize => CanResize && !IsTool && !SizeToContent && !HasLargestSize;
 
-    private Visual? UntrackedContent => UntrackedChildren is [.., var last] && !ReferenceEquals(last, _titlePlace) ? last : null;
+    private Visual? UntrackedContent => IndexOfContent is var index && index < UntrackedChildren.Length && UntrackedChildren[index] is var child && !ReferenceEquals(child, _over) ? child : null;
+
+    private int IndexOfContent => _titlePlace is null ? 0 : 1;
 
     /// <summary>Gets whether nobody else shows where the window ends. One that fills the display has no edge.</summary>
     private bool HasPlainEdge

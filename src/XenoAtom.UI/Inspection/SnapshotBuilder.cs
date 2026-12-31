@@ -304,18 +304,29 @@ internal sealed class SnapshotBuilder
         {
             if (around is WindowArea { Borders: var borders })
             {
-                for (var i = borders.Count - 1; i >= 0 && !ReferenceEquals(borders[i], inside); i--)
-                {
-                    if (borders[i] is { IsEffectivelyVisible: true, IsHitTestVisible: true } border && RectF64.Intersect(GetBounds(border.ShownWindow), part) is { Width: > 0, Height: > 0 })
-                    {
-                        found = border.ShownWindow;
-                        break;
-                    }
-                }
+                found = FindIn(borders, inside) ?? found;
+            }
+            else if (around is Window { Over: WindowArea { Borders: var last } over } && !ReferenceEquals(over, inside))
+            {
+                // These lie over the whole content.
+                found = FindIn(last, inside) ?? found;
             }
         }
 
         return found;
+
+        Visual? FindIn(List<WindowBorder> borders, Visual inside)
+        {
+            for (var i = borders.Count - 1; i >= 0 && !ReferenceEquals(borders[i], inside); i--)
+            {
+                if (borders[i] is { IsEffectivelyVisible: true, IsHitTestVisible: true } border && RectF64.Intersect(GetBounds(border.ShownWindow), part) is { Width: > 0, Height: > 0 })
+                {
+                    return border.ShownWindow;
+                }
+            }
+
+            return null;
+        }
     }
 
     /// <summary>Gets the part of the coordinates of a window that is seen in one piece: the window, or a popup that has a window of its own.</summary>

@@ -260,7 +260,7 @@ A window system in which each window fills the screen tells it as the state `Win
 
 ### What a window system can do
 
-`Features` says it before the first window, and an app reads it in `Application.Features`. Without `SeveralWindows`, a second `Application.Show` throws a `PlatformNotSupportedException`.
+`Features` says it before the first window, and an app reads it in `Application.Features`. Without `SeveralWindows`, the system gets only the first window. `Application.Show` then opens each other one over the content of this one, as a [`WindowArea`](#windows-inside-of-a-window) does: a title moves it, a modal one keeps its owner from being used, and it closes with the first one.
 
 A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor in the owner, and the platform answers with `WindowMetrics.PlaceInOwner`. `PopupPlacement.Find` calculates the place for a platform that does not know how. The edges in `Insets` are only for a shadow. A platform leaves them away when the popup cannot be transparent, and says so with `IsTransparent`. A color in a transparent frame is multiplied by its alpha after the encoding for sRGB, because window systems mix the encoded numbers.
 
