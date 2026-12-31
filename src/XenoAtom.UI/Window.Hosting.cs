@@ -253,7 +253,7 @@ public partial class Window
 
     /// <summary>
     /// Asks the system for another size, as when the user drags an edge. It stays within <see cref="Visual.MinWidth"/>, <see cref="Visual.MaxHeight"/> and the two others. The size comes a
-    /// little later, and the system can refuse it, for example while the window is maximized. It does nothing while the window is closed: then
+    /// little later, so <see cref="Visual.ScrollIntoView()"/> in the same turn can still use the size from before. The system can refuse it, for example while the window is maximized. It does nothing while the window is closed: then
     /// <see cref="Visual.Width"/> and <see cref="Visual.Height"/> are the size with which it opens.
     /// </summary>
     /// <param name="size">The size of the content, in units.</param>
