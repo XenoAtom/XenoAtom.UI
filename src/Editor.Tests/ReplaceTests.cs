@@ -164,6 +164,31 @@ public class ReplaceTests
     }
 
     [TestMethod]
+    public void WhileFilesAreRead_ThePanelSaysThatItIsNotTheEnd()
+    {
+        var disk = new PracticeDisk(TimeProvider.System);
+        disk.Write(Get("a.txt"), "tide\n");
+        disk.Write(Get("b.txt"), "tide\n");
+        using var isSeen = new ManualResetEventSlim();
+        disk.Reading = path =>
+        {
+            if (path.EndsWith("b.txt", StringComparison.Ordinal))
+            {
+                isSeen.Wait(TimeSpan.FromSeconds(20));
+            }
+        };
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        bench.App.Run(() => bench.Editor.Context.Commands.FindInFiles.Execute());
+        bench.App.Type("tide");
+        bench.App.Advance(TimeSpan.FromMilliseconds(300));
+        bench.App.WaitUntil(() => bench.Editor.Find.Search is { Files.Count: 1 });
+        bench.App.Find(Role.Text, "1 match in 1 file so far");
+        isSeen.Set();
+        bench.App.WaitUntil(() => bench.Editor.Find.Search is { IsRunning: false });
+        bench.App.Find(Role.Text, "2 matches in 2 files");
+    }
+
+    [TestMethod]
     public void ThePanelShowsWhatWillBe_AndHasTheWayBack()
     {
         var disk = new PracticeDisk(TimeProvider.System);

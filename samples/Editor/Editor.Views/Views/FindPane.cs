@@ -254,7 +254,7 @@ internal sealed class FindPane : IDisposable
         }
 
         var found = $"{EditorContext.GetCount(search.MatchCount, "match", "matches")} in {EditorContext.GetCount(search.Files.Count, "file", "files")}";
-        return search.HasMore ? $"The first {found}" : search.MatchCount == 0 ? (search.IsRunning ? "Searching…" : "Nothing found") : found;
+        return search.HasMore ? $"The first {found}" : search.MatchCount == 0 ? (search.IsRunning ? "Searching…" : "Nothing found") : search.IsRunning ? $"{found} so far" : found;
     }
 
     private Visual? Build()

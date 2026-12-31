@@ -29,6 +29,9 @@ public sealed class PracticeDisk(TimeProvider time) : IDisk
     /// <summary>Gets or sets what is asked before a file is written, for a test. It can throw or wait.</summary>
     public Action<string>? Writing { get; set; }
 
+    /// <summary>Gets or sets what is asked before a file is read, for a test. It can throw or wait, and runs on the thread that reads.</summary>
+    public Action<string>? Reading { get; set; }
+
     /// <summary>Creates the disk with a small project on it.</summary>
     /// <param name="time">The clock.</param>
     /// <param name="folder">The path of the project.</param>
@@ -120,6 +123,7 @@ public sealed class PracticeDisk(TimeProvider time) : IDisk
     /// <inheritdoc/>
     public Stream OpenRead(string path)
     {
+        Reading?.Invoke(path);
         lock (_lock)
         {
             VerifyIsHere();
