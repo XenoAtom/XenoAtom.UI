@@ -28,6 +28,8 @@ public sealed partial class ProgressBar : Control
     private TimeSpan? _known;
     private TimeSpan? _end;
 
+    private RangeWarning _rangeWarning;
+
     /// <summary>Initializes a new instance of the <see cref="ProgressBar"/> class for something of which nobody knows how long it takes.</summary>
     public ProgressBar() => HorizontalAlignment = HorizontalAlignment.Stretch;
 
@@ -114,6 +116,9 @@ public sealed partial class ProgressBar : Control
     internal override ControlRenderer? OwnLook => Look;
 
     private static double? Limit(double? value) => value is { } number && !double.IsNaN(number) ? Math.Clamp(number, 0, 1) : null;
+
+    /// <inheritdoc/>
+    private protected override void CheckRange() => _rangeWarning.Check(this, Value ?? double.NaN, 0, 1, "1 means that all is done: divide the value by the total.");
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

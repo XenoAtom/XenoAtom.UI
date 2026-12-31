@@ -107,7 +107,7 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
                 left = right - least;
             }
 
-            context.Arrange(controls, Place(left, right - left), HorizontalAlignment.End, VerticalAlignment.Center);
+            context.Arrange(controls, Place(left, right - left), controls.AlignmentInTitle, VerticalAlignment.Center);
         }
 
         RectF64 Place(double from, double width) => RectF64.FromSize(from, 0, Math.Max(0, width), bounds.Height);

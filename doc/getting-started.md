@@ -131,7 +131,7 @@ All sizes are in units. One unit is one pixel on a display with a scale of 100 %
 | `MinWidth`, `MaxWidth`, `MinHeight`, `MaxHeight` | Limits for the size |
 | `Margin` | The space around a visual |
 | `Padding` | The space in a panel or a plate |
-| `HorizontalAlignment`, `VerticalAlignment` | Where a visual is in its place, or `Stretch` to fill it. With `Auto` the panel decides |
+| `HorizontalAlignment`, `VerticalAlignment` | Where a visual is in its place, or `Stretch` to fill it. With `Auto` the panel decides. The method `Stretch()` sets both to `Stretch`, such as for a `TextArea` that fills its window |
 | `Grow`, `Shrink` | Its share when a panel has too much or too little room |
 | `IsVisible` | With `false` it takes no room, draws nothing and gets no input |
 | `ClipToBounds` | Cuts off what is in it at its edges |

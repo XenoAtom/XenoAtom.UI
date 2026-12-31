@@ -67,7 +67,7 @@ public sealed partial class TabView : Control
             .Name(() => UIStrings.Of(this).AllTabs);
         _more.Clicked += (_, _) => OpenList();
         AddChild(_row = new OverflowRow(_more) { Spacing = 2, Role = Role.TabList, GetImportance = tab => ReferenceEquals(tab, SelectedTab) ? int.MaxValue : 0 });
-        AddChild(_body = new TabBody(this));
+        AddChild(_body = new TabBody(this) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
         _tabs = new TabList(_row);
         AddCommands();
         foreach (var tab in tabs)
@@ -249,7 +249,7 @@ public sealed partial class TabView : Control
     /// <summary>Gets the visual with the tabs. A renderer gives it its place and draws it.</summary>
     public Visual TabsPart => _row;
 
-    /// <summary>Gets the visual with the content of the open tab. A renderer gives it its place and draws it, unless <see cref="HasContentApart"/> is set: then the app puts it somewhere.</summary>
+    /// <summary>Gets the visual with the content of the open tab. A renderer gives it its place and draws it, unless <see cref="HasContentApart"/> is set: then the app puts it somewhere, and it fills the room that it gets.</summary>
     public Visual ContentPart => _body;
 
     /// <summary>Gets <see cref="SelectedTab"/> when it is in this view, or <see langword="null"/>.</summary>

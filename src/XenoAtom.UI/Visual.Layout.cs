@@ -383,6 +383,9 @@ public partial class Visual
     /// <summary>Gets where this visual stands in a row. For a structure this is where its content stands.</summary>
     internal virtual VerticalAlignment GetVerticalAlignment() => VerticalAlignment;
 
+    /// <summary>Gets what <see cref="HorizontalAlignment.Auto"/> means for this visual as the content of a <see cref="Controls.TitleBar"/>.</summary>
+    internal virtual HorizontalAlignment AlignmentInTitle => HorizontalAlignment.End;
+
     /// <summary>For a structure: says what <see cref="HorizontalAlignment.Auto"/> means for its content.</summary>
     internal virtual void SetDefaultAlignment(HorizontalAlignment horizontal, VerticalAlignment vertical)
     {

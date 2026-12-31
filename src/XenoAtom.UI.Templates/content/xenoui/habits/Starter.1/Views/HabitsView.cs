@@ -16,7 +16,7 @@ public sealed class HabitsView(HabitList habits, ViewSettings settings) : Compon
     private const double Gap = 12;
     private const double Edge = 12;
 
-    private readonly ScrollViewer _viewer = new() { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+    private readonly ScrollViewer _viewer = new ScrollViewer().Stretch();
 
     private double Scale => Application.Current.Theme.TextScale;
 
@@ -55,7 +55,7 @@ public sealed class HabitsView(HabitList habits, ViewSettings settings) : Compon
     }
 
     private ZStack CreateHead() => new(
-        new Tinted { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch },
+        new Tinted().Stretch(),
         new VStack(
             new TextBlock(() => habits.Today.ToString("D", CultureInfo.CurrentCulture)) { Kind = TextKind.Overline, Color = ThemeColor.AccentInk },
             new TextBlock(() => habits.Items.Count == 0 ? "No habits yet" : $"{habits.DoneToday} of {habits.Items.Count} done today") { Kind = TextKind.Headline },

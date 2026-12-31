@@ -74,8 +74,8 @@ public sealed partial class TitleBar : Control
     }
 
     /// <summary>
-    /// Gets or sets the controls on the bar, or <see langword="null"/>. They have the room between the title and the buttons, and stand at its end. Their
-    /// <see cref="Visual.HorizontalAlignment"/> chooses another place.
+    /// Gets or sets the controls on the bar, or <see langword="null"/>. They have the room between the title and the buttons, and stand at its end, but a
+    /// <see cref="MenuBar"/> stands at its start. Their <see cref="Visual.HorizontalAlignment"/> chooses another place.
     /// </summary>
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Content
