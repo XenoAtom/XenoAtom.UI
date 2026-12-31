@@ -99,7 +99,9 @@ internal sealed class FindPane : IDisposable
     /// <summary>Gets the last replacement, or <see langword="null"/> when there is none that can be taken back.</summary>
     public FolderReplacement? Replacement => _done.Value;
 
-    private bool CanReplace => _replaces.Value && _progress.Value is null && Search is { IsRunning: false, Files.Count: > 0 };
+    // The list of the last question stays until the next answer begins to come. Nobody means this one any more.
+    private bool CanReplace => _replaces.Value && _progress.Value is null && Search is { IsRunning: false, Files.Count: > 0 } search
+        && search.Question == new SearchQuestion(_text.Value, _options.Value, _files.Value) && search.Root == _context.Session.Folder?.Path;
 
     /// <summary>Puts a text into the question, and the keyboard with it.</summary>
     /// <param name="text">The text, or an empty one to keep what is there.</param>

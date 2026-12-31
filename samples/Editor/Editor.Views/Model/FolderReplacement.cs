@@ -120,7 +120,7 @@ public sealed class FolderReplacement
             return reason;
         }
 
-        _files.Add(new ReplacedFile(found, edits, isWritten ? document.Stamp : null, isWritten ? null : open, document.Version));
+        _files.Add(new ReplacedFile(found, edits, isWritten ? document.Stamp : null, isWritten ? null : open, document.Version, document.Format.Encoding));
         _replaced.UnionWith(lines);
         MatchCount += edits.Count;
         return null;
@@ -146,9 +146,10 @@ public sealed class FolderReplacement
             return null;
         }
 
-        var document = open?.Document ?? TextDocument.Open(_session.Disk.GetFile(file.Found.Path));
+        // The new text can have the bytes of another encoding, such as two letters of Latin-1 that are one in UTF-8. So nobody guesses here.
+        var document = open?.Document ?? TextDocument.Open(_session.Disk.GetFile(file.Found.Path), file.Encoding);
         await document.Loading;
-        if (document.IsReadOnly || open is { IsChanged: true } || document.Stamp != file.Stamp)
+        if (document.IsReadOnly || open is { IsChanged: true } || document.Stamp != file.Stamp || document.Format.Encoding != file.Encoding)
         {
             return HasChanged;
         }
@@ -250,5 +251,6 @@ public sealed class FolderReplacement
     /// <param name="Stamp">The file as it was written, unless it was not.</param>
     /// <param name="Text">The open text with changes, which was not written.</param>
     /// <param name="Version">The version of this text.</param>
-    private sealed record ReplacedFile(FoundFile Found, List<Edit> Edits, FileStamp? Stamp, OpenText? Text, int Version);
+    /// <param name="Encoding">How the file is written.</param>
+    private sealed record ReplacedFile(FoundFile Found, List<Edit> Edits, FileStamp? Stamp, OpenText? Text, int Version, TextEncoding Encoding);
 }

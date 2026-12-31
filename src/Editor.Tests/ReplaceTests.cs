@@ -58,6 +58,49 @@ public class ReplaceTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AFileWhoseNewTextLooksLikeAnotherEncoding_GetsItsBytesBack(bool isOpenedAgain)
+    {
+        var disk = new PracticeDisk(TimeProvider.System);
+        var before = Encoding.Latin1.GetBytes("a \u00e9 b \u00e9 c\n");
+        disk.Write(Get("a.txt"), before);
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        bench.Find("\u00e9");
+
+        // In Latin-1 these two are the bytes of one letter in UTF-8.
+        var done = Replace(bench, "\u00c3\u00a9");
+        Assert.AreEqual(1, done.FileCount);
+        if (isOpenedAgain)
+        {
+            bench.Open("a.txt");
+        }
+
+        var left = bench.Wait(done.UndoAsync);
+        CollectionAssert.AreEqual(left.Count == 0 ? before : Encoding.Latin1.GetBytes("a \u00c3\u00a9 b \u00c3\u00a9 c\n"), disk.TryReadBytes(Get("a.txt")));
+        Assert.AreEqual(isOpenedAgain, left.Count == 1, "In a tab the app has read it as another text.");
+    }
+
+    [TestMethod]
+    public void AnotherQuestion_ReplacesNothingBeforeItsAnswerIsThere()
+    {
+        var disk = new PracticeDisk(TimeProvider.System);
+        disk.Write(Get("a.txt"), "tide wave\n");
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        bench.App.PressKey(Key.H, KeyModifiers.Control | KeyModifiers.Shift);
+        bench.App.Type("tide");
+        bench.App.Advance(TimeSpan.FromMilliseconds(300));
+        bench.App.WaitUntil(() => bench.Editor.Find.Search is { IsRunning: false, Files.Count: 1 });
+        var button = bench.App.Find(Role.Button, "Replace all");
+        Assert.IsTrue(button.IsEnabled);
+        bench.App.Run(() => bench.Editor.Find.Ask("wave", replaces: true));
+        Assert.IsFalse(button.IsEnabled, "The list is still the one of the question before.");
+        bench.App.Advance(TimeSpan.FromMilliseconds(300));
+        bench.App.WaitUntil(() => bench.Editor.Find.Search is { IsRunning: false, Files.Count: 1 });
+        bench.App.WaitUntil(() => button.IsEnabled);
+    }
+
+    [TestMethod]
     public void ALineThatIsTakenOut_StaysAsItIs()
     {
         var disk = new PracticeDisk(TimeProvider.System);

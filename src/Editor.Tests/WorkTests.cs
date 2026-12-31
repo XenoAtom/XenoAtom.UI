@@ -197,6 +197,49 @@ public class WorkTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
+    public void WhatIsWrittenWhileAClosingTextIsSaved_KeepsItOpen(bool closesWindow)
+    {
+        using var bench = new EditorBench();
+        var disk = (PracticeDisk)bench.Disk;
+        var text = bench.Open(Way).Text;
+        bench.App.Type("mine ");
+        using var isWriting = new ManualResetEventSlim();
+        using var goesOn = new ManualResetEventSlim();
+        disk.Writing = _ =>
+        {
+            isWriting.Set();
+            goesOn.Wait(TimeSpan.FromSeconds(20));
+        };
+        bench.App.Run(() =>
+        {
+            if (closesWindow)
+            {
+                bench.Editor.Context.Window.RequestClose();
+            }
+            else
+            {
+                bench.Editor.Active.Active!.Tab.RequestClose();
+            }
+        });
+        bench.App.WaitUntil(() => bench.App.FindAll(Role.Dialog).Count == 1);
+        bench.App.FinishMotion();
+        bench.App.Find(Role.Dialog).Find(Role.Button, "Save").Press();
+        bench.App.WaitUntil(() => isWriting.IsSet);
+        bench.App.FinishMotion();
+        bench.App.Run(() => text.Document.Insert(0, "more "));
+        goesOn.Set();
+        bench.App.WaitUntil(() => bench.Get(() => !text.IsSaving));
+        bench.App.Advance(TimeSpan.FromMilliseconds(300));
+        Assert.IsFalse(bench.Get(() => bench.Session.HasEnded));
+        Assert.StartsWith("mine ", disk.TryRead(bench.Folder.GetPath(Way))!);
+        Assert.AreEqual(text, bench.Get(() => bench.View.Text));
+        Assert.StartsWith("more mine ", bench.GetText(text));
+        Assert.IsTrue(bench.Get(() => text.IsChanged));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
     public void AWindowThatCloses_AsksOnlyWhenChangesWouldBeLost(bool isKept)
     {
         using var folder = new TempFolder();

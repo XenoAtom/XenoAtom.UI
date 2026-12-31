@@ -213,6 +213,9 @@ public sealed class FolderSearch
     /// <summary>Gets what somebody looks for.</summary>
     public SearchQuestion Question => _question;
 
+    /// <summary>Gets the path of the folder in which it looks.</summary>
+    public string Root => _walk.Root;
+
     /// <summary>Gets the files in which something was found.</summary>
     public BindableList<FoundItem> Files { get; } = [];
 

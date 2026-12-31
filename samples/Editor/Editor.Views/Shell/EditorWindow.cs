@@ -382,7 +382,8 @@ public sealed class EditorWindow
             }
         }
 
-        return true;
+        // The user can go on to write while the disk works. That was not saved, and nobody has asked about it.
+        return !texts.Any(static text => text.IsChanged);
     }
 
     private void Remove(OpenText text)
