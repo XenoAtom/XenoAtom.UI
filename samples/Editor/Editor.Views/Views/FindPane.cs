@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Text.RegularExpressions;
 using Editor.Model;
 using Files.Views;
 using XenoAtom.Drawing.Text;
@@ -12,7 +13,7 @@ using XenoAtom.UI.Text;
 
 namespace Editor.Views;
 
-/// <summary>Finds a text in all files of the open folder. The question stands above, and below it each file with its lines, while it still reads.</summary>
+/// <summary>Finds a text in all files of the open folder, and puts another one in its place. The question stands above, and below it each file with its lines, while it still reads.</summary>
 internal sealed class FindPane : IDisposable
 {
     // Somebody who writes a word does not want a search for each letter.
@@ -27,8 +28,16 @@ internal sealed class FindPane : IDisposable
     private readonly State<string> _files = new("");
     private readonly State<TextSearchOptions> _options = new(TextSearchOptions.None);
     private readonly State<FolderSearch?> _search = new(null);
+    private readonly State<string> _replacement = new("");
+    private readonly State<bool> _replaces = new(false);
+    private readonly State<FolderReplacement?> _done = new(null);
+    private readonly State<bool> _isShown = new(false);
+    private readonly State<int?> _progress = new(null);
     private readonly Run[] _followers;
     private readonly Computed<int> _letters;
+    private readonly TextBox _replacementField;
+    private readonly Command _replaceAll;
+    private CancellationTokenSource? _stop;
     private int _asked;
 
     /// <summary>Initializes a new instance of the <see cref="FindPane"/> class.</summary>
@@ -40,14 +49,28 @@ internal sealed class FindPane : IDisposable
         (_context, _open) = (context, open);
         Question = new TextBox { Name = "Find in files", Placeholder = "Find in files", HorizontalAlignment = HorizontalAlignment.Stretch }.Text(_text);
         var files = new TextBox { Name = "In which files", Placeholder = "All files, or such as *.cs, src/, !tests/", HorizontalAlignment = HorizontalAlignment.Stretch }.Text(_files);
+        _replacementField = new TextBox { Name = "Replace with", Placeholder = "Replace with", HorizontalAlignment = HorizontalAlignment.Stretch }.Text(_replacement);
+        _replaceAll = new Command("Replace all", () => ReplaceAsync(GetLines(null))) { CanExecute = () => CanReplace };
+        UndoReplacement = new Command("Undo the last replacement in files", UndoAsync) { Icon = Icons.Undo, CanExecute = () => _done.Value is { FileCount: > 0 } && _progress.Value is null };
+        var replaces = new Command("Replace", () => _replaces.Value = !_replaces.Value) { Icon = Icons.Swap, CheckedWhen = () => _replaces.Value };
         var head = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
-            .Right(Button.IconOnly(close).Kind(ButtonKind.Quiet))
+            .Right(new HStack(Button.IconOnly(replaces).Kind(ButtonKind.Quiet), Button.IconOnly(close).Kind(ButtonKind.Quiet)))
             .Center(new TextBlock("Find in files") { Kind = TextKind.Heading, VerticalAlignment = VerticalAlignment.Center });
         var options = new HStack(
             CreateOption("Aa", "Capital and small letters are not the same", TextSearchOptions.MatchesCase),
             CreateOption("Word", "Only whole words", TextSearchOptions.WholeWords),
             CreateOption(".*", "The text is a pattern of .NET", TextSearchOptions.Pattern)) { Spacing = 4 };
-        var form = new VStack(head, Question, files, new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Left(options).Right(CreateState())) { Spacing = 8, Margin = new InsetsF64(12, 8, 10, 10), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var replace = new HStack(
+            new Button(_replaceAll) { Kind = ButtonKind.Primary },
+            new TextBlock(() => _progress.Value is { } files ? $"{EditorContext.GetCount(files, "file", "files")} done" : "Files without changes are saved") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center }) { Spacing = 10 };
+        var form = new VStack(
+            head,
+            Question,
+            _replacementField.IsVisible(() => _replaces.Value),
+            files,
+            new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Left(options).Right(CreateState()),
+            replace.IsVisible(() => _replaces.Value),
+            new If(() => _isShown.Value && _done.Value is not null, CreateDone) { HorizontalAlignment = HorizontalAlignment.Stretch }) { Spacing = 8, Margin = new InsetsF64(12, 8, 10, 10), HorizontalAlignment = HorizontalAlignment.Stretch };
         Visual = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Top(form)
             .Top(new Rule())
@@ -70,10 +93,20 @@ internal sealed class FindPane : IDisposable
     /// <summary>Gets the tree with what was found.</summary>
     public TreeView<FoundItem, string>? Tree { get; private set; }
 
+    /// <summary>Gets the command that takes the last replacement back.</summary>
+    public Command UndoReplacement { get; }
+
+    /// <summary>Gets the last replacement, or <see langword="null"/> when there is none that can be taken back.</summary>
+    public FolderReplacement? Replacement => _done.Value;
+
+    private bool CanReplace => _replaces.Value && _progress.Value is null && Search is { IsRunning: false, Files.Count: > 0 };
+
     /// <summary>Puts a text into the question, and the keyboard with it.</summary>
     /// <param name="text">The text, or an empty one to keep what is there.</param>
-    public void Ask(string text)
+    /// <param name="replaces">Whether somebody wants to replace it.</param>
+    public void Ask(string text, bool replaces)
     {
+        _replaces.Value |= replaces;
         if (text.Length > 0)
         {
             _text.Value = text;
@@ -94,10 +127,81 @@ internal sealed class FindPane : IDisposable
         _search.Peek()?.Cancel();
     }
 
+    /// <summary>Puts the new text in the place of what was found in some lines.</summary>
+    private async Task ReplaceAsync(FoundLine[] lines)
+    {
+        if (!CanReplace || Search is not { } search)
+        {
+            return;
+        }
+
+        (_progress.Value, _stop, _isShown.Value) = (0, new CancellationTokenSource(), false);
+        var done = await FolderReplacement.RunAsync(_context.Session, search, lines, _replacement.Peek(), files => _progress.Value = files, _stop.Token);
+        (_progress.Value, _stop) = (null, null);
+
+        // What stays in the list was not replaced. A replacement of nothing leaves the one before, which can still be taken back.
+        search.TakeOut(done.Lines);
+        if (done.FileCount > 0 || _done.Peek() is null)
+        {
+            _done.Value = done;
+        }
+
+        _isShown.Value = done == _done.Peek();
+        if (!_isShown.Peek() || _context.Session.HasEnded)
+        {
+            Tell("Nothing is replaced.", done.Left);
+        }
+    }
+
+    private async Task UndoAsync()
+    {
+        if (_done.Peek() is not { } done || _progress.Peek() is not null)
+        {
+            return;
+        }
+
+        _progress.Value = 0;
+        var left = await done.UndoAsync();
+        (_progress.Value, _done.Value) = (null, null);
+        var count = done.FileCount - left.Count;
+        Tell(count > 0 ? $"{EditorContext.GetCount(count, "file has its", "files have their")} old text again." : "Nothing is taken back.", left);
+        AskLater();
+    }
+
+    private void Tell(string text, IReadOnlyList<LeftFile> left) => _context.Say(left.Count == 0 ? text : $"{text} {GetLeft(left)}");
+
+    /// <summary>Names the files that stay as they are. Of many the first ones say enough.</summary>
+    private static string GetLeft(IReadOnlyList<LeftFile> left)
+    {
+        const int Named = 3;
+        return string.Join(" ", left.Take(Named).Select(static file => $"{file.Way} {file.Reason}{(file.Reason.EndsWith('.') ? "" : ".")}")) + (left.Count > Named ? $" And {left.Count - Named} more." : "");
+    }
+
+    /// <summary>Gets the lines of the list, or those of one item.</summary>
+    private FoundLine[] GetLines(FoundItem? item) => item switch
+    {
+        FoundLine line => [line],
+        FoundFile file => [.. file.Lines.OfType<FoundLine>()],
+        _ => [.. Search?.Files.OfType<FoundFile>().SelectMany(static file => file.Lines).OfType<FoundLine>() ?? []],
+    };
+
+    /// <summary>Says what a replacement has done, with the way back beside it.</summary>
+    private Plate CreateDone() => new(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+        .Left(new Icon(Icons.Ok) { Color = ThemeColor.Ok, VerticalAlignment = VerticalAlignment.Top, Margin = new InsetsF64(0, 2, 8, 0) })
+        .Right(new Button(new Command("Undo", UndoAsync) { Icon = Icons.Undo, CanExecute = () => UndoReplacement.CanExecute!() }) { Kind = ButtonKind.Quiet, VerticalAlignment = VerticalAlignment.Top })
+        .Center(new VStack(
+            new TextBlock(() => _done.Value is { } done ? $"{EditorContext.GetCount(done.MatchCount, "match", "matches")} replaced in {EditorContext.GetCount(done.FileCount, "file", "files")}" : "") { Wrapping = TextWrapping.Wrap },
+            new TextBlock(() => GetLeft(_done.Value?.Left ?? [])) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap }.IsVisible(() => _done.Value?.Left.Count > 0)) { Spacing = 3, VerticalAlignment = VerticalAlignment.Center }))
+    {
+        Padding = new InsetsF64(10, 6, 4, 6),
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+    };
+
     // Like a handler of an event: nobody waits for the end.
     private async void AskLater()
     {
         var asked = ++_asked;
+        _isShown.Value = false;
         _search.Peek()?.Cancel();
         if (_text.Peek().Length == 0)
         {
@@ -122,10 +226,14 @@ internal sealed class FindPane : IDisposable
 
     private HStack CreateState()
     {
-        var cancel = new Command("Stop", () => _search.Peek()?.Cancel()) { Icon = Icons.Stop };
+        var cancel = new Command("Stop", () =>
+        {
+            _search.Peek()?.Cancel();
+            _stop?.Cancel();
+        }) { Icon = Icons.Stop };
         return new HStack(
             new TextBlock(() => GetState()) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, VerticalAlignment = VerticalAlignment.Center },
-            new If(() => Search is { IsRunning: true }, () => Button.IconOnly(cancel).Kind(ButtonKind.Quiet))) { Spacing = 6 };
+            new If(() => Search is { IsRunning: true } || _progress.Value is not null, () => Button.IconOnly(cancel).Kind(ButtonKind.Quiet))) { Spacing = 6 };
     }
 
     private string GetState()
@@ -138,6 +246,11 @@ internal sealed class FindPane : IDisposable
         if (search.Error is { } error)
         {
             return error;
+        }
+
+        if (search.MatchCount == 0 && _isShown.Value)
+        {
+            return "";
         }
 
         var found = $"{EditorContext.GetCount(search.MatchCount, "match", "matches")} in {EditorContext.GetCount(search.Files.Count, "file", "files")}";
@@ -174,6 +287,23 @@ internal sealed class FindPane : IDisposable
                 _open(line, true);
             }
         });
+        var takeOut = new Command("Take out of the list", () =>
+        {
+            if (tree.TryGetCurrent(out var item))
+            {
+                search.TakeOut(GetLines(item).ToHashSet());
+            }
+        }) { Icon = Icons.Minus, Gesture = new KeyGesture(Key.Delete), CanExecute = () => tree.TryGetCurrent(out _) && _progress.Value is null };
+        var replace = new Command("Replace only here", () => ReplaceAsync(tree.TryGetCurrent(out var item) ? GetLines(item) : [])) { Icon = Icons.Swap, CanExecute = () => CanReplace && tree.TryGetCurrent(out _) };
+        var copy = new Command("Copy", () =>
+        {
+            if (tree.TryGetCurrent(out var item) && _context.Application.Clipboard is { } clipboard)
+            {
+                _ = clipboard.SetTextAsync(item is FoundFile file ? file.Path : ((FoundLine)item).Text);
+            }
+        }) { Icon = Icons.Copy };
+        tree.Commands.Add(takeOut);
+        tree.ContextMenu(() => tree.TryGetCurrent(out _) ? new Menu(new MenuItem(replace), new MenuItem(takeOut), new MenuSeparator(), new MenuItem(copy)) : null);
         return tree;
     }
 
@@ -195,14 +325,40 @@ internal sealed class FindPane : IDisposable
     private DockLayout CreateLine(State<FoundItem> item)
     {
         var get = () => item.Value as FoundLine;
-        var shown = new Computed<(string Text, int Start)>(() => get()?.GetShown(_letters.Value) ?? ("", 0));
+        var shown = new Computed<(string Text, TextSpan[] Spans)>(() => GetShown(get()));
         return new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(new TextBlock(() => $"{get()?.Index + 1}") { Kind = TextKind.Code, Color = ThemeColor.InkFaint, TextAlign = TextAlign.End, VerticalAlignment = VerticalAlignment.Center }.MinWidth(() => 30 * _context.TextScale))
-            .Center(new TextBlock(() => shown.Value.Text) { Kind = TextKind.Code, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(10, 0, 0, 0) }.Spans(() => GetSpans(get(), shown.Value.Text.Length, shown.Value.Start)))
+            .Center(new TextBlock(() => shown.Value.Text) { Kind = TextKind.Code, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(10, 0, 0, 0) }.Spans(() => shown.Value.Spans))
             .Tooltip(() => get()?.Text);
     }
 
-    /// <summary>The match is strong and has a color, so it is seen without the color too.</summary>
-    private static TextSpan[] GetSpans(FoundLine? line, int length, int start)
-        => line is null ? [] : [.. line.Matches.Where(match => match.Start >= start && match.Start < start + length).Select(match => new TextSpan(match.Start - start, Math.Min(match.Length, start + length - match.Start)) { Color = ThemeColor.Accent, Weight = 700 })];
+    /// <summary>Gets a line with its matches. They are strong, and what goes away has a line through it, so nobody needs the colors.</summary>
+    private (string Text, TextSpan[] Spans) GetShown(FoundLine? line)
+    {
+        if (line is null)
+        {
+            return ("", []);
+        }
+
+        if (_replaces.Value && Search?.Matcher is { } matcher)
+        {
+            try
+            {
+                var preview = line.GetPreview(matcher, _replacement.Value, _letters.Value);
+                return (preview.Text, [.. preview.Parts.Select(static part => new TextSpan(part.Range.Start, part.Range.Length)
+                {
+                    Color = part.IsNew ? ThemeColor.Ok : ThemeColor.Fault,
+                    Weight = part.IsNew ? 700 : 0,
+                    Decorations = part.IsNew ? TextDecorations.None : TextDecorations.Strikethrough,
+                })]);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                // The line is shown as it is.
+            }
+        }
+
+        var (text, start) = line.GetShown(_letters.Value);
+        return (text, [.. line.Matches.Where(match => match.Start >= start && match.Start < start + text.Length).Select(match => new TextSpan(match.Start - start, Math.Min(match.Length, start + text.Length - match.Start)) { Color = ThemeColor.Accent, Weight = 700 })]);
+    }
 }

@@ -122,6 +122,25 @@ public sealed class OpenText
         }
     }
 
+    /// <summary>Writes the text into its file for somebody who tells the user about many files at once.</summary>
+    /// <returns>Whether it was written. If not, another program has changed the file.</returns>
+    /// <exception cref="IOException">The file cannot be written.</exception>
+    /// <exception cref="InvalidDataException">The encoding does not have a character of the text.</exception>
+    internal async Task<bool> WriteAsync()
+    {
+        _saves.Value++;
+        await _alone.WaitAsync();
+        try
+        {
+            return await WriteAsync(Path!, replacesChanges: false);
+        }
+        finally
+        {
+            _alone.Release();
+            _saves.Value--;
+        }
+    }
+
     /// <summary>Takes the text of the file in the place of this one. Undo gives this one back.</summary>
     public async Task ReloadAsync()
     {

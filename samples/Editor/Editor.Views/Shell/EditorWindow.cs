@@ -55,7 +55,7 @@ public sealed class EditorWindow
     private readonly EditorStore? _store;
     private readonly State<bool> _isReady = new(false);
     private readonly CommandPalette _palette = new();
-    private readonly CommandPalette _files = new();
+    private readonly FilePalette _files;
     private readonly List<string> _closed = [];
 
     private string? _saved;
@@ -75,6 +75,7 @@ public sealed class EditorWindow
         _sides = [CreateSide("Open files", 0), CreateSide("Open files of the second side", 1)];
         _tree = new SidePlate(_context, () => Active.Active?.View.Text, (path, stays) => Open(path, stays, takesFocus: stays));
         _find = new FindPane(_context, OpenLine, close);
+        _files = new FilePalette(_context, OpenAt);
         _session.Told += (text, action, run) => _context.Say(text, action is null ? null : new Command(action, run!));
         _session.Removed += Remove;
 
@@ -93,7 +94,7 @@ public sealed class EditorWindow
             .Center(new If(() => IsStart, () => new Plate(new If(() => _isReady.Value, () => new StartView(_context, OpenFolder, OpenLast)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }) { Padding = default }, () => _work) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
         body.Drop((DropEvent e, FileList? _) => e.Effect = e.IsFromOutside && _session.Disk.IsOfComputer ? DropEffect.Copy : DropEffect.None, (DropEvent _, FileList files) => OpenAll(files));
         _window.TitleBar = CreateTitle();
-        _window.Content = new WindowContent(body, End);
+        _window.Content = new WindowContent(new ZStack(body, _files.Anchor) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }, End);
         _window.StateChanged += (_, _) =>
         {
             if (_window.IsActive)
@@ -128,6 +129,8 @@ public sealed class EditorWindow
     internal SidePlate Tree => _tree;
 
     internal FindPane Find => _find;
+
+    internal FilePalette Files => _files;
 
     internal IReadOnlyList<EditorSide> Sides => _sides;
 
@@ -466,11 +469,12 @@ public sealed class EditorWindow
             OpenFile = new Command("Open a file", OpenFileAsync) { Icon = Icons.File, Gesture = KeyGesture.Primary(Key.O), CanExecute = () => _session.Disk.IsOfComputer },
             OpenFolder = new Command("Open a folder", OpenFolderAsync) { Icon = Icons.FolderOpen, Gesture = KeyGesture.Primary(Key.O, KeyModifiers.Shift), CanExecute = () => _session.Disk.IsOfComputer },
             GoToFile = new Command("Go to a file", GoToFile) { Icon = Icons.Compass, Gesture = KeyGesture.Primary(Key.P), CanExecute = () => HasFolder },
-            FindInFiles = new Command("Find in files", FindInFiles) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.F, KeyModifiers.Shift), CanExecute = () => HasFolder, CheckedWhen = () => HasFind },
+            FindInFiles = new Command("Find in files", () => FindInFiles(replaces: false)) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.F, KeyModifiers.Shift), CanExecute = () => HasFolder, CheckedWhen = () => HasFind },
             Split = new Command("Two sides", ToggleTwo) { Icon = Icons.Columns, Gesture = KeyGesture.Primary(Key.Backslash), CheckedWhen = () => _hasTwo.Value },
             RunCommand = new Command("Run a command", () => _palette.Open(_window)) { Icon = Icons.Bolt, Gesture = KeyGesture.Primary(Key.K) },
             ShowTree = new Command("Show the files", () => ShowTree(!HasTree)) { Icon = Icons.Sidebar, Gesture = KeyGesture.Primary(Key.B), CanExecute = () => HasFolder, CheckedWhen = () => HasTree },
         };
+        var replace = new Command("Replace in files", () => FindInFiles(replaces: true)) { Icon = Icons.Swap, Gesture = KeyGesture.Primary(Key.H, KeyModifiers.Shift), CanExecute = () => HasFolder };
         var save = new Command("Save", SaveAsync) { Icon = Icons.Save, Gesture = KeyGesture.Primary(Key.S), CanExecute = () => Active.Active is not null };
         var saveAs = new Command("Save under another name", async () =>
         {
@@ -491,7 +495,7 @@ public sealed class EditorWindow
             Open(_closed[^1]);
             _closed.RemoveAt(_closed.Count - 1);
         }) { Icon = Icons.History, Gesture = KeyGesture.Primary(Key.T, KeyModifiers.Shift), CanExecute = () => _session.Texts.Count >= 0 && _closed.Count > 0 };
-        Command[] all = [commands.GoToFile, commands.FindInFiles, save, saveAs, saveAll, commands.NewText, commands.OpenFile, commands.OpenFolder, again, commands.Split, commands.ShowTree];
+        Command[] all = [commands.GoToFile, commands.FindInFiles, replace, save, saveAs, saveAll, commands.NewText, commands.OpenFile, commands.OpenFolder, again, commands.Split, commands.ShowTree];
         foreach (var command in all)
         {
             _window.Commands.Add(command);
@@ -499,9 +503,8 @@ public sealed class EditorWindow
 
         _window.Commands.Add(commands.RunCommand);
         _window.Commands.Add(new Command("Run a command", () => _palette.Open(_window)) { Gesture = KeyGesture.Primary(Key.P, KeyModifiers.Shift) });
-        _palette.Add("Files", () => [.. all, _tree.NewFile, _tree.NewFolder]);
+        _palette.Add("Files", () => [.. all, _find.UndoReplacement, _tree.NewFile, _tree.NewFolder]);
         _palette.Add("Text", () => Active.Active?.View.Editor.Commands ?? (IEnumerable<Command>)[]);
-        _files.Add("", () => _session.Folder is { } folder ? folder.Files.Files.Select(file => new Command(file.Way, () => Open(folder.GetPath(file.Way)))) : []);
         return commands;
     }
 
@@ -519,17 +522,25 @@ public sealed class EditorWindow
 
     private void ShowFind(bool isShown) => (_showsFind.Value, _front.Value) = (isShown, isShown ? Part.Find : Part.Code);
 
-    private void GoToFile()
+    private void GoToFile() => _files.Open(Active.Active?.View.Text.Path is { } path ? _session.Folder?.GetWay(path) : null);
+
+    private void OpenAt(string way, int? line)
     {
-        _ = _session.Folder?.Files.ReadWhenOldAsync();
-        _files.Open(_window);
+        if (_session.Folder is { } folder)
+        {
+            var tab = Open(folder.GetPath(way));
+            if (line is { } number)
+            {
+                GoTo(tab.View, number, 1);
+            }
+        }
     }
 
-    private void FindInFiles()
+    private void FindInFiles(bool replaces)
     {
         var text = Active.Active?.View.Editor.GetSelectedText() ?? "";
         ShowFind(true);
-        _application.Dispatcher.Post(() => _find.Ask(text.Contains('\n') ? "" : text));
+        _application.Dispatcher.Post(() => _find.Ask(text.Contains('\n') ? "" : text, replaces));
     }
 
     private async Task SaveAsync()

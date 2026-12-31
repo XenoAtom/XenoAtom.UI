@@ -104,7 +104,7 @@ internal sealed class EditorBench : IDisposable
     public void Find(string text)
     {
         App.Run(() => Editor.Context.Commands.FindInFiles.Execute());
-        App.Run(() => Editor.Find.Ask(text));
+        App.Run(() => Editor.Find.Ask(text, replaces: false));
         App.Advance(TimeSpan.FromMilliseconds(300));
         App.WaitUntil(() => Editor.Find.Search is { IsRunning: false });
         App.FinishMotion();

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Concurrent;
+using System.Text;
 using System.Text.RegularExpressions;
 using Files.Model;
 using XenoAtom.UI;
@@ -30,11 +31,10 @@ public sealed class FoundFile : FoundItem
 {
     internal FoundFile(string way, string path, IReadOnlyList<FoundLine> lines) : base(way)
     {
-        (Way, Path, Kind) = (way, path, FileKind.Get(way));
+        (Way, Path, Kind, AllLines) = (way, path, FileKind.Get(way), lines);
         foreach (var line in lines)
         {
             line.File = this;
-            Count += line.Matches.Count;
         }
 
         Lines.AddRange(lines);
@@ -58,8 +58,11 @@ public sealed class FoundFile : FoundItem
     /// <summary>Gets the lines. Somebody can take some out.</summary>
     public BindableList<FoundItem> Lines { get; } = [];
 
-    /// <summary>Gets how often something was found in it.</summary>
-    public int Count { get; }
+    /// <summary>Gets how often something was found in these lines.</summary>
+    public int Count => Lines.Sum(static line => ((FoundLine)line).Matches.Count);
+
+    /// <summary>Gets all lines that were found, with those that somebody has taken out.</summary>
+    internal IReadOnlyList<FoundLine> AllLines { get; }
 }
 
 /// <summary>A line in which something was found.</summary>
@@ -71,6 +74,10 @@ public sealed class FoundLine : FoundItem
     private const int Before = 200;
     private const string Ellipsis = "…";
 
+    // The whole line, and of a very long one the same as the text that is shown.
+    private readonly string _line;
+    private readonly int _lineStart;
+
     internal FoundLine(string way, int index, string line, IReadOnlyList<TextRange> matches) : base($"{way}:{index}")
     {
         (Index, Matches) = (index, matches);
@@ -80,6 +87,7 @@ public sealed class FoundLine : FoundItem
         var indent = line.Length - line.AsSpan().TrimStart().Length;
         TextStart = first - indent > MostBefore ? first - Before : Math.Min(first, indent);
         Text = line.AsSpan(TextStart, Math.Min(LongestText, line.Length - TextStart)).TrimEnd().ToString();
+        (_line, _lineStart) = line.Length <= LongestText ? (line, 0) : (Text, TextStart);
     }
 
     /// <summary>Gets the file.</summary>
@@ -118,7 +126,52 @@ public sealed class FoundLine : FoundItem
 
         return (Ellipsis + Text[cut..], TextStart + cut - Ellipsis.Length);
     }
+
+    /// <summary>Gets what a list shows when the matches get another text.</summary>
+    /// <param name="search">What has found them.</param>
+    /// <param name="replacement">The other text.</param>
+    /// <param name="room">The number of letters.</param>
+    public FoundPreview GetPreview(TextSearch search, string replacement, int room)
+    {
+        var snapshot = new TextSnapshot(_line);
+        var news = new string[Matches.Count];
+        for (var i = 0; i < news.Length; i++)
+        {
+            var (start, end) = (Matches[i].Start - _lineStart, Matches[i].End - _lineStart);
+            news[i] = end <= _line.Length ? search.GetReplacement(snapshot, new TextRange(start, end), replacement) : replacement;
+        }
+
+        // The new text behind the first match has to be seen, too.
+        var (shown, first) = GetShown(Math.Max(room / 2, room - news[0].Length));
+        var text = new StringBuilder();
+        var parts = new List<(TextRange Range, bool IsNew)>();
+        var place = 0;
+        for (var i = 0; i < news.Length && Matches[i].Start - first < shown.Length; i++)
+        {
+            var (start, end) = (Matches[i].Start - first, Math.Min(Matches[i].End - first, shown.Length));
+            text.Append(shown, place, start - place);
+            Add(shown.AsSpan(start, end - start), isNew: false);
+            Add(news[i], isNew: true);
+            place = end;
+        }
+
+        return new FoundPreview(text.Append(shown, place, shown.Length - place).ToString(), parts);
+
+        void Add(ReadOnlySpan<char> part, bool isNew)
+        {
+            if (!part.IsEmpty)
+            {
+                parts.Add((new TextRange(text.Length, text.Length + part.Length), isNew));
+                text.Append(part);
+            }
+        }
+    }
 }
+
+/// <summary>A line as it will be, with what goes away still in it.</summary>
+/// <param name="Text">The text that a list shows.</param>
+/// <param name="Parts">What goes away and what comes, in the order of the text.</param>
+public sealed record FoundPreview(string Text, IReadOnlyList<(TextRange Range, bool IsNew)> Parts);
 
 /// <summary>Looks for a text in all files of a folder, on threads of its own. What it finds comes in the order of the tree, while it still reads.</summary>
 public sealed class FolderSearch
@@ -150,6 +203,7 @@ public sealed class FolderSearch
 
     private readonly State<bool> _isRunning = new(true);
     private readonly State<int> _shownMatches = new(0);
+    private readonly State<int> _takenMatches = new(0);
     private readonly State<int> _shownRead = new(0);
     private readonly State<int> _shownSkipped = new(0);
     private readonly State<string?> _shownError = new(null);
@@ -165,8 +219,8 @@ public sealed class FolderSearch
     /// <summary>Gets whether it still reads.</summary>
     public bool IsRunning => _isRunning.Value;
 
-    /// <summary>Gets how often it has found something.</summary>
-    public int MatchCount => _shownMatches.Value;
+    /// <summary>Gets how often it has found something, without what somebody has taken out of the list.</summary>
+    public int MatchCount => _shownMatches.Value - _takenMatches.Value;
 
     /// <summary>Gets how many files it has read.</summary>
     public int ReadCount => _shownRead.Value;
@@ -175,10 +229,13 @@ public sealed class FolderSearch
     public int SkippedCount => _shownSkipped.Value;
 
     /// <summary>Gets whether there is more than <see cref="MostMatches"/>.</summary>
-    public bool HasMore => MatchCount >= MostMatches;
+    public bool HasMore => _shownMatches.Value >= MostMatches;
 
     /// <summary>Gets what is wrong with the question or the folder, or <see langword="null"/>.</summary>
     public string? Error => _shownError.Value;
+
+    /// <summary>Gets what compares, or <see langword="null"/> while nothing was found.</summary>
+    internal TextSearch? Matcher { get; private set; }
 
     /// <summary>Gets a task that ends with the search, and never fails.</summary>
     public Task Completion { get; private set; } = Task.CompletedTask;
@@ -202,15 +259,38 @@ public sealed class FolderSearch
         _isRunning.Value = false;
     }
 
+    /// <summary>Takes lines out of the list, and a file with its last one. The files on the disk stay as they are.</summary>
+    /// <param name="lines">The lines.</param>
+    public void TakeOut(IReadOnlySet<FoundLine> lines)
+    {
+        foreach (var file in lines.Select(static line => line.File).Distinct().ToArray())
+        {
+            var stay = file.Lines.Where(line => !lines.Contains((FoundLine)line)).ToArray();
+            _takenMatches.Value += file.Lines.Sum(line => lines.Contains((FoundLine)line) ? ((FoundLine)line).Matches.Count : 0);
+            if (stay.Length == 0)
+            {
+                Files.Remove(file);
+            }
+
+            for (var i = file.Lines.Count - 1; i >= 0; i--)
+            {
+                if (lines.Contains((FoundLine)file.Lines[i]))
+                {
+                    file.Lines.RemoveAt(i);
+                }
+            }
+        }
+    }
+
     /// <summary>Finds all lines of a text.</summary>
     /// <param name="search">What it looks for.</param>
     /// <param name="way">The path of the file.</param>
     /// <param name="text">The text.</param>
     /// <param name="mostMatches">When it ends.</param>
+    /// <param name="ranges">Gets the matches, in the order of the lines.</param>
     /// <param name="cancellationToken">Ends it earlier.</param>
-    internal static List<FoundLine> FindLines(TextSearch search, string way, TextSnapshot text, int mostMatches, CancellationToken cancellationToken)
+    internal static List<FoundLine> FindLines(TextSearch search, string way, TextSnapshot text, int mostMatches, List<TextRange> ranges, CancellationToken cancellationToken)
     {
-        var ranges = new List<TextRange>();
         search.FindAll(text, 0, text.Length, ranges, mostMatches, cancellationToken);
         var lines = new List<FoundLine>();
         var matches = new List<TextRange>();
@@ -233,7 +313,7 @@ public sealed class FolderSearch
     {
         try
         {
-            var search = new TextSearch(_question.Text, _question.Options);
+            var search = Matcher = new TextSearch(_question.Text, _question.Options);
             var filter = GetFilter(_question.Files);
             using var work = new BlockingCollection<(int Number, WalkedFile File)>(1024);
             var readers = new Task[Math.Clamp(Environment.ProcessorCount - 2, 1, 8)];
@@ -323,7 +403,7 @@ public sealed class FolderSearch
             }
 
             Interlocked.Increment(ref _read);
-            return FindLines(search, file.Way, text, MostMatches, _end.Token) is { Count: > 0 } lines ? new FoundFile(file.Way, path, lines) : null;
+            return FindLines(search, file.Way, text, MostMatches, [], _end.Token) is { Count: > 0 } lines ? new FoundFile(file.Way, path, lines) : null;
         }
         catch (InvalidDataException)
         {

@@ -221,7 +221,7 @@ public class WorkTests
     {
         var line = "        var level = station.GetLevel(time) + offset + correction.At(time);";
         var search = new XenoAtom.UI.Text.TextSearch("time", default);
-        var found = FolderSearch.FindLines(search, "a.cs", new XenoAtom.UI.Text.TextSnapshot(line), 100, default)[0];
+        var found = FolderSearch.FindLines(search, "a.cs", new XenoAtom.UI.Text.TextSnapshot(line), 100, [], default)[0];
         Assert.AreEqual((line.Trim(), 8), found.GetShown(60));
         var (text, start) = found.GetShown(20);
         Assert.StartsWith("…", text);
@@ -230,7 +230,7 @@ public class WorkTests
         Assert.IsLessThanOrEqualTo(20, place + 4);
 
         // A long line keeps only a part, and the place of the match stays right.
-        var wide = FolderSearch.FindLines(search, "a.js", new XenoAtom.UI.Text.TextSnapshot(new string('x', 5000) + "time" + new string('y', 5000)), 100, default)[0];
+        var wide = FolderSearch.FindLines(search, "a.js", new XenoAtom.UI.Text.TextSnapshot(new string('x', 5000) + "time" + new string('y', 5000)), 100, [], default)[0];
         foreach (var room in (int[])[1, 8, 40, 4000])
         {
             (text, start) = wide.GetShown(room);

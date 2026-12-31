@@ -74,6 +74,20 @@ public class PictureTests
             bench.App.Run(() => bench.View.Editor.GoTo(31, 20));
             bench.App.Type(" ");
             Save(bench, $"two-{look}");
+            bench.App.PressKey(XenoAtom.UI.Input.Key.P, XenoAtom.UI.Input.KeyModifiers.Control);
+            Save(bench, $"files-last-{look}");
+            bench.App.Type("ti");
+            Save(bench, $"files-{look}");
+            bench.App.PressKey(XenoAtom.UI.Input.Key.Escape);
+            bench.App.Run(bench.Editor.ToggleTwo);
+            bench.Find("station");
+            bench.App.Run(() => bench.Editor.Find.Ask("", replaces: true));
+            bench.App.Run(() => bench.App.Find(XenoAtom.UI.Accessibility.Role.TextBox, "Replace with").Focus());
+            bench.App.Type("harbor");
+            Save(bench, $"replace-{look}");
+            bench.App.Find(XenoAtom.UI.Accessibility.Role.Button, "Replace all").Press();
+            bench.App.WaitUntil(() => bench.Editor.Find.Replacement is not null);
+            Save(bench, $"replaced-{look}");
         }
 
         // The first start, one folder, and as many as somebody has after a year.
