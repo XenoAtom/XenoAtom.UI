@@ -11,7 +11,7 @@ using XenoAtom.UI.Input;
 namespace Files.Views;
 
 /// <summary>The files of the open folder: as a list with columns, as tiles, or as a wall of pictures. All three show the same files, and share the selection.</summary>
-internal sealed class FilesList
+internal sealed class FilesList : IDisposable
 {
     // With more files a header says nothing any more, and to find the groups of all of them takes time.
     private const int MostGrouped = 20_000;
@@ -27,6 +27,7 @@ internal sealed class FilesList
     private (FileColumn Column, DataGridColumn<FileEntry> Shown)[] _columns = [];
     private bool _isSelecting;
     private bool _renamesNext;
+    private readonly Run[] _followers;
     private bool _writesSort;
 
     /// <summary>Initializes a new instance of the <see cref="FilesList"/> class.</summary>
@@ -50,9 +51,23 @@ internal sealed class FilesList
 
         _slot = new ContentSlot(new ComputedVisual(() => Get(_shown.Value)));
         _view.Arrived += OnArrived;
-        _ = new Follower<DataGridSort?>(() => Grid.Sorts.Count > 0 ? Grid.Sorts[0] : null, TakeSort).Start();
-        _ = new Follower<FolderLook>(() => pane.Look, ShowSort).Start();
-        _ = new Follower<FileEntry[]>(() => _shown.Value == FilesView.Wall ? [.. _view.Items] : [], _shapes.Read).Start();
+        _followers = [
+            new Follower<DataGridSort?>(() => Grid.Sorts.Count > 0 ? Grid.Sorts[0] : null, TakeSort).Start(),
+            new Follower<FolderLook>(() => pane.Look, ShowSort).Start(),
+            new Follower<FileEntry[]>(() => _shown.Value == FilesView.Wall ? [.. _view.Items] : [], _shapes.Read).Start(),
+        ];
+    }
+
+    /// <summary>Follows nothing any more, and reads nothing.</summary>
+    public void Dispose()
+    {
+        _view.Arrived -= OnArrived;
+        foreach (var follower in _followers)
+        {
+            follower.Dispose();
+        }
+
+        _shapes.Stop();
     }
 
     /// <summary>Gets the list with columns.</summary>

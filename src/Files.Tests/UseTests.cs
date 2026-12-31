@@ -127,6 +127,9 @@ public class UseTests
         bench.Pass(5);
         bench.App.ChangeState(XenoAtom.UI.Hosting.WindowState.Hidden);
         bench.Pass(2);
+
+        // A reading that began before can still be on its way, on a real thread.
+        bench.PassUntil(() => bench.Session.Readers.Values.All(static reader => !reader.IsBusy));
         var count = bench.Disk.ReadCount;
         var work = bench.App.CountWork(() => bench.App.Advance(TimeSpan.FromHours(1)));
         Assert.AreEqual(count, bench.Disk.ReadCount);

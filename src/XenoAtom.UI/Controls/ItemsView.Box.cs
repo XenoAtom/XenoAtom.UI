@@ -140,13 +140,17 @@ public abstract partial class ItemsView
         public void Finish()
         {
             var (isDrawn, touched) = (IsDrawn, _touched);
-            var isDown = isDrawn && GetPointer().Y >= GetStart().Y;
-            if (isDrawn && !touched.IsEmpty && list.FindTouched(touched, isFirst: true) is >= 0 and var first && list.FindTouched(touched, isFirst: false) is >= 0 and var last)
+            if (isDrawn && !touched.IsEmpty)
             {
-                list._ways++;
-                list.RangeStart = isDown ? first : last;
-                list.SetCurrent(isDown ? last : first, motion: null);
-                Complete(touched);
+                var (start, pointer) = (GetStart(), GetPointer());
+                var isDown = pointer.Y >= start.Y;
+                if (list.FindTouched(touched, isFirst: isDown, start.X) is >= 0 and var from && list.FindTouched(touched, isFirst: !isDown, pointer.X) is >= 0 and var to)
+                {
+                    list._ways++;
+                    list.RangeStart = from;
+                    list.SetCurrent(to, motion: null);
+                    Complete(touched);
+                }
             }
 
             End();
@@ -282,19 +286,28 @@ public abstract partial class ItemsView
     /// <summary>Items that were not here can be here now.</summary>
     private protected void OnItemsLoaded() => _box?.OnLoaded();
 
-    /// <summary>Finds the first or the last item that is touched, or -1.</summary>
-    private int FindTouched(in TouchedLines touched, bool isFirst)
+    /// <summary>Finds an item in the first or the last line that is touched, or -1.</summary>
+    /// <param name="touched">What is touched.</param>
+    /// <param name="isFirst">Whether it is the first line.</param>
+    /// <param name="x">Where it is in the line. The nearest one is found.</param>
+    private int FindTouched(in TouchedLines touched, bool isFirst, double x)
     {
         for (var index = isFirst ? touched.First : touched.Last; touched.HasLineOf(index);)
         {
             var (line, end) = _rows.GetLine(index);
             var (first, last) = _rows.GetTouched(line, touched);
-            for (var i = isFirst ? first : last; i >= first && i <= last; i += isFirst ? 1 : -1)
+            var (nearest, distance) = (-1, double.PositiveInfinity);
+            for (var i = first; i <= last; i++)
             {
-                if (CanUse(i))
+                if (CanUse(i) && _rows.GetBounds(i) is var bounds && Math.Max(bounds.Left - x, x - bounds.Right) is var away && away < distance)
                 {
-                    return i;
+                    (nearest, distance) = (i, away);
                 }
+            }
+
+            if (nearest >= 0)
+            {
+                return nearest;
             }
 
             index = isFirst ? end + 1 : line - 1;

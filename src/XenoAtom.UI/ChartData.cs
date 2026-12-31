@@ -233,9 +233,9 @@ public sealed class ChartData
                 return 0;
             }
 
-            // At most four corners for each column, and never more than there are points.
+            // At most four corners for each column, and never more than there are points. The last four are for the rest, when the numbers are so large that nobody knows how many columns there are.
             var columns = column > 0 ? ((this[span.End - 1].X - this[span.First].X) / column) + 2 : double.PositiveInfinity;
-            var room = (int)Math.Min(span.Count, 4 * columns);
+            var room = (int)Math.Min(span.Count, 4 * (columns + 1));
             if (corners.Length < room)
             {
                 corners.RentAtLeast(room);
@@ -246,11 +246,16 @@ public sealed class ChartData
             for (var first = span.First; first < span.End;)
             {
                 var point = this[first];
-                var end = column > 0 ? FindFrom(first + 1, span.End, (Math.Floor(point.X / column) + 1) * column) : first + 1;
-                if (end - first <= 4 || count + 4 > result.Length)
+
+                var end = column > 0 ? FindFrom(first + 1, span.End, GetNextColumn(point.X, column)) : first + 1;
+                if (span.End - first > result.Length - count && count + 8 > result.Length)
                 {
-                    // The second one never happens with the room from above, unless numbers are so large that two columns are the same number.
-                    for (; first < end && count < result.Length; first++)
+                    end = span.End;
+                }
+
+                if (end - first <= 4)
+                {
+                    for (; first < end; first++)
                     {
                         result[count++] = this[first];
                     }
@@ -275,6 +280,27 @@ public sealed class ChartData
 
             return count;
         }
+    }
+
+    /// <summary>Gets the first number in the column behind the one of a number.</summary>
+    private static double GetNextColumn(double x, double column)
+    {
+        var next = Math.Floor(x / column) + 1;
+        var start = next * column;
+
+        // The product is rounded, so the column can begin a few numbers before or behind it.
+        for (var i = 0; i < 4 && Math.Floor(Math.BitDecrement(start) / column) >= next; i++)
+        {
+            start = Math.BitDecrement(start);
+        }
+
+        for (var i = 0; i < 4 && Math.Floor(start / column) < next; i++)
+        {
+            start = Math.BitIncrement(start);
+        }
+
+        // Beside a large number the next column can begin at the same one.
+        return Math.Max(start, Math.BitIncrement(x));
     }
 
     private ref ChartPoint this[long number] => ref _points[number & (_points.Length - 1)];

@@ -89,6 +89,10 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
         }
     }
 
+    /// <summary>Gets or sets what the text is for a screen reader, or <see cref="Role.None"/> for a text. A page has headings and code.</summary>
+    [Bindable]
+    internal partial Role ReadAs { get; set; }
+
     /// <summary>Gets what the user has selected, or <see langword="null"/> when nobody can select or has done so.</summary>
     /// <remarks>An area looks here whether the text selects alone, and then selects in it.</remarks>
     [Bindable(Kind = PropertyKind.Picture, IsCorrected = true)]
@@ -263,7 +267,7 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
         }
 
         // Some readers do not look into a text, and there would be its links.
-        semantics.Role = text.Links.Count > 0 ? Role.Paragraph : Role.Text;
+        semantics.Role = ReadAs is var role and not Role.None ? role : text.Links.Count > 0 ? Role.Paragraph : Role.Text;
     }
 
     /// <inheritdoc/>

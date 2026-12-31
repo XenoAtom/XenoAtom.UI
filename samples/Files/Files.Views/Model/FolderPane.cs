@@ -75,7 +75,7 @@ public sealed class FolderPane
     public void Open(Folder folder)
     {
         ArgumentNullException.ThrowIfNull(folder);
-        if (folder != _current.Peek())
+        if (!_session.HasEnded && folder != _current.Peek())
         {
             Remember(_back);
             _forward.Clear();

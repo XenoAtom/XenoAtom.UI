@@ -11,13 +11,14 @@ using XenoAtom.UI.Rendering;
 namespace Files.Views;
 
 /// <summary>An open folder with its head, its files, and what somebody can do with the selected ones.</summary>
-internal sealed class PaneView
+internal sealed class PaneView : IDisposable
 {
     // Below, the head is small from the start. In units with texts of 100 %.
     private const double LowHeight = 520;
 
     private readonly Action<FileEntry, bool> _open;
     private readonly State<bool> _isScrolled = new(false);
+    private readonly Run[] _followers;
 
     /// <summary>Initializes a new instance of the <see cref="PaneView"/> class.</summary>
     /// <param name="context">What the window shares.</param>
@@ -42,9 +43,11 @@ internal sealed class PaneView
         Visual.PreviewPointerPressed += (Visual _, ref PointerEvent _) => activate();
         Visual.PreviewKeyDown += (Visual _, ref KeyEvent _) => activate();
         actions.Attach(this);
-        _ = new Follower<Visual>(() => List.Current, list => Head.Search.Results = list).Start();
-        _ = new Follower<bool>(() => hasBar.Value, _ => ShowCurrent()).Start();
-        _ = new Follower<(double Offset, double Title)>(() => (List.Current.ScrollPart.Offset.Y, Head.TitleRoom), state => FollowScroll(state.Offset, state.Title)).Start();
+        _followers = [
+            new Follower<Visual>(() => List.Current, list => Head.Search.Results = list).Start(),
+            new Follower<bool>(() => hasBar.Value, _ => ShowCurrent()).Start(),
+            new Follower<(double Offset, double Title)>(() => (List.Current.ScrollPart.Offset.Y, Head.TitleRoom), state => FollowScroll(state.Offset, state.Title)).Start(),
+        ];
     }
 
     /// <summary>Gets the folder.</summary>
@@ -61,6 +64,18 @@ internal sealed class PaneView
 
     /// <summary>Gets the visual.</summary>
     public Visual Visual { get; }
+
+    /// <summary>Follows nothing any more, because the tab or the second folder is closed.</summary>
+    public void Dispose()
+    {
+        foreach (var follower in _followers)
+        {
+            follower.Dispose();
+        }
+
+        List.Dispose();
+        Head.Dispose();
+    }
 
     /// <summary>Opens a file as somebody does who presses it twice.</summary>
     public void Open(FileEntry entry, bool isApart) => _open(entry, isApart);

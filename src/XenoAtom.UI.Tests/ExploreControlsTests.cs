@@ -63,6 +63,10 @@ public sealed class ExploreControlsTests
         owner.Click(() => popup.Open(owner));
         Node[] nodes = [new("One", count) { Area = RectF64.FromSize(10, 10, 60, 30) }, new("Two", count) { Area = RectF64.FromSize(110, 40, 60, 30) }, new("Far", count) { Area = RectF64.FromSize(500, 300, 60, 30), CanMove = false }];
         nodes[2].Clicked += (_, _) => count.Value++;
+        var (changingText, changingCode) = (new TextPart(), new CodePart("var a = 1;\nvar b = 2;"));
+        changingText.Bind.Runs.BindTo(new Computed<IReadOnlyList<TextRun>?>(() => [$"Text {count.Value} with a ", new TextRun("link") { Link = new Uri("https://example.com") }]));
+        changingText.Bind.Marker.BindTo(new Computed<string?>(() => count.Value % 3 == 0 ? "•" : null));
+        changingCode.Bind.Title.BindTo(new Computed<string?>(() => count.Value % 2 == 0 ? "Code" : null));
         var serial = new State<string>("12");
         var menuOwner = new Button("Menu");
         var toggle = new Command("Open", () => isOpen.Value = !isOpen.Value) { CheckedWhen = () => isOpen.Value, Gesture = KeyGesture.Primary(Key.S), Icon = Icons.Sidebar, Importance = CommandImportance.High };
@@ -230,6 +234,20 @@ public sealed class ExploreControlsTests
                     Nodes = { nodes[0], nodes[1], nodes[2] },
                 }.Grid(() => count.Value % 3 * 10).ShowsAll(() => isOn.Value).MaxWidth(() => 60 + (count.Value * 61 % 400)).Height(() => 60 + (count.Value * 37 % 160)),
 
+                // All parts fit: the height of one that nobody has seen is an estimate, and a new window would have another one.
+                new DocumentFlow
+                {
+                    Name = "Page",
+                    Width = 300,
+                    Parts =
+                    {
+                        new TextPart("A page") { Kind = TextKind.Heading },
+                        changingText,
+                        changingCode,
+                        new VisualPart(() => new Button("In the page").Click(() => count.Value++)),
+                    },
+                }.Height(() => 620 + (count.Value % 3 * 20)).ContentWidth(() => 200 + (count.Value * 31 % 100)),
+
                 // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),
                 new HStack(new Link("Page", new Uri("https://example.com")), new Link("File", new Uri("file:///nothing")), new Link().Text(() => $"Link {count.Value}").Click(() => count.Value++)) { Spacing = 6 },
@@ -239,6 +257,7 @@ public sealed class ExploreControlsTests
                     new Field("Own", new TextBox().Validate(static text => text.Length > 1 ? "Too long" : null)) { Help = "One letter" },
                     new If(() => count.Value % 3 == 1, static () => new Field("Comes and goes", new CheckBox("In a field")))),
                 new TextBox { Name = "Host", IsClearable = true },
+                new TextArea { Name = "Message", EnterCommits = true, MaxLength = 200, Text = "Some words\nin two lines" }.Validate(static text => text.EndsWith(' ') ? "A space" : null).MinRows(() => 1 + (count.Value % 3)).MaxRows(() => 2 + (count.Value % 5)).Width(() => 80 + (count.Value * 43 % 200)).OnCommitted(_ => count.Value++),
                 new SearchBox { Name = "Search", Width = 160 }.ResultCount(() => count.Value),
                 TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),
                 new NumberBox<int>(count) { Name = "Number", Unit = "s", Minimum = 0, Maximum = 5 },
@@ -305,7 +324,7 @@ public sealed class ExploreControlsTests
                     new Button("Read again").Click(() => _ = twigs[0].Children?.ReloadAsync())) { Spacing = 6 },
                 new WrapStack(
                     new Button("Another line").Click(() => code.Insert(code.GetLine(count.Value % code.LineCount).Start, $"line {count.Value}\n")),
-                    new CodeEditor(code) { Name = "Code", Width = 200, Height = 100 }.WrapsLines(() => count.Value % 2 == 1).TabSize(() => (count.Value % 8) + 1),
+                    CreateNoted(new CodeEditor(code) { Name = "Code", Width = 200, Height = 100, FoldFinder = IndentFoldFinder.Default, Completer = new WordCompleter() }).WrapsLines(() => count.Value % 2 == 1).TabSize(() => (count.Value % 8) + 1).SpaceMarks(() => (EditorSpaceMarks)(count.Value % 3)),
                     new CodeEditor(code) { Name = "The same code", Width = 120, Height = 60 }.ShowsLineNumbers(() => count.Value % 3 == 0).IsReadOnly(() => count.Value % 4 == 3)) { Spacing = 6 },
                 new WrapStack(
                     new Button("Write").Click(() => LogViewTests.AddLines(lines, 20, "\e[1mLine\e[0m")),
@@ -350,5 +369,23 @@ public sealed class ExploreControlsTests
         public LazyItems<Twig>? Children { get; } = key > 200 ? null : new LazyItems<Twig>(_ => count.Peek() % 5 == 4
             ? Task.FromException<IReadOnlyList<Twig>>(new IOException("Not now"))
             : Task.FromResult<IReadOnlyList<Twig>>([.. Enumerable.Range(0, key % 4).Select(i => new Twig((key * 5) + i, count))]));
+    }
+
+    /// <summary>An editor with notes that stand at any place after some edits, and something between its lines.</summary>
+    private static CodeEditor CreateNoted(CodeEditor editor)
+    {
+        editor.SetNotes("test", [new EditorNote(0, 5, EditorNoteKind.Error) { Text = "Wrong", LineText = "wrong" }, new EditorNote(12, 6, EditorNoteKind.Warning) { Text = "Not good" }, new EditorNote(11, 24, EditorNoteKind.Changed)]);
+        editor.SignPressed += static (sender, e) => ((CodeEditor)sender!).SetNotes("marks", [new EditorNote(((CodeEditor)sender).Document.GetLine(e.Value - 1).Start, 0, (EditorNoteKind)(e.Value % 8))]);
+        editor.HintSource = static (position, _) => new(position % 2 == 0 ? new TextBlock($"At {position}") : null);
+        editor.AddBelowLine(2, new Button("Between"));
+        return editor;
+    }
+
+    private sealed class WordCompleter : ITextCompleter
+    {
+        public bool IsTrigger(char character) => character == '.';
+
+        public ValueTask<IReadOnlyList<TextCompletion>> CompleteAsync(TextCompletionRequest request, CancellationToken cancellationToken)
+            => new([new("first"), new("second") { Detail = "2" }, new("both") { NewText = "()", CaretOffset = 1 }]);
     }
 }

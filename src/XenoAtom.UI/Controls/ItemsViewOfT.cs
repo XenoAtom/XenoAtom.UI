@@ -296,7 +296,8 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         if (list._isUsed && !Bind.Selection.IsBound && !ReferenceEquals(Bind.Selection.Peek(), list.Bind.Selection.Peek()))
         {
             _isUsed = true;
-            Bind.Selection.Peek().CopyFrom(list.Bind.Selection.Peek());
+            var selection = Bind.Selection.Peek();
+            selection.Change(selection.CopyFrom(list.Bind.Selection.Peek()));
         }
 
         if (list._isCurrentKnown && list.Bind.CurrentIndex.Peek() is >= 0 and var current)

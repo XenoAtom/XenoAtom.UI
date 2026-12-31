@@ -11,7 +11,53 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>Text that a person writes into a field, through the window system and its input method.</summary>
 internal static class TextChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("text-early", KeysWriteWhileTheAppIsBusy), ("text-held", AKeyThatIsHeldWrites), ("clipboard", ClipboardIsShared), ("text-popup", KeysWriteIntoAPopup), ("input-method", InputMethodWrites), ("text-area", SelectsOverTexts)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("text-early", KeysWriteWhileTheAppIsBusy), ("text-held", AKeyThatIsHeldWrites), ("clipboard", ClipboardIsShared), ("text-popup", KeysWriteIntoAPopup), ("input-method", InputMethodWrites), ("text-area", SelectsOverTexts), ("text-lines", WritesSeveralLines)];
+
+    /// <summary>A field for several lines grows while somebody writes, and Tab leaves it.</summary>
+    private static void WritesSeveralLines(CheckOptions options)
+    {
+        var (text, committed) = (new State<string>(""), 0);
+        var (area, below) = (new TextArea { MinRows = 2, MaxRows = 4 }.Text(text).OnCommitted(_ => committed++), new TextBox());
+        CheckRun.Start(options, () => new Window("Lines") { Width = 400, Height = 300, Content = new Form(new Field("Notes", area), new Field("Next", below)) { Padding = new InsetsF64(20) } }, async (run, window) =>
+        {
+            await run.ShowsItsScene(window);
+            if (!run.User.CanActivate)
+            {
+                text.Value = "1\n2\n3";
+                await run.ShowsItsScene(window);
+                return;
+            }
+
+            window.Activate();
+            await run.Until(() => window.IsActive);
+            var height = area.Size.Height;
+            var place = area.GetPositionInWindow();
+            run.User.Click(window, new PointF64(place.X + 30, place.Y + 30));
+            await run.Until(() => area.IsFocused);
+            foreach (var key in new[] { Key.A, Key.Enter, Key.B, Key.Enter, Key.C })
+            {
+                run.User.Type(key);
+            }
+
+            await run.Until(() => text.Value == "a\nb\nc");
+            await run.ShowsItsScene(window);
+            CheckRun.IsTrue(area.Size.Height > height);
+            run.User.Type(Key.Enter);
+            run.User.Type(Key.Enter);
+            run.User.Type(Key.Enter);
+            await run.Until(() => area.ScrollPart.Offset.Y > 0);
+            await run.ShowsItsScene(window);
+            run.User.Type(Key.Z, KeyModifiers.Control);
+            run.User.Type(Key.A, KeyModifiers.Control);
+            run.User.Type(Key.C, KeyModifiers.Control);
+            await run.Settle();
+            CheckRun.AreEqual(text.Value, run.User.Clipboard);
+            CheckRun.AreEqual(0, committed);
+            run.User.Type(Key.Tab);
+            await run.Until(() => below.IsFocused && committed == 1);
+            await run.ShowsItsScene(window);
+        });
+    }
 
     /// <summary>Drags from the middle of one text to the middle of another, and another program gets the copy.</summary>
     private static void SelectsOverTexts(CheckOptions options)

@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "id": "document-flow",
+  "name": "DocumentFlow",
+  "category": "Text",
+  "description": "A long page to read: texts, code, pictures and controls below each other. It has no plate of its own, and is at most 720 wide, so that no line is too long. The room says what belongs together: much above a heading, little between the items of a list. A quote has a line of the accent at its side, and code stands in a well with a button that copies it. The user selects over all of it, and nothing moves by itself.",
+  "states": [
+    "default",
+    "selected"
+  ],
+  "variants": [
+    {
+      "id": "page",
+      "label": "A page",
+      "root": {
+        "tag": "div",
+        "className": "page",
+        "children": [
+          {
+            "tag": "h2",
+            "className": "title",
+            "children": [
+              {
+                "tag": "span",
+                "className": "",
+                "text": "Release notes"
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "",
+            "children": [
+              {
+                "tag": "span",
+                "className": "",
+                "text": "Version 2 opens "
+              },
+              {
+                "tag": "span",
+                "className": "strong",
+                "text": "large files"
+              },
+              {
+                "tag": "span",
+                "className": "",
+                "text": " at once."
+              }
+            ]
+          },
+          {
+            "tag": "h3",
+            "className": "",
+            "children": [
+              {
+                "tag": "span",
+                "className": "",
+                "text": "What is new"
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "item",
+            "children": [
+              {
+                "tag": "span",
+                "className": "marker",
+                "text": "•"
+              },
+              {
+                "tag": "span",
+                "className": "",
+                "text": "Search in all files"
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "item in",
+            "children": [
+              {
+                "tag": "span",
+                "className": "marker",
+                "text": "•"
+              },
+              {
+                "tag": "span",
+                "className": "",
+                "text": "With regular expressions"
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "quote",
+            "children": [
+              {
+                "tag": "span",
+                "className": "",
+                "text": "It is the first editor that does not wait for my disk."
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "code",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Shell"
+              },
+              {
+                "tag": "span",
+                "className": "copy",
+                "text": "⧉"
+              },
+              {
+                "tag": "code",
+                "className": "",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "",
+                    "text": "dotnet add package XenoAtom.UI"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "attributes": {
+          "role": "document",
+          "aria-label": "Release notes"
+        }
+      }
+    },
+    {
+      "id": "selected",
+      "label": "Selected",
+      "root": {
+        "tag": "div",
+        "className": "page is-focus",
+        "children": [
+          {
+            "tag": "h2",
+            "className": "title",
+            "children": [
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "Release notes"
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "",
+            "children": [
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "Version 2 opens "
+              },
+              {
+                "tag": "span",
+                "className": "strong chosen",
+                "text": "large files"
+              },
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": " at once."
+              }
+            ]
+          },
+          {
+            "tag": "h3",
+            "className": "",
+            "children": [
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "What is new"
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "item",
+            "children": [
+              {
+                "tag": "span",
+                "className": "marker",
+                "text": "•"
+              },
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "Search in all files"
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "item in",
+            "children": [
+              {
+                "tag": "span",
+                "className": "marker",
+                "text": "•"
+              },
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "With regular expressions"
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "quote",
+            "children": [
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "It is the first editor that does not wait for my disk."
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "code",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Shell"
+              },
+              {
+                "tag": "span",
+                "className": "copy",
+                "text": "⧉"
+              },
+              {
+                "tag": "code",
+                "className": "",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "chosen",
+                    "text": "dotnet add package XenoAtom.UI"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "attributes": {
+          "role": "document",
+          "aria-label": "Release notes"
+        }
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body-lg);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .page{max-width:720px;margin:0 auto;padding:12px 24px 32px;} .page.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);border-radius:var(--ds-radius-control);} .title{font:var(--ds-typography-title);} h3{font:var(--ds-typography-heading);margin-top:28px;} p{margin-top:12px;} .strong{font-weight:650;} .item{position:relative;padding-left:22px;} .item + .item{margin-top:6px;} .item.in{margin-left:22px;} .marker{position:absolute;left:0;} .quote{margin-top:12px;padding-left:16px;position:relative;color:var(--ds-color-ink-soft);} .quote::before{content:\"\";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:1.5px;background:var(--ds-color-accent);} .code{position:relative;margin-top:14px;padding:0 14px 12px;border-radius:var(--ds-radius-control);border:1px solid var(--ds-color-line);background:var(--ds-color-well);} .code .name{display:block;height:32px;line-height:32px;font:var(--ds-typography-caption);line-height:32px;color:var(--ds-color-ink-soft);} .code .copy{position:absolute;right:12px;top:8px;color:var(--ds-color-ink-soft);font:var(--ds-typography-body-sm);} .code code{display:block;overflow-x:auto;white-space:pre;font:var(--ds-typography-code);} .chosen{background:var(--ds-color-accent-soft);}"
+}

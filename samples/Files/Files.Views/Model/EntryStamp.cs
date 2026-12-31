@@ -20,8 +20,12 @@ public readonly record struct FileNumber(ulong Disk, UInt128 File)
 /// <param name="Size">The number of bytes of a file. For a folder it is 0.</param>
 /// <param name="Modified">When it was written, in UTC. For a folder: when a name has come or gone.</param>
 /// <param name="Marks">What else is known.</param>
-public readonly record struct EntryStamp(FileNumber Number, FileKind Kind, long Size, DateTime Modified, FileMarks Marks = FileMarks.None)
+/// <param name="Created">When it was made, in UTC, or <see langword="default"/> when the disk does not know.</param>
+public readonly record struct EntryStamp(FileNumber Number, FileKind Kind, long Size, DateTime Modified, FileMarks Marks = FileMarks.None, DateTime Created = default)
 {
+    /// <summary>Gets what stays when it gets another name, or <see langword="null"/> when the disk gives it no number.</summary>
+    internal ItemId? Id => Number.File == 0 ? null : new ItemId(Number, Created);
+
     /// <summary>Gets whether this is the same file as at another moment, and nobody has changed it. For a folder, what is in it does not count.</summary>
     /// <param name="other">What was seen at the other moment.</param>
     public bool IsSame(EntryStamp other) => IsSameItem(other) && (Kind == FileKind.Folder || (Size == other.Size && Modified == other.Modified));
@@ -30,3 +34,8 @@ public readonly record struct EntryStamp(FileNumber Number, FileKind Kind, long 
     /// <param name="other">What was seen at the other moment.</param>
     public bool IsSameItem(EntryStamp other) => Number == other.Number && Kind == other.Kind;
 }
+
+/// <summary>Finds a folder that has another name. Many disks give the number of one that has gone to the next new one, so its number alone does not say that it is the same.</summary>
+/// <param name="Number">The number.</param>
+/// <param name="Created">When it was made, or <see langword="default"/> when the disk does not know.</param>
+internal readonly record struct ItemId(FileNumber Number, DateTime Created);

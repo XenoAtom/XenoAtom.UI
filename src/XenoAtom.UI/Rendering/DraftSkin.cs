@@ -58,6 +58,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<LogBar> GetLogBar(LogBar bar) => DraftLogBar.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<FlowRow> GetFlowRow(FlowRow row) => DraftFlowRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<LogRow> GetLogRow(LogRow row) => DraftLogRow.Default;
 
     /// <inheritdoc/>
@@ -122,6 +125,9 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<CommandRow> GetCommandRow(CommandRow row) => DraftCommandRow.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<CompletionRow> GetCompletionRow(CompletionRow row) => DraftCompletionRow.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<ComboRow> GetComboRow(ComboRow row) => DraftComboRow.Default;
@@ -194,6 +200,9 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<TextField> GetTextField(TextField field) => DraftTextField.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<TextArea> GetTextArea(TextArea area) => DraftTextArea.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<TitleBar> GetTitleBar(TitleBar bar) => DraftTitleBar.Default;

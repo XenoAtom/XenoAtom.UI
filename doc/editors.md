@@ -15,6 +15,8 @@ new DockLayout()
 - **While a file is read**, its first page is there already and can be scrolled and copied. It can be written when all of it is there.
 - `WrapsLines` continues a long line in the next row. Lines that nobody has seen have an estimated height, so the scroll bar can move a little; the text in view stays where it is.
 - `TabSize`, `Placeholder`, `IsReadOnly`, `ShowsLineNumbers` are properties like any other.
+- `SpaceMarks` shows a point for a space and a line for a tab: for those that are selected, or for all. By default there is none.
+- **In a form**, for a few lines of plain text, use a [`TextArea`](text.md#a-text-of-several-lines).
 - **An editor has no face of its own.** Put it on a `Plate`, or let it fill a window. It takes the room that it gets.
 
 ## Carets
@@ -125,6 +127,63 @@ internal sealed class IniColorizer : ITextColorizer
 
 The [gallery](../samples/Gallery/Code/) has colorizers for C#, JSON and XML to begin with. That for C# has no compiler, and finds types and methods by what is around a name.
 
+## Notes
+
+An app says something about parts of the text with `SetNotes`:
+
+```csharp
+editor.SetNotes("compiler",
+[
+    new EditorNote(start, length, EditorNoteKind.Error) { Text = "The name 'count' does not exist", LineText = "count does not exist" },
+]);
+```
+
+| Kind | What a user sees |
+| :--- | :--- |
+| `Error`, `Warning`, `Information` | A wave below the text, and a sign before the line |
+| `Bookmark` | A sign before the line |
+| `Current` | A sign and a ground, for the line where a program stands |
+| `Added`, `Changed`, `Removed` | A bar beside the lines. Each of the three has another shape |
+
+- `Text` is shown when the pointer rests at the word or at the sign, and a screen reader says it in this line. `LineText` stands behind the end of the line at all times.
+- The first argument says who speaks. New notes take the place of those from the same source, and of no others.
+- The notes go with the text while somebody writes. When another thread has found them, give the snapshot on which it has worked: they go to their places of now.
+- F8 goes to the next problem and says what it is, and Shift+F8 goes to the one before.
+- A press on the place of a sign raises `SignPressed`, for a bookmark or a breakpoint. Give the app a command for the same.
+
+`HintSource` tells more about the word at the pointer, such as its type. It can take its time: the notes are there at once, and its content comes to them. Ctrl+K, Ctrl+I shows the same at the caret.
+
+## Fold lines
+
+With a `FoldFinder`, a margin has a mark for each part that can be folded. `IndentFoldFinder` works for most languages, because it only looks at how far a line is indented:
+
+```csharp
+new CodeEditor(document) { FoldFinder = IndentFoldFinder.Default }
+```
+
+Write an `ITextFoldFinder` of your own for something else. It works on another thread, over a snapshot. With `IsQuick`, a text of some hundred lines is looked through at once, and the marks are there in the first frame.
+
+`Fold`, `Unfold`, `FoldAll` and `UnfoldAll` do it from the app. A caret never stands where nobody sees it: a search, an undo or `GoTo` opens what is folded there, and so does a change of the text. An edit at the end of the line that is still seen does not.
+
+## Completions
+
+With a `Completer`, a list at the caret says how a word can go on. It opens with the first letter, after a character of `IsTrigger`, and with Ctrl+Space:
+
+```csharp
+internal sealed class NameCompleter(Compiler compiler) : ITextCompleter
+{
+    public bool IsTrigger(char character) => character == '.';
+
+    public async ValueTask<IReadOnlyList<TextCompletion>> CompleteAsync(TextCompletionRequest request, CancellationToken cancellationToken)
+    {
+        var symbols = await compiler.FindSymbolsAsync(request.Text, request.Start, cancellationToken);
+        return [.. symbols.Select(symbol => new TextCompletion(symbol.Name) { Kind = TextCompletionKind.Method, Detail = symbol.Type })];
+    }
+}
+```
+
+It is asked once for a word. The editor looks for the letters that come then, first at the start of a text and then inside it. The keyboard stays in the editor: the arrows go through the list, Enter and Tab write what is chosen at each caret, and Esc closes the list.
+
 ## An editor of your own
 
 Derive from `DocumentEditor`. It has the document, the carets, the keys, the clipboard, input methods and the view. A class of yours changes what a key means:
@@ -144,4 +203,5 @@ What it shows can be changed too:
 - **A margin of your own** stands before the text: derive from `EditorMargin`, draw the lines that `GetShownLine` tells, and add it with `AddMargin`. `FindLineAt` says which line somebody presses.
 - `DrawBehindLine` and `DrawOverLine` draw behind and above the letters of each line that is seen. A property that they read draws them again, and so does `InvalidateLines`.
 - `GetPlaceOf` says where a character is in the editor, and `GetPositionAt` which one is at a point. So an app can put something of its own at a word.
+- `AddBelowLine` puts any visual between two lines, such as a comment of a review. It goes with its line.
 - `Commands` has all commands with their keys. Add one, or give one other keys.

@@ -213,7 +213,7 @@ public sealed class RenameTests
     public void TheRule_KeepsEndings_AndTellsWhatIsNotPossible()
     {
         FileEntry[] files = [Create("Trip 2.jpg"), Create("Trip 10.jpg"), Create(".notes"), Create("Old.stuff", FileKind.Folder)];
-        var others = new[] { "Trip 2.jpg", "Trip 10.jpg", ".notes", "Old.stuff", "sea 3" }.Select(static name => FileNames.GetLike(Path.Join("/x", name))).ToHashSet();
+        var others = new TakenNames(new[] { "Trip 2.jpg", "Trip 10.jpg", ".notes", "Old.stuff", "sea 3" }.Select(static name => FileNames.GetLike(Path.Join("/x", name))).ToHashSet(), SeesCase: false);
         Assert.AreEqual("Sea 1.jpg|Sea 2.jpg|Sea 3! This name is taken.|Sea 4", Apply(new NameRule { Name = " Sea " }));
         Assert.AreEqual("08.jpg|09.jpg|10|11", Apply(new NameRule { Start = 8 }));
         Assert.AreEqual("Trip-2.jpg|Trip-10.jpg|.notes|Old.stuff", Apply(new NameRule { Change = NameChange.Replace, Find = " ", With = "-" }));

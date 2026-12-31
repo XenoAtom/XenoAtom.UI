@@ -45,7 +45,8 @@ public sealed class ColorStatesTests
         scan.Run(document.Root, s_colorizer, int.MaxValue, mustFind: true, default);
         Assert.IsTrue(scan.HasMet);
         Assert.HasCount(1, scan.Found);
-        Assert.IsTrue(states.End(scan).IsEmpty);
+        var state = scan.Found[0];
+        Assert.AreEqual(new ColorRange(50_000, state.Line + 1), states.End(scan), "The lines up to this state can have other colors.");
         Assert.IsTrue(states.AreRight);
 
         // A bracket that stays open changes all that comes after it.

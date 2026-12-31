@@ -21,7 +21,7 @@ public abstract partial class Chart : Control
     private protected Chart()
     {
         _keys = new ChartKeys(this);
-        _table = new If(() => ShowsTable, () => Table = new ChartTable(this));
+        _table = new If(() => ShowsTable, () => new ChartTable(this));
     }
 
     /// <summary>Gets the axis for the values.</summary>
@@ -72,8 +72,8 @@ public abstract partial class Chart : Control
     /// <summary>Gets the visual that has the <see cref="ChartTable"/> while <see cref="ShowsTable"/> is set. A renderer gives it its place.</summary>
     public Visual TablePart => _table;
 
-    /// <summary>Gets the table, when it is there or has been.</summary>
-    internal ChartTable? Table { get; private set; }
+    /// <summary>Gets the table while it is there.</summary>
+    internal ChartTable? Table => _table.Children is [ChartTable table, ..] ? table : null;
 
     /// <summary>Gets where the table is.</summary>
     internal RectF64 PlaceOfTable => new(_table.Position, _table.Size);
@@ -151,7 +151,7 @@ public abstract partial class Chart : Control
     /// <param name="hasUnit">Whether the unit stands behind the value, and not only once in the chart.</param>
     internal int WriteValue(double value, Span<char> text, char space = '\u00a0', bool hasUnit = true)
     {
-        if (double.IsNaN(value))
+        if (!double.IsFinite(value))
         {
             text[0] = '\u2014';
             return 1;

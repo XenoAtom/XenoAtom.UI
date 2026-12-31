@@ -24,10 +24,6 @@ public abstract partial class DocumentEditor
     // The parts begin at a multiple of this, so that a number is exact also in a line of 10 MB and in the middle of a million lines.
     private const double StepOfOrigin = 16_384;
 
-    // How high an editor wants to be that can have any height.
-    private const int LeastNaturalRows = 8;
-    private const int MostNaturalRows = 40;
-
     // What keeps its place on the screen, and where that was in the scroll viewer.
     private (EditorAnchor Anchor, double Place)? _kept;
 
@@ -70,7 +66,7 @@ public abstract partial class DocumentEditor
     /// <param name="context">The context of <see cref="ControlRenderer{TControl}.Measure"/>.</param>
     /// <param name="padding">The space around the text, which scrolls with it.</param>
     /// <param name="cornerSpace">The space around <see cref="CornerPart"/>, which is above the end of the first rows. While there is one, the text can be scrolled down below it, so that it hides nothing for ever.</param>
-    /// <returns>The size. It is as high as the text, but not less than a few rows, and not more than a page.</returns>
+    /// <returns>The size. It is as high as the text, but not less than a few rows, and not more than a page, or than its rows when it is a field.</returns>
     public SizeHints MeasureContent(MeasureContext context, InsetsF64 padding, InsetsF64 cornerSpace)
     {
         _corner = default;
@@ -85,16 +81,20 @@ public abstract partial class DocumentEditor
 
         var style = GetStyle(context.Sizes);
         var room = Visual.Round(padding, context.Scale).Size;
-        var row = style.LineHeight;
-        var height = Math.Clamp(hints.Natural.Height, (LeastNaturalRows * row) + room.Height, (MostNaturalRows * row) + room.Height);
+        var row = RoundRow(style.LineHeight, context.Scale);
+        var (least, most) = NaturalRows;
+        var height = Math.Clamp(hints.Natural.Height, (least * row) + room.Height, (most * row) + room.Height);
         return new SizeHints
         {
             Min = context.RoundUp(new SizeF64(0, row + room.Height)),
             Natural = context.RoundUp(new SizeF64(60 * style.Size * .6, height)),
-            GrowX = 1,
-            GrowY = 1,
+            GrowX = IsField ? 0 : 1,
+            GrowY = IsField ? 0 : 1,
             ShrinkX = 1,
             ShrinkY = 1,
+
+            // The label of a field stands at the first line.
+            Baseline = IsField ? padding.Top + Window!.Application!.Texts.GetBaseline(style) : null,
         };
     }
 
@@ -121,13 +121,15 @@ public abstract partial class DocumentEditor
         var (window, viewer) = (Window!, ScrollPart);
         var (scale, sizes, viewport) = (window.Scale, Scope!.Sizes, viewer.Viewport.Size);
         var colorizer = Colorizer;
+        ReadSource();
+        _ = ShownPlaceholder;
         var (wraps, tabSize, padding) = (WrapsLines, Math.Clamp(TabSize, 1, 32), Visual.Round(Surface.Padding, window.Scale));
         _ = Document.Version;
         Sync();
 
         var margins = 0.0;
         var style = GetStyle(sizes);
-        style = style with { LineHeight = Math.Max(1, Math.Round(style.LineHeight * scale)) / scale };
+        style = style with { LineHeight = RoundRow(style.LineHeight, scale) };
         using (Run.Untracked())
         {
             Lines.Measure(window.Application!.Texts, style);
@@ -138,17 +140,24 @@ public abstract partial class DocumentEditor
             margins += margin.UpdateWidth(Lines.CharacterWidth, scale);
         }
 
+        var side = IsField && wraps && IsRightToLeft ? TextSide.Right : TextSide.Left;
         var room = Math.Max(Lines.CharacterWidth, viewport.Width - margins - padding.Left - padding.Right);
         using (Run.Untracked())
         {
-            SetLook(new EditorLinesLook(window.Application.Texts, style, wraps && viewport.Width > 0 ? room : double.PositiveInfinity, scale, tabSize, IsCode));
+            SetLook(new EditorLinesLook(window.Application.Texts, style, wraps && viewport.Width > 0 ? room : double.PositiveInfinity, scale, tabSize, IsCode) { Side = side });
             var part = Surface.TextPart;
             Colors.Set(colorizer, part.Scope!.GetRenderer(part) as EditorPartRenderer);
             Colors.Update(window.Application);
+            UpdateFolds(window.Application);
+            UpdateLineVisuals();
             if (_reveals && viewport.Height > 0)
             {
                 _reveals = false;
                 GoToCaret(viewport, room);
+            }
+            else if (viewport.Height > 0)
+            {
+                KeepShownVisual(viewport);
             }
         }
 
@@ -167,6 +176,8 @@ public abstract partial class DocumentEditor
             Colors.Start(window.Application);
             UpdateMatches(window.Application);
             TellPlaces(seen, margins, scale);
+            UpdateHint(window.Application);
+            UpdateCompletions(window.Application);
         }
     }
 
@@ -176,6 +187,9 @@ public abstract partial class DocumentEditor
         var style = sizes.GetText(TextKind);
         return IsCode ? style with { LineHeight = style.LineHeight + 1 } : style;
     }
+
+    /// <summary>A row is a whole number of pixels high.</summary>
+    private static double RoundRow(double height, double scale) => Math.Max(1, Math.Round(height * scale)) / scale;
 
     /// <summary>Takes another look of the text. What is seen first stays at the top, also when the lines are wrapped somewhere else.</summary>
     private void SetLook(in EditorLinesLook look)
@@ -189,6 +203,7 @@ public abstract partial class DocumentEditor
         if (!HasLook || seen is not > 0)
         {
             Lines.SetLook(look);
+            HideLines();
             _kept = null;
             return;
         }
@@ -198,6 +213,7 @@ public abstract partial class DocumentEditor
         var (position, _, _) = Lines.HitTest(new PointF64(0, y));
         var rest = (y - Lines.GetCaret(position).Top) / Lines.RowHeight;
         Lines.SetLook(look);
+        HideLines();
         y = Lines.GetCaret(position).Top + (rest * Lines.RowHeight);
         _kept = (Lines.GetAnchor(y), seen.Value);
     }
@@ -223,6 +239,7 @@ public abstract partial class DocumentEditor
     /// </summary>
     private void BeginLook()
     {
+        ReadSource();
         Sync();
         KeepPlace();
         Surface.Invalidate();
@@ -372,8 +389,16 @@ public abstract partial class DocumentEditor
 
         // Behind the longest line there is room for the caret, and somebody sees that it ends.
         var width = Lines.Look.Wraps ? 0 : Math.Max(1, Lines.Width + (BesideCaret * Lines.CharacterWidth));
-        Surface.Places = new EditorPlaces(origin, top, end < 0 ? top : Lines.GetTop(end) + Lines.GetHeight(end), Lines.Height, width, margins,
-            IsAtStart: first == 0 || !Lines.TryGetPrevious(first, out _), IsAtEnd: !Lines.TryGetNext(end, out _), moves);
+        var bottom = end < 0 ? top : Lines.GetTop(end) + Lines.GetHeight(end);
+        if (Lines.Look.Wraps && ShownPlaceholder is not null)
+        {
+            // It can be longer than the empty line, and goes on as far as there is something to see.
+            var (padding, height) = (Visual.Round(Surface.Bind.Padding.Peek(), Lines.Look.Scale), ScrollPart.Bind.Viewport.Peek().Height);
+            bottom = Math.Max(bottom, Math.Floor((height - padding.Top - padding.Bottom + .01) / Lines.RowHeight) * Lines.RowHeight);
+        }
+
+        Surface.Places = new EditorPlaces(origin, top, bottom, Lines.Height, width, margins,
+            IsAtStart: first == 0 || !Lines.TryGetPrevious(first, out _), IsAtEnd: !Lines.TryGetNext(end, out _), moves, last.Spaces + (HaveLineVisualsMoved() ? 1 : 0));
         if (_shownLines != (Lines.Version, top, origin))
         {
             _shownLines = (Lines.Version, top, origin);

@@ -17,8 +17,8 @@ public sealed class FileContents : IDisposable
     /// <summary>The side of a picture for a tile, in pixels.</summary>
     public const int LargeSide = 512;
 
-    /// <summary>How much memory the pictures can take, in bytes. It is about 270 large ones.</summary>
-    private const long MostBytes = 192L << 20;
+    // What is kept of each file beside its picture, about.
+    private const int BytesOfSlot = 1024;
 
     // More than anybody sees at once. When somebody scrolls fast, nobody waits for what has gone by.
     private const int MostWishes = 600;
@@ -51,7 +51,13 @@ public sealed class FileContents : IDisposable
     /// <summary>Gets how many files wait or are read now.</summary>
     internal int Waiting => _wishes.Count + _workers;
 
-    /// <summary>Gets how much memory the pictures take.</summary>
+    /// <summary>Gets how many files are known, or were asked for.</summary>
+    internal int Count => _slots.Count;
+
+    /// <summary>Gets how much memory the pictures can take, in bytes. By default it is about 270 large ones.</summary>
+    internal long MostBytes { get; init; } = 192L << 20;
+
+    /// <summary>Gets how much memory all that is known takes.</summary>
     internal long Bytes => _bytes;
 
     /// <summary>
@@ -137,6 +143,10 @@ public sealed class FileContents : IDisposable
             // It is asked for again when somebody sees it again.
             _wishes.RemoveFirst();
             oldest.Value.Wanted = 0;
+            if (oldest.Value.Use.List is null)
+            {
+                Forget(oldest.Value);
+            }
         }
 
         Work();
@@ -184,11 +194,19 @@ public sealed class FileContents : IDisposable
 
     private void Take(Slot slot, FileContent content, int side)
     {
-        _bytes += GetBytes(content.Picture) - slot.Bytes;
-        (slot.Bytes, slot.Side) = (GetBytes(content.Picture), side);
+        slot.Side = side;
         slot.Content.Value = content;
         _news.Value++;
-        if (slot.Bytes > 0 && slot.Use.List is null)
+        if (!_slots.TryGetValue(slot.Entry.Id, out var known) || known != slot)
+        {
+            // Others have pushed it out while it was read. Who still shows it has it now, and the next question reads it again.
+            return;
+        }
+
+        var bytes = BytesOfSlot + GetBytes(content.Picture);
+        _bytes += bytes - slot.Bytes;
+        slot.Bytes = bytes;
+        if (slot.Use.List is null)
         {
             _byUse.AddLast(slot.Use);
         }
@@ -198,9 +216,11 @@ public sealed class FileContents : IDisposable
             // Nobody hears of it: what is still on the screen keeps its picture until it is drawn again, and then it asks for a new one. So two that are both seen never push each other out in turn.
             _byUse.RemoveFirst();
             _bytes -= oldest.Value.Bytes;
-            _slots.Remove(oldest.Value.Entry.Id);
+            Forget(oldest.Value);
         }
     }
+
+    private void Forget(Slot slot) => _slots.Remove(slot.Entry.Id);
 
     private static long GetBytes(Bitmap? picture) => picture is null ? 0 : (long)picture.Stride * picture.Height;
 

@@ -142,6 +142,50 @@ public sealed class ChartDataTests
         app.Run(() => Assert.AreEqual(1, data.Count));
     }
 
+    /// <summary>Beside large numbers, such as those of moments, a column can be so narrow that both of its sides are the same number.</summary>
+    [TestMethod]
+    public void VeryNarrowColumns_LoseNoPeak()
+    {
+        const double Start = 1_800_000_000;
+        var end = Math.BitIncrement(Start);
+        var data = new ChartData([.. Enumerable.Repeat(new ChartPoint(Start, 0), 9_999), new ChartPoint(end, 100)]);
+        var corners = new PooledBuffer<ChartPoint>();
+        var count = data.Reduce(data.GetKnown(), (end - Start) / 300, ref corners);
+        Assert.AreEqual(new ChartPoint(end, 100), corners.Span[count - 1]);
+        Assert.IsLessThan(10, count);
+
+        // Neighbors that are the same number, with a peak in the middle.
+        data.Fill([.. Enumerable.Range(0, 1_000).Select(static i => new ChartPoint(Start + (i * 1e-8), i == 777 ? 50 : 1))]);
+        count = data.Reduce(data.GetKnown(), 1e-8, ref corners);
+        Assert.IsLessThan(250, count);
+        Assert.AreEqual(50, corners.Span[..count].ToArray().Max(static corner => corner.Y));
+        corners.Dispose();
+    }
+
+    /// <summary>The side of a column is calculated and rounded, so a point on it can seem to be before it.</summary>
+    [TestMethod]
+    [DataRow(.1)]
+    [DataRow(.3)]
+    [DataRow(1e-3)]
+    [DataRow(7e5)]
+    public void PointsOnTheSideOfAColumn_LoseNoPeak(double column)
+    {
+        var points = new List<ChartPoint>();
+        for (var i = 0; i < 2_000; i++)
+        {
+            foreach (var x in new[] { Math.BitDecrement(i * column), i * column, Math.BitIncrement(i * column) })
+            {
+                points.AddRange([new(x, 0), new(x, i + 1), new(x, 0)]);
+            }
+        }
+
+        var data = new ChartData([.. points]);
+        var corners = new PooledBuffer<ChartPoint>();
+        var count = data.Reduce(data.GetKnown(), column, ref corners);
+        VerifyCorners(points, column, corners.Span[..count]);
+        corners.Dispose();
+    }
+
     private static void VerifyCorners(List<ChartPoint> points, double column, ReadOnlySpan<ChartPoint> corners)
     {
         // The same columns, each with its own first, smallest, largest and last value, and no more than four corners.

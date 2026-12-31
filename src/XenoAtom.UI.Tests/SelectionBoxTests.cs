@@ -342,7 +342,7 @@ public sealed class SelectionBoxTests
         Move(app, new PointF64(150, above.Center.Y));
         AssertSelected(tiles, 4, 5);
         Release(app, new PointF64(150, above.Center.Y));
-        Assert.AreEqual(tiles.IndexOf(4), tiles.CurrentIndex);
+        Assert.AreEqual(tiles.IndexOf(5), tiles.CurrentIndex);
     }
 
     [TestMethod]

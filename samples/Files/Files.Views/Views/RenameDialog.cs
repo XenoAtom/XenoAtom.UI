@@ -27,7 +27,7 @@ internal sealed class RenameDialog
     private readonly State<string> _with = new("");
     private readonly State<string> _before = new("");
     private readonly State<string> _after = new("");
-    private readonly State<HashSet<string>> _others = new([]);
+    private readonly State<TakenNames> _others = new(TakenNames.None);
     private readonly BindableList<NewName> _names;
     private readonly State<(int New, int Wrong)> _count = new(default);
 
@@ -80,7 +80,7 @@ internal sealed class RenameDialog
         var (source, folders) = (_context.Session.Source, _files.Select(static file => file.Folder).Distinct().ToArray());
         try
         {
-            _others.Value = await DiskThread.Run(() => folders.SelectMany(folder => source.Read(folder, new EntryTable(folder))).Select(static entry => FileNames.GetLike(entry.Path)).ToHashSet());
+            _others.Value = await DiskThread.Run(() => TakenNames.Read(source, folders));
         }
         catch (Exception exception) when (DiskThread.IsFromDisk(exception))
         {
