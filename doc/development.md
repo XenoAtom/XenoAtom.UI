@@ -272,7 +272,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `Select` | 151 KB | 6.5 KB |
 | `Slider` | 28 KB | 3.1 KB |
 | `Sparkline` | 28 KB | 2.6 KB |
-| `Spinner` | 10 KB | 1.8 KB |
+| `Spinner` | 48 KB | 1.8 KB |
 | `Splitter` | 28 KB | 12.7 KB |
 | `StatusBar` | 22 KB | 8.9 KB |
 | `Switch` | 16 KB | 9.0 KB |
