@@ -60,8 +60,8 @@ using var app = new TestApplication(() =>
         Content = new VStack(
             new TextBlock(() => $"Clicked {count.Value} times"),
             new Button("Click").Id("click").Click(() => count.Value++),
-            new Button("Crash").Click(() => Crash(endpoint)),
-            new Button("Leave").Click(Application.Current.Shutdown)).Spacing(12).Padding(16),
+            new Button("Crash").Id("crash").Click(() => Crash(endpoint)),
+            new Button("Leave").Id("leave").Click(Application.Current.Shutdown)).Spacing(12).Padding(16),
     };
 });
 

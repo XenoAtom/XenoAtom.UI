@@ -1,5 +1,13 @@
 # Getting started
 
+<!-- given:
+long LoadFile() => 0;
+double peak = 0;
+Visual form = null!, files = null!, text = null!;
+sealed class Details : Component { protected override Visual Build() => new TextBlock("Details"); }
+sealed record Service(string Name, int Memory);
+-->
+
 ## An app
 
 ```csharp

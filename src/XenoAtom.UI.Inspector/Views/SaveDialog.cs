@@ -16,7 +16,7 @@ internal static class SaveDialog
 
     public static async Task ShowAsync(InspectorSession session, Window window)
     {
-        if (await session.CreateDraftAsync() is not { } draft)
+        if (await session.CreateDraftAsync() is not { } draft || window.Application is null)
         {
             return;
         }
@@ -37,7 +37,7 @@ internal static class SaveDialog
         }
 
         var texts = (hasNames.Value ? RecordingTexts.Names : 0) | (hasValues.Value ? RecordingTexts.Values : 0) | (hasMessages.Value ? RecordingTexts.Messages : 0);
-        if (await session.SaveAsync(draft, texts, file) is { } problem)
+        if (await session.SaveAsync(draft, texts, file) is { } problem && window.Application is not null)
         {
             await Dialog.AskAsync(window, $"{file.Name} was not saved.", problem, new DialogButton("Close"));
         }

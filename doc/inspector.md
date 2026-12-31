@@ -14,6 +14,14 @@ The button with the name of the app has the menu with other apps and recordings,
 
 The app needs the same version of the packages as the inspector, and the [endpoint for agents](agents.md#in-the-app), which belongs only into a Debug build. The inspector uses the same way as an agent, with the same rules, and both can use an app at the same time.
 
+## Several apps
+
+A recording or another app opens in a tab beside the one that is there, for example to compare an app with a recording of yesterday. **New tab** (Ctrl+N) has the list of the apps. With one tab, the window has none in its title bar.
+
+- **A tab** has the color of its app, and a sign for whether the app runs, is recorded, or is a recording. Two processes of the same program have their numbers.
+- **The keys** are those of each [`TabView`](around.md#tabview): Ctrl+Tab goes to the next tab, and Ctrl+W closes the open one. It asks first when a recording would go with it, as closing the window does.
+- **A hidden tab** asks its app for nothing. Only **Record** goes on in it.
+
 ## The tree
 
 - **Visuals** has each visual. **Semantics** has what a person perceives, as a screen reader tells it.
@@ -84,7 +92,7 @@ An agent records, saves and opens the same files with [`ui_record`](agents.md#re
 
 ## When the app hangs or ends
 
-The last state stays, and a line above it says what is wrong. When the UI thread hangs in an input or an action, the line has its name. After the end of the app, the inspector connects by itself when the same program starts again, and selects the node with the same `Id`. **Connect again** (Ctrl+R) does it now.
+The last state stays, and a line above it says what is wrong. An app that ends hands over its last frames and changes, also after an exception. It waits at most half a second for this, and a process that is killed does not do it. When the UI thread hangs in an input or an action, the line has its name. After the end of the app, the inspector connects by itself when the same program starts again, and selects the node with the same `Id`. It does not while **Record** is on, because the recording would be lost, and not to an app that another tab shows. **Connect again** (Ctrl+R) does it now, and asks before a recording goes.
 
 ## What it costs the app
 
@@ -93,4 +101,5 @@ The last state stays, and a line above it says what is wrong. When the UI thread
 - **The picture** is only asked for while it is shown: in its tab, or beside the details in a wide window. In a smaller window the app draws none for the inspector. With **Agents** on, and only while one of them does something, it is asked for up to 25 times a second.
 - **The frames** are only asked for while the time line is open, and this does not need the UI thread of the app.
 - **The list of the agents** does not need the UI thread either, and is asked for when one of them has done something.
+- **Looking for apps** asks none of them. The system tells of an app that starts or ends, but can do so late or never. So while somebody can see the list of the apps, or an app that has ended, the inspector also reads the folder with the running apps every two seconds, and at once when its window comes back into view. Otherwise no timer runs.
 - **The [log of changes](diagnostics.md#why-did-this-happen)** is on while the inspector is connected, as with an agent. Measure memory without it.

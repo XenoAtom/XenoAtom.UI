@@ -20,6 +20,7 @@ dotnet run --project samples/Settings/Settings.Desktop -- --page practice.networ
 ## How it works
 
 - **`ISettingsSource`** says which groups there are, describes each one with a JSON Schema, tells its values and each change of them, and saves edits. `FileSettings` keeps them in files, `PracticeSettings` in memory, and `SeveralSettings` puts sources together.
+- **A change of a file is seen** also when the system does not tell of it: a `FileSystemWatcher` can lose one. While somebody can see the window, the files are read again every two seconds, and at once when it comes back into view. Behind other windows no timer runs.
 - **A page** comes [from the schema](#the-schema) by itself, or is [written by hand](#a-page-by-hand).
 - **A change counts at once** when the schema says that nothing can go wrong with it (`x-risk` is `None`) and the group has no password. Otherwise there is "Save". Both can be undone, but a password cannot come back. In a field, Ctrl+Z takes back what was written there, and elsewhere the last change.
 - **Nothing that somebody has written gets lost:** not when a save fails, somebody else was faster, or the answer does not come.

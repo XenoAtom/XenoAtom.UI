@@ -151,8 +151,13 @@ internal sealed class Film
     {
         try
         {
-            await foreach (var _ in _app.WatchAsync(new WatchRequest(HasFrames: true, IsLive: true), _end.Token).ConfigureAwait(false))
+            await foreach (var state in _app.WatchAsync(new WatchRequest(HasFrames: true, IsLive: true), _end.Token).ConfigureAwait(false))
             {
+                if (state.Last is { IsEnd: true })
+                {
+                    break;
+                }
+
                 Hurry();
             }
         }

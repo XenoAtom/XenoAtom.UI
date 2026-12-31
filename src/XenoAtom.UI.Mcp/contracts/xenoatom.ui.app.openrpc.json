@@ -2,7 +2,7 @@
   "openrpc": "1.4.0",
   "info": {
     "title": "xenoatom.ui.app",
-    "version": "1.3",
+    "version": "1.4",
     "description": "What a reader outside of an application can ask it and do in it. McpEndpoint serves it."
   },
   "methods": [
@@ -743,6 +743,18 @@
             "type": "integer",
             "format": "int64",
             "default": 0
+          },
+          "last": {
+            "description": "A part of the last frames and changes, of a window that has closed or of the application that ends. The rest is then as in the state before.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -753,7 +765,8 @@
           "pointerTarget",
           "activity",
           "activitySeconds",
-          "agents"
+          "agents",
+          "last"
         ]
       },
       "Box": {
@@ -1713,6 +1726,48 @@
           "kind"
         ],
         "additionalProperties": false
+      },
+      "LastPage": {
+        "description": "A part of what nobody can ask for any more.",
+        "type": "object",
+        "properties": {
+          "window": {
+            "description": "The window of the frames.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "frames": {
+            "description": "Its frames that the reader has not got, or null. One that the reader asks for just while the window closes can come twice, with the same number.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FramePage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "changes": {
+            "description": "Changes, the oldest one first, or null. The reader can have some of them, and an older page can come after a newer one.",
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/ChangeInfo"
+            },
+            "default": null
+          },
+          "isEnd": {
+            "description": "Whether the application ends and all is told. The reader leaves the stream now, for which the application waits a short time. When a stream ends without this, the process was killed, or the reader was too slow, and something can be missing.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "window",
+          "frames",
+          "changes",
+          "isEnd"
+        ]
       },
       "LookRequest": {
         "description": "Asks for another look. What is null stays as it is.",
@@ -2700,7 +2755,7 @@
             "default": false
           },
           "hasFrames": {
-            "description": "Whether to tell of frames that the window thread makes alone, such as those of a motion.",
+            "description": "Whether to tell of frames that the window thread makes alone, such as those of a motion. The reader then also gets what it has not asked for when a window or the application ends, see Last.",
             "type": "boolean",
             "default": false
           },

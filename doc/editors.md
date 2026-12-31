@@ -1,5 +1,15 @@
 # Editors
 
+<!-- given:
+FileGrant file = null!;
+TextDocument document = null!;
+CodeEditor editor = null!;
+int start = 0, length = 0;
+sealed class CSharpColorizer : ITextColorizer { public static CSharpColorizer Default { get; } = new(); public bool IsQuick => true; public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors) => 0; }
+sealed record Symbol(string Name, string Type);
+sealed class Compiler { public Task<Symbol[]> FindSymbolsAsync(TextSnapshot text, int start, CancellationToken cancellationToken) => Task.FromResult<Symbol[]>([]); }
+-->
+
 A `CodeEditor` shows a [`TextDocument`](documents.md) of any size, and somebody writes in it. Only the lines that are seen are read and drawn, so a file of 100 MB opens at once, and a letter takes as long there as in ten lines.
 
 ```csharp
@@ -8,7 +18,7 @@ var editor = new CodeEditor(document) { Name = "Code" };
 
 new DockLayout()
     .Bottom(new TextBlock(() => $"Line {editor.Line}, column {editor.Column}"))
-    .Center(new Plate(editor) { Padding = default })
+    .Center(new Plate(editor) { Padding = default });
 ```
 
 - **The text is the document.** Read it, change it and save it there. The editor follows, and so does a second one that shows the same document: each has its own carets.

@@ -138,10 +138,8 @@ public class RecordToolTests
         using var scope = new ToolScope(CreateForm);
         Record(scope, "start");
         scope.Call("ui_act", """{ "node": "#add", "action": "press" }""");
-        scope.Call("ui_wait", "{}");
 
-        // What the app has drawn since the recording has looked the last time goes with the app. A question makes it look.
-        scope.Call("ui_explain", """{ "frames": "all" }""");
+        // The recording has not looked again since then. The app tells the rest when it ends.
         scope.EndApp();
         for (var end = Environment.TickCount64 + 10_000; !scope.Call("app_list", "{}").Contains("The app has ended.", StringComparison.Ordinal);)
         {

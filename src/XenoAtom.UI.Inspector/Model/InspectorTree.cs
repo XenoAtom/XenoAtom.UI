@@ -121,9 +121,11 @@ internal sealed class InspectorTree(Func<TreeNode, CancellationToken, Task<IRead
     }
 
     /// <summary>Brings the tree to what the app has told. What stays the same stays as it is, so the rows, the selection and the open nodes stay too.</summary>
-    /// <param name="nodes">The windows, and what is in each open node.</param>
-    public void Update(IReadOnlyList<NodeInfo> nodes)
+    /// <param name="nodes">The windows, and what is in each node of <paramref name="open"/>.</param>
+    /// <param name="open">The numbers of the nodes that were open when the app was asked. Of another one that is open now, the answer does not say what is in it.</param>
+    public void Update(IReadOnlyList<NodeInfo> nodes, IReadOnlyList<int> open)
     {
+        var told = open.ToHashSet();
         var levels = nodes.ToLookup(static node => node.Parent);
         Update(Roots, 0);
 
@@ -168,7 +170,7 @@ internal sealed class InspectorTree(Func<TreeNode, CancellationToken, Task<IRead
                     node.Info = info;
                 }
 
-                if (isOpen && node.Children is { IsLoaded: true } children)
+                if (isOpen && node.Children is { IsLoaded: true } children && told.Contains(node.Number))
                 {
                     Update(children.Items, node.Number);
                 }

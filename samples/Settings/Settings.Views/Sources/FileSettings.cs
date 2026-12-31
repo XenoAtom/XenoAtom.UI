@@ -22,7 +22,8 @@ public sealed record SettingsFile(string Schema, string Path, string? Section = 
 /// <remarks>
 /// An editor or another program can change a file at any time. A save is refused as a conflict when the file is not the one that was read, and replaces it as a whole, so
 /// nobody ever reads half of it. Programs that use this class save one after the other, for which an empty file <c>.lock</c> stays beside each. An editor does not
-/// know it, and can lose what it writes in the same moment. A value that is wrong does not count, and what the schema does not know stays in the file.
+/// know it, and can lose what it writes in the same moment. The system can tell of a change late or never, so <see cref="Refresh"/> reads the files again.
+/// A value that is wrong does not count, and what the schema does not know stays in the file.
 /// Comments in the file are read over, and the next save writes it without them.
 /// </remarks>
 public sealed class FileSettings : ISettingsSource
@@ -46,6 +47,9 @@ public sealed class FileSettings : ISettingsSource
             _files.Add((file, SettingsSchema.Parse(file.Schema)));
         }
     }
+
+    /// <summary>Gets what lets the system tell of a file: it gets the path, and what to call. A test has one that loses news.</summary>
+    internal Func<string, Action, IDisposable> Listen { get; init; } = CreateWatcher;
 
     /// <summary>Reads what counts for a group now.</summary>
     /// <param name="group">The name of the group.</param>
@@ -100,7 +104,7 @@ public sealed class FileSettings : ISettingsSource
     {
         var path = Find(group).File.Path;
         var changes = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
-        using var watcher = Run(() => CreateWatcher(path, changes.Writer));
+        using var watcher = Run(() => Listen(path, () => changes.Writer.TryWrite(true)));
         lock (_watchers)
         {
             _watchers.Add((path, changes.Writer));
@@ -132,6 +136,9 @@ public sealed class FileSettings : ISettingsSource
     }
 
     /// <inheritdoc/>
+    public void Refresh() => Tell(null);
+
+    /// <inheritdoc/>
     public async IAsyncEnumerable<SaveStep> SaveAsync(SaveRequest request, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -154,17 +161,7 @@ public sealed class FileSettings : ISettingsSource
         }
 
         // The system can tell of the new file late, or never.
-        lock (_watchers)
-        {
-            foreach (var watcher in _watchers)
-            {
-                if (watcher.Path == path)
-                {
-                    watcher.Changes.TryWrite(true);
-                }
-            }
-        }
-
+        Tell(path);
         yield return new SaveStep(SaveStage.Saved);
     }
 
@@ -211,7 +208,7 @@ public sealed class FileSettings : ISettingsSource
         return values;
     }
 
-    private static FileSystemWatcher CreateWatcher(string path, ChannelWriter<bool> changes)
+    private static FileSystemWatcher CreateWatcher(string path, Action tell)
     {
         var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(folder);
@@ -220,11 +217,26 @@ public sealed class FileSettings : ISettingsSource
         watcher.Created += Tell;
         watcher.Deleted += Tell;
         watcher.Renamed += Tell;
-        watcher.Error += (_, _) => changes.TryWrite(true);
+        watcher.Error += (_, _) => tell();
         watcher.EnableRaisingEvents = true;
         return watcher;
 
-        void Tell(object sender, FileSystemEventArgs e) => changes.TryWrite(true);
+        void Tell(object sender, FileSystemEventArgs e) => tell();
+    }
+
+    /// <summary>Lets those who watch read a file again, or each one its own for <see langword="null"/>. Who finds nothing new says nothing.</summary>
+    private void Tell(string? path)
+    {
+        lock (_watchers)
+        {
+            foreach (var watcher in _watchers)
+            {
+                if (path is null || watcher.Path == path)
+                {
+                    watcher.Changes.TryWrite(true);
+                }
+            }
+        }
     }
 
     /// <summary>Writes the new values beside the file.</summary>

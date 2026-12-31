@@ -13,7 +13,7 @@ namespace XenoAtom.UI.Inspector.Views;
 /// <summary>The apps that run and can be looked at.</summary>
 internal static class AppsPage
 {
-    public static Visual Create(InspectorSession session, Func<Task> open)
+    public static Visual Create(InspectorSession session, Func<RunningApp, Task> inspect, Func<Task> open)
     {
         var list = new ListView<RunningApp, string>(session.Apps, static app => app.Instance, static app => new HStack(
             new Badge { Icon = Icons.Panel, IsStrong = true, VerticalAlignment = VerticalAlignment.Center }.Color(() => GetColor(app.Value.Name)),
@@ -30,7 +30,7 @@ internal static class AppsPage
                 new TextBlock("No app runs that can be inspected.") { Kind = TextKind.Heading },
                 new TextBlock("An app appears here when it calls McpEndpoint.Start of the package XenoAtom.UI.Mcp, which the samples do in a debug build.") { Color = ThemeColor.InkSoft }) { Spacing = 10, Padding = new InsetsF64(12), MaxWidth = 440 },
         };
-        list.OnActivated(async e => await session.ConnectAsync(e.Value));
+        list.OnActivated(async e => await inspect(e.Value));
         return new DockLayout()
             .Top(new DockLayout()
                 .Left(new TextBlock("Running apps") { Kind = TextKind.Title, VerticalAlignment = VerticalAlignment.Center })
@@ -38,7 +38,7 @@ internal static class AppsPage
                 {
                     if (session.Apps.FirstOrDefault(app => list.Selection.Contains(app.Instance)) is { } app)
                     {
-                        await session.ConnectAsync(app);
+                        await inspect(app);
                     }
                 })) { Spacing = 8 })
                 .Padding(new InsetsF64(12, 10, 12, 8)))
@@ -46,7 +46,7 @@ internal static class AppsPage
     }
 
     /// <summary>Gets a color that an app has each time, so that somebody finds it again in the list.</summary>
-    private static ThemeColor GetColor(string name)
+    public static ThemeColor GetColor(string name)
     {
         ReadOnlySpan<ThemeColor> colors = [ThemeColor.Chart1, ThemeColor.Chart2, ThemeColor.Chart3, ThemeColor.Chart4, ThemeColor.Chart5, ThemeColor.Chart6];
         var number = 0u;

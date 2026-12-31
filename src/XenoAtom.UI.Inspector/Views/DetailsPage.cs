@@ -26,7 +26,7 @@ internal sealed class DetailsPage
             new Tab("Properties", () => OrNothing(() => session is { Details: not null, IsRecorded: false }, GetNothing, () => PropertiesView.Create(session))),
             new Tab("Layout", () => OrNothing(() => session.Details is not null, () => "Select a node in the tree", () => LayoutView.Create(session))),
             new Tab("Why", () => OrNothing(() => session is { Details: not null, IsRecorded: false }, GetNothing, () => WhyView.Create(session))),
-            new Tab("Picture", () => OrNothing(() => session.Picture is not null, () => session.IsRecorded ? "A recording has no picture" : "The window has no picture now", () => new PictureView(session))).IsVisible(() => !hasPicture())) { CanCloseTabs = false, CanMoveTabs = false };
+            new Tab("Picture", () => OrNothing(() => session.Picture is not null, () => session.IsRecorded ? "A recording has no picture" : "The window has no picture now", () => new PictureView(session))).IsVisible(() => !hasPicture())) { CanCloseTabs = false, CanMoveTabs = false, HasKeys = false };
         _tabs.OnSelectionChanged(_ => session.Tab = (DetailTab)Array.IndexOf([.. _tabs.Tabs], _tabs.SelectedTab));
         var look = new Computed<NodeLook>(() => session.Details?.Node is { } node ? NodeLook.Of(node) : NodeLook.Layout);
         Content = new DockLayout()

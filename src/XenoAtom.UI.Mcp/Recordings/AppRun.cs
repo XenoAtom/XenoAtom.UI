@@ -145,15 +145,42 @@ internal sealed class AppRun
                 return false;
             }
 
-            Kept.AddRange(page.Select(RecordingDraft.WithoutValues));
-            if (Kept.Count > RecordingFile.MaxEntries)
-            {
-                Kept.RemoveRange(0, Kept.Count - (RecordingFile.MaxEntries * 9 / 10));
-            }
+            Keep(page);
 
             // What comes after this is told by another state.
             return page[^1].Number < newest;
         }).ConfigureAwait(true);
+    }
+
+    /// <summary>Adds what the app tells by itself when it ends, or one of its windows.</summary>
+    public void Add(LastPage page)
+    {
+        if (page is { Window: { } window, Frames: { } frames })
+        {
+            GetHistory(window).Add(frames);
+        }
+
+        if (page.Changes is { Count: > 0 } changes)
+        {
+            Keep(changes);
+        }
+    }
+
+    private void Keep(IReadOnlyList<ChangeInfo> page)
+    {
+        var changes = page.Select(RecordingDraft.WithoutValues).ToList();
+        if (Kept is [.., var last] && changes[0].Number <= last.Number)
+        {
+            // The last changes come with some that are there already, and the newest ones first.
+            changes = [.. Join(Kept, changes)];
+            Kept.Clear();
+        }
+
+        Kept.AddRange(changes);
+        if (Kept.Count > RecordingFile.MaxEntries)
+        {
+            Kept.RemoveRange(0, Kept.Count - (RecordingFile.MaxEntries * 9 / 10));
+        }
     }
 
     /// <summary>Reads what has led to a scene, from the app and from what was kept.</summary>

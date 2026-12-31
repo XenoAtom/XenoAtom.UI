@@ -1,10 +1,29 @@
 # Drag and drop
 
+<!-- given:
+sealed class Item { public string Name => ""; public int Id => 0; public bool IsOpen => true; public ItemList? List => null; public void Attach(FileList files) { } }
+sealed class ItemList : Component { public void Insert(int index, Item item) { } protected override Visual Build() => new VStack(); }
+sealed record ItemSet(IReadOnlyList<Item> Items);
+Visual row = null!;
+ItemList list = null!;
+Item item = null!;
+BindableList<Item> items = null!;
+Window window = null!;
+TestApplication app = null!;
+void Move(Item item, ItemList list) { }
+void Open(FileList files) { }
+void Insert(int index, ItemSet set) { }
+int GetIndex(PointF64 position) => 0;
+Visual CreateRow(State<Item> item) => new TextBlock(() => item.Value.Name);
+void Log(string text) { }
+RectF64 GetLineBetweenRows(PointF64 position) => default;
+-->
+
 The user takes something with the pointer and drops it on something else: a row on a list, a file of another app on a window.
 
 ```csharp
-row.Drag(() => new DragData(task));
-list.Drop((DropEvent e, Task task) => Move(task, list));
+row.Drag(() => new DragData(item));
+list.Drop((DropEvent e, Item item) => Move(item, list));
 window.Drop((DropEvent e, FileList files) => Open(files));
 ```
 
@@ -15,11 +34,11 @@ The type in the function says what the visual takes. It is a type of the app, or
 The function of `Drag` runs when a drag begins. It returns `null` when there is nothing to drag now.
 
 ```csharp
-row.Drag(() => new DragData(task, task.Name)         // two contents that say the same: a list takes the task, a field its name
+row.Drag(() => new DragData(item, item.Name)         // two contents that say the same: a list takes the item, a field its name
 {
     Allowed = DropEffect.Copy | DropEffect.Move,     // this is the default. What else a target asks for is not done
-    Text = task.Name,                                // beside the pointer. Or a visual: Picture = …
-    Ended = effect => …,                             // DropEffect.None when nobody has taken it
+    Text = item.Name,                                // beside the pointer. Or a visual, with Picture
+    Ended = effect => Log($"Dropped: {effect}"),     // DropEffect.None when nobody has taken it
 });
 ```
 
@@ -30,12 +49,12 @@ row.Drag(() => new DragData(task, task.Name)         // two contents that say th
 
 ```csharp
 list.Drop(
-    over: (DropEvent e, Task? task) =>
+    over: (DropEvent e, Item? item) =>
     {
-        e.Effect = task?.List == list ? DropEffect.None : e.Effect;
+        e.Effect = item?.List == list ? DropEffect.None : e.Effect;
         e.Mark = GetLineBetweenRows(e.Position);
     },
-    drop: (DropEvent e, Task task) => list.Insert(GetIndex(e.Position), task));
+    drop: (DropEvent e, Item item) => list.Insert(GetIndex(e.Position), item));
 ```
 
 - **`over` runs for each move.** It should be quick, and changes nothing but the event.
@@ -49,11 +68,11 @@ While something is dragged, what is near the edge of a `ScrollViewer` or a list 
 ## The rows of a list
 
 ```csharp
-new ListView<Task, int>(tasks, …)
+new ListView<Item, int>(items, static item => item.Id, CreateRow)
     .CanMoveItems()                                            // to another place in this list
-    .DragItems(items => new DragData(new TaskSet(items)))      // to something else
-    .DropBetweenItems((DropEvent e, int index, TaskSet set) => Insert(index, set))
-    .DropOnItems((e, task, files) => e.Effect = task.IsOpen ? e.Effect : DropEffect.None, (DropEvent e, Task task, FileList files) => task.Attach(files));
+    .DragItems(items => new DragData(new ItemSet(items)))      // to something else
+    .DropBetweenItems((DropEvent e, int index, ItemSet set) => Insert(index, set))
+    .DropOnItems((e, item, files) => e.Effect = item.IsOpen ? e.Effect : DropEffect.None, (DropEvent e, Item item, FileList files) => item.Attach(files));
 ```
 
 A [`DataGrid`](grids.md) and a [`TileView`](lists.md#tiles) have the same methods.

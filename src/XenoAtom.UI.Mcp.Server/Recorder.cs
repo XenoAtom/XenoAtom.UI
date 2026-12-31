@@ -107,6 +107,9 @@ internal sealed class Recorder
 
     private async Task FollowAsync()
     {
+        const string Ended = "The app has ended.";
+        const string EndedAtOnce = "The app has ended without telling its last moment, as one that is killed does: up to a quarter of a second before the end can be missing.";
+        var hasAll = false;
         try
         {
             await foreach (var state in _run.Client!.WatchAsync(new WatchRequest(HasFrames: true), _run.Token).ConfigureAwait(false))
@@ -114,13 +117,26 @@ internal sealed class Recorder
                 await _turn.WaitAsync(_run.Token).ConfigureAwait(false);
                 try
                 {
+                    if (state.Last is { } last)
+                    {
+                        _run.Add(last);
+                        hasAll = last.IsEnd;
+                        if (hasAll)
+                        {
+                            // The app waits for this.
+                            break;
+                        }
+
+                        continue;
+                    }
+
                     _state = state;
                     await _run.ReadAllFramesAsync(state.Windows).ConfigureAwait(false);
                     await _run.KeepChangesAsync(state.Change, static () => true).ConfigureAwait(false);
                 }
-                catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.NotAnswering or InspectedAppErrors.Unknown)
+                catch (JsonRpcException)
                 {
-                    // It hangs. The next state brings the rest.
+                    // It hangs or ends. The stream tells which, and brings the rest.
                 }
                 finally
                 {
@@ -129,13 +145,13 @@ internal sealed class Recorder
                 }
             }
 
-            End = "The app has ended.";
+            End = hasAll ? Ended : EndedAtOnce;
             _started.TrySetException(new UIToolException(End));
         }
         catch (Exception exception)
         {
             // Nobody awaits this task. Whoever saves the recording is told.
-            End = IsExpected(exception) ? "The app has ended." : $"The recording has stopped: {exception.Message}";
+            End = hasAll ? Ended : IsExpected(exception) ? EndedAtOnce : $"The recording has stopped: {exception.Message}";
             _started.TrySetException(exception is JsonRpcException ? exception : new UIToolException(End));
         }
     }

@@ -1,5 +1,12 @@
 # Looks
 
+<!-- given:
+Application app = null!;
+Visual toolbar = null!;
+sealed class KnobRenderer : ControlRenderer<Knob> { public static KnobRenderer Default { get; } = new(); public override void Render(Knob control, DrawContext context) { } }
+sealed class RailAudioSkin : AudioSkin;
+-->
+
 Four things decide how a control looks. Each one can change without the others, and without the control.
 
 | | What it is | Changes |
@@ -93,6 +100,10 @@ What the windows of `XenoAtom.UI.Sdl` know:
 The framework brings [Recursive](https://www.recursive.design), a family with a voice for text and one for numbers and code. Characters that it does not have, such as Japanese or an emoji, come from the fonts of the system. A theme can have others:
 
 ```csharp
+using XenoAtom.Drawing.Text;
+using XenoAtom.UI;
+using XenoAtom.UI.Rendering;
+
 var fonts = new ThemeFonts { Text = "Inter", Collection = FontCollection.FromFolder("fonts") };
 app.Use(Theme.Nocturne with { Fonts = fonts });
 ```
@@ -107,6 +118,9 @@ app.Use(Theme.Nocturne with { Fonts = fonts });
 A renderer is one class with one method:
 
 ```csharp
+using XenoAtom.Drawing;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Rendering;
 
 sealed class RailButton : ControlRenderer<Button>
@@ -169,6 +183,7 @@ sealed class BadgeButton : ComposedRenderer<Button>
 A skin has a virtual method for each control. A control that it does not name keeps its own renderer.
 
 ```csharp
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Rendering;
 
 class RailSkin : Skin
@@ -186,11 +201,16 @@ public class AudioSkin : SkinPart
 
     public virtual ControlRenderer<Knob> GetKnob(Knob knob) => KnobRenderer.Default;
 }
+```
 
-// In Knob
+The control names this part, and an app sets it:
+
+<!-- in: public sealed partial class Knob : Control -->
+```csharp
 protected override ControlRenderer GetRenderer(Skin skin) => skin.Part(AudioSkin.Default).GetKnob(this);
+```
 
-// In an app
+```csharp
 app.Use(new RailSkin { Parts = [new RailAudioSkin()] });
 ```
 

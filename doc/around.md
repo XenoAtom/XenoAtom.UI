@@ -1,5 +1,25 @@
 # Around the work
 
+<!-- given:
+Command undo = null!, redo = null!, cut = null!, copy = null!, paste = null!, find = null!, open = null!, showFailed = null!;
+Window window = null!;
+sealed record Page(string Title, IconData Icon, string Group, State<int> Waiting, bool IsUrgent);
+Page overview = null!, services = null!, updates = null!;
+sealed record Folder(string Name, string Path, Folder? Parent, IconData Icon);
+State<Folder?> current = new(null);
+sealed class Disk { public Task<bool> GoToAsync(string path) => Task.FromResult(false); }
+Disk disk = new();
+sealed class SourceFile { public bool IsChanged => false; }
+sealed class Editor(SourceFile file) : Component { protected override Visual Build() => new TextBlock($"{file}"); }
+SourceFile file = null!, theme = null!;
+Task<bool> AskToSaveAsync(SourceFile file) => Task.FromResult(true);
+sealed record Service(int Attempts);
+sealed class RestartOptions(Service service) : Component { protected override Visual Build() => new TextBlock($"{service.Attempts}"); }
+Service service = null!;
+Visual CreateEnvironment() => new TextBlock("PATH");
+State<int> failed = new(0), memory = new(0);
+-->
+
 The controls at the edges of a window show what a person can do and what goes on. Most of them show [commands](input.md#commands), so a text, an icon, a key and "can it run now" are written once. A bar with menus is on the page about [menus](popups.md#a-bar-with-menus).
 
 ## ToolBar
@@ -75,6 +95,7 @@ One document is open, and the others are only names. `SelectedTab` is the open o
 - **Another order:** the user drags a tab with the pointer, and Escape brings it back. On a tab, Alt with an arrow moves it. `CanMoveTabs` turns it off, and `Tabs` has the order.
 - **One more:** `NewTabCommand` has a button behind the last tab.
 - **Color:** `Tint` gives the open tab the color of what it shows, and `Mark` puts a visual of its own in the place of the icon. The ground is `Theme.GetTint(color)`, on which each ink of the theme can be read. Give the same one to what is below the tab.
+- **Tabs in a tab:** `HasKeys = false` on the inner view leaves Ctrl+Tab, Ctrl+PageDown and Ctrl+W to the outer one.
 - **In the title bar:** with `HasContentApart` the view has only the tabs, and the app puts `ContentPart` into the window. The keys then work in the whole window.
 
   ```csharp

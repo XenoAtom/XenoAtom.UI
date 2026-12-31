@@ -1,5 +1,12 @@
 # Canvas
 
+<!-- given:
+Canvas canvas = null!;
+void Begin(PointF64 place) { }
+void GoOn(PointF64 place) { }
+void End() { }
+-->
+
 A `Canvas` is a plane on which the app draws, such as a plan, a map, a seating plan or a page for a pen. What the user presses or moves on it is a `CanvasNode`.
 
 ```csharp
