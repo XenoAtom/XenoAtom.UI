@@ -43,7 +43,12 @@ internal readonly record struct ResourceSample(TimeSpan Time, long Actions, doub
 /// <summary>Keeps the samples, and says at the end whether something has grown.</summary>
 internal sealed class ResourceLog(TextWriter writer)
 {
+    public const int FewestSamples = 12;
+
     private readonly List<ResourceSample> _samples = [];
+
+    /// <summary>Gets whether there are enough samples to say something.</summary>
+    public bool CanFindGrowth => _samples.Count >= FewestSamples;
 
     public void Add(in ResourceSample sample)
     {
@@ -57,17 +62,20 @@ internal sealed class ResourceLog(TextWriter writer)
         writer.Flush();
     }
 
-    /// <summary>Compares the last quarter of the run with the one after the warm-up, which is the first quarter.</summary>
+    /// <summary>
+    /// Compares the three quarters after the warm-up, which is the first one. What grows without end is larger in each. A cache that has got its last picture late is larger only once.
+    /// What begins to grow in the last minutes is not seen.
+    /// </summary>
     /// <returns>What has grown, or an empty list.</returns>
     public IReadOnlyList<string> FindGrowth()
     {
-        var quarter = _samples.Count / 4;
-        if (quarter < 3)
+        if (!CanFindGrowth)
         {
             return [];
         }
 
-        var (early, late) = (_samples[quarter..(2 * quarter)], _samples[^quarter..]);
+        var quarter = _samples.Count / 4;
+        var (early, middle, late) = (_samples[^(3 * quarter)..^(2 * quarter)], _samples[^(2 * quarter)..^quarter], _samples[^quarter..]);
         var grown = new List<string>();
         Compare("managed memory in MiB", static sample => sample.ManagedMiB, share: .05, atLeast: 1.5);
         Compare("own memory in MiB", static sample => sample.OwnMiB, share: .1, atLeast: 16);
@@ -79,8 +87,8 @@ internal sealed class ResourceLog(TextWriter writer)
         // The one in the middle: a single sample can meet something that is just there.
         void Compare(string name, Func<ResourceSample, double> get, double share, double atLeast)
         {
-            var (before, after) = (GetMedian(early.Select(get)), GetMedian(late.Select(get)));
-            if (after - before > Math.Max(atLeast, before * share))
+            var (before, between, after) = (GetMedian(early.Select(get)), GetMedian(middle.Select(get)), GetMedian(late.Select(get)));
+            if (before < between && between < after && after - before > Math.Max(atLeast, before * share))
             {
                 grown.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: {before:0.##} after the warm-up, {after:0.##} at the end"));
             }

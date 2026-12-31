@@ -17,6 +17,7 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
     private readonly Random _random = new(seed);
     private readonly LeakWatch _leaks = new();
     private readonly ResourceLog _log = new(writer);
+    private readonly List<(string World, Window Window)> _opened = [];
     private volatile Exception? _failure;
     private string _world = "";
 
@@ -41,7 +42,12 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
     private int PlayUntilEnd(IStage stage)
     {
         var start = Stopwatch.GetTimestamp();
-        var main = stage.Do(() => stage.Application.Windows[0]);
+        var main = stage.Do(() =>
+        {
+            // Also what the windows have opened themselves, such as another window of Files.
+            _leaks.Follow(stage.Application, window => _opened.Find(other => other.Window == window).World ?? $"one that {_world} has opened");
+            return stage.Application.Windows[0];
+        });
         var player = new Player(stage, _random, main, steps);
         var nextSample = TimeSpan.Zero;
         var cycles = 0;
@@ -52,24 +58,9 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
             {
                 cycles++;
                 PlayWorlds(stage, player, main, watchdog);
-                var closed = Rest(stage);
-                for (var i = 0; i < 5 && closed is not null; i++)
+                if (FindProblem(stage, main) is { } problem)
                 {
-                    // Nothing new opens meanwhile, so whoever still has a reason comes to its end. What was cut or copied last stays for another window, until
-                    // somebody copies something else.
-                    stage.Do(() => main.Content!.CopyToClipboard());
-                    Thread.Sleep(500);
-                    closed = Rest(stage);
-                }
-
-                if (closed is not null)
-                {
-                    return Report($"In memory although their windows have closed: {closed}.", player);
-                }
-
-                if (_failure is { } failure)
-                {
-                    return Report(failure.ToString(), player);
+                    return Report(problem, player);
                 }
 
                 var time = Stopwatch.GetElapsedTime(start);
@@ -80,6 +71,17 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
                     _log.Add(ResourceSample.Read(time, player.ActionCount, windows, visuals, _leaks.LiveCount));
                 }
             }
+
+            // The windows of the last rounds get the same time as the others.
+            for (var i = 0; i < 60 && _leaks.LiveCount > 0; i++)
+            {
+                Thread.Sleep(500);
+                watchdog.Reset();
+                if (FindProblem(stage, main) is { } problem)
+                {
+                    return Report(problem, player);
+                }
+            }
         }
         catch (Exception exception)
         {
@@ -87,6 +89,11 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
         }
 
         var grown = _log.FindGrowth();
+        if (!_log.CanFindGrowth)
+        {
+            Console.WriteLine($"Too short to say whether something grows: this needs {ResourceLog.FewestSamples} minutes.");
+        }
+
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{player.ActionCount} actions in {cycles} rounds, {Stopwatch.GetElapsedTime(start).TotalMinutes:0} minutes."));
         foreach (var line in grown)
         {
@@ -98,7 +105,6 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
 
     private void PlayWorlds(IStage stage, Player player, Window main, Watchdog watchdog)
     {
-        var opened = new List<(string World, Window Window)>();
         for (var i = 0; i < 1 + _random.Next(3); i++)
         {
             var world = onlyWorld is null ? Worlds.All[_random.Next(Worlds.All.Length)] : Worlds.All.First(other => other.Name == onlyWorld);
@@ -106,13 +112,14 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
             var hasOwner = _random.Next(4) == 0;
             _world = world.Name;
             player.Note($"open {world.Name}");
-            opened.Add((world.Name, stage.Do(() =>
+            stage.Do(() =>
             {
                 var window = world.Create(created);
+                _opened.Add((world.Name, window));
                 window.Owner = hasOwner ? main : null;
                 stage.Application.Show(window);
-                return window;
-            })));
+                return true;
+            });
             stage.Pass(TimeSpan.FromMilliseconds(100));
         }
 
@@ -121,7 +128,6 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
             watchdog.Reset();
         }
 
-        // Also what the windows have opened themselves, such as another window of Files.
         player.Note("close all windows");
         stage.Do(() =>
         {
@@ -129,13 +135,29 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
             {
                 if (window != main && window.Application is not null)
                 {
-                    _leaks.Remember(stage.Application, window, opened.Find(other => other.Window == window).World ?? $"one that {_world} has opened");
                     window.Close();
                 }
             }
 
+            _opened.Clear();
             return true;
         });
+    }
+
+    /// <summary>Rests, and says what is wrong then, or <see langword="null"/>.</summary>
+    private string? FindProblem(IStage stage, Window main)
+    {
+        var closed = Rest(stage);
+        for (var i = 0; i < 5 && closed is not null; i++)
+        {
+            // Nothing new opens meanwhile, so whoever still has a reason comes to its end. What was cut or copied last stays for another window, until
+            // somebody copies something else.
+            stage.Do(() => main.Content!.CopyToClipboard());
+            Thread.Sleep(500);
+            closed = Rest(stage);
+        }
+
+        return closed is not null ? $"In memory although their windows have closed: {closed}." : _failure?.ToString();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
