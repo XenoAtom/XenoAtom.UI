@@ -295,7 +295,10 @@ internal static class WindowChecks
         {
             var random = new Random(Environment.GetEnvironmentVariable("CHECK_SEED") is { Length: > 0 } seed ? int.Parse(seed, CultureInfo.InvariantCulture) : 1);
             var tells = Environment.GetEnvironmentVariable("CHECK_STEPS") is not null;
-            for (var round = 0; round < 40; round++)
+
+            // With X11 each step can take a tenth of a second, in which SDL waits for the window manager, and a wrong size ends nothing.
+            var rounds = run.Platform.Driver == "wayland" ? 40 : 6;
+            for (var round = 0; round < rounds; round++)
             {
                 var other = new Window($"Window {round}") { Width = 320, Height = 160, Content = "Any order" };
                 window.Application!.Show(other);
