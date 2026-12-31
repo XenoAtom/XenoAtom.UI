@@ -207,12 +207,14 @@ public sealed class ExploreControlsTests
                 new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),
                 new WrapStack(owner, menuOwner, ask, new Button("Find").Click(() => palette.Open(owner.Window!)), new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
-                new Group(null, new VStack(new HStack(new Lamp().Text(() => $"Lamp {count.Value}").State(() => (LampState)(count.Value % 5)), new Rule { IsVertical = true }, new If(() => count.Value % 2 == 1, static () => new Spinner())) { Spacing = 6 }, new Rule(), new ProgressBar { Name = "Progress" }.Value(() => count.Value % 4 == 3 ? null : count.Value / 12d).IsFailed(() => isOpen.Value)) { Spacing = 6 }).Title(() => count.Value % 3 == 0 ? null : "Group"),
+                new Group(null, new VStack(new HStack(new Lamp().Text(() => $"Lamp {count.Value}").State(() => (LampState)(count.Value % 5)), new Rule { IsVertical = true }, new If(() => count.Value % 2 == 1, static () => new Spinner())) { Spacing = 6 }, new Rule(), new ProgressBar { Name = "Progress" }.Value(() => count.Value % 4 == 3 ? null : count.Value / 12d).IsFailed(() => isOpen.Value), new ProgressBar { Name = "In each look", Steps = ["Read", "Check", "Write"] }.Look(() => GetProgressLook(count.Value)).Value(() => load.Value < 0 || double.IsNaN(load.Value) ? null : load.Value / 9).SecondValue(() => count.Value % 3 == 1 ? .8 : null).IsPaused(() => !isOn.Value).IsFailed(() => isOpen.Value)) { Spacing = 6 }).Title(() => count.Value % 3 == 0 ? null : "Group"),
 
                 new WrapStack(
                     new Button("Measure").Click(() => load.Add(count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
                     new Meter { Name = "Load", Maximum = 10, CautionFrom = 6, FaultFrom = 8, HoldsPeak = true, Width = 80 }.Value(() => load.Value),
                     new Meter { Name = "Balance", Minimum = -10, Maximum = 10, FillFrom = 0, Target = 5, IsVertical = true, Height = 60, Colors = ColorScale.Zones((-10, ThemeColor.Chart1), (0, ThemeColor.Chart2)) }.Value(() => load.Value),
+                    new Meter { Name = "Level in each look", Maximum = 10, Unit = "GB", CautionFrom = 6, FaultFrom = 8 }
+                        .Look(() => GetMeterLook(count.Value)).Value(() => load.Value).HoldsPeak(isOn).IsVertical(() => isOpen.Value).Parts(() => count.Value % 5 == 2 ? [new("Photos", 3), new("Apps", count.Value % 7)] : null),
                     new Gauge { Name = "Round load", Maximum = 10, CautionFrom = 6, FaultFrom = 8, HoldsPeak = true, MarkDistance = 2, ShowsName = true, Content = new Gauge { Name = "In it", Color = ThemeColor.Chart1 }.Value(() => count.Value / 9d) }
                         .Value(() => load.Value).Kind(() => (GaugeKind)(count.Value % 3)).Arc(() => (GaugeArc)(count.Value % 5)).Width(() => 20 + (count.Value * 37 % 180)),
                     new Gauge { Name = "Goal", FillFrom = .5, Target = .7, Unit = "x", Colors = ColorScale.Blend((0, ThemeColor.Chart1), (1, ThemeColor.Chart3)) }
@@ -394,4 +396,28 @@ public sealed class ExploreControlsTests
         public ValueTask<IReadOnlyList<TextCompletion>> CompleteAsync(TextCompletionRequest request, CancellationToken cancellationToken)
             => new([new("first"), new("second") { Detail = "2" }, new("both") { NewText = "()", CaretOffset = 1 }]);
     }
+
+    // A look that changes takes all that the one before it has drawn and kept.
+    private static ControlRenderer<ProgressBar> GetProgressLook(int number) => (number % 8) switch
+    {
+        0 => ProgressBarLooks.Solid,
+        1 => ProgressBarLooks.Percent,
+        2 => ProgressBarLooks.Blocks,
+        3 => ProgressBarLooks.Wave,
+        4 => ProgressBarLooks.Gradient,
+        5 => ProgressBarLooks.Steps,
+        6 => ProgressBarLooks.Ring,
+        _ => ProgressBarLooks.Stripes,
+    };
+
+    private static ControlRenderer<Meter> GetMeterLook(int number) => (number % 7) switch
+    {
+        0 => MeterLooks.Solid,
+        1 => MeterLooks.Dots,
+        2 => MeterLooks.Parts,
+        3 => MeterLooks.Marker,
+        4 => MeterLooks.Battery,
+        5 => MeterLooks.Signal,
+        _ => MeterLooks.Channel,
+    };
 }
