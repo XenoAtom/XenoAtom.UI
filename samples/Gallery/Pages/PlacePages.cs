@@ -67,7 +67,7 @@ internal static class PlacePages
             Sample = ("RuleSample.cs", RuleSample.Create),
             Doc = "doc/display.md",
         },
-        new("Stacks", Group, Icons.List, "Arrange things in a row, in a column, in wrapping lines, or on top of each other.")
+        new("Stacks", Group, Icons.List, "Arrange things in a row, in a column, in wrapping lines, on top of each other, or along the edges.")
         {
             Stage = static () =>
             {
@@ -162,7 +162,7 @@ internal static class PlacePages
             Keys = [("Ctrl+F6", "Goes to the next window on the desk"), ("Ctrl+F4", "Closes it"), ("Alt+-", "Opens the menu of its title"), ("Esc", "Ends a move, and the window goes back")],
             Doc = "doc/window-systems.md",
         },
-        new("Window area", Group, Icons.Panel, "A place with windows inside. People can move them, resize them, put them away and bring them back, and none of them leaves it.")
+        new("Window area", Group, Icons.Panel, "A place with windows inside. People can move, resize, minimize and restore them, and they always stay inside.")
         {
             Stage = static () =>
             {
@@ -176,6 +176,7 @@ internal static class PlacePages
                 return new Stage(area, Knob.Number("Width", area.Bind.Width, 200, 360), Knob.Number("Height", area.Bind.Height, 160, 320), Knob.Switch("CanResize", sheet.Bind.CanResize), Knob.Value("ActiveWindow", () => area.ActiveWindow?.Title ?? Knob.NotSet));
             },
             Sample = ("WindowAreaSample.cs", WindowAreaSample.Create),
+            Keys = [("Ctrl+F6", "Goes to the next window, with Shift to the one before"), ("Ctrl+F4", "Closes the window"), ("Alt+-, Ctrl+- on a Mac", "Opens the menu of its title, which can also move and resize it")],
             Doc = "doc/window-systems.md",
         },
         new("Menu bar", Group, Icons.Menu, "The menus of an app, side by side. On macOS they are in the menu bar of the system.")
@@ -210,7 +211,7 @@ internal static class PlacePages
             Keys = [("Tab", "Goes to the bar and leaves it"), ("Left, Right", "Goes to the button beside it"), ("Home, End", "The first and the last one")],
             Doc = "doc/around.md",
         },
-        new("Navigation list", Group, Icons.Sidebar, "The places in an app, one of them open. In a narrow window it becomes a strip of icons.")
+        new("Navigation list", Group, Icons.Sidebar, "The places in an app, one of them open. Where there is little room, it can show only the icons.")
         {
             Stage = static () =>
             {
@@ -230,7 +231,7 @@ internal static class PlacePages
             Keys = [("Up, Down", "Opens the place above or below"), ("Home, End", "The first and the last one"), ("Letters", "Opens the place that begins with them")],
             Doc = "doc/around.md",
         },
-        new("Breadcrumb", Group, Icons.ChevronRight, "Shows where you are and the places around it. Click a part to go there. In a narrow window the middle moves into a menu.")
+        new("Breadcrumb", Group, Icons.ChevronRight, "Shows the way to where you are. Click a part to go there. In a narrow window the middle moves into a menu.")
         {
             Stage = static () =>
             {

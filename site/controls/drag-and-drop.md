@@ -2,17 +2,17 @@
 title: "Drag and drop"
 layout: control
 ---
-<!-- given:
-BindableList<string> songs = [];
--->
 ```csharp
+BindableList<string> songs = ["Low tide", "Harbor", "Rain"];
+var playing = new State<string>("Drop a song here");
+
 var list = new ListView<string, string>(songs, static song => song,
     static song => new TextBlock(() => song.Value)) { Name = "Tonight" }
     .CanMoveItems()
     .DragItems(static items => new DragData(string.Join('\n', items)));
 
-var player = new Plate(new TextBlock("Drop a song here"))
-    .Drop((DropEvent _, string song) => songs.Add(song));
+var player = new Plate(new TextBlock(() => playing.Value))
+    .Drop((DropEvent _, string song) => playing.Value = $"Playing {song}");
 ```
 
 - A place that waits for files, and says so: [Drop zone](drop-zone.md)

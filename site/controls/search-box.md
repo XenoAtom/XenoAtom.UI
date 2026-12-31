@@ -12,6 +12,7 @@ var list = new ListView<string, string>(trees, static tree => tree,
         return tree => tree.Contains(term, StringComparison.CurrentCultureIgnoreCase);
     });
 search.Results = list; // The arrow keys go from the field into the list
+search.ResultCount(() => list.ItemCount);
 ```
 
 - The text is a value of a form: [Text box](text-box.md)

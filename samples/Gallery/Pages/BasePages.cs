@@ -37,13 +37,13 @@ internal static class BasePages
             Body = static _ => ColorsPage.Create(),
             Doc = "doc/looks.md",
         },
-        new("Text", Group, Icons.Text, "Two styles of letters: one for reading, and one for numbers, code and technical names.")
+        new("Text", Group, Icons.Text, "Shows text, in a font for reading or in one for numbers, code and technical names.")
         {
             Body = static _ => TextPage.Create(),
             Sample = ("TextSample.cs", TextSample.Create),
             Doc = "doc/text.md",
         },
-        new("Icons", Group, Icons.Star, "Drawn with a line of 1.4 units on a grid of 16. An app contains only the icons it uses.")
+        new("Icons", Group, Icons.Star, "Shows an icon in the color of the text beside it. An app contains only the icons it uses.")
         {
             Body = static _ => IconsPage.Create(),
             Sample = ("IconSample.cs", IconSample.Create),

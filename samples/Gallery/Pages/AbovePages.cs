@@ -28,7 +28,7 @@ internal static class AbovePages
             Sample = ("TooltipSample.cs", TooltipSample.Create),
             Doc = "doc/popups.md",
         },
-        new("Popup", Group, Icons.External, "Shows anything at a place in the window. Click beside it or press Esc to close it.")
+        new("Popup", Group, Icons.External, "Shows anything at a place in the window. Click outside it or press Esc to close it.")
         {
             Examples =
             [

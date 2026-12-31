@@ -6,14 +6,8 @@ layout: control
 var text = new State<string>("");
 var note = new Tab("Note", () => new TextBox { Name = "Note" }.Text(text))
     .IsChanged(() => text.Value.Length > 0);
-note.Closing += e =>
-{
-    e.IsCanceled = note.IsChanged;
-    return ValueTask.CompletedTask;
-};
 
-var tabs = new TabView();
-tabs.Add(note);
+var tabs = new TabView(note);
 tabs.NewTabCommand = new Command("New note", () => tabs.Add(new Tab("Another", "Empty")));
 ```
 

@@ -10,7 +10,7 @@ search: false
 <p class="line">Desktop apps, all in .NET</p>
 <p class="lead">A reactive UI framework for Windows, macOS and Linux. The window, its controls and their look are written in one language, without markup.</p>
 <p class="actions"><a class="button button-main" href="{{ site.basepath }}/docs/">Get started</a><a class="button" href="{{ site.basepath }}/controls/">See the controls</a></p>
-<p class="state">In development. There is no package on nuget.org yet.</p></div>
+<p class="state">For .NET 11. In development, with no package on nuget.org yet.</p></div>
 </section>
 {{ include "front.sbn-html" }}
 </div>
