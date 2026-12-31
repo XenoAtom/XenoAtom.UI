@@ -11,7 +11,11 @@ namespace XenoAtom.UI.Rendering;
 /// It keeps its proportions, and stands at the start of a longer place. It is red up to <see cref="Low"/>. Limits and <see cref="LevelControl.Colors"/> of the meter take the place of this.
 /// <see cref="LevelControl.CautionFrom"/> and <see cref="LevelControl.FaultFrom"/> are for a value that is bad when it is large, so for more colors of a battery use zones:
 /// <code>
-/// meter.Colors = ColorScale.Zones((0, ThemeColor.Fault), (.2, ThemeColor.Caution), (.4, ThemeColor.Ok));
+/// var meter = new Meter
+/// {
+///     Look = MeterLooks.Battery,
+///     Colors = ColorScale.Zones((0, ThemeColor.Fault), (.2, ThemeColor.Caution), (.4, ThemeColor.Ok)),
+/// };
 /// </code>
 /// </remarks>
 public class BatteryMeterLook : MeterLook
