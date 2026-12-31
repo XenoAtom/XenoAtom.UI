@@ -55,6 +55,8 @@ With `offline`, an app runs on a server without a display or a GPU. The agent se
 
 The repository has a [skill](https://github.com/XenoAtom/XenoAtom.UI/tree/main/skills/xenoatom-ui), a short text that tells an agent how to write a view, test it, and look at the result. Copy the folder to where your agent looks for skills.
 
+The guide is there as plain Markdown too. Give your agent the list of all pages, <https://xenoatom.github.io/ui/llms.txt>, and it reads what it needs.
+
 ## Is it safe?
 
 - **Only programs of the same user** can connect. There is no network port.
