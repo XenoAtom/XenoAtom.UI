@@ -40,8 +40,6 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
 
     private protected override bool HasOrder => true;
 
-    private protected override bool HasFilter => true;
-
     /// <inheritdoc/>
     protected internal override void Show(T item, in DataGridCell cell)
     {

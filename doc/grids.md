@@ -40,7 +40,7 @@ A `DataGrid` is a [list](lists.md) with columns. The keys, the selection, `Filte
 | `LampColumn<T>` | A lamp and a word |
 | `VisualColumn<T>` | Any visual, such as a button or a progress bar |
 
-- **The grid draws the cells itself.** Only a cell of a `VisualColumn` has a visual, and the one in which somebody writes. So take a `VisualColumn` only for what the others cannot do. For another look, make a class from `DataGridColumn<T>` and draw with the `DataGridCell` that its `Show` gets: texts, icons, and with `Drawing` anything of a fixed size, such as a small picture.
+- **The grid draws the cells itself.** Only a cell of a `VisualColumn` has a visual, and the one in which somebody writes. So take a `VisualColumn` only for what the others cannot do. For another look, make a class from `DataGridColumn<T>` and draw with the `DataGridCell` that its `Show` gets: texts, icons, and with `Drawing` anything of a fixed size, such as a small picture. Its `GetText` says what the cell is for a screen reader, the clipboard and the filter.
 - **The functions of a column run for each picture and each comparison.** Give them a text that is there already. One that is put together each time costs memory with each scroll, and makes a sort three times slower.
 - **A value that never rests** can be a `State<T>` in the item: `static s => s.Load.Value`. When it changes, the grid draws only this row again.
 
@@ -61,7 +61,7 @@ The user changes the width at the end of a title, and a double click there fits 
 - **`Sorts`** has these columns, the most important one first. The app reads it and changes it.
 - **Texts are compared in the language of the app**, and numbers as numbers. Items without a number are last in both directions. `Order` of a column compares in another way.
 - **A changed item goes to its new place** when the app writes it into the list. A `State<T>` in an item does not move its row: call `Refresh()` for this.
-- **`ShowsFilters`** puts a field below each title. A text finds what contains it. A number column also knows `> 10`, `>=`, `<`, `<=` and `= 10`. The app reads and writes the text in `Filter` of the column, and it counts also while the fields are hidden.
+- **`ShowsFilters`** puts a field below each title. A text finds what contains it. A `CheckColumn` and a `VisualColumn` have no field. A number column also knows `> 10`, `>=`, `<`, `<=` and `= 10`. The app reads and writes the text in `Filter` of the column, and it counts also while the fields are hidden.
 - **The app can sort:** with `SortsItems = false` the grid leaves the items as they are. The app reads `Sorts` and changes the order in its list, for example on another thread because there are very many. The sample [`Files`](../samples/Files) does it.
 - **With `PagedItems<T>`** the grid has only some items, so it does not sort and filter them. The function that loads a page reads `Sorts` and `Filter`, and asks the server. When the user changes them it runs again.
 

@@ -53,8 +53,6 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
 
     private protected override bool HasOrder => true;
 
-    private protected override bool HasFilter => true;
-
     /// <inheritdoc/>
     protected internal override void Show(T item, in DataGridCell cell)
     {
@@ -96,13 +94,6 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
     {
         var (get, compare) = (Get, language.CompareInfo);
         return Order ?? ((a, b) => compare.Compare(get(a), get(b), CompareOptions.IgnoreCase));
-    }
-
-    /// <inheritdoc/>
-    internal override Func<T, bool> GetFilter(string filter, CultureInfo language)
-    {
-        var (get, compare) = (Get, language.CompareInfo);
-        return item => compare.IndexOf(get(item), filter, FilterOptions) >= 0;
     }
 
     private protected override Visual CreateEditor(State<string> value) => new TextBox().Text(value).Validate(value => Check?.Invoke(value));

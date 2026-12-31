@@ -33,6 +33,8 @@ public sealed class VisualColumn<T> : DataGridColumn<T>
     /// <inheritdoc/>
     internal override bool HasVisuals => true;
 
+    private protected override bool HasFilter => false;
+
     /// <inheritdoc/>
     protected internal override void Show(T item, in DataGridCell cell)
     {
