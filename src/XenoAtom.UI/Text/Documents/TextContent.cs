@@ -70,13 +70,20 @@ public sealed class TextContent
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidDataException">The encoding does not have a character of the text. Some of the text can be written already.</exception>
     /// <exception cref="IOException">The stream cannot be written.</exception>
-    public async Task WriteAsync(Stream stream, CancellationToken cancellationToken = default)
+    public Task WriteAsync(Stream stream, CancellationToken cancellationToken = default) => WriteAndCountAsync(stream, cancellationToken);
+
+    /// <summary>Writes the text, and tells how many bytes it has.</summary>
+    internal async Task<long> WriteAndCountAsync(Stream stream, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
         var writer = new TextFileWriter(Snapshot, Format);
+        var count = 0L;
         while (writer.Next() is { Length: > 0 } bytes)
         {
+            count += bytes.Length;
             await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
         }
+
+        return count;
     }
 }

@@ -25,7 +25,7 @@ public sealed partial class TextDocument
     {
         get
         {
-            _ = _infoVersion.Value;
+            ReadInfo();
             return field;
         }
         private set;
@@ -33,19 +33,47 @@ public sealed partial class TextDocument
 
     /// <summary>Gets the length and the date of <see cref="File"/> when it was read or saved, or <see langword="null"/> when nobody knows them.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
-    public FileStamp? Stamp => _infoVersion.Value >= 0 ? _stamp : null;
+    public FileStamp? Stamp
+    {
+        get
+        {
+            ReadInfo();
+            return _stamp;
+        }
+    }
 
     /// <summary>Gets whether the file is still read. What is there can be shown, searched and copied, and <see cref="Replace"/> throws.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
-    public bool IsLoading => _infoVersion.Value >= 0 && _isLoading;
+    public bool IsLoading
+    {
+        get
+        {
+            ReadInfo();
+            return _isLoading;
+        }
+    }
 
     /// <summary>Gets how much of the file is read, from 0 to 1, or <see langword="null"/> when it is not known, or when nothing is read.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
-    public double? LoadProgress => _infoVersion.Value >= 0 ? _loadProgress : null;
+    public double? LoadProgress
+    {
+        get
+        {
+            ReadInfo();
+            return _loadProgress;
+        }
+    }
 
     /// <summary>Gets why the file could not be read to its end, or <see langword="null"/>. Then the text cannot be changed: the file would lose what is missing here.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
-    public Exception? LoadError => _infoVersion.Value >= 0 ? _loadError : null;
+    public Exception? LoadError
+    {
+        get
+        {
+            ReadInfo();
+            return _loadError;
+        }
+    }
 
     /// <summary>Gets whether <see cref="Replace"/> throws, because the file is still read, or could not be read.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
@@ -108,7 +136,7 @@ public sealed partial class TextDocument
     public async Task<bool> SaveAsync(FileGrant file, bool replacesChanges, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(file);
-        _version.VerifyAccess();
+        _textNews.VerifyAccess();
         VerifyIsReady();
         var content = new TextContent(CurrentSnapshot, _format);
 
@@ -135,9 +163,10 @@ public sealed partial class TextDocument
                 return false;
             }
 
-            TellRunsOfInfo();
+            BeginInfoChange();
             (File, _stamp) = (file, stamp);
             _encoding = _encoding is null ? null : content.Format.Encoding;
+            EndInfoChange();
             MarkSaved(content.Snapshot, content.Format);
             return true;
         }
@@ -175,15 +204,37 @@ public sealed partial class TextDocument
     /// <param name="cancellationToken">Ends the reading. The document stays as it was.</param>
     /// <returns>A task that ends when the new text is there.</returns>
     /// <inheritdoc cref="ReloadAsync(CancellationToken)" path="/exception"/>
-    public async Task ReloadAsync(bool keepsSteps, CancellationToken cancellationToken = default)
+    public Task ReloadAsync(bool keepsSteps, CancellationToken cancellationToken = default) => ReloadFromAsync(null, keepsSteps, cancellationToken);
+
+    /// <summary>
+    /// Reads a file in the place of this text, also when the document has no file yet, such as a text that was kept while its file was gone. Until then <see cref="IsLoading"/> is <see langword="true"/>.
+    /// </summary>
+    /// <param name="file">The file. It becomes the <see cref="File"/> of the document when it is read.</param>
+    /// <param name="keepsSteps">Whether the new text is one more step, and undo gives back what was there before.</param>
+    /// <param name="cancellationToken">Ends the reading. The document stays as it was.</param>
+    /// <returns>A task that ends when the new text is there.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="file"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The document belongs to another thread, its file is still read, or a step is not ended when the new text comes.</exception>
+    /// <exception cref="InvalidDataException">The file is no text.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The application is not allowed to read it.</exception>
+    public Task ReloadAsync(FileGrant file, bool keepsSteps, CancellationToken cancellationToken = default)
     {
-        if (IsLoading || File is null)
+        ArgumentNullException.ThrowIfNull(file);
+        return ReloadFromAsync(file, keepsSteps, cancellationToken);
+    }
+
+    private async Task ReloadFromAsync(FileGrant? other, bool keepsSteps, CancellationToken cancellationToken)
+    {
+        if (IsLoading || (other ?? File) is null)
         {
             throw new InvalidOperationException(IsLoading ? "The file is still read." : "The document has no file.");
         }
 
-        TellRunsOfInfo();
+        BeginInfoChange();
         _isLoading = true;
+        EndInfoChange();
+        FileGrant file;
         TextContent content;
         FileStamp? stamp;
         TextDifference? difference;
@@ -195,7 +246,7 @@ public sealed partial class TextDocument
             var old = keepsSteps && _loadError is null ? CurrentSnapshot : null;
 
             // It can be another one now.
-            var (file, encoding) = (File, _encoding);
+            (file, var encoding) = (other ?? File!, _encoding);
             (content, stamp, difference) = await Task.Run(
                 async () =>
                 {
@@ -206,8 +257,9 @@ public sealed partial class TextDocument
         }
         finally
         {
-            TellRunsOfInfo();
+            BeginInfoChange();
             _isLoading = false;
+            EndInfoChange();
         }
 
         if (difference is null)
@@ -220,13 +272,15 @@ public sealed partial class TextDocument
             using (BeginStep())
             {
                 Replace(difference.Start, difference.Length, difference.Text);
-                _format = content.Format;
+                Format = content.Format;
             }
 
-            (_savedRoot, _savedFormat) = (_root, _format);
+            MarkSaved(CurrentSnapshot, _format);
         }
 
-        (_loadError, _stamp) = (null, stamp);
+        BeginInfoChange();
+        (File, _loadError, _stamp) = (file, null, stamp);
+        EndInfoChange();
     }
 
     /// <summary>Tells the document that its file has another name or is somewhere else now, because the app has moved it. Nothing is read or written, and the text and its steps stay.</summary>
@@ -241,8 +295,9 @@ public sealed partial class TextDocument
             throw new InvalidOperationException("The document has no file.");
         }
 
-        TellRunsOfInfo();
+        BeginInfoChange();
         File = file;
+        EndInfoChange();
     }
 
     private void VerifyIsReady()
@@ -262,20 +317,19 @@ public sealed partial class TextDocument
     private static async Task<(bool IsWritten, FileStamp? Stamp)> WriteAsync(FileGrant file, TextContent content, FileStamp? known, bool asks, CancellationToken cancellationToken)
     {
         var hasChanged = false;
+        var length = 0L;
         try
         {
-            await file.ReplaceAsync(WriteAndAskAsync, cancellationToken).ConfigureAwait(false);
+            return (true, await file.ReplaceAndGetStampAsync(WriteAndAskAsync, () => length, cancellationToken).ConfigureAwait(false));
         }
         catch when (hasChanged)
         {
             return (false, null);
         }
 
-        return (true, await file.GetStampAsync(CancellationToken.None).ConfigureAwait(false));
-
         async Task WriteAndAskAsync(Stream stream, CancellationToken cancel)
         {
-            await content.WriteAsync(stream, cancel).ConfigureAwait(false);
+            length = await content.WriteAndCountAsync(stream, cancel).ConfigureAwait(false);
 
             // A large text takes a while. This is the last moment in which an error leaves the old file.
             if (asks && await HasChangedAsync(file, known, cancel).ConfigureAwait(false))
@@ -390,6 +444,7 @@ public sealed partial class TextDocument
 
         private void Give()
         {
+            document.BeginInfoChange();
             List<TextEntry> pieces;
             bool isAtEnd;
             lock (_lock)
@@ -402,6 +457,7 @@ public sealed partial class TextDocument
             }
 
             document.Append(pieces);
+            document.EndInfoChange();
             pieces.Clear();
             if (isAtEnd)
             {
@@ -432,7 +488,6 @@ public sealed partial class TextDocument
     /// <summary>Adds what was read of the file.</summary>
     private void Append(List<TextEntry> pieces)
     {
-        TellRunsOfInfo();
         if (pieces.Count > 0)
         {
             Change(TextNode.GetLength(_root), 0, CollectionsMarshal.AsSpan(pieces));

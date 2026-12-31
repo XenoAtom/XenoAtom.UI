@@ -49,15 +49,17 @@ public sealed partial class TextDocument
     private const int LongText = 1024;
     private const int LargestOpenChunk = 1 << 14;
 
-    private readonly State<int> _version = new(0);
+    // Who reads the text reads this number, and so hears of a change. It says only that something has changed: a run that cannot write must be found before a node has changed, and some hear of it
+    // at once. What they read in this moment is the old text with its old version, and then they hear of it once more when the new one is there.
+    private readonly State<int> _textNews = new(0);
+    private bool _isTextRead;
 
-    // What has nothing to do with the text: whether it is saved, how the file is written, whether it is still read.
-    private readonly State<int> _infoVersion = new(0);
+    // The same for what has nothing to do with the text: whether it is saved, how the file is written, whether it is still read.
+    private readonly State<int> _infoNews = new(0);
+    private bool _isInfoRead;
 
     private TextNode? _root;
-
-    // The version for which it is the text.
-    private int _rootVersion;
+    private int _version;
 
     private TextNode? _savedRoot;
 
@@ -120,7 +122,14 @@ public sealed partial class TextDocument
 
     /// <summary>Gets a number that is larger after each change of the text.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
-    public int Version => _version.Value;
+    public int Version
+    {
+        get
+        {
+            ReadText();
+            return _version;
+        }
+    }
 
     /// <summary>Gets the text as it is now, for another thread or for later. This is fast for a text of any size.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
@@ -131,7 +140,7 @@ public sealed partial class TextDocument
             var root = Read();
             if (_snapshot is null)
             {
-                _snapshot = new TextSnapshot(root, _version.Peek()) { Document = this };
+                _snapshot = new TextSnapshot(root, _version) { Document = this };
                 _owner = GetNewOwner();
             }
 
@@ -145,16 +154,17 @@ public sealed partial class TextDocument
     {
         get
         {
-            _ = _infoVersion.Value;
+            ReadInfo();
             return _format;
         }
         set
         {
-            _infoVersion.VerifyAccess();
+            _infoNews.VerifyAccess();
             if (_format != value)
             {
-                TellRunsOfInfo();
+                BeginInfoChange();
                 _format = value;
+                EndInfoChange();
             }
         }
     }
@@ -167,7 +177,7 @@ public sealed partial class TextDocument
     {
         get
         {
-            _ = _infoVersion.Value;
+            ReadInfo();
 
             // The line break of the format is only for new lines, so the file has the same bytes with another one.
             return !ReferenceEquals(Read(), _savedRoot) || _format with { LineBreak = _savedFormat.LineBreak } != _savedFormat;
@@ -176,11 +186,11 @@ public sealed partial class TextDocument
 
     /// <summary>Gets whether there is a step for <see cref="Undo"/>.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
-    public bool CanUndo => _version.Value >= 0 && _done > 0 && !IsLoading;
+    public bool CanUndo => Version >= 0 && _done > 0 && !IsLoading;
 
     /// <summary>Gets whether there is a step for <see cref="Redo"/>.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
-    public bool CanRedo => _version.Value >= 0 && _done < _steps.Count && !IsLoading;
+    public bool CanRedo => Version >= 0 && _done < _steps.Count && !IsLoading;
 
     /// <summary>Gets how many steps can be taken back.</summary>
     internal int UndoCount => _done;
@@ -264,7 +274,7 @@ public sealed partial class TextDocument
     /// </exception>
     public void Replace(int start, int length, ReadOnlySpan<char> text)
     {
-        _version.VerifyAccess();
+        _textNews.VerifyAccess();
         VerifyIsReady();
         TextNode.VerifyRange(_root, start, length);
         if (length == 0 && text.IsEmpty)
@@ -343,14 +353,15 @@ public sealed partial class TextDocument
 
     private void MarkSaved(TextSnapshot snapshot, TextFormat format)
     {
-        _version.VerifyAccess();
+        _textNews.VerifyAccess();
 
         // The next letter is a step of its own, so undo comes back to the text that is saved.
         _isStepOpen = false;
         if (!ReferenceEquals(_savedRoot, snapshot.Root) || _savedFormat != format)
         {
-            TellRunsOfInfo();
+            BeginInfoChange();
             (_savedRoot, _savedFormat) = (snapshot.Root, format);
+            EndInfoChange();
         }
     }
 
@@ -379,7 +390,7 @@ public sealed partial class TextDocument
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
     public bool TryGetChanges(int version, out ReadOnlySpan<TextChange> changes)
     {
-        var count = _version.Value - version;
+        var count = Version - version;
         if (count < 0 || version < _firstChange)
         {
             changes = default;
@@ -401,7 +412,7 @@ public sealed partial class TextDocument
     /// <param name="main">The index of the main caret.</param>
     internal void BeginStep(EditKind kind, TimeSpan time, ReadOnlySpan<EditorSelection> before, ReadOnlySpan<TextRange> ranges, int textLength, int main = 0)
     {
-        _version.VerifyAccess();
+        _textNews.VerifyAccess();
         VerifyIsReady();
         if (_depth++ > 0)
         {
@@ -477,7 +488,7 @@ public sealed partial class TextDocument
     /// <param name="main">The index of the main one.</param>
     internal void Answer(int start, int length, ReadOnlySpan<char> text, ReadOnlySpan<EditorSelection> after, int main)
     {
-        _version.VerifyAccess();
+        _textNews.VerifyAccess();
         VerifyIsReady();
         TextNode.VerifyRange(_root, start, length);
         if (_depth > 0)
@@ -554,7 +565,7 @@ public sealed partial class TextDocument
 
     private TextNode? Read()
     {
-        _ = _version.Value;
+        ReadText();
         return _root;
     }
 
@@ -583,32 +594,63 @@ public sealed partial class TextDocument
         }
 
         var (oldLength, oldLineCount) = (TextNode.GetLength(_root), TextNode.GetLineCount(_root));
-        TellRuns();
+        BeginTextChange();
         _root = TextNode.Replace(_root, start, length, pieces, _owner);
-        _rootVersion = _version.Peek();
         var lineCount = last - first + 1;
         var change = new TextChange(start, length, TextNode.GetLength(_root) - oldLength + length, first, lineCount, lineCount + TextNode.GetLineCount(_root) - oldLineCount);
         Remember(change);
         _stepChanges.Add(change);
+        EndTextChange();
+    }
+
+    private void ReadText()
+    {
+        _ = _textNews.Value;
+        _isTextRead = true;
+    }
+
+    private void ReadInfo()
+    {
+        _ = _infoNews.Value;
+        _isInfoRead = true;
     }
 
     /// <summary>Tells the runs that the text changes. It throws when it cannot, so it comes before the change.</summary>
-    private void TellRuns()
+    private void BeginTextChange()
     {
-        _version.Value = _version.Peek() + 1;
-        _snapshot = null;
+        _isTextRead = false;
+        _textNews.Value = _textNews.Peek() + 1;
     }
 
-    /// <summary>
-    /// Gets whether the document says that it changes, and still has its old text. Who follows the changes of an app, such as an agent, can ask an editor at this moment, and the editor stays as it is.
-    /// </summary>
-    internal bool IsAboutToChange => _rootVersion != _version.Peek();
+    /// <summary>The new text is there. Who has read the old one meanwhile, such as an agent that follows the changes of an app, hears of it again.</summary>
+    private void EndTextChange()
+    {
+        _snapshot = null;
+        if (_isTextRead)
+        {
+            _textNews.Value = _textNews.Peek() + 1;
+        }
+    }
 
-    private void TellRunsOfInfo() => _infoVersion.Value = _infoVersion.Peek() + 1;
+    /// <summary>The same for what has nothing to do with the text.</summary>
+    private void BeginInfoChange()
+    {
+        _isInfoRead = false;
+        _infoNews.Value = _infoNews.Peek() + 1;
+    }
 
-    /// <summary>Remembers the change that has made this version.</summary>
+    private void EndInfoChange()
+    {
+        if (_isInfoRead)
+        {
+            _infoNews.Value = _infoNews.Peek() + 1;
+        }
+    }
+
+    /// <summary>Remembers a change, which gives the text its next version.</summary>
     private void Remember(in TextChange change)
     {
+        _version++;
         if (_changes.Count == MaxChanges)
         {
             _changes.RemoveRange(0, MaxChanges / 2);
@@ -669,7 +711,7 @@ public sealed partial class TextDocument
 
     private bool Take(bool isUndo, out StepCarets carets)
     {
-        _version.VerifyAccess();
+        _textNews.VerifyAccess();
         if (_depth > 0)
         {
             throw new InvalidOperationException("A step of the document has begun and is not ended.");
@@ -682,11 +724,17 @@ public sealed partial class TextDocument
         }
 
         var step = _steps[isUndo ? _done - 1 : _done];
+        var changesFormat = step.OldLineBreak != step.NewLineBreak;
+        BeginTextChange();
+        if (changesFormat)
+        {
+            BeginInfoChange();
+        }
+
         if (isUndo)
         {
             for (var i = step.Changes.Length - 1; i >= 0; i--)
             {
-                TellRuns();
                 Remember(step.Changes[i].Invert());
             }
         }
@@ -694,21 +742,21 @@ public sealed partial class TextDocument
         {
             foreach (ref readonly var change in step.Changes.AsSpan())
             {
-                TellRuns();
                 Remember(change);
             }
         }
 
         // The step has the other text: the one before it, or the one after it when it was taken back.
-        (_root, step.Root, _rootVersion) = (step.Root, _root, _version.Peek());
-        if (step.OldLineBreak != step.NewLineBreak)
-        {
-            TellRunsOfInfo();
-            _format = _format with { LineBreak = isUndo ? step.OldLineBreak : step.NewLineBreak };
-        }
-
+        (_root, step.Root) = (step.Root, _root);
         _done += isUndo ? -1 : 1;
         _isStepOpen = false;
+        if (changesFormat)
+        {
+            _format = _format with { LineBreak = isUndo ? step.OldLineBreak : step.NewLineBreak };
+            EndInfoChange();
+        }
+
+        EndTextChange();
         carets = isUndo ? step.Before : step.After;
         return true;
     }
@@ -752,15 +800,18 @@ public sealed partial class TextDocument
 
     private void BeginAgain(TextNode? root, TextFormat format)
     {
-        TellRunsOfInfo();
-        TellRuns();
-        (_root, _rootVersion, _savedRoot, _format, _savedFormat, _open) = (root, _version.Peek(), root, format, format, null);
+        BeginInfoChange();
+        BeginTextChange();
+        (_root, _savedRoot, _format, _savedFormat, _open) = (root, root, format, format, null);
+        _version++;
         _owner = GetNewOwner();
         _changes.Clear();
-        _firstChange = _version.Peek();
+        _firstChange = _version;
         _steps.Clear();
         _undone.Clear();
         (_done, _isStepOpen) = (0, false);
+        EndInfoChange();
+        EndTextChange();
     }
 
     /// <summary>One step of undo.</summary>

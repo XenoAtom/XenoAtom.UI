@@ -105,13 +105,24 @@ public class FileGrant
     public virtual async ValueTask<FileStamp?> GetStampAsync(CancellationToken cancellationToken = default)
     {
         var path = GetPath();
-        return await Task.Run(
-            () =>
-            {
-                var file = new FileInfo(FileReplacement.FindTarget(path));
-                return file.Exists ? new FileStamp(file.Length, file.LastWriteTimeUtc) : (FileStamp?)null;
-            },
-            cancellationToken).ConfigureAwait(false);
+        return await Task.Run(() => FileReplacement.GetStamp(FileReplacement.FindTarget(path)), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Gives the file a new content, and tells the stamp of what was written.</summary>
+    /// <param name="write">Writes the new content.</param>
+    /// <param name="getLength">Gets how many bytes it has written.</param>
+    /// <param name="cancellationToken">Ends it.</param>
+    /// <returns>The stamp, or <see langword="null"/> when another program has written the file since.</returns>
+    internal async Task<FileStamp?> ReplaceAndGetStampAsync(Func<Stream, CancellationToken, Task> write, Func<long> getLength, CancellationToken cancellationToken)
+    {
+        if (GetType() == typeof(FileGrant))
+        {
+            return await FileReplacement.RunAsync(GetPath(), write, cancellationToken).ConfigureAwait(false);
+        }
+
+        // A file of the app tells its stamp only afterwards. One with another length is not from this text.
+        await ReplaceAsync(write, cancellationToken).ConfigureAwait(false);
+        return await GetStampAsync(CancellationToken.None).ConfigureAwait(false) is { } stamp && stamp.Length == getLength() ? stamp : null;
     }
 
     /// <summary>Returns <see cref="Name"/>.</summary>

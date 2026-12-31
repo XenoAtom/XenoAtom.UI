@@ -54,6 +54,30 @@ public sealed class TextFileStepTests
     }
 
     [TestMethod]
+    public void Reload_TakesAFile_ForATextWithoutOne()
+    {
+        using var app = new TestApplication(() => new Window("Test"));
+        var file = new MemoryFile("a.txt", "theirs");
+        RunAsync(app, async () =>
+        {
+            var document = new TextDocument("mine");
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => document.ReloadAsync(keepsSteps: true, TestContext.CancellationToken));
+            await document.ReloadAsync(file, keepsSteps: true, TestContext.CancellationToken);
+            Assert.AreEqual(("theirs", false), (document.ToString(), document.IsModified));
+            Assert.AreSame(file, document.File);
+            Assert.AreEqual(file.Stamp, document.Stamp);
+            Assert.IsTrue(document.Undo());
+            Assert.AreEqual("mine", document.ToString());
+
+            // A file that cannot be read changes nothing.
+            var away = new MemoryFile("b.txt", "other") { IsAway = true };
+            await Assert.ThrowsExactlyAsync<IOException>(() => document.ReloadAsync(away, keepsSteps: true, TestContext.CancellationToken));
+            Assert.AreEqual(("mine", false), (document.ToString(), document.IsLoading));
+            Assert.AreSame(file, document.File);
+        });
+    }
+
+    [TestMethod]
     public void Reload_KeepsWhatTheUserHasWritten_ForUndo()
     {
         using var app = new TestApplication(() => new Window("Test"));
