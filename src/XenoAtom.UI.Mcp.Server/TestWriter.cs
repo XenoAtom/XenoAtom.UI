@@ -172,11 +172,20 @@ internal static class TestWriter
         {
             InputKind.Hover => new TestStep($"{find}.Hover();"),
             InputKind.Wheel => new TestStep(Repeat($"{find}.Wheel({Write(request.DeltaX)}, {Write(request.DeltaY)});{note}", request.Count)),
-            InputKind.Drag => new TestStep($"{find}.DragTo(new PointF64({Write(request.ToX ?? 0)}, {Write(request.ToY ?? 0)}));{note}"),
+            InputKind.Drag => WriteDrag(),
             _ when button == PointerButton.Left && request.Count == 2 => new TestStep($"{find}.DoubleClick();{note}"),
             _ when button is PointerButton.Left or PointerButton.Right => new TestStep(Repeat($"{find}.{(button == PointerButton.Left ? "Click" : "RightClick")}();{note}", request.Count)),
             _ => new TestStep($"{find}.Hover();{note}\n{Repeat($"app.PointerDown(PointerButton.{button});\napp.PointerUp(PointerButton.{button});", request.Count)}"),
         };
+
+        // The end is a place in the window, and DragTo takes one in the node.
+        TestStep WriteDrag()
+        {
+            var name = button == PointerButton.Left ? "" : $"PointerButton.{button}";
+            return (hasSeveralWindows ? WriteFindWindow(window) : "app") is { } around
+                ? new TestStep($"{find}.Hover();{note}\napp.PointerDown({name});\n{around}.MovePointer(new PointF64({Write(request.ToX ?? 0)}, {Write(request.ToY ?? 0)}));\napp.PointerUp({name});")
+                : CreateNote("Drag to a place in a window without a title of its own. Give it one, so that a test finds it.");
+        }
     }
 
     /// <summary>Only a test in the same process can answer a dialog or drop files.</summary>

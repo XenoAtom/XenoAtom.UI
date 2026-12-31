@@ -34,6 +34,20 @@ public class ContractTests
         CollectionAssert.AreEqual(new[] { KeyModifiers.AltGr, KeyModifiers.None }, modifiers);
     }
 
+    [TestMethod]
+    [Timeout(60_000)]
+    public void ADragToAPlaceIsWrittenWithThePlaceInTheWindow()
+    {
+        using var scope = new ToolScope(CreateDragWindow) { RunsClock = true };
+        scope.Call("ui_input", """{ "kind": "drag", "node": "#volume", "to_x": 150, "to_y": 60 }""");
+        Assert.AreNotEqual(0, scope.App.Find("volume").Node.Range!.Value.Value);
+        var code = WrittenTest.GetCode(scope.Call("ui_test", """{ "name": "Drags", "window": "XenoAtom.UI.Mcp.Tests.ContractTests.CreateDragWindow()", "expect": ["#volume"] }"""));
+        Assert.Contains("app.MovePointer(new PointF64(150, 60));", code);
+        WrittenTest.Run(code, "Drags");
+    }
+
+    public static Window CreateDragWindow() => new("Test") { Content = new VStack(new Slider { Maximum = 100, Width = 200, Margin = new InsetsF64(40, 40, 0, 0), Name = "Volume" }.Id("volume")) };
+
     private sealed class KeyLog(List<KeyModifiers> modifiers) : Visual
     {
         protected internal override bool IsFocusable => true;

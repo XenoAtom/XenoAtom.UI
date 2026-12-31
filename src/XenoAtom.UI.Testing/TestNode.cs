@@ -171,13 +171,12 @@ public class TestNode : TestScope
     public void Hover() => MovePointerToCenter(needsPointer: (Node.Actions & ~SemanticActions.Focus) != 0);
 
     /// <summary>Moves the pointer to a place in it. A button that is down stays down, see <see cref="TestApplication.PointerDown()"/>, so this is a drag then.</summary>
-    /// <param name="place">The place, from its left top.</param>
+    /// <param name="placeInNode">The place, from its left top. It can also be outside of it.</param>
     /// <exception cref="TestFailedException">It is not there.</exception>
-    public void Hover(PointF64 place)
+    public void Hover(PointF64 placeInNode)
     {
         _driver.Turn();
-        var bounds = FindNode().Bounds;
-        _driver.MovePointer(FindWindow(), new PointF64(bounds.Left + place.X, bounds.Top + place.Y));
+        _driver.MovePointer(FindWindow(), GetPlaceInWindow(placeInNode));
     }
 
     /// <summary>Moves the pointer to a place in the text that it shows, to select a part of the text with the button down.</summary>
@@ -218,9 +217,9 @@ public class TestNode : TestScope
     }
 
     /// <summary>Presses the left button over its center, moves the pointer, and lets the button go.</summary>
-    /// <param name="position">The place in the window where the button goes up.</param>
+    /// <param name="placeInNode">The place where the button goes up, from the left top that the visual has before the drag. It can also be outside of it.</param>
     /// <exception cref="TestFailedException">It cannot be seen, something covers it, or it is not there.</exception>
-    public void DragTo(PointF64 position) => Drag(_ => position);
+    public void DragTo(PointF64 placeInNode) => Drag(_ => GetPlaceInWindow(placeInNode));
 
     /// <summary>Turns the wheel with the pointer over its center.</summary>
     /// <param name="x">The steps to the right end of the content.</param>
@@ -262,6 +261,12 @@ public class TestNode : TestScope
     }
 
     private NodeRef FindWindow() => FindWindow(Target);
+    private PointF64 GetPlaceInWindow(PointF64 placeInNode)
+    {
+        var bounds = FindNode().Bounds;
+        return new PointF64(bounds.Left + placeInNode.X, bounds.Top + placeInNode.Y);
+    }
+
 
     private NodeRef FindWindow(NodeRef target) => _driver.Capture(new SnapshotOptions { Target = target, MaxNodes = 1 }).Windows[0].Target;
 

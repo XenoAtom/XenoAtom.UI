@@ -156,7 +156,7 @@ public sealed class DragDropTests
         var source = new Plate(slider).Drag(() => new DragData("text") { Ended = effect => _said.Add($"ended {effect}") });
         using var app = Show(source, Target("Target"));
         var bounds = Get(app, slider).Node.Bounds;
-        Get(app, slider).DragTo(new PointF64(bounds.Right - 2, bounds.Center.Y));
+        Get(app, slider).DragTo(new PointF64(bounds.Width - 2, bounds.Height / 2));
         Assert.IsGreaterThan(80, slider.Value);
         AssertSaid();
     }

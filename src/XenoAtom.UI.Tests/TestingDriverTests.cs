@@ -61,6 +61,22 @@ public sealed class TestingDriverTests
     }
 
     [TestMethod]
+    public void ADrag_EndsAtAPlaceInTheNode()
+    {
+        var pad = new Pad { Width = 100, Height = 100, Name = "Pad", Margin = new InsetsF64(30, 20, 0, 0) };
+        using var app = TestApplication.Show(new HStack(pad));
+        var node = app.Find(Role.Group, "Pad");
+        var origin = node.Bounds.TopLeft;
+        Assert.AreNotEqual(default, origin);
+
+        node.Hover(new PointF64(90, 80));
+        var hovered = pad.Last;
+        node.DragTo(new PointF64(90, 80));
+        Assert.AreEqual(hovered, pad.Last);
+        Assert.AreEqual(new PointF64(origin.X + 90, origin.Y + 80), pad.Last);
+    }
+
+    [TestMethod]
     public void AnActionWithoutAnOrigin_ForgetsTheOneBefore()
     {
         var probe = new ActionProbe();
@@ -85,5 +101,18 @@ public sealed class TestingDriverTests
                 Modifiers.Add(e.Modifiers);
             }
         }
+    }
+
+    private sealed class Pad : Visual
+    {
+        public PointF64 Last { get; private set; }
+
+        protected internal override bool IsPointerTarget => true;
+
+        protected internal override void OnPointerPressed(ref PointerEvent e) => CapturePointer();
+
+        protected internal override void OnPointerMoved(ref PointerEvent e) => Last = e.Position;
+
+        protected internal override void OnPointerReleased(ref PointerEvent e) => Last = e.Position;
     }
 }
