@@ -129,7 +129,7 @@ sealed record DialogButton(string Text)
   bool IsMain { get; init; }
   bool IsSafe { get; init; }
   static DialogButton No { get; }
-  static DialogButton OK { get; }
+  static DialogButton Ok { get; }
   static DialogButton Save { get; }
   static DialogButton Yes { get; }
   bool Equals(DialogButton? other)
@@ -817,7 +817,7 @@ class UIStrings
   virtual string NoSuchChoice { get; }
   virtual string NotSet { get; }
   virtual string NothingOpensLink { get; }
-  virtual string OK { get; }
+  virtual string Ok { get; }
   virtual string OtherActions { get; }
   virtual string OtherCommands { get; }
   virtual string PartHasFailed { get; }

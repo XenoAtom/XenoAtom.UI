@@ -38,14 +38,14 @@ public sealed class Dialog
     /// <summary>Initializes a new instance of the <see cref="Dialog"/> class.</summary>
     /// <param name="title">The question, or what the dialog is for.</param>
     /// <param name="content">What is below the title, such as a form, or <see langword="null"/>. It stays in the dialog while this is closed.</param>
-    /// <param name="buttons">The answers in their order. Without one there is <see cref="DialogButton.OK"/>.</param>
+    /// <param name="buttons">The answers in their order. Without one there is <see cref="DialogButton.Ok"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="title"/> or a button is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Two buttons are equal.</exception>
     /// <exception cref="InvalidOperationException"><paramref name="content"/> is in a visual already.</exception>
     public Dialog(string title, Visual? content, params ReadOnlySpan<DialogButton> buttons)
     {
         ArgumentNullException.ThrowIfNull(title);
-        _buttons = buttons.IsEmpty ? [DialogButton.OK] : buttons.ToArray();
+        _buttons = buttons.IsEmpty ? [DialogButton.Ok] : buttons.ToArray();
         for (var i = 0; i < _buttons.Length; i++)
         {
             ArgumentNullException.ThrowIfNull(_buttons[i], nameof(buttons));
@@ -76,7 +76,7 @@ public sealed class Dialog
     /// <summary>Asks a question.</summary>
     /// <param name="owner">The window, or a visual in it.</param>
     /// <param name="question">The question.</param>
-    /// <param name="buttons">The answers in their order. Without one there is <see cref="DialogButton.OK"/>.</param>
+    /// <param name="buttons">The answers in their order. Without one there is <see cref="DialogButton.Ok"/>.</param>
     /// <returns>The button that was chosen.</returns>
     /// <exception cref="ArgumentNullException">An argument or a button is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Two buttons are equal.</exception>
@@ -88,7 +88,7 @@ public sealed class Dialog
     /// <param name="owner">The window, or a visual in it.</param>
     /// <param name="question">The question.</param>
     /// <param name="details">What the user needs to know for the answer.</param>
-    /// <param name="buttons">The answers in their order. Without one there is <see cref="DialogButton.OK"/>.</param>
+    /// <param name="buttons">The answers in their order. Without one there is <see cref="DialogButton.Ok"/>.</param>
     /// <returns>The button that was chosen.</returns>
     /// <exception cref="ArgumentNullException">An argument or a button is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Two buttons are equal.</exception>

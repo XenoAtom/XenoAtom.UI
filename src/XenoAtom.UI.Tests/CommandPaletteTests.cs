@@ -229,7 +229,7 @@ public sealed class CommandPaletteTests
     {
         using var app = Show();
         var field = new TextBox { Name = "Answer" };
-        var dialog = new Dialog("Really?", field, DialogButton.OK);
+        var dialog = new Dialog("Really?", field, DialogButton.Ok);
         _ = dialog.ShowAsync(_name);
         app.Turn();
         field.Commands.Add(Create("In the dialog"));

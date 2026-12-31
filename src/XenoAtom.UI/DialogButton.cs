@@ -16,7 +16,7 @@ public sealed record DialogButton(string Text)
     public string Text { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = Text ?? throw new ArgumentNullException(nameof(Text));
 
     /// <summary>Gets "OK", the main answer.</summary>
-    public static DialogButton OK { get; } = new("OK") { Word = static strings => strings.OK, IsMain = true };
+    public static DialogButton Ok { get; } = new("OK") { Word = static strings => strings.Ok, IsMain = true };
 
     /// <summary>Gets "Cancel", the safe answer.</summary>
     public static DialogButton Cancel { get; } = new("Cancel") { Word = static strings => strings.Cancel, IsSafe = true };

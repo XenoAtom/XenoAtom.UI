@@ -557,7 +557,7 @@ public sealed class InputEdgeTests
     public void TabInADialogWithoutRoom_ShowsTheControl(int width, int height, string? details)
     {
         using var app = new TestApplication(() => new Window("Test") { Width = width, Height = height, Content = new VStack(_owner) });
-        app.Run(() => _ = new Dialog("Really?", details is null ? null : new TextBlock(details), DialogButton.OK, DialogButton.Cancel).ShowAsync(_owner));
+        app.Run(() => _ = new Dialog("Really?", details is null ? null : new TextBlock(details), DialogButton.Ok, DialogButton.Cancel).ShowAsync(_owner));
         for (var i = 0; i < 4; i++)
         {
             app.PressKey(Key.Tab);

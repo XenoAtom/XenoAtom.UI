@@ -102,7 +102,7 @@ public sealed class InputLifeTests
     public void AnAnswerFromAnotherThread_LeavesTheDialogOpen()
     {
         var button = new Button("Open");
-        var dialog = new Dialog("Sure?", null, DialogButton.OK, DialogButton.Cancel);
+        var dialog = new Dialog("Sure?", null, DialogButton.Ok, DialogButton.Cancel);
         Task<DialogButton>? task = null;
 
         using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 300, Content = new VStack(button) });
@@ -114,7 +114,7 @@ public sealed class InputLifeTests
         {
             try
             {
-                dialog.Answer(DialogButton.OK);
+                dialog.Answer(DialogButton.Ok);
             }
             catch (Exception ex)
             {
@@ -227,7 +227,7 @@ public sealed class InputLifeTests
 
         app.Run(() =>
         {
-            var dialog = new Dialog("Secret PIN 4321", null, DialogButton.OK);
+            var dialog = new Dialog("Secret PIN 4321", null, DialogButton.Ok);
             _ = dialog.ShowAsync(secret);
             dialog.Close();
         });
@@ -281,7 +281,7 @@ public sealed class InputLifeTests
     [TestMethod]
     public void ADialogThatIsKept_DoesNotKeepItsWindow()
     {
-        var dialog = new Dialog("Ask", null, DialogButton.OK, DialogButton.Cancel);
+        var dialog = new Dialog("Ask", null, DialogButton.Ok, DialogButton.Cancel);
         using var app = new TestApplication(() => new Window("Main") { Width = 400, Height = 300, Content = new Button("A") });
 
         var weakWindow = OpenAndClose(app, dialog);

@@ -500,8 +500,8 @@ public class UIStrings
     /// <summary>Gets the answer with which the window stays open and the tasks go on.</summary>
     public virtual string KeepRunning => "Keep open";
 
-    /// <summary>Gets the text of <see cref="DialogButton.OK"/>.</summary>
-    public virtual string OK => "OK";
+    /// <summary>Gets the text of <see cref="DialogButton.Ok"/>.</summary>
+    public virtual string Ok => "OK";
 
     /// <summary>Gets the text of <see cref="DialogButton.Cancel"/>.</summary>
     public virtual string Cancel => "Cancel";
