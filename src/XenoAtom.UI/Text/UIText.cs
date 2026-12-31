@@ -149,5 +149,19 @@ public ref struct UIText
         return text;
     }
 
+    /// <summary>Makes a string of words that have a place for a number: <c>{0}</c>. The number is written as <c>N0</c> in the culture of the user.</summary>
+    internal static string FillCount(string words, long count)
+    {
+        var text = Fill(words, count, "N0");
+        try
+        {
+            return text.ToString();
+        }
+        finally
+        {
+            text.Dispose();
+        }
+    }
+
     private void Grow() => _buffer.Grow(_buffer.Span[.._length], _buffer.Length * 2);
 }

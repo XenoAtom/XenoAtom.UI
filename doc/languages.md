@@ -31,7 +31,7 @@ Application.Current.Use(new GermanStrings()); // or window.Use(...), or for a pa
 - **What is not there stays English.** So an app needs only the words of the controls that it uses.
 - **The words can change while the app runs.** Give another object, and everything that shows a word follows, also an open menu. The object itself does not tell of its changes.
 - **From resources:** a property can read a `.resx` file, such as `Resources.Copy`.
-- **A `{0}` is the place of a number**, as in `GetNewLines(count)`. The method gets the number, because a language can have several forms for it.
+- **A `{0}` is the place of a number**, as in `GetNewLines(count)` and `GetItemCount(count)`. The method gets the number, because a language can have several forms for it.
 - **`GetKeyName`** gets the English name of a key and returns what stands on the keyboard. A Mac has signs for most keys.
 
 A control of your own reads its words with `UIStrings.Of(this)`. In a function or in a run, it follows a change:

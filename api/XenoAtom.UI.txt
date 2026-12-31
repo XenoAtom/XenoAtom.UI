@@ -875,13 +875,13 @@ class UIStrings
   virtual string Yes { get; }
   virtual string GetDateRange(string? first, string? last)
   virtual string GetDroppedLines(long count)
-  virtual string GetFileCount(string count)
+  virtual string GetFileCount(long count)
   virtual string GetFilterName(string title)
   virtual string GetInvalidDate(string example)
   virtual string GetInvalidTime(string example)
-  virtual string GetItemCount(string count)
+  virtual string GetItemCount(long count)
   virtual string GetKeyName(string name)
-  virtual string GetLineCount(string count)
+  virtual string GetLineCount(long count)
   virtual string GetMeasure(string value, string? maximum, string unit)
   virtual string GetMeasureTrend(string measure, ValueTrend trend)
   virtual string GetNewLines(long count)
@@ -890,7 +890,7 @@ class UIStrings
   virtual string GetResetName(string name)
   virtual string GetResultCount(string count, string? total)
   virtual string GetRunningTask(string name)
-  virtual string GetRunningTasks(string count)
+  virtual string GetRunningTasks(long count)
   virtual string? GetSeverity(LogSeverity severity)
   virtual string GetTimeLeft(TimeSpan left)
   virtual string GetTimeRange(string? first, string? last)
@@ -2086,8 +2086,8 @@ sealed class MenuItem : Control
   MenuItem(Command command)
   [OverloadResolutionPriority(-1)] MenuItem(string text, Action execute)
   MenuItem(string text, Func<Task> execute)
-  MenuItem(string text, params ReadOnlySpan<Visual> items)
   [OverloadResolutionPriority(-1)] MenuItem(string text, Func<ValueTask> execute)
+  MenuItem(string text, params ReadOnlySpan<Visual> items)
   Command? Command { get; }
   [Bindable] IconData? Icon { get; set; }
   bool? IsChecked { get; }
@@ -3062,10 +3062,10 @@ sealed class Command
   [OverloadResolutionPriority(-1)] Command(string text, Action execute)
   [OverloadResolutionPriority(-1)] Command(string text, Action<CommandContext> execute)
   Command(string text, Func<CommandContext, Task> execute)
-  Command(string text, Func<Task> execute)
   [OverloadResolutionPriority(-1)] Command(string text, Func<CommandContext, ValueTask> execute)
-  Func<bool>? CanExecute { get; init; }
+  Command(string text, Func<Task> execute)
   [OverloadResolutionPriority(-1)] Command(string text, Func<ValueTask> execute)
+  Func<bool>? CanExecute { get; init; }
   Func<bool>? CheckedWhen { get; init; }
   [Bindable] string? Description { get; set; }
   KeySequence Gesture { get; init; }
