@@ -73,14 +73,14 @@ A column with `Write` can be edited. The grid changes no item: it gives the item
 new NumberColumn<Service, int>("Priority", static s => s.Priority)
 {
     Write = (service, value) => services[services.IndexOf(service)] = service with { Priority = value },
-    Check = static value => value is >= 0 and <= 9 ? null : "Use 0 to 9.",
+    Validate = static value => value is >= 0 and <= 9 ? null : "Use 0 to 9.",
 }
 ```
 
 - **Enter, F2 or a double click** opens the cell. The usual control is a `TextBox` or a `NumberBox`, and `Editor` makes another one, for example a `Select`.
 - **When Enter opens the item,** as with files, set `EditsWithEnter = false`. Then Enter and a double click raise `Activated`, and only F2 opens the cell. `GetSelected` of a `TextColumn` selects a part of the text, such as a name without its ending.
 - **Enter** takes the value, **Escape** gives it up, and **Tab** takes it and goes to the next cell of the row that can be written. Up and Down take it and go to another row.
-- **A value that `Check` refuses** does not leave the cell with a key. A click somewhere else gives it up, while a valid value is kept.
+- **A value that `Validate` refuses** does not leave the cell with a key. A click somewhere else gives it up, while a valid value is kept.
 - **When the item changes meanwhile**, `Write` gets the newest one. When it goes, the edit goes too. An unchanged value is not written.
 - **A shortcut of the app such as Ctrl+S** does not end the edit. Call `EndEdit(keeps: true)` before you save.
 - `BeginEdit()`, `EndEdit(keeps)`, `IsEditing` and `CurrentColumn` do the same from code.

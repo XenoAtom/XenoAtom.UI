@@ -133,7 +133,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
 
         ScrollTo(index, Motion.None);
         var text = new State<string>(name);
-        var editor = new TextBox { Name = GetItemText(item) }.Text(text).Validate(next => next == name ? null : rename.Check?.Invoke(GetEditedItem(item), next));
+        var editor = new TextBox { Name = GetItemText(item) }.Text(text).Validate(next => next == name ? null : rename.Validate?.Invoke(GetEditedItem(item), next));
         row.StartEdit(editor);
         (_edit, IsRenaming) = ((row, editor, text), true);
         editor.Focus();

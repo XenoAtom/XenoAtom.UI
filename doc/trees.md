@@ -64,12 +64,12 @@ sealed class Folder(string path)
 ```csharp
 tree.Rename = new TreeRename<Entry>(static e => e.Name, (e, name) => e.MoveTo(name))
 {
-    Check = static (e, name) => name.Contains('/') ? "A name has no /." : null,
+    Validate = static (e, name) => name.Contains('/') ? "A name has no /." : null,
     GetSelected = static (_, name) => Path.GetFileNameWithoutExtension(name).Length,
 };
 ```
 
-F2 or `BeginRename()` puts a field into the row. Enter, Tab or a press outside keeps the name, and Escape does not. With a name that `Check` refuses, Enter stays in the field, and a press outside gives it up. When the item has another key after this, what was open or selected stays so.
+F2 or `BeginRename()` puts a field into the row. Enter, Tab or a press outside keeps the name, and Escape does not. With a name that `Validate` refuses, Enter stays in the field, and a press outside gives it up. When the item has another key after this, what was open or selected stays so.
 
 ## What the user does
 

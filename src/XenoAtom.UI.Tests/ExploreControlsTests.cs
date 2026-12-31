@@ -108,7 +108,7 @@ public sealed class ExploreControlsTests
             Height = 110,
             ItemText = static twig => $"Twig {twig.Key}",
             ItemIcon = static twig => twig.Key % 3 == 0 ? null : Icons.Folder,
-            Rename = new TreeRename<Twig>(static twig => twig.Key % 4 == 1 ? null : $"Twig {twig.Key}", (_, name) => log.Text = name) { Check = static (_, name) => name.Length > 9 ? "Too long" : null },
+            Rename = new TreeRename<Twig>(static twig => twig.Key % 4 == 1 ? null : $"Twig {twig.Key}", (_, name) => log.Text = name) { Validate = static (_, name) => name.Length > 9 ? "Too long" : null },
         }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
         tree.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 3 ? static twig => twig.Key % 5 != 2 : null));
         var folder = new State<string?>("one/two/three/four");
@@ -310,7 +310,7 @@ public sealed class ExploreControlsTests
                     Height = 140,
                     Columns =
                     {
-                        new TextColumn<int>("Text", static row => $"Text {row}") { Width = Track.Share(1), Write = (_, text) => log.Text = text, Check = static text => text.Length > 9 ? "Too long" : null },
+                        new TextColumn<int>("Text", static row => $"Text {row}") { Width = Track.Share(1), Write = (_, text) => log.Text = text, Validate = static text => text.Length > 9 ? "Too long" : null },
                         new LampColumn<int>("Lamp", static row => (LampState)(row % 5), static row => $"Lamp {row}"),
                         new NumberColumn<int, int>("Number", row => row + count.Value) { Unit = "s", Write = (_, value) => count.Value = Math.Abs(value % 100), HasValue = static row => row % 4 != 3 },
                         new CheckColumn<int>("Check", row => row % 2 == 0 ? isOn.Value : isOpen.Value) { Write = (row, value) => (row % 2 == 0 ? isOn : isOpen).Value = value },

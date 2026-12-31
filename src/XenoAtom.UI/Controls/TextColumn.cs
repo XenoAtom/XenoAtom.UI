@@ -105,7 +105,7 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
         return item => compare.IndexOf(get(item), filter, FilterOptions) >= 0;
     }
 
-    private protected override Visual CreateEditor(State<string> value) => new TextBox().Text(value).Validate(value => Check?.Invoke(value));
+    private protected override Visual CreateEditor(State<string> value) => new TextBox().Text(value).Validate(value => Validate?.Invoke(value));
 
     private string GetShown(T item) => Shown is { } show ? show(Get(item)) : Get(item);
 

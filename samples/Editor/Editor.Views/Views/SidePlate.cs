@@ -116,7 +116,7 @@ internal sealed class SidePlate
         });
         tree.Rename = new TreeRename<TreeNode>(static node => node.Name, Rename)
         {
-            Check = static (_, name) => FileNames.Check(name),
+            Validate = static (_, name) => FileNames.Check(name),
 
             // The ending says what a file is, so it stays unless somebody wants another one.
             GetSelected = static (node, name) => !node.IsFolder && name.LastIndexOf('.') is > 0 and var end ? end : name.Length,

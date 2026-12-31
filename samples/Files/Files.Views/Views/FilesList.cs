@@ -141,7 +141,7 @@ internal sealed class FilesList : IDisposable
             Color = static entry => (entry.Marks & FileMarks.Hidden) != 0 ? ThemeColor.InkFaint : ThemeColor.Ink,
             Detail = entry => session.Options.IsCompact ? null : _context.Contents.Get(entry, FileContents.SmallSide)?.Detail is { } detail ? detail : FileTexts.GetKind(entry),
             Write = _rename,
-            Check = FileNames.Check,
+            Validate = FileNames.Check,
             GetSelected = static (entry, name) => GetSelectedLength(entry, name),
         };
         BindWidth(Name, static scale => Track.Share(1).Min(190 * scale));

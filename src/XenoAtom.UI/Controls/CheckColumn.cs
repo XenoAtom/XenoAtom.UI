@@ -52,7 +52,7 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     internal override void Toggle(T item)
     {
         var value = !Get(item);
-        if (Check?.Invoke(value) is null)
+        if (Validate?.Invoke(value) is null)
         {
             Write!(item, value);
         }

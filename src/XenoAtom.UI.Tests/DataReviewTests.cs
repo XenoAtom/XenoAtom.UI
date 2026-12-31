@@ -499,7 +499,7 @@ public sealed class DataReviewTests
         var items = GridSample.CreateItems(20);
         var grid = new DataGrid<GridItem, string>(items, static item => item.Name)
         {
-            Columns = { new TextColumn<GridItem>("Name", static item => item.Name) { Write = static (_, _) => { }, Check = static value => value == "wrong" ? "Not this one." : null } },
+            Columns = { new TextColumn<GridItem>("Name", static item => item.Name) { Write = static (_, _) => { }, Validate = static value => value == "wrong" ? "Not this one." : null } },
         };
         using var app = Show(grid);
         app.Run(() => grid.Focus());

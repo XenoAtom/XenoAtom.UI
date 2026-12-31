@@ -2729,6 +2729,7 @@ sealed class TreeRename<T>
   Action<T, string> SetName { get; }
 
 sealed class TreeRow : ItemRow // only the library creates one
+  Func<T, string, string?>? Validate { get; init; }
   RectF64 ArrowPlace { get; set; }
   int DeepestLevel { get; }
   [Bindable] Visual? Editor { get; }
@@ -2760,6 +2761,7 @@ abstract class ValueColumn<T, TValue> : DataGridColumn<T>
   Func<TValue, string?>? Check { get; init; }
   Func<State<TValue>, Visual>? Editor { get; init; }
   Action<T, TValue>? Write { get; init; }
+  Func<TValue, string?>? Validate { get; init; }
 
 abstract class ValueField<T> : TextField
   void ShowValue()
