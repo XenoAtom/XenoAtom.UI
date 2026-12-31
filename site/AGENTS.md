@@ -36,6 +36,14 @@ node ../eng/site/check.mjs           # after it: whether each link and picture i
 
 `lunet --define skip_api=true serve` also builds after each change, always on port 4000.
 
+## Publish
+
+A push of `site/` builds and checks the website, but does not publish it. The repository [XenoAtom/ui](https://github.com/XenoAtom/ui) does that from `main`, when somebody starts it:
+
+```sh
+gh workflow run site -R XenoAtom/ui
+```
+
 ## Pictures
 
 A page names the light picture of a shot: `![Files with a folder of photos](../img/shots/files-light.webp)`. The layout adds the dark one, and a reader sees the one of their mode. The text in the brackets says what the picture shows.
