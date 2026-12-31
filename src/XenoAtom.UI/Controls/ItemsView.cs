@@ -389,7 +389,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         // The visual with the keyboard is the list, in a row, or in a menu of one of them. A control in a row shows by itself that it has the keyboard, and the color of the list would hide when
         // the list gets it back. A menu changes nothing.
-        var focused = Window!.FocusedVisual;
+        var focused = SystemWindow!.FocusedVisual;
         var isInside = focused is not null && IsSelfOrAround(focused);
         HasKeyboard = ReferenceEquals(focused, this) || (isInside && Bind.HasKeyboard.Peek() && !Window.IsInPlace(this, focused));
         if (!ReferenceEquals(focused, _lastFocused))
@@ -514,9 +514,9 @@ public abstract partial class ItemsView : Control, IItemList
     /// <inheritdoc/>
     protected internal override void OnFocusGot()
     {
-        _typed.Start(Window!);
+        _typed.Start(SystemWindow!);
         Sync();
-        if (RowCount > 0 && Window!.IsFocusVisible)
+        if (RowCount > 0 && SystemWindow!.IsFocusVisible)
         {
             // Who comes with the keyboard sees where the keys go: to the row where they were, or to the first one in view.
             var current = Bind.CurrentIndex.Peek();
@@ -728,9 +728,9 @@ public abstract partial class ItemsView : Control, IItemList
             case Key.Tab or Key.Escape or Key.Enter or Key.Menu:
                 break;
             default:
-                if (TypeToFind.CanWrite(modifiers, Window!) && e.Key is not (>= Key.F1 and <= Key.F24))
+                if (TypeToFind.CanWrite(modifiers, SystemWindow!) && e.Key is not (>= Key.F1 and <= Key.F24))
                 {
-                    Go(_typed.OnKey(ref e, Window!, this, current), KeyModifiers.None);
+                    Go(_typed.OnKey(ref e, SystemWindow!, this, current), KeyModifiers.None);
                 }
 
                 break;
@@ -743,7 +743,7 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets whether Enter does something here. Otherwise it belongs to what is around the list, such as the main button of a dialog.</summary>
     private protected abstract bool HasActivation { get; }
 
-    internal KeyModifiers PrimaryKey => Window?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
+    internal KeyModifiers PrimaryKey => SystemWindow?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
 
     /// <summary>Brings the indices up to date before somebody uses them. A change of the items can wait for the next frame.</summary>
     private protected void Sync()

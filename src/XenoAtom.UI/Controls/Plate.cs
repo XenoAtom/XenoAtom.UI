@@ -51,7 +51,7 @@ public sealed partial class Plate : Control
     {
         get
         {
-            if (!IsPane(this) || Window is not { IsActive: true, FocusedVisual: { } focused })
+            if (!IsPane(this) || SystemWindow is not { IsActive: true, FocusedVisual: { } focused })
             {
                 return false;
             }

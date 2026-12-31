@@ -109,7 +109,7 @@ internal sealed class KeyDrop(Application application)
         }
 
         // The system answers later: the window can have closed, a dialog can have opened, or the visual can have gone.
-        if (data is not null && ReferenceEquals(start.Window, window) && window.Application is not null && window.CanUse(start))
+        if (data is not null && ReferenceEquals(start.SystemWindow, window) && window.Application is not null && window.CanUse(start))
         {
             Drop(window, start, data, effect, isFromOutside);
         }
@@ -163,7 +163,7 @@ internal sealed class KeyDrop(Application application)
     {
         for (var visual = start; visual is not null; visual = visual.PlaceParent)
         {
-            if (visual.Input?.Drag is not DragParts { Targets: { Count: > 0 } targets } || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.Window, window) || !window.CanUse(visual))
+            if (visual.Input?.Drag is not DragParts { Targets: { Count: > 0 } targets } || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.SystemWindow, window) || !window.CanUse(visual))
             {
                 continue;
             }
@@ -183,7 +183,7 @@ internal sealed class KeyDrop(Application application)
                 }
 
                 targets[i].Over(_event, data, content);
-                if (_event.Effect == DropEffect.None || !ReferenceEquals(visual.Window, window))
+                if (_event.Effect == DropEffect.None || !ReferenceEquals(visual.SystemWindow, window))
                 {
                     continue;
                 }

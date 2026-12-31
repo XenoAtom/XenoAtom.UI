@@ -94,7 +94,7 @@ internal static class SliderShape
 
     private static void DrawMark(Slider control, DrawContext context, RectF64 track, ThemeColor color, double value, double length)
     {
-        var place = Visual.Round(control.GetPlace(value) - .5, control.Window!.Scale);
+        var place = Visual.Round(control.GetPlace(value) - .5, control.SystemWindow!.Scale);
         context.Fill(control.IsVertical ? RectF64.FromSize(track.Right + 2, place, length, 1) : RectF64.FromSize(place, track.Bottom + 2, 1, length), color);
     }
 }

@@ -19,7 +19,7 @@ internal readonly ref struct EventRoute
     /// </param>
     public EventRoute(Visual source, bool isKey = false)
     {
-        _window = source.Window;
+        _window = source.SystemWindow;
         for (var visual = source; visual is not null; visual = GetNext(visual, isKey))
         {
             Count++;
@@ -45,7 +45,7 @@ internal readonly ref struct EventRoute
     public int OwnCount { get; }
 
     /// <summary>Gets a visual, or <see langword="null"/> when it has left the window meanwhile. The source is the first one.</summary>
-    public Visual? this[int index] => _visuals[index] is var visual && ReferenceEquals(visual.Window, _window) && !visual.IsLeaving ? visual : null;
+    public Visual? this[int index] => _visuals[index] is var visual && ReferenceEquals(visual.SystemWindow, _window) && !visual.IsLeaving ? visual : null;
 
     public void Dispose()
     {

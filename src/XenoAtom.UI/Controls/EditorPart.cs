@@ -413,7 +413,7 @@ public sealed partial class EditorPart : Control
             return;
         }
 
-        var time = CaretShape.GetBlinkTime(Window!);
+        var time = CaretShape.GetBlinkTime(SystemWindow!);
         if (time == TimeSpan.Zero)
         {
             DrawAll(context);

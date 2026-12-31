@@ -117,7 +117,7 @@ public sealed partial class StatusItem : Pressable
     }
 
     /// <inheritdoc/>
-    protected override void OnPress() => Command?.Run(Window?.FocusedVisual ?? this, isFromProgram: Window?.PersonActedAt is null);
+    protected override void OnPress() => Command?.Run(SystemWindow?.FocusedVisual ?? this, isFromProgram: SystemWindow?.PersonActedAt is null);
 
     private static TextBlock CreateText(Func<string?> text) => new TextBlock { MaxLines = 1 }.Text(text).IsVisible(() => !string.IsNullOrEmpty(text()));
 }

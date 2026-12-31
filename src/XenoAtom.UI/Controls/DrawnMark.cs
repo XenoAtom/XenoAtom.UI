@@ -17,7 +17,7 @@ internal struct DrawnMark
     /// <returns>Whether the picture before had none.</returns>
     public bool Take(Control control, bool hasMark)
     {
-        var number = control.Window!.GetNumber(control);
+        var number = control.SystemWindow!.GetNumber(control);
         var isNew = _number == number && hasMark && !_hadMark;
         (_number, _hadMark) = (number, hasMark);
         return isNew;

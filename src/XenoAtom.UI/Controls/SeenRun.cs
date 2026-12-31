@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Controls;
 /// <param name="changed">Called with whether it can be seen now, the first time as soon as it can.</param>
 internal sealed class SeenRun(Visual visual, Action<bool> changed) : Run
 {
-    private readonly Window _window = visual.Window!;
+    private readonly Window _window = visual.SystemWindow!;
     private bool _isSeen;
 
     public override int Order => Phase.Group.GetOrder(visual.Depth);

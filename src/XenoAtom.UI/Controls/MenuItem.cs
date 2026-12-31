@@ -153,7 +153,7 @@ public sealed partial class MenuItem : Control
             ParentMenu = visual as Menu;
         }
 
-        var (style, speaker) = (Window!.Application!.KeyboardStyle, ParentMenu?.WordsOf ?? this);
+        var (style, speaker) = (SystemWindow!.Application!.KeyboardStyle, ParentMenu?.WordsOf ?? this);
         _keys?.Text(() => Command!.Gesture.ToString(style, UIStrings.Of(speaker)));
         ParentMenu?.OnItemAdded(this);
     }

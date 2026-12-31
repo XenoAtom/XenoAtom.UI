@@ -123,7 +123,7 @@ internal readonly record struct SeenPart(Visual Visual, WindowView? View, RectF6
         }
 
         // A window of its own has no place until the system has told it.
-        var surface = around is Layer { HasWindow: true } layer ? layer.WindowPlace ?? default : around.Window!.Bounds;
+        var surface = around is Layer { HasWindow: true } layer ? layer.WindowPlace ?? default : around.SystemWindow!.Bounds;
         return RectF64.Intersect(bounds, surface) is { Width: > 0, Height: > 0 };
     }
 

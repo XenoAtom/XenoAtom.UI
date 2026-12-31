@@ -97,7 +97,7 @@ public sealed partial class Meter : Control
             return default;
         }
 
-        var application = Window?.Application ?? throw new InvalidOperationException("The meter is in no window that is shown.");
+        var application = SystemWindow?.Application ?? throw new InvalidOperationException("The meter is in no window that is shown.");
         var now = ApplicationInfo.GetTime(application.TimeProvider);
         var peaks = _peaks ??= new MeterPeak[MostPeaks + 1];
         if (_peakCount == 0 || peaks[_peakCount - 1].Value != value)

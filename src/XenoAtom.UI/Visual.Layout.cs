@@ -251,7 +251,7 @@ public partial class Visual
     /// <param name="asker">Who asks, see <see cref="MeasureRun.Askers"/>.</param>
     internal SizeHints Measure(LayoutConstraints constraints, TextKind? text, int asker)
     {
-        if (Window is not { } window)
+        if (SystemWindow is not { } window)
         {
             throw new InvalidOperationException($"{this} is not in a window.");
         }
@@ -460,7 +460,7 @@ public partial class Visual
         var (position, size) = (Parent!.Mirror(x, y, width), new SizeF64(width, height));
         if (Bind.Position.Peek() != position || Bind.Size.Peek() != size)
         {
-            Window!.OnPlaced();
+            SystemWindow!.OnPlaced();
         }
 
         (Position, Size) = (position, size);

@@ -208,7 +208,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
     private void OnRecorded(Visual root)
     {
-        if (!ReferenceEquals(root.Window, _window))
+        if (!ReferenceEquals(root.SystemWindow, _window))
         {
             // Hot reload tries another window with the same log.
             return;
@@ -498,7 +498,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
         var theme = _window.Scope!.Theme;
         foreach (var (root, (count, isNew)) in _redraws)
         {
-            if (!ReferenceEquals(root.Window, _window))
+            if (!ReferenceEquals(root.SystemWindow, _window))
             {
                 // It has left. Removing the current entry is allowed.
                 _redraws.Remove(root);

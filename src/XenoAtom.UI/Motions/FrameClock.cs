@@ -17,7 +17,7 @@ internal sealed class FrameClock(Application application)
     private const int MostFree = 32;
 
     private static readonly Predicate<Run> s_isSeen = static run => run is not IVisualRun one || one.Visual.CanBeSeen();
-    private static readonly Predicate<Run> s_isThere = static run => run is not IVisualRun one || one.Visual.Window is not null;
+    private static readonly Predicate<Run> s_isThere = static run => run is not IVisualRun one || one.Visual.SystemWindow is not null;
 
     private readonly TimeSpan _start = ApplicationInfo.GetTime(application.TimeProvider);
     private readonly State<double> _seconds = new(0);
@@ -88,9 +88,9 @@ internal sealed class FrameClock(Application application)
         }
 
         _asked = null;
-        for (var i = 0; i < application.Windows.Count; i++)
+        for (var i = 0; i < application.SystemWindows.Count; i++)
         {
-            if (application.Windows[i] is { IsHidden: false, View: { } view })
+            if (application.SystemWindows[i] is { IsHidden: false, View: { } view })
             {
                 _asked = view;
                 view.RequestTick();
@@ -158,7 +158,7 @@ internal sealed class FrameClock(Application application)
     }
 
     private static bool Matches(object who, Predicate<Run> match)
-        => who is Visual visual ? (match == s_isSeen ? visual.CanBeSeen() : visual.Window is not null) : ((Run)who).IsNeededBy(match);
+        => who is Visual visual ? (match == s_isSeen ? visual.CanBeSeen() : visual.SystemWindow is not null) : ((Run)who).IsNeededBy(match);
 
     private sealed class Reader
     {

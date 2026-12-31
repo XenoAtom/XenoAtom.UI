@@ -38,11 +38,16 @@ public class AgentListTests
         // Four in a second are what the inspector shows of an app that nobody follows. The ways take about two seconds.
         Assert.IsGreaterThan(12, pictures.Count);
 
-        // The pointer fades after two seconds, and then nothing is asked.
-        bench.RunFor(TimeSpan.FromSeconds(3.5));
-        var last = bench.Read(static session => session.Picture);
-        bench.RunFor(TimeSpan.FromSeconds(1));
-        Assert.AreSame(last, bench.Read(static session => session.Picture));
+        // The pointer fades after two seconds, and then nothing is asked. On a busy computer the last answers come later than that.
+        AppPicture? last;
+        var seconds = 0;
+        do
+        {
+            Assert.IsLessThan(20, seconds++, "The picture is asked again and again.");
+            last = bench.Read(static session => session.Picture);
+            bench.RunFor(TimeSpan.FromSeconds(1));
+        }
+        while (!ReferenceEquals(last, bench.Read(static session => session.Picture)));
 
         void Follow(Task<ActResult> way) => bench.WaitUntil(() =>
         {

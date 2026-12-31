@@ -19,7 +19,7 @@ public abstract partial class DocumentEditor
     public partial Visual? CornerPart { get; private set; }
 
     /// <summary>Gets whether somebody writes in the bar. The keys of the editor are not for its text then.</summary>
-    private protected bool IsCornerUsed => CornerPart is { } corner && Window is { } window && corner.IsSelfOrAround(window.FocusedVisual);
+    private protected bool IsCornerUsed => CornerPart is { } corner && SystemWindow is { } window && corner.IsSelfOrAround(window.FocusedVisual);
 
     /// <summary>
     /// Shows the bar with which somebody looks for a text or a pattern, and gives it the keyboard. It begins with the text that is selected. <see cref="CodeEditor"/> has a key for it.
@@ -56,7 +56,7 @@ public abstract partial class DocumentEditor
             return;
         }
 
-        var hadKeyboard = corner.IsSelfOrAround(Window?.FocusedVisual);
+        var hadKeyboard = corner.IsSelfOrAround(SystemWindow?.FocusedVisual);
         Search = null;
         CornerPart = null;
         _takeBarOver = null;
@@ -91,7 +91,7 @@ public abstract partial class DocumentEditor
     private void BeginBar()
     {
         BeginCommand();
-        if (Window is null)
+        if (SystemWindow is null)
         {
             throw new InvalidOperationException("The editor is in no window, so nobody could write in its bar.");
         }

@@ -54,7 +54,7 @@ internal static class ColorShape
         }
 
         // The first and the last color go on to the ends, because the cap stays inside.
-        var pixel = 1 / fader.Window!.Scale;
+        var pixel = 1 / fader.SystemWindow!.Scale;
         var isVertical = fader.IsVertical;
         var count = (int)Math.Round((isVertical ? place.Height : place.Width) / pixel);
         var (start, lines) = (0, -1);

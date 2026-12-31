@@ -46,7 +46,7 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
         {
             // Also what the windows have opened themselves, such as another window of Files.
             _leaks.Follow(stage.Application, window => _opened.Find(other => other.Window == window).World ?? $"one that {_world} has opened");
-            return stage.Application.Windows[0];
+            return stage.Application.SystemWindows[0];
         });
         var player = new Player(stage, _random, main, steps);
         var nextSample = TimeSpan.Zero;
@@ -70,7 +70,7 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
 
                     // This also gives back what a large moment has left, such as a text of 5 MB in a field. Otherwise the collector keeps it for a while.
                     GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-                    var (windows, visuals) = stage.Do(() => (stage.Application.Windows.Count, Count(stage.Application)));
+                    var (windows, visuals) = stage.Do(() => (stage.Application.SystemWindows.Count, Count(stage.Application)));
                     _log.Add(ResourceSample.Read(time, player.ActionCount, windows, visuals, _leaks.LiveCount));
                 }
             }
@@ -134,7 +134,7 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
         player.Note("close all windows");
         stage.Do(() =>
         {
-            foreach (var window in stage.Application.Windows.ToArray())
+            foreach (var window in stage.Application.SystemWindows.ToArray())
             {
                 if (window != main && window.Application is not null)
                 {
@@ -181,7 +181,7 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
     private static int Count(Application application)
     {
         var inspector = AppInspector.Get(application);
-        return application.Windows.Sum(window => inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, Target = inspector.GetNode(window), MaxNodes = int.MaxValue }).Nodes.Count());
+        return application.SystemWindows.Sum(window => inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, Target = inspector.GetNode(window), MaxNodes = int.MaxValue }).Nodes.Count());
     }
 
     private int Report(string problem, Player player)

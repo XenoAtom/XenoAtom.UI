@@ -62,7 +62,7 @@ internal sealed class EditorHint(DocumentEditor editor)
     {
         // It closes the hint when the text is another one now.
         editor.Sync();
-        if (_target is not var (range, isLine) || editor.Window is null)
+        if (_target is not var (range, isLine) || editor.SystemWindow is null)
         {
             return;
         }

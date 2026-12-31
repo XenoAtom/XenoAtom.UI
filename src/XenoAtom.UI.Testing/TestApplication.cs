@@ -661,11 +661,11 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         using var listener = log.Listen();
 
         // A window that closes and opens again gets another recorder, and its counts start again. After a hot reload it is the same one in another window.
-        var before = Application.Windows.ToDictionary(static window => window.Frames!, Read);
+        var before = Application.SystemWindows.ToDictionary(static window => window.Frames!, Read);
         action();
         Turn();
         var work = default(WorkCount);
-        foreach (var window in Application.Windows)
+        foreach (var window in Application.SystemWindows)
         {
             var (start, end) = (before.GetValueOrDefault(window.Frames!), Read(window));
             work = new WorkCount
@@ -840,7 +840,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     void ITestDriver.MovePointerToText(NodeRef target, int index)
     {
         (NodeRef Window, PointF64? Place) found = default;
-        RunAsApplication(() => found = Inspector.GetVisual(target) is { Window: { } window } visual ? (Inspector.GetNode(window), InspectedApp.FindCaretPlace(visual, index)) : default);
+        RunAsApplication(() => found = Inspector.GetVisual(target) is { SystemWindow: { } window } visual ? (Inspector.GetNode(window), InspectedApp.FindCaretPlace(visual, index)) : default);
         SendPointer(found.Window, InputEventKind.PointerMoved, found.Place ?? throw new TestFailedException($"[{target}] shows no text that can be selected."), PointerButton.None);
     }
 
@@ -1112,9 +1112,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private TestPlatform.PlatformWindow? TryFindPlatformWindow(NodeRef target)
     {
         SyncWindows();
-        for (var i = 0; i < Application.Windows.Count; i++)
+        for (var i = 0; i < Application.SystemWindows.Count; i++)
         {
-            if (Inspector.GetNode(Application.Windows[i]) == target)
+            if (Inspector.GetNode(Application.SystemWindows[i]) == target)
             {
                 return _platform.Windows[i];
             }
@@ -1129,7 +1129,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     private TestFailedException CreateNoKeyWindow() => new(_platform.Windows.Count == 0
         ? "No window is open that could get a key."
-        : $"Several windows are open, and none is active to get a key. Call Activate of one:{string.Concat(Application.Windows.Select(static window => $"\n  Window \"{window.Name ?? window.Title}\""))}");
+        : $"Several windows are open, and none is active to get a key. Call Activate of one:{string.Concat(Application.SystemWindows.Select(static window => $"\n  Window \"{window.Name ?? window.Title}\""))}");
 
     private void VerifyThread()
     {

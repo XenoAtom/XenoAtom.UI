@@ -87,7 +87,7 @@ public sealed partial class Scope : Control
     /// <exception cref="InvalidOperationException">The control is in no window that is shown.</exception>
     public int GetPoints(Span<HistoryPoint> points, out TimeSpan time)
     {
-        var application = Window?.Application ?? throw new InvalidOperationException("The scope is in no window that is shown.");
+        var application = SystemWindow?.Application ?? throw new InvalidOperationException("The scope is in no window that is shown.");
         time = ApplicationInfo.GetTime(application.TimeProvider);
         if (History is not { } history)
         {
@@ -164,7 +164,7 @@ public sealed partial class Scope : Control
 
     private void OnWatch()
     {
-        if (Bind.History.Peek() is not { } history || Window is not { Application: { } application } window)
+        if (Bind.History.Peek() is not { } history || SystemWindow is not { Application: { } application } window)
         {
             return;
         }

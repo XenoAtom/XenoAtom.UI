@@ -71,7 +71,7 @@ internal sealed class SourceReader(SecretValues secrets)
         SizeF64 size => string.Create(CultureInfo.InvariantCulture, $"{size.Width:0.##} × {size.Height:0.##}"),
         IFormattable formattable when value.GetType().IsValueType => formattable.ToString(null, CultureInfo.InvariantCulture),
         bool => (bool)value ? "True" : "False",
-        Visual visual => visual.Window is null ? SnapshotBuilder.GetTypeName(visual) : $"{SnapshotBuilder.GetTypeName(visual)} [{visual.GetNodeRef()}]",
+        Visual visual => visual.SystemWindow is null ? SnapshotBuilder.GetTypeName(visual) : $"{SnapshotBuilder.GetTypeName(visual)} [{visual.GetNodeRef()}]",
         Delegate function => FunctionPlace.Describe(function),
         ICollection collection => string.Create(CultureInfo.InvariantCulture, $"{SnapshotBuilder.GetTypeName(value)} with {collection.Count} items"),
         _ => SnapshotBuilder.GetTypeName(value),
@@ -140,7 +140,7 @@ internal sealed class SourceReader(SecretValues secrets)
         return new ValueSource
         {
             Name = GetName(value),
-            Target = visual?.Window is null ? default : visual.GetNodeRef(),
+            Target = visual?.SystemWindow is null ? default : visual.GetNodeRef(),
             Value = !isSecret && hasValue ? GetText(now) : null,
             IsSecret = isSecret,
             Kind = origin.Kind,

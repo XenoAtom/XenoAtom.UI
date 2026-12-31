@@ -185,7 +185,7 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
 
     private void Do(RandomAction action, List<string> steps)
     {
-        var windows = app.Application.Windows;
+        var windows = app.Application.SystemWindows;
         var window = windows[action.Target % windows.Count];
         switch (action.Kind % 20)
         {
@@ -250,7 +250,7 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
     private void PressKey(Window chosen, RandomAction action, List<string> steps)
     {
         // The system gives keys to the active window. To use another one, a person goes there first.
-        var windows = app.Application.Windows;
+        var windows = app.Application.SystemWindows;
         if (windows.Count > 1 && !chosen.IsActive)
         {
             steps.Add($"work with the window \"{chosen.Title}\"");
@@ -418,7 +418,7 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
             throw new TestFailedException("The application draws again although nothing has happened.");
         }
 
-        foreach (var window in app.Application.Windows)
+        foreach (var window in app.Application.SystemWindows)
         {
             updates.Verify(window, app.Platform.IsMoving(window));
         }
@@ -442,7 +442,7 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
             return true;
         }
 
-        var old = last is { Window: not null } && !last.IsSelfOrAround(visual) && !visual.IsSelfOrAround(last) ? SnapshotBuilder.GetVisibleBounds(last).Inflate(PictureRequest.DefaultPadding) : default;
+        var old = last is { SystemWindow: not null } && !last.IsSelfOrAround(visual) && !visual.IsSelfOrAround(last) ? SnapshotBuilder.GetVisibleBounds(last).Inflate(PictureRequest.DefaultPadding) : default;
         if (old.Contains(bounds.TopLeft) && old.Contains(new PointF64(bounds.Right - .5, bounds.Bottom - .5)))
         {
             // The new one lies over the last one. The mark of that one is at its edge, and far from here.
@@ -497,7 +497,7 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
     {
         // What moves is somewhere else since the last frame. With the next one something else can be under the mouse, and a hint can open. So this one comes first.
         // The picture lets rest what repeats, but not what passes places at their moments.
-        foreach (var window in app.Application.Windows)
+        foreach (var window in app.Application.SystemWindows)
         {
             if (app.Platform.IsMoving(window) || window.Motions.Main.LastScene is { HasWays: true })
             {
@@ -506,14 +506,14 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
         }
 
         app.Turn();
-        var before = app.Application.Windows.Select(Look).ToArray();
-        foreach (var window in app.Application.Windows)
+        var before = app.Application.SystemWindows.Select(Look).ToArray();
+        foreach (var window in app.Application.SystemWindows)
         {
             window.LayOutAgain();
         }
 
         app.Turn();
-        var after = app.Application.Windows.Select(Look).ToArray();
+        var after = app.Application.SystemWindows.Select(Look).ToArray();
         for (var i = 0; i < before.Length && i < after.Length; i++)
         {
             if (before[i].Tree != after[i].Tree)

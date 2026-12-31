@@ -71,7 +71,7 @@ public abstract partial class RadioGroup : Panel, IItemGroup
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
         // Another control beside a button, such as a field for its number, has the arrows for itself.
-        if (e.Modifiers != KeyModifiers.None || Window?.FocusedVisual is not RadioButton focused || !ReferenceEquals(focused.RadioGroup, this))
+        if (e.Modifiers != KeyModifiers.None || SystemWindow?.FocusedVisual is not RadioButton focused || !ReferenceEquals(focused.RadioGroup, this))
         {
             return;
         }

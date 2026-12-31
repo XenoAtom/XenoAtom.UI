@@ -45,7 +45,7 @@ public abstract partial class ItemRow : Control
     /// selected row says it already.
     /// </summary>
     /// <remarks>Each row reads first whether the list has the keyboard, so the readers of this value stay the same while the keys go from row to row, and nothing is allocated for them.</remarks>
-    public bool ShowsCurrent => Owner.HasKeyboard && IsCurrent && Window is { IsFocusVisible: true } && (!IsSelected || Owner.SelectionMode == SelectionMode.Several);
+    public bool ShowsCurrent => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && (!IsSelected || Owner.SelectionMode == SelectionMode.Several);
 
     /// <summary>Gets what the row shows.</summary>
     public Visual? Content => GetOnlyChild();

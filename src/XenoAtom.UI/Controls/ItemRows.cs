@@ -679,7 +679,7 @@ internal sealed partial class ItemRows : Visual
     /// <summary>Gives the rows that can be seen their items.</summary>
     private void Update()
     {
-        var window = Window!;
+        var window = SystemWindow!;
         var version = Bind.Version.Peek();
         var scale = window.Scale;
         var (fixedHeight, headerHeight) = (GetPixels(_owner.RowHeight), GetPixels(_owner.GroupHeaderHeight));
@@ -985,7 +985,7 @@ internal sealed partial class ItemRows : Visual
 
         // Who still knows the row does not find another item by it.
         row.Index = -1;
-        if (Window is not { } window)
+        if (SystemWindow is not { } window)
         {
             RemoveChild(row);
         }
@@ -1372,6 +1372,6 @@ internal sealed partial class ItemRows : Visual
             }
         }
 
-        protected override void OnInvalidated(in RunInvalidation invalidation) => rows.Window?.Queue.Enqueue(this, invalidation);
+        protected override void OnInvalidated(in RunInvalidation invalidation) => rows.SystemWindow?.Queue.Enqueue(this, invalidation);
     }
 }

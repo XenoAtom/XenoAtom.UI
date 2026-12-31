@@ -20,7 +20,7 @@ internal static class MeterShape
 
     /// <summary>Gets the place of the bar. The line of the highest value goes over its upper and its lower edge.</summary>
     public static RectF64 GetTrack(Meter control, DrawContext context)
-        => RectF64.FromSize(0, Visual.Round((context.Bounds.Height - Height) / 2, control.Window!.Scale) + 1, context.Bounds.Width, Height - 2);
+        => RectF64.FromSize(0, Visual.Round((context.Bounds.Height - Height) / 2, control.SystemWindow!.Scale) + 1, context.Bounds.Width, Height - 2);
 
     /// <summary>Gets the role of a color for a place in the range.</summary>
     /// <param name="control">The meter.</param>

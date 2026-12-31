@@ -218,13 +218,13 @@ public abstract partial class ItemsView
         /// <summary>The rows for a frame are known. When other ones are under the pointer, the selection changes after it, because the app hears of that.</summary>
         public void OnRowsFound()
         {
-            if (_step == Step.Drawn && !_isWaiting && (_isOld || _seen != GetSeen() || _shape != list._rows.Shape) && list.Window?.Application is { } application)
+            if (_step == Step.Drawn && !_isWaiting && (_isOld || _seen != GetSeen() || _shape != list._rows.Shape) && list.SystemWindow?.Application is { } application)
             {
                 _isWaiting = true;
                 application.Dispatcher.Post(_update ??= () =>
                 {
                     _isWaiting = false;
-                    if (_step == Step.Drawn && list.Window is not null)
+                    if (_step == Step.Drawn && list.SystemWindow is not null)
                     {
                         Update(isMoved: false);
                     }

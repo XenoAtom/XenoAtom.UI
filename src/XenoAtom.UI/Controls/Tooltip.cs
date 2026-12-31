@@ -48,7 +48,7 @@ internal sealed class Tooltip(Func<string?> getText, KeySequence keys) : IToolti
 
     private void Open()
     {
-        if (_owner is not { Window: { } window, IsEffectivelyVisible: true } owner || Text is null || !ReferenceEquals(owner, _owner))
+        if (_owner is not { SystemWindow: { } window, IsEffectivelyVisible: true } owner || Text is null || !ReferenceEquals(owner, _owner))
         {
             // The function of the text can also have done something for which the hint goes.
             return;

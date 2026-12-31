@@ -67,7 +67,7 @@ public sealed class AppInspector
     {
         _application.Dispatcher.VerifyAccess();
         var (visuals, groups, runs) = (0, 0, 0);
-        foreach (var window in _application.Windows)
+        foreach (var window in _application.SystemWindows)
         {
             Count(window);
             foreach (var layer in window.Layers)
@@ -76,7 +76,7 @@ public sealed class AppInspector
             }
         }
 
-        return new TreeStatistics(_application.Windows.Count, visuals, groups, runs);
+        return new TreeStatistics(_application.SystemWindows.Count, visuals, groups, runs);
 
         void Count(Visual visual)
         {
@@ -154,7 +154,7 @@ public sealed class AppInspector
     {
         ArgumentNullException.ThrowIfNull(visual);
         _application.Dispatcher.VerifyAccess();
-        return ReferenceEquals(visual.Window?.Application, _application) ? visual.GetNodeRef() : default;
+        return ReferenceEquals(visual.SystemWindow?.Application, _application) ? visual.GetNodeRef() : default;
     }
 
     /// <summary>Finds a visual.</summary>
@@ -164,7 +164,7 @@ public sealed class AppInspector
     public Visual? GetVisual(NodeRef target)
     {
         _application.Dispatcher.VerifyAccess();
-        foreach (var window in _application.Windows)
+        foreach (var window in _application.SystemWindows)
         {
             if (window.FindVisual(target) is { } visual)
             {
@@ -184,7 +184,7 @@ public sealed class AppInspector
         if (options.Target.IsNone)
         {
             _application.Dispatcher.VerifyAccess();
-            return SnapshotBuilder.Create([.. _application.Windows], options);
+            return SnapshotBuilder.Create([.. _application.SystemWindows], options);
         }
 
         return SnapshotBuilder.Create(GetVisual(options.Target) is { } visual ? [visual] : [], options);
@@ -223,7 +223,7 @@ public sealed class AppInspector
             throw new ArgumentException($"A value belongs to {nameof(SemanticActions.SetValue)} and {nameof(SemanticActions.GoToItem)}, and to no other action.", nameof(value));
         }
 
-        GetVisual(target)?.Window!.UpdateWatches();
+        GetVisual(target)?.SystemWindow!.UpdateWatches();
         if (GetVisual(target) is not { } visual)
         {
             return false;
@@ -237,13 +237,13 @@ public sealed class AppInspector
 
         // What cannot be used can still be looked at.
         var isEnabled = (semantics.States & SemanticStates.Disabled) == 0 && visual.IsEffectivelyEnabled;
-        if ((!isEnabled && action != SemanticActions.ScrollIntoView) || !visual.IsEffectivelyVisible || !visual.Window!.CanUse(visual))
+        if ((!isEnabled && action != SemanticActions.ScrollIntoView) || !visual.IsEffectivelyVisible || !visual.SystemWindow!.CanUse(visual))
         {
             return false;
         }
 
         _application.Changes?.BeginTool(action.ToString(), visual);
-        var window = visual.Window!;
+        var window = visual.SystemWindow!;
         var actedAt = window.PersonActedAt;
         window.PersonActedAt = origin.IsFromProgram ? null : ApplicationInfo.GetTime(_application.TimeProvider);
         try
@@ -652,7 +652,7 @@ public sealed class AppInspector
             try
             {
                 // A window that nobody can see was left out in the turn.
-                FindTarget(request)?.Window?.FrameUnseen();
+                FindTarget(request)?.SystemWindow?.FrameUnseen();
                 completion.TrySetResult(CreateDrawing(request));
             }
             catch (Exception exception)
@@ -685,7 +685,7 @@ public sealed class AppInspector
     private PictureDrawing CreateDrawing(in PictureRequest request)
     {
         var target = FindTarget(request);
-        if (target?.Window is { LastScene: null } window)
+        if (target?.SystemWindow is { LastScene: null } window)
         {
             KeepLastScene(window);
         }
@@ -755,9 +755,9 @@ public sealed class AppInspector
             return GetVisual(request.Target);
         }
 
-        return _application.Windows is [var window]
+        return _application.SystemWindows is [var window]
             ? window
-            : throw new ArgumentException($"The app has {_application.Windows.Count} windows. Name one as the target.", nameof(request));
+            : throw new ArgumentException($"The app has {_application.SystemWindows.Count} windows. Name one as the target.", nameof(request));
     }
 
     private readonly record struct WaitingPicture(PictureRequest Request, TaskCompletionSource<PictureDrawing> Completion, CancellationToken CancellationToken);

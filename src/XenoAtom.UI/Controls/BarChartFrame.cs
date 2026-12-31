@@ -259,7 +259,7 @@ internal sealed class BarChartFrame(BarChart chart)
         return true;
     }
 
-    private double Round(double value) => Visual.Round(value, chart.Window!.Scale);
+    private double Round(double value) => Visual.Round(value, chart.SystemWindow!.Scale);
 
     /// <summary>Asks the app for all values, and finds the least and the most of them.</summary>
     private void ReadItems()

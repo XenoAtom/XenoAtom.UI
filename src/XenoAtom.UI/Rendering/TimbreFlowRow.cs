@@ -192,7 +192,7 @@ public class TimbreFlowRow : ControlRenderer<FlowRow>
         };
 
         // On whole pixels already here: with a pixel less than it was measured for, a text can have one line more.
-        var pixels = control.Window!.Scale;
+        var pixels = control.SystemWindow!.Scale;
         var (from, to) = (Round(left + inner), Round(left + page - end));
         return new Places(Round(left), top, Round(left + page) - Round(left), from, Math.Max(0, to - from), control.TitlePart is null ? s_code.Top : Head * scale);
 

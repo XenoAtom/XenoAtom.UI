@@ -330,7 +330,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
         if (_edit is { } edit && !edit.HasPlace)
         {
             // Its column has gone, or is among others now. The value goes to the app, and the app has no part in a frame.
-            Window!.Application!.Loop.Post(static state => ((CellEdit)state!).EndWithoutColumn(), edit);
+            SystemWindow!.Application!.Loop.Post(static state => ((CellEdit)state!).EndWithoutColumn(), edit);
         }
     }
 
@@ -338,7 +338,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     {
         if (ReferenceEquals(edit, _edit) && !edit.HasPlace)
         {
-            End(edit, edit.IsValid, takesKeyboard: edit.Cells.Window?.HasFocusPlaceIn(edit.Editor.Visual) == true);
+            End(edit, edit.IsValid, takesKeyboard: edit.Cells.SystemWindow?.HasFocusPlaceIn(edit.Editor.Visual) == true);
         }
     }
 
@@ -528,7 +528,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
         if (editor.Visual.FocusFirst())
         {
             // As a field to which Tab has come: what somebody writes takes the place of all of it.
-            Window!.FocusedVisual?.OnReachedByTab();
+            SystemWindow!.FocusedVisual?.OnReachedByTab();
             ((DataGridColumn<T>)column).SelectForEdit(item, editor.Visual);
         }
 
@@ -583,7 +583,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
 
         if (!isEmpty)
         {
-            ClipboardWriter.Write(Window!.Application!.Clipboard, text.ToString());
+            ClipboardWriter.Write(SystemWindow!.Application!.Clipboard, text.ToString());
         }
     }
 
