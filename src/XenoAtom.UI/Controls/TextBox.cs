@@ -15,7 +15,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// <code>
 /// var host = new State&lt;string&gt;("");
-/// new TextBox().Name("Host").Placeholder("db.example.com").Text(host)
+/// new TextBox().Name("Host").Placeholder("db.example.com").Text(host);
 /// </code>
 /// </remarks>
 public partial class TextBox : TextField

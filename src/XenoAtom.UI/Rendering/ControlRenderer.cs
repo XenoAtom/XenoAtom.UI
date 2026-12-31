@@ -53,7 +53,7 @@ public abstract class ControlRenderer
 ///     {
 ///         var bounds = context.Bounds;
 ///         context.Fill(bounds, button.IsPressed ? ThemeColor.KeyDown : ThemeColor.Plate);
-///         context.Fill(bounds with { Right = 3 }, button.IsHovered ? ThemeColor.Accent : ThemeColor.Line);
+///         context.Fill(RectF64.FromSize(bounds.Left, bounds.Top, 3, bounds.Height), button.IsHovered ? ThemeColor.Accent : ThemeColor.Line);
 ///         context.Content(button, button.IsEffectivelyEnabled ? ThemeColor.Ink : ThemeColor.InkOff);
 ///     }
 /// }

@@ -79,6 +79,9 @@ internal sealed partial class DocPage
         (Blocks, Given, Prose, Problems) = (blocks, given, prose, problems);
     }
 
+    /// <summary>Makes a page of code that is not in Markdown.</summary>
+    public DocPage(string path, IReadOnlyList<PageBlock> blocks, IReadOnlyList<PageCode> given) => (Path, Blocks, Given, Prose, Problems) = (path, blocks, given, [], []);
+
     public static IReadOnlyList<DocPage> All { get; } = [.. Repository.GetPages().Select(static path => new DocPage(path, Repository.Read(path)))];
 
     public string Path { get; }
@@ -87,6 +90,9 @@ internal sealed partial class DocPage
 
     /// <summary>Gets the code that the blocks need and that a reader does not see.</summary>
     public IReadOnlyList<PageCode> Given { get; }
+
+    /// <summary>Gets the page whose given code the blocks can use too. What this page gives by the same name goes first.</summary>
+    public DocPage? Shared { get; init; }
 
     /// <summary>Gets the lines that are not code, with their numbers.</summary>
     public IReadOnlyList<(int Line, string Text)> Prose { get; }

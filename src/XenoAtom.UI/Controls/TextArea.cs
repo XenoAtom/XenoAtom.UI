@@ -24,7 +24,7 @@ namespace XenoAtom.UI.Controls;
 /// <example>
 /// <code>
 /// var notes = new State&lt;string&gt;("");
-/// new Field("Notes", new TextArea { MaxLength = 500 }.Text(notes))
+/// new Field("Notes", new TextArea { MaxLength = 500 }.Text(notes));
 /// </code>
 /// </example>
 public sealed partial class TextArea : DocumentEditor, IHasError

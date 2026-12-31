@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// <code>
 /// var start = new State&lt;TimeOnly&gt;(new TimeOnly(9, 0));
-/// new TimePicker(start) { Name = "Start", Step = TimeSpan.FromMinutes(15) }
+/// new TimePicker(start) { Name = "Start", Step = TimeSpan.FromMinutes(15) };
 /// </code>
 /// <para>
 /// The culture of the app says whether the day has 12 or 24 hours. Short forms are times too when somebody has finished: 9, 905, 9:5 and 9pm. The seconds are there when

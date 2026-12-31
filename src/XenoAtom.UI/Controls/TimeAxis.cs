@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Controls;
 /// </summary>
 /// <remarks>
 /// <code>
-/// new LineChart { XAxis = new TimeAxis(), … }
+/// new LineChart { XAxis = new TimeAxis() }
 /// </code>
 /// The places of the points are those of <see cref="ChartPoint.GetX"/>.
 /// </remarks>

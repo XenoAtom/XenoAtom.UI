@@ -69,7 +69,7 @@ To go through a list that can be null, use `if (_marks is { } marks)`. An empty 
 
 ## Code in the docs
 
-`XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `doc/` and `skills/`, with the generators and the analyzers that an app gets. It takes some seconds:
+`XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `doc/` and `skills/`, and each `<code>` in the XML docs of the packages, with the generators and the analyzers that an app gets. It takes some seconds:
 
 ```sh
 dotnet test XenoAtom.UI.Docs.Tests -c Release
@@ -96,6 +96,8 @@ All blocks of the page can use it, and also the types of the other blocks. Their
 | `<!-- file: src/XenoAtom.UI.Tests/NewControlPageTests.cs -->` | The block is in this file, word for word, and is compiled and run there |
 
 There is no comment that leaves out a block. When one does not compile, repair it: write what a reader can use, and not `…`.
+
+An example in the XML docs has no such comments, because an editor shows it. What it uses and does not show is in `src/XenoAtom.UI.Docs.Tests/Examples.cs`: first the names for all examples, then those below `// only for: <source file>`, which hide them. A line `// in: …` right below that is the class around the examples of this file, as above.
 
 The test also follows each link to a file or a heading of the repository, and looks for each member that a text names as `` `Type.Member` ``. It never asks another site.
 

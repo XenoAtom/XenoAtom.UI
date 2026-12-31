@@ -22,7 +22,7 @@ namespace XenoAtom.UI.Controls;
 ///     ItemText = static f => f.Name,
 ///     Checked = chosen,
 ///     ShowsAll = true,
-/// }
+/// };
 /// </code>
 /// </example>
 /// <remarks>

@@ -94,7 +94,7 @@ public sealed class Application
     /// <c>Desktop.Default.WithSingleProcess()</c>, gives the files to the first one.
     /// </para>
     /// <code>
-    /// Application.Current.Opened += request => window.Open(request.Files);
+    /// Application.Current.Opened += request => notes.Open(request.Files);
     /// </code>
     /// </remarks>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
