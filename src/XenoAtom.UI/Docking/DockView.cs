@@ -416,7 +416,8 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <summary>Decides which icons are at the edges.</summary>
     private void Update()
     {
-        var (layout, strips, above) = (Shown, Strips, Peeked);
+        // Not what a drag shows: a strip that comes or goes moves all panes, and what was below the pointer would not be there any more.
+        var (layout, strips, above) = (Layout, Strips, Peeked);
         ReadPanes();
         _first ??= layout;
         using var untracked = Run.Untracked();

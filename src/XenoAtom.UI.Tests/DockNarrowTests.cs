@@ -31,8 +31,26 @@ public sealed class DockNarrowTests
         Parallel.ForEach(layout.Items.Select(item => item.Key.Name).Append(null), name => DragOverAll(layout, name, width, height, isRightToLeft));
     }
 
+    /// <summary>A side whose last tool is at the pointer has no icon any more, and one that gets its first tool has one.</summary>
+    [TestMethod]
+    [DataRow(DockStripMode.Always, 300, false)]
+    [DataRow(DockStripMode.Always, 420, true)]
+    [DataRow(DockStripMode.Folded, 300, true)]
+    [DataRow(DockStripMode.Folded, 420, false)]
+    public void ADragBesideStrips_ComesToRest(DockStripMode strips, int width, bool isRightToLeft)
+    {
+        var layout = new DockLayout(new DockGroup("doc 1", "doc 2")).WithTools(DockSide.Left, new DockGroup("files"), 90).WithTools(DockSide.Right, new DockGroup("log", "far"), 100).WithTools(DockSide.Bottom, new DockGroup("find"), 80);
+        var folded = layout.Fold(DockSide.Right, true);
+
+        // No strip is at the right edge until a tool comes there.
+        var open = new DockLayout(new DockGroup("doc 1", "doc 2")).WithTools(DockSide.Left, DockSplit.Column("files", "far"), 90).WithTools(DockSide.Bottom, new DockGroup("log", "find"), 80);
+        Parallel.ForEach(
+            from start in (DockLayout[])[layout, folded, open, open.Fold(DockSide.Left, true)] from item in start.Items select (start, item.Key.Name),
+            drag => DragOverAll(drag.start, drag.Name, width, 230, isRightToLeft, strips));
+    }
+
     // Without a name it is a whole group.
-    private static void DragOverAll(DockLayout layout, string? name, int width, int height, bool isRightToLeft)
+    private static void DragOverAll(DockLayout layout, string? name, int width, int height, bool isRightToLeft, DockStripMode strips = DockStripMode.Folded)
     {
         DockView dock = null!;
         using var app = new TestApplication(() => new Window("Narrow")
@@ -40,7 +58,7 @@ public sealed class DockNarrowTests
             Width = width,
             Height = height,
             FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-            Content = dock = new DockView(key => new DockPane(key.Name, () => new VStack(new TextBox(), new Button("More"))) { IsDocument = key.Name.StartsWith("doc", StringComparison.Ordinal) }) { Layout = layout },
+            Content = dock = new DockView(key => new DockPane(key.Name, () => new VStack(new TextBox(), new Button("More"))) { IsDocument = key.Name.StartsWith("doc", StringComparison.Ordinal) }) { Layout = layout, Strips = strips },
         });
         app.Turn();
         if (dock.Find(name ?? "files")?.Tab is not { IsPresent: true, Size.Width: > 0 } tab)
@@ -58,7 +76,7 @@ public sealed class DockNarrowTests
         app.MovePointer(start + new SizeF64(4, 20));
         app.MovePointer(start + new SizeF64(8, 40));
         Assert.IsTrue(dock.Lifted is not null, $"{name ?? "the group"} is not at the pointer.");
-        for (var y = 2; y < height; y += y < 40 ? 7 : 19)
+        for (var y = 2; y < height; y += y < 40 ? 7 : 11)
         {
             for (var x = 2; x < width; x += 5)
             {
