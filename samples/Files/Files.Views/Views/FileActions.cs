@@ -380,7 +380,11 @@ internal sealed class FileActions
 
         // The work itself asks the disk. This is only for the sign at the pointer.
         var path = target.Path;
-        if ((e.Effect == DropEffect.Move && set.Folder == path) || set.Paths.Any(dragged => path == dragged || path.StartsWith(dragged + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+        if (set.Paths.Any(dragged => path.StartsWith(dragged + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+        {
+            e.Refuse("A folder cannot go into itself");
+        }
+        else if ((e.Effect == DropEffect.Move && set.Folder == path) || set.Paths.Contains(path))
         {
             e.Effect = DropEffect.None;
         }

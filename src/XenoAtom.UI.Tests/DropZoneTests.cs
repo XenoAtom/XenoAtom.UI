@@ -50,7 +50,7 @@ public sealed class DropZoneTests
         new("Refused", static (app, zone) => Bring(app, zone, isOver: true, "a.txt"))])).Verify();
 
     [TestMethod]
-    public void AsAnOverlay_ItLooksLikeTimbre() => StateSheet.Capture(static () => CreateForSheet().With(static zone => (zone.Content, zone.IsOverlay) = (new Plate(new TextBlock("The content of a window, which is below the zone while somebody drags.")), true)), CreateSheet([
+    public void AsAnOverlay_ItLooksLikeTimbre() => StateSheet.Capture(static () => CreateForSheet().With(static zone => (zone.Title, zone.Content, zone.IsOverlay) = ("Let go to open it", new Plate(new TextBlock("The content of a window, which is below the zone while somebody drags.")), true)), CreateSheet([
         ControlState.Normal,
         new("Offered", static (app, zone) => Bring(app, zone, isOver: false, "a.png")),
         new("Over", static (app, zone) => Bring(app, zone, isOver: true, "a.png")),
@@ -256,13 +256,14 @@ public sealed class DropZoneTests
     {
         var clicks = 0;
         var zone = CreateZone();
-        (zone.Content, zone.IsOverlay) = (new Button("In the window").Click(() => clicks++), true);
+        (zone.Title, zone.Content, zone.IsOverlay) = ("Let go to open it", new Button("In the window").Click(() => clicks++), true);
         using var app = Show(zone);
         Assert.IsFalse(app.Exists(Role.Button, "Choose files…"));
         app.Find(Role.Button, "In the window").Click();
         Assert.AreEqual(1, clicks);
         app.System.Drag.MoveTo(app.Find<DropZone>());
         Assert.AreEqual(DropZoneState.Over, zone.State);
+        app.Find(Role.Text, "Let go to open it");
         app.System.Drag.Drop("/tmp/a.png");
         AssertSaid("a.png");
     }

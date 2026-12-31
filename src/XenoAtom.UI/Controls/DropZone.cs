@@ -53,7 +53,7 @@ public sealed partial class DropZone : Control, IDropWatcher
     /// <param name="title">What somebody can do here, such as "Drop pictures here".</param>
     public DropZone(string? title) : this() => Title = title;
 
-    /// <summary>Gets or sets what somebody can do here, such as "Drop pictures here".</summary>
+    /// <summary>Gets or sets what somebody can do here, such as "Drop pictures here". With <see cref="IsOverlay"/> it is seen only while something is above it, so it says what happens then, such as "Let go to open it".</summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial string? Title { get; set; }
 
@@ -321,6 +321,7 @@ public sealed partial class DropZone : Control, IDropWatcher
         var words = UIStrings.Of(this);
         return State switch
         {
+            DropZoneState.Over when IsOverlay && Title is { Length: > 0 } title => title,
             DropZoneState.Over => Count > 0 ? UIText.FillCount(words.GetDropCount(Count), Count) : words.DropHere,
             DropZoneState.Refused => Reason ?? words.NotTaken,
             DropZoneState.Working => UIText.FillCount(words.GetAddingCount(Count), Count),
