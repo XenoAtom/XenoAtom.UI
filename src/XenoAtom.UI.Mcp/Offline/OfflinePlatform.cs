@@ -13,7 +13,6 @@ internal sealed class OfflinePlatform : PlayedPlatform
     private readonly OfflineOptions _options;
     private readonly OfflineClock _clock;
     private bool _hasWindow;
-    private volatile Application? _application;
 
     public OfflinePlatform(OfflineOptions options, OfflineClock clock)
         : base(
@@ -60,7 +59,6 @@ internal sealed class OfflinePlatform : PlayedPlatform
         // A new window gets the keyboard, as on each system.
         Do(() =>
         {
-            _application ??= window.Window?.Application;
             if (Windows.Contains(window) && (window.State & WindowState.Hidden) == 0)
             {
                 window.Activate();
@@ -99,14 +97,7 @@ internal sealed class OfflinePlatform : PlayedPlatform
             return;
         }
 
-        try
-        {
-            _application?.Dispatcher.Post(() => Application.Current.Warn(message));
-        }
-        catch (InvalidOperationException)
-        {
-            // The application has ended.
-        }
+        Sink.Post(application => application.Warn(message));
     }
 
     private static string Describe(FileDialogKind kind) => kind switch
