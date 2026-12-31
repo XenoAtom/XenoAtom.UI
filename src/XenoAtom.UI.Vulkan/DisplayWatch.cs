@@ -18,8 +18,8 @@ internal sealed class DisplayWatch(Func<Swapchain, ulong, bool> wait) : IDisposa
     private const int MaxCount = 16;
 
     private readonly object _lock = new();
-    private readonly Queue<(Swapchain Swapchain, ulong PresentId, long Frame)> _presents = new(MaxCount);
-    private readonly Queue<(long Frame, long Timestamp)> _shown = new(MaxCount);
+    private readonly Queue<(Swapchain Swapchain, ulong PresentId, long Frame, long FrameId)> _presents = new(MaxCount);
+    private readonly Queue<(long Frame, long FrameId, long Timestamp)> _shown = new(MaxCount);
     private Thread? _thread;
 
     // It changes when the images are replaced. The end of a wait says nothing then.
@@ -30,7 +30,8 @@ internal sealed class DisplayWatch(Func<Swapchain, ulong, bool> wait) : IDisposa
     /// <param name="swapchain">The swapchain with the frame.</param>
     /// <param name="presentId">The number of the frame in it.</param>
     /// <param name="frame">The number of the frame for <see cref="TryRead"/>.</param>
-    public void Add(Swapchain swapchain, ulong presentId, long frame)
+    /// <param name="frameId">The number that the application has given it.</param>
+    public void Add(Swapchain swapchain, ulong presentId, long frame, long frameId)
     {
         lock (_lock)
         {
@@ -39,7 +40,7 @@ internal sealed class DisplayWatch(Func<Swapchain, ulong, bool> wait) : IDisposa
                 return;
             }
 
-            _presents.Enqueue((swapchain, presentId, frame));
+            _presents.Enqueue((swapchain, presentId, frame, frameId));
             Monitor.Pulse(_lock);
         }
 
@@ -52,13 +53,14 @@ internal sealed class DisplayWatch(Func<Swapchain, ulong, bool> wait) : IDisposa
 
     /// <summary>Reads the next frame that the display has shown, without waiting.</summary>
     /// <param name="frame">The number of the frame.</param>
+    /// <param name="frameId">The number that the application has given it.</param>
     /// <param name="timestamp">When it was shown, on the clock of <see cref="Stopwatch"/>.</param>
-    public bool TryRead(out long frame, out long timestamp)
+    public bool TryRead(out long frame, out long frameId, out long timestamp)
     {
         lock (_lock)
         {
             var isRead = _shown.TryDequeue(out var shown);
-            (frame, timestamp) = shown;
+            (frame, frameId, timestamp) = shown;
             return isRead;
         }
     }
@@ -89,7 +91,7 @@ internal sealed class DisplayWatch(Func<Swapchain, ulong, bool> wait) : IDisposa
     {
         while (true)
         {
-            (Swapchain Swapchain, ulong PresentId, long Frame) present;
+            (Swapchain Swapchain, ulong PresentId, long Frame, long FrameId) present;
             int generation;
             lock (_lock)
             {
@@ -127,7 +129,7 @@ internal sealed class DisplayWatch(Func<Swapchain, ulong, bool> wait) : IDisposa
                         _shown.Dequeue();
                     }
 
-                    _shown.Enqueue((present.Frame, timestamp));
+                    _shown.Enqueue((present.Frame, present.FrameId, timestamp));
                 }
             }
         }
