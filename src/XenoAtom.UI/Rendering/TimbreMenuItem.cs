@@ -137,7 +137,7 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
     {
     }
 
-    private static InsetsF64 GetPadding(MenuItem item, ThemeSizes sizes) => new(item.Menu?.HasMarks == true ? RowShape.GetTextStart(sizes) : RowShape.Side, 0, RowShape.Side, 0);
+    private static InsetsF64 GetPadding(MenuItem item, ThemeSizes sizes) => new(item.ParentMenu?.HasMarks == true ? RowShape.GetTextStart(sizes) : RowShape.Side, 0, RowShape.Side, 0);
 
     /// <summary>Gets the width of what stands at the end of the row, with the space before it.</summary>
     private static double GetEnd(MenuItem item, MeasureContext context)
