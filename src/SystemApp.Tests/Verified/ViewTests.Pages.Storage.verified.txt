@@ -27,12 +27,15 @@
       ListItem "Log" = "1", 4 of 4
   ScrollArea
     Text "Storage"
+    Meter "System" = "42 %" = 0.424 in 0..1
     Text "System"
     Text "288 GiB free"
-    Meter "System" = "212.0 of 500.0 GiB" = 212 in 0..500
+    Text "212 GiB of 500 GiB"
+    Meter "Studio" = "86 %" = 0.86 in 0..1
     Text "Studio"
     Text "280 GiB free"
-    Meter "Studio" = "1720.0 of 2000.0 GiB" = 1720 in 0..2000
+    Text "1.7 TiB of 2.0 TiB"
+    Meter "Archive" = "97 %" = 0.9725 in 0..1
     Text "Archive"
     Text "110 GiB free"
-    Meter "Archive" = "3890.0 of 4000.0 GiB" = 3890 in 0..4000
+    Text "3.8 TiB of 3.9 TiB"

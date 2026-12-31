@@ -220,6 +220,18 @@ internal static class ShowPages
                             new Gauge { Name = "Left", Minimum = -20, Maximum = 3, FaultFrom = 0, Marks = ValueMarks.At(-20, -10, -5, 0, 3), Scale = ValueScale.Decibels, Unit = "VU", Kind = GaugeKind.Needle, Arc = GaugeArc.Flat, Width = 190 }.Value(() => level.Value),
                             new Gauge { Name = "Pressure", Maximum = 10, CautionFrom = 7, FaultFrom = 9, MarkDistance = 2, Unit = "bar", Kind = GaugeKind.Needle, Width = 180 }.Value(() => 5 + (level.Value / 4))) { Spacing = 24, LineSpacing = 16 });
                 }),
+                new("In a row of a grid", "A small one is a plain arc, and says at one look which row is nearly full. The number is beside it.", static () => new DataGrid<Drive, string>(new BindableList<Drive>([new("System", .42), new("Studio", .86), new("Archive", .97), new("Backup", .11)]), static drive => drive.Name)
+                {
+                    Name = "Drives",
+                    Width = 300,
+                    Height = 170,
+                    Columns =
+                    {
+                        new TextColumn<Drive>("Drive", static drive => drive.Name) { Width = Track.Share(1) },
+                        new VisualColumn<Drive>("Used", static drive => new Gauge { CautionFrom = .8, FaultFrom = .95, Width = 22 }.Name(() => $"{drive.Value.Name}, used").Value(() => drive.Value.Used), static _ => null) { Title = "", Width = Track.Fixed(40), CanSort = false, CanFilter = false },
+                        new NumberColumn<Drive, double>("Part", static drive => drive.Used * 100) { Title = "Used", Format = "0", Unit = "%", Width = Track.Auto },
+                    },
+                }),
                 new("From the middle", "The light begins at a value of its own, such as 0.", static () => new Gauge { Name = "Battery", Minimum = -50, Maximum = 50, FillFrom = 0, Value = -18, Unit = "W", Kind = GaugeKind.Band, Arc = GaugeArc.Half, Width = 160 }),
             ],
             Sample = ("GaugeSample.cs", GaugeSample.Create),
@@ -321,4 +333,6 @@ internal static class ShowPages
 
     /// <summary>The load of a processor in percent, which nobody has measured.</summary>
     private static double GetLoad(int step) => 48 + (26 * Math.Sin(step / 9d)) + (12 * Math.Sin(step * .7)) + (6 * Math.Sin(step * 1.9));
+
+    private sealed record Drive(string Name, double Used);
 }
