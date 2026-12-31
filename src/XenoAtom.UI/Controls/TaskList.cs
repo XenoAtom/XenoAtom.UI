@@ -23,7 +23,7 @@ public sealed partial class TaskList : Visual
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         SetOnlyChild(new ForEach<BackgroundTask, BackgroundTask>(
-            () => Window?.Application is { } application ? TaskBoard.Get(application).All : [],
+            () => SystemWindow?.Application is { } application ? TaskBoard.Get(application).All : [],
             static task => task,
             static task => new TaskPanel(task.Value) { IsItem = true }.Name(task.Value.Name),
             new VStack { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch }));
@@ -32,7 +32,7 @@ public sealed partial class TaskList : Visual
     /// <inheritdoc/>
     protected override void OnAttached()
     {
-        _board = TaskBoard.Get(Window!.Application!);
+        _board = TaskBoard.Get(SystemWindow!.Application!);
         _board.ChangeLists(1);
     }
 

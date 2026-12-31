@@ -145,7 +145,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
                 : window.FocusedVisual;
             if (visual is null)
             {
-                return new ProbeResult(Window: windowNode, WindowState: window.State.ToString(), WindowCount: application.Windows.Count);
+                return new ProbeResult(Window: windowNode, WindowState: window.State.ToString(), WindowCount: application.SystemWindows.Count);
             }
 
             // The visuals under the pointer are around each other, and the inner one comes later in the tree.
@@ -167,7 +167,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
                 windowNode,
                 window.State.ToString(),
                 request.HasLocator ? CreateLocator(inspector, visual, isAround: request.Place is not null) : null,
-                application.Windows.Count);
+                application.SystemWindows.Count);
         },
         cancellationToken);
 
@@ -576,7 +576,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
                 inspector =>
                 {
                     var target = request.Node is null ? default : Resolve(inspector, request.Node);
-                    if ((inspector.GetVisual(target) ?? application.Windows.FirstOrDefault()) is { } visual)
+                    if ((inspector.GetVisual(target) ?? application.SystemWindows.FirstOrDefault()) is { } visual)
                     {
                         application.Changes?.BeginTool("Look", visual);
                     }
@@ -699,7 +699,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
     {
         if (node is not null)
         {
-            return inspector.GetVisual(Resolve(inspector, node))!.Window!;
+            return inspector.GetVisual(Resolve(inspector, node))!.SystemWindow!;
         }
 
         var windows = inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual }).Windows;
@@ -765,10 +765,10 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
             inspector =>
             {
                 var picture = CreatePictureRequest(inspector, request);
-                return (inspector, picture, inspector.GetNode(inspector.GetVisual(picture.Target)!.Window!).ToString());
+                return (inspector, picture, inspector.GetNode(inspector.GetVisual(picture.Target)!.SystemWindow!).ToString());
             },
             cancellationToken).ConfigureAwait(false);
-        if (request.HasPointers == true && await CallAsync(inspector => inspector.GetVisual(picture.Target)?.Window, cancellationToken).ConfigureAwait(false) is { } shown)
+        if (request.HasPointers == true && await CallAsync(inspector => inspector.GetVisual(picture.Target)?.SystemWindow, cancellationToken).ConfigureAwait(false) is { } shown)
         {
             picture = picture with { Above = await _desk.RecordAsync(shown).WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false) };
         }

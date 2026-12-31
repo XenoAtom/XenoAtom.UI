@@ -124,7 +124,7 @@ public sealed class Dialog
         }
 
         // One with a window of its own would lie over the dialog.
-        owner.Window?.CloseFloats();
+        owner.SystemWindow?.CloseFloats();
 
         // Who hears that a menu has closed can open this dialog too.
         VerifyIsClosed();

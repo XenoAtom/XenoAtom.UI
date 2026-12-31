@@ -190,7 +190,7 @@ internal sealed class CollapsibleBody(Collapsible owner) : Structure
             return;
         }
 
-        if (Window!.FocusedVisual is { } focused && IsSelfOrAround(focused))
+        if (SystemWindow!.FocusedVisual is { } focused && IsSelfOrAround(focused))
         {
             owner.HeaderPart.Focus();
         }

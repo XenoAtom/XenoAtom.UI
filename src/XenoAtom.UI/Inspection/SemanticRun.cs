@@ -40,7 +40,7 @@ internal sealed class SemanticRun(SemanticWindow window, Visual visual) : Run, I
         {
             // Nobody knows what it is, so nobody hears of what is in it. The app goes on without a screen reader for this part.
             _semantics = new Semantics { Role = Role.Group, IsSecret = true, States = visual.IsFocused ? SemanticStates.Focused : SemanticStates.None };
-            visual.Window?.Application?.ReportPart(exception, visual.ToString());
+            visual.SystemWindow?.Application?.ReportPart(exception, visual.ToString());
         }
 
         ReadPlace();

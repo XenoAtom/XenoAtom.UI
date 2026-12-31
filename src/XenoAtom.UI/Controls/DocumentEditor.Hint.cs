@@ -107,7 +107,7 @@ public abstract partial class DocumentEditor
     private void ShowHintAtCaret()
     {
         Sync();
-        if (Window is null || !HasLook)
+        if (SystemWindow is null || !HasLook)
         {
             return;
         }

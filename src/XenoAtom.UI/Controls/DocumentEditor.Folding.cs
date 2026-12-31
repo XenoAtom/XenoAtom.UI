@@ -109,7 +109,7 @@ public abstract partial class DocumentEditor
         if (isOpening ? Unfold(line) : Fold(line))
         {
             var words = UIStrings.Of(this);
-            Window?.Announce(isOpening ? words.LinesShown : words.LinesFolded);
+            SystemWindow?.Announce(isOpening ? words.LinesShown : words.LinesFolded);
         }
     }
 

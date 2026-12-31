@@ -325,7 +325,7 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
     protected internal override TextInputRequest? GetTextInput()
     {
         // Without a renderer that shows the text there is no place for a list of candidates.
-        if (!CanEdit || Editor.Look.Texts is null || _view.Window is null)
+        if (!CanEdit || Editor.Look.Texts is null || _view.SystemWindow is null)
         {
             return null;
         }
@@ -333,7 +333,7 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
         var (line, caret) = _view.GetCaretLine();
         var place = _view.GetPositionInWindow();
         var request = new TextInputRequest { Area = line.Offset(new SizeF64(place.X, place.Y)), Caret = caret, Kind = GetKind() };
-        return !Editor.IsSecret && (Window!.Application!.Features & PlatformFeatures.TextAroundCaret) != 0 ? AddTextAround(request) : request;
+        return !Editor.IsSecret && (SystemWindow!.Application!.Features & PlatformFeatures.TextAroundCaret) != 0 ? AddTextAround(request) : request;
     }
 
     /// <inheritdoc/>
@@ -363,7 +363,7 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
                 break;
             default:
                 // What an input method has made is one step of undo, and a letter belongs to the word.
-                var kind = Window!.HasComposed || e.Text.Length > 2 ? EditKind.Other : EditKind.Typing;
+                var kind = SystemWindow!.HasComposed || e.Text.Length > 2 ? EditKind.Other : EditKind.Typing;
                 Editor.EndComposition();
                 Edit(Editor.Insert(e.Text, kind, e.Time), e.Time);
                 break;
@@ -385,7 +385,7 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
             return;
         }
 
-        var style = Window!.Application!.KeyboardStyle;
+        var style = SystemWindow!.Application!.KeyboardStyle;
         if (GetEditCommands().PressSecondKeys(this, e, style))
         {
             e.IsHandled = true;
@@ -575,7 +575,7 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
             MarkEdited();
 
             // Code of the app can take long. The new text is on its way to the screen before it runs.
-            Window?.FrameNow();
+            SystemWindow?.FrameNow();
             if (isUndone)
             {
                 TellUndone();
@@ -641,10 +641,10 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
     private void MarkEdited()
     {
         _isEdited = _wasEdited = true;
-        _isOfProgram |= Window?.PersonActedAt is null;
+        _isOfProgram |= SystemWindow?.PersonActedAt is null;
     }
 
-    private TimeSpan GetTime() => Window?.Application is { } application ? ApplicationInfo.GetTime(application.TimeProvider) : default;
+    private TimeSpan GetTime() => SystemWindow?.Application is { } application ? ApplicationInfo.GetTime(application.TimeProvider) : default;
 
     private TextRange GetUnit((TextPosition Position, TextRange Character) hit) => _dragUnit == 2 ? Editor.GetWord(hit.Character.Start) : new TextRange(0, Editor.Text.Length);
 

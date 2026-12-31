@@ -119,7 +119,7 @@ public sealed partial class Canvas : Visual
     {
         get
         {
-            var (view, pixels) = (ExactView, Window?.Scale ?? 1);
+            var (view, pixels) = (ExactView, SystemWindow?.Scale ?? 1);
             return new CanvasView(view.Zoom, Round(view.Left, pixels), Round(view.Top, pixels));
         }
     }
@@ -250,7 +250,7 @@ public sealed partial class Canvas : Visual
         }
 
         Overlay?.Invoke(new CanvasContext(context, this, _texts, view, view.ToPlane(context.Bounds)));
-        if (IsFocused && Window!.IsFocusVisible)
+        if (IsFocused && SystemWindow!.IsFocusVisible)
         {
             // Inside, because what is outside is cut off.
             context.Outline(context.Bounds, 0, 2, ThemeColor.Accent);
@@ -301,7 +301,7 @@ public sealed partial class Canvas : Visual
 
         if (!_isPanning)
         {
-            if (Window?.CapturedVisual is not null && HasListener(PointerPressedEvent))
+            if (SystemWindow?.CapturedVisual is not null && HasListener(PointerPressedEvent))
             {
                 // The app has taken the press.
                 _hold = null;
@@ -315,7 +315,7 @@ public sealed partial class Canvas : Visual
 
             // From now on it is no click any more.
             _isPanning = true;
-            Window?.EndClick();
+            SystemWindow?.EndClick();
             CapturePointer();
         }
 
@@ -365,7 +365,7 @@ public sealed partial class Canvas : Visual
 
         var (seen, zoom) = (ExactView.ToPlane(Bounds), ActualZoom);
         var (x, y) = (seen.Width / 10, seen.Height / 10);
-        var center = Window?.FocusedVisual is CanvasNode node && ReferenceEquals(node.Parent, this) ? node.Area.Center : seen.Center;
+        var center = SystemWindow?.FocusedVisual is CanvasNode node && ReferenceEquals(node.Parent, this) ? node.Area.Center : seen.Center;
         e.IsHandled = true;
         switch (e.Key)
         {

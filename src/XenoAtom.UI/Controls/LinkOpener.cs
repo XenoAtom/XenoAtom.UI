@@ -32,7 +32,7 @@ internal static class LinkOpener
     public static async void Open<T>(T link, Uri address, int number)
         where T : Visual, IOpenedLink
     {
-        if (CanOpen(address) && link.Window?.Application?.Launcher is { } launcher)
+        if (CanOpen(address) && link.SystemWindow?.Application?.Launcher is { } launcher)
         {
             try
             {
@@ -47,7 +47,7 @@ internal static class LinkOpener
             }
         }
 
-        if (link.IsCurrent(address, number) && link.Window is not null && link.IsEffectivelyVisible)
+        if (link.IsCurrent(address, number) && link.SystemWindow is not null && link.IsEffectivelyVisible)
         {
             ShowAddress(link, address);
         }
@@ -85,7 +85,7 @@ internal static class LinkOpener
         var copy = new Button(word.Text(() => UIStrings.Of(word).Copy));
         // The address is not selectable: that would bring the menus and the editing keys into each app with a link, and the button copies it whole.
         var popup = new Popup(new VStack(message, new TextBlock(GetText(address)) { MaxWidth = 360 }, copy) { Spacing = 8 }) { TakesKeyboard = link.IsFocused };
-        var clipboard = link.Window!.Application!.Clipboard;
+        var clipboard = link.SystemWindow!.Application!.Clipboard;
         copy.IsVisible = clipboard is not null;
         copy.Click(() =>
         {

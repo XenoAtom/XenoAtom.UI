@@ -39,7 +39,7 @@ public readonly ref struct MeasureContext
     /// <summary>Gets the sizes of the theme.</summary>
     public ThemeSizes Sizes => _visual.Scope!.Sizes;
 
-    internal Application Application => _visual.Window!.Application!;
+    internal Application Application => _visual.SystemWindow!.Application!;
 
     /// <summary>Asks a visual for its size, with its margin.</summary>
     /// <param name="child">A visual in this one.</param>
@@ -130,12 +130,12 @@ public readonly ref struct MeasureContext
     /// <summary>Brings a distance to whole pixels of the window. Round what you put between visuals, here and when they get their places.</summary>
     /// <param name="value">The distance.</param>
     /// <returns>The nearest one on a pixel.</returns>
-    public double Round(double value) => Visual.Round(value, _visual.Window!.Scale);
+    public double Round(double value) => Visual.Round(value, _visual.SystemWindow!.Scale);
 
     /// <summary>Brings the space at each side to whole pixels of the window.</summary>
     /// <param name="insets">The space.</param>
     /// <returns>The nearest one on pixels.</returns>
-    public InsetsF64 Round(InsetsF64 insets) => Visual.Round(insets, _visual.Window!.Scale);
+    public InsetsF64 Round(InsetsF64 insets) => Visual.Round(insets, _visual.SystemWindow!.Scale);
 
     /// <summary>Makes a size a little larger, so that it ends on a pixel. The size of a visual does this at the end.</summary>
     /// <param name="size">The size.</param>
@@ -143,13 +143,13 @@ public readonly ref struct MeasureContext
     /// <remarks>Use it for a size in which something is in the middle, such as with <see cref="SizeHints.AtLeast"/>. Then a text stands where the answer says.</remarks>
     public SizeF64 RoundUp(SizeF64 size)
     {
-        var scale = _visual.Window!.Scale;
+        var scale = _visual.SystemWindow!.Scale;
         return new SizeF64(Visual.RoundUp(size.Width, scale), Visual.RoundUp(size.Height, scale));
     }
 
     internal LayoutConstraints RoundUp(LayoutConstraints constraints) => new(RoundUp(new SizeF64(constraints.MaxWidth, constraints.MaxHeight)));
 
-    internal double Scale => _visual.Window!.Scale;
+    internal double Scale => _visual.SystemWindow!.Scale;
 
     /// <summary>Gets the same with space taken off each side.</summary>
     internal MeasureContext Deflate(InsetsF64 insets) => With(Constraints.Deflate(insets));

@@ -33,7 +33,7 @@ public sealed class Toast
     }
 
     /// <summary>Gets whether it can be seen.</summary>
-    public bool IsOpen => _panel.Window is not null;
+    public bool IsOpen => _panel.SystemWindow is not null;
 
     /// <summary>
     /// Gets or sets whether it stays until <see cref="Close"/>, such as for a copy that is at work. When this ends, the message has its eight beats again. By default
@@ -99,7 +99,7 @@ public sealed class Toast
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(content);
         owner.VerifyAccess();
-        if (owner.Window is not { Application: { } application } window)
+        if (owner.SystemWindow is not { Application: { } application } window)
         {
             throw new InvalidOperationException($"{owner} is not in a window.");
         }
@@ -146,7 +146,7 @@ public sealed class Toast
         }
 
         var stack = (VStack)_layer.Content;
-        var window = _panel.Window!;
+        var window = _panel.SystemWindow!;
         if (stack.Children.Length > 1 && _panel.IsSelfOrAround(window.FocusedVisual))
         {
             // It goes to where the user was. When this has gone too, nobody has it, and not the next message.
@@ -218,7 +218,7 @@ public sealed class Toast
 
     private void OnTime()
     {
-        if (_panel.Window is { } window && (_panel.IsHovered || _panel.IsSelfOrAround(window.FocusedVisual) || window.IsBehindModalLayer(_panel)))
+        if (_panel.SystemWindow is { } window && (_panel.IsHovered || _panel.IsSelfOrAround(window.FocusedVisual) || window.IsBehindModalLayer(_panel)))
         {
             // The user reads it, or has to answer something else first.
             _timer.Interval = _beat * (Beats / 2);

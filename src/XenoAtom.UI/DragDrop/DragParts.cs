@@ -77,7 +77,7 @@ internal sealed class DragParts : DragPart
 
     public override void OnKeyDown(Visual visual, ref KeyEvent e)
     {
-        if (visual.Window?.Application is { } application && KeyDrop.Find(e, application.KeyboardStyle) is not KeyDrop.Command.None and var command)
+        if (visual.SystemWindow?.Application is { } application && KeyDrop.Find(e, application.KeyboardStyle) is not KeyDrop.Command.None and var command)
         {
             // A key that stays down does it once.
             e.IsHandled = e.IsRepeat ? Has(command) && visual.IsEffectivelyEnabled : TryUse(visual, command);
@@ -104,7 +104,7 @@ internal sealed class DragParts : DragPart
 
     private bool TryUse(Visual visual, KeyDrop.Command command)
     {
-        if (visual.Window is not { Application.Drags: DragSession session } window || !visual.IsEffectivelyEnabled || !Has(command))
+        if (visual.SystemWindow is not { Application.Drags: DragSession session } window || !visual.IsEffectivelyEnabled || !Has(command))
         {
             return false;
         }
@@ -120,7 +120,7 @@ internal sealed class DragParts : DragPart
 
     private void AttachNow(Visual visual)
     {
-        if (visual.Window is { } window)
+        if (visual.SystemWindow is { } window)
         {
             Attach(window);
         }

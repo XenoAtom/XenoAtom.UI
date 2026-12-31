@@ -28,7 +28,7 @@ public class TimbreWindowButton : ControlRenderer<WindowButton>
         ArgumentNullException.ThrowIfNull(control);
         var (bounds, size) = (context.Bounds, GetFaceSize(context.Theme.Sizes));
         var left = control.IsRightToLeft ? bounds.Right - 1 - size.Width : bounds.Left + 1;
-        var face = RectF64.FromSize(left, Visual.Round((bounds.Height - size.Height) / 2, control.Window!.Scale), size.Width, size.Height);
+        var face = RectF64.FromSize(left, Visual.Round((bounds.Height - size.Height) / 2, control.SystemWindow!.Scale), size.Width, size.Height);
         DrawFace(control, context, face);
         var side = context.Theme.Sizes.SmallIcon - 1;
         context.Icon(GetIcon(control), RectF64.FromSize(face.Center.X - (side / 2), face.Center.Y - (side / 2), side, side), GetInk(control));

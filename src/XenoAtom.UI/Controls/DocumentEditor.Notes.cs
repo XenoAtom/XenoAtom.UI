@@ -151,7 +151,7 @@ public abstract partial class DocumentEditor
         SetCarets([new EditorSelection(note.Start)], 0);
         if (note.Note.Text is { Length: > 0 } text)
         {
-            Window?.Announce(text);
+            SystemWindow?.Announce(text);
             _showsHint = true;
         }
     }

@@ -131,7 +131,7 @@ public partial class Visual
         {
             if (visual.ScrolledBy is not null || visual.PlaceParent is { CanBringIntoView: true })
             {
-                Window!.ScrollLater(this, motion);
+                SystemWindow!.ScrollLater(this, motion);
                 return;
             }
         }
@@ -145,7 +145,7 @@ public partial class Visual
     /// </summary>
     internal bool CanBeSeen()
     {
-        if (Window is not { } window || !IsEffectivelyVisible)
+        if (SystemWindow is not { } window || !IsEffectivelyVisible)
         {
             return false;
         }
@@ -181,7 +181,7 @@ public partial class Visual
     /// <summary>Gets where this visual is in the last frame that the user has seen. Something that moves is not at its place in the layout yet.</summary>
     internal RectF64 GetSeenBounds()
     {
-        if (Window is not { Motions: { IsEmpty: false } motions })
+        if (SystemWindow is not { Motions: { IsEmpty: false } motions })
         {
             return new RectF64(GetPositionInWindow(), Size);
         }

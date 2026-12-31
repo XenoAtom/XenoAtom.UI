@@ -251,7 +251,7 @@ public partial class Visual
     /// <param name="asker">Who asks, see <see cref="MeasureRun.Askers"/>.</param>
     internal SizeHints Measure(LayoutConstraints constraints, TextKind? text, int asker)
     {
-        if (Window is not { } window)
+        if (SystemWindow is not { } window)
         {
             throw new InvalidOperationException($"{this} is not in a window.");
         }

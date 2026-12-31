@@ -43,7 +43,7 @@ public sealed partial class FrameLog
             Debug.Assert(_application.Frames is null, "An application has one log.");
             _recorder = new Recorder(this, _application);
             _application.Frames = _recorder;
-            foreach (var window in _application.Windows)
+            foreach (var window in _application.SystemWindows)
             {
                 window.Frames = _recorder.Open(window);
             }
@@ -150,7 +150,7 @@ public sealed partial class FrameLog
 
         _recorder = null;
         _application.Frames = null;
-        foreach (var window in _application.Windows)
+        foreach (var window in _application.SystemWindows)
         {
             window.Frames = null;
             window.View?.EndRecording();
@@ -281,7 +281,7 @@ public sealed partial class FrameLog
                 }
             }
 
-            var windows = application.Windows;
+            var windows = application.SystemWindows;
             for (var i = 0; i < windows.Count; i++)
             {
                 (windows[i].Frames as WindowRecorder)?.ForgetInput();
@@ -467,7 +467,7 @@ public sealed partial class FrameLog
             _scenes.Add(new SceneEntry(scene, owner.Clock.GetTimestamp(), _updateTime, _measureTime, _arrangeTime, _recordTime, _rounds, _measured, _arranged, _recorded, _groups, allocated)
             {
                 // Its first number needs memory, which is not a cost of the app. A layer can have closed since it was recorded.
-                SlowestGroup = _slowestRoot is { Window: not null } root ? new RecordedGroup(root.GetNodeRef(), _slowestVisuals, _slowestTime) : default,
+                SlowestGroup = _slowestRoot is { SystemWindow: not null } root ? new RecordedGroup(root.GetNodeRef(), _slowestVisuals, _slowestTime) : default,
                 HasInput = _hasInput,
                 Input = _input,
                 InputTime = _inputTime,

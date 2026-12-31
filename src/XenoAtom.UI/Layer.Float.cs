@@ -95,7 +95,7 @@ internal sealed partial class Layer
     private static Transition GrowFrom(Visual owner)
     {
         const double Scale = .96;
-        var (window, place) = (owner.Window!.Size, owner.GetPositionInWindow());
+        var (window, place) = (owner.SystemWindow!.Size, owner.GetPositionInWindow());
         var way = new SizeF64(place.X + ((owner.Size.Width - window.Width) / 2), place.Y + ((owner.Size.Height - window.Height) / 2));
         return Transition.Fade.And(Transition.Grow(Scale)).And(Transition.Slide(Limit(way.Width, window.Width), Limit(way.Height, window.Height)));
 
@@ -106,7 +106,7 @@ internal sealed partial class Layer
     private static Theme GetTheme(Visual owner)
     {
         owner.VerifyAccess();
-        return owner is { Window: not null, Scope.Theme: { } theme } ? theme : throw new InvalidOperationException($"{owner} is not in a window.");
+        return owner is { SystemWindow: not null, Scope.Theme: { } theme } ? theme : throw new InvalidOperationException($"{owner} is not in a window.");
     }
 }
 

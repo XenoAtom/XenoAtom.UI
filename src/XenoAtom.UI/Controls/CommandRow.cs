@@ -53,7 +53,7 @@ public sealed class CommandRow : ItemRow
     /// <inheritdoc/>
     protected override void OnAttached()
     {
-        var style = Window!.Application!.KeyboardStyle;
+        var style = SystemWindow!.Application!.KeyboardStyle;
         _keys.Text(() => Command.Gesture.ToString(style, UIStrings.Of(this)));
     }
 

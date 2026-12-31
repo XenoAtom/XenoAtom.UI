@@ -348,7 +348,7 @@ public partial class Window
     /// <summary>Gets the window that the user must close before this one can be used, or <see langword="null"/>.</summary>
     private Window? GetModalWindow()
     {
-        if (Application is { Windows: { Count: > 1 } windows })
+        if (Application is { SystemWindows: { Count: > 1 } windows })
         {
             for (var i = windows.Count - 1; i >= 0; i--)
             {
@@ -620,7 +620,7 @@ public partial class Window
     /// <summary>Finds a window that belongs to this one, or to one that does, and that nobody has asked.</summary>
     private Window? FindOwned(List<WindowView> asked)
     {
-        var windows = Application!.Windows;
+        var windows = Application!.SystemWindows;
         for (var i = windows.Count - 1; i >= 0; i--)
         {
             var window = windows[i];

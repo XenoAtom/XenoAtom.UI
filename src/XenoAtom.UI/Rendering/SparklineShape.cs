@@ -49,7 +49,7 @@ internal static class SparklineShape
             return false;
         }
 
-        history.UseClock(control.Window!.Application!.TimeProvider);
+        history.UseClock(control.SystemWindow!.Application!.TimeProvider);
         using var points = new PooledBuffer<HistoryPoint>(history.Capacity);
         var values = points.Span[..history.CopyTo(points.Span)];
         if (values.IsEmpty)

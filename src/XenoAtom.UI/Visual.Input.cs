@@ -113,7 +113,7 @@ public partial class Visual
     /// </summary>
     protected void CancelComposition()
     {
-        if (Window is { } window && ReferenceEquals(window.FocusedVisual, this))
+        if (SystemWindow is { } window && ReferenceEquals(window.FocusedVisual, this))
         {
             window.EndComposition();
         }
@@ -160,7 +160,7 @@ public partial class Visual
     /// <returns>Whether it has the keyboard now. It cannot when it is not in a window, not enabled or not made for it.</returns>
     public bool Focus()
     {
-        if (Window is not { } window || !window.SetFocus(this))
+        if (SystemWindow is not { } window || !window.SetFocus(this))
         {
             return false;
         }
@@ -174,7 +174,7 @@ public partial class Visual
     /// page that is shown. A visual with a <see cref="FocusScope"/> gives it to the control that had it last.
     /// </summary>
     /// <returns>Whether one of them has the keyboard now. None can when this visual is not in a window or not visible, and before the next frame when a structure in it has no content yet.</returns>
-    public bool FocusFirst() => Window?.FocusFirst(this) == true;
+    public bool FocusFirst() => SystemWindow?.FocusFirst(this) == true;
 
     /// <summary>
     /// Gets all events of the pointer until its button is released, also those outside of this visual, and takes them from the visual that has them. Who sets
@@ -183,7 +183,7 @@ public partial class Visual
     /// </summary>
     /// <exception cref="InvalidOperationException">The visual is not in a window.</exception>
     protected void CapturePointer()
-        => (Window ?? throw new InvalidOperationException($"{this} is not in a window.")).Capture(this);
+        => (SystemWindow ?? throw new InvalidOperationException($"{this} is not in a window.")).Capture(this);
 
     /// <summary>Called when a button of the pointer goes down over this visual, or over one in it that has not handled it.</summary>
     /// <param name="e">The event. Who handles it gets all events of the pointer until the button goes up.</param>

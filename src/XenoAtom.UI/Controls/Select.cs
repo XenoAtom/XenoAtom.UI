@@ -259,7 +259,7 @@ public abstract partial class Select : ChoiceControl
 
     private Computed<double> CreateWidest(ThemeText style) => new(() =>
     {
-        var texts = Window!.Application!.Texts;
+        var texts = SystemWindow!.Application!.Texts;
         var width = Placeholder is { Length: > 0 } placeholder ? texts.Measure(new TextParts(placeholder, style)) : 0;
         for (var i = Math.Min(ChoiceCount, MostMeasured) - 1; i >= 0; i--)
         {
