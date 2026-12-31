@@ -24,6 +24,7 @@ internal static class WindowChecks
         ("sizes", FollowsManySizes),
         ("states", ChangesItsState),
         ("hidden-maximized", ChangesWhileItIsHiddenAndMaximized),
+        ("maximized-while-hidden", ChangesAfterItWasMaximizedWhileHidden),
         ("windows", OpensSeveral),
     ];
 
@@ -258,6 +259,27 @@ internal static class WindowChecks
                 window.State = WindowState.None;
                 await run.Until(() => window.Size == size, $"{window.Size}");
                 CheckRun.AreEqual((200, 100), run.Platform.Do(() => SDL_GetWindowMinimumSize(run.Platform.Get(window).Inner.NativeWindow, out var width, out var height) ? (width, height) : default).Result);
+                await run.ShowsItsScene(window);
+            }
+        });
+
+    /// <summary>The same when it is hidden first. SDL does not tell then that it is maximized.</summary>
+    private static void ChangesAfterItWasMaximizedWhileHidden(CheckOptions options)
+        => CheckRun.Start(options, () => new Window("Hidden") { Width = 320, Height = 160, Content = "Maximized" }, async (run, window) =>
+        {
+            await run.Settle();
+            window.State = WindowState.Hidden;
+            await run.Until(() => (window.State & WindowState.Hidden) != 0);
+            window.State = WindowState.Maximized;
+            await run.Settle();
+            window.Title = "Another title";
+            window.Resize(new SizeF64(400, 200));
+            await run.Settle();
+            window.State = WindowState.Maximized;
+            await run.Settle();
+            if (run.User.CanRestore)
+            {
+                await run.Until(() => (window.State & (WindowState.Maximized | WindowState.Hidden)) == WindowState.Maximized, $"{window.State}");
                 await run.ShowsItsScene(window);
             }
         });
