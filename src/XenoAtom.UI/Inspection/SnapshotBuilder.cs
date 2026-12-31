@@ -548,8 +548,10 @@ internal sealed class SnapshotBuilder
             var node = _nodes[read];
             if (node.Parent == parent)
             {
-                // The name of a picture is there for the same reason as a text: a button with only an icon.
-                isTaken = node is { Role: Role.Text, IsSecret: false } or { Role: Role.Image, IsSecret: false, Name.Length: > 0, Actions: SemanticActions.None };
+                // The name of a picture is there for the same reason as a text: a button with only an icon. One that does something itself stays, and the action
+                // of each node in what scrolls is none of its own.
+                isTaken = node is { Role: Role.Text, IsSecret: false }
+                    || (node is { Role: Role.Image, IsSecret: false, Name.Length: > 0 } && (node.Actions & ~SemanticActions.ScrollIntoView) == SemanticActions.None);
                 if (isTaken && !string.IsNullOrEmpty(node.Name))
                 {
                     (texts ??= []).Add(node.Name);
