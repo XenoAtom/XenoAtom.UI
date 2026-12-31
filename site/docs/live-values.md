@@ -15,11 +15,14 @@ BindableList<Service> services = [new("audio", new LiveHistory(TimeSpan.FromMill
 var memory = new LiveState<double>(0);
 var load = new LiveHistory(TimeSpan.FromMilliseconds(200), 60);
 
+// There is no value before the first one arrives
+static string Percent(double value) => double.IsNaN(value) ? "–" : $"{value:0} %";
+
 var machine = new VStack(
     new TextBlock(() => $"Memory {memory.Value:0.0} of 32 GiB"),
     new Meter { Name = "Memory", Maximum = 32, Unit = "GiB", CautionFrom = 24 }
         .Value(() => memory.Value),
-    new TextBlock(() => $"Processor {load.Value:0} %"),
+    new TextBlock(() => $"Processor {Percent(load.Value)}"),
     new Scope { Name = "Processor", Maximum = 100, Unit = "%", Height = 96 }.History(load))
     .Spacing(8);
 
@@ -33,7 +36,7 @@ load.Add(37);
 There are two kinds of values:
 
 - **`LiveState<T>`** is like a `State<T>` that any thread can `Set`. If it changes a thousand times between two frames, the window only shows the last value.
-- **`LiveHistory`** keeps the last values for a curve. This one has 60 values, one every 200 ms, so it shows about 12 seconds. If you add values more often, it stores their average. Before the first one, its `Value` is `double.NaN`.
+- **`LiveHistory`** keeps the last values for a curve. This one has 60 values, one every 200 ms, so it shows about 12 seconds. If you add values more often, it stores their average. Before the first one, its `Value` is `double.NaN`. The curve stays empty then, and `Percent` shows a dash.
 
 ## Which one do I use?
 
