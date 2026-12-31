@@ -4,7 +4,7 @@ title: Two threads
 
 # Two threads
 
-Your code runs on one thread, and the window on another one. So the window goes on while your code works.
+Your code runs on one thread, and the window runs on another. So the window keeps responding while your code is busy.
 
 <!-- given:
 Task<string> LoadAsync(string path) => Task.FromResult("");
@@ -23,25 +23,25 @@ load.Clicked += async (_, _) =>
 };
 ```
 
-"Loading…" is there with the next frame, and the app reacts while the file is read. After the `await` you are on the right thread again, so you can write the value.
+"Loading…" appears in the next frame, and the app stays responsive while the file loads. After the `await`, you are back on the right thread, so you can set the value.
 
 ## Who does what
 
-| Thread | What it does |
+| Thread | Its job |
 | :--- | :--- |
-| **UI thread** | Runs your code: the function that builds the window, handlers, functions that read values. Then it hands the finished scene, all that is to be drawn, to the other one |
-| **Window thread** | Takes the events of the system, shows the scenes, scrolls, and moves what moves |
+| **UI thread** | Runs your code: the function that builds the window, event handlers, and functions that read values. It then passes a finished scene, everything there is to draw, to the window thread |
+| **Window thread** | Receives system events, draws the scene, scrolls, and runs animations |
 
 You never create them. `Application.Run` starts both and returns when the last window is closed.
 
 ## What happens when your code is slow
 
-Say a handler counts for two seconds without an `await`. Meanwhile:
+Say a handler computes something for two seconds without an `await`. Meanwhile:
 
-- **The window still moves, scrolls and animates**, because the window thread does this alone.
-- **Clicks and keys wait**, and the values on the screen stay as they are. Your code gets the clicks when it has ended.
+- **The window still moves, scrolls and animates**, because the window thread does not need your code for that.
+- **Clicks and keys wait**, and the values on the screen do not change. Your code receives the clicks when the handler returns.
 
-That is better than a frozen window, but the user still waits. So give long calculations to another thread:
+That is better than a frozen window, but the user still has to wait. So run long calculations on another thread:
 
 ```csharp
 var result = new State<string>("");
@@ -54,9 +54,9 @@ convert.Clicked += async (_, _) =>
 
 ## The one rule
 
-**Visuals and values belong to the UI thread.** Another thread that touches them gets an exception, and not a wrong picture some days later.
+**Visuals and the values they show belong to the UI thread.** If another thread changes them, it gets an exception right away.
 
-In a handler, `await` is all that you need. Two more ways are for code that runs on another thread by itself:
+In a handler, `await` is all you need. For code that runs on its own thread, there are two more ways:
 
 ```csharp
 var message = new State<string>("");
@@ -70,16 +70,16 @@ var worker = new Thread(() =>
 });
 ```
 
-- **`LiveState<T>`** can be written from any thread, as often as you like. The app sees the last value, once in each frame.
-- **`Post`** runs a function on the UI thread, a moment later.
+- **`LiveState<T>`** can be set from any thread, as often as you like. The app sees the latest value, once per frame.
+- **`Post`** runs a function on the UI thread shortly after.
 
 > [!NOTE]
-> Call `Application.Run` from the main thread of your program, and not after an `await`. macOS allows windows only there.
+> Call `Application.Run` from the main thread of your program, not after an `await`. macOS only allows windows there.
 
-## Nothing runs for nothing
+## Idle means idle
 
-When no value changes and nothing moves, both threads sleep. An app that waits for its user does not use the processor.
+When no value changes and nothing moves, both threads sleep. An app that waits for its user uses no CPU time.
 
 ## Next step
 
-[Controls and renderers](control-parts.md) explains where the look of a control comes from.
+[Controls and renderers](control-parts.md) explains where a control gets its look.

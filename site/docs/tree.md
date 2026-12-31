@@ -4,7 +4,7 @@ title: The tree is built once
 
 # The tree is built once
 
-Your code builds the window one time. After that, values change, and the parts that read them follow.
+Your code builds the window once. After that, only values change, and the parts that read them update.
 
 <!-- given:
 List<string> log = [];
@@ -28,11 +28,11 @@ Window CreateWindow()
 }
 ```
 
-Click three times, and look at the log. "The window is built" is there once. "The text is made" is there four times: at the start, and after each click. The button was not looked at again, because nothing that it shows has changed.
+Click three times and look at the log. "The window is built" appears once. "The text is made" appears four times: at the start, and after each click. The button did no work at all, because nothing it shows has changed.
 
 ## Visuals
 
-Each part of a window is a **visual**: a text, a button, a panel that arranges others, and the window itself. A visual is an object that you create with `new`, and it stays the same object until you take it out.
+Everything in a window is a **visual**: a text, a button, a panel that arranges other visuals, and the window itself. A visual is an object that you create with `new`, and it stays the same object until you remove it.
 
 So you can keep one in a variable and use it later:
 
@@ -45,34 +45,34 @@ var clear = new Button("Clear").Click(() =>
 });
 ```
 
-A visual has one place. To show the same thing twice, create two visuals and let both read the same value.
+A visual can only be in one place. To show the same thing twice, create two visuals that read the same value.
 
 ## Two ways to set a property
 
-These two make the same button:
+These two lines create the same button:
 
 ```csharp
 var a = new Button("Save") { IsEnabled = false, Margin = new InsetsF64(8) };
 var b = new Button("Save").IsEnabled(false).Margin(new InsetsF64(8));
 ```
 
-Each property also has a method with its name, which returns the visual. Only the method takes a function or a `State`, so it is the one for what changes:
+Every property also has a method with the same name, which returns the visual. The method also accepts a function or a `State`, so use it for a value that changes:
 
 ```csharp
 var isReady = new State<bool>(false);
 var c = new Button("Save").IsEnabled(isReady);
 ```
 
-## When the parts themselves change
+## Adding and removing visuals
 
-A function can change a text or a color, but it cannot add a button. Four visuals do that:
+A function can change a text or a color, but it cannot add a button. These visuals can:
 
-| Visual | What it shows |
+| Visual | Shows |
 | :--- | :--- |
-| `If` | Something, or something else |
+| `If` | One thing or another |
 | `ForEach` | One visual for each item of a list |
-| `ComputedVisual` | What your function returns, made again after each change |
-| `ListView` | A very long list, with visuals only for what can be seen |
+| `ComputedVisual` | What your function returns. It creates this part again after each change |
+| `ListView` | A long list. Only the visible items have visuals |
 
 ```csharp
 var isOpen = new State<bool>(false);
@@ -81,9 +81,9 @@ var panel = new VStack(
     new If(isOpen, () => new Slider { Name = "Quality" }));
 ```
 
-## Give a part a name
+## Split a window into components
 
-When a window gets long, cut it into methods that return a `Visual`. When a part has values of its own, make it a class. A `Component` is a visual that is made of others:
+When the code of a window gets long, split it into methods that return a `Visual`. When a part has properties of its own, make it a class. A `Component` is a visual made of other visuals:
 
 ```csharp
 public sealed partial class Rating : Component
@@ -98,12 +98,14 @@ public sealed partial class Rating : Component
 }
 ```
 
-`Build` runs once too. From outside, it is a visual like all others: `new Rating().Stars(3)`.
+`Build` also runs once. From the outside, it is a visual like any other: `new Rating().Stars(3)`.
 
 ## If you know other frameworks
 
-In React, SwiftUI or Compose, a function describes the window again after each change, and the framework compares. Here nothing is described again and nothing is compared. So you never ask yourself how often your code runs, and an object that you keep, such as the `TextBox` above, stays the right one.
+In React, SwiftUI or Compose, a change runs the function that describes a view again, and the framework compares the result with the last one. Here, a change only runs the functions that read the value. There is no new description of the view to compare.
+
+So you do not have to think about how often your view code runs, and a visual that you keep, such as the `TextBox` above, stays valid. The exceptions are the visuals in the table: `ForEach` compares keys to find what was added or removed, and `ComputedVisual` creates its part again.
 
 ## Next step
 
-[Values that flow](values.md) shows all kinds of values, and the three mistakes that everybody makes once.
+[Values that flow](values.md) covers all kinds of values, and three mistakes everybody makes once.

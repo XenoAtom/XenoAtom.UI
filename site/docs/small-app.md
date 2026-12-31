@@ -4,15 +4,15 @@ title: A small app, step by step
 
 # A small app, step by step
 
-You build a packing list: things to check off, a field to add more, and an undo for what was removed. It shows how the parts of an app fit together.
+You build a packing list: check things off, add more, and undo a removal. It shows how the parts of an app fit together.
 
 ![A window with 2 of 6 packed, a bar, a list with check boxes, and a field to add something](../img/shots/small-app-dark.webp)
 
-The finished code is the sample [`Packing`](https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/Packing). To write it yourself, begin with `dotnet new xenoui --empty -n Packing`.
+The finished code is the sample [`Packing`](https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/Packing). To write it yourself, start with `dotnet new xenoui --empty -n Packing`.
 
-## What the app knows
+## The data
 
-Begin with the data, in `PackingList.cs`. It knows nothing of a window:
+Start with the data, in `PackingList.cs`. It does not know about windows:
 
 <!-- file: samples/Packing/PackingList.cs -->
 ```csharp
@@ -25,7 +25,7 @@ public sealed partial class PackingItem(string name)
 }
 ```
 
-`[Bindable]` makes a property that tells who reads it when it changes. The property and its class have to be `partial`, because a generator writes the rest.
+`[Bindable]` makes a property that notifies its readers when it changes. The property and its class must be `partial`, because a source generator writes the rest.
 
 A `BindableList` does the same for items that come and go:
 
@@ -36,11 +36,11 @@ public BindableList<PackingItem> Items { get; } = [];
 public int PackedCount => Items.Count(static item => item.IsPacked);
 ```
 
-`PackedCount` is plain C#. It is still up to date on the screen, because it reads values that tell of a change.
+`PackedCount` is plain C#. It still stays up to date on the screen, because the values it reads report their changes.
 
 ## A row for each item
 
-`ForEach` makes a visual for each item. Now you are in `MainWindow.cs`:
+`ForEach` creates a row for each item. This code goes into `MainWindow.cs`:
 
 <!-- file: samples/Packing/MainWindow.cs -->
 ```csharp
@@ -51,27 +51,26 @@ var rows = new ForEach<PackingItem, PackingItem>(
     item => CreateRow(list, item.Value));
 ```
 
-- **The first function** says which items to show. It reads `showsAll`, the list and `IsPacked`, and runs again after a change of any of them.
-- **The second one** gives the key: what makes an item different from all others. Here it is the item itself.
-- **The third one** makes the row. It runs once for each item, and the row stays as long as the item is shown.
+- **The first function** returns the items to show. It reads `showsAll`, the list and `IsPacked`, and runs again when any of them changes.
+- **The second** returns the key that identifies an item. Here, it is the item itself.
+- **The third** creates the row. It runs once per item, and the row stays as long as the item is shown.
 
-A row is a check box and a button:
+A row has a check box and a button:
 
 <!-- file: samples/Packing/MainWindow.cs -->
 ```csharp
 private static Visual CreateRow(PackingList list, PackingItem item)
 {
-    var remove = new Command($"Remove {item.Name}", () => Remove(list, item))
+    var check = new CheckBox(item.Name).IsOn(item.Bind.IsPacked).Grow(1);
+    var remove = new Command($"Remove {item.Name}", () => Remove(check, list, item))
     {
         Icon = Icons.Trash,
     };
-    return new HStack(
-        new CheckBox(item.Name).IsOn(item.Bind.IsPacked).Grow(1),
-        Button.IconOnly(remove).Kind(ButtonKind.Quiet));
+    return new HStack(check, Button.IconOnly(remove).Kind(ButtonKind.Quiet));
 }
 ```
 
-`item.Bind.IsPacked` ties the check box to the property, in both directions: a click changes the item, and a change of the item moves the check. `Grow(1)` gives the check box all the room that the button leaves.
+`item.Bind.IsPacked` binds the check box to the property in both directions: a click changes the item, and changing the item updates the check box. `Grow(1)` gives the check box all the space the button does not need.
 
 ## The top of the window
 
@@ -89,13 +88,13 @@ private static Visual CreateHead(PackingList list, State<bool> showsAll) => new 
     .Padding(16);
 ```
 
-Three controls read the same data, and none knows of the others. The `SegmentedControl` writes `showsAll`, which the rows read. That is the whole filter.
+These controls share the same data and do not know about each other. The `SegmentedControl` writes `showsAll`, and the rows read it. That is the whole filter.
 
-The `Name` is what a screen reader says for a control without a text. Tests use it too.
+`Name` is what a screen reader says for a control that has no text. Tests use it too.
 
-## Add something
+## Add an item
 
-What the app can do is a `Command`. A button and a key can both run it:
+An action of the app is a `Command`. A button and a key can both run it:
 
 <!-- file: samples/Packing/MainWindow.cs -->
 ```csharp
@@ -113,27 +112,27 @@ var field = new TextBox().Name("New item").Placeholder("What else?").Text(name).
 field.Commands.Add(add);
 ```
 
-<kbd>Enter</kbd> works while the keyboard is in the field, because the command belongs to the field. `CanExecute` turns the button off while the field is empty.
+The command belongs to the field, so <kbd>Enter</kbd> works while the field has the focus. `CanExecute` disables the button while the field is empty.
 
-## Remove something, and take it back
+## Remove an item, with undo
 
 <!-- file: samples/Packing/MainWindow.cs -->
 ```csharp
-private static void Remove(PackingList list, PackingItem item)
+private static void Remove(Visual owner, PackingList list, PackingItem item)
 {
     var index = list.Items.IndexOf(item);
     list.Items.RemoveAt(index);
     var undo = new Command("Undo",
         () => list.Items.Insert(Math.Min(index, list.Items.Count), item));
-    Toast.Show(Application.Current.Windows[0], $"{item.Name} is gone", undo);
+    Toast.Show(owner, $"{item.Name} removed", undo);
 }
 ```
 
-A `Toast` is a short message in the corner of the window. This is kinder than a question before each removal.
+A `Toast` is a short message in the corner of the window. Its owner is any visual in that window: here, the check box of the row. An undo is friendlier than a confirmation before every removal.
 
 ## Put it together
 
-`EdgeLayout` has bars at the edges, and gives the rest to the center:
+`EdgeLayout` places bars at the edges and gives the rest to the center:
 
 <!-- file: samples/Packing/MainWindow.cs -->
 ```csharp
@@ -148,7 +147,7 @@ return new Window("Packing list")
 };
 ```
 
-`Program.cs` makes the list and hands it to the window:
+`Program.cs` creates the list and passes it to the window:
 
 <!-- file: samples/Packing/Program.cs -->
 ```csharp
@@ -160,7 +159,7 @@ Application.Run(Desktop.Default, () => MainWindow.Create(list));
 
 ## Test it
 
-A test uses the window as a person does:
+A test uses the window like a person does:
 
 <!-- file: src/XenoAtom.UI.Docs.Tests/PackingTests.cs -->
 ```csharp
@@ -181,4 +180,4 @@ public void AnItem_IsAdded_WithEnter()
 
 ## Next step
 
-The app works, and you have used most ideas of the framework once. The next pages explain them, beginning with [The tree is built once](tree.md).
+The app works, and you have already used most ideas of the framework. The next pages explain them, starting with [The tree is built once](tree.md).

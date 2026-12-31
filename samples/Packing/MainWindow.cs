@@ -57,21 +57,20 @@ public static class MainWindow
 
     private static Visual CreateRow(PackingList list, PackingItem item)
     {
-        var remove = new Command($"Remove {item.Name}", () => Remove(list, item))
+        var check = new CheckBox(item.Name).IsOn(item.Bind.IsPacked).Grow(1);
+        var remove = new Command($"Remove {item.Name}", () => Remove(check, list, item))
         {
             Icon = Icons.Trash,
         };
-        return new HStack(
-            new CheckBox(item.Name).IsOn(item.Bind.IsPacked).Grow(1),
-            Button.IconOnly(remove).Kind(ButtonKind.Quiet));
+        return new HStack(check, Button.IconOnly(remove).Kind(ButtonKind.Quiet));
     }
 
-    private static void Remove(PackingList list, PackingItem item)
+    private static void Remove(Visual owner, PackingList list, PackingItem item)
     {
         var index = list.Items.IndexOf(item);
         list.Items.RemoveAt(index);
         var undo = new Command("Undo",
             () => list.Items.Insert(Math.Min(index, list.Items.Count), item));
-        Toast.Show(Application.Current.Windows[0], $"{item.Name} is gone", undo);
+        Toast.Show(owner, $"{item.Name} removed", undo);
     }
 }

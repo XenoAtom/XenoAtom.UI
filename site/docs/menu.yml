@@ -1,8 +1,8 @@
 doc:
   - {path: readme.md, title: "What is XenoAtom.UI?"}
   - {path: first-app.md, title: "Your first app"}
-  - {path: small-app.md, title: "A small app, step by step"}
   - {path: templates.md, title: "Templates and samples"}
+  - {path: small-app.md, title: "A small app, step by step"}
 
   - {separator: true, title: "Concepts"}
   - {path: tree.md, title: "The tree is built once"}

@@ -27,43 +27,39 @@ Application.Run(Desktop.Default, static () =>
 
 ![A window with the text 40 % above a slider](../img/shots/volume-dark.webp)
 
-This is a whole program. Move the slider, and the text follows: nothing else had to be written for it.
+This is a complete program. Move the slider, and the text follows. There is no event handler and no update code.
 
 ## What you get
 
-- **C# only.** No markup, no second language. The compiler checks all of it.
-- **A screen that follows your data.** A control reads a value. When the value changes, this control changes, and no other code runs.
+- **Just C#.** No markup and no second language, so the compiler checks everything.
+- **A UI that follows your data.** A control reads a value. When the value changes, that control updates, and nothing else runs.
 - **Controls for a whole app:** buttons and fields, lists and grids for a million rows, trees, charts, docking, a code editor.
-- **A window that does not hang.** It scrolls and moves while your code works.
-- **One look on all systems**, dark, light and in high contrast. You can change its colors, or draw a control in another way.
-- **Tests without a window.** A test finds a button by its name, clicks it, and runs in milliseconds.
-- **A native program** that starts without .NET on the computer of your user.
+- **A window that does not freeze.** It keeps scrolling and moving while your code is busy.
+- **The same look on every system**, in dark, light and high contrast. You can change its colors, or draw a control your own way.
+- **Tests without a window.** A test finds a button by its name, clicks it and checks the result.
+- **Native programs.** Your users do not need to install .NET.
 
 ## Is it for me?
 
-It fits when you make a desktop app that has its own look and has to react at once: a tool, an editor, a monitor, an app for sound or pictures.
+It is a good fit for a desktop app with a look of its own that has to respond instantly: a tool, an editor, a monitor, an audio or image app.
 
-Take something else when you need one of these:
+Use something else if you need one of these:
 
-| You need | It has |
+| You need | XenoAtom.UI has |
 | :--- | :--- |
-| Phones or the browser | Only the desktop |
-| Buttons that look like those of the system | A look of its own, the same everywhere |
-| XAML, or a visual designer | C#, and an app that shows your changes while it runs |
-| A web page inside the app, printing, or a rich text editor | None of them yet |
+| Phones or the browser | Desktop only |
+| Native controls of each system | Its own look, the same everywhere |
+| XAML or a visual designer | C#, with hot reload |
+| A web view, printing or a rich text editor | None of them yet |
 
-It needs `net11.0`.
+It requires .NET 11.
 
 ## Where it stands
 
-The names of the library can still change until version 1.0.
+The API can still change until version 1.0.
 
-| System | What was tried |
-| :--- | :--- |
-| Linux | Real windows with X11 and with Wayland, on each change of the library |
-| macOS | Real windows, on the computer on which the library is written |
-| Windows | It builds, but nobody has used a window there for long yet |
+{{ include "systems.md" }}
 
 ## Next step
 
-[Your first app](first-app.md) takes ten minutes.
+Build [your first app](first-app.md) in ten minutes.

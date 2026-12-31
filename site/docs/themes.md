@@ -4,7 +4,7 @@ title: Themes and skins
 
 # Themes and skins
 
-A theme changes the colors and sizes of an app, and a skin changes the shapes. Each is one line of code.
+A theme changes the colors and sizes of an app, and a skin changes the shapes. Each takes one line of code.
 
 <!-- given:
 Application app = null!;
@@ -17,7 +17,7 @@ var app = Application.Current;
 app.Use(Theme.Aubade);
 ```
 
-![The same window in Nocturne, Aubade, Marcato and with the skin Draft](../img/shots/themes-dark.webp)
+![The same window with the themes Nocturne, Aubade and Marcato, and with the skin Draft](../img/shots/themes-dark.webp)
 
 ## Three themes
 
@@ -27,29 +27,29 @@ app.Use(Theme.Aubade);
 | `Theme.Aubade` | Light |
 | `Theme.Marcato` | High contrast |
 
-**If you choose none, the app follows the system:** dark or light, the accent, the size of texts, and a high contrast when the user has asked for one. It changes while the app runs, when the user changes it.
+**If you do not choose one, the app follows the system:** dark or light, the accent color, the text size, and high contrast when the user has turned it on. It also follows changes while the app runs.
 
-A theme is a record. To change a part of it, copy it:
+A theme is a record. To change part of it, create a copy:
 
 ```csharp
 app.Use(Theme.Nocturne.WithAccent(Color.Parse("#E85D9E")));
 app.Use(Theme.Nocturne with { Density = Density.Compact, TextScale = 1.25 });
 ```
 
-`WithAccent` takes the hue of your color and chooses how light it is. So a text on it can always be read.
+`WithAccent` uses the hue of your color and picks the lightness itself, so text on it stays readable.
 
-## Name a role, not a color
+## Use roles, not colors
 
-Give a visual the name of a color:
+Give a visual the role of a color:
 
 ```csharp
 new TextBlock("3 updates").Color(ThemeColor.InkSoft);
 new TextBlock("The disk is full").Color(ThemeColor.FaultInk);
 ```
 
-The theme knows what `FaultInk` is in the dark and in the light. You write it once, and it is right in each theme.
+Each theme has its own color for `FaultInk`. You write it once, and it works in dark, light and high contrast.
 
-## A part with a theme of its own
+## A different theme for one part
 
 `Use` also works on a window, and on any visual in it:
 
@@ -57,17 +57,17 @@ The theme knows what `FaultInk` is in the dark and in the light. You write it on
 sidebar.Use(Theme.Nocturne);
 ```
 
-This part stays dark in a light app, with all that is in it.
+The sidebar, with everything in it, stays dark in a light app.
 
-## Another skin
+## Skins
 
-A skin has a [renderer](control-parts.md) for each control. The usual one is Timbre. A second one, Draft, has thin lines and no light and shade:
+A skin has a [renderer](control-parts.md) for each control. The default skin is Timbre. The library has a second one, Draft, with thin lines and flat surfaces:
 
 ```csharp
 app.Use(new DraftSkin());
 ```
 
-A skin of your own names only the controls that it changes. All others keep the look that they have:
+A custom skin only lists the controls it changes. All others keep their default look:
 
 ```csharp
 sealed class PillSkin : Skin
@@ -78,10 +78,10 @@ sealed class PillSkin : Skin
 }
 ```
 
-## Themes and skins do not know each other
+## Themes and skins are independent
 
-A renderer asks for `ThemeColor.Accent` and gets the one of the theme. So each skin works with each theme, also with yours, and with a density and a text size that the user has chosen.
+A renderer asks for `ThemeColor.Accent` and gets the color of the current theme. So every skin works with every theme, including yours, and with any density and text size.
 
 ## Next step
 
-You know the ideas now. The next part of the guide builds windows with them.
+That is all of the concepts. Next, use them to build a window.

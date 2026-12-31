@@ -4,7 +4,7 @@ title: Controls and renderers
 
 # Controls and renderers
 
-A control knows what it does, and a renderer knows how it looks. So you can change the look of a button without writing a button.
+A control defines what it does, and a renderer defines how it looks. So you can change the look of a button without writing a new button.
 
 <!-- given:
 Command save = null!;
@@ -32,28 +32,28 @@ var usual = new Button(save).Primary();
 var round = new Button(save).Use(new PillButton());
 ```
 
-![The same button twice: once in the usual look, once as a pill](../img/shots/control-parts-dark.webp)
+![The same button twice: with the default look, and as a pill](../img/shots/control-parts-dark.webp)
 
-Both are the same `Button`. Both have the same command, react to <kbd>Enter</kbd> and <kbd>Space</kbd>, and say "Save" to a screen reader. Only the drawing is another one.
+Both are a `Button`. They run the same command, respond to <kbd>Enter</kbd> and <kbd>Space</kbd>, and a screen reader says "Save" for both. Only the drawing is different.
 
-## Who knows what
+## Who does what
 
-| Part | Knows | In the example |
+| Part | Defines | In the example |
 | :--- | :--- | :--- |
-| **Control** | Its values, what a click and a key do, its name | `Button` |
-| **Renderer** | How large it is, and how it is drawn | `PillButton` |
+| **Control** | Its values, its name, what a click or a key does | `Button` |
+| **Renderer** | Its size, and how it is drawn | `PillButton` |
 | **Theme** | The colors and sizes behind the names | `ThemeColor.Accent` is blue |
-| **Skin** | Which renderer each control gets | The built-in one is called Timbre |
+| **Skin** | Which renderer each control uses | The default skin is called Timbre |
 
-Most apps change only the theme. Some bring a renderer for one control, and few write a skin.
+Most apps only change the theme. Some add a renderer for one control, and very few need a skin.
 
-## A renderer reads, like all functions
+## Rendering follows values too
 
-`Render` reads `control.IsHovered`. So the button is drawn again when the pointer comes and when it goes, and you did not have to say so. It is the same rule as for a [text with a function](values.md#read-in-a-function).
+`Render` reads `control.IsHovered`, so the button is drawn again when the pointer enters or leaves. There is nothing to invalidate. It is the same rule as for a [text with a function](values.md#read-in-a-function).
 
-One renderer object draws all buttons that use it. So it keeps nothing about one of them: all that it needs is in `control`.
+One renderer object draws every button that uses it. So it must not store anything about a single button: everything it needs is in `control`.
 
-## The nearest one counts
+## The nearest one wins
 
 `Use` works on a visual, on a window and on the app:
 
@@ -65,12 +65,12 @@ Application.Current.Use(new PillButton());
 var bar = new HStack(new Button("Cut"), new Button("Copy")).Use(new PillButton());
 ```
 
-A button asks for its renderer from the inside to the outside: first itself, then what it stands in, up to the window and the app. When nobody has one, the skin decides.
+A button first looks for a renderer on itself, then on its parents, on the window, and on the app. If there is none, the skin decides.
 
 ## Visuals without a renderer
 
-A `TextBlock`, an `Icon` or a panel has only one way to look, so it has no renderer. The same is true for small things that you draw yourself: they derive from `Visual`, and not from `Control`.
+A `TextBlock`, an `Icon` or a panel does not need a renderer. The same goes for small things you draw yourself: derive them from `Visual` instead of `Control`.
 
 ## Next step
 
-[Themes and skins](themes.md) changes the look of everything at once.
+[Themes and skins](themes.md) shows how to change the whole app at once.
