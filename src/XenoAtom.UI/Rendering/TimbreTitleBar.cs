@@ -10,10 +10,12 @@ namespace XenoAtom.UI.Rendering;
 public class TimbreTitleBar : ControlRenderer<TitleBar>
 {
     private const double Height = 38;
+    private const double ToolHeight = 28;
     private const double Gap = 8;
 
     // Before the icon, and after the controls when no button follows.
     private const double Start = 12;
+    private const double ToolStart = 9;
     private const double End = 5;
 
     // Between the buttons of the system, whose place has some room already, and what follows.
@@ -28,6 +30,9 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
     /// <summary>Gets the kind of text of the title.</summary>
     protected virtual TextKind TitleKind => TextKind.Subheading;
 
+    /// <summary>Gets the kind of text of the title of a window with tools.</summary>
+    protected virtual TextKind ToolTitleKind => TextKind.LabelStrong;
+
     /// <summary>Gets the kind of text of what the window shows.</summary>
     protected virtual TextKind SubtitleKind => TextKind.Overline;
 
@@ -36,7 +41,7 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
     {
         ArgumentNullException.ThrowIfNull(control);
         var gap = context.Round(Gap);
-        var title = context.Measure(control.TitlePart, LayoutConstraints.Unbounded, TitleKind).Natural;
+        var title = context.Measure(control.TitlePart, LayoutConstraints.Unbounded, control.IsToolTitle ? ToolTitleKind : TitleKind).Natural;
         var subtitle = context.Measure(control.SubtitlePart, LayoutConstraints.Unbounded, SubtitleKind).Natural;
         var content = control.Content is { } controls ? context.Measure(controls, LayoutConstraints.Unbounded, TextKind.Body).Natural : default;
         var icon = control.IconPart.IsVisible ? context.Measure(control.IconPart, new LayoutConstraints(GetIconSize(context.Sizes))).Natural : default;
@@ -47,12 +52,12 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
         }
 
         var (start, end) = GetSystemRoom(control);
-        start = context.Round(start > 0 ? start + SystemGap : Start);
+        start = context.Round(start > 0 ? start + SystemGap : GetStart(control));
         end = context.Round(end > 0 ? end + SystemGap : buttons > 0 ? buttons + End - 1 : End);
 
         // The buttons of the system are in the middle of a bar that is as high as their place.
-        var height = control.SystemButtons.Height is > 0 and var system ? system : Height;
-        height = Math.Max(Math.Max(height, title.Height), Math.Max(content.Height, buttons > 0 ? context.Sizes.Control : 0));
+        var height = control.SystemButtons.Height is > 0 and var system ? system : control.IsToolTitle ? ToolHeight : Height;
+        height = Math.Max(Math.Max(height, title.Height), Math.Max(content.Height, buttons > 0 && !control.IsToolTitle ? context.Sizes.Control : 0));
         var ends = start + end + WithGap(icon.Width, gap);
         return new SizeHints
         {
@@ -68,7 +73,7 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
         ArgumentNullException.ThrowIfNull(control);
         var (bounds, gap) = (context.Bounds, context.Round(Gap));
         var (start, end) = GetSystemRoom(control);
-        var left = context.Round(start > 0 ? start + SystemGap : Start);
+        var left = context.Round(start > 0 ? start + SystemGap : GetStart(control));
         var right = bounds.Right - context.Round(end > 0 ? end + SystemGap : End);
         var margin = right;
         PlaceButtons(control, context, ref right);
@@ -176,6 +181,8 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
         var room = isLeft ? buttons.Right : Math.Max(buttons.Width, window.Size.Width - buttons.Left);
         return isLeft != control.IsRightToLeft ? (room, 0) : (0, room);
     }
+
+    private static double GetStart(TitleBar control) => control.IsToolTitle ? ToolStart : Start;
 
     private static SizeF64 GetIconSize(ThemeSizes sizes) => new(sizes.Icon + 2, sizes.Icon + 2);
 

@@ -167,7 +167,9 @@ public partial class Window
     {
         if (HasFocusPlaceIn(child))
         {
-            (_focusPlace, _lostFocus) = ((parent, index), _focused ?? _lostFocus);
+            // A window in an area can have the keyboard without a control in it that has it.
+            var lost = _focused ?? _lostFocus ?? (Inner?.Active is { } active && child.IsSelfOrAround(active) ? child : null);
+            (_focusPlace, _lostFocus) = ((parent, index), lost);
             Application?.Loop.RequestFrame();
         }
     }

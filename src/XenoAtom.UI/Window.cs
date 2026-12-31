@@ -176,10 +176,31 @@ public sealed partial class Window : Visual
     {
         semantics.Role = Role.Window;
         semantics.Name = Title;
+        if (IsInner)
+        {
+            semantics.Actions |= SemanticActions.Focus | SemanticActions.Dismiss;
+        }
+
         if (SystemDialog is not null)
         {
             // Nothing in the window tells it otherwise, and a tool would wonder why nobody answers.
             semantics.Help = UIStrings.Of(this).SystemDialogIsOpen;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override bool OnAction(in SemanticRequest request)
+    {
+        switch (request.Action)
+        {
+            case SemanticActions.Focus when IsInner:
+                Activate();
+                return ReferenceEquals(SystemWindow?.Inner?.Active, this);
+            case SemanticActions.Dismiss when IsInner:
+                RequestClose();
+                return true;
+            default:
+                return base.OnAction(request);
         }
     }
 

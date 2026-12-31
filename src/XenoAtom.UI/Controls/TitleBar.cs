@@ -108,6 +108,9 @@ public sealed partial class TitleBar : Control
     /// <summary>Gets whether the user works with the window. The title of another one is quieter.</summary>
     public bool IsWindowActive => Host is { IsActive: true };
 
+    /// <summary>Gets whether this is the title of a window with tools, see <see cref="Window.IsTool"/>. It is lower than another one.</summary>
+    public bool IsToolTitle => IsTitle && Host!.IsTool;
+
     /// <summary>Gets whether the system draws its buttons over this bar.</summary>
     public bool HasSystemButtons => IsTitle && !Host!.IsInner && (Host.Application!.Features & PlatformFeatures.SystemButtons) != 0;
 

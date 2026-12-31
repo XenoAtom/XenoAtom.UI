@@ -2741,6 +2741,7 @@ sealed class TitleBar : Control
   bool HasSystemButtons { get; }
   Visual? Icon { get; set; }
   Visual IconPart { get; }
+  bool IsToolTitle { get; }
   bool IsWindowActive { get; }
   [Bindable] string? Subtitle { get; set; }
   Visual SubtitlePart { get; }
@@ -2856,6 +2857,7 @@ sealed class WindowBorder : Control // only the library creates one
   Window ShownWindow { get; }
 
 sealed class WindowButton : Pressable // only the library creates one
+  bool IsOnToolTitle { get; }
   bool IsRestoring { get; }
   bool IsWindowActive { get; }
   WindowPart Part { get; }
@@ -4988,6 +4990,7 @@ class TimbreTitleBar : ControlRenderer<TitleBar>
   static TimbreTitleBar Default { get; }
   protected virtual TextKind SubtitleKind { get; }
   protected virtual TextKind TitleKind { get; }
+  protected virtual TextKind ToolTitleKind { get; }
   protected virtual void DrawFace(TitleBar control, DrawContext context)
 
 class TimbreToggleButton : ControlRenderer<ToggleButton>

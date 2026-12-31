@@ -263,22 +263,57 @@ public sealed partial class WindowArea : Visual
         }
     }
 
-    /// <inheritdoc/>
-    protected internal override void OnReloaded(Visual old)
+    /// <summary>Finds the window that the new code of the app has opened for one of the area before: the one with the same key and title.</summary>
+    internal WindowBorder? FindSame(WindowBorder old)
     {
-        if (old is WindowArea area && SystemWindow?.Application is { } application)
+        var index = old.Area._borders.Count(other => IsSame(other, old) && other.Opened < old.Opened);
+        return _borders.Where(other => IsSame(other, old)).OrderBy(static other => other.Opened).ElementAtOrDefault(index);
+
+        static bool IsSame(WindowBorder a, WindowBorder b) => a.ShownWindow.PlacementKey == b.ShownWindow.PlacementKey && a.ShownWindow.Title == b.ShownWindow.Title;
+    }
+
+    /// <summary>
+    /// Takes the windows of the area that was here before a hot reload. Nobody closes one because the developer has changed the code around it. Where the new code has opened the same one, this one gets
+    /// the place and the state.
+    /// </summary>
+    internal void TakeWindows(WindowArea old)
+    {
+        var borders = old._borders.ToArray();
+        var next = new Window[borders.Length];
+        for (var i = 0; i < borders.Length; i++)
         {
-            // Nobody closes a window because the developer has changed the code around it.
-            foreach (var border in area._borders.ToArray())
+            next[i] = FindSame(borders[i])?.ShownWindow ?? borders[i].ShownWindow;
+        }
+
+        for (var i = 0; i < borders.Length; i++)
+        {
+            var (window, place) = (borders[i].ShownWindow, borders[i].Place);
+            if (window.Owner is { } owner && Array.FindIndex(borders, border => ReferenceEquals(border.ShownWindow, owner)) is var index and >= 0 && ReferenceEquals(next[i], window))
             {
-                var (window, place) = (border.ShownWindow, border.Place);
-                ((IWindowPlace)border).Remove();
-                Open(window, application);
-                if (place != default)
-                {
-                    SetPlace(window, place);
-                }
+                window.ChangeOwner(next[index]);
             }
+
+            if (ReferenceEquals(next[i], window) && !ReferenceEquals((window.InnerPlace as WindowBorder)?.Area, this))
+            {
+                Show(window);
+            }
+
+            if (place != default)
+            {
+                SetPlace(next[i], place);
+            }
+
+            next[i].State = window.ChosenState;
+        }
+
+        foreach (var (key, place) in old._places)
+        {
+            _places.TryAdd(key, place);
+        }
+
+        foreach (var window in next)
+        {
+            Find(window).BringToFront();
         }
     }
 
@@ -415,12 +450,12 @@ public sealed partial class WindowArea : Visual
             var index = 0;
             for (var level = 0; level <= WindowBorder.HighestLevel; level++)
             {
-                Add(other => !ReferenceEquals(other.Root, root), level, ref index);
+                Add(Part.Others, level, ref index);
                 if (root.Level == level)
                 {
-                    Add(other => ReferenceEquals(other.Root, root) && !ReferenceEquals(other, border) && !other.BelongsTo(border), level: -1, ref index);
+                    Add(Part.Family, level, ref index);
                     order[index++] = border;
-                    Add(other => other.BelongsTo(border), level: -1, ref index);
+                    Add(Part.Owned, level, ref index);
                 }
             }
 
@@ -436,16 +471,30 @@ public sealed partial class WindowArea : Visual
             ArrayPool<WindowBorder>.Shared.Return(order, clearArray: true);
         }
 
-        void Add(Func<WindowBorder, bool> isMeant, int level, ref int index)
+        void Add(Part part, int level, ref int index)
         {
             foreach (var other in _borders)
             {
-                if ((level < 0 || other.Root.Level == level) && isMeant(other))
+                var root = other.Root;
+                if (root.Level == level && !ReferenceEquals(other, border) && part == (!ReferenceEquals(root, border.Root) ? Part.Others : other.BelongsTo(border) ? Part.Owned : Part.Family))
                 {
                     order[index++] = other;
                 }
             }
         }
+    }
+
+    /// <summary>What another window is for the one that comes to the front.</summary>
+    private enum Part
+    {
+        /// <summary>It has nothing to do with it.</summary>
+        Others,
+
+        /// <summary>It has the same owner in the end.</summary>
+        Family,
+
+        /// <summary>It belongs to it.</summary>
+        Owned,
     }
 
     /// <summary>Shows and hides the windows, after one was put away or has come back. Those that belong to it go with it.</summary>
