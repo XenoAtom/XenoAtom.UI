@@ -4,17 +4,34 @@
 
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
 
 namespace Gallery.Samples;
 
-/// <summary>A button that waits for an answer.</summary>
+/// <summary>A look of the app, for one spinner and for all in a part of the window.</summary>
 internal static class SpinnerSample
 {
+    // Six petals open one after the other, on a grid of 24 x 24.
+    private static SpinnerLook Flower { get; } = new(
+        TimeSpan.FromSeconds(1.8),
+        [
+            LoopMark.Dot(4.5),
+            .. LoopMark.Bar(5, 7.5)
+                .Scale(LoopValue.Wave(.45, 1))
+                .Opacity(LoopValue.Wave(.4, 1))
+                .Ring(6, radius: 7.5),
+        ]);
+
     public static Visual Create()
     {
-        var isLoading = new State<bool>(false);
+        var reading = new HStack(new Spinner(), "Reading 214 packages");
+        var installing = new HStack(new Spinner(), "Installing");
         return new HStack(
-            new Button(new TextBlock(() => isLoading.Value ? "Cancel" : "Read the packages")).Click(() => isLoading.Value = !isLoading.Value),
-            new If(() => isLoading.Value, static () => new HStack(new Spinner(), "Reading the packages") { Spacing = 8 })) { Spacing = 12 };
+            new Spinner { Look = Flower, Height = 56 },
+            new VStack(
+                reading.Spacing(8),
+                new Button(installing.Spacing(8)).Primary())
+                .Spacing(12)
+                .Use(Flower)).Spacing(24);
     }
 }
