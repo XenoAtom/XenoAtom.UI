@@ -358,6 +358,9 @@ public sealed partial class TabView : Control
         {
             _isUsed = true;
             Choose(tab);
+
+            // A tab of a function stays, and then nothing has changed.
+            isOther = ReferenceEquals(tab, Bind.SelectedTab.Peek());
         }
 
         if (takesFocus && ReferenceEquals(tab, Bind.SelectedTab.Peek()))
