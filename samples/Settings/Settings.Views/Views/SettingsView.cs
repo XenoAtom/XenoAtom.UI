@@ -79,7 +79,7 @@ public sealed partial class SettingsView : Component
         {
             Find();
             return Task.CompletedTask;
-        }, static () => true, KeyGesture.Primary(Key.F));
+        }, () => Window is not null, KeyGesture.Primary(Key.F));
     }
 
     /// <summary>Gets the settings.</summary>
@@ -412,12 +412,18 @@ public sealed partial class SettingsView : Component
 
     private void OpenList()
     {
+        // The list has just lost its room, and the button comes with the next frame.
+        if (_listPlace is not { Window: not null } place)
+        {
+            return;
+        }
+
         // What somebody has looked for last time would hide the pages.
         _popupFilter.Value = "";
         _popup ??= new Popup(new VStack(CreateSide(_popupFilter, CreateSearch(_popupFilter), () => _popup!.Close())) { MaxHeight = 480 }.Width(static () => 260 * TextScale)) { Padding = default };
 
         // Its place goes when there is room for the list, and the popup with it. At the button itself, Enter in the search would press it when the popup closes.
-        _popup.Open(_listPlace!);
+        _popup.Open(place);
     }
 
     private Visual CreateNothing() => new VStack(
