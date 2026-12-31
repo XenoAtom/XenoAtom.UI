@@ -420,7 +420,8 @@ public abstract partial class DocumentEditor
                 return;
             }
 
-            // Another document ends it.
+            // Another document ends it, also when the app has set it or its text only now.
+            owner.ReadSource();
             owner.Sync();
             if (!ReferenceEquals(owner._searchJob, this))
             {
@@ -428,13 +429,14 @@ public abstract partial class DocumentEditor
             }
 
             owner._searchJob = null;
-            var isSameText = Version == owner._version;
-            if (!hasResult || (IsOnlyForPlace && (!isSameText || Carets != owner.CaretList.Version)))
+            if (!hasResult || (IsOnlyForPlace && (Version != owner._version || Carets != owner.CaretList.Version)))
             {
                 return;
             }
 
-            if (isSameText)
+            // The places are those of the text without one in work. When that has hidden what was selected, the text has changed.
+            owner.BeginCommand();
+            if (Version == owner._version)
             {
                 Finish();
             }

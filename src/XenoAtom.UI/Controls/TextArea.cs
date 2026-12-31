@@ -242,7 +242,10 @@ public sealed partial class TextArea : DocumentEditor, IHasError
         // The content counts and not the object: a source can make a new string each time. The document can be ahead of the source here, because a letter goes to the screen before the source
         // gets it.
         (_known, _knownBy) = (text, document);
-        Load(document, text);
+        if (!Load(document, text))
+        {
+            KeepCleared();
+        }
     }
 
     private void TellText()
@@ -258,13 +261,12 @@ public sealed partial class TextArea : DocumentEditor, IHasError
             // Before the write: the source can answer with another text.
             using var untracked = Run.Untracked();
             var document = Bind.Document.Peek();
-            var written = document.ToString();
+            var (written, caret) = (document.ToString(), CaretList.Main.Caret.Index);
             (_known, _knownBy) = (written, document);
             Text = written;
             if (Bind.Text.Peek() is var answer && answer != written)
             {
                 // When its answer is the text that it had before, nothing changes there, and nobody else would tell this field of it.
-                var caret = MainCaret.Position;
                 (_known, _knownBy) = (answer, document);
                 Load(document, answer ?? "");
                 var isFound = TextBox.TryGetPlace(written, answer, caret, out var place);
@@ -293,16 +295,18 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     }
 
     /// <summary>Shows a text of the app. When it is another one, there are no steps to take back any more.</summary>
-    private static void Load(TextDocument document, string text)
+    /// <returns>Whether it is another one.</returns>
+    private static bool Load(TextDocument document, string text)
     {
         if (document.Root is var root && TextNode.GetLength(root) == text.Length && TextNode.GetText(root, 0, text.Length) == text)
         {
-            return;
+            return false;
         }
 
         // A new line gets the line break that the text has.
         var next = new TextDocument(text);
         document.Load(new TextContent(new TextSnapshot(next.Root, 0), next.Format));
+        return true;
     }
 
     /// <summary>The document as a source of <see cref="Text"/>.</summary>

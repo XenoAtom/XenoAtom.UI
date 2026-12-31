@@ -296,7 +296,9 @@ public abstract partial class DocumentEditor : Control
             return;
         }
 
-        // The app has kept the document or has made another one. The carets are at the same places in both cases, as far as there is text.
+        // The app has kept the document or has made another one. The carets are at the same places in both cases, as far as there is text. A text of the app that no frame has seen yet is newer than
+        // what somebody has written.
+        editor.ReadSource();
         editor.Sync();
         var (document, before) = (Bind.Document.Peek(), editor._shownDocument!);
         if (!ReferenceEquals(document, before) && before.CanUndo && !document.CanUndo && !document.IsReadOnly && !document.IsLoading)

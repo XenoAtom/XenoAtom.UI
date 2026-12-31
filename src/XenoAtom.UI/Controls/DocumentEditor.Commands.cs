@@ -216,23 +216,22 @@ public abstract partial class DocumentEditor : IEditTarget
 
     private void EndPaste(PasteRequest request, string? text)
     {
-        // It hears of all changes until now. Another text drops it.
+        // Another text drops it.
         ReadSource();
         Sync();
-        _pastes?.Remove(request);
-        if (request.Editor is null || text is not { Length: > 0 } || !CanEditNow)
-        {
-            return;
-        }
-
-        (_isPasted, _isPastedByProgram) = (true, request.IsOfProgram);
         try
         {
-            Paste(request, text);
+            if (request.Editor is not null && text is { Length: > 0 } && CanEditNow)
+            {
+                (_isPasted, _isPastedByProgram) = (true, request.IsOfProgram);
+                Paste(request, text);
+            }
         }
         finally
         {
+            // It hears of all changes until its text is written, also when a text in work gives back what it has hidden.
             _isPasted = false;
+            _pastes?.Remove(request);
         }
     }
 
@@ -249,7 +248,14 @@ public abstract partial class DocumentEditor : IEditTarget
             return;
         }
 
-        // Somebody has gone on meanwhile, and the carets stay there.
+        // Somebody has gone on meanwhile, and the carets stay there. Without a text in work, what it has hidden is there again, and the places are right.
+        CancelComposition();
+        if (GetLineEdits(request.Carets, text) is { } lines)
+        {
+            Edit(lines);
+            return;
+        }
+
         var edits = new TextEdit[request.Carets.Count];
         var lineBreak = _shownDocument!.Format.LineBreakText;
         using (var buffer = new PooledBuffer<char>(checked(text.Length * lineBreak.Length)))
@@ -276,36 +282,40 @@ public abstract partial class DocumentEditor : IEditTarget
     /// <summary>Gives each caret a line of its own when there are as many lines as carets, such as those of a copy of them.</summary>
     private bool InsertLines(string text)
     {
-        if (CaretList.Count == 1)
+        if (GetLineEdits(CaretList, text) is not { } edits)
         {
             return false;
         }
 
-        var lines = SplitLines(text);
-        if (lines.Length != CaretList.Count)
-        {
-            return false;
-        }
-
-        if (GetRoom(CaretList.SelectedLength, count: 1) < lines.Sum(static line => line.Length))
-        {
-            // It is cut as one text then.
-            return false;
-        }
-
-        var edits = new TextEdit[lines.Length];
-        var carets = new EditorCaret[lines.Length];
+        var carets = new EditorCaret[edits.Length];
         var shift = 0;
-        for (var i = 0; i < lines.Length; i++)
+        for (var i = 0; i < edits.Length; i++)
         {
-            var item = CaretList.Items[i];
-            using var buffer = new PooledBuffer<char>(lines[i].Length);
-            edits[i] = new TextEdit(item.Start, item.Length, new string(buffer.Span[..TextCharacters.Clean(lines[i], buffer.Span, "\n")]));
-            shift += edits[i].Text.Length - item.Length;
-            carets[i] = new EditorCaret(item.End + shift);
+            shift += edits[i].Text.Length - edits[i].Length;
+            carets[i] = new EditorCaret(edits[i].End + shift);
         }
 
         return Edit(edits, carets, CaretList.MainIndex);
+    }
+
+    /// <summary>Gets a line for each caret, or <see langword="null"/> when there are not as many or when they have no room. Then it is one text.</summary>
+    private TextEdit[]? GetLineEdits(EditorCarets carets, string text)
+    {
+        if (carets.Count == 1 || SplitLines(text) is not { } lines || lines.Length != carets.Count)
+        {
+            return null;
+        }
+
+        var (edits, length) = (new TextEdit[lines.Length], 0);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var item = carets.Items[i];
+            using var buffer = new PooledBuffer<char>(lines[i].Length);
+            edits[i] = new TextEdit(item.Start, item.Length, new string(buffer.Span[..TextCharacters.Clean(lines[i], buffer.Span, "\n")]));
+            length += edits[i].Text.Length;
+        }
+
+        return length <= GetRoom(carets.SelectedLength, count: 1) ? edits : null;
     }
 
     private static string[] SplitLines(string text) => text.ReplaceLineEndings("\n").Split('\n');

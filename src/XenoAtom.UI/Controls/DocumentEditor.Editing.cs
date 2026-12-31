@@ -688,8 +688,15 @@ public abstract partial class DocumentEditor
     /// <inheritdoc/>
     protected internal override void OnTextInput(in TextInputEvent e)
     {
+        var wasComposing = IsComposing;
         ReadSource();
         Sync();
+        if (wasComposing && !IsComposing)
+        {
+            // Another text has come, and this belongs to the one in work before it.
+            return;
+        }
+
         if (e.Kind == TextInputEventKind.Composition && e.Text.Length > 0 && CanEditNow)
         {
             Compose(e);
@@ -782,6 +789,9 @@ public abstract partial class DocumentEditor
             OnEdited(isPasted: false, Window?.PersonActedAt is null);
         }
     }
+
+    /// <summary>The app has taken away, too, what a text in work has hidden. So it does not come back.</summary>
+    private protected void KeepCleared() => _clearedVersion = -1;
 
     private bool ForgetComposition()
     {
