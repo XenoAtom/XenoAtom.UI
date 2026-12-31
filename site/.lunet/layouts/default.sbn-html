@@ -1,0 +1,87 @@
+---
+layout: base
+---
+{{~
+  # A page of the guide, of the controls or of the API reference: the menu, the text, and what is on the page.
+  # The menu of the API reference is large, so lunet loads it with a script. The others are in the page, and need none.
+  menu = page.menu
+  is_api = page.section == "api"
+  entries = menu == null || is_api ? [] : menu.children
+
+  # The part of the guide is the last title in the menu above the page. Each has its color in ui.scss, by this name
+  part = page.section == "docs" ? "Start" : ""
+  part_here = ""
+  for entry in entries
+    if entry.separator
+      part = entry.title
+    else if entry.page.url == page.url
+      part_here = part
+    end
+  end
+
+  # What is only for the test of the code does not belong to the page
+  text = content | regex.replace `<!--\s*(?:given|file|in):.*?-->\s*` "" "s"
+
+  # A page names the dark picture. Its size and the light one come from the list of the shots
+  for match in (content | regex.matches `<img src="[^"]*/img/shots/([a-z0-9-]+)-dark\.webp"[^>]*?alt="([^"]*)"[^>]*>`)
+    shot = site.data.shots[match[1] + "-dark"]
+    if shot != null
+      width = shot.width > 860 ? 860 : shot.width
+      sizes = "(max-width: " + (width + 40) + "px) 94vw, " + width + "px"
+      picture = include "shot.sbn-html" match[1] match[2] sizes
+      text = text | string.replace match[0] picture
+    end
+  end
+~}}
+<div class="page{{ if part_here != "" }} part part-{{ part_here | string.handleize }}{{ end }}">
+  {{~ if menu != null ~}}
+  <nav id="docs-sidebar-menu" class="offcanvas-md offcanvas-start menu-sidebar" tabindex="-1" aria-label="{{ site.docs_menu_label }}">
+    <div class="offcanvas-header">
+      <p class="offcanvas-title h5">{{ site.docs_menu_label }}</p>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#docs-sidebar-menu" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+      {{~ if is_api ~}}
+      {{ menu.render { kind: "menu", collapsible: true, depth: 6 } }}
+      {{~ else ~}}
+      {{~ if page.section == "docs" ~}}
+      <p class="part-title part part-start"><i aria-hidden="true"></i>Start</p>
+      {{~ end ~}}
+      <ul class="page-menu{{ if page.section == "docs" }} part part-start{{ end }}">
+        {{~ for entry in entries ~}}
+        {{~ if entry.separator ~}}
+      </ul>
+      <p class="part-title part part-{{ entry.title | string.handleize }}"><i aria-hidden="true"></i>{{ entry.title }}</p>
+      <ul class="page-menu part part-{{ entry.title | string.handleize }}">
+        {{~ else ~}}
+        <li><a href="{{ entry.page.url }}"{{ if entry.page.url == page.url }} aria-current="page"{{ end }}>{{ entry.title }}</a></li>
+        {{~ end ~}}
+        {{~ end ~}}
+      </ul>
+      {{~ end ~}}
+    </div>
+  </nav>
+  {{~ end ~}}
+  <div class="page-text js-toc-content">
+    <div class="page-top">
+      {{~ if part_here != "" ~}}
+      <p class="part-name"><i aria-hidden="true"></i>{{ part_here }}</p>
+      {{~ else if menu != null ~}}
+      {{ menu.breadcrumb }}
+      {{~ end ~}}
+      <p class="page-buttons">
+        {{~ if menu != null ~}}
+        <button class="button d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#docs-sidebar-menu" aria-controls="docs-sidebar-menu">{{ site.docs_menu_label }}</button>
+        {{~ end ~}}
+        <button class="button d-xxl-none" type="button" data-bs-toggle="collapse" data-bs-target="#docs-sidebar-toc" aria-controls="docs-sidebar-toc" aria-expanded="false">{{ site.docs_toc_label }}</button>
+      </p>
+    </div>
+    <p id="lunet-results"></p>
+<!-- lunet:summarize -->
+{{ text }}
+  </div>
+  <aside id="docs-sidebar-toc" class="menu-sidebar collapse d-xxl-block">
+    <p class="toc-title">{{ site.docs_toc_label }}</p>
+    <nav class="js-toc" aria-label="{{ site.docs_toc_label }}"></nav>
+  </aside>
+</div>

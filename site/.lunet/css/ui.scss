@@ -93,6 +93,10 @@
     --signal: #cf5800;
     --signal-ink: #a34300;
     --signal-soft: #fadebc;
+    --paper: #fcfdfe;
+    --hue-ink: 45% 0.16;
+    --hue-strong: 57% 0.19;
+    --hue-soft: 93% 0.045;
     --chart-1: #0369e1;
     --chart-2: #d36300;
     --chart-3: #cb1e5a;
@@ -126,6 +130,10 @@
     --signal: #ffa532;
     --signal-ink: #ffbc66;
     --signal-soft: #55310f;
+    --paper: #0d121b;
+    --hue-ink: 82% 0.12;
+    --hue-strong: 72% 0.17;
+    --hue-soft: 32% 0.075;
     --chart-1: #4bb6ff;
     --chart-2: #ffa532;
     --chart-3: #ff6f9c;
@@ -460,17 +468,169 @@ code, kbd, pre, samp {
     padding: 1.75rem calc(var(--gutter) - 0.75rem) 0;
 }
 
-.lunet-docs .container-xxl,
-.lunet-controls .container-xxl,
-.lunet-api .container-xxl {
-    max-width: none;
+/* The menu, the text and what is on the page. On a phone the text comes alone, and buttons above it open the other two */
+.page {
+    --hue: var(--accent-ink);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 2rem;
+
+    @media (min-width: 768px) {
+        grid-template-columns: 14.5rem minmax(0, 1fr);
+    }
+
+    @media (min-width: 1400px) {
+        grid-template-columns: 15.5rem minmax(0, 1fr) 13rem;
+    }
+
+    // The API reference has long names
+    &:has(.api-dotnet) {
+        @media (min-width: 992px) {
+            grid-template-columns: 19rem minmax(0, 1fr);
+        }
+
+        @media (min-width: 1400px) {
+            grid-template-columns: 21rem minmax(0, 1fr) 13rem;
+        }
+    }
+}
+
+@media (max-width: 1399.98px) {
+    #docs-sidebar-toc {
+        grid-row: 1;
+        grid-column: -2;
+    }
+}
+
+/* A long text stands on the brightest surface, and the chassis is around it */
+.page-text {
+    min-width: 0;
+    border-radius: 16px;
+    padding: clamp(1.2rem, 3vw, 2.6rem) clamp(1.1rem, 4vw, 3.6rem) 2.5rem;
+    background: var(--paper);
+    box-shadow: var(--edge);
+
+    > * {
+        max-width: 54rem;
+        margin-inline: auto;
+    }
+
+    // Tables of the API need the room
+    &:has(.api-dotnet) > * {
+        max-width: none;
+    }
+}
+
+.page-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.page-buttons {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0;
+
+    .button {
+        border: 0;
+        padding: 0.35rem 0.9rem;
+        font-size: 0.95rem;
+    }
+}
+
+/* Each part of the guide has a hue of its own, and always its name beside it. All are equally strong on their ground */
+$parts: (start: 255, concepts: 300, build-a-window: 45, work-with-the-user: 12, show-data: 160, the-look: 345, good-for-everybody: 205, work-that-takes-long: 75, make-it-right: 135, ship-it: 275, go-further: 325, recipes: 100, coming-from: 225);
+
+@each $name, $angle in $parts {
+    .part-#{$name} {
+        --angle: #{$angle};
+    }
+}
+
+.part {
+    --hue: oklch(var(--hue-ink) var(--angle, 255));
+    --hue-mark: oklch(var(--hue-strong) var(--angle, 255));
+    --hue-ground: oklch(var(--hue-soft) var(--angle, 255));
+}
+
+.part-name,
+.part-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    font-weight: 700;
+    color: var(--hue);
+
+    i {
+        width: 0.95rem;
+        height: 0.95rem;
+        border-radius: 4px;
+        background: var(--hue-mark);
+    }
+}
+
+.part-name {
+    font-size: 1.05rem;
+}
+
+.part-title {
+    margin: 1.35rem 0 0.35rem 0.55rem;
+    font-size: 0.93rem;
+
+    &:first-child {
+        margin-top: 0;
+    }
+}
+
+.page-menu {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    a {
+        display: block;
+        padding: 0.28rem 0.7rem;
+        border-radius: 6px;
+        color: var(--text);
+        font-size: 0.93rem;
+        line-height: 1.4;
+
+        &:hover {
+            color: var(--ink);
+            background: color-mix(in srgb, var(--ink) 7%, transparent);
+        }
+
+        &[aria-current] {
+            color: var(--ink);
+            background: var(--hue-ground, var(--tint));
+            box-shadow: inset 3px 0 0 var(--hue-mark, var(--accent));
+            font-weight: 650;
+        }
+    }
+}
+
+/* A picture has the size of its window. The one of the other mode is not even loaded */
+.shot {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+html:not([data-bs-theme="dark"]) .shot-dark,
+html[data-bs-theme="dark"] .shot-light {
+    display: none;
+}
+
+.page-text .shot {
+    margin: 1.5rem 0;
+    box-shadow: var(--shadow-window);
 }
 
 .js-toc-content {
-    max-width: 54rem;
-    margin: 0 auto;
-    padding-bottom: 2rem;
-
     > h1 {
         font-size: clamp(2rem, 5vw, 2.75rem);
         font-weight: 800;
@@ -623,9 +783,14 @@ div.code-toolbar,
     margin: 1.15rem 0;
     padding: 1rem 1.2rem;
     border: 0;
-    background: var(--lunet-code-bg);
     color: var(--lunet-prism-text);
     font-size: 0.875rem;
+
+    // A light at the right edge says that a line goes on. At its end, the cover that moves with the text hides it
+    background:
+        linear-gradient(to left, var(--lunet-code-bg) 40%, transparent) 100% 0 / 5rem 100% no-repeat local,
+        linear-gradient(to left, #7ecdff73, transparent) 100% 0 / 2.2rem 100% no-repeat scroll,
+        var(--lunet-code-bg);
     line-height: 1.6;
     box-shadow: 0 0 0 1px #ffffff14;
 
@@ -747,6 +912,16 @@ kbd {
         width: fit-content;
         max-width: 100%;
         overflow-x: auto;
+
+        // The same sign as in the code: a shade at the right edge while there is more
+        background:
+            linear-gradient(to left, var(--plate) 40%, transparent) 100% 0 / 5rem 100% no-repeat local,
+            linear-gradient(to left, color-mix(in srgb, var(--ink) 30%, transparent), transparent) 100% 0 / 1.6rem 100% no-repeat scroll,
+            var(--plate);
+
+        td:not(:first-child) {
+            min-width: 9rem;
+        }
     }
 }
 

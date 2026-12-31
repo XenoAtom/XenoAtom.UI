@@ -36,6 +36,12 @@ lunet build                          # the whole site, in .lunet/build/www
 
 A page names the dark picture of a shot: `![Files with a folder of photos](../img/shots/files-dark.webp)`. The layout adds the light one, and a reader sees the one of their mode. The text in the brackets says what the picture shows.
 
+## Parts of the guide
+
+A `separator` in `docs/menu.yml` starts a part. Its title stands in the menu and above the heading of each page, with a hue of its own. The hue comes from the title, in the list `$parts` of `.lunet/css/ui.scss`: a new part needs a line there, and without one it is blue.
+
+The comments for the test of the code (`<!-- given: … -->`, `<!-- file: … -->`, `<!-- in: … -->`) are not in the page that a reader gets.
+
 ## Writing
 
 - **Write for someone who uses the library.** Say what they can do and how, not how the library does it.
