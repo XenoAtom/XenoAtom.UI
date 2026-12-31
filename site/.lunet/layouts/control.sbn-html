@@ -11,16 +11,28 @@ layout: default
   end
   main = "control-" + control.slug
   width = site.data.shots[main + "-light"].width
+
+  # A page whose picture needs much code begins with a short block of its own, written by hand
+  short = content | string.contains "<pre"
+  parts = short ? (content | string.split "</pre>") : [content]
+  others = parts | array.last
 ~}}
 <h1>{{ control.name }}</h1>
 <p>{{ control.summary | html.escape }}</p>
-<div class="stand">{{ include "shot.sbn-html" main (control.name + ", the result of the code below") (width + "px") }}</div>
-{{~ if control.code != "" ~}}
+<div class="stand">{{ include "shot.sbn-html" main (control.name + (short ? ", in use" : ", the result of the code below")) (width + "px") }}</div>
+{{~ if short || control.code != "" ~}}
 <h2 id="code">Code</h2>
+{{~ end ~}}
+{{~ if short ~}}
+{{ parts[0] }}</pre>
+{{~ end ~}}
+{{~ if control.code != "" ~}}
+{{~ if short ~}}<details class="whole-code"><summary>The code of the picture</summary>{{~ end ~}}
 <pre><code class="language-csharp">{{ control.code | html.escape }}</code></pre>
+{{~ if short ~}}</details>{{~ end ~}}
 {{~ end ~}}
 <h2 id="another">When another one fits better</h2>
-{{ content }}
+{{ others }}
 {{~ if control.states.size > 0 ~}}
 <h2 id="states">States</h2>
 <div class="states">
