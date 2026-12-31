@@ -12,6 +12,8 @@ namespace Gallery.Pages;
 /// <summary>What is on or off, or one of a few.</summary>
 internal static class ChoosePages
 {
+    private static readonly ValueMarks s_waves = ValueMarks.Named((0, "Sine"), (1, "Triangle"), (2, "Saw"), (3, "Square"), (4, "Noise"));
+    private static readonly ValueMarks s_frequencies = ValueMarks.Named((20, "20"), (200, "200"), (2_000, "2k"), (20_000, "20k"));
     private static readonly ColorScale s_blend = ColorScale.Blend((0, ThemeColor.Chart1), (.5, ThemeColor.Chart5), (1, ThemeColor.Chart3));
 
     private const string Group = "Choose";
@@ -152,6 +154,7 @@ internal static class ChoosePages
                     Knob.Number("Value", slider.Bind.Value, 0, 1),
                     Knob.Number("Step", slider.Bind.Step, 0, 1),
                     Knob.Number("MarkDistance", slider.Bind.MarkDistance, 0, 1),
+                    Knob.Choice("Color", slider.Bind.Color, ("Accent", ThemeColor.Accent), ("Chart2", ThemeColor.Chart2), ("Chart5", ThemeColor.Chart5)),
                     Knob.Switch("IsEnabled", slider.Bind.IsEnabled));
             },
             Examples =
@@ -160,6 +163,7 @@ internal static class ChoosePages
                     new Slider { Name = "Bass", Value = .4, IsVertical = true, DefaultValue = .5, Height = 104 },
                     new Slider { Name = "Middle", Value = .5, IsVertical = true, DefaultValue = .5, Height = 104 },
                     new Slider { Name = "Treble", Value = .7, IsVertical = true, MarkDistance = .25, Height = 104 }).Spacing(16)),
+                new("A scale", "A time from 1 ms to 10 s: each factor of ten has the same room.", static () => new Slider { Name = "Decay", Minimum = 1, Maximum = 10_000, Value = 420, Scale = ValueScale.Logarithmic, Marks = ValueMarks.At(1, 10, 100, 1_000, 10_000), Format = static value => $"{value:#,0.##} ms", Color = ThemeColor.Chart6, Width = 240 }),
             ],
             Sample = ("SliderSample.cs", SliderSample.Create),
             Keys = [("Arrows", "One step"), ("Shift with an arrow", "A tenth of one, where there is no step"), ("Page Up, Page Down", "Ten steps"), ("Home, End", "To the ends"), ("Esc", "Goes back while the hand holds it"), ("Double click", "Goes to the usual value")],
@@ -190,6 +194,8 @@ internal static class ChoosePages
                     new Dial { Name = "Balance", Minimum = -100, Maximum = 100, FillFrom = 0, DefaultValue = 0, Value = -35, Width = 56 },
                     new Dial { Name = "Middle", Minimum = -12, Maximum = 12, Step = .5, FillFrom = 0, DefaultValue = 0, Value = 4.5, Width = 56, Color = ThemeColor.Chart5 }) { Spacing = 16 }),
                 new("Without an end", "An angle goes around. The hand turns this one around its center, because the direction is the value.", static () => new Dial { Name = "Angle", Maximum = 360, Step = 1, Value = 45, IsEndless = true, MarkDistance = 45, ShowsValue = true, Width = 88 }),
+                new("Names around it", "Each value has its name around the knob, and the one that is chosen is bright.", static () => new Dial { Name = "Wave", Maximum = 4, Step = 1, Value = 2, Marks = s_waves, Color = ThemeColor.Chart2 }),
+                new("Moved by something else", "The thin arc is how far an oscillator can move the value, and the dot is where it is now. The scale gives each factor of ten the same room.", static () => new Dial { Name = "Cutoff", Minimum = 20, Maximum = 20_000, Scale = ValueScale.Logarithmic, Marks = s_frequencies, Value = 640, Modulation = .28, LiveValue = 1_600, Format = static value => $"{value:#,0} Hz", Width = 130 }),
                 new("Lights around it", "With steps, each value has a light. Without a knob, the number has the room.", static () => new HStack(
                     new Dial { Name = "Voices", Minimum = 1, Maximum = 8, Step = 1, Value = 5, Kind = DialKind.Lights, Color = ThemeColor.Chart6, Width = 72 },
                     new Dial { Name = "Drive", Value = .72, Kind = DialKind.Lights, Colors = s_blend, Width = 72 },

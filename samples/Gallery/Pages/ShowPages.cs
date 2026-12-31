@@ -217,8 +217,8 @@ internal static class ShowPages
                         TimeSpan.FromMilliseconds(120),
                         () => level.Value = -6 + (5 * Math.Sin(++step / 4d)) + (3 * Math.Sin(step * 1.7)),
                         new WrapStack(
-                            new Gauge { Name = "Left", Minimum = -20, Maximum = 3, FaultFrom = 0, MarkDistance = 5, Unit = "VU", Kind = GaugeKind.Needle, Arc = GaugeArc.Flat, Width = 170 }.Value(() => level.Value),
-                            new Gauge { Name = "Pressure", Maximum = 10, CautionFrom = 7, FaultFrom = 9, MarkDistance = 2, Unit = "bar", Kind = GaugeKind.Needle, Width = 140 }.Value(() => 5 + (level.Value / 4))) { Spacing = 24, LineSpacing = 16 });
+                            new Gauge { Name = "Left", Minimum = -20, Maximum = 3, FaultFrom = 0, Marks = ValueMarks.At(-20, -10, -5, 0, 3), Scale = ValueScale.Decibels, Unit = "VU", Kind = GaugeKind.Needle, Arc = GaugeArc.Flat, Width = 190 }.Value(() => level.Value),
+                            new Gauge { Name = "Pressure", Maximum = 10, CautionFrom = 7, FaultFrom = 9, MarkDistance = 2, Unit = "bar", Kind = GaugeKind.Needle, Width = 180 }.Value(() => 5 + (level.Value / 4))) { Spacing = 24, LineSpacing = 16 });
                 }),
                 new("From the middle", "The light begins at a value of its own, such as 0.", static () => new Gauge { Name = "Battery", Minimum = -50, Maximum = 50, FillFrom = 0, Value = -18, Unit = "W", Kind = GaugeKind.Band, Arc = GaugeArc.Half, Width = 160 }),
             ],

@@ -22,6 +22,11 @@ internal static class BasePages
             Banner = static shelf => Banner.Create(shelf.Look),
             Body = OverviewPage.Create,
         },
+        new("Synthesizer", Group, Icons.Faders, "Many controls at work together. Turn a knob, and the curves, the needles and the meters follow. Each group has its own color.")
+        {
+            Body = static _ => SynthPage.Create(),
+            Doc = "doc/values.md",
+        },
         new("Looks", Group, Icons.Palette, "Seven ways to change how an app looks, from small to large. None needs what a later one knows, and none needs another control.")
         {
             Body = static _ => LooksPage.Create(),
