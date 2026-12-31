@@ -47,7 +47,7 @@ internal static class KeyShape
         }
         else if (kind != ButtonKind.Quiet)
         {
-            context.Surface(bounds, radius, isHovered ? ThemeColor.KeyHover : context.Style(static (ButtonStyle style) => style.Face) ?? ThemeColor.Key, Relief.Key);
+            context.Surface(bounds, radius, isHovered ? ThemeColor.KeyHover : ThemeColor.Key, Relief.Key);
         }
         else if (isHovered)
         {

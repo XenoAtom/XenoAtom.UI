@@ -51,8 +51,7 @@ public class TimbreSelect : ControlRenderer<Select>
         }
         else
         {
-            var face = control.IsHovered ? ThemeColor.KeyHover : context.Style(static (ButtonStyle style) => style.Face) ?? ThemeColor.Key;
-            context.Surface(bounds, radius, face, Relief.Key);
+            context.Surface(bounds, radius, control.IsHovered ? ThemeColor.KeyHover : ThemeColor.Key, Relief.Key);
         }
     }
 
