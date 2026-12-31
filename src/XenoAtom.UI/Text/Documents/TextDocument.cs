@@ -63,6 +63,7 @@ public sealed partial class TextDocument
     private TextSnapshot? _snapshot;
     private TextChunk? _open;
     private TextFormat _format;
+    private TextFormat _savedFormat;
 
     // The changes from _firstChange on. A change gives the text the next version.
     private readonly List<TextChange> _changes = [];
@@ -89,7 +90,7 @@ public sealed partial class TextDocument
     public TextDocument(ReadOnlySpan<char> text)
     {
         _root = _savedRoot = new TextSnapshot(text).Root;
-        _format = _format with { LineBreak = TextChunk.FindUsualLineBreak(text[..Math.Min(text.Length, TextChunk.MaxLength)]) };
+        _format = _savedFormat = _format with { LineBreak = TextChunk.FindUsualLineBreak(text[..Math.Min(text.Length, TextChunk.MaxLength)]) };
     }
 
     /// <summary>Initializes a new instance of the <see cref="TextDocument"/> class with what a file has.</summary>
@@ -99,7 +100,7 @@ public sealed partial class TextDocument
     {
         ArgumentNullException.ThrowIfNull(content);
         (_root, _format) = (content.Snapshot.Root, content.Format);
-        _savedRoot = _root;
+        (_savedRoot, _savedFormat) = (_root, _format);
     }
 
     /// <summary>Gets the number of characters of .NET.</summary>
@@ -131,7 +132,7 @@ public sealed partial class TextDocument
         }
     }
 
-    /// <summary>Gets or sets how the text is written in a file. It says also what a new line gets.</summary>
+    /// <summary>Gets or sets how the text is written in a file. It says also what a new line gets. When this <see cref="LineBreak"/> changes in a step, <see cref="Undo"/> brings the old one back.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread, or the current run cannot change it.</exception>
     public TextFormat Format
     {
@@ -151,14 +152,18 @@ public sealed partial class TextDocument
         }
     }
 
-    /// <summary>Gets whether the text is another one than after it was read, or after <see cref="MarkSaved()"/>. <see cref="Undo"/> can come back to it.</summary>
+    /// <summary>
+    /// Gets whether the text or its encoding is another one than after it was read, or after <see cref="MarkSaved()"/>. <see cref="Undo"/> can come back to the text.
+    /// </summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
     public bool IsModified
     {
         get
         {
             _ = _infoVersion.Value;
-            return !ReferenceEquals(Read(), _savedRoot);
+
+            // The line break of the format is only for new lines, so the file has the same bytes with another one.
+            return !ReferenceEquals(Read(), _savedRoot) || _format with { LineBreak = _savedFormat.LineBreak } != _savedFormat;
         }
     }
 
@@ -334,14 +339,19 @@ public sealed partial class TextDocument
     public void MarkSaved(TextSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        MarkSaved(snapshot, _format);
+    }
+
+    private void MarkSaved(TextSnapshot snapshot, TextFormat format)
+    {
         _version.VerifyAccess();
 
         // The next letter is a step of its own, so undo comes back to the text that is saved.
         _isStepOpen = false;
-        if (!ReferenceEquals(_savedRoot, snapshot.Root))
+        if (!ReferenceEquals(_savedRoot, snapshot.Root) || _savedFormat != format)
         {
             TellRunsOfInfo();
-            _savedRoot = snapshot.Root;
+            (_savedRoot, _savedFormat) = (snapshot.Root, format);
         }
     }
 
@@ -407,7 +417,7 @@ public sealed partial class TextDocument
 
         // From here on nobody changes the nodes of the root before.
         _owner = GetNewOwner();
-        _step = new Step(_root, kind, new StepCarets(before.ToArray(), main)) { Time = time };
+        _step = new Step(_root, kind, new StepCarets(before.ToArray(), main)) { Time = time, OldLineBreak = _format.LineBreak };
     }
 
     /// <summary>Ends a step.</summary>
@@ -436,7 +446,7 @@ public sealed partial class TextDocument
         {
             ForgetUndone();
             var step = _step!;
-            (step.Changes, step.After) = (changes.ToArray(), new StepCarets(after.ToArray(), main));
+            (step.Changes, step.After, step.NewLineBreak) = (changes.ToArray(), new StepCarets(after.ToArray(), main), _format.LineBreak);
             _steps.Add(step);
             if (++_done > MaxSteps)
             {
@@ -605,6 +615,12 @@ public sealed partial class TextDocument
 
         // The step has the other text: the one before it, or the one after it when it was taken back.
         (_root, step.Root) = (step.Root, _root);
+        if (step.OldLineBreak != step.NewLineBreak)
+        {
+            TellRunsOfInfo();
+            _format = _format with { LineBreak = isUndo ? step.OldLineBreak : step.NewLineBreak };
+        }
+
         _done += isUndo ? -1 : 1;
         _isStepOpen = false;
         carets = isUndo ? step.Before : step.After;
@@ -621,7 +637,7 @@ public sealed partial class TextDocument
 
         // Both have the nodes now, so nobody changes them in place.
         old._owner = GetNewOwner();
-        _savedRoot = old._savedRoot;
+        (_savedRoot, _savedFormat) = (old._savedRoot, old._savedFormat);
         _steps.AddRange(old._steps);
         _done = old._done;
 
@@ -644,7 +660,7 @@ public sealed partial class TextDocument
     {
         TellRuns();
         TellRunsOfInfo();
-        (_root, _savedRoot, _format, _open) = (root, root, format, null);
+        (_root, _savedRoot, _format, _savedFormat, _open) = (root, root, format, format, null);
         _owner = GetNewOwner();
         _changes.Clear();
         _firstChange = _version.Peek();
@@ -663,6 +679,10 @@ public sealed partial class TextDocument
         public StepCarets After;
         public TextChange[] Changes = [];
         public TimeSpan Time;
+
+        /// <summary>What a new line has got before the step, and after it.</summary>
+        public LineBreak OldLineBreak;
+        public LineBreak NewLineBreak;
 
         /// <summary>Adds the next letter at each caret.</summary>
         public void Extend(ReadOnlySpan<TextChange> next, ReadOnlySpan<EditorSelection> after, int main)

@@ -138,7 +138,7 @@ public sealed partial class TextDocument
             TellRunsOfInfo();
             (File, _stamp) = (file, stamp);
             _encoding = _encoding is null ? null : content.Format.Encoding;
-            MarkSaved(content.Snapshot);
+            MarkSaved(content.Snapshot, content.Format);
             return true;
         }
         finally
@@ -217,10 +217,13 @@ public sealed partial class TextDocument
         else
         {
             CloseStep();
-            Replace(difference.Start, difference.Length, difference.Text);
-            CloseStep();
-            _format = content.Format;
-            _savedRoot = _root;
+            using (BeginStep())
+            {
+                Replace(difference.Start, difference.Length, difference.Text);
+                _format = content.Format;
+            }
+
+            (_savedRoot, _savedFormat) = (_root, _format);
         }
 
         (_loadError, _stamp) = (null, stamp);
@@ -436,7 +439,7 @@ public sealed partial class TextDocument
             _stepChanges.Clear();
         }
 
-        _savedRoot = _root;
+        (_savedRoot, _savedFormat) = (_root, _format);
         _owner = GetNewOwner();
     }
 }
