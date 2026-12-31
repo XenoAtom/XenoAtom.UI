@@ -91,25 +91,11 @@ public abstract partial class DocumentEditor : Control
 
     /// <summary>Gets the number of carets. There is always one.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public int CaretCount
-    {
-        get
-        {
-            Read();
-            return CaretList.Count;
-        }
-    }
+    public int CaretCount => Read().Carets.Count;
 
     /// <summary>Gets the main caret. The view follows it, and an input method writes there.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public EditorCaret MainCaret
-    {
-        get
-        {
-            Read();
-            return new EditorCaret(CaretList.Main);
-        }
-    }
+    public EditorCaret MainCaret => new EditorCaret(Read().Carets.Main);
 
     /// <summary>Gets the index of the main caret among all.</summary>
     internal int MainCaretIndex => CaretList.MainIndex;
@@ -168,9 +154,9 @@ public abstract partial class DocumentEditor : Control
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public EditorCaret GetCaret(int index)
     {
-        Read();
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)CaretList.Count, nameof(index));
-        return new EditorCaret(CaretList.Items[index]);
+        var carets = Read().Carets;
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)carets.Count, nameof(index));
+        return new EditorCaret(carets.Items[index]);
     }
 
     /// <summary>Selects a part of the text, and scrolls to its end. All other carets go away.</summary>
@@ -237,11 +223,11 @@ public abstract partial class DocumentEditor : Control
     /// <exception cref="OutOfMemoryException">The text is too long for a string.</exception>
     public string GetSelectedText()
     {
-        Read();
-        var items = CaretList.Items;
+        var (carets, root) = Read();
+        var items = carets.Items;
         if (items.Length == 1)
         {
-            return TextNode.GetText(Root, items[0].Start, items[0].Length);
+            return TextNode.GetText(root, items[0].Start, items[0].Length);
         }
 
         var text = new System.Text.StringBuilder();
@@ -249,7 +235,7 @@ public abstract partial class DocumentEditor : Control
         {
             if (!item.IsEmpty)
             {
-                text.Append(text.Length > 0 ? _shownDocument!.Format.LineBreakText : "").Append(TextNode.GetText(Root, item.Start, item.Length));
+                text.Append(text.Length > 0 ? Document.Format.LineBreakText : "").Append(TextNode.GetText(root, item.Start, item.Length));
             }
         }
 
