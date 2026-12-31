@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Gallery.Looks;
 using Gallery.Shell;
+using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
@@ -83,6 +84,14 @@ public sealed partial class ScaledTextTests
 
         static List<TestNode> FindOpeners(TestApplication app)
             => [.. new[] { Role.Button, Role.ComboBox }.SelectMany(role => app.FindAll(role, static node => (node.Actions & SemanticActions.Expand) != 0 && (node.States & SemanticStates.Disabled) == 0))];
+    }
+
+    /// <summary>The fonts of a system have other glyphs with the number of the ellipsis. Then a text that is cut would look like a whole one.</summary>
+    [TestMethod]
+    public void ATextThatIsCut_IsReadAsOne()
+    {
+        using var app = TestApplication.Show(new TextBlock("A text without enough room") { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End, Width = 80 });
+        Assert.IsTrue(DrawnTexts.Read(app).Exists(static text => text.IsCut));
     }
 
     private static List<Look> GetLooks(Dictionary<double, List<Look>> right, double key)
