@@ -28,8 +28,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private SizeF64 _normalSize;
     private bool _restoresSize;
 
-    // The sizes that the application has asked for since the window is hidden. With Wayland SDL cannot take them back before somebody sees it.
-    private WindowState _askedWhileHidden;
+    // Whether the window was maximized or full screen when it was hidden, or was asked to become it since then. With Wayland SDL cannot take this back before somebody sees it.
+    private WindowState _hiddenSizeState;
 
     // The limits have to be set as soon as somebody sees the window again.
     private bool _awaitsLimits;
@@ -354,7 +354,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             if (_isShown)
             {
-                SDL_MinimizeWindow(_handle);
+                Hide();
             }
 
             return;
@@ -363,7 +363,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         // A system can refuse each of them. The events tell what has happened.
         if (IsHidden)
         {
-            _askedWhileHidden |= state & (WindowState.Maximized | WindowState.FullScreen);
+            _hiddenSizeState |= state & (WindowState.Maximized | WindowState.FullScreen);
             SDL_RestoreWindow(_handle);
         }
 
@@ -376,6 +376,18 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             SDL_RestoreWindow(_handle);
         }
+    }
+
+    private void Hide()
+    {
+        if (!IsHidden && _platform.IsWayland)
+        {
+            // The compositor can still have a question, such as whether the window can be maximized. SDL forgets the answer when it comes to a hidden window.
+            SDL_SyncWindow(_handle);
+        }
+
+        _hiddenSizeState |= GetSizeState();
+        SDL_MinimizeWindow(_handle);
     }
 
     public void Activate()
@@ -747,7 +759,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             PlaceShown();
             if ((_firstState & WindowState.Hidden) != 0)
             {
-                SDL_MinimizeWindow(_handle);
+                Hide();
             }
         }
     }
@@ -793,7 +805,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
         else if (!IsHidden)
         {
-            _askedWhileHidden = WindowState.None;
+            _hiddenSizeState = WindowState.None;
             if (_awaitsLimits)
             {
                 _isChanging = true;
@@ -876,7 +888,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// Gets whether the window has a size of its own, and not the one of its state. While a window is hidden, SDL forgets that it is maximized, and does
     /// not tell when it becomes it. A Wayland compositor knows it, and ends the application when the window then gets another size.
     /// </summary>
-    private bool HasOwnSize => (GetSizeState() | _askedWhileHidden | (_state & (WindowState.Maximized | WindowState.FullScreen))) == 0;
+    private bool HasOwnSize => (GetSizeState() | _hiddenSizeState | (_state & (WindowState.Maximized | WindowState.FullScreen))) == 0;
 
     /// <summary>Gets whether nobody sees the window. The flag of SDL is there at once, the event comes later.</summary>
     private bool IsHidden => (_state & WindowState.Hidden) != 0 || (SDL_GetWindowFlags(_handle) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) != 0;
