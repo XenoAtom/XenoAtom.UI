@@ -24,7 +24,7 @@ internal sealed class WindowMotions(Window window)
     /// <summary>How much of a fade of a control the first frame shows already. The answer to a press is so in the same frame as without a motion.</summary>
     public const double FirstStep = .25;
 
-    /// <summary>How much earlier a spring from rest begins, in its times, so that the first frame shows <see cref="FirstStep"/> of its way. When it is fastest it goes a fifth in one frame, so this is no jump.</summary>
+    /// <summary>When a spring from rest has made <see cref="FirstStep"/> of its way, in its times.</summary>
     private const double Lead = .153;
 
     private readonly Dictionary<int, Mover> _movers = [];
@@ -357,6 +357,17 @@ internal sealed class WindowMotions(Window window)
         Reveal(ref place.Bottom, size.Height, motion, speed);
     }
 
+    /// <summary>Lets the edges of a visual with a frame go to another size, also to a smaller one: the frame has no hole there.</summary>
+    /// <param name="place">Where it is.</param>
+    /// <param name="size">The new size.</param>
+    /// <param name="motion">How long it takes.</param>
+    /// <param name="speed">How fast everything is.</param>
+    public void Resize(ref MovingPlace place, SizeF64 size, Motion motion, double speed)
+    {
+        Go(ref place.Right, size.Width, IsReduced ? Motion.None : motion, speed, Tolerance / window.Scale);
+        Go(ref place.Bottom, size.Height, IsReduced ? Motion.None : motion, speed, Tolerance / window.Scale);
+    }
+
     private void Reveal(ref MovingValue edge, double target, Motion motion, double speed)
     {
         if (IsReduced || target < edge.GetPoint(Clock).Position)
@@ -393,8 +404,15 @@ internal sealed class WindowMotions(Window window)
 
         var (now, start) = GetStart(value);
         var duration = motion.GetDuration(speed);
-        var earlier = motion.HasFirstStep && now.Speed == 0 ? duration * Lead : TimeSpan.Zero;
-        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start - earlier, duration, motion.Bounce, tolerance), GetBatch(start));
+        if (motion.HasFirstStep)
+        {
+            // The first part of the new way is made already. It is added to a way that has not ended, so all that moves for the same reason stays together.
+            var way = target - value.Curve.Target;
+            var step = MotionCurve.Spring(0, way, 0, TimeSpan.Zero, duration, motion.Bounce, tolerance).GetPoint(duration * Lead);
+            now = new MotionPoint(now.Position + step.Position, now.Speed + step.Speed);
+        }
+
+        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start, duration, motion.Bounce, tolerance), GetBatch(start));
     }
 
     /// <summary>Gets where a new way starts. What moves already goes on from the frame that the user sees, and what rests begins now.</summary>

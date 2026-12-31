@@ -90,6 +90,9 @@ public partial class Visual
     /// <summary>Gets whether Tab goes to the controls in this visual. In a list it goes only to those of the current row.</summary>
     internal virtual bool HasTabStops => true;
 
+    /// <summary>Gets the visual in this one that gets the keyboard before the first one does, or <see langword="null"/>. It can come with the next frame only.</summary>
+    internal virtual Visual? WantedFocus => null;
+
     /// <summary>Gets the visual that gets the keyboard when this one has lost its place in the window, or <see langword="null"/> for the next one to which Tab goes.</summary>
     internal virtual Visual? FocusHeir => null;
 

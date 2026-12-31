@@ -35,13 +35,55 @@ public partial class Window
     internal int IndexOf(Layer layer) => _layers.IndexOf(layer);
 
     /// <summary>Gets the layer that keeps everything behind it from being used.</summary>
-    internal Layer? ModalLayer => _layers.FindLast(static layer => layer.IsModal);
+    /// <remarks>One that belongs to a window in this one counts only while the user works with that window.</remarks>
+    internal Layer? ModalLayer => FindModalLayer(Inner?.Active);
+
+    /// <summary>Finds the dialog that has to be answered first in this window, or in a window in it.</summary>
+    internal Layer? FindModalLayer(Window? inner)
+    {
+        for (var i = _layers.Count - 1; i >= 0; i--)
+        {
+            if (_layers[i] is { IsModal: true } layer && (layer.InnerOwner is not { } owner || owner.IsSelfOrAround(inner)))
+            {
+                return layer;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Gets whether a visual cannot be used, because a dialog has to be answered first. The buttons of the window can be: a dialog in a window does not keep its user from
     /// putting the window away, as with a title of the system.
     /// </summary>
-    internal bool IsBehindModalLayer(Visual visual) => ModalLayer?.IsSelfOrAround(visual) == false && visual is not Controls.WindowButton;
+    internal bool IsBehindModalLayer(Visual visual)
+    {
+        if (Inner?.IsBlocked(visual) == true)
+        {
+            return true;
+        }
+
+        for (var i = _layers.Count - 1; i >= 0; i--)
+        {
+            if (_layers[i] is not { IsModal: true } layer)
+            {
+                continue;
+            }
+
+            if (layer.IsSelfOrAround(visual))
+            {
+                return false;
+            }
+
+            // The dialog of a window in this one keeps only what is in that window.
+            if (layer.InnerOwner is not { } owner || owner.IsSelfOrAround(visual))
+            {
+                return visual is not Controls.WindowButton;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Gets whether the user can come to a visual, and no dialog is over it, in this window or as a window of its own.</summary>
     internal bool CanUse(Visual visual) => !_isBlocked && !IsBehindModalLayer(visual);
@@ -251,7 +293,7 @@ public partial class Window
                 break;
             case UIMessageKind.StateChanged:
                 layer.IsWindowCovered = (message.State & (WindowState.Hidden | WindowState.Covered)) != 0;
-                WatchState();
+                WatchStates();
                 break;
             case UIMessageKind.SceneSeen:
                 OnSceneSeen(message.View, message.SceneNumber, message.Time);
@@ -275,6 +317,13 @@ public partial class Window
         return isChanged;
     }
 
+    /// <summary>Finds the color with which the dialog of a window in this one covers it, or <see langword="null"/> without one.</summary>
+    internal ThemeColor? FindScrim(Window inner)
+    {
+        var layer = _layers.FindLast(layer => layer.IsModal && !layer.Scrim.IsInherited && ReferenceEquals(layer.InnerOwner, inner));
+        return layer?.Scrim;
+    }
+
     internal void OnLayerOpened(Layer layer)
     {
         layer.Size = Size;
@@ -282,7 +331,7 @@ public partial class Window
 
         // What belongs to something behind a dialog is behind it too, such as a message that comes meanwhile. A dialog itself is always on top.
         var own = layer.IsModal ? _layers.Count - 1 : _layers.FindLastIndex(other => other.IsModal && other.IsSelfOrAround(layer));
-        var dialog = _layers.FindIndex(own + 1, static other => other.IsModal);
+        var dialog = _layers.FindIndex(own + 1, other => other.IsModal && (other.InnerOwner is not { } inner || inner.IsSelfOrAround(layer)));
         _layers.Insert(dialog < 0 ? _layers.Count : dialog, layer);
         if (layer.Effects is not null)
         {
@@ -302,19 +351,32 @@ public partial class Window
 
         MenuOwner?.Invalidate();
 
+        Inner?.ShowDialogs();
+        if (layer.InnerOwner is { } owner && !owner.IsSelfOrAround(Inner!.Active) && !owner.IsSelfOrAround(_captured))
+        {
+            // The user works with another window, which goes on. The dialog gets the keyboard when they come back.
+            return;
+        }
+
         // What is behind it must not go on with a press or a key.
         CancelPointer();
+
         SetFocus(null);
         MoveFocus(isBackwards: false);
         _focusesModal = _focused is null;
     }
 
     /// <summary>Gives the keyboard to the first control in what has just come, such as a popup or the page of a tab. A structure in it gets its content only with the next frame.</summary>
-    internal void FocusIn(Visual visual) => _focusesLater = FocusFirst(visual) ? null : visual;
+    internal void FocusIn(Visual visual) => _focusesLater = (visual.WantedFocus is not { } target || visual.IsSelfOrAround(target)) && FocusFirst(visual) ? null : visual;
 
     /// <summary>Gives the keyboard to the first control in a visual, as Tab does.</summary>
     internal bool FocusFirst(Visual visual)
     {
+        if (visual.WantedFocus is { } target && visual.IsSelfOrAround(target) && FocusFirst(target))
+        {
+            return true;
+        }
+
         // A group in it, such as radio buttons, says itself which of its items this is.
         if (FindIn(visual) is not { } first || !SetFocus(FindGroup(first, visual) is { } group && !ReferenceEquals(group, visual) ? FindIn(group) ?? first : first))
         {
@@ -356,6 +418,7 @@ public partial class Window
         if (layer.IsModal)
         {
             MenuOwner?.Invalidate();
+            Inner?.ShowDialogs();
 
             // A popup behind the dialog can have a window of its own again.
             foreach (var other in _layers)
@@ -372,7 +435,7 @@ public partial class Window
 
         InvalidateGroups();
         InvalidateScene();
-        WatchState();
+        WatchStates();
     }
 
     /// <summary>Closes the layers that belong to a visual which leaves the window, or stand at it.</summary>
@@ -525,10 +588,11 @@ public partial class Window
     /// <summary>
     /// Closes all menus and popups, because a dialog opens. It has no window of its own, so one of them that has could lie over it.
     /// </summary>
-    internal void CloseFloats()
+    /// <param name="onlyBlocked">Whether those stay that the user can still use, such as the ones of another window in an area.</param>
+    internal void CloseFloats(bool onlyBlocked = false)
     {
         // A handler can open the next menu for the one that has closed. One that does it each time is not stopped here.
-        for (var round = 0; round < 4 && CloseLayers(static layer => layer is { IsModal: false, Anchor: not null }); round++)
+        for (var round = 0; round < 4 && CloseLayers(layer => layer is { IsModal: false, Anchor: not null } && (!onlyBlocked || IsBehindModalLayer(layer))); round++)
         {
         }
     }
@@ -538,12 +602,12 @@ public partial class Window
     {
         for (var visual = _focused ?? GetFocusPlace()?.Parent; visual is not null; visual = visual.Parent)
         {
-            if (visual is Layer)
+            if (visual is Layer || visual is Window)
             {
                 return visual;
             }
         }
 
-        return (Visual?)ModalLayer ?? this;
+        return (Visual?)ModalLayer ?? Inner?.Active ?? this;
     }
 }

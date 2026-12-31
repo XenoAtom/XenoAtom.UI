@@ -3,7 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using Files.Model;
-using XenoAtom.Drawing;
+using Pictures;
 
 namespace Files.Sources;
 
@@ -86,13 +86,15 @@ internal static class SampleFiles
 
     private static void AddPictures(Writer writer)
     {
-        // The first ones are in the folder itself, and the last ones in two folders of it.
-        const int InSummer = 6;
-        const int InWinter = 3;
-        for (var i = 0; i < SamplePictures.Count; i++)
+        for (var i = 0; i < SamplePhoto.All.Length; i++)
         {
-            var place = SamplePictures.Count - i;
-            var folder = place <= InWinter ? "Pictures/Winter in the hut" : place <= InWinter + InSummer ? "Pictures/Summer by the sea" : "Pictures";
+            var photo = SamplePhoto.All[i];
+            var folder = photo.Name switch
+            {
+                "Turbine" or "Spillway" => "Pictures/Power stations",
+                "Autumn stream" or "Wind farm" => "Pictures/Water",
+                _ => "Pictures",
+            };
             var (day, clock) = i switch
             {
                 < 6 => (0, $"{12 - i}:{7 + (i * 9):00}"),
@@ -100,7 +102,7 @@ internal static class SampleFiles
                 < 14 => (i - 6, $"17:{(i * 7) % 60:00}"),
                 _ => (20 + (i * 11), $"15:{(i * 17) % 60:00}"),
             };
-            writer.Picture($"{folder}/{SamplePictures.GetName(i)}.png", day, clock, i);
+            writer.Picture($"{folder}/{photo.Name}.jpg", day, clock, photo);
         }
 
         writer.File("Pictures/Balloons over the valley.mp4", 0, "10:31", 412 * Megabyte);
@@ -152,7 +154,7 @@ internal static class SampleFiles
     {
         writer.File("Downloads/Kettle 2.1.dmg", 0, "09:12", 84 * Megabyte + 200_000);
         writer.File("Downloads/Ticket for the concert.pdf", 0, "08:40", 156_672);
-        writer.Picture("Downloads/Wallpaper.png", 1, "20:55", 5);
+        writer.Picture("Downloads/Wallpaper.jpg", 1, "20:55", SamplePhoto.NorthernLight);
         writer.File("Downloads/Fonts for the poster.zip", 1, "14:31", 12 * Megabyte + 90_000);
         writer.File("Downloads/Talk on type.mp4", 4, "22:02", 734 * Megabyte);
         writer.File("Downloads/Sheet music.pdf", 5, "16:48", 2 * Megabyte + 480_000);
@@ -186,7 +188,7 @@ internal static class SampleFiles
         writer.Text("Documents/Kettle/Kettle.csproj", 40, "09:09", "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net11.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n");
         writer.Text("Documents/Kettle/limits.json", 21, "16:16", "{\n  \"least\": 20,\n  \"most\": 100,\n  \"bell\": { \"volume\": 7, \"times\": 3 }\n}\n");
         writer.Text("Documents/Kettle/.editorconfig", 40, "09:10", "root = true\n");
-        writer.Picture("Documents/Kettle/Logo.png", 21, "16:40", 11);
+        writer.Picture("Documents/Kettle/Cover.jpg", 21, "16:40", SamplePhoto.All.Single(static photo => photo.Name == "Breaking wave"));
         writer.File("Documents/Kettle/kettle 2.1.zip", 1, "17:17", 3 * Megabyte + 48_128);
     }
 
@@ -238,10 +240,19 @@ internal static class SampleFiles
             SetDate(path, day, clock);
         }
 
-        public void Picture(string path, int day, string clock, int picture)
+        public void Picture(string path, int day, string clock, SamplePhoto photo)
         {
-            disk.AddFile(Get(path), SamplePictures.GetFileSize(picture), SamplePictures.CreateFile(picture));
+            // The disk needs the length now. The reader on a worker thread asks for the bytes later.
+            using var file = Open();
+            disk.AddFile(Get(path), file.Length, (position, part) =>
+            {
+                using var stream = Open();
+                stream.Position = position;
+                stream.ReadExactly(part);
+            }, photo.Description);
             SetDate(path, day, clock);
+
+            Stream Open() => typeof(SampleFiles).Assembly.GetManifestResourceStream(photo.Path) ?? throw new FileNotFoundException(photo.Path);
         }
 
         public void Sound(string path, int day, string clock, int seed, int seconds)

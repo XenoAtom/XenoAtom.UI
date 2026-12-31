@@ -23,7 +23,7 @@
       ListItem "Films", 7 of 9
       Heading "DISKS"
       ListItem "154 GB free Practice disk", 8 of 9
-        Meter "Used" = "38 %" = 0.38261727324 in 0..1
+        Meter "Used" = "38 %" = 0.382293018604 in 0..1
       ListItem "5.7 GB free Stick", 9 of 9
         Meter "Used" = "64 %" = 0.644325003 in 0..1
   TabPanel "Ada"
@@ -33,41 +33,41 @@
     Navigation "Way"
       Link "Ada" (Selected)
     Text "Ada"
-    Text "23 items found"
+    Text "21 items found"
     Button "New folder" help "New folder"
     Button "Sort: By name"
     SearchBox "Search" = "in"
-      Status "23" (Live)
+      Status "21" (Live)
       Button "Clear"
     Button "View options"
     Group "Filters"
-      ToggleButton "All" = on = "23 items"
-      ToggleButton "Folders" = off = "3 items"
-      ToggleButton "Pictures" = off = "8 items"
+      ToggleButton "All" = on = "21 items"
+      ToggleButton "Folders" = off = "2 items"
+      ToggleButton "Pictures" = off = "7 items"
       ToggleButton "Films" = off = "3 items"
       ToggleButton "Sounds" = off = "7 items"
       ToggleButton "Documents" = off = "1 item"
       ToggleButton "Other files" = off = "1 item"
-      ToggleButton "Last 7 days" = off = "6 items"
-      ToggleButton "Above 1 MB" = off = "19 items"
-    Grid "Files", 23 items (Focused)
+      ToggleButton "Last 7 days" = off = "7 items"
+      ToggleButton "Above 1 MB" = off = "11 items"
+    Grid "Files", 21 items (Focused)
       ScrollArea
-        Row "Invoices, Folder, Documents, June 27", 1 of 23
-        Row "Night train, Folder, Music, March 19", 2 of 23
-        Row "Winter in the hut, Folder, Pictures, 10/09/2025", 3 of 23
-        Row "01 Platform nine.wav, 2:12, Music/Night train, 5.8 MB, March 19", 4 of 23
-        Row "03 A window at two.wav, 3:58, Music/Night train, 10.5 MB, February 19", 5 of 23
-        Row "03 Waiting for tea.wav, 2:27, Music/Kettle songs, 6.5 MB, May 28", 6 of 23
-        Row "05 Dining car.wav, 3:24, Music/Night train, 9.0 MB, January 22", 7 of 23
-        Row "07 Morning in the station.wav, 2:50, Music/Night train, 7.5 MB, 12/25/2025", 8 of 23
-        Row "Boarding pass.pdf, Document, PDF, Desktop, 212 KB, Yesterday 19:40", 9 of 23
-        Row "Cabin.png, 1400 × 1000, Pictures/Winter in the hut, 2.9 MB, 09/17/2025", 10 of 23
-        Row "Evening swim.png, 1500 × 1000, Pictures, 3.7 MB, January 16", 11 of 23
-        Row "Fog in the forest.png, 1000 × 1400, Pictures, 2.4 MB, Today 08:43", 12 of 23
-        Row "Garden in fast motion.mp4, Film, MP4, Films, 1.5 GB, June 14", 13 of 23
-        Row "Idea in the kitchen.wav, 0:47, Music, 2.1 MB, Today 07:48", 14 of 23
-        Row "Lake in the morning.png, 1500 × 1000, Pictures, 3.6 MB, Today 11:16", 15 of 23
-        ScrollBar = 0 in 0..688
+        Row "Invoices, Folder, Documents, June 27", 1 of 21
+        Row "Night train, Folder, Music, March 19", 2 of 21
+        Row "01 Platform nine.wav, 2:12, Music/Night train, 5.8 MB, March 19", 3 of 21
+        Row "03 A window at two.wav, 3:58, Music/Night train, 10.5 MB, February 19", 4 of 21
+        Row "03 Waiting for tea.wav, 2:27, Music/Kettle songs, 6.5 MB, May 28", 5 of 21
+        Row "05 Dining car.wav, 3:24, Music/Night train, 9.0 MB, January 22", 6 of 21
+        Row "07 Morning in the station.wav, 2:50, Music/Night train, 7.5 MB, 12/25/2025", 7 of 21
+        Row "Boarding pass.pdf, Document, PDF, Desktop, 212 KB, Yesterday 19:40", 8 of 21
+        Row "Breaking wave.jpg, 1600 × 1067, Pictures, 238 KB, July 04", 9 of 21
+        Row "Fog in the forest.jpg, 1067 × 1600, Pictures, 237 KB, Today 08:43", 10 of 21
+        Row "Garden in fast motion.mp4, Film, MP4, Films, 1.5 GB, June 14", 11 of 21
+        Row "Idea in the kitchen.wav, 0:47, Music, 2.1 MB, Today 07:48", 12 of 21
+        Row "Lake in the morning.jpg, 1600 × 1067, Pictures, 250 KB, Today 11:16", 13 of 21
+        Row "Machine hall.jpg, 1600 × 1067, Pictures, 239 KB, Yesterday 12:18", 14 of 21
+        Row "Rain on the roof.wav, 3:05, Music, 8.2 MB, July 01", 15 of 21
+        ScrollBar = 0 in 0..588
       Row
         ColumnHeader "Picture", 1 of 5
         ColumnHeader "Name" = "Sorted ascending", 2 of 5
@@ -77,7 +77,7 @@
   ScrollArea "Preview"
     Text "Ada"
     Text "In it"
-    Text "23 items"
+    Text "21 items"
     Text "Size"
     Text "22.5 GB"
     Text "Newest"
@@ -85,7 +85,7 @@
     Text "Free"
     Text "154 GB of 250 GB"
     Text "WHAT TAKES THE ROOM"
-    Meter "What takes the room" = "100 %, Pictures 0 %, Films 99 %, Sounds 0 %, Documents 0 %, Other files 1 %" = 0.9999999999999999 in 0..1
+    Meter "What takes the room" = "100 %, Pictures 0 %, Films 99 %, Sounds 0 %, Documents 0 %, Other files 1 %" = 1 in 0..1
     Text "Films"
     Text "22.3 GB"
     Text "Other files"
@@ -93,6 +93,6 @@
     Text "Sounds"
     Text "49.5 MB"
     Text "Pictures"
-    Text "24.8 MB"
+    Text "1.7 MB"
     Text "Documents"
     Text "212 KB"

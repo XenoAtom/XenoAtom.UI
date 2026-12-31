@@ -45,7 +45,7 @@ XAUI_RANDOM=100000,7 dotnet test XenoAtom.UI.Tests -c Release --filter RandomTes
 
 A new panel, structure or property belongs into `RandomWorld.cs`.
 
-`ExploreControlsTests` uses the controls instead, with clicks and keys, in a window that has all of them. The same variable makes it longer: 300,000 actions take a bit more than a minute on an Apple M4 Pro. A new control belongs into its window. `Page_CanBeUsedAtRandom` of `GalleryTests` does the same with each page of the gallery, and the variable has the actions for one page.
+`ExploreControlsTests` uses the controls instead, with clicks and keys, in a window that has all of them. The same variable makes it longer: 100,000 actions need about a quarter of an hour of processor time on an Apple M4 Pro, which all cores share. A new control belongs into its window. `Page_CanBeUsedAtRandom` of `GalleryTests` does the same with each page of the gallery, and the variable has the actions for one page.
 
 ## Long runs
 
@@ -274,7 +274,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `Select` | 151 KB | 6.5 KB |
 | `Slider` | 44 KB | 3.3 KB |
 | `Sparkline` | 28 KB | 2.6 KB |
-| `Spinner` | 10 KB | 1.8 KB |
+| `Spinner` | 48 KB | 1.8 KB |
 | `Splitter` | 28 KB | 12.7 KB |
 | `StatusBar` | 22 KB | 8.9 KB |
 | `Switch` | 16 KB | 9.0 KB |

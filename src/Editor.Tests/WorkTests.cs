@@ -30,6 +30,7 @@ public class WorkTests
         void Drop(string path)
         {
             bench.App.System.Drag.MoveTo(bench.App.FindWindow(bench.Get(() => bench.Editor.Context.Window.Title)), new PointF64(400, 300));
+            bench.App.Find(Role.Text, "Let go to open it");
             bench.App.System.Drag.Drop(path);
             bench.App.FinishMotion();
         }

@@ -90,20 +90,23 @@ public partial class Slider : RangeControl
     /// <inheritdoc/>
     private protected override void Hold(in PointerEvent e)
     {
-        var position = e.GetPosition(this);
-        var place = IsVertical ? position.Y : position.X;
+        var (position, held) = (e.GetPosition(this), e.GetHeldPosition(this));
+        var place = IsVertical ? held.Y : held.X;
         var isOnCap = Cap.Contains(position);
-        (_grip, _hand) = isOnCap ? (place - GetPlace(Value), place) : (0, double.NaN);
+
+        // On its way to its place, the slider is seen away from there. The grip has this distance too.
+        _grip = place - (isOnCap ? GetPlace(Value) : IsVertical ? position.Y : position.X);
+        _hand = isOnCap ? place : double.NaN;
 
         // A finger can be about to scroll, and says so with its first way.
         if (!isOnCap && e.Kind != PointerKind.Touch)
         {
-            MoveTo(position);
+            MoveTo(held);
         }
     }
 
     /// <inheritdoc/>
-    private protected override void Drag(in PointerEvent e) => MoveTo(e.GetPosition(this));
+    private protected override void Drag(in PointerEvent e) => MoveTo(e.GetHeldPosition(this));
 
     private void MoveTo(PointF64 position)
     {

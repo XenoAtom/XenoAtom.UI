@@ -110,7 +110,7 @@ public sealed class Toast
         {
             // The newest one is next to the edge.
             var stack = (VStack)layer.Content;
-            MakeRoom(window, stack);
+            MakeRoom(window, stack, window.ControlMotions.Open);
             stack.Add(panel);
         }
         else
@@ -169,13 +169,13 @@ public sealed class Toast
         }
         else
         {
-            MakeRoom(window, stack);
+            MakeRoom(window, stack, window.ControlMotions.Close);
             stack.Remove(_panel);
         }
     }
 
     // The new one is complete in the first frame, and comes up together with the others.
-    private static void MakeRoom(Window window, VStack stack) => window.Motions.Room.Keep(stack.Children[0], window.ControlMotions.Open, cuts: false);
+    private static void MakeRoom(Window window, VStack stack, Motion motion) => window.Motions.Room.Keep(stack.Children[0], motion, cuts: false);
 
     /// <summary>Sets what a screen reader says instead of the texts in the message, when these change all the time.</summary>
     internal void SetName(Func<string?> getName) => _panel.Name(getName);

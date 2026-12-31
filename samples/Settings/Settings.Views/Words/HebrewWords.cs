@@ -144,6 +144,10 @@ public sealed class HebrewWords : SettingsWords
 
     public override string Restore => "שחזור";
 
+    public override string MoveWindow => "הזזה";
+
+    public override string ResizeWindow => "שינוי גודל";
+
     public override string PartHasFailed => "החלק הזה נכשל";
 
     public override string TryAgain => "ניסיון נוסף";

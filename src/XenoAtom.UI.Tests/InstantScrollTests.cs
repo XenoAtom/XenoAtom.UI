@@ -278,7 +278,9 @@ public sealed class InstantScrollTests
     private static TestApplication Show(Visual content, bool isAnimated) => new(() =>
     {
         var window = new Window("Test") { Width = 200, Height = 150, Content = content };
-        Application.Current.Motions = Moving.GetSettings(isAnimated);
+        
+        // By default everything else moves, and what scrolls does not. The light of a button that goes away from the pointer has nothing to do with it.
+        Application.Current.Motions = isAnimated ? Moving.GetSettings(isMoving: true) : MotionSettings.Default with { State = Motion.None };
         return window;
     }, Moving.Options);
 

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Docking;
 
 namespace XenoAtom.UI.Rendering;
 
@@ -240,6 +241,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => TimbreSplitterHandle.Default;
 
+    /// <summary>Gets what draws the edge and the shadow of a window in a <see cref="WindowArea"/>.</summary>
+    /// <param name="border">What is around the window.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<WindowBorder> GetWindowBorder(WindowBorder border) => TimbreWindowBorder.Default;
+
     /// <summary>Gets what draws a switch.</summary>
     /// <param name="control">The switch.</param>
     /// <returns>The renderer.</returns>
@@ -415,6 +421,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Collapsible> GetCollapsible(Collapsible collapsible) => TimbreCollapsible.Default;
 
+    /// <summary>Gets what draws a place for files or other things that somebody drops.</summary>
+    /// <param name="zone">The control.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DropZone> GetDropZone(DropZone zone) => TimbreDropZone.Default;
+
     /// <summary>Gets what draws the title of a <see cref="Collapsible"/>.</summary>
     /// <param name="header">The title.</param>
     /// <returns>The renderer.</returns>
@@ -454,6 +465,11 @@ public class Skin
     /// <param name="tab">The tab.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Tab> GetTab(Tab tab) => TimbreTab.Default;
+
+    /// <summary>Gets what draws the icon of a tool in a strip of a docking area.</summary>
+    /// <param name="item">The icon.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DockStripItem> GetDockStripItem(DockStripItem item) => TimbreDockStripItem.Default;
 
     /// <summary>Gets what draws a view with tabs: the plate below them.</summary>
     /// <param name="view">The view.</param>
@@ -524,4 +540,8 @@ public class Skin
     /// <param name="key">The name.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ChartKey> GetChartKey(ChartKey key) => TimbreChartKey.Default;
+
+    /// <summary>Gets what draws where something can be dropped.</summary>
+    /// <returns>The look.</returns>
+    public virtual DropLook GetDropLook() => DropLook.Default;
 }

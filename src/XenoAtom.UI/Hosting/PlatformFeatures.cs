@@ -11,7 +11,7 @@ public enum PlatformFeatures
     /// <summary>One window with a frame of the system.</summary>
     None = 0,
 
-    /// <summary>An application can have more than one window at a time.</summary>
+    /// <summary>An application can have more than one window at a time. Without it, the others stand over the content of the first one.</summary>
     SeveralWindows = 1,
 
     /// <summary>A window of the kind <see cref="WindowKind.Popup"/>, which can be larger than its owner. Without it, popups are drawn in the window.</summary>
@@ -61,4 +61,10 @@ public enum PlatformFeatures
 
     /// <summary>What the user drags out of the windows of the application goes on as a drag of the system, to another application, see <see cref="IPlatformWindow.DragOut"/>.</summary>
     DragOut = 8192,
+
+    /// <summary>
+    /// A window can go with the pointer while a button is down, see <see cref="WindowRequest.Grip"/>. Without it, such as with Wayland, what the user drags out of a window gets its own one at the
+    /// drop, where the system wants it.
+    /// </summary>
+    HeldWindows = 16384,
 }

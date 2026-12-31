@@ -3,12 +3,19 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Docking;
 
 namespace XenoAtom.UI.Rendering;
 
 /// <summary>Draws the same controls with the same colors as another hand would: lines, no light and no shadow.</summary>
 public class DraftSkin : Skin
 {
+    /// <inheritdoc/>
+    public override DropLook GetDropLook() => DraftDropLook.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<DropZone> GetDropZone(DropZone zone) => DraftDropZone.Default;
+
     /// <inheritdoc/>
     public override ControlRenderer<Button> GetButton(Button button) => DraftButton.Default;
 
@@ -157,6 +164,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<Tab> GetTab(Tab tab) => DraftTab.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<DockStripItem> GetDockStripItem(DockStripItem item) => DraftDockStripItem.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<TabView> GetTabView(TabView view) => DraftTabView.Default;
 
     /// <inheritdoc/>
@@ -200,6 +210,9 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => DraftSplitterHandle.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<WindowBorder> GetWindowBorder(WindowBorder border) => DraftWindowBorder.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;

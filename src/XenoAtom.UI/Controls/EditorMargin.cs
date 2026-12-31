@@ -73,7 +73,7 @@ public abstract partial class EditorMargin : Control
     /// <returns>The number of the line from 1, or <see langword="null"/> below the last one.</returns>
     public int? FindLineAt(PointF64 point)
     {
-        var y = point.Y - GetPositionInWindow().Y + Origin;
+        var y = ToLayout(point).Y - GetPositionInWindow().Y + Origin;
         return Editor.Lines.Shown.IsEmpty || y < 0 || y >= Editor.Lines.Height ? null : Editor.Lines.FindLineAt(y) + 1;
     }
 

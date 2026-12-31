@@ -528,7 +528,7 @@ Shows an app in another look, to see whether it holds: dark, light or high contr
     },
     "motion_speed": {
       "type": "number",
-      "description": "How fast everything moves, for the whole app. 1 is the usual one, and 0.1 shows each step of a motion."
+      "description": "How fast everything moves, for the whole app, from 0.01 to 100. 1 is the usual one, and 0.1 shows each step of a motion."
     },
     "direction": {
       "type": "string",

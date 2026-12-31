@@ -298,6 +298,7 @@ public sealed partial class LogView
     private (int Index, (LogPlace Start, LogPlace End) Unit)? Find(PointF64 position)
     {
         var (offset, viewport, origin) = (ScrollPart.Scroller?.GetOffsetOnWay().Y ?? 0, ScrollPart.Bind.Viewport.Peek().Height, Rows.GetPositionInWindow());
+        position = ScrollPart.ToLayout(position);
         var point = new PointF64(position.X - origin.X, position.Y - origin.Y);
         var index = Rows.FindIndex(Math.Clamp(point.Y, offset, Math.Max(offset, offset + viewport - 1)));
         if (index < 0 || Rows.Find(index) is not { } found)
@@ -370,7 +371,7 @@ public sealed partial class LogView
     /// <summary>Gets how far the pointer is above or below the lines.</summary>
     private double GetPull()
     {
-        var (viewport, y) = (ScrollPart.Bind.Viewport.Peek().Height, _pointer.Y - ScrollPart.GetPositionInWindow().Y);
+        var (viewport, y) = (ScrollPart.Bind.Viewport.Peek().Height, ScrollPart.ToLayout(_pointer).Y - ScrollPart.GetPositionInWindow().Y);
         return y < 0 ? y : Math.Max(0, y - viewport);
     }
 

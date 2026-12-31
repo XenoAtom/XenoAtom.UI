@@ -246,7 +246,7 @@ internal static class WindowChecks
             var maximized = window.Size;
 
             window.State = WindowState.Hidden;
-            await run.Until(() => run.Platform.Do(() => (SDL_GetWindowFlags(run.Platform.Get(window).Inner.NativeWindow) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) != 0).Result);
+            await run.Until(() => run.Platform.Do(() => run.Platform.Get(window).Inner.IsHidden).Result);
             (window.Title, window.MinWidth, window.MinHeight) = ("Another title", 200, 100);
             window.Resize(new SizeF64(400, 200));
             await run.Settle();
@@ -363,7 +363,7 @@ internal static class WindowChecks
             await run.Until(() => window.Size == size);
 
             window.State = WindowState.Hidden;
-            await run.Until(() => run.Platform.Do(() => (SDL_GetWindowFlags(run.Platform.Get(window).Inner.NativeWindow) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) != 0).Result);
+            await run.Until(() => run.Platform.Do(() => run.Platform.Get(window).Inner.IsHidden).Result);
             await run.Settle();
             var (before, frames) = (measured, run.Platform.GetFrames(window));
             text.Value = "two";

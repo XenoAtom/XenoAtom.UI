@@ -87,6 +87,12 @@ internal struct SceneGroup
     /// </summary>
     public int Sector;
 
+    /// <summary>The number of its frame in the scene, from 1 on, or 0. A group with one always has the curves for its right and its lower edge.</summary>
+    public int Frame;
+
+    /// <summary>Whether the frame cuts off the content also at rest, because the group is seen smaller than it is.</summary>
+    public bool IsCut;
+
     /// <summary>Which of its numbers move.</summary>
     public MovingParts Moving;
 
@@ -156,7 +162,7 @@ internal readonly record struct SceneLoop(PointF64 From, PointF64 Way, TimeSpan 
 /// <param name="Rect">The rectangle around its lower edge, in the group around it.</param>
 /// <param name="Lean">How far the upper edge is to the right of the lower one.</param>
 /// <param name="Radius">The radius of its corners.</param>
-internal readonly record struct SceneOpening(RectF64 Rect, double Lean, double Radius)
+internal readonly record struct SceneOpening(RectF64 Rect, double Lean, double Radius = 0)
 {
     /// <summary>Gets the matrix that lets <see cref="Rect"/> lean.</summary>
     public Matrix3x2F64 GetMatrix()
@@ -218,6 +224,12 @@ internal struct ScenePlace
 
     /// <summary>Whether <see cref="Clip"/> cuts something off. Otherwise it is only the window.</summary>
     public bool IsClipped;
+
+    /// <summary>The place of the group in the window, when it has a <see cref="SceneGroup.Frame"/>.</summary>
+    public RectF64 Frame;
+
+    /// <summary>Whether the frame cuts off the content now.</summary>
+    public bool IsCut;
 
     public bool IsVisible;
 

@@ -29,6 +29,7 @@ internal sealed class Scene
     private UnsafeList<SceneOpening> _openings = new();
     private UnsafeList<SceneSector> _sectors = new();
     private UnsafeList<SceneScroll> _scrolls = new();
+    private UnsafeList<SceneFrame> _frames = new();
 
     // How many of the pictures are figures, and the memory for the shapes in them and for that of a sector.
     private int _figures;
@@ -128,6 +129,7 @@ internal sealed class Scene
         _openings.Clear();
         _sectors.Clear();
         _scrolls.Clear();
+        _frames.Clear();
         _places.Clear();
         _shownPlaces.Clear();
         Covered?.Reset(default, default, 0, 0);
@@ -200,6 +202,11 @@ internal sealed class Scene
         foreach (ref readonly var scroll in other._scrolls.AsSpan())
         {
             _scrolls.Add(scroll);
+        }
+
+        foreach (var frame in other._frames.AsSpan())
+        {
+            _frames.Add(frame);
         }
     }
 
@@ -292,6 +299,19 @@ internal sealed class Scene
         _groups.UnsafeGetRefAt(_groups.Count - 1).Sector = _sectors.Count;
     }
 
+    /// <summary>Gives the group that has just begun a frame, which goes to the edges of the group.</summary>
+    /// <param name="frame">The frame.</param>
+    /// <param name="isCut">Whether it cuts off the content also at rest.</param>
+    public void AddFrame(SceneFrame frame, bool isCut)
+    {
+        _frames.Add(frame);
+        ref var group = ref _groups.UnsafeGetRefAt(_groups.Count - 1);
+        (group.Frame, group.IsCut) = (_frames.Count, isCut);
+    }
+
+    /// <summary>Gets the frame of a group that has one.</summary>
+    public SceneFrame GetFrame(in SceneGroup group) => _frames.AsSpan()[group.Frame - 1];
+
     /// <summary>Says how something scrolls.</summary>
     /// <returns>Its number in the scene, for <see cref="SceneGroup.Scroll"/>.</returns>
     public int AddScroll(in SceneScroll scroll)
@@ -367,6 +387,7 @@ internal sealed class Scene
                 FirstPoint = _points.Count,
                 Opening = nested.Opening == 0 ? 0 : _openings.Count + 1,
                 Sector = nested.Sector == 0 ? 0 : _sectors.Count + 1,
+                Frame = nested.Frame == 0 ? 0 : _frames.Count + 1,
                 Scroll = nested.Scroll == 0 ? 0 : AddScroll(other._scrolls.AsSpan()[nested.Scroll - 1]),
             });
             if (nested.Pulse != 0)
@@ -392,6 +413,11 @@ internal sealed class Scene
             if (nested.Sector != 0)
             {
                 _sectors.Add(other._sectors.AsSpan()[nested.Sector - 1]);
+            }
+
+            if (nested.Frame != 0)
+            {
+                _frames.Add(other._frames.AsSpan()[nested.Frame - 1]);
             }
 
             for (var i = 0; i < BitOperations.PopCount((uint)nested.Moving); i++)
@@ -437,6 +463,9 @@ internal sealed class Scene
     /// <summary>Gets or sets whether another window has to close first. Then the system does nothing with the title.</summary>
     public bool IsBlocked { get; set; }
 
+    /// <summary>Gets or sets whether all of the window is its title, except what takes the pointer. See <see cref="Window.IsMovedByContent"/>.</summary>
+    public bool IsMovedByContent { get; set; }
+
     /// <summary>Gets or sets whether the application needs a press on the title itself, see <see cref="PlatformFeatures.SilentTitle"/>.</summary>
     public bool TakesTitle { get; set; }
 
@@ -450,6 +479,11 @@ internal sealed class Scene
         if (IsBlocked)
         {
             return;
+        }
+
+        if (IsMovedByContent && !TakesTitle)
+        {
+            parts.Add(new WindowPartArea(new RectF64(default, Metrics.Size), WindowPart.Title));
         }
 
         var places = _places.AsSpan();
@@ -732,7 +766,8 @@ internal sealed class Scene
                 (sides, offset) = (offset, default);
             }
 
-            isMoving |= moves;
+            // Nobody sees what moves in something that is not seen.
+            isMoving |= moves && around.IsVisible;
             if (group.Scroll != 0)
             {
                 ref readonly var scroll = ref _scrolls.AsSpan()[group.Scroll - 1];
@@ -759,7 +794,14 @@ internal sealed class Scene
                 (place.Clip, place.IsClipped) = (group.IsWindow ? clip : Intersect(place.Clip, around.Transform(clip)), true);
             }
 
-            if (place.IsVisible && (right < double.PositiveInfinity || bottom < double.PositiveInfinity))
+            if (group.Frame != 0)
+            {
+                // Its content is cut off with round corners, so the clip here is only what else is not drawn.
+                place.Frame = place.Transform(new RectF64(0, 0, right, bottom));
+                place.IsCut = group.IsCut || moves;
+            }
+
+            if (place.IsVisible && (group.Frame == 0 || place.IsCut) && (right < double.PositiveInfinity || bottom < double.PositiveInfinity))
             {
                 var seen = place.Transform(new RectF64(double.NegativeInfinity, double.NegativeInfinity, right, bottom));
                 (place.Clip, place.IsClipped) = (Intersect(place.Clip, seen), true);
@@ -780,13 +822,13 @@ internal sealed class Scene
 
         return isMoving;
 
-        // At its end it cuts off nothing. A shadow is outside of the size, and no other scene has to come after the motion.
+        // At its end it cuts off nothing, and only a frame still needs it. A shadow is outside of the size, and no other scene has to come after the motion. What leaves has gone behind its edge.
         double GetEdge(in SceneGroup group, MovingParts part, ref int index, ref bool moves)
         {
             var isOnItsWay = false;
             var edge = Get(group, part, double.PositiveInfinity, ref index, ref isOnItsWay);
             moves |= isOnItsWay;
-            return isOnItsWay ? edge : double.PositiveInfinity;
+            return isOnItsWay || group.IsLeaving || group.Frame != 0 ? edge : double.PositiveInfinity;
         }
 
         double Get(in SceneGroup group, MovingParts part, double target, ref int index, ref bool moves)
@@ -1009,6 +1051,29 @@ internal sealed class Scene
             else if (isSeen)
             {
                 Draw(recorder, group.Start, group.End, place, ref next);
+            }
+
+            return;
+        }
+
+        if (group.Frame != 0)
+        {
+            var frame = GetFrame(group);
+            frame = place.Scale < 1 && frame.Small is { } small ? small : frame;
+            var around = group.Parent < 0 ? GetWindowPlace() : _places.AsSpan()[group.Parent];
+            using (around.IsClipped ? recorder.Clip(around.Clip) : default)
+            {
+                frame.DrawTo(recorder, place.Frame, place.Scale);
+                if (!place.IsCut)
+                {
+                    Draw(recorder, group.Start, group.End, place, ref next);
+                    return;
+                }
+
+                using (recorder.Clip(frame.GetOpening(place.Frame, place.Scale)))
+                {
+                    Draw(recorder, group.Start, group.End, place, ref next);
+                }
             }
 
             return;

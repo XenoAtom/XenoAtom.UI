@@ -1,0 +1,7 @@
+<Project>
+  <!-- The gallery and the tests that compile its pages load the same files next to the executable. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)SamplePhoto.cs" Link="Pictures\SamplePhoto.cs" />
+    <None Include="$(MSBuildThisFileDirectory)*.jpg" Link="Pictures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

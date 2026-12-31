@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Docking;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI;
@@ -418,6 +419,30 @@ public class UIStrings
     /// <summary>Gets the name of the same button while the window fills the display.</summary>
     public virtual string Restore => "Restore";
 
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Next"/>.</summary>
+    public virtual string NextWindow => "Next window";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Previous"/>.</summary>
+    public virtual string PreviousWindow => "Previous window";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Close"/>.</summary>
+    public virtual string CloseWindow => "Close window";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.CloseAll"/>.</summary>
+    public virtual string CloseAllWindows => "Close all windows";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Tile"/>.</summary>
+    public virtual string TileWindows => "Windows side by side";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Cascade"/>.</summary>
+    public virtual string CascadeWindows => "Windows in steps";
+
+    /// <summary>Gets the text of the command with which the arrow keys move a window in a <see cref="Controls.WindowArea"/>.</summary>
+    public virtual string MoveWindow => "Move";
+
+    /// <summary>Gets the text of the command with which the arrow keys change the size of a window in a <see cref="Controls.WindowArea"/>.</summary>
+    public virtual string ResizeWindow => "Size";
+
     /// <summary>Gets the name of the button for what has no room, such as in a <see cref="Controls.MenuBar"/>. A screen reader says it.</summary>
     public virtual string More => "More";
 
@@ -457,11 +482,159 @@ public class UIStrings
     /// <summary>Gets what the button is called that lists all tabs, when some have no room.</summary>
     public virtual string AllTabs => "All tabs";
 
+    /// <summary>Gets what a screen reader says for a document of a <see cref="DockView"/> that stays before the others.</summary>
+    public virtual string TabIsPinned => "Pinned";
+
+    /// <summary>Gets what a screen reader says for a document of a <see cref="DockView"/> that gives its place to the next one.</summary>
+    public virtual string TabIsPreview => "Preview";
+
+    /// <summary>Gets what the command of a <see cref="DockView"/> is called that keeps a document before the others.</summary>
+    public virtual string PinTab => "Pin tab";
+
+    /// <summary>Gets what the command is called that lets it go.</summary>
+    public virtual string UnpinTab => "Unpin tab";
+
+    /// <summary>Gets what the command of a <see cref="DockView"/> is called after which a preview stays.</summary>
+    public virtual string KeepTab => "Keep open";
+
+    /// <summary>Gets what the command is called that opens a document a second time, beside itself.</summary>
+    public virtual string SecondView => "Open beside";
+
+    /// <summary>Gets what the command of a <see cref="DockView"/> is called that closes the other tabs of a group.</summary>
+    public virtual string CloseOtherTabs => "Close the others";
+
+    /// <summary>Gets what the command is called that closes all tabs of a group.</summary>
+    public virtual string CloseAllTabs => "Close all";
+
+    /// <summary>Gets what the button of a <see cref="DockView"/> is called with the menu of the open pane.</summary>
+    public virtual string PaneMenu => "More for this pane";
+
+    /// <summary>Gets what the command is called that brings a folded tool back beside the others.</summary>
+    public virtual string PinPane => "Keep in the layout";
+
+    /// <summary>Gets what the command is called that folds a tool to its icon.</summary>
+    public virtual string FoldPane => "Fold to the edge";
+
+    /// <summary>Gets what the command is called that lets a group cover all others.</summary>
+    public virtual string MaximizePane => "Make large";
+
+    /// <summary>Gets what the command is called that brings the others back.</summary>
+    public virtual string RestorePane => "Make small again";
+
+    /// <summary>Gets what the menu is called with the places to which a pane can go.</summary>
+    public virtual string MovePane => "Move to";
+
+    /// <summary>Gets what the command is called that takes a pane into the next group.</summary>
+    public virtual string NextGroup => "Next group";
+
+    /// <summary>Gets what the command is called after which the arrows move a pane.</summary>
+    public virtual string MoveWithKeys => "Move with the keyboard";
+
+    /// <summary>Gets what a screen reader says then.</summary>
+    public virtual string MoveWithKeysHint => "The arrows move the pane, Enter leaves it there, and Escape brings it back";
+
+    /// <summary>Gets what the command is called that takes back where a pane went, or that it was closed.</summary>
+    public virtual string UndoMove => "Undo the last move";
+
+    /// <summary>Gets what the list of a <see cref="DockView"/> is called with the panes that were used last, and the command that opens it.</summary>
+    public virtual string SwitchPane => "Go to another pane";
+
+    /// <summary>Gets what the command is called that opens this list at its end.</summary>
+    public virtual string SwitchPaneBack => "Go to another pane, from the end";
+
+    /// <summary>Gets what the icons at the edge of a <see cref="DockView"/> are called.</summary>
+    public virtual string AllTools => "Tools";
+
+    /// <summary>Gets where a pane goes when it is let go, after its name and a colon: back to its place.</summary>
+    public virtual string PlaceBefore => "where it was";
+
+    /// <summary>Gets the same for the group of another pane, whose name stands at <c>{0}</c>.</summary>
+    public virtual string PlaceWith => "with {0}";
+
+    /// <summary>Gets the same for the documents.</summary>
+    public virtual string PlaceInDocuments => "in the documents";
+
+    /// <summary>Gets the same for a window of its own.</summary>
+    public virtual string PlaceInWindow => "in a window of its own";
+
+    /// <summary>Gets what the command is called that gives a pane a window of its own.</summary>
+    public virtual string OwnWindow => "Window of its own";
+
+    /// <summary>Gets what the command is called that brings a pane back to the main window from another one.</summary>
+    public virtual string MainWindow => "Main window";
+
+    /// <summary>Gets the same for a new group beside the one of another pane, whose name stands at <c>{0}</c>.</summary>
+    /// <param name="side">On which side of it.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetPlaceBeside(DockSide side) => side switch
+    {
+        DockSide.Left => "left of {0}",
+        DockSide.Top => "above {0}",
+        DockSide.Right => "right of {0}",
+        _ => "below {0}",
+    };
+
+    /// <summary>Gets what a new group is called beside the one of a pane, in the menu with the places.</summary>
+    /// <param name="side">On which side of it.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetNewGroup(DockSide side) => side switch
+    {
+        DockSide.Left => "New group at the left",
+        DockSide.Top => "New group above",
+        DockSide.Right => "New group at the right",
+        _ => "New group below",
+    };
+
+    /// <summary>Gets what an edge of the whole area is called, in the menu with the places and for a screen reader.</summary>
+    /// <param name="side">The edge.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetWindowSide(DockSide side) => side switch
+    {
+        DockSide.Left => "Left edge",
+        DockSide.Top => "Upper edge",
+        DockSide.Right => "Right edge",
+        _ => "Lower edge",
+    };
+
     /// <summary>Gets what the field of a <see cref="Controls.Breadcrumb"/> is called, in which somebody writes where to go.</summary>
     public virtual string Path => "Path";
 
     /// <summary>Gets what a screen reader says for the arrow of a <see cref="Controls.SplitButton"/> that has no name of its own.</summary>
     public virtual string OtherActions => "Other actions";
+
+    /// <summary>Gets the button of a <see cref="DropZone"/> that opens the dialog for files.</summary>
+    public virtual string ChooseFiles => "Choose files…";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says while something is over it, and nobody knows yet how much it is.</summary>
+    public virtual string DropHere => "Let go to add it";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says while something is over it.</summary>
+    /// <param name="count">How many things. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetDropCount(long count) => count == 1 ? "Let go to add it" : "Let go to add {0}";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says while it works with what was dropped.</summary>
+    /// <param name="count">How many things. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetAddingCount(long count) => count == 1 ? "Adding it" : "Adding {0}";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says when all that was dropped is there.</summary>
+    /// <param name="count">How many things. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetAddedCount(long count) => count == 1 ? "Added" : "{0} added";
+
+    /// <summary>Gets what a screen reader says when somebody has moved an item of a list to another place in it.</summary>
+    /// <param name="place">The place of the item now, from 1 on. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetMovedTo(long place) => "Moved to place {0}";
+
+    /// <summary>Gets why a <see cref="DropZone"/> does not take a file.</summary>
+    /// <param name="names">The names of what it takes, such as "Pictures".</param>
+    /// <returns>The words.</returns>
+    public virtual string GetOnly(string names) => $"Only {names}";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says when it does not take something and the app gives no reason.</summary>
+    public virtual string NotTaken => "This does not go here";
 
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";

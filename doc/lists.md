@@ -182,7 +182,7 @@ A `TileView` shows the items beside each other. All that this page says of a lis
 - **All tiles have one height.** It is that of the highest one that the list has shown, or `RowHeight`. A header has the height that it wants, also with `RowHeight`, or `GroupHeaderHeight`.
 - **Another width** keeps the first item in view where it is.
 
-With `ItemShape` the tiles are a wall: each one has the shape of its item, and each line gets the height with which it goes from side to side. So nothing is cut off a picture.
+With `ItemShape` the tiles form a wall. Each picture keeps its own shape, and each line takes the height that fills the available width. On the Tiles page of Gallery, switch on **As a wall** to see how this works with [photos of different shapes](../samples/Pictures/readme.md).
 
 ```csharp
 new TileView<Photo, string>(photos, static p => p.Path, static p => new Image { Fit = ImageFit.Cover }.Source(() => p.Value.Thumbnail))

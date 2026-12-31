@@ -59,7 +59,8 @@ public sealed class GalleryLargeTextTests
                         return window;
                     },
                     seed: name.Length + life,
-                    actions: Math.Min(left, ActionsPerLife) / 2);
+                    actions: Math.Min(left, ActionsPerLife) / 2,
+                    options: GalleryTests.Exploring);
             }
         }
     }
@@ -191,7 +192,8 @@ public sealed class GalleryLargeTextTests
             var isCut = isScrolled
                 ? bounds.Left < room.Left - .5 || bounds.Right > room.Right + .5
                 : SnapshotBuilder.GetVisibleBounds(visual).Width < bounds.Width - .5;
-            if (visual is Control && bounds.Width > 0 && isCut)
+            // The border of a window reaches a little out of it for the hand. Its area cuts this off, and never the window.
+            if (visual is Control and not WindowBorder && bounds.Width > 0 && isCut)
             {
                 cut.Add($"{visual} at {bounds} in {room}");
             }

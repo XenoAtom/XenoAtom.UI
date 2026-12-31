@@ -6,6 +6,7 @@ using System.Collections.Immutable;
 using Files.Model;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Rendering;
 
@@ -184,6 +185,14 @@ internal sealed class PreviewPane
         private bool HasText => _pane.Preview.Content?.Text is { Length: > 0 };
 
         private Bitmap? Picture => _pane.Preview.Content?.Picture ?? (_pane.Preview.Entry is { IsFolder: false } ? _pane.Known?.Picture : null);
+
+        protected override void Describe(ref Semantics semantics)
+        {
+            if (_pane.Preview.Content?.Description is { } description)
+            {
+                (semantics.Role, semantics.Name) = (Role.Image, description);
+            }
+        }
 
         protected override SizeHints OnMeasure(MeasureContext context)
         {

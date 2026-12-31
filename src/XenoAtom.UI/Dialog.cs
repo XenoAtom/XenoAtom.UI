@@ -137,7 +137,6 @@ public sealed class Dialog
     /// <summary>Opens the dialog as a window of its own, as large as its content. The other windows can still be used.</summary>
     /// <returns>The button that was chosen.</returns>
     /// <exception cref="InvalidOperationException">The dialog is open already, or this is not the UI thread of an application.</exception>
-    /// <exception cref="PlatformNotSupportedException">The window system has only one window. See <see cref="Application.Features"/>.</exception>
     public Task<DialogButton> ShowAsync()
     {
         var application = Application.Current;

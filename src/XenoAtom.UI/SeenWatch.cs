@@ -18,7 +18,7 @@ namespace XenoAtom.UI;
 /// <para>
 /// The time starts when the display has shown the content and nothing in it moves any more, and only counts while the window is active and not covered. It
 /// starts again with another content: a text, a control, its place or its value. While a part that says something has no place in the window, is cut off
-/// completely or has no opacity, nobody can see the question. What is scrolled away does not count for this, because the user can scroll.
+/// completely, has no opacity or lies below a window of a <see cref="Controls.WindowArea"/>, nobody can see the question. What is scrolled away does not count for this, because the user can scroll.
 /// </para>
 /// <para>
 /// It does not notice a picture that has no name, what the application draws over the question, a color that nobody can read, and a part of a text
@@ -42,6 +42,9 @@ public sealed class SeenWatch : IDisposable
     private TimeSpan? _attentiveSince;
 
     internal SeenWatch(Window window) => _window = window;
+
+    // The window of the system gets the events.
+    private TimeSpan? ActedAt => (_window.SystemWindow ?? _window).PersonActedAt;
 
     /// <summary>
     /// Gets what the window system cannot tell: <see cref="PlatformFeatures.FrameShown"/>, <see cref="PlatformFeatures.Covered"/>, both or
@@ -67,7 +70,7 @@ public sealed class SeenWatch : IDisposable
                 return TimeSpan.Zero;
             }
 
-            var time = _window.PersonActedAt ?? ApplicationInfo.GetTime(application.TimeProvider);
+            var time = ActedAt ?? ApplicationInfo.GetTime(application.TimeProvider);
             var start = shown > attentive ? shown : attentive;
             return time > start ? time - start : TimeSpan.Zero;
         }
@@ -85,7 +88,7 @@ public sealed class SeenWatch : IDisposable
     public bool IsAnsweredByPerson(TimeSpan minimumTime)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(minimumTime, TimeSpan.Zero);
-        return SeenTime is var time && time > TimeSpan.Zero && time >= minimumTime && _window.PersonActedAt is not null;
+        return SeenTime is var time && time > TimeSpan.Zero && time >= minimumTime && ActedAt is not null;
     }
 
     /// <summary>Ends the watch. After it nobody can see the question.</summary>

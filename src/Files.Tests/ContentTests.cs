@@ -20,7 +20,7 @@ public sealed class ContentTests
     {
         using var bench = new FilesBench(create: PracticeFiles.CreateSample);
         bench.Open("Downloads");
-        var picture = bench.View.Items.Single(static entry => entry.Name == "Wallpaper.png");
+        var picture = bench.View.Items.Single(static entry => entry.Name == "Wallpaper.jpg");
         FileContents contents = null!;
         Computed<string?> size = null!;
         bench.App.Run(() =>
@@ -35,7 +35,7 @@ public sealed class ContentTests
         });
 
         bench.PassUntil(() => contents.Waiting == 0);
-        bench.App.Run(() => Assert.AreEqual("1600 × 1000", size.Value));
+        bench.App.Run(() => Assert.AreEqual("1600 × 900", size.Value));
         bench.App.Run(contents.Dispose);
     }
 }

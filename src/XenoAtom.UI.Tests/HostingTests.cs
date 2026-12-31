@@ -58,14 +58,15 @@ public sealed class HostingTests
     public void AppId_CanNameAFolder(string id) => Assert.ThrowsExactly<ArgumentException>(() => new ApplicationInfo { AppId = id });
 
     [TestMethod]
-    public void SecondWindow_NeedsTheFeature()
+    public void SecondWindow_NeedsTheFeature_ToBeOneOfTheSystem()
     {
         using var test = Start(new ScriptedPlatform { Features = PlatformFeatures.None }, new Window("First"));
 
         // The first window is not created yet, and counts.
-        Assert.ThrowsExactly<PlatformNotSupportedException>(() => Application.Current.Show(new Window("Second")));
+        var second = new Window("Second");
+        Application.Current.Show(second);
         test.Turn();
-        Assert.HasCount(1, Application.Current.Windows);
+        Assert.IsTrue(second.IsInner);
         Assert.HasCount(1, test.Platform.Windows);
     }
 

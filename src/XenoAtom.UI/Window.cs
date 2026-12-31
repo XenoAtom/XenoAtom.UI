@@ -67,7 +67,11 @@ public sealed partial class Window : Visual
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Content
     {
-        get => Children is [.., var last] && !ReferenceEquals(last, _titlePlace) ? last : null;
+        get
+        {
+            _ = Children;
+            return UntrackedContent;
+        }
         set
         {
             VerifyAccess();
@@ -84,13 +88,10 @@ public sealed partial class Window : Visual
 
             if (value is not null)
             {
-                AddChild(value);
+                InsertChild(IndexOfContent, value);
             }
         }
     }
-
-    /// <summary>Gets or sets whether there can be windows in this one. While there are none, each visual knows its window without looking for it.</summary>
-    internal bool HasInnerWindows { get; set; }
 
     /// <summary>Gets whether this is the window with which the user works.</summary>
     public bool IsActive => (State & WindowState.Active) != 0;
@@ -175,7 +176,7 @@ public sealed partial class Window : Visual
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         VerifyAccess();
-        Application?.Announce(this, new SemanticAnnouncement(text, isUrgent));
+        Application?.Announce(SystemWindow ?? this, new SemanticAnnouncement(text, isUrgent));
     }
 
     /// <inheritdoc/>
@@ -183,6 +184,16 @@ public sealed partial class Window : Visual
     {
         semantics.Role = Role.Window;
         semantics.Name = Title;
+        if (IsModal)
+        {
+            semantics.States |= SemanticStates.Modal;
+        }
+
+        if (IsInner)
+        {
+            semantics.Actions |= SemanticActions.Focus | SemanticActions.Dismiss;
+        }
+
         if (SystemDialog is not null)
         {
             // Nothing in the window tells it otherwise, and a tool would wonder why nobody answers.
@@ -191,16 +202,36 @@ public sealed partial class Window : Visual
     }
 
     /// <inheritdoc/>
+    protected internal override bool OnAction(in SemanticRequest request)
+    {
+        switch (request.Action)
+        {
+            case SemanticActions.Focus when IsInner:
+                Activate();
+                return ReferenceEquals(SystemWindow?.Inner?.Active, this);
+            case SemanticActions.Dismiss when IsInner:
+                RequestClose();
+                return true;
+            default:
+                return base.OnAction(request);
+        }
+    }
+
+    /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
     {
-        // How large the content can be is known when the title has its place.
+        // How large the content can be is known when the title has its place. One in an area answers in MeasureInner.
         return new SizeHints(Size);
     }
 
     /// <inheritdoc/>
     protected override void OnArrange(ArrangeContext context)
     {
-        MeasureContent(context);
+        if (_place is null)
+        {
+            MeasureContent(context);
+        }
+
         var bounds = context.Bounds;
         var top = MeasureTitle(context).Height;
         if (_titlePlace is { } title)
@@ -213,15 +244,40 @@ public sealed partial class Window : Visual
         {
             context.Arrange(content, new RectF64(bounds.Left, bounds.Top + top, bounds.Right, bounds.Bottom));
         }
+
+        if (_over is { } over)
+        {
+            context.Arrange(over, new RectF64(bounds.Left, bounds.Top + top, bounds.Right, bounds.Bottom), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
     }
 
     /// <inheritdoc/>
     protected override void OnRender(DrawContext context)
     {
+        if (_place is not null && !IsTransparent)
+        {
+            // On the screen the scene has this color.
+            context.Fill(context.Bounds, Background);
+        }
+
         base.OnRender(context);
         if (HasPlainEdge)
         {
             context.Outline(context.Bounds, 0, 1, ThemeColor.LineStrong);
+        }
+    }
+
+    /// <summary>Gets or sets where the window gets its look, or <see langword="null"/> for the application. A part of another window that has its own window looks as it did there.</summary>
+    internal StyleScope? ScopeAround
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value is not null && Scope is not null)
+            {
+                SetScopeAround(value);
+            }
         }
     }
 
@@ -230,6 +286,9 @@ public sealed partial class Window : Visual
         Application = application;
         View = view;
         _queue = application.CreateQueue();
+
+        // In an area it had a place, and nothing lays it out in the window of the system.
+        Position = default;
         if (ReferenceEquals(view.Window, this))
         {
             // Otherwise it comes into the place of another window, whose frames are still drawn.
@@ -239,7 +298,7 @@ public sealed partial class Window : Visual
         try
         {
             MakeTitleBar();
-            Attach(this, 0, application.Scope);
+            Attach(this, 0, ScopeAround ?? application.Scope);
         }
         catch
         {
@@ -255,6 +314,12 @@ public sealed partial class Window : Visual
             }
 
             throw;
+        }
+
+        if (!ReferenceEquals(View, view))
+        {
+            // Code in it has closed the window to which it belongs, so it has closed too.
+            return;
         }
 
         Frames ??= application.Frames?.Open(this);
@@ -291,7 +356,7 @@ public sealed partial class Window : Visual
         {
             Overlay?.Dispose();
             LastScene?.Reset(default, default, 0, 0);
-            (Application, View, Frames, Overlay, LastScene) = (null, null, null, null, null);
+            (Application, View, Frames, Overlay, LastScene, Inner) = (null, null, null, null, null, null);
             LeaveInput();
             LeaveHosting();
         }
@@ -322,6 +387,7 @@ public sealed partial class Window : Visual
             layer.Size = metrics.Size;
         }
 
+        Inner?.Mirror();
         InvalidateScene();
     }
 
@@ -347,6 +413,9 @@ public sealed partial class Window : Visual
             application.Loop.RequestFrame();
         }
     }
+
+    /// <summary>Ends the fade of an old look, such as when everything goes to the other side: each text would be there twice.</summary>
+    internal void EndLookFade() => (Look, _placesOfLook) = ((Look.Version + 1, Look.Duration), -1);
 
     /// <summary>The layout gives a visual another place or size.</summary>
     internal void OnPlaced() => _places++;
@@ -487,7 +556,7 @@ public sealed partial class Window : Visual
 
         (_isSceneInvalid, _isOverlayInvalid) = (false, false);
         var scene = view.Scenes.Back;
-        scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
+        scene.Reset(IsTransparent && view.Metrics.IsTransparent ? default : Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
         scene.Look = _lookOfScene = Look;
         Motions.BeginScene(Motions.Main, view.MetricsVersion);
         AddTo(scene);
@@ -511,6 +580,7 @@ public sealed partial class Window : Visual
         }
 
         scene.IsBlocked = IsBlocked;
+        scene.IsMovedByContent = Bind.IsMovedByContent.Peek();
         scene.TakesTitle = (Application!.Features & PlatformFeatures.SilentTitle) != 0 && HasDismissed;
         Overlay?.AddTo(scene);
         scene.OverlayVersion = Overlay?.Version ?? 0;
@@ -559,6 +629,7 @@ public sealed partial class Window : Visual
         ForgetInput(visual);
         ForgetNumber(visual);
         Motions.Forget(visual);
+        Inner?.Forget(visual);
     }
 
     /// <summary>A visual shows something else from now on, and nobody has used it. Whoever knows it from before does not find it any more.</summary>

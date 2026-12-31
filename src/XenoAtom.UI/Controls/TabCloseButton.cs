@@ -29,7 +29,7 @@ internal sealed class TabCloseButton : Visual
     protected internal override void Describe(ref Semantics semantics)
     {
         semantics.Role = Role.Button;
-        semantics.Name = UIStrings.Of(this).CloseTab;
+        semantics.Name = _tab.IsPinned ? UIStrings.Of(this).UnpinTab : UIStrings.Of(this).CloseTab;
         semantics.Actions |= SemanticActions.Press;
     }
 
@@ -41,7 +41,7 @@ internal sealed class TabCloseButton : Visual
             return base.OnAction(request);
         }
 
-        _tab.RequestClose();
+        _tab.UseClosePart();
         return true;
     }
 
@@ -52,7 +52,7 @@ internal sealed class TabCloseButton : Visual
     protected internal override void OnPointerClicked(ref PointerEvent e)
     {
         e.IsHandled = true;
-        _tab.RequestClose();
+        _tab.UseClosePart();
     }
 
     /// <inheritdoc/>

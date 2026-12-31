@@ -51,6 +51,9 @@ switch (args)
     case ["charts"]:
         Charts.Run();
         return;
+    case ["docks"]:
+        Docks.Run();
+        return;
     case ["pages"]:
         Pages.Run();
         return;
@@ -214,9 +217,9 @@ namespace XenoAtom.UI.Benchmarks
         private readonly BenchmarkPlatform _platform;
         private readonly ApplicationRunner _runner;
 
-        public BenchmarkApplication(Window window, bool drawsPixels = false)
+        public BenchmarkApplication(Window window, bool drawsPixels = false, PlatformFeatures features = default)
         {
-            _platform = new BenchmarkPlatform(drawsPixels);
+            _platform = new BenchmarkPlatform(drawsPixels, features);
             Window = window;
             _runner = new ApplicationRunner(_platform, new ApplicationInfo { TimeProvider = Clock }, () => window);
             Application = Application.Current;
@@ -292,10 +295,11 @@ namespace XenoAtom.UI.Benchmarks
         /// <param name="size">The size of the window.</param>
         /// <param name="create">Makes the content and the change.</param>
         /// <param name="drawsPixels">Whether each frame is drawn with the CPU.</param>
-        public static void Run(string name, int count, SizeF64 size, Func<(Visual Content, Action<BenchmarkApplication> Change)> create, bool drawsPixels = false)
+        /// <param name="features">What the window system can do.</param>
+        public static void Run(string name, int count, SizeF64 size, Func<(Visual Content, Action<BenchmarkApplication> Change)> create, bool drawsPixels = false, PlatformFeatures features = default)
         {
             var (content, change) = create();
-            using var app = new BenchmarkApplication(new Window("Benchmark") { Width = size.Width, Height = size.Height, Content = content }, drawsPixels);
+            using var app = new BenchmarkApplication(new Window("Benchmark") { Width = size.Width, Height = size.Height, Content = content }, drawsPixels, features);
             var times = new double[count];
             for (var i = 0; i < (count / 5) + 10; i++)
             {

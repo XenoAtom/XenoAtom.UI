@@ -4,6 +4,7 @@
 
 using XenoAtom.Collections;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Scenes;
@@ -173,6 +174,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
             isTarget |= input.Cursor is not null | input.IsListening;
             isPressed |= input.HasPointerHandler;
             _isPointerOff |= !input.IsHitTestVisible;
+            input.Drag?.BeginPicture();
         }
 
         var size = visual.Size;
@@ -198,7 +200,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         var first = _items.Count;
         if (!_isPointerOff && isTarget && _isCovered is null && !visual.IsMadeByRenderer)
         {
-            var area = new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual), isPressed ? visual.WindowPart : null, TakesScroll(visual, out var drags))
+            var area = new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual), isPressed ? GetPart(visual) : null, TakesScroll(visual, out var drags))
             {
                 Radius = visual.PointerRadius,
                 Drags = drags,
@@ -223,6 +225,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         try
         {
             visual.Record(context);
+            visual.Input?.Drag?.DrawGround(visual, context);
         }
         catch (Exception exception) when (_isCovered is null && FailedParts.TryShow(visual, exception))
         {
@@ -244,6 +247,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
             KeepLook(control!, states, offset, first);
         }
     }
+
+    /// <summary>Gets what a visual is for the window system. The title of a window in an area is not the one of the window around it.</summary>
+    private WindowPart? GetPart(Visual visual)
+        => visual.WindowPart is { } part && (part == WindowPart.Content || window.Inner is null || ReferenceEquals(visual.Window, window)) ? part
+            : visual.WindowPart is null ? null
+            : WindowPart.Content;
 
     /// <summary>Gets whether a control had a state the last time, or still fades. All others share their pictures.</summary>
     private bool HasOldLook(Control control)
@@ -400,7 +409,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     /// <param name="start">What <paramref name="offset"/> would have been before, when the part has another shape now.</param>
     /// <param name="center">The center of its sector, when it has one.</param>
     /// <param name="radius">The radius of its sector, or 0.</param>
-    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven, PointF64? start = null, PointF64 center = default, double radius = 0)
+    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven, (PointF64 Place, SizeF64 Room)? start = null, PointF64 center = default, double radius = 0)
     {
         var moving = window.Motions.GetPart(visual.Number, part);
         moving.SetTarget(offset, motion, window.Application!.MotionSpeed, isEven, visual, start, center, radius);
@@ -465,7 +474,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     }
 
     /// <summary>Begins a part of a visual that is seen only in a place.</summary>
-    public void BeginOpening(Visual visual, RectF64 rect, double lean, double radius)
+    public void BeginOpening(Visual visual, RectF64 rect, double lean, double radius = 0)
     {
         Close();
         _items.Add(new Item(ItemKind.Opening) { Clip = rect, Way = new PointF64(lean, 0), Radius = radius, Number = visual.Number });

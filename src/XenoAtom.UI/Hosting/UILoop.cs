@@ -27,7 +27,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     internal static readonly TimeSpan LivePatience = TimeSpan.FromMilliseconds(100);
 
     // How many frames one turn can have.
-    private const int MaxRounds = 16;
+    public const int MaxRounds = 16;
 
     private readonly WindowLoop _windows;
     private readonly Func<Window> _create;
@@ -215,7 +215,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         Application = new Application(this, _windows);
         var window = _create() ?? throw new InvalidOperationException("The application has created no window.");
         FirstWindow = window;
-        Application.Show(window);
+        Application.OpenFirst(window);
         if (MetadataUpdater.IsSupported)
         {
             // Only during development. Otherwise the compiler leaves it out.

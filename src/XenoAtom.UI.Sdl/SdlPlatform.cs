@@ -106,15 +106,21 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | PlatformFeatures.DragAndDrop | SDL_GetCurrentVideoDriver() switch
     {
-        "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered
+        "cocoa" => PlatformFeatures.HeldWindows | PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered
             | PlatformFeatures.SystemMenu | PlatformFeatures.DragOut,
         "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges | PlatformFeatures.Covered | (HearsPresses ? 0 : PlatformFeatures.SilentTitle),
 
         // SDL does not know there when a window is covered.
-        "windows" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.DragOut,
-        "x11" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges,
+        "windows" => PlatformFeatures.HeldWindows | PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.DragOut,
+        "x11" => (CanFade ? PlatformFeatures.HeldWindows : 0) | PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges,
         _ => 0,
     };
+
+    /// <summary>Gets whether a window can be there and not be seen.</summary>
+    private static bool CanFade => X11Transparency.HasCompositor();
+
+    /// <summary>Gets whether the window system says where the windows are, and lets the application move them.</summary>
+    public bool KnowsPlaces => _knowsPlaces;
 
     public bool IsWayland { get; private set; }
 
@@ -231,7 +237,17 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
         var units = from.UnitsPerPoint;
         var (x, y) = (position.X / units, position.Y / units);
-        var found = WindowsOnTop.Find(_windows, from.NativeWindow, x, y);
+        var held = FindHeld();
+        if (held is not null)
+        {
+            // The window of the event can have moved since then. So only the pointer itself says where it is.
+            SDL_GetGlobalMouseState(out var mouseX, out var mouseY);
+            var (ownLeft, ownTop) = from.GetOrigin();
+            (x, y) = (mouseX - ownLeft, mouseY - ownTop);
+            place = new PointF64(x * units, y * units);
+        }
+
+        var found = WindowsOnTop.Find(_windows, from.NativeWindow, x, y, held);
         if (found is not null && !ReferenceEquals(found, from))
         {
             var (left, top) = from.GetOrigin();
@@ -241,6 +257,20 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
 
         return found;
+    }
+
+    /// <summary>Finds the window that goes with the pointer, if there is one. It is never the one that is below the pointer.</summary>
+    private SdlWindow? FindHeld()
+    {
+        foreach (var window in _windows)
+        {
+            if (window.IsHeld)
+            {
+                return window;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Tells the window with a surface of Wayland that the left button goes down or up there.</summary>
@@ -423,7 +453,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         var from = _windows[0];
         SDL_GetGlobalMouseState(out var x, out var y);
         var (left, top) = from.GetOrigin();
-        return WindowsOnTop.Find(_windows, from.NativeWindow, x - left, y - top);
+        return WindowsOnTop.Find(_windows, from.NativeWindow, x - left, y - top, held: null);
     }
 
     /// <summary>A turn while Windows has a loop of its own for a drag.</summary>
@@ -771,6 +801,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                     // Keys and text belong to the owner of a popup, also where the system gives them to the popup.
                     var window = FindWindow(id);
                     (SdlInput.IsKeyboard(e) ? window?.Root : window)?.Input.Handle(e);
+                    if (e.type == SDL_EventType.SDL_EVENT_MOUSE_MOTION)
+                    {
+                        FindHeld()?.FollowPointer();
+                    }
                 }
 
                 break;
