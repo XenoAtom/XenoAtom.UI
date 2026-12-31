@@ -112,11 +112,23 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     private protected override ItemsQuery<T> Query => default;
 
     /// <summary>Lets the user write another name for the current item in its row. Enter or a press outside keeps it, Escape does not.</summary>
-    /// <returns>Whether it is possible: <see cref="Rename"/> has to say how.</returns>
+    /// <returns>
+    /// Whether they can write now: <see cref="Rename"/> has to say how. When they do so already, nothing changes. The name of another item goes to the app first, and when it is not valid, they stay there.
+    /// </returns>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public bool BeginRename()
     {
         VerifyAccess();
+        Sync();
+        if (_edit is { } edit)
+        {
+            var isSame = edit.Row.Bind.Index.Peek() == Bind.CurrentIndex.Peek();
+            if (isSame || edit.Editor.Error is not null)
+            {
+                return isSame;
+            }
+        }
+
         EndRename(keeps: true, takesKeyboard: false);
         Sync();
         var index = Bind.CurrentIndex.Peek();

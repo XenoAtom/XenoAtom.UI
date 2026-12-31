@@ -69,7 +69,7 @@ tree.Rename = new TreeRename<Entry>(static e => e.Name, (e, name) => e.MoveTo(na
 };
 ```
 
-F2 or `BeginRename()` puts a field into the row. Enter, Tab or a press outside keeps the name, and Escape does not. With a name that `Check` refuses, Enter stays in the field, and a press outside gives it up. When the item has another key after this, what was open or selected stays so.
+F2 or `BeginRename()` puts a field into the row. When it is there already, `BeginRename()` changes nothing. Enter, Tab or a press outside keeps the name, and Escape does not. With a name that `Check` refuses, Enter stays in the field, and a press outside gives it up. When the item has another key after this, what was open or selected stays so.
 
 ## What the user does
 

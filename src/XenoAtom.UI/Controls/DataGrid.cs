@@ -142,7 +142,9 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     }
 
     /// <summary>Lets somebody write in the cell of the current item and the <see cref="CurrentColumn"/>. In a column that nobody can write in, the first one that can is taken.</summary>
-    /// <returns>Whether it is possible.</returns>
+    /// <returns>
+    /// Whether somebody can write there now. When they do so already, nothing changes. What they write in another cell goes to the app first, and when it is not valid, they stay there.
+    /// </returns>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public bool BeginEdit()
     {
@@ -449,7 +451,16 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
 
     private bool Begin(DataGridColumn column)
     {
-        _ = EndEdit(keeps: false);
+        if (_edit is { } edit && edit.Column == column && edit.Cells.Row.Bind.Index.Peek() == Bind.CurrentIndex.Peek())
+        {
+            return true;
+        }
+
+        if (!EndEdit(keeps: true))
+        {
+            return false;
+        }
+
         Sync();
         var current = Bind.CurrentIndex.Peek();
         if (current < 0 || !IsEffectivelyEnabled || Rows.FindCurrent(current) is not DataGridRow row || row.GetPart(column) is not DataGridCells<T> cells)

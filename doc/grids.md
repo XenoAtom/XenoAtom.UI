@@ -83,7 +83,7 @@ new NumberColumn<Service, int>("Priority", static s => s.Priority)
 - **A value that `Check` refuses** does not leave the cell with a key. A click somewhere else gives it up, while a valid value is kept.
 - **When the item changes meanwhile**, `Write` gets the newest one. When it goes, the edit goes too. An unchanged value is not written.
 - **A shortcut of the app such as Ctrl+S** does not end the edit. Call `EndEdit(keeps: true)` before you save.
-- `BeginEdit()`, `EndEdit(keeps)`, `IsEditing` and `CurrentColumn` do the same from code.
+- `BeginEdit()`, `EndEdit(keeps)`, `IsEditing` and `CurrentColumn` do the same from code. `BeginEdit()` in the cell that is open changes nothing. In another one it takes the value first, and gives `false` when `Check` refuses it.
 
 ## What the user does
 
