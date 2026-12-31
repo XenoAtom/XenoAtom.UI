@@ -22,6 +22,7 @@
   <ItemGroup>
     <!-- The gallery is a program, so its pages are compiled here, as for its tests. -->
     <Compile Include="..\..\..\samples\Gallery\*\*.cs" Exclude="..\..\..\samples\Gallery\bin\**;..\..\..\samples\Gallery\obj\**" Link="Gallery\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="HomeShots.cs" LogicalName="HomeShots.cs" />
     <EmbeddedResource Include="..\..\..\samples\Gallery\Samples\*.cs" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\..\samples\Gallery\Svg\*.svg" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\..\src\XenoAtom.UI\Text\Recursive.ttf" LogicalName="Recursive.ttf" />
