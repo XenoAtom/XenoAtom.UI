@@ -31,6 +31,7 @@
     <!-- The pictures of the guide come from the code of its pages. The test of the docs compiles them in the same way. -->
     <Compile Include="..\..\..\src\XenoAtom.UI.Docs.Tests\DocPage.cs;..\..\..\src\XenoAtom.UI.Docs.Tests\PageCompiler.cs;..\..\..\src\XenoAtom.UI.Docs.Tests\Repository.cs" Link="Guide\%(Filename)%(Extension)" />
     <Reference Include="$(PkgXenoAtom_Reactive)\analyzers\dotnet\cs\XenoAtom.Reactive.Generators.dll" />
+    <Reference Include="$(NetCoreTargetingPackRoot)\Microsoft.NETCore.App.Ref\$(BundledNETCoreAppPackageVersion)\analyzers\dotnet\cs\System.Text.Json.SourceGeneration.dll" Aliases="JsonGenerator" />
     <ProjectReference Include="..\..\..\src\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
     <ProjectReference Include="..\..\..\src\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" />
     <ProjectReference Include="..\..\..\src\XenoAtom.UI.Inspector\XenoAtom.UI.Inspector.csproj" />

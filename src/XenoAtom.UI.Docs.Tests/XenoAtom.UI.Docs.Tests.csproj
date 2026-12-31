@@ -25,6 +25,7 @@
   <ItemGroup>
     <!-- All that a page can use, and the generators and analyzers that an app gets with the package. -->
     <Reference Include="$(PkgXenoAtom_Reactive)\analyzers\dotnet\cs\XenoAtom.Reactive.Generators.dll" />
+    <Reference Include="$(NetCoreTargetingPackRoot)\Microsoft.NETCore.App.Ref\$(BundledNETCoreAppPackageVersion)\analyzers\dotnet\cs\System.Text.Json.SourceGeneration.dll" Aliases="JsonGenerator" />
     <ProjectReference Include="..\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

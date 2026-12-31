@@ -61,7 +61,7 @@ Sizes are in units. One unit is one pixel on a display with a scale of 100 %, an
 | :--- | :--- |
 | `Width`, `Height` | A fixed size |
 | `MinWidth`, `MaxWidth`, `MinHeight`, `MaxHeight` | Limits |
-| `Margin` | Space around a visual |
+| `Margin` | Space around a visual. `new InsetsF64(left, top, right, bottom)` sets each side |
 | `Padding` | Space inside a panel or a plate |
 | `HorizontalAlignment`, `VerticalAlignment` | Where a visual sits in its space, or `Stretch` to fill it. `.Stretch()` sets both |
 

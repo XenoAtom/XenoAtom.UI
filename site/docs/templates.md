@@ -39,6 +39,8 @@ The samples are in the [repository](https://github.com/XenoAtom/XenoAtom.UI/tree
 dotnet run --project samples/Gallery
 ```
 
+![The Gallery: a list of controls on the left, the start page, and settings for the look on the right](../img/shots/gallery-dark.webp)
+
 | Sample | What it shows |
 | :--- | :--- |
 | `Counter` | The smallest app |

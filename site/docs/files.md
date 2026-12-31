@@ -119,4 +119,4 @@ await app.Trash!.MoveAsync(files);              // to the trash, not deleted
 
 ## Next step
 
-Your app can now ask for anything. Now show something, starting with [lists and tiles](lists.md).
+These files belong to the user. [Data of your app](app-data.md) shows where to keep your own.

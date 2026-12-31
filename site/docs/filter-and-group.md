@@ -30,7 +30,7 @@ var view = new EdgeLayout().Top(search).Center(list);
 
 ![A search field with the word audio and 2 of 4, and a list with two services](../img/shots/filter-and-group-dark.webp)
 
-- **`Filter`** takes a function that returns the test for one item. The function runs again when `search.Term` changes.
+- **`Filter`** takes a function that returns the test for one item. The function runs again when `search.Term` changes: 125 ms after the last key, or at once after <kbd>Enter</kbd>. `Delay` of the field sets this time.
 - **`Order`** compares two items.
 - **`ResultCount` and `TotalCount`** show "2 of 4" in the field.
 - **`Results`** lets the user go from the field to the list with <kbd>Down</kbd>.
@@ -74,7 +74,7 @@ Items with the same name of a group get one header. The header of the group you 
 | [`TreeView`](trees.md), in each level | ✓ | ✓ | |
 | [`LogView`](logs.md) | ✓ | | |
 
-In a `DataGrid`, the user can also sort by clicking a title, without any code.
+The code is the same for each of them. In a `DataGrid`, the user can also sort by clicking a title, without any code.
 
 ## Next step
 

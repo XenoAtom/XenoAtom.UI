@@ -6,10 +6,6 @@ title: Colors, density and text size
 
 Use the role of a color, such as `ThemeColor.FaultInk`, and let the theme pick the color itself.
 
-<!-- given:
-enum Look { System, Light, Dark }
--->
-
 ```csharp
 var status = new VStack(
     new TextBlock("Backup").Kind(TextKind.Title),
@@ -69,6 +65,8 @@ setting.OnChosen(_ =>
         default: app.FollowSystem = SystemLook.All; break;
     }
 });
+
+enum Look { System, Light, Dark }
 ```
 
 ![Three segments: System, Light and Dark](../img/shots/colors-setting-dark.webp)
@@ -78,6 +76,7 @@ setting.OnChosen(_ =>
 | Sets nothing | Everything |
 | Calls `app.Use(theme)` | High contrast, text size, density |
 | Calls `app.Use(light, dark)` | The same, and light or dark |
+| Sets `app.FollowSystem = SystemLook.All` | Everything again, even after `Use` |
 | Sets `app.FollowSystem = SystemLook.None` | Nothing |
 
 Avoid the last one. A user who has turned on high contrast needs it to read your app.

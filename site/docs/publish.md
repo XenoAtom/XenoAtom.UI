@@ -28,7 +28,7 @@ It needs three lines in the project file. An app from the [template](templates.m
 
 ## Before the first release
 
-- [ ] **A name and an id** in `ApplicationInfo`. The id names the folder of your app, so do not change it later.
+- [ ] **A name and an id** in `ApplicationInfo`. The id names the [folder of your app](app-data.md), so do not change it later.
 - [ ] **`Desktop.Default`** in `Application.Run`. It draws with the graphics card, and with the CPU if there is none.
 - [ ] **An icon**, as shown on the pages for each system.
 - [ ] **No access for tools.** A Release build must not contain `XenoAtom.UI.Mcp`. The warning [`XUI100`](warnings.md) tells you if it does.

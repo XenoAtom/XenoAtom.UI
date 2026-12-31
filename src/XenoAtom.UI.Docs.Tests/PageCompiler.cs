@@ -2,9 +2,13 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+// Its types have the names of some of System.Text.Json.
+extern alias JsonGenerator;
+
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
+using JsonGenerator::System.Text.Json.SourceGeneration;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -109,7 +113,7 @@ internal static class PageCompiler
             nullableContextOptions: NullableContextOptions.Enable,
             specificDiagnosticOptions: s_unused.Select(static id => KeyValuePair.Create(id, ReportDiagnostic.Suppress))));
         CSharpGeneratorDriver
-            .Create([new BindableGenerator().AsSourceGenerator(), .. Create<IIncrementalGenerator>().Select(static generator => generator.AsSourceGenerator())], parseOptions: s_parseOptions)
+            .Create([new BindableGenerator().AsSourceGenerator(), new JsonSourceGenerator().AsSourceGenerator(), .. Create<IIncrementalGenerator>().Select(static generator => generator.AsSourceGenerator())], parseOptions: s_parseOptions)
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var generated);
         var diagnostics = await output.WithAnalyzers([.. Create<DiagnosticAnalyzer>(), .. Create<DiagnosticAnalyzer>(typeof(BindableGenerator))]).GetAllDiagnosticsAsync();
 

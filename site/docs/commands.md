@@ -15,6 +15,10 @@ Visual editor = new TextBlock("Editor");
 -->
 
 ```csharp
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
+
 var save = new Command("Save", SaveAsync)
 {
     Icon = Icons.Save,

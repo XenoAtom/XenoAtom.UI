@@ -42,7 +42,7 @@ A click on a title sorts by this column, and another click turns the order aroun
 | :--- | :--- |
 | `TextColumn` | A text, with an icon or a second line if you want |
 | `NumberColumn` | A number, aligned at the right |
-| `CheckColumn` | A check box |
+| `CheckColumn` | A check box. Sorted upwards, the checked ones come first |
 | `LampColumn` | A lamp and a word |
 | `VisualColumn` | Any visual, such as a button |
 

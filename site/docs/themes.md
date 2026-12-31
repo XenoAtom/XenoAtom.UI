@@ -27,7 +27,7 @@ app.Use(Theme.Aubade);
 | `Theme.Aubade` | Light |
 | `Theme.Marcato` | High contrast |
 
-**If you do not choose one, the app follows the system:** dark or light, the accent color, the text size, and high contrast when the user has turned it on. It also follows changes while the app runs. Not every desktop tells apps all of these. macOS, for example, has no text size.
+**If you do not choose one, the app follows the system:** dark or light, the accent color, the text size, and high contrast when the user has turned it on. It also follows changes while the app runs. To go back to this after `Use`, set `app.FollowSystem = SystemLook.All`. Not every desktop tells apps all of these. macOS, for example, has no text size.
 
 A theme is a record. To change part of it, create a copy:
 

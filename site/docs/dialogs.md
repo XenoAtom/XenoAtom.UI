@@ -83,9 +83,9 @@ Toast.Show(list, "3 files are in the trash", undo);
 
 ![A message in the corner of the window, with an Undo button](../img/shots/dialogs-toast-dark.webp)
 
-A toast goes away after four seconds. It waits while the mouse is over it, or while it has the focus. The first argument is a visual in the window where it appears. The last one is a command, and it is optional.
+A toast appears at the bottom right, above your controls, and goes away after four seconds. It waits while the mouse is over it, or while it has the focus. The first argument is a visual in the window where it appears. The last one is a command, and it is optional.
 
-Do not use a toast for an error. It would be gone before the user has solved the problem.
+Do not use a toast for a problem the user has to solve, because it would be gone too soon. [Show it in the window](errors.md).
 
 > [!TIP]
 > Instead of asking "Are you sure?", do it and offer *Undo* in a toast. Ask only when something cannot be undone.

@@ -8,29 +8,37 @@ Handle the errors you expect where they happen. For all others, listen to `Appli
 
 <!-- given:
 Window window = null!;
-Task SaveAsync() => Task.CompletedTask;
+Task WriteAsync() => Task.CompletedTask;
 void Log(Exception error) { }
 -->
 
 ```csharp
-var save = new Button("Save");
-save.Clicked += async (_, _) =>
+var problem = new State<string>("");
+
+async Task SaveAsync()
 {
     try
     {
-        await SaveAsync();
-        Toast.Show(save, "Saved");
+        await WriteAsync();
+        problem.Value = "";
     }
-    catch (IOException error)
+    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
     {
-        Toast.Show(save, $"Not saved. {error.Message}");
+        problem.Value = $"Not saved. {error.Message}";
     }
-};
+}
+
+var save = new Button(new Command("Save", SaveAsync));
+var message = new HStack(
+    new TextBlock(() => problem.Value).Color(ThemeColor.FaultInk),
+    new Button(new Command("Try again", SaveAsync)))
+    .Spacing(12)
+    .IsVisible(() => problem.Value != "");
 ```
 
-![A Save button, and a message: Not saved. The disk is full.](../img/shots/errors-dark.webp)
+![A Save button, and below it the text: Not saved. The disk is full. Beside it is a button Try again](../img/shots/errors-dark.webp)
 
-Tell the user what did not work, and what they can do. The app keeps running.
+Tell the user what did not work, and what they can do. The message stays until saving works, unlike a [toast](dialogs.md#toasts), which goes away by itself.
 
 ## Errors you did not expect
 

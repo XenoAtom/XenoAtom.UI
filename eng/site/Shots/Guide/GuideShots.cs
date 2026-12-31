@@ -28,6 +28,8 @@ internal static class GuideShots
     // A curve that nobody has measured
     private const string Wave = "Math.Sin(i / 9.0) * 8 + Math.Sin(i * .7) * 3";
 
+    private static readonly (string Old, string New) s_waitFirst = ("task.Report(i, photos.Length, photos[i]);\n        await CopyAsync(photos[i], task.CancellationToken);", "var copied = CopyAsync(photos[i], task.CancellationToken);\n        task.Report(i, photos.Length, photos[i]);\n        await copied;");
+
     public static IEnumerable<Shot> All =>
     [
 
@@ -214,16 +216,16 @@ internal static class GuideShots
         After("long-work", static () => new Window("Photos") { Content = new Example("lists", 4, s_photos).Create().Margin(new InsetsF64(16)).Stretch() }, new Example("long-work", 0,
             ("Visual view = new TextBlock(\"Photos\");", $"Visual view = {MainWindow}.Content!;"),
             ("string[] photos = [\"beach.jpg\", \"forest.jpg\"];", "string[] photos = [\"beach.jpg\", \"forest.jpg\", \"harbor.jpg\", \"lake.jpg\", \"dunes.jpg\"];"),
-            ("Task CopyAsync(string file, CancellationToken cancel) => Task.CompletedTask;", "TimeProvider clock = Application.Current.TimeProvider;\nTask CopyAsync(string file, CancellationToken cancel) => Task.Delay(TimeSpan.FromSeconds(2), clock, cancel);")), 520, 280, static app => Wait(app, 5)),
+            ("Task CopyAsync(string file, CancellationToken cancel) => Task.CompletedTask;", "TimeProvider clock = Application.Current.TimeProvider;\nTask CopyAsync(string file, CancellationToken cancel) => Task.Delay(TimeSpan.FromSeconds(2), clock, cancel);"), s_waitFirst), 520, 280, CopyPhotos),
         After("long-work-list", static () => new Window("Tasks") { Content = new TaskList { Margin = new InsetsF64(16) } }, new Example("long-work", 0,
             ("Visual view = new TextBlock(\"Photos\");", $"Visual view = {MainWindow}.Content!;"),
             ("string[] photos = [\"beach.jpg\", \"forest.jpg\"];", "string[] photos = [\"beach.jpg\", \"forest.jpg\", \"harbor.jpg\", \"lake.jpg\", \"dunes.jpg\"];"),
             ("var copy = BackgroundTask.Start", "BackgroundTask.Start(view, \"Read the catalog\", static task => Task.CompletedTask);\nvar copy = BackgroundTask.Start"),
-            ("Task CopyAsync(string file, CancellationToken cancel) => Task.CompletedTask;", "TimeProvider clock = Application.Current.TimeProvider;\nTask CopyAsync(string file, CancellationToken cancel) => Task.Delay(TimeSpan.FromSeconds(2), clock, cancel);")), 440, 240, static app => Wait(app, 5)),
+            ("Task CopyAsync(string file, CancellationToken cancel) => Task.CompletedTask;", "TimeProvider clock = Application.Current.TimeProvider;\nTask CopyAsync(string file, CancellationToken cancel) => Task.Delay(TimeSpan.FromSeconds(2), clock, cancel);"), s_waitFirst), 440, 240, CopyPhotos),
 
         // Make it right
-        App("errors", new Example("errors", 0, ("Task SaveAsync() => Task.CompletedTask;", "Task SaveAsync() => Task.FromException(new IOException(\"The disk is full.\"));"),
-            ("var save = new Button(\"Save\");", "var save = new Button(\"Save\");\nvar editor = new Window(\"Letter\") { Content = new VStack(save) { Padding = new InsetsF64(16) } };")), 420, 180, static app => app.Find(Role.Button, "Save").Click()),
+        App("errors", new Example("errors", 0, ("Task WriteAsync() => Task.CompletedTask;", "Task WriteAsync() => Task.FromException(new IOException(\"The disk is full.\"));"),
+            (".IsVisible(() => problem.Value != \"\");", ".IsVisible(() => problem.Value != \"\");\nvar editor = new Window(\"Letter\") { Content = new VStack(save, message) { Padding = new InsetsF64(16), Spacing = 12 } };")), 420, 180, static app => app.Find(Role.Button, "Save").Click()),
         App("errors-component", new Example("errors", 0) { Code = "new Window(\"Files\") { Background = ThemeColor.Chassis, Content = new VStack(new TextBlock(\"notes.txt\") { Kind = TextKind.Title }, new Preview(new State<string>(\"/home/ada/notes.txt\"))) { Spacing = 12, Padding = new InsetsF64(16) } }" }, 480, 260, showsFailedParts: true),
         After("diagnostics", static () => new Window("Services") { Content = Services() }, new Example("diagnostics", 0), 640, 420, static app =>
         {
@@ -241,6 +243,19 @@ internal static class GuideShots
         Visual letters = new VStack(Letter("Ada", "The engine, part two"), Letter("Grace", "A moth in relay 70"), Letter("Alan", "Can we meet on Friday?")) { Padding = new InsetsF64(16), Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
         Visual Letter(string from, string subject) => new HStack(new TextBlock(from) { Width = 80 }, new TextBlock(subject) { Color = ThemeColor.InkSoft });
         """;
+
+    /// <summary>
+    /// Lets the work of the examples run until it copies the third photo. It runs on another thread, so the clock moves only when this thread waits for it: <see cref="s_waitFirst"/> begins the wait
+    /// before it tells the name of the photo.
+    /// </summary>
+    private static void CopyPhotos(TestApplication app)
+    {
+        foreach (var (photo, seconds) in new[] { ("beach.jpg", 2), ("forest.jpg", 2), ("harbor.jpg", 1) })
+        {
+            app.WaitUntil(() => app.Application.BackgroundTasks.All(task => task.State == BackgroundTaskState.Done || task.Detail == photo));
+            Wait(app, seconds);
+        }
+    }
 
     /// <summary>Lets an app work for some seconds, so that its code goes on after each wait.</summary>
     private static void Wait(TestApplication app, int seconds)
