@@ -2586,6 +2586,7 @@ sealed class Tab : Control
   [Bindable] bool CanClose { get; set; }
   Visual ClosePart { get; }
   Visual? Content { get; set; }
+  Visual? FocusTarget { get; set; }
   [Bindable] IconData? Icon { get; set; }
   [Bindable] bool IsChanged { get; set; }
   [Bindable] bool IsDragged { get; }
@@ -2964,6 +2965,7 @@ sealed class DockPane
   [Bindable] bool CanClose { get; set; }
   [Bindable] bool CanMove { get; set; }
   Func<IEnumerable<Visual>>? CreateMenuItems { get; init; }
+  Visual? FocusTarget { get; set; }
   bool HasSeveralViews { get; init; }
   [Bindable] IconData? Icon { get; set; }
   [Bindable] bool IsBusy { get; set; }
