@@ -60,9 +60,9 @@ public sealed class GalleryTests
             Visual Tile(Theme theme) => new Plate(CreateContent(page, shelf)) { Width = 430 }.Use(theme);
         });
         app.FinishMotion();
-        if (name == "Progress bar")
+        if (name is "Progress bar" or "Spinner")
         {
-            // When the clock begins, the piece of a bar that waits has not come in yet.
+            // When the clock begins, the piece of a bar that waits has not come in yet, and a spinner waits its moment.
             app.Advance(TimeSpan.FromMilliseconds(700));
         }
 

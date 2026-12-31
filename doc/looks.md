@@ -47,6 +47,7 @@ Take the first row that does what you want. None needs what a later one knows, a
 | The numbers of one type of control | `toolbar.Use(new ButtonStyle { Height = 24 })` |
 | One part of a control | `save.Use(new FlatButton())`, which overrides [`DrawFace`](#one-part-of-a-control) |
 | How a control is drawn | `pin.Use(RailButton.Default)`, a [renderer](#renderers) |
+| The look of a spinner | `new Spinner { Look = SpinnerLooks.Orbit }`, `app.Use(SpinnerLooks.Orbit)`, or [your own](display.md#your-own-spinner) |
 | How a control is put together | `pin.Use(BadgeButton.Default)`, a [`ComposedRenderer`](#a-look-made-of-visuals) |
 | All controls | `app.Use(new DraftSkin())`, a [skin](#skins) |
 

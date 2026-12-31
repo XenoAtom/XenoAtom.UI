@@ -1,6 +1,6 @@
 ---
 title: "UI 19: motion by default, and never under the hand"
-status: draft
+status: in-progress
 created: 2026-12-31
 summary: Controls move by default, with one global place for speed and times. Scroll bars, sliders and everything else that the hand moves stay instant.
 ---
@@ -48,25 +48,38 @@ app.Motions = app.Motions with { Open = Motion.Grace };  // Only what opens
 app.Motions = MotionSettings.None;                       // Nothing moves by itself
 ```
 
-- **`MotionSettings`** (the name is open) has a speed, and a time with its bounce for each purpose: a state that ends, a part that glides, what opens, what closes, a dialog, another theme, what makes room, scrolling (none).
-- **There is one number for the speed.** Today `Theme.Tempo` is one, in beats per minute. Either it stays the only one, or it goes and `Speed` replaces it. Never both.
+- **`MotionSettings`** has a speed, and a time with its bounce for each purpose: a state that ends, a part that glides, what opens, what closes, a dialog, another theme, what makes room, scrolling (none).
+- **There is one number for the speed:** `MotionSettings.Speed`.
 - **`Theme.AnimatesControls` goes**, with its docs and tests. There is no release yet, so nothing is kept beside the new way. It had to be said for the light and the dark theme, which a global setting ends.
 - **`Application.ReducesMotion` stays what it is:** the wish of the person, from the system. It wins over all of this.
 - **A control in a part of a window** that must stay calm, such as a dense table, can say so. Only build this when one of the samples needs it.
 - The controls read the purpose, never a time of their own. The analyzers or a test find a renderer with a fixed time.
 
+### Decided while building
+
+- **`Speed` replaces `Theme.Tempo`.** A speed of 1.5 says what it does, beats per minute need a table. It counts for everything in the app: the controls, the app's own `Motion`s and what repeats. The time to read a toast (4 s), the delay of a spinner (250 ms) and the caret, which blinks as the system says, stay as they are.
+- **The settings are for the whole app.** No sample needed a calm part of a window, so there is no way to say it.
+- **The default times:** a dialog and what makes room take 188 ms. What opens, glides, ends a state or changes the look takes 125 ms, what closes 63 ms, scrolling none.
+- **What opens is opaque and complete in its first frame, and only moves.** The first film showed two texts over each other while a menu faded in.
+- **Another layout is there at once** (density, text size, direction, a skin with other sizes). Only colors fade, because they stay at their place.
+- **Making room:** the layout is the new one at once, and only the pictures glide. The first frame shows a quarter of the way. Closing takes the time of `Glide`, because it must be faster than opening.
+- **Rows of data and an expanded tree are at their place at once.** An app that wants rows to glide gives the list a `RowMotion`.
+- **Quiet buttons and tools do not fade.** They stand in bars, side bars and rows, where a fade is the trail that the owner did not want. `Control.FadingStates` is 0 by default, so a new control has no trail either.
+- **The mark of segments glides by its left edge** and stays in its control on each way.
+- **Fixed times** are allowed only in the files that `FixedTimeTests` lists, each for something that repeats or that the app chooses.
+
 ## 3. Tests of apps
 
-- An app in `XenoAtom.UI.Testing` must stay easy to test: a click, and then the end result. Decide how: at rest from the start, or the clock goes on until nothing moves. A person who writes a test should not have to know.
+- An app in `XenoAtom.UI.Testing` stays easy to test: a click, and then the end result. Nothing moves there unless the test asks for it with `TestOptions.HasMotion`, so a person who writes a test does not have to know.
 - The compared pictures show the end. For the motions themselves there is one strip of pictures for each purpose, at fixed moments.
 
 ## Steps
 
-- [ ] A. The table of section 1 as code: each place that asks for a motion today gets its purpose, scrolling its own that is off. A film of the Gallery before and after.
-- [ ] B. `MotionSettings`, one number for the speed, `AnimatesControls` gone. The Gallery changes speed and times while it runs.
+- [x] A. The table of section 1 as code: each place that asks for a motion today gets its purpose, scrolling its own that is off. A film of the Gallery before and after.
+- [x] B. `MotionSettings`, one number for the speed, `AnimatesControls` gone. The Gallery changes speed and times while it runs.
 - [ ] C. On by default, all samples, the template, the inspector and `samples/Windows` looked at in a film. What disturbs in daily use gets shorter or goes.
 - [ ] D. The first frame: a test for each control says that the frame after the action already differs, with motion as without.
-- [ ] E. Docs: `motion.md` begins with what moves by default and how to change it. `looks.md`, `scrolling.md`, `new-control.md`, `skills/`, rule 1 of the overview, `artifacts/timbre/`.
+- [x] E. Docs: `motion.md` begins with what moves by default and how to change it. `looks.md`, `scrolling.md`, `new-control.md`, `skills/`, rule 1 of the overview, `artifacts/timbre/`.
 
 ## Done when
 

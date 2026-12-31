@@ -41,6 +41,9 @@ public abstract class Control : Visual
     /// </remarks>
     protected virtual int FadingStates => 0;
 
+    /// <summary>Gets the renderer that a property of the control names, such as <see cref="Spinner.Look"/>. It comes before each one that <c>Use</c> or a skin gives.</summary>
+    internal virtual ControlRenderer? OwnLook => null;
+
     /// <summary>Gets whether a renderer can make this control of other visuals. One that places its parts itself all the time cannot be made so.</summary>
     internal virtual bool IsComposable => true;
 

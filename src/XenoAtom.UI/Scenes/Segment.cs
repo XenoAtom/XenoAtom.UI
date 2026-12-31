@@ -22,6 +22,9 @@ internal sealed class Segment(SegmentPool pool)
     /// <summary>The places in the order in which they are drawn: the last one is on top.</summary>
     public UnsafeList<PointerArea> Areas = new();
 
+    /// <summary>What the window thread draws for each frame. A segment with a figure has nothing else.</summary>
+    public SceneFigure Figure;
+
     /// <summary>Gets or sets the most bytes that it has held. Its memory has room for them. Only the pool sets it.</summary>
     public long Room { get; set; }
 
@@ -31,11 +34,12 @@ internal sealed class Segment(SegmentPool pool)
     public void AddUse() => _uses++;
 
     /// <summary>Gets whether another segment has the same picture and the same places.</summary>
-    public bool HasSameContent(Segment other) => Areas.AsSpan().SequenceEqual(other.Areas.AsSpan()) && Recorder.HasSameContent(other.Recorder);
+    public bool HasSameContent(Segment other) => Areas.AsSpan().SequenceEqual(other.Areas.AsSpan()) && Figure.Equals(other.Figure) && Recorder.HasSameContent(other.Recorder);
 
     /// <summary>Copies the content of another segment into this empty one.</summary>
     public void CopyFrom(Segment other)
     {
+        Figure = other.Figure;
         Recorder.Draw(other.Recorder, Matrix3x2F64.Identity);
         foreach (ref readonly var area in other.Areas.AsSpan())
         {
@@ -48,6 +52,11 @@ internal sealed class Segment(SegmentPool pool)
     {
         // Text can be drawn a little outside of its bounds.
         const double room = 4;
+        if (Figure.Painter is { } painter)
+        {
+            return painter.GetBounds(Figure);
+        }
+
         if (Recorder.IsEmpty)
         {
             return default;
@@ -66,6 +75,7 @@ internal sealed class Segment(SegmentPool pool)
             var used = RecordedBytes;
             Recorder.Clear();
             Areas.Clear();
+            Figure = default;
             pool.Return(this, used);
         }
     }

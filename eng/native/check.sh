@@ -182,7 +182,11 @@ unused_by_counter=(
   TimbreLamp
   TimbreProgressBar
   TimbreRule
-  TimbreSpinner
+  SpinnerLook
+  LoopPainter
+  LoopPicture
+  LoopMark
+  LoopValue
   Controls_ImageCache
   Controls_ImageLoader
   Controls_Form_

@@ -30,8 +30,12 @@ internal sealed class Scene
     private UnsafeList<SceneSector> _sectors = new();
     private UnsafeList<SceneScroll> _scrolls = new();
 
-    // For the shape of a sector while the scene is drawn.
+    // How many of the pictures are figures, and the memory for the shapes in them and for that of a sector.
+    private int _figures;
     private PathBuilder? _path;
+
+    // The time for which the places are.
+    private TimeSpan _time;
 
     // The groups for one frame, and for the last one that the user has seen.
     private UnsafeList<ScenePlace> _places = new();
@@ -115,6 +119,7 @@ internal sealed class Scene
         }
 
         _nodes.Clear();
+        _figures = 0;
         _groups.Clear();
         _curves.Clear();
         _pulses.Clear();
@@ -142,6 +147,7 @@ internal sealed class Scene
     public void Add(Segment segment, PointF64 offset)
     {
         segment.AddUse();
+        _figures += segment.Figure.Painter is null ? 0 : 1;
         _nodes.Add(new SceneNode(segment, offset, GetClip(), segment.GetBounds().Offset(new SizeF64(offset.X, offset.Y)), _open.Count > 0 ? _open.Peek().Group : -1));
     }
 
@@ -149,6 +155,7 @@ internal sealed class Scene
     public void CopyFrom(Scene other)
     {
         Reset(other.Background, other.Metrics, other.MetricsVersion, other.Number);
+        _figures = other._figures;
         foreach (ref readonly var node in other.Nodes)
         {
             node.Segment.AddUse();
@@ -396,6 +403,7 @@ internal sealed class Scene
         foreach (ref readonly var node in other._nodes.AsSpan()[group.Start..group.End])
         {
             node.Segment.AddUse();
+            _figures += node.Segment.Figure.Painter is null ? 0 : 1;
             _nodes.Add(node with { Group = node.Group < firstGroup ? parent : node.Group - firstGroup + parent + 1 });
         }
     }
@@ -683,6 +691,7 @@ internal sealed class Scene
     private bool Resolve(MotionClock clock, TimeSpan? latestStart)
     {
         _places.Clear();
+        _time = clock.Time;
         var isMoving = false;
         (NextPulse, NextStep) = (TimeSpan.MaxValue, TimeSpan.MaxValue);
         var window = GetWindowPlace();
@@ -764,6 +773,11 @@ internal sealed class Scene
             FindNextPulse(clock.Time);
         }
 
+        if (_figures > 0 && !RestsPulses)
+        {
+            FindNextFigure(clock.Time);
+        }
+
         return isMoving;
 
         // At its end it cuts off nothing. A shadow is outside of the size, and no other scene has to come after the motion.
@@ -833,6 +847,27 @@ internal sealed class Scene
             }
         }
     }
+
+    /// <summary>Finds when the next figure changes that the user can see.</summary>
+    private void FindNextFigure(TimeSpan time)
+    {
+        foreach (ref readonly var node in _nodes.AsSpan())
+        {
+            if (node.Segment.Figure.Painter is not { } painter)
+            {
+                continue;
+            }
+
+            var place = GetPlace(node);
+            var change = painter.GetNextChange(node.Segment.Figure, time, Metrics.Scale * place.Scale, out var isInStep);
+            if (change < (isInStep ? NextStep : NextPulse) && place.IsVisible && Touches(node, place, out _, out _))
+            {
+                (NextPulse, NextStep) = isInStep ? (NextPulse, change) : (change, NextStep);
+            }
+        }
+    }
+
+    private ScenePlace GetPlace(in SceneNode node) => node.Group < 0 ? GetWindowPlace() : _places.AsSpan()[node.Group];
 
     private bool IsInView(in SceneGroup group)
     {
@@ -1012,7 +1047,7 @@ internal sealed class Scene
             : Matrix3x2F64.CreateScale(place.Scale) * Matrix3x2F64.CreateTranslation(offset.X, offset.Y);
     }
 
-    private static void Draw(PictureRecorder recorder, in SceneNode node, in ScenePlace place)
+    private void Draw(PictureRecorder recorder, in SceneNode node, in ScenePlace place)
     {
         if (!Touches(node, place, out var bounds, out var visible))
         {
@@ -1024,12 +1059,24 @@ internal sealed class Scene
         {
             using (recorder.Clip(visible))
             {
-                recorder.Draw(node.Segment.Recorder, matrix);
+                Draw(recorder, node.Segment, matrix);
             }
         }
         else
         {
-            recorder.Draw(node.Segment.Recorder, matrix);
+            Draw(recorder, node.Segment, matrix);
+        }
+    }
+
+    private void Draw(PictureRecorder recorder, Segment segment, in Matrix3x2F64 matrix)
+    {
+        if (segment.Figure.Painter is { } painter)
+        {
+            painter.Draw(segment.Figure, recorder, _path ??= new PathBuilder(), matrix, Metrics.Scale, _time, RestsPulses);
+        }
+        else
+        {
+            recorder.Draw(segment.Recorder, matrix);
         }
     }
 

@@ -24,7 +24,6 @@ public sealed partial class FixedTimeTests
         "Rendering/MeterShape.cs",
         "Rendering/ProgressShape.cs",
         "Rendering/ScopeShape.cs",
-        "Rendering/TimbreSpinner.cs",
     ];
 
     [TestMethod]

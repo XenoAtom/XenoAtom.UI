@@ -318,7 +318,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         }
     }
 
-    /// <summary>Gets one picture of what was just recorded, or <see langword="null"/> when something in it is clipped or has a group.</summary>
+    /// <summary>Gets one picture of what was just recorded, or <see langword="null"/> when something in it is clipped, has a group or repeats.</summary>
     /// <param name="first">The first item of it.</param>
     private Segment? GetPicture(int first)
     {
@@ -326,7 +326,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         foreach (ref readonly var item in items)
         {
             // What fades in it has ended when the look is needed, or nearly.
-            if (item.Kind is not (ItemKind.Picture or ItemKind.Fade))
+            if (item.Kind is not (ItemKind.Picture or ItemKind.Fade) || item.Segment is { Figure.Painter: not null })
             {
                 return null;
             }
@@ -499,6 +499,14 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     {
         Close();
         _items.Add(new Item(ItemKind.Pulse) { Pulse = pulse, Speed = window.Application!.MotionSpeed, Number = visual.Number });
+    }
+
+    /// <summary>Adds a drawing that the window thread makes again for each frame.</summary>
+    public void AddFigure(in SceneFigure figure)
+    {
+        Close();
+        GetOpenSegment().Figure = figure;
+        Close();
     }
 
     /// <summary>Begins the thumb of a scroll bar.</summary>

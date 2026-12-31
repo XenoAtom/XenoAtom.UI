@@ -37,7 +37,7 @@ Some things move also when an app has turned the rest off, because they say some
 
 | What | How | Time |
 |---|---|---|
-| Waiting | A spinner, but only after an eighth | Three sixteenths and a rest |
+| Waiting | A spinner, but only after an eighth. An arc goes round and grows and shrinks on its way | 1.6 seconds for two turns |
 | Nobody knows how long | A piece runs through the bar, always with the same speed | Three beats |
 | Progress comes in steps | The front goes evenly to the next one, and is there when the one after it comes | An eighth at most |
 
@@ -48,9 +48,9 @@ What a finger has thrown glides on, too.
 1. **Motion explains a change**: where it came from, what it belongs to. Nothing moves as decoration, and nothing between a user and an answer.
 2. **The hand wins.** A drag, a slider and a scroll follow the hand without a spring. Only what a finger lets go glides on, with the speed of the hand.
 3. **A way can turn.** A new target starts from the present place and speed.
-4. **Less motion**, when the system asks for it: ways become fades, loops stop. The framework does this in one place.
+4. **Less motion**, when the system asks for it: ways become fades, loops stop. A spinner stands still and fades slowly, so that nobody takes the app for dead. The framework does this in one place.
 5. **What is idle draws nothing.**
-6. **What the machine does is even.** It has one speed, and no spring. Only a mark that stays at its place, such as in a spinner, goes on and off in steps.
+6. **What the machine does is even.** It has one speed, and no spring. A spinner may be faster and slower inside of its loop, but it never stops, and nobody sees where the loop begins.
 
 ## In CSS
 

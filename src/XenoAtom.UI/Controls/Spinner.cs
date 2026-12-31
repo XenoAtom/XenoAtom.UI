@@ -13,12 +13,34 @@ namespace XenoAtom.UI.Controls;
 /// <code>
 /// new If(() => packages.IsLoading, () => new HStack(new Spinner(), "Reading the packages").Spacing(8))
 /// </code>
-/// It keeps its place, and is seen only an eighth after it has come into the window. So quick work does not make it flash.
+/// It is as high as a line of text. Set <see cref="Visual.Width"/> or <see cref="Visual.Height"/> for a larger one. It keeps its place, and is seen only an eighth after it has come into the window. So quick work does not make it flash.
 /// </remarks>
 public sealed partial class Spinner : Control
 {
     private SeenRun? _seen;
     private UITimer? _timer;
+
+    // How long its loop took the last time, and when one began.
+    private TimeSpan _period;
+    private TimeSpan _start;
+
+    /// <summary>
+    /// Gets or sets how it looks, such as <see cref="SpinnerLooks.Orbit"/> or a <see cref="SpinnerLook"/> of the application. By default <see langword="null"/>: what <c>Use</c> gives to it or to
+    /// all, and otherwise the skin.
+    /// </summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial ControlRenderer<Spinner>? Look { get; set; }
+
+    /// <summary>
+    /// Gets or sets the color. By default the look decides, which takes <see cref="ThemeColor.Signal"/>. On a surface with a color of its own for texts, such as the main button of a dialog, it has
+    /// the color of the text.
+    /// </summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial ThemeColor Color { get; set; }
+
+    /// <summary>Gets or sets how fast it is: 2 takes half of the time, and 0 stands still. <see cref="MotionSettings.Speed"/> counts too. By default 1.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial double Speed { get; set; } = 1;
 
     /// <summary>Gets whether it is seen now. It is not in the first moment.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
@@ -29,6 +51,23 @@ public sealed partial class Spinner : Control
     {
         ArgumentNullException.ThrowIfNull(skin);
         return skin.GetSpinner(this);
+    }
+
+    /// <inheritdoc/>
+    internal override ControlRenderer? OwnLook => Look;
+
+    /// <summary>Gets when a loop begins. After a change of the speed it goes on from the place where it is, and otherwise all are in step.</summary>
+    internal TimeSpan GetStart(LoopPicture picture, double speed)
+    {
+        var period = picture.GetPeriod(Speed * speed);
+        if (_period != period && _period > TimeSpan.Zero && period > TimeSpan.Zero)
+        {
+            var now = Hosting.ApplicationInfo.GetTime(SystemWindow!.Application!.TimeProvider);
+            _start = now - (LoopPainter.GetPart(now, _start, _period) * period);
+        }
+
+        _period = period > TimeSpan.Zero ? period : _period;
+        return _start;
     }
 
     /// <inheritdoc/>

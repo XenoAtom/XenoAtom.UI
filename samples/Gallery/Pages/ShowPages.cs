@@ -315,10 +315,9 @@ internal static class ShowPages
             Sample = ("SparklineSample.cs", SparklineSample.Create),
             Doc = LiveDoc,
         },
-        new("Spinner", Group, Icons.Sync, "Something goes on, and it will not take long.")
+        new("Spinner", Group, Icons.Sync, "Something goes on, and it will not take long. It comes only when an answer takes longer than an eighth, so quick work does not flash. Choose one of the looks, or make your own.")
         {
-            Stage = static () => new Stage(new Spinner { Name = "Reading the packages" }),
-            Examples = [new("With a text", "It comes only when an answer takes longer than an eighth, so quick work does not flash.", static () => new HStack(new Spinner(), "Reading 214 packages") { Spacing = 8 })],
+            Stage = SpinnerPage.CreateStage,
             Sample = ("SpinnerSample.cs", SpinnerSample.Create),
             Doc = Doc,
         },

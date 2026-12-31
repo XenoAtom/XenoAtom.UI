@@ -233,7 +233,7 @@ public class Skin
     /// <summary>Gets what draws a spinner.</summary>
     /// <param name="spinner">The spinner.</param>
     /// <returns>The renderer.</returns>
-    public virtual ControlRenderer<Spinner> GetSpinner(Spinner spinner) => TimbreSpinner.Default;
+    public virtual ControlRenderer<Spinner> GetSpinner(Spinner spinner) => SpinnerLooks.Sweep;
 
     /// <summary>Gets what draws the seam of a splitter.</summary>
     /// <param name="handle">What the user takes.</param>
