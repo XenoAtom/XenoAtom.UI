@@ -1,6 +1,5 @@
 ﻿Window "Files"
   TitleBar
-    Text ""
     Text "Files"
     Group "Open folders"
       TabList

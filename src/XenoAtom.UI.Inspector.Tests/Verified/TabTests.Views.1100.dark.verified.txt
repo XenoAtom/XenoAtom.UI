@@ -1,6 +1,5 @@
 ﻿Window "Inspector"
   TitleBar
-    Text ""
     Group "Apps and recordings"
       TabList
         Tab "Shop", 1 of 3
