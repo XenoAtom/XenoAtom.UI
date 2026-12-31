@@ -246,6 +246,71 @@ public sealed partial class VulkanTests
         }
     }
 
+    [TestMethod]
+    public void PipelineCache_OfADeviceOfSomebodyElse_IsKept()
+    {
+        CreateGraphics().Dispose();
+        var folder = Path.Combine(Path.GetTempPath(), $"XenoAtom.UI.{Guid.NewGuid():N}");
+        var file = Path.Combine(folder, "new", "pipelines");
+        try
+        {
+            Assert.AreEqual(0, Run(file), "There is no file yet.");
+            var data = File.ReadAllBytes(file);
+            Assert.IsNotEmpty(data);
+            var time = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(file, time);
+            Assert.AreEqual(data.Length, Run(file), "The device gets what the file has.");
+            Assert.AreEqual(time, File.GetLastWriteTimeUtc(file), "Nothing is new.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static int Run(string path)
+        {
+            var (count, length) = (0, -1);
+            using var manager = GraphicsManager.Create();
+            GraphicsDevice? device = null;
+            try
+            {
+                using (var graphics = new VulkanGraphics(path, data =>
+                {
+                    (count, length) = (count + 1, data.Length);
+                    return device = manager.GetBestAdapter().CreateDevice(new GraphicsDeviceOptions { PipelineCacheData = data });
+                }))
+                {
+                    Assert.AreSame(device, graphics.Device);
+                    graphics.Prepare();
+                    using var window = new FakeWindow(graphics);
+                    Assert.AreEqual(PresentResult.Shown, window.Present());
+
+                    // A lost device is not replaced: it has another owner.
+                    Assert.IsFalse(graphics.Restart());
+                }
+
+                Assert.AreEqual(1, count);
+                Assert.IsNotEmpty(device!.GetPipelineCacheData(), "The device still lives.");
+                return length;
+            }
+            finally
+            {
+                device?.Dispose();
+            }
+        }
+    }
+
+    [TestMethod]
+    public void PipelineCache_OfADeviceOfSomebodyElse_ChecksItsArguments()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"XenoAtom.UI.{Guid.NewGuid():N}");
+        Assert.ThrowsExactly<ArgumentNullException>(() => new VulkanGraphics(null!, static _ => null!));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new VulkanGraphics(path, null!));
+        Assert.ThrowsExactly<ArgumentException>(() => new VulkanGraphics("", static _ => null!));
+        Assert.ThrowsExactly<InvalidOperationException>(() => new VulkanGraphics(path, static _ => null!));
+        Assert.IsFalse(File.Exists(path));
+    }
+
     private static VulkanGraphics CreateGraphics()
     {
         try
