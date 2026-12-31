@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Testing;
@@ -243,6 +244,32 @@ public sealed class WindowEndTests
         run.Turn();
         Assert.ThrowsExactly<InvalidOperationException>(() => Application.Current.Show(next));
         Assert.IsFalse(run.Runner.IsRunning);
+    }
+
+    [TestMethod]
+    public void TheLastWindow_EndsTheApplication_WhenNothingIsLeftOfTheFirst()
+    {
+        using var runner = new ApplicationRunner(new ScriptedPlatform(), static () => new Window("First"));
+        runner.Turn();
+        var next = new Window("Next");
+        var first = Replace(runner, next);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.IsFalse(first.IsAlive);
+        Assert.IsTrue(runner.IsRunning);
+        next.Close();
+        Assert.IsFalse(runner.IsRunning);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference Replace(ApplicationRunner runner, Window next)
+    {
+        var first = Application.Current.Windows[0];
+        Application.Current.Show(next);
+        first.Close();
+        runner.Turn();
+        return new WeakReference(first);
     }
 
     [TestMethod]

@@ -907,7 +907,7 @@ public sealed class Application
     /// <summary>Ends the application after its last window. The function that creates the first one can open and close others before.</summary>
     private void EndWhenEmpty()
     {
-        if (_windows.Count == 0 && _closing == 0 && Loop.FirstWindow is not null)
+        if (_windows.Count == 0 && _closing == 0 && Loop.HasFirstWindow)
         {
             Loop.End();
         }
