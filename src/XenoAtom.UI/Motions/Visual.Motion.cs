@@ -249,7 +249,7 @@ public partial class Visual
 
             bounds = motions.Find(visual.Number)?.Move(bounds) ?? bounds;
             var position = visual.Bind.Position.Peek();
-            var shift = isScrolled ? default : visual.ScrolledBy?.GetSeenShift(motions.Clock) ?? default;
+            var shift = (isScrolled ? visual.ScrolledBy?.PeekShift() : visual.ScrolledBy?.GetSeenShift(motions.Clock)) ?? default;
             bounds = bounds.Offset(new SizeF64(position.X + shift.Width, position.Y + shift.Height));
         }
 
