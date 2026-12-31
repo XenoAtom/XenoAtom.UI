@@ -21,7 +21,7 @@ Measured on 2026-12-31 on Linux, in the middle of 5 rounds, drawn by the process
 
 **Where XenoAtom.UI is worse:**
 
-- **With Vulkan by software it starts more slowly:** 278 ms, and Avalonia 114 ms. The very first start takes 2.1 seconds, and Avalonia 0.26: the processor has to compile the shaders then. [A real GPU](shipping.md) of an Apple M4 Pro took 104 ms for the first start of another small app.
+- **With Vulkan by software it starts more slowly:** 278 ms, and Avalonia 114 ms. The very first start takes 2.1 seconds, and Avalonia 0.26: the processor has to compile the shaders then, and the one for shadows alone takes about three quarters of the time. An app only meets this with `Desktop.Vulkan`: `Desktop.Default` draws without Vulkan when there is no GPU. [A real GPU](shipping.md) of an Apple M4 Pro took 104 ms for the first start of another small app.
 - **With Vulkan by software it needs more memory for a small window:** 239 MiB, and Avalonia 167 MiB.
 - **The first picture with the processor is no faster** than the one of Avalonia. The difference is smaller than the one between two starts.
 - **What this page does not measure:** the others have more controls, more systems, such as phones and the web, more tools, and years of use in real apps. XenoAtom.UI has no release yet.
