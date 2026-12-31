@@ -78,7 +78,7 @@ public class WaveProgressLook : ProgressBarLook
     {
         var line = Math.Min(Line, track.Height);
         var (height, wave) = ((track.Height - line) / 2, (x + (shift ?? 0) - track.Left) / WaveLength);
-        if (!IsCalm(control) && IsAtWork(control) && !control.SystemWindow!.Application!.TracksReducedMotion)
+        if (!IsCalm(control) && IsAtWork(control) && !control.SystemWindow!.Application!.HasReducedMotion)
         {
             // A dot that goes up and down as the line does at this place.
             var period = Period / ProgressShape.GetSpeed(control) / context.MotionSpeed;

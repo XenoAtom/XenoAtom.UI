@@ -20,6 +20,7 @@ sealed class Application // only the library creates one
   SystemLook FollowSystem { get; set; }
   GraphicsInfo? Graphics { get; }
   bool HasFileDialogs { get; }
+  bool HasReducedMotion { get; }
   AppIdentity? Identity { get; }
   ApplicationInfo Info { get; }
   KeyboardStyle KeyboardStyle { get; }

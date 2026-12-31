@@ -75,7 +75,7 @@ public class RingProgressLook : ProgressBarLook
         {
             place.Stroke(context, kept.Path, radius, line, Top, Math.Tau, context.GetColor(color));
         }
-        else if (IsAtWork(control) && !control.SystemWindow!.Application!.TracksReducedMotion)
+        else if (IsAtWork(control) && !control.SystemWindow!.Application!.HasReducedMotion)
         {
             context.Loop(kept.GetRun(line / diameter), RectF64.FromSize(place.Center.X - radius, place.Center.Y - radius, diameter, diameter), color, ProgressShape.GetSpeed(control), start: default, rest: double.NaN);
         }

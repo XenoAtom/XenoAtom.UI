@@ -58,7 +58,7 @@ internal ref struct ScopeShape : IDisposable
         }
 
         // Without motion, the last value is at the right side, and all goes one step further with the next one.
-        _isReduced = control.SystemWindow!.Application!.TracksReducedMotion;
+        _isReduced = control.SystemWindow!.Application!.HasReducedMotion;
         _shown = _isReduced ? values[^1].Time : _now;
         _isStill = _isReduced || control.IsPaused;
         _delay = _isReduced ? TimeSpan.Zero : HistoryCurve.GetDelay(history) + s_grace;
