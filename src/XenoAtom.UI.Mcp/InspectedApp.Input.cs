@@ -753,7 +753,7 @@ partial class InspectedApp
             }
         }
 
-        var keys = shortcut is null || !HasPointer ? null : AgentPainter.CreateLabel(application.Texts, shortcut, agent.Color, (window.Scope?.Theme ?? Theme.Nocturne).Sizes.TextScale);
+        var keys = shortcut is null || !HasPointer ? null : AgentPainter.CreateLabel(application, shortcut, agent.Color, (window.Scope?.Theme ?? Theme.Nocturne).Sizes.TextScale);
         return new StepPlan(window, place, shown, letters, key, CreateLabel(window), keys, needsClick, isForKeyboard && HasSecretKeyboard(window));
 
         static bool HasSecretKeyboard(Window window) => window.FocusedVisual is { } focused && SnapshotBuilder.IsSecret(focused);
@@ -770,7 +770,7 @@ partial class InspectedApp
         var (name, color, scale) = (agent.ShortName, agent.Color, (window.Scope?.Theme ?? Theme.Nocturne).Sizes.TextScale);
         if (_label is not { } label || label.Name != name || label.Color != color || label.Scale != scale)
         {
-            _label = label = (name, color, scale, AgentPainter.CreateLabel(application.Texts, name, color, scale));
+            _label = label = (name, color, scale, AgentPainter.CreateLabel(application, name, color, scale));
         }
 
         return label.Picture;

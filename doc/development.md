@@ -11,7 +11,7 @@ dotnet test -c Release
 | Project | |
 | :--- | :--- |
 | `XenoAtom.UI` | Visuals, phases, controls, renderers, themes, input, hosting |
-| `XenoAtom.UI.Generators` | The generator of the fluent methods and the [analyzers](analyzers.md). They are in the package `XenoAtom.UI` |
+| `XenoAtom.UI.Generators` | The generator of the fluent methods and the [analyzers](https://xenoatom.github.io/ui/docs/warnings/). They are in the package `XenoAtom.UI` |
 | `XenoAtom.UI.Vulkan` | Shows frames with the GPU |
 | `XenoAtom.UI.Sdl` | Windows with SDL |
 | `XenoAtom.UI.AccessKit` | Connects a window with the [screen readers](screen-readers.md) of the system |
@@ -104,13 +104,13 @@ When two branches have changed a file, merge the code first and then write the f
 
 ## Code in the docs
 
-`XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `SECURITY.md`, `doc/` and `skills/`, and each `<code>` in the XML docs of the packages, with the generators and the analyzers that an app gets. It takes some seconds:
+`XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `SECURITY.md`, `doc/`, `site/` and `skills/`, and each `<code>` in the XML docs of the packages, with the generators and the analyzers that an app gets. It takes some seconds:
 
 ```sh
 dotnet test XenoAtom.UI.Docs.Tests -c Release
 ```
 
-A block is what a reader copies: statements, one expression without a semicolon, members or types. An example with `using` lines is a whole file and has only these. All others see each namespace of the library but `XenoAtom.Drawing.Text`.
+A block is what a reader copies: statements, one expression without a semicolon, members or types. An example with `using` lines is a whole file and has only these, and its namespace is that of the page. All others see each namespace of the library but `XenoAtom.Drawing.Text`.
 
 What the code needs and does not show is in a comment on the same page, which only the author sees. Put it below the title:
 
@@ -299,6 +299,40 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `ToolBar` | 193 KB | 27.7 KB |
 | `Tooltip` | 45 KB | – |
 
+**A log** with `-- log`. Each number is for a frame of 1920 x 1080 with 1,667 new lines, which is 100,000 lines each second. All rows show other lines then. The computer is the same:
+
+| | UI thread and window thread | Allocated |
+| :--- | ---: | ---: |
+| It follows the newest line | 1.5 ms | 0 |
+| Long lines wrap | 1.5 ms | 0 |
+| A filter hides half of them | 1.7 ms | 0 |
+| Somebody reads older lines | 1.3 ms | 0 |
+| Only one new line | 0.1 ms | 0 |
+
+- **`Add`** takes about 0.13 µs with one thread, and 0.25 µs with eight at once. It allocates nothing once the log is full.
+- **A search** through a full log of 64 MiB takes 11 ms when it finds nothing. So does another filter, more or less: both look at all lines.
+- **While nothing comes**, nothing runs.
+
+**Live values** in a window of twice the pixels:
+
+| | App | GPU, each frame | Allocated |
+| :--- | ---: | ---: | ---: |
+| A new value in a scope of 360 × 96 with 60 values | 17 µs | 0.4 ms | 0 |
+| A new value in each of 50 sparklines, together | 37 µs | 0.5 ms, only with a new value | 0 |
+
+A scope draws while its curve moves, and a sparkline only when it has a new value.
+
+Most of the work is done for each frame and not for each value, so the number of frames decides. The sample `System` as a native program shows a curve of a minute that moves 0.28 pixels of the screen in a refresh of 120 Hz. With each second refresh it has 61 frames a second, and with each one it would have 119:
+
+| Driver of macOS | Each refresh | Each second one |
+| :--- | ---: | ---: |
+| KosmicKrisp | 10.8 % of a core | 7.0 % of a core |
+| MoltenVK | 10.9 % | 6.7 % |
+
+These are medians of 2026-12-30. The computer was busy with other work, so compare the columns and do not take one number alone.
+
+**The command palette** with 5,000 commands opens in 1 ms, and a letter takes 0.4 ms.
+
 ## Real windows
 
 No test needs a display. `XenoAtom.UI.Sdl.Checks` is a program that needs one. It opens windows, plays the user, and compares the picture of each window on the screen with its scene. CI runs it on Linux, on an X server without a screen and in a Wayland compositor:
@@ -369,6 +403,56 @@ It fails with the name of what came in. To look for something else:
 ```sh
 grep -c TimbrePlate ../samples/Counter/obj/Release/net11.0/*/native/Counter.map.xml    # 0
 ```
+
+### What is in a program
+
+The native [Counter](../samples/Counter) for macOS on Arm, in bytes:
+
+| | |
+| :--- | ---: |
+| `Desktop.Software` | 5,822,248 |
+| `Desktop.Vulkan` | 7,659,032 |
+| `Desktop.Default`, with both | 8,172,776 |
+
+Beside the program are SDL with 2.4 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 26.3 MB, and the archive of the gallery for Linux on Arm 11.2 MB.
+
+This is in the program with `Desktop.Vulkan`:
+
+| Part | KB |
+| :--- | ---: |
+| .NET: the runtime, the garbage collector and the base library | 1,758 |
+| Names, tables and constants that belong to no single part, with the font (150) | 1,703 |
+| XenoAtom.Drawing | 1,206 |
+| The shaders of XenoAtom.Drawing.Vulkan, which are compressed | 882 |
+| XenoAtom.UI, with its bridges to SDL (68) and Vulkan (17) | 531 |
+| XenoAtom.Drawing.Vulkan without its shaders | 526 |
+| XenoAtom.Graphics and the functions of Vulkan | 453 |
+| XenoAtom.Drawing.Text | 382 |
+| XenoAtom.Collections, Interop and Allocators | 121 |
+| XenoAtom.Reactive | 98 |
+
+**What the base library adds** at the first use: `Console` 55 KB, `TimeZoneInfo` 53 KB, `Trace` 11 KB.
+
+## The driver of macOS
+
+macOS has no Vulkan, so the packages bring MoltenVK. The Vulkan SDK also has another driver, KosmicKrisp of Mesa. All 2,930 GPU tests of XenoAtom.Drawing 0.6.0 pass with MoltenVK 1.4.2, and it starts much faster:
+
+| `Counter`, from the start of the process to its first picture | MoltenVK 1.4.2 | KosmicKrisp of SDK 1.4.370 |
+| :--- | ---: | ---: |
+| First start of the app | 104 ms (best 101) | 328 ms (best 324) |
+| Later starts | 102 ms (best 97) | 231 ms (best 226) |
+
+These are the middle and the best of 20 starts on an Apple M4 Pro with macOS 27.3, while other programs used the computer. The app was built with NativeAOT. macOS checks a new program once more before its very first start, which is not in the numbers. KosmicKrisp needs more than 100 ms only to be loaded. It also compiles more slowly, and `pipelines.vulkan` saves this for later starts.
+
+MoltenVK does not tell which frame an image still holds. So each frame is drawn completely there, and with KosmicKrisp only what has changed. This costs the GPU some time, and the CPU next to nothing:
+
+| `Gallery`, time of the GPU for a frame, median | MoltenVK 1.4.2 | KosmicKrisp of SDK 1.4.370 |
+| :--- | ---: | ---: |
+| A slider that is dragged, 1,800 × 1,200 pixels | 0.53 ms | 0.18 ms |
+| A slider that is dragged, 3,400 × 1,946 pixels | 1.23 ms | 0.18 ms |
+| A progress bar without a value, 3,400 × 1,946 pixels | 1.17 ms | 0.14 ms |
+
+This is the same computer, with a display that was asleep.
 
 ## Fonts
 

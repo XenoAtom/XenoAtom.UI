@@ -19,7 +19,7 @@ internal static class CanvasPages
 {
     public static GalleryPage[] All { get; } =
     [
-        new("Canvas", "Show", Icons.Brush, "A plane on which the app draws, such as a plan, a map or a page to draw on. What the user presses and moves on it is a node, and draws itself.")
+        new("Canvas", "Show", Icons.Brush, "A surface to draw on, such as a plan, a map or a page. Whatever people can press or move on it is a node that draws itself.")
         {
             Stage = static () =>
             {
@@ -67,7 +67,7 @@ internal static class CanvasPages
                 ("0", "Everything"),
             ],
             Sample = ("CanvasSample.cs", CanvasSample.Create),
-            Doc = "doc/canvas.md",
+            Doc = "site/docs/canvas.md",
         },
     ];
 

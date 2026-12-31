@@ -15,11 +15,11 @@ namespace Gallery.Pages;
 internal static class ChartPages
 {
     private const string Group = "Show";
-    private const string Doc = "doc/charts.md";
+    private const string Doc = "site/docs/charts.md";
 
     public static GalleryPage[] All { get; } =
     [
-        new("Line chart", Group, Icons.ChartLine, "How values change, and against others. It takes a few points or some millions, stands still or goes on with the time.")
+        new("Line chart", Group, Icons.ChartLine, "Shows how values change, and how they compare. It takes a few points or millions of them, and can move with time.")
         {
             Stage = static () =>
             {
@@ -72,7 +72,7 @@ internal static class ChartPages
             Sample = ("LineChartSample.cs", LineChartSample.Create),
             Doc = Doc,
         },
-        new("Bar chart", Group, Icons.ChartBar, "Which one is the largest, and how much larger. Upwards for a few short names, to the side for long ones, grouped or stacked for several values.")
+        new("Bar chart", Group, Icons.ChartBar, "Shows which one is the largest, and by how much. Upright for a few short names, sideways for long ones, grouped or stacked for several values.")
         {
             Stage = static () =>
             {

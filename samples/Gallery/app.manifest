@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What Windows reads before the program runs. See doc/shipping.md. -->
+<!-- What Windows reads before the program runs. See site/docs/windows-os.md. -->
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <assemblyIdentity version="1.0.0.0" name="io.xenoatom.ui.samples.gallery" />
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">

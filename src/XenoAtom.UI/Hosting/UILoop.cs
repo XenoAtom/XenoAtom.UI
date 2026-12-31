@@ -103,6 +103,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Gets how often live values have changed, which come from other threads too.</summary>
     public int LiveRuns { get; private set; }
 
+    /// <summary>Gets or sets whether live values change without a wait for the next frame. A test waits for other threads while its clock stands still, so no frame would come.</summary>
+    public bool TakesLiveAtOnce { get; set; }
+
     /// <summary>Gets whether the application has ended.</summary>
     public bool IsDone => _isDone;
 
@@ -593,7 +596,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private bool IsTimeForLive()
     {
         // While the loop waits for a frame, the display gives the pace, also a slow one.
-        if (_hasTicked || !_hasLive || _windows.TimeProvider.GetElapsedTime(_liveTime) >= (_isLiveAsked ? LivePatience : LiveInterval))
+        if (_hasTicked || !_hasLive || TakesLiveAtOnce || _windows.TimeProvider.GetElapsedTime(_liveTime) >= (_isLiveAsked ? LivePatience : LiveInterval))
         {
             return true;
         }

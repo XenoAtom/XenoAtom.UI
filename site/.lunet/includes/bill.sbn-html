@@ -1,0 +1,19 @@
+<pre><code class="language-csharp">var bill = new State&lt;double&gt;(86.40);
+var people = new State&lt;int&gt;(4);
+
+return new Window("Share a bill")
+{
+    Content = new VStack(
+        new TextBlock(() =&gt; $"{bill.Value / people.Value:0.00} each")
+            .Kind(TextKind.Display),
+        new TextBlock(() =&gt; $"The bill is {bill.Value:0.00}"),
+        new Slider(bill)
+            { Name = "Bill", Maximum = 200, Step = .1, Width = 300 },
+        new HStack(
+            new Button("One less").Click(() =&gt; people.Value--)
+                .IsEnabled(() =&gt; people.Value &gt; 1),
+            new TextBlock(() =&gt; $"{people.Value} people"),
+            new Button("One more").Primary().Click(() =&gt; people.Value++))
+            .Spacing(12))
+        .Spacing(16).Padding(24),
+};</code></pre>

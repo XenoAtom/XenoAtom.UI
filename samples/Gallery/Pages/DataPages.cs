@@ -17,13 +17,13 @@ namespace Gallery.Pages;
 internal static class DataPages
 {
     private const string Group = "Data";
-    private const string Doc = "doc/lists.md";
+    private const string Doc = "site/docs/lists.md";
 
     private static readonly string[] s_months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
     public static GalleryPage[] All { get; } =
     [
-        new("List", Group, Icons.List, "Items from top to bottom, each one in a row with any content. A million of them cost no more than a few.")
+        new("List", Group, Icons.List, "Items from top to bottom, each in a row with any content. A million of them cost no more than a few.")
         {
             Stage = static () =>
             {
@@ -82,7 +82,7 @@ internal static class DataPages
             ],
             Doc = Doc,
         },
-        new("Tiles", Group, Icons.Grid, "Items beside each other, such as the pictures of a folder. The tiles grow until they fill the line, or keep the shape of their pictures.")
+        new("Tiles", Group, Icons.Grid, "Items side by side, such as the pictures in a folder. The tiles grow to fill the line, or keep the shape of their pictures.")
         {
             Stage = static () =>
             {
@@ -121,7 +121,7 @@ internal static class DataPages
             ],
             Doc = Doc,
         },
-        new("Tree", Group, Icons.Folder, "Items with others in them. Somebody opens an item to see them, and they can be read only then.")
+        new("Tree", Group, Icons.Folder, "Items with other items inside. Open one to see them. The app can wait until then to load them.")
         {
             Stage = static () =>
             {
@@ -166,7 +166,7 @@ internal static class DataPages
                 ("F2", "Writes another name, when it can have one"),
                 ("Enter", "Opens what the item stands for"),
             ],
-            Doc = "doc/trees.md",
+            Doc = "site/docs/trees.md",
         },
         new("Selection list", Group, Icons.Check, "A list with a check box for each item, and one for all of them.")
         {
@@ -182,9 +182,9 @@ internal static class DataPages
             },
             Sample = ("SelectionListSample.cs", SelectionListSample.Create),
             Keys = [("Up, Down", "Goes to another item"), ("Space", "Turns its check on or off"), ("Tab", "Goes from the line for all to the items"), ("A letter", "Goes to the next item that begins with it")],
-            Doc = "doc/lists.md",
+            Doc = "site/docs/lists.md",
         },
-        new("Data grid", Group, Icons.Grid, "Items in rows, with a column for each value. Somebody sorts and filters them, changes the columns, and writes in the cells.")
+        new("Data grid", Group, Icons.Grid, "Items in rows, with a column for each value. People can sort and filter them, change the columns, and edit the cells.")
         {
             Stage = static () =>
             {
@@ -230,9 +230,9 @@ internal static class DataPages
                 ("In the titles: Space, or Shift with it", "Sort by the column, or by one more"),
                 ("In the titles: Ctrl or ⌘ with Left, Right", "Make the column narrower or wider, with Shift move it"),
             ],
-            Doc = "doc/grids.md",
+            Doc = "site/docs/grids.md",
         },
-        new("Log", Group, Icons.File, "The lines of a program that goes on. It shows the newest one until somebody scrolls away, and takes 100,000 lines each second from any thread.")
+        new("Log", Group, Icons.File, "The output of a running program. It follows the newest line until someone scrolls away, and takes 100,000 lines a second from any thread.")
         {
             Stage = static () =>
             {
@@ -275,7 +275,7 @@ internal static class DataPages
                 ("Ctrl+C or ⌘C", "Copies it"),
                 ("F3, on a Mac also ⌘G", "Goes to the next match, and with Shift to the one before"),
             ],
-            Doc = "doc/logs.md",
+            Doc = "site/docs/logs.md",
         },
     ];
 

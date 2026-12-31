@@ -22,7 +22,7 @@ public sealed class RendererStateAnalyzer : DiagnosticAnalyzer
         UITypes.Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        helpLinkUri: "https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/analyzers.md#xui005");
+        helpLinkUri: "https://xenoatom.github.io/ui/docs/warnings/#xui005");
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [s_rule];

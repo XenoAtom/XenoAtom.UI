@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Takes the pictures of the website, see readme.md. -->
+  <PropertyGroup>
+    <RootNamespace>Shots</RootNamespace>
+    <!-- The gallery and the sample apps compile some files in common, such as the colors of C#. The ones from here count. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <!-- A test takes the pictures again. -->
+    <InternalsVisibleTo Include="XenoAtom.UI.Site.Tests" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="XenoAtom.Drawing.Svg" />
+    <PackageReference Include="XenoAtom.Reactive" GeneratePathProperty="true" />
+    <ProjectReference Include="..\..\..\samples\Editor\Editor.Views\Editor.Views.csproj" />
+    <ProjectReference Include="..\..\..\samples\Files\Files.Views\Files.Views.csproj" />
+    <ProjectReference Include="..\..\..\samples\System\SystemApp.Views\SystemApp.Views.csproj" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The gallery is a program, so its pages are compiled here, as for its tests. -->
+    <Compile Include="..\..\..\samples\Gallery\*\*.cs" Exclude="..\..\..\samples\Gallery\bin\**;..\..\..\samples\Gallery\obj\**" Link="Gallery\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="HomeShots.cs" LogicalName="HomeShots.cs" />
+    <EmbeddedResource Include="..\..\..\samples\Gallery\Samples\*.cs" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\..\samples\Gallery\Svg\*.svg" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\..\src\XenoAtom.UI\Text\Recursive.ttf" LogicalName="Recursive.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The pictures of the guide come from the code of its pages. The test of the docs compiles them in the same way. -->
+    <Compile Include="..\..\..\src\XenoAtom.UI.Docs.Tests\DocPage.cs;..\..\..\src\XenoAtom.UI.Docs.Tests\PageCompiler.cs;..\..\..\src\XenoAtom.UI.Docs.Tests\Repository.cs" Link="Guide\%(Filename)%(Extension)" />
+    <Reference Include="$(PkgXenoAtom_Reactive)\analyzers\dotnet\cs\XenoAtom.Reactive.Generators.dll" />
+    <Reference Include="$(NetCoreTargetingPackRoot)\Microsoft.NETCore.App.Ref\$(BundledNETCoreAppPackageVersion)\analyzers\dotnet\cs\System.Text.Json.SourceGeneration.dll" Aliases="JsonGenerator" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Inspector\XenoAtom.UI.Inspector.csproj" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Two apps of the guide that are programs: the one that a page builds, and the second template. -->
+    <Compile Include="..\..\..\samples\Packing\MainWindow.cs;..\..\..\samples\Packing\PackingList.cs" Link="Guide\Packing\%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\src\XenoAtom.UI.Templates\content\xenoui\habits\Starter.1\**\*.cs;..\..\..\src\XenoAtom.UI.Templates\content\xenoui\habits\Starter.1.Controls\**\*.cs" Link="Guide\Habits\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <Import Project="..\..\..\samples\Pictures\GalleryPictures.targets" />
+</Project>

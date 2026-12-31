@@ -361,6 +361,7 @@ public sealed class BackgroundTaskTests
     public void ThePicture(string kind)
     {
         using var app = new TestApplication(() => new Window("Test") { Width = 420, Height = 300, Content = kind == "list" ? new TaskList { Margin = new InsetsF64(16) } : new TextBlock("Files") }, new TestOptions { Scale = 2 });
+        var start = app.Application.TimeProvider.GetUtcNow();
         var work = new Work();
         var task = work.Start(app, "Copy 300 files");
         task.Report(0, "holiday.jpg");
@@ -385,7 +386,9 @@ public sealed class BackgroundTaskTests
             unknown.Start(app, "Search");
         }
 
+        // When the other thread is late, the last state comes with the next frame, and the bar that waits is further. So the picture is of a time and not of a frame.
         app.FinishMotion();
+        app.Advance(start + TimeSpan.FromSeconds(2.5) - app.Application.TimeProvider.GetUtcNow());
         app.Capture().Verify(kind);
     }
 

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Inspection;
@@ -129,6 +130,33 @@ public sealed class LiveValueTests
     }
 
     private string GetText(int index) => _texts[index].Shown!.Text.ToString();
+
+    /// <summary>The first value has used up the frame, and the clock of a test stands still while it waits. The second one comes all the same.</summary>
+    [TestMethod]
+    [DataRow(TestThreads.One)]
+    [DataRow(TestThreads.Two)]
+    public void AValueThatComesLate_IsSeenByATestThatWaits(TestThreads threads)
+    {
+        var number = new LiveState<int>(0);
+        using var app = new TestApplication(() => new Window("Test") { Content = new TextBlock(() => $"{number.Value}") }, new TestOptions { Threads = threads });
+        number.Set(1);
+        app.WaitUntil(() => app.Exists(Role.Text, "1"));
+        var before = app.Application.TimeProvider.GetUtcNow();
+        new Thread(() =>
+        {
+            Thread.Sleep(50);
+            number.Set(2);
+        }).Start();
+        app.WaitUntil(() => app.Exists(Role.Text, "2"), TimeSpan.FromSeconds(2));
+        Assert.AreEqual(before, app.Application.TimeProvider.GetUtcNow());
+
+        // Without a wait, the pace is the one of the display again.
+        number.Set(3);
+        app.Turn();
+        Assert.IsTrue(app.Exists(Role.Text, "2"));
+        app.Advance(TimeSpan.FromMilliseconds(17));
+        Assert.IsTrue(app.Exists(Role.Text, "3"));
+    }
 
     /// <summary>Another thread writes all values, once for each millisecond.</summary>
     private void Write(TestApplication app, int milliseconds)

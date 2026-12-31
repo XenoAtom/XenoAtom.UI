@@ -32,7 +32,7 @@ An app does nothing for this. The value, the keyboard and what a screen reader s
 | The start of a hover and of a press | |
 | A hover on what stands in a row: items of lists, trees, grids, menus, tabs, and buttons with `ButtonKind.Quiet` | Both ends are there at once, so no trail follows the pointer |
 | The caret, typed text, a selection | |
-| Rows of data that come, go or move | An app can ask for it with [`RowMotion`](lists.md) |
+| Rows of data that come, go or move | An app can ask for it with [`RowMotion`](https://xenoatom.github.io/ui/docs/lists/) |
 | The content of a window that gets another size | |
 
 - **What opens is complete in its first frame.** It never shines through, so it can be read while it moves, and it takes a key and a click from the start.
@@ -54,7 +54,7 @@ app.Motions = MotionSettings.None;                              // No control mo
 - **It counts from the next action on.** What is on its way still arrives.
 - **`Speed`** goes from 0.01 to 100. It also counts for each `Motion` of the app, and for what repeats. With 0.1 the author of a control sees each step.
 - **`MotionSettings.None`** is for controls. A visual to which the app gives a `Motion` still moves, and so does what repeats because it says something (a spinner, progress without an end, a caret), progress that the machine tells in steps, and what a finger has thrown or pulled beyond an end.
-- **To try it:** the bar at the right of the [gallery](getting-started.md#the-gallery) has the speed and each time.
+- **To try it:** the bar at the right of the [gallery](https://xenoatom.github.io/ui/docs/templates/#samples) has the speed and each time.
 - **In a test** nothing moves unless it asks for it, see [`HasMotion`](testing.md#time).
 
 ## What the app asks for
@@ -102,7 +102,7 @@ using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0)))
 - **A state that begins is there at once.** When one ends, the old look fades on top of the new one. A control says with `FadingStates` which states do this, one bit for each, and by default none does. A button has bits for hover and press, and an item in a row has none. A renderer that shows no such state is not called for it.
 - **`context.Moving(part, offset)`** lets a part of a control glide. The number says which part it is in the next drawing.
 - **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp in a row, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change. One that nobody sees, such as in a part that is scrolled away, draws nothing.
-- **`context.Loop(picture, place, color)`** draws a `LoopPicture`: marks that move, turn, grow and fade again and again, as in a [spinner](display.md#your-own-spinner). It is one picture for the window thread, however many marks it has. One up to 80 pixels high leaves out refreshes of the display as long as 60 in a second remain.
+- **`context.Loop(picture, place, color)`** draws a `LoopPicture`: marks that move, turn, grow and fade again and again, as in a [spinner](https://xenoatom.github.io/ui/docs/gauges/#your-own-look). It is one picture for the window thread, however many marks it has. One up to 80 pixels high leaves out refreshes of the display as long as 60 in a second remain.
 - **`context.Looping(from, to, period)`** goes the same way again and again, always with the same speed: the piece of a progress bar that waits. It draws in each refresh of the display while somebody can see it. With reduced motion it stands in the middle of its way.
 - **`context.Following(part, offset, longest)`** follows a value that the machine tells in steps. It goes evenly, and takes a little longer than the steps are apart, so it does not stop between them and does not lag behind a value that comes often. After a pause the first step takes the longest time, and steps that come meanwhile arrive with it. When the control gets another size, flow direction or renderer, it is at its new place at once. What answers the hand of the user is a `Moving`. `MotionSettings.None` does not stop what repeats or follows, because it says something that no hand has done.
 - **`context.Passing(way)`** passes through places, each at its moment on the clock of the app: the curve of a scope, which moves with the time. It draws only while the way goes on and somebody can see it. One that is slow leaves out refreshes of the display, as long as a step is not longer than six tenths of a pixel and there are 60 frames a second. A very slow one draws only when it has moved an eighth of a pixel. When something else needs a frame, all ways come along in it. Two places with the same moment are a step, which costs one frame. With reduced motion it stays at each place until it is time for the next one.
@@ -186,5 +186,5 @@ These rules are for everything that draws with `MotionCurve`, such as a composit
 - **A frame that was not shown did not happen.** Its batches have not started, and the time of the last frame is that of the one before.
 - **A new target starts from the last frame that was shown**, at the time of that frame. When more frames of the old scene were shown meanwhile, the new way has the same place and speed there, so nothing jumps back.
 - **Nothing remembers a motion in a visual.** The window has a table for those with effects.
-- **Only a [scroll](scrolling.md) belongs to the window thread.** The scene has its ends and what the app has written last, with a number. The window thread tells where the content goes, together with the number that it knows. So a place from before a write is ignored, and none comes back as a new target.
+- **Only a [scroll](https://xenoatom.github.io/ui/docs/scrolling/) belongs to the window thread.** The scene has its ends and what the app has written last, with a number. The window thread tells where the content goes, together with the number that it knows. So a place from before a write is ignored, and none comes back as a new target.
 - **Each window of the system has its own time**, also a popup.

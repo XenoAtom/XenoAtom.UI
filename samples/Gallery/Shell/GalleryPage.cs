@@ -28,7 +28,7 @@ internal sealed record GalleryPage(string Name, string Group, IconData Icon, str
     /// <summary>Gets whether what the person can try needs the whole width, so that the code stands below it.</summary>
     public bool IsWide { get; init; }
 
-    /// <summary>Gets the file under <c>doc/</c> that says more.</summary>
+    /// <summary>Gets the page of the guide that says more, as a file of the repository.</summary>
     public string? Doc { get; init; }
 
     /// <summary>Gets what stands at the top instead of the name.</summary>

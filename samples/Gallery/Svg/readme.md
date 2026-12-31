@@ -11,4 +11,4 @@ The others are unchanged, as downloaded on 2026-12-30:
 | `rocket.svg` | [microsoft/fluentui-emoji](https://github.com/microsoft/fluentui-emoji), commit `1ffb34c752ecf5d402f04cfb4b392c77f57c54bc`, `assets/Rocket/Color/rocket_color.svg` | Microsoft Corporation | MIT, see [fluent-license.txt](fluent-license.txt) |
 | `parrot.svg` | the same, `assets/Parrot/Color/parrot_color.svg` | Microsoft Corporation | MIT, see [fluent-license.txt](fluent-license.txt) |
 
-A gallery that you give to others needs `fluent-license.txt` too. [The commands that pack it](../../../doc/shipping.md#macos) put it into the app.
+A gallery that you give to others needs `fluent-license.txt` too. [The commands that pack it](../../../site/docs/macos.md) put it into the app.

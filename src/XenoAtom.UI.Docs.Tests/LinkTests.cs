@@ -10,26 +10,33 @@ namespace XenoAtom.UI.Docs.Tests;
 [TestClass]
 public sealed partial class LinkTests
 {
+    // lunet writes the address of the website there
+    private const string SiteAddress = "{{ site.basepath }}/";
+
     public static IEnumerable<string> Pages => Repository.GetPages();
 
     [TestMethod]
     [DynamicData(nameof(Pages))]
     public void Links_Exist(string path) => CodeTests.Check(from link in GetLinks(DocPage.Get(path))
-                                                            where !Exists(path, link.Target)
+                                                            where !Exists(path, link.Target) && !IsShot(path, link.Target)
                                                             select $"{path}:{link.Line}: {link.Target}");
 
     [TestMethod]
     public void Headings_HaveTheNamesOfGitHub()
     {
         Assert.IsTrue(Exists("readme.md", "doc/window-systems.md#from-the-mouse-to-the-screen"));
-        Assert.IsTrue(Exists("doc/lists.md", "window-systems.md#from-the-mouse-to-the-screen"));
+        Assert.IsTrue(Exists("doc/motion.md", "window-systems.md#from-the-mouse-to-the-screen"));
         Assert.IsTrue(Exists("doc/window-systems.md", "#from-the-mouse-to-the-screen"));
-        Assert.IsTrue(Exists("doc/lists.md", "https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/text.md#clipboard"));
-        Assert.IsTrue(Exists("doc/lists.md", "https://example.com/what#ever"));
+        Assert.IsTrue(Exists("doc/motion.md", "https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md#from-the-mouse-to-the-screen"));
+        Assert.IsTrue(Exists("doc/motion.md", "https://example.com/what#ever"));
+        Assert.IsTrue(Exists("doc/motion.md", "https://xenoatom.github.io/ui/docs/"));
+        Assert.IsTrue(Exists("doc/motion.md", "https://xenoatom.github.io/ui/docs/navigation/#tabs"));
+        Assert.IsFalse(Exists("doc/motion.md", "https://xenoatom.github.io/ui/docs/navigation/#none"));
+        Assert.IsFalse(Exists("doc/motion.md", "https://xenoatom.github.io/ui/docs/none/"));
         Assert.IsFalse(Exists("doc/window-systems.md", "#from-the-mouse"));
-        Assert.IsFalse(Exists("doc/lists.md", "Text.md"), "GitHub makes a difference between a and A");
-        Assert.IsFalse(Exists("doc/lists.md", "https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/none.md"));
-        Assert.IsFalse(Exists("doc/lists.md", "../../readme.md"), "It is outside of the repository");
+        Assert.IsFalse(Exists("doc/motion.md", "Testing.md"), "GitHub makes a difference between a and A");
+        Assert.IsFalse(Exists("doc/motion.md", "https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/none.md"));
+        Assert.IsFalse(Exists("doc/motion.md", "../../readme.md"), "It is outside of the repository");
         CollectionAssert.AreEqual(new[] { "a-b_c--d", "twice", "twice-1" }, GetHeadings(new DocPage("a.md", "# A `b_c` & [D](e.md)\n## Twice\n## Twice\n")).ToArray());
     }
 
@@ -45,11 +52,34 @@ public sealed partial class LinkTests
     public void Readme_HasWholeAddresses()
         => CodeTests.Check(GetLinks(DocPage.Get("readme.md")).Where(static link => !Scheme.IsMatch(link.Target) && !link.Target.StartsWith('#')).Select(static link => $"readme.md:{link.Line}: {link.Target}"));
 
+    /// <summary>The help of the analyzers and the readme of a new app lead to the guide too.</summary>
+    [TestMethod]
+    public void Packages_LinkToTheGuide()
+    {
+        string[] paths = [.. Repository.GetFiles("src/XenoAtom.UI.Generators/Analyzers", "*.cs"), "src/XenoAtom.UI.Templates/content/xenoui/common/readme.md"];
+        var links = (from path in paths from Match match in AnyAddress.Matches(Repository.Read(path)) select (Path: path, Target: match.Value)).ToArray();
+        Assert.IsTrue(links.Count(static link => GuideAddress.IsMatch(link.Target)) >= 7);
+        CodeTests.Check(from link in links where !Exists(link.Path, link.Target) select $"{link.Path}: {link.Target}");
+    }
+
+    // eng/site/Shots takes these pictures, and its own test tells when a page has one that nobody takes.
+    private static bool IsShot(string page, string target)
+        => page.StartsWith("site/", StringComparison.Ordinal) && target.StartsWith("../img/shots/", StringComparison.Ordinal);
+
     private static bool Exists(string page, string target)
     {
         if (OwnAddress.Match(target) is { Success: true } own)
         {
             (page, target) = ("readme.md", target[own.Length..]);
+        }
+        else if (GuideAddress.Match(target) is { Success: true } guide)
+        {
+            var name = guide.Groups["name"].Value;
+            (page, target) = ("readme.md", $"site/docs/{(name.Length > 0 ? name : "readme")}.md{guide.Groups["heading"].Value}");
+        }
+        else if (target.StartsWith(SiteAddress, StringComparison.Ordinal))
+        {
+            (page, target) = ("site/index.sbn-html", target[SiteAddress.Length..]);
         }
         else if (Scheme.IsMatch(target))
         {
@@ -129,4 +159,11 @@ public sealed partial class LinkTests
 
     [GeneratedRegex("^https://(?:github.com/XenoAtom/XenoAtom.UI/(?:blob|tree|raw)|raw.githubusercontent.com/XenoAtom/XenoAtom.UI)/main/")]
     private static partial Regex OwnAddress { get; }
+
+    /// <summary>The published guide. Its pages are the files of <c>site/docs</c>.</summary>
+    [GeneratedRegex("^https://xenoatom.github.io/ui/docs/(?:(?<name>[a-z0-9-]+)/)?(?<heading>#.+)?$")]
+    private static partial Regex GuideAddress { get; }
+
+    [GeneratedRegex(@"https://[^\s""()<>]+")]
+    private static partial Regex AnyAddress { get; }
 }

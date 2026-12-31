@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Scenes;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Sdl.Tests;
@@ -111,16 +112,17 @@ public sealed class SdlTests
     [Timeout(Timeout)]
     public void Hover_AllocatesNothingOnBothThreads()
     {
-        const int Count = 100;
+        const int Moves = 40;
+        const int Fades = 10;
         long uiBytes = 0, windowBytes = 0;
         Window window = null!;
         Dispatcher? dispatcher = null;
         PlayedPlatform.Run(
             () =>
             {
-                // The test waits for the end of 200 fades, so they are short.
+                // The test waits for the end of each fade, so they are short. But there is still time for a frame between their start and their end.
                 var app = Application.Current;
-                app.Motions = app.Motions with { Speed = 10 };
+                app.Motions = app.Motions with { Speed = 3 };
                 dispatcher = app.Dispatcher;
                 return window = CreateCounter();
             },
@@ -136,19 +138,35 @@ public sealed class SdlTests
 
             // A new picture is not enough, because the fade of the move before draws some too. Then the next move comes too early, and two moves that the
             // UI thread sees at once change nothing.
-            Func<bool> hasSettled = () => view.Scenes.Shown.Number > scene && !view.IsMoving;
-            for (var i = 0; i < 2 * Count; i++)
+            var (isSeen, isUp) = (false, false);
+            Func<bool> hasSettled = () =>
             {
-                if (i == Count)
+                isSeen |= IsHalfway(view.Scenes.Shown);
+                return view.Scenes.Shown.Number > scene && !view.IsMoving;
+            };
+
+            // The middle of a fade has a layer, and the first one makes lists longer. A busy computer can leave out all frames of a fade, so the moves go on until the middle
+            // of enough fades was seen, before the measurement and in it.
+            for (var isWarm = false; ; isWarm = true)
+            {
+                for (var (move, fades) = (0, 0); move < Moves || fades < Fades; move++)
                 {
-                    dispatcher!.Post(() => Volatile.Write(ref uiBytes, GC.GetAllocatedBytesForCurrentThread()));
-                    yield return Until(platform, () => Volatile.Read(ref uiBytes) != 0);
-                    windowBytes = GC.GetAllocatedBytesForCurrentThread();
+                    scene = view.Scenes.Shown.Number;
+                    isSeen = false;
+                    isUp = !isUp; // Also from the last move before the measurement to the first one in it
+                    platform.Move(30, isUp ? 50 : 150);
+                    yield return hasSettled;
+                    fades += isSeen ? 1 : 0;
                 }
 
-                scene = view.Scenes.Shown.Number;
-                platform.Move(30, i % 2 == 0 ? 50 : 150);
-                yield return hasSettled;
+                if (isWarm)
+                {
+                    break;
+                }
+
+                dispatcher!.Post(() => Volatile.Write(ref uiBytes, GC.GetAllocatedBytesForCurrentThread()));
+                yield return Until(platform, () => Volatile.Read(ref uiBytes) != 0);
+                windowBytes = GC.GetAllocatedBytesForCurrentThread();
             }
 
             windowBytes = GC.GetAllocatedBytesForCurrentThread() - windowBytes;
@@ -158,6 +176,19 @@ public sealed class SdlTests
                 Volatile.Write(ref isMeasured, true);
             });
             yield return Until(platform, () => Volatile.Read(ref isMeasured));
+        }
+
+        static bool IsHalfway(Scene scene)
+        {
+            for (var i = 0; i < scene.Groups.Length; i++)
+            {
+                if (scene.GetShownPlace(i) is { IsVisible: true, Opacity: > 0 and < 1 })
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 

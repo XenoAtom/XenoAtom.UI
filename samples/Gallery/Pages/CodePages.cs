@@ -19,7 +19,7 @@ internal static class CodePages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Code editor", Group, Icons.Edit, "Code of any size. A file of 100 MB opens at once, and a letter in it is there in the next frame.")
+        new("Code editor", Group, Icons.Edit, "Edits code of any size. A file of 100 MB opens at once, and each letter is there in the next frame.")
         {
             Stage = static () =>
             {
@@ -57,7 +57,7 @@ internal static class CodePages
                 ("Ctrl + K, Ctrl + I", "Shows what there is to say about the word at the caret"),
                 ("Esc", "Goes back to one caret. Then Tab leaves the editor"),
             ],
-            Doc = "doc/editors.md",
+            Doc = "site/docs/code-editor.md",
         },
     ];
 }

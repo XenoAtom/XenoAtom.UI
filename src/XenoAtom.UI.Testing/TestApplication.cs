@@ -418,24 +418,33 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         ArgumentNullException.ThrowIfNull(condition);
         ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
         var start = Stopwatch.GetTimestamp();
-        while (true)
+        var (loop, takesLiveAtOnce) = (Application.Loop, Application.Loop.TakesLiveAtOnce);
+        loop.TakesLiveAtOnce = true;
+        try
         {
-            Turn();
-            if (condition())
+            while (true)
             {
-                return;
-            }
+                Turn();
+                if (condition())
+                {
+                    return;
+                }
 
-            var rest = timeout - Stopwatch.GetElapsedTime(start);
-            if (rest <= TimeSpan.Zero)
-            {
-                var loading = IsRunning ? LoadingValues.Find(Application) : [];
-                var waits = loading.Count == 0 ? "" : $"\nThese still load:{string.Concat(loading.Select(static value => $"\n  {value}"))}";
-                var tree = IsRunning ? $"The tree:\n{NodeQuery.WriteTree(this, scope: default, SnapshotTree.Semantic)}" : "The application has ended.";
-                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"This was not true after {timeout.TotalSeconds} seconds: {text}{waits}\n{tree}"));
-            }
+                var rest = timeout - Stopwatch.GetElapsedTime(start);
+                if (rest <= TimeSpan.Zero)
+                {
+                    var loading = IsRunning ? LoadingValues.Find(Application) : [];
+                    var waits = loading.Count == 0 ? "" : $"\nThese still load:{string.Concat(loading.Select(static value => $"\n  {value}"))}";
+                    var tree = IsRunning ? $"The tree:\n{NodeQuery.WriteTree(this, scope: default, SnapshotTree.Semantic)}" : "The application has ended.";
+                    throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"This was not true after {timeout.TotalSeconds} seconds: {text}{waits}\n{tree}"));
+                }
 
-            _runner.WaitForWork(rest);
+                _runner.WaitForWork(rest);
+            }
+        }
+        finally
+        {
+            loop.TakesLiveAtOnce = takesLiveAtOnce;
         }
     }
 

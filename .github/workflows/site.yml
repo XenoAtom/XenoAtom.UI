@@ -1,0 +1,34 @@
+name: site
+
+# Builds the website, and checks its pages and pictures. `ci` does not run when only `site/` changes.
+# It publishes nothing: the workflow `site` of XenoAtom/ui does that, and somebody starts it by hand.
+on:
+  push:
+    paths:
+    - 'site/**'
+    - 'eng/site/**'
+  workflow_dispatch:
+
+jobs:
+  site:
+    permissions:
+      contents: read
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer finds the version in the tags
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: src/global.json
+          dotnet-version: 10.0.x # lunet runs on it
+      - run: dotnet test XenoAtom.UI.Docs.Tests -c Release
+        working-directory: src
+      - run: dotnet test XenoAtom.UI.Site.Tests -c Release # finds an old picture, and names the command that takes it again
+        working-directory: src
+      - run: dotnet tool install -g lunet --version 1.2.0
+      - run: lunet build # the pages and the API reference
+        working-directory: site
+      - run: node eng/site/markdown.mjs # the same pages as plain Markdown, for agents
+      - run: node eng/site/check.mjs # each link and picture of a page is there, and a page shows each picture
