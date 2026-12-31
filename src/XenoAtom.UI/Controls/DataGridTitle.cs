@@ -36,7 +36,7 @@ public sealed partial class DataGridTitle : Pressable
     public int SortNumber => _header.Columns.Sorts.Count > 1 ? _header.Columns.FindSort(Column)?.Number ?? 0 : 0;
 
     /// <summary>Gets whether the keys of the header are for this title now.</summary>
-    public bool ShowsCurrent => _header.IsFocused && Window is { IsFocusVisible: true } && ReferenceEquals(_header.Current, Column);
+    public bool ShowsCurrent => _header.IsFocused && SystemWindow is { IsFocusVisible: true } && ReferenceEquals(_header.Current, Column);
 
     /// <summary>Gets whether the hand has taken it to another place.</summary>
     [Bindable]

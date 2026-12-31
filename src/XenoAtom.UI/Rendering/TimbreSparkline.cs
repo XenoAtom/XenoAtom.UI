@@ -24,7 +24,7 @@ public class TimbreSparkline : ControlRenderer<Sparkline>
         var path = Keep(control, static () => new PathBuilder());
 
         // The line is within the bounds, also at the smallest and at the largest value.
-        if (SparklineShape.TryCreate(control, context.Bounds.Deflate(Line / 2), 1 / control.Window!.Scale, path))
+        if (SparklineShape.TryCreate(control, context.Bounds.Deflate(Line / 2), 1 / control.SystemWindow!.Scale, path))
         {
             context.Recorder.Stroke(path, new Stroke(Line) { Cap = LineCap.Round, Join = LineJoin.Round }, context.GetColor(GetColor(control)), context.Transform);
         }

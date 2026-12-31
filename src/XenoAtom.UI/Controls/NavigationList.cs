@@ -171,7 +171,7 @@ public sealed partial class NavigationList<T> : ItemsView<T, T>
     protected override void OnAttached()
     {
         base.OnAttached();
-        _follow = Window!.Queue.Add(Follow);
+        _follow = SystemWindow!.Queue.Add(Follow);
     }
 
     /// <inheritdoc/>

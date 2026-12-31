@@ -54,7 +54,7 @@ public class DraftMeter : ControlRenderer<Meter>
     {
         if (place is > 0 and < 1)
         {
-            var left = Visual.Round(place * track.Width, control.Window!.Scale);
+            var left = Visual.Round(place * track.Width, control.SystemWindow!.Scale);
             Fill(control, context, track, left, left + 1, track.Height, ThemeColor.LineStrong);
         }
     }

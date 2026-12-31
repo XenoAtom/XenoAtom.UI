@@ -111,7 +111,7 @@ partial class InspectedApp
                     target = Resolve(inspector, request.Node);
                     var visual = inspector.GetVisual(target)!;
                     VerifyAction(visual, target, action, request.Value);
-                    window = visual.Window!;
+                    window = visual.SystemWindow!;
                     Prepare(turn, window, request.Pace, pointer: null);
                     return (true, SnapshotBuilder.IsSecret(visual));
                 },
@@ -148,7 +148,7 @@ partial class InspectedApp
                         }
 
                         await turn.RestAsync(cancellationToken).ConfigureAwait(false);
-                        if (await CallAsync(inspector => inspector.GetVisual(target) is { } visual && ReferenceEquals(visual.Window, window) && Reaches(inspector, window!, visual, at), cancellationToken).ConfigureAwait(false))
+                        if (await CallAsync(inspector => inspector.GetVisual(target) is { } visual && ReferenceEquals(visual.SystemWindow, window) && Reaches(inspector, window!, visual, at), cancellationToken).ConfigureAwait(false))
                         {
                             await turn.PressAsync(PointerButton.Left, cancellationToken, hasRested: true).ConfigureAwait(false);
                             await turn.ReleaseAsync(PointerButton.Left, cancellationToken).ConfigureAwait(false);
@@ -230,7 +230,7 @@ partial class InspectedApp
                 return null;
             }
 
-            Task<bool> HasKeyboardAsync() => CallAsync(inspector => inspector.GetVisual(target) is { IsFocused: true, Window: { } own } && ReferenceEquals(own, window), cancellationToken);
+            Task<bool> HasKeyboardAsync() => CallAsync(inspector => inspector.GetVisual(target) is { IsFocused: true, SystemWindow: { } own } && ReferenceEquals(own, window), cancellationToken);
         }
         catch (AgentBrokenException exception)
         {
@@ -436,7 +436,7 @@ partial class InspectedApp
             var (window, name) = await CallAsync(
                 inspector =>
                 {
-                    if (inspector.GetVisual(Resolve(inspector, node))?.Window is not { } window)
+                    if (inspector.GetVisual(Resolve(inspector, node))?.SystemWindow is not { } window)
                     {
                         return default;
                     }
@@ -481,7 +481,7 @@ partial class InspectedApp
             inspector =>
             {
                 var visual = inspector.GetVisual(Resolve(inspector, node))!;
-                return (visual.Window!, GetShown(visual, visual.Window!), CreateLabel(visual.Window!));
+                return (visual.SystemWindow!, GetShown(visual, visual.SystemWindow!), CreateLabel(visual.SystemWindow!));
             },
             cancellationToken).ConfigureAwait(false);
         if (shown is { } bounds)
@@ -664,7 +664,7 @@ partial class InspectedApp
     {
         VerifyCount(step.Count);
         var visual = step.Node is null ? null : inspector.GetVisual(Resolve(inspector, step.Node))!;
-        window = visual?.Window ?? window;
+        window = visual?.SystemWindow ?? window;
         var isForKeyboard = step.Kind is InputStepKind.Text or InputStepKind.Key or InputStepKind.KeyDown or InputStepKind.KeyUp;
 
         // Before anything can fail: also what was only meant for a secret is written down nowhere.
@@ -850,7 +850,7 @@ partial class InspectedApp
     /// <returns>The place, or the reason why the control has to do it. Without both, the node can come into view.</returns>
     private (PointF64? Place, string? Reason) FindReach(AppInspector inspector, NodeRef target, SemanticActions action, string? value)
     {
-        if (inspector.GetVisual(target) is not { Window: { } window } visual)
+        if (inspector.GetVisual(target) is not { SystemWindow: { } window } visual)
         {
             return (null, "The node has gone.");
         }

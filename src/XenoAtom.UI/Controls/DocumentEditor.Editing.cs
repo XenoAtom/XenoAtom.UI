@@ -789,7 +789,7 @@ public abstract partial class DocumentEditor
         Reveal();
         if (isEdited && !_isClearing)
         {
-            OnEdited(_isPasted, _isPasted ? _isPastedByProgram : Window?.PersonActedAt is null);
+            OnEdited(_isPasted, _isPasted ? _isPastedByProgram : SystemWindow?.PersonActedAt is null);
         }
     }
 
@@ -871,7 +871,7 @@ public abstract partial class DocumentEditor
                 break;
             case TextInputEventKind.Commit when e.Text.Length > 0:
                 // What an input method has made is one step of undo, and a letter belongs to the word.
-                var isTyped = !Window!.HasComposed && e.Text.Length <= 2;
+                var isTyped = !SystemWindow!.HasComposed && e.Text.Length <= 2;
                 if (!isTyped || !OnTyped(e.Text))
                 {
                     Insert(e.Text, isTyped ? EditKind.Typing : EditKind.Other, e.Time);
@@ -950,7 +950,7 @@ public abstract partial class DocumentEditor
         if (isCleared)
         {
             // It does not come back, so the text is another one from now on.
-            OnEdited(isPasted: false, Window?.PersonActedAt is null);
+            OnEdited(isPasted: false, SystemWindow?.PersonActedAt is null);
         }
     }
 
@@ -980,7 +980,7 @@ public abstract partial class DocumentEditor
     /// <inheritdoc/>
     protected internal override TextInputRequest? GetTextInput()
     {
-        if (!CanEdit || !HasLook || Window is null)
+        if (!CanEdit || !HasLook || SystemWindow is null)
         {
             return null;
         }
@@ -997,7 +997,7 @@ public abstract partial class DocumentEditor
             Kind = TextInputKind.Text,
             IsMultiline = true,
         };
-        return (Window.Application!.Features & PlatformFeatures.TextAroundCaret) != 0 ? AddTextAround(request) : request;
+        return (SystemWindow.Application!.Features & PlatformFeatures.TextAroundCaret) != 0 ? AddTextAround(request) : request;
     }
 
     /// <summary>Gets the place of the main caret without making glyphs. When nobody sees its line, this is where the line begins.</summary>
@@ -1021,7 +1021,7 @@ public abstract partial class DocumentEditor
         return request with { TextAround = _around.Text, SelectionStart = from - start, SelectionLength = main.End - from };
     }
 
-    private TimeSpan GetTime() => Window?.Application is { } application ? ApplicationInfo.GetTime(application.TimeProvider) : default;
+    private TimeSpan GetTime() => SystemWindow?.Application is { } application ? ApplicationInfo.GetTime(application.TimeProvider) : default;
 
     private long VerifyEdits(ReadOnlySpan<TextEdit> edits)
     {

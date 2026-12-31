@@ -51,7 +51,7 @@ internal sealed class ColorField : ValueField<ColorPoint>
     /// <remarks>Who comes with a press wants to write or paste another color. A second press goes to a letter.</remarks>
     protected internal override void OnPointerPressed(ref PointerEvent e)
     {
-        _selectsAll = e.Button == PointerButton.Left && IsFocused && Window?.HasPressMovedFocus == true;
+        _selectsAll = e.Button == PointerButton.Left && IsFocused && SystemWindow?.HasPressMovedFocus == true;
         base.OnPointerPressed(ref e);
     }
 

@@ -57,7 +57,7 @@ internal abstract partial class GridColumns(ItemsView grid)
     protected abstract void MoveColumn(int index, int newIndex);
 
     /// <summary>Gets the width of all columns together in a room.</summary>
-    public double GetTotal(double width) => Set.GetPlaces(width, grid.Window?.Scale ?? 1).Total;
+    public double GetTotal(double width) => Set.GetPlaces(width, grid.SystemWindow?.Scale ?? 1).Total;
 
     /// <summary>Finds the places again. The rows are made after this.</summary>
     /// <param name="room">The width of a row, or 0 when nobody knows it yet.</param>
@@ -78,7 +78,7 @@ internal abstract partial class GridColumns(ItemsView grid)
             }
         }
 
-        var places = Set.GetPlaces(room > 0 ? room : double.PositiveInfinity, grid.Window!.Scale);
+        var places = Set.GetPlaces(room > 0 ? room : double.PositiveInfinity, grid.SystemWindow!.Scale);
         Places = places;
         Reach = FindReach(places, room, Math.Min(offset, seen), Math.Max(offset, seen));
     }
@@ -318,7 +318,7 @@ internal abstract partial class GridColumns(ItemsView grid)
     private (int First, int End) FindReach(ColumnPlaces places, double room, double from, double to)
     {
         // Before the first layout nobody knows the room, but it is not wider than the window.
-        room = room > 0 ? room : grid.Window!.Size.Width;
+        room = room > 0 ? room : grid.SystemWindow!.Size.Width;
         var (first, end) = (places.Frozen, places.Items.Length);
         if (places.Total <= room * AllWithin)
         {

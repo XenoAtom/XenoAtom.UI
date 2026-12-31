@@ -419,7 +419,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
 
         return (_contrastWidth.Black, _contrastWidth.White);
 
-        double Measure(string words) => Window!.Application!.Texts.Measure(new TextParts(string.Format(culture, words, 20.8.ToString("0.0", culture)), style));
+        double Measure(string words) => SystemWindow!.Application!.Texts.Measure(new TextParts(string.Format(culture, words, 20.8.ToString("0.0", culture)), style));
     }
 
     /// <inheritdoc/>

@@ -151,7 +151,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
     internal void Open(Visual owner, Visual anchor, PointF64? position)
     {
         PointF64? inAnchor = null;
-        if (position is { } point && anchor.Window is not null)
+        if (position is { } point && anchor.SystemWindow is not null)
         {
             var origin = anchor.GetPositionInWindow();
             inAnchor = new PointF64(point.X - origin.X, point.Y - origin.Y);
@@ -159,7 +159,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
 
         if (Open(owner, new FloatPlace(anchor, PopupSide.Bottom, position is null ? new InsetsF64(0, 4) : default, inAnchor)))
         {
-            TakeKeyboard(choosesFirst: owner.Window?.IsFocusVisible == true);
+            TakeKeyboard(choosesFirst: owner.SystemWindow?.IsFocusVisible == true);
         }
     }
 
@@ -230,7 +230,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
         Forget();
         if (item.Submenu is not null)
         {
-            var takesKeyboard = Window!.IsFocusVisible;
+            var takesKeyboard = SystemWindow!.IsFocusVisible;
             if (Choose(item))
             {
                 OpenSubmenu(item, takesKeyboard);
@@ -242,7 +242,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
         // The menus take what they know of the event with them.
         var outermost = Outermost;
         var owner = outermost._layer!.Parent;
-        var isFromProgram = Window!.PersonActedAt is null;
+        var isFromProgram = SystemWindow!.PersonActedAt is null;
         outermost.Close();
         return item.Command!.Run(outermost.Host?.LeaveMenus() ?? owner, isFromProgram);
     }
@@ -295,7 +295,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
             return;
         }
 
-        if (e.PositionInWindow == _pointer || Window!.IsPointerResting || (_pointer is null && Window.IsFocusVisible))
+        if (e.PositionInWindow == _pointer || SystemWindow!.IsPointerResting || (_pointer is null && SystemWindow.IsFocusVisible))
         {
             // The menu has come below a pointer that stays where it is, and the user may use the keyboard. Where it was is not known when another popup has
             // just closed below it. Then the first event only tells the place.
@@ -339,13 +339,13 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
         if (e.Modifiers is not (KeyModifiers.None or KeyModifiers.Shift))
         {
             // With AltGr a key writes a letter, and this comes as text.
-            e.IsHandled = !TypeToFind.CanWrite(e.Modifiers, Window!);
+            e.IsHandled = !TypeToFind.CanWrite(e.Modifiers, SystemWindow!);
             return;
         }
 
         Forget();
         var (into, back) = IsRightToLeft ? (Key.Left, Key.Right) : (Key.Right, Key.Left);
-        var focused = Window!.FocusedVisual as MenuItem;
+        var focused = SystemWindow!.FocusedVisual as MenuItem;
         switch (e.Key)
         {
             case Key.Down:
@@ -388,7 +388,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
                 break;
             default:
                 e.IsHandled = false;
-                GoTo(_typed.OnKey(ref e, Window!, this, GetIndex(focused)));
+                GoTo(_typed.OnKey(ref e, SystemWindow!, this, GetIndex(focused)));
                 break;
         }
     }
@@ -402,7 +402,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
         if (IsOpen)
         {
             Forget();
-            GoTo(_typed.OnText(e, this, GetIndex(Window!.FocusedVisual as MenuItem)));
+            GoTo(_typed.OnText(e, this, GetIndex(SystemWindow!.FocusedVisual as MenuItem)));
         }
     }
 
@@ -450,7 +450,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
             throw;
         }
 
-        _pointer = Window?.PointerPosition;
+        _pointer = SystemWindow?.PointerPosition;
         return IsOpen;
     }
 
@@ -461,7 +461,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
             return;
         }
 
-        _typed.Start(Window!);
+        _typed.Start(SystemWindow!);
         Focus();
         if (choosesFirst && ItemTree.Get<MenuItem>(_items, 0) is { } first)
         {
@@ -496,7 +496,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
         if (!submenu.IsOpen)
         {
             _opened?.Submenu!.Close();
-            if (!IsOpen || item.Window is null || _opened is not null)
+            if (!IsOpen || item.SystemWindow is null || _opened is not null)
             {
                 // Who has heard that the other menu closes has closed this one too, or has opened the next one.
                 return;
@@ -532,7 +532,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
         if (item is not null && !ReferenceEquals(item, _opened) && _opened is { Submenu: { } submenu })
         {
             submenu.Close();
-            if (!IsOpen || !IsSelfOrAround(Window!.FocusedVisual))
+            if (!IsOpen || !IsSelfOrAround(SystemWindow!.FocusedVisual))
             {
                 return false;
             }

@@ -48,7 +48,7 @@ internal sealed partial class TextView : Visual
     public void Update()
     {
         var shown = Bind.Shown.Peek();
-        if (shown.Version != Editor.Version && Window is not null && Editor.Look.Texts is not null)
+        if (shown.Version != Editor.Version && SystemWindow is not null && Editor.Look.Texts is not null)
         {
             Shown = shown with { Version = Editor.Version, Left = FindLeft(shown.Left), HasText = Editor.Text.Length > 0 };
         }
@@ -138,7 +138,7 @@ internal sealed partial class TextView : Visual
         {
             var caret = editor.GetCaret(position).Offset(new SizeF64(origin.X, origin.Y));
             var height = 16 * context.Theme.Sizes.TextScale;
-            var time = CaretShape.GetBlinkTime(Window!);
+            var time = CaretShape.GetBlinkTime(SystemWindow!);
             if (time == TimeSpan.Zero)
             {
                 CaretShape.Draw(context, caret, height);
@@ -156,10 +156,10 @@ internal sealed partial class TextView : Visual
     /// <param name="shown">A visual in the window: this one, or the field when nothing shows the text.</param>
     /// <param name="sizes">The sizes of the theme.</param>
     internal void SetLook(Visual shown, ThemeSizes sizes)
-        => Editor.Look = new EditorLook(shown.Window!.Application!.Texts, sizes.GetText(_field.IsNumeric || _field.IsCode ? TextKind.Numeric : TextKind.Body), double.PositiveInfinity);
+        => Editor.Look = new EditorLook(shown.SystemWindow!.Application!.Texts, sizes.GetText(_field.IsNumeric || _field.IsCode ? TextKind.Numeric : TextKind.Body), double.PositiveInfinity);
 
     /// <summary>The line is in the middle, on a whole pixel.</summary>
-    private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.FirstLayout.Height) / 2, Window?.Scale ?? 1);
+    private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.FirstLayout.Height) / 2, SystemWindow?.Scale ?? 1);
 
     private TextLines? MakePlaceholder(TextLines? last)
     {

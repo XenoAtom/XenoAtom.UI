@@ -57,7 +57,7 @@ internal sealed class SnapshotBuilder
         var windows = ImmutableArray.CreateBuilder<SnapshotWindow>(roots.Length);
         foreach (var root in roots)
         {
-            var window = root.Window!;
+            var window = root.SystemWindow!;
             windows.Add(new SnapshotWindow(
                 window.GetNodeRef(),
                 window.SceneNumber,
@@ -286,7 +286,7 @@ internal sealed class SnapshotBuilder
             root = parent;
         }
 
-        var layers = visual.Window!.Layers;
+        var layers = visual.SystemWindow!.Layers;
         for (var i = layers.Count - 1; i >= 0 && !ReferenceEquals(layers[i], root); i--)
         {
             var layer = layers[i];
@@ -310,7 +310,7 @@ internal sealed class SnapshotBuilder
             }
         }
 
-        return visual.Window!.Bounds;
+        return visual.SystemWindow!.Bounds;
     }
 
     /// <summary>Gets the place of a visual in its window, where the user sees it.</summary>
@@ -433,7 +433,7 @@ internal sealed class SnapshotBuilder
         }
 
         // A menu belongs to its button.
-        foreach (var layer in visual.Window!.Layers)
+        foreach (var layer in visual.SystemWindow!.Layers)
         {
             // One that stands at a secret is left out as what is in the secret.
             if (!ReferenceEquals(layer.Parent, visual) || IsSecret(layer))
@@ -463,7 +463,7 @@ internal sealed class SnapshotBuilder
             }
         }
 
-        foreach (var layer in visual.Window!.Layers)
+        foreach (var layer in visual.SystemWindow!.Layers)
         {
             if (ReferenceEquals(layer.Parent, visual) && !IsSecret(layer))
             {
@@ -476,7 +476,7 @@ internal sealed class SnapshotBuilder
 
     private UINode CreateNode(Visual visual, NodeRef target, int parent, in Semantics semantics)
     {
-        var label = semantics.LabeledBy is { } labeledBy && ReferenceEquals(labeledBy.Window, visual.Window) && !IsSecret(labeledBy) ? labeledBy : null;
+        var label = semantics.LabeledBy is { } labeledBy && ReferenceEquals(labeledBy.SystemWindow, visual.SystemWindow) && !IsSecret(labeledBy) ? labeledBy : null;
         var name = semantics.Name ?? (label is null ? null : Ask(label).Name);
         return new UINode
         {
@@ -499,7 +499,7 @@ internal sealed class SnapshotBuilder
             Help = semantics.Help == semantics.Name ? null : Cut(HideSecret(semantics, semantics.Help)),
             Error = Cut(HideSecret(semantics, semantics.Error)),
             LabeledBy = label?.GetNodeRef() ?? default,
-            ActiveItem = semantics.ActiveItem is { } active && ReferenceEquals(active.Window, visual.Window) ? active.GetNodeRef() : default,
+            ActiveItem = semantics.ActiveItem is { } active && ReferenceEquals(active.SystemWindow, visual.SystemWindow) ? active.GetNodeRef() : default,
             IsSecret = semantics.IsSecret,
             States = semantics.States,
             Actions = semantics.Actions,
@@ -522,7 +522,7 @@ internal sealed class SnapshotBuilder
             var position = around.Bind.Position.Peek();
             var shift = around.ScrolledBy?.PeekShift() ?? default;
             (x, y) = (x + position.X + shift.Width, y + position.Y + shift.Height);
-            if (around.PlaceParent is null && visual.Window!.FindTarget(parent) is { } owner)
+            if (around.PlaceParent is null && visual.SystemWindow!.FindTarget(parent) is { } owner)
             {
                 // A layer has its place in the window, and belongs to another visual.
                 var origin = owner.GetPositionInWindow();

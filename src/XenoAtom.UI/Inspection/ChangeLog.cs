@@ -273,7 +273,7 @@ public sealed class ChangeLog
         public void Start()
         {
             _secrets.Find(application);
-            foreach (var window in application.Windows)
+            foreach (var window in application.SystemWindows)
             {
                 FindLabels(window);
                 foreach (var layer in window.Layers)
@@ -346,7 +346,7 @@ public sealed class ChangeLog
         {
             EndInput();
             _tool = (name, visual.GetNodeRef(), SnapshotBuilder.GetTypeName(visual), visual.Id);
-            TellCause(visual.Window);
+            TellCause(visual.SystemWindow);
         }
 
         public override void BeginUpdate()
@@ -523,7 +523,7 @@ public sealed class ChangeLog
             if (writer is not null)
             {
                 (entry.Writer, var by) = Describe(writer);
-                entry.WriterTarget = by?.Window is null ? default : by.GetNodeRef();
+                entry.WriterTarget = by?.SystemWindow is null ? default : by.GetNodeRef();
             }
         }
 
@@ -646,8 +646,8 @@ public sealed class ChangeLog
 
         private static void SetTarget(ref Entry entry, Visual visual)
         {
-            entry.Target = visual.Window is null ? default : visual.GetNodeRef();
-            entry.Window = visual.Window?.Number ?? 0;
+            entry.Target = visual.SystemWindow is null ? default : visual.GetNodeRef();
+            entry.Window = visual.SystemWindow?.Number ?? 0;
             entry.Subject = SnapshotBuilder.GetTypeName(visual);
             entry.Id = visual.Id;
         }

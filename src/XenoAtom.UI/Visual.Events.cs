@@ -135,7 +135,7 @@ public partial class Visual
     internal void AddWatch(ValueWatch watch)
     {
         GetInput().Add(watch);
-        if (Window is { } window && !_isLeaving)
+        if (SystemWindow is { } window && !_isLeaving)
         {
             watch.Start(this, window);
         }
@@ -250,7 +250,7 @@ public partial class Visual
 
         static void InvalidatePictures(Visual visual)
         {
-            if (visual.Window is not null)
+            if (visual.SystemWindow is not null)
             {
                 visual.Group?.Invalidate();
                 foreach (var child in visual.UntrackedChildren)

@@ -76,7 +76,7 @@ internal sealed class ComboPanel : Visual, ILiesOver
     public bool HasReason => _part.HasReason;
 
     /// <inheritdoc/>
-    protected override void OnAttached() => _update = Window!.Queue.Add(_part.Update);
+    protected override void OnAttached() => _update = SystemWindow!.Queue.Add(_part.Update);
 
     /// <inheritdoc/>
     protected override void OnDetached()

@@ -146,7 +146,7 @@ public partial class Window
     internal void FocusNear(Visual visual)
     {
         // One that is on its way out has left its place already, and the window knows this place.
-        if (ReferenceEquals(visual.Window, this) && visual.PlaceParent is { } parent && parent.UntrackedChildren.IndexOf(visual) is var index and >= 0)
+        if (ReferenceEquals(visual.SystemWindow, this) && visual.PlaceParent is { } parent && parent.UntrackedChildren.IndexOf(visual) is var index and >= 0)
         {
             (_focusPlace, _lostFocus) = ((parent, index), visual);
             Application?.Loop.RequestFrame();
@@ -154,12 +154,12 @@ public partial class Window
     }
 
     private bool CanFocus(Visual visual) => visual.IsFocusable && !visual.IsMadeByRenderer && visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible
-        && ReferenceEquals(visual.Window, this) && !visual.IsLeaving && !IsBehindModalLayer(visual);
+        && ReferenceEquals(visual.SystemWindow, this) && !visual.IsLeaving && !IsBehindModalLayer(visual);
 
     private bool CanStopAt(Visual visual) => visual.IsFocusStop && CanFocus(visual);
 
     private (Visual Parent, int Index)? GetFocusPlace()
-        => _focusPlace is var (parent, index) && ReferenceEquals(parent.Window, this) && !IsBehindModalLayer(parent) ? (parent, Math.Min(index, parent.UntrackedChildren.Length)) : null;
+        => _focusPlace is var (parent, index) && ReferenceEquals(parent.SystemWindow, this) && !IsBehindModalLayer(parent) ? (parent, Math.Min(index, parent.UntrackedChildren.Length)) : null;
 
     /// <summary>Gets whether the visual with the keyboard has gone, so the next key goes to another one, which is not known yet.</summary>
     internal bool IsFocusMoving => _lostFocus is not null || _focused is { IsEffectivelyVisible: false };

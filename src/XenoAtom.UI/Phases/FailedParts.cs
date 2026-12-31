@@ -15,7 +15,7 @@ internal static class FailedParts
     /// <returns>Whether a component shows it. It does so in this frame.</returns>
     public static bool TryShow(Visual visual, Exception exception)
     {
-        if (visual.Window?.Application is not { Info.ShowsFailedParts: true })
+        if (visual.SystemWindow?.Application is not { Info.ShowsFailedParts: true })
         {
             return false;
         }

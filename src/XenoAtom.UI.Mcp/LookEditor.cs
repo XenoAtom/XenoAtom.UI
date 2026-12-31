@@ -92,7 +92,7 @@ internal sealed class LookEditor
 
         if (request.Direction is not null)
         {
-            foreach (var root in visual is null ? [.. _application.Windows] : new[] { visual })
+            foreach (var root in visual is null ? [.. _application.SystemWindows] : new[] { visual })
             {
                 _directions.AddOrUpdate(root, PropertySetter.Override(root, nameof(Visual.FlowDirection), request.Direction));
             }
@@ -141,7 +141,7 @@ internal sealed class LookEditor
         }
 
         var count = 0;
-        foreach (var window in _application.Windows)
+        foreach (var window in _application.SystemWindows)
         {
             Find(window);
             foreach (var layer in window.Layers)
@@ -205,9 +205,9 @@ internal sealed class LookEditor
             throw Refuse(string.Create(CultureInfo.InvariantCulture, $"The width and the height of a window are numbers from 1 to {MaxLength}."));
         }
 
-        var window = visual is not null ? visual.Window
-            : _application.Windows.Count == 1 ? _application.Windows[0]
-            : throw Refuse($"The app has {_application.Windows.Count} windows. Name the one that gets another size with the node.");
+        var window = visual is not null ? visual.SystemWindow
+            : _application.SystemWindows.Count == 1 ? _application.SystemWindows[0]
+            : throw Refuse($"The app has {_application.SystemWindows.Count} windows. Name the one that gets another size with the node.");
         if (window is null)
         {
             throw Refuse("The node is in no window.");
@@ -247,7 +247,7 @@ internal sealed class LookEditor
     {
         if (visual is not null)
         {
-            ResetSize(visual.Window!);
+            ResetSize(visual.SystemWindow!);
             if (visual.OwnScope is { } own)
             {
                 ResetTheme(own);
@@ -257,7 +257,7 @@ internal sealed class LookEditor
             return;
         }
 
-        foreach (var window in _application.Windows)
+        foreach (var window in _application.SystemWindows)
         {
             ResetSize(window);
         }
@@ -321,11 +321,11 @@ internal sealed class LookEditor
 
         if (visual is not null)
         {
-            visual.Window?.FadeLook(scope);
+            visual.SystemWindow?.FadeLook(scope);
             return;
         }
 
-        foreach (var window in _application.Windows)
+        foreach (var window in _application.SystemWindows)
         {
             window.FadeLook(window.Scope);
         }

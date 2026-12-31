@@ -114,7 +114,7 @@ public abstract partial class DataGridCells : Control
             var (column, visual) = _visuals[i];
             var index = places.IndexOf(column);
             var isHere = index >= 0 && index < places.Frozen == IsFrozen;
-            if ((index < first || index >= end) && !(isHere && Window!.IsUsing(visual)) && !ReferenceEquals(column, Bind.Edited.Peek()))
+            if ((index < first || index >= end) && !(isHere && SystemWindow!.IsUsing(visual)) && !ReferenceEquals(column, Bind.Edited.Peek()))
             {
                 _visuals.RemoveAt(i);
                 _leaving.Add(visual);
@@ -335,7 +335,7 @@ public abstract partial class DataGridCells : Control
 
         var left = _room.Start;
         _room.Start += width + gap;
-        var scale = Window!.Scale;
+        var scale = SystemWindow!.Scale;
         return Mirror(RectF64.FromSize(Round(left, scale), Round((Bounds.Height - height) / 2, scale), width, height));
     }
 
@@ -475,11 +475,11 @@ public abstract partial class DataGridCells : Control
         var style = Sizes.GetText(kind);
         style = style.IsCapitals ? style with { Language = UIStrings.Of(this).Language } : style;
         var look = new TextLook(style) { Rules = new TextRules { Wrapping = TextWrapping.NoWrap, MaxLines = 1, Trimming = TextTrimming.End } };
-        maxWidth += RoundingTolerance / Window!.Scale;
+        maxWidth += RoundingTolerance / SystemWindow!.Scale;
         lines ??= new TextLines(isReusable: true);
         if (lines.Version == 0 || !lines.AreFor(text, look, maxWidth))
         {
-            lines.Fill(Window.Application!.Texts, text, look, maxWidth, ++_version);
+            lines.Fill(SystemWindow.Application!.Texts, text, look, maxWidth, ++_version);
         }
 
         return lines;

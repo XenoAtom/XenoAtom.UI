@@ -35,7 +35,7 @@ internal static class ExplanationWriter
             lines.Add($"It is drawn again together with the group of {inspector.GetVisual(details.Group)} [{details.Group}].");
         }
 
-        var entries = inspector.Changes.Explain(details.Node.Target, details.Group, inspector.GetNode(visual.Window!));
+        var entries = inspector.Changes.Explain(details.Node.Target, details.Group, inspector.GetNode(visual.SystemWindow!));
         WriteChanges(lines, "Why it was measured or drawn, the newest one last:", entries, maxLines);
         foreach (var run in details.Reads)
         {

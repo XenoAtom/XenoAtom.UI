@@ -26,7 +26,7 @@ public abstract partial class DocumentEditor : IEditTarget
     private bool _isPasted;
     private bool _isPastedByProgram;
 
-    private IPlatformClipboard? Clipboard => Window?.Application?.Clipboard;
+    private IPlatformClipboard? Clipboard => SystemWindow?.Application?.Clipboard;
 
     // Whether somebody is at this editor: it has the keyboard, or its menu or its bar has it. It has it too while another window is in front.
     private bool IsUsed => Bind.IsFocused.Peek() || _menu is not null || IsCornerUsed;
@@ -85,7 +85,7 @@ public abstract partial class DocumentEditor : IEditTarget
         }
 
         // The answer can take a while, because another program gives it. What somebody writes until then stays behind the text.
-        var request = new PasteRequest(this, Window?.PersonActedAt is null);
+        var request = new PasteRequest(this, SystemWindow?.PersonActedAt is null);
         request.Carets.Set(CaretList.Items, CaretList.MainIndex);
         (_pastes ??= []).Add(request);
         Paste(clipboard, request);
@@ -106,7 +106,7 @@ public abstract partial class DocumentEditor : IEditTarget
     {
         GetEditCommands();
         BlinkStart = GetTime();
-        if (Window!.IsFocusVisible)
+        if (SystemWindow!.IsFocusVisible)
         {
             // Who comes with a key finds the editor by its caret. A press shows by itself where it goes.
             Reveal();
@@ -179,7 +179,7 @@ public abstract partial class DocumentEditor : IEditTarget
     {
         if (_editCommands is null)
         {
-            _editCommands = new EditCommands(this, this, Window!.Application!.KeyboardStyle);
+            _editCommands = new EditCommands(this, this, SystemWindow!.Application!.KeyboardStyle);
             _editCommands.AddTo(this);
             AddCommands();
         }

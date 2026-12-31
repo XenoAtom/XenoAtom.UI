@@ -95,7 +95,7 @@ public sealed partial class FlowRow : ItemRow
     {
         base.OnAttached();
         _fill = new FillRun(this);
-        Window!.Queue.Enqueue(_fill);
+        SystemWindow!.Queue.Enqueue(_fill);
     }
 
     /// <inheritdoc/>
@@ -165,7 +165,7 @@ public sealed partial class FlowRow : ItemRow
         if (_given is not var (last, visual) || !ReferenceEquals(last, part))
         {
             visual = part.GetVisual();
-            if (visual.Parent is FlowRow row && !ReferenceEquals(row, this) && (row.Bind.Index.Peek() < 0 || row.Window is null))
+            if (visual.Parent is FlowRow row && !ReferenceEquals(row, this) && (row.Bind.Index.Peek() < 0 || row.SystemWindow is null))
             {
                 // The part had this row before.
                 row.DropGiven();
@@ -182,7 +182,7 @@ public sealed partial class FlowRow : ItemRow
     {
         if (Bind.Part.Peek() is CodePart part)
         {
-            ClipboardWriter.Write(Window?.Application?.Clipboard, part.Bind.Code.Peek() ?? "");
+            ClipboardWriter.Write(SystemWindow?.Application?.Clipboard, part.Bind.Code.Peek() ?? "");
         }
     }
 
@@ -206,7 +206,7 @@ public sealed partial class FlowRow : ItemRow
     {
         var (part, isUsed) = (_item.Value, Index >= 0);
         var last = Bind.Part.Peek();
-        if (!isUsed && Window!.IsUsing(this))
+        if (!isUsed && SystemWindow!.IsUsing(this))
         {
             // It goes as soon as nobody works in it any more.
             return;
@@ -272,6 +272,6 @@ public sealed partial class FlowRow : ItemRow
             }
         }
 
-        protected override void OnInvalidated(in RunInvalidation invalidation) => row.Window?.Queue.Enqueue(this, invalidation);
+        protected override void OnInvalidated(in RunInvalidation invalidation) => row.SystemWindow?.Queue.Enqueue(this, invalidation);
     }
 }

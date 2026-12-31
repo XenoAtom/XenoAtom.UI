@@ -52,7 +52,7 @@ public abstract partial class DocumentEditor
         }
 
         BeginLook();
-        var style = Window!.Application!.KeyboardStyle;
+        var style = SystemWindow!.Application!.KeyboardStyle;
         if (GetEditCommands().PressSecondKeys(this, e, style))
         {
             e.IsHandled = true;
@@ -360,7 +360,7 @@ public abstract partial class DocumentEditor
 
     private void Pull()
     {
-        if (_dragUnit == DragUnit.None || Window is null)
+        if (_dragUnit == DragUnit.None || SystemWindow is null)
         {
             EndDrag();
             return;

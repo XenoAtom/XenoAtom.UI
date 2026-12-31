@@ -26,7 +26,7 @@ internal sealed class LineShape
         var corners = new PooledBuffer<ChartPoint>();
         try
         {
-            var column = chart.GetResolution() / chart.Window!.Scale;
+            var column = chart.GetResolution() / chart.SystemWindow!.Scale;
             var count = chart.Series[series].Data.Reduce(frame.GetVisible(series, hasNeighbors: true), column, ref corners);
             var (isOpen, last) = (false, default(PointF64));
             foreach (var corner in corners.Span[..count])

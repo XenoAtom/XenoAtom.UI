@@ -29,7 +29,7 @@ internal sealed class HoldRepeat
     public void Start()
     {
         // The timer runs before the app hears of the press: the app can remove the control, and this stops it.
-        _actedAt = _owner.Window?.PersonActedAt;
+        _actedAt = _owner.SystemWindow?.PersonActedAt;
         _timer.Interval = s_delay;
         _timer.Start();
         _timer.Interval = s_interval;
@@ -40,7 +40,7 @@ internal sealed class HoldRepeat
 
     private void Repeat()
     {
-        if (_owner.Window is not { } window)
+        if (_owner.SystemWindow is not { } window)
         {
             return;
         }

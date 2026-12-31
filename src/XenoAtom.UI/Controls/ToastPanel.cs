@@ -65,7 +65,7 @@ internal sealed partial class ToastPanel : Visual
             newer += stack.PlacedChildren[i].IsVisible ? 1 : 0;
         }
 
-        return newer < MaxShown || IsHovered || IsSelfOrAround(Window?.FocusedVisual);
+        return newer < MaxShown || IsHovered || IsSelfOrAround(SystemWindow?.FocusedVisual);
     }
 
     protected override void OnAttached()
@@ -94,7 +94,7 @@ internal sealed partial class ToastPanel : Visual
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
         // A key in a menu that stands at something in the message comes here too, and closes only the menu.
-        if (e.Key == Key.Escape && e.Modifiers == KeyModifiers.None && Window.IsInPlace(this, Window!.FocusedVisual))
+        if (e.Key == Key.Escape && e.Modifiers == KeyModifiers.None && Window.IsInPlace(this, SystemWindow!.FocusedVisual))
         {
             e.IsHandled = true;
             Ended?.Invoke();
@@ -124,7 +124,7 @@ internal sealed partial class ToastPanel : Visual
 
     // The button of a message means this message, and so do the keys of the command in it. Everywhere else they mean the newest one of the window.
     private void OnBeginning(Visual? source)
-        => _isMeant = (source is null || ReferenceEquals(source.Window, Window)) && ReferenceEquals(Toast.FindPanel(source) is { } around && ReferenceEquals(around._action, _action) ? around : FindNewest(), this);
+        => _isMeant = (source is null || ReferenceEquals(source.SystemWindow, SystemWindow)) && ReferenceEquals(Toast.FindPanel(source) is { } around && ReferenceEquals(around._action, _action) ? around : FindNewest(), this);
 
     private void OnBegun()
     {

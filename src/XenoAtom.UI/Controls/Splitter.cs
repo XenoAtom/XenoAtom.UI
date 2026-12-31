@@ -155,7 +155,7 @@ public sealed partial class Splitter : Visual, ISplit
         if (double.IsFinite(all))
         {
             // How high a text is depends on the width that its part gets.
-            var place = Divide(all - seam, Share, firstHints, secondHints, isVertical, Window!.Scale);
+            var place = Divide(all - seam, Share, firstHints, secondHints, isVertical, SystemWindow!.Scale);
             firstHints = context.Measure(_first, WithLength(room, place.Length, isVertical));
             secondHints = context.Measure(_second, WithLength(room, place.Total - place.Length, isVertical));
         }
@@ -185,7 +185,7 @@ public sealed partial class Splitter : Visual, ISplit
         var (firstPlace, secondPlace, handlePlace) = (bounds, bounds, default(RectF64));
         if (HasSeam)
         {
-            room = Divide(GetLength(bounds.Size, isVertical) - seam, Share, firstHints, secondHints, isVertical, Window!.Scale) with { Seam = seam };
+            room = Divide(GetLength(bounds.Size, isVertical) - seam, Share, firstHints, secondHints, isVertical, SystemWindow!.Scale) with { Seam = seam };
             var (start, end) = (room.Length, room.Length + seam);
             var reach = context.Round(Reach);
             (firstPlace, secondPlace, handlePlace) = isVertical
