@@ -23,7 +23,7 @@
       ListItem "Films", 7 of 9
       Heading "DISKS"
       ListItem "154 GB free Practice disk", 8 of 9
-        Meter "Used" = "38 %" = 0.38261727324 in 0..1
+        Meter "Used" = "38 %" = 0.382293018604 in 0..1
       ListItem "5.7 GB free Stick", 9 of 9
         Meter "Used" = "64 %" = 0.644325003 in 0..1
   TabPanel "Pictures"

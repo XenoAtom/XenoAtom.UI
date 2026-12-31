@@ -23,7 +23,7 @@
       ListItem "Films", 7 of 9
       Heading "DISKS"
       ListItem "154 GB free Practice disk", 8 of 9
-        Meter "Used" = "38 %" = 0.38261727324 in 0..1
+        Meter "Used" = "38 %" = 0.382293018604 in 0..1
       ListItem "5.7 GB free Stick", 9 of 9
         Meter "Used" = "64 %" = 0.644325003 in 0..1
   TabPanel "Ada"
@@ -85,7 +85,7 @@
     Text "Free"
     Text "154 GB of 250 GB"
     Text "WHAT TAKES THE ROOM"
-    Meter "What takes the room" = "100 %, Pictures 0 %, Films 99 %, Sounds 0 %, Documents 0 %, Other files 1 %" = 0.9999999999999999 in 0..1
+    Meter "What takes the room" = "100 %, Pictures 0 %, Films 99 %, Sounds 0 %, Documents 0 %, Other files 1 %" = 1 in 0..1
     Text "Films"
     Text "22.3 GB"
     Text "Other files"
