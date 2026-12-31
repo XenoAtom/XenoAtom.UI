@@ -54,6 +54,12 @@ internal sealed class InspectorBench : IDisposable
     /// <summary>Sets which apps run now.</summary>
     public void SetApps(params WatchedApp[] apps) => _source.Set(apps);
 
+    /// <summary>Lets other apps run without a word of the system.</summary>
+    public void SetAppsSilently(params WatchedApp[] apps) => _source.Apps = apps;
+
+    /// <summary>Gets how often somebody has looked for apps.</summary>
+    public int Looks => _source.Looks;
+
     /// <summary>Gets the row of the tree that begins with a text.</summary>
     public TestNode Row(string start) => App.FindAll(Role.TreeItem).First(row => row.Name?.StartsWith(start, StringComparison.Ordinal) == true);
 
@@ -120,11 +126,19 @@ internal sealed class InspectorBench : IDisposable
 
     private sealed class TestSource : IAppSource
     {
+        private int _looks;
+
         public event Action? Changed;
 
         public volatile IReadOnlyList<WatchedApp> Apps = [];
 
-        public IReadOnlyList<RunningApp> Find() => [.. Apps.Select(static app => app.Info)];
+        public int Looks => Volatile.Read(ref _looks);
+
+        public IReadOnlyList<RunningApp> Find()
+        {
+            Interlocked.Increment(ref _looks);
+            return [.. Apps.Select(static app => app.Info)];
+        }
 
         public void Set(IReadOnlyList<WatchedApp> apps)
         {
