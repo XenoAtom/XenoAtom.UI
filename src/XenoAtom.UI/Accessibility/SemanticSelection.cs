@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Accessibility;
 
-/// <summary>The part of a text that is selected.</summary>
+/// <summary>The part of a text that is selected, or the place of the caret, so that a screen reader can follow it.</summary>
 /// <param name="Start">The index of the first character.</param>
 /// <param name="Length">The number of characters. With 0 it is the place of the caret.</param>
 public readonly record struct SemanticSelection(int Start, int Length)

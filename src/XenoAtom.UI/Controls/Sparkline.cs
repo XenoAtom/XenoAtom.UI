@@ -13,9 +13,9 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A small curve without axes, as high as a line of text. It answers one question: is it quiet, busy or rising?</summary>
 /// <remarks>
 /// <code>
-/// row => new HStack(
+/// Visual CreateRow(State&lt;Service&gt; row) => new HStack(
 ///     new TextBlock(() => row.Value.Name),
-///     new Sparkline { Minimum = 0, Maximum = 100, Unit = "%" }.History(() => row.Value.Load).IsLive(() => row.Value.IsBusy))
+///     new Sparkline { Minimum = 0, Maximum = 100, Unit = "%" }.History(() => row.Value.Load).IsLive(() => row.Value.IsBusy));
 /// </code>
 /// It is made for the rows of a list, many at a time. It is drawn again only when there is a new value, and does not move between them. Write the number beside it. A curve that
 /// moves evenly is a <see cref="Scope"/>.

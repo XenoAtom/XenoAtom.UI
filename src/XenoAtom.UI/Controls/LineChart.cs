@@ -22,7 +22,7 @@ namespace XenoAtom.UI.Controls;
 ///     ValueAxis = { Unit = "MiB" },
 ///     Series = { new LineSeries("packages", packages) { IsFilled = true }, new LineSeries("display", display) },
 ///     Limits = { new ChartLimit("Limit", 28) },
-/// }
+/// };
 /// </code>
 /// <para>
 /// The pointer shows the values of one moment, and so do Left and Right. Up and Down go to another series, and Home and End to the ends. A wheel, <c>+</c> and <c>-</c> or a double click

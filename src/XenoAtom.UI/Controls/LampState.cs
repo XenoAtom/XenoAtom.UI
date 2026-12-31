@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>What a <see cref="Lamp"/> shows.</summary>
+/// <summary>The state that a <see cref="Lamp"/> shows. The theme has a color for each, so an app says what is true and names no color.</summary>
 public enum LampState
 {
     /// <summary>It does not run. The lamp is an empty square.</summary>

@@ -35,6 +35,28 @@ public sealed class MainWindowTests
     }
 
     [TestMethod]
+    public void NewHabit_NeedsAGoalOfOneWeek()
+    {
+        using var app = Open();
+        app.PressKey(Key.N, KeyModifiers.Control);
+        app.Type("Call a friend");
+        app.Find(Role.RadioButton, "Rest").Click();
+        app.Find(Role.NumberBox, "Days a week").Fill("29");
+        Assert.IsFalse(app.Find(Role.Button, "Add").IsEnabled);
+
+        app.Find(Role.NumberBox, "Days a week").Fill("2");
+        Assert.IsTrue(app.Find(Role.Button, "Add").IsEnabled);
+    }
+
+    [TestMethod]
+    public void Midnight_BeginsANewDay()
+    {
+        using var app = Open();
+        app.Advance(TimeSpan.FromHours(12));
+        Assert.IsTrue(app.Exists(Role.Text, "0 of 8 done today"));
+    }
+
+    [TestMethod]
     public void Remove_CanBeUndone()
     {
         using var app = Open();

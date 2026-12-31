@@ -56,7 +56,7 @@ public sealed class Toast
         }
     }
 
-    /// <summary>Shows a text.</summary>
+    /// <summary>Shows a text, at most four lines of it.</summary>
     /// <param name="owner">The window, or a visual in it. The message stays when the visual goes away.</param>
     /// <param name="text">The text.</param>
     /// <returns>The message.</returns>
@@ -64,7 +64,7 @@ public sealed class Toast
     /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
     public static Toast Show(Visual owner, string text) => Show(owner, text, action: null);
 
-    /// <summary>Shows a text with a button, such as one that undoes what has ended.</summary>
+    /// <summary>Shows a text, at most four lines of it, with a button, such as one that undoes what has ended.</summary>
     /// <param name="owner">The window, or a visual in it. The message stays when the visual goes away.</param>
     /// <param name="text">The text.</param>
     /// <param name="action">The command of the button, or <see langword="null"/>. The button shows its keys too. The message closes when the command has run, also with its keys.</param>
@@ -74,7 +74,9 @@ public sealed class Toast
     public static Toast Show(Visual owner, string text, Command? action)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return Show(owner, new TextBlock(text) { MaxWidth = 420 }, action);
+
+        // The text can hold a name of any length, and the button must stay in the window.
+        return Show(owner, new TextBlock(text) { MaxWidth = 420, MaxLines = 4 }, action);
     }
 
     /// <summary>Shows something else than a text alone, such as a <see cref="Lamp"/> with its word.</summary>

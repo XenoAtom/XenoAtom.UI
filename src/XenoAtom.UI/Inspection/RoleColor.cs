@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>What a role means at a place.</summary>
+/// <summary>The color that a role of the theme has where a visual stands, see <see cref="VisualDetails.Colors"/>.</summary>
 /// <param name="Role">The role, such as <see cref="ThemeColor.Accent"/>.</param>
 /// <param name="Color">The color.</param>
 public readonly record struct RoleColor(ThemeColor Role, Color Color);

@@ -20,10 +20,10 @@ public sealed class HabitCard(HabitList habits, Habit habit) : Component
 
         var head = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(new Chip { Margin = new InsetsF64(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center }.Icon(() => habit.Kind.GetIcon()).Hue(() => habit.Kind.GetHue()))
-            .Right(more.Click(() => menu.Open(more)))
             .Center(new VStack(
                 new TextBlock(() => habit.Name) { Kind = TextKind.Subheading, MaxLines = 1, Trimming = TextTrimming.End },
-                new TextBlock(() => GetRun()) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft }));
+                new TextBlock(() => GetRun()) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft }))
+            .Right(more.Click(() => menu.Open(more)));
 
         // One stop of the Tab key. The arrow keys go from day to day.
         var days = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch }.Columns([.. Enumerable.Repeat(Track.Share(1), HabitList.Week)]).FocusScope(FocusScope.Group);
@@ -33,8 +33,8 @@ public sealed class HabitCard(HabitList habits, Habit habit) : Component
         }
 
         var goal = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
-            .Right(new TextBlock(() => GetGoal()) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, Margin = new InsetsF64(12, 0, 0, 0) })
-            .Center(new GoalBar { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch }.Name(() => $"Goal of {habit.Name}").Hue(() => habit.Kind.GetHue()).Value(() => (double)habit.CountWeek(habits.Today) / habit.Goal));
+            .Center(new GoalBar { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch }.Name(() => $"Goal of {habit.Name}").Hue(() => habit.Kind.GetHue()).Value(() => (double)habit.CountWeek(habits.Today) / habit.Goal))
+            .Right(new TextBlock(() => GetGoal()) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, Margin = new InsetsF64(12, 0, 0, 0) });
 
         return new Plate(new VStack(head, days, goal) { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Stretch }) { Padding = new InsetsF64(16) };
     }

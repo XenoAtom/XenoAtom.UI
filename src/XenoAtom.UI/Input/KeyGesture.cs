@@ -9,9 +9,9 @@ namespace XenoAtom.UI.Input;
 /// <summary>A key together with modifier keys, such as <c>Ctrl+S</c>.</summary>
 /// <remarks>
 /// <code>
-/// KeyGesture.Primary(Key.S)                         // Ctrl+S, and Command+S on a Mac
-/// new KeyGesture(Key.F5)
-/// KeyGesture.Primary(Key.K).Then(new(Key.S))        // First Ctrl+K, then S
+/// KeyGesture.Primary(Key.S);                        // Ctrl+S, and Command+S on a Mac
+/// new KeyGesture(Key.F5);
+/// KeyGesture.Primary(Key.K).Then(new(Key.S));       // First Ctrl+K, then S
 /// </code>
 /// <see cref="Key.Plus"/> also stands for the key with <c>=</c> and <c>+</c> on it, with Shift and without it.
 /// </remarks>

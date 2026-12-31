@@ -9,6 +9,10 @@ namespace XenoAtom.UI;
 /// <summary>The fonts of a theme: families for its two voices, and fonts that the application brings.</summary>
 /// <remarks>
 /// <code>
+/// using XenoAtom.Drawing.Text;
+/// using XenoAtom.UI;
+/// using XenoAtom.UI.Rendering;
+///
 /// var fonts = new ThemeFonts { Text = "Inter", Collection = FontCollection.FromFolder("fonts") };
 /// app.Use(Theme.Nocturne with { Fonts = fonts });
 /// </code>

@@ -45,7 +45,9 @@ new install "$work"/feed/XenoAtom.UI.Templates.*.nupkg > /dev/null
 cd "$work"
 new xenoui -n Acme.Letters
 new xenoui --empty -n my-app # a name that is no name in C#
-if grep -rIl -e 'Starter\.' -e cnd: -e '#if (' -e 0.0.0-template -e 0.0.0-mstest Acme.Letters my-app; then
+new xenoui --empty -n "Café 2"
+grep -q '"com.example.caf-2"' "Café 2/Café 2/Program.cs" || fail "the id of an app has only letters of ASCII, digits and hyphens"
+if grep -rIl -e 'Starter\.' -e starter-id -e cnd: -e '#if (' -e 0.0.0-template -e 0.0.0-mstest Acme.Letters my-app "Café 2"; then
   fail "these files have words of the template"
 fi
 

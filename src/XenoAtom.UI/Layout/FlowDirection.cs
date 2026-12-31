@@ -4,7 +4,10 @@
 
 namespace XenoAtom.UI;
 
-/// <summary>The side at which a line starts.</summary>
+/// <summary>
+/// The side at which a line starts. Set <see cref="Visual.FlowDirection"/> for a language that is written from right to left: the layout of what is in the visual turns around
+/// with it.
+/// </summary>
 public enum FlowDirection : byte
 {
     /// <summary>As in the visual around. In a window it is from left to right.</summary>

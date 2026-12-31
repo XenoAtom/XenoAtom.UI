@@ -28,7 +28,7 @@ namespace XenoAtom.UI.Rendering;
 ///     public static readonly BadgeButton Default = new();
 ///
 ///     protected override Visual Build(Button button) => new HStack(
-///         new Dot().Bind(static dot => dot.IsLit, () => button.IsHovered),
+///         new Dot().IsLit(() => button.IsHovered),
 ///         Part(button, () => button.Content)) { Spacing = 6, Margin = new InsetsF64(8, 4) };
 /// }
 /// </code>

@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Hosting;
 
-/// <summary>The id and the folders of an application, as the system gives them.</summary>
+/// <summary>The id of an application and the folders in which it may write, as the system gives them. <see cref="Application.Identity"/> has it.</summary>
 /// <param name="AppId">The id. When the application names another one in its code, it does not start.</param>
 public sealed record AppIdentity(string AppId)
 {

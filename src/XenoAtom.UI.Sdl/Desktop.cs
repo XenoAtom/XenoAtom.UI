@@ -41,9 +41,9 @@ public static class Desktop
     /// <code>
     /// Application.Run(Desktop.Default.WithSingleProcess(), new ApplicationInfo { AppId = "com.example.notes" }, () =>
     /// {
-    ///     var window = new NotesWindow();
-    ///     Application.Current.Opened += request => window.Open(request.Files);
-    ///     return window;
+    ///     var notes = new NotesView();
+    ///     Application.Current.Opened += request => notes.Open(request.Files);
+    ///     return new Window("Notes") { Content = notes };
     /// });
     /// </code>
     /// </remarks>

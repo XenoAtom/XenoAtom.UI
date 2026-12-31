@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Hosting;
 
-/// <summary>What a platform tells about the whole application, and what it can ask. The framework implements it, and the platform calls it on the window thread.</summary>
+/// <summary>What a platform tells about the whole application, and what it can ask. The framework implements it, and the platform calls it on the window thread, except <see cref="Post"/>.</summary>
 public interface IPlatformSink
 {
     /// <summary>Gets what the application says about itself.</summary>
@@ -34,4 +34,14 @@ public interface IPlatformSink
     /// </summary>
     /// <returns>Whether there is more to do at once.</returns>
     bool Turn() => false;
+
+    /// <summary>
+    /// Runs something with the application on its UI thread, such as what connects an agent that the system has let in. Before the application is there it waits, and after the end nothing
+    /// runs any more. Any thread can call it.
+    /// </summary>
+    /// <param name="action">What to do. An error in it is one of the application, as in <see cref="Application.Failed"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+    void Post(Action<Application> action)
+    {
+    }
 }

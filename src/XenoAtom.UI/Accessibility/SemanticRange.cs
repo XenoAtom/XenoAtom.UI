@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Accessibility;
 
-/// <summary>A number in a range, such as the one of a slider.</summary>
+/// <summary>A number in a range, such as the one of a slider, so that a screen reader can say how far it is and change it.</summary>
 /// <param name="Value">The number.</param>
 /// <param name="Minimum">The smallest one.</param>
 /// <param name="Maximum">The largest one.</param>

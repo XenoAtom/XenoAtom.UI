@@ -33,6 +33,8 @@ internal sealed class ThreadedRun : IDisposable
 
     public ScriptedWindow Window => _platform.Windows[0];
 
+    public IPlatformSink Sink => _platform.Sink;
+
     /// <summary>Runs something on the UI thread, and then all frames that came of it until now.</summary>
     public void Run(Action action)
     {

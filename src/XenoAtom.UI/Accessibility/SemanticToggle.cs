@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Accessibility;
 
-/// <summary>Whether something is on.</summary>
+/// <summary>Whether something that can be turned on is on, such as a check box or a switch.</summary>
 public enum SemanticToggle
 {
     /// <summary>It cannot be turned on or off.</summary>

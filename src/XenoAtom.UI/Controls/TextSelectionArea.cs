@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Controls;
 /// <summary>Lets the user select over several texts, such as the paragraphs of an article, and copy them.</summary>
 /// <remarks>
 /// <code>
-/// new TextSelectionArea(new VStack(title, new Paragraph(…), new Paragraph(…)))
+/// new TextSelectionArea(new VStack(title, new Paragraph("What is new"), new Paragraph("How to begin")))
 /// </code>
 /// It selects in each <see cref="Paragraph"/> and each <see cref="TextBlock"/> in it, however deep, from any place to any other. What uses the pointer itself keeps it, such as a button, a field, a
 /// list, a text with <see cref="TextBlock.IsSelectable"/> or another area, and its words are not selected. <see cref="TextSelectionFluent"/> leaves out other parts, such as line numbers.

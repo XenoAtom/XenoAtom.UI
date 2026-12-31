@@ -12,7 +12,7 @@ using XenoAtom.UI.Mcp;
 //+:cnd:noEmit
 
 // The id names the folder of the app and groups its windows. Take a name of your own, and do not change it any more.
-var info = new ApplicationInfo { AppId = "com.example.starter._1", Name = "Starter.1" };
+var info = new ApplicationInfo { AppId = "com.example.starter-id", Name = "Starter.1" };
 Application.Run(Desktop.Default.WithScreenReaders(), info, static () =>
 {
 //-:cnd:noEmit

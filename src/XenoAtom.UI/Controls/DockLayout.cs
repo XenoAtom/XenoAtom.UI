@@ -25,6 +25,11 @@ namespace XenoAtom.UI.Controls;
 /// as it needs to be, unless the center grows.
 /// </para>
 /// </remarks>
+/// <example>
+/// <code>
+/// new DockLayout().Top(bar).Left(pages).Center(new ScrollViewer(content))
+/// </code>
+/// </example>
 public sealed partial class DockLayout : Panel
 {
     // It does not keep a visual that has left the layout.

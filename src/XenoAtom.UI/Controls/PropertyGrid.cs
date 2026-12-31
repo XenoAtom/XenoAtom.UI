@@ -14,8 +14,8 @@ namespace XenoAtom.UI.Controls;
 /// <code>
 /// new PropertyGrid(
 ///     new NumberProperty&lt;int&gt;("Memory", limits.Bind.Memory) { Group = "Limits", Unit = "MiB", Default = 64 },
-///     new SwitchProperty("Restart", limits.Bind.Restarts) { Group = "Limits" })
-/// new PropertyGrid(PropertyList.Of(control))
+///     new SwitchProperty("Restart", limits.Bind.Restarts) { Group = "Limits" });
+/// new PropertyGrid(PropertyList.Of(control));
 /// </code>
 /// </example>
 /// <remarks>

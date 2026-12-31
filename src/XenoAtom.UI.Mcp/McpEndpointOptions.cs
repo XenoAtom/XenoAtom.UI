@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Mcp;
 
-/// <summary>How an endpoint of an application works.</summary>
+/// <summary>What a <see cref="McpEndpoint"/> allows, and how it shows others that an agent is there.</summary>
 public sealed record McpEndpointOptions
 {
     /// <summary>Gets whether others can only look: an action and a new value of a property are refused.</summary>

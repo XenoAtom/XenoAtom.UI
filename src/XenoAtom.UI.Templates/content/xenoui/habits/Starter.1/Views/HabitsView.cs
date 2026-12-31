@@ -25,7 +25,9 @@ public sealed class HabitsView(HabitList habits, ViewSettings settings) : Compon
 
     private bool IsWide => Room >= RoomForSide * Scale;
 
-    private double CardRoom => IsWide && settings.ShowsWeeks.Value ? Room - (SideWidth * Scale) - Gap : Room;
+    private bool ShowsWeeks => settings.ShowsWeeks.Value && habits.Items.Count > 0;
+
+    private double CardRoom => IsWide && ShowsWeeks ? Room - (SideWidth * Scale) - Gap : Room;
 
     private double CardWidth
     {
@@ -45,11 +47,10 @@ public sealed class HabitsView(HabitList habits, ViewSettings settings) : Compon
             new WrapStack { Spacing = Gap, LineSpacing = Gap });
         _viewer.Content = new VStack(
             CreateHead(),
-            new If(() => habits.Items.Count == 0, static () => new TextBlock("Nothing here yet. “New habit” is at the top.") { Color = ThemeColor.InkSoft, Margin = new InsetsF64(4, 24) }),
             new HStack(
                 cards.Width(() => CardRoom).VerticalAlignment(VerticalAlignment.Top),
-                new If(() => IsWide && settings.ShowsWeeks.Value, () => new WeeksPanel(habits).Width(() => SideWidth * Scale)) { VerticalAlignment = VerticalAlignment.Top }) { Spacing = Gap },
-            new If(() => !IsWide && settings.ShowsWeeks.Value, () => new WeeksPanel(habits)) { HorizontalAlignment = HorizontalAlignment.Stretch }) { Spacing = Gap, Padding = new InsetsF64(Edge), HorizontalAlignment = HorizontalAlignment.Stretch };
+                new If(() => IsWide && ShowsWeeks, () => new WeeksPanel(habits).Width(() => SideWidth * Scale)) { VerticalAlignment = VerticalAlignment.Top }) { Spacing = Gap },
+            new If(() => !IsWide && ShowsWeeks, () => new WeeksPanel(habits)) { HorizontalAlignment = HorizontalAlignment.Stretch }) { Spacing = Gap, Padding = new InsetsF64(Edge), HorizontalAlignment = HorizontalAlignment.Stretch };
         return _viewer;
     }
 
@@ -57,12 +58,17 @@ public sealed class HabitsView(HabitList habits, ViewSettings settings) : Compon
         new Tinted { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch },
         new VStack(
             new TextBlock(() => habits.Today.ToString("D", CultureInfo.CurrentCulture)) { Kind = TextKind.Overline, Color = ThemeColor.AccentInk },
-            new TextBlock(() => $"{habits.DoneToday} of {habits.Items.Count} done today") { Kind = TextKind.Headline },
-            new TextBlock(() => GetOpen()) { Color = ThemeColor.InkSoft },
+            new TextBlock(() => habits.Items.Count == 0 ? "No habits yet" : $"{habits.DoneToday} of {habits.Items.Count} done today") { Kind = TextKind.Headline },
+            new TextBlock(() => GetOpen()) { Color = ThemeColor.InkSoft, MaxLines = 2 },
             new GoalBar { Name = "Done today", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(0, 8, 0, 0) }.Value(() => habits.Items.Count == 0 ? 0 : (double)habits.DoneToday / habits.Items.Count)) { Spacing = 4, Margin = new InsetsF64(20, 16), HorizontalAlignment = HorizontalAlignment.Stretch }) { HorizontalAlignment = HorizontalAlignment.Stretch };
 
     private string GetOpen()
     {
+        if (habits.Items.Count == 0)
+        {
+            return "“New habit” is at the top.";
+        }
+
         var open = habits.Items.Where(habit => !habit.IsDone(habits.Today)).Select(static habit => habit.Name).ToArray();
         return open.Length == 0 ? "That is all for today." : $"Still open: {string.Join(", ", open)}";
     }

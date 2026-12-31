@@ -26,6 +26,14 @@ namespace XenoAtom.UI.Controls;
 /// takes no spacing either.
 /// </para>
 /// </remarks>
+/// <example>
+/// <code>
+/// new Grid { ColumnSpacing = 12, RowSpacing = 8 }
+///     .Columns(Track.Auto, Track.Share(1))
+///     .Cell(0, 0, "Name")
+///     .Cell(0, 1, new TextBox())
+/// </code>
+/// </example>
 public sealed partial class Grid : Panel
 {
     // It does not keep a visual that has left the grid.

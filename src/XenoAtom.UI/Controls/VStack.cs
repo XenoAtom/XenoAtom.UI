@@ -9,6 +9,11 @@ using XenoAtom.UI.Phases;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>Puts visuals one below the other. Each one gets the whole width, and the height that it asks for.</summary>
+/// <example>
+/// <code>
+/// new VStack(new TextBlock("Name"), new TextBox()).Spacing(8)
+/// </code>
+/// </example>
 public sealed partial class VStack : Panel
 {
     /// <summary>Initializes a new instance of the <see cref="VStack"/> class.</summary>

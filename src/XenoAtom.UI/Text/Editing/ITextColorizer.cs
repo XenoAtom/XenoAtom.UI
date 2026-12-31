@@ -33,7 +33,7 @@ namespace XenoAtom.UI.Text;
 ///     }
 /// }
 ///
-/// new CodeEditor(document) { Colorizer = new ScriptColorizer() }
+/// new CodeEditor(document) { Colorizer = new ScriptColorizer() };
 /// </code>
 /// </example>
 public interface ITextColorizer

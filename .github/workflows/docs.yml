@@ -5,7 +5,9 @@ on:
   push:
     paths:
     - 'doc/**'
+    - 'img/**'
     - 'readme.md'
+    - 'SECURITY.md'
 
 jobs:
   docs:

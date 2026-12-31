@@ -68,6 +68,16 @@ public interface IWindowSink
     /// <param name="reason">Who wants it.</param>
     void CloseRequested(CloseReason reason);
 
+    /// <summary>
+    /// The system has refused the window after <see cref="IWindowPlatform.Create"/> has returned. It is as when that method throws: what a popup shows goes into the window of its owner, and
+    /// another window closes, with this error for the application. The platform gets <see cref="IDisposable.Dispose"/> soon after.
+    /// </summary>
+    /// <param name="exception">Why there is no window.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
+    void Failed(Exception exception)
+    {
+    }
+
     /// <summary>The window has lost its pixels. The last frame has to be presented again.</summary>
     void Exposed();
 

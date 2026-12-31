@@ -6,7 +6,7 @@
 namespace XenoAtom.UI.Controls;
 
 /// <summary>A line across a chart at a value that matters, such as the most that is allowed.</summary>
-/// <example><code>new LineChart { Limits = { new ChartLimit("Limit", 28) }, … }</code></example>
+/// <example><code>new LineChart { Limits = { new ChartLimit("Limit", 28) } }</code></example>
 public sealed partial class ChartLimit
 {
     /// <summary>Initializes a new instance of the <see cref="ChartLimit"/> class.</summary>

@@ -32,9 +32,19 @@ public static class MainWindow
         };
         window.Content = new HabitsView(habits, settings);
 
-        // The app may stay open over night.
-        window.StateChanged += (_, _) => habits.UpdateToday();
+        // The app may stay open over night, and the computer may sleep then.
+        UITimer midnight = null!;
+        midnight = new UITimer(TimeSpan.FromDays(1), UpdateToday);
+        window.StateChanged += (_, _) => UpdateToday();
+        UpdateToday();
         return window;
+
+        void UpdateToday()
+        {
+            // At least once in an hour, because the clocks change on some days.
+            midnight.Interval = TimeSpan.FromHours(Math.Min(1, habits.UpdateToday().TotalHours));
+            midnight.Start();
+        }
     }
 
     private static Button CreateOptions(ViewSettings settings)

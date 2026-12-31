@@ -118,7 +118,7 @@ public class Property<T> : Property
     };
 }
 
-/// <summary>A row of a <see cref="PropertyGrid"/> with a <see cref="NumberBox{T}"/>.</summary>
+/// <summary>A row of a <see cref="PropertyGrid"/> for a number, with a <see cref="NumberBox{T}"/>.</summary>
 /// <typeparam name="T">The type of the number.</typeparam>
 /// <param name="name">The name.</param>
 /// <param name="value">The value.</param>
@@ -144,7 +144,7 @@ public sealed class NumberProperty<T>(string name, Source<T> value) : Property<T
     internal override string? GetText(UIStrings strings) => base.GetText(strings) is { } text && Unit is { } unit ? $"{text} {unit}" : base.GetText(strings);
 }
 
-/// <summary>A row of a <see cref="PropertyGrid"/> with a <see cref="TextBox"/>.</summary>
+/// <summary>A row of a <see cref="PropertyGrid"/> for a text, with a <see cref="TextBox"/>.</summary>
 /// <param name="name">The name.</param>
 /// <param name="value">The value.</param>
 /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
@@ -157,7 +157,7 @@ public sealed class TextProperty(string name, Source<string> value) : Property<s
     internal override Visual CreateEditor() => new TextBox { Placeholder = Placeholder }.Text(Value);
 }
 
-/// <summary>A row of a <see cref="PropertyGrid"/> with a <see cref="Switch"/>.</summary>
+/// <summary>A row of a <see cref="PropertyGrid"/> for something that is on or off, with a <see cref="Switch"/>.</summary>
 /// <param name="name">The name.</param>
 /// <param name="value">The value.</param>
 /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
@@ -167,7 +167,7 @@ public sealed class SwitchProperty(string name, Source<bool> value) : Property<b
     internal override Visual CreateEditor() => new Switch { HorizontalAlignment = HorizontalAlignment.Start }.IsOn(Value);
 }
 
-/// <summary>A row of a <see cref="PropertyGrid"/> with a <see cref="Select{T}"/>.</summary>
+/// <summary>A row of a <see cref="PropertyGrid"/> for one of several values, such as those of an enum, with a <see cref="Select{T}"/>.</summary>
 /// <typeparam name="T">The type of the value.</typeparam>
 /// <example>
 /// <code>

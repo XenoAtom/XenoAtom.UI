@@ -13,8 +13,8 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A text that leads somewhere: to a page of the web, to a mail, or to another place of the app.</summary>
 /// <remarks>
 /// <code>
-/// new Link("Read the guide", new Uri("https://xenoatom.github.io"))
-/// new Link("Show the log").Click(() => view.Value = View.Log)
+/// new Link("Read the guide", new Uri("https://xenoatom.github.io"));
+/// new Link("Show the log").Click(() => view.Value = View.Log);
 /// </code>
 /// It opens an <see cref="Address"/> with <c>http</c>, <c>https</c> or <c>mailto</c> with the application that the user has chosen for it, and no other address: not a
 /// file, and not a program. When nothing opens it, the link shows the address, with a button that copies it.

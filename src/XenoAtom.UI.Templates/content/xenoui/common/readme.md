@@ -7,13 +7,13 @@ Its sample is a list of habits that a person marks day by day. Read it, then del
 
 ```sh
 # Run it. F12 shows what each frame costs.
-dotnet run --project Starter.1
+dotnet run --project "Starter.1"
 # Show each change of the code while the app runs.
-dotnet watch --project Starter.1
+dotnet watch --project "Starter.1"
 # Test it. This needs no display.
 dotnet test
 # Make one native program for this system.
-dotnet publish Starter.1 -c Release
+dotnet publish "Starter.1" -c Release
 ```
 
 - `Starter.1`: the app. `Program.cs` starts it, and `MainWindow.cs` has its window.
@@ -25,4 +25,4 @@ dotnet publish Starter.1 -c Release
 
 **For agents:** a Debug build has an endpoint, with which an agent on this computer sees and drives the app. A Release build does not have it. [Agents](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/agents.md) tells how to connect one.
 
-Before you ship it, change `com.example.starter._1` in `Program.cs` and `app.manifest` to a name of your own, and give the app an icon. [Ship your app](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/shipping.md) has the steps.
+Before you ship it, change `com.example.starter-id` in `Program.cs` and `app.manifest` to a name of your own, and give the app an icon. [Ship your app](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/shipping.md) has the steps.

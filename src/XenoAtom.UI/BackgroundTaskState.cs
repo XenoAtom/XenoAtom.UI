@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI;
 
-/// <summary>Where a <see cref="BackgroundTask"/> is.</summary>
+/// <summary>Whether a <see cref="BackgroundTask"/> still works, or how it has ended. A view decides with it what to show, such as a button that tries it again.</summary>
 public enum BackgroundTaskState
 {
     /// <summary>It works.</summary>

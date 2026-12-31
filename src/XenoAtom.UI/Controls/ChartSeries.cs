@@ -58,7 +58,7 @@ public abstract partial class ChartSeries
     public override string ToString() => $"{GetType().Name} \"{Bind.Name.Peek()}\"";
 }
 
-/// <summary>The series of a chart, in their order.</summary>
+/// <summary>The series of a chart, in the order of its legend. An app adds and removes them also while the chart is shown.</summary>
 /// <typeparam name="TSeries">The kind of the series.</typeparam>
 public sealed class ChartSeriesCollection<TSeries> : IReadOnlyList<TSeries>
     where TSeries : ChartSeries
