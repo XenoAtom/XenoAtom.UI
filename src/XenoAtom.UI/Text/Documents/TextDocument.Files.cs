@@ -167,7 +167,7 @@ public sealed partial class TextDocument
             (File, _stamp) = (file, stamp);
             _encoding = _encoding is null ? null : content.Format.Encoding;
             EndInfoChange();
-            MarkSaved(content.Snapshot, content.Format);
+            MarkSaved(content);
             return true;
         }
         finally
@@ -275,7 +275,7 @@ public sealed partial class TextDocument
                 Format = content.Format;
             }
 
-            MarkSaved(CurrentSnapshot, _format);
+            MarkSaved();
         }
 
         BeginInfoChange();

@@ -309,9 +309,9 @@ public sealed class TextDocumentTests
         Assert.IsFalse(document.IsModified);
 
         // What was changed while the text was written is still to be saved.
-        var snapshot = document.CurrentSnapshot;
+        var written = new TextContent(document.CurrentSnapshot, document.Format);
         document.Insert(0, "x");
-        document.MarkSaved(snapshot);
+        document.MarkSaved(written);
         Assert.IsTrue(document.IsModified);
         document.Undo();
         Assert.IsFalse(document.IsModified);

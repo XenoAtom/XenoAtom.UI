@@ -96,6 +96,18 @@ public sealed class DocumentSaveTests
         }
     }
 
+    [TestMethod]
+    public void MarkSaved_TakesTheFormatThatWasWritten()
+    {
+        var document = new TextDocument("one");
+        var written = new TextContent(document.CurrentSnapshot, document.Format);
+        document.Format = document.Format with { Encoding = TextEncoding.Utf16 };
+        document.MarkSaved(written);
+        Assert.IsTrue(document.IsModified, "The file has the old encoding.");
+        document.Format = written.Format;
+        Assert.IsFalse(document.IsModified);
+    }
+
     private static void RunAsync(Func<Task> action)
     {
         using var app = new TestApplication(() => new Window("Test"));

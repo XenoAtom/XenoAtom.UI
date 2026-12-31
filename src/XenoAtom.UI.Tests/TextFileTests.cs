@@ -469,12 +469,12 @@ public sealed class TextFileTests
         RunAsync(app, async () =>
         {
             var document = new TextDocument("abc");
-            var snapshot = document.CurrentSnapshot;
+            var content = new TextContent(document.CurrentSnapshot, document.Format);
 
             // It belongs to this thread as soon as something here follows it.
             var isModified = new Computed<bool>(() => document.IsModified && document.LineCount > 0);
             Assert.IsFalse(isModified.Value);
-            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => Task.Run(() => document.MarkSaved(snapshot)));
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => Task.Run(() => document.MarkSaved(content)));
         });
     }
 

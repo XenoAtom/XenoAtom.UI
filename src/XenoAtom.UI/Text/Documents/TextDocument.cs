@@ -353,28 +353,24 @@ public sealed partial class TextDocument
 
     /// <summary>Takes the text as it is now as the one that is saved, see <see cref="IsModified"/>.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread, or the current run cannot change it.</exception>
-    public void MarkSaved() => MarkSaved(CurrentSnapshot);
+    public void MarkSaved() => MarkSaved(new TextContent(CurrentSnapshot, _format));
 
-    /// <summary>Takes a text of before as the one that is saved. What was changed after it still is to be saved.</summary>
-    /// <param name="snapshot">The text, which was the one of this document.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="snapshot"/> is <see langword="null"/>.</exception>
+    /// <summary>Takes what the app has written itself as what is saved. The text and the <see cref="Format"/> that were changed meanwhile still are to be saved.</summary>
+    /// <param name="content">What was written: a <see cref="CurrentSnapshot"/> of this document, with its format of then.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The document belongs to another thread, or the current run cannot change it.</exception>
-    public void MarkSaved(TextSnapshot snapshot)
+    public void MarkSaved(TextContent content)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        MarkSaved(snapshot, _format);
-    }
-
-    private void MarkSaved(TextSnapshot snapshot, TextFormat format)
-    {
+        ArgumentNullException.ThrowIfNull(content);
         _textNews.VerifyAccess();
 
         // The next letter is a step of its own, so undo comes back to the text that is saved.
         _isStepOpen = false;
-        if (!ReferenceEquals(_savedRoot, snapshot.Root) || _savedFormat != format)
+        var (root, format) = (content.Snapshot.Root, content.Format);
+        if (!ReferenceEquals(_savedRoot, root) || _savedFormat != format)
         {
             BeginInfoChange();
-            (_savedRoot, _savedFormat) = (snapshot.Root, format);
+            (_savedRoot, _savedFormat) = (root, format);
             EndInfoChange();
         }
     }

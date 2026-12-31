@@ -5004,7 +5004,7 @@ sealed class TextDocument
   void Insert(int position, ReadOnlySpan<char> text)
   void Load(TextContent content)
   void MarkSaved()
-  void MarkSaved(TextSnapshot snapshot)
+  void MarkSaved(TextContent content)
   void MoveTo(FileGrant file)
   static TextDocument Open(FileGrant file, CancellationToken cancellationToken = default)
   static TextDocument Open(FileGrant file, TextEncoding? encoding, CancellationToken cancellationToken = default)
