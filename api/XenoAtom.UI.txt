@@ -2843,6 +2843,102 @@ sealed class WrapStack : Panel
 sealed class ZStack : Panel
   ZStack(params ReadOnlySpan<Visual> children)
 
+namespace XenoAtom.UI.Docking
+
+[Flags] enum DockCorners { None, TopLeft, TopRight, BottomLeft = 4, BottomRight = 8, Top = 3, Bottom = 12 }
+
+sealed class DockGroup : DockNode, IEquatable<DockGroup>
+  DockGroup(params ImmutableArray<DockItem> items)
+  bool IsFolded { get; }
+  ImmutableArray<DockItem> Items { get; }
+  DockKey? Selected { get; }
+  bool Equals(DockGroup? other)
+
+readonly record struct DockItem(DockKey Key)
+  bool IsClosed { get; init; }
+  bool IsPinned { get; init; }
+  bool IsPreview { get; init; }
+  static implicit operator DockItem(DockKey key)
+  static implicit operator DockItem(string name)
+
+readonly record struct DockKey
+  DockKey(string name)
+  DockKey(string name, int view)
+  string Name { get; }
+  int View { get; }
+  static implicit operator DockKey(string name)
+
+sealed class DockLayout : IEquatable<DockLayout>
+  DockLayout(DockNode documents)
+  DockCorners Corners { get; }
+  DockNode Documents { get; }
+  static DockLayout Empty { get; }
+  IEnumerable<DockGroup> Groups { get; }
+  IEnumerable<DockItem> Items { get; }
+  DockKey? Maximized { get; }
+  ImmutableArray<DockKey> Recent { get; }
+  ImmutableArray<DockWindow> Windows { get; }
+  DockTools? this[DockSide side] { get; }
+  DockLayout Activate(DockKey key)
+  DockLayout Add(DockItem item, DockPlace place)
+  DockLayout Close(DockKey key)
+  bool Equals(DockLayout? other)
+  DockItem? Find(DockKey key)
+  DockLayout Fold(DockKey key, bool isFolded)
+  DockLayout Fold(DockSide side, bool isFolded)
+  DockGroup? GroupOf(DockKey key)
+  DockLayout Maximize(DockKey? key)
+  DockLayout Move(DockKey key, DockPlace place)
+  DockLayout MoveGroup(DockKey key, DockPlace place)
+  static DockLayout Parse(string json)
+  static DockLayout ReadFrom(ref Utf8JsonReader reader)
+  DockLayout Remove(DockKey key)
+  DockLayout Show(DockItem item, DockPlace place)
+  DockLayout Show(DockKey key)
+  DockSide? SideOf(DockKey key)
+  string ToJson()
+  static bool TryParse([NotNullWhen(true)] string? json, [NotNullWhen(true)] out DockLayout? layout)
+  DockWindow? WindowOf(DockKey key)
+  DockLayout WithCorners(DockCorners corners)
+  DockLayout WithDocumentsOf(DockLayout current, Func<DockKey, bool> isDocument)
+  DockLayout WithItem(DockItem item)
+  DockLayout WithNewToolsOf(DockLayout defaults)
+  DockLayout WithTools(DockSide side, DockNode? content, double length)
+  DockLayout WithWindow(DockWindow window)
+  void WriteTo(Utf8JsonWriter writer)
+
+abstract class DockNode
+  static implicit operator DockNode(string name)
+
+readonly record struct DockPlace
+  static DockPlace Documents { get; }
+  static DockPlace Before(DockKey key)
+  static DockPlace Beside(DockKey key, DockSide side)
+  static DockPlace DocumentsEdge(DockSide side)
+  static DockPlace Edge(DockSide side)
+  static DockPlace Edge(DockSide side, double length)
+  static DockPlace Floating(RectF64 place)
+  static DockPlace Tools(DockSide side)
+  static DockPlace Window(SizeF64 size)
+  static DockPlace With(DockKey key)
+
+enum DockSide { Left, Top, Right, Bottom }
+
+sealed class DockSplit : DockNode, IEquatable<DockSplit>
+  DockSplit(bool isVertical, ImmutableArray<DockNode> children, ImmutableArray<double> shares = default)
+  ImmutableArray<DockNode> Children { get; }
+  bool IsVertical { get; }
+  ImmutableArray<double> Shares { get; }
+  static DockSplit Column(params ImmutableArray<DockNode> children)
+  bool Equals(DockSplit? other)
+  static DockSplit Row(params ImmutableArray<DockNode> children)
+
+sealed record DockTools(DockNode Content, double Length)
+
+sealed record DockWindow(DockNode Content, SizeF64 Size)
+  string Id { get; init; }
+  PointF64? Place { get; init; }
+
 namespace XenoAtom.UI.Hosting
 
 readonly record struct ActivationRequest
