@@ -16,7 +16,6 @@ public sealed partial class Plate : Control
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
-        Padding = new InsetsF64(12);
     }
 
     /// <summary>Initializes a new instance of the <see cref="Plate"/> class.</summary>
@@ -31,9 +30,9 @@ public sealed partial class Plate : Control
         set => SetOnlyChild(value);
     }
 
-    /// <summary>Gets or sets the space between the edge and the content. By default 16.</summary>
+    /// <summary>Gets or sets the space between the edge and the content. By default 12.</summary>
     [Bindable(Kind = PropertyKind.Content)]
-    public partial InsetsF64 Padding { get; set; }
+    public partial InsetsF64 Padding { get; set; } = new InsetsF64(12);
 
     /// <summary>Gets or sets whether the plate stays in the background, such as one with a navigation or a status bar.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
