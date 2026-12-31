@@ -52,6 +52,10 @@ public abstract partial class ItemsView
         private (int Index, double Below, double X) _start;
         private TouchedLines _touched;
 
+        // What was touched before that, and how large the view was when it changed.
+        private TouchedLines _before;
+        private SizeF64 _view;
+
         // What is touched has to be found again: other items are there.
         private bool _isOld;
         private (ItemLayout Layout, int Version) _shape;
@@ -102,7 +106,7 @@ public abstract partial class ItemsView
             var (place, rows) = (e.GetPosition(list._rows), list._rows);
             var index = rows.FindIndex(place.Y);
             _start = (index, place.Y - rows.GetPlace(Math.Max(0, index)).Top, place.X);
-            (_pointer, _touched, _step, _canPull, _isOld) = (e.Position, TouchedLines.None, Step.Pressed, false, true);
+            (_pointer, _touched, _before, _step, _canPull, _isOld) = (e.Position, TouchedLines.None, TouchedLines.None, Step.Pressed, false, true);
             GetPull();
             Begin(keeps: (e.Modifiers & (KeyModifiers.Shift | list.PrimaryKey)) != 0);
         }
@@ -211,7 +215,7 @@ public abstract partial class ItemsView
                     _isWaiting = false;
                     if (_step == Step.Drawn && list.Window is not null)
                     {
-                        Update();
+                        Update(isMoved: false);
                     }
                 });
             }
@@ -227,7 +231,9 @@ public abstract partial class ItemsView
             }
         }
 
-        private void Update()
+        /// <summary>Shows the rectangle, and selects what it touches.</summary>
+        /// <param name="isMoved">Whether the user has moved the pointer, or something else has moved below it.</param>
+        private void Update(bool isMoved = true)
         {
             list.Sync();
             _seen = GetSeen();
@@ -237,16 +243,26 @@ public abstract partial class ItemsView
             // A tile stands in another line after a change of the width. A row stays the one with its number, whatever is learned about the heights.
             var shape = list._rows.Shape;
             var (old, isOther) = (_touched, _isOld || shape != _shape);
-            _shape = shape;
-            (_touched, _isOld) = (list._rows.FindTouched(area), false);
+            var (now, viewport) = (list._rows.FindTouched(area), list.ScrollPart.Bind.Viewport.Peek().Size);
 
             // The part far outside of the view is seen by nobody, and with a hundred thousand rows it would be millions of pixels high.
-            var viewport = list.ScrollPart.Bind.Viewport.Peek().Height;
-            _frame!.Place = new RectF64(area.Left, Math.Max(area.Top, _seen - viewport), area.Right, Math.Min(area.Bottom, _seen + (2 * viewport)));
-            if (isOther || old != _touched)
+            _frame!.Place = new RectF64(area.Left, Math.Max(area.Top, _seen - viewport.Height), area.Right, Math.Min(area.Bottom, _seen + (2 * viewport.Height)));
+
+            // The app can show a bar for what is selected, which takes room from the list and moves the items. When that would take the selection back, the bar would go,
+            // the items would move again, and so on without end. So the selection waits for the pointer.
+            if (!isMoved && !_isOld && now == _before && now != old && viewport != _view)
             {
+                _shape = shape;
+                return;
+            }
+
+            (_touched, _isOld, _shape) = (now, false, shape);
+            if (isOther || old != now)
+            {
+                (_before, _view) = (old != now ? old : _before, viewport);
+
                 // The last thing here: the app hears of it, and can take the list away.
-                Select(old, _touched, isOther);
+                Select(old, now, isOther);
             }
         }
 
