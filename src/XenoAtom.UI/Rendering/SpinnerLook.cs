@@ -17,8 +17,8 @@ namespace XenoAtom.UI.Rendering;
 ///         LoopMark.Bar(2, 6).Opacity(LoopValue.Flash(.15, 1)).Ring(12, radius: 8));
 /// }
 ///
-/// new Spinner { Look = AppSpinners.Petals }   // One spinner
-/// app.Use(AppSpinners.Petals);                // All of them
+/// var spinner = new Spinner { Look = AppSpinners.Petals };   // This one
+/// Application.Current.Use(AppSpinners.Petals);               // All of them
 /// </code>
 /// Write a set of looks as such properties, and not as static fields: then a native application contains only those that it names.
 /// </remarks>

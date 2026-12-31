@@ -9,12 +9,12 @@ namespace XenoAtom.UI;
 /// </summary>
 /// <remarks>
 /// <code>
-/// LoopValue.Wave(.2, 1)                       // Softly from .2 up to 1, and back
-/// LoopValue.Line(0, 1)                        // Evenly from 0 to 1, such as one turn
-/// LoopValue.Flash(.15, 1)                     // Up to 1 quickly, and slowly down again
-/// LoopValue.Through((0, 0), (.4, 1), (.6, 1)) // Through places, each at its part of the loop
+/// var soft = LoopValue.Wave(.2, 1);                        // From .2 up to 1, and back
+/// var turn = LoopValue.Line(0, 1);                         // Evenly from 0 to 1, such as one turn
+/// var flash = LoopValue.Flash(.15, 1);                     // Up to 1 quickly, and slowly down again
+/// var way = LoopValue.Through((0, 0), (.4, 1), (.6, 1));   // Through places, each at its part of the loop
 /// </code>
-/// A number is a value that stays: <c>Opacity = .5</c>. Nobody sees where a loop begins when its value is the same at both ends, or when both ends look the same, as after a whole turn.
+/// A number is a value that stays: <c>Opacity(.5)</c>. Nobody sees where a loop begins when its value is the same at both ends, or when both ends look the same, as after a whole turn.
 /// </remarks>
 public readonly struct LoopValue
 {

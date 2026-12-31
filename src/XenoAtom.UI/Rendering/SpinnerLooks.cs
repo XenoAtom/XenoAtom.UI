@@ -9,8 +9,8 @@ namespace XenoAtom.UI.Rendering;
 /// <summary>Looks for a <see cref="Spinner"/>. A program contains only those that it names.</summary>
 /// <remarks>
 /// <code>
-/// new Spinner { Look = SpinnerLooks.Orbit }
-/// app.Use(SpinnerLooks.Comet);     // All spinners
+/// var spinner = new Spinner { Look = SpinnerLooks.Orbit };   // This one
+/// Application.Current.Use(SpinnerLooks.Comet);               // All of them
 /// </code>
 /// </remarks>
 public static class SpinnerLooks
@@ -77,7 +77,7 @@ public static class SpinnerLooks
         Tone(9, (0, 7), (.25, 12), (.5, 5), (.75, 14)));
 
     /// <summary>Gets a wave that travels, as a tone on a scope.</summary>
-    public static SpinnerLook Wave => field ??= new(new LoopPicture(Seconds(1.1), LoopMark.Wave(30, 20, 2, 2.4)) { Width = 32, RestTime = .25, IsDirectional = true });
+    public static SpinnerLook Wave => field ??= new(new LoopPicture(Seconds(1.1), LoopMark.Wave(30, 20, 2, 2.4)) { Width = 32, IsDirectional = true });
 
     /// <summary>Gets three waves over each other, as a voice. Beside a text it is one that swells.</summary>
     public static SpinnerLook Voice => field ??= new(new LoopPicture(

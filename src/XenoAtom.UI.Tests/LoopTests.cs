@@ -202,6 +202,32 @@ public sealed class LoopTests
         }
     }
 
+    [TestMethod]
+    [DataRow("Bounce", true)]
+    [DataRow("Swell", true)]
+    [DataRow("Comet", false)]
+    public void WhatGoesInTheDirectionOfReading_IsMirrored(string name, bool isMirrored)
+    {
+        var (there, back) = (Capture(FlowDirection.LeftToRight), Capture(FlowDirection.RightToLeft));
+        double same = GetDifference(there, back), mirrored = 0;
+        for (var y = 0; y < there.Height; y++)
+        {
+            for (var x = 0; x < there.Width; x++)
+            {
+                mirrored += Math.Abs(there.GetRow(y)[4 * x] - back.GetRow(y)[4 * (there.Width - 1 - x)]);
+            }
+        }
+
+        Assert.AreEqual(isMirrored, mirrored < same, $"{same} {mirrored}");
+
+        Bitmap Capture(FlowDirection direction)
+        {
+            using var app = TestApplication.Show(new Spinner { Look = GetLook(name), Height = 64 }.FlowDirection(direction));
+            app.Advance(TimeSpan.FromSeconds(1.33));
+            return app.Capture();
+        }
+    }
+
     private static SpinnerLook GetLook(string name) => (SpinnerLook)typeof(SpinnerLooks).GetProperty(name)!.GetValue(null)!;
 
     private static TestApplication Show(SpinnerLook look, double height)

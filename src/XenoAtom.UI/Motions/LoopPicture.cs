@@ -60,13 +60,13 @@ public sealed class LoopPicture
     /// <exception cref="ArgumentOutOfRangeException">The value is not a number above 0.</exception>
     public double Height { get; init => field = VerifySize(value); } = 24;
 
-    /// <summary>Gets the part of the loop, from 0 to 1, that is seen when the user wants less motion. It stands still there, and only fades slowly.</summary>
+    /// <summary>Gets the part of the loop, from 0 to 1, that is seen when the user wants less motion. It stands still there, and only fades slowly. By default .25, because at the start of a loop there is often little to see.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not from 0 to 1.</exception>
     public double RestTime
     {
         get;
         init => field = value is >= 0 and <= 1 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A part of a loop is from 0 to 1.");
-    }
+    } = .25;
 
     /// <summary>Gets whether it goes in the direction of reading, such as a wave in a row. It is mirrored where the text goes from right to left. What turns goes clockwise everywhere.</summary>
     public bool IsDirectional { get; init; }

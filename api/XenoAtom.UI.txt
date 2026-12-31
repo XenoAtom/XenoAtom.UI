@@ -472,6 +472,52 @@ sealed class LiveHistory
   void Fill(ReadOnlySpan<double> values)
   ValueTrend GetTrend(double tolerance)
 
+enum LoopEase { Smooth, Even, SlowStart, SlowEnd, Hold }
+
+sealed class LoopMark // only the library creates one
+  static LoopMark Arc(LoopValue radius, LoopValue line, LoopValue length)
+  static LoopMark Bar(LoopValue width, LoopValue height)
+  static LoopMark Bar(LoopValue width, LoopValue height, LoopValue radius)
+  LoopMark Delay(double part)
+  static LoopMark Dot(LoopValue diameter)
+  LoopMark[] Grid(int columns, int rows, double distance, Func<int, int, double> getDelay)
+  static LoopMark Icon(IconData icon, LoopValue size)
+  LoopMark Opacity(LoopValue value)
+  LoopMark Orbit(LoopValue value)
+  LoopMark[] Ring(int count, LoopValue radius)
+  LoopMark[] Ring(int count, LoopValue radius, double spread)
+  LoopMark[] Row(int count, double distance, double delay)
+  LoopMark Scale(LoopValue value)
+  static LoopMark Tail(LoopValue radius, LoopValue line, double length)
+  LoopMark Turn(LoopValue value)
+  LoopMark Turn(LoopValue value, PointF64 pivot)
+  static LoopMark Wave(LoopValue length, LoopValue height, double count, LoopValue line)
+  LoopMark X(LoopValue value)
+  LoopMark Y(LoopValue value)
+
+sealed class LoopPicture
+  LoopPicture(TimeSpan period, params ReadOnlySpan<LoopMark> marks)
+  double Height { get; init; }
+  bool IsDirectional { get; init; }
+  ReadOnlySpan<LoopMark> Marks { get; }
+  TimeSpan Period { get; init; }
+  double RestTime { get; init; }
+  double Width { get; init; }
+
+readonly record struct LoopStep(double Time, double Value)
+  LoopEase Ease { get; init; }
+  static implicit operator LoopStep((double Time, double Value) step)
+  static implicit operator LoopStep((double Time, double Value, LoopEase Ease) step)
+
+readonly struct LoopValue
+  bool IsConstant { get; }
+  static LoopValue Flash(double low, double high)
+  double GetValue(double time)
+  static LoopValue Line(double from, double to)
+  static LoopValue Through(params ReadOnlySpan<LoopStep> steps)
+  static LoopValue Wave(double low, double high)
+  static implicit operator LoopValue(double value)
+
 static class MenuFluent
   extension<T>(T self) where T : Visual
     T ContextMenu(Func<Menu?> create)
@@ -2492,7 +2538,10 @@ sealed class Sparkline : Control
 
 sealed class Spinner : Control
   Spinner()
+  [Bindable] ThemeColor Color { get; set; }
   [Bindable] bool IsShown { get; }
+  [Bindable] ControlRenderer<Spinner>? Look { get; set; }
+  [Bindable] double Speed { get; set; }
 
 sealed class SplitButton : Control
   SplitButton(Command command, Menu menu)
@@ -4209,10 +4258,6 @@ class DraftSparkline : ControlRenderer<Sparkline>
   DraftSparkline()
   static DraftSparkline Default { get; }
 
-class DraftSpinner : TimbreSpinner
-  DraftSpinner()
-  static DraftSpinner Default { get; }
-
 class DraftSplitButton : TimbreSplitButton
   DraftSplitButton()
   static DraftSplitButton Default { get; }
@@ -4306,6 +4351,7 @@ readonly ref struct DrawContext
   PartScope Following(int part, PointF64 offset, Motion longest)
   Color GetColor(ThemeColor color)
   void Icon(IconData icon, RectF64 place, ThemeColor color)
+  void Loop(LoopPicture picture, RectF64 place, ThemeColor color)
   PartScope Looping(PointF64 from, PointF64 to, Motion period)
   SizeF64 MeasureText(ReadOnlySpan<char> text, TextKind kind)
   PartScope Moving(int part, PointF64 offset)
@@ -4456,6 +4502,32 @@ class Skin
 
 abstract class SkinPart
   protected SkinPart()
+
+class SpinnerLook : ControlRenderer<Spinner>
+  SpinnerLook(LoopPicture picture)
+  SpinnerLook(TimeSpan period, params ReadOnlySpan<LoopMark> marks)
+  ThemeColor Color { get; init; }
+  LoopPicture Picture { get; }
+  LoopPicture? SmallPicture { get; init; }
+  protected virtual ThemeColor GetColor(Spinner control, DrawContext context)
+
+static class SpinnerLooks
+  static SpinnerLook Bounce { get; }
+  static SpinnerLook Comet { get; }
+  static SpinnerLook Dots { get; }
+  static SpinnerLook Duet { get; }
+  static SpinnerLook Equalizer { get; }
+  static SpinnerLook Fold { get; }
+  static SpinnerLook Grid { get; }
+  static SpinnerLook Metronome { get; }
+  static SpinnerLook Orbit { get; }
+  static SpinnerLook Ripple { get; }
+  static SpinnerLook Segments { get; }
+  static SpinnerLook Spokes { get; }
+  static SpinnerLook Sweep { get; }
+  static SpinnerLook Swell { get; }
+  static SpinnerLook Voice { get; }
+  static SpinnerLook Wave { get; }
 
 class TimbreBarChart : ControlRenderer<BarChart>
   TimbreBarChart()
@@ -4879,12 +4951,6 @@ class TimbreSparkline : ControlRenderer<Sparkline>
   TimbreSparkline()
   static TimbreSparkline Default { get; }
   protected virtual ThemeColor GetColor(Sparkline control)
-
-class TimbreSpinner : ControlRenderer<Spinner>
-  TimbreSpinner()
-  static TimbreSpinner Default { get; }
-  protected virtual void DrawMark(Spinner control, DrawContext context, int mark, ThemeColor color)
-  protected static double GetScale(ThemeSizes sizes)
 
 class TimbreSplitButton : ControlRenderer<SplitButton>
   TimbreSplitButton()
