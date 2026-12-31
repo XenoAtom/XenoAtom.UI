@@ -73,7 +73,7 @@ public sealed partial class Lever : Pressable
     [Bindable]
     public partial bool IsOn { get; set; }
 
-    // With Theme.AnimatesControls, what does not glide fades to its new color.
+    // What does not glide fades to its new color.
     protected override int FadingStates => base.FadingStates | (IsOn ? 4 : 0);
 
     protected override ControlRenderer GetRenderer(Skin skin) => skin.GetLever(this);

@@ -85,12 +85,12 @@ public readonly record struct Pulse
 
     /// <summary>Gets the opacity at a moment.</summary>
     /// <param name="time">The moment, on the clock of the application.</param>
-    /// <param name="tempo">The beats per minute, see <see cref="Theme.Tempo"/>.</param>
+    /// <param name="speed">How fast it is, see <see cref="MotionSettings.Speed"/>.</param>
     /// <returns>The opacity, and when it changes: the same moment for one that changes all the time, or <see cref="TimeSpan.MaxValue"/> for never.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="tempo"/> is not a positive number.</exception>
-    public (double Opacity, TimeSpan Next) GetValue(TimeSpan time, double tempo)
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="speed"/> is not a positive number.</exception>
+    public (double Opacity, TimeSpan Next) GetValue(TimeSpan time, double speed)
     {
-        var period = Period.GetDuration(tempo).Ticks;
+        var period = Period.GetDuration(speed).Ticks;
         if (period <= 0 || _hidden == 0)
         {
             return (1, TimeSpan.MaxValue);

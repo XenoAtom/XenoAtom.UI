@@ -30,11 +30,16 @@ public abstract class Control : Visual
     protected abstract ControlRenderer GetRenderer(Skin skin);
 
     /// <summary>
-    /// Gets the states that are on now and that the renderer shows, one bit for each: a pointer over the control, a control that is pressed or chosen. When one
-    /// begins or ends, the new look is there at once. With <see cref="Theme.AnimatesControls"/> the look of one that ends fades into the new one.
+    /// Gets the states that are on now and whose end fades, one bit for each. A state that begins is there at once in any case. By default there are none: all of them end at once too.
     /// </summary>
-    /// <remarks>By default bit 0 is <see cref="Visual.IsHovered"/>. A control with other states adds them to the bits of its base class.</remarks>
-    protected virtual int FadingStates => IsHovered ? 1 : 0;
+    /// <remarks>
+    /// <para>How long it takes is <see cref="MotionSettings.State"/>. A control with more states adds them to the bits of its base class.</para>
+    /// <para>
+    /// A control that stands alone, such as a <see cref="Button"/>, has the pointer over it here. One that stands in a row, such as an item of a list or a tab, never does: a pointer that moves over the
+    /// row would leave a trail. Neither does one that the hand holds, such as a <see cref="Slider"/>.
+    /// </para>
+    /// </remarks>
+    protected virtual int FadingStates => 0;
 
     /// <summary>Gets whether a renderer can make this control of other visuals. One that places its parts itself all the time cannot be made so.</summary>
     internal virtual bool IsComposable => true;

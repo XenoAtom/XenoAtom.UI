@@ -31,10 +31,11 @@
     NumberBox "Size of texts" = "100 %" = 100 in 50..200
       Text "%"
     Button "Bring the default back: Size of texts" (Disabled)
-    NumberBox "Tempo" = "120" = 120 in 30..300 help "Beats in a minute, for all motion"
-    Button "Bring the default back: Tempo" (Disabled)
-    Switch "Animated controls" = off help "A control glides or fades to its new state. Otherwise it is there at once"
-    Button "Bring the default back: Animated controls" (Disabled)
+    NumberBox "Speed" = "100 %" = 100 in 5..400 help "How fast everything moves"
+      Text "%"
+    Button "Bring the default back: Speed" (Disabled)
+    Switch "Controls move" = on help "A menu fades in, and a switch glides. Otherwise all of it is there at once"
+    Button "Bring the default back: Controls move" (Disabled)
     RadioGroup "Motion"
       RadioButton "System", 1 of 3 (Selected)
       RadioButton "Full", 2 of 3

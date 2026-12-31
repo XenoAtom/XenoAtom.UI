@@ -255,8 +255,8 @@ internal static class PopupChecks
                 await ShowsOnTheScreen(run, window, layer);
             }
 
-            // With animated controls it scrolls on the way to its place, and only its own window draws.
-            window.Application!.Use(window.Application.Theme with { AnimatesControls = true });
+            // An app can want a soft wheel. Then it scrolls on the way to its place, and only its own window draws.
+            window.Application!.Motions = MotionSettings.Default with { Scroll = Motion.Eighth };
             await run.Settle();
             await Scroll();
             CheckRun.IsTrue(run.Platform.Get(layer)!.Frames >= frames.Popup + 4, $"The content does not glide: {run.Platform.Get(layer)!.Frames - frames.Popup} frames.");

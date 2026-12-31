@@ -76,9 +76,6 @@ public sealed partial class Image : Control
     [Bindable(Kind = PropertyKind.Picture)]
     internal partial PictureImage? Drawn { get; private set; }
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     /// <summary>Reads the file again, also after an error. A file that has changed is seen after this.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void Reload()

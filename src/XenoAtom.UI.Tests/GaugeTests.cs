@@ -358,7 +358,7 @@ public sealed class GaugeTests
             => new() { Name = name, Value = value, Color = color, Content = inner, Kind = GaugeKind.Band, Arc = GaugeArc.FromTop, ShowsName = true };
     }
 
-    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 400, Height = 300, Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Start } });
+    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 400, Height = 300, Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Start } }, new TestOptions { HasMotion = true });
 
     /// <summary>Gets where the light, the mark or the needle ends, from 0 to 1.</summary>
     private static double GetEnd(TestApplication app, Gauge gauge)

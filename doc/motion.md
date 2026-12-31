@@ -10,39 +10,51 @@ BindableList<Row> rows = null!;
 TimeSpan now = default;
 -->
 
-> What the user does is there in the next frame. Something moves only when the app asks for it.
+> What the hand holds, points at or scrolls is there in the next frame. What appears, leaves or changes its state after a finished action takes a short moment to get there.
 
-By default no control moves, fades or glides by itself: a hover ends at once, a step of the wheel jumps, and a menu is simply there. An app asks for motion in two ways:
+An app does nothing for this. The value, the keyboard and what a screen reader says change at once in any case: only the picture takes time.
 
-- **For one visual**, with a `Motion`, as in the examples below. This is always done.
-- **For all controls**, with one property of the theme:
+| Moves by default | How | `MotionSettings` | Time |
+| :--- | :--- | :--- | ---: |
+| The pointer leaves a button that stands alone | Its light fades | `State` | 125 ms |
+| The thumb of a switch, a check mark, the mark of segments | Glides, or grows out of its middle | `Glide` | 125 ms |
+| A menu, a popup, the list of a `Select`, a hint, a toast opens | Comes from the side of its owner, a toast from below | `Open` | 125 ms |
+| They close | Goes back there. The list of a `Select` and a dialog are gone at once | `Close` | 62 ms |
+| A dialog opens | Grows a little, from its owner | `Dialog` | 188 ms |
+| `Collapsible` and `Accordion` | Make room, and what is below glides | `Room` | 188 ms |
+| Another theme, skin or accent | The old colors fade | `Look` | 125 ms |
 
-```csharp
-app.Use(app.Theme with { AnimatesControls = true });
-```
-
-| With `AnimatesControls` | It takes |
+| Never moves by itself | |
 | :--- | :--- |
-| The look of a state that ends, such as hover, fades | A sixteenth |
-| The thumb of a switch and the mark of segments glide | A sixteenth |
-| A step of the wheel, a page of a bar, a key and `ScrollIntoView()` have a way | An eighth |
-| Menus, lists of a `Select`, popups and hints fade | A sixteenth, and a grace to close |
-| A dialog grows from its owner, and a toast fades | An eighth |
-| Another theme or skin fades, over the whole window | A sixteenth |
+| Scroll bars, the wheel, pages, keys that scroll, `ScrollIntoView()` | An app can ask for a soft way with `Scroll` |
+| Sliders, splitters, dragged numbers, the width of a column, any drag | They are where the pointer is |
+| The start of a hover and of a press | |
+| A hover on what stands in a row: items of lists, trees, grids, menus, tabs, and buttons with `ButtonKind.Quiet` | Both ends are there at once, so no trail follows the pointer |
+| The caret, typed text, a selection | |
+| Rows of data that come, go or move | An app can ask for it with [`RowMotion`](lists.md) |
+| The content of a window that gets another size | |
 
-An app that follows the light and dark colors of the system says it for both themes, because one theme alone ends that:
+- **What opens is complete in its first frame.** It never shines through, so it can be read while it moves, and it takes a key and a click from the start.
+- **A second action on the way** turns the motion around, from what the user sees and with its speed.
+- **Another look only fades what stays at its place.** With another density, size of texts or direction the new one is there at once, because two layouts over each other show each text twice.
+- **Less motion:** `Application.ReducesMotion` is the wish of the person. It follows the system, and wins over all of this.
+
+## Speed and times
+
+`Application.Motions` has them for all windows, themes and parts of the app:
 
 ```csharp
-app.Use(Theme.Aubade with { AnimatesControls = true }, Theme.Nocturne with { AnimatesControls = true });
+app.Motions = app.Motions with { Speed = 1.5 };                 // Everything is 1.5 times as fast
+app.Motions = app.Motions with { Open = Motion.Grace };         // Only what opens
+app.Motions = app.Motions with { Scroll = Motion.Eighth };      // A soft wheel. By default there is none
+app.Motions = MotionSettings.None;                              // No control moves by itself
 ```
 
-A part of a window can have a theme of its own, and so its own answer. Only the fade to another theme or skin needs the theme of the window too, because it covers everything in it.
-
-When an app turns it off, the next action is there at once. What is on its way at this moment still arrives, in less than a second.
-
-**Some things move in any case:** what repeats because it says something (a spinner, progress without an end, a caret), the progress that the machine tells in steps, and what a finger has thrown or pulled beyond an end.
-
-`Application.ReducesMotion` is another question. It is for people whom motion disturbs, follows the system, and counts for everything, also for what the app asks for.
+- **It counts from the next action on.** What is on its way still arrives.
+- **`Speed`** also counts for each `Motion` of the app, and for what repeats. With 0.1 the author of a control sees each step.
+- **`MotionSettings.None`** is for controls. A visual to which the app gives a `Motion` still moves, and so does what repeats because it says something (a spinner, progress without an end, a caret), progress that the machine tells in steps, and what a finger has thrown or pulled beyond an end.
+- **To try it:** the bar at the right of the [gallery](getting-started.md#the-gallery) has the speed and each time.
+- **In a test** nothing moves unless it asks for it, see [`HasMotion`](testing.md#time).
 
 ## What the app asks for
 
@@ -76,21 +88,21 @@ new ForEach<Row, int>(rows, static r => r.Id, static r => new RowView(r)).Animat
 
 ## In a renderer
 
-A renderer draws one state and never asks for `AnimatesControls`. The framework makes the change smooth when an app wants it.
+A renderer draws one state, and never asks whether something moves or for how long. The framework makes the change smooth, with the times of `Application.Motions`.
 
 <!-- in: sealed class SwitchLook : ControlRenderer<Switch> { public override void Render(Switch control, DrawContext context) -->
 ```csharp
-using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Sixteenth))
+using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0)))
 {
     context.Fill(RectF64.FromSize(2, 2, 14, 14), 3, ThemeColor.Ink);     // The thumb of a switch
 }
 ```
 
-- **States are there at once**, and so is their end. With `AnimatesControls`, the old look fades on top of the new one in a sixteenth when a state ends. A control says with `FadingStates` which states do this, one bit for each. A renderer that shows no such state is not called for it.
-- **`context.Moving(part, offset, motion)`** lets a part of a control glide, with `AnimatesControls`. The number says which part it is in the next drawing.
+- **A state that begins is there at once.** When one ends, the old look fades on top of the new one. A control says with `FadingStates` which states do this, one bit for each, and by default none does. A button has bits for hover and press, and an item in a row has none. A renderer that shows no such state is not called for it.
+- **`context.Moving(part, offset)`** lets a part of a control glide. The number says which part it is in the next drawing.
 - **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp of a spinner, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change. One that nobody sees, such as in a part that is scrolled away, draws nothing.
 - **`context.Looping(from, to, period)`** goes the same way again and again, always with the same speed: the piece of a progress bar that waits. It draws in each refresh of the display while somebody can see it. With reduced motion it stands in the middle of its way.
-- **`context.Following(part, offset, longest)`** follows a value that the machine tells in steps. It goes evenly, and takes a little longer than the steps are apart, so it does not stop between them and does not lag behind a value that comes often. After a pause the first step takes the longest time, and steps that come meanwhile arrive with it. When the control gets another size, flow direction or renderer, it is at its new place at once. What answers the hand of the user is a `Moving`. `Theme.AnimatesControls` does not count for what repeats or follows, because the user has not asked for it.
+- **`context.Following(part, offset, longest)`** follows a value that the machine tells in steps. It goes evenly, and takes a little longer than the steps are apart, so it does not stop between them and does not lag behind a value that comes often. After a pause the first step takes the longest time, and steps that come meanwhile arrive with it. When the control gets another size, flow direction or renderer, it is at its new place at once. What answers the hand of the user is a `Moving`. `MotionSettings.None` does not stop what repeats or follows, because it says something that no hand has done.
 - **`context.Passing(way)`** passes through places, each at its moment on the clock of the app: the curve of a scope, which moves with the time. It draws only while the way goes on and somebody can see it. One that is slow leaves out refreshes of the display, as long as a step is not longer than six tenths of a pixel and there are 60 frames a second. A very slow one draws only when it has moved an eighth of a pixel. When something else needs a frame, all ways come along in it. Two places with the same moment are a step, which costs one frame. With reduced motion it stays at each place until it is time for the next one.
 - **`context.Sweeping(part, center, radius, start, end, longest)`** shows only a sector of what is drawn in it, and its two sides follow a value as with `Following`: the lit arc of a gauge. The angles are in radians, clockwise from the right.
 - **`context.Turning(part, center, radius, angle, longest)`** turns what is drawn in it, and the angle follows a value: a needle. There can be no visual and no other part in it.
@@ -115,13 +127,14 @@ A function that reads `Clock.Seconds` runs again in each frame, on the UI thread
 
 ## Time in note values
 
-A `Motion` says how long something takes, and whether it bounces. All times are note values, so they fit each other. They follow `Theme.Tempo`: with 144 beats per minute everything is faster. These are the times with 120 beats:
+A `Motion` says how long something takes, and whether it bounces. All times are note values, so they fit each other. These are the times with a `Speed` of 1:
 
 | Motion | Time | For |
 | :--- | ---: | :--- |
 | `Motion.Grace` | 62.5 ms | A press, a menu that closes |
 | `Motion.Sixteenth` | 125 ms | A pointer that leaves, the thumb of a switch, a menu that opens |
-| `Motion.Eighth` | 250 ms | A pane that opens, a row that moves |
+| `Motion.DottedSixteenth` | 187.5 ms | A dialog, a pane that opens |
+| `Motion.Eighth` | 250 ms | A row that moves |
 | `Motion.Quarter` | 500 ms | A page, a large plate |
 
 `new Motion(duration, bounce)` makes another one, and `Motion.None` takes no time.

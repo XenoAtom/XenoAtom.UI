@@ -242,8 +242,6 @@ for (const cut of $$('[data-cut]')) $('input', cut).addEventListener('input', e 
     for (const s of switches) Use.set(element, s.dataset.line, on && s.checked);
     const is = name => on && switches.find(s => s.dataset.line === name).checked;
     Look.accent(element, is('accent') ? +hue.value : null);
-    if (element === root) { Look.setTempo(is('compact') ? 144 : 120); setFader($('#tempo'), Look.tempo); $('#tempo').dispatchEvent(new Event('input')); }
-    else Look.times(element, is('compact') ? 144 : 0);
   }
   for (const s of switches) s.addEventListener('change', () => apply(scope()));
   hue.addEventListener('input', () => {
@@ -259,7 +257,7 @@ for (const cut of $$('[data-cut]')) $('input', cut).addEventListener('input', e 
   for (const e of $$('[data-on]')) e.textContent = e.dataset.on || 'panel';
 
   // The same lines as commands, for the whole page
-  const NAMES = { accent: ['Another accent', 'eye'], compact: ['Compact, and a faster tempo', 'grid'], style: ['Small keys', 'style'], widecap: ['Wide caps', 'motion'], rail: ['Rail buttons', 'controls'], draft: ['Draft, the second skin', 'timbre'] };
+  const NAMES = { accent: ['Another accent', 'eye'], compact: ['Compact', 'grid'], style: ['Small keys', 'style'], widecap: ['Wide caps', 'motion'], rail: ['Rail buttons', 'controls'], draft: ['Draft, the second skin', 'timbre'] };
   for (const s of switches) Commands.push({
     id: s.dataset.line, group: 'Theme', icon: NAMES[s.dataset.line][1], name: `Turn on or off: ${NAMES[s.dataset.line][0]}`,
     run() {

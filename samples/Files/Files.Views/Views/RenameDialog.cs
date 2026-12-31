@@ -47,7 +47,7 @@ internal sealed class RenameDialog
     /// <returns>The paths and the new names, or <see langword="null"/> when the user wants none.</returns>
     public async Task<IReadOnlyList<(string Path, string Name)>?> AskAsync()
     {
-        using var follower = new Follower<IReadOnlyList<NewName>>(Apply, Show).Start();
+        using var follower = Dispatcher.Current.Follow(Apply, Show);
         ReadOthers();
         var rename = new DialogButton("Rename") { IsMain = true, CanChoose = () => _count.Value is { New: > 0, Wrong: 0 } };
         var answer = new Dialog($"Rename {FileTexts.GetCount(_files.Count, "item", "items")}", CreateContent(), rename, DialogButton.Cancel).ShowAsync(_context.Window);

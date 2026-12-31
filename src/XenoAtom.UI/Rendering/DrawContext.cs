@@ -35,6 +35,9 @@ public readonly ref struct DrawContext
     /// <summary>Gets the theme.</summary>
     public Theme Theme { get; }
 
+    /// <summary>Gets how fast everything moves, see <see cref="MotionSettings.Speed"/>.</summary>
+    internal double MotionSpeed => _visual.SystemWindow!.Application!.MotionSpeed;
+
     /// <summary>Gets the sizes of the theme.</summary>
     public ThemeSizes Sizes => _visual.Scope!.Sizes;
 
@@ -306,16 +309,15 @@ public readonly ref struct DrawContext
     }
 
     /// <summary>
-    /// Lets what is drawn until the end of the <c>using</c> glide when it gets another place, such as the thumb of a switch. It does so only with <see cref="Theme.AnimatesControls"/>.
-    /// Otherwise it is there at once, and a renderer does not have to ask.
+    /// Lets what is drawn until the end of the <c>using</c> glide when it gets another place, such as the thumb of a switch. How long that takes is
+    /// <see cref="MotionSettings.Glide"/>, so all controls of an application do it alike, and a renderer never has a time of its own.
     /// </summary>
     /// <param name="part">A number for this part of the control, at least 1. It is the same in each call.</param>
     /// <param name="offset">How far to move what is drawn, now.</param>
-    /// <param name="motion">How long the way to another place takes.</param>
     /// <returns>The scope of the part.</returns>
     /// <remarks>
     /// <code>
-    /// using (context.Moving(Thumb, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Sixteenth))
+    /// using (context.Moving(Thumb, new PointF64(control.IsOn ? 16 : 0, 0)))
     /// {
     ///     context.Fill(RectF64.FromSize(2, 2, 14, 14), 3, ThemeColor.Ink);
     /// }
@@ -323,10 +325,35 @@ public readonly ref struct DrawContext
     /// Get <see cref="Recorder"/> again in the scope and after it.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, or <paramref name="offset"/> is not finite.</exception>
-    public PartScope Moving(int part, PointF64 offset, Motion motion)
+    public PartScope Moving(int part, PointF64 offset)
     {
         VerifyPart(part, offset);
-        _run.BeginPart(_visual, part, offset, motion, isEven: false);
+        _run.BeginPart(_visual, part, offset, _visual.ControlMotions.Glide, isEven: false);
+        return new PartScope(_run);
+    }
+
+    /// <summary>Lets a mark grow from its middle when it was not there before. What is around it, such as the box of a tick, is there at once.</summary>
+    /// <param name="center">Its middle.</param>
+    /// <param name="comes">Whether it was not there before.</param>
+    internal PartScope Coming(PointF64 center, bool comes)
+        => _run.TryBeginComing(_visual, 1, new PointF64(_offset.X + center.X, _offset.Y + center.Y), comes, _visual.ControlMotions.Glide) ? new PartScope(_run) : default;
+
+    /// <summary>Lets something fade in when the visual is seen for the first time. It stays a part of its own, so it can fade out alone.</summary>
+    internal PartScope FadingIn(int part, Motion motion)
+    {
+        _run.BeginFadingIn(_visual, part, motion);
+        return new PartScope(_run);
+    }
+
+    /// <summary>Moves a part like <see cref="Moving(int, PointF64)"/>, for a control that sometimes wants its part to be there at once, or whose part has another shape than before.</summary>
+    /// <param name="part">The number of the part.</param>
+    /// <param name="offset">How far to move what is drawn, now.</param>
+    /// <param name="motion">How long it takes.</param>
+    /// <param name="start">What <paramref name="offset"/> would have been before, for the part with its shape of now, or <see langword="null"/> when this is the same.</param>
+    internal PartScope Moving(int part, PointF64 offset, Motion motion, PointF64? start = null)
+    {
+        VerifyPart(part, offset);
+        _run.BeginPart(_visual, part, offset, motion, isEven: false, start);
         return new PartScope(_run);
     }
 
@@ -335,7 +362,7 @@ public readonly ref struct DrawContext
     /// next, and takes only a little longer than the steps are apart. So it does not lag behind a value that comes often. When the control gets another size, flow direction
     /// or renderer, it is at its new place at once.
     /// </summary>
-    /// <param name="part">A number for this part of the control, at least 1. It is the same in each call, and no part of <see cref="Moving"/> has it.</param>
+    /// <param name="part">A number for this part of the control, at least 1. It is the same in each call, and no part of <see cref="Moving(int, PointF64)"/> has it.</param>
     /// <param name="offset">How far to move what is drawn, now.</param>
     /// <param name="longest">The longest time for a step. <see cref="Motion.Bounce"/> does not count.</param>
     /// <returns>The scope of the part.</returns>
@@ -346,7 +373,7 @@ public readonly ref struct DrawContext
     ///     context.Fill(RectF64.FromSize(0, 0, 2, 16), ThemeColor.Signal);
     /// }
     /// </code>
-    /// What answers the hand of the user is a <see cref="Moving"/>. Get <see cref="Recorder"/> again in the scope and after it.
+    /// What answers the hand of the user is a <see cref="Moving(int, PointF64)"/>. Get <see cref="Recorder"/> again in the scope and after it.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, or <paramref name="offset"/> is not finite.</exception>
     public PartScope Following(int part, PointF64 offset, Motion longest)
@@ -439,7 +466,7 @@ public readonly ref struct DrawContext
     /// Lets only a sector be seen of what is drawn until the end of the <c>using</c>, such as the part of an arc up to a value. Its two sides follow a value that the machine tells in
     /// steps, as <see cref="Following"/> does, and what is drawn stands still.
     /// </summary>
-    /// <param name="part">A number for this part of the control, at least 1. It is the same in each call, and no part of <see cref="Moving"/> or <see cref="Following"/> has it.</param>
+    /// <param name="part">A number for this part of the control, at least 1. It is the same in each call, and no part of <see cref="Moving(int, PointF64)"/> or <see cref="Following"/> has it.</param>
     /// <param name="center">The center of the circle.</param>
     /// <param name="radius">A radius that is large enough for all that is drawn.</param>
     /// <param name="start">The angle of the first side now, in radians, clockwise from the right.</param>

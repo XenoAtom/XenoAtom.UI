@@ -74,7 +74,7 @@ public sealed class GallerySynthTests
     [TestMethod]
     public void AKey_IsPlayedByAScreenReaderToo()
     {
-        using var app = new TestApplication(() => new Window("Test") { Content = SynthPage.Create() });
+        using var app = new TestApplication(() => new Window("Test") { Content = SynthPage.Create() }, new TestOptions { HasMotion = true });
         app.Resize(new SizeF64(1000, 900));
         app.Find(Role.Button, "E 3").Press();
         app.Find(Role.Slider, "Volume").Fill("-30");
@@ -103,7 +103,7 @@ public sealed class GallerySynthTests
     [DoNotParallelize]
     public void TheSound_MovesWithFewAllocations()
     {
-        using var app = new TestApplication(static () => new Window("Test") { Width = 1000, Height = 900, Content = SynthPage.Create() });
+        using var app = new TestApplication(static () => new Window("Test") { Width = 1000, Height = 900, Content = SynthPage.Create() }, new TestOptions { HasMotion = true });
         Play();
         Play();
         var bytes = app.Allocations(Play);

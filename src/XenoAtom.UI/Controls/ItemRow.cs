@@ -9,8 +9,6 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A row of a list: the place of one item. The list makes some more than can be seen, and gives a row that is scrolled away to another item.</summary>
 public abstract partial class ItemRow : Control
 {
-    private bool _hasGlided;
-
     private protected ItemRow(ItemsView owner)
     {
         Owner = owner;
@@ -69,9 +67,6 @@ public abstract partial class ItemRow : Control
     internal double GlidesFrom { get; set; } = double.NaN;
 
     /// <inheritdoc/>
-    internal sealed override bool HasGlided => _hasGlided;
-
-    /// <inheritdoc/>
     /// <remarks>A row keeps its pictures when it is scrolled, and they are precise also millions of pixels below the start.</remarks>
     internal sealed override bool StartsPictures => true;
 
@@ -80,30 +75,6 @@ public abstract partial class ItemRow : Control
 
     /// <inheritdoc/>
     internal override bool HasTabStops => Owner.TakesTab(this);
-
-    /// <summary>Gets what lets the row glide to its place.</summary>
-    internal Mover StartGlide()
-    {
-        if (!_hasGlided)
-        {
-            // Until now it was no group of its own in the scene.
-            _hasGlided = true;
-            PlaceParent?.Group?.Invalidate();
-        }
-
-        SystemWindow!.InvalidateScene();
-        return SystemWindow.Motions.Get(this, null);
-    }
-
-    /// <summary>The row gets another item, which is at its place at once. So it needs nothing any more that lets it glide.</summary>
-    internal void EndGlide()
-    {
-        if (_hasGlided)
-        {
-            _hasGlided = false;
-            PlaceParent?.Group?.Invalidate();
-        }
-    }
 
     /// <summary>Shows something in the row.</summary>
     internal void SetContent(Visual content) => SetOnlyChild(content);

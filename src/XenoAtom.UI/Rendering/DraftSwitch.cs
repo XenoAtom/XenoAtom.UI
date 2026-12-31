@@ -35,7 +35,7 @@ public class DraftSwitch : ControlRenderer<Switch>
         var place = GetTrack(control, context);
         DrawFace(control, context, place);
         var way = control.IsOn ? place.Width - place.Height : 0;
-        using (context.Moving(Cap, new PointF64(control.IsRightToLeft ? -way : way, 0), Motion.Sixteenth))
+        using (context.Moving(Cap, new PointF64(control.IsRightToLeft ? -way : way, 0)))
         {
             var side = place.Height - 6;
             DrawCap(control, context, RectF64.FromSize(control.IsRightToLeft ? place.Right - 3 - side : place.Left + 3, place.Top + 3, side, side));

@@ -6,7 +6,7 @@ A control says what it is. A renderer says how it looks. A theme says which colo
 
 | You want | You change | It takes |
 |---|---|---|
-| Another accent, density, tempo | The theme | One line |
+| Another accent, density | The theme | One line |
 | Other sizes for some buttons | A style, for a part of the window | One line |
 | Another cap on a slider | One method of a renderer | A few lines |
 | Another button | A renderer | A small class |
@@ -14,8 +14,8 @@ A control says what it is. A renderer says how it looks. A theme says which colo
 
 ```csharp
 app.Use(Theme.Nocturne.WithAccent(Color.FromOklch(.74, .15, 152)));   // colors
-app.Use(app.Theme with { Density = Density.Compact, Tempo = 144 });    // sizes and times
-app.Use(app.Theme with { AnimatesControls = true });                   // controls glide and fade
+app.Use(app.Theme with { Density = Density.Compact });                 // sizes
+app.Motions = app.Motions with { Speed = 1.5 };                        // how fast everything moves
 toolbar.Use(new ButtonStyle { Height = 24, Radius = 3 });              // some buttons
 pin.Use(RailButton.Default);                                           // one button
 app.Use(new DraftSkin());                                              // everything

@@ -424,7 +424,7 @@ public sealed partial class LogView
         Selected = selected with { Active = place };
         index = Math.Min(FindIndex(place.Number), count - 1);
         SetCurrentIndex(index);
-        Rows.GoTo(index, GetControlMotion(Motion.Eighth));
+        Rows.GoTo(index, ControlMotions.Scroll);
         IsFollowing = false;
 
         LogPlace Move(int by)
@@ -499,7 +499,7 @@ public sealed partial class LogView
             start += way > 0 ? column : 0;
             Selected = new LogSelection(new LogPlace(line.Number, start), new LogPlace(line.Number, start + search.Length));
             SetCurrentIndex(index);
-            Rows.GoTo(index, GetControlMotion(Motion.Eighth));
+            Rows.GoTo(index, ControlMotions.Scroll);
             IsFollowing = false;
             return true;
         }

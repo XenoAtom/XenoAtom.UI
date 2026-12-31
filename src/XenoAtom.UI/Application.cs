@@ -51,6 +51,7 @@ public sealed class Application
     private readonly WindowLoop _windowLoop;
     private readonly State<SystemSettings> _settings;
     private readonly State<bool?> _reducesMotion = new(null);
+    private readonly State<MotionSettings> _motions = new(MotionSettings.Default);
 
     // What the app has chosen, before the settings of the system count. With one theme for both modes, it has chosen the mode too.
     private Theme? _theme;
@@ -70,6 +71,7 @@ public sealed class Application
         _windowLoop = windowLoop;
         _settings = new State<SystemSettings>(windowLoop.FirstSettings);
         Queue = CreateQueue();
+        Dispatcher.LoopDetected += WarnOfLoop;
         FrameClock = new FrameClock(this);
         t_current = this;
         UpdateTheme();
@@ -229,6 +231,29 @@ public sealed class Application
     } = SystemLook.All;
 
     /// <summary>
+    /// Gets or sets how fast everything moves in all windows, and how long what controls do by themselves takes. By default <see cref="MotionSettings.Default"/>. It counts from the next motion on:
+    /// what is on its way arrives as it has begun.
+    /// </summary>
+    /// <remarks>
+    /// <code>
+    /// app.Motions = app.Motions with { Speed = 1.5 };
+    /// app.Motions = MotionSettings.None;
+    /// </code>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public MotionSettings Motions
+    {
+        get => _motions.Value;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            Dispatcher.VerifyAccess();
+            _motions.Value = value;
+        }
+    }
+
+    /// <summary>
     /// Gets or sets whether motion is reduced: what moves is at its place at once, what comes and goes fades, and what repeats stands still. With <see langword="null"/>,
     /// which is the default, the system decides.
     /// </summary>
@@ -272,6 +297,15 @@ public sealed class Application
 
     /// <summary>Gets the same, and what reads it runs again after a change.</summary>
     internal bool TracksReducedMotion => _reducesMotion.Value ?? _settings.Value.HasReducedMotion == true;
+
+    /// <summary>Gets how long what a control does by itself takes for this user. Every such motion comes from here. What reads it runs again after a change.</summary>
+    internal MotionSettings ControlMotions => IsStill || TracksReducedMotion ? MotionSettings.None : _motions.Value;
+
+    /// <summary>Gets <see cref="MotionSettings.Speed"/>, which also counts for what the application lets move. What reads it runs again after a change.</summary>
+    internal double MotionSpeed => _motions.Value.Speed;
+
+    /// <summary>Gets whether everything is at its place at once, as in a test.</summary>
+    internal bool IsStill => Info.IsStill;
 
     /// <summary>Gets the windows that are open.</summary>
     public IReadOnlyList<Window> Windows => _windows;
@@ -473,7 +507,7 @@ public sealed class Application
         var (theme, settings) = (_theme ?? ThemeOfSystem, _settings.Peek());
         if (Follows(SystemLook.Contrast) && settings.IsHighContrast == true && theme.Mode != ThemeMode.HighContrast)
         {
-            theme = Theme.Marcato with { Density = theme.Density, TextScale = theme.TextScale, Fonts = theme.Fonts, Tempo = theme.Tempo, AnimatesControls = theme.AnimatesControls };
+            theme = Theme.Marcato with { Density = theme.Density, TextScale = theme.TextScale, Fonts = theme.Fonts };
         }
 
         // The system can say anything, and an app does not end because of it.
@@ -497,14 +531,11 @@ public sealed class Application
         bool Follows(SystemLook look) => (FollowSystem & look) != 0;
     }
 
-    private void FadeLook(bool isOther)
+    private void FadeLook(LookPart changed)
     {
-        if (isOther)
+        foreach (var window in _windows)
         {
-            foreach (var window in _windows)
-            {
-                window.FadeLook(window.Scope);
-            }
+            window.FadeLook(window.Scope, changed);
         }
     }
 
@@ -801,7 +832,7 @@ public sealed class Application
     internal RunQueue CreateQueue()
     {
         var queue = new RunQueue(Loop.RequestFrame);
-        queue.LoopDetected += found => Warn($"values change each other without an end. {found}");
+        queue.LoopDetected += WarnOfLoop;
         return queue;
     }
 
@@ -955,6 +986,8 @@ public sealed class Application
         Noticed?.Invoke(message, null);
     }
 
+    private void WarnOfLoop(RunLoop loop) => Warn($"values change each other without an end. {loop}");
+
     /// <summary>The end on the UI thread, also after an exception.</summary>
     internal void Release()
     {
@@ -977,6 +1010,7 @@ public sealed class Application
         Ending?.Invoke();
         Ended?.Invoke();
         Texts.Dispose();
+        Dispatcher.LoopDetected -= WarnOfLoop;
         t_current = null;
     }
 }

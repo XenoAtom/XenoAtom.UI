@@ -57,9 +57,6 @@ public abstract partial class EditorMargin : Control
     /// <inheritdoc/>
     internal sealed override bool StartsPictures => true;
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     /// <summary>Gets a line and its place in this margin.</summary>
     /// <param name="index">The index among those that have a place, from the top. What is folded is not among them.</param>
     /// <returns>The line.</returns>

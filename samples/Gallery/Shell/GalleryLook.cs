@@ -34,8 +34,8 @@ internal sealed class GalleryLook
         Density = new(options.Density);
         TextSize = new(options.TextSize);
         Skin = new(options.Skin);
-        Tempo = new(options.Tempo);
-        AnimatesControls = new(options.AnimatesControls);
+        Speed = new(options.Speed);
+        Times = new((options.MovesControls ? MotionSettings.Default : MotionSettings.None) with { Scroll = options.HasSoftScrolling ? XenoAtom.UI.Motion.Eighth : XenoAtom.UI.Motion.None });
         Motion = new(options.Motion);
         IsRightToLeft = new(options.IsRightToLeft);
         Apply();
@@ -52,10 +52,11 @@ internal sealed class GalleryLook
 
     public State<SkinChoice> Skin { get; }
 
-    public State<int> Tempo { get; }
+    /// <summary>Gets how fast everything moves, in percent.</summary>
+    public State<int> Speed { get; }
 
-    /// <summary>Gets whether controls glide and fade by themselves. Otherwise they answer at once.</summary>
-    public State<bool> AnimatesControls { get; }
+    /// <summary>Gets how long each kind of motion of the controls takes.</summary>
+    public State<MotionSettings> Times { get; }
 
     /// <summary>Gets whether anything moves at all, also what a page asks for.</summary>
     public State<MotionChoice> Motion { get; }
@@ -90,11 +91,12 @@ internal sealed class GalleryLook
 
         _application.Use(Skin.Value == SkinChoice.Draft ? s_draft : XenoAtom.UI.Rendering.Skin.Default);
         _application.ReducesMotion = Motion.Value switch { MotionChoice.Less => true, MotionChoice.Full => false, _ => null };
+        _application.Motions = Times.Value with { Speed = Speed.Value / 100d };
         _window.FlowDirection = IsRightToLeft.Value ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
         Theme Create(Theme theme)
         {
-            theme = theme with { Density = Density.Value, TextScale = TextSize.Value / 100d, Tempo = Tempo.Value, AnimatesControls = AnimatesControls.Value };
+            theme = theme with { Density = Density.Value, TextScale = TextSize.Value / 100d };
             return accent is { } color ? theme.WithAccent(color) : theme;
         }
     }

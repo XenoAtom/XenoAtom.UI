@@ -40,10 +40,6 @@ public sealed class SelectItem : Control
     protected internal override bool IsFocusable => true;
 
     /// <inheritdoc/>
-    /// <remarks>The eye follows the row to which somebody goes, so the last one does not stay.</remarks>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

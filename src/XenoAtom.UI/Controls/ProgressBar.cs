@@ -36,9 +36,6 @@ public sealed partial class ProgressBar : Control
     public double? Done => Value is { } value && !double.IsNaN(value) ? Math.Clamp(value, 0, 1) : null;
 
     /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

@@ -40,10 +40,11 @@
     NumberBox "גודל הטקסט" = "100 %" = 100 in 50..200
       Text "%"
     Button "חזרה לברירת המחדל: גודל הטקסט" (Disabled)
-    NumberBox "קצב" = "120" = 120 in 30..300 help "פעימות בדקה, לכל התנועות"
-    Button "חזרה לברירת המחדל: קצב" (Disabled)
-    Switch "פקדים מונפשים" = off help "פקד מחליק או מתחלף בהדרגה למצבו החדש. אחרת הוא שם מיד"
-    Button "חזרה לברירת המחדל: פקדים מונפשים" (Disabled)
+    NumberBox "מהירות" = "100 %" = 100 in 5..400 help "כמה מהר הכול נע"
+      Text "%"
+    Button "חזרה לברירת המחדל: מהירות" (Disabled)
+    Switch "תנועת פקדים" = on help "תפריט מופיע בהדרגה ומתג מחליק. אחרת הכול שם מיד"
+    Button "חזרה לברירת המחדל: תנועת פקדים" (Disabled)
     RadioGroup "תנועה"
       RadioButton "כמו המערכת", 1 of 3 (Selected)
       RadioButton "מלאה", 2 of 3

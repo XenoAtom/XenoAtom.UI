@@ -904,7 +904,7 @@ app.Verify();    <span class="co">// The tree and the picture, with Verify</span
       <thead><tr><th></th><th>Owns</th><th>Never</th></tr></thead>
       <tbody>
         <tr><th scope="row">Control</th><td>Properties, states, commands, keys, semantic node</td><td>A color, a radius, a shadow</td></tr>
-        <tr><th scope="row">Theme</th><td>33 colors by role, sizes, text, tempo</td><td>A list of controls</td></tr>
+        <tr><th scope="row">Theme</th><td>33 colors by role, sizes, text</td><td>A list of controls</td></tr>
         <tr><th scope="row">Style</th><td>The numbers and roles that one control type takes from the theme</td><td>Code</td></tr>
         <tr><th scope="row">Renderer</th><td>Measure and drawing of one control type</td><td>A state that outlives a frame, a key, a write</td></tr>
       </tbody>
@@ -934,8 +934,8 @@ app.Verify();    <span class="co">// The tree and the picture, with Verify</span
         <li><label><input class="sw js-only" type="checkbox" data-line="accent"><span><b>Another accent.</b> The colors that depend on it follow, with their contrast</span></label>
 <pre class="cs" tabindex="0"><code><span data-on>app</span>.Use(Theme.Nocturne.WithAccent(Color.FromOklch(<span class="nu">.74</span>, <span class="nu">.15</span>, <span class="nu">152</span>)));</code></pre>
           <label class="hue js-only"><span>Hue</span><input class="fader" type="range" min="0" max="359" value="152" id="hue" style="--p:42%"></label></li>
-        <li><label><input class="sw js-only" type="checkbox" data-line="compact"><span><b>Another density, another tempo.</b> All sizes and times fit each other</span></label>
-<pre class="cs" tabindex="0"><code><span data-on>app</span>.Use(<span data-on>app</span>.Theme <span class="kw">with</span> { Density = Density.Compact, Tempo = <span class="nu">144</span> });</code></pre></li>
+        <li><label><input class="sw js-only" type="checkbox" data-line="compact"><span><b>Another density.</b> All sizes fit each other</span></label>
+<pre class="cs" tabindex="0"><code><span data-on>app</span>.Use(<span data-on>app</span>.Theme <span class="kw">with</span> { Density = Density.Compact });</code></pre></li>
         <li><label><input class="sw js-only" type="checkbox" data-line="style"><span><b>The buttons of one toolbar</b>, with the renderer that they have</span></label>
 <pre class="cs" tabindex="0"><code><span data-on="toolbar">toolbar</span>.Use(<span class="kw">new</span> ButtonStyle { Height = <span class="nu">24</span>, Radius = <span class="nu">3</span> });</code></pre></li>
         <li><label><input class="sw js-only" type="checkbox" data-line="widecap"><span><b>One part of one control.</b> The class overrides <code>DrawCap</code>, and nothing else</span></label>
@@ -1101,7 +1101,7 @@ app.Verify();    <span class="co">// The tree and the picture, with Verify</span
   <header class="plate head">
     <span class="engraved">Motion</span>
     <h2 id="motion-h">The value changes at once. Only&nbsp;the picture takes time.</h2>
-    <p class="lead">What the user does is there in the next frame, and by default no control moves by itself. An app asks for motion: for one visual with <code>.Animate(motion)</code>, or for all controls with <code>Theme.AnimatesControls</code>. Then a switch that you press is on at once, also for commands and screen readers. Its thumb needs 125 ms to get there, and no code of the app runs meanwhile.</p>
+    <p class="lead">What the hand holds, points at or scrolls is there in the next frame. What opens, closes or changes its state moves by default, with one speed and one set of times in <code>Application.Motions</code>. An app lets a visual of its own glide with <code>.Animate(motion)</code>. A switch that you press is on at once, also for commands and screen readers. Its thumb needs 125 ms to get there, and no code of the app runs meanwhile.</p>
   </header>
 
   <div class="plate" id="lab">
@@ -1188,9 +1188,9 @@ app.Verify();    <span class="co">// The tree and the picture, with Verify</span
     <h4>In a renderer: say where a part is, never count frames</h4>
 <pre class="cs" tabindex="0"><code><span class="kw">var</span> place = <span class="kw">new</span> PointF64(control.IsOn ? <span class="nu">16</span> : <span class="nu">0</span>, <span class="nu">0</span>);
 
-<span class="kw">using</span> (context.Moving(Thumb, place, Motion.Sixteenth))
+<span class="kw">using</span> (context.Moving(Thumb, place))
     context.Fill(RectF64.FromSize(<span class="nu">2</span>, <span class="nu">2</span>, <span class="nu">14</span>, <span class="nu">14</span>), <span class="nu">3</span>, ThemeColor.Ink);</code></pre>
-    <p class="text">A change of color is a <b>cross-fade of two pictures</b>, the old one and the new one. So a renderer draws one state, and never asks whether controls are animated. By default both a part and a color are there at once. With <code>AnimatesControls</code>, coming in is still immediate, and going out takes a sixteenth.</p>
+    <p class="text">A change of color is a <b>cross-fade of two pictures</b>, the old one and the new one. So a renderer draws one state, and never has a time of its own. Coming in is immediate, and going out takes a sixteenth.</p>
   </div>
   <div class="plate c5 stack wide">
     <div class="stack">

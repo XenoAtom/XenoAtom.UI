@@ -90,10 +90,6 @@ public abstract partial class RangeControl : Control
     /// <inheritdoc/>
     protected internal override bool IsFocusable => true;
 
-    /// <inheritdoc/>
-    /// <remarks><see cref="IsPressed"/> has the bit 2.</remarks>
-    protected override int FadingStates => base.FadingStates | (IsPressed ? 2 : 0);
-
     /// <summary>Gets the range with its scale.</summary>
     internal virtual ScaledRange Range => new(Minimum, Maximum, Scale);
 
@@ -107,7 +103,7 @@ public abstract partial class RangeControl : Control
     private protected virtual double Largest => Math.Max(Minimum, Maximum);
 
     /// <summary>Gets whether the value is one that a person can change.</summary>
-    private protected virtual bool CanChange => Bind.Value.CanBeWritten();
+    private protected virtual bool CanChange => Bind.Value.CanWrite;
 
     /// <summary>Gets whether the value is another one than before the change that ends.</summary>
     private protected virtual bool HasChanged => !Value.Equals(_before);

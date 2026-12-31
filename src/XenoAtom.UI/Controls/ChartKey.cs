@@ -22,6 +22,10 @@ public sealed partial class ChartKey : Toggleable
     public ChartSeries Series { get; }
 
     /// <inheritdoc/>
+    /// <remarks>It stands in a row, where a pointer that moves would leave a trail.</remarks>
+    protected override int FadingStates => IsOn ? 4 : 0;
+
+    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

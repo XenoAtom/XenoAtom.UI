@@ -58,7 +58,7 @@ There is no release yet, so use a build of this repository:
 | `ui_act` | Press, toggle, select and fill with the pointer and the keyboard, and focus, expand and more as a screen reader does |
 | `ui_input` | The pointer, the wheel, keys and text, as a person does: a click, a drag, a shortcut, or any gesture as a list of steps. Files are dropped on a node, or answer a dialog of an app without a window |
 | `ui_set` | Sets a property while the app runs, as code does. `override` gives it another value whatever it follows, and `reset` ends this |
-| `ui_look` | Shows the app or a node in another look for a while: theme, accent, density, text scale, tempo, direction, reduced motion, and the size of a window. Without a change it tells the look now |
+| `ui_look` | Shows the app or a node in another look for a while: theme, accent, density, text scale, speed of motion, direction, reduced motion, and the size of a window. Without a change it tells the look now |
 | `ui_wait` | Waits for a node, until one is gone, or until the app is at rest |
 | `ui_explain` | What the last frames have cost, and what has led to them. For a node: why it was measured or drawn, and what it reads. `frames` lists the late frames or all, and `frame` tells all about one |
 | `ui_record` | Keeps all that an app does from now on, saves it as a file, and opens such a file as an app |

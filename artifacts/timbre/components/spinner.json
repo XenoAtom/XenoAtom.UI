@@ -3,7 +3,7 @@
   "id": "spinner",
   "name": "Spinner",
   "category": "Show",
-  "description": "Three sixteenths and a rest: three marks light up one after the other, then a pause, in one beat of the tempo. It comes only when an answer takes longer than an eighth, so quick work shows no spinner at all.",
+  "description": "Three sixteenths and a rest: three marks light up one after the other, then a pause, in half a second. It comes only when an answer takes longer than an eighth, so quick work shows no spinner at all.",
   "states": [
     "running",
     "reduced motion"

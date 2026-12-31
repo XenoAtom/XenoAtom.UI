@@ -189,7 +189,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
     }
 
     /// <summary>Gets whether a person can change the color.</summary>
-    internal bool CanChange => Bind.Value.CanBeWritten();
+    internal bool CanChange => Bind.Value.CanWrite;
 
     internal ColorField Field => _field;
 
@@ -485,7 +485,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
 
     private void ToggleFormat()
     {
-        if (Bind.TextFormat.CanBeWritten())
+        if (Bind.TextFormat.CanWrite)
         {
             TextFormat = TextFormat == ColorTextFormat.Hex ? ColorTextFormat.Model : ColorTextFormat.Hex;
         }
@@ -590,7 +590,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
         public override void SetValue(object owner, ColorModel value)
         {
             var panel = (ColorPanel)owner;
-            if (panel.Bind.Model.CanBeWritten())
+            if (panel.Bind.Model.CanWrite)
             {
                 panel.Model = value;
             }

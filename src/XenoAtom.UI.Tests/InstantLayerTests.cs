@@ -38,7 +38,7 @@ public sealed class InstantLayerTests
 
     [TestMethod]
     [DynamicData(nameof(Kinds))]
-    public void WhatFloats_Fades_WhenTheAppAsksForIt(string kind, bool hasWindows)
+    public void WhatFloats_MovesByDefault(string kind, bool hasWindows)
     {
         using var app = Show(isAnimated: true, hasWindows, out var button);
         var close = Open(app, button, kind);
@@ -93,9 +93,13 @@ public sealed class InstantLayerTests
     public void AnotherLook_IsThereInTheNextFrame(bool isAnimated)
     {
         using var app = Show(isAnimated, hasWindows: false, out var button);
-        Change(() => app.Window.Use(Theme.Aubade with { AnimatesControls = isAnimated }));
-        Change(() => app.Window.Use(new DraftSkin()));
-        Change(() => button.Use(Theme.Marcato with { AnimatesControls = isAnimated }));
+        Change(() => app.Window.Use(Theme.Aubade));
+        Change(() => button.Use(Theme.Marcato));
+
+        // With another layout it is there at once in each case.
+        app.Run(() => app.Window.Use(Theme.Aubade with { Density = Density.Touch }));
+        app.Turn();
+        AssertRests(app);
 
         void Change(Action change)
         {
@@ -110,10 +114,10 @@ public sealed class InstantLayerTests
         }
     }
 
-    /// <summary>The theme counts when something closes, and not the one that was there when it has opened.</summary>
+    /// <summary>What the app says counts when something closes, and not the one that was there when it has opened.</summary>
     [TestMethod]
     [DynamicData(nameof(Kinds))]
-    public void WhatFloats_ClosesAsTheThemeSaysThen(string kind, bool hasWindows)
+    public void WhatFloats_ClosesAsTheAppSaysThen(string kind, bool hasWindows)
     {
         using var app = Show(isAnimated: true, hasWindows, out var button);
         var close = Open(app, button, kind);
@@ -135,32 +139,7 @@ public sealed class InstantLayerTests
         AssertLeaves(app, kind, hasWindows);
         app.FinishMotion();
 
-        void Change(bool isAnimated) => app.Run(() => app.Window.Use(Theme.Nocturne with { AnimatesControls = isAnimated }));
-    }
-
-    /// <summary>The old look lies over the whole window while it fades. So it does this only when the window wants it, and not for a part of one that answers at once.</summary>
-    [TestMethod]
-    public void AnotherLookOfAnAnimatedPart_CoversNothingElse()
-    {
-        using var app = Show(isAnimated: false, hasWindows: false, out var button);
-        app.Run(() => button.Use(Theme.Aubade with { AnimatesControls = true }));
-        AssertRests(app);
-    }
-
-    /// <summary>A system with a high contrast changes the colors, and not whether controls move.</summary>
-    [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void HighContrastOfTheSystem_KeepsTheChoice(bool isAnimated)
-    {
-        using var app = new TestApplication(() =>
-        {
-            Application.Current.FollowSystem = SystemLook.All;
-            Application.Current.Use(Theme.Aubade with { AnimatesControls = isAnimated }, Theme.Nocturne with { AnimatesControls = isAnimated });
-            return new Window("Test");
-        });
-        app.System.IsHighContrast = true;
-        Assert.AreEqual((ThemeMode.HighContrast, isAnimated), (app.Application.Scope.Theme.Mode, app.Application.Scope.Theme.AnimatesControls));
+        void Change(bool isAnimated) => app.Run(() => app.Application.Motions = Moving.GetSettings(isAnimated));
     }
 
     /// <returns>What closes it again.</returns>
@@ -213,15 +192,16 @@ public sealed class InstantLayerTests
     {
         // In a small one, what floats has no room and gets a window of its own.
         var window = new Window("Test") { Width = hasWindows ? 160 : 400, Height = hasWindows ? 110 : 300, Content = content };
-        return isAnimated ? window.WithAnimatedControls() : window;
-    }, new TestOptions { Features = new TestOptions().Features & ~(hasWindows ? PlatformFeatures.None : PlatformFeatures.Popups) });
+        Application.Current.Motions = isAnimated ? MotionSettings.Default : MotionSettings.None;
+        return window;
+    }, new TestOptions { HasMotion = true, Features = new TestOptions().Features & ~(hasWindows ? PlatformFeatures.None : PlatformFeatures.Popups) });
 
     private static bool StaysInTheWindow(string kind) => kind is "Dialog" or "Toast";
 
-    /// <summary>The last picture of what has closed is still there. A window of its own closes at once in any case.</summary>
+    /// <summary>The last picture of what has closed is still there. A window of its own closes at once in any case, and so does a list that lies over its field: the choice is read there.</summary>
     private static void AssertLeaves(TestApplication app, string kind, bool hasWindows)
     {
-        Assert.AreEqual(!hasWindows || StaysInTheWindow(kind), app.Window.Motions.Leaving.Count > 0);
+        Assert.AreEqual(kind != "Select" && (!hasWindows || StaysInTheWindow(kind)), app.Window.Motions.Leaving.Count > 0);
         Assert.IsEmpty(app.Platform.Popups);
     }
 

@@ -45,7 +45,7 @@ public sealed class MeterKindTests
     public void TheLight_IsBetweenItsStartAndTheValue(bool isVertical, bool isRightToLeft)
     {
         var meter = new Meter { IsVertical = isVertical, Color = Colors.Red, Minimum = -50, Maximum = 50, FillFrom = 0, Width = isVertical ? 12 : 200, Height = isVertical ? 200 : 12 };
-        using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 300, Content = new VStack(meter) { HorizontalAlignment = HorizontalAlignment.Start } });
+        using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 300, Content = new VStack(meter) { HorizontalAlignment = HorizontalAlignment.Start } }, new TestOptions { HasMotion = true });
         app.Window.FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         foreach (var (value, look) in new[] { (30, "..*."), (-30, ".*.."), (0, "...."), (50, "..**"), (-50, "**..") })
         {
@@ -79,7 +79,7 @@ public sealed class MeterKindTests
     {
         var level = new LiveState<double>(0);
         var meter = Up(0, static meter => (meter.Colors, meter.HoldsPeak, meter.FillFrom) = (s_zones, true, -12)).Value(() => level.Value);
-        using var app = TestApplication.Show(meter);
+        using var app = TestApplication.Show(meter, new TestOptions { HasMotion = true });
         var step = 0;
         Write();
         Write();

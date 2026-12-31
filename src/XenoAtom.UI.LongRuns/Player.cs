@@ -199,7 +199,8 @@ internal sealed class Player(IStage stage, Random random, Window main, TextWrite
                 stage.Do(() =>
                 {
                     var next = theme switch { 0 => Theme.Nocturne, 1 => Theme.Aubade, _ => Theme.Marcato };
-                    stage.Application.Use((next with { Density = density, AnimatesControls = isRightToLeft }).WithAccent(Color.FromOklch(.7, .15, accent)));
+                    stage.Application.Use((next with { Density = density }).WithAccent(Color.FromOklch(.7, .15, accent)));
+                    stage.Application.Motions = accent % 4 == 0 ? MotionSettings.None : MotionSettings.Default with { Scroll = accent % 4 == 1 ? Motion.Eighth : Motion.None };
                     foreach (var window in stage.Application.SystemWindows)
                     {
                         window.FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;

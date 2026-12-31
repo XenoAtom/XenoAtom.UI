@@ -117,7 +117,7 @@ public sealed class LeavingSecretTests
                 Height = s_size.Height,
                 Content = new VStack(new Field(new Probe(20, 20)), new If(isOpen, static () => new Probe(60, 40) { Fill = ThemeColor.Ink }).Transition(Transition.Fade, Motion.Quarter)),
             },
-            scale: 1);
+            Moving.Options);
         _ = app.Inspector.Render(default);
 
         // The first picture does not know what was in the scene. The next one does.
@@ -135,7 +135,7 @@ public sealed class LeavingSecretTests
     public void APopupWithAWindow_IsGoneAtOnce()
     {
         var button = new Button("Go");
-        using var app = new TestApplication(() => new Window("Test") { Width = 100, Height = 100, Content = button }, new TestOptions { Features = PlatformFeatures.Popups, Scale = 1 });
+        using var app = new TestApplication(() => new Window("Test") { Width = 100, Height = 100, Content = button }, new TestOptions { Features = PlatformFeatures.Popups, Scale = 1, HasMotion = true });
         var field = new Field(new Probe(80, 300) { Fill = ThemeColor.Ink });
         var panel = new Box(field);
         var layer = new Layer { Content = panel, Anchor = button };
@@ -163,7 +163,7 @@ public sealed class LeavingSecretTests
         var asked = 0;
         var isOpen = new State<bool>(true);
         var rows = Enumerable.Range(0, 1000).Select(_ => (Visual)new Field(new Probe(1, 1)) { Asked = () => asked++ }).ToArray();
-        using var app = new TestApplication(() => new Window("Test") { Content = new If(isOpen, () => new VStack(rows)).Transition(Transition.Fade, Motion.Quarter) });
+        using var app = new TestApplication(() => new Window("Test") { Content = new If(isOpen, () => new VStack(rows)).Transition(Transition.Fade, Motion.Quarter) }, Moving.Options);
         app.Turn();
         asked = 0;
         isOpen.Value = false;
@@ -223,7 +223,7 @@ public sealed class LeavingSecretTests
                 Kind.AtField => Secret,
                 _ => content,
             };
-            App = new TestApplication(() => new Window("Test") { Width = s_size.Width, Height = s_size.Height, Content = new VStack(content) }, scale: 1);
+            App = new TestApplication(() => new Window("Test") { Width = s_size.Width, Height = s_size.Height, Content = new VStack(content) }, Moving.Options);
             if (kind is Kind.Layer or Kind.AtField)
             {
                 _layer = new Layer { Content = _panel, Anchor = kind == Kind.AtField ? Secret : null };

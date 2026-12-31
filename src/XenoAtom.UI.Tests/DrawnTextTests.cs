@@ -79,12 +79,12 @@ public sealed partial class DrawnTextTests
         bound.Bind.Text.BindTo(state);
         function.Bind.Text.BindTo(new Computed<string>(() => state.Value + "!"));
         using var app = TestApplication.Show(new VStack(own, bound, function));
-        Assert.IsTrue(own.Bind.Text.CanBeWritten());
-        Assert.IsTrue(bound.Bind.Text.CanBeWritten());
-        Assert.IsFalse(function.Bind.Text.CanBeWritten());
-        own.Bind.Text.SetByUser("b");
-        bound.Bind.Text.SetByUser("b");
-        function.Bind.Text.SetByUser("c");
+        Assert.IsTrue(own.Bind.Text.CanWrite);
+        Assert.IsTrue(bound.Bind.Text.CanWrite);
+        Assert.IsFalse(function.Bind.Text.CanWrite);
+        own.Bind.Text.TrySetValue("b");
+        bound.Bind.Text.TrySetValue("b");
+        function.Bind.Text.TrySetValue("c");
         Assert.AreEqual(("b", "b", "b!"), (own.Text, state.Value, function.Text));
     }
 

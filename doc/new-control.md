@@ -18,7 +18,7 @@ public sealed partial class Lever : Pressable
     [Bindable]
     public partial bool IsOn { get; set; }
 
-    // With Theme.AnimatesControls, what does not glide fades to its new color.
+    // What does not glide fades to its new color.
     protected override int FadingStates => base.FadingStates | (IsOn ? 4 : 0);
 
     protected override ControlRenderer GetRenderer(Skin skin) => skin.GetLever(this);
@@ -169,12 +169,12 @@ A look that is an arrangement of other visuals is a [`ComposedRenderer`](looks.m
 
 ## 4. Motion
 
-A renderer draws the state of now, and the next frame shows it. When the theme has [`AnimatesControls`](motion.md), the framework goes there softly. A control and its renderer do not ask for this, and never move something by themselves.
+A renderer draws the state of now, and the framework goes there softly, with the times of the [app](motion.md#speed-and-times). First decide on which side of the [table](motion.md) the control is, and say it in its page and its tests: what the hand holds, points at or scrolls never moves, and what changes after a finished action does.
 
-- **A color fades** then when its state has a bit in `FadingStates`. What begins, such as hover, is there at once.
-- **A part glides** then with `context.Moving(part, offset, motion)`. Use the motions of the [table](motion.md#time-in-note-values), and a sixteenth when in doubt.
-- **What repeats** is a `Pulse` when it stays at its place, and a `context.Looping` when it goes somewhere. It is never a timer, and does not need `AnimatesControls`.
-- **A value that the machine tells in steps** glides evenly with `context.Following`, also without `AnimatesControls`.
+- **A color fades** when its state has a bit in `FadingStates`. What begins, such as hover, is there at once. A control that stands in a row, such as an item of a list, has no bit for hover: its fades would follow the pointer as a trail.
+- **A part glides** with `context.Moving(part, offset)`. It has no time of its own, so an app changes all controls at one place.
+- **What repeats** is a `Pulse` when it stays at its place, and a `context.Looping` when it goes somewhere. It is never a timer.
+- **A value that the machine tells in steps** glides evenly with `context.Following`.
 - **With reduced motion** parts jump and colors still fade. There is nothing to do for this.
 
 ## 5. The tests

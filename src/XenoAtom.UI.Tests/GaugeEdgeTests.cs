@@ -124,7 +124,7 @@ public sealed class GaugeEdgeTests
     public void AnotherShape_IsNoStepOfTheValue()
     {
         var gauge = new Gauge { Kind = GaugeKind.Band, Width = 100, Height = 100, Value = .5 };
-        using var app = TestApplication.Show(gauge);
+        using var app = TestApplication.Show(gauge, new TestOptions { HasMotion = true });
         app.FinishMotion();
         app.Run(() => gauge.Target = .8);
         app.Advance(TimeSpan.FromMilliseconds(30));
@@ -158,7 +158,7 @@ public sealed class GaugeEdgeTests
     public void TheLiveDot_GoesTheShorterWay()
     {
         var dial = new Dial { IsEndless = true, Maximum = 360, LiveValue = 359, Width = 100 };
-        using var app = TestApplication.Show(dial);
+        using var app = TestApplication.Show(dial, new TestOptions { HasMotion = true });
         app.Advance(TimeSpan.FromSeconds(1));
         for (var turn = 0; turn < 3; turn++)
         {

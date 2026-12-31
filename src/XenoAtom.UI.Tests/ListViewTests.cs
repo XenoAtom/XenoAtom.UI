@@ -535,7 +535,7 @@ public sealed class ListViewTests
         var items = new BindableList<string>(s_names);
         var list = Create(items);
         list.RowMotion = Motion.Eighth;
-        using var app = Show(list);
+        using var app = Show(list, hasMotion: true);
         app.FinishMotion();
         items.RemoveAt(1);
         app.Turn();
@@ -693,8 +693,8 @@ public sealed class ListViewTests
     private static ListView<string, string> Create(BindableList<string> items, Func<State<string>, Visual>? create = null, bool several = false)
         => new(items, static name => name, create ?? (static item => new TextBlock(() => item.Value))) { SelectionMode = several ? SelectionMode.Several : SelectionMode.One };
 
-    private static TestApplication Show(Visual list, double height = 400)
-        => new(() => new Window("Test") { Width = 300, Height = height, Content = list }, new TestOptions { KeyboardStyle = KeyboardStyle.Windows });
+    private static TestApplication Show(Visual list, double height = 400, bool hasMotion = false)
+        => new(() => new Window("Test") { Width = 300, Height = height, Content = list }, new TestOptions { KeyboardStyle = KeyboardStyle.Windows, HasMotion = hasMotion });
 
     private static ListView<string, string> Get(TestNode list) => list.As<ListView<string, string>>().Visual;
 

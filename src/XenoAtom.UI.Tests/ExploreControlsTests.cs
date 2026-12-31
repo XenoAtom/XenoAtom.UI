@@ -349,7 +349,8 @@ public sealed class ExploreControlsTests
             }.ContextMenu(menu)),
         };
         window.Commands.Add(toggle);
-        return isAnimated ? window.WithAnimatedControls() : window;
+        Application.Current.Motions = Moving.GetSettings(isAnimated);
+        return window;
     }
 
     /// <summary>A node of a canvas with a text that changes.</summary>

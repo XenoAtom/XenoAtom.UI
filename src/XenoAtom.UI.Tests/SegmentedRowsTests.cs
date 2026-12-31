@@ -126,8 +126,7 @@ public sealed class SegmentedRowsTests
     public void TheMark_GlidesOnlyToAnotherChoice(bool isDraft)
     {
         var control = new SegmentedControl<string>("Touch", "Compact", "Regular", "Touch") { Width = 90 };
-        using var app = TestApplication.Show(new VStack(control).Use(isDraft ? new DraftSkin() : Skin.Default));
-        app.Run(() => app.Window.WithAnimatedControls());
+        using var app = TestApplication.Show(new VStack(control).Use(isDraft ? new DraftSkin() : Skin.Default), Moving.Options);
         app.FinishMotion();
         app.Run(() => control.Width = 300);
         app.Turn();

@@ -62,6 +62,13 @@ public sealed record TestOptions
     public bool ShowsFailedParts { get; init; }
 
     /// <summary>
+    /// Gets whether something takes time to get to its place, as for a user. By default <see langword="false"/>: after each action everything is where it belongs, so a test looks at the end, and
+    /// never has to know what moves. With <see langword="true"/> controls move as <see cref="Application.Motions"/> says, and so does what the application gives a <see cref="Motion"/>.
+    /// </summary>
+    /// <remarks>What repeats, such as a <see cref="Controls.Spinner"/>, does so in both cases.</remarks>
+    public bool HasMotion { get; init; }
+
+    /// <summary>
     /// Gets the main modifier key for shortcuts, and how keys are written. By default <see cref="KeyboardStyle.Windows"/> on each system, so a test gives the
     /// same result everywhere.
     /// </summary>

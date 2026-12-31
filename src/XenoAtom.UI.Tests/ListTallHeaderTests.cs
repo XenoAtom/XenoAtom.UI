@@ -207,7 +207,7 @@ public sealed class ListTallHeaderTests
     {
         var list = Create(false, 40);
         list.Height = 82;
-        using var app = Show(list, new TestOptions { Threads = threads });
+        using var app = Show(list, Moving.Options with { Threads = threads });
         app.Run(() => list.ScrollPart.Offset = new PointF64(0, 160));
         app.FinishMotion();
         app.Run(() => list.ScrollTo(3, Motion.Quarter));
@@ -344,7 +344,7 @@ public sealed class ListTallHeaderTests
     {
         var list = Create(false, 20);
         (((ListView<int, int>)list).RowHeight, list.Height) = (31, 54);
-        using var app = Show(list, new TestOptions { Scale = 1.5 });
+        using var app = Show(list, Moving.Options with { Scale = 1.5 });
         app.Run(() => list.ScrollPart.Offset = new PointF64(0, 286 / 3d));
         app.FinishMotion();
         app.Run(() => list.ScrollTo(2, Motion.Quarter));
@@ -470,7 +470,7 @@ public sealed class ListTallHeaderTests
         Visual CreateHeader(State<ListGroup> group) => new TextBlock("Group") { Height = header };
     }
 
-    private static TestApplication Show(ItemsView list, TestOptions? options = null) => new(() => new Window("Test") { Width = 300, Height = 400, Content = new VStack(list) }, options ?? new TestOptions());
+    private static TestApplication Show(ItemsView list, TestOptions? options = null) => new(() => new Window("Test") { Width = 300, Height = 400, Content = new VStack(list) }, options ?? Moving.Options);
 
     private static void AssertSeen(ItemsView list) => AssertSeen(list, list.CurrentIndex);
 

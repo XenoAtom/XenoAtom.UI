@@ -23,7 +23,7 @@ internal sealed class Scene
     private UnsafeList<SceneNode> _nodes = new();
     private UnsafeList<SceneGroup> _groups = new();
     private UnsafeList<SceneCurve> _curves = new();
-    private UnsafeList<(Pulse Pulse, double Tempo)> _pulses = new();
+    private UnsafeList<(Pulse Pulse, double Speed)> _pulses = new();
     private UnsafeList<SceneLoop> _loops = new();
     private UnsafeList<WayPoint> _points = new();
     private UnsafeList<SceneOpening> _openings = new();
@@ -238,9 +238,9 @@ internal sealed class Scene
     }
 
     /// <summary>Lets the opacity of the group that has just begun repeat.</summary>
-    public void AddPulse(in Pulse pulse, double tempo)
+    public void AddPulse(in Pulse pulse, double speed)
     {
-        _pulses.Add((pulse, tempo));
+        _pulses.Add((pulse, speed));
         _groups.UnsafeGetRefAt(_groups.Count - 1).Pulse = _pulses.Count;
     }
 
@@ -651,6 +651,24 @@ internal sealed class Scene
         return -1;
     }
 
+    /// <summary>Finds a part of a visual that is directly in its group.</summary>
+    /// <param name="group">The index of the group of the visual.</param>
+    /// <param name="part">The number of the part.</param>
+    /// <returns>Its index, or -1.</returns>
+    public int FindPart(int group, int part)
+    {
+        var groups = _groups.AsSpan();
+        for (var i = group + 1; i < groups[group].NextGroup; i++)
+        {
+            if (groups[i].Parent == group && groups[i].Part == part && groups[i].Number == groups[group].Number)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     private RectF64? GetClip() => _clips.Count > (_open.Count > 0 ? _open.Peek().FirstClip : 0) ? _clips.Peek() : null;
 
     private ScenePlace GetWindowPlace() => new()
@@ -685,8 +703,8 @@ internal sealed class Scene
 
             if (group.Pulse != 0 && !RestsPulses)
             {
-                var (pulse, tempo) = _pulses.AsSpan()[group.Pulse - 1];
-                opacity *= pulse.GetValue(clock.Time, tempo).Opacity;
+                var (pulse, speed) = _pulses.AsSpan()[group.Pulse - 1];
+                opacity *= pulse.GetValue(clock.Time, speed).Opacity;
             }
 
             if (group.Loop != 0 && !RestsPulses)
@@ -807,8 +825,8 @@ internal sealed class Scene
                 continue;
             }
 
-            var (pulse, tempo) = _pulses.AsSpan()[group.Pulse - 1];
-            var next = pulse.GetValue(time, tempo).Next;
+            var (pulse, speed) = _pulses.AsSpan()[group.Pulse - 1];
+            var next = pulse.GetValue(time, speed).Next;
             if (next < NextPulse && IsInView(group))
             {
                 NextPulse = next;

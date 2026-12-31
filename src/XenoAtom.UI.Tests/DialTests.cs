@@ -219,7 +219,7 @@ public sealed class DialTests
     public void AFinger_TurnsUpAndDown_AndScrollsToTheSide()
     {
         var value = new State<double>(.5);
-        using var app = TestApplication.Show(new Dial(value) { Margin = new InsetsF64(200) });
+        using var app = TestApplication.Show(new Dial(value) { Margin = new InsetsF64(200) }, new TestOptions { HasMotion = true });
         Assert.AreEqual(DragDirections.Vertical, app.Find<Dial>().Visual.TouchDrag);
         var center = app.Find<Dial>().Bounds.Center;
         app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = center, PointerKind = PointerKind.Touch, PointerId = 7, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
@@ -248,7 +248,7 @@ public sealed class DialTests
     [TestMethod]
     public void TheHand_IsFollowedInTheNextFrame()
     {
-        using var app = TestApplication.Show(new Dial { Kind = DialKind.Ring, Margin = new InsetsF64(200) });
+        using var app = TestApplication.Show(new Dial { Kind = DialKind.Ring, Margin = new InsetsF64(200) }, new TestOptions { HasMotion = true });
         var center = app.Find<Dial>().Bounds.Center;
         Press(app, center);
         app.FinishMotion();
@@ -266,7 +266,7 @@ public sealed class DialTests
         foreach (var kind in Enum.GetValues<DialKind>())
         {
             var value = new State<double>(.5);
-            using var app = TestApplication.Show(new Dial(value) { Kind = kind, Width = 96, ShowsValue = true, MarkDistance = .1, Colors = s_blend, Margin = new InsetsF64(100) });
+            using var app = TestApplication.Show(new Dial(value) { Kind = kind, Width = 96, ShowsValue = true, MarkDistance = .1, Colors = s_blend, Margin = new InsetsF64(100) }, new TestOptions { HasMotion = true });
             var (center, step) = (app.Find<Dial>().Bounds.Center, 0);
             Press(app, center);
             Drag();

@@ -69,10 +69,6 @@ public sealed partial class SplitterHandle : Control
     protected internal override DragDirections TouchDrag => IsVertical ? DragDirections.Vertical : DragDirections.Horizontal;
 
     /// <inheritdoc/>
-    /// <remarks>Hover has the bit 1, and <see cref="IsPressed"/> the bit 2.</remarks>
-    protected override int FadingStates => base.FadingStates | (IsPressed ? 2 : 0);
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);
