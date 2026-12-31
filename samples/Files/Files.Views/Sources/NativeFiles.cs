@@ -96,7 +96,14 @@ internal static unsafe partial class NativeFiles
         WindowsId id;
         if (GetFileInformationByHandleEx(handle, FileIdInfo, &id, (uint)sizeof(WindowsId)) == 0)
         {
-            throw CreateError(Marshal.GetLastPInvokeError(), path);
+            // Some disks, such as those of the network, know only the older number.
+            WindowsOldId old;
+            if (GetFileInformationByHandle(handle, &old) == 0)
+            {
+                throw CreateError(Marshal.GetLastPInvokeError(), path);
+            }
+
+            id = new WindowsId { Disk = old.Disk, File = new UInt128Parts { Low = ((ulong)old.FileHigh << 32) | old.FileLow } };
         }
 
         var attributes = File.GetAttributes(handle);
@@ -123,6 +130,9 @@ internal static unsafe partial class NativeFiles
 
     [LibraryImport("kernel32", SetLastError = true)]
     private static partial int GetFileInformationByHandleEx(SafeFileHandle file, int kind, void* information, uint size);
+
+    [LibraryImport("kernel32", SetLastError = true)]
+    private static partial int GetFileInformationByHandle(SafeFileHandle file, WindowsOldId* information);
 
     [StructLayout(LayoutKind.Explicit, Size = 144)]
     private struct MacStat
@@ -179,6 +189,19 @@ internal static unsafe partial class NativeFiles
     {
         public ulong Disk;
         public UInt128Parts File;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 52)]
+    private struct WindowsOldId
+    {
+        [FieldOffset(28)]
+        public uint Disk;
+
+        [FieldOffset(44)]
+        public uint FileHigh;
+
+        [FieldOffset(48)]
+        public uint FileLow;
     }
 
     /// <summary>16 bytes that stand at a multiple of 8, and not of 16.</summary>

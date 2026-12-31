@@ -18,12 +18,12 @@ internal static unsafe partial class NativeFiles
     private const int OtherDisk = 18;
     private const int NotKnown = 22;
 
+    private const uint OnlyUser = 0b111_000_000;
     private const UnixFileMode AllRights = (UnixFileMode)0b111_111_111;
 
-    // AT_FDCWD
-    private const int ThisFolder = -100;
-
-    // These have other numbers on each system.
+    // These have other numbers on each system. The first one is AT_FDCWD.
+    private static readonly int s_thisFolder = OperatingSystem.IsMacOS() ? -2 : -100;
+    private static readonly int s_hasNoSuchCall = OperatingSystem.IsMacOS() ? 78 : 38;
     private static readonly int s_isNotEmpty = OperatingSystem.IsMacOS() ? 66 : 39;
     private static readonly int s_isTooLong = OperatingSystem.IsMacOS() ? 63 : 36;
     private static readonly int s_isNoText = OperatingSystem.IsMacOS() ? 92 : 84;
@@ -68,7 +68,6 @@ internal static unsafe partial class NativeFiles
         }
         else
         {
-            const uint OnlyUser = 0b111_000_000;
             const uint Usual = 0b111_111_111;
             Throw(mkdir(path, isPrivate ? OnlyUser : Usual), path);
         }
@@ -90,15 +89,14 @@ internal static unsafe partial class NativeFiles
         {
             const uint NeverReplaces = 1;
             const uint NeverReplacesOnMac = 4;
-            result = OperatingSystem.IsMacOS() ? renamex_np(from, to, NeverReplacesOnMac) : renameat2(ThisFolder, from, ThisFolder, to, NeverReplaces);
+            result = OperatingSystem.IsMacOS() ? renamex_np(from, to, NeverReplacesOnMac) : renameat2(s_thisFolder, from, s_thisFolder, to, NeverReplaces);
             if (result == 0)
             {
                 return;
             }
 
-            const int NoSuchCall = 38;
             var error = Marshal.GetLastPInvokeError();
-            if (error != s_isNotSupported && error != NotKnown && error != NoSuchCall)
+            if (error != s_isNotSupported && error != NotKnown && error != s_hasNoSuchCall)
             {
                 throw CreateChangeError(error, to);
             }
@@ -108,13 +106,86 @@ internal static unsafe partial class NativeFiles
             // An older library of C.
         }
 
-        // Some disks, such as those of the network, cannot look and rename in one step. Then another program could take the name in the moment between the two.
-        if (Look(to) is not null)
+        RenameInSteps(from, to, canLink: true);
+    }
+
+    /// <summary>Renames where the system cannot refuse a name that is taken, as on some disks of the network. Something of ours takes the new name first, which only one program can do.</summary>
+    /// <param name="from">The path.</param>
+    /// <param name="to">The new path.</param>
+    /// <param name="canLink">Whether to try a second name for the file, which not each disk has.</param>
+    internal static void RenameInSteps(string from, string to, bool canLink)
+    {
+        if (Look(from) is not { } stamp)
         {
-            throw CreateChangeError(IsThere, to);
+            throw new FileNotFoundException($"{Path.GetFileName(from)} is not there any more.");
         }
 
-        Throw(rename(from, to), to);
+        if (Look(to) is not null)
+        {
+            throw CreateTaken(Path.GetFileName(to));
+        }
+
+        if (stamp.Kind == FileKind.Folder)
+        {
+            // The system puts a folder only in the place of an empty one.
+            Throw(mkdir(to, OnlyUser), to);
+            if (rename(from, to) != 0)
+            {
+                var error = Marshal.GetLastPInvokeError();
+                _ = rmdir(to);
+                throw CreateChangeError(error == s_isNotEmpty ? IsThere : error, to);
+            }
+
+            return;
+        }
+
+        if (canLink)
+        {
+            if (linkat(s_thisFolder, from, s_thisFolder, to, 0) == 0)
+            {
+                if (unlink(from) != 0)
+                {
+                    var error = Marshal.GetLastPInvokeError();
+                    _ = unlink(to);
+                    throw CreateChangeError(error, from);
+                }
+
+                return;
+            }
+
+            if (Marshal.GetLastPInvokeError() is IsThere)
+            {
+                throw CreateTaken(Path.GetFileName(to));
+            }
+        }
+
+        FileNumber? number;
+        try
+        {
+            using var file = File.OpenHandle(to, FileMode.CreateNew, FileAccess.Write);
+            number = Look(to)?.Number;
+        }
+        catch (IOException) when (Look(to) is not null)
+        {
+            throw CreateTaken(Path.GetFileName(to));
+        }
+
+        // Another program can have written into it since.
+        if (Look(to) is not { Size: 0 } ours || ours.Number != number)
+        {
+            throw CreateTaken(Path.GetFileName(to));
+        }
+
+        if (rename(from, to) != 0)
+        {
+            var error = Marshal.GetLastPInvokeError();
+            if (Look(to) is { Size: 0 } left && left.Number == number)
+            {
+                _ = unlink(to);
+            }
+
+            throw CreateChangeError(error, to);
+        }
     }
 
     /// <summary>Copies a file, and never replaces anything.</summary>
@@ -182,6 +253,23 @@ internal static unsafe partial class NativeFiles
         }
     }
 
+    public static void MakeWritable(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            // There the mark of a folder does not stop anybody.
+            return;
+        }
+
+        try
+        {
+            File.SetUnixFileMode(path, File.GetUnixFileMode(path) | (UnixFileMode)OnlyUser);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
     [UnsupportedOSPlatform("windows")]
     private static void SetRights(string from, string to)
     {
@@ -199,14 +287,27 @@ internal static unsafe partial class NativeFiles
     {
         if (OperatingSystem.IsWindows())
         {
-            if ((File.GetAttributes(GetLongPath(path)) & FileAttributes.ReadOnly) != 0)
+            // Windows flushes only what somebody may write.
+            var name = GetLongPath(path);
+            var attributes = File.GetAttributes(name);
+            var isReadOnly = (attributes & FileAttributes.ReadOnly) != 0;
+            if (isReadOnly)
             {
-                // Windows flushes only what somebody may write.
-                return;
+                File.SetAttributes(name, attributes & ~FileAttributes.ReadOnly);
             }
 
-            using var handle = File.OpenHandle(GetLongPath(path), FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
-            RandomAccess.FlushToDisk(handle);
+            try
+            {
+                using var handle = File.OpenHandle(name, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+                RandomAccess.FlushToDisk(handle);
+            }
+            finally
+            {
+                if (isReadOnly)
+                {
+                    File.SetAttributes(name, attributes);
+                }
+            }
         }
         else
         {
@@ -227,13 +328,27 @@ internal static unsafe partial class NativeFiles
 
         var name = GetLongPath(path);
         var attributes = File.GetAttributes(name);
+        var isFolder = (attributes & FileAttributes.Directory) != 0;
+        if ((ComputerFiles.GetKind(attributes, isFolder) == FileKind.Folder) != (kind == FileKind.Folder))
+        {
+            throw new FileException($"{Path.GetFileName(path)} is something else now.");
+        }
+
         if ((attributes & FileAttributes.ReadOnly) != 0)
         {
             File.SetAttributes(name, attributes & ~FileAttributes.ReadOnly);
         }
 
         // It removes a link to a folder itself, and a folder only when it is empty.
-        ThrowOnWindows(((attributes & FileAttributes.Directory) != 0 ? RemoveDirectoryW(name) : DeleteFileW(name)) != 0, path);
+        var isGone = (isFolder ? RemoveDirectoryW(name) : DeleteFileW(name)) != 0;
+        var error = Marshal.GetLastPInvokeError();
+        if (!isGone && (attributes & FileAttributes.ReadOnly) != 0)
+        {
+            File.SetAttributes(name, attributes);
+        }
+
+        Marshal.SetLastPInvokeError(error);
+        ThrowOnWindows(isGone, path);
     }
 
     private static DirectoryNotFoundException Missing(string folder) => new($"The folder is not there any more: {Path.GetFileName(folder)}");
@@ -390,11 +505,16 @@ internal static unsafe partial class NativeFiles
         {
             stream = new FileStream(to, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, BufferSize = 0, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite });
         }
+        catch (IOException exception) when (exception is PathTooLongException || exception.HResult == s_isNoText || (exception.HResult == NotKnown && !FileNames.IsForWindows(Path.GetFileName(to))))
+        {
+            throw CreateNotAllowed(Path.GetFileName(to));
+        }
         catch (IOException) when (Look(to) is not null)
         {
             throw CreateTaken(Path.GetFileName(to));
         }
 
+        report(0);
         using (stream)
         {
             var target = stream.SafeFileHandle;
@@ -446,7 +566,7 @@ internal static unsafe partial class NativeFiles
         }
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static uint OnCopiedOnWindows(long size, long copied, long streamSize, long streamCopied, uint stream, uint reason, nint source, nint target, nint context)
     {
         const uint GoesOn = 0;
@@ -501,6 +621,9 @@ internal static unsafe partial class NativeFiles
     private static partial int rename(string from, string to);
 
     [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int linkat(int fromFolder, string from, int toFolder, string to, int flags);
+
+    [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int renamex_np(string from, string to, uint flags);
 
     [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
@@ -540,7 +663,7 @@ internal static unsafe partial class NativeFiles
     private static partial byte CreateSymbolicLinkW(string path, string target, int flags);
 
     [LibraryImport("kernel32", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int CopyFileExW(string from, string to, delegate* unmanaged<long, long, long, long, uint, uint, nint, nint, nint, uint> progress, nint context, int* cancels, uint flags);
+    private static partial int CopyFileExW(string from, string to, delegate* unmanaged[Stdcall]<long, long, long, long, uint, uint, nint, nint, nint, uint> progress, nint context, int* cancels, uint flags);
 
     [LibraryImport("kernel32", SetLastError = true)]
     private static partial uint GetFinalPathNameByHandleW(SafeFileHandle file, char* path, uint length, uint flags);
