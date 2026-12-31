@@ -28,11 +28,11 @@ public sealed class RoomTests
         app.Run(() => item.IsExpanded = true);
         var open = _below.GetPositionInWindow().Y;
         Assert.IsGreaterThan(closed + Content, open, "The layout is the new one at once.");
-        Assert.AreEqual(closed, GetTop(_below), .01, "It begins where it was.");
+        Assert.AreEqual(closed + ((open - closed) / 4), GetTop(_below), 1, "The first frame shows a quarter of the way.");
         var opening = Follow(app, () => GetTop(_below), closed, open);
         Assert.AreEqual(open, GetTop(_below), .01);
         app.Run(() => item.IsExpanded = false);
-        Assert.AreEqual(open, GetTop(_below), .01);
+        Assert.AreEqual(open - ((open - closed) / 4), GetTop(_below), 1);
         var closing = Follow(app, () => GetTop(_below), open, closed);
         Assert.IsLessThan(opening, closing);
         Assert.IsLessThanOrEqualTo(TimeSpan.FromMilliseconds(250), opening);
@@ -129,7 +129,7 @@ public sealed class RoomTests
         var (start, title) = (GetTop(_below), GetTop(item));
         app.Run(() => item.IsExpanded = false);
         Assert.AreEqual(start, GetTop(_below), .6);
-        Assert.AreEqual(title, GetTop(item), .6);
+        Assert.AreEqual(title + ((item.GetPositionInWindow().Y - title) / 4), GetTop(item), 1);
         app.Advance(TimeSpan.FromMilliseconds(40));
         Assert.AreEqual(start, GetTop(_below), .6);
         Assert.IsGreaterThan(title + 5, GetTop(item));

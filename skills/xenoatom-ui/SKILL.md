@@ -60,7 +60,7 @@ Application.Run(Desktop.Vulkan, static () =>
 - **Colors** are names of the theme, such as `ThemeColor.Accent`. A color of your own does not follow the theme, and nobody checks its contrast.
 - **Sizes** come from what is in a visual. A fixed `Width` cuts off a longer text, another language or a larger font. `MinWidth`, `Grow` and `Stretch` do not.
 - **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`. From about a hundred items on use a [`ListView`](../../doc/lists.md): it has visuals only for what can be seen, and gives them to other items. As tiles beside each other it is a [`TileView`](../../doc/lists.md#tiles). With items in items it is a [`TreeView`](../../doc/trees.md). With a column for each value it is a [`DataGrid`](../../doc/grids.md). The output of a program goes into a [`LogView`](../../doc/logs.md).
-- **Motion** is what the app asks for: by default each answer is there in the next frame. [`Theme.AnimatesControls`](../../doc/motion.md) lets controls glide and fade, and `.Animate(motion)` one visual.
+- **Motion** of controls is there by default, and never for what the hand holds or scrolls. Give no control a time of its own: [`app.Motions`](../../doc/motion.md) has the speed and the times of the whole app. `.Animate(motion)` lets a visual of yours glide.
 - **The UI thread** owns all of it. Use `await` in a handler, and `Dispatcher.Post` from another thread.
 - An `Id` on what a test or an agent needs: `.Id("save")`.
 

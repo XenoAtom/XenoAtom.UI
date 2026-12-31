@@ -130,8 +130,8 @@ public sealed partial class Button : Pressable
     private protected override bool ActsWhileHeld => IsRepeating;
 
     /// <inheritdoc/>
-    /// <remarks>A tool stands in a row, where a pointer that moves would leave a trail.</remarks>
-    protected override int FadingStates => IsTool ? 0 : base.FadingStates;
+    /// <remarks>A <see cref="ButtonKind.Quiet"/> one stands in a bar or in a list, where a pointer that moves would leave a trail.</remarks>
+    protected override int FadingStates => IsTool || Kind == ButtonKind.Quiet ? 0 : base.FadingStates;
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

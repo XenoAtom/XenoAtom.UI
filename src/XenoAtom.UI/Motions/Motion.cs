@@ -59,6 +59,11 @@ public readonly record struct Motion
     /// <summary>Gets how much it goes too far and comes back, from 0 to less than 1.</summary>
     public double Bounce { get; }
 
+    /// <summary>
+    /// Gets whether the first frame already shows a part of the way, because nothing else there tells that something happens. This is only for what begins at rest.
+    /// </summary>
+    internal bool HasFirstStep { get; init; }
+
     /// <summary>Gets how long it takes at another speed.</summary>
     /// <param name="speed">How fast it is, see <see cref="MotionSettings.Speed"/>. With 2 it takes half of the time.</param>
     /// <returns>The time.</returns>

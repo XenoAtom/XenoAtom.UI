@@ -24,6 +24,9 @@ internal sealed class WindowMotions(Window window)
     /// <summary>How much of a fade of a control the first frame shows already. The answer to a press is so in the same frame as without a motion.</summary>
     public const double FirstStep = .25;
 
+    /// <summary>How much earlier a spring from rest begins, in its times, so that the first frame shows <see cref="FirstStep"/> of its way. When it is fastest it goes a fifth in one frame, so this is no jump.</summary>
+    private const double Lead = .153;
+
     private readonly Dictionary<int, Mover> _movers = [];
     private readonly Dictionary<int, MovingPart> _parts = [];
     private readonly Stack<LookFade> _freeFades = new();
@@ -393,7 +396,9 @@ internal sealed class WindowMotions(Window window)
         }
 
         var (now, start) = GetStart(value);
-        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start, motion.GetDuration(speed), motion.Bounce, tolerance), GetBatch(start));
+        var duration = motion.GetDuration(speed);
+        var earlier = motion.HasFirstStep && now.Speed == 0 ? duration * Lead : TimeSpan.Zero;
+        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start - earlier, duration, motion.Bounce, tolerance), GetBatch(start));
     }
 
     /// <summary>Gets where a new way starts. What moves already goes on from the frame that the user sees, and what rests begins now.</summary>

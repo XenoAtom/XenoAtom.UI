@@ -42,7 +42,7 @@ internal sealed class RoomRun(Window window) : Run
     public void Keep(Visual visual, Motion motion, bool cuts = true)
     {
         _cuts = cuts || (_places.Count > 0 && _cuts);
-        Motion = _places.Count == 0 || motion.Duration > Motion.Duration ? motion : Motion;
+        Motion = _places.Count == 0 || motion.Duration > Motion.Duration ? motion with { HasFirstStep = cuts && motion != Motion.None } : Motion;
         if (motion == Motion.None || window.Motions.LastScene is null || !visual.IsEffectivelyVisible || visual.Bind.Size.Peek().Height <= 0)
         {
             return;

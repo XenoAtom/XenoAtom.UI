@@ -211,6 +211,28 @@ public sealed class GalleryTests
     }
 
     [TestMethod]
+    public void TheTimesOfMotion_ChangeWhileTheAppRuns()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Motion" }), s_light);
+        var times = app.Find(Role.Button, "Times");
+        Assert.IsFalse(app.Exists(Role.ComboBox, "Opens"), "They are closed at the start.");
+        Assert.IsNull(times.Value);
+        times.Click();
+        app.Find(Role.ComboBox, "Opens").ScrollIntoView();
+        app.Find(Role.ComboBox, "Opens").Click();
+        app.Find(Role.ListItem, "At once").Click();
+        app.Find(Role.RadioButton, "200 %").Click();
+        Assert.AreEqual(MotionSettings.Default with { Open = Motion.None, Speed = 2 }, app.Application.Motions);
+        Assert.AreEqual("1 changed", times.Value, "So nobody wonders why something is slow while they are closed.");
+        app.Find(Role.Button, "All at once").Click();
+        Assert.AreEqual(MotionSettings.None with { Speed = 2 }, app.Application.Motions);
+        Assert.AreEqual("7 changed", times.Value, "The wheel has no time in both.");
+        app.Find(Role.Button, "Reset").Click();
+        Assert.IsNull(times.Value);
+        Assert.AreEqual(MotionSettings.Default with { Speed = 2 }, app.Application.Motions);
+    }
+
+    [TestMethod]
     public void TheLook_ChangesTheWholeApp()
     {
         using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions()), s_light);

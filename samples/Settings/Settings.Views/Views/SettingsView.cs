@@ -382,7 +382,7 @@ public sealed partial class SettingsView : Component
             new TextBlock(() => Words.GetGroupTitle(group)).Grow(1),
             new If(() => group.Notice is not null, () => new Icon(Icons.Warning).Color(ThemeColor.CautionInk)),
             new If(() => group.Notice is null && group.IsChanged && !group.SavesAtOnce, () => new Icon(Icons.Edit).Color(ThemeColor.InkSoft).Name(() => Words.NotSaved))) { Spacing = 8 })
-            .Name(() => GetPlaceName(group)).IsChecked(() => Page == group).Click(open).HorizontalAlignment(HorizontalAlignment.Stretch).Use(PlaceButton.Default)) { HorizontalAlignment = HorizontalAlignment.Stretch };
+            .Kind(ButtonKind.Quiet).Name(() => GetPlaceName(group)).IsChecked(() => Page == group).Click(open).HorizontalAlignment(HorizontalAlignment.Stretch).Use(PlaceButton.Default)) { HorizontalAlignment = HorizontalAlignment.Stretch };
 
     private string GetPlaceName(GroupEditor group)
     {

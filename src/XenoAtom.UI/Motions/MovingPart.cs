@@ -16,6 +16,7 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
 
     private MovingPlace _place = new(default);
     private PointF64 _target;
+    private PointF64? _start;
     private Motion _motion;
     private double _speed = 1;
     private long _scene = -1;
@@ -36,9 +37,9 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     /// <summary>Gets another part of the same visual.</summary>
     public MovingPart? Next => next;
 
-    public void SetTarget(PointF64 target, Motion motion, double speed, bool isEven, Visual visual)
+    public void SetTarget(PointF64 target, Motion motion, double speed, bool isEven, Visual visual, PointF64? start)
     {
-        (_target, _motion, _speed, _isEven) = (target, motion, speed, isEven);
+        (_target, _motion, _speed, _isEven, _start) = (target, motion, speed, isEven, start);
         if (!isEven)
         {
             // The picture would be made again for each change of what is read here.
@@ -97,9 +98,17 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
             }
             else
             {
+                // A way that has not ended goes along, with its speed.
+                if (_start is { } start)
+                {
+                    _place.X.MoveTo(start.X);
+                    _place.Y.MoveTo(start.Y);
+                }
+
                 motions.Go(ref _place, _target, _motion, _speed);
             }
 
+            _start = null;
             (_scene, _hasNewShape, _comes) = (motions.Scenes.Last, false, false);
         }
 

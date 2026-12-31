@@ -13,7 +13,7 @@ public enum ButtonKind
     /// <summary>The main action. A window or a dialog has one.</summary>
     Primary,
 
-    /// <summary>An action that stays in the background, such as those of a toolbar.</summary>
+    /// <summary>An action that stays in the background, such as those of a toolbar or the places of a side bar. When the pointer leaves it, its light ends at once: in a row of them there is no trail.</summary>
     Quiet,
 
     /// <summary>An action that destroys something.</summary>
