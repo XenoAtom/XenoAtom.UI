@@ -59,7 +59,8 @@ public sealed record InspectedAppEntry(string Key, string Name, string? Descript
 /// <param name="Text">The last lines, or an empty text.</param>
 /// <param name="HasEnded">Whether it has ended.</param>
 /// <param name="ExitCode">The code with which it has ended, or <see langword="null"/> while it runs, and when nobody knows the code.</param>
-public sealed record InspectedAppOutput(string Key, string Name, string Text, bool HasEnded = false, int? ExitCode = null);
+/// <param name="End">A sentence that says how it has ended, such as "It has crashed with SIGSEGV.", or <see langword="null"/> when there is no more to tell than the code.</param>
+public sealed record InspectedAppOutput(string Key, string Name, string Text, bool HasEnded = false, int? ExitCode = null, string? End = null);
 
 /// <summary>A project of an application that can be started.</summary>
 /// <param name="Path">The path of the project.</param>
