@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The model and the views of the app, without a window system: the desktop has one, Melody another one, and a test none. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Editor</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <InternalsVisibleTo Include="Editor.Tests" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI\XenoAtom.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The small project that the practice disk plays. -->
+    <EmbeddedResource Include="Sources\Practice.txt" LogicalName="Practice.txt" />
+
+    <!-- What two samples need stays in one place. -->
+    <Compile Include="..\..\Gallery\Code\*.cs" LinkBase="Code" />
+    <Compile Include="..\..\Files\Files.Views\Model\DiskThread.cs" Link="Model\DiskThread.cs" />
+    <Compile Include="..\..\Files\Files.Views\Views\ContentSlot.cs" Link="Views\ContentSlot.cs" />
+    <Compile Include="..\..\Files\Files.Views\Views\Follower.cs" Link="Views\Follower.cs" />
+  </ItemGroup>
+</Project>

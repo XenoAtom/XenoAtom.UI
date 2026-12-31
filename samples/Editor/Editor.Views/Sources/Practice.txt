@@ -1,0 +1,381 @@
+A small project that the practice disk plays. Each file begins with a line of three equal signs and its path.
+=== .gitignore
+bin/
+obj/
+*.user
+/charts/cache/
+=== .git/HEAD
+ref: refs/heads/spring-tides
+=== Tideline.slnx
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Tideline/Tideline.csproj" />
+    <Project Path="src/Tideline.Cli/Tideline.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tideline.Tests/Tideline.Tests.csproj" />
+  </Folder>
+</Solution>
+=== readme.md
+# Tideline
+
+Tideline says when the water is high. It adds up the waves that the moon and the sun make at a harbor, and needs no network for it.
+
+## Try it
+
+    dotnet run --project src/Tideline.Cli -- brest --days 3
+
+## Stations
+
+The stations are in `data/stations.json`. Each one has the height and the phase of its largest waves. Six of them give the time of high water within ten minutes, and twenty within two.
+
+## What it does not do
+
+A storm pushes water to the coast, and no table knows about that. Do not use Tideline to steer a ship.
+=== license.txt
+Copyright (c) the authors of Tideline.
+
+Everybody may use, copy and change this program, as long as this text stays with it. It comes without any warranty.
+=== data/stations.json
+{
+  "version": 3,
+  "stations": [
+    {
+      "id": "brest",
+      "name": "Brest",
+      "latitude": 48.383,
+      "longitude": -4.495,
+      "meanLevel": 4.02,
+      "waves": [
+        { "name": "M2", "height": 2.054, "phase": 108.9 },
+        { "name": "S2", "height": 0.749, "phase": 148.5 },
+        { "name": "N2", "height": 0.418, "phase": 90.2 },
+        { "name": "K1", "height": 0.066, "phase": 74.1 }
+      ]
+    },
+    {
+      "id": "saint-malo",
+      "name": "Saint-Malo",
+      "latitude": 48.641,
+      "longitude": -2.028,
+      "meanLevel": 6.77,
+      "waves": [
+        { "name": "M2", "height": 3.68, "phase": 176.4 },
+        { "name": "S2", "height": 1.44, "phase": 225.7 }
+        { "name": "N2", "height": 0.71, "phase": 159.3 }
+      ]
+    },
+    {
+      "id": "cuxhaven",
+      "name": "Cuxhaven",
+      "latitude": 53.868,
+      "longitude": 8.717,
+      "meanLevel": 1.66,
+      "waves": [
+        { "name": "M2", "height": 1.34, "phase": 339.8 },
+        { "name": "S2", "height": 0.33, "phase": 52.1 }
+      ]
+    }
+  ]
+}
+=== data/settings.jsonc
+{
+  // How far ahead a table goes.
+  "days": 7,
+  "units": "meters",
+  "zone": "Europe/Paris",
+  "colors": { "high": "#2f7fd6", "low": "#d99a2b" },
+}
+=== data/brest-2026-07.csv
+time,height
+2026-07-09T04:12:00Z,2.31
+2026-07-09T10:21:00Z,5.72
+2026-07-09T16:38:00Z,2.44
+2026-07-09T22:46:00Z,5.90
+2026-07-10T05:14:00Z,2.18
+=== src/Directory.Build.props
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>
+=== src/Tideline/Tideline.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- The stations travel with the library. -->
+    <EmbeddedResource Include="../../data/stations.json" LogicalName="stations.json" />
+  </ItemGroup>
+</Project>
+=== src/Tideline/Wave.cs
+namespace Tideline;
+
+/// <summary>One of the waves that make a tide. It has a speed that is the same everywhere, and a height and a phase of the harbor.</summary>
+/// <param name="Name">Its name, such as M2 for the one of the moon.</param>
+/// <param name="Height">Half of the way from low to high, in meters.</param>
+/// <param name="Phase">How late it is, in degrees.</param>
+public sealed record Wave(string Name, double Height, double Phase)
+{
+    /// <summary>Gets how fast it goes, in degrees for each hour.</summary>
+    public double Speed => Name switch
+    {
+        "M2" => 28.9841042,
+        "S2" => 30.0,
+        "N2" => 28.4397295,
+        "K1" => 15.0410686,
+        "O1" => 13.9430356,
+        _ => throw new FormatException($"Nobody knows the wave {Name}."),
+    };
+
+    /// <summary>Gets how much it lifts the water.</summary>
+    /// <param name="hours">The time since the start of the year.</param>
+    public double GetLift(double hours) => Height * Math.Cos(((Speed * hours) - Phase) * Math.PI / 180);
+}
+=== src/Tideline/Station.cs
+using System.Collections.Immutable;
+
+namespace Tideline;
+
+/// <summary>A harbor with a gauge.</summary>
+public sealed class Station
+{
+    public required string Id { get; init; }
+
+    public required string Name { get; init; }
+
+    public double Latitude { get; init; }
+
+    public double Longitude { get; init; }
+
+    /// <summary>Gets the height of the water without any tide, in meters.</summary>
+    public double MeanLevel { get; init; }
+
+    public ImmutableArray<Wave> Waves { get; init; } = [];
+
+    /// <summary>Gets the height of the water at some time.</summary>
+    public double GetLevel(DateTimeOffset time)
+    {
+        var start = new DateTimeOffset(time.Year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var hours = (time - start).TotalHours;
+        var level = MeanLevel;
+        foreach (var wave in Waves)
+        {
+            level += wave.GetLift(hours);
+        }
+
+        return level;
+    }
+}
+=== src/Tideline/TideTable.cs
+using System.Globalization;
+
+namespace Tideline;
+
+/// <summary>The times of high and low water at a station.</summary>
+public sealed class TideTable(Station station)
+{
+    // Between two of them the water never turns twice.
+    private static readonly TimeSpan s_step = TimeSpan.FromMinutes(20);
+
+    /// <summary>Gets the station.</summary>
+    public Station Station => station;
+
+    /// <summary>Finds each time at which the water turns.</summary>
+    /// <param name="from">The start.</param>
+    /// <param name="days">The number of days.</param>
+    public IEnumerable<Tide> Find(DateTimeOffset from, int days)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(days);
+        var end = from.AddDays(days);
+        var (before, level) = (station.GetLevel(from - s_step), station.GetLevel(from));
+        for (var time = from; time < end; time += s_step)
+        {
+            var next = station.GetLevel(time + s_step);
+            if (level > before != next > level)
+            {
+                // The turn is in one of the two steps around this time.
+                var turn = Narrow(time - s_step, time + s_step, isHigh: level > before);
+                yield return new Tide(turn, station.GetLevel(turn), level > before);
+            }
+
+            (before, level) = (level, next);
+        }
+    }
+
+    /// <summary>Writes a line for each tide, as a table that a person can read.</summary>
+    public string Format(DateTimeOffset from, int days, TimeZoneInfo zone)
+    {
+        var lines = Find(from, days).Select(tide =>
+        {
+            var time = TimeZoneInfo.ConvertTime(tide.Time, zone);
+            return string.Create(CultureInfo.InvariantCulture, $"{time:ddd dd MMM HH:mm}  {(tide.IsHigh ? "high" : "low "),4}  {tide.Level,5:0.00} m");
+        });
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>Cuts the time into three parts again and again, and keeps the two with the turn.</summary>
+    private DateTimeOffset Narrow(DateTimeOffset from, DateTimeOffset to, bool isHigh)
+    {
+        while (to - from > TimeSpan.FromSeconds(30))
+        {
+            var third = (to - from) / 3;
+            var (first, second) = (station.GetLevel(from + third), station.GetLevel(to - third));
+            if (first < second == isHigh)
+            {
+                from += third;
+            }
+            else
+            {
+                to -= third;
+            }
+        }
+
+        return from + ((to - from) / 2);
+    }
+}
+
+/// <summary>A time at which the water turns.</summary>
+/// <param name="Time">When it is.</param>
+/// <param name="Level">The height of the water in meters.</param>
+/// <param name="IsHigh">Whether it is high water.</param>
+public readonly record struct Tide(DateTimeOffset Time, double Level, bool IsHigh);
+=== src/Tideline/StationReader.cs
+using System.Collections.Immutable;
+using System.Text.Json;
+
+namespace Tideline;
+
+/// <summary>Reads the stations that travel with the library.</summary>
+public static class StationReader
+{
+    private const int NewestVersion = 3;
+
+    /// <summary>Reads all stations.</summary>
+    /// <exception cref="FormatException">The file is from a newer version, or a wave has no name.</exception>
+    public static ImmutableArray<Station> ReadAll()
+    {
+        using var stream = typeof(StationReader).Assembly.GetManifestResourceStream("stations.json")!;
+        using var json = JsonDocument.Parse(stream);
+        if (json.RootElement.GetProperty("version").GetInt32() is > NewestVersion and var version)
+        {
+            throw new FormatException($"The stations have the version {version}, and this program knows {NewestVersion}.");
+        }
+
+        return [.. json.RootElement.GetProperty("stations").EnumerateArray().Select(Read)];
+    }
+
+    // TODO: read the time zone of a station too, so that nobody has to name it.
+    private static Station Read(JsonElement json) => new()
+    {
+        Id = json.GetProperty("id").GetString()!,
+        Name = json.GetProperty("name").GetString()!,
+        Latitude = json.GetProperty("latitude").GetDouble(),
+        Longitude = json.GetProperty("longitude").GetDouble(),
+        MeanLevel = json.GetProperty("meanLevel").GetDouble(),
+        Waves = [.. json.GetProperty("waves").EnumerateArray().Select(ReadWave)],
+    };
+
+    private static Wave ReadWave(JsonElement json) => new(
+        json.GetProperty("name").GetString() ?? throw new FormatException("A wave has no name."),
+        json.GetProperty("height").GetDouble(),
+        json.GetProperty("phase").GetDouble());
+}
+=== src/Tideline.Cli/Tideline.Cli.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>tideline</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Tideline/Tideline.csproj" />
+  </ItemGroup>
+</Project>
+=== src/Tideline.Cli/Program.cs
+using Tideline;
+
+// tideline <station> [--days <number>]
+if (args is not [var id, ..])
+{
+    Console.Error.WriteLine("Name a station, such as brest.");
+    return 1;
+}
+
+var days = args is [_, "--days", var text] ? int.Parse(text) : 1;
+var station = StationReader.ReadAll().FirstOrDefault(station => station.Id == id);
+if (station is null)
+{
+    Console.Error.WriteLine($"There is no station {id}.");
+    return 1;
+}
+
+// TODO: take the zone of the station.
+Console.WriteLine(station.Name);
+Console.WriteLine(new TideTable(station).Format(DateTimeOffset.UtcNow, days, TimeZoneInfo.Local));
+return 0;
+=== tests/Tideline.Tests/Tideline.Tests.csproj
+<Project Sdk="MSTest.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Tideline/Tideline.csproj" />
+  </ItemGroup>
+</Project>
+=== tests/Tideline.Tests/TideTableTests.cs
+namespace Tideline.Tests;
+
+[TestClass]
+public class TideTableTests
+{
+    private static readonly DateTimeOffset s_start = new(2026, 7, 9, 0, 0, 0, TimeSpan.Zero);
+
+    [TestMethod]
+    public void HighAndLowWaterTakeTurns()
+    {
+        var tides = Create().Find(s_start, days: 7).ToArray();
+        Assert.IsGreaterThan(24, tides.Length);
+        for (var i = 1; i < tides.Length; i++)
+        {
+            Assert.AreNotEqual(tides[i - 1].IsHigh, tides[i].IsHigh);
+        }
+    }
+
+    [TestMethod]
+    public void TheMoonMakesTwoTidesADay()
+    {
+        var highs = Create().Find(s_start, days: 1).Count(static tide => tide.IsHigh);
+        Assert.AreEqual(2, highs);
+    }
+
+    // TODO: compare a month with the table of the harbor.
+    private static TideTable Create() => new(new Station
+    {
+        Id = "test",
+        Name = "Test",
+        MeanLevel = 4,
+        Waves = [new Wave("M2", 2, 110), new Wave("S2", .7, 150)],
+    });
+}
+=== eng/publish.sh
+#!/bin/sh
+# Builds the program for the three systems that people ask for.
+set -e
+for system in linux-x64 osx-arm64 win-x64; do
+  dotnet publish src/Tideline.Cli -c Release -r "$system" -o "out/$system"
+done
+=== eng/ci.yml
+name: ci
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet test tests/Tideline.Tests
+=== charts/brest.svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 80">
+  <!-- One day in Brest, with two high waters. -->
+  <path d="M0 58C20 58 40 14 60 14S100 62 120 62S160 10 180 10S220 58 240 58" fill="none" stroke="#2f7fd6" stroke-width="3" />
+  <line x1="0" y1="40" x2="240" y2="40" stroke="#8892a0" stroke-dasharray="4 4" />
+</svg>
+=== src/Tideline/bin/Tideline.deps.json
+{}
