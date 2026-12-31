@@ -17,7 +17,7 @@ internal static class AbovePages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Tooltip", Group, Icons.Help, "Says what something is, when the pointer rests on it or the keyboard gets there. Nobody needs it to understand the app.")
+        new("Tooltip", Group, Icons.Help, "Explains something when the pointer rests on it or the keyboard reaches it. The app should make sense without it.")
         {
             Examples =
             [
@@ -28,7 +28,7 @@ internal static class AbovePages
             Sample = ("TooltipSample.cs", TooltipSample.Create),
             Doc = "doc/popups.md",
         },
-        new("Popup", Group, Icons.External, "Anything at a place in the window. A click beside it or Esc closes it.")
+        new("Popup", Group, Icons.External, "Shows anything at a place in the window. Click beside it or press Esc to close it.")
         {
             Examples =
             [
@@ -39,13 +39,13 @@ internal static class AbovePages
             Keys = [("Esc", "Closes it, and the keyboard goes back")],
             Doc = "doc/popups.md",
         },
-        new("Command palette", Group, Icons.Search, "A field that finds each command of the app by a part of its name. The last ones that were used come first.")
+        new("Command palette", Group, Icons.Search, "Finds any command of the app by part of its name. Recently used ones come first.")
         {
             Sample = ("CommandPaletteSample.cs", CommandPaletteSample.Create),
             Keys = [("Up, Down", "Goes to the command above or below"), ("Page Up, Page Down", "Goes as far as the list is high"), ("Enter", "Runs the chosen command"), ("Esc", "Closes it, and the keyboard goes back")],
             Doc = "doc/popups.md",
         },
-        new("Dialog", Group, Icons.Message, "A question that must be answered before the work goes on. Its keys have verbs, never Yes and No.")
+        new("Dialog", Group, Icons.Message, "A question that needs an answer before the work goes on. Its buttons are verbs, never Yes and No.")
         {
             Examples =
             [
@@ -69,7 +69,7 @@ internal static class AbovePages
             Keys = [("Enter", "The main answer"), ("Esc", "The answer that changes nothing")],
             Doc = "doc/popups.md",
         },
-        new("Toast", Group, Icons.Bell, "Says that something has happened, and goes away by itself. What the person must know stands in the window.")
+        new("Toast", Group, Icons.Bell, "Says that something has happened, then goes away by itself. What people must know belongs in the window.")
         {
             Examples =
             [

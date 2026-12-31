@@ -31,7 +31,7 @@ layout: default
 <pre><code class="language-csharp">{{ control.code | html.escape }}</code></pre>
 {{~ if short ~}}</details>{{~ end ~}}
 {{~ end ~}}
-<h2 id="another">When another one fits better</h2>
+<h2 id="another">When to use something else</h2>
 {{ others }}
 {{~ if control.states.size > 0 ~}}
 <h2 id="states">States</h2>
@@ -42,7 +42,7 @@ layout: default
 </div>
 {{~ end ~}}
 {{~ if control.examples.size > 0 ~}}
-<h2 id="forms">Forms</h2>
+<h2 id="forms">Variants</h2>
 {{~ for example in control.examples ~}}
 <h3>{{ example.title | html.escape }}</h3>
 {{~ if example.text ~}}
@@ -70,7 +70,7 @@ layout: default
 </tbody>
 </table>
 {{~ if control.hasMoreProperties ~}}
-<p>The reference below has the others.</p>
+<p>The reference below lists the others.</p>
 {{~ end ~}}
 {{~ end ~}}
 {{~ if control.keys.size > 0 ~}}
@@ -84,8 +84,8 @@ layout: default
 </tbody>
 </table>
 {{~ end ~}}
-<h2 id="screen-reader">For a screen reader</h2>
-<p>This is what a screen reader, a test and an agent get of the picture at the top.</p>
+<h2 id="screen-reader">For screen readers</h2>
+<p>This is what screen readers, tests and agents get from the picture at the top.</p>
 <pre><code class="language-none">{{ control.tree | html.escape }}</code></pre>
 {{~ if control.classes.size > 0 ~}}
 <h2 id="reference">Reference</h2>
