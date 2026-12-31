@@ -55,7 +55,7 @@ window.Content = new VStack(new NumberBox<int>(number) { Name = "Copies" }, new 
 await Application.Current.ShowAsync(window);
 ```
 
-A question with a text and some buttons needs no window: [`Dialog`](popups.md) has it.
+A question with a text and some buttons needs no window: [`Dialog`](https://xenoatom.github.io/ui/docs/dialogs/) has it.
 
 ### Tools, notes and other shapes
 
@@ -272,19 +272,19 @@ When `Create` throws for a popup, its content stays in the window of the owner. 
 
 ### Progress in the task bar
 
-`IPlatformWindow.SetProgress` gets how far the [long work](long-work.md) of a window is, for its button in the task bar. `WindowProgress.Kind` says that there is none, that nobody knows how far it is, or that it has failed. A platform without a task bar leaves the method out.
+`IPlatformWindow.SetProgress` gets how far the [long work](https://xenoatom.github.io/ui/docs/long-work/) of a window is, for its button in the task bar. `WindowProgress.Kind` says that there is none, that nobody knows how far it is, or that it has failed. A platform without a task bar leaves the method out.
 
 ### Dragging
 
-With `PlatformFeatures.DragAndDrop`, a window with `WindowRequest.TakesDrops` hears of what the user drags from another app: `IWindowSink.Drag` with `DragEntered`, `DragMoved` for each move, and `DragLeft` or `Dropped` at the end. The content can be `null` until the drop. For a [drag](drag-and-drop.md) from one window of the app to another one, `IPlatformWindow.FindWindow` says which window lies on top at a place outside of the one with the press, and no window when one of another app covers the place. Without an own implementation, a drag stays in its window.
+With `PlatformFeatures.DragAndDrop`, a window with `WindowRequest.TakesDrops` hears of what the user drags from another app: `IWindowSink.Drag` with `DragEntered`, `DragMoved` for each move, and `DragLeft` or `Dropped` at the end. The content can be `null` until the drop. For a [drag](https://xenoatom.github.io/ui/docs/drag-and-drop/) from one window of the app to another one, `IPlatformWindow.FindWindow` says which window lies on top at a place outside of the one with the press, and no window when one of another app covers the place. Without an own implementation, a drag stays in its window.
 
-With `PlatformFeatures.HeldWindows`, a window goes with the pointer while its `WindowRequest.Grip` is set, as a [pane](docking.md#windows-of-their-own) does that the user drags out of a window. `Place` is the place of the window below the pointer. The press can be in another window, which must hear the pointer until the end: so a new window with a `Grip` does not take the keyboard. `FindWindow` leaves out the window with the `Grip`. With `IsUnseen` nobody sees it, but it stays open, and with `IsCanceled` it goes back to where it was taken.
+With `PlatformFeatures.HeldWindows`, a window goes with the pointer while its `WindowRequest.Grip` is set, as a [pane](https://xenoatom.github.io/ui/docs/docking-layouts/#panes-in-windows-of-their-own) does that the user drags out of a window. `Place` is the place of the window below the pointer. The press can be in another window, which must hear the pointer until the end: so a new window with a `Grip` does not take the keyboard. `FindWindow` leaves out the window with the `Grip`. With `IsUnseen` nobody sees it, but it stays open, and with `IsCanceled` it goes back to where it was taken.
 
 With `PlatformFeatures.DragOut`, what the user drags out of all windows of the app goes on as a drag of the system. The window thread calls `IPlatformWindow.DragOut` during the move of the pointer that has left them, with the files that have a path, the text, and what the source allows. A platform that starts a drag, now or at the end of its turn, returns `true`, and tells the end with `IWindowSink.DragOutEnded`. Until then the system has the pointer: what it drags over a window of the app comes with `IWindowSink.Drag`, and the app knows that it is its own.
 
 ### A menu bar of the system
 
-With `PlatformFeatures.SystemMenu`, a window gives the menus of its [`MenuBar`](popups.md#a-bar-with-menus) to `IPlatformWindow.SetMenu`, again after each change, and shows no bar. The platform shows those of the window that the user works with, and calls `IWindowSink.MenuChosen` with the item that was chosen. A key goes to the active window too. When the system chooses an item because of a shortcut that a window has got, the platform says nothing, or the command would run twice.
+With `PlatformFeatures.SystemMenu`, a window gives the menus of its [`MenuBar`](https://xenoatom.github.io/ui/docs/menus/) to `IPlatformWindow.SetMenu`, again after each change, and shows no bar. The platform shows those of the window that the user works with, and calls `IWindowSink.MenuChosen` with the item that was chosen. A key goes to the active window too. When the system chooses an item because of a shortcut that a window has got, the platform says nothing, or the command would run twice.
 
 macOS runs a loop of its own while a menu is open, and `Wait` does not come back until the menu closes. The platform calls `IPlatformSink.Turn` in this loop when it is woken and when it is time for a frame, so the windows go on. A change of the menus waits until the menu has closed.
 

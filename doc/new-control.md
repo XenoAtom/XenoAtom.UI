@@ -1,6 +1,6 @@
 # A new control
 
-This page leads the author of a control of the library from the control to its two renderers, its motion and its tests. The control here is a lever, which turns something on and off. All of its code runs in [a test](../src/XenoAtom.UI.Tests/NewControlPageTests.cs). For a control of your own app, the first half of [Controls](controls.md) is enough.
+This page leads the author of a control of the library from the control to its two renderers, its motion and its tests. The control here is a lever, which turns something on and off. All of its code runs in [a test](../src/XenoAtom.UI.Tests/NewControlPageTests.cs). For a control of your own app, [the guide](https://xenoatom.github.io/ui/docs/own-control/) is enough.
 
 ## 1. The control
 
@@ -124,7 +124,7 @@ public class TimbreLever : ControlRenderer<Lever>
 - **Colors are roles**, `ThemeColor.Accent`, and never values. **Edges are reliefs**: `context.Surface(rect, radius, color, Relief.Key)` draws the color with its light and its shade, and in a high contrast a line. So there is no `if` for a theme.
 - **Sizes come from `context.Sizes`** when a density or a larger text changes them, such as the height of a control or of an icon. The rest are constants in the renderer, with the numbers of the recipe.
 - **Whole pixels.** At a scale of 1.25 or 1.5, a pixel is no whole unit. So measure with `context.RoundUp`, which takes the scale, and never with `Math.Ceiling`. A renderer that places visuals beside each other rounds each distance with `context.Round`, adds these numbers, and asks `context.Fits(length, room)` instead of `length <= room`: a sum of whole pixels can be a little more than the room that was measured for it. [One test](../src/XenoAtom.UI.Tests/ScaledTextTests.cs) looks at the texts of all pages of the Gallery at each scale.
-- **Texts** are written with `context.Text(text, place, TextKind.Numeric, color)`, and `context.MeasureText` says how large they get. [A control with a number](controls.md#a-control-with-a-number) shows both, and a curve.
+- **Texts** are written with `context.Text(text, place, TextKind.Numeric, color)`, and `context.MeasureText` says how large they get.
 - **Disabled** has no body: a line with `ThemeColor.Line`, and `ThemeColor.InkOff` for what is on it.
 - **From right to left** the layout mirrors the children. What the renderer draws, it mirrors itself with `IsRightToLeft`.
 - **It keeps nothing.** One object draws all controls. For something costly, such as a path, `Keep(control, create)` has one place for each control. What is made of a secret is never kept.
@@ -166,7 +166,7 @@ public class DraftLever : ControlRenderer<Lever>
 }
 ```
 
-A look that is an arrangement of other visuals is a [`ComposedRenderer`](looks.md#a-look-made-of-visuals). The library itself draws, because that costs less.
+A look that is an arrangement of other visuals is a [`ComposedRenderer`](https://xenoatom.github.io/ui/docs/own-renderer/#build-it-from-visuals). The library itself draws, because that costs less.
 
 ## 4. Motion
 
@@ -198,7 +198,7 @@ private static readonly ControlState[] s_more = [ControlState.Hovered, ControlSt
 - **`ControlContract`** checks what each control must do. [Testing](testing.md#controls-of-your-own) has the list. Leave out a check only with a reason that somebody else understands.
 - **`StateSheet`** draws all states, themes and densities. Look at it at 200 % beside the recipe before you keep it. Add the states that the control has itself.
 - **What the control is for** needs tests of its own: the values, the events and the keys.
-- **Its words:** a text that the control shows by itself, such as the name of a small button in it, is a member of [`UIStrings`](languages.md) and comes from `UIStrings.Of(this)`.
+- **Its words:** a text that the control shows by itself, such as the name of a small button in it, is a member of [`UIStrings`](https://xenoatom.github.io/ui/docs/languages/) and comes from `UIStrings.Of(this)`.
 - **The random window:** add the control to `ExploreControlsTests`, and run it once with `XAUI_RANDOM=100000,7`. `XAUI_SEEDS=70217,71073` replays only the seeds that have failed.
 - **A program without it:** add its name to the list of `eng/native/check.sh`.
 
@@ -218,7 +218,7 @@ new("Lever", Group, Icons.Power, "Turns something on or off, and shows it from f
     Examples = [new("Off", "A lever without a body cannot be moved.", static () => new Lever { Name = "Locked", IsEnabled = false })],
     Sample = ("LeverSample.cs", LeverSample.Create),
     Keys = [("Space", "Moves the lever")],
-    Doc = "doc/levers.md",
+    Doc = "site/docs/levers.md",
 }
 ```
 
@@ -235,12 +235,12 @@ new("Lever", Group, Icons.Power, "Turns something on or off, and shows it from f
 dotnet run --project samples/Gallery -- --page Lever --theme Aubade
 ```
 
-The [gallery](getting-started.md#the-gallery) has more options. An agent starts it with [`app_start`](agents.md).
+The [gallery](https://xenoatom.github.io/ui/docs/templates/#samples) has more options. An agent starts it with [`app_start`](agents.md).
 
 ## 7. Before it is done
 
 - [ ] The sheet looks like the recipe in three themes, and right in Draft.
 - [ ] Each action works with the keyboard alone, and a screen reader says role, name and value.
 - [ ] `ControlContract` passes, in `XenoAtom.UI.Checked.Tests` too.
-- [ ] The gallery has a page for it, and `doc/` says what an app writes.
+- [ ] The gallery has a page for it, and the guide in `site/docs/` says what an app writes.
 - [ ] `Counter` has not grown.

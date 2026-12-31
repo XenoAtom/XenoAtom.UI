@@ -1,45 +1,6 @@
-# Screen readers
+# What a screen reader gets
 
-<!-- given:
-Window window = null!;
-Window CreateWindow() => new("Letters");
--->
-
-A screen reader says what is in a window, for people who do not see it. The package `XenoAtom.UI.AccessKit` connects an app with the ones of the system: Narrator and NVDA on Windows, VoiceOver on macOS, Orca on Linux.
-
-```csharp
-using XenoAtom.UI;
-using XenoAtom.UI.AccessKit;
-using XenoAtom.UI.Sdl;
-
-Application.Run(Desktop.Vulkan.WithScreenReaders(), CreateWindow);
-```
-
-That is all for an app with the controls of the framework. They say what they are, what they are called and what can be done with them.
-
-- **It costs nothing while nobody listens.** The tree for the screen reader is made when one comes, and on Linux it goes when the last one has gone. With a reader, only what changes is sent.
-- **The app never waits for the reader,** and the reader never for the app: it gets its answers from the last tree, on the window thread.
-- **A published app has one more file,** the library of [AccessKit](https://accesskit.dev/) for its system: 0.8 MB on macOS, 0.4 MB on Windows, 2 MB on Linux. Where there is none, the app runs without a screen reader.
-
-## What to look at in an app
-
-- **Each control needs a name.** A button has the text in it, and a control in a [`Field`](controls.md) has its label. For all others, such as a button with only an icon, set `Name`.
-- **The order** of the screen reader is the one of the visuals in the tree. The keyboard goes the same way.
-- **A `TextBlock`** is read. An `Image` is read when it has a `Name`. A picture that only decorates needs none.
-- **A visual of your own** says what it is in `Describe`, see [Controls](controls.md). A [test](testing.md) finds it by the same role and name, so a test that finds a control by its name also shows that a screen reader does.
-
-## Something that happens elsewhere
-
-A person who works in a field does not notice that something has changed at the other end of the window. `Announce` lets the screen reader say it:
-
-```csharp
-window.Announce("Saved");
-window.Announce("The connection is lost", isUrgent: true);
-```
-
-The second one interrupts what the reader says now, so it is only for what cannot wait. The framework announces a [toast](popups.md#toasts), also when its text changes, a new error of a field, and what has `Role.Alert`. A visual of your own that has to be said in the same way sets `SemanticStates.Live` in `Describe`. It does not announce a `Lamp`: twenty of them in a table would never stop talking.
-
-## What a screen reader gets
+[The guide](https://xenoatom.github.io/ui/docs/screen-readers/) says what an app has to do. This page says what a reader gets from the controls, what is missing, and which systems were tried.
 
 | | |
 | :--- | :--- |

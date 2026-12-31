@@ -51,7 +51,7 @@ internal static class ActPages
             ],
             Sample = ("ButtonSample.cs", ButtonSample.Create),
             Keys = [("Enter, Space", "Presses the button"), ("Tab", "Goes to the next one")],
-            Doc = "doc/controls.md",
+            Doc = "site/docs/buttons.md",
         },
         new("Split button", Group, Icons.ChevronDown, "A button with an arrow beside it that offers more actions of the same kind.")
         {
@@ -76,7 +76,7 @@ internal static class ActPages
             ],
             Sample = ("SplitButtonSample.cs", SplitButtonSample.Create),
             Keys = [("Enter, Space", "Does the action, or opens the menu on the arrow"), ("Left, Right", "Goes to the arrow and back"), ("Down", "Opens the menu")],
-            Doc = "doc/popups.md",
+            Doc = "site/docs/menus.md",
         },
         new("Command", Group, Icons.Bolt, "An action with its name, icon and shortcut. Buttons and menus show it, and when it is off, it is off everywhere.")
         {
@@ -93,7 +93,7 @@ internal static class ActPages
                 new("While it runs", "The command is off until it has ended.", static () => new Button(new Command("Sync", static () => Task.Delay(2000)) { Icon = Icons.Sync })),
             ],
             Sample = ("CommandSample.cs", CommandSample.Create),
-            Doc = "doc/input.md",
+            Doc = "site/docs/commands.md",
         },
         new("Drag and drop", Group, Icons.Grip, "Drag something with the pointer and drop it somewhere else: rows to another place, or files from another app onto a window.")
         {
@@ -106,7 +106,7 @@ internal static class ActPages
             ],
             Keys = [("Alt+Up, Alt+Down", "Moves the current row, or the selected ones"), ("Ctrl+X, Ctrl+V or ⌘X, ⌘V", "Moves them after the current row of the other list"), ("Esc", "Ends the drag without a drop")],
             Sample = ("DragDropSample.cs", DragDropSample.Create),
-            Doc = "doc/drag-and-drop.md",
+            Doc = "site/docs/drag-and-drop.md",
         },
         new("Drop zone", Group, Icons.Upload, "A place to drop files or other things. It says what it accepts, what is happening, and why it refuses something.")
         {
@@ -124,7 +124,7 @@ internal static class ActPages
             },
             Sample = ("DropZoneSample.cs", DropZoneSample.Create),
             Keys = [("Ctrl+V or ⌘V", "Takes what was copied")],
-            Doc = "doc/drag-and-drop.md",
+            Doc = "site/docs/drag-and-drop.md",
         },
         new("Link", Group, Icons.Link, "Leads somewhere: to a web page, an email, or another place in the app.")
         {
@@ -136,7 +136,7 @@ internal static class ActPages
             Examples = [new("Nothing opens it", "A link opens pages and mails, and nothing else. Of another address it only shows the text, which can be copied.", static () => new Link("A file", new Uri("file:///notes.txt")))],
             Sample = ("LinkSample.cs", LinkSample.Create),
             Keys = [("Enter, Space", "Opens the link")],
-            Doc = "doc/display.md",
+            Doc = "site/docs/text.md",
         },
         new("Menu", Group, Icons.Menu, "A list of actions. It opens from a button or with a right-click.")
         {
@@ -167,7 +167,7 @@ internal static class ActPages
             ],
             Sample = ("MenuSample.cs", MenuSample.Create),
             Keys = [("Up, Down", "Goes to another entry"), ("Right, Left", "Opens and closes a menu in the menu"), ("Enter, Space", "Does what the entry says"), ("Esc", "Closes it"), ("A letter", "Goes to the next entry that begins with it")],
-            Doc = "doc/popups.md",
+            Doc = "site/docs/menus.md",
         },
     ];
 

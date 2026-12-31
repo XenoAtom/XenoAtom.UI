@@ -18,7 +18,7 @@ internal static class ChoosePages
 
     private const string Group = "Choose";
 
-    private const string Doc = "doc/values.md";
+    private const string Doc = "site/docs/buttons.md";
 
     public static GalleryPage[] All { get; } =
     [
