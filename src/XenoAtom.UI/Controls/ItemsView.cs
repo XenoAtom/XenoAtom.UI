@@ -257,6 +257,9 @@ public abstract partial class ItemsView : Control, IItemList
 
     private protected abstract void SelectAll();
 
+    /// <summary>Selects no item any more.</summary>
+    private protected abstract void SelectNothing();
+
     /// <summary>Gets what tells the app that somebody wants to use an item, or <see langword="null"/> when nobody listens.</summary>
     private protected abstract RoutedEventArgs? CreateActivation(int index);
 
@@ -295,6 +298,7 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
+        _box?.Follow(change);
         _rangeStart = ItemRows.MoveIndex(_rangeStart, change);
         FollowedRow = ItemRows.MoveIndex(FollowedRow, change);
         var current = Bind.CurrentIndex.Peek();
@@ -336,6 +340,7 @@ public abstract partial class ItemsView : Control, IItemList
         {
             RowCount = count;
             _rows.Reset(count);
+            _box?.Reset(count);
         }
 
         if (found >= 0)
@@ -376,7 +381,11 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <inheritdoc/>
-    protected override void OnDetached() => _lastFocused = null;
+    protected override void OnDetached()
+    {
+        _lastFocused = null;
+        _box?.End();
+    }
 
     /// <summary>Goes to the row in which somebody works. The keys go on from there.</summary>
     internal void FollowFocus()
@@ -422,10 +431,11 @@ public abstract partial class ItemsView : Control, IItemList
         }
 
         CurrentRow = current >= 0 ? _rows.Find(current) : null;
+        _box?.OnRowsFound();
     }
 
     /// <summary>Gets whether Tab goes to the controls in a visual of this list. It does in the current row, and in one that has the keyboard already.</summary>
-    internal bool TakesTab(ItemRow row) => row.Bind.Index.Peek() == Bind.CurrentIndex.Peek();
+    internal virtual bool TakesTab(ItemRow row) => row.Bind.Index.Peek() == Bind.CurrentIndex.Peek();
 
     /// <inheritdoc/>
     /// <remarks>A row that goes gives the keyboard to its list, and not to a control in the next row.</remarks>
@@ -520,11 +530,29 @@ public abstract partial class ItemsView : Control, IItemList
     /// <inheritdoc/>
     protected internal override void OnPointerPressed(ref PointerEvent e)
     {
+        if (_box is { HasPointer: true })
+        {
+            // Another button, while the first one draws.
+            e.IsHandled = true;
+            return;
+        }
+
         Sync();
         var row = FindRow(e.Source);
         var index = row?.Bind.Index.Peek() ?? -1;
+        var canDraw = e.Button == PointerButton.Left && e.Kind != PointerKind.Touch && SelectionMode == SelectionMode.Several;
         if (index < 0 || !CanUse(index))
         {
+            if (canDraw && IsEmptyPlace(row, e))
+            {
+                e.IsHandled = true;
+                (_box ??= CreateBox()).Press(e);
+                if ((e.Modifiers & (KeyModifiers.Shift | PrimaryKey)) == 0)
+                {
+                    SelectNothing();
+                }
+            }
+
             return;
         }
 
@@ -561,7 +589,16 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
-        if (e.Kind == PointerKind.Touch || (e.ClickCount == 1 && (e.Modifiers & KeyModifiers.Shift) == 0 && RowDrag is { CanDrag: true } && WouldTakeOut(index, (e.Modifiers & PrimaryKey) != 0)))
+        var isDraggable = RowDrag is { CanDrag: true };
+        if (canDraw && e.ClickCount == 1 && (!isDraggable || (IsFreePart(row!, e) && !IsSelectedNow(index))))
+        {
+            // Nobody drags the item from here. What is selected already is dragged from everywhere.
+            RowDrag?.Press(-1);
+            isDraggable = false;
+            (_box ??= CreateBox()).Press(e);
+        }
+
+        if (e.Kind == PointerKind.Touch || (e.ClickCount == 1 && (e.Modifiers & KeyModifiers.Shift) == 0 && isDraggable && WouldTakeOut(index, (e.Modifiers & PrimaryKey) != 0)))
         {
             _waiting = row;
             return;
@@ -571,8 +608,27 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <inheritdoc/>
+    protected internal override void OnPointerMoved(ref PointerEvent e)
+    {
+        if (_box is { IsPressed: true } box)
+        {
+            e.IsHandled = true;
+            if (e.IsDragging)
+            {
+                box.MoveTo(e.Position);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
     protected internal override void OnPointerReleased(ref PointerEvent e)
     {
+        if (_box is { IsPressed: true } box && e.Button == PointerButton.Left)
+        {
+            e.IsHandled = box.HasPointer;
+            box.Finish();
+        }
+
         var row = _waiting;
         _waiting = null;
         if (row is null || e.Button is not (PointerButton.Left or PointerButton.Middle) || !e.IsInside || e.IsDragging)
@@ -597,11 +653,22 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <inheritdoc/>
-    protected internal override void OnPointerCanceled() => _waiting = null;
+    protected internal override void OnPointerCanceled()
+    {
+        _waiting = null;
+        _box?.End();
+    }
 
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
+        if (e.Key == Key.Escape && _box is { IsDrawn: true } box)
+        {
+            e.IsHandled = true;
+            box.Cancel();
+            return;
+        }
+
         Sync();
         var (current, modifiers) = (Bind.CurrentIndex.Peek(), e.Modifiers);
         if (modifiers == KeyModifiers.Alt && GetMoveStep(e.Key) is not 0 and var step && IsFocused && current >= 0 && RowDrag?.Move(step) == true)
@@ -815,6 +882,7 @@ public abstract partial class ItemsView : Control, IItemList
         if (OnRowPressed(row, e))
         {
             RowDrag?.Press(-1);
+            _box?.End();
         }
         else if (activation is not null)
         {

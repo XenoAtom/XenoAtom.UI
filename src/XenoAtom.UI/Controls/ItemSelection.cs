@@ -207,22 +207,30 @@ public sealed class ItemSelection<TKey>
         return false;
     }
 
-    /// <summary>Selects the same items as another selection.</summary>
-    internal void CopyFrom(ItemSelection<TKey> other)
+    /// <summary>Selects the same items as another selection, without telling it. <see cref="Change"/> tells of it.</summary>
+    /// <returns>Whether other items were selected.</returns>
+    internal bool CopyFrom(ItemSelection<TKey> other)
     {
+        if (_hasAll == other._hasAll && _keys.SetEquals(other._keys))
+        {
+            return false;
+        }
+
         _keys.Clear();
         _keys.UnionWith(other._keys);
         _hasAll = other._hasAll;
-        Change(true);
+        return true;
     }
 
-    private bool Put(TKey key, bool isSelected)
+    /// <summary>Selects an item or not, without telling it. <see cref="Change"/> tells of all of them.</summary>
+    internal bool Put(TKey key, bool isSelected)
     {
         ArgumentNullException.ThrowIfNull(key);
         return isSelected != _hasAll ? _keys.Add(key) : _keys.Remove(key);
     }
 
-    private bool Change(bool hasChanged)
+    /// <summary>Tells that something has changed, when it has.</summary>
+    internal bool Change(bool hasChanged)
     {
         if (hasChanged)
         {

@@ -166,7 +166,11 @@ internal sealed class CompletionPart(DocumentEditor editor)
             }
         }
 
-        edits.Apply(editor);
+        if (editor.HasRoom(0, edits.Growth))
+        {
+            edits.Apply(editor);
+        }
+
         return true;
     }
 

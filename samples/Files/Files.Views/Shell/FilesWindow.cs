@@ -59,7 +59,7 @@ public sealed class FilesWindow
         _window = new Window("Files") { Width = 1500, Height = 900, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
         _context = new FilesContext(_session, _window);
         _room = new Computed<double>(() => _window.Size.Width / _context.TextScale);
-        _actions = new FileActions(_session, _window, () => Active, OpenFolder);
+        _actions = new FileActions(_context, () => Active, OpenFolder);
         var newTab = new Command("New tab", () => OpenTabOf(GetStart())) { Icon = Icons.Plus, Gesture = KeyGesture.Primary(Key.T) };
         _tabs = new TabView { HasContentApart = true, Padding = default, NewTabCommand = newTab, Name = "Open folders" };
         AddCommands(newTab);
@@ -96,7 +96,7 @@ public sealed class FilesWindow
             .Center(_tabs);
         _window.TitleBar = bar;
         _window.Content = new FilesContent(body.Margin(new InsetsF64(Seam, 0, Seam, Seam)), End);
-        _session.Told += text => Toast.Show(_window, text);
+        _session.Told += text => _context.Say(text);
         _window.StateChanged += (_, _) => Watch();
 
         // The keys work in the files whenever they work nowhere else: at the start, in a new tab, and when the list becomes tiles. What a small window shows in their place gets the keys, too.
@@ -204,7 +204,7 @@ public sealed class FilesWindow
         {
             tab.Second = null;
             tab.SetActive(tab.First);
-            _session.Close(second.Pane);
+            Close(second);
         }
         else if (tab.First.Pane.OpenFolder is { } folder)
         {
@@ -223,10 +223,9 @@ public sealed class FilesWindow
         tab.SetActive(tab.First);
         var isTwo = new Computed<bool>(() => tab.Second is not null);
         var hasRoom = new Computed<bool>(() => _tabs.ContentPart.Size.Width >= RoomForTwo * _context.TextScale);
-        var second = new ComputedVisual(() => tab.Second?.Visual);
         var content = new Splitter(
             new ZStack(tab.First.Visual).IsVisible(() => hasRoom.Value || tab.Active == tab.First),
-            new If(() => isTwo.Value && (hasRoom.Value || tab.Active == tab.Second), () => second) { KeepsContent = true });
+            new ComputedVisual(() => hasRoom.Value || tab.Active == tab.Second ? tab.Second?.Visual : null));
         tab.Tab = new Tab("", content) { Mark = new HStack(Drawing.ForFolder(_context, () => tab.First.Pane.Current, 17), new If(() => isTwo.Value, () => Drawing.ForFolder(_context, () => tab.Second?.Pane.Current, 17))) { Spacing = 3 } };
         tab.Tab.Text(() => tab.Second?.Pane.Current is { } beside ? $"{tab.First.Pane.Current?.Name} | {beside.Name}" : tab.First.Pane.Current?.Name ?? "Files");
         tab.Tab.Tint(() => FileHues.Get(tab.First.Pane.Current?.Color ?? FolderColor.Blue));
@@ -261,11 +260,17 @@ public sealed class FilesWindow
         }
 
         _open.Remove(tab);
-        _session.Close(tab.First.Pane);
+        Close(tab.First);
         if (tab.Second is { } second)
         {
-            _session.Close(second.Pane);
+            Close(second);
         }
+    }
+
+    private void Close(PaneView view)
+    {
+        _session.Close(view.Pane);
+        view.Dispose();
     }
 
     private void OpenFolder(Folder folder, bool isApart)
@@ -291,12 +296,12 @@ public sealed class FilesWindow
         {
             if (!await launcher.OpenAsync(new FileGrant(path)))
             {
-                Toast.Show(_window, $"No app opens {entry.Name}.");
+                _context.Say($"No app opens {entry.Name}.");
             }
         }
         else
         {
-            Toast.Show(_window, "This disk is only played, so no other app can open its files.");
+            _context.Say("This disk is only played, so no other app can open its files.");
         }
     }
 
@@ -357,6 +362,11 @@ public sealed class FilesWindow
     {
         await _session.StartAsync();
         var memory = FilesMemory.Read(_store is null ? null : await DiskThread.Run(_store.Read));
+        if (_session.HasEnded)
+        {
+            return;
+        }
+
         _session.Recall(memory);
         var pane = Active.Pane;
         if (folder is not null)
@@ -370,7 +380,13 @@ public sealed class FilesWindow
             {
                 // A folder that has gone since then has no tab any more.
                 var known = memory.Tabs[i];
-                if (await _session.FindAsync(known.Path) is not { } first)
+                var first = await _session.FindAsync(known.Path);
+                if (_session.HasEnded)
+                {
+                    return;
+                }
+
+                if (first is null)
                 {
                     continue;
                 }
@@ -379,6 +395,11 @@ public sealed class FilesWindow
                 tab.First.Pane.Open(first);
                 if (known.Second is { } path && await _session.FindAsync(path) is { } second)
                 {
+                    if (_session.HasEnded)
+                    {
+                        return;
+                    }
+
                     tab.Second = CreatePane(tab);
                     tab.Second.Pane.Open(second);
                 }
@@ -388,6 +409,11 @@ public sealed class FilesWindow
                     _tabs.SelectedTab = tab.Tab;
                 }
             }
+        }
+
+        if (_session.HasEnded)
+        {
+            return;
         }
 
         if (pane.OpenFolder is null && GetStart() is { } start)
@@ -427,7 +453,10 @@ public sealed class FilesWindow
         _isSaving = true;
         await Task.Delay(s_saveDelay, _application.TimeProvider);
         _isSaving = false;
-        await Write();
+        if (!_session.HasEnded)
+        {
+            await Write();
+        }
     }
 
     /// <summary>Writes what the app knows, when it is something new. One write comes after the other, so the newest is the one that stays.</summary>
@@ -446,7 +475,8 @@ public sealed class FilesWindow
                 }
                 catch (Exception exception) when (DiskThread.IsFromDisk(exception))
                 {
-                    // The next start is as the last one. Nothing of the user is lost.
+                    // It is tried again with the next change, and when the window closes.
+                    Interlocked.CompareExchange(ref _saved, null, text);
                 }
 
                 return true;
@@ -471,6 +501,11 @@ public sealed class FilesWindow
         Write().Wait(s_lastSave);
         _session.Dispose();
         _context.Contents.Dispose();
+        foreach (var tab in _open)
+        {
+            tab.First.Dispose();
+            tab.Second?.Dispose();
+        }
     }
 
     /// <summary>All in the window. When it goes, nobody reads the disk any more. A window that closes can still stay, because the user wants to wait for a copy.</summary>

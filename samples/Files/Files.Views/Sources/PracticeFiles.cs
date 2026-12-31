@@ -56,6 +56,13 @@ public sealed partial class PracticeFiles : IFileSource
     /// <summary>Gets or sets what each step waits for, so that a test can hold it.</summary>
     internal ManualResetEventSlim? Gate { get; set; }
 
+    /// <summary>Gets or sets the number of the next file. Some disks give the number of a file that has gone to the next new one.</summary>
+    internal ulong NextNumber
+    {
+        get => _lastNumber + 1;
+        set => _lastNumber = value - 1;
+    }
+
     /// <summary>Gets how often a folder was read.</summary>
     internal long ReadCount => Interlocked.Read(ref _readCount);
 
@@ -262,6 +269,13 @@ public sealed partial class PracticeFiles : IFileSource
             }
 
             parent.Modified = GetNow();
+
+            // As on Linux: the watch belongs to the folder and not to its name, and says nothing when the folder goes.
+            var full = Path.TrimEndingDirectorySeparator(GetFull(path));
+            foreach (var folder in _watchers.Keys.Where(folder => folder == full || folder.StartsWith(full + Path.DirectorySeparatorChar, StringComparison.Ordinal)).ToArray())
+            {
+                _watchers.Remove(folder);
+            }
         }
 
         Tell(path);
@@ -325,6 +339,7 @@ public sealed partial class PracticeFiles : IFileSource
 
     private Node Create(string name, FileKind kind, PracticeDisk disk) => new(name, ++_lastNumber, kind, disk)
     {
+        Created = GetNow(),
         Modified = GetNow(),
         Marks = name.StartsWith('.') ? FileMarks.Hidden : 0,
         Children = kind == FileKind.Folder ? new Dictionary<string, Node>(disk.Names) : null,
@@ -349,7 +364,7 @@ public sealed partial class PracticeFiles : IFileSource
         }
     }
 
-    private static EntryStamp GetStamp(Node node) => new(new FileNumber(node.Disk.Number, node.Number), node.Kind, node.Length, node.Modified, node.Marks);
+    private static EntryStamp GetStamp(Node node) => new(new FileNumber(node.Disk.Number, node.Disk.HasNumbers || node.Length > 0 || node.Kind == FileKind.Folder ? node.Number : 0), node.Kind, node.Length, node.Modified, node.Marks, node.Created);
 
     /// <summary>Waits as the disk does, and fails when it is away or a test wants it.</summary>
     /// <param name="step">What somebody does.</param>
@@ -430,6 +445,8 @@ public sealed partial class PracticeFiles : IFileSource
 
         /// <summary>Gets or sets what makes the content, when it is not in memory. Without it there are zeros.</summary>
         public SampleContent? Sample { get; set; }
+
+        public DateTime Created { get; init; }
 
         public DateTime Modified { get; set; }
 

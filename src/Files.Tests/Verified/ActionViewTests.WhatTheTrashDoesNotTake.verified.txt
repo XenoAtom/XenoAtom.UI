@@ -49,6 +49,7 @@
         ColumnHeader "Changed", 4 of 4
     Group "Selected"
       Button "Copy" help "Copy"
+      Button "Rename" help "Rename"
       Button "Move to trash" help "Move to trash"
       Button "Select nothing"
       Text "2 selected"

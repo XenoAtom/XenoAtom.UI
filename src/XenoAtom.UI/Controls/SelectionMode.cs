@@ -13,6 +13,6 @@ public enum SelectionMode
     /// <summary>One. It goes with the keys.</summary>
     One,
 
-    /// <summary>As many as somebody wants: with Shift from one to another, and with Ctrl, or Command on a Mac, one more or one less.</summary>
+    /// <summary>As many as somebody wants: with Shift from one to another, with Ctrl, or Command on a Mac, one more or one less, and with a rectangle that the pointer draws from an empty place.</summary>
     Several,
 }

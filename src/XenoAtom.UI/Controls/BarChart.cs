@@ -346,8 +346,8 @@ public abstract partial class BarChart : Chart
         Bind.CurrentIndex.SetByUser(item);
         _isCurrentOfPointer = false;
 
-        // One that is wider than the chart begins at its start.
-        ScrollTo(Math.Clamp(WantedScroll, Math.Min(item, item + 1 - _frame.Seen), item));
+        // Its beginning, when not even one has room.
+        ScrollTo(Math.Clamp(WantedScroll, item + 1 - Math.Max(1, _frame.Seen), item));
     }
 
     private void GoToSeries(int step)

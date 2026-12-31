@@ -50,6 +50,7 @@ internal sealed class TileLines(ITileItems items) : ItemLayout
     private double _wanted = double.NaN;
     private int _count;
     private bool _areLinesOld = true;
+    private int _version;
     private bool _hasEstimate;
     private long _total;
 
@@ -81,6 +82,16 @@ internal sealed class TileLines(ITileItems items) : ItemLayout
         {
             FindLines();
             return _total;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override int Version
+    {
+        get
+        {
+            FindLines();
+            return _version;
         }
     }
 
@@ -202,6 +213,23 @@ internal sealed class TileLines(ITileItems items) : ItemLayout
     }
 
     /// <inheritdoc/>
+    public override (int First, int Last) GetTouched(int line, int left, int right)
+    {
+        var (first, last) = GetLine(line);
+        while (first <= last && GetSide(first) is var side && side.Left + side.Width <= left)
+        {
+            first++;
+        }
+
+        while (last >= first && GetSide(last).Left > right)
+        {
+            last--;
+        }
+
+        return (first, last);
+    }
+
+    /// <inheritdoc/>
     public override (int Left, int Width) GetSide(int index)
     {
         FindLines();
@@ -296,6 +324,7 @@ internal sealed class TileLines(ITileItems items) : ItemLayout
         }
 
         _areLinesOld = false;
+        _version++;
         _lines.Clear();
         _total = 0;
         for (var index = 0; index < _count;)

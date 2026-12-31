@@ -13,7 +13,7 @@ using XenoAtom.UI.Text;
 namespace Files.Views;
 
 /// <summary>The head of an open folder: its name and what is in it on a ground in its color, with its newest pictures, and below it what somebody does most often.</summary>
-internal sealed class FolderHead
+internal sealed class FolderHead : IDisposable
 {
     // In units with texts of 100 %, and of the pane and not of the window, because two can be beside each other.
     private const double RoomForPictures = 600;
@@ -28,6 +28,8 @@ internal sealed class FolderHead
 
     private readonly FilesContext _context;
     private readonly FolderPane _pane;
+    private readonly Run[] _followers;
+    private readonly ViewOptions _options;
     private readonly Computed<double> _room;
 
     /// <summary>Initializes a new instance of the <see cref="FolderHead"/> class.</summary>
@@ -57,11 +59,13 @@ internal sealed class FolderHead
         Search.Width(() => _room.Value >= RoomForTexts ? 210 * context.TextScale : double.NaN);
         Search.HorizontalAlignment(() => _room.Value >= RoomForTexts ? HorizontalAlignment.End : HorizontalAlignment.Stretch);
         Search.ResultCount(() => Search.Term.Length > 0 && !pane.View.IsSearching ? pane.View.Items.Count : null);
-        _ = new Follower<string>(() => Search.Term, term => pane.View.Filter = pane.View.Filter with { Term = term }).Start();
-        _ = new Follower<Folder?>(() => pane.Current, _ => Search.Text = "").Start();
+        _followers = [
+            new Follower<string>(() => Search.Term, term => pane.View.Filter = pane.View.Filter with { Term = term }).Start(),
+            new Follower<Folder?>(() => pane.Current, _ => Search.Text = "").Start(),
+        ];
 
         var isSmall = new Computed<bool>(isLow);
-        var options = new ViewOptions(context, pane, () => _room.Value < RoomForChips);
+        var options = _options = new ViewOptions(context, pane, () => _room.Value < RoomForChips);
         var pin = new Command("Pin this folder", TogglePin) { Icon = Icons.Pin, CheckedWhen = () => pane.Current is { } folder && context.Session.Pins.Contains(folder) };
         var name = new VStack(
             new HStack(
@@ -88,6 +92,17 @@ internal sealed class FolderHead
 
         // The strong button is where the keys work.
         ButtonKind GetKind() => isActive() == false ? ButtonKind.Normal : ButtonKind.Primary;
+    }
+
+    /// <summary>Follows nothing any more.</summary>
+    public void Dispose()
+    {
+        foreach (var follower in _followers)
+        {
+            follower.Dispose();
+        }
+
+        _options.Dispose();
     }
 
     /// <summary>Gets the visual.</summary>

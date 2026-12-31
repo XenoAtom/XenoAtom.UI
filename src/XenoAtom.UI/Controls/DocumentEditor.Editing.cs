@@ -23,6 +23,7 @@ public abstract partial class DocumentEditor
 
     // The version after a text in work has taken the place of what was selected, or -1 when nothing was selected.
     private int _clearedVersion = -1;
+    private bool _isClearing;
 
     // What an input method knows of the text. It is asked for with each frame, also while somebody only scrolls.
     private (int Version, int Start, string Text) _around = (-1, 0, "");
@@ -119,7 +120,7 @@ public abstract partial class DocumentEditor
             document.EndStep(CaretList.Items, CaretList.MainIndex);
         }
 
-        EndEdit();
+        EndEdit(isEdited: _version != version);
         return _version != version;
     }
 
@@ -180,11 +181,17 @@ public abstract partial class DocumentEditor
         if (!ReferenceEquals(document, _shownDocument))
         {
             ArgumentNullException.ThrowIfNull(document, nameof(Document));
-            LeaveDocument();
+            if (_clearedVersion >= 0 && _shownDocument is { } old && old.Version == _clearedVersion)
+            {
+                // The text in work has no result, so what was selected before it goes back into the old document.
+                old.TryTakeBack(out _);
+            }
+
             (_shownDocument, _version, _around) = (document, document.Version, (-1, 0, ""));
             _wasLoading = document.IsLoading;
             var wasComposing = ForgetComposition();
             DropPastes();
+            _searchJob?.Cancel();
             Lines.Load(document.Root);
             Colors.Load(document.Root);
             _matches?.Apply(document, default);
@@ -219,6 +226,12 @@ public abstract partial class DocumentEditor
     /// <summary>Lets a run hear of the text and of the carets, and brings them up to date.</summary>
     private void Read()
     {
+        if (Run.Current is null)
+        {
+            // A run hears of the text of the app with the next frame. It must not change what it can have read before.
+            ReadSource();
+        }
+
         _ = (Document.Version, CaretsVersion);
         Sync();
     }
@@ -564,6 +577,8 @@ public abstract partial class DocumentEditor
         using var buffer = new PooledBuffer<char>(checked(added.Length * lineBreak.Length));
         var clean = buffer.Span[..TextCharacters.Clean(added, buffer.Span, lineBreak)];
 
+        clean = clean[..TextCharacters.FindFit(clean, GetRoom(CaretList.SelectedLength, CaretList.Count))];
+
         // What cannot be written does not delete what is selected.
         if (clean.IsEmpty && !added.IsEmpty)
         {
@@ -626,7 +641,7 @@ public abstract partial class DocumentEditor
             document.EndStep(CaretList.Items, CaretList.MainIndex);
         }
 
-        EndEdit();
+        EndEdit(isEdited: _version != version);
         return _version != version;
     }
 
@@ -706,14 +721,18 @@ public abstract partial class DocumentEditor
         Edit([new TextEdit(start, main.Start - start, ""), new TextEdit(main.End, end - main.End, "")]);
     }
 
-    /// <summary>What comes after each change of the text by the user.</summary>
-    private void EndEdit()
+    /// <summary>What comes after each key and command that can change the text.</summary>
+    private void EndEdit(bool isEdited)
     {
         TellCarets();
 
         // The carets stand still while somebody types.
         BlinkStart = GetTime();
         Reveal();
+        if (isEdited && !_isClearing)
+        {
+            OnEdited(_isPasted, _isPasted ? _isPastedByProgram : Window?.PersonActedAt is null);
+        }
     }
 
     private void Undo(bool isRedo)
@@ -733,7 +752,7 @@ public abstract partial class DocumentEditor
                 CaretList.Set(carets.Span, carets.Main);
             }
 
-            EndEdit();
+            EndEdit(isEdited: true);
         }
     }
 
@@ -742,7 +761,15 @@ public abstract partial class DocumentEditor
     /// <inheritdoc/>
     protected internal override void OnTextInput(in TextInputEvent e)
     {
+        var wasComposing = IsComposing;
+        ReadSource();
         Sync();
+        if (wasComposing && !IsComposing)
+        {
+            // Another text has come, and this belongs to the one in work before it.
+            return;
+        }
+
         if (e.Kind == TextInputEventKind.Composition && e.Text.Length > 0 && CanEditNow)
         {
             Compose(e);
@@ -760,7 +787,7 @@ public abstract partial class DocumentEditor
             case TextInputEventKind.Delete:
                 DeleteAround(e.DeleteBefore, e.DeleteAfter, e.Time);
                 break;
-            case TextInputEventKind.Commit:
+            case TextInputEventKind.Commit when e.Text.Length > 0:
                 // What an input method has made is one step of undo, and a letter belongs to the word.
                 var isTyped = !Window!.HasComposed && e.Text.Length <= 2;
                 if (!isTyped || !OnTyped(e.Text))
@@ -791,7 +818,15 @@ public abstract partial class DocumentEditor
         if (!IsComposing && CaretList.HasSelection)
         {
             // It comes in the place of what is selected, which can be many lines.
-            _clearedVersion = Insert(default, EditKind.Other, e.Time) ? _version : -1;
+            _isClearing = true;
+            try
+            {
+                _clearedVersion = Insert(default, EditKind.Other, e.Time) ? _version : -1;
+            }
+            finally
+            {
+                _isClearing = false;
+            }
         }
 
         // Both are about the letters before the caret, and it is behind others now.
@@ -821,6 +856,7 @@ public abstract partial class DocumentEditor
         }
 
         // When somebody else has changed the text meanwhile, what was selected is only a step of undo.
+        var isCleared = _clearedVersion >= 0 && _clearedVersion != _version;
         if (_clearedVersion == _version && _shownDocument!.TryTakeBack(out var carets))
         {
             Follow(movesCarets: false);
@@ -829,24 +865,15 @@ public abstract partial class DocumentEditor
 
         _clearedVersion = -1;
         ShowComposition(default);
-    }
-
-    /// <summary>The editor gets another document. The one before stays as somebody has left it: nothing goes on in it, and what is selected under a text in work is there again.</summary>
-    private void LeaveDocument()
-    {
-        _searchJob?.Cancel();
-        if (IsComposing && _clearedVersion >= 0)
+        if (isCleared)
         {
-            // Not now: a run that only reads can be the first one to hear of the other document.
-            Window?.Application?.Dispatcher.Post(static state =>
-            {
-                if (state.Document.Version == state.Version)
-                {
-                    state.Document.TryTakeBack(out _);
-                }
-            }, (Document: _shownDocument!, Version: _clearedVersion));
+            // It does not come back, so the text is another one from now on.
+            OnEdited(isPasted: false, Window?.PersonActedAt is null);
         }
     }
+
+    /// <summary>The app has taken away, too, what a text in work has hidden. So it does not come back.</summary>
+    private protected void KeepCleared() => _clearedVersion = -1;
 
     private bool ForgetComposition()
     {

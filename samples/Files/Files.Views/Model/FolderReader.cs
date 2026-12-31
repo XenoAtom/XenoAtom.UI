@@ -21,8 +21,14 @@ internal sealed class FolderReader : IDisposable
     /// <summary>The shortest time between two readings.</summary>
     public static readonly TimeSpan ShortestRest = TimeSpan.FromMilliseconds(200);
 
+    // Where nobody tells of a change, a folder is read again after so many times what the last reading took, so it costs a hundredth of one thread at most.
+    private const int RestPerReading = 100;
+
     // Some disks write the date of a folder in steps of two seconds. What changes in the rest of such a step is not seen in it.
     private static readonly TimeSpan s_longestStep = TimeSpan.FromSeconds(2);
+
+    // The rest between two tries of a folder that fails each time.
+    private static readonly TimeSpan s_longestRest = TimeSpan.FromMinutes(1);
 
     private readonly IFileSource _source;
     private readonly TimeProvider _time;
@@ -33,9 +39,10 @@ internal sealed class FolderReader : IDisposable
 
     // For the thread that reads.
     private readonly Lock _lock = new();
-    private readonly Dictionary<string, FileNumber?> _numbers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, EntryStamp?> _stamps = new(StringComparer.Ordinal);
     private IDisposable? _watch;
     private string? _watchedPath;
+    private FileNumber? _watchedNumber;
     private volatile bool _isWatchLost;
 
     private int _isHinted;
@@ -45,7 +52,12 @@ internal sealed class FolderReader : IDisposable
     private bool _isReading;
     private bool _isChecking;
     private bool _readsAgain;
+
+    // How often a folder that has failed looked good again, and has failed again.
+    private int _failedAgain;
     private EntryStamp? _stamp;
+    private long _readAt;
+    private TimeSpan _cost;
 
     public FolderReader(IFileSource source, TimeProvider time, CompareInfo language, string path)
     {
@@ -121,27 +133,39 @@ internal sealed class FolderReader : IDisposable
         return Last;
     }
 
-    /// <summary>Compares the date of the folder with the one of the last reading, for a change that nobody has told.</summary>
-    public async void Check()
+    /// <summary>Compares the date of the folder with the one of the last reading, for a change that nobody has told. One that could not be read is tried again: the right to read it leaves the date as it is.</summary>
+    /// <param name="showsFiles">Whether somebody sees the sizes and dates of what is in it. They change without another date of the folder.</param>
+    public async void Check(bool showsFiles)
     {
         if (_isChecking || IsBusy)
         {
             return;
         }
 
-        if (_readsAgain)
+        if (_readsAgain || (showsFiles && Last!.Error is null && _time.GetElapsedTime(_readAt) >= _cost * RestPerReading))
         {
             _readsAgain = false;
             Hint();
             return;
         }
 
+        // The first try comes at once, and each one after it has failed waits twice as long.
+        if (_failedAgain > 0 && _time.GetElapsedTime(_readAt) is var rest && rest < s_longestRest && rest < TimeSpan.FromSeconds(1 << Math.Min(_failedAgain, 6)))
+        {
+            return;
+        }
+
         // A disk that does not answer has one thread that waits for it, and not one more each second.
         _isChecking = true;
-        var (path, count) = (_path, ReadCount);
-        var stamp = await DiskThread.Run(() => Look(path));
+        var (path, count, hasFailed) = (_path, ReadCount, Last!.Error is not null);
+        var (stamp, isBack) = await DiskThread.Run(() => (Look(path), hasFailed && CanRead(path)));
         _isChecking = false;
-        if (!_end.IsCancellationRequested && count == ReadCount && (stamp?.Number, stamp?.Modified) != (_stamp?.Number, _stamp?.Modified))
+        if (!_end.IsCancellationRequested && count == ReadCount && isBack)
+        {
+            _failedAgain++;
+            Hint();
+        }
+        else if (!_end.IsCancellationRequested && count == ReadCount && ((stamp?.Number, stamp?.Modified) != (_stamp?.Number, _stamp?.Modified)))
         {
             Hint();
         }
@@ -172,20 +196,25 @@ internal sealed class FolderReader : IDisposable
             Interlocked.Exchange(ref _isHinted, 0);
             var (begin, path) = (_time.GetTimestamp(), _path);
             _isReading = true;
-            var reading = await DiskThread.Run(() => ReadAll(path));
+            var (reading, cost) = await DiskThread.Run(() =>
+            {
+                var start = Stopwatch.GetTimestamp();
+                return (ReadAll(path), Stopwatch.GetElapsedTime(start));
+            });
+            (_readAt, _cost) = (_time.GetTimestamp(), cost);
             _isReading = false;
             if (_end.IsCancellationRequested)
             {
                 return;
             }
 
-            if (reading.Error is null || path == _path)
+            if (path == _path)
             {
                 Take(reading);
             }
             else
             {
-                // The folder has got another name meanwhile, and is read at its new place next. That it is not at the old one is no news.
+                // The folder has got another name meanwhile, and is read at its new place next. That it is not at the old one is no news, and what is there now can be another folder.
                 Take(reading with { IsComplete = false, Error = null });
             }
 
@@ -222,6 +251,7 @@ internal sealed class FolderReader : IDisposable
             (Last, _stamp) = (reading, reading.Stamp);
             ReadCount++;
             _readsAgain = reading.IsYoung;
+            _failedAgain = reading.Error is null ? 0 : _failedAgain;
             Folders = reading.Error is not null ? [] : reading.Folders ?? Folders;
         }
 
@@ -246,7 +276,17 @@ internal sealed class FolderReader : IDisposable
         {
             // The watch comes before the reading, so nothing is lost between them. The date too: what changes while it reads makes another one.
             Watch(path);
-            stamp = _source.Look(path) ?? throw new DirectoryNotFoundException("The folder is not there any more.");
+            stamp = _source.Look(path);
+            if (_watchedNumber is { } watched && stamp is { } now && now.Number != watched)
+            {
+                // Somebody has made the folder again, and on Linux the watch is still at the one that has gone.
+                _isWatchLost = true;
+                Watch(path);
+                stamp = _source.Look(path);
+            }
+
+            _watchedNumber = stamp?.Number;
+            _ = stamp ?? throw new DirectoryNotFoundException("The folder is not there any more.");
             var isFirst = _table.Count == 0;
             var (count, next, time, begin) = (0, FirstCount, s_firstTime, Stopwatch.GetTimestamp());
             _table.Begin(path);
@@ -288,20 +328,20 @@ internal sealed class FolderReader : IDisposable
         }
     }
 
-    /// <summary>Gets the folders in it, with the number of each, in the order of their names.</summary>
+    /// <summary>Gets the folders in it, with what the disk says of each, in the order of their names.</summary>
     private ImmutableArray<SubFolder> ReadFolders(string path)
     {
         var folders = ImmutableArray.CreateBuilder<SubFolder>();
-        var known = new Dictionary<string, FileNumber?>(_numbers);
-        _numbers.Clear();
+        var known = new Dictionary<string, EntryStamp?>(_stamps);
+        _stamps.Clear();
         foreach (var entry in _table.All)
         {
             if (entry.IsFolder)
             {
                 // Another date can mean another folder with the same name, and the date of a folder changes seldom enough.
-                var number = Look(System.IO.Path.Join(path, entry.Name))?.Number ?? known.GetValueOrDefault(entry.Name);
-                _numbers[entry.Name] = number;
-                folders.Add(new SubFolder(entry.Name, number, entry.Kind == FileKind.FolderLink, (entry.Marks & FileMarks.Hidden) != 0));
+                var stamp = Look(System.IO.Path.Join(path, entry.Name)) ?? known.GetValueOrDefault(entry.Name);
+                _stamps[entry.Name] = stamp;
+                folders.Add(new SubFolder(entry.Name, stamp, entry.Kind == FileKind.FolderLink, (entry.Marks & FileMarks.Hidden) != 0));
             }
         }
 
@@ -318,6 +358,23 @@ internal sealed class FolderReader : IDisposable
         catch (Exception exception) when (DiskThread.IsFromDisk(exception))
         {
             return null;
+        }
+    }
+
+    private bool CanRead(string path)
+    {
+        try
+        {
+            foreach (var _ in _source.Read(path, new EntryTable(path)))
+            {
+                break;
+            }
+
+            return true;
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        {
+            return false;
         }
     }
 
@@ -378,4 +435,4 @@ internal sealed record FolderReading
 }
 
 /// <summary>A folder in another one.</summary>
-internal readonly record struct SubFolder(string Name, FileNumber? Number, bool IsLink, bool IsHidden);
+internal readonly record struct SubFolder(string Name, EntryStamp? Stamp, bool IsLink, bool IsHidden);

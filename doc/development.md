@@ -94,6 +94,16 @@ Most of these visuals are outside of the window, and a frame leaves them out. In
 
 The text library remembers each text that it sees for the first time. So a new label on an axis allocates once, and nothing else does.
 
+**A long page and a canvas**, with `-- pages`:
+
+| Change | All |
+| :--- | ---: |
+| A page of 100,000 parts: one step of the wheel | 29 µs |
+| A page of 100,000 parts: somewhere else | 0.5 ms |
+| A page of 100,000 parts: a text at its end grows | 50 µs |
+| A canvas with 500 nodes: one moves | 0.18 ms |
+| A canvas with 500 nodes: a zoom | 0.7 ms |
+
 **Bars** in a chart of 900 x 520. A value that changes measures all of them again, because the axis is the one of all items:
 
 | Change | 20 bars | 10,000 bars |
@@ -136,15 +146,17 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 
 `-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 4.7 KB for a button with a text.
 
-**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. A `LineChart` has two lines of 60 points, and a `BarChart` three bars. Both in one program add 472 KB, and a `TimeAxis` 19 KB more. 64 KB of the memory of the log are the first block of its document. `PagedItems<T>` adds 116 KB to a program with a list.
+**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. A `LineChart` has two lines of 60 points, and a `BarChart` three bars. A `DocumentFlow` has three texts. Both charts in one program add 472 KB, and a `TimeAxis` 19 KB more. 64 KB of the memory of the log are the first block of its document. A `TextArea` adds only 23 KB to a program with a `CodeEditor`. `PagedItems<T>` adds 116 KB to a program with a list.
 
 | Control | Program | Memory |
 | :--- | ---: | ---: |
 | `BarChart` | 314 KB | 26.1 KB |
+| `Canvas` | 59 KB | 3.7 KB |
 | `CheckBox` | 34 KB | 3.8 KB |
 | `CommandPalette` | 747 KB | – |
 | `DataGrid` | 873 KB | 98.9 KB |
 | `Dialog` | 124 KB | – |
+| `DocumentFlow` | 720 KB | 56.8 KB |
 | `Form` and `Field` | 44 KB | 14.4 KB |
 | `Group` | 12 KB | 4.0 KB |
 | `Icon` | 22 KB | 1.0 KB |
@@ -155,6 +167,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `Link` | 342 KB | 4.7 KB |
 | `ListView` | 369 KB | 43.2 KB |
 | `LogView` | 739 KB | 138 KB |
+| `MaskedInput` | 353 KB | 9.7 KB |
 | `Menu` | 153 KB | – |
 | `MenuBar` | 240 KB | 40.2 KB |
 | `Meter` | 25 KB | 11.8 KB |
@@ -178,6 +191,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `StatusBar` | 22 KB | 8.9 KB |
 | `Switch` | 16 KB | 9.0 KB |
 | `TabView` | 244 KB | 63.0 KB |
+| `TextArea` | 954 KB | 49.2 KB |
 | `TextBox` | 327 KB | 7.3 KB |
 | `TitleBar` | 47 KB | 15.0 KB |
 | `Toast` | 78 KB | – |
@@ -200,7 +214,10 @@ With Wayland, only some compositors let a program play the user. Those of wlroot
 ```sh
 eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll software
 CHECK_COMPOSITOR=sway eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll software title-pointers
+eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll inspector covered-window
 ```
+
+The last line is with Vulkan: a driver can wait for a compositor that asks a covered window for no more frames, and this must not hold up the other windows.
 
 Weston runs the list with Vulkan, and nobody plays the user there. `wayland-screen` and `wayland-popup` find the window in a picture of the whole screen that Weston takes, and `CHECK_SCALE=2` makes the desktop larger:
 

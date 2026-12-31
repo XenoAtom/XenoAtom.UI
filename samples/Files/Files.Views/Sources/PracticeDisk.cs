@@ -24,6 +24,9 @@ internal sealed class PracticeDisk(ulong number, bool isCaseSensitive)
     /// <summary>Gets or sets whether it has a trash.</summary>
     public bool HasTrash { get; set; } = true;
 
+    /// <summary>Gets or sets whether each file has a number of its own. Otherwise an empty one has none, as on a stick.</summary>
+    public bool HasNumbers { get; set; } = true;
+
     /// <summary>Gets or sets whether it allows only names that a disk of Windows allows.</summary>
     public bool IsStrict { get; set; }
 

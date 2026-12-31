@@ -135,9 +135,9 @@ internal static class DriverChecks
             await run.Until(() => run.Platform.Graphics is { IsCpu: true, FallbackReason: not null });
             await ShowsItsScene("cpu");
 
-            // The other size makes new pixels.
-            window.Resize(new SizeF64(380, 200));
-            await run.Until(() => window.Size == new SizeF64(380, 200));
+            // The other size makes new pixels. It is a smaller one: Weston puts the window where its first size fits, and a larger one can hang over the edge of the screen.
+            window.Resize(new SizeF64(300, 140));
+            await run.Until(() => window.Size == new SizeF64(300, 140));
             await ShowsItsScene("cpu-size");
 
             async Task ShowsItsScene(string what)

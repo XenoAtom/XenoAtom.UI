@@ -289,6 +289,45 @@ public sealed class CanvasTests
             canvas.Zoom = 1 + (step % 4 * .25);
             app.Turn();
         }));
+
+        // A drag brings its node to the top.
+        var move = () => canvas.Nodes.MoveToTop(canvas.Nodes[0]);
+        Assert.AreEqual(0, app.Allocations(() => app.Run(move)));
+    }
+
+    /// <summary>The app can take a node away from the user in the middle of a move.</summary>
+    [TestMethod]
+    [DataRow("move")]
+    [DataRow("cancel")]
+    [DataRow("escape")]
+    [DataRow("release")]
+    public void ANodeThatFollowsAFunctionDuringADrag_StaysThere(string next)
+    {
+        using var app = Show(CreateBoard(), out var canvas);
+        var (one, place, count) = (canvas.Nodes[0], RectF64.FromSize(200, 100, 100, 60), 0);
+        one.Moved += (_, _) => count++;
+        Send(app, canvas, InputEventKind.PointerPressed, new PointF64(60, 60), PointerButton.Left);
+        Send(app, canvas, InputEventKind.PointerMoved, new PointF64(90, 90), PointerButton.None);
+        Assert.IsTrue(one.IsMoving);
+        app.Run(() => one.Area(() => place));
+        switch (next)
+        {
+            case "move":
+                Send(app, canvas, InputEventKind.PointerMoved, new PointF64(120, 90), PointerButton.None);
+                break;
+            case "cancel":
+                app.ChangeState(WindowState.None);
+                break;
+            case "release":
+                break;
+            default:
+                app.PressKey(Key.Escape);
+                break;
+        }
+
+        Send(app, canvas, InputEventKind.PointerReleased, new PointF64(120, 90), PointerButton.Left);
+        Assert.AreEqual((place, false), (one.Area, one.IsMoving));
+        Assert.AreEqual(0, count, "The user has not moved it there.");
     }
 
     /// <summary>A person cannot change what follows a function, and nothing fails when they try.</summary>
@@ -347,6 +386,54 @@ public sealed class CanvasTests
         canvas.Nodes[1].Area = RectF64.FromSize(5000, 40, 100, 60);
         app.Turn();
         Assert.IsTrue(canvas.Seen.Left < canvas.Nodes[0].Area.Left && canvas.Seen.Right > canvas.Nodes[1].Area.Right);
+    }
+
+    [TestMethod]
+    [DataRow(1e6)]
+    [DataRow(1e15)]
+    [DataRow(1e300)]
+    public void ShowsAll_ShowsAnExtentOfAnySize(double length)
+    {
+        using var app = Show(CreateBoard(), out var canvas);
+        (canvas.Extent, canvas.ShowsAll) = (new RectF64(0, 0, length, length), true);
+        app.Turn();
+        Assert.IsTrue(canvas.Seen is { Left: < 0, Top: < 0 } seen && seen.Right > length && seen.Bottom > length, $"{canvas.Seen}");
+    }
+
+    /// <summary>There is nothing smaller to see, so the page can have the wheel.</summary>
+    [TestMethod]
+    public void TheWheelAtTheSmallestZoom_LeavesShowsAll()
+    {
+        using var app = Show(CreateBoard(), out var canvas);
+        (canvas.Extent, canvas.MinZoom, canvas.ShowsAll) = (new RectF64(0, 0, 5000, 5000), .2, true);
+        app.Turn();
+        app.Find<Canvas>().Wheel(0, 1);
+        Assert.IsTrue(canvas.ShowsAll);
+        app.Find<Canvas>().Wheel(0, -1);
+        Assert.IsFalse(canvas.ShowsAll);
+    }
+
+    [TestMethod]
+    [DataRow(double.PositiveInfinity)]
+    [DataRow(double.NaN)]
+    public void AGridThatIsNoNumber_IsNone(double grid)
+    {
+        using var app = Show(CreateBoard(), out var canvas);
+        canvas.Grid = grid;
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Right, KeyModifiers.Alt);
+        Assert.AreEqual(RectF64.FromSize(48, 40, 100, 60), canvas.Nodes[0].Area);
+    }
+
+    /// <summary>Its lines have numbers that are too large, so there is nothing to go to.</summary>
+    [TestMethod]
+    public void AGridThatIsTooFine_LeavesTheNodeAtThePointer()
+    {
+        using var app = Show(CreateBoard(), out var canvas);
+        var one = canvas.Nodes[0];
+        canvas.Grid = double.Epsilon;
+        Drag(app, canvas, new PointF64(60, 60), new PointF64(75, 80));
+        Assert.AreEqual(RectF64.FromSize(55, 60, 100, 60), one.Area);
     }
 
     /// <summary>Values that are no numbers draw nothing, and nothing fails.</summary>

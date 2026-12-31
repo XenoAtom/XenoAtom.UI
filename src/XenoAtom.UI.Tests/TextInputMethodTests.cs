@@ -39,6 +39,18 @@ public sealed class TextInputMethodTests
         Assert.AreEqual("one two", box.Editor.Layout.Text.ToString());
     }
 
+    [TestMethod]
+    public void AnEmptyResult_DeletesNothing()
+    {
+        var box = new TextBox().Text("one two");
+        using var app = TextFieldTests.Start(box);
+        app.PressKey(Key.Tab);
+        Compose(app, "に", 1);
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "" });
+        Assert.AreEqual("one two", box.Text);
+        Assert.AreEqual((0, 7), (box.Editor.Selection.Start, box.Editor.Selection.End));
+    }
+
     /// <summary>Otherwise the result would take the place of the whole text.</summary>
     [TestMethod]
     public void SelectAllOfTheApp_EndsTheTextInWork()

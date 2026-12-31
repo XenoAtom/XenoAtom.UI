@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -51,6 +52,34 @@ public sealed class DocumentEditorInputMethodTests
         Assert.IsFalse(first.IsModified || first.CanUndo || first.CanRedo);
         Assert.AreEqual("four", GetShownText(editor));
         Assert.IsFalse(second.IsModified);
+    }
+
+    [TestMethod]
+    public void TextInWork_GivesTheSelectionBack_WhenATextBesideTheEditorShowsTheDocumentToo()
+    {
+        var first = new TextDocument("one two\nthree");
+        var editor = new CodeEditor(first);
+        using var app = Start(new VStack(new TextBlock(() => string.Create(CultureInfo.InvariantCulture, $"{first.Length} {editor.CaretCount} {editor.MainCaret.Position}")), editor));
+        app.Run(() => editor.Select(0, 7));
+        Compose(app, "に", 1);
+        app.Run(() => editor.Document = new TextDocument("four"));
+        app.Turn();
+        Assert.AreEqual("one two\nthree", first.ToString());
+        Assert.IsFalse(first.IsModified || first.CanUndo || first.CanRedo);
+    }
+
+    [TestMethod]
+    public void TextInWork_LeavesTheDocumentAsItWas_WhenAnotherOneComes()
+    {
+        var first = new TextDocument("before");
+        var editor = new CodeEditor(first);
+        using var app = Start(editor);
+        app.Run(() => editor.Select(0, 3));
+        Compose(app, "に", 1);
+        app.Run(() => editor.Document = new TextDocument("other"));
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Cancel });
+        Assert.AreEqual("other", GetShownText(editor));
+        Assert.AreEqual(("before", false, false), (first.ToString(), first.CanUndo, first.CanRedo));
     }
 
     [TestMethod]

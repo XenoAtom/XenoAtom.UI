@@ -240,6 +240,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<TextField> GetTextField(TextField field) => TimbreTextField.Default;
 
+    /// <summary>Gets what draws a field for a text of several lines, around its text.</summary>
+    /// <param name="area">The field.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<TextArea> GetTextArea(TextArea area) => TimbreTextArea.Default;
+
     /// <summary>Gets what draws an editor of a document, such as a <see cref="CodeEditor"/>, around its text.</summary>
     /// <param name="editor">The editor.</param>
     /// <returns>The renderer.</returns>
@@ -319,6 +324,16 @@ public class Skin
     /// <param name="part">The part.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<BreadcrumbPart> GetBreadcrumbPart(BreadcrumbPart part) => TimbreBreadcrumbPart.Default;
+
+    /// <summary>Gets what draws a page with parts.</summary>
+    /// <param name="flow">The page.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DocumentFlow> GetDocumentFlow(DocumentFlow flow) => TimbreDocumentFlow.Default;
+
+    /// <summary>Gets what draws a part of a page.</summary>
+    /// <param name="row">The place of the part.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<FlowRow> GetFlowRow(FlowRow row) => TimbreFlowRow.Default;
 
     /// <summary>Gets what draws a paragraph.</summary>
     /// <param name="paragraph">The paragraph.</param>

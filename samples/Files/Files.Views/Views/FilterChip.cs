@@ -117,7 +117,7 @@ internal sealed class FilterChip : Pressable
 
             if (control.Hue is { } dot)
             {
-                context.Recorder.FillEllipse(RectF64.FromSize(Side - 1, (bounds.Height - Dot) / 2, Dot, Dot), context.GetColor(dot), context.Transform);
+                context.Recorder.FillEllipse(RectF64.FromSize(control.IsRightToLeft ? bounds.Width - Side + 1 - Dot : Side - 1, (bounds.Height - Dot) / 2, Dot, Dot), context.GetColor(dot), context.Transform);
             }
 
             context.Draw(control.Label, isOn ? ThemeColor.Plate : ThemeColor.Ink);

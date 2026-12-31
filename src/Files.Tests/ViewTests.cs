@@ -54,6 +54,18 @@ public class ViewTests
     }
 
     [TestMethod]
+    [DataRow(1500)]
+    [DataRow(420)]
+    public void FromRightToLeft(int width)
+    {
+        using var bench = Create(width, 760, Theme.Nocturne);
+        bench.App.Run(() => bench.Files.Context.Window.FlowDirection = FlowDirection.RightToLeft);
+        bench.Open("Pictures");
+        Settle(bench);
+        bench.App.Verify($"{width}");
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void TwoFolders(bool isDark)

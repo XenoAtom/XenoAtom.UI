@@ -59,7 +59,7 @@ internal static unsafe partial class NativeFiles
 
         var marks = GetMarks(path, stat.Mode) | ((stat.Flags & HiddenFlag) != 0 ? FileMarks.Hidden : 0) | ((stat.Flags & DatalessFlag) != 0 ? FileMarks.Remote : 0);
         var kind = GetKind(stat.Mode);
-        return new EntryStamp(new FileNumber((uint)stat.Device, stat.Number >= FirstMadeUp ? 0 : stat.Number), kind, kind == FileKind.Folder ? 0 : stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), marks);
+        return new EntryStamp(new FileNumber((uint)stat.Device, stat.Number >= FirstMadeUp ? 0 : stat.Number), kind, kind == FileKind.Folder ? 0 : stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), marks, GetDate(stat.CreatedSeconds, stat.CreatedNanoseconds));
     }
 
     [SupportedOSPlatform("linux")]
@@ -68,14 +68,15 @@ internal static unsafe partial class NativeFiles
         const int ThisFolder = -100;
         const int DoesNotFollow = 0x100;
         const uint BasicParts = 0x7ff;
+        const uint Birth = 0x800;
         LinuxStat stat;
-        if (statx(ThisFolder, path, DoesNotFollow, BasicParts, &stat) != 0)
+        if (statx(ThisFolder, path, DoesNotFollow, BasicParts | Birth, &stat) != 0)
         {
             return CheckMissing(path);
         }
 
         var kind = GetKind(stat.Mode);
-        return new EntryStamp(new FileNumber(((ulong)stat.DeviceMajor << 32) | stat.DeviceMinor, stat.Number), kind, kind == FileKind.Folder ? 0 : (long)stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), GetMarks(path, stat.Mode));
+        return new EntryStamp(new FileNumber(((ulong)stat.DeviceMajor << 32) | stat.DeviceMinor, stat.Number), kind, kind == FileKind.Folder ? 0 : (long)stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), GetMarks(path, stat.Mode), (stat.Mask & Birth) != 0 ? GetDate(stat.CreatedSeconds, stat.CreatedNanoseconds) : default);
     }
 
     [SupportedOSPlatform("windows")]
@@ -96,12 +97,19 @@ internal static unsafe partial class NativeFiles
         WindowsId id;
         if (GetFileInformationByHandleEx(handle, FileIdInfo, &id, (uint)sizeof(WindowsId)) == 0)
         {
-            throw CreateError(Marshal.GetLastPInvokeError(), path);
+            // Some disks, such as those of the network, know only the older number.
+            WindowsOldId old;
+            if (GetFileInformationByHandle(handle, &old) == 0)
+            {
+                throw CreateError(Marshal.GetLastPInvokeError(), path);
+            }
+
+            id = new WindowsId { Disk = old.Disk, File = new UInt128Parts { Low = ((ulong)old.FileHigh << 32) | old.FileLow } };
         }
 
         var attributes = File.GetAttributes(handle);
         var kind = ComputerFiles.GetKind(attributes, (attributes & FileAttributes.Directory) != 0);
-        return new EntryStamp(new FileNumber(id.Disk, id.File), kind is FileKind.FolderLink ? FileKind.Link : kind, kind == FileKind.File ? RandomAccess.GetLength(handle) : 0, File.GetLastWriteTimeUtc(handle), ComputerFiles.GetMarks(attributes));
+        return new EntryStamp(new FileNumber(id.Disk, id.File), kind is FileKind.FolderLink ? FileKind.Link : kind, kind == FileKind.File ? RandomAccess.GetLength(handle) : 0, File.GetLastWriteTimeUtc(handle), ComputerFiles.GetMarks(attributes), File.GetCreationTimeUtc(handle));
     }
 
     /// <summary>Without this, the functions of Windows take at most 260 letters.</summary>
@@ -124,6 +132,9 @@ internal static unsafe partial class NativeFiles
     [LibraryImport("kernel32", SetLastError = true)]
     private static partial int GetFileInformationByHandleEx(SafeFileHandle file, int kind, void* information, uint size);
 
+    [LibraryImport("kernel32", SetLastError = true)]
+    private static partial int GetFileInformationByHandle(SafeFileHandle file, WindowsOldId* information);
+
     [StructLayout(LayoutKind.Explicit, Size = 144)]
     private struct MacStat
     {
@@ -142,6 +153,12 @@ internal static unsafe partial class NativeFiles
         [FieldOffset(56)]
         public long ModifiedNanoseconds;
 
+        [FieldOffset(80)]
+        public long CreatedSeconds;
+
+        [FieldOffset(88)]
+        public long CreatedNanoseconds;
+
         [FieldOffset(96)]
         public long Size;
 
@@ -152,6 +169,9 @@ internal static unsafe partial class NativeFiles
     [StructLayout(LayoutKind.Explicit, Size = 256)]
     private struct LinuxStat
     {
+        [FieldOffset(0)]
+        public uint Mask;
+
         [FieldOffset(28)]
         public ushort Mode;
 
@@ -160,6 +180,12 @@ internal static unsafe partial class NativeFiles
 
         [FieldOffset(40)]
         public ulong Size;
+
+        [FieldOffset(80)]
+        public long CreatedSeconds;
+
+        [FieldOffset(88)]
+        public uint CreatedNanoseconds;
 
         [FieldOffset(112)]
         public long ModifiedSeconds;
@@ -179,6 +205,19 @@ internal static unsafe partial class NativeFiles
     {
         public ulong Disk;
         public UInt128Parts File;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 52)]
+    private struct WindowsOldId
+    {
+        [FieldOffset(28)]
+        public uint Disk;
+
+        [FieldOffset(44)]
+        public uint FileHigh;
+
+        [FieldOffset(48)]
+        public uint FileLow;
     }
 
     /// <summary>16 bytes that stand at a multiple of 8, and not of 16.</summary>

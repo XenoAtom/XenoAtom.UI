@@ -155,6 +155,28 @@ public sealed class EditorSearchTests
         Assert.AreEqual("one two one", first.ToString());
     }
 
+    [TestMethod]
+    public void AReplacement_IsNotForAnotherDocument()
+    {
+        var (app, editor) = Start("before");
+        using var _ = app;
+        app.Run(() => editor.Search = new TextSearch("before", TextSearchOptions.None));
+        Wait(app, editor);
+        app.Run(() =>
+        {
+            editor.ReplaceAllMatches("x");
+            editor.Document = new TextDocument("second");
+        });
+        Wait(app, editor);
+        for (var i = 0; i < 20; i++)
+        {
+            Thread.Sleep(5);
+            app.Turn();
+        }
+
+        Assert.AreEqual("second", editor.Document.ToString());
+    }
+
     /// <summary>The start of a line is a match without a character.</summary>
     [TestMethod]
     public void EmptyMatches_AreAllVisited()

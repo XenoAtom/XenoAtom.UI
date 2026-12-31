@@ -13,8 +13,8 @@ namespace Files.Views;
 internal sealed class FileActions
 {
     private readonly Application _application = Application.Current;
+    private readonly FilesContext _context;
     private readonly FilesSession _session;
-    private readonly Window _window;
     private readonly Func<PaneView> _getView;
     private readonly Action<Folder, bool> _open;
 
@@ -22,19 +22,19 @@ internal sealed class FileActions
     private BackgroundTask? _namesNext;
 
     /// <summary>Initializes a new instance of the <see cref="FileActions"/> class.</summary>
-    /// <param name="session">The disk.</param>
-    /// <param name="window">The window.</param>
+    /// <param name="context">What the views share.</param>
     /// <param name="getView">Gets the pane in which the keys work.</param>
     /// <param name="open">Opens a folder, and says whether in a new tab.</param>
-    public FileActions(FilesSession session, Window window, Func<PaneView> getView, Action<Folder, bool> open)
+    public FileActions(FilesContext context, Func<PaneView> getView, Action<Folder, bool> open)
     {
-        (_session, _window, _getView, _open) = (session, window, getView, open);
+        var (session, window) = (context.Session, context.Window);
+        (_context, _session, _getView, _open) = (context, session, getView, open);
         Changes = new FileChanges(session.Source, window, task => new FileQuestions(window, session.Zone, task));
         Changes.Ended += OnEnded;
         Undo = new Command("Undo", () => { Changes.Undo(); }) { Icon = Icons.Undo, Gesture = KeyGesture.Primary(Key.Z), CanExecute = () => Changes.UndoName is not null };
         Undo.Bind.Text.BindTo(new Computed<string>(() => Changes.UndoName is { } name ? $"Undo: {name}" : "Undo"));
         NewFolder = new Command("New folder", CreateFolder) { Icon = Icons.FolderPlus, Gesture = KeyGesture.Primary(Key.N, KeyModifiers.Shift), CanExecute = CanAdd, Importance = CommandImportance.High };
-        Rename = new Command("Rename", () => _getView().List.BeginRename()) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = HasOne };
+        Rename = new Command("Rename", RenameSelected) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = HasSelected };
 
         // Without another key a Mac would delete a file with the key that goes back in other apps.
         var deletes = _application.KeyboardStyle == KeyboardStyle.Mac ? KeyGesture.Primary(Key.Backspace) : new KeyGesture(Key.Delete);
@@ -98,6 +98,15 @@ internal sealed class FileActions
             list.Drop((DropEvent e, FileList? files) => Over(e, pane.Current, files), (DropEvent e, FileList files) => Drop(e, pane.Current, files));
         }
 
+        // The grid itself would write in the cell of one file, although several are selected.
+        view.List.Grid.PreviewKeyDown += (Visual _, ref KeyEvent e) =>
+        {
+            if (e.Key == Key.F2 && e.Modifiers == KeyModifiers.None && !view.List.Grid.IsEditing && pane.View.GetSelected().Count > 1)
+            {
+                e.IsHandled = true;
+                RenameSelected();
+            }
+        };
         view.List.Grid.DragItems(entries => CreateDrag(pane, entries));
         view.List.Grid.DropOnItems<FileSet>((e, entry, set) => Over(e, GetTarget(e, entry), set), (e, entry, set) => Drop(e, _session.GetFolder(entry), set));
         view.List.Grid.DropOnItems<FileList>((e, entry, list) => Over(e, GetTarget(e, entry), list), (e, entry, list) => Drop(e, _session.GetFolder(entry), list));
@@ -123,17 +132,18 @@ internal sealed class FileActions
         var rename = new Command("Rename", () => { tree.BeginRename(); }) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = HasFolder };
         var delete = new Command("Move to trash", () =>
         {
-            if (Current is { Parent: not null } folder)
+            // The arrows with Ctrl go to a folder without opening it.
+            if (tree.TryGetCurrent(out var folder) && folder.Parent is not null)
             {
                 DeleteAll([folder.Path]);
             }
         }) { Icon = Icons.Trash, Gesture = Delete.Gesture, CanExecute = HasFolder };
         tree.Commands.Add(delete);
         tree.ContextMenu(() => tree.TryGetCurrent(out var folder)
-            ? CreateMenu(folder, new MenuItem(NewFolder), new MenuItem(rename), new MenuItem(delete) { IsDanger = true })
+            ? CreateMenu(folder, new MenuItem(new Command("New folder", () => CreateFolder(folder)) { Icon = Icons.FolderPlus }), new MenuItem(rename), new MenuItem(delete) { IsDanger = true })
             : new Menu(new MenuItem(NewFolder)));
 
-        bool HasFolder() => Current is { Parent: not null };
+        bool HasFolder() => tree.TryGetCurrent(out var folder) && folder.Parent is not null;
     }
 
     /// <summary>Connects the places of the side bar.</summary>
@@ -157,6 +167,20 @@ internal sealed class FileActions
         // The new name is there at once. Before the disk has it, nobody can tell the two apart but when it fails.
         view.ShowName(entry.Id, name);
         FollowRename(Changes.Rename(entry.Path, name), () => view.ShowName(entry.Id, entry.Name));
+    }
+
+    /// <summary>One file gets its name in the list, and several in a dialog.</summary>
+    private async void RenameSelected()
+    {
+        var view = _getView();
+        if (view.Pane.View.GetSelected() is not { Count: > 1 } files)
+        {
+            view.List.BeginRename();
+        }
+        else if (await new RenameDialog(_context, files, view.Pane.Current?.Name ?? "").AskAsync() is { } changes)
+        {
+            Changes.Rename(changes);
+        }
     }
 
     private static async void FollowRename(BackgroundTask task, Action giveBack)
@@ -241,7 +265,7 @@ internal sealed class FileActions
         if (paths.Length > 0 && _application.Clipboard is { } clipboard)
         {
             await clipboard.SetTextAsync(string.Join('\n', paths));
-            Toast.Show(_window, paths.Length == 1 ? "The path is on the clipboard" : $"{paths.Length} paths are on the clipboard");
+            _context.Say(paths.Length == 1 ? "The path is on the clipboard" : $"{paths.Length} paths are on the clipboard");
         }
     }
 
@@ -249,9 +273,11 @@ internal sealed class FileActions
     {
         if (Current is { } folder)
         {
-            _namesNext = Changes.CreateFolder(folder.Path);
+            CreateFolder(folder);
         }
     }
+
+    private void CreateFolder(Folder folder) => _namesNext = Changes.CreateFolder(folder.Path);
 
     private void DeleteAll(IReadOnlyList<string> paths)
     {
@@ -270,17 +296,22 @@ internal sealed class FileActions
 
         if (_session.Source.GetLocalPath(entry.Path) is not { } path || _application.Launcher is not { } launcher)
         {
-            Toast.Show(_window, "This disk is only played, so no other app can show its files.");
+            _context.Say("This disk is only played, so no other app can show its files.");
         }
         else if (!await launcher.ShowInFolderAsync(new FileGrant(path)))
         {
-            Toast.Show(_window, $"No app shows {entry.Name}.");
+            _context.Say($"No app shows {entry.Name}.");
         }
     }
 
     /// <summary>A work has ended, so the folders are read again, and what is new is selected.</summary>
     private void OnEnded(WorkRun run, BackgroundTask task)
     {
+        if (_session.HasEnded)
+        {
+            return;
+        }
+
         _session.RefreshAll();
         _session.ReadSpaces();
         var view = _getView();
@@ -297,11 +328,11 @@ internal sealed class FileActions
         var trashed = run.Steps.Count(static step => step is UndoStep.Trashed);
         if (run.Notes.Count > 0)
         {
-            Toast.Show(_window, string.Join('\n', run.Notes.Take(3)));
+            _context.Say(string.Join('\n', run.Notes.Take(3)));
         }
         else if (trashed > 0 && run.Placed.Count == 0)
         {
-            Toast.Show(_window, $"{FileTexts.GetCount(trashed, "item is", "items are")} in the trash", Undo);
+            _context.Say($"{FileTexts.GetCount(trashed, "item is", "items are")} in the trash", Undo);
         }
     }
 
@@ -313,7 +344,7 @@ internal sealed class FileActions
     private DragData CreateDrag(IReadOnlyList<string> paths, Folder? folder)
     {
         var isTogether = folder is not null && paths.All(path => Path.GetDirectoryName(path) == folder.Path);
-        var set = new FileSet(paths, isTogether ? folder!.Path : null, folder?.Number?.Disk);
+        var set = new FileSet(paths, isTogether ? folder!.Path : null, folder?.Stamp?.Number.Disk);
         var names = string.Join('\n', paths.Select(Path.GetFileName));
 
         // Other apps need a path of this computer. A disk that is only played has none, and gives them the names.
@@ -335,7 +366,7 @@ internal sealed class FileActions
         if (!e.IsPaste && e.Modifiers == KeyModifiers.None)
         {
             // As in each file manager: on one disk it moves, which takes no time. To another one, or where nobody knows, it is a copy.
-            e.Effect = set.Disk is { } disk && !target.IsLink && target.Number?.Disk == disk ? DropEffect.Move : DropEffect.Copy;
+            e.Effect = set.Disk is { } disk && !target.IsLink && target.Stamp?.Number.Disk == disk ? DropEffect.Move : DropEffect.Copy;
         }
 
         // The work itself asks the disk. This is only for the sign at the pointer.
@@ -370,7 +401,7 @@ internal sealed class FileActions
         {
             // All or nothing: the user would not see which ones are missing.
             e.Effect = DropEffect.None;
-            Toast.Show(_window, _session.Source.GetPath(Path.GetTempPath()) is null ? "This disk is only played, so no file of the computer can come here." : "Some of these files have no place on this computer.");
+            _context.Say(_session.Source.GetPath(Path.GetTempPath()) is null ? "This disk is only played, so no file of the computer can come here." : "Some of these files have no place on this computer.");
             return;
         }
 

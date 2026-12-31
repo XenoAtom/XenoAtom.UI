@@ -14,18 +14,7 @@ public class TimbreEditorPart : EditorPartRenderer
     public static TimbreEditorPart Default { get; } = new();
 
     /// <inheritdoc/>
-    /// <remarks>Each color says one thing in all languages. The text itself is most of the code and has none, and comments are quieter than all else.</remarks>
-    protected internal override ThemeColor GetTextColor(TextColorKind kind) => kind switch
-    {
-        TextColorKind.Keyword => ThemeColor.AccentInk,
-        TextColorKind.String => ThemeColor.OkInk,
-        TextColorKind.Number => ThemeColor.CautionInk,
-        TextColorKind.Comment => ThemeColor.InkFaint,
-        TextColorKind.Type or TextColorKind.Directive => ThemeColor.CodeType,
-        TextColorKind.Name or TextColorKind.CommentTag => ThemeColor.CodeName,
-        TextColorKind.Error => ThemeColor.FaultInk,
-        _ => ThemeColor.Inherited,
-    };
+    protected internal override ThemeColor GetTextColor(TextColorKind kind) => CodeInks.Get(kind);
 
     /// <inheritdoc/>
     /// <remarks>A hairline above and one below. A ground would be a second selection, and louder than the first.</remarks>

@@ -152,6 +152,11 @@ public abstract partial class DocumentEditor
         {
             if (text is not null)
             {
+                if (!HasRoom(match.Length, text.Length))
+                {
+                    return;
+                }
+
                 var end = match.Start + text.Length;
                 Edit([new TextEdit(match.Start, match.Length, text)], [new EditorCaret(end)], 0);
             }
@@ -177,8 +182,17 @@ public abstract partial class DocumentEditor
 
         Ask((snapshot, cancel) => FindReplacements(snapshot, search, replacement, cancel), Replace, act: null);
 
-        void Replace((List<TextEdit> Edits, List<TextEdit> Moves) found) => Edit(CollectionsMarshal.AsSpan(found.Edits), CollectionsMarshal.AsSpan(found.Moves), default, 0);
+        void Replace((List<TextEdit> Edits, List<TextEdit> Moves) found)
+        {
+            if (HasRoom(found.Moves.Sum(static move => move.Length), found.Moves.Sum(static move => move.Text!.Length)))
+            {
+                Edit(CollectionsMarshal.AsSpan(found.Edits), CollectionsMarshal.AsSpan(found.Moves), default, 0);
+            }
+        }
     }
+
+    /// <summary>Gets whether a replacement can be written. A part of it would be another word, so without room the text stays.</summary>
+    internal bool HasRoom(int replaced, int added) => added <= replaced || added <= GetRoom(replaced, count: 1);
 
     /// <summary>Selects all matches, each with a caret of its own. When there are more than 10,000, those far from the main caret are left out.</summary>
     /// <inheritdoc cref="FindNext" path="/remarks"/>
@@ -458,7 +472,8 @@ public abstract partial class DocumentEditor
 
         private void End(bool hasResult)
         {
-            // Another document ends the work for the one before.
+            // Another document ends it, also when the app has set it or its text only now.
+            owner.ReadSource();
             owner.Sync();
             if (!ReferenceEquals(owner._searchJob, this))
             {
@@ -466,13 +481,14 @@ public abstract partial class DocumentEditor
             }
 
             owner._searchJob = null;
-            var isSameText = Version == owner._version;
-            if (!hasResult || (Act is not null && (!isSameText || Carets != owner.CaretList.Version)))
+            if (!hasResult || (Act is not null && (Version != owner._version || Carets != owner.CaretList.Version)))
             {
                 return;
             }
 
-            if (isSameText)
+            // The places are those of the text without one in work. When that has hidden what was selected, the text has changed.
+            owner.BeginCommand();
+            if (Version == owner._version)
             {
                 Finish();
             }

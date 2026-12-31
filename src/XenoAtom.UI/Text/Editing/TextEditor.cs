@@ -495,10 +495,7 @@ internal sealed class TextEditor(EditorText text)
         try
         {
             var clean = buffer.Span[..TextCharacters.Clean(added, buffer.Span, IsMultiline ? "\n" : " ")];
-            if (clean.Length > room)
-            {
-                clean = clean[..FindEnd(clean, room)];
-            }
+            clean = clean[..TextCharacters.FindFit(clean, room)];
 
             // What cannot be written does not delete what is selected.
             return (!clean.IsEmpty || added.IsEmpty)
@@ -510,18 +507,6 @@ internal sealed class TextEditor(EditorText text)
             {
                 SecretText.Wipe(buffer.Span);
             }
-        }
-
-        // Gets how much of a text has room, without a part of a character.
-        int FindEnd(ReadOnlySpan<char> text, int room)
-        {
-            var end = 0;
-            while (end < text.Length && GetCharacterLength(text[end..]) is var next && end + next <= room)
-            {
-                end += next;
-            }
-
-            return end;
         }
     }
 
@@ -670,7 +655,8 @@ internal sealed class TextEditor(EditorText text)
         var before = buffer.Span[..text.Length];
         var result = buffer.Span.Slice(text.Length, rule.MaxLength);
         text.CopyTo(0, before);
-        if (!rule.Change(before, start, length, added, result, out var resultLength, out var caret))
+        var limit = MaxLength > 0 ? Math.Max(MaxLength, before.Length) : int.MaxValue;
+        if (!rule.Change(before, start, length, added, limit, result, out var resultLength, out var caret))
         {
             return false;
         }

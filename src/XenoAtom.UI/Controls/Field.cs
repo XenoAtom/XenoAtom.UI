@@ -15,7 +15,7 @@ namespace XenoAtom.UI.Controls;
 /// box, and several controls together keep their names and are in a group with the name of the label.
 /// </para>
 /// <para>
-/// The error of a <see cref="TextField"/>, such as the one of <see cref="TextBox.Validate"/>, is shown without any code. It takes the place of the help text, so a form with
+/// The error of a <see cref="TextField"/>, such as the one of <see cref="TextBox.Validate"/>, and the one of a <see cref="TextArea"/> is shown without any code. It takes the place of the help text, so a form with
 /// help texts does not move.
 /// </para>
 /// <code>
@@ -55,7 +55,7 @@ public partial class Field : Control
     [Bindable(Kind = PropertyKind.Content)]
     public partial string? Help { get; set; }
 
-    /// <summary>Gets or sets what is wrong, or <see langword="null"/>. It is for a control that does not know it itself, as a text field does.</summary>
+    /// <summary>Gets or sets what is wrong, or <see langword="null"/>. It is for a control that does not know it itself, as a field for text does.</summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial string? Error { get; set; }
 
@@ -77,7 +77,7 @@ public partial class Field : Control
     }
 
     /// <summary>Gets what is wrong, as it is shown: the <see cref="Error"/>, or the one that the control has found itself.</summary>
-    public string? ShownError => Error ?? (Control as TextField)?.Error;
+    public string? ShownError => Error ?? (Control as IHasError)?.Error;
 
     /// <summary>Gets the visual with the <see cref="Label"/>. A renderer gives it its place and draws it.</summary>
     public Visual LabelPart => _label;

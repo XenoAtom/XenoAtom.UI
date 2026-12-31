@@ -326,7 +326,16 @@ public sealed partial class ScrollViewer : Control
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
-        if (e.Modifiers != KeyModifiers.None || LeavesKeys)
+        if (!LeavesKeys)
+        {
+            ScrollWithKey(ref e);
+        }
+    }
+
+    /// <summary>Scrolls with a key that somebody else has got.</summary>
+    internal void ScrollWithKey(ref KeyEvent e)
+    {
+        if (e.Modifiers != KeyModifiers.None)
         {
             return;
         }

@@ -10,7 +10,11 @@ namespace Files.Model;
 /// A copy that is not complete yet. It has a hidden name in the folder in which it will be, so that a stop at any moment leaves nothing that looks like the whole. Nothing in the source changes until
 /// <see cref="DeleteSource"/>.
 /// </summary>
-internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> advance)
+/// <param name="run">The run.</param>
+/// <param name="isMove">Whether the source goes afterwards.</param>
+/// <param name="advance">Gets how much was done, and with what.</param>
+/// <param name="names">Other names for some files, by their paths in the source, or <see langword="null"/>.</param>
+internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> advance, IReadOnlyDictionary<string, string>? names = null)
 {
     /// <summary>What a file costs besides its bytes, for the progress.</summary>
     public const long FileCost = 16 * 1024;
@@ -52,7 +56,7 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
             {
                 foreach (var entry in Source.Read(next.From, new EntryTable(next.From)))
                 {
-                    open.Push((entry.Path, to, entry.Name));
+                    open.Push((entry.Path, to, names?.GetValueOrDefault(entry.Path) ?? entry.Name));
                 }
             }
         }
@@ -77,6 +81,11 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
     /// <summary>Gets all of it, after it has got its name.</summary>
     public FileTree GetTree(string path) => new(path, [.. _parts.Select((part, i) => (i == 0 ? "" : part.To[(Place.Length + 1)..], part.Copy!.Value))]);
 
+    /// <summary>Gets the names from the source that the copy could not have, by the path in the copy.</summary>
+    /// <param name="path">Where the copy is.</param>
+    public IReadOnlyDictionary<string, string> GetOtherNames(string path)
+        => _parts.Skip(1).Where(static part => Path.GetFileName(part.From) != Path.GetFileName(part.To)).ToDictionary(part => path + part.To[Place.Length..], static part => Path.GetFileName(part.From), StringComparer.Ordinal);
+
     /// <summary>Takes away what was copied until now.</summary>
     public void Discard()
     {
@@ -85,46 +94,87 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
             return;
         }
 
-        var hasAll = true;
-        for (var i = _parts.Count - 1; i >= 0; i--)
+        // Only the last one can be incomplete.
+        var place = Place;
+        var hasAll = _parts[^1].Copy is not null || TryDeleteIncomplete(_parts[^1]);
+        if (_parts[^1].Copy is null)
         {
-            hasAll &= TryDelete(_parts[i].To, _parts[i].Copy, _parts[i].Source.Kind, _parts[0].To);
+            _parts.RemoveAt(_parts.Count - 1);
+        }
+
+        if (_parts.Count > 0)
+        {
+            var tree = GetTree(place);
+            for (var i = 0; i < _parts.Count; i++)
+            {
+                if (_parts[i].Source.Kind == FileKind.Folder && IsThere(tree, i))
+                {
+                    // It can have the rights of the other one already, and those can say that nobody may change it.
+                    Source.MakeWritable(_parts[i].To);
+                }
+            }
+
+            for (var i = _parts.Count - 1; i >= 0; i--)
+            {
+                hasAll &= TryDelete(tree, i);
+            }
         }
 
         if (!hasAll)
         {
             run.HasLeftovers = true;
-            run.AddProblem($"What was copied until then could not be deleted. It is in {Path.GetDirectoryName(Place)} and is called {Path.GetFileName(Place)}.");
+            run.AddProblem($"What was copied until then could not be deleted. It is in {Path.GetDirectoryName(place)} and is called {Path.GetFileName(place)}.");
         }
     }
 
-    /// <summary>Deletes what was copied from its old place. The copy has its name now, so nothing cancels this.</summary>
-    /// <param name="target">Where the copy is. When nobody finds it there, all of the source stays.</param>
+    /// <summary>
+    /// Deletes what was copied from its old place. The copy has its name now. All is compared once more, because somebody can have written into a file since it was copied, or have changed the copy. A
+    /// cancel until the end of this leaves all of the source.
+    /// </summary>
+    /// <param name="target">Where the copy is.</param>
     /// <returns>How many are gone, and how many had to stay.</returns>
     public (int Gone, int Kept) DeleteSource(string target)
     {
         var from = _parts[0].From;
         var aside = Path.Join(Path.GetDirectoryName(from), FileNames.GetPart());
+        var copy = GetTree(target);
+        var old = new FileTree(aside, [.. _parts.Select((part, i) => (i == 0 ? "" : part.From[(from.Length + 1)..], part.Source))]);
+        var isAside = false;
         try
         {
-            if (Source.Look(target) is not { } now || !now.IsSame(_parts[0].Copy!.Value))
-            {
-                return (0, _parts.Count);
-            }
-
             // With another name nobody finds it any more, so nobody writes into a file between the last look at it and its end.
             Source.Rename(from, aside);
+            isAside = true;
+            for (var i = 0; i < _parts.Count; i++)
+            {
+                run.CancellationToken.ThrowIfCancellationRequested();
+                if (!copy.Check(Source, i) || !old.Check(Source, i))
+                {
+                    throw new FileException($"{Path.GetFileName(_parts[i].From)} is not there any more.");
+                }
+
+                // Its date and its size do not tell all: a program that has the file open can write without another date.
+                if (_parts[i].Hash is { } hash && !hash.AsSpan().SequenceEqual(GetHash(aside + _parts[i].From[from.Length..], Path.GetFileName(_parts[i].From))))
+                {
+                    throw new FileException($"{Path.GetFileName(_parts[i].From)} has changed meanwhile.");
+                }
+            }
         }
-        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        catch (Exception exception) when (exception is OperationCanceledException || DiskThread.IsFromDisk(exception))
         {
+            if (isAside)
+            {
+                FileTransfer.BringBack(run, aside, from);
+            }
+
             return (0, _parts.Count);
         }
 
         var (gone, kept) = (0, 0);
         for (var i = _parts.Count - 1; i >= 0; i--)
         {
-            // It is still the file that was copied, or it stays. A folder goes only when nothing is in it, so what has come meanwhile stays too.
-            if (TryDelete(aside + _parts[i].From[from.Length..], _parts[i].Source, _parts[i].Source.Kind, from))
+            // It is still the file that was copied, and the copy is still there, or it stays. A folder goes only when nothing is in it, so what has come meanwhile stays too.
+            if (IsThere(copy, i) && TryDelete(old, i))
             {
                 gone++;
             }
@@ -140,6 +190,57 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
         }
 
         return (gone, kept);
+    }
+
+    private bool IsThere(FileTree tree, int index)
+    {
+        try
+        {
+            return tree.Check(Source, index);
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        {
+            return false;
+        }
+    }
+
+    private bool TryDelete(FileTree tree, int index)
+    {
+        try
+        {
+            tree.Delete(Source, index);
+            return true;
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Deletes a part of a file after an error, when it is ours for sure.</summary>
+    /// <returns>Whether nothing is there any more.</returns>
+    private bool TryDeleteIncomplete(Part part)
+    {
+        try
+        {
+            if (Source.Look(part.To) is not { } now)
+            {
+                return Path.GetDirectoryName(Place) is not { } folder || Source.Look(folder) is not null;
+            }
+
+            // An empty folder has nothing that somebody could miss.
+            if (now.Kind != part.Source.Kind || (now.Number != part.Number && now.Kind != FileKind.Folder))
+            {
+                return false;
+            }
+
+            Source.Delete(part.To, now.Kind);
+            return true;
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        {
+            return false;
+        }
     }
 
     /// <summary>Copies one of them.</summary>
@@ -177,9 +278,9 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
             catch (Exception exception) when (!isMove && !isFirst && stamp.Kind is not (FileKind.File or FileKind.Folder) && DiskThread.IsFromDisk(exception))
             {
                 // One link or pipe that this disk cannot have does not stop the copy of a folder. A move would lose it.
-                if (_parts[^1] is { Copy: null } part)
+                if (_parts[^1] is var part && part.To == to)
                 {
-                    if (!TryDelete(part.To, part.Copy, part.Source.Kind, _parts[0].To))
+                    if (!TryDeleteIncomplete(part))
                     {
                         throw;
                     }
@@ -195,6 +296,8 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
 
     private void Make(string from, EntryStamp stamp, string to, string detail)
     {
+        // Which file the copy is, as soon as there is one. After an error nothing else with its name is deleted.
+        FileNumber? number = null;
         try
         {
             switch (stamp.Kind)
@@ -206,6 +309,7 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
                     var done = 0L;
                     Source.CopyFile(from, to, count =>
                     {
+                        number = number is { } known && known.File != 0 ? known : TryGetNumber(to);
                         advance(count - done, detail);
                         done = count;
                     }, run.CancellationToken);
@@ -221,7 +325,7 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
         catch (Exception exception) when (exception is not FileException { Error: FileError.NameTaken or FileError.NameNotAllowed })
         {
             // A part of the file can be there. It is ours: the disk would have said that the name is taken.
-            _parts.Add(new Part(from, to, stamp, Copy: null));
+            _parts.Add(new Part(from, to, stamp, Copy: null, number ?? TryGetNumber(to)));
 
             // Nobody knows the hidden name.
             var hidden = Path.GetFileName(to);
@@ -231,9 +335,9 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
         }
 
         // Known before the next look, which can fail.
-        _parts.Add(new Part(from, to, stamp, Copy: null));
+        _parts.Add(new Part(from, to, stamp, Copy: null, number ?? TryGetNumber(to)));
         var copy = run.Look(to);
-        var part = _parts[^1] = new Part(from, to, stamp, copy);
+        var part = _parts[^1] = new Part(from, to, stamp, copy, copy.Number);
         CheckSource(part);
         if (stamp.Kind == FileKind.File)
         {
@@ -253,10 +357,23 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
                 }
 
                 CheckSource(part);
+                _parts[^1] = part with { Hash = first };
             }
         }
 
         advance(FileCost, detail);
+    }
+
+    private FileNumber? TryGetNumber(string path)
+    {
+        try
+        {
+            return Source.Look(path)?.Number;
+        }
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        {
+            return null;
+        }
     }
 
     private void CheckSource(Part part)
@@ -289,36 +406,6 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
         }
     }
 
-    /// <summary>Deletes one of them when it is still the same.</summary>
-    /// <param name="path">The path.</param>
-    /// <param name="stamp">What it was, or <see langword="null"/> for a copy of ours that nobody has seen since.</param>
-    /// <param name="kind">What it is.</param>
-    /// <param name="top">The path of the first one.</param>
-    /// <returns>Whether it is not there any more.</returns>
-    private bool TryDelete(string path, EntryStamp? stamp, FileKind kind, string top)
-    {
-        try
-        {
-            if (Source.Look(path) is not { } now)
-            {
-                // When the folder around all of it has gone too, somebody has taken the disk away, and the file is still on it.
-                return Path.GetDirectoryName(top) is not { } folder || Source.Look(folder) is not null;
-            }
-
-            if (stamp is { } last ? !now.IsSame(last) : now.Kind != kind)
-            {
-                return false;
-            }
-
-            Source.Delete(path, now.Kind);
-            return true;
-        }
-        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
-        {
-            return false;
-        }
-    }
-
-    /// <summary>One file, link or folder. The copy is <see langword="null"/> until somebody has looked at it.</summary>
-    private readonly record struct Part(string From, string To, EntryStamp Source, EntryStamp? Copy);
+    /// <summary>One file, link or folder. The copy is <see langword="null"/> until it is complete, and a file that moves has the hash of its content.</summary>
+    private readonly record struct Part(string From, string To, EntryStamp Source, EntryStamp? Copy, FileNumber? Number, byte[]? Hash = null);
 }

@@ -105,17 +105,22 @@ public sealed class DataGridRow : ItemRow
         => Grid.Columns.Bind.Places.Peek() is { } places && places.IndexOf(column) is >= 0 and var index ? index < places.Frozen ? FrozenPart : ScrolledPart : null;
 
     /// <summary>Finds the column under the pointer.</summary>
-    internal DataGridColumn? FindColumn(in Input.PointerEvent e)
+    internal DataGridColumn? FindColumn(in Input.PointerEvent e) => FindPart(e) is var (part, x) ? part.FindColumn(x) : null;
+
+    /// <summary>Gets whether the row shows nothing under the pointer.</summary>
+    internal bool IsFree(in Input.PointerEvent e) => FindPart(e) is var (part, x) && part.IsFree(x);
+
+    private (DataGridCells Part, double X) FindPart(in Input.PointerEvent e)
     {
         if (FrozenPart is { } part && e.GetPosition(part).X is var x && x >= 0 && x < part.Size.Width)
         {
-            return part.FindColumn(x);
+            return (part, x);
         }
 
         // On its way to the side the cells are not yet where they go, and the user presses what they see.
         var viewer = Owner.ScrollPart;
         var ahead = (viewer.Scroller?.GetOffsetOnWay() ?? viewer.Bind.Offset.Peek()).X - viewer.Bind.Offset.Peek().X;
-        return ScrolledPart.FindColumn(e.GetPosition(ScrolledPart).X + (IsRightToLeft ? -ahead : ahead));
+        return (ScrolledPart, e.GetPosition(ScrolledPart).X + (IsRightToLeft ? -ahead : ahead));
     }
 
     /// <inheritdoc/>

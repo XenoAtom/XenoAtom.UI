@@ -42,7 +42,7 @@ public abstract partial class DocumentEditor
     /// <param name="source">Who says it, such as <c>"compiler"</c>. Another source does not touch these notes.</param>
     /// <param name="notes">The notes, in any order. With none, the source has nothing to say any more.</param>
     /// <remarks>
-    /// <para>With the first call, a margin for the signs comes before the text, and it stays there. So call it at the start, with no notes, when they come later.</para>
+    /// <para>With the first call, a margin for the signs comes before the text, and it stays there. So call it at the start, with no notes, when they come later. A <see cref="TextArea"/> has no such margin.</para>
     /// <code>
     /// editor.SetNotes("compiler", [new EditorNote(start, length, EditorNoteKind.Error) { Text = "The name 'count' does not exist" }]);
     /// </code>
@@ -115,7 +115,10 @@ public abstract partial class DocumentEditor
         if (_notes is null)
         {
             _notes = new EditorNotes();
-            InsertMargin(0, new EditorSigns(this));
+            if (!IsField)
+            {
+                InsertMargin(0, new EditorSigns(this));
+            }
         }
 
         if (_notes.Set(source, notes, changes))
@@ -176,14 +179,15 @@ public abstract partial class DocumentEditor
 
             if (note.Note.Kind == EditorNoteKind.Error)
             {
-                semantics.Error = Join(semantics.Error, text);
+                semantics.Error = JoinSaid(semantics.Error, text);
             }
             else
             {
-                semantics.Help = Join(semantics.Help, text);
+                semantics.Help = JoinSaid(semantics.Help, text);
             }
         }
-
-        static string Join(string? first, string second) => first is { Length: > 0 } ? $"{first}. {second}" : second;
     }
+
+    /// <summary>Makes one text for a screen reader of two.</summary>
+    private protected static string JoinSaid(string? first, string second) => first is { Length: > 0 } ? $"{first.TrimEnd('.')}. {second}" : second;
 }
