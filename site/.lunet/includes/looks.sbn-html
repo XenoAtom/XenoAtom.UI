@@ -1,0 +1,7 @@
+<pre class="look-line" data-for="nocturne"><code class="language-csharp">app.Use(Theme.Nocturne);</code></pre>
+<pre class="look-line" data-for="aubade"><code class="language-csharp">app.Use(Theme.Aubade);</code></pre>
+<pre class="look-line" data-for="green"><code class="language-csharp">app.Use(Theme.Nocturne.WithAccent(Colors.SeaGreen));</code></pre>
+<pre class="look-line" data-for="rose"><code class="language-csharp">app.Use(Theme.Aubade.WithAccent(Colors.HotPink));</code></pre>
+<pre class="look-line" data-for="marcato"><code class="language-csharp">app.Use(Theme.Marcato);</code></pre>
+<pre class="look-line" data-for="large"><code class="language-csharp">app.Use(Theme.Aubade with { TextScale = 1.5 });</code></pre>
+<pre class="look-line" data-for="draft"><code class="language-csharp">app.Use(new DraftSkin());</code></pre>

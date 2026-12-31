@@ -17,6 +17,7 @@ The public website, <https://xenoatom.github.io/ui>, built with [lunet](https://
 | `img/shots/` | The pictures of apps. `../eng/site/Shots` takes them. Nobody edits one by hand |
 | `fonts/` | Recursive, the font of the framework, from `../artifacts/timbre`, and Outfit, the font of the logo, for headings |
 | `.lunet/layouts`, `.lunet/css`, `.lunet/js` | The look, over the [template of XenoAtom](https://github.com/XenoAtom/lunet_template). The page is white, or dark, with one accent from [Timbre](../artifacts/timbre/DESIGN.md) for links and buttons. Other colors come from the pictures and from the bands of the logo |
+| `.lunet/includes/bill.sbn-html`, `looks.sbn-html` | The code on the front page. `eng/site/Shots` writes them from `HomeShots.cs`, which also makes the pictures |
 | `.lunet/includes/bands-*.html` | The bands on the front page. `node ../eng/site/bands.mjs` writes them |
 | `config.scriban` | The name, the address, and the packages of the API reference with a line about each |
 
@@ -42,7 +43,7 @@ A page names the light picture of a shot: `![Files with a folder of photos](../i
 ```sh
 dotnet run --project eng/site/Shots -c Release                 # from the root of the repository: all pictures, in half a minute. It needs the program cwebp
 dotnet run --project eng/site/Shots -c Release -- files look   # only these shots
-dotnet run --project eng/site/Shots -c Release -- --data       # no pictures, only the data and the menu of the controls
+dotnet run --project eng/site/Shots -c Release -- --data       # no pictures, only the data and the menu of the controls, and the code on the front page
 dotnet test src/XenoAtom.UI.Site.Tests -c Release    # fails for a picture that is old, missing or that no page shows
 ```
 

@@ -40,11 +40,7 @@ internal static class AppShots
         new Shot<FilesWindow>("look", CreateFiles, ShowPictures)
         {
             Quality = 78,
-            Looks =
-            [
-                new("marcato", Theme.Marcato), new("draft", Theme.Nocturne, new DraftSkin()),
-                new("green", Theme.Nocturne.WithAccent(Colors.SeaGreen)), new("rose", Theme.Aubade.WithAccent(Colors.HotPink)), new("large", Theme.Aubade with { TextScale = 1.5 }),
-            ],
+            Looks = [.. HomeShots.Looks],
         },
         // A build has failed. Below is what it has written and found, and in the middle is a file with its changes.
         new Shot<EditorWindow>("editor", CreateEditor, static (app, editor) =>
