@@ -67,7 +67,7 @@ internal sealed class DragSession : DragController
     private UITimer? _landed;
 
     // Sends the picture there after the layout.
-    private Run? _flight;
+    private (Window Window, Run Run)? _flight;
 
     // What the system drags to another application now, and the window from which it went out.
     private (Window Window, DragData Data)? _out;
@@ -280,6 +280,12 @@ internal sealed class DragSession : DragController
         }
         finally
         {
+            if (isClosing && _flight is var (landing, _) && ReferenceEquals(landing, window))
+            {
+                // It has no further frame in which the picture comes to its place.
+                EndLanding();
+            }
+
             if (isClosing && _out is { } dragged && ReferenceEquals(dragged.Window, window))
             {
                 // The end would come to a window that is gone.
@@ -597,7 +603,7 @@ internal sealed class DragSession : DragController
             EndLanding();
         }
 
-        _flight = window.Queue.Add(
+        _flight = (window, window.Queue.Add(
             () =>
             {
                 using var untracked = Run.Untracked();
@@ -610,7 +616,7 @@ internal sealed class DragSession : DragController
                     EndLanding();
                 }
             },
-            Phase.Group.GetOrder(0));
+            Phase.Group.GetOrder(0)));
         if (!flies)
         {
             return;
@@ -628,7 +634,7 @@ internal sealed class DragSession : DragController
         var landing = _landing;
         _landing = null;
         _landed?.Stop();
-        _flight?.Dispose();
+        _flight?.Run.Dispose();
         _flight = null;
         landing?.Layer.Close();
         landing?.Overlay.Clear();
