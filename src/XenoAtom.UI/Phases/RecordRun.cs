@@ -182,7 +182,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         }
 
         // The picture of a control with a state stays alone, so that it can fade when the state ends. When controls do not fade, all of them share their pictures.
-        var control = _isCovered is null && visual is Control { IsPointerTarget: true } target && target.Scope!.Theme.AnimatesControls ? target : null;
+        var control = _isCovered is null && visual is Control { IsPointerTarget: true } target && window.Application!.ControlMotions.State != Motion.None ? target : null;
         var states = control?.GetFadingStates() ?? 0;
         var hasLook = states != 0 || (control is not null && HasOldLook(control));
         var isInLook = _isInLook;
@@ -392,14 +392,48 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     /// <param name="offset">Where it is now.</param>
     /// <param name="motion">How long a way takes.</param>
     /// <param name="isEven">
-    /// Whether it follows a value that the machine tells in steps, always with the same speed. Otherwise it answers the user: it goes like a spring when the theme lets
-    /// controls do this, and is there at once when not.
+    /// Whether it follows a value that the machine tells in steps, always with the same speed. Otherwise it answers the user, and goes like a spring.
     /// </param>
-    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven)
+    /// <param name="start">What <paramref name="offset"/> would have been before, when the part has another shape now.</param>
+    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven, PointF64? start = null)
     {
         var moving = window.Motions.GetPart(visual.Number, part);
-        var theme = visual.Scope!.Theme;
-        moving.SetTarget(offset, isEven ? motion : theme.GetControlMotion(motion), theme.Tempo, isEven, visual);
+        moving.SetTarget(offset, motion, window.Application!.MotionSpeed, isEven, visual, start);
+        Close();
+        _items.Add(new Item(ItemKind.Part) { Part = moving });
+    }
+
+    /// <summary>Begins a part of a visual that grows to its size when it has just come. When it has arrived it is a part no more, and shares its picture again.</summary>
+    /// <param name="visual">The visual.</param>
+    /// <param name="part">The number of the part.</param>
+    /// <param name="center">The place in this group that stays where it is.</param>
+    /// <param name="comes">Whether it was not there before.</param>
+    /// <param name="motion">How long it takes.</param>
+    /// <returns>Whether there is a part.</returns>
+    public bool TryBeginComing(Visual visual, int part, PointF64 center, bool comes, Motion motion)
+    {
+        var moving = window.Motions.FindPart(visual.Number, part);
+        if (!comes ? moving is not { IsComing: true } : motion == Motion.None)
+        {
+            return false;
+        }
+
+        moving ??= window.Motions.GetPart(visual.Number, part);
+        if (comes)
+        {
+            moving.Come(motion, window.Application!.MotionSpeed);
+        }
+
+        Close();
+        _items.Add(new Item(ItemKind.Part) { Part = moving, Offset = center });
+        return true;
+    }
+
+    /// <summary>Begins a part of a visual that fades in when it is seen for the first time.</summary>
+    public void BeginFadingIn(Visual visual, int part, Motion motion)
+    {
+        var moving = window.Motions.GetPart(visual.Number, part);
+        moving.FadeIn(motion, window.Application!.MotionSpeed);
         Close();
         _items.Add(new Item(ItemKind.Part) { Part = moving });
     }
@@ -409,7 +443,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     {
         Close();
         var way = new PointF64(to.X - from.X, to.Y - from.Y);
-        _items.Add(new Item(ItemKind.Loop) { Offset = from, Way = way, Period = period.GetDuration(visual.Scope!.Theme.Tempo), Number = visual.Number });
+        _items.Add(new Item(ItemKind.Loop) { Offset = from, Way = way, Period = period.GetDuration(window.Application!.MotionSpeed), Number = visual.Number });
     }
 
     /// <summary>Begins a part of a visual that passes through places, each at its moment.</summary>
@@ -436,7 +470,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     public void BeginPulse(Visual visual, Pulse pulse)
     {
         Close();
-        _items.Add(new Item(ItemKind.Pulse) { Pulse = pulse, Tempo = visual.Scope!.Theme.Tempo, Number = visual.Number });
+        _items.Add(new Item(ItemKind.Pulse) { Pulse = pulse, Speed = window.Application!.MotionSpeed, Number = visual.Number });
     }
 
     /// <summary>Begins the thumb of a scroll bar.</summary>
@@ -568,7 +602,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                     scene.EndGroup();
                     break;
                 case ItemKind.Part:
-                    item.Part!.BeginGroup(scene);
+                    item.Part!.BeginGroup(scene, Add(offset, item.Offset));
                     AddTo(scene, offset, around, ref next);
                     scene.EndGroup();
                     break;
@@ -587,7 +621,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                     scene.BeginGroup(new SceneGroup { Number = item.Number, Part = PulsePart, Opacity = 1 });
                     if (!window.Motions.IsReduced)
                     {
-                        scene.AddPulse(item.Pulse, item.Tempo);
+                        scene.AddPulse(item.Pulse, item.Speed);
                     }
 
                     AddTo(scene, offset, around, ref next);
@@ -626,7 +660,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                     scene.PopClip();
                     break;
                 case ItemKind.Fade:
-                    item.Fade!.AddTo(scene, Add(offset, item.Offset), item.Number, window.Scope!.Theme.Tempo);
+                    item.Fade!.AddTo(scene, Add(offset, item.Offset), item.Number, window.Application!.ControlMotions.State, window.Application.MotionSpeed);
                     break;
                 case ItemKind.EndGroup:
                     return;
@@ -822,7 +856,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
 
         public Pulse Pulse { get; init; }
 
-        public double Tempo { get; init; }
+        public double Speed { get; init; }
 
         public int Number { get; init; }
 

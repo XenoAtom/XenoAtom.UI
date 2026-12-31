@@ -280,7 +280,7 @@ sealed record LookRequest(
     string? Accent = null,
     string? Density = null,
     double? TextScale = null,
-    double? Tempo = null,
+    double? MotionSpeed = null,
     string? Direction = null,
     bool? HasReducedMotion = null,
     double? Width = null,

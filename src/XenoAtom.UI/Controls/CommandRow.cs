@@ -48,9 +48,6 @@ public sealed class CommandRow : ItemRow
     internal PaletteEntry Entry => _entry.Peek();
 
     /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override void OnAttached()
     {
         var style = SystemWindow!.Application!.KeyboardStyle;

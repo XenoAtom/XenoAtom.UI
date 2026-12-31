@@ -36,7 +36,7 @@ internal sealed class LookFade(WindowMotions motions)
         motions.Return(this);
     }
 
-    public void AddTo(Scene scene, PointF64 offset, int number, double tempo)
+    public void AddTo(Scene scene, PointF64 offset, int number, Motion motion, double speed)
     {
         if (motions.IsComposing && !_hasStarted)
         {
@@ -47,7 +47,8 @@ internal sealed class LookFade(WindowMotions motions)
             }
             else
             {
-                motions.Fade(ref _opacity, 0, Motion.Sixteenth, tempo);
+                _opacity = new MovingValue(1 - WindowMotions.FirstStep);
+                motions.Fade(ref _opacity, 0, motion, speed);
             }
         }
 

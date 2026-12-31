@@ -81,6 +81,11 @@ public sealed record ApplicationInfo
         }
     } = CultureInfo.CurrentCulture;
 
+    /// <summary>
+    /// Gets whether everything in the windows is at its place at once, also what the application gives a <see cref="Motion"/>. A test says it, so that it finds the end after each action.
+    /// </summary>
+    internal bool IsStill { get; init; }
+
     /// <summary>Gets the time of a clock since a start that never changes while the program runs.</summary>
     /// <param name="provider">The clock.</param>
     /// <returns>The time.</returns>

@@ -74,7 +74,7 @@ public sealed class SleepingAppTests
     public void Form_Scrolls()
     {
         var viewer = ScrollTests.CreateRows(200);
-        using var run = new ThreadedRun(() => new Window("Test") { Width = 400, Height = 100, Content = viewer }.WithAnimatedControls());
+        using var run = new ThreadedRun(() => new Window("Test") { Width = 400, Height = 100, Content = viewer }.WithSoftScrolling());
         run.FallAsleep();
         var frames = run.Window.Frames.Count;
         var top = GetTop();

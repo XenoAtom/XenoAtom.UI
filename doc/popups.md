@@ -197,7 +197,7 @@ A toast says that something has ended. It goes by itself.
 Toast.Show(list, "3 files are in the trash", undoCommand);
 ```
 
-It stands in the lower corner of the window for eight beats of the theme, which are 4 seconds. It stays longer while the pointer or the keyboard is on it, and behind a dialog. It does not go with its owner, only with the window. Up to three stand above each other. When a fourth comes, the oldest one is hidden until there is room, and its eight beats begin again when it is seen.
+It stands in the lower corner of the window for 4 seconds. It stays longer while the pointer or the keyboard is on it, and behind a dialog. It does not go with its owner, only with the window. Up to three stand above each other. When a fourth comes, the oldest one is hidden until there is room, and its eight beats begin again when it is seen.
 
 - The command gets a button with its keys. The toast closes when the command has run in this window, by the button, its keys or a menu. When several toasts offer the command, its keys mean the newest one, or the one that has the keyboard.
 - Anything can be in a toast, such as a lamp: `Toast.Show(list, new Lamp("The update is installed", LampState.Ok))`.

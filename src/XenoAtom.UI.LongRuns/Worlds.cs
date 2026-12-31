@@ -46,7 +46,8 @@ internal static class Worlds
         Density = (Density)random.Next(3),
         TextSize = 100 + (random.Next(3) * 25),
         Skin = (SkinChoice)random.Next(2),
-        AnimatesControls = random.Next(2) == 0,
+        MovesControls = random.Next(3) != 0,
+        HasSoftScrolling = random.Next(3) == 0,
         IsRightToLeft = random.Next(4) == 0,
     };
 

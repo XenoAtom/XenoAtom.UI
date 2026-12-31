@@ -10,7 +10,7 @@ namespace XenoAtom.UI;
 /// The last picture of a visual that has left its window. It goes from scene to scene until it has faded, and then the window thread does not draw it any more.
 /// Nothing in it takes the pointer.
 /// </summary>
-internal sealed class LeavingPicture(WindowMotions motions, int number, long scene, int group, MovingPlace place, Transition transition, Motion motion, double tempo)
+internal sealed class LeavingPicture(WindowMotions motions, int number, long scene, int group, MovingPlace place, Transition transition, Motion motion, double speed)
 {
     private readonly int _number = number;
     private MovingPlace _place = place;
@@ -19,6 +19,12 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, long sce
     private long _scene = scene;
     private int _group = group;
     private bool _hasStarted;
+
+    /// <summary>Gets up to where it is seen at the end of its way, or not a number for an edge that stays.</summary>
+    public SizeF64 Edges { get; init; } = new(double.NaN, double.NaN);
+
+    /// <summary>Gets the layer of which it is, when another one at the same place goes on from it.</summary>
+    public Layer? Layer { get; init; }
 
     /// <summary>
     /// Gets whether the last scene has its pictures. When what is around it was hidden for a scene, they are gone, and nobody has to see the rest of the way.
@@ -30,9 +36,9 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, long sce
     {
         for (var i = (motions.IsComposing ? pictures?.Count ?? 0 : 0) - 1; i >= 0; i--)
         {
-            if (pictures![i].IsThere && motions.Find(pictures[i]._number) is { } mover)
+            var picture = pictures![i];
+            if (picture.IsThere && (picture.Layer is { } layer ? motions.GoOnFrom(layer, picture._place) : motions.GoOnFrom(picture._number, picture._place)))
             {
-                mover.ComeBackFrom(pictures[i]._place);
                 pictures.RemoveAt(i);
             }
         }
@@ -74,9 +80,25 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, long sce
                 _hasStarted = true;
                 var (x, y) = (_place.X.Curve.Target, _place.Y.Curve.Target);
                 var chosen = motions.Choose(transition);
-                motions.Go(ref _place, new PointF64(x + chosen.Way.Width, y + chosen.Way.Height), motion, tempo);
-                motions.Fade(ref _place.Fade, chosen.Fades ? 0 : 1, motion, tempo);
-                motions.Grow(ref _place.Scale, chosen.Scale, motion, tempo);
+                motions.Go(ref _place, new PointF64(x + chosen.Way.Width, y + chosen.Way.Height), motion, speed);
+                motions.Fade(ref _place.Fade, chosen.Fades ? 0 : 1, motion, speed);
+                motions.Grow(ref _place.Scale, chosen.Scale, motion, speed);
+                if (!double.IsNaN(Edges.Width))
+                {
+                    motions.MoveEdge(ref _place.Right, Edges.Width, motion, speed);
+                }
+
+                if (!double.IsNaN(Edges.Height))
+                {
+                    motions.MoveEdge(ref _place.Bottom, Edges.Height, motion, speed);
+                }
+
+                if (chosen.Covers)
+                {
+                    // It goes with what glides over it.
+                    motions.MoveEdge(ref _place.Bottom, 0, motions.Room.Motion, speed);
+                }
+
                 if (_place.HasEnded(motions.Clock))
                 {
                     return false;

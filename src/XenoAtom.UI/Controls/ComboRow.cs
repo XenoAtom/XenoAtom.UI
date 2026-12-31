@@ -31,9 +31,6 @@ public sealed class ComboRow : ItemRow
     public Visual Label => Content!;
 
     /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

@@ -259,13 +259,13 @@ public sealed class MotionCurveTests
     }
 
     [TestMethod]
-    public void Motion_FollowsTheTempo()
+    public void Motion_FollowsTheSpeed()
     {
-        Assert.AreEqual(TimeSpan.FromMilliseconds(250), Motion.Eighth.GetDuration(120));
-        Assert.AreEqual(TimeSpan.FromMilliseconds(500), Motion.Eighth.GetDuration(60));
-        Assert.AreEqual(Motion.Quarter.GetDuration(144), Motion.Eighth.GetDuration(72));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(250), Motion.Eighth.GetDuration(1));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(500), Motion.Eighth.GetDuration(.5));
+        Assert.AreEqual(Motion.Quarter.GetDuration(1.2), Motion.Eighth.GetDuration(.6));
         Assert.AreEqual(Motion.None, default);
-        Assert.AreEqual(TimeSpan.Zero, Motion.None.GetDuration(120));
+        Assert.AreEqual(TimeSpan.Zero, Motion.None.GetDuration(1));
         Assert.AreEqual(Motion.Eighth, new Motion(TimeSpan.FromMilliseconds(250)));
     }
 

@@ -1807,8 +1807,8 @@
             "format": "double",
             "default": null
           },
-          "tempo": {
-            "description": "The beats of motion in a minute.",
+          "motionSpeed": {
+            "description": "How fast everything moves, see Speed. It is for the whole application.",
             "type": ["number", "null"],
             "format": "double",
             "default": null

@@ -127,7 +127,7 @@ internal readonly record struct SceneLoop(PointF64 From, PointF64 Way, TimeSpan 
     /// <summary>Gets the place at a moment, on the clock of the application. All loops with the same period are in step.</summary>
     public PointF64 GetOffset(TimeSpan time)
     {
-        // With a very fast tempo a period can be nothing. Also a time before 0 has a place in one.
+        // With a very high speed a period can be nothing. Also a time before 0 has a place in one.
         var period = Math.Max(1, Period.Ticks);
         var place = time.Ticks % period;
         return GetOffset((place < 0 ? place + period : place) / (double)period);

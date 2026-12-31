@@ -14,8 +14,8 @@ internal sealed record GalleryOptions
 {
     public const string Usage = """
         gallery [--page Button] [--theme System|Nocturne|Aubade|Marcato] [--accent Green] [--density Compact|Regular|Touch]
-                [--text 150] [--skin Timbre|Draft] [--tempo 90] [--animated] [--motion System|Full|Less] [--rtl]
-                [--frame Content|System] [--software]
+                [--text 150] [--skin Timbre|Draft] [--speed 50] [--still] [--softscroll] [--motion System|Full|Less]
+                [--rtl] [--frame Content|System] [--software]
         """;
 
     /// <summary>Gets the first page, or <see langword="null"/> for the overview.</summary>
@@ -32,10 +32,14 @@ internal sealed record GalleryOptions
 
     public SkinChoice Skin { get; init; }
 
-    public int Tempo { get; init; } = 120;
+    /// <summary>Gets how fast everything moves, in percent.</summary>
+    public int Speed { get; init; } = 100;
 
     /// <summary>Gets whether controls glide and fade by themselves.</summary>
-    public bool AnimatesControls { get; init; }
+    public bool MovesControls { get; init; } = true;
+
+    /// <summary>Gets whether the wheel and the keys scroll softly.</summary>
+    public bool HasSoftScrolling { get; init; }
 
     public MotionChoice Motion { get; init; }
 
@@ -53,13 +57,14 @@ internal sealed record GalleryOptions
         for (var i = 0; i < args.Length; i++)
         {
             var name = args[i];
-            if (name is "--rtl" or "--software" or "--animated")
+            if (name is "--rtl" or "--software" or "--still" or "--softscroll")
             {
                 options = name switch
                 {
                     "--rtl" => options with { IsRightToLeft = true },
                     "--software" => options with { IsSoftware = true },
-                    _ => options with { AnimatesControls = true },
+                    "--still" => options with { MovesControls = false },
+                    _ => options with { HasSoftScrolling = true },
                 };
                 continue;
             }
@@ -81,7 +86,7 @@ internal sealed record GalleryOptions
                 "--motion" => TryRead<MotionChoice>(value, out var motion) ? options with { Motion = motion } : null,
                 "--frame" => TryRead<WindowFrameKind>(value, out var frame) && frame != WindowFrameKind.None ? options with { Frame = frame } : null,
                 "--text" => TryReadNumber(value, 50, 300, out var size) ? options with { TextSize = size } : null,
-                "--tempo" => TryReadNumber(value, 30, 300, out var tempo) ? options with { Tempo = tempo } : null,
+                "--speed" => TryReadNumber(value, 5, 400, out var speed) ? options with { Speed = speed } : null,
                 _ => null,
             };
             if (next is null)

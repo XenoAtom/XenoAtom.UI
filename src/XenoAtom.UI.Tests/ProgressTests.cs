@@ -594,7 +594,7 @@ public sealed class ProgressTests
             Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Start },
             FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
         }.Use(isDraft ? new DraftSkin() : new Skin()),
-        scale);
+        Moving.Options with { Scale = scale });
 
     private static void AssertRests(TestApplication app) => Assert.AreEqual(0, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(2))).Frames);
 

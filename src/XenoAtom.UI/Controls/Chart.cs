@@ -98,9 +98,6 @@ public abstract partial class Chart : Control
     /// <inheritdoc/>
     protected internal override bool IsFocusable => true;
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     /// <summary>Gets the time zone of the app.</summary>
     internal TimeZoneInfo TimeZone => (SystemWindow?.Application?.TimeProvider ?? TimeProvider.System).LocalTimeZone;
 

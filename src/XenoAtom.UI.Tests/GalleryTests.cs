@@ -211,6 +211,28 @@ public sealed class GalleryTests
     }
 
     [TestMethod]
+    public void TheTimesOfMotion_ChangeWhileTheAppRuns()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Motion" }), s_light);
+        var times = app.Find(Role.Button, "Times");
+        Assert.IsFalse(app.Exists(Role.ComboBox, "Opens"), "They are closed at the start.");
+        Assert.IsNull(times.Value);
+        times.Click();
+        app.Find(Role.ComboBox, "Opens").ScrollIntoView();
+        app.Find(Role.ComboBox, "Opens").Click();
+        app.Find(Role.ListItem, "At once").Click();
+        app.Find(Role.RadioButton, "200 %").Click();
+        Assert.AreEqual(MotionSettings.Default with { Open = Motion.None, Speed = 2 }, app.Application.Motions);
+        Assert.AreEqual("1 changed", times.Value, "So nobody wonders why something is slow while they are closed.");
+        app.Find(Role.Button, "All at once").Click();
+        Assert.AreEqual(MotionSettings.None with { Speed = 2 }, app.Application.Motions);
+        Assert.AreEqual("7 changed", times.Value, "The wheel has no time in both.");
+        app.Find(Role.Button, "Reset").Click();
+        Assert.IsNull(times.Value);
+        Assert.AreEqual(MotionSettings.Default with { Speed = 2 }, app.Application.Motions);
+    }
+
+    [TestMethod]
     public void TheLook_ChangesTheWholeApp()
     {
         using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions()), s_light);
@@ -221,9 +243,10 @@ public sealed class GalleryTests
         app.Find(Role.ToggleButton, "Aubade").Click();
         Assert.AreEqual(Theme.Aubade, GetTheme());
         app.Find(Role.RadioButton, "Touch").Click();
-        app.Find(Role.RadioButton, "90").Click();
+        app.Find(Role.RadioButton, "50 %").Click();
         app.Find(Role.RadioButton, "150").Click();
-        Assert.AreEqual(Theme.Aubade with { Density = Density.Touch, Tempo = 90, TextScale = 1.5 }, GetTheme());
+        Assert.AreEqual(Theme.Aubade with { Density = Density.Touch, TextScale = 1.5 }, GetTheme());
+        Assert.AreEqual(MotionSettings.Default with { Speed = .5 }, app.Application.Motions);
 
         Theme GetTheme() => app.Application.Scope.Theme;
     }
@@ -439,8 +462,8 @@ public sealed class GalleryTests
     [TestMethod]
     public void Options_AreRead()
     {
-        Assert.IsTrue(GalleryOptions.TryParse(["--page", "textbox", "--theme", "aubade", "--accent", "green", "--tempo", "90", "--motion", "less", "--animated", "--software", "--rtl"], out var options, out _));
-        Assert.AreEqual(new GalleryOptions { Page = "Text box", Theme = ThemeChoice.Aubade, Accent = "Green", Tempo = 90, Motion = MotionChoice.Less, AnimatesControls = true, IsSoftware = true, IsRightToLeft = true }, options);
+        Assert.IsTrue(GalleryOptions.TryParse(["--page", "textbox", "--theme", "aubade", "--accent", "green", "--speed", "50", "--motion", "less", "--still", "--softscroll", "--software", "--rtl"], out var options, out _));
+        Assert.AreEqual(new GalleryOptions { Page = "Text box", Theme = ThemeChoice.Aubade, Accent = "Green", Speed = 50, Motion = MotionChoice.Less, MovesControls = false, HasSoftScrolling = true, IsSoftware = true, IsRightToLeft = true }, options);
     }
 
     [TestMethod]

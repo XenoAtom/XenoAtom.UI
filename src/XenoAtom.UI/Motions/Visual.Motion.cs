@@ -16,6 +16,9 @@ public partial class Visual
     // Whether what is directly in this visual glides, comes and goes as a structure wants it: this one, or the one around it.
     private bool _movesChildren;
 
+    // Whether something has sent this visual on a way, such as a list its rows.
+    private bool _hasGlided;
+
     /// <summary>
     /// Gets or sets how this visual goes to another place that the layout gives it. By default it is there at once.
     /// </summary>
@@ -83,11 +86,42 @@ public partial class Visual
     internal bool HasMover(out Visual? owner)
     {
         owner = PlaceParent is { _movesChildren: true } parent ? (parent.HasContentOnly ? parent : parent.Parent) : null;
-        return _hasEffects || owner is not null || ScrolledBy is not null || HasGlided;
+        return _hasEffects || owner is not null || ScrolledBy is not null || _hasGlided;
     }
 
-    /// <summary>Gets whether something has sent this visual on a way with <see cref="Mover.GlideFrom"/>.</summary>
-    internal virtual bool HasGlided => false;
+    /// <summary>Gets what sends this visual on a way to its place. From now on it is a group of its own in the scene.</summary>
+    internal Mover StartGlide()
+    {
+        KeepReadyToGlide();
+        SystemWindow!.InvalidateScene();
+
+        // Something else can have effects for it already.
+        HasMover(out var owner);
+        return SystemWindow.Motions.Get(this, owner);
+    }
+
+    /// <summary>Makes this visual a group of its own already now, so that something in it can leave while it glides.</summary>
+    internal void KeepReadyToGlide()
+    {
+        if (!_hasGlided)
+        {
+            _hasGlided = true;
+            PlaceParent?.Group?.Invalidate();
+        }
+    }
+
+    /// <summary>This visual shows something else, which is at its place at once. So it needs nothing any more that lets it glide.</summary>
+    internal void EndGlide()
+    {
+        if (_hasGlided)
+        {
+            _hasGlided = false;
+            PlaceParent?.Group?.Invalidate();
+        }
+    }
+
+    /// <summary>Gets how long the transition of what is in this visual takes, when the times come from <see cref="Application.Motions"/>.</summary>
+    internal virtual (Motion Coming, Motion Leaving)? GetControlTransition(MotionSettings motions) => null;
 
     /// <summary>For a list: lets its rows glide too.</summary>
     private protected virtual void MoveRows()
@@ -106,7 +140,7 @@ public partial class Visual
 
     /// <summary>
     /// Scrolls all that is around this visual as far as necessary, until the user can see it with some room around it. It happens after the next layout, so a
-    /// visual that was just added is found. The content is there at once, or after an eighth with <see cref="Theme.AnimatesControls"/>.
+    /// visual that was just added is found. The content is there at once, or after <see cref="MotionSettings.Scroll"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void ScrollIntoView() => ScrollLater(null);
@@ -137,8 +171,8 @@ public partial class Visual
         }
     }
 
-    /// <summary>Gets the motion of something that a control does by itself, as the theme here wants it.</summary>
-    internal Motion GetControlMotion(Motion motion) => Scope?.Theme.GetControlMotion(motion) ?? Motion.None;
+    /// <summary>Gets how long what a control does by itself takes. Out of a window it takes no time.</summary>
+    internal MotionSettings ControlMotions => SystemWindow?.Application?.ControlMotions ?? MotionSettings.None;
 
     /// <summary>
     /// Gets whether no scroll viewer around this visual hides it, now or on the way to where its content goes. The window can still be behind another one, and the visual behind something else.

@@ -22,16 +22,16 @@ public sealed class InterruptedTests
     {
         using var bench = new ViewBench("gallery");
         var app = bench.App;
-        app.Find(Role.NumberBox, "Tempo").Focus();
+        app.Find(Role.NumberBox, "Speed").Focus();
         app.PressKey(Key.A, KeyModifiers.Control);
         app.Type("2500");
         app.PressKey(Key.Tab);
         app.FinishMotion();
         app.Find(Role.Switch, "Right to left").Toggle();
         app.WaitUntil(() => bench.Computer.GetValue("gallery", "isRightToLeft") == "true");
-        Assert.AreEqual("120", bench.Computer.GetValue("gallery", "tempo"));
-        Assert.AreEqual("2500", app.Find(Role.NumberBox, "Tempo").Value);
-        Assert.IsNotNull(app.Find(Role.NumberBox, "Tempo").Error);
+        Assert.AreEqual("100", bench.Computer.GetValue("gallery", "speed"));
+        Assert.AreEqual("2500 %", app.Find(Role.NumberBox, "Speed").Value);
+        Assert.IsNotNull(app.Find(Role.NumberBox, "Speed").Error);
     }
 
     [TestMethod]

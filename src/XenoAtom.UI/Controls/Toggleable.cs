@@ -17,6 +17,9 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public abstract partial class Toggleable : Pressable
 {
+    // Whether it had a mark in its last picture.
+    private DrawnMark _drawn;
+
     // Whether somebody has pressed it. Only then a value outlives a hot reload: else it is the one of the new code.
     private bool _isUsed;
 
@@ -63,6 +66,9 @@ public abstract partial class Toggleable : Pressable
             TakeState(toggle);
         }
     }
+
+    /// <summary>Gets whether the mark in the next picture was not there before.</summary>
+    internal bool TakeNewMark(bool hasMark) => _drawn.Take(this, hasMark);
 
     /// <summary>Takes over what a press has changed in the control that was here before hot reload.</summary>
     private protected virtual void TakeState(Toggleable old) => Turn(old.IsOn);

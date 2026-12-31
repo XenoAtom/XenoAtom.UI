@@ -19,7 +19,7 @@ public sealed class GalleryPage(GroupEditor group) : SettingsPage(group)
     /// <inheritdoc/>
     protected override Visual BuildContent() => new VStack(
         new ComputedVisual(CreatePreview),
-        new Form(Edit("theme"), Edit("accent"), Edit("skin"), Edit("density"), Edit("textSize"), Edit("tempo"), Edit("animatesControls"), Edit("motion"), Edit("isRightToLeft"))) { Spacing = 20, HorizontalAlignment = HorizontalAlignment.Stretch };
+        new Form(Edit("theme"), Edit("accent"), Edit("skin"), Edit("density"), Edit("textSize"), Edit("speed"), Edit("movesControls"), Edit("motion"), Edit("isRightToLeft"))) { Spacing = 20, HorizontalAlignment = HorizontalAlignment.Stretch };
 
     private static Color? GetAccent(string? name) => name switch
     {

@@ -173,9 +173,6 @@ public sealed partial class ScrollViewer : Control
     /// <remarks>It has the keyboard when nothing in it can have it. Otherwise nobody could scroll a long text with keys. Without any room nobody would see it.</remarks>
     protected internal override bool IsFocusable => !LeavesKeys && MaxOffset != default && Viewport is { Width: > 0, Height: > 0 } && _content is { } content && !HasFocusable(content);
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     /// <summary>Scrolls to an offset.</summary>
     /// <param name="offset">Where the content goes. A value beyond the end is the end.</param>
     /// <param name="motion">How long it takes. <see cref="Offset"/> has the new value at once.</param>
@@ -323,7 +320,7 @@ public sealed partial class ScrollViewer : Control
             var (x, y) = e.Modifiers == KeyModifiers.Shift && e.Scroll.X == 0 ? (e.Scroll.Y, 0) : (e.Scroll.X, e.Scroll.Y);
             
             // The small parts that fingers give are there at once, as in the window thread.
-            e.IsHandled = TryScrollBy((IsRightToLeft ? -x : x) * Step, y * Step, e.Scroll.HasSteps ? GetControlMotion(Motion.Eighth) : Motion.None);
+            e.IsHandled = TryScrollBy((IsRightToLeft ? -x : x) * Step, y * Step, e.Scroll.HasSteps ? ControlMotions.Scroll : Motion.None);
         }
     }
 
@@ -391,7 +388,7 @@ public sealed partial class ScrollViewer : Control
     }
 
     /// <summary>Scrolls when there is something left in this direction. Otherwise a scroll viewer around this one can do it.</summary>
-    internal bool TryScrollBy(double x, double y) => TryScrollBy(x, y, GetControlMotion(Motion.Eighth));
+    internal bool TryScrollBy(double x, double y) => TryScrollBy(x, y, ControlMotions.Scroll);
 
     private bool TryScrollBy(double x, double y, Motion motion)
     {

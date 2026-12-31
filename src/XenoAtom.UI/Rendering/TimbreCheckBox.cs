@@ -39,9 +39,14 @@ public class TimbreCheckBox : ControlRenderer<CheckBox>
         ArgumentNullException.ThrowIfNull(control);
         var place = GetBox(control, context);
         DrawFace(control, context, place);
-        if (control.IsOn || control.IsMixed)
+        var hasMark = control.IsOn || control.IsMixed;
+        var comes = control.TakeNewMark(hasMark);
+        if (hasMark)
         {
-            DrawMark(control, context, place);
+            using (context.Coming(place.Center, comes))
+            {
+                DrawMark(control, context, place);
+            }
         }
 
         context.Content(control, GetInk(control));

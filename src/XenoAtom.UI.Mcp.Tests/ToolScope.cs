@@ -24,10 +24,19 @@ internal sealed class ToolScope : IInspectedApps, IDisposable
     {
     }
 
-    public ToolScope(Func<Window> create, McpEndpointOptions options)
+    /// <summary>Creates one for a test in which everything moves as for a user.</summary>
+    public ToolScope(Func<Window> create, TestOptions test) : this(create, new McpEndpointOptions { LastTime = TimeSpan.FromSeconds(20) }, test)
+    {
+    }
+
+    public ToolScope(Func<Window> create, McpEndpointOptions options) : this(create, options, new TestOptions())
+    {
+    }
+
+    private ToolScope(Func<Window> create, McpEndpointOptions options, TestOptions test)
     {
         // As in each real app, the windows have a thread of their own. A test on one thread does not see that this one uses what belongs to the other.
-        App = new TestApplication(create, new TestOptions { Threads = TestThreads.Two });
+        App = new TestApplication(create, test with { Threads = TestThreads.Two });
         var (one, two) = JsonRpcMemoryTransport.CreatePair();
         _endpoint = McpEndpoint.Serve(App.Application, one, options);
         _reader = new JsonRpcConnection(two);

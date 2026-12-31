@@ -279,7 +279,7 @@ internal abstract partial class GridColumns(ItemsView grid)
         var x = Math.Clamp(Math.Min(start, Math.Max(offset.X, end)), 0, viewer.PeekMaxOffset().X);
         if (x != offset.X)
         {
-            viewer.ScrollTo(new PointF64(x, offset.Y), grid.GetControlMotion(Motion.Eighth));
+            viewer.ScrollTo(new PointF64(x, offset.Y), grid.ControlMotions.Scroll);
         }
     }
 

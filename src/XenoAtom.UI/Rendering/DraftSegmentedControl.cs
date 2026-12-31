@@ -6,7 +6,7 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>Draws a segmented control as a frame, with a thick line below the chosen segment. With <see cref="Theme.AnimatesControls"/> the line glides to its new place.</summary>
+/// <summary>Draws a segmented control as a frame, with a thick line below the chosen segment. The line glides to its new place.</summary>
 public class DraftSegmentedControl : ControlRenderer<SegmentedControl>
 {
     private const int Mark = 1;
@@ -35,10 +35,11 @@ public class DraftSegmentedControl : ControlRenderer<SegmentedControl>
         DrawFace(control, context);
         if (SegmentRow.GetChosen(control) is { } place)
         {
-            // Its center glides, because the next one can have another width. It can also be in another row.
-            using (context.Moving(Mark, new PointF64(place.Center.X, place.Top), control.TakeMarkMotion()))
+            // The next one can have another width, and can be in another row.
+            var (motion, start) = control.TakeMarkMotion(place);
+            using (context.Moving(Mark, new PointF64(place.Left, place.Top), motion, start))
             {
-                DrawMark(control, context, RectF64.FromSize(-place.Width / 2, 0, place.Width, place.Height));
+                DrawMark(control, context, RectF64.FromSize(0, 0, place.Width, place.Height));
             }
         }
 

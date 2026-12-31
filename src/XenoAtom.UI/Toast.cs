@@ -13,30 +13,30 @@ namespace XenoAtom.UI;
 /// <code>
 /// Toast.Show(window, "3 files are in the trash", undoCommand);
 /// </code>
-/// It stands in the lower corner of the window for eight beats of the theme, and longer while the pointer or the keyboard is on it. F6 goes to its button. The three newest
+/// It stands in the lower corner of the window for four seconds, and longer while the pointer or the keyboard is on it. F6 goes to its button. The three newest
 /// messages are shown, and older ones wait for their place. An error does not belong here: it stays where it has happened.
 /// </remarks>
 public sealed class Toast
 {
-    private const int Beats = 8;
+    // The time to read it. It is no motion, so the speed of these does not count.
+    private static readonly TimeSpan s_time = TimeSpan.FromSeconds(4);
 
     private readonly ToastPanel _panel;
     private readonly Layer _layer;
-    private readonly TimeSpan _beat;
     private readonly UITimer _timer;
     private bool _isSeen;
 
-    private Toast(ToastPanel panel, Layer layer, TimeSpan beat)
+    private Toast(ToastPanel panel, Layer layer)
     {
-        (_panel, _layer, _beat) = (panel, layer, beat);
-        _timer = new UITimer(beat * Beats, OnTime);
+        (_panel, _layer) = (panel, layer);
+        _timer = new UITimer(s_time, OnTime);
     }
 
     /// <summary>Gets whether it can be seen.</summary>
     public bool IsOpen => _panel.SystemWindow is not null;
 
     /// <summary>
-    /// Gets or sets whether it stays until <see cref="Close"/>, such as for a copy that is at work. When this ends, the message has its eight beats again. By default
+    /// Gets or sets whether it stays until <see cref="Close"/>, such as for a copy that is at work. When this ends, the message has its four seconds again. By default
     /// <see langword="false"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
@@ -110,6 +110,7 @@ public sealed class Toast
         {
             // The newest one is next to the edge.
             var stack = (VStack)layer.Content;
+            MakeRoom(window, stack);
             stack.Add(panel);
         }
         else
@@ -119,7 +120,7 @@ public sealed class Toast
             layer.Open(window);
         }
 
-        var toast = new Toast(panel, layer, TimeSpan.FromMinutes(1 / window.Scope!.Theme.Tempo));
+        var toast = new Toast(panel, layer);
         panel.Ended = toast.Close;
         if (toast.IsOpen)
         {
@@ -168,9 +169,13 @@ public sealed class Toast
         }
         else
         {
+            MakeRoom(window, stack);
             stack.Remove(_panel);
         }
     }
+
+    // The new one is complete in the first frame, and comes up together with the others.
+    private static void MakeRoom(Window window, VStack stack) => window.Motions.Room.Keep(stack.Children[0], window.ControlMotions.Open, cuts: false);
 
     /// <summary>Sets what a screen reader says instead of the texts in the message, when these change all the time.</summary>
     internal void SetName(Func<string?> getName) => _panel.Name(getName);
@@ -211,7 +216,7 @@ public sealed class Toast
         _timer.Stop();
         if (_isSeen && !StaysOpen && IsOpen)
         {
-            _timer.Interval = _beat * Beats;
+            _timer.Interval = s_time;
             _timer.Start();
         }
     }
@@ -221,7 +226,7 @@ public sealed class Toast
         if (_panel.SystemWindow is { } window && (_panel.IsHovered || _panel.IsSelfOrAround(window.FocusedVisual) || window.IsBehindModalLayer(_panel)))
         {
             // The user reads it, or has to answer something else first.
-            _timer.Interval = _beat * (Beats / 2);
+            _timer.Interval = s_time / 2;
             _timer.Start();
             return;
         }

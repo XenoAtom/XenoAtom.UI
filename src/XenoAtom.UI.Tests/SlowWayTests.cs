@@ -439,7 +439,7 @@ public sealed class SlowWayTests
 
     private sealed class Lamp(Pulse pulse) : Visual
     {
-        public bool IsDarkAt(TimeSpan time) => pulse.GetValue(time, Window!.Application!.Theme.Tempo).Opacity == 0;
+        public bool IsDarkAt(TimeSpan time) => pulse.GetValue(time, Window!.Application!.MotionSpeed).Opacity == 0;
 
         protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(16, 16));
 

@@ -21,6 +21,12 @@ internal sealed class WindowMotions(Window window)
     /// <summary>The part of a pixel that nobody sees.</summary>
     private const double Tolerance = .05;
 
+    /// <summary>How much of a fade of a control the first frame shows already. The answer to a press is so in the same frame as without a motion.</summary>
+    public const double FirstStep = .25;
+
+    /// <summary>How much earlier a spring from rest begins, in its times, so that the first frame shows <see cref="FirstStep"/> of its way. When it is fastest it goes a fifth in one frame, so this is no jump.</summary>
+    private const double Lead = .153;
+
     private readonly Dictionary<int, Mover> _movers = [];
     private readonly Dictionary<int, MovingPart> _parts = [];
     private readonly Stack<LookFade> _freeFades = new();
@@ -34,6 +40,9 @@ internal sealed class WindowMotions(Window window)
     private long _lastBatch;
     private TimeSpan _start;
     private long _scene;
+
+    /// <summary>Gets what lets everything glide that stands around something which opens or closes.</summary>
+    public RoomRun Room => field ??= new RoomRun(window);
 
     /// <summary>Gets whether nothing in the window can move.</summary>
     public bool IsEmpty => _movers.Count == 0;
@@ -84,7 +93,7 @@ internal sealed class WindowMotions(Window window)
         var application = window.Application!;
 
         // A popup opens while the user looks. A window appears complete.
-        HasNoWays = (!view.Refresh() && ReferenceEquals(view, Main)) || IsUnseen;
+        HasNoWays = (!view.Refresh() && ReferenceEquals(view, Main)) || IsUnseen || application.IsStill;
         IsReduced = application.HasReducedMotion;
         var now = ApplicationInfo.GetTime(application.TimeProvider);
 
@@ -172,6 +181,41 @@ internal sealed class WindowMotions(Window window)
 
     public Mover? Find(int number) => _movers.GetValueOrDefault(number);
 
+    /// <summary>A visual that has left can be back. Then it goes on from where its last picture is seen.</summary>
+    /// <param name="number">The number of the visual.</param>
+    /// <param name="place">Where the picture is.</param>
+    /// <returns>Whether it is back.</returns>
+    public bool GoOnFrom(int number, in MovingPlace place)
+    {
+        var mover = Find(number);
+        mover?.ComeBackFrom(place);
+        return mover is not null;
+    }
+
+    /// <summary>Something can have opened a layer again that has just closed. Then this other layer goes on from where the last picture is seen, and a scrim does not get lighter between two dialogs.</summary>
+    /// <param name="old">The layer that has closed.</param>
+    /// <param name="place">Where the picture is.</param>
+    /// <returns>Whether there is another one.</returns>
+    public bool GoOnFrom(Layer old, in MovingPlace place)
+    {
+        foreach (var layer in window.Layers)
+        {
+            if (old.IsModal && layer is { IsModal: true, IsOfControl: true } && FindPart(layer.Number, Layer.ScrimPart) is { IsNew: true } scrim)
+            {
+                scrim.ComeBackFrom(place);
+                return true;
+            }
+
+            if (old.IsAgain(layer) && Find(layer.Number) is { HasPlace: false } mover)
+            {
+                mover.ComeBackFrom(place);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Gets what remembers where a visual is, and creates it for one that begins to have effects.</summary>
     /// <param name="visual">The visual.</param>
     /// <param name="owner">What decides how it comes and goes, or <see langword="null"/>.</param>
@@ -188,18 +232,18 @@ internal sealed class WindowMotions(Window window)
     }
 
     /// <summary>Gets what remembers where a part of a visual is.</summary>
-    public MovingPart GetPart(int number, int part)
+    public MovingPart GetPart(int number, int part) => FindPart(number, part) ?? (_parts[number] = new MovingPart(this, number, part, _parts.GetValueOrDefault(number)));
+
+    /// <summary>Gets the same, or <see langword="null"/> when nobody has asked for it yet.</summary>
+    public MovingPart? FindPart(int number, int part)
     {
-        _parts.TryGetValue(number, out var first);
-        for (var found = first; found is not null; found = found.Next)
+        var found = _parts.GetValueOrDefault(number);
+        while (found is not null && found.Part != part)
         {
-            if (found.Part == part)
-            {
-                return found;
-            }
+            found = found.Next;
         }
 
-        return _parts[number] = new MovingPart(this, number, part, first);
+        return found;
     }
 
     /// <summary>Gets a fade from an old look to a new one. It gives itself back.</summary>
@@ -210,11 +254,9 @@ internal sealed class WindowMotions(Window window)
     /// <summary>A visual leaves the window.</summary>
     public void Forget(Visual visual)
     {
-        if (Remove(visual.Number) is { } mover)
-        {
-            mover.Leave();
-            mover.Dispose();
-        }
+        // The last picture of a layer needs one of its parts.
+        Find(visual.Number)?.Leave();
+        Remove(visual.Number)?.Dispose();
     }
 
     /// <summary>A visual shows something else from now on. What it was is gone at once.</summary>
@@ -251,11 +293,11 @@ internal sealed class WindowMotions(Window window)
     /// <param name="place">The place.</param>
     /// <param name="target">Where it goes.</param>
     /// <param name="motion">How long it takes.</param>
-    /// <param name="tempo">The tempo of the theme.</param>
-    public void Go(ref MovingPlace place, PointF64 target, Motion motion, double tempo)
+    /// <param name="speed">How fast everything moves in the application.</param>
+    public void Go(ref MovingPlace place, PointF64 target, Motion motion, double speed)
     {
-        Go(ref place.X, target.X, IsReduced ? Motion.None : motion, tempo, Tolerance / window.Scale);
-        Go(ref place.Y, target.Y, IsReduced ? Motion.None : motion, tempo, Tolerance / window.Scale);
+        Go(ref place.X, target.X, IsReduced ? Motion.None : motion, speed, Tolerance / window.Scale);
+        Go(ref place.Y, target.Y, IsReduced ? Motion.None : motion, speed, Tolerance / window.Scale);
     }
 
     /// <summary>
@@ -285,6 +327,9 @@ internal sealed class WindowMotions(Window window)
         Follow(ref place.Y, target.Y, duration);
     }
 
+    /// <summary>Moves the edge up to which something is seen.</summary>
+    public void MoveEdge(ref MovingValue edge, double target, Motion motion, double speed) => Go(ref edge, target, motion, speed, Tolerance / window.Scale);
+
     private void Follow(ref MovingValue value, double target, TimeSpan duration)
     {
         if (value.Curve.Target != target)
@@ -299,13 +344,13 @@ internal sealed class WindowMotions(Window window)
         => value.HasEnded(Clock) ? TimeSpan.Zero : value.Curve.End - (Clock.IsNew(value.Batch) ? value.Curve.Start : Clock.GetTime(value.Batch));
 
     /// <summary>Shows more of a visual that has become larger. One that is smaller now has nothing more to show.</summary>
-    public void Reveal(ref MovingPlace place, SizeF64 size, Motion motion, double tempo)
+    public void Reveal(ref MovingPlace place, SizeF64 size, Motion motion, double speed)
     {
-        Reveal(ref place.Right, size.Width, motion, tempo);
-        Reveal(ref place.Bottom, size.Height, motion, tempo);
+        Reveal(ref place.Right, size.Width, motion, speed);
+        Reveal(ref place.Bottom, size.Height, motion, speed);
     }
 
-    private void Reveal(ref MovingValue edge, double target, Motion motion, double tempo)
+    private void Reveal(ref MovingValue edge, double target, Motion motion, double speed)
     {
         if (IsReduced || target < edge.GetPoint(Clock).Position)
         {
@@ -313,15 +358,15 @@ internal sealed class WindowMotions(Window window)
         }
         else
         {
-            Go(ref edge, target, motion, tempo, Tolerance / window.Scale);
+            Go(ref edge, target, motion, speed, Tolerance / window.Scale);
         }
     }
 
     /// <summary>Gives a visual another size.</summary>
-    public void Grow(ref MovingValue scale, double target, Motion motion, double tempo) => Go(ref scale, target, IsReduced ? Motion.None : motion, tempo, .0005);
+    public void Grow(ref MovingValue scale, double target, Motion motion, double speed) => Go(ref scale, target, IsReduced ? Motion.None : motion, speed, .0005);
 
     /// <summary>Lets something fade. It has the same speed all the time.</summary>
-    public void Fade(ref MovingValue opacity, double target, Motion motion, double tempo)
+    public void Fade(ref MovingValue opacity, double target, Motion motion, double speed)
     {
         if (opacity.Curve.Target == target)
         {
@@ -329,10 +374,10 @@ internal sealed class WindowMotions(Window window)
         }
 
         var (now, start) = GetStart(opacity);
-        opacity = new MovingValue(MotionCurve.Linear(now.Position, target, start, motion.GetDuration(tempo)), GetBatch(start));
+        opacity = new MovingValue(MotionCurve.Linear(now.Position, target, start, motion.GetDuration(speed)), GetBatch(start));
     }
 
-    private void Go(ref MovingValue value, double target, Motion motion, double tempo, double tolerance)
+    private void Go(ref MovingValue value, double target, Motion motion, double speed, double tolerance)
     {
         if (value.Curve.Target == target)
         {
@@ -340,7 +385,9 @@ internal sealed class WindowMotions(Window window)
         }
 
         var (now, start) = GetStart(value);
-        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start, motion.GetDuration(tempo), motion.Bounce, tolerance), GetBatch(start));
+        var duration = motion.GetDuration(speed);
+        var earlier = motion.HasFirstStep && now.Speed == 0 ? duration * Lead : TimeSpan.Zero;
+        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start - earlier, duration, motion.Bounce, tolerance), GetBatch(start));
     }
 
     /// <summary>Gets where a new way starts. What moves already goes on from the frame that the user sees, and what rests begins now.</summary>

@@ -6,7 +6,7 @@ using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI;
 
-/// <summary>The part of a layer for what floats at a visual, such as a menu. It has the shadow of the theme. It is there and gone at once, or comes and goes softly with <see cref="Theme.AnimatesControls"/>.</summary>
+/// <summary>The part of a layer for what floats at a visual, such as a menu. It has the shadow of the theme. It comes and goes in the times of <see cref="Application.Motions"/>.</summary>
 internal sealed partial class Layer
 {
     /// <summary>Opens a layer for something that opens again and again. Each time it is another layer, and the content goes from one to the next.</summary>
@@ -39,10 +39,10 @@ internal sealed partial class Layer
             IsInner = kind == FloatKind.Submenu,
             IsPassive = kind == FloatKind.Tooltip,
             PassesPress = kind == FloatKind.Suggestions,
+            IsOfControl = true,
             HasFloatShadow = true,
             ShadowRadius = kind == FloatKind.Tooltip ? theme.Sizes.ControlRadius : theme.Sizes.PlateRadius,
         };
-        layer.SetControlTransition(Transition.Fade, Motion.Sixteenth, Motion.Grace);
         layer.Closed += _ => layer.Frame.Content = null;
         opening(layer);
         try
@@ -75,33 +75,17 @@ internal sealed partial class Layer
             Content = content,
             IsModal = true,
             Scrim = ThemeColor.Scrim,
+            IsOfControl = true,
+            GrowsFrom = owner,
             HasFloatShadow = true,
             ShadowRadius = theme.Sizes.PlateRadius,
         };
-        layer.SetControlTransition(GrowFrom(owner), Motion.Eighth, Motion.Sixteenth);
         opening(layer);
         layer.Open(owner);
     }
 
     /// <summary>Creates the layer for the messages of a window, in its lower corner. The pointer goes past them.</summary>
-    public static Layer CreateToasts(Visual content)
-    {
-        var layer = new Layer { Content = content, IsPassive = true, IsInCorner = true };
-        layer.SetControlTransition(Transition.Fade, Motion.Eighth, Motion.Eighth);
-        return layer;
-    }
-
-    /// <summary>Lets something in the middle of the window grow from a visual. The picture grows around the middle, and slides so that the place of the visual stands still.</summary>
-    private static Transition GrowFrom(Visual owner)
-    {
-        const double Scale = .96;
-        var (window, place) = (owner.SystemWindow!.Size, owner.GetPositionInWindow());
-        var way = new SizeF64(place.X + ((owner.Size.Width - window.Width) / 2), place.Y + ((owner.Size.Height - window.Height) / 2));
-        return Transition.Fade.And(Transition.Grow(Scale)).And(Transition.Slide(Limit(way.Width, window.Width), Limit(way.Height, window.Height)));
-
-        // What is scrolled away is outside of the window.
-        static double Limit(double way, double size) => Math.Clamp(way, -size / 2, size / 2) * (1 - Scale);
-    }
+    public static Layer CreateToasts(Visual content) => new() { Content = content, IsPassive = true, IsInCorner = true, IsOfControl = true };
 
     private static Theme GetTheme(Visual owner)
     {

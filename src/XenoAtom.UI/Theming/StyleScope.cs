@@ -47,12 +47,17 @@ internal sealed class StyleScope
 
     /// <summary>Changes the theme.</summary>
     /// <param name="theme">The theme, or <see langword="null"/> for the one around.</param>
-    /// <returns>Whether it is another one than before.</returns>
-    public bool Use(Theme? theme) => Change(_theme, theme);
+    /// <returns>What of the look is another one than before.</returns>
+    public LookPart Use(Theme? theme)
+    {
+        using var untracked = Run.Untracked();
+        var sizes = Theme.Sizes;
+        return !Change(_theme, theme) ? LookPart.None : Theme.Sizes == sizes ? LookPart.Colors : LookPart.Sizes;
+    }
 
     /// <summary>Changes the skin.</summary>
-    /// <returns>Whether it is another one than before.</returns>
-    public bool Use(Skin skin) => Change(_skin, skin);
+    /// <returns>What of the look is another one than before.</returns>
+    public LookPart Use(Skin skin) => Change(_skin, skin) ? LookPart.Renderers : LookPart.None;
 
     public void Use(ControlRenderer renderer) => UsePart(renderer, static (part, renderer) => part is ControlRenderer other && other.ControlType == ((ControlRenderer)renderer).ControlType);
 
@@ -173,4 +178,20 @@ internal sealed class StyleScope
 
         return null;
     }
+}
+
+/// <summary>What of a look has changed. It decides whether the old one can fade: two layouts over each other show each text twice.</summary>
+internal enum LookPart
+{
+    /// <summary>Nothing.</summary>
+    None,
+
+    /// <summary>Only colors. Everything stays at its place.</summary>
+    Colors,
+
+    /// <summary>How controls are drawn. Only the layout can tell whether something gets another place.</summary>
+    Renderers,
+
+    /// <summary>The size of controls or texts.</summary>
+    Sizes,
 }

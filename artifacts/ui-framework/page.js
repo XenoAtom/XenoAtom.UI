@@ -103,7 +103,7 @@ const Look = (() => {
     onChange(f) { listeners.push(f); f(); },
     theme(value) { mode = value; root.dataset.dsMode = value; accent(); changed(); },
     accent(element, hue) { hues.set(element, hue); accent(); changed(); },
-    times, setTempo(value) { tempo = value; times(root, value === 120 ? 0 : value); changed(); },
+    setTempo(value) { tempo = value; times(root, value === 120 ? 0 : value); changed(); },
     get name() { return NAMES[mode] + (hues.has(root) ? ', another accent' : '') + (Use.has(root, 'draft') ? ', Draft' : ''); },
   };
 })();
