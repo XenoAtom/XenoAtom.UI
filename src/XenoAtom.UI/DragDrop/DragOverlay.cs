@@ -43,7 +43,7 @@ internal partial class DragOverlay : Visual
         }
         else
         {
-            _card = new DragCard(data.Picture ?? CreateText(data), data.Rows?.Count ?? 1, null);
+            _card = new DragCard(data.Picture ?? CreateContent(data), data.Rows?.Count ?? 1, null);
         }
 
         AddChild(_card);
@@ -358,7 +358,7 @@ internal partial class DragOverlay : Visual
         return area;
     }
 
-    private TextBlock CreateText(DragData data)
+    private Visual CreateContent(DragData data)
     {
         if (data.Text is { } text)
         {
@@ -373,7 +373,8 @@ internal partial class DragOverlay : Visual
         // Of a long text only the beginning says what it is.
         return Create(data.Find<string>() is { } content ? content.Trim() is { Length: > 80 } trimmed ? trimmed[..80] : content.Trim() : data.DefaultText ?? "");
 
-        static TextBlock Create(string text) => new(VisibleText.OfLines(text)) { MaxWidth = 240, MaxLines = 1 };
+        // Without words, a sign says that something is in the hand.
+        static Visual Create(string text) => VisibleText.OfLines(text) is var line && string.IsNullOrWhiteSpace(line) ? new Icon(Icons.Layers) : new TextBlock(line) { MaxWidth = 240, MaxLines = 1 };
     }
 
     internal enum HeldPlace

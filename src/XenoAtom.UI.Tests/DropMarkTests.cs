@@ -53,6 +53,20 @@ public sealed class DropMarkTests
         Assert.IsNull(overlay.Find(target, null));
     }
 
+    /// <summary>An object of the app has no words of its own. The person still sees that something is in the hand.</summary>
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow(" ")]
+    public void WhatHasNoWords_ShowsASign(string? text)
+    {
+        var source = new TextBlock("new").Drag(() => new DragData(new object()) { Text = text });
+        using var app = Show(source, new Plate(new TextBlock("Target")) { Width = 200, Height = 60 });
+        Start(app, app.Find(Role.Text, "new").Node.Bounds.Center);
+        var content = Overlay(app).UntrackedChildren.ToArray().OfType<DragCard>().Single().Content;
+        Assert.IsInstanceOfType<Icon>(content);
+        Assert.IsTrue(content.Size is { Width: > 0, Height: > 0 });
+    }
+
     [TestMethod]
     public void BelowTheLastLineOfTiles_ItGoesToTheEnd()
     {
