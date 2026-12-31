@@ -540,6 +540,58 @@ public readonly ref struct DrawContext
         return new PartScope(_run);
     }
 
+    /// <summary>Draws a picture that repeats, as large as it fits into a place. The window draws it for each frame, so it goes on while the application is busy.</summary>
+    /// <param name="picture">What to draw.</param>
+    /// <param name="place">The place. The picture is in its middle.</param>
+    /// <param name="color">The color of its marks.</param>
+    /// <remarks>
+    /// <para>All with the same period are in step. It costs a frame for each refresh of the display while somebody can see it. A small one leaves out refreshes as long as 60 in a second remain.</para>
+    /// <para>When the user wants less motion, it stands still at <see cref="LoopPicture.RestTime"/>, and fades slowly.</para>
+    /// <para>Get <see cref="Recorder"/> again after it.</para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="picture"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="place"/> is not finite.</exception>
+    public void Loop(LoopPicture picture, RectF64 place, ThemeColor color) => Loop(picture, place, color, speed: 1, start: default, rest: double.NaN);
+
+    /// <summary>Draws a picture that repeats with a speed of its own, from a moment on.</summary>
+    /// <param name="picture">What to draw.</param>
+    /// <param name="place">The place.</param>
+    /// <param name="color">The color of its marks.</param>
+    /// <param name="speed">The speed, or 0 when it stands still.</param>
+    /// <param name="start">When a loop began.</param>
+    /// <param name="rest">The part of the loop at which it stands with a speed of 0, or not a number for <see cref="LoopPicture.RestTime"/>.</param>
+    internal void Loop(LoopPicture picture, RectF64 place, ThemeColor color, double speed, TimeSpan start, double rest)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        VerifyPlace(place.TopLeft, nameof(place));
+        VerifyPlace(new PointF64(place.Right, place.Bottom), nameof(place));
+        var ink = GetColor(color);
+        if (ink.A <= 0 || place.Width <= 0 || place.Height <= 0)
+        {
+            return;
+        }
+
+        // What has the color for a text on something stands on it, and all other on a plate.
+        var role = color.IsInherited ? Ink : color;
+        var ground = role == ThemeColor.OnAccent ? ThemeColor.Accent : role == ThemeColor.OnFault ? ThemeColor.Fault : role == ThemeColor.OnSignal ? ThemeColor.Signal : ThemeColor.Plate;
+        var contrast = LoopPainter.GetContrast(ink, Theme[ground]);
+        var isCalm = _visual.SystemWindow!.Application!.TracksReducedMotion;
+        _run.AddFigure(new Scenes.SceneFigure
+        {
+            Painter = LoopPainter.Default,
+            Look = picture,
+            Colors = LoopTails.Get(picture, ink, contrast),
+            Place = Move(place),
+            Color = ink,
+            Contrast = contrast,
+            Period = picture.GetPeriod(speed * MotionSpeed),
+            Start = start,
+            Rest = isCalm || double.IsNaN(rest) ? picture.RestTime : rest,
+            IsRightToLeft = _visual.IsRightToLeft,
+            IsCalm = isCalm,
+        });
+    }
+
     /// <summary>Gets a value from the nearest style that has it.</summary>
     /// <typeparam name="TStyle">The style.</typeparam>
     /// <typeparam name="TValue">The type of the value.</typeparam>
