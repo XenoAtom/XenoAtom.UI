@@ -68,7 +68,9 @@ public sealed class GalleryBarTests
     {
         using var app = Show("Progress bar");
         app.Find(Role.RadioButton, "Paused").Select();
-        app.Advance(TimeSpan.FromSeconds(1));
+
+        // The loop looks once, seconds after a message, whether the application hangs. That timer has ended by then, and one of the page has not.
+        app.Advance(TimeSpan.FromSeconds(30));
         Assert.IsNull(app.NextTimer);
         app.Find(Role.RadioButton, "At work").Select();
         app.Advance(TimeSpan.FromSeconds(1));

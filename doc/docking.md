@@ -117,7 +117,7 @@ output.WantsAttention = true;
 ```
 
 - **`Tools`** stand at the end of the row of tabs while the pane is open. `CreateMenuItems` adds lines to its menu.
-- **A folded side** is a strip of icons. One click shows a tool above the content, and it goes when the keyboard leaves it, or with Esc. Its pin brings it back into the layout. With `Strips = DockStripMode.Always` each tool has an icon all the time.
+- **A folded side** is a strip of icons. One click shows a tool above the content, and it goes when the keyboard leaves it, or with Esc. Its pin brings it back into the layout. With `Strips = DockStripMode.Always` each tool has an icon all the time. The strips change after a drag, not during it.
 - **An icon** shows the `Badge`, the `Progress`, whether the tool is busy, and whether it wants attention.
 - **`EmptyContent`** is in the middle while no document is open.
 
