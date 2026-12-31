@@ -246,7 +246,8 @@ unused_by_counter=(
   Controls_Dial
   TimbreDial
   ColorScale
-  SweepGradient
+  ValueScale
+  ValueMarks
   MeasureText
   Sparkline
   Controls_Scope
