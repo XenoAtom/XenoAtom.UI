@@ -82,6 +82,9 @@ internal sealed class WindowsPage
         }
 
         var window = create();
+
+        // The desk and the system each remember its place under this name.
+        window.PlacementKey = name;
         _open.Add((name, window));
         window.Closed += (_, _) => _open.Remove((name, window));
         Place(window);

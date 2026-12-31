@@ -21,12 +21,14 @@ public sealed class GalleryWindowsTests
         app.Type("oak");
         var windows = app.Application.Windows.ToArray();
         Assert.HasCount(5, windows);
+        var places = windows.Skip(1).Select(static window => window.GetPositionInWindow()).ToArray();
         app.Find(Role.RadioButton, "On the screen").Click();
         CollectionAssert.AreEquivalent(windows, app.Application.Windows.ToArray(), "None of them has closed.");
         Assert.HasCount(4, windows.Where(static window => window.Parent is null && window.Title != "Gallery"));
         app.Find(Role.RadioButton, "On this desk").Click();
         CollectionAssert.AreEquivalent(windows, app.Application.Windows.ToArray());
         Assert.HasCount(4, windows.Where(static window => window.Parent is not null));
+        CollectionAssert.AreEqual(places, windows.Skip(1).Select(static window => window.GetPositionInWindow()).ToArray(), "Each is where it was.");
         Assert.AreEqual("oak", app.Find(Role.SearchBox, "Search letters").Node.Value);
     }
 
