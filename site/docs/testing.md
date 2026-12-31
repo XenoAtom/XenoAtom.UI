@@ -83,7 +83,14 @@ The name of a row has the text of its cells. A cell is nothing you can find, so 
 
 A `Click` fails if a person could not click there, for example because a dialog covers the button. After each action, the app runs until nothing is left to do, so you never need a `Sleep`.
 
-What you found also tells its state: `IsEnabled`, `IsChecked`, `IsSelected`, `Value` and `Error`.
+What you found also tells its state: `IsEnabled`, `IsChecked`, `IsSelected`, `Value` and `Error`. So a test can try a wrong number:
+
+```csharp
+var pages = app.Find(Role.NumberBox, "Pages");
+pages.Fill("6000");
+Assert.IsNotNull(pages.Error);
+Assert.IsFalse(app.Find(Role.Button, "Add").IsEnabled);
+```
 
 If the test itself changes a value, call `app.Turn()` before you look. If it calls a method of your app that awaits something, put the call into `app.Run(…)`. Otherwise, the code after the `await` runs on the wrong thread.
 
