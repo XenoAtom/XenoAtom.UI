@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 namespace Measure;
 
 /// <summary>The screen as a person sees it: its pixels, and the moment at which some of them change.</summary>
-internal sealed unsafe class Screen
+internal sealed unsafe class Screen : IDisposable
 {
     private readonly nint _display;
     private readonly nint _root;
@@ -30,6 +30,8 @@ internal sealed unsafe class Screen
         X.XDamageCreate(_display, _root, X.DamageRaw);
         X.XSync(_display, 0);
     }
+
+    public void Dispose() => X.XCloseDisplay(_display);
 
     [UnmanagedCallersOnly]
     private static int IgnoreError(nint display, nint error) => 0;

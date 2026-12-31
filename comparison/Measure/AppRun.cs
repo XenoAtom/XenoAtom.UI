@@ -274,6 +274,7 @@ internal sealed class AppRun(string folder, string app, bool usesGpu, int lines)
         }
 
         _process?.Dispose();
+        Screen.Dispose();
         Thread.Sleep(300);
     }
 }

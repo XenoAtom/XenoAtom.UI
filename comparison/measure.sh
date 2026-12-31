@@ -3,6 +3,7 @@
 # The numbers go to comparison/results. A round takes about 4 minutes. KEEP=1 leaves the container, so the next run does not build again.
 set -euo pipefail
 cd "$(dirname "$0")"
+mkdir -p results
 name=xenoatom-ui-comparison
 docker build -q -t $name . > /dev/null
 trap '[ -n "${KEEP:-}" ] || docker rm -f $name > /dev/null' EXIT

@@ -50,6 +50,7 @@ internal static unsafe partial class X
 
     [LibraryImport("libX11.so.6")] public static partial int XInitThreads();
     [LibraryImport("libX11.so.6")] public static partial nint XOpenDisplay(nint name);
+    [LibraryImport("libX11.so.6")] public static partial int XCloseDisplay(nint display);
     [LibraryImport("libX11.so.6")] public static partial nint XDefaultRootWindow(nint display);
     [LibraryImport("libX11.so.6")] public static partial int XConnectionNumber(nint display);
     [LibraryImport("libX11.so.6")] public static partial int XPending(nint display);

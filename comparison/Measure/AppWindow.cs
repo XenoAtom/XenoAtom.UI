@@ -18,10 +18,10 @@ internal sealed class AppWindow(Screen screen)
 
     public Screen Screen => screen;
 
-    /// <summary>Whether the window shows its corner, and rows from the upper end of the list to the lower one.</summary>
+    /// <summary>Whether the window shows its corner, rows from the upper end of the list to the lower one, and the first lines of the long text.</summary>
     public bool IsComplete(int width, int height)
     {
-        if (screen.Read(width - 14, height - 14, 1, 1)[0] != Corner)
+        if (screen.Read(width - 14, height - 14, 1, 1)[0] != Corner || !HasText())
         {
             return false;
         }
@@ -69,6 +69,12 @@ internal sealed class AppWindow(Screen screen)
         }
 
         return (offset, count);
+    }
+
+    private bool HasText()
+    {
+        var pixels = screen.Read(512, ListTop + 2, 200, 60);
+        return pixels.AsSpan().Length - pixels.AsSpan().Count(pixels[0]) > 200;
     }
 
     private bool FindSquares()
