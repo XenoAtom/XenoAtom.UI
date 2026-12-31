@@ -148,8 +148,8 @@ public abstract partial class DocumentEditor
             var part = Surface.TextPart;
             Colors.Set(colorizer, part.Scope!.GetRenderer(part) as EditorPartRenderer);
             Colors.Update();
-            UpdateFolds(window.Application);
-            UpdateLineVisuals();
+            _folds?.Update(window.Application);
+            _below?.Update();
             if (_reveals && viewport.Height > 0)
             {
                 _reveals = false;
@@ -157,7 +157,7 @@ public abstract partial class DocumentEditor
             }
             else if (viewport.Height > 0)
             {
-                KeepShownVisual(viewport);
+                _below?.KeepShown(viewport);
             }
         }
 
@@ -203,7 +203,7 @@ public abstract partial class DocumentEditor
         if (!HasLook || seen is not > 0)
         {
             Lines.SetLook(look);
-            HideLines();
+            _folds?.HideLines();
             _kept = null;
             return;
         }
@@ -213,7 +213,7 @@ public abstract partial class DocumentEditor
         var (position, _, _) = Lines.HitTest(new PointF64(0, y));
         var rest = (y - Lines.GetCaret(position).Top) / Lines.RowHeight;
         Lines.SetLook(look);
-        HideLines();
+        _folds?.HideLines();
         y = Lines.GetCaret(position).Top + (rest * Lines.RowHeight);
         _kept = (Lines.GetAnchor(y), seen.Value);
     }
@@ -398,7 +398,7 @@ public abstract partial class DocumentEditor
         }
 
         Surface.Places = new EditorPlaces(origin, top, bottom, Lines.Height, width, margins,
-            IsAtStart: first == 0 || !Lines.TryGetPrevious(first, out _), IsAtEnd: !Lines.TryGetNext(end, out _), moves, last.Spaces + (HaveLineVisualsMoved() ? 1 : 0));
+            IsAtStart: first == 0 || !Lines.TryGetPrevious(first, out _), IsAtEnd: !Lines.TryGetNext(end, out _), moves, last.Spaces + (_below?.HaveMoved() == true ? 1 : 0));
         if (_shownLines != (Lines.Version, top, origin))
         {
             _shownLines = (Lines.Version, top, origin);

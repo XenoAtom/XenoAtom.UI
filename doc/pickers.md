@@ -1,5 +1,7 @@
 # Dates, times and colors
 
+<!-- given: void Save(Color color) { } -->
+
 Controls for a value that somebody writes, or chooses from what opens below.
 
 ## A date
@@ -44,7 +46,7 @@ The month, its names and the first day of the week come from the calendar of the
 ```csharp
 var start = new State<TimeOnly>(new TimeOnly(9, 30));
 
-new TimePicker(start) { Name = "Start", Minimum = new TimeOnly(8, 0), Maximum = new TimeOnly(18, 0), Step = TimeSpan.FromMinutes(15) }
+new TimePicker(start) { Name = "Start", Minimum = new TimeOnly(8, 0), Maximum = new TimeOnly(18, 0), Step = TimeSpan.FromMinutes(15) };
 ```
 
 - **Value, limits and `IsOptional`** are as for a date.
@@ -57,7 +59,7 @@ new TimePicker(start) { Name = "Start", Minimum = new TimeOnly(8, 0), Maximum = 
 ```csharp
 var accent = new State<Color>(Color.FromSrgb(0x4B, 0xB6, 0xFF));
 
-new ColorPicker(accent) { Name = "Accent" }.OnValueCommitted(_ => Save(accent.Value))
+new ColorPicker(accent) { Name = "Accent" }.OnValueCommitted(_ => Save(accent.Value));
 ```
 
 It is a button with the color and its hex text, and opens a panel. `ColorPanel` is the same without the button, for a window with room. Both have the properties below.

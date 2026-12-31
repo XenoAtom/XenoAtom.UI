@@ -5,4 +5,25 @@
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'libHarfBuzzSharp.pdb'" />
     </ItemGroup>
   </Target>
+
+  <!-- A program contains the libraries of others, and their licenses ask for their text beside them. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../third-party-notices.txt" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <!-- Each package of others has to be in this file: all with native libraries, and those that are not from XenoAtom. -->
+  <Target Name="CheckNotices" AfterTargets="RemoveNativeDebugFiles">
+    <PropertyGroup>
+      <Notices>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../third-party-notices.txt'))</Notices>
+    </PropertyGroup>
+    <ItemGroup>
+      <ShippedFile Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.NuGetPackageId)' != ''" />
+      <ShippedFile Remove="@(ShippedFile)" Condition="$([System.String]::new('%(ShippedFile.NuGetPackageId)').StartsWith('XenoAtom.')) and '%(ShippedFile.AssetType)' != 'native'" />
+      <PackageOfOthers Include="@(ShippedFile->Metadata('NuGetPackageId')->Distinct())" />
+      <PackageWithoutNotice Include="@(PackageOfOthers)" Condition="!$(Notices.Contains('%(PackageOfOthers.Identity)'))" />
+    </ItemGroup>
+    <Error Condition="'@(PackageOfOthers)' == ''" Text="$(MSBuildProjectName) has no package of others. The check of third-party-notices.txt does not find them any more." />
+    <Error Condition="'@(PackageWithoutNotice)' != ''" Text="third-party-notices.txt does not name @(PackageWithoutNotice, ', '). Add its license." />
+    <Message Importance="low" Text="Named in third-party-notices.txt: @(PackageOfOthers, ', ')" />
+  </Target>
 </Project>

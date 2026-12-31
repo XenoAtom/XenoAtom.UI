@@ -1,11 +1,38 @@
 # Text
 
+<!-- given:
+FileGrant file = null!;
+Exception error = null!;
+Uri notes = null!;
+Visual title = null!, first = null!, label = null!, size = null!;
+void Connect() { }
+void Save() { }
+void Send() { }
+sealed partial class AppSettings { [Bindable] public partial DateOnly Start { get; set; } }
+AppSettings settings = null!;
+State<string> host = new(""), number = new(""), name = new("");
+TextBox user = null!;
+State<int> port = new(80);
+string? IsPort(int port) => port is > 0 and < 65536 ? null : "Use 1 to 65535.";
+State<bool> isShared = new(false);
+string address = "";
+IPlatformClipboard clipboard = null!;
+FileList files = null!;
+Bitmap picture = null!;
+byte[] bytes = [];
+void Paste(byte[] takes) { }
+PasswordBox password = null!;
+sealed class Client { public void SignIn(string name, ReadOnlySpan<char> password) { } }
+Client client = null!;
+TestApplication app = null!;
+-->
+
 ## Text to read
 
 ```csharp
-new TextBlock(file.Path) { MaxLines = 1, Trimming = TextTrimming.Middle }     // /Users/ada/…/engine.txt
-new TextBlock("Run dotnet test first.") { Spans = [new TextSpan(4, 11) { IsMono = true, Color = ThemeColor.AccentInk }] }
-new TextBlock(error.Message).IsSelectable(true)
+new TextBlock(file.Path) { MaxLines = 1, Trimming = TextTrimming.Middle };    // /Users/ada/…/engine.txt
+new TextBlock("Run dotnet test first.") { Spans = [new TextSpan(4, 11) { IsMono = true, Color = ThemeColor.AccentInk }] };
+new TextBlock(error.Message).IsSelectable(true);
 ```
 
 - **Lines:** a text gets more lines when it has no room, and `Wrapping` changes this. `MaxLines` limits them.
@@ -34,7 +61,7 @@ A `Paragraph` is a text to read, made of runs. All of them wrap as one text.
 By default nobody can select a text. A `TextSelectionArea` lets the user select from any place in one text to any place in another, as in a browser:
 
 ```csharp
-new TextSelectionArea(new VStack(title, first, new Grid().Columns(Track.Auto, Track.Auto).Cell(0, 0, name).Cell(0, 1, size)))
+new TextSelectionArea(new VStack(title, first, new Grid().Columns(Track.Auto, Track.Auto).Cell(0, 0, label).Cell(0, 1, size)))
 ```
 
 It finds each `TextBlock` and each `Paragraph` in it, however deep, in stacks, grids, plates and tabs.
@@ -69,7 +96,7 @@ var form = new VStack(
 
 A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees. For several lines there is a [`TextArea`](#a-text-of-several-lines). For a text with a fixed form there is a [`MaskedInput`](#a-text-with-a-fixed-form), and for what somebody searches a [`SearchBox`](lists.md#only-some-items-in-another-order).
 
-- **`Text`** changes with each key. A `State<string>` gets a new `string` each time. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
+- **`Text`** changes with each key. A `State<string>` gets a new `string` each time. A source can answer with another text, such as one in capitals or without a sign. The box shows it, and it belongs to the same step of undo. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
 - **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count.
 - **`MaxLength`** counts characters of .NET, and limits the user, not the app.
 - **Line breaks** of a pasted text become spaces, so the user never writes one into a field. A text of the app keeps its own, and they are seen as spaces.
@@ -208,7 +235,10 @@ await clipboard.SetAsync(new ClipboardData
     ["application/x-my-takes"] = bytes,                            // for this app
 });
 
-if (await clipboard.GetAsync("application/x-my-takes") is { } takes) { … }
+if (await clipboard.GetAsync("application/x-my-takes") is { } takes)
+{
+    Paste(takes);
+}
 ```
 
 - **A format** has the name of a type of MIME. Give one of your own a name that no other app has, and expect any bytes in it: every program can write them. Windows can add some zeros at the end, so a format says itself how long it is.
@@ -233,7 +263,7 @@ A visual of your own that takes text overrides `GetTextInput` and `OnTextInput`,
 ## Passwords
 
 ```csharp
-password.Use(characters => client.SignIn(name.Text, characters));     // ReadOnlySpan<char>, only during the call
+password.Use(characters => client.SignIn(user.Text, characters));     // ReadOnlySpan<char>, only during the call
 password.Clear();
 ```
 

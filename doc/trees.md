@@ -1,5 +1,12 @@
 # Trees
 
+<!-- given:
+void Open(Folder folder) { }
+sealed class Entry { public string Name => ""; public void MoveTo(string name) { } }
+TreeView<Entry, string> tree = null!;
+TestApplication app = null!;
+-->
+
 ```csharp
 var disk = new BindableList<Folder>(Folder.ReadDrives());
 
@@ -8,7 +15,7 @@ new TreeView<Folder, string>(disk, static f => f.Path, static f => f.Children)
     Name = "Folders",
     ItemText = static f => f.Name,              // The text of a row, and for somebody who types the first letters
     ItemIcon = static _ => Icons.Folder,
-}.OnActivated(e => Open(e.Value))               // A double click or Enter
+}.OnActivated(e => Open(e.Value));              // A double click or Enter
 ```
 
 A `TreeView` is a [list](lists.md) whose items can have others in them. The keys, the selection, `ItemFilter`, `ItemOrder`, `RowHeight`, `EmptyContent` and the rule about rows that go to another item are the same, so read about them there. This page is about what is new.
@@ -24,7 +31,25 @@ A `TreeView` is a [list](lists.md) whose items can have others in them. The keys
 ```csharp
 sealed class Folder(string path)
 {
+    public string Path => path;
+
+    public string Name => System.IO.Path.GetFileName(path) is { Length: > 0 } name ? name : path;
+
     public LazyItems<Folder> Children { get; } = new(token => Task.Run(() => Read(path, token), token));
+
+    public static Folder[] ReadDrives() => [.. Environment.GetLogicalDrives().Select(static drive => new Folder(drive))];
+
+    private static IReadOnlyList<Folder> Read(string path, CancellationToken token)
+    {
+        var folders = new List<Folder>();
+        foreach (var folder in Directory.EnumerateDirectories(path))
+        {
+            token.ThrowIfCancellationRequested();
+            folders.Add(new Folder(folder));
+        }
+
+        return folders;
+    }
 }
 ```
 

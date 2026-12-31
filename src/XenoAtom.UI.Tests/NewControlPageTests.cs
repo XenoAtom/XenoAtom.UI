@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using Gallery.Shell;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
@@ -60,24 +59,6 @@ public sealed partial class NewControlPageTests
     private static class LeverSample
     {
         public static Visual Create() => new Lever { Name = "Sample" };
-    }
-
-    [TestMethod]
-    public void Page_HasThisCode()
-    {
-        // Each sample but those of files of the library.
-        var code = Squeeze(File.ReadAllText(GetPath()));
-        var page = File.ReadAllText(Path.Combine(Path.GetDirectoryName(GetPath())!, "..", "..", "doc", "new-control.md"));
-        var samples = page.Split("```csharp").Skip(1).Select(static part => part[..part.IndexOf("```", StringComparison.Ordinal)]).Where(static sample => !sample.TrimStart().StartsWith("// In ", StringComparison.Ordinal)).ToArray();
-        Assert.IsGreaterThan(2, samples.Length);
-        foreach (var sample in samples)
-        {
-            Assert.Contains(Squeeze(sample), code, StringComparison.Ordinal, sample);
-        }
-
-        static string Squeeze(string text) => string.Concat(text.Where(static character => !char.IsWhiteSpace(character)));
-
-        static string GetPath([CallerFilePath] string path = "") => path;
     }
 }
 
@@ -187,7 +168,24 @@ public class DraftLever : ControlRenderer<Lever>
 }
 
 /// <summary>What the library has in <see cref="Skin"/> and <see cref="DraftSkin"/>.</summary>
-internal static class LeverSkin
+/// <summary>The method that the page adds to <see cref="Skin"/>.</summary>
+internal class LeverSkin
 {
-    public static ControlRenderer<Lever> GetLever(this Skin skin, Lever lever) => skin is DraftSkin ? DraftLever.Default : TimbreLever.Default;
+    // In Skin
+    public virtual ControlRenderer<Lever> GetLever(Lever lever) => TimbreLever.Default;
+}
+
+/// <summary>The one that it adds to <see cref="Skins.DraftSkin"/>.</summary>
+internal sealed class DraftLeverSkin : LeverSkin
+{
+    // In DraftSkin
+    public override ControlRenderer<Lever> GetLever(Lever lever) => DraftLever.Default;
+}
+
+internal static class LeverSkins
+{
+    private static readonly LeverSkin s_timbre = new();
+    private static readonly LeverSkin s_draft = new DraftLeverSkin();
+
+    public static ControlRenderer<Lever> GetLever(this Skin skin, Lever lever) => (skin is DraftSkin ? s_draft : s_timbre).GetLever(lever);
 }

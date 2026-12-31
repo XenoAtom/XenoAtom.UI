@@ -1,5 +1,13 @@
 # Live values
 
+<!-- given:
+State<double> used = new(210);
+sealed record Service(string Name, LiveHistory Load);
+BindableList<Service> services = null!;
+LiveHistory level = null!;
+State<bool> isPaused = new(false);
+-->
+
 A number that changes all the time says little. These controls show whether it is much, and where it goes.
 
 ```csharp

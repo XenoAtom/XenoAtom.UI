@@ -1,10 +1,16 @@
 # Scrolling
 
-```csharp
-new ScrollViewer(new VStack(rows))                                        // Up and down
-new ScrollViewer(drawing).Directions(ScrollDirections.Both)
+<!-- given:
+Visual[] rows = [];
+Visual drawing = null!, lastRow = null!;
+ScrollViewer viewer = null!;
+-->
 
-new TextBlock(() => $"{viewer.Offset.Y:0} of {viewer.MaxOffset.Y:0}")     // A function can read where it is
+```csharp
+new ScrollViewer(new VStack(rows));                                       // Up and down
+new ScrollViewer(drawing).Directions(ScrollDirections.Both);
+
+new TextBlock(() => $"{viewer.Offset.Y:0} of {viewer.MaxOffset.Y:0}");    // A function can read where it is
 viewer.ScrollBy(0, 200, Motion.Eighth);                                   // The app scrolls too
 lastRow.ScrollIntoView();                                                 // As far as necessary, with some room around it
 ```
@@ -42,6 +48,7 @@ A scroll belongs to the window thread. So it follows the fingers and the wheel w
 
 The bars stand beside the content and only when something can scroll, so they never cover a control. `TimbreScrollViewer` and `TimbreScrollBar` can be [replaced](looks.md#renderers). A renderer of the bar draws the thumb in `context.Scrolling(bar)`, and then it moves without the app:
 
+<!-- in: sealed class PlainScrollBar : ControlRenderer<ScrollBar> -->
 ```csharp
 public override void Render(ScrollBar control, DrawContext context)
 {

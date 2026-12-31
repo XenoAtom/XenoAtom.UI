@@ -1,0 +1,134 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Text.RegularExpressions;
+
+namespace XenoAtom.UI.Docs.Tests;
+
+/// <summary>All C# of the pages compiles.</summary>
+[TestClass]
+public sealed partial class CodeTests
+{
+    // One that is new is a word for this list, and not an example that nobody compiles
+    private static readonly string[] s_otherLanguages = ["ini", "json", "mermaid", "sh", "text", "xml"];
+
+    // All pages take little longer than one
+    private static readonly Lazy<Task<string[]>> s_problems = new(static () => PageCompiler.CompileAsync(DocPage.All));
+
+    public static IEnumerable<string> Pages => Repository.GetPages();
+
+    [TestMethod]
+    [DynamicData(nameof(Pages))]
+    public async Task Page_Compiles(string page)
+        => Check((await s_problems.Value).Where(problem => problem.StartsWith($"{page}:", StringComparison.Ordinal)));
+
+    [TestMethod]
+    public async Task Problems_HaveAPage()
+        => Check((await s_problems.Value).Where(static problem => !DocPage.All.Any(page => problem.StartsWith($"{page.Path}:", StringComparison.Ordinal))));
+
+    [TestMethod]
+    [DynamicData(nameof(Pages))]
+    public void Blocks_AreUnderstood(string path)
+    {
+        var page = DocPage.Get(path);
+        var languages = from block in page.Blocks
+                        where block.Language != "csharp" && !s_otherLanguages.Contains(block.Language)
+                        select $"{path}:{block.Code.Line - 1}: the language '{block.Language}'";
+        Check(page.Problems.Concat(languages));
+        Assert.HasCount(CSharpFence.Count(Repository.Read(path)), page.Blocks.Where(static block => block.Language == "csharp"), "A block is at a place where the search does not find it");
+    }
+
+    /// <summary>A block with the comment <c>file</c> is in this file, which compiles it, and runs it when it is a test.</summary>
+    [TestMethod]
+    [DynamicData(nameof(Pages))]
+    public void BlocksOfFiles_AreInTheFile(string path)
+    {
+        foreach (var block in DocPage.Get(path).Blocks)
+        {
+            if (block.Marks.TryGetValue("file", out var file))
+            {
+                Assert.IsTrue(Repository.Exists(file), $"{path}:{block.Code.Line}: {file} does not exist");
+                Assert.Contains(Squeeze(block.Code.Text), Squeeze(Repository.Read(file)), StringComparison.Ordinal, $"{path}:{block.Code.Line}: {file} has other code");
+            }
+        }
+
+        static string Squeeze(string text) => string.Concat(text.Where(static character => !char.IsWhiteSpace(character)));
+    }
+
+    [TestMethod]
+    public async Task Problems_HaveTheirPlace()
+    {
+        var page = new DocPage("a.md", """
+            <!-- given: State<int> count = new(1);
+            void Save(int value) { }
+            sealed record Song(string Name);
+            string unused = ""; -->
+
+            ```csharp
+            Save(count.Value);
+            count.Missing();
+            ```
+
+              ```csharp
+              new Song("One")
+              ```
+
+            <!-- in: sealed partial class Card : Visual -->
+            ```csharp
+            [Bindable] public partial Song? Song { get; set; }
+
+            protected override void OnRender(DrawContext context) => Save(this.Nothing);
+            ```
+
+            ```csharp
+            using XenoAtom.UI;
+
+            var window = new Window("A");
+            window.Content = new Button("B");
+            ```
+
+            <!-- wrong: XUI002 -->
+            ```csharp
+            new TextBlock(() => "Volume");   // wrong
+            new TextBlock("Volume");         // wrong
+            ```
+
+            ```csharp
+            new Card().Song(new Song("Two"));
+            }
+            ```
+            """.ReplaceLineEndings("\n"));
+        Assert.IsEmpty(page.Problems);
+        string[] expected = ["a.md:4: no block uses 'unused'", "a.md:8: CS1061", "a.md:19: CS1061", "a.md:26: CS0246", "a.md:32: nothing reports XUI002", "a.md:37: CS1022"];
+        var problems = await PageCompiler.CompileAsync([page]);
+        Assert.HasCount(expected.Length, problems, string.Join('\n', problems));
+        foreach (var (problem, start) in problems.Zip(expected))
+        {
+            Assert.StartsWith(start, problem);
+        }
+    }
+
+    [TestMethod]
+    public void Comments_NeedABlock()
+    {
+        var page = new DocPage("a.md", "<!-- in: class A -->\n\n```csharp\n```\n<!-- inn: class A -->\n<!-- A note -->\n<!-- wrong: XUI001 -->\n```csharp\nnew A();\n```");
+        CollectionAssert.AreEqual(new[] { "a.md:2: no block of code right below the comment 'in'", "a.md:5: a comment with the word 'inn'" }, page.Problems.ToArray());
+        Assert.AreEqual("XUI001", page.Blocks[1].Marks["wrong"]);
+        Assert.AreEqual(9, page.Blocks[1].Code.Line);
+    }
+
+    // All of them, and not only the first ones that differ
+    internal static void Check(IEnumerable<string> problems)
+    {
+        var all = problems.ToArray();
+        if (all.Length > 0)
+        {
+            Assert.Fail(string.Join('\n', all));
+        }
+    }
+
+    // Also where the search does not look, such as behind other text
+    [GeneratedRegex(@"(?:```|~~~)[ \t]*(?:csharp|cs|c#)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex CSharpFence { get; }
+}

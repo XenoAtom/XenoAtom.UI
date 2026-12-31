@@ -17,6 +17,8 @@ dotnet test -c Release
 | `XenoAtom.UI.AccessKit` | Connects a window with the [screen readers](screen-readers.md) of the system |
 | `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
+| `XenoAtom.UI.Templates` | What `dotnet new xenoui` creates: see [below](#the-template) |
+| `XenoAtom.UI.Docs.Tests` | Compiles the code of the docs and follows their links: see [below](#code-in-the-docs) |
 | `XenoAtom.UI.Checked.Tests` | The tests of `XenoAtom.UI` once more, with a check for updates that were forgotten |
 | `XenoAtom.UI.Benchmarks` | Measures what a change costs in a window with 10,000 visuals |
 
@@ -64,6 +66,53 @@ When the two differ, a window shows an old value, and nothing tells. So `XenoAto
 The compiler of the runtime can leave out an object that nobody keeps, such as the list in `foreach (var mark in _marks ?? [])`. It does so on one processor and not on another one, so a test that counts allocations passes on one computer and fails on the next. `XenoAtom.UI.Checked.Tests` runs with [this optimization turned off](../src/XenoAtom.UI.Checked.Tests/Checked.runsettings), and sees each allocation on every computer.
 
 To go through a list that can be null, use `if (_marks is { } marks)`. An empty array is free, an empty `List<T>` is not.
+
+## Code in the docs
+
+`XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `doc/` and `skills/`, with the generators and the analyzers that an app gets. It takes some seconds:
+
+```sh
+dotnet test XenoAtom.UI.Docs.Tests -c Release
+```
+
+A block is what a reader copies: statements, one expression without a semicolon, members or types. An example with `using` lines is a whole file and has only these. All others see each namespace of the library but `XenoAtom.Drawing.Text`.
+
+What the code needs and does not show is in a comment on the same page, which only the author sees. Put it below the title:
+
+```text
+<!-- given:
+Window window = null!;
+sealed record Service(string Name, int Memory);
+void Save() { }
+-->
+```
+
+All blocks of the page can use it, and also the types of the other blocks. Their variables they cannot. The test fails when no block uses something of it any more. Three other comments stand right above a block:
+
+| Comment | |
+| :--- | :--- |
+| `<!-- in: abstract class View : Component -->` | The class around members, or around statements with `this`. It can end with the head of a method, as in `class Look : ControlRenderer<Switch> { public override void Render(Switch control, DrawContext context)` |
+| `<!-- wrong: XUI001 -->` | An example of a mistake. This warning has to come for each line with `// wrong`, and for no other |
+| `<!-- file: src/XenoAtom.UI.Tests/NewControlPageTests.cs -->` | The block is in this file, word for word, and is compiled and run there |
+
+There is no comment that leaves out a block. When one does not compile, repair it: write what a reader can use, and not `…`.
+
+The test also follows each link to a file or a heading of the repository, and looks for each member that a text names as `` `Type.Member` ``. It never asks another site.
+
+## The template
+
+`src/XenoAtom.UI.Templates/content/xenoui/` has the files of a new app: `common/`, and with them `habits/` for the sample or `empty/` for `--empty`. This checks them in half a minute, and CI does it for each push:
+
+```sh
+eng/templates/check.sh              # or with a new folder, which keeps the apps and the packages
+```
+
+- **As a user does:** it packs the libraries, installs the template, creates two apps, runs their tests, also a day ahead and in German, and publishes a native program. The search for the endpoint of agents must find it in Debug, and nothing of it in Release.
+- **Nothing stays on the computer:** the packages and the templates go into the folder of the check, not into those of the user.
+- **The names:** `Starter.1` in a file is the name that the user has chosen, and `Starter._1` is this name in C#. So `my-app` gives `my-app.csproj` and `namespace my_app`. An app cannot be built in this folder, only what `dotnet new` makes of it.
+- **`#if DEBUG`** needs `//-:cnd:noEmit` around it. Otherwise `dotnet new` decides it, and the app has no endpoint in Debug either.
+- **The versions** are written when the package is made: that of the new packages, and that of `MSTest` here.
+- **The code** is what a new user reads first. One idea for each file, few comments, and a comment says why.
 
 ## Benchmarks
 
@@ -191,7 +240,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `StatusBar` | 22 KB | 8.9 KB |
 | `Switch` | 16 KB | 9.0 KB |
 | `TabView` | 244 KB | 63.0 KB |
-| `TextArea` | 954 KB | 49.2 KB |
+| `TextArea` | 574 KB | 49.2 KB |
 | `TextBox` | 327 KB | 7.3 KB |
 | `TitleBar` | 47 KB | 15.0 KB |
 | `Toast` | 78 KB | – |
@@ -258,7 +307,7 @@ An app refuses a member that it does not know. So a member that a request gets l
 
 ## NativeAOT
 
-Each program contains only the controls that it uses, and their renderers. It has nothing of the [inspection](inspection.md) that it does not call. After a change in `Control`, `Skin`, a renderer or the inspection, publish two programs and look into their map files:
+Each program contains only the controls that it uses, and their renderers. It has nothing of the [inspection](inspection.md) that it does not call. After a change in `Control`, `Skin`, a renderer or the inspection, publish some small programs and look into their map files:
 
 ```sh
 ../eng/native/check.sh

@@ -432,6 +432,22 @@ internal sealed class TextEditor(EditorText text)
         }
     }
 
+    /// <summary>Takes what the source of the text has made of the one that somebody has written. It belongs to the same step of undo. A secret has no source.</summary>
+    public void Answer(string answer)
+    {
+        var document = (FieldDocument)text;
+        var written = document.ToString();
+        if (answer != written)
+        {
+            var change = new TextAnswer(written, answer);
+            MoveMarks(change.Start, change.Length, change.Text.Length);
+            _selection = change.Move(_selection);
+            document.Answer(change.Start, change.Length, change.Text.Span, _selection);
+            _column = double.NaN;
+            Version++;
+        }
+    }
+
     /// <summary>Replaces the whole secret, and wipes the one from before. A text that was asked for the old one does not come into the new one.</summary>
     public void LoadSecret(ReadOnlySpan<char> newText)
     {
@@ -671,33 +687,30 @@ internal sealed class TextEditor(EditorText text)
         }
 
         // Only what differs goes into the document, so letters beside each other are still one step of undo.
-        var same = before.CommonPrefixLength(result);
-        var sameEnd = 0;
-        while (sameEnd < Math.Min(before.Length, result.Length) - same && before[^(sameEnd + 1)] == result[^(sameEnd + 1)])
-        {
-            sameEnd++;
-        }
-
+        var (same, sameEnd) = TextAnswer.FindDifference(before, result);
         Replace(same, before.Length - same - sameEnd, result[same..^sameEnd], kind, time, new EditorSelection(caret, new TextPosition(caret) { IsAfterPrevious = caret > 0 && !added.IsEmpty }));
         return true;
     }
 
     private void Replace(int start, int length, ReadOnlySpan<char> added, EditKind kind, TimeSpan time, EditorSelection after)
     {
-        var (end, change) = (start + length, added.Length - length);
+        MoveMarks(start, length, added.Length);
+        text.Replace(start, length, added, kind, _selection, after, time);
+        _selection = after;
+        _column = double.NaN;
+        Version++;
+    }
+
+    private void MoveMarks(int start, int length, int newLength)
+    {
         foreach (var mark in Marks)
         {
             var range = mark.Range;
             if (range.End > start)
             {
-                mark.Range = range.Start >= end ? Offset(range, change) : new TextRange(Math.Min(range.Start, start), Math.Min(range.Start, start));
+                mark.Range = range.Start >= start + length ? Offset(range, newLength - length) : new TextRange(Math.Min(range.Start, start), Math.Min(range.Start, start));
             }
         }
-
-        text.Replace(start, length, added, kind, _selection, after, time);
-        _selection = after;
-        _column = double.NaN;
-        Version++;
     }
 
     /// <summary>Gets the length of the first character of a text, as a person sees it. The analysis for a secret leaves nothing about it in memory.</summary>

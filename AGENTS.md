@@ -13,13 +13,14 @@ Paths/commands below are relative to this directory.
 - `src/XenoAtom.UI.Vulkan/`: shows frames with the GPU; `src/XenoAtom.UI.Sdl/`: windows for Windows, macOS and Linux
 - `src/XenoAtom.UI.AccessKit/`: connects windows with the screen readers of the system (`doc/screen-readers.md`)
 - `src/XenoAtom.UI.Testing/`: runs an app in a test, without a window
+- `src/XenoAtom.UI.Templates/`: what `dotnet new xenoui` creates. Its code is the first that a new user reads: keep it short, and run `eng/templates/check.sh` after a change of it
 - `src/XenoAtom.UI.Mcp/`: the endpoint in an app for agents; `src/XenoAtom.UI.Mcp.Server/`: the tools `ui_…` for an MCP server; `src/XenoAtom.UI.Mcp.Tool/`: this server, a `dotnet tool`
 - `src/XenoAtom.UI.Inspector/`: the window that shows an app in another process (`doc/inspector.md`), a `dotnet tool` that the one above starts with `inspect`
 - `src/*.Tests/`: the tests (MSTest). None needs a display or a GPU. `src/Settings.Tests/`, `src/SystemApp.Tests/` and `src/Files.Tests/` have those of the samples `Settings`, `System` and `Files`
 - `samples/`: `Counter` is the app of the docs, `Gallery` has a page for each control, with its properties, its code and all looks, `Looks` shows the themes, the skins and a renderer from outside, `Motion` what moves and scrolls, `Settings` is a complete app with forms made from JSON Schema, its views apart from the window system, `System` is one with live values: the processes of the computer, or the services of a played machine, `Files` shows and changes the files of a disk, or of one that is played, `Windows` has each kind of window and a list for a person, `Faults` has six faults that an agent finds with the tools
 - `skills/xenoatom-ui/`: tells an agent how to look at an app, and how to write a view and a test. Keep it short and in sync with the docs
 - `src/Library.props`: what the projects of all packages have in common
-- Docs to keep in sync with behavior: `readme.md` and the docs under `doc/` (e.g., `doc/**/*.md`)
+- Docs to keep in sync with behavior: `readme.md` and the docs under `doc/` (e.g., `doc/**/*.md`). `src/XenoAtom.UI.Docs.Tests/` compiles their code and follows their links (`doc/development.md`, "Code in the docs")
 
 ## Build & Test
 
@@ -84,7 +85,7 @@ All tests must pass and docs must be updated before submitting.
 
 - Commits: commit after each self-contained logical step; imperative subject, < 72 chars; one logical change per commit; reference issues when relevant; don't delete unrelated local files.
 - Commit subjects must start with a dotnet-releaser autolabel prefix: `Breaking Change`, `Add`, `Fix`/`Bugfix`, `Enhance`/`Refactor`, `Improve Perf`, `Add`/`Improve`/`Fix`/`Update` followed by `ci`/`doc`/`test`/`example`/`translation`/`accessibility`, or `Update Depend...`/`Bump <dependency>` for dependencies. Put any GitHub issue reference at the end in parentheses, e.g. `Fix parser error (#18)`.
-- A push to `main` builds and tests, except when it changes only `readme.md`, `doc/`, `img/`, `artifacts/` or `.alta/`.
+- A push to `main` builds and tests, except when it changes only `readme.md`, `doc/`, `img/`, `artifacts/` or `.alta/`. For `readme.md` and `doc/`, only the test of the docs runs then.
 - Checklist: each self-contained step is committed; build+tests pass; docs updated if behavior changed; public APIs have XML docs; changes covered by unit tests.
 
 ## Local References

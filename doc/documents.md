@@ -1,5 +1,13 @@
 # Large texts
 
+<!-- given:
+FileGrant file = null!;
+TextDocument document = null!;
+TextSnapshot snapshot = null!;
+CancellationToken cancellationToken = default;
+int place = 0;
+-->
+
 `TextDocument` is a text of any size, with undo, for an editor. An edit takes some microseconds in a file of 100 MB, and undo takes as long for one letter as for the whole text. For the text of one field, a `TextBox` needs none of this: see [Text](text.md).
 
 ```csharp
@@ -59,7 +67,13 @@ var count = await Task.Run(() =>
 });
 
 // What has changed meanwhile, to move a result to its new place.
-if (document.TryGetChanges(snapshot.Version, out var changes)) { … }
+if (document.TryGetChanges(snapshot.Version, out var changes))
+{
+    foreach (var change in changes)
+    {
+        place = change.Move(place, staysBefore: false);
+    }
+}
 ```
 
 A `TextChange` has the characters and the lines that were replaced, and `Move` gives the new place of an old one. The document remembers some thousand changes. When it does not know them any more, `TryGetChanges` returns `false`, and the work begins again.

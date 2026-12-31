@@ -1,5 +1,11 @@
 # Long pages
 
+<!-- given:
+Bitmap source = null!;
+DocumentFlow page = null!;
+FlowPart? FindChapter(Uri address) => null;
+-->
+
 A `DocumentFlow` is a page to read, as long as it may be: release notes, help, a report, an answer that is being written. It has texts, code, pictures and any other visual, one below the other, and the user selects over all of it.
 
 ```csharp

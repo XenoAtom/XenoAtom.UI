@@ -384,6 +384,23 @@ public sealed class EditorColorsTests
     }
 
     [TestMethod]
+    public void AnotherWidth_AsksOnlyForTheLinesInView()
+    {
+        var colorizer = new CommentColorizer(isQuick: true);
+        var editor = new CodeEditor(new TextDocument(string.Concat(Enumerable.Repeat("some words # and some more words behind them (that belong together)\n", 3_000)))) { Colorizer = colorizer, WrapsLines = true, Width = 400 };
+        using var app = DocumentEditorTests.Start(editor);
+        app.Run(() => editor.GoTo(3_000));
+        app.WaitUntil(() => editor.Colors.IsDone);
+        app.FinishMotion();
+        var (calls, height) = (colorizer.CallCount, editor.Lines.Height);
+        app.Run(() => editor.Width = 200);
+        app.FinishMotion();
+        Assert.IsGreaterThan(height, editor.Lines.Height);
+        Assert.IsTrue(editor.Colors.IsDone);
+        Assert.IsLessThan(calls + 50, colorizer.CallCount, "What is known of the lines above does not depend on their rows.");
+    }
+
+    [TestMethod]
     [DoNotParallelize]
     public void Typing_NeedsNoMemoryForColors()
     {

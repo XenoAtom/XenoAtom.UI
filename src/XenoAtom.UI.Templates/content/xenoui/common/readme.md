@@ -1,0 +1,28 @@
+# Starter.1
+
+A small app with [XenoAtom.UI](https://github.com/XenoAtom/XenoAtom.UI) for Windows, macOS and Linux.
+<!--#if (!empty) -->
+Its sample is a list of habits that a person marks day by day. Read it, then delete what you do not need. `dotnet new xenoui --empty` starts without it.
+<!--#endif -->
+
+```sh
+# Run it. F12 shows what each frame costs.
+dotnet run --project Starter.1
+# Show each change of the code while the app runs.
+dotnet watch --project Starter.1
+# Test it. This needs no display.
+dotnet test
+# Make one native program for this system.
+dotnet publish Starter.1 -c Release
+```
+
+- `Starter.1`: the app. `Program.cs` starts it, and `MainWindow.cs` has its window.
+<!--#if (!empty) -->
+  `Views/` has what the window shows, and `Model/` what the app knows. It keeps nothing for the next start yet.
+- `Starter.1.Controls`: controls of your own. `DayMark` has a renderer, so an app can give it another look. `Chip` and `GoalBar` draw themselves.
+<!--#endif -->
+- `Starter.1.Tests`: tests that use the window as a person does.
+
+**For agents:** a Debug build has an endpoint, with which an agent on this computer sees and drives the app. A Release build does not have it. [Agents](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/agents.md) tells how to connect one.
+
+Before you ship it, change `com.example.starter._1` in `Program.cs` and `app.manifest` to a name of your own, and give the app an icon. [Ship your app](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/shipping.md) has the steps.

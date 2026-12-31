@@ -1,5 +1,25 @@
 # Around the work
 
+<!-- given:
+Command undo = null!, redo = null!, cut = null!, copy = null!, paste = null!, find = null!, open = null!, showFailed = null!;
+Window window = null!;
+sealed record Page(string Title, IconData Icon, string Group, State<int> Waiting, bool IsUrgent);
+Page overview = null!, services = null!, updates = null!;
+sealed record Folder(string Name, string Path, Folder? Parent, IconData Icon);
+State<Folder?> current = new(null);
+sealed class Disk { public Task<bool> GoToAsync(string path) => Task.FromResult(false); }
+Disk disk = new();
+sealed class SourceFile { public bool IsChanged => false; }
+sealed class Editor(SourceFile file) : Component { protected override Visual Build() => new TextBlock($"{file}"); }
+SourceFile file = null!, theme = null!;
+Task<bool> AskToSaveAsync(SourceFile file) => Task.FromResult(true);
+sealed record Service(int Attempts);
+sealed class RestartOptions(Service service) : Component { protected override Visual Build() => new TextBlock($"{service.Attempts}"); }
+Service service = null!;
+Visual CreateEnvironment() => new TextBlock("PATH");
+State<int> failed = new(0), memory = new(0);
+-->
+
 The controls at the edges of a window show what a person can do and what goes on. Most of them show [commands](input.md#commands), so a text, an icon, a key and "can it run now" are written once. A bar with menus is on the page about [menus](popups.md#a-bar-with-menus).
 
 ## ToolBar

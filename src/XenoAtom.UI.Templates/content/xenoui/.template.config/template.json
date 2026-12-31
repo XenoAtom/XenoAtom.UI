@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/template",
+  "author": "Alexandre Mutel",
+  "classifications": [ "Desktop", "UI", "XenoAtom" ],
+  "identity": "XenoAtom.UI.App.CSharp",
+  "groupIdentity": "XenoAtom.UI.App",
+  "name": "XenoAtom.UI App",
+  "description": "An app for Windows, macOS and Linux with XenoAtom.UI, a library with its controls, and tests that need no display.",
+  "shortName": "xenoui",
+  "tags": {
+    "language": "C#",
+    "type": "solution"
+  },
+  "sourceName": "Starter.1",
+  "defaultName": "XenoApp",
+  "preferNameDirectory": true,
+  "symbols": {
+    "empty": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "displayName": "Empty",
+      "description": "Starts with an empty window and its test, without the sample and without a library for controls."
+    }
+  },
+  "sources": [
+    { "source": "./common/" },
+    { "source": "./habits/", "condition": "(!empty)" },
+    { "source": "./empty/", "condition": "(empty)" }
+  ]
+}

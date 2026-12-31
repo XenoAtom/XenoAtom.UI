@@ -1484,7 +1484,7 @@ internal sealed class InspectorSession : IDisposable
         var (data, info) = await run.AskAsync((client, token) => client.ReadPictureAsync(new CaptureRequest(window, Padding: 0, HasPointers: hasPointers), token));
         var bitmap = _isLive ? await Task.Run(() => Bitmap.Decode(data)) : Bitmap.Decode(data);
         run.Token.ThrowIfCancellationRequested();
-        return new AppPicture(window, info, bitmap, window == own, number);
+        return new AppPicture(window, info, bitmap, window == own, number, hasPointers == true);
     }
 
     /// <summary>Gets the window of a node of the tree.</summary>
@@ -1549,4 +1549,5 @@ internal enum DetailTab
 /// <param name="Bitmap">The picture.</param>
 /// <param name="HasNode">Whether the selected node is in this window.</param>
 /// <param name="Number">Which one it is, in the order in which they were asked for.</param>
-internal sealed record AppPicture(string Window, CaptureInfo Info, Bitmap Bitmap, bool HasNode = true, int Number = 0);
+/// <param name="HasPointers">Whether it was asked for with the pointers of the agents.</param>
+internal sealed record AppPicture(string Window, CaptureInfo Info, Bitmap Bitmap, bool HasNode = true, int Number = 0, bool HasPointers = false);
