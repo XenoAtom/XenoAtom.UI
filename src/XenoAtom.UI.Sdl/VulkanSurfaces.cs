@@ -64,6 +64,13 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
 
     public override WindowSurface Create(SDL_Window window, bool isTransparent) => new Surface(this, window, isTransparent);
 
+    public override SurfaceFailure GetFailure(Exception exception) => exception switch
+    {
+        GraphicsDeviceLostException => SurfaceFailure.Lost,
+        GraphicsException => SurfaceFailure.Frame,
+        _ => SurfaceFailure.None,
+    };
+
     public override void Dispose()
     {
         if (_graphics is null && _starting is not null)
