@@ -155,12 +155,14 @@ internal sealed class DrawnTexts
     /// <summary>A picture has glyphs and not characters. All weights of the font have the same ones.</summary>
     private static Dictionary<uint, char> GetCharacters(TextService texts, in ThemeText style)
     {
+        // What the font lacks comes from one of the system, where the same number is another glyph.
+        var font = texts.Create("a", style).Runs[0].Glyphs!.Source;
         var characters = new Dictionary<uint, char>();
         foreach (var character in Enumerable.Range(' ', 0x250 - ' ').Select(static code => (char)code).Append('\u2026').Append('\u2212'))
         {
             foreach (var run in texts.Create([character], style).Runs)
             {
-                if (run.Glyphs is { Count: 1 } glyphs)
+                if (run.Glyphs is { Count: 1 } glyphs && ReferenceEquals(glyphs.Source, font))
                 {
                     // The font has the same empty glyph for a space and for a hyphen that nobody sees.
                     characters.TryAdd(glyphs.Glyphs[0], character is '\u00A0' or '\u00AD' ? ' ' : character);
