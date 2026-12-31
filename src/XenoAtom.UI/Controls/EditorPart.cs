@@ -10,7 +10,7 @@ using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>What an <see cref="EditorPart"/> shows.</summary>
+/// <summary>The layers of a <see cref="DocumentEditor"/>, from the back to the front. An <see cref="EditorPartRenderer"/> reads from <see cref="EditorPart.Kind"/> which one it draws.</summary>
 public enum EditorPartKind
 {
     /// <summary>What is behind the text and does not go to the side, such as the ground of the current line.</summary>

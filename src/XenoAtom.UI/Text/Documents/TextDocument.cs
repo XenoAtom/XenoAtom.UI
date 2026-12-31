@@ -812,7 +812,19 @@ internal readonly record struct StepCarets(EditorSelection[]? Items, int Main)
     public bool IsEmpty => Length == 0;
 }
 
-/// <summary>Ends a step of a <see cref="TextDocument"/> when it is disposed, see <see cref="TextDocument.BeginStep()"/>.</summary>
+/// <summary>
+/// Holds a step of undo open while an app makes several changes in a <see cref="TextDocument"/>. <see cref="TextDocument.BeginStep()"/> gives it, and a <see langword="using"/> ends it, also after
+/// an exception.
+/// </summary>
+/// <example>
+/// <code>
+/// using (document.BeginStep())
+/// {
+///     document.Insert(0, "// Made by a tool\n");
+///     document.Insert(document.Length, "\n");
+/// }
+/// </code>
+/// </example>
 public readonly struct TextStep : IDisposable
 {
     private readonly TextDocument? _document;

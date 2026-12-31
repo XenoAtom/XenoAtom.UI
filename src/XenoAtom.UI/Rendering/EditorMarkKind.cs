@@ -6,7 +6,7 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>What a mark behind the text of a <see cref="DocumentEditor"/> says.</summary>
+/// <summary>Why a part of a text has a mark behind its letters. An <see cref="EditorPartRenderer"/> chooses the look of the mark by it, see <see cref="EditorPartRenderer.DrawMark"/>.</summary>
 public enum EditorMarkKind
 {
     /// <summary>The search has found this part.</summary>
