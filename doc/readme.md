@@ -40,6 +40,7 @@
 | [Safety](safety.md) | What is protected from whom: files, links, names and secrets, agents, and what is left to your app |
 | [Window systems](window-systems.md) | The two threads of an app, SDL, Vulkan, and a window system of your own |
 | [Ship your app](shipping.md) | One native program for Windows, macOS and Linux, its driver, its icon, and how large it gets |
+| [Comparison](comparison.md) | The same app with XenoAtom.UI, Avalonia and Uno: start, memory, size, and how fast each one answers |
 | [Development](development.md) | How to build the project, and its rules for the code |
 
 ## How it fits together
