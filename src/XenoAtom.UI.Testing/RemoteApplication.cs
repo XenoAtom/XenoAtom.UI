@@ -376,6 +376,8 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
 
     WindowState ITestDriver.GetState(NodeRef window) => ParseNames<WindowState>(Probe(window).WindowState);
 
+    WindowProgress ITestDriver.GetProgress(NodeRef window) => throw CreateNotSupported("progress");
+
     bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value) => Change(client => client.ActAsync(new ActRequest(target.ToString(), action.ToString(), value)));
 
     bool ITestDriver.IsPointerDown => _heldButtons != 0;

@@ -805,6 +805,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     WindowState ITestDriver.GetState(NodeRef window) => FindPlatformWindow(window).State;
 
+    WindowProgress ITestDriver.GetProgress(NodeRef window) => FindPlatformWindow(window).Progress;
+
     bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value)
     {
         var isDone = false;

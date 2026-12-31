@@ -35,6 +35,11 @@ public sealed class TestWindow : TestScope
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
     public bool IsActive => FindWindow().IsActive;
 
+    /// <summary>Gets what the button of the window in the task bar shows of its work, such as that of a <see cref="BackgroundTask"/>.</summary>
+    /// <exception cref="NotSupportedException">The application runs in another process.</exception>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public WindowProgress Progress => _driver.GetProgress(GetTarget());
+
     private protected override ITestDriver Driver => _driver;
 
     internal override string? Description => _title is null ? "the only window" : $"Window \"{_title}\"";

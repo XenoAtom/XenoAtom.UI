@@ -301,6 +301,8 @@ sealed class TestSystem // only the library creates one
 enum TestThreads { One, Two }
 
   string Name { get; }
+  WindowProgress Progress { get; }
+  string Name { get; }
 sealed class TestTrash : IPlatformTrash // only the library creates one
   Func<FileGrant, Exception?> Answer { get; set; }
   IReadOnlyList<FileGrant> Files { get; }

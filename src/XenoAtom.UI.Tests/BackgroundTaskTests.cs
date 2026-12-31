@@ -260,7 +260,7 @@ public sealed class BackgroundTaskTests
         app.Find(Role.Button, "Close").Click();
         Assert.AreEqual(default, GetProgress());
 
-        WindowProgress GetProgress() => app.Platform.Windows[0].Progress;
+        WindowProgress GetProgress() => app.FindWindow(app.Window.Title).Progress;
     }
 
     [TestMethod]
