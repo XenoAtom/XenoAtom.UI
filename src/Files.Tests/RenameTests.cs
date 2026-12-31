@@ -259,8 +259,9 @@ public sealed class RenameTests
         CollectionAssert.AreEqual((string[])["Contract.pdf", "Contract.txt", "To the school.txt"], GetNewNames(bench));
         bench.App.PressKey(Key.Enter);
         bench.PassUntil(() => bench.Names is ["Contract.pdf", "Contract.txt", "To the school.txt"]);
-        Assert.AreEqual("Rename 1 item", bench.Files.Changes.UndoName);
-        Assert.HasCount(3, bench.View.GetSelected());
+
+        // The name is there at once. The rest follows when the disk has it too.
+        bench.PassUntil(() => bench.Files.Changes.UndoName == "Rename 1 item" && bench.View.GetSelected().Count == 3, "Not all files are selected.");
         bench.Undo();
         bench.PassUntil(() => bench.Names is ["Contract.pdf", "Garden.txt", "To the school.txt"]);
     }
