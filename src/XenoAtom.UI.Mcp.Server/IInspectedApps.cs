@@ -12,6 +12,16 @@ public interface IInspectedApps
     /// <returns>The applications. Each has another <see cref="InspectedAppEntry.Key"/>.</returns>
     Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Gets what <c>app_list</c> tells after the applications: how one is started here, or which ones run that nobody can look into. By default there is nothing to tell.
+    /// </summary>
+    /// <param name="hasApps">Whether the list has an application.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>
+    /// The text for an agent, or <see langword="null"/>. Without an application it stands in the place of the sentence that says how one is started on a computer with .NET.
+    /// </returns>
+    Task<string?> GetNoteAsync(bool hasApps, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
     /// <summary>Connects to an application, or returns the connection that is open.</summary>
     /// <param name="key">The <see cref="InspectedAppEntry.Key"/> of the application.</param>
     /// <param name="cancellationToken">Ends the call.</param>

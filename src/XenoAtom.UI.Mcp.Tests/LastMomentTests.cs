@@ -132,6 +132,37 @@ public sealed class LastMomentTests
         scope.EndApp();
     }
 
+    [TestMethod]
+    [Timeout(60_000)]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AllConnectionsTellTheSameRun(bool hasPipe)
+    {
+        // Another one of the same program has another id.
+        Assert.AreNotEqual(Run(), Run());
+
+        string Run()
+        {
+            using var app = new TestApplication(CreateWindow);
+            using var endpoint = hasPipe ? McpEndpoint.Start(app.Application, new McpEndpointOptions { Folder = _folder }) : null;
+            var (first, second) = (Ask(app), Ask(app));
+            Assert.AreEqual(first, second);
+            Assert.AreEqual(endpoint?.App.Instance ?? first, first);
+            return first;
+        }
+
+        string Ask(TestApplication application)
+        {
+            var (one, two) = JsonRpcMemoryTransport.CreatePair();
+            application.Run(() => _ = McpEndpoint.Serve(application.Application, one));
+            var connection = new JsonRpcConnection(two);
+            connection.Start();
+            var info = connection.GetClient<IInspectedApp>().GetInfoAsync(TestContext.CancellationToken);
+            application.WaitUntil(() => info.IsCompleted);
+            return info.Result.Instance;
+        }
+    }
+
     /// <summary>They wait at the same time, not one after the other: these would hold it open for twelve seconds.</summary>
     [TestMethod]
     [Timeout(60_000)]

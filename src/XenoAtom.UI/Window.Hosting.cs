@@ -47,9 +47,22 @@ public partial class Window
     /// <code>
     /// window.Closing += async e => e.IsCanceled = !await SaveChangesAsync();
     /// </code>
-    /// While an answer is open, another request to close does nothing. When the system ends the application, nobody is asked.
+    /// While an answer is open, another request to close does nothing. When the system ends the application, nobody is asked. What has to end with the window belongs into
+    /// <see cref="Closed"/>.
     /// </remarks>
     public event Func<WindowClosingEvent, ValueTask>? Closing;
+
+    /// <summary>
+    /// Called when the window has closed, whoever has closed it: the user, <see cref="Close"/>, the end of the application, or a system that has refused it. Its visuals are detached.
+    /// </summary>
+    /// <remarks>
+    /// <code>
+    /// var log = new StreamReader("log.txt");
+    /// window.Closed += (_, _) => log.Dispose();
+    /// </code>
+    /// When this was the last window, the application ends after it. It goes on when a handler shows another one, but not while it ends anyway.
+    /// </remarks>
+    public event EventHandler? Closed;
 
     /// <summary>
     /// Called after <see cref="State"/> has changed, such as when the user goes to another application. What is shown does not need it: a function that reads
@@ -537,6 +550,9 @@ public partial class Window
     /// <summary>Gets what the system should know now. The size stays, because the user or the content chooses it.</summary>
     private WindowRequest GetNewRequest()
         => _request with { Title = Title, MinSize = MinSize, MaxSize = MaxSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops };
+
+    /// <summary>Tells the application that the window has closed. An error of a handler comes out.</summary>
+    internal void TellClosed() => Closed?.Invoke(this, EventArgs.Empty);
 
     private void LeaveHosting()
     {

@@ -194,4 +194,4 @@ The sample [Faults](../samples/Faults) has six faults of the kind that people wr
 
 ## Another MCP server
 
-The tools `ui_…` are in the package `XenoAtom.UI.Mcp.Server`. A server with another way to its apps implements `IInspectedApps`, lists `UITools.Tools`, and gives each call to `UITools.CallAsync`.
+The tools `ui_…` are in the package `XenoAtom.UI.Mcp.Server`. A server with another way to its apps implements `IInspectedApps`, lists `UITools.Tools`, and gives each call to `UITools.CallAsync`. Its `GetNoteAsync` tells an agent what `app_list` cannot know, such as how an app starts there.
