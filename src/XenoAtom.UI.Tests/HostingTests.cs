@@ -388,6 +388,104 @@ public sealed class HostingTests
     }
 
     [TestMethod]
+    public void Closed_ComesWhoeverClosesTheWindow()
+    {
+        var log = new List<string>();
+        using var test = Start(new ScriptedPlatform(), Create("First"));
+        var application = Application.Current;
+        var owner = Show("Owner");
+        Show("Owned", owner);
+        owner.Close();
+        Expect("Owned Owner");
+
+        Show("User").Closing += static async e => await Task.CompletedTask;
+        test.Platform.Windows[1].Sink.CloseRequested(CloseReason.User);
+        test.Turn();
+        Expect("User");
+
+        var stays = Show("Stays");
+        stays.Closing += static e =>
+        {
+            e.IsCanceled = true;
+            return default;
+        };
+        test.Platform.Windows[1].Sink.CloseRequested(CloseReason.User);
+        test.Turn();
+        Expect("");
+
+        // It can open again, and each time has an end.
+        stays.Close();
+        application.Show(stays);
+        test.Turn();
+        stays.Close();
+        Expect("Stays Stays");
+
+        application.Shutdown();
+        Expect("First");
+        Assert.IsFalse(test.Runner.IsRunning);
+
+        Window Create(string title)
+        {
+            var visual = new TextBlock(title);
+            var window = new Window(title) { Content = visual };
+            window.Closed += (sender, _) =>
+            {
+                Assert.AreSame(window, sender);
+                Assert.IsNull(window.Application);
+                Assert.IsNull(visual.Window);
+                log.Add(title);
+            };
+            return window;
+        }
+
+        Window Show(string title, Window? owner = null)
+        {
+            var window = Create(title);
+            window.Owner = owner;
+            application.Show(window);
+            test.Turn();
+            return window;
+        }
+
+        void Expect(string closed)
+        {
+            Assert.AreEqual(closed, string.Join(' ', log));
+            log.Clear();
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Closed_CanShowAnotherWindowOrFail(bool fails)
+    {
+        var first = new Window("First");
+        using var test = Start(new ScriptedPlatform(), first);
+        var application = Application.Current;
+        first.Closed += (_, _) =>
+        {
+            application.Show(new Window("Next"));
+            if (fails)
+            {
+                throw new NotSupportedException("Mine");
+            }
+        };
+        if (fails)
+        {
+            Assert.AreEqual("Mine", Assert.ThrowsExactly<NotSupportedException>(first.Close).Message);
+        }
+        else
+        {
+            first.Close();
+        }
+
+        test.Turn();
+        Assert.IsTrue(test.Runner.IsRunning);
+        Assert.AreEqual("Next", test.Platform.Windows.Single().Request.Title);
+        Assert.AreEqual("Next", application.Windows.Single().Title);
+    }
+
+    [TestMethod]
     public void Closing_CanSayNoAfterAnAwait()
     {
         var answers = new Queue<TaskCompletionSource<bool>>();

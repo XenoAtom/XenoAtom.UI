@@ -120,6 +120,7 @@ internal static class HotReload
         Go(static (_, old, next) => next.Motions.Main.Hear(old));
         Go(static (_, old, _) => old.Leave());
         Go(static (_, old, next) => HandOver(old, next));
+        Go(static (_, old, _) => old.TellClosed());
         if (next.HasToClose)
         {
             Go(static (application, _, next) => application.Remove(next));
