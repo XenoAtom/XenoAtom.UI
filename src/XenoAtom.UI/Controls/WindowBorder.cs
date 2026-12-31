@@ -46,6 +46,9 @@ public sealed partial class WindowBorder : Control, IWindowPlace
     internal WindowBorder(WindowArea area, Window window)
     {
         (Area, ShownWindow, Opened) = (area, window, area.CountOpened());
+
+        // An app that leaves the window out below the pointer means its edges too.
+        this.IsHitTestVisible(() => ShownWindow.IsHitTestVisible);
         ContextRequested += (_, e) =>
         {
             if (e.Source is Visual { WindowPart: Hosting.WindowPart.Title })

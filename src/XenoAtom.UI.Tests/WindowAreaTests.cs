@@ -375,6 +375,84 @@ public sealed class WindowAreaTests
         Assert.AreEqual(1, work.RecordedGroups, "The area, which has only pictures of others.");
     }
 
+    [TestMethod]
+    public void ARowOfItsOwn_IsTheTitle_AndItsButtonsStayButtons()
+    {
+        using var app = Start();
+        var tab = new Button("Tab") { HorizontalAlignment = HorizontalAlignment.Start };
+        var row = new TitleRow(tab);
+        var window = new Window("Tabs") { Width = 200, Height = 120, TitleBar = null, Content = new VStack(row, new TextBlock("Page")) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        app.Run(() => _area.Show(window));
+        Assert.IsFalse(app.Exists(Role.TitleBar));
+        Drag(app, new PointF64(380, 150), new PointF64(400, 160));
+        Assert.AreEqual(RectF64.FromSize(220, 150, 200, 120), Bounds(window));
+        Drag(app, Center(tab), new PointF64(20, 20));
+        Assert.AreEqual(RectF64.FromSize(220, 150, 200, 120), Bounds(window));
+        Drag(app, new PointF64(422, 200), new PointF64(432, 200));
+        Assert.AreEqual(RectF64.FromSize(220, 150, 210, 120), Bounds(window), "It has its edges without a title of ours.");
+        DoubleClick(app, new PointF64(400, 160));
+        Assert.IsTrue(window.State.HasFlag(WindowState.Maximized));
+    }
+
+    [TestMethod]
+    public void AWindowCanBeLeftOut_BelowThePointer()
+    {
+        var below = new Button("Below") { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        _area.Content = below;
+        using var app = Start();
+        var window = Show(app, "A", 200, 120);
+        app.MovePointer(new PointF64(300, 200));
+        Assert.IsFalse(below.IsHovered, "What is behind a window gets nothing.");
+        app.Run(() => window.IsHitTestVisible = false);
+        app.MovePointer(new PointF64(301, 201));
+        Assert.IsTrue(below.IsHovered);
+        app.MovePointer(new PointF64(201, 141));
+        Assert.IsTrue(below.IsHovered);
+    }
+
+    [TestMethod]
+    public void AWindowThatClosesDuringADrag_LeavesNothing()
+    {
+        using var app = Start();
+        var (a, b) = (Show(app, "A", 200, 120), Show(app, "B", 200, 120));
+        app.MovePointer(new PointF64(280, 180));
+        app.PointerDown();
+        app.MovePointer(new PointF64(290, 190));
+        app.Run(b.Close);
+        app.MovePointer(new PointF64(300, 200));
+        app.PointerUp();
+        Assert.IsTrue(a.IsActive);
+        Drag(app, new PointF64(250, 150), new PointF64(260, 160));
+        Assert.AreEqual(RectF64.FromSize(210, 150, 200, 120), Bounds(a));
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void ADrag_AllocatesNothing()
+    {
+        using var app = Start();
+        var window = Show(app, "A", 200, 120, new VStack(new TextBlock("One"), new Button("Two")));
+        Show(app, "B", 100, 60);
+        app.Run(window.Activate);
+        app.MovePointer(new PointF64(210, 150));
+        app.PointerDown();
+        for (var i = 0; i < 40; i++)
+        {
+            Step(i);
+        }
+
+        Assert.AreEqual(0, app.Allocations(() =>
+        {
+            for (var i = 0; i < 40; i++)
+            {
+                Step(i);
+            }
+        }));
+        app.PointerUp();
+
+        void Step(int i) => app.MovePointer(new PointF64(210 + (i % 7), 150 + (i % 5)));
+    }
+
     private TestApplication Start()
     {
         var app = new TestApplication(() => new Window("Around") { Width = 600, Height = 440, TitleBar = null, Content = new Grid().Columns(Track.Share(1)).Rows(Track.Share(1), Track.Fixed(40)).Cell(0, 0, _area).Cell(1, 0, _outside) });
@@ -420,6 +498,20 @@ public sealed class WindowAreaTests
     {
         Click(app, place);
         Click(app, place);
+    }
+
+    /// <summary>As the row of tabs of a docking layout.</summary>
+    private sealed class TitleRow : Visual
+    {
+        public TitleRow(Visual child)
+        {
+            (Height, HorizontalAlignment) = (40, HorizontalAlignment.Stretch);
+            AddChild(child);
+        }
+
+        protected internal override bool IsPointerTarget => true;
+
+        protected internal override WindowPart? WindowPart => Hosting.WindowPart.Title;
     }
 
     private sealed class Failing : Visual
