@@ -33,6 +33,8 @@ public sealed class InputMaskTests
     [DataRow("HH:HH:HH", "0g", "0", false)]
     [DataRow("99/99/99", "1 / 2 / 3", "1/2/3", true)]
     [DataRow("LL-00 kg", "ab12", "ab-12 kg", true)]
+    [DataRow(@"\100", "23", "123", true)]
+    [DataRow(@"\100", "123", "123", true)]
     [DataRow("", "", "", false)]
     public void AText_GetsTheForm(string mask, string text, string expected, bool isComplete)
     {
@@ -91,6 +93,15 @@ public sealed class InputMaskTests
     [DataRow("LL-00", "|AB-12|", "<", "|")]
     [DataRow(@"+\4\9 0000", "|+49 1234", ">", "|+49 1234")]
     [DataRow(@"+\4\9 0000", "|+49 1|234", "5", "+49 5|234")]
+    [DataRow(@"+\4\9 0000", "+4|9 |9123", "<", "+4|9 9123", DisplayName = "A digit of the user is none of the mask")]
+    [DataRow(@"+\4\9 0000", "+|49 |4912", "<", "+|49 4912")]
+    [DataRow(@"+\4\9 0000", "+4|9 |912", "5", "+49 5|912")]
+    [DataRow(@"+\4\9 0000", "+4|9 |9123", "5", null)]
+    [DataRow(@"0-\100", "2-|1|13", "<", "2-|113")]
+    [DataRow(@"\100", "|", "2", "12|")]
+    [DataRow(@"\100", "12|", "3", "123|")]
+    [DataRow(@"\100", "12|", "<", "|")]
+    [DataRow("99x99", "1|2|x3", "<", "1|x3", DisplayName = "A letter that ends a group early")]
     [DataRow(Address, "1.|2|.3.4", "192.168", "1.192.|3.4")]
     [DataRow(Address, "1.|2|.3.4", "192", "1.192|.3.4")]
     [DataRow(Address, "1.|2|.3", "192.168", "1.192.168|.3")]
@@ -105,7 +116,7 @@ public sealed class InputMaskTests
         (start, length) = act switch { "<" when length == 0 => (start - 1, 1), ">" when length == 0 => (start, 1), _ => (start, length) };
         var form = new InputMask(mask);
         var result = new char[form.MaxLength];
-        var changed = form.Change(before, start, length, act is "<" or ">" ? "" : act, result, out var end, out var caret);
+        var changed = form.Change(before, start, length, act is "<" or ">" ? "" : act, int.MaxValue, result, out var end, out var caret);
         Assert.AreEqual(expected, changed ? new string(result, 0, end).Insert(caret, "|") : null);
     }
 
@@ -127,7 +138,7 @@ public sealed class InputMaskTests
     {
         var form = new InputMask(Serial);
         var result = new char[form.MaxLength];
-        Assert.IsTrue(form.Change("AB", 2, 0, new string('x', 10_000_000), result, out var length, out _));
+        Assert.IsTrue(form.Change("AB", 2, 0, new string('x', 10_000_000), int.MaxValue, result, out var length, out _));
         Assert.AreEqual("ABXX-XXXX-XXXX", new string(result, 0, length));
     }
 }

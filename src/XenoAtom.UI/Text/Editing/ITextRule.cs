@@ -15,9 +15,10 @@ internal interface ITextRule
     /// <param name="start">The start of what goes.</param>
     /// <param name="length">The length of what goes.</param>
     /// <param name="added">What somebody has written there.</param>
+    /// <param name="limit">The largest length of the new text. Of what somebody has written, as much is taken as there is room for.</param>
     /// <param name="result">Gets the new text. It has room for <see cref="MaxLength"/>.</param>
     /// <param name="resultLength">Its length.</param>
     /// <param name="caret">Where the caret is after it.</param>
     /// <returns>Whether the change is possible.</returns>
-    bool Change(ReadOnlySpan<char> text, int start, int length, ReadOnlySpan<char> added, Span<char> result, out int resultLength, out int caret);
+    bool Change(ReadOnlySpan<char> text, int start, int length, ReadOnlySpan<char> added, int limit, Span<char> result, out int resultLength, out int caret);
 }

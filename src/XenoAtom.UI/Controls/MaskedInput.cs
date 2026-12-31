@@ -54,7 +54,7 @@ public sealed partial class MaskedInput : TextBox
     public bool KeepsSeparators { get; init; } = true;
 
     /// <summary>Gets whether no sign is missing. A command can depend on it. An empty field is not complete.</summary>
-    public bool IsComplete => _mask.IsComplete(Text ?? "");
+    public bool IsComplete => _mask.IsComplete(Text ?? "", KeepsSeparators);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -99,7 +99,7 @@ public sealed partial class MaskedInput : TextBox
     private protected override TextInputKind GetKind() => InputKind == TextInputKind.Text && _mask.HasOnlyDigits ? TextInputKind.Number : base.GetKind();
 
     /// <inheritdoc/>
-    private protected override string GetShown(string text) => _mask.Format(text, keepsSeparators: true);
+    private protected override string GetShown(string text) => _mask.Format(text, keepsSeparators: true, hasSeparators: KeepsSeparators);
 
     /// <inheritdoc/>
     private protected override string GetText() => KeepsSeparators ? base.GetText() : _mask.Format(base.GetText(), keepsSeparators: false);

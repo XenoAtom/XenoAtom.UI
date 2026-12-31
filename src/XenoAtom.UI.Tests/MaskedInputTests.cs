@@ -67,6 +67,41 @@ public sealed class MaskedInputTests
         Assert.AreEqual("12", field.Text);
     }
 
+    /// <summary>Of a text that is too long with its separators, as much is taken as there is room for.</summary>
+    [TestMethod]
+    [DataRow(4, "1234", "12-3")]
+    [DataRow(2, "1234", "12")]
+    [DataRow(4, "12-34", "12-3")]
+    public void MaxLength_TakesThePartOfAPasteThatFits(int maxLength, string pasted, string expected)
+    {
+        using var app = Show(new MaskedInput("00-00") { Name = "Code", MaxLength = maxLength }, out var field);
+        app.System.Clipboard.Text = pasted;
+        app.PressKey(Key.V, KeyModifiers.Control);
+        app.Turn();
+        Assert.AreEqual(expected, field.Text);
+
+        // Without room nothing changes.
+        app.PressKey(Key.V, KeyModifiers.Control);
+        app.Turn();
+        Assert.AreEqual(expected, field.Text);
+    }
+
+    /// <summary>A mask can begin with a digit of its own. The app has only the signs of the user, also when they begin with the same digit.</summary>
+    [TestMethod]
+    public void AMaskThatBeginsWithADigit_IsWrittenSignBySign()
+    {
+        var code = new State<string>("");
+        using var app = Show(new MaskedInput(@"\100") { Name = "Code", KeepsSeparators = false }.Text(code), out var field);
+        app.Type("1");
+        app.Type("2");
+        Assert.AreEqual(("2", "12"), (code.Value, app.Find(Role.TextBox, "Code").Value));
+        app.Type("3");
+        Assert.AreEqual(("23", "123", true), (code.Value, app.Find(Role.TextBox, "Code").Value, field.IsComplete));
+        code.Value = "12";
+        app.Turn();
+        Assert.AreEqual(("112", true), (app.Find(Role.TextBox, "Code").Value, field.IsComplete));
+    }
+
     /// <summary>A key that deletes goes over a separator, and never stands still before one.</summary>
     [TestMethod]
     public void Deleting_GoesOverTheSeparators()
