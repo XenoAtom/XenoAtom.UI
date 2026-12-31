@@ -62,8 +62,10 @@ internal static class LinkOpener
         // Programs do not agree on what ends a part, and on whether a plus is a space.
         foreach (var part in address.Query.Split('?', '&', ';'))
         {
-            var text = Uri.UnescapeDataString(part).AsSpan().TrimStart("+ \t\r\n");
-            if (text.StartsWith("attach", StringComparison.OrdinalIgnoreCase) && text.Contains('='))
+            // "attached (x=1)" in the text of a mail is none.
+            var text = Uri.UnescapeDataString(part);
+            var name = text.AsSpan(0, Math.Max(0, text.IndexOf('='))).Trim(" +\t\r\n\v\f");
+            if (name.Equals("attach", StringComparison.OrdinalIgnoreCase) || name.Equals("attachment", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
