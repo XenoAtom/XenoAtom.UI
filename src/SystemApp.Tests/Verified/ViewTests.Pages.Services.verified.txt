@@ -39,7 +39,6 @@
     Text "%"
     Text "60 s"
     Chart "Load" = "1.4 %, steady"
-      Text "No signal"
     Text "State"
     Text "Running"
     Text "Memory"
@@ -55,7 +54,6 @@
   Text "%"
   Text "60 s"
   Chart "Processor" = "12.9 %, steady"
-    Text "No signal"
   Text "Services"
   RadioGroup "Show"
     RadioButton "All", 1 of 3 (Selected)

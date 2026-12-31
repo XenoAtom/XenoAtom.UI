@@ -9,6 +9,7 @@
   <ItemGroup>
     <Using Include="XenoAtom.Drawing" />
     <EmbeddedResource Include="Sources\Schemas\*.json" LogicalName="%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="Shots" />
     <InternalsVisibleTo Include="Settings.Tests" />
     <ProjectReference Include="..\..\..\src\XenoAtom.UI\XenoAtom.UI.csproj" />
   </ItemGroup>

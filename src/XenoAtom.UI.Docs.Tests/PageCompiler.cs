@@ -2,9 +2,13 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+// Its types have the names of some of System.Text.Json.
+extern alias JsonGenerator;
+
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
+using JsonGenerator::System.Text.Json.SourceGeneration;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -42,15 +46,24 @@ internal static class PageCompiler
     private static readonly MetadataReference[] s_references =
         [.. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator).Select(static path => MetadataReference.CreateFromFile(path))];
 
+    // The program that takes the pictures of the website has no framework for tests
+    private static readonly string[] s_tests = Type.GetType("Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute, MSTest.TestFramework") is { Namespace: { } name } ? [name] : [];
+
     /// <summary>Gets the types that a reader can use.</summary>
     public static ILookup<string, Type> Types { get; } = GetTypes();
 
     // A block without usings sees all namespaces of the library: an editor finds them. Few apps need the one for text of XenoAtom.Drawing, and it has names that are here too.
     private static readonly string s_usings = string.Join(' ', Types.SelectMany(static types => types).Select(static type => type.Namespace).Where(static name => name is not null and not "XenoAtom.Drawing.Text").Distinct()
-        .Append("System.Globalization").Append("Microsoft.VisualStudio.TestTools.UnitTesting").Order(StringComparer.Ordinal).Select(static name => $"using {name};"));
+        .Append("System.Globalization").Concat(s_tests).Order(StringComparer.Ordinal).Select(static name => $"using {name};"));
 
     /// <summary>Compiles pages, and returns what is wrong, such as <c>doc/a.md:12: CS0103: text</c>.</summary>
-    public static async Task<string[]> CompileAsync(IEnumerable<DocPage> pages)
+    public static Task<string[]> CompileAsync(IEnumerable<DocPage> pages) => CompileAsync(pages, Stream.Null, see: null);
+
+    /// <summary>Compiles pages into an assembly, for the program that takes the pictures of the website. The block 2 of the first page is the method <c>Run</c> of <c>Docs.Page0.Block2</c>.</summary>
+    /// <param name="pages">The pages.</param>
+    /// <param name="assembly">Gets the assembly.</param>
+    /// <param name="see">A public method that each block calls with the objects that it creates, or <see langword="null"/>.</param>
+    public static async Task<string[]> CompileAsync(IEnumerable<DocPage> pages, Stream assembly, string? see)
     {
         var problems = new List<(string Path, int Line, string Text)>();
         var trees = new List<SyntaxTree> { CSharpSyntaxTree.ParseText(GlobalUsings, s_parseOptions, "usings.cs") };
@@ -67,7 +80,7 @@ internal static class PageCompiler
 
             foreach (var (number, block) in page.Blocks.Index())
             {
-                if (block.Language != "csharp" || block.Marks.ContainsKey("file"))
+                if (block.Language != "csharp" || block.Marks.ContainsKey("file") || (s_tests.Length == 0 && block.Code.Text.Contains("[TestMethod]", StringComparison.Ordinal)))
                 {
                     continue;
                 }
@@ -90,7 +103,7 @@ internal static class PageCompiler
                 problems.AddRange(errors.Select(error => (page.Path, block.Code.Line + error.Location.GetLineSpan().StartLinePosition.Line, $"{error.Id}: {error.GetMessage(CultureInfo.InvariantCulture)}")));
                 if (errors.Length == 0)
                 {
-                    trees.Add(Parse(GetBlock(page, block, scope, shared, $"Block{number}")));
+                    trees.Add(Parse(GetBlock(page, block, scope, shared, $"Block{number}", see)));
                 }
             }
         }
@@ -100,12 +113,12 @@ internal static class PageCompiler
             nullableContextOptions: NullableContextOptions.Enable,
             specificDiagnosticOptions: s_unused.Select(static id => KeyValuePair.Create(id, ReportDiagnostic.Suppress))));
         CSharpGeneratorDriver
-            .Create([new BindableGenerator().AsSourceGenerator(), .. Create<IIncrementalGenerator>().Select(static generator => generator.AsSourceGenerator())], parseOptions: s_parseOptions)
+            .Create([new BindableGenerator().AsSourceGenerator(), new JsonSourceGenerator().AsSourceGenerator(), .. Create<IIncrementalGenerator>().Select(static generator => generator.AsSourceGenerator())], parseOptions: s_parseOptions)
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var generated);
         var diagnostics = await output.WithAnalyzers([.. Create<DiagnosticAnalyzer>(), .. Create<DiagnosticAnalyzer>(typeof(BindableGenerator))]).GetAllDiagnosticsAsync();
 
         // Some errors come only when the program is written, such as a span that is used after an await.
-        var written = output.Emit(Stream.Null).Diagnostics;
+        var written = output.Emit(assembly).Diagnostics;
         foreach (var diagnostic in diagnostics.Concat(generated).Concat(written).Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning).Distinct())
         {
             var place = diagnostic.Location.GetMappedLineSpan();
@@ -146,7 +159,7 @@ internal static class PageCompiler
         => $"namespace Docs {{ {(shared is null ? "" : $"using {shared}; using static {shared}.Given;")} namespace {scope["Docs.".Length..]} {{";
 
     /// <summary>Puts the statements of a block into a method, its members beside this method, and its types beside the class.</summary>
-    private static string GetBlock(DocPage page, PageBlock block, string scope, string? shared, string name)
+    private static string GetBlock(DocPage page, PageBlock block, string scope, string? shared, string name, string? see)
     {
         var (path, code) = (page.Path, block.Code);
         var isAlone = block.Marks.ContainsKey("wrong") || (shared is not null && block.Marks.ContainsKey("in")); // All examples of a source file have the same class around them
@@ -155,11 +168,12 @@ internal static class PageCompiler
         StringBuilder types = new(), members = new(), statements = new();
         if (root.Usings.Count == 0 && IsExpression(code.Text))
         {
-            statements.Append(CultureInfo.InvariantCulture, $"\n#line {code.Line} \"{path}\"\n_ = {code.Text}\n;");
+            statements.Append(CultureInfo.InvariantCulture, $"\n#line {code.Line} \"{path}\"\n{(see is null ? "_ = " : $"{see}(")}{code.Text}\n{(see is null ? "" : ")")};");
         }
         else
         {
-            foreach (var member in root.Members)
+            // A whole file can have a namespace. Here the one of the page takes its place, so that the other blocks find its types.
+            foreach (var member in root.Members is [FileScopedNamespaceDeclarationSyntax file] ? file.Members : root.Members)
             {
                 var target = member switch
                 {
@@ -168,7 +182,17 @@ internal static class PageCompiler
                     BaseTypeDeclarationSyntax or DelegateDeclarationSyntax => types,
                     _ => members,
                 };
-                target.Append(CultureInfo.InvariantCulture, $"\n#line {code.Line + tree.GetLineSpan(member.FullSpan).StartLinePosition.Line} \"{path}\"\n{member.ToFullString()}");
+                var text = member.ToFullString();
+                if (see is not null && member is GlobalStatementSyntax { Statement: ExpressionStatementSyntax { Expression: BaseObjectCreationExpressionSyntax or InvocationExpressionSyntax } created } && created.ToString().StartsWith("new ", StringComparison.Ordinal))
+                {
+                    text = $"{see}({created.Expression.ToFullString()});";
+                }
+
+                target.Append(CultureInfo.InvariantCulture, $"\n#line {code.Line + tree.GetLineSpan(member.FullSpan).StartLinePosition.Line} \"{path}\"\n{text}");
+                if (see is not null && member is GlobalStatementSyntax { Statement: LocalDeclarationStatementSyntax local })
+                {
+                    statements.Append(string.Concat(local.Declaration.Variables.Select(variable => $"\n{see}({variable.Identifier.Text});")));
+                }
             }
 
             // An #endif belongs to the end of the text

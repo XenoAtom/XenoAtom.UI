@@ -22,7 +22,7 @@ internal static class ChoosePages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Check box", Group, Icons.Checklist, "A part of a form that is on or off. It counts when the form is applied.")
+        new("Check box", Group, Icons.Checklist, "An option in a form that is on or off. It takes effect when the form is applied.")
         {
             Stage = static () =>
             {
@@ -41,7 +41,7 @@ internal static class ChoosePages
             Keys = [("Space", "Turns it on or off")],
             Doc = Doc,
         },
-        new("Switch", Group, Icons.Power, "Something that is on or off, and counts at once. No key has to be pressed after it.")
+        new("Switch", Group, Icons.Power, "A setting that is on or off. It takes effect at once, without another button to press.")
         {
             Stage = static () =>
             {
@@ -59,7 +59,7 @@ internal static class ChoosePages
             Keys = [("Space", "Turns it on or off")],
             Doc = Doc,
         },
-        new("Toggle button", Group, Icons.Underline, "A key that stays down. It shows a state of the view, often in a bar of tools.")
+        new("Toggle button", Group, Icons.Underline, "A button that stays pressed. It shows a state of the view, often in a tool bar.")
         {
             Stage = static () =>
             {
@@ -77,7 +77,7 @@ internal static class ChoosePages
             Keys = [("Space", "Turns it on or off")],
             Doc = Doc,
         },
-        new("Radio group", Group, Icons.Target, "One of two to five. All of them stay in sight, each with room for a line that explains it.")
+        new("Radio group", Group, Icons.Target, "One choice out of two to five. All of them stay visible, each with room for a line of explanation.")
         {
             Stage = static () =>
             {
@@ -88,7 +88,7 @@ internal static class ChoosePages
             Keys = [("Arrows", "Choose the next one"), ("Tab", "Goes to the one that is chosen"), ("Space", "Chooses, when none is chosen yet")],
             Doc = Doc,
         },
-        new("Segmented control", Group, Icons.Columns, "One of two to five words or icons, such as the view of a list. It counts at once.")
+        new("Segmented control", Group, Icons.Columns, "One choice out of two to five words or icons, such as how a list is shown. It takes effect at once.")
         {
             Stage = static () =>
             {
@@ -103,7 +103,7 @@ internal static class ChoosePages
             Keys = [("Arrows", "Choose the next one"), ("Home, End", "Choose the first and the last one")],
             Doc = Doc,
         },
-        new("Select", Group, Icons.UpDown, "One of many. The list opens over the control, so the present choice does not move.")
+        new("Select", Group, Icons.UpDown, "One choice out of many. The list opens over the control, so the current choice stays where it is.")
         {
             Stage = static () =>
             {
@@ -122,7 +122,7 @@ internal static class ChoosePages
             Keys = [("Enter, Space, Up, Down", "Open the list"), ("Arrows, Page Up, Page Down, Home, End", "Go to a row"), ("Letters", "Go to the next row that begins with them"), ("Enter, Space", "Choose"), ("Esc", "Closes the list")],
             Doc = Doc,
         },
-        new("Combo box", Group, Icons.Search, "One of very many, found by writing a part of it. Or any text, with a list of those that are often meant.")
+        new("Combo box", Group, Icons.Search, "One choice out of very many, found by typing part of it. It can also take any text and offer common ones.")
         {
             Stage = static () =>
             {
@@ -144,7 +144,7 @@ internal static class ChoosePages
             Keys = [("Letters", "Open the list with what fits"), ("Up, Down", "Open the list, and go to a row"), ("Page Up, Page Down", "Go further"), ("Enter, Tab", "Take the row"), ("Esc", "Closes the list, and brings the value back")],
             Doc = Doc,
         },
-        new("Slider", Group, Icons.Faders, "A number that is set by its place, when the hand and the ear or the eye find it, and not its digits.")
+        new("Slider", Group, Icons.Faders, "A number set by position, for when people judge it by eye or ear and not by its digits.")
         {
             Stage = static () =>
             {
@@ -169,7 +169,7 @@ internal static class ChoosePages
             Keys = [("Arrows", "One step"), ("Shift with an arrow", "A tenth of one, where there is no step"), ("Page Up, Page Down", "Ten steps"), ("Home, End", "To the ends"), ("Esc", "Goes back while the hand holds it"), ("Double click", "Goes to the usual value")],
             Doc = Doc,
         },
-        new("Dial", Group, Icons.Target, "A number that is set by turning a knob, up or to the right for more. It needs less room than a slider, so a panel has many of them.")
+        new("Dial", Group, Icons.Target, "A number set by turning a knob, up or to the right for more. It takes less room than a slider, so a panel can hold many.")
         {
             Stage = static () =>
             {

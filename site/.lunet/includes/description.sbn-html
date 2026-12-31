@@ -1,0 +1,17 @@
+{{~ if page.description ~}}
+<meta name="description" content="{{ page.description }}">
+{{~ end ~}}
+{{~
+  # eng/site/markdown.mjs writes this file after the build, for agents
+  if page.section == "docs" || page.section == "controls"
+    plain = page.url | string.replace "/index.html" "" | string.rstrip
+    if plain | string.ends_with "/"
+      plain = plain | string.slice 0 (plain.size - 1)
+    end
+    if plain | string.ends_with "/docs"
+      plain = plain + "/readme"
+    end
+    if !(plain | string.ends_with "/controls") ~}}
+<link rel="alternate" type="text/markdown" href="{{ plain }}.md">
+{{~ end
+  end ~}}

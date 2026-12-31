@@ -15,7 +15,7 @@ internal static class LinkSample
         var isShown = new State<bool>(false);
         return new VStack(
             new Link("The project", new Uri("https://github.com/XenoAtom/XenoAtom.UI")),
-            new Link(null, new Uri("mailto:somebody@example.com")),
+            new Link("Write to us", new Uri("mailto:somebody@example.com")),
             new Link("Show more").Text(() => isShown.Value ? "Show less" : "Show more").Click(() => isShown.Value = !isShown.Value),
             new If(() => isShown.Value, static () => "A link can lead to a place in the app.")) { Spacing = 8 };
     }

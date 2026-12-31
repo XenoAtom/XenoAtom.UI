@@ -328,6 +328,19 @@ public sealed class ScopeTests
     }
 
     [TestMethod]
+    public void TheWordsNoSignal_AreInTheTree_OnlyWithoutASignal()
+    {
+        using var app = Show(out var scope, 1);
+        Assert.IsTrue(scope.HasSignal);
+        Assert.DoesNotContain("No signal", app.GetTree());
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsFalse(scope.HasSignal);
+        Assert.Contains("Text \"No signal\"", app.GetTree());
+        app.Run(() => scope.History!.Add(20));
+        Assert.DoesNotContain("No signal", app.GetTree());
+    }
+
+    [TestMethod]
     public void WhenNoValueComes_TheCurveGoesOut_AndAllRests()
     {
         using var app = Show(out var scope, 1);

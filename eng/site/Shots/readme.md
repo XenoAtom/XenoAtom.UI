@@ -1,0 +1,17 @@
+# The pictures of the website
+
+This program takes every picture of an app or a control on the website. It runs the app without a window, does what a person would do, and draws it once more for each size, so nobody edits a picture by hand.
+
+```sh
+dotnet run --project eng/site/Shots -c Release                     # all pictures. It also removes files that no shot makes any more
+dotnet run --project eng/site/Shots -c Release -- files editor     # only these
+dotnet run --project eng/site/Shots -c Release -- --raw /tmp/raw files   # with PNG files, to look at
+```
+
+It needs `cwebp` and `img2webp` (`brew install webp`, `apt install webp`).
+
+- **A shot** is a few lines of code: a name, a window, and the steps before the picture. `AppShots.cs` has those of the sample apps. Add a file for another part of the site, and name it in `ShotList.cs`.
+- **The files** are `site/img/shots/<name>-dark.webp` and `-light.webp`, with smaller ones such as `<name>-dark-800.webp`. `site/.lunet/data/shots.json` has their sizes, which the pages need. `colors.json` has the average color of each small block, by which the test finds an old picture.
+- **A moving picture** begins with the still one: `Moves` says what happens then, and `Film.Pass` lets the time go on. Its file is `<name>-dark-moving.webp`. The page loads it only for a reader who has nothing against motion, with a button that stops it.
+- **The guide** has its pictures in `Guide/GuideShots.cs`. Each names a page and the number of a code block, and the program runs this block, so the picture always shows the example above it. Take it again after a change of the example.
+- **The same picture each time:** the clock, the culture and the data are fixed, and nothing comes from the computer that takes it. An app that chooses its own theme must be told the one of the shot.

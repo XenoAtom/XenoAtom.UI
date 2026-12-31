@@ -41,7 +41,7 @@ public sealed partial class Scope : Control
     public Scope()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        AddChild(_message = new TextBlock(() => UIStrings.Of(this).NoSignal));
+        AddChild(_message = new TextBlock(() => UIStrings.Of(this).NoSignal) { IsQuiet = () => HasSignal });
     }
 
     /// <summary>Gets or sets the values, or <see langword="null"/> for an empty screen.</summary>
