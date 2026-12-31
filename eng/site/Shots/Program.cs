@@ -7,7 +7,9 @@ using System.Text;
 using Shots;
 
 // shots [--raw <folder>] [names…]
+// shots --data
 // Without a name it takes all pictures of the website, and removes the files that no shot makes any more. --raw also writes PNG files, to look at.
+// --data only writes what the pages of the controls show besides their pictures, which a run without a name also does.
 var stopwatch = Stopwatch.StartNew();
 string? raw = null;
 var names = new List<string>();
@@ -21,6 +23,12 @@ for (var i = 0; i < args.Length; i++)
     {
         names.Add(args[i]);
     }
+}
+
+if (args is ["--data"])
+{
+    File.WriteAllText(ControlData.GetFile(ShotFolder.Find()), ControlData.Create());
+    return 0;
 }
 
 var unknown = names.Where(static name => ShotList.All.All(shot => shot.Name != name)).ToArray();
@@ -54,5 +62,10 @@ if (failures > 0)
 }
 
 folder.WriteList(isAll: names.Count == 0);
+if (names.Count == 0)
+{
+    File.WriteAllText(ControlData.GetFile(ShotFolder.Find()), ControlData.Create());
+}
+
 Console.WriteLine($"{folder.Bytes / 1024 / 1024.0:0.0} MB in all files, after {stopwatch.Elapsed.TotalSeconds:0} s");
 return 0;

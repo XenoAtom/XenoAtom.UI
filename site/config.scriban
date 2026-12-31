@@ -29,6 +29,21 @@ end
 site_project_init
 html.head.includes.add "description.sbn-html"
 
+# lunet loads the index of the search and its engine (0.6 MB) with each page. It opens its cache before that, so the cache
+# waits here until somebody goes into the search box. What was typed before the index was there is searched then.
+# It has to run before the scripts of lunet, so it is not in ui.js.
+html.head.metas.add `<script>(function () {
+    if (!("caches" in self)) return;
+    const open = caches.open.bind(caches);
+    const wanted = new Promise(resolve => document.addEventListener("focusin", function onFocus(e) {
+        if (e.target.id !== "search-input") return;
+        document.removeEventListener("focusin", onFocus);
+        resolve();
+        DefaultLunetSearchPromise.then(() => { if (e.target.value) e.target.dispatchEvent(new Event("input")); });
+    }));
+    caches.open = name => name === "lunet.cache" ? wanted.then(() => open(name)) : open(name);
+})();</script>`
+
 # The API reference builds the projects, which takes most of the time. To work on the pages: lunet --define skip_api=true serve
 if !skip_api
     with api.dotnet

@@ -50,7 +50,7 @@ function create({ name, width, height, band, points, radii, axis, places }) {
   const gradients = colors.map((pair, i) => `<linearGradient id="${name}-${i}" ${line} gradientUnits="userSpaceOnUse">${createStops(pair, places)}</linearGradient>`);
   const paths = colors.map((_, i) => {
     const [a, b] = [i * band, (i + 1) * band + (i < colors.length - 1 ? overlap : 0)];
-    return `<path d="${createLine(points, radii, (a + b) / 2)}" stroke="url(#${name}-${i})" stroke-width="${b - a}"/>`;
+    return `<path d="${createLine(points, radii, (a + b) / 2)}" stroke="url(#${name}-${i})" stroke-width="${b - a}" pathLength="1"/>`;
   });
   const all = colors.length * band;
   const svg = `<svg class="bands bands-${name}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" aria-hidden="true">

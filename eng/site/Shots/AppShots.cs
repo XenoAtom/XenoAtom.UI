@@ -8,6 +8,7 @@ using Editor.Sources;
 using Files.Model;
 using Files.Shell;
 using Files.Sources;
+using Gallery.Pages;
 using Gallery.Samples;
 using Gallery.Shell;
 using Settings.Model;
@@ -90,13 +91,13 @@ internal static class AppShots
             app.WaitUntil(() => app.Exists(Role.Button, "Keep them"));
             app.Advance(TimeSpan.FromSeconds(4));
         }) { Size = new SizeF64(1040, 640), Widths = [800, 1500, 2080] },
-        new Shot<bool>("synthesizer", static () => (MainWindow.Create(new GalleryOptions { Page = "Synthesizer", Theme = IsDark ? ThemeChoice.Nocturne : ThemeChoice.Aubade }), true), static (app, _) =>
+        new Shot<bool>("synthesizer", static () => (new Window("Synthesizer") { Content = SynthPage.Create().Margin(new InsetsF64(20, 12, 20, 20)) }, true), static (app, _) =>
         {
             for (var i = 0; i < 40; i++)
             {
                 app.Advance(TimeSpan.FromMilliseconds(50));
             }
-        }) { Size = new SizeF64(1500, 960) },
+        }) { Size = new SizeF64(980, 740), Widths = [800, 1500, 1960] },
     ];
 
     // Some apps choose their theme themselves, so they are told the one of the picture.

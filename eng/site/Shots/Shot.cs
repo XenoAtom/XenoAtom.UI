@@ -53,6 +53,13 @@ internal abstract class Shot(string name)
     /// <summary>Draws the app.</summary>
     public Bitmap Capture(TestApplication app, CaptureOptions options) => Title is { } title ? app.FindWindow(title).Capture(options) : app.Capture(options);
 
+    /// <summary>Writes what a screen reader gets of the app.</summary>
+    public string ReadTree(ShotLook look)
+    {
+        using var app = Open(look);
+        return Title is { } title ? app.FindWindow(title).GetTree() : app.GetTree();
+    }
+
     /// <summary>Opens the app and does the steps.</summary>
     public abstract TestApplication Open(ShotLook look);
 
