@@ -1,0 +1,38 @@
+// What others can use of XenoAtom.UI.Vulkan
+//
+// doc/development.md, "The public API", says how this file is written. A test compares it with the code.
+//
+// [Bindable]     Bind has the property. A visual has two fluent methods too, X(Source<T>) and X(Func<T>), when others can set it and it is no delegate.
+// [RoutedEvent]  There is the field XEvent and the fluent method OnX(handler).
+// record A(...)  The parameters are properties too, and the members that the compiler writes are there.
+// Not here:      what is public without the word "public", and an override that changes nothing for a caller.
+
+namespace XenoAtom.UI.Vulkan
+
+sealed class VulkanGraphics : IDisposable
+  VulkanGraphics()
+  VulkanGraphics(GraphicsDevice device)
+  VulkanGraphics(string? pipelineCachePath)
+  GraphicsDevice Device { get; }
+  event Action Restarted
+  void Dispose()
+  void Prepare()
+
+sealed class VulkanPresenter : IDisposable
+  VulkanPresenter(VulkanGraphics graphics, Func<GraphicsDevice, Size32, Swapchain> createSwapchain)
+  VulkanPresenter(VulkanGraphics graphics, SwapchainSource source)
+  VulkanPresenter(VulkanGraphics graphics, SwapchainSource source, bool isTransparent)
+  long FrameCount { get; }
+  bool? IsTransparent { get; }
+  TimeSpan LastWait { get; }
+  IFrameMeter Meter { get; }
+  TimeSpan Patience { get; set; }
+  void Dispose()
+  void Invalidate()
+  PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
+  bool TryReadShown(out long frame, out long timestamp)
+
+// Types of other packages in this API
+//   XenoAtom.Drawing.Primitives: Size32
+//   XenoAtom.Graphics: GraphicsDevice, Swapchain, SwapchainSource
+//   XenoAtom.UI: IFrameMeter, PresentResult, WindowFrame, WindowMetrics

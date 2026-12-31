@@ -29,6 +29,15 @@
   </ItemGroup>
 
   <!--
+    Compares each new package with the one of this version on nuget.org, and fails when code that was compiled with it would break. There is no version yet:
+    write the first one here when it is published, and then each one after it. doc/development.md, "The public API", says more.
+  -->
+  <PropertyGroup>
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
+    <EnablePackageValidation Condition="'$(PackageValidationBaselineVersion)' != ''">true</EnablePackageValidation>
+  </PropertyGroup>
+
+  <!--
     Hot reload compares the version of a library in the build with the one of a design-time build, which does not run MinVer, and refuses each change when
     they are different. Only a package needs the version.
   -->

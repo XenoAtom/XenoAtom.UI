@@ -1,0 +1,475 @@
+// What others can use of XenoAtom.UI.Mcp
+//
+// doc/development.md, "The public API", says how this file is written. A test compares it with the code.
+//
+// [Bindable]     Bind has the property. A visual has two fluent methods too, X(Source<T>) and X(Func<T>), when others can set it and it is no delegate.
+// [RoutedEvent]  There is the field XEvent and the fluent method OnX(handler).
+// record A(...)  The parameters are properties too, and the members that the compiler writes are there.
+// Not here:      what is public without the word "public", and an override that changes nothing for a caller.
+
+namespace XenoAtom.UI.Mcp
+
+sealed record ActRequest(string Node, string Action, string? Value = null, string? Way = null, string? Pace = null)
+
+sealed record ActResult(
+    bool IsDone,
+    bool IsQuiet,
+    string Scene,
+    string FirstScene,
+    IReadOnlyList<string> Changes,
+    int OmittedChanges,
+    bool IsSecret,
+    bool HasEnded = false,
+    bool HasMessages = false,
+    string? Way = null,
+    string? Note = null,
+    string? Held = null,
+    string? Message = null,
+    int? StepsDone = null)
+
+static class ActWay
+  const string Direct = "Direct"
+  const string Pointer = "Pointer"
+
+sealed record AgentEntry(AgentInfo Agent, IReadOnlyList<AgentStep> Steps)
+  const int MaxSteps = 30
+
+sealed record AgentInfo(
+    int Number,
+    string Name,
+    string Color,
+    string ColorName,
+    bool IsPerson = false,
+    bool HasPointer = false)
+
+sealed record AgentList(IReadOnlyList<AgentEntry> Agents, int Own)
+
+sealed record AgentRequest(string Name, bool IsPerson = false)
+
+sealed record AgentStep(string What, string Window, string? Node, long Start, long? End)
+
+sealed record AppInfo(string Instance, string Name, int ProcessId, bool IsReadOnly, int Version = 0)
+
+sealed record AppState(
+    IReadOnlyList<WindowInfo> Windows,
+    long Change,
+    long Messages,
+    long Frames = 0,
+    string? PointerTarget = null,
+    string? Activity = null,
+    double ActivitySeconds = 0,
+    long Agents = 0,
+    LastPage? Last = null)
+
+sealed record Box(double X, double Y, double Width, double Height)
+
+sealed record CaptureInfo(
+    long Scene,
+    int Width,
+    int Height,
+    double X,
+    double Y,
+    double Scale,
+    bool IsCut,
+    int Length,
+    string Window,
+    string? CoveredBy = null)
+
+sealed record CapturePart(ReadOnlyMemory<byte> Data, CaptureInfo? Info = null)
+
+sealed record CaptureRequest(
+    string? Node = null,
+    Box? Region = null,
+    double Scale = 0,
+    bool ShowNumbers = false,
+    int MaxPixels = 0,
+    double? Padding = null,
+    bool? HasPointers = null)
+  const int DefaultMaxPixels = 1500000
+
+sealed record ChangeInfo(
+    long Number,
+    long Cause,
+    string Kind,
+    string Subject,
+    string? Target = null,
+    int Window = 0,
+    string? Id = null,
+    string? Name = null,
+    string? OldValue = null,
+    string? NewValue = null,
+    bool IsSecret = false,
+    string? Run = null,
+    string? Writer = null,
+    string? WriterTarget = null,
+    bool IsRepeat = false,
+    int Visuals = 0,
+    long Scene = 0,
+    long Time = 0)
+
+sealed record ChangePage(IReadOnlyList<ChangeInfo> Changes, long Oldest, bool HasMore = false)
+
+sealed record ChangeQuery(long After = 0, string? Window = null, long Scene = 0)
+
+sealed record DetailPage(
+    long Snapshot,
+    NodeInfo Node,
+    string FullType,
+    double WantedWidth,
+    double WantedHeight,
+    Box VisibleBounds,
+    string Theme,
+    IReadOnlyList<string> Styles,
+    IReadOnlyList<PropertyInfo> Properties,
+    int TotalProperties,
+    string? DisabledBy = null,
+    string? Renderer = null,
+    string? CoveredBy = null,
+    IReadOnlyList<string>? Reads = null,
+    IReadOnlyList<string>? Commands = null,
+    bool IsCutOff = false)
+
+sealed record DetailQuery(string Node, long Snapshot = 0, int Skip = 0)
+
+sealed record ExplainQuery(string? Node = null, double? Seconds = null, int MaxLines = 0)
+  const double DefaultSeconds = 10
+  const int LargestMaxLines = 500
+
+sealed record Explanation(IReadOnlyList<string> Lines)
+
+sealed record FrameInfo(
+    long Frame,
+    long Scene,
+    long End,
+    long Draw,
+    long Present,
+    long Interval,
+    long Allocated,
+    bool IsShown,
+    bool IsMoving = false,
+    bool MissesRows = false,
+    bool IsOfPopup = false,
+    long DrawnPixels = 0,
+    long WindowPixels = 0,
+    int DrawCalls = 0)
+
+sealed record FramePage(
+    long Now,
+    IReadOnlyList<SceneInfo> Scenes,
+    IReadOnlyList<FrameInfo> Frames,
+    IReadOnlyList<FrameTime> GpuTimes,
+    IReadOnlyList<FrameTime> ShownTimes,
+    long NextScenes,
+    long NextFrames,
+    long NextGpuTimes,
+    long NextShownTimes,
+    bool HasMore = false,
+    bool HasLost = false)
+
+sealed record FrameQuery(string Window, long Scenes = 0, long Frames = 0, long GpuTimes = 0, long ShownTimes = 0)
+
+sealed record FrameTime(long Frame, long Time)
+
+[JsonRpcContract("xenoatom.ui.app", 1, Minor = 4, Json = typeof(InspectedAppJson))] interface IInspectedApp
+  [Deadline(20)] Task<ActResult> ActAsync(ActRequest request, CancellationToken cancellationToken = default)
+  [Deadline(45)] [Idempotent] IAsyncEnumerable<CapturePart> CaptureAsync(CaptureRequest request, CancellationToken cancellationToken = default)
+  [Idempotent] Task<Explanation> ExplainAsync(ExplainQuery query, CancellationToken cancellationToken = default)
+  [Idempotent] Task<AgentList> GetAgentsAsync(CancellationToken cancellationToken = default)
+  [Idempotent] Task<ChangePage> GetChangesAsync(ChangeQuery query, CancellationToken cancellationToken = default)
+  [Idempotent] Task<DetailPage> GetDetailsAsync(DetailQuery query, CancellationToken cancellationToken = default)
+  [Idempotent] Task<FramePage> GetFramesAsync(FrameQuery query, CancellationToken cancellationToken = default)
+  [Idempotent] Task<AppInfo> GetInfoAsync(CancellationToken cancellationToken = default)
+  [Idempotent] Task<Explanation> GetMessagesAsync(CancellationToken cancellationToken = default)
+  [Idempotent] Task<NodePage> GetTreeAsync(TreeQuery query, CancellationToken cancellationToken = default)
+  [Deadline(30)] Task<ActResult> InputAsync(InputRequest request, CancellationToken cancellationToken = default)
+  [Idempotent] Task<AgentInfo> IntroduceAsync(AgentRequest request, CancellationToken cancellationToken = default)
+  [Deadline(20)] Task<Explanation> LookAsync(LookRequest request, CancellationToken cancellationToken = default)
+  [Idempotent] Task<PickResult> PickAsync(PickRequest request, CancellationToken cancellationToken = default)
+  [Idempotent] Task<ProbeResult> ProbeAsync(ProbeRequest request, CancellationToken cancellationToken = default)
+  [Deadline(20)] Task<ActResult> SetPropertyAsync(PropertyRequest request, CancellationToken cancellationToken = default)
+  [Deadline(75)] [Idempotent] Task<WaitResult> WaitAsync(WaitQuery query, CancellationToken cancellationToken = default)
+  [Idempotent] IAsyncEnumerable<AppState> WatchAsync(WatchRequest request, CancellationToken cancellationToken = default)
+
+static class InputKind
+  const string Click = "Click"
+  const string Drag = "Drag"
+  const string Files = "Files"
+  const string Hover = "Hover"
+  const string Key = "Key"
+  const string Steps = "Steps"
+  const string Text = "Text"
+  const string Wheel = "Wheel"
+
+static class InputPace
+  const string Fast = "Fast"
+  const string Now = "Now"
+  const string Person = "Person"
+
+sealed record InputRequest(
+    string Kind,
+    string? Node = null,
+    double? X = null,
+    double? Y = null,
+    double? ToX = null,
+    double? ToY = null,
+    double DeltaX = 0,
+    double DeltaY = 0,
+    int Count = 1,
+    string? Key = null,
+    string? Modifiers = null,
+    string? Button = null,
+    string? Text = null,
+    IReadOnlyList<InputStep>? Steps = null,
+    string? Pace = null,
+    string? Pointer = null)
+  const int MaxCount = 100
+  const int MaxSteps = 200
+  const int MaxTextLength = 1000
+
+sealed record InputStep(
+    string Kind,
+    string? Node = null,
+    double? X = null,
+    double? Y = null,
+    int? Index = null,
+    string? Button = null,
+    string? Key = null,
+    string? Modifiers = null,
+    string? Text = null,
+    double DeltaX = 0,
+    double DeltaY = 0,
+    int Count = 1,
+    double Seconds = 0)
+  const double MaxSeconds = 5
+
+static class InputStepKind
+  const string Click = "Click"
+  const string Key = "Key"
+  const string KeyDown = "KeyDown"
+  const string KeyUp = "KeyUp"
+  const string Move = "Move"
+  const string Press = "Press"
+  const string Release = "Release"
+  const string Text = "Text"
+  const string Wait = "Wait"
+  const string Wheel = "Wheel"
+
+static class InspectedAppErrors
+  const int Expired = 2
+  const int Failed = 8
+  const int NotAnswering = 3
+  const int NotFound = 1
+  const int NotReady = 7
+  const int NotVisible = 9
+  const int ReadOnly = 6
+  const int Refused = 5
+  const int Unknown = 4
+
+sealed class InspectedAppJson : JsonSerializerContext // the generator of System.Text.Json writes its members
+
+sealed record LastPage(
+    string? Window = null,
+    FramePage? Frames = null,
+    IReadOnlyList<ChangeInfo>? Changes = null,
+    bool IsEnd = false)
+
+sealed record LookRequest(
+    string? Node = null,
+    string? Theme = null,
+    string? Accent = null,
+    string? Density = null,
+    double? TextScale = null,
+    double? Tempo = null,
+    string? Direction = null,
+    bool? HasReducedMotion = null,
+    double? Width = null,
+    double? Height = null,
+    bool IsReset = false)
+
+sealed class McpEndpoint : IDisposable // only the library creates one
+  RunningApp App { get; }
+  void Dispose()
+  static JsonRpcConnection Serve(Application application, IJsonRpcTransport transport)
+  static JsonRpcConnection Serve(Application application, IJsonRpcTransport transport, McpEndpointOptions options)
+  static McpEndpoint Start(Application application)
+  static McpEndpoint Start(Application application, McpEndpointOptions options)
+
+sealed record McpEndpointOptions
+  McpEndpointOptions()
+  string? Folder { get; init; }
+  bool IsReadOnly { get; init; }
+  TimeSpan Patience { get; init; }
+  bool ShowsAgents { get; init; }
+
+sealed record NodeFilter(
+    string? Role = null,
+    string? Name = null,
+    string? Id = null,
+    string? Type = null,
+    string? Text = null)
+  bool IsEmpty { get; }
+  bool NeedsVisualTree { get; }
+  bool Matches(NodeInfo node)
+
+sealed record NodeInfo(
+    string Node,
+    int Parent,
+    int Number,
+    string Type,
+    string Role,
+    Box Bounds,
+    string Line,
+    string Actions,
+    string? Id = null,
+    string? Name = null,
+    string? Value = null,
+    NodeSemantics? Semantics = null,
+    bool IsCut = false)
+
+sealed record NodeLocator(string Role, string? Name, string? Id, int Index, int Count, bool IsSecret)
+
+sealed record NodePage(
+    long Snapshot,
+    string Scene,
+    IReadOnlyList<NodeInfo> Nodes,
+    int Total,
+    int Omitted,
+    IReadOnlyList<WindowInfo>? Windows = null,
+    string? Revealed = null)
+
+sealed record NodeRange(double Value, double Minimum, double Maximum, double Step)
+
+sealed record NodeSemantics(
+    string? States = null,
+    string? Toggle = null,
+    bool IsVisible = false,
+    bool IsSecret = false,
+    NodeRange? Range = null,
+    int? SelectionStart = null,
+    int? SelectionLength = null,
+    int? Position = null,
+    int? PositionCount = null,
+    int? ItemCount = null,
+    string? Help = null,
+    string? Error = null,
+    string? LabeledBy = null,
+    int? Level = null)
+
+sealed record OfflineOptions
+  OfflineOptions()
+  const double MaxScale = 8
+  const double MaxSize = 10000
+  double? Height { get; init; }
+  bool? IsDark { get; init; }
+  bool IsHighContrast { get; init; }
+  double Scale { get; init; }
+  double? Width { get; init; }
+
+sealed record PickRequest(IReadOnlyList<Place> Places, string? Window = null, bool IsVisual = false)
+  const int MaxPlaces = 20
+
+sealed record PickResult(IReadOnlyList<NodeInfo?> Nodes)
+
+sealed record Place(double X, double Y)
+
+sealed record ProbeRequest(string? Node = null, Place? Place = null, bool IsFocused = false, bool HasLocator = false)
+
+sealed record ProbeResult(
+    string? Node = null,
+    bool IsShown = false,
+    bool IsEnabled = false,
+    bool HasPointer = false,
+    string? PointerTarget = null,
+    string? Window = null,
+    string? WindowState = null,
+    NodeLocator? Locator = null,
+    int WindowCount = 0)
+
+static class PropertyChange
+  const string Override = "Override"
+  const string Reset = "Reset"
+  const string Set = "Set"
+
+sealed record PropertyInfo(
+    string Name,
+    string Type,
+    bool CanSet,
+    bool CanOverride,
+    bool IsBound,
+    bool IsOverridden = false,
+    bool IsSecret = false,
+    string? Value = null,
+    string? Error = null,
+    string? Origin = null,
+    string? Default = null,
+    IReadOnlyList<string>? Choices = null)
+  const int MaxChoices = 64
+
+sealed record PropertyRequest(string Node, string Property, string? Value = null, string Change = "Set")
+
+sealed record RunningApp(
+    string Instance,
+    string Name,
+    int ProcessId,
+    DateTime ProcessStart,
+    string Pipe,
+    string? Program = null,
+    string? StartedAs = null,
+    OfflineOptions? Offline = null)
+  const string FolderVariable = "XENOATOM_UI_APPS"
+  const string StartVariable = "XENOATOM_UI_START"
+  static string DefaultFolder { get; }
+  Task<JsonRpcConnection> ConnectAsync(CancellationToken cancellationToken = default)
+  static IReadOnlyList<RunningApp> Find(string folder)
+
+sealed record SceneInfo(
+    long Scene,
+    long End,
+    long Update,
+    long Measure,
+    long Arrange,
+    long Record,
+    int Rounds,
+    int Measured,
+    int Arranged,
+    int Recorded,
+    int Groups,
+    long Allocated,
+    string? SlowestGroup = null,
+    long SlowestTime = 0,
+    string? Input = null,
+    long InputTime = 0,
+    long HandlerStart = 0,
+    long Handlers = 0)
+
+sealed record TreeQuery(
+    string? Root = null,
+    bool IsVisual = false,
+    long Snapshot = 0,
+    int Skip = 0,
+    int MaxNodes = 0,
+    NodeFilter? Filter = null,
+    bool HasSemantics = false,
+    IReadOnlyList<int>? Open = null,
+    string? Reveal = null)
+  const int MaxOpen = 4000
+
+sealed record WaitQuery(NodeFilter? Filter = null, bool IsGone = false, double Seconds = 10)
+  const double MaxSeconds = 60
+
+sealed record WaitResult(bool IsMet, string Scene, NodeInfo? Node = null, bool HasWaited = false)
+
+sealed record WatchRequest(bool HasPointer = false, bool HasFrames = false, bool IsLive = false)
+
+sealed record WindowInfo(
+    string Window,
+    long Scene,
+    double Width,
+    double Height,
+    double Scale,
+    bool IsActive,
+    string? Focus = null)
+
+// Types of other packages in this API
+//   XenoAtom.JsonRpc: IJsonRpcTransport, JsonRpcConnection
+//   XenoAtom.UI: Application
