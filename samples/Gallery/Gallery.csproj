@@ -28,4 +28,6 @@
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
     <ProjectReference Include="..\..\src\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
   </ItemGroup>
+
+  <Import Project="..\Pictures\GalleryPictures.targets" />
 </Project>

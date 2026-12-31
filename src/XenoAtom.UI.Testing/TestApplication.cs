@@ -132,6 +132,11 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             _recordFolder = options.RecordFolder;
             _recorder = new TestRecorder(this, _platform, _clock, options.RecordsChanges);
             Turn();
+            // The contract checks allocations and collection after removal. A file read in flight can affect both.
+            if (options.WaitsForImages)
+            {
+                WaitForImages();
+            }
         }
         catch
         {
@@ -347,6 +352,39 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             }
 
             Advance(next - _clock.Now);
+        }
+    }
+
+    /// <summary>Waits for file images to have enough pixels for their current place. Avoid an extra turn when nothing loads, so the idle check can detect a stray frame.</summary>
+    internal void WaitForImages()
+    {
+        if (!Ready(Window))
+        {
+            WaitUntil(() => Ready(Window));
+        }
+
+        bool Ready(Visual visual)
+        {
+            if (visual.IsCollapsed)
+            {
+                return true;
+            }
+
+            if (visual is Controls.Image { Path: not null, Source: null, Error: null } image
+                && image.Loaded?.IsEnoughFor(image.Fit, new SizeF64(image.Size.Width * Window.Scale, image.Size.Height * Window.Scale)) != true)
+            {
+                return false;
+            }
+
+            foreach (var child in visual.UntrackedChildren)
+            {
+                if (!Ready(child))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 

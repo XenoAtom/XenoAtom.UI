@@ -94,6 +94,9 @@ public sealed record TestOptions
     /// <summary>Gets what runs for each frame on the window thread, to test this library.</summary>
     internal Action? Presenting { get; init; }
 
+    /// <summary>For the gallery, which can open a page with photos during any action of a random test.</summary>
+    internal bool WaitsForImages { get; init; }
+
     internal static void VerifyScale(double scale, string name)
     {
         if (!(scale > 0 && double.IsFinite(scale)))

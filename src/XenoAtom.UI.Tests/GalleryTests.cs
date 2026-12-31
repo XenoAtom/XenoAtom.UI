@@ -21,6 +21,8 @@ public sealed class GalleryTests
     /// <summary>The window draws its title, as on each desktop.</summary>
     internal static readonly TestOptions WithTitle = new() { Features = TestPlatform.AllFeatures | PlatformFeatures.WindowParts };
 
+    internal static readonly TestOptions Exploring = new() { WaitsForImages = true };
+
     // The colors fade from one look to the other, and a picture is made at the end.
     private static readonly TestOptions s_light = new() { SystemSettings = new() { IsDark = false } };
 
@@ -60,6 +62,11 @@ public sealed class GalleryTests
             Visual Tile(Theme theme) => new Plate(CreateContent(page, shelf)) { Width = 430 }.Use(theme);
         });
         app.FinishMotion();
+        if (name is "Image" or "Tiles")
+        {
+            app.WaitForImages();
+        }
+
         if (name == "Progress bar")
         {
             // When the clock begins, the piece of a bar that waits has not come in yet.
@@ -75,6 +82,7 @@ public sealed class GalleryTests
     {
         // SelectionListTests looks at the memory of a press without the line for all.
         "Selection list" => new ContractOptions().Skip(ContractCheck.Allocations, "A press changes the count in the line for all, which is a new text."),
+        "Tiles" => new ContractOptions { Application = Exploring },
         "Code editor" => new ContractOptions { WritesTab = true },
         _ => new ContractOptions(),
     });
@@ -88,7 +96,7 @@ public sealed class GalleryTests
         var (actions, first) = Environment.GetEnvironmentVariable("XAUI_RANDOM") is null ? (40, 0) : RandomTests.Settings;
         for (var (life, left) = (first * 10_000, actions); left > 0; life++, left -= ActionsPerLife)
         {
-            TestApplication.Explore(() => MainWindow.Create(new GalleryOptions { Page = name }), seed: name.Length + life, actions: Math.Min(left, ActionsPerLife));
+            TestApplication.Explore(() => MainWindow.Create(new GalleryOptions { Page = name }), seed: name.Length + life, actions: Math.Min(left, ActionsPerLife), options: Exploring);
         }
     }
 

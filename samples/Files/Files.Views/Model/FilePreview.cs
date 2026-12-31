@@ -7,6 +7,12 @@ using XenoAtom.Drawing;
 
 namespace Files.Model;
 
+/// <summary>A stream that has a description for a screen reader.</summary>
+internal interface IDescribedImage
+{
+    string? Description { get; }
+}
+
 /// <summary>Reads a file so that somebody can see what is in it: a picture, or the start of a text. All of it belongs to the UI thread.</summary>
 public sealed class FilePreview
 {
@@ -121,7 +127,11 @@ public sealed class FilePreview
             {
                 return stamp.Size > LargestPicture
                     ? new PreviewContent { Note = "This picture is too large for a preview." }
-                    : new PreviewContent { Picture = Bitmap.Load(stream, new BitmapDecodeOptions { MinSize = s_pictureSize, IgnoreUnsupportedProfile = true }) };
+                    : new PreviewContent
+                    {
+                        Picture = Bitmap.Load(stream, new BitmapDecodeOptions { MinSize = s_pictureSize, IgnoreUnsupportedProfile = true }),
+                        Description = (stream as IDescribedImage)?.Description,
+                    };
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -150,6 +160,9 @@ public sealed record PreviewContent
 {
     /// <summary>Gets the picture.</summary>
     public Bitmap? Picture { get; init; }
+
+    /// <summary>Gets what a screen reader says about the picture.</summary>
+    internal string? Description { get; init; }
 
     /// <summary>Gets the text, or its start.</summary>
     public string? Text { get; init; }
