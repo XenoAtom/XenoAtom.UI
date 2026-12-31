@@ -694,20 +694,20 @@ sealed record ThemeFonts
 enum ThemeMode { Light, Dark, HighContrast }
 
 sealed record ThemeSizes // only the library creates one
-  double CapRadius { get; init; }
-  double ChoiceRadius { get; init; }
-  required double Control { get; init; }
-  double ControlPadding { get; init; }
-  double ControlRadius { get; init; }
-  double Icon { get; init; }
-  double Lamp { get; init; }
-  required double MenuRow { get; init; }
+  double CapRadius { get; }
+  double ChoiceRadius { get; }
+  double Control { get; }
+  double ControlPadding { get; }
+  double ControlRadius { get; }
+  double Icon { get; }
+  double Lamp { get; }
+  double MenuRow { get; }
   double PlateRadius { get; }
-  required double Row { get; init; }
-  double Seam { get; init; }
-  double SmallIcon { get; init; }
-  required double TextScale { get; init; }
-  double WindowRadius { get; init; }
+  double Row { get; }
+  double Seam { get; }
+  double SmallIcon { get; }
+  double TextScale { get; }
+  double WindowRadius { get; }
   static ThemeSizes Get(Density density)
   ThemeText GetText(TextKind kind)
 
