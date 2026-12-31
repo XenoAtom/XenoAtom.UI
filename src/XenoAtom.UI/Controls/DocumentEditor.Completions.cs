@@ -10,6 +10,7 @@ namespace XenoAtom.UI.Controls;
 // The list with what can stand at the caret.
 public abstract partial class DocumentEditor
 {
+    // Only the setter of the completer makes it, so an app whose editors have none does not contain a list.
     private CompletionPart? _completions;
 
     // Whether the list opens when the view of the next frame is known.
@@ -19,7 +20,15 @@ public abstract partial class DocumentEditor
     /// Gets or sets what knows how a word can go on, or <see langword="null"/>. The list opens at the caret with the first letter of a word, or with <see cref="ShowCompletions"/>. The keyboard stays
     /// in the editor: the arrows go through the list, Enter and Tab write what is chosen, and Esc closes it.
     /// </summary>
-    public ITextCompleter? Completer { get; set; }
+    public ITextCompleter? Completer
+    {
+        get;
+        set
+        {
+            field = value;
+            _completions ??= value is null ? null : new CompletionPart(this);
+        }
+    }
 
     /// <summary>Gets a number that changes when the list opens and closes.</summary>
     [Bindable(Kind = PropertyKind.Picture, IsCorrected = true)]
@@ -76,7 +85,7 @@ public abstract partial class DocumentEditor
         }
 
         _hint?.Close();
-        (_completions ??= new CompletionPart(this)).Ask(completer, FindWordStart(CaretList.Main.Caret.Index), isWanted);
+        _completions!.Ask(completer, FindWordStart(CaretList.Main.Caret.Index), isWanted);
     }
 
     /// <summary>Goes back over the letters before a place.</summary>

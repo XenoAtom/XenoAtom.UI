@@ -374,5 +374,30 @@ publish eng/native/Frames -p:Software=true
 has Software SoftwareSurfaces
 lacks Software DefaultSurfaces VulkanSurfaces XenoAtom_UI_Vulkan XenoAtom_Drawing_Vulkan XenoAtom_Graphics XenoAtom_Interop_vulkan
 
+publish eng/native/Area
+has Area Controls_TextArea
+has Area EditorPart
+# What only the setters of an editor make, and with it the lists.
+unused_by_area=(
+  CodeEditor
+  CompletionList
+  CompletionRow
+  CompletionLook
+  ComboItems
+  PaletteSearch
+  EditorHint__Open
+  EditorFolds
+  EditorFolding
+  FoldJob
+  IndentFoldFinder
+  EditorSigns
+  LineVisualHolder
+  LineBar
+  RegularExpressions
+  ItemsView
+  ItemRow
+)
+lacks Area "${unused_by_area[@]}"
+
 [ $failed -eq 0 ] && echo "The native programs contain only what they use."
 exit $failed
