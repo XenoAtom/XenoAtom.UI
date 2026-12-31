@@ -92,7 +92,7 @@ Assert.IsNotNull(pages.Error);
 Assert.IsFalse(app.Find(Role.Button, "Add").IsEnabled);
 ```
 
-If the test itself changes a value, call `app.Turn()` before you look. If it calls a method of your app that awaits something, put the call into `app.Run(…)`. Otherwise, the code after the `await` runs on the wrong thread.
+If the test itself changes a value or calls your code, call `app.Turn()` before you look.
 
 ## Close the window
 
@@ -105,8 +105,6 @@ app.Find(Role.Button, "Cancel").Click();                 // the app asks, the us
 
 Assert.IsTrue(app.Exists(Role.TextBox, "Letter"));
 ```
-
-Use `RequestClose` of the app, not of the window: it runs your `Closing` handler as the app does.
 
 ## Test a part of the window
 
