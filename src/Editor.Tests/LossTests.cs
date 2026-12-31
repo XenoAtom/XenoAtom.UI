@@ -139,7 +139,7 @@ public sealed class LossTests
                 return null;
             }
 
-            return bench.Editor.Dock.CloseAsync([.. bench.Editor.Dock.Panes.Where(static pane => pane.IsDocument)]);
+            return CloseDocuments(bench);
         });
         Answer(bench, "Save");
         bench.App.WaitUntil(() => first.IsSaving);
@@ -165,6 +165,157 @@ public sealed class LossTests
         bench.App.WaitUntil(() => bench.Get(() => bench.Session.Texts.Count == 0));
         Assert.IsEmpty(bench.App.FindAll(Role.Dialog));
         Assert.AreEqual("one", disk.TryRead(Get("a.txt")));
+    }
+
+    /// <summary>The answer was about the text of then. The user has written more in it while another one is saved.</summary>
+    [TestMethod]
+    public void WhatIsWrittenAfterADiscard_IsAskedAbout()
+    {
+        var disk = CreateDisk(("a.txt", "one"), ("b.txt", "two"));
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        var first = bench.Open("a.txt").Text;
+        bench.App.Type("x");
+        var second = bench.Open("b.txt").Text;
+        var isClosed = bench.Get(() => CloseDocuments(bench));
+        bench.App.WaitUntil(() => bench.App.FindAll(Role.Dialog).Count == 1);
+        bench.App.Run(() => second.Document.Insert(0, "y"));
+        Answer(bench, "Discard", isLast: false);
+        using var gate = new Gate(disk);
+        Answer(bench, "Save");
+        bench.App.WaitUntil(() => second.IsSaving);
+        bench.App.Run(() => first.Document.Insert(0, "newer "));
+        gate.Open();
+        Answer(bench, "Cancel");
+        bench.App.WaitUntil(() => isClosed.IsCompleted);
+        Assert.IsFalse(isClosed.Result);
+        Assert.IsTrue(bench.Get(() => bench.Session.Texts.Contains(first)));
+        Assert.AreEqual("newer xone", bench.GetText(first));
+    }
+
+    /// <summary>Nobody knows whether a text has changes before its last save has ended, also one that starts after the question.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ASaveThatStartsWhileAnotherOneRuns_IsWaitedForToo(bool closesWindow)
+    {
+        var disk = CreateDisk(("a.txt", "one"), ("b.txt", "two"));
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        var first = bench.Open("a.txt").Text;
+        bench.App.Type("x");
+        var second = bench.Open("b.txt").Text;
+        using var firstIsWritten = new ManualResetEventSlim();
+        using var secondIsWritten = new ManualResetEventSlim();
+        disk.Writing = path => (path == Get("a.txt") ? firstIsWritten : secondIsWritten).Wait(TimeSpan.FromSeconds(20));
+        try
+        {
+            var saving = bench.Get(() => first.SaveAsync());
+            bench.App.Run(() =>
+            {
+                if (closesWindow)
+                {
+                    bench.Editor.Context.Window.RequestClose();
+                }
+                else
+                {
+                    _ = CloseDocuments(bench);
+                }
+            });
+            bench.App.Type("y");
+            var next = bench.Get(() => second.SaveAsync());
+            bench.App.Run(() => second.Document.Undo());
+            firstIsWritten.Set();
+            bench.App.WaitUntil(() => saving.IsCompleted);
+            bench.App.FinishMotion();
+            Assert.IsTrue(bench.Get(() => bench.Session is { HasEnded: false } && bench.Session.Texts.Contains(second)));
+            secondIsWritten.Set();
+            bench.App.WaitUntil(() => next.IsCompleted);
+            bench.App.WaitUntil(() => bench.App.FindAll(Role.Dialog).Count == 1);
+            Assert.AreEqual("ytwo", disk.TryRead(Get("b.txt")));
+        }
+        finally
+        {
+            firstIsWritten.Set();
+            secondIsWritten.Set();
+        }
+    }
+
+    /// <summary>The text has two views, and only one of them closes with the others. The other one goes while the disk works.</summary>
+    [TestMethod]
+    public void ATextWhoseOtherViewClosesMeanwhile_IsWaitedForToo()
+    {
+        var disk = CreateDisk(("a.txt", "one"), ("b.txt", "two"));
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        var second = bench.Open("b.txt").Text;
+        bench.App.Type("y");
+        var first = bench.Open("a.txt").Text;
+        bench.App.Type("x");
+        bench.App.Run(() => bench.Editor.Documents.OpenBeside());
+        bench.App.FinishMotion();
+        var panes = bench.Get(() => bench.Editor.Dock.Panes.Where(static pane => pane.IsDocument).ToArray());
+        Assert.HasCount(3, panes);
+        using var firstIsWritten = new ManualResetEventSlim();
+        using var secondIsWritten = new ManualResetEventSlim();
+        disk.Writing = path => (path == Get("a.txt") ? firstIsWritten : secondIsWritten).Wait(TimeSpan.FromSeconds(20));
+        try
+        {
+            var saving = bench.Get(() => (First: first.SaveAsync(), Second: second.SaveAsync()));
+            bench.App.Run(() => first.Document.Undo());
+            var beside = bench.Get(() => bench.Editor.Dock.ActiveDocument!);
+            bench.App.Run(() => _ = bench.Editor.Dock.CloseAsync(panes.Where(pane => pane != beside)));
+            bench.App.Run(() => _ = bench.Editor.Dock.CloseAsync([beside]));
+            secondIsWritten.Set();
+            bench.App.WaitUntil(() => saving.Second.IsCompleted);
+            bench.App.FinishMotion();
+            Assert.IsTrue(bench.Get(() => bench.Session.Texts.Contains(first)));
+            firstIsWritten.Set();
+            bench.App.WaitUntil(() => saving.First.IsCompleted);
+            bench.App.WaitUntil(() => bench.App.FindAll(Role.Dialog).Count == 1);
+        }
+        finally
+        {
+            firstIsWritten.Set();
+            secondIsWritten.Set();
+        }
+    }
+
+    [TestMethod]
+    public void ATextWhoseSaveRuns_StaysOpen_WhenItsFolderCloses()
+    {
+        var disk = CreateDisk(("a.txt", "old"), ("b.txt", "two"));
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        bench.Open("b.txt");
+        var text = bench.Open("a.txt").Text;
+        bench.App.Type("x");
+        using var gate = new Gate(disk);
+        var saving = bench.Get(() => text.SaveAsync());
+        bench.App.Run(() => text.Document.Undo());
+        bench.App.Run(bench.Editor.CloseFolder);
+        bench.App.Turn();
+        gate.Open();
+        bench.App.WaitUntil(() => saving.IsCompleted);
+        bench.App.FinishMotion();
+        Assert.AreEqual("a.txt*", bench.GetTabs());
+    }
+
+    [TestMethod]
+    public void ATextThatIsClosedWithoutItsChanges_IsNotWrittenByTheAnswerForMany()
+    {
+        var disk = CreateDisk(("a.txt", "one"), ("b.txt", "two"));
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        var first = bench.Open("a.txt").Text;
+        bench.App.Type("x");
+        bench.Open("b.txt");
+        bench.App.Type("y");
+        using var gate = new Gate(disk);
+        var isClosed = bench.Get(() => CloseDocuments(bench));
+        Answer(bench, "Save");
+        bench.App.WaitUntil(() => first.IsSaving);
+        bench.App.Run(bench.RequestClose);
+        Answer(bench, "Discard");
+        bench.App.WaitUntil(() => bench.Get(() => bench.Session.Texts.Count == 1));
+        gate.Open();
+        bench.App.WaitUntil(() => isClosed.IsCompleted);
+        Assert.AreEqual(("xone", "two"), (disk.TryRead(Get("a.txt")), disk.TryRead(Get("b.txt"))));
     }
 
     [TestMethod]
@@ -535,12 +686,22 @@ public sealed class LossTests
 
     private static Command GetSaveAll(EditorBench bench) => bench.Get(() => bench.Editor.Context.Window.Commands.Single(static command => command.Text == "Save all"));
 
-    private static void Answer(EditorBench bench, string button)
+    private static Task<bool> CloseDocuments(EditorBench bench) => bench.Editor.Dock.CloseAsync([.. bench.Editor.Dock.Panes.Where(static pane => pane.IsDocument)]);
+
+    private static void Answer(EditorBench bench, string button, bool isLast = true)
     {
         bench.App.WaitUntil(() => bench.App.FindAll(Role.Dialog).Count == 1);
         bench.App.FinishMotion();
         bench.App.Find(Role.Dialog).Find(Role.Button, button).Press();
-        bench.App.WaitUntil(() => bench.App.FindAll(Role.Dialog).Count == 0);
+        if (isLast)
+        {
+            bench.App.WaitUntil(() => bench.App.FindAll(Role.Dialog).Count == 0);
+        }
+        else
+        {
+            // The next question comes in its place.
+            bench.App.FinishMotion();
+        }
     }
 
     private static void WriteTheirsDuringTheNextWrite(PracticeDisk disk) => disk.Writing = path =>
