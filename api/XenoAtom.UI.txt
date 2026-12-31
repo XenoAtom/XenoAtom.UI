@@ -1330,8 +1330,12 @@ sealed class ChartLimit
   [Bindable] string Text { get; set; }
   [Bindable] double Value { get; set; }
 
-readonly record struct ChartRange(double Length, double End = Infinity)
+readonly record struct ChartRange
+  ChartRange(double length)
+  ChartRange(double length, double end)
+  double End { get; init; }
   bool IsFollowing { get; }
+  double Length { get; init; }
   static ChartRange Between(DateTimeOffset from, DateTimeOffset to)
   static ChartRange Between(double from, double to)
   static ChartRange Last(TimeSpan time)
