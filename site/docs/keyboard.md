@@ -37,7 +37,7 @@ view.Commands.Add(up);
 view.Commands.Add(down);
 ```
 
-![Three tracks, and the buttons Move up and Move down](../img/shots/keyboard-dark.webp)
+![Three tracks, and the buttons Move up and Move down](../img/shots/keyboard-light.webp)
 
 The buttons also help people who can use a mouse, but cannot drag.
 

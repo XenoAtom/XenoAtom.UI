@@ -43,7 +43,7 @@ app.Capture().Save("window.png");
 app.Find(Role.Button, "Click").Capture().Save("button.png");
 ```
 
-![The picture of a window, and the picture of only its button](../img/shots/test-pictures-dark.webp)
+![The picture of a window, and the picture of only its button](../img/shots/test-pictures-light.webp)
 
 The CPU draws the picture with the built-in font, so it does not depend on the graphics card or on installed fonts. Passwords are covered.
 
@@ -78,7 +78,7 @@ You have a control or a renderer of your own? Draw it in all states and themes a
 StateSheet.Capture(static () => new Knob()).Save("knob.png");
 ```
 
-![A table of buttons: normal, hovered, pressed, focused and disabled, in three themes and three sizes](../img/shots/test-pictures-states-dark.webp)
+![A table of buttons: normal, hovered, pressed, focused and disabled, in three themes and three sizes](../img/shots/test-pictures-states-light.webp)
 
 And check that it behaves like a control should:
 

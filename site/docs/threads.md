@@ -81,7 +81,7 @@ var page = new VStack(
     .Spacing(12);
 ```
 
-![The text sales.csv, 1204 lines, and a Reload button](../img/shots/threads-dark.webp)
+![The text sales.csv, 1204 lines, and a Reload button](../img/shots/threads-light.webp)
 
 `Reload` keeps the old result on the screen until the new one is there. If a load is already running, it is canceled.
 

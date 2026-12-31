@@ -19,7 +19,7 @@ app.Use(Theme.Aubade with { TextScale = 2 });       // text at 200 %
 app.ReducesMotion = true;                           // less motion
 ```
 
-![The same page three times: normal, with high contrast, and with text at 200 %](../img/shots/readable-dark.webp)
+![The same page three times: normal, with high contrast, and with text at 200 %](../img/shots/readable-light.webp)
 
 Use these lines only to try it. In a finished app, the system decides, unless you offer a setting of your own.
 
@@ -41,7 +41,7 @@ var status = new HStack(
     new TextBlock(() => isOnline.Value ? "Online" : "Offline")).Spacing(8);
 ```
 
-![A green lamp with the word Online](../img/shots/readable-status-dark.webp)
+![A green lamp with the word Online](../img/shots/readable-status-light.webp)
 
 ## Text size
 

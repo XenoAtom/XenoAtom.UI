@@ -28,7 +28,7 @@ var dock = new DockView(static key => key.Name switch
 };
 ```
 
-![Two documents in tabs, with Files and Search on the left](../img/shots/docking-dark.webp)
+![Two documents in tabs, with Files and Search on the left](../img/shots/docking-light.webp)
 
 There are two parts:
 

@@ -8,6 +8,7 @@ A `Form` puts labels beside fields and shows what is wrong, right where it is wr
 
 <!-- given:
 void Save() { }
+Form form = null!;
 -->
 
 ```csharp
@@ -27,7 +28,7 @@ var form = new Form(
 };
 ```
 
-![Three labels with their controls, and a line of help below two of them](../img/shots/forms-dark.webp)
+![Three labels with their controls, and a line of help below two of them](../img/shots/forms-light.webp)
 
 - **The labels** all get the same width. In a narrow form, they move above the fields.
 - **The label is the name** of the control for screen readers and tests, so you do not set `Name`. A control with a text of its own, such as the check box, keeps that as its name.
@@ -44,30 +45,49 @@ var host = new Field("Host", new TextBox().Validate(static text =>
     : null));
 ```
 
-![A field with a red edge, and the error below it](../img/shots/forms-error-dark.webp)
+![A field with a red edge, and the error below it](../img/shots/forms-error-light.webp)
 
 The box gets a red edge, and the `Field` shows the text below it. Nothing stops the user from typing, so they can fix things in their own order.
 
 Write errors that say what to do: "Use a port from 1 to 65535" helps more than "Invalid value".
 
-## Turn off Save
+## Required fields
 
-`Error` is a value like any other, so a command can depend on it:
+Set `IsRequired` on the field, and let `Check` of the form decide whether to save:
 
 ```csharp
-var host = new TextBox()
-    .Validate(static text => text.Contains(' ') ? "No spaces, please." : null);
-var port = new NumberBox<int>(new State<int>(8080)) { Minimum = 1, Maximum = 65535 };
+var name = new State<string>("");
+var mail = new State<string>("");
 
-var save = new Command("Save", Save)
+var form = new Form(
+    new Field("Name", new TextBox().Text(name)) { IsRequired = true },
+    new Field("E-mail", new TextBox().Text(mail).Validate(static text =>
+        text.Contains('@') ? null : "Write an address with an @.")) { IsRequired = true });
+
+var save = new Button("Save").Click(() =>
 {
-    CanExecute = () => host.Text.Length > 0 && host.Error is null && port.Error is null,
-};
+    if (form.Check())
+    {
+        Save();
+    }
+});
+```
+
+![Two labels with a star, and an error below each of the empty fields](../img/shots/forms-required-light.webp)
+
+- **The label gets a star**, and a screen reader says "required".
+- **A new form is quiet.** The error waits until the user leaves the field empty, deletes its text or tries to save. `Validate` waits too.
+- **`Check()`** shows everything that is wrong in the form and goes to the first such field. It returns `true` if nothing is.
+
+So Save can always stay on, and it tells the user what is missing. If you prefer a button that is off until then, use `IsComplete`:
+
+```csharp
+var save = new Command("Save", Save) { CanExecute = () => form.IsComplete };
 ```
 
 The button of this command turns on and off by itself. No event is needed.
 
-The example treats an empty host differently from a wrong one. `Validate` checks a field from the start, so an error for an empty text would make a new form red before the user has typed anything. Keep Save off instead.
+In a dialog, [give `Check` to its button](dialogs.md#a-dialog-with-a-form). If your app has a "Clear" button, empty the values and call `form.BeginNew()`, and the form is quiet again.
 
 ## Fields for other types
 
@@ -78,7 +98,7 @@ var id = new State<Guid>(Guid.Empty);
 TextBox.For<Guid>().Value(id).InvalidText("Paste the id from the device.");
 ```
 
-As long as the text cannot be read, the value stays as it was. A value that only `Validate` rejects still arrives, such as the port 70000 in the first example. So check `Error` before you save. For numbers and dates, a [`NumberBox`](buttons.md#a-number) and the [pickers](pickers.md) do more.
+As long as the text cannot be read, the value stays as it was. A value that only `Validate` rejects still arrives, such as the port 70000 in the first example. So call `Check()` before you save. For numbers and dates, a [`NumberBox`](buttons.md#a-number) and the [pickers](pickers.md) do more.
 
 ## An error from somewhere else
 
@@ -109,7 +129,7 @@ var limits = new PropertyGrid(
     new SwitchProperty("Restart", restarts) { Group = "Start", Default = true });
 ```
 
-![Two groups, Limits and Start, with one value each](../img/shots/forms-properties-dark.webp)
+![Two groups, Limits and Start, with one value each](../img/shots/forms-properties-light.webp)
 
 ## Next step
 

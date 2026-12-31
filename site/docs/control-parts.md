@@ -32,7 +32,7 @@ var usual = new Button(save).Primary();
 var round = new Button(save).Use(new PillButton());
 ```
 
-![The same button twice: with the default look, and as a pill](../img/shots/control-parts-dark.webp)
+![The same button twice: with the default look, and as a pill](../img/shots/control-parts-light.webp)
 
 Both are a `Button`. They run the same command, respond to <kbd>Enter</kbd> and <kbd>Space</kbd>, and a screen reader says "Save" for both. Only the drawing is different.
 

@@ -22,7 +22,7 @@ var form = new Form(
     new Field("Together", new TextBlock(() => $"{total.Value:0.00}")));
 ```
 
-![A slider, a number field, and the total 60.00](../img/shots/values-dark.webp)
+![A slider, a number field, and the total 60.00](../img/shots/values-light.webp)
 
 Move the slider, and the text shows the new total in the next frame. The number field stays as it is, because it does not read the price.
 

@@ -18,7 +18,7 @@ var alps = new Image("photos/alps.jpg")
 };
 ```
 
-![A photo of mountains, cropped to 240 by 160](../img/shots/images-dark.webp)
+![A photo of mountains, cropped to 240 by 160](../img/shots/images-light.webp)
 
 - **`Name`** is what a screen reader says. Leave it out if the image is only decoration.
 - **`Width` and `Height`** reserve the space, so nothing jumps when the file is loaded. With only one of them, the image keeps its proportions.

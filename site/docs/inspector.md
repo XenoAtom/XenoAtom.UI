@@ -10,7 +10,7 @@ The inspector is a second window that shows your running app from the inside: it
 dnx XenoAtom.UI.Mcp.Tool inspect
 ```
 
-![The inspector: the tree at the left, the properties of a progress bar in the middle, a picture of the app at the right](../img/shots/inspector-dark.webp)
+![The inspector: the tree at the left, the properties of a progress bar in the middle, a picture of the app at the right](../img/shots/inspector-light.webp)
 
 {{ include "tool-before-release.md" }}
 

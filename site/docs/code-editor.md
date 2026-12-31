@@ -26,7 +26,7 @@ var view = new EdgeLayout()
     .Center(new Plate(editor) { Padding = default });
 ```
 
-![An editor with three lines: a gray comment, and two names in color](../img/shots/code-editor-dark.webp)
+![An editor with three lines: a gray comment, and two names in color](../img/shots/code-editor-light.webp)
 
 The text belongs to the [`TextDocument`](documents.md#a-file-of-100-mb). Read, change and save it there. Only the visible lines are drawn, so a file of 100 MB is as fast as a small one.
 
@@ -80,7 +80,7 @@ editor.SetNotes("compiler",
 ]);
 ```
 
-![A word with a wave below it, and a sign before its line](../img/shots/code-editor-notes-dark.webp)
+![A word with a wave below it, and a sign before its line](../img/shots/code-editor-notes-light.webp)
 
 The numbers are the start and the length in characters. The text appears when the pointer rests on the word, and <kbd>F8</kbd> goes to the next problem. New notes of the same source, here "compiler", replace the old ones.
 

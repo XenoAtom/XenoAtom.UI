@@ -25,7 +25,7 @@ Application.Run(Desktop.Default, static () =>
 });
 ```
 
-![A window with the text 40 % above a slider](../img/shots/volume-dark.webp)
+![A window with the text 40 % above a slider](../img/shots/volume-light.webp)
 
 This is a complete program. Move the slider, and the text follows. There is no event handler and no update code.
 
@@ -34,7 +34,7 @@ This is a complete program. Move the slider, and the text follows. There is no e
 - **Just code.** No markup and no second language, so the compiler finds a misspelled name, and your editor can rename it everywhere.
 - **A UI that follows your data.** A control reads a value. When the value changes, that control updates. The view is not built again.
 - **Controls for a whole app:** buttons and fields, lists and grids for a million rows, trees, charts, docking, a code editor.
-- **A window that does not freeze.** It keeps scrolling and moving while your code is busy.
+- **A window that does not freeze.** It keeps scrolling and moving while your code is busy. Clicks and keys wait until [your code is done](two-threads.md).
 - **The same look on every system**, in dark, light and high contrast. You can change its colors, or draw a control your own way.
 - **Tests without a window.** A test finds a button by its name, clicks it and checks the result.
 - **Native programs.** Your users do not need to install .NET.
@@ -57,6 +57,8 @@ It requires .NET 11. The examples in this guide are in C#.
 ## Where it stands
 
 The API can still change until version 1.0.
+
+{{ include "before-release.md" }}
 
 {{ include "systems.md" }}
 

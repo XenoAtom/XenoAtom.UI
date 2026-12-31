@@ -34,7 +34,7 @@ var tree = new TreeView<Folder, string>(folders, static f => f.Name, static f =>
 }.OnActivated(e => Open(e.Value));
 ```
 
-![A tree with Projects, which is open and has Drawing and Engine in it, and Music](../img/shots/trees-dark.webp)
+![A tree with Projects, which is open and has Drawing and Engine in it, and Music](../img/shots/trees-light.webp)
 
 The third argument returns the children of an item. If it returns `null`, the item cannot be opened.
 

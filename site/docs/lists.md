@@ -33,7 +33,7 @@ var list = new ListView<Service, string>(
 }.OnActivated(e => Open(e.Value));
 ```
 
-![Four services with a lamp, a name and their memory. The second one is selected](../img/shots/lists-dark.webp)
+![Four services with a lamp, a name and their memory. The second one is selected](../img/shots/lists-light.webp)
 
 - **The items** are a `BindableList<T>`. Change it, and the list follows.
 - **The key** is different for each item, such as an id. The selection belongs to it, so it stays correct when the list is sorted or loaded again.
@@ -103,7 +103,7 @@ new TileView<Photo, string>(photos, static photo => photo.Path, static photo => 
 }
 ```
 
-![Photos in lines, each with its name below](../img/shots/lists-tiles-dark.webp)
+![Photos in lines, each with its name below](../img/shots/lists-tiles-light.webp)
 
 With `ItemShape`, each photo keeps its proportions, and the tiles form a wall.
 
@@ -120,7 +120,7 @@ new SelectionList<Service, string>(services, static service => service.Name)
 }
 ```
 
-![A list with check boxes, and a line that says 2 of 4](../img/shots/lists-check-boxes-dark.webp)
+![A list with check boxes, and a line that says 2 of 4](../img/shots/lists-check-boxes-light.webp)
 
 ## Good to know
 

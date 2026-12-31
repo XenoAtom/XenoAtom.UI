@@ -70,15 +70,12 @@ A double-click on a file can start your app, or reach it while it runs:
 var info = new ApplicationInfo { AppId = "com.example.notes", Name = "Notes" };
 Application.Run(Desktop.Default.WithSingleProcess(), info, () =>
 {
-    var window = CreateWindow();
-    void OnOpened(ActivationRequest request) => Open(request.Files);
-    Application.Current.Opened += OnOpened;
-    window.Closed += (_, _) => Application.Current.Opened -= OnOpened;
-    return window;
+    Application.Current.Opened += request => Open(request.Files);
+    return CreateWindow();
 });
 ```
 
-`Opened` also gets the files the app was started with, so this is the only place where you open them. Hot reload calls the function again with a new window, so take the handler away with the old one. With `WithSingleProcess`, a second start on Windows or Linux hands its files to the first one and ends.
+`Opened` also gets the files the app was started with, so this is the only place where you open them. With `WithSingleProcess`, a second start on Windows or Linux hands its files to the first one and ends.
 
 The system also has to know which files belong to your app. That is part of its installer or its bundle.
 

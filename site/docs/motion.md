@@ -24,7 +24,7 @@ var view = new VStack(
     new TextBlock("What is below").Animate(Motion.Eighth)).Spacing(8);
 ```
 
-![The details halfway through fading in, with the text below on its way down](../img/shots/motion-dark.webp)
+![The details halfway through fading in, with the text below on its way down](../img/shots/motion-light.webp)
 
 The value changes at once, and only the picture takes time. A test or a screen reader never waits for an animation.
 

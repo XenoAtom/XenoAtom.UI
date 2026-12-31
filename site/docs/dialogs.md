@@ -24,7 +24,7 @@ if (answer == DialogButton.Save)
 }
 ```
 
-![A dialog with a question and three buttons over a dimmed window](../img/shots/dialogs-dark.webp)
+![A dialog with a question and three buttons over a dimmed window](../img/shots/dialogs-light.webp)
 
 The code continues after the answer. Until then, the window keeps drawing, but nothing behind the dialog can be used.
 
@@ -44,11 +44,10 @@ To ask this before a window closes, see [the recipe](recipes.md#ask-before-closi
 
 ```csharp
 var name = new State<string>("notes.txt");
-var box = new TextBox().Text(name)
-    .Validate(static text => text.Length == 0 ? "Enter a name." : null);
+var form = new Form(new Field("Name", new TextBox().Text(name)) { IsRequired = true });
 
-var rename = new Dialog("Rename the file", new Form(new Field("Name", box)),
-    new DialogButton("Rename") { IsMain = true, CanChoose = () => box.Error is null },
+var rename = new Dialog("Rename the file", form,
+    new DialogButton("Rename") { IsMain = true, Check = form.Check },
     DialogButton.Cancel);
 
 if ((await rename.ShowAsync(window)).IsMain)
@@ -57,11 +56,12 @@ if ((await rename.ShowAsync(window)).IsMain)
 }
 ```
 
-![A dialog with a name field and the buttons Rename and Cancel](../img/shots/dialogs-form-dark.webp)
+![A dialog with a name field and the buttons Rename and Cancel](../img/shots/dialogs-form-light.webp)
 
 - **`IsMain`** is the button for <kbd>Enter</kbd>.
 - **`IsSafe`** is the button for <kbd>Esc</kbd>, where nothing happens. `DialogButton.Cancel` has it. The dialog also gives this answer when its window closes.
-- **`CanChoose`** turns the button off, here as long as the name is wrong.
+- **`Check`** runs when the user chooses the button. If it returns `false`, the dialog stays open. The one of a [form](forms.md#required-fields) also shows what is missing.
+- **`CanChoose`** turns a button off instead, until it returns `true`.
 
 You always get one of the buttons back, so there is no `null` to check.
 
@@ -81,7 +81,7 @@ Touch and keyboard users never see it, so do not put anything there that they ne
 Toast.Show(list, "3 files are in the trash", undo);
 ```
 
-![A message in the corner of the window, with an Undo button](../img/shots/dialogs-toast-dark.webp)
+![A message in the corner of the window, with an Undo button](../img/shots/dialogs-toast-light.webp)
 
 A toast appears at the bottom right, above your controls, and goes away after four seconds. It waits while the mouse is over it, or while it has the focus. The first argument is a visual in the window where it appears. The last one is a command, and it is optional.
 

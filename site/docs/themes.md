@@ -17,7 +17,7 @@ var app = Application.Current;
 app.Use(Theme.Aubade);
 ```
 
-![The same window with the themes Nocturne, Aubade and Marcato, and with the skin Draft](../img/shots/themes-dark.webp)
+![The same window with the themes Nocturne, Aubade and Marcato, and with the skin Draft](../img/shots/themes-light.webp)
 
 ## Three themes
 

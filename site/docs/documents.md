@@ -27,7 +27,7 @@ var page = new DocumentFlow
 };
 ```
 
-![A title, a sentence, two list items and a line of code with a copy button](../img/shots/documents-dark.webp)
+![A title, a sentence, two list items and a line of code with a copy button](../img/shots/documents-light.webp)
 
 | Part | Shows |
 | :--- | :--- |

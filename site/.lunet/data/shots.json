@@ -813,6 +813,8 @@
   "forms-light": {"width":528,"height":180,"files":[1056],"moves":false},
   "forms-properties-dark": {"width":458,"height":170,"files":[916],"moves":false},
   "forms-properties-light": {"width":458,"height":170,"files":[916],"moves":false},
+  "forms-required-dark": {"width":315,"height":197,"files":[630],"moves":false},
+  "forms-required-light": {"width":316,"height":197,"files":[632],"moves":false},
   "gallery-dark": {"width":1180,"height":780,"files":[800,1500,2360],"moves":false},
   "gallery-light": {"width":1180,"height":780,"files":[800,1500,2360],"moves":false},
   "gauges-dark": {"width":420,"height":163,"files":[840],"moves":false},

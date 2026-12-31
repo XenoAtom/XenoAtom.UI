@@ -33,7 +33,7 @@ var bar = new MenuBar(
 window.TitleBar = new TitleBar { Content = bar };
 ```
 
-![A title bar with File and View, and the open File menu](../img/shots/menus-dark.webp)
+![A title bar with File and View, and the open File menu](../img/shots/menus-light.webp)
 
 - **On macOS**, these menus appear in the menu bar at the top of the screen, as Mac users expect.
 - **On Windows and Linux**, the bar is where you put it: in the title bar, or above the content. <kbd>Alt</kbd> or <kbd>F10</kbd> moves the focus there.
@@ -67,7 +67,7 @@ new SplitButton(install, new Menu(new MenuItem(download)))
 }.Primary()
 ```
 
-![A blue Install button with an arrow at its end](../img/shots/menus-split-button-dark.webp)
+![A blue Install button with an arrow at its end](../img/shots/menus-split-button-light.webp)
 
 ## Menus in menus, and items from a list
 
@@ -97,7 +97,7 @@ window.Commands.Add(new Command("Find a command", () => palette.Open(window))
 });
 ```
 
-![A field with the letters sa, and the command Save below it](../img/shots/menus-palette-dark.webp)
+![A field with the letters sa, and the command Save below it](../img/shots/menus-palette-light.webp)
 
 - **It contains** the commands you add, and those that work where the focus is.
 - **It only lists commands** that can run right now.

@@ -6,7 +6,7 @@ title: A small app, step by step
 
 You build a packing list: check things off, add more, and undo a removal. It shows how the parts of an app fit together.
 
-![A window with 2 of 6 packed, a bar, a list with check boxes, and a field to add something](../img/shots/small-app-dark.webp)
+![A window with 2 of 6 packed, a bar, a list with check boxes, and a field to add something](../img/shots/small-app-light.webp)
 
 The finished code is the sample [`Packing`](https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/Packing). To write it yourself, start with `dotnet new xenoui --empty -n Packing`.
 

@@ -12,7 +12,7 @@ AppInspector.Get(Application.Current).OverlayKey = Key.F12;
 #endif
 ```
 
-![A window with a panel that lists the times of its frames](../img/shots/diagnostics-dark.webp)
+![A window with a panel that lists the times of its frames](../img/shots/diagnostics-light.webp)
 
 An app from the [template](templates.md) already has it.
 

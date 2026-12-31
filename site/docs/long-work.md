@@ -25,7 +25,7 @@ var copy = BackgroundTask.Start(view, "Copy photos", async task =>
 });
 ```
 
-![A message in the corner: Copy photos, a progress bar, the name of the file, the time left and Cancel](../img/shots/long-work-dark.webp)
+![A message in the corner: Copy photos, a progress bar, the name of the file, the time left and Cancel](../img/shots/long-work-light.webp)
 
 You do not build any of this. After one second, a message appears in the corner of the window, with the progress, the time left and a "Cancel" button. If the work is shorter, the user sees nothing.
 
@@ -59,7 +59,7 @@ switch (await copy.Completion)
 var tasks = new TaskList();
 ```
 
-![A list of two tasks: one with a progress bar, one that is done](../img/shots/long-work-list-dark.webp)
+![A list of two tasks: one with a progress bar, one that is done](../img/shots/long-work-list-light.webp)
 
 A `TaskList` shows all the work of the app, for a side bar or a page. While one is in a window, the messages in the corner do not appear.
 

@@ -35,7 +35,7 @@ var grid = new Grid { ColumnSpacing = 12, RowSpacing = 8 }
     .Cell(2, 0, 1, 2, "The files are copied each night, when nobody uses the server.");
 ```
 
-![Two labels with their fields, and a text over the whole width](../img/shots/panels-grid-dark.webp)
+![Two labels with their fields, and a text over the whole width](../img/shots/panels-grid-light.webp)
 
 `Cell(row, column, visual)` fills one cell. With two more numbers, `Cell(row, column, rows, columns, visual)` covers several.
 
@@ -57,7 +57,7 @@ var page = new EdgeLayout()
     .Center(new Plate(new TextBlock("The content")));
 ```
 
-![A title at the top, two buttons on the left, a status bar at the bottom, and the content](../img/shots/panels-edges-dark.webp)
+![A title at the top, two buttons on the left, a status bar at the bottom, and the content](../img/shots/panels-edges-light.webp)
 
 The order matters at the corners. Here, the top and the bottom come first, so they cover the whole width, and the left part sits between them. <kbd>Tab</kbd> follows the same order. If it should reach the content before the status bar, call `Center` before `Bottom`.
 
@@ -70,7 +70,7 @@ var panes = new Splitter(
     new Plate(editor).MinWidth(200)).Share(share);
 ```
 
-![Two plates with a border between them](../img/shots/panels-splitter-dark.webp)
+![Two plates with a border between them](../img/shots/panels-splitter-light.webp)
 
 `Share` is the part of the first pane, from 0 to 1. The user changes it with the pointer, or with <kbd>Tab</kbd> and the arrow keys. Save the value if you want it back at the next start. With `IsVertical`, one pane is below the other.
 

@@ -28,7 +28,7 @@ var buttons = new HStack(new Button(save), new Button(copy)).Spacing(8);
 buttons.Use(new FlatButton());
 ```
 
-![Two flat buttons without light and shade](../img/shots/own-renderer-dark.webp)
+![Two flat buttons without light and shade](../img/shots/own-renderer-light.webp)
 
 `TimbreButton` is the default renderer of a button. `FlatButton` only replaces its background, so the text, the icon and the focus ring stay.
 
@@ -76,7 +76,7 @@ sealed class RailButton : ControlRenderer<Button>
 var bar = new VStack(new Button("Inbox"), new Button("Archive")).Use(new RailButton());
 ```
 
-![Two entries, each with a thin line at its left](../img/shots/own-renderer-rail-dark.webp)
+![Two entries, each with a thin line at its left](../img/shots/own-renderer-rail-light.webp)
 
 - **`Measure`** returns the size. Use `context.Sizes` instead of fixed numbers, so the density and the text size work.
 - **`Render`** draws the current state. When a value that it has read changes, it runs again.

@@ -30,10 +30,11 @@ var fields = new VStack(
 fields.Commands.Add(connect);
 ```
 
-![An empty field with a gray example, a password field, and a button that is off](../img/shots/text-fields-dark.webp)
+![An empty field with a gray example, a password field, and a button that is off](../img/shots/text-fields-light.webp)
 
 - **`Text`** changes with every key. Here, the command turns on as soon as there is a host. Then the button and <kbd>Enter</kbd> work.
-- **`Committed`** is raised on <kbd>Enter</kbd>, and also when the user leaves the field after a change. That fits a setting that you save. For an action such as Connect, use a [command](commands.md).
+- **`Submitted`** is raised only on <kbd>Enter</kbd>. Use it to send a message, add to a list or start a search. The text can be empty or wrong, so check it first.
+- **`Committed`** is also raised when the user leaves the field after a change. That is right for saving a setting, and wrong for sending. For an action with a button, such as Connect, use a [command](commands.md).
 - **`Placeholder`** is an example, not a label. It disappears when the user types.
 
 ## Which one do I use?
@@ -53,19 +54,16 @@ fields.Commands.Add(connect);
 ```csharp
 var message = new State<string>("");
 
-var box = new TextArea { Name = "Message", MinRows = 1, MaxRows = 6, EnterCommits = true }
-    .Text(message);
-box.OnCommitted(_ =>
-{
-    if (box.IsFocused)      // not when the user has left the field
+var chat = new TextArea { Name = "Message", MinRows = 1, MaxRows = 6, EnterCommits = true }
+    .Text(message)
+    .OnSubmitted(_ =>
     {
         Send(message.Value);
         message.Value = "";
-    }
-});
+    });
 ```
 
-A `TextArea` grows with its text from `MinRows` to `MaxRows`, then it scrolls. <kbd>Enter</kbd> starts a new line. With `EnterCommits`, as in a chat, <kbd>Enter</kbd> raises `Committed`, and <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. Leaving the field raises it too, so the example checks `IsFocused`: a message that is not finished must not go out.
+A `TextArea` grows with its text from `MinRows` to `MaxRows`, then it scrolls. <kbd>Enter</kbd> starts a new line, and <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) submits. With `EnterCommits`, as in a chat, <kbd>Enter</kbd> submits and <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line.
 
 ## Search
 
@@ -99,7 +97,7 @@ var serial = new MaskedInput(">AAAA-AAAA-AAAA") { Name = "Serial number" };
 var phone = new MaskedInput("(000) 000-0000") { Name = "Phone" };
 ```
 
-![Two fields that show the pattern of a serial number and of a phone number](../img/shots/text-fields-masks-dark.webp)
+![Two fields that show the pattern of a serial number and of a phone number](../img/shots/text-fields-masks-light.webp)
 
 `0` stands for a digit, `9` for a digit that can be missing, `H` for a hexadecimal digit, `L` for a letter, and `A` for a letter or a digit. `>` turns the letters after it into capitals. A character after `\` and all others appear by themselves. `IsComplete` says whether anything is missing.
 

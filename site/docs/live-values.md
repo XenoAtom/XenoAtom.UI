@@ -31,7 +31,7 @@ memory.Set(12.4);
 load.Add(37);
 ```
 
-![A meter with the memory, and a curve of the processor below it](../img/shots/live-values-dark.webp)
+![A meter with the memory, and a curve of the processor below it](../img/shots/live-values-light.webp)
 
 There are two kinds of values:
 
@@ -79,7 +79,7 @@ new ListView<Service, string>(services, static s => s.Name, static s => new HSta
     }).Spacing(12))
 ```
 
-![Two services, each with a small curve and a percentage](../img/shots/live-values-sparkline-dark.webp)
+![Two services, each with a small curve and a percentage](../img/shots/live-values-sparkline-light.webp)
 
 Set `Minimum` and `Maximum`, so that the user can compare the rows. Without them, each curve fills its own height.
 

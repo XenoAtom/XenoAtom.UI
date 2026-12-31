@@ -152,8 +152,10 @@ box.Watch(() => box.Term, term => Search(term));
 ### Do something with Enter
 
 ```csharp
-new TextBox { Name = "New item" }.OnCommitted(_ => Refresh())
+new TextBox { Name = "New item" }.OnSubmitted(_ => Refresh())
 ```
+
+In a dialog, the same <kbd>Enter</kbd> also presses the main button. Write `e => { Refresh(); e.IsHandled = true; }` to keep it open.
 
 ### Put the focus into a field
 

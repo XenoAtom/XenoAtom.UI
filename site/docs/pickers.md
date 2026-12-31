@@ -24,7 +24,7 @@ var form = new Form(
 };
 ```
 
-![A form with a date, a time and a color](../img/shots/pickers-dark.webp)
+![A form with a date, a time and a color](../img/shots/pickers-light.webp)
 
 Dates and times appear as the user's culture writes them. <kbd>Alt</kbd>+<kbd>Down</kbd> opens the panel.
 
@@ -67,7 +67,7 @@ var picker = new ColorPicker(accent) { Name = "Accent", HasAlpha = false }
     .OnCommitted(_ => Save(accent.Value));
 ```
 
-![The open panel with an area of colors, a strip of hues, and the numbers](../img/shots/pickers-color-dark.webp)
+![The open panel with an area of colors, a strip of hues, and the numbers](../img/shots/pickers-color-light.webp)
 
 - **The value** changes while the user drags. `Committed` is raised once at the end.
 - **`HasAlpha = false`** hides the transparency.
