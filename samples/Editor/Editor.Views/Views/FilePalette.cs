@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using Editor.Model;
-using Files.Views;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
@@ -26,7 +25,7 @@ internal sealed class FilePalette
     private readonly TextBox _field;
     private readonly ListView<string, string> _list;
     private readonly Popup _popup;
-    private Run? _follower;
+    private IDisposable? _follower;
     private string? _current;
     private string? _shown;
 
@@ -76,7 +75,7 @@ internal sealed class FilePalette
         _ = folder.Files.ReadAsync();
         (_current, _shown) = (current, null);
         _text.Value = "";
-        _follower = new Follower<List<string>>(Find, Show).Start();
+        _follower = Dispatcher.Current.Follow(Find, Show);
         _popup.Open(Anchor);
         _field.Focus();
     }

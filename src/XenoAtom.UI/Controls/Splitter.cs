@@ -96,7 +96,7 @@ public sealed partial class Splitter : Visual, ISplit
     /// <inheritdoc/>
     bool ISplit.HasSeam => HasSeam;
 
-    private bool CanMove => Room.CanMove && Bind.Share.CanBeWritten();
+    private bool CanMove => Room.CanMove && Bind.Share.CanWrite;
 
     private bool HasSeam => First is { IsCollapsed: false } && Second is { IsCollapsed: false };
 
@@ -104,7 +104,7 @@ public sealed partial class Splitter : Visual, ISplit
     void ISplit.MoveTo(double length)
     {
         var room = Bind.Room.Peek();
-        if (room.CanMove && !double.IsNaN(length) && Bind.Share.CanBeWritten())
+        if (room.CanMove && !double.IsNaN(length) && Bind.Share.CanWrite)
         {
             _isUsed = true;
             Share = Math.Clamp(length, room.Min, room.Max) / room.Total;
@@ -117,7 +117,7 @@ public sealed partial class Splitter : Visual, ISplit
     /// <inheritdoc/>
     void ISplit.GoBack((double Share, bool IsUsed) before, double moved)
     {
-        if (Bind.Share.Peek() == moved && Bind.Share.CanBeWritten())
+        if (Bind.Share.Peek() == moved && Bind.Share.CanWrite)
         {
             (Share, _isUsed) = before;
         }
@@ -126,7 +126,7 @@ public sealed partial class Splitter : Visual, ISplit
     /// <inheritdoc/>
     protected internal override void OnReloaded(Visual old)
     {
-        if (old is Splitter { _isUsed: true } splitter && Bind.Share.CanBeWritten())
+        if (old is Splitter { _isUsed: true } splitter && Bind.Share.CanWrite)
         {
             _isUsed = true;
             Share = splitter.Share;

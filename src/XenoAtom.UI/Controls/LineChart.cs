@@ -61,7 +61,7 @@ public sealed partial class LineChart : Chart
         AddChild(Keys);
         _reset = new Button(new Icon(Icons.ZoomOut)) { IsTool = true }
             .Name(() => UIStrings.Of(this).ShowAll).Tooltip(() => UIStrings.Of(this).ShowAll).IsVisible(() => VisibleRange is not null && !ShowsTable);
-        _reset.Clicked += (_, _) => Bind.VisibleRange.SetByUser(null);
+        _reset.Clicked += (_, _) => Bind.VisibleRange.TrySetValue(null);
         AddChild(_reset);
     }
 
@@ -247,13 +247,13 @@ public sealed partial class LineChart : Chart
     protected internal override void OnReloaded(Visual old)
     {
         var chart = (LineChart)old;
-        Bind.ShowsTable.SetByUser(chart.ShowsTable);
-        Bind.VisibleRange.SetByUser(chart.VisibleRange);
-        Bind.CurrentX.SetByUser(chart.CurrentX);
+        Bind.ShowsTable.TrySetValue(chart.ShowsTable);
+        Bind.VisibleRange.TrySetValue(chart.VisibleRange);
+        Bind.CurrentX.TrySetValue(chart.CurrentX);
         CurrentSeries = chart.CurrentSeries;
         for (var i = 0; i < Series.Count && i < chart.Series.Count; i++)
         {
-            Series[i].Bind.IsShown.SetByUser(chart.Series[i].IsShown);
+            Series[i].Bind.IsShown.TrySetValue(chart.Series[i].IsShown);
         }
     }
 
@@ -262,7 +262,7 @@ public sealed partial class LineChart : Chart
     {
         if (_isCursorOfPointer && _drag == Drag.None)
         {
-            Bind.CurrentX.SetByUser(null);
+            Bind.CurrentX.TrySetValue(null);
             _isCursorOfPointer = false;
         }
     }
@@ -439,13 +439,13 @@ public sealed partial class LineChart : Chart
                 ZoomBy(1 / (WheelZoom * WheelZoom), CurrentX is { } far && far >= from && far <= to ? far : from + (length / 2));
                 break;
             case Key.D0 when VisibleRange is not null:
-                Bind.VisibleRange.SetByUser(null);
+                Bind.VisibleRange.TrySetValue(null);
                 break;
             case Key.Escape when Choice is not null:
                 (_drag, Choice) = (Drag.Look, null);
                 break;
             case Key.Escape when CurrentX is not null:
-                Bind.CurrentX.SetByUser(null);
+                Bind.CurrentX.TrySetValue(null);
                 break;
             default:
                 e.IsHandled = false;
@@ -473,12 +473,12 @@ public sealed partial class LineChart : Chart
         length = Math.Max(length, Math.Max((last - first) * 1e-9, Math.Max(Math.Abs(first), Math.Abs(last)) * 1e-12));
         if (length >= (last - first) * (1 - 1e-9))
         {
-            Bind.VisibleRange.SetByUser(null);
+            Bind.VisibleRange.TrySetValue(null);
         }
         else
         {
             var end = Math.Clamp(from + length, first + length, last);
-            Bind.VisibleRange.SetByUser(new ChartRange(length, end >= last - (length * 1e-9) ? double.PositiveInfinity : end));
+            Bind.VisibleRange.TrySetValue(new ChartRange(length, end >= last - (length * 1e-9) ? double.PositiveInfinity : end));
         }
 
         return VisibleRange != before;
@@ -497,7 +497,7 @@ public sealed partial class LineChart : Chart
             }
         }
 
-        Bind.CurrentX.SetByUser(nearest);
+        Bind.CurrentX.TrySetValue(nearest);
         (CurrentSeries, _isCursorOfPointer) = (-1, true);
     }
 
@@ -552,7 +552,7 @@ public sealed partial class LineChart : Chart
             return;
         }
 
-        Bind.CurrentX.SetByUser(point.X);
+        Bind.CurrentX.TrySetValue(point.X);
         _isCursorOfPointer = false;
         var (from, to) = Seen;
         if (point.X < from || point.X > to)
@@ -595,7 +595,7 @@ public sealed partial class LineChart : Chart
         get => CurrentX;
         set
         {
-            Bind.CurrentX.SetByUser(value);
+            Bind.CurrentX.TrySetValue(value);
             _isCursorOfPointer = false;
         }
     }

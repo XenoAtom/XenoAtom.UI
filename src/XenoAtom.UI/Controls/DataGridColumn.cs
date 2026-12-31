@@ -57,7 +57,7 @@ public abstract partial class DataGridColumn
     public partial bool CanResize { get; set; } = true;
 
     /// <summary>Gets whether a person can change the width now. They cannot while it follows a function of the app.</summary>
-    internal bool IsResizable => CanResize && (!Bind.Width.IsBound || Bind.Width.CanBeWritten());
+    internal bool IsResizable => CanResize && Bind.Width.CanWrite;
 
     /// <summary>Gets or sets whether the user can bring the column to another place.</summary>
     [Bindable, DefaultValue(true)]

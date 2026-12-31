@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using Files.Model;
-using Files.Views;
 using XenoAtom.UI;
 using XenoAtom.UI.Text;
 
@@ -20,13 +19,13 @@ internal sealed class UnsavedKeeper : IDisposable
     private readonly UnsavedStore _store;
     private readonly Dispatcher _dispatcher = Dispatcher.Current;
     private readonly Dictionary<OpenText, Entry> _entries = [];
-    private readonly Follower<OpenText[]> _follower;
+    private readonly IDisposable _follower;
     private bool _hasFailed;
 
     public UnsavedKeeper(EditorSession session, UnsavedStore store)
     {
         (_session, _store) = (session, store);
-        _follower = new Follower<OpenText[]>(() => [.. session.Texts], Follow).Start();
+        _follower = _dispatcher.Follow<OpenText[]>(() => [.. session.Texts], Follow);
     }
 
     /// <summary>Says that a text comes from the store, so it is there already.</summary>
@@ -88,7 +87,7 @@ internal sealed class UnsavedKeeper : IDisposable
         if (!_entries.TryGetValue(text, out var entry))
         {
             _entries[text] = entry = new Entry(text);
-            entry.Follower = new Follower<(int, bool, string?, bool, TextFormat, FileStamp?)>(() => (text.Document.Version, text.IsChanged, text.Path, text.IsInWork, text.Document.Format, text.BaseStamp), state => OnChanged(entry, state.Item2)).Start();
+            entry.Follower = _dispatcher.Follow(() => (text.Document.Version, text.IsChanged, text.Path, text.IsInWork, text.Document.Format, text.BaseStamp), state => OnChanged(entry, state.Item2));
         }
 
         return entry;
@@ -223,7 +222,7 @@ internal sealed class UnsavedKeeper : IDisposable
 
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
 
-        public Run? Follower { get; set; }
+        public IDisposable? Follower { get; set; }
 
         /// <summary>Gets or sets the text with changes as it was when no input method had hidden a part of it, or <see langword="null"/> when it had none.</summary>
         public TextSnapshot? Before { get; set; }
