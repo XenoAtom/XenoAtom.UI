@@ -29,6 +29,8 @@ var copy = BackgroundTask.Start(view, "Copy photos", async task =>
 
 You do not build any of this. After one second, a message appears in the corner of the window, with the progress, the time left and a "Cancel" button. If the work is shorter, the user sees nothing.
 
+The app's button in the task bar shows the progress too, on Windows and on some Linux desktops. On macOS, the Dock shows nothing.
+
 The first argument is a window, or a visual in it. The work belongs to that window.
 
 ## In the work
