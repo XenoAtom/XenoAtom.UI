@@ -6,7 +6,6 @@ using System.Globalization;
 using Editor.Model;
 using Editor.Views;
 using Files.Model;
-using Files.Views;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;

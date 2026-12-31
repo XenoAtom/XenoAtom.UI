@@ -385,7 +385,7 @@ internal sealed class SomeAccessor<T> : BindingAccessor<T?> where T : struct
 
     /// <summary>Makes the source of a field.</summary>
     public static Source<T?> From(Source<T> source)
-        => source.IsConstant ? new Source<T?>(source.GetValue()) : new Binding<T?>(new Some(source.Binding), source.Binding.CanBeWritten() ? s_writable : s_readOnly);
+        => source.IsConstant ? new Source<T?>(source.GetValue()) : new Binding<T?>(new Some(source.Binding), source.Binding.CanWrite ? s_writable : s_readOnly);
 
     /// <inheritdoc/>
     public override T? GetValue(object owner) => ((Some)owner).Binding.GetValue();

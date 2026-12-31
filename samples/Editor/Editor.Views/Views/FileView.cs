@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using Editor.Model;
-using Files.Views;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
@@ -18,9 +17,9 @@ internal sealed class FileView : IDisposable
 {
     private const string ProblemSource = "problems";
 
-    private readonly Run _problems;
+    private readonly IDisposable _problems;
     private readonly Func<bool> _isInWork;
-    private Run? _follower;
+    private IDisposable? _follower;
 
     /// <summary>Initializes a new instance of the <see cref="FileView"/> class.</summary>
     /// <param name="context">What the window shares.</param>
@@ -52,7 +51,7 @@ internal sealed class FileView : IDisposable
         Editor.Commands.Add(new Command("Unfold all", Editor.UnfoldAll));
 
         // The notes move with the text until the next look at it.
-        _problems = new Follower<FoundProblems>(() => text.Problems, found => Editor.SetNotes(ProblemSource, [.. found.Items.Select(static item => new EditorNote(item.Problem.Start, item.Problem.Length, item.Problem.IsWarning ? EditorNoteKind.Warning : EditorNoteKind.Error) { Text = VisibleText.Of(item.Problem.Text) })], found.Text)).Start();
+        _problems = Dispatcher.Current.Follow(() => text.Problems, found => Editor.SetNotes(ProblemSource, [.. found.Items.Select(static item => new EditorNote(item.Problem.Start, item.Problem.Length, item.Problem.IsWarning ? EditorNoteKind.Warning : EditorNoteKind.Error) { Text = VisibleText.Of(item.Problem.Text) })], found.Text));
         Way = new Breadcrumb<WayPart>(new Computed<WayPart?>(() => WayPart.Get(session.Folder, text)), static part => part.Parent, static part => VisibleText.Of(part.Name)) { Name = "Way", HorizontalAlignment = HorizontalAlignment.Start };
         Way.OnChosen(e =>
         {
@@ -107,13 +106,13 @@ internal sealed class FileView : IDisposable
 
     /// <summary>Calls something as soon as the text has changes, until the view goes.</summary>
     /// <param name="action">What it calls.</param>
-    public void WhenChanged(Action action) => _follower = new Follower<bool>(() => Text.IsChanged, isChanged =>
+    public void WhenChanged(Action action) => _follower = Dispatcher.Current.Follow(() => Text.IsChanged, isChanged =>
     {
         if (isChanged)
         {
             action();
         }
-    }).Start();
+    });
 
     /// <summary>Makes what stands above a text whose file another program has changed.</summary>
     private static Visual CreateNews(EditorContext context, OpenText text, bool isGone)

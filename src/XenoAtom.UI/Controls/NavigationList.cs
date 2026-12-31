@@ -253,7 +253,7 @@ public sealed partial class NavigationList<T> : ItemsView<T, T>
 
     private void Write(T value)
     {
-        if (Bind.Value.CanBeWritten())
+        if (Bind.Value.CanWrite)
         {
             Value = value;
         }

@@ -122,7 +122,7 @@ public sealed partial class Select<T> : Select
 
     private void Write(T value)
     {
-        if (Bind.Value.CanBeWritten())
+        if (Bind.Value.CanWrite)
         {
             Value = value;
         }
