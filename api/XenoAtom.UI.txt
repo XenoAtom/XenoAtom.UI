@@ -1698,6 +1698,7 @@ abstract class DocumentEditor : Control
   [Bindable] TextSearchStatus SearchStatus { get; }
   [Bindable] EditorSpaceMarks SpaceMarks { get; set; }
   [Bindable] [DefaultValue(4)] int TabSize { get; set; }
+  protected virtual TextKind TextKind { get; }
   [Bindable] bool WrapsLines { get; set; }
   [RoutedEvent] event EventHandler<ChosenEventArgs<int>> SignPressed
   void AddBelowLine(int line, Visual visual)

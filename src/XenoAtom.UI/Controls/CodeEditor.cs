@@ -68,7 +68,8 @@ public sealed partial class CodeEditor : DocumentEditor
 
     private protected override bool IsCode => true;
 
-    private protected override TextKind TextKind => TextKind.Code;
+    /// <inheritdoc/>
+    protected override TextKind TextKind => TextKind.Code;
 
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
