@@ -135,7 +135,7 @@ public sealed class ExploreControlsTests
                 new ParagraphRun($"and a link {count.Value} that is long") { Link = new Uri(count.Value % 3 == 0 ? "https://example.com" : "file:///nothing") },
                 new ParagraphRun(" code ") { IsCode = true, IsStruck = count.Value % 2 == 1 },
                 .. count.Value % 4 == 1 ? new ParagraphRun[] { "and ", new("another") { Link = new Uri("mailto:somebody@example.com"), IsStrong = true } } : [],
-            ]).OnLinkOpened(e => e.IsHandled = count.Value++ % 5 == 0),
+            ]).OnLinkOpening(e => e.IsHandled = count.Value++ % 5 == 0),
             new HStack(new Paragraph("One"), new Paragraph("Two").IsVisible(() => count.Value % 3 != 2)),
             new Grid().Columns(Track.Auto, Track.Auto).Cell(0, 1, new TextBlock(() => $"Cell {count.Value}")).Cell(0, 0, new TextBlock("Row")),
             new TextBlock("Alone") { IsSelectable = true },

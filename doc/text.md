@@ -53,7 +53,7 @@ new Paragraph("Read the ", new ParagraphRun("release notes") { Link = notes }, "
 A `Paragraph` is a text to read, made of runs. All of them wrap as one text.
 
 - **`ParagraphRun`** has a text and its look: `IsStrong`, `IsEmphasized`, `IsStruck`, `IsCode`, a `Color` and a `Link`. A string is a run too. An emphasized run is a little bold, because Timbre has no italics. `Runs` takes a new list for each change.
-- **Links:** Tab goes from one to the next, and a screen reader finds each one. A link opens as a [`Link`](display.md#link) does: only `http`, `https` and `mailto`. `LinkOpened` asks the app first, for each address. Set `IsHandled`, and the link does nothing else. Runs beside each other with the same `Uri` object are one link.
+- **Links:** Tab goes from one to the next, and a screen reader finds each one. A link opens as a [`Link`](display.md#link) does: only `http`, `https` and `mailto`. `LinkOpening` asks the app first, for each address. Set `IsHandled`, and the link does nothing else. Runs beside each other with the same `Uri` object are one link.
 - **`IsSelectable(true)`** is as above, but Tab stops at the text. Shift with the keys that move a caret selects.
 
 ### Select over several texts

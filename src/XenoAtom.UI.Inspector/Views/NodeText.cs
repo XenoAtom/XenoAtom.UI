@@ -24,7 +24,7 @@ internal static partial class NodeText
     public static Paragraph Create(InspectorSession session, Func<string> getText)
     {
         var text = new Paragraph { IsSelectable = true, HorizontalAlignment = HorizontalAlignment.Stretch }.Runs(() => Split(getText()));
-        text.LinkOpened += async (_, e) =>
+        text.LinkOpening += async (_, e) =>
         {
             e.IsHandled = true;
             if (e.Address.Scheme == Copy)

@@ -119,7 +119,7 @@ public sealed class ParagraphTests
     public void TheApp_TakesALink()
     {
         var log = new List<string>();
-        var paragraph = Create().OnLinkOpened(e =>
+        var paragraph = Create().OnLinkOpening(e =>
         {
             log.Add($"{e.Address} {e.Text}");
             e.IsHandled = e.Address == s_notes;

@@ -44,7 +44,7 @@ public sealed class PagesPageTests
         }
 
         page.Parts.Insert(60, new TextPart("The end") { Kind = TextKind.Heading });
-        page.AddHandler(Paragraph.LinkOpenedEvent, (_, e) =>
+        page.AddHandler(Paragraph.LinkOpeningEvent, (_, e) =>
         {
             if (FindChapter(e.Address) is { } chapter)
             {

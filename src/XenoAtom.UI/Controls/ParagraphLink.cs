@@ -124,7 +124,7 @@ public sealed partial class ParagraphLink : Pressable, IOpenedLink
     protected override void OnPress()
     {
         _opened++;
-        if (Bind.Address.Peek() is { } address && !Paragraph.RaiseLinkOpened(address, Bind.Text.Peek() ?? ""))
+        if (Bind.Address.Peek() is { } address && !Paragraph.RaiseLinkOpening(address, Bind.Text.Peek() ?? ""))
         {
             LinkOpener.Open(this, address, _opened);
         }

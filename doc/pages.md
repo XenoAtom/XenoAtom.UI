@@ -72,7 +72,7 @@ It works as in a [`TextSelectionArea`](text.md#select-over-several-texts), and a
 A link opens as in a [`Paragraph`](text.md#parts-with-different-looks). The event goes up to the flow, so one handler is enough for all of them:
 
 ```csharp
-page.AddHandler(Paragraph.LinkOpenedEvent, (_, e) =>
+page.AddHandler(Paragraph.LinkOpeningEvent, (_, e) =>
 {
     if (FindChapter(e.Address) is { } chapter)
     {

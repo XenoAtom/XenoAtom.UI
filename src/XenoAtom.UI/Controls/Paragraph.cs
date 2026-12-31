@@ -17,7 +17,7 @@ namespace XenoAtom.UI.Controls;
 /// <code>
 /// new Paragraph("Read the ", new ParagraphRun("release notes") { Link = notes }, " before you ", new ParagraphRun("install") { IsStrong = true }, ".")
 /// </code>
-/// Tab goes from link to link. A link opens as a <see cref="Controls.Link"/> does: only <c>http</c>, <c>https</c> and <c>mailto</c>, and <see cref="LinkOpened"/> asks the app first. A text with
+/// Tab goes from link to link. A link opens as a <see cref="Controls.Link"/> does: only <c>http</c>, <c>https</c> and <c>mailto</c>, and <see cref="LinkOpening"/> asks the app first. A text with
 /// one look is a <see cref="TextBlock"/>.
 /// </remarks>
 public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
@@ -54,7 +54,7 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
     /// addresses that the link would not open.
     /// </summary>
     [RoutedEvent]
-    public partial event EventHandler<LinkOpenedEventArgs>? LinkOpened;
+    public partial event EventHandler<LinkOpeningEventArgs>? LinkOpening;
 
     /// <summary>Gets or sets the parts of the text. Set another list for a change: nobody sees one in the list.</summary>
     [Bindable(Kind = PropertyKind.Content)]
@@ -247,7 +247,7 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
 
     /// <summary>Asks the app what a link does.</summary>
     /// <returns>Whether the app has done it.</returns>
-    internal bool RaiseLinkOpened(Uri address, string text) => HasListener(LinkOpenedEvent) && Raise(LinkOpenedEvent, new LinkOpenedEventArgs(address, text));
+    internal bool RaiseLinkOpening(Uri address, string text) => HasListener(LinkOpeningEvent) && Raise(LinkOpeningEvent, new LinkOpeningEventArgs(address, text));
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

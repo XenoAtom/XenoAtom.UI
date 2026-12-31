@@ -498,7 +498,7 @@ public sealed class DocumentFlowTests
     {
         var opened = 0;
         var flow = CreatePage();
-        flow.AddHandler(Paragraph.LinkOpenedEvent, (_, e) => e.IsHandled = ++opened > 0);
+        flow.AddHandler(Paragraph.LinkOpeningEvent, (_, e) => e.IsHandled = ++opened > 0);
         using var app = Show(flow);
         var link = flow.Parts[1].Row!.TextPart!.Children[0];
         app.Find(Role.Link, "release notes").Click();

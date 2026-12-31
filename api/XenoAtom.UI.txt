@@ -2205,7 +2205,7 @@ sealed class Paragraph : Control
   [Bindable] IReadOnlyList<ParagraphRun>? Runs { get; set; }
   [Bindable] TextAlign TextAlign { get; set; }
   [Bindable] TextWrapping Wrapping { get; set; }
-  [RoutedEvent] event EventHandler<LinkOpenedEventArgs> LinkOpened
+  [RoutedEvent] event EventHandler<LinkOpeningEventArgs> LinkOpening
   void ArrangeText(ArrangeContext context)
   void DrawText(DrawContext context, ThemeColor ink, bool isPlain)
   SizeHints MeasureText(MeasureContext context)
@@ -3282,8 +3282,8 @@ readonly record struct KeySequence
 
 enum KeyboardStyle { Windows, Mac, Linux }
 
-sealed class LinkOpenedEventArgs : RoutedEventArgs
-  LinkOpenedEventArgs(Uri address, string text)
+sealed class LinkOpeningEventArgs : RoutedEventArgs
+  LinkOpeningEventArgs(Uri address, string text)
   Uri Address { get; }
   string Text { get; }
 
