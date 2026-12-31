@@ -36,6 +36,27 @@ public class PercentProgressLook : ProgressBarLook
     // The sign stands beside the number.
     private protected override bool HasSign => false;
 
+    /// <summary>
+    /// Gets where the sign and the number begin in a bar that stands still, from the start of the line of text: in the middle, or as near to it as the end of the filling lets them be in one piece.
+    /// While the bar is at work, the number stays in the middle and the front goes through it. Otherwise it would jump.
+    /// </summary>
+    /// <param name="length">The length of the bar.</param>
+    /// <param name="width">The width of both.</param>
+    /// <param name="front">Where the filling ends.</param>
+    internal static double GetStart(double length, double width, double front)
+    {
+        const double Beside = 8;
+        var middle = (length - width) / 2;
+        if (front <= middle - Beside || front >= middle + width + Beside)
+        {
+            return middle;
+        }
+
+        var (on, after) = (front - Beside - width, front + Beside);
+        var (fitsOn, fitsAfter) = (on >= Beside, after + width <= length - Beside);
+        return fitsOn && (!fitsAfter || middle - on <= after - middle) ? on : fitsAfter ? after : middle;
+    }
+
     private static void DrawNumber(ProgressBar control, DrawContext context, RectF64 track, ThemeColor ink)
     {
         const double Space = 6;
@@ -57,7 +78,13 @@ public class PercentProgressLook : ProgressBarLook
         var hasSign = control.IsPaused || control.IsFailed;
         var side = hasSign ? Math.Min(10, track.Height - 6) : 0;
         var width = side + size.Width + (hasSign && length > 0 ? Space : 0);
-        var left = track.Center.X - (width / 2);
+        var left = (track.Width - width) / 2;
+        if (hasSign && control.Done is { } front)
+        {
+            left = GetStart(track.Width, width, front * track.Width);
+        }
+
+        left = track.Left + (control.IsRightToLeft ? track.Width - left - width : left);
         if (hasSign && side > 0)
         {
             var place = RectF64.FromSize(control.IsRightToLeft ? left + width - side : left, track.Center.Y - (side / 2), side, side);

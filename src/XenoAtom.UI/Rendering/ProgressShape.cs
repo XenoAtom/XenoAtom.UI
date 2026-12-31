@@ -96,6 +96,29 @@ internal static class ProgressShape
 
     private static double GetSignSize(double height) => Math.Min(height, 10);
 
+    /// <summary>The space between a sign and what is left. Nothing lies below a sign, so that it is clear on each ground.</summary>
+    public const double SignGap = 3;
+
+    /// <summary>Gets how much of the bar is filled, or <see langword="null"/> when nobody knows. A failure of which nobody knows how much was done fills the bar.</summary>
+    /// <param name="control">The progress bar.</param>
+    /// <param name="room">
+    /// The room of the sign, see <see cref="GetSignRoom"/>. Work that waits or has failed before anything was done counts as begun: otherwise nobody would see that it does.
+    /// </param>
+    public static double? GetDone(ProgressBar control, double room)
+        => (control.Done ?? (control.IsFailed ? 1 : null)) is { } done ? (done == 0 && (room > 0 || control.IsFailed) ? double.Epsilon : done) : null;
+
+    /// <summary>Gets the part of the track on which nothing of the rest is drawn, because the sign is there. It counts from the start of the line of text.</summary>
+    /// <param name="control">The progress bar, which has a sign.</param>
+    /// <param name="length">The length of the track.</param>
+    /// <param name="room">The room of the sign.</param>
+    /// <param name="least">What is seen at least of the work that has begun.</param>
+    /// <param name="piece">The length of the piece that stands in the middle when nobody knows how much is done.</param>
+    public static (double Start, double End) GetSignPlace(ProgressBar control, double length, double room, double least, double piece)
+    {
+        var end = GetDone(control, room) is { } done ? Math.Min(length, length + GetWay(done, length, Math.Max(least, room))) : GetRest(length, piece) + piece;
+        return (end - room, Math.Min(length, end + SignGap));
+    }
+
     /// <summary>The number of windows in each other that make the light at the end.</summary>
     public const int Glints = 8;
 
@@ -140,8 +163,11 @@ internal static class ProgressShape
     public static PartScope FollowBack(ProgressBar control, DrawContext context, int part, double done, double length, double least)
         => context.Following(part, GetOffset(control, -GetWay(done, length, least)), GetLongest(done));
 
-    // Nobody waits for the last step.
-    private static Motion GetLongest(double done) => done == 1 ? Motion.Grace : Motion.Eighth;
+    /// <summary>Gets a time for something that repeats, such as stripes, at the speed of the bar.</summary>
+    public static Motion GetLoop(ProgressBar control, TimeSpan period) => new Motion(period / control.Speed);
+
+    /// <summary>Gets how long the way to a value takes at most. Nobody waits for the last step.</summary>
+    public static Motion GetLongest(double done) => done == 1 ? Motion.Grace : Motion.Eighth;
 
     private static double GetWay(double done, double length, double least)
     {

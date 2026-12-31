@@ -173,7 +173,7 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
     protected static PartScope Travel(ProgressBar control, DrawContext context, double way, TimeSpan period)
     {
         ArgumentNullException.ThrowIfNull(control);
-        return IsAtWork(control) ? context.Looping(default, new PointF64(control.IsRightToLeft ? -way : way, 0), new Motion(period / control.Speed)) : default;
+        return IsAtWork(control) ? context.Looping(default, new PointF64(control.IsRightToLeft ? -way : way, 0), ProgressShape.GetLoop(control, period)) : default;
     }
 
     /// <summary>Gets a color for a text on another one.</summary>
@@ -227,21 +227,17 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
         var least = Math.Max(3, 2 * radius);
         var room = HasSign ? Math.Min(track.Width, ProgressShape.GetSignRoom(control, track.Height)) : 0;
         var hasRest = !(HasSign && control.IsFailed && track.Height < ProgressShape.LeastSign);
+        var part = ProgressShape.GetDone(control, room);
         if (hasRest)
         {
-            DrawRest(control, context, track, radius, least, color);
+            // The rest begins after the sign.
+            DrawRest(control, context, track, radius, Math.Max(least, room), color, part, room > 0 ? Math.Max(Gap, ProgressShape.SignGap) : Gap);
         }
 
-        // A failure of which nobody knows how much was done fills the bar.
-        if (control.Done is not { } done)
+        if (part is not { } done)
         {
-            if (!control.IsFailed)
-            {
-                DrawPiece(control, context, track, radius, color, room, known: null);
-                return;
-            }
-
-            done = 1;
+            DrawPiece(control, context, track, radius, color, room, known: null);
+            return;
         }
 
         if (ProgressShape.RunsOut(control, context, known))
@@ -358,9 +354,9 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
         }
     }
 
-    private void DrawRest(ProgressBar control, DrawContext context, RectF64 track, double radius, double least, ThemeColor color)
+    private void DrawRest(ProgressBar control, DrawContext context, RectF64 track, double radius, double least, ThemeColor color, double? part, double gap)
     {
-        if (Gap == 0)
+        if (gap == 0)
         {
             DrawRest(control, context, track);
             DrawSecond(control, context, track, radius, least, color);
@@ -369,22 +365,17 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
 
         // Only what is beside the piece, with round ends of its own.
         var sign = control.IsRightToLeft ? -1 : 1;
-        if (control.Done is { } done)
+        if (part is { } done)
         {
             using (context.ClippingRound(track, radius))
             using (ProgressShape.Follow(control, context, RestPart, done, track.Width, least))
-            using (context.ClippingRound(track.Offset(new SizeF64(sign * (track.Width + (done > 0 ? Gap : 0)), 0)), radius))
+            using (context.ClippingRound(track.Offset(new SizeF64(sign * (track.Width + (done > 0 ? gap : 0)), 0)), radius))
             using (ProgressShape.FollowBack(control, context, StillRestPart, done, track.Width, least))
             {
                 DrawRest(control, context, track);
                 DrawSecond(control, context, track, radius, least, color);
             }
 
-            return;
-        }
-
-        if (control.IsFailed)
-        {
             return;
         }
 
@@ -395,7 +386,7 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
             // The one before the piece, and the one after it.
             for (var i = 0; i < 2; i++)
             {
-                var left = i == 0 ? start - Gap - track.Width : start + piece.Width + Gap;
+                var left = i == 0 ? start - gap - track.Width : start + piece.Width + gap;
                 using (runs ? ProgressShape.Run(control, context, track.Width, piece.Width) : default)
                 using (context.ClippingRound(RectF64.FromSize(left, track.Top, track.Width, track.Height), radius))
                 using (runs ? ProgressShape.RunBack(control, context, track.Width, piece.Width) : default)
