@@ -7,6 +7,7 @@ using Files.Model;
 using Files.Views;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -56,7 +57,7 @@ public sealed class FilesWindow
     {
         _store = store;
         _session = new FilesSession(source, _application.TimeProvider, CultureInfo.CurrentCulture);
-        _window = new Window("Files") { Width = 1500, Height = 900, MinWidth = 420, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis };
+        _window = new Window("Files") { Width = 1500, Height = 900, MinWidth = 420, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis }.Use(ProgressBarLooks.Percent);
         _context = new FilesContext(_session, _window);
         _room = new Computed<double>(() => _window.Size.Width / _context.TextScale);
         _actions = new FileActions(_context, () => Active, OpenFolder);

@@ -70,5 +70,6 @@
     Text "Free"
     Text "154 GB of 250 GB"
     Text "WHAT TAKES THE ROOM"
+    Meter "What takes the room" = "100 %, Documents 100 %" = 1 in 0..1
     Text "Documents"
     Text "41.6 MB"

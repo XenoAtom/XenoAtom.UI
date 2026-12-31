@@ -6,6 +6,7 @@ using System.Globalization;
 using Files.Model;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
 
 namespace Files.Views;
 
@@ -118,6 +119,8 @@ internal sealed class SideBar
 
     private sealed class PlaceRow : Component
     {
+        private static readonly MeterLook s_diskLook = new() { Breadth = 6 };
+
         private readonly FilesContext _context;
         private readonly State<SidePlace> _item;
         private readonly Func<bool> _isRail;
@@ -154,13 +157,17 @@ internal sealed class SideBar
         {
             var sign = Drawing.ForFolder(_context, () => _item.Value.Folder, 23);
             var isDisk = new Computed<bool>(() => _item.Value.Group == SideGroup.Disk && _item.Value.Folder.Space is not null);
-            var free = new TextBlock(() => $"{(_item.Value.Folder.Space is { } space ? FileTexts.GetSize(space.Free) : "")} free") { Kind = TextKind.Caption, MaxLines = 1, Margin = new InsetsF64(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }.Color(() => DiskBar.IsNearlyFull(_item.Value.Folder.Space) ? ThemeColor.Fault : ThemeColor.InkFaint);
+            var free = new TextBlock(() => $"{(_item.Value.Folder.Space is { } space ? FileTexts.GetSize(space.Free) : "")} free") { Kind = TextKind.Caption, MaxLines = 1, Margin = new InsetsF64(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }.Color(() => _item.Value.Folder.Space is { IsNearlyFull: true } ? ThemeColor.Fault : ThemeColor.InkFaint);
             var row = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
                 .Left(sign.Margin(new InsetsF64(0, 0, 10, 0)))
                 .Right(free.IsVisible(() => isDisk.Value))
                 .Center(new TextBlock(() => VisibleText.Of(_item.Value.Folder.Name)) { MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center });
+            // It is quiet until the disk is nearly full.
+            var used = new Meter { Name = "Used", Look = s_diskLook }
+                .Value(() => _item.Value.Folder.Space is { Total: > 0 } space ? (double)(space.Total - space.Free) / space.Total : double.NaN)
+                .Color(() => _item.Value.Folder.Space is { IsNearlyFull: true } ? ThemeColor.Fault : ThemeColor.InkFaint);
             return new ZStack(
-                new VStack(row, new DiskBar(() => _item.Value.Folder.Space) { HorizontalAlignment = HorizontalAlignment.Stretch }.IsVisible(() => isDisk.Value))
+                new VStack(row, used.IsVisible(() => isDisk.Value))
                 { Spacing = 7, Padding = new InsetsF64(4, 5), HorizontalAlignment = HorizontalAlignment.Stretch }.IsVisible(() => !_isRail()),
                 new If(_isRail, () => Drawing.ForFolder(_context, () => _item.Value.Folder, 25)) { HorizontalAlignment = HorizontalAlignment.Center, Margin = new InsetsF64(0, 5) })
             { HorizontalAlignment = HorizontalAlignment.Stretch };

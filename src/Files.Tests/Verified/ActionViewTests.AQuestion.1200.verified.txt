@@ -58,6 +58,7 @@
     Text "Newest"
     Text "Today 16:20"
     Text "WHAT TAKES THE ROOM"
+    Meter "What takes the room" = "100 %, Documents 0 %, Code 0 %, Archives 100 %" = 1 in 0..1
     Text "Archives"
     Text "48.1 KB"
     Text "Code"
