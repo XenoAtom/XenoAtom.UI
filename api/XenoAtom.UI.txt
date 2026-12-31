@@ -179,7 +179,10 @@ sealed class FileDialog
   static ValueTask<FileGrant?> SaveAsync(Visual owner, string? suggestedName, params ReadOnlySpan<FileDialogFilter> filters)
   ValueTask<FileList> ShowAsync(Visual owner, CancellationToken cancellationToken = default)
 
-readonly record struct FileDialogFilter(string Name, ImmutableArray<string> Extensions)
+sealed class FileDialogFilter
+  FileDialogFilter(string name, ImmutableArray<string> extensions)
+  ImmutableArray<string> Extensions { get; }
+  string Name { get; }
 
 enum FileDialogKind { Open, Save, Folder }
 
