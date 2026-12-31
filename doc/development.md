@@ -146,7 +146,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 
 `-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 4.7 KB for a button with a text.
 
-**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. A `LineChart` has two lines of 60 points, and a `BarChart` three bars. A `DocumentFlow` has three texts. Both charts in one program add 472 KB, and a `TimeAxis` 19 KB more. 64 KB of the memory of the log are the first block of its document. `PagedItems<T>` adds 116 KB to a program with a list.
+**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. A `LineChart` has two lines of 60 points, and a `BarChart` three bars. A `DocumentFlow` has three texts. Both charts in one program add 472 KB, and a `TimeAxis` 19 KB more. 64 KB of the memory of the log are the first block of its document. A `TextArea` adds only 23 KB to a program with a `CodeEditor`. `PagedItems<T>` adds 116 KB to a program with a list.
 
 | Control | Program | Memory |
 | :--- | ---: | ---: |
@@ -191,6 +191,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `StatusBar` | 22 KB | 8.9 KB |
 | `Switch` | 16 KB | 9.0 KB |
 | `TabView` | 244 KB | 63.0 KB |
+| `TextArea` | 542 KB | 48.3 KB |
 | `TextBox` | 327 KB | 7.3 KB |
 | `TitleBar` | 47 KB | 15.0 KB |
 | `Toast` | 78 KB | – |
