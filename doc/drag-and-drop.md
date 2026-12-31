@@ -16,6 +16,11 @@ void Insert(int index, ItemSet set) { }
 int GetIndex(PointF64 position) => 0;
 Visual CreateRow(State<Item> item) => new TextBlock(() => item.Value.Name);
 void Log(string text) { }
+void Add(FileList files) { }
+Task SendAsync(FileGrant file) => Task.CompletedTask;
+BindableList<FileGrant> sent = null!;
+Visual pictures = null!;
+Visual content = null!;
 RectF64 GetLineBetweenRows(PointF64 position) => default;
 -->
 
@@ -29,6 +34,61 @@ window.Drop((DropEvent e, FileList files) => Open(files));
 
 The type in the function says what the visual takes. It is a class of the app, or a `FileList` or a `string`, which also come from other apps. A visual can take several types, with one `Drop` for each.
 
+## What the person sees
+
+All of this is there without code of the app:
+
+| When | What |
+| :--- | :--- |
+| A drag begins | What is dragged is in the hand, and its place is faded. Each visual that would take it has a dashed edge |
+| Over a visual that takes it | A full edge around the visual, and a weak tint behind its content |
+| Between two rows or tiles | They make room, and a slot shows where it lands |
+| Over one that refuses it | Long dashes in the color of a fault, a sign at the picture, and the [reason](#where-it-drops) |
+| After the drop | The picture goes to its new place, which is marked for a moment |
+| After Escape, or a drop on nothing | The picture goes back |
+
+- **No mark says something with its color alone,** and all of them are there in high contrast.
+- **The ways take the time of [`Motions.Room`](motion.md).** Without motion, each thing is at its place at once.
+- **A screen reader says the result,** such as "Moved to place 3" or "2 added", also after a paste and after Alt with an arrow.
+- **Another look** comes from the skin: `GetDropLook` returns a `DropLook`, which draws the edges, the tints and the slot of all visuals. See [Looks](looks.md).
+
+## A place for files
+
+A `DropZone` says what somebody can drop, and what happens with it. Its button opens the dialog of the system, for a person who does not drag.
+
+```csharp
+new DropZone("Drop pictures here") { Hint = "JPG or PNG", Icon = Icons.Image }
+    .TakeFiles(files => Add(files), new FileDialogFilter("Pictures", ["jpg", "png"]));
+```
+
+- **Filters** leave out the files that do not fit. When none fits, the zone refuses them and says "Only Pictures".
+- **Something of the app** comes with `Take<TData>(take)`. A second function says why something does not fit, or returns `null`: `Take<Item>(Add, item => item.IsOpen ? null : "It is closed")`. A zone can take several types, and files too.
+- **Paste** works as for each other target, while the focus is on the button or in the content.
+
+**With something in it,** a zone shows its `Content`, and its own words are in one line below. A new item in a list there is where the picture goes. What somebody drags out of the content is in the zone already, so the zone does not take it again.
+
+```csharp
+var zone = new DropZone("Drop files to send them") { Content = pictures };
+zone.ShowsContent(() => sent.Count > 0);
+zone.TakeFiles(async files =>
+{
+    for (var i = 0; i < files.Count; i++)
+    {
+        zone.Progress = (double)i / files.Count;     // without it, the bar only says that something happens
+        await SendAsync(files[i]);
+        sent.Add(files[i]);
+    }
+});
+```
+
+While the `Task` runs, the zone shows a bar. Then it says "2 added" for a moment. The message of an exception stays until the next drop.
+
+**A whole window** can be one. With `IsOverlay` the content fills the zone, and the words lie over it only while something is dragged there:
+
+```csharp
+new DropZone("Let go to open them") { IsOverlay = true, Content = content }.TakeFiles(files => Open(files));
+```
+
 ## What is dragged
 
 The function of `Drag` runs when a drag begins. It returns `null` when there is nothing to drag now.
@@ -37,7 +97,7 @@ The function of `Drag` runs when a drag begins. It returns `null` when there is 
 row.Drag(() => new DragData(item, item.Name)         // two contents that say the same: a list takes the item, a field its name
 {
     Allowed = DropEffect.Copy | DropEffect.Move,     // this is the default. What else a target asks for is not done
-    Text = item.Name,                                // beside the pointer. Or a visual, with Picture
+    Text = item.Name,                                // in the hand. Or a visual, with Picture. Without both, a row of a list shows itself
     Ended = effect => Log($"Dropped: {effect}"),     // DropEffect.None when nobody has taken it
 });
 ```
@@ -59,7 +119,8 @@ list.Drop(
 
 - **`over` runs for each move.** It should be quick, and changes nothing but the event.
 - **`Effect`** is what the user wants: a move in the app, a copy from outside, or what the [keys](#keys) say. `None` refuses, and then the visual around this one is asked. The innermost visual that takes it gets the drop. A `drop` that has failed sets `None`, and `Ended` hears that.
-- **`Mark`** is the part with a line around it, by default the whole visual. A part without a height is a single line, such as the one between two rows.
+- **`e.Refuse("The folder is full")`** refuses with a reason, which the person sees beside the pointer. Then the visual does not take it as another type either, such as the text of a file.
+- **`Mark`** is the part with an edge around it, by default the whole visual. A part without a height or a width is a line, for a place between two things. The rows of a list [make room](#the-rows-of-a-list) by themselves.
 - **What comes from another app is `null` in `over`** while the system does not tell what it is. With SDL this is always so. `IsFromOutside` says where it comes from.
 - **The framework moves nothing.** `drop` is the answer of the user, and the app does the rest.
 
@@ -80,6 +141,7 @@ A [`DataGrid`](grids.md) and a [`TileView`](lists.md#tiles) have the same method
 - **What is dragged** is the row that was pressed, or all selected rows when it is one of them. So a press on one of several selected rows selects it alone only when the button goes up. The function gets the items in the order of the list. A drag that begins beside the items draws [a rectangle](lists.md#with-a-rectangle) that selects, and so does one from the free part of a row in a [`DataGrid`](grids.md#what-the-user-does).
 - **`CanMoveItems`** moves them in the `BindableList` of the app, and `Ended` hears `None`, because nobody else has taken them. With the keyboard it is Alt and an arrow, for tiles the one to the left or the right: it moves the current row, or all selected ones when it is one of them. Rows that are apart come together.
 - **On a row or between two:** with both, the upper and the lower quarter of a row are for the place between two. Of a tile it is the first and the last quarter of its width, and the room between two tiles. What no row takes goes to the `Drop` of the list.
+- **They make room** for what lands between two of them. A list in which it can also land on a row shows a line instead, because the row to which somebody goes would run away. So does a `TileView` whose tiles have shapes of their own.
 - **A list that filters, sorts or groups** has no place between two rows that says something, so there nothing moves and nothing drops between them. The same goes for items that are loaded later. While a selected item is not loaded, no drag begins.
 
 ## Keys

@@ -40,11 +40,13 @@ What the hand holds never glides. What makes room or lands takes `Motions.Room`.
 - [x] A rough version of all of section 1 for lists, and of `DropZone`
 - [x] The film, dark and light, to the orchestrator
 - [x] Decide with the film: room, because the row in the hand covers a line. The owner wants a weaker tint below the content, words that stay readable, and a flight into the tile of a zone
-- [ ] Tiles, grids and trees
-- [ ] Keyboard and screen reader: Cut, Paste and Alt with an arrow land in the same way, and say the result
-- [ ] `DropZone` with all states, its words, its two renderers, its contract and its pictures
-- [ ] The page of the gallery, then Files and Editor
-- [ ] Tests: the first frame, no allocation while the pointer moves, no frame when nothing changes
-- [ ] Docs, `skills/`, `api/`, Timbre, the size of `Counter`
+- [x] Tiles, grids and trees
+- [x] Keyboard and screen reader: Cut, Paste and Alt with an arrow land in the same way, and say the result
+- [x] `DropZone` with all states, its words, its two renderers, its contract and its pictures
+- [x] Files and Editor
+- [ ] The page of the gallery. It is accepted, and waits for the photos on `main`
+- [x] Tests: the first frame, no allocation while the pointer moves, no frame when nothing changes
+- [x] Docs, `skills/`, `api/`, Timbre
+- [ ] The size of `Counter`
 - [ ] After plan 22 is merged: a drag into, out of and between windows of an area, and over one that a dialog blocks
 - [ ] Two reviews, the full checks

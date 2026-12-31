@@ -52,7 +52,7 @@ internal sealed partial class RowSlot : Structure
     public partial bool IsOpen { get; set; }
 
     /// <inheritdoc/>
-    internal override (Motion Coming, Motion Leaving)? GetControlTransition(MotionSettings motions) => (Motion.None, motions.Room == Motion.None ? Motion.None : Motion.Eighth);
+    internal override (Motion Coming, Motion Leaving)? GetControlTransition(MotionSettings motions) => (Motion.None, motions.Room);
 
     /// <inheritdoc/>
     internal override void UpdateContent() => SetContent(IsOpen ? _face : null);

@@ -166,6 +166,7 @@ sealed class DropEvent // only the library creates one
   PointF64 Position { get; }
   Visual Target { get; }
   PointF64 GetPosition(Visual visual)
+  void Refuse(string reason)
 
 sealed class FileDialog
   FileDialog(FileDialogKind kind)
@@ -775,6 +776,7 @@ class UIStrings
   virtual string Blue { get; }
   virtual string Brightness { get; }
   virtual string Cancel { get; }
+  virtual string ChooseFiles { get; }
   virtual string ChooseHint { get; }
   virtual string Chroma { get; }
   virtual string ChromaAndLightness { get; }
@@ -791,6 +793,7 @@ class UIStrings
   virtual string Cut { get; }
   virtual string DeleteLines { get; }
   virtual string Discard { get; }
+  virtual string DropHere { get; }
   static UIStrings English { get; }
   virtual string Find { get; }
   virtual string FindCommand { get; }
@@ -837,6 +840,7 @@ class UIStrings
   virtual string NoSignal { get; }
   virtual string NoSuchChoice { get; }
   virtual string NotSet { get; }
+  virtual string NotTaken { get; }
   virtual string NothingOpensLink { get; }
   virtual string Ok { get; }
   virtual string OtherActions { get; }
@@ -892,7 +896,10 @@ class UIStrings
   virtual string WhiteTextContrast { get; }
   virtual string WholeWords { get; }
   virtual string Yes { get; }
+  virtual string GetAddedCount(long count)
+  virtual string GetAddingCount(long count)
   virtual string GetDateRange(string? first, string? last)
+  virtual string GetDropCount(long count)
   virtual string GetDroppedLines(long count)
   virtual string GetFileCount(long count)
   virtual string GetFilterName(string title)
@@ -903,8 +910,10 @@ class UIStrings
   virtual string GetLineCount(long count)
   virtual string GetMeasure(string value, string? maximum, string unit)
   virtual string GetMeasureTrend(string measure, ValueTrend trend)
+  virtual string GetMovedTo(long place)
   virtual string GetNewLines(long count)
   virtual string GetNumberRange(string? minimum, string? maximum)
+  virtual string GetOnly(string names)
   virtual string GetReadableText(bool isBlack, bool isWhite)
   virtual string GetResetName(string name)
   virtual string GetResultCount(string count, string? total)
@@ -1731,6 +1740,29 @@ sealed class DocumentFlow : ItemsView<FlowPart, FlowPart>
   string GetSelectedText()
   bool GoTo(FlowPart part)
   void SelectAllText()
+
+sealed class DropZone : Control
+  DropZone()
+  DropZone(string? title)
+  Visual ChoosePart { get; }
+  Visual? Content { get; set; }
+  Visual ContentPart { get; }
+  [Bindable] string? Hint { get; set; }
+  Visual HintPart { get; }
+  [Bindable] IconData Icon { get; set; }
+  [Bindable] bool IsOverlay { get; set; }
+  [Bindable] double? Progress { get; set; }
+  Visual ProgressPart { get; }
+  [Bindable] bool ShowsContent { get; set; }
+  [Bindable] DropZoneState State { get; }
+  [Bindable] string? Title { get; set; }
+  Visual TitlePart { get; }
+  DropZone Take<TData>(Action<TData> take) where TData : class
+  DropZone Take<TData>(Action<TData> take, Func<TData, string?> refuse) where TData : class
+  DropZone TakeFiles(Action<FileList> take, params ReadOnlySpan<FileDialogFilter> filters)
+  DropZone TakeFiles(Func<FileList, Task> take, params ReadOnlySpan<FileDialogFilter> filters)
+
+enum DropZoneState { Rest, Offered, Over, Refused, Working, Done, Failed }
 
 sealed class EdgeLayout : Panel
   EdgeLayout()
@@ -4051,6 +4083,14 @@ class DraftDataGridRow : TimbreDataGridRow
   DraftDataGridRow()
   static DraftDataGridRow Default { get; }
 
+class DraftDropLook : DropLook
+  DraftDropLook()
+  static DraftDropLook Default { get; }
+
+class DraftDropZone : TimbreDropZone
+  DraftDropZone()
+  static DraftDropZone Default { get; }
+
 class DraftEditorPart : TimbreEditorPart
   DraftEditorPart()
   static DraftEditorPart Default { get; }
@@ -4317,6 +4357,18 @@ readonly ref struct DrawContext
   void Text(TextLayout layout, PointF64 position, ThemeColor color)
   void TopLight(RectF64 rect, double radius, ThemeColor color)
 
+class DropLook
+  DropLook()
+  static DropLook Default { get; }
+  virtual void DrawBetween(DrawContext context, PointF64 from, PointF64 to)
+  virtual void DrawOffer(DrawContext context, RectF64 area, double radius)
+  virtual void DrawRefusal(DrawContext context, RectF64 area, double radius)
+  virtual void DrawRefusalGround(DrawContext context, RectF64 area, double radius)
+  virtual void DrawSlot(DrawContext context, RectF64 area)
+  virtual void DrawTarget(DrawContext context, RectF64 area, double radius)
+  virtual void DrawTargetGround(DrawContext context, RectF64 area, double radius)
+  protected static void Tint(DrawContext context, RectF64 area, double radius, ThemeColor color, double light, double dark)
+
 enum EditorMarkKind { Match, CurrentMatch, Bracket }
 
 abstract class EditorPartRenderer : ControlRenderer<EditorPart>
@@ -4383,6 +4435,8 @@ class Skin
   virtual ControlRenderer<DataGridTitle> GetDataGridTitle(DataGridTitle title)
   virtual ControlRenderer<DocumentEditor> GetDocumentEditor(DocumentEditor editor)
   virtual ControlRenderer<DocumentFlow> GetDocumentFlow(DocumentFlow flow)
+  virtual DropLook GetDropLook()
+  virtual ControlRenderer<DropZone> GetDropZone(DropZone zone)
   virtual ControlRenderer<EditorFolding> GetEditorFolding(EditorFolding folding)
   virtual ControlRenderer<EditorNumbers> GetEditorNumbers(EditorNumbers numbers)
   virtual EditorPartRenderer GetEditorPart(EditorPart part)
@@ -4611,6 +4665,14 @@ class TimbreDocumentFlow : ControlRenderer<DocumentFlow>
   TimbreDocumentFlow()
   static TimbreDocumentFlow Default { get; }
   protected virtual InsetsF64 Padding { get; }
+
+class TimbreDropZone : ControlRenderer<DropZone>
+  TimbreDropZone()
+  static TimbreDropZone Default { get; }
+  protected virtual void DrawDisc(DropZone control, DrawContext context, RectF64 place, ThemeColor disc, ThemeColor ink)
+  protected virtual void DrawFace(DropZone control, DrawContext context)
+  protected virtual void DrawIcon(DropZone control, DrawContext context, RectF64 place)
+  protected virtual ThemeColor GetInk(DropZone control)
 
 class TimbreEditorFolding : ControlRenderer<EditorFolding>
   TimbreEditorFolding()
