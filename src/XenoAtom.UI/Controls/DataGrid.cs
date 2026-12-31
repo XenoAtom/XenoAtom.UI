@@ -181,6 +181,51 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
         return true;
     }
 
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{T, bool})"/>
+    public DataGrid<T, TKey> Filter(Func<T, bool> filter)
+    {
+        ItemFilter = filter;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{Func{T, bool}})"/>
+    public DataGrid<T, TKey> Filter(Func<Func<T, bool>?> filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        Bind.ItemFilter.BindTo(new Computed<Func<T, bool>?>(filter));
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Comparison{T})"/>
+    public DataGrid<T, TKey> Order(Comparison<T> order)
+    {
+        ItemOrder = order;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Func{Comparison{T}})"/>
+    public DataGrid<T, TKey> Order(Func<Comparison<T>?> order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        Bind.ItemOrder.BindTo(new Computed<Comparison<T>?>(order));
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.GroupBy(Func{T, string})"/>
+    public DataGrid<T, TKey> GroupBy(Func<T, string> group)
+    {
+        ItemGroup = group;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.GroupBy(Func{Func{T, string}})"/>
+    public DataGrid<T, TKey> GroupBy(Func<Func<T, string>?> group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        Bind.ItemGroup.BindTo(new Computed<Func<T, string>?>(group));
+        return this;
+    }
+
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {

@@ -1537,6 +1537,12 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   DataGrid<T, TKey> DropBetweenItems<TData>(Action<DropEvent, int, TData> drop) where TData : class
   DataGrid<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
   bool EndEdit(bool keeps)
+  DataGrid<T, TKey> Filter(Func<Func<T, bool>?> filter)
+  DataGrid<T, TKey> Filter(Func<T, bool> filter)
+  DataGrid<T, TKey> GroupBy(Func<Func<T, string>?> group)
+  DataGrid<T, TKey> GroupBy(Func<T, string> group)
+  DataGrid<T, TKey> Order(Comparison<T> order)
+  DataGrid<T, TKey> Order(Func<Comparison<T>?> order)
 
 readonly ref struct DataGridCell
   void Check(bool isOn, bool canChange)
@@ -1697,6 +1703,8 @@ sealed class DocumentFlow : ItemsView<FlowPart, FlowPart>
   BindableList<FlowPart> Parts { get; }
   [Bindable] FlowPart? TopPart { get; }
   void ClearSelection()
+  DocumentFlow Filter(Func<FlowPart, bool> filter)
+  DocumentFlow Filter(Func<Func<FlowPart, bool>?> filter)
   string GetSelectedText()
   bool GoTo(FlowPart part)
   void SelectAllText()
@@ -2127,6 +2135,12 @@ sealed class NavigationList<T> : ItemsView<T, T> where T : notnull
   [Bindable] Func<T, bool>? UrgentWhen { get; set; }
   [Bindable] T Value { get; set; }
   [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Chosen
+  NavigationList<T> Filter(Func<Func<T, bool>?> filter)
+  NavigationList<T> Filter(Func<T, bool> filter)
+  NavigationList<T> GroupBy(Func<Func<T, string>?> group)
+  NavigationList<T> GroupBy(Func<T, string> group)
+  NavigationList<T> Order(Comparison<T> order)
+  NavigationList<T> Order(Func<Comparison<T>?> order)
 
 sealed class NavigationRow : ItemRow // only the library creates one
   bool HasIconRoom { get; }
@@ -2398,6 +2412,12 @@ sealed class SelectionList<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   [Bindable] ItemSelection<TKey> Checked { get; set; }
   [Bindable] bool ShowsAll { get; set; }
   [RoutedEvent] event EventHandler<RoutedEventArgs> CheckedChanged
+  SelectionList<T, TKey> Filter(Func<Func<T, bool>?> filter)
+  SelectionList<T, TKey> Filter(Func<T, bool> filter)
+  SelectionList<T, TKey> GroupBy(Func<Func<T, string>?> group)
+  SelectionList<T, TKey> GroupBy(Func<T, string> group)
+  SelectionList<T, TKey> Order(Comparison<T> order)
+  SelectionList<T, TKey> Order(Func<Comparison<T>?> order)
 
 enum SelectionMode { None, One, Several }
 
@@ -2750,6 +2770,10 @@ sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   bool BeginRename()
   TreeView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
   TreeView<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
+  TreeView<T, TKey> Filter(Func<Func<T, bool>?> filter)
+  TreeView<T, TKey> Filter(Func<T, bool> filter)
+  TreeView<T, TKey> Order(Comparison<T> order)
+  TreeView<T, TKey> Order(Func<Comparison<T>?> order)
   Task<bool> RevealAsync(IReadOnlyList<TKey> path)
 
 sealed class VStack : Panel

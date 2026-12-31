@@ -46,7 +46,7 @@ There are two forms of a `VisualPart`. With a function the visual exists only wh
 
 - **`TopPart`** is the part at the top of the view, and **`GoTo(part)`** brings one there. This is all that a table of contents needs. `samples/Gallery/Samples/DocumentFlowSample.cs` has one.
 - **`FollowsEnd`** goes to the end and stays there while something is added. It rests when the user scrolls away or selects something, and goes on when they are at the end again.
-- **`ItemFilter`** leaves parts out, such as those of a chapter that is closed.
+- **`Filter`** leaves parts out, such as those of a chapter that is closed.
 - **`ContentWidth`** says how wide the text gets, by default 720. In a wider flow the page stands in the middle. It grows with the text size.
 
 The height of a part is known when it has been near the view, and is an estimate before. So the scroll bar of a long page gets more exact while somebody reads.

@@ -18,7 +18,7 @@ new TreeView<Folder, string>(disk, static f => f.Path, static f => f.Children)
 }.OnActivated(e => Open(e.Value));              // A double click or Enter
 ```
 
-A `TreeView` is a [list](lists.md) whose items can have others in them. The keys, the selection, `ItemFilter`, `ItemOrder`, `RowHeight`, `EmptyContent` and the rule about rows that go to another item are the same, so read about them there. This page is about what is new.
+A `TreeView` is a [list](lists.md) whose items can have others in them. The keys, the selection, `Filter`, `Order`, `RowHeight`, `EmptyContent` and the rule about rows that go to another item are the same, so read about them there. This page is about what is new.
 
 - **What is in an item** is a `BindableList<T>`, or a `LazyItems<T>` that is read when somebody opens the item. The tree follows both. For `null` the item has no arrow and cannot be opened.
 - **A key** belongs to one item of the whole tree, such as a path. So open items stay open, and selected ones selected, while the items change.

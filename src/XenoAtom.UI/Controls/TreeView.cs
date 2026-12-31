@@ -111,6 +111,36 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     /// <remarks>The tree filters and sorts each level itself.</remarks>
     private protected override ItemsQuery<T> Query => default;
 
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{T, bool})"/>
+    public TreeView<T, TKey> Filter(Func<T, bool> filter)
+    {
+        ItemFilter = filter;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{Func{T, bool}})"/>
+    public TreeView<T, TKey> Filter(Func<Func<T, bool>?> filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        Bind.ItemFilter.BindTo(new Computed<Func<T, bool>?>(filter));
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Comparison{T})"/>
+    public TreeView<T, TKey> Order(Comparison<T> order)
+    {
+        ItemOrder = order;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Func{Comparison{T}})"/>
+    public TreeView<T, TKey> Order(Func<Comparison<T>?> order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        Bind.ItemOrder.BindTo(new Computed<Comparison<T>?>(order));
+        return this;
+    }
+
     /// <summary>Lets the user write another name for the current item in its row. Enter or a press outside keeps it, Escape does not.</summary>
     /// <returns>
     /// Whether they can write now: <see cref="Rename"/> has to say how. When they do so already, nothing changes. The name of another item goes to the app first, and when it is not valid, they stay there.

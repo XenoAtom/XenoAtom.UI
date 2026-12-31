@@ -28,7 +28,7 @@ new DataGrid<Service, string>(services, static s => s.Name)
 };
 ```
 
-A `DataGrid` is a [list](lists.md) with columns. The keys, the selection, `Filter`, groups, `PagedItems<T>` and `EmptyContent` are the same, so read about them there. This page is about what is new.
+A `DataGrid` is a [list](lists.md) with columns. The keys, the selection, `Filter`, `Order`, `GroupBy`, `PagedItems<T>` and `EmptyContent` are the same, so read about them there. This page is about what is new.
 
 ## Columns
 
