@@ -45,9 +45,6 @@ public sealed class CompletionRow : ItemRow
         => _part.FindLetters(_item.Value) is { Length: > 0 } letters ? [new TextSpan(letters.Start, letters.Length) { Weight = 700, Color = IsCurrent ? default : ThemeColor.AccentInk }] : null;
 
     /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

@@ -145,9 +145,6 @@ public abstract partial class ItemsView : Control, IItemList
     /// <inheritdoc/>
     protected internal override bool IsFocusable => true;
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     CultureInfo IItemList.Language => UIStrings.Of(this).Language;
 
     /// <summary>Makes an item the current one, and scrolls to it. It is not selected by this.</summary>

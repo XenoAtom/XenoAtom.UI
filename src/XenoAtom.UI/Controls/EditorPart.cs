@@ -59,9 +59,6 @@ public sealed partial class EditorPart : Control
     /// <inheritdoc/>
     internal override ScrollLink? FollowedScroll => IsScrolledAcross && Editor.ScrollPart.Scroller is { } scroller ? new ScrollLink(scroller, new SizeF64(1, 0), SeenPart) : null;
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     private EditorLines Lines => Editor.Lines;
 
     /// <summary>Gets where this part begins in the text.</summary>

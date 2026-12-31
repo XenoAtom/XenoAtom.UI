@@ -76,10 +76,6 @@ public abstract partial class DataGridCells : Control
     internal override ScrollLink? FollowedScroll
         => !IsFrozen && Row.Owner.ScrollPart.Scroller is { } scroller ? new ScrollLink(scroller, new SizeF64(1, 0), SeenPart) : null;
 
-    /// <inheritdoc/>
-    /// <remarks>The row shows that the pointer is over it.</remarks>
-    protected override int FadingStates => 0;
-
     internal ThemeSizes Sizes => Scope!.Sizes;
 
     /// <summary>Gets which of the columns have their cells here.</summary>

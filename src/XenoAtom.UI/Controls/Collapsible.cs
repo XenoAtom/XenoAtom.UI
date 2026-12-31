@@ -100,9 +100,6 @@ public sealed partial class Collapsible : Control
         }
     }
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     /// <summary>Opens or closes it as a press on the title does.</summary>
     internal void Toggle()
     {

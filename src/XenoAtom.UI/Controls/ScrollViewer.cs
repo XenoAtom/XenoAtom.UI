@@ -174,9 +174,6 @@ public sealed partial class ScrollViewer : Control
     /// <remarks>It has the keyboard when nothing in it can have it. Otherwise nobody could scroll a long text with keys. Without any room nobody would see it.</remarks>
     protected internal override bool IsFocusable => !LeavesKeys && MaxOffset != default && Viewport is { Width: > 0, Height: > 0 } && _content is { } content && !HasFocusable(content);
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     /// <summary>Scrolls to an offset.</summary>
     /// <param name="offset">Where the content goes. A value beyond the end is the end.</param>
     /// <param name="motion">How long it takes. <see cref="Offset"/> has the new value at once.</param>

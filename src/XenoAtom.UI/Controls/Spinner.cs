@@ -25,9 +25,6 @@ public sealed partial class Spinner : Control
     public partial bool IsShown { get; private set; }
 
     /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

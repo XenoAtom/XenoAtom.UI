@@ -260,6 +260,9 @@ internal sealed class ViewOptions
 
         protected override void OnPress() => press();
 
+        // It stands in a row, where a pointer that moves would leave a trail.
+        protected override int FadingStates => 0;
+
         protected override ControlRenderer GetRenderer(Skin skin) => SwatchRenderer.Default;
 
         protected override void Describe(ref Semantics semantics)

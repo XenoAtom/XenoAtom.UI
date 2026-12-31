@@ -57,7 +57,7 @@ public abstract partial class Select : ChoiceControl
 
     /// <inheritdoc/>
     /// <remarks>Hover has the bit 1. <see cref="IsPressed"/> and <see cref="IsOpen"/> have the bit 2.</remarks>
-    protected override int FadingStates => base.FadingStates | (IsPressed || IsOpen ? 2 : 0);
+    protected override int FadingStates => (IsHovered ? 1 : 0) | (IsPressed || IsOpen ? 2 : 0);
 
     /// <summary>Opens the list. It does nothing when the list is open, without choices, or while the control is disabled.</summary>
     /// <exception cref="InvalidOperationException">The control is not in a window, or this is not the UI thread.</exception>
