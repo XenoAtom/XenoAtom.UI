@@ -30,6 +30,8 @@ public abstract partial class RangeControl : Control
     // Whether somebody has changed it. Only then the value outlives a hot reload: else it is the one of the new code.
     private bool _isUsed;
 
+    private RangeWarning _rangeWarning;
+
     private protected RangeControl()
     {
     }
@@ -301,6 +303,9 @@ public abstract partial class RangeControl : Control
 
     /// <summary>The hand lets it go at a place.</summary>
     private protected virtual void LetGo(in PointerEvent e) => Drag(e);
+
+    /// <inheritdoc/>
+    private protected override void CheckRange() => _rangeWarning.Check(this, Value, Minimum, Maximum);
 
     /// <summary>Brings a value into the range.</summary>
     private protected virtual double ToRange(double value) => RangeMath.Clamp(value, Minimum, Maximum);

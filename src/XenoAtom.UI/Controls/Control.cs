@@ -124,7 +124,16 @@ public abstract class Control : Visual
 
     /// <inheritdoc/>
     protected sealed override void OnRender(DrawContext context)
-        => Scope!.GetRenderer(this).RenderControl(this, context, showsFocus: IsFocused && SystemWindow!.IsFocusVisible);
+    {
+        Scope!.GetRenderer(this).RenderControl(this, context, showsFocus: IsFocused && SystemWindow!.IsFocusVisible);
+        using var untracked = Run.Untracked();
+        CheckRange();
+    }
+
+    /// <summary>Looks whether the value that was drawn is in the range of this control, see <see cref="RangeWarning"/>.</summary>
+    private protected virtual void CheckRange()
+    {
+    }
 
     private bool IsComposedFor(ControlRenderer renderer) => ReferenceEquals(Composition?.Renderer, renderer.IsComposed ? renderer : null);
 
