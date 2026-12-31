@@ -73,7 +73,7 @@ Most examples in this guide leave the `using` lines out. These cover nearly all 
 | `XenoAtom.Reactive` | `State`, `BindableList`, `[Bindable]` |
 | `XenoAtom.Drawing` | `Color`, and the types for shapes and sizes |
 
-The API reference, in the menu at the top of this site, has the namespace of every type in `XenoAtom.UI`.
+The API reference, in the menu at the top of this site, has the namespace of every other type.
 
 ## A second button
 
