@@ -174,9 +174,8 @@ public readonly record struct KeyGesture
             : Key == Key.Plus && pressed.Key == Key.Equal && modifiers == (others & ~KeyModifiers.Shift);
     }
 
-    /// <summary>Gets whether one press can mean both, on a system or on another one.</summary>
-    internal bool Overlaps(KeyGesture other)
-        => Matches(other, KeyboardStyle.Windows) || Matches(other, KeyboardStyle.Mac) || other.Matches(this, KeyboardStyle.Windows) || other.Matches(this, KeyboardStyle.Mac);
+    /// <summary>Gets whether one press can mean both.</summary>
+    internal bool Overlaps(KeyGesture other, KeyboardStyle style) => Matches(other, style) || other.Matches(this, style);
 
     /// <summary>Gets whether the key writes a character, so that it belongs to a field while the user types.</summary>
     internal bool IsText(KeyboardStyle style)
