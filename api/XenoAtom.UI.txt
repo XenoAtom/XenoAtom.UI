@@ -3706,6 +3706,7 @@ abstract class PropertyVisitor
   protected PropertyVisitor()
   abstract void Visit<T>(Binding<T> property, PropertyText<T> text)
   virtual void VisitDefault<T>(Binding<T> property, PropertyText<T> text)
+  void VisitProperties(Visual visual)
   virtual void VisitType(string name)
 
 readonly record struct RecordedGroup(NodeRef Target, int Visuals, TimeSpan Time)
