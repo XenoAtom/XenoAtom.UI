@@ -117,6 +117,30 @@ public sealed class ProgressLookTests
     }
 
     [TestMethod]
+    public void TheNumber_IsThereAlsoWithLargeTexts()
+    {
+        var bar = Create(nameof(ProgressBarLooks.Percent), .2);
+        using var app = Show(bar, hasMotion: false);
+        app.Run(() => app.Window.Use(Theme.Nocturne with { TextScale = 2 }));
+        var before = app.Capture();
+        Assert.IsGreaterThan(30, bar.Size.Height);
+        app.Run(() => bar.Value = .21);
+        var after = app.Capture();
+
+        // The number in the middle is another one. The front of the filling is far away from it.
+        var changed = 0;
+        for (var y = 0; y < (int)bar.Size.Height; y++)
+        {
+            for (var x = 110; x < 190; x++)
+            {
+                changed += before.Pixels[(y * before.Stride) + (x * 4)] != after.Pixels[(y * after.Stride) + (x * 4)] ? 1 : 0;
+            }
+        }
+
+        Assert.IsGreaterThan(5, changed);
+    }
+
+    [TestMethod]
     public void ASignWithItsNumber_IsInOnePiece()
     {
         for (var front = 0; front <= 150; front++)
