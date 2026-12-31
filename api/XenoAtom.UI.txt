@@ -451,8 +451,8 @@ sealed class LiveHistory
   LiveHistory(TimeSpan interval, int count)
   LiveHistory(TimeSpan interval, int count, TimeProvider timeProvider)
   int Capacity { get; }
-  int Count { get; }
   TimeSpan Interval { get; }
+  int ShownCount { get; }
   TimeSpan Span { get; }
   double Value { get; }
   void Add(double value)
