@@ -28,7 +28,7 @@ public abstract partial class DocumentEditor
     // What an input method knows of the text. It is asked for with each frame, also while somebody only scrolls.
     private (int Version, int Start, string Text) _around = (-1, 0, "");
 
-    private bool IsComposing => _composition.Text is { Length: > 0 };
+    internal bool IsComposing => _composition.Text is { Length: > 0 };
 
     internal TextNode? Root => _shownDocument!.Root;
 
@@ -59,18 +59,34 @@ public abstract partial class DocumentEditor
     /// <param name="carets">The carets, with places in the new text. Without one the carets stay at their characters.</param>
     /// <param name="main">The index of the main one.</param>
     /// <returns>Whether the text has changed.</returns>
-    /// <inheritdoc cref="Edit(ReadOnlySpan{TextEdit})" path="/exception"/>
-    public bool Edit(ReadOnlySpan<TextEdit> edits, ReadOnlySpan<EditorCaret> carets, int main)
+    /// <exception cref="ArgumentException">The parts are not in order, or two of them have a character in common.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A part is not in the text, a caret is not in the new text, or <paramref name="main"/> is not the index of a caret. Then nothing has changed.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public bool Edit(ReadOnlySpan<TextEdit> edits, ReadOnlySpan<EditorCaret> carets, int main) => Edit(edits, edits, carets, main);
+
+    /// <summary>Does the same as the others.</summary>
+    /// <param name="edits">The parts to change.</param>
+    /// <param name="moves">What moves the carets when none are given: the same change as <paramref name="edits"/>, maybe in smaller parts.</param>
+    /// <param name="carets">The carets, or nothing.</param>
+    /// <param name="main">The index of the main one.</param>
+    private bool Edit(ReadOnlySpan<TextEdit> edits, ReadOnlySpan<TextEdit> moves, ReadOnlySpan<EditorCaret> carets, int main)
     {
         BeginCommand();
-        VerifyEdits(edits);
+        VerifyCarets(carets, main, VerifyEdits(edits));
         if (!CanEditNow || edits.IsEmpty)
         {
             return false;
         }
 
         var (document, version) = (_shownDocument!, _version);
-        document.BeginStep(EditKind.Other, GetTime(), CaretList.Items, default, 0);
+
+        // The document can have forgotten the first of very many changes, and then the carets do not know where they were.
+        using var before = new PooledBuffer<EditorSelection>(CaretList.Count);
+        CaretList.Items.CopyTo(before.Span);
+        var mainBefore = CaretList.MainIndex;
+        document.BeginStep(EditKind.Other, GetTime(), before.Span, default, 0, mainBefore);
         try
         {
             var shift = 0;
@@ -82,11 +98,12 @@ public abstract partial class DocumentEditor
             }
 
             Follow(movesCarets: false);
-            using var buffer = new PooledBuffer<EditorSelection>(carets.IsEmpty ? CaretList.Count : carets.Length);
+            using var buffer = new PooledBuffer<EditorSelection>(carets.IsEmpty ? before.Length : carets.Length);
             if (carets.IsEmpty)
             {
-                Move(CaretList.Items, edits, buffer.Span);
-                CaretList.Set(buffer.Span, CaretList.MainIndex);
+                Move(before.Span, moves, buffer.Span);
+                CaretList.Set(buffer.Span, mainBefore);
+                CaretList.Settle(new TextOfNode(Root));
             }
             else
             {
@@ -100,7 +117,7 @@ public abstract partial class DocumentEditor
         }
         finally
         {
-            document.EndStep(CaretList.Items);
+            document.EndStep(CaretList.Items, CaretList.MainIndex);
         }
 
         EndEdit(isEdited: _version != version);
@@ -182,6 +199,7 @@ public abstract partial class DocumentEditor
             ForgetFolds();
             ForgetLineVisuals();
             _completions?.Close();
+            _hint?.Close();
             CaretList.Set(new EditorSelection(0));
             ForgetView();
             OnDocumentChanged(default);
@@ -195,6 +213,14 @@ public abstract partial class DocumentEditor
         }
 
         Follow(movesCarets: true);
+    }
+
+    /// <summary>Lets the text stay as it is for another thread. The next change makes other nodes.</summary>
+    /// <returns>Whether the lines have this text already.</returns>
+    private bool KeepText()
+    {
+        using var untracked = Run.Untracked();
+        return _shownDocument is { } document && document.Version == _version && document.CurrentSnapshot.Version == _version;
     }
 
     /// <summary>Lets a run hear of the text and of the carets, and brings them up to date.</summary>
@@ -235,12 +261,10 @@ public abstract partial class DocumentEditor
             ForgetFolds();
             ForgetLineVisuals();
             _completions?.Close();
+            _hint?.Close();
             var wasComposing = ForgetComposition();
             DropPastes();
-            using var buffer = new PooledBuffer<EditorSelection>(CaretList.Count);
-            CaretList.Items.CopyTo(buffer.Span);
-            Clamp(buffer.Span);
-            CaretList.Set(buffer.Span, CaretList.MainIndex);
+            CaretList.Settle(new TextOfNode(Root));
             OnDocumentChanged(default);
             TellCarets();
             if (wasComposing)
@@ -276,9 +300,10 @@ public abstract partial class DocumentEditor
         foreach (var request in CollectionsMarshal.AsSpan(_pastes))
         {
             request.Carets.Apply(changes);
+            request.Carets.Settle(new TextOfNode(Root));
         }
 
-        var haveMoved = movesCarets && !isRead && CaretList.Apply(changes);
+        var haveMoved = movesCarets && ((!isRead && CaretList.Apply(changes)) | CaretList.Settle(new TextOfNode(Root)));
         OnDocumentChanged(changes);
         if (haveMoved)
         {
@@ -584,7 +609,7 @@ public abstract partial class DocumentEditor
 
         var (document, version) = (_shownDocument!, _version);
         using var buffer = new PooledBuffer<EditorSelection>(ranges.Length);
-        document.BeginStep(kind, time, CaretList.Items, ranges, added.Length);
+        document.BeginStep(kind, time, CaretList.Items, ranges, added.Length, CaretList.MainIndex);
         try
         {
             var shift = 0;
@@ -597,11 +622,23 @@ public abstract partial class DocumentEditor
             }
 
             Follow(movesCarets: false);
+            if (!added.IsEmpty)
+            {
+                // A letter can become one character with the sign behind it, and somebody who types goes on behind both.
+                var text = new TextOfNode(Root);
+                foreach (ref var caret in buffer.Span)
+                {
+                    var (place, start) = (caret.Caret.Index, TextCharacters.FindStart(text, caret.Caret.Index));
+                    caret = start == place ? caret : new EditorSelection(TextCharacters.FindEnd(text, start));
+                }
+            }
+
             CaretList.Set(buffer.Span, CaretList.MainIndex);
+            CaretList.Settle(new TextOfNode(Root));
         }
         finally
         {
-            document.EndStep(CaretList.Items);
+            document.EndStep(CaretList.Items, CaretList.MainIndex);
         }
 
         EndEdit(isEdited: _version != version);
@@ -624,8 +661,7 @@ public abstract partial class DocumentEditor
             {
                 CaretMove.Left => FindBackspace(caret),
                 CaretMove.Right => FindDelete(caret),
-                CaretMove.WordLeft => Lines.FindWord(caret, isForward: false, stopsAtWordEnd: true),
-                CaretMove.WordRight => Lines.FindWord(caret, isForward: true, stopsAtWordEnd: true),
+                CaretMove.WordLeft or CaretMove.WordRight => FindDeletedWord(caret, isForward: move == CaretMove.WordRight),
                 CaretMove.LineStart => GetLineOf(caret) is var line && caret > line.Start ? line.Start : FindBackspace(caret),
                 _ => GetLineOf(caret) is var line && caret < line.End ? line.End : FindDelete(caret),
             };
@@ -643,6 +679,18 @@ public abstract partial class DocumentEditor
             _ => EditKind.Other,
         };
         Replace(ranges.Span, default, kind, time);
+    }
+
+    /// <summary>Finds what is deleted with a word. Beside a fold it is only the line break: nobody sees the lines in it, so they must not go too.</summary>
+    private int FindDeletedWord(int caret, bool isForward)
+    {
+        var line = GetLineOf(caret);
+        if (isForward ? caret == line.End && line.Index + 1 < Lines.Count && Lines.IsHidden(line.Index + 1) : caret == line.Start && line.Index > 0 && Lines.IsHidden(line.Index - 1))
+        {
+            return isForward ? FindDelete(caret) : FindBackspace(caret);
+        }
+
+        return Lines.FindWord(caret, isForward, stopsAtWordEnd: true);
     }
 
     /// <summary>Finds what Backspace deletes. A line break goes as a whole.</summary>
@@ -701,7 +749,7 @@ public abstract partial class DocumentEditor
             if (!carets.IsEmpty)
             {
                 // The step can have come from another editor of the document, which has other carets. These are where the change is.
-                CaretList.Set(carets.Span, Math.Min(CaretList.MainIndex, carets.Length - 1));
+                CaretList.Set(carets.Span, carets.Main);
             }
 
             EndEdit(isEdited: true);
@@ -781,6 +829,10 @@ public abstract partial class DocumentEditor
             }
         }
 
+        // Both are about the letters before the caret, and it is behind others now.
+        _completions?.Close();
+        _hint?.Close();
+
         // Numbers from outside: a wrong one must not fail later, in a frame.
         var (text, parts) = (e.Text, e.Parts);
         foreach (var part in parts)
@@ -808,7 +860,7 @@ public abstract partial class DocumentEditor
         if (_clearedVersion == _version && _shownDocument!.TryTakeBack(out var carets))
         {
             Follow(movesCarets: false);
-            CaretList.Set(carets.Span, Math.Min(CaretList.MainIndex, carets.Length - 1));
+            CaretList.Set(carets.Span, carets.Main);
         }
 
         _clearedVersion = -1;
@@ -889,9 +941,9 @@ public abstract partial class DocumentEditor
 
     private TimeSpan GetTime() => Window?.Application is { } application ? ApplicationInfo.GetTime(application.TimeProvider) : default;
 
-    private void VerifyEdits(ReadOnlySpan<TextEdit> edits)
+    private long VerifyEdits(ReadOnlySpan<TextEdit> edits)
     {
-        var last = 0;
+        var (last, length) = (0, (long)TextLength);
         foreach (ref readonly var edit in edits)
         {
             TextNode.VerifyRange(Root, edit.Start, edit.Length);
@@ -901,6 +953,25 @@ public abstract partial class DocumentEditor
             }
 
             last = edit.End;
+            length += (edit.Text?.Length ?? 0) - edit.Length;
+        }
+
+        return length;
+    }
+
+    /// <summary>Checks carets for a text that is not there yet.</summary>
+    private static void VerifyCarets(ReadOnlySpan<EditorCaret> carets, int main, long length)
+    {
+        if (carets.IsEmpty)
+        {
+            return;
+        }
+
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)main, (uint)carets.Length, nameof(main));
+        foreach (ref readonly var caret in carets)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)caret.Anchor, length, nameof(carets));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)caret.Position, length, nameof(carets));
         }
     }
 }

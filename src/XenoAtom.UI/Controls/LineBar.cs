@@ -5,6 +5,7 @@
 using System.Globalization;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
@@ -18,6 +19,7 @@ internal sealed class LineBar : Panel
     // Where Escape goes back to, as long as the text is the same.
     private EditorCaret[] _carets = [];
     private int _main;
+    private TextDocument? _document;
     private int _version;
     private PointF64 _offset;
 
@@ -48,7 +50,7 @@ internal sealed class LineBar : Panel
             _carets[i] = _editor.GetCaret(i);
         }
 
-        (_version, _offset) = (_editor.Document.Version, _editor.ScrollPart.Bind.Offset.Peek());
+        (_document, _version, _offset) = (_editor.Document, _editor.Document.Version, _editor.ScrollPart.Bind.Offset.Peek());
         LinePart.Focus();
         LinePart.SelectAll();
     }
@@ -99,7 +101,7 @@ internal sealed class LineBar : Panel
 
     private void GoBack()
     {
-        if (_editor.Document.Version != _version)
+        if (!ReferenceEquals(_editor.Document, _document) || _document.Version != _version)
         {
             return;
         }

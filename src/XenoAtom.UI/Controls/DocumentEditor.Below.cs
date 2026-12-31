@@ -117,7 +117,11 @@ public abstract partial class DocumentEditor
 
             KeepPlace();
             item.Height = item.MeasuredHeight;
-            Lines.ForgetHeight(Lines.GetLineIndex(item.Position));
+
+            // The space is there at once, so that the view goes with what is seen.
+            var line = Lines.GetLineIndex(item.Position);
+            Lines.ForgetHeight(line);
+            Lines.KeepSpaceBelow(line);
             Surface.Invalidate();
         }
     }

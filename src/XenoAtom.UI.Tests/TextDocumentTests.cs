@@ -10,6 +10,43 @@ namespace XenoAtom.UI.Tests;
 [TestClass]
 public sealed class TextDocumentTests
 {
+    /// <summary>Two documents can have the same nodes. A change of one is never seen in the other one, or in its steps.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ADocumentOfASnapshot_ChangesOnlyItself(bool isLoaded)
+    {
+        var first = new TextDocument("one two");
+        first.Insert(3, ",");
+        first.Insert(0, "> ");
+        var content = new TextContent(first.CurrentSnapshot, first.Format);
+        var second = isLoaded ? new TextDocument() : new TextDocument(content);
+        if (isLoaded)
+        {
+            second.Load(content);
+        }
+
+        for (var i = 0; i < 8; i++)
+        {
+            second.Insert(1, "x");
+            Assert.AreEqual("> one, two", first.ToString());
+            Assert.AreEqual("> one, two", content.Snapshot.GetText(0, content.Snapshot.Length));
+        }
+
+        first.Insert(2, "y");
+        Assert.AreEqual(">xxxxxxxx one, two", second.ToString());
+        while (first.Undo())
+        {
+        }
+
+        Assert.AreEqual("one two", first.ToString());
+        while (second.Undo())
+        {
+        }
+
+        Assert.AreEqual("> one, two", second.ToString());
+    }
+
     private static readonly string[] s_words = ["a", "of", "\n", "\r", "\r\n", "\n\r", "word", "line\r\nline", "é", "日本", "👩‍💻", "\t", "{ }", "\r\r\n\n"];
 
     // The model is a string for each step.

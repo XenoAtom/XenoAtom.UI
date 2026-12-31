@@ -82,6 +82,9 @@ public abstract partial class DocumentEditor
     /// <summary>Gets whether it is known what can be folded in the text of now, for a test.</summary>
     internal bool HasFoundFolds => _foldVersion == Document.Version;
 
+    /// <summary>Gets whether another thread looks for them, for a test.</summary>
+    internal bool IsFindingFolds => _foldJob is not null;
+
     /// <summary>Folds the smallest part around a line that is not folded yet. Its first line stays, with a mark at its end. A caret in the others goes there.</summary>
     /// <param name="line">The number of the line. The first one is 1.</param>
     /// <returns>Whether there was one. Right after the text has come, nobody knows the parts.</returns>
@@ -337,7 +340,7 @@ public abstract partial class DocumentEditor
             return;
         }
 
-        var opened = _folds.Apply(changes, out var isTouched);
+        var opened = _folds.Apply(changes, Root, out var isTouched);
         foreach (var range in opened)
         {
             ShowHidden(range);
@@ -353,6 +356,7 @@ public abstract partial class DocumentEditor
 
     private void ForgetFolds()
     {
+        EndFolds();
         _foldVersion = -1;
         if (!_folds.Found.IsEmpty || !_folds.Closed.IsEmpty)
         {
@@ -482,13 +486,14 @@ public abstract partial class DocumentEditor
 
         private void End()
         {
+            // It forgets the work for another document.
+            owner.Sync();
             if (!ReferenceEquals(owner._foldJob, this))
             {
                 return;
             }
 
             owner._foldJob = null;
-            owner.Sync();
             if (_error is not null)
             {
                 owner.FailFolds(finder, _error);
@@ -513,6 +518,12 @@ public abstract partial class DocumentEditor
         if (!isOther)
         {
             // Most changes of a text leave its parts as they are.
+            if (_foldVersion != _version)
+            {
+                // Somebody has written meanwhile, so it looks again after a pause.
+                Surface.Invalidate();
+            }
+
             return;
         }
 

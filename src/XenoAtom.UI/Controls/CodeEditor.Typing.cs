@@ -417,19 +417,20 @@ public sealed partial class CodeEditor
         }
 
         return null;
+    }
 
-        static bool IsQuiet(ReadOnlySpan<TextColorSpan> colors, int index)
+    /// <summary>Gets whether a place in a line is in a text or in a comment.</summary>
+    private static bool IsQuiet(ReadOnlySpan<TextColorSpan> colors, int index)
+    {
+        foreach (ref readonly var span in colors)
         {
-            foreach (ref readonly var span in colors)
+            if (index < span.End)
             {
-                if (index < span.End)
-                {
-                    return index >= span.Start && span.Kind is TextColorKind.String or TextColorKind.Comment;
-                }
+                return index >= span.Start && span.Kind is TextColorKind.String or TextColorKind.Comment;
             }
-
-            return false;
         }
+
+        return false;
     }
 
     /// <inheritdoc/>
@@ -441,6 +442,12 @@ public sealed partial class CodeEditor
         for (var place = position - 1; place <= position; place++)
         {
             if (place < 0 || place >= Document.Length || Brackets.IndexOf(Document[place]) is not (>= 0 and var kind) || (kind | 1) >= Brackets.Length)
+            {
+                continue;
+            }
+
+            var line = GetLineOf(place);
+            if (IsQuiet(Colors.GetSpans(line.Index), place - line.Start))
             {
                 continue;
             }

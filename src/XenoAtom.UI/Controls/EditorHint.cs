@@ -60,6 +60,8 @@ internal sealed class EditorHint(DocumentEditor editor)
 
     private void Open()
     {
+        // It closes the hint when the text is another one now.
+        editor.Sync();
         if (_target is not var (range, isLine) || editor.Window is null)
         {
             return;
@@ -101,15 +103,24 @@ internal sealed class EditorHint(DocumentEditor editor)
             return;
         }
 
-        if (more is null || cancellationToken.IsCancellationRequested)
+        if (more is not null)
+        {
+            hint.Take(more, content, range, cancellationToken);
+        }
+    }
+
+    private void Take(Visual more, VStack content, TextRange range, CancellationToken cancellationToken)
+    {
+        editor.Sync();
+        if (cancellationToken.IsCancellationRequested)
         {
             return;
         }
 
         content.Add(more);
-        if (hint._content != content)
+        if (_content != content)
         {
-            hint.Open(content, range);
+            Open(content, range);
         }
     }
 

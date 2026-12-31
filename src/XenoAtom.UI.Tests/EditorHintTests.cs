@@ -105,6 +105,52 @@ public sealed class EditorHintTests
         Assert.IsFalse(editor.HasHint, "The text is another one.");
     }
 
+    /// <summary>The text for which somebody has asked is not there any more, and the new one can be shorter.</summary>
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    public void TheHint_GoesWithTheDocument(bool isOther, bool isAsked)
+    {
+        var answers = new List<TaskCompletionSource<Visual?>>();
+        var editor = Create();
+        editor.HintSource = (_, _) =>
+        {
+            answers.Add(new TaskCompletionSource<Visual?>());
+            return new ValueTask<Visual?>(answers[^1].Task);
+        };
+        using var app = DocumentEditorTests.Start(editor);
+        app.Turn();
+        MoveTo(app, editor, 0, 5);
+        if (isAsked)
+        {
+            Rest(app);
+            Assert.HasCount(1, answers);
+        }
+
+        app.Run(() =>
+        {
+            if (isOther)
+            {
+                editor.Document = new TextDocument("h");
+            }
+            else
+            {
+                editor.Document.Load(new TextContent(new TextSnapshot("h"), default));
+            }
+
+            if (isAsked)
+            {
+                // It comes before the next frame.
+                answers[0].SetResult(new TextBlock("Too late"));
+            }
+        });
+        Rest(app);
+        Assert.IsFalse(editor.HasHint);
+        Assert.HasCount(isAsked ? 1 : 0, answers);
+    }
+
     private static CodeEditor Create()
     {
         var editor = new CodeEditor(new TextDocument(Text));

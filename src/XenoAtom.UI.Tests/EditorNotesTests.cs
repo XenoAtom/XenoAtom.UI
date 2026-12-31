@@ -117,6 +117,20 @@ public sealed class EditorNotesTests
         Assert.AreEqual(wide, editor.Surface.Places.MarginWidth);
     }
 
+    /// <summary>A sign stays at the start of its line, and an error goes with its word.</summary>
+    [TestMethod]
+    public void TwoNotesAtOnePlace_StayInOrder()
+    {
+        var editor = new CodeEditor(new TextDocument("alpha\nbeta\ngamma"));
+        editor.SetNotes("app", [new EditorNote(6, 4, EditorNoteKind.Error), new EditorNote(6, 0, EditorNoteKind.Bookmark)]);
+        using var app = DocumentEditorTests.Start(editor);
+        app.Run(() => editor.Document.Insert(6, "new\n"));
+        app.Turn();
+        var signs = new EditorLineSigns[4];
+        ((EditorSigns)editor.Margins[0]).GetSigns(signs);
+        Assert.AreEqual((null, EditorNoteKind.Bookmark, EditorNoteKind.Error), (signs[0].Sign, signs[1].Sign!.Value, signs[2].Sign!.Value));
+    }
+
     [TestMethod]
     public void F8_GoesToTheNextProblem_AndSaysIt()
     {

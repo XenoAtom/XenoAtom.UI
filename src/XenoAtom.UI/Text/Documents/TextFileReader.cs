@@ -76,14 +76,23 @@ internal sealed class TextFileReader(Stream stream, TextEncoding? encoding)
         var hasOnlyAscii = _encoding is null || (_encoding == TextEncoding.Utf8 && !bytes.ContainsAnyExceptInRange((byte)0, (byte)127));
         var used = bytes.Length;
         TextChunk chunk;
+
+        // A \r at the end waits for the next block, which can begin with its \n.
         if (hasOnlyAscii || _encoding == TextEncoding.Latin1)
         {
-            chunk = new TextChunk(bytes.ToArray());
+            used -= !isLast && bytes is [.., (byte)'\r'] ? 1 : 0;
+            chunk = new TextChunk(bytes[..used].ToArray());
         }
         else
         {
             using var characters = new PooledBuffer<char>(BlockLength);
             var written = _encoding == TextEncoding.Utf8 ? DecodeUtf8(bytes, isLast, characters.Span, out used) : DecodeUtf16(bytes, isLast, characters.Span, out used);
+            if (!isLast && written > 0 && characters.Span[written - 1] == '\r')
+            {
+                written--;
+                used -= _encoding == TextEncoding.Utf8 ? 1 : 2;
+            }
+
             chunk = TextChunk.Create(characters.Span[..written]);
         }
 
