@@ -143,19 +143,19 @@ internal sealed class FilesList : IDisposable
             Check = FileNames.Check,
             GetSelected = static (entry, name) => GetSelectedLength(entry, name),
         };
-        Name.Bind.Width.BindTo(new Computed<Track>(() => Track.Share(1).Min(190 * _context.TextScale)));
+        BindWidth(Name, static scale => Track.Share(1).Min(190 * scale));
         var place = new PlaceColumn(() => _pane.Current?.Path) { Width = Track.Share(.6).Min(80), CanSort = false, Priority = 1 };
         place.Bind.IsVisible.BindTo(new Computed<bool>(() => _view.Filter.Term.Length > 0));
         var wave = new WaveColumn(_context) { Width = Track.Fixed(WaveColumn.WaveWidth + 24), Priority = 5 };
         wave.Bind.IsVisible.BindTo(new Computed<bool>(() => roomForWave() && _view.Summary.GetCount(FileType.Sound) > 0));
         var size = new SizeColumn { Priority = 2 };
-        BindWidth(size, 92);
+        BindWidth(size, static scale => Track.Fixed(92 * scale));
         size.Bind.IsVisible.BindTo(new Computed<bool>(() => session.Options.ShowsSize));
         var kind = new TextColumn<FileEntry>("Kind", FileTexts.GetKind) { Priority = 4, Color = static _ => ThemeColor.InkSoft, Order = static (a, b) => string.CompareOrdinal(a.Name, b.Name) };
-        BindWidth(kind, 128);
+        BindWidth(kind, static scale => Track.Fixed(128 * scale));
         kind.Bind.IsVisible.BindTo(new Computed<bool>(() => session.Options.ShowsKind));
         var date = new DateColumn(session) { Priority = 3 };
-        BindWidth(date, 142);
+        BindWidth(date, static scale => Track.Fixed(142 * scale));
         date.Bind.IsVisible.BindTo(new Computed<bool>(() => session.Options.ShowsDate));
         _columns = [(FileColumn.Name, Name), (FileColumn.Size, size), (FileColumn.Kind, kind), (FileColumn.Modified, date)];
         var grid = new DataGrid<FileEntry, long>(_view.Items, static entry => entry.Id)
@@ -168,7 +168,7 @@ internal sealed class FilesList : IDisposable
         grid.Bind.RowHeight.BindTo(new Computed<double>(() => (session.Options.IsCompact ? 30 : 50) * _context.TextScale));
         return grid;
 
-        void BindWidth(DataGridColumn<FileEntry> column, double width) => column.Bind.Width.BindTo(new Computed<Track>(() => Track.Fixed(width * _context.TextScale)));
+        void BindWidth(DataGridColumn<FileEntry> column, Func<double, Track> getWidth) => column.Bind.Width.BindTo(new ColumnWidth(_context, getWidth).Binding);
     }
 
     // Names in large letters need wider tiles, but not as much wider as the letters: most of a tile is a picture.

@@ -153,7 +153,7 @@ internal abstract partial class GridColumns(ItemsView grid)
     /// <summary>Gives a column a width. Those before it stay as they are, so its end is where the hand is.</summary>
     public void Resize(DataGridColumn column, double width)
     {
-        if (!column.CanResize || Places is not { } places || places.IndexOf(column) is not (>= 0 and var index))
+        if (!column.IsResizable || Places is not { } places || places.IndexOf(column) is not (>= 0 and var index))
         {
             return;
         }
@@ -163,7 +163,7 @@ internal abstract partial class GridColumns(ItemsView grid)
             var before = places.Items[i];
             if (before.Column.Width.Kind == TrackKind.Share)
             {
-                before.Column.Width = With(before.Column.Width, before.Width);
+                before.Column.Bind.Width.SetByUser(With(before.Column.Width, before.Width));
             }
         }
 
@@ -185,7 +185,7 @@ internal abstract partial class GridColumns(ItemsView grid)
     /// <summary>Makes a column as wide as what can be seen of it needs.</summary>
     public void Fit(DataGridColumn column)
     {
-        if (column.CanResize)
+        if (column.IsResizable)
         {
             var old = column.Width;
             column.Widest = 0;

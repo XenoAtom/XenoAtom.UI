@@ -82,13 +82,13 @@ public sealed partial class DataGridTitle : Pressable
             semantics.Position = new SemanticPosition(index, places.Items.Length);
         }
 
-        semantics.Actions |= (Column.IsSortable ? SemanticActions.Press : 0) | (Column.CanResize ? SemanticActions.Increase | SemanticActions.Decrease : 0) | SemanticActions.ScrollIntoView;
+        semantics.Actions |= (Column.IsSortable ? SemanticActions.Press : 0) | (Column.IsResizable ? SemanticActions.Increase | SemanticActions.Decrease : 0) | SemanticActions.ScrollIntoView;
     }
 
     /// <inheritdoc/>
     protected internal override bool OnAction(in SemanticRequest request)
     {
-        if (request.Action is SemanticActions.Increase or SemanticActions.Decrease && Column.CanResize)
+        if (request.Action is SemanticActions.Increase or SemanticActions.Decrease && Column.IsResizable)
         {
             _header.Columns.ResizeBy(Column, request.Action == SemanticActions.Increase ? GridColumns.Step : -GridColumns.Step);
             return true;
