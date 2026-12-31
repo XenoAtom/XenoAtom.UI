@@ -9,6 +9,7 @@ internal sealed class WorkRun(IFileSource source, IFileQuestions questions, Acti
 {
     private const int MostShown = 3;
     private readonly List<string> _problems = [];
+    private readonly List<string> _leftovers = [];
     private readonly Dictionary<string, IReadOnlyList<FileNumber>> _around = new(StringComparer.Ordinal);
 
     public IFileSource Source => source;
@@ -28,6 +29,13 @@ internal sealed class WorkRun(IFileSource source, IFileQuestions questions, Acti
 
     /// <summary>Gets or sets whether something is left where the user does not look for it. They hear of it after a cancel too.</summary>
     public bool HasLeftovers { get; set; }
+
+    /// <summary>Says that something is left where the user does not look for it. They read each of these texts, however much else has gone wrong.</summary>
+    public void AddLeftover(string text)
+    {
+        HasLeftovers = true;
+        _leftovers.Add(text);
+    }
 
     public void Report(double progress, string? detail) => report(progress, detail);
 
@@ -53,10 +61,11 @@ internal sealed class WorkRun(IFileSource source, IFileQuestions questions, Acti
     /// <exception cref="FileException">Something has.</exception>
     public void ThrowProblems()
     {
-        if (_problems.Count > 0)
+        if (_leftovers.Count + _problems.Count > 0)
         {
-            var more = _problems.Count - MostShown;
-            throw new FileException(string.Join('\n', _problems.Take(MostShown)) + (more > 0 ? $"\n{Files.Views.FileTexts.GetCount(more, "other problem", "other problems")}" : ""));
+            var shown = Math.Max(0, MostShown - _leftovers.Count);
+            var more = _problems.Count - shown;
+            throw new FileException(string.Join('\n', _leftovers.Concat(_problems.Take(shown))) + (more > 0 ? $"\n{Files.Views.FileTexts.GetCount(more, "other problem", "other problems")}" : ""));
         }
     }
 

@@ -31,9 +31,9 @@ internal sealed class FileRemoval
         {
             run.CancellationToken.ThrowIfCancellationRequested();
             var item = _items[i];
-            if (item.IsDone)
+            if (item.IsDone || item.IsKept)
             {
-                // Something else can have its name by now.
+                // Something else can have its name by now, or the user wants to keep it.
                 continue;
             }
 
@@ -68,10 +68,16 @@ internal sealed class FileRemoval
             });
         }
 
-        // When the user does not want this, the files stay, and that is all.
-        if (refused.Count > 0 && run.Questions.AskDelete([.. refused.Select(static refusal => refusal.Item.Path)], reason!, isReplaced: false, run.CancellationToken))
+        if (refused.Count > 0)
         {
-            foreach (var (item, tree) in refused)
+            // When the user does not want this, the files stay, also after "Try again" for the others.
+            var isWanted = run.Questions.AskDelete([.. refused.Select(static refusal => refusal.Item.Path)], reason!, isReplaced: false, run.CancellationToken);
+            foreach (var (item, _) in refused)
+            {
+                item.IsKept = !isWanted;
+            }
+
+            foreach (var (item, tree) in isWanted ? refused : [])
             {
                 run.Report(double.NaN, Path.GetFileName(item.Path));
                 run.Try(() =>
@@ -103,5 +109,8 @@ internal sealed class FileRemoval
         public EntryStamp? First { get; set; }
 
         public bool IsDone { get; set; }
+
+        /// <summary>Gets or sets whether the user has said that it stays.</summary>
+        public bool IsKept { get; set; }
     }
 }

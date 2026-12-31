@@ -220,7 +220,14 @@ public sealed class FileContents : IDisposable
         }
     }
 
-    private void Forget(Slot slot) => _slots.Remove(slot.Entry.Id);
+    private void Forget(Slot slot)
+    {
+        // One that was pushed out while it waited can have a newer one with the same file.
+        if (_slots.TryGetValue(slot.Entry.Id, out var known) && known == slot)
+        {
+            _slots.Remove(slot.Entry.Id);
+        }
+    }
 
     private static long GetBytes(Bitmap? picture) => picture is null ? 0 : (long)picture.Stride * picture.Height;
 
