@@ -93,7 +93,7 @@ public partial class DockView
         if (FindLayout(Bind.LayoutName.Peek()) is { } layout)
         {
             var current = Bind.Layout.Peek();
-            Change(layout.Defaults.WithDocumentsOf(current, IsDocument));
+            Change(layout.Defaults.WithDocumentsOf(current, IsDocument), panes: null);
         }
     }
 
@@ -161,9 +161,9 @@ public partial class DockView
                 }
             }
         }
-        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException or ArgumentException)
         {
-            // The second one says that a name has half of a letter.
+            // The other two say that there is half of a letter.
             return false;
         }
 
@@ -177,12 +177,12 @@ public partial class DockView
             layout.Current = saved;
         }
 
-        var last = FindLayout(Bind.LayoutName.Peek());
-        if ((FindLayout(current) ?? last) is { } shown && (!ReferenceEquals(shown, last) || read.Exists(entry => ReferenceEquals(entry.Layout, shown))))
+        var last = FindRead(Bind.LayoutName.Peek());
+        if ((FindRead(current) ?? last) is { } shown)
         {
-            if (last is not null && !read.Exists(entry => ReferenceEquals(entry.Layout, last)))
+            if (last is null && FindLayout(Bind.LayoutName.Peek()) is { } left)
             {
-                last.Current = Bind.Layout.Peek();
+                left.Current = Bind.Layout.Peek();
             }
 
             Layout = shown.Current;
@@ -192,6 +192,9 @@ public partial class DockView
         }
 
         return true;
+
+        // Without the one that was shown at that time, all goes on as it is.
+        NamedLayout? FindRead(string? name) => read.Find(entry => entry.Layout.Name == name).Layout;
     }
 
     /// <summary>Takes what the user has changed in the layouts of the view that this one replaces while somebody writes the app.</summary>

@@ -177,9 +177,9 @@ public partial class DockView
     /// <summary>The user has let a pane go over a window.</summary>
     internal void Drop(DockDrag drag)
     {
-        if (FindDropped(drag) is { } next && CanChange)
+        if (FindDropped(drag) is { } next)
         {
-            Change(next);
+            Change(next, drag.Panes);
             (drag.Ground?.SystemWindow ?? SystemWindow)?.Announce(Describe(drag.Pane, drag.Place));
         }
     }
@@ -188,36 +188,83 @@ public partial class DockView
     /// <param name="place">The place, or <see langword="null"/> when it goes back.</param>
     internal void Preview(DockPlace? place)
     {
-        var layout = Bind.Layout.Peek();
-        if (_drag is not { } drag || (drag.Wanted == place && ReferenceEquals(drag.Layout, layout) && Bind.Previewed.Peek() is not null))
+        if (_drag is not { } drag)
         {
             return;
         }
 
-        (drag.Wanted, drag.Layout) = (place, layout);
-        drag.Place = place is { } wanted && IsRight(drag, wanted) ? place : null;
-        Previewed = drag.Place is { } next ? drag.GetNext(layout, next) : layout;
+        using var untracked = Run.Untracked();
+        var (layout, canGo) = (Layout, CanGo(drag));
+        var isSame = ReferenceEquals(drag.Layout, layout) && Previewed is not null;
+
+        // For a window that floats it is one place wherever the pointer is, and the app can want only a part of the window.
+        var isAskedAgain = place is { Kind: DockPlace.PlaceKind.Window } && !HasSeveralWindows && Accepts is not null;
+        if (isSame && drag.Wanted == place && drag.CanGo == canGo && !isAskedAgain)
+        {
+            return;
+        }
+
+        (drag.Wanted, drag.Layout, drag.CanGo) = (place, layout, canGo);
+        var next = canGo && place is { } wanted && IsRight(drag, wanted) ? place : null;
+        if (!isSame || next != drag.Place)
+        {
+            drag.Place = next;
+            Previewed = next is { } right ? drag.GetNext(layout, right) : layout;
+        }
     }
 
-    /// <summary>Gets whether the panes can go to a place: all of them are there still, so is the one after which it is named, and the app lets them.</summary>
-    internal bool IsRight(DockDrag drag, DockPlace place)
+    /// <summary>Something has changed that is not the place of the pointer. The hand can rest, and the user sees it at once.</summary>
+    private void PreviewAgain()
     {
-        var layout = Bind.Layout.Peek();
-        if (!place.Key.IsEmpty && layout.GroupOf(place.Key) is null)
+        if (_drag is { } drag && Bind.Previewed.Peek() is not null)
+        {
+            Preview(drag.Wanted);
+        }
+    }
+
+    /// <summary>Gets whether what is dragged can go anywhere: the user may move all of it, and it is there as it was lifted. A function that reads it runs again when it changes.</summary>
+    private bool CanGo(DockDrag drag)
+    {
+        var layout = Layout;
+        if (!CanChange || IsLocked || layout.GroupOf(drag.Key) is not { } group)
         {
             return false;
         }
 
-        foreach (var pane in drag.Panes)
+        for (var i = 0; i < drag.Panes.Count; i++)
         {
-            if (!CanLift(pane) || layout.Find(pane.Key) is not { IsClosed: false } || !ReferenceEquals(Find(pane.Key), pane))
+            var pane = drag.Panes[i];
+            if (!pane.CanMove || layout.Find(pane.Key) is not { IsClosed: false } || !ReferenceEquals(Find(pane.Key), pane) || (drag.IsGroup && group.IndexOf(pane.Key) < 0))
             {
                 return false;
             }
         }
 
-        return Accepts is null || IsAccepted(drag.Panes, drag.GetNext(layout, GetExact(drag, place)));
+        if (drag.IsGroup)
+        {
+            // Nobody has asked one that has come since then.
+            foreach (var item in group.Items)
+            {
+                if (!item.IsClosed && !drag.Has(item.Key) && Find(item.Key) is not null)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
+
+    /// <summary>Gets whether the panes can go to a place: the one after which it is named is seen there, and the app lets them.</summary>
+    internal bool IsRight(DockDrag drag, DockPlace place)
+    {
+        var layout = Bind.Layout.Peek();
+        return HasTarget(layout, place) && (place.Key.IsEmpty || !layout.GroupOf(place.Key)!.IsFolded) && (Accepts is null || IsAccepted(drag.Panes, drag.GetNext(layout, GetExact(drag, place))));
+    }
+
+    /// <summary>Gets whether the pane is open after which a place is named, if it is one of these.</summary>
+    private bool HasTarget(DockLayout layout, DockPlace place) => place.Key.IsEmpty || (layout.Find(place.Key) is { IsClosed: false } && Find(place.Key) is not null);
+
 
     private bool IsAccepted(IReadOnlyList<DockPane> panes, DockLayout next)
     {

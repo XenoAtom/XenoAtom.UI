@@ -48,15 +48,18 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
 
     /// <summary>
     /// Gets how each row of tabs was before the drag, by the number of its group. The place of the pointer is looked up with this, and not with the rows that are seen: these get wider and
-    /// narrower with what the drag shows.
+    /// narrower with what the drag shows. A row or a tab that the app adds during the drag counts as it was when it came.
     /// </summary>
-    public required IReadOnlyDictionary<int, DockRowPlace> Rows { get; init; }
+    public required Dictionary<int, DockRowPlace> Rows { get; init; }
 
     /// <summary>Gets or sets the group that was folded, and was above the others when its tab was lifted.</summary>
     public int? PeekedGroup { get; set; }
 
     /// <summary>Gets or sets the layout from which the preview was made.</summary>
     public DockLayout? Layout { get; set; }
+
+    /// <summary>Gets or sets whether what is dragged could go anywhere at that time.</summary>
+    public bool CanGo { get; set; }
 
     /// <summary>Gets or sets the place at the pointer, also when the app refuses it.</summary>
     public DockPlace? Wanted { get; set; }
@@ -127,4 +130,4 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
 /// <param name="Left">Where the tabs begin in their group.</param>
 /// <param name="Rest">How much wider the group is than the row.</param>
 /// <param name="Tabs">How wide each tab was that was seen.</param>
-internal sealed record DockRowPlace(double Left, double Rest, IReadOnlyDictionary<Visual, double> Tabs);
+internal sealed record DockRowPlace(double Left, double Rest, Dictionary<Visual, double> Tabs);
