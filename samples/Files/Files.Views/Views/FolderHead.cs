@@ -47,7 +47,7 @@ internal sealed class FolderHead : IDisposable
         var back = new Command("Back", pane.GoBack) { Icon = Icons.Left, Gesture = new KeyGesture(Key.Left, KeyModifiers.Alt), CanExecute = () => pane.CanGoBack };
         var forward = new Command("Forward", pane.GoForward) { Icon = Icons.Right, Gesture = new KeyGesture(Key.Right, KeyModifiers.Alt), CanExecute = () => pane.CanGoForward };
         var up = new Command("Up", _ => pane.GoUpAsync()) { Icon = Icons.Up, Gesture = new KeyGesture(Key.Up, KeyModifiers.Alt), CanExecute = () => pane.CanGoUp };
-        Way = new Breadcrumb<Folder>(new Computed<Folder?>(() => pane.Current), static folder => folder.Parent, static folder => folder.Name)
+        Way = new Breadcrumb<Folder>(new Computed<Folder?>(() => pane.Current), static folder => folder.Parent, static folder => VisibleText.Of(folder.Name))
         {
             Name = "Way",
             PathText = static folder => folder.Path,
@@ -55,7 +55,7 @@ internal sealed class FolderHead : IDisposable
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         Way.OnChosen(e => pane.Open(e.Value));
-        Search = new SearchBox { Name = "Search" }.Placeholder(() => pane.Current is { } folder && _room.Value >= RoomForSegments ? $"Search {folder.Name}" : "Search");
+        Search = new SearchBox { Name = "Search" }.Placeholder(() => pane.Current is { } folder && _room.Value >= RoomForSegments ? $"Search {VisibleText.Of(folder.Name)}" : "Search");
         Search.Width(() => _room.Value >= RoomForTexts ? 210 * context.TextScale : double.NaN);
         Search.HorizontalAlignment(() => _room.Value >= RoomForTexts ? HorizontalAlignment.End : HorizontalAlignment.Stretch);
         Search.ResultCount(() => Search.Term.Length > 0 && !pane.View.IsSearching ? pane.View.Items.Count : null);
@@ -69,7 +69,7 @@ internal sealed class FolderHead : IDisposable
         var pin = new Command("Pin this folder", TogglePin) { Icon = Icons.Pin, CheckedWhen = () => pane.Current is { } folder && context.Session.Pins.Contains(folder) };
         var name = new VStack(
             new HStack(
-                new TextBlock(() => pane.Current?.Name ?? "") { MaxLines = 1, Trimming = TextTrimming.Middle }.Color(() => isActive() == false ? ThemeColor.InkSoft : ThemeColor.Ink).Kind(() => _room.Value >= RoomForTexts ? TextKind.Display : TextKind.Headline),
+                new TextBlock(() => VisibleText.Of(pane.Current?.Name ?? "")) { MaxLines = 1, Trimming = TextTrimming.Middle }.Color(() => isActive() == false ? ThemeColor.InkSoft : ThemeColor.Ink).Kind(() => _room.Value >= RoomForTexts ? TextKind.Display : TextKind.Headline),
                 Button.IconOnly(pin).Kind(ButtonKind.Quiet).IsVisible(() => pane.Current is { Place: null }).Margin(new InsetsF64(0, 2, 0, 0))) { Spacing = 6 },
             new TextBlock(GetFacts) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End }) { Spacing = 2, HorizontalAlignment = HorizontalAlignment.Start };
         name.Margin = s_titleMargin;

@@ -130,7 +130,7 @@ internal sealed class FilesList : IDisposable
         var session = _context.Session;
         var picture = new PictureColumn(_context, _pane);
         picture.Bind.Width.BindTo(new Computed<Track>(() => Track.Fixed(picture.WidthNow)));
-        Name = new TextColumn<FileEntry>("Name", static entry => entry.Name)
+        Name = new TextColumn<FileEntry>("Name", static entry => VisibleText.Of(entry.Name))
         {
             Kind = TextKind.Label,
             Order = static (a, b) => string.CompareOrdinal(a.Name, b.Name),
@@ -198,7 +198,7 @@ internal sealed class FilesList : IDisposable
     private void Prepare(ItemsView<FileEntry, long> list, Action<FileEntry, bool> open)
     {
         list.Name = "Files";
-        list.ItemText = static entry => entry.Name;
+        list.ItemText = static entry => VisibleText.Of(entry.Name);
         list.SelectionMode = SelectionMode.Several;
         list.Selection = _view.Selection;
         list.VerticalAlignment = VerticalAlignment.Stretch;
@@ -353,7 +353,7 @@ internal sealed class FilesList : IDisposable
     }
 
     private string GetEmptyText()
-        => _view.Error is { } error ? error.Message
+        => _view.Error is { } error ? VisibleText.OfLines(error.Message)
             : _view.IsReading ? "Reading…"
             : _view.IsSearching ? "Searching…"
             : _view.Filter.Term.Length > 0 ? "Nothing has this name"

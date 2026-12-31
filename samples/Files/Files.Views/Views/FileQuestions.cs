@@ -26,8 +26,8 @@ internal sealed class FileQuestions(Window window, TimeZoneInfo zone, Background
     public ConflictAnswer AskConflict(FileConflict conflict, CancellationToken cancellationToken) => Ask(async () =>
     {
         var isForAll = new State<bool>(false);
-        var name = Path.GetFileName(conflict.Target);
-        var folder = Path.GetFileName(Path.GetDirectoryName(conflict.Target));
+        var name = VisibleText.Of(Path.GetFileName(conflict.Target));
+        var folder = VisibleText.Of(Path.GetFileName(Path.GetDirectoryName(conflict.Target)) ?? "");
         var content = new VStack(
             CreateText(conflict.AreFolders ? "What is in both folders can come together in one. Files with the same name are asked about." : $"New: {GetDetails(conflict.New, conflict.Old)}\nThere: {GetDetails(conflict.Old, conflict.New)}"),
             new CheckBox("Do the same for all others like this").IsOn(isForAll).IsVisible(conflict.HasMore)) { Spacing = 12 };
@@ -44,9 +44,9 @@ internal sealed class FileQuestions(Window window, TimeZoneInfo zone, Background
     public bool AskDelete(IReadOnlyList<string> paths, string reason, bool isReplaced, CancellationToken cancellationToken) => Ask(async () =>
     {
         const int MostNames = 5;
-        var names = string.Join('\n', paths.Take(MostNames).Select(Path.GetFileName)) + (paths.Count > MostNames ? $"\n{FileTexts.GetCount(paths.Count - MostNames, "other", "others")}" : "");
-        var what = paths.Count == 1 ? Path.GetFileName(paths[0]) : FileTexts.GetCount(paths.Count, "item", "items");
-        var details = $"The trash does not take {(paths.Count == 1 ? "it" : "them")}: {reason}\nNobody can bring {(paths.Count == 1 ? "it" : "them")} back after this.";
+        var names = string.Join('\n', paths.Take(MostNames).Select(GetName)) + (paths.Count > MostNames ? $"\n{FileTexts.GetCount(paths.Count - MostNames, "other", "others")}" : "");
+        var what = paths.Count == 1 ? GetName(paths[0]) : FileTexts.GetCount(paths.Count, "item", "items");
+        var details = $"The trash does not take {(paths.Count == 1 ? "it" : "them")}: {VisibleText.OfLines(reason)}\nNobody can bring {(paths.Count == 1 ? "it" : "them")} back after this.";
         var answer = await ShowAsync(new Dialog(isReplaced ? $"Delete the old {what} for good?" : $"Delete {what} for good?", CreateText(paths.Count == 1 ? details : $"{names}\n\n{details}"), s_delete, s_keep), cancellationToken);
         return answer == s_delete;
     }, cancellationToken);
@@ -56,9 +56,11 @@ internal sealed class FileQuestions(Window window, TimeZoneInfo zone, Background
         var text = new State<string>(possible);
         var box = new TextBox { Name = "Name", MaxWidth = WidestText, HorizontalAlignment = HorizontalAlignment.Stretch }.Text(text).Validate(static name => FileNames.Check(name));
         var use = new DialogButton("Use this name") { IsMain = true, CanChoose = () => FileNames.Check(text.Value) is null };
-        var answer = await ShowAsync(new Dialog("Choose another name", new VStack(CreateText($"The disk with {Path.GetFileName(folder)} does not allow {name}."), box) { Spacing = 12 }, use, s_skip, DialogButton.Cancel), cancellationToken);
+        var answer = await ShowAsync(new Dialog("Choose another name", new VStack(CreateText($"The disk with {GetName(folder)} does not allow {VisibleText.Of(name)}."), box) { Spacing = 12 }, use, s_skip, DialogButton.Cancel), cancellationToken);
         return answer == use ? text.Value : null;
     }, cancellationToken);
+
+    private static string GetName(string path) => VisibleText.Of(Path.GetFileName(path));
 
     private static TextBlock CreateText(string text) => new(text) { Color = ThemeColor.InkSoft, MaxWidth = WidestText, Wrapping = TextWrapping.Wrap };
 

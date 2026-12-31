@@ -5,6 +5,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Files.Model;
+using XenoAtom.UI;
 
 namespace Files.Views;
 
@@ -83,7 +84,7 @@ internal static class FileTexts
         var ending = Path.GetExtension(entry.Name.AsSpan());
         return ending.Length is < 2 or > 12 ? "File"
             : s_kindsBySpan.TryGetValue(ending, out var known) ? known
-            : s_kinds.GetOrAdd(ending.ToString(), static ending => FileTypes.Get($"x{ending}", FileKind.File) is not FileType.Other and var type ? $"{FileTypes.GetSingleName(type)}, {ending[1..].ToUpperInvariant()}" : $"{ending[1..].ToUpperInvariant()} file");
+            : s_kinds.GetOrAdd(ending.ToString(), static ending => FileTypes.Get($"x{ending}", FileKind.File) is not FileType.Other and var type ? $"{FileTypes.GetSingleName(type)}, {ending[1..].ToUpperInvariant()}" : $"{VisibleText.Of(ending[1..]).ToUpperInvariant()} file");
     }
 
     /// <summary>Gets a number of things as a text.</summary>

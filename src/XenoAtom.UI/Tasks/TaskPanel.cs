@@ -48,7 +48,7 @@ internal sealed class TaskPanel : Visual
             BackgroundTaskState.Canceling => strings.TaskIsStopping,
             BackgroundTaskState.Canceled => strings.TaskIsCanceled,
             BackgroundTaskState.Done => strings.TaskIsDone,
-            BackgroundTaskState.Failed => _task.Error!.Message,
+            BackgroundTaskState.Failed => VisibleText.OfLines(_task.Error!.Message),
             _ => _task.Detail ?? "",
         };
     }

@@ -59,14 +59,14 @@ internal sealed class PreviewPane
 
     private VStack CreateFile() => CreateBody(
         new Art(this),
-        CreateTitle(() => Preview.Entry?.Name ?? "", (context, place) =>
+        CreateTitle(() => VisibleText.Of(Preview.Entry?.Name ?? ""), (context, place) =>
         {
             if (Preview.Entry is { } entry)
             {
                 context.DrawChip(place, entry.IsFolder ? _context.GetColor(entry, _getPane().Current) : FileHues.Get(FileTypes.Get(entry)), FileHues.GetIcon(FileTypes.Get(entry)));
             }
         }),
-        new TextBlock(() => Preview.Content?.Note ?? "") { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap }.IsVisible(() => Preview.Content?.Note is not null),
+        new TextBlock(() => VisibleText.OfLines(Preview.Content?.Note ?? "")) { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap }.IsVisible(() => Preview.Content?.Note is not null),
         new VStack(
             CreateFact("Size", () => Preview.Entry is { Kind: FileKind.File } entry ? FileTexts.GetSize(entry.Size) : Preview.Content?.Folder is { } folder ? $"{(folder.IsWhole ? "" : "at least ")}{FileTexts.GetSize(folder.Size)}" : null),
             CreateFact("Files", () => Preview.Content?.Folder is { } folder ? $"{(folder.IsWhole ? "" : "at least ")}{folder.Count:N0}" : null),
@@ -74,7 +74,7 @@ internal sealed class PreviewPane
             CreateFact("Length", () => Known?.Length is not null ? Known.Detail : null),
             CreateFact("Kind", () => Preview.Entry is { } entry ? FileTexts.GetKind(entry) : null),
             CreateFact("Changed", () => Preview.Entry is { } entry ? FileTexts.GetDate(entry.Modified, _context.Session.Dates, _context.Session.Zone) : null),
-            CreateFact("Place", () => Preview.Entry is { } entry ? Path.GetFileName(entry.Folder) is { Length: > 0 } name ? name : entry.Folder : null)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch },
+            CreateFact("Place", () => Preview.Entry is { } entry ? VisibleText.Of(Path.GetFileName(entry.Folder) is { Length: > 0 } name ? name : entry.Folder) : null)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch },
         new If(() => Known is { Colors.IsEmpty: false }, () => CreatePart("Colors in it", new ColorRow(() => Known?.Colors ?? []) { HorizontalAlignment = HorizontalAlignment.Stretch })) { HorizontalAlignment = HorizontalAlignment.Stretch },
         new If(() => Preview.Content?.Folder is { Count: > 0 }, () => CreateRoom(() => Preview.Content?.Folder?.Sizes)) { HorizontalAlignment = HorizontalAlignment.Stretch },
         CreateActions());
@@ -93,7 +93,7 @@ internal sealed class PreviewPane
         FolderSummary GetSummary() => _getPane().View.Summary;
         return CreateBody(
             new FolderArt(this),
-            CreateTitle(() => _getPane().Current?.Name ?? "", (context, place) =>
+            CreateTitle(() => VisibleText.Of(_getPane().Current?.Name ?? ""), (context, place) =>
             {
                 if (_getPane().Current is { } folder)
                 {

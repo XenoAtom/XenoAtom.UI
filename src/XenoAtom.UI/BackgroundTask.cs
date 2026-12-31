@@ -277,7 +277,7 @@ public sealed class BackgroundTask
         return _state.Value switch
         {
             (BackgroundTaskState.Done, _) => $"{Name}: {strings.TaskIsDone}",
-            (BackgroundTaskState.Failed, { } error) => $"{Name}: {error.Message}",
+            (BackgroundTaskState.Failed, { } error) => $"{Name}: {VisibleText.OfLines(error.Message)}",
             _ => Name,
         };
     }

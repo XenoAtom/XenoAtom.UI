@@ -46,7 +46,7 @@ internal sealed class FileTile : Visual
         }
         else
         {
-            AddChild(_caption = new TextBlock { Kind = TextKind.Label, Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.Middle }.Text(() => item.Value.Name).Color(() => HasPicture ? Colors.White : ThemeColor.Ink));
+            AddChild(_caption = new TextBlock { Kind = TextKind.Label, Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.Middle }.Text(() => VisibleText.Of(item.Value.Name)).Color(() => HasPicture ? Colors.White : ThemeColor.Ink));
         }
     }
 
@@ -54,7 +54,7 @@ internal sealed class FileTile : Visual
 
     private static Grid CreateLabel(FilesContext context, State<FileEntry> item)
     {
-        var name = new TextBlock { Kind = TextKind.Label, Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.Middle }.Text(() => item.Value.Name).Color(() => (item.Value.Marks & FileMarks.Hidden) != 0 ? ThemeColor.InkFaint : ThemeColor.Ink);
+        var name = new TextBlock { Kind = TextKind.Label, Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.Middle }.Text(() => VisibleText.Of(item.Value.Name)).Color(() => (item.Value.Marks & FileMarks.Hidden) != 0 ? ThemeColor.InkFaint : ThemeColor.Ink);
         var size = new TextBlock(() =>
         {
             Span<char> buffer = stackalloc char[FileTexts.Longest];

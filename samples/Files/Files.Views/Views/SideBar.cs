@@ -30,7 +30,7 @@ internal sealed class SideBar
         Places = new ListView<SidePlace, long>(_places, static place => place.Folder.Id, item => new PlaceRow(context, item, isRail))
         {
             Name = "Places",
-            ItemText = static place => place.Folder.Name,
+            ItemText = static place => VisibleText.Of(place.Folder.Name),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             GroupHeader = group => new TextBlock(() => group.Value.Name.ToUpper(CultureInfo.CurrentCulture)) { Kind = TextKind.Overline, Color = ThemeColor.InkFaint },
@@ -135,10 +135,10 @@ internal sealed class SideBar
             var folder = _item.Value.Folder;
             if (folder.Space is not { } space)
             {
-                return _isRail() ? folder.Name : null;
+                return _isRail() ? VisibleText.Of(folder.Name) : null;
             }
 
-            var text = $"{folder.Name}: {FileTexts.GetSize(space.Total - space.Free)} of {FileTexts.GetSize(space.Total)} used";
+            var text = $"{VisibleText.Of(folder.Name)}: {FileTexts.GetSize(space.Total - space.Free)} of {FileTexts.GetSize(space.Total)} used";
             foreach (var type in Enum.GetValues<FileType>())
             {
                 if (space.ByType is { } sizes && (int)type < sizes.Count && sizes[(int)type] > 0)
@@ -158,7 +158,7 @@ internal sealed class SideBar
             var row = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
                 .Left(sign.Margin(new InsetsF64(0, 0, 10, 0)))
                 .Right(free.IsVisible(() => isDisk.Value))
-                .Center(new TextBlock(() => _item.Value.Folder.Name) { MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center });
+                .Center(new TextBlock(() => VisibleText.Of(_item.Value.Folder.Name)) { MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center });
             return new ZStack(
                 new VStack(row, new DiskBar(() => _item.Value.Folder.Space) { HorizontalAlignment = HorizontalAlignment.Stretch }.IsVisible(() => isDisk.Value))
                 { Spacing = 7, Padding = new InsetsF64(4, 5), HorizontalAlignment = HorizontalAlignment.Stretch }.IsVisible(() => !_isRail()),

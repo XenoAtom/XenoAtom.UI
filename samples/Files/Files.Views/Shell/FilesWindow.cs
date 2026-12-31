@@ -230,7 +230,7 @@ public sealed class FilesWindow
             new ZStack(tab.First.Visual).IsVisible(() => hasRoom.Value || tab.Active == tab.First),
             new ComputedVisual(() => hasRoom.Value || tab.Active == tab.Second ? tab.Second?.Visual : null));
         tab.Tab = new Tab("", content) { Mark = new HStack(Drawing.ForFolder(_context, () => tab.First.Pane.Current, 17), new If(() => isTwo.Value, () => Drawing.ForFolder(_context, () => tab.Second?.Pane.Current, 17))) { Spacing = 3 } };
-        tab.Tab.Text(() => tab.Second?.Pane.Current is { } beside ? $"{tab.First.Pane.Current?.Name} | {beside.Name}" : tab.First.Pane.Current?.Name ?? "Files");
+        tab.Tab.Text(() => tab.Second?.Pane.Current is { } beside ? VisibleText.Of($"{tab.First.Pane.Current?.Name} | {beside.Name}") : VisibleText.Of(tab.First.Pane.Current?.Name ?? "Files"));
         tab.Tab.Tint(() => FileHues.Get(tab.First.Pane.Current?.Color ?? FolderColor.Blue));
         tab.Tab.CanClose(() => _open.Count > 1);
         tab.Tab.Closed += (_, _) => Close(tab);

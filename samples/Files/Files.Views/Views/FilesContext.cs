@@ -44,7 +44,7 @@ internal sealed class FilesContext
     {
         if (!Session.HasEnded)
         {
-            _ = command is null ? Toast.Show(Window, text) : Toast.Show(Window, text, command);
+            _ = command is null ? Toast.Show(Window, VisibleText.OfLines(text)) : Toast.Show(Window, VisibleText.OfLines(text), command);
         }
     }
 
