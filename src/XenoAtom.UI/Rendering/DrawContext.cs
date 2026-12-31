@@ -5,6 +5,7 @@
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Phases;
+using XenoAtom.UI.Scenes;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Rendering;
@@ -234,8 +235,11 @@ public readonly ref struct DrawContext
     /// <inheritdoc cref="Text(ReadOnlySpan{char}, RectF64, TextKind, ThemeColor)" path="/remarks"/>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not one of the kinds.</exception>
     public double Text(ReadOnlySpan<char> text, RectF64 place, TextKind kind, ThemeColor color, TextAlign align)
+        => Text(text, place, _visual.Scope!.Sizes.GetText(kind), color, align);
+
+    /// <summary>Writes a text in a font that has another size than those of the theme, such as a number that is as large as its place.</summary>
+    internal double Text(ReadOnlySpan<char> text, RectF64 place, in ThemeText style, ThemeColor color, TextAlign align)
     {
-        var style = _visual.Scope!.Sizes.GetText(kind);
         if (text.IsEmpty || !(place.Width > 0))
         {
             return 0;
@@ -255,6 +259,9 @@ public readonly ref struct DrawContext
     /// <returns>The size on whole pixels. The height is the one of the line, also for an empty text.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not one of the kinds.</exception>
     public SizeF64 MeasureText(ReadOnlySpan<char> text, TextKind kind) => TextService.Measure(_visual, text, kind);
+
+    /// <summary>Gets where the letters of a font stand in a line, from its top.</summary>
+    internal double GetBaseline(in ThemeText style) => _visual.Window!.Application!.Texts.GetBaseline(style);
 
     /// <summary>Draws a visual in this one.</summary>
     /// <param name="child">The visual.</param>
@@ -429,6 +436,83 @@ public readonly ref struct DrawContext
     }
 
     /// <summary>
+    /// Lets only a sector be seen of what is drawn until the end of the <c>using</c>, such as the part of an arc up to a value. Its two sides follow a value that the machine tells in
+    /// steps, as <see cref="Following"/> does, and what is drawn stands still.
+    /// </summary>
+    /// <param name="part">A number for this part of the control, at least 1. It is the same in each call, and no part of <see cref="Moving"/> or <see cref="Following"/> has it.</param>
+    /// <param name="center">The center of the circle.</param>
+    /// <param name="radius">A radius that is large enough for all that is drawn.</param>
+    /// <param name="start">The angle of the first side now, in radians, clockwise from the right.</param>
+    /// <param name="end">The angle of the second side now. Up to <paramref name="start"/> nothing is seen, and a whole turn later all of it.</param>
+    /// <param name="longest">The longest time for a step.</param>
+    /// <returns>The scope of the part.</returns>
+    /// <remarks>
+    /// <code>
+    /// // The light of a gauge, from the left over the top to the right.
+    /// using (context.Sweeping(Light, center, radius, Math.PI, Math.PI * (1 + control.Fraction), Motion.Eighth))
+    /// {
+    ///     context.Recorder.Stroke(arc, new Stroke(8), context.GetColor(ThemeColor.Signal), context.Transform);
+    /// }
+    /// </code>
+    /// Get <see cref="Recorder"/> again in the scope and after it.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, <paramref name="radius"/> is not more than 0, or a number is not finite.</exception>
+    public PartScope Sweeping(int part, PointF64 center, double radius, double start, double end, Motion longest)
+    {
+        VerifySector(center, radius);
+        var sides = new PointF64(SceneSector.GetLength(start, radius), SceneSector.GetLength(end, radius));
+        VerifyPart(part, sides);
+        _run.BeginSector(_visual, part, new PointF64(_offset.X + center.X, _offset.Y + center.Y), radius, sides, longest, turns: false);
+        return new PartScope(_run);
+    }
+
+    /// <summary>
+    /// Turns what is drawn until the end of the <c>using</c> around a point, such as the needle of an instrument. It follows a value that the machine tells in steps, as
+    /// <see cref="Following"/> does.
+    /// </summary>
+    /// <param name="part">A number for this part of the control, at least 1. It is the same in each call, and no other part has it.</param>
+    /// <param name="center">The point that stays where it is.</param>
+    /// <param name="radius">How far from it something is drawn. A way of less than a pixel there is none.</param>
+    /// <param name="angle">The angle now, in radians, clockwise. At 0 it is as it is drawn.</param>
+    /// <param name="longest">The longest time for a step.</param>
+    /// <returns>The scope of the part.</returns>
+    /// <remarks>
+    /// <code>
+    /// // The needle is drawn to the right, and 0 is at the left.
+    /// using (context.Turning(Needle, center, length, Math.PI * (1 + control.Fraction), Motion.Eighth))
+    /// {
+    ///     context.Fill(RectF64.FromSize(center.X, center.Y - 1, length, 2), ThemeColor.Signal);
+    /// }
+    /// </code>
+    /// Draw no visual and no other part in it. Get <see cref="Recorder"/> again in the scope and after it.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, <paramref name="radius"/> is not more than 0, or a number is not finite.</exception>
+    public PartScope Turning(int part, PointF64 center, double radius, double angle, Motion longest)
+    {
+        VerifySector(center, radius);
+        var sides = new PointF64(SceneSector.GetLength(angle, radius), 0);
+        VerifyPart(part, sides);
+        _run.BeginSector(_visual, part, new PointF64(_offset.X + center.X, _offset.Y + center.Y), radius, sides, longest, turns: true);
+        return new PartScope(_run);
+    }
+
+    /// <summary>Lets only a sector be seen of what is drawn until the end of the scope. Its sides pass through places, each at its moment, as <see cref="Passing"/> does.</summary>
+    /// <param name="center">The center of the circle.</param>
+    /// <param name="radius">A radius that is large enough for all that is drawn.</param>
+    /// <param name="way">The places: X is the angle of the first side, and Y the one of the second side.</param>
+    internal PartScope Sweeping(PointF64 center, double radius, scoped Span<WayPoint> way)
+    {
+        VerifySector(center, radius);
+        foreach (ref var point in way)
+        {
+            point = point with { Offset = new PointF64(SceneSector.GetLength(point.Offset.X, radius), SceneSector.GetLength(point.Offset.Y, radius)) };
+        }
+
+        _run.BeginSector(_visual, new PointF64(_offset.X + center.X, _offset.Y + center.Y), radius, way);
+        return new PartScope(_run);
+    }
+
+    /// <summary>
     /// Begins another picture for what comes next. A picture that is the same as before is not made again, so what changes often should not share one with something large that does not.
     /// Get <see cref="Recorder"/> again after it.
     /// </summary>
@@ -517,6 +601,13 @@ public readonly ref struct DrawContext
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(part, 1);
         VerifyPlace(offset, nameof(offset));
+    }
+
+    private static void VerifySector(PointF64 center, double radius)
+    {
+        VerifyPlace(center, nameof(center));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(radius);
+        VerifyPlace(new PointF64(radius, 0), nameof(radius));
     }
 
     private static void VerifyPlace(PointF64 place, string name)

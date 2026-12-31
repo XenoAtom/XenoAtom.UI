@@ -27,7 +27,11 @@ internal sealed class Scene
     private UnsafeList<SceneLoop> _loops = new();
     private UnsafeList<WayPoint> _points = new();
     private UnsafeList<SceneOpening> _openings = new();
+    private UnsafeList<SceneSector> _sectors = new();
     private UnsafeList<SceneScroll> _scrolls = new();
+
+    // For the shape of a sector while the scene is drawn.
+    private PathBuilder? _path;
 
     // The groups for one frame, and for the last one that the user has seen.
     private UnsafeList<ScenePlace> _places = new();
@@ -117,6 +121,7 @@ internal sealed class Scene
         _loops.Clear();
         _points.Clear();
         _openings.Clear();
+        _sectors.Clear();
         _scrolls.Clear();
         _places.Clear();
         _shownPlaces.Clear();
@@ -178,6 +183,11 @@ internal sealed class Scene
         foreach (ref readonly var opening in other._openings.AsSpan())
         {
             _openings.Add(opening);
+        }
+
+        foreach (ref readonly var sector in other._sectors.AsSpan())
+        {
+            _sectors.Add(sector);
         }
 
         foreach (ref readonly var scroll in other._scrolls.AsSpan())
@@ -268,6 +278,13 @@ internal sealed class Scene
         _groups.UnsafeGetRefAt(_groups.Count - 1).Opening = _openings.Count;
     }
 
+    /// <summary>Lets the group that has just begun be seen only through a sector, or turn with it. It stays where it is, and its curves and its way are those of the two sides.</summary>
+    public void AddSector(in SceneSector sector)
+    {
+        _sectors.Add(sector);
+        _groups.UnsafeGetRefAt(_groups.Count - 1).Sector = _sectors.Count;
+    }
+
     /// <summary>Says how something scrolls.</summary>
     /// <returns>Its number in the scene, for <see cref="SceneGroup.Scroll"/>.</returns>
     public int AddScroll(in SceneScroll scroll)
@@ -342,6 +359,7 @@ internal sealed class Scene
                 Loop = nested.Loop == 0 ? 0 : _loops.Count + 1,
                 FirstPoint = _points.Count,
                 Opening = nested.Opening == 0 ? 0 : _openings.Count + 1,
+                Sector = nested.Sector == 0 ? 0 : _sectors.Count + 1,
                 Scroll = nested.Scroll == 0 ? 0 : AddScroll(other._scrolls.AsSpan()[nested.Scroll - 1]),
             });
             if (nested.Pulse != 0)
@@ -362,6 +380,11 @@ internal sealed class Scene
             if (nested.Opening != 0)
             {
                 _openings.Add(other._openings.AsSpan()[nested.Opening - 1]);
+            }
+
+            if (nested.Sector != 0)
+            {
+                _sectors.Add(other._sectors.AsSpan()[nested.Sector - 1]);
             }
 
             for (var i = 0; i < BitOperations.PopCount((uint)nested.Moving); i++)
@@ -676,6 +699,12 @@ internal sealed class Scene
                 offset = SceneWay.GetOffset(GetPoints(group), clock.Time);
             }
 
+            var sides = default(PointF64);
+            if (group.Sector != 0)
+            {
+                (sides, offset) = (offset, default);
+            }
+
             isMoving |= moves;
             if (group.Scroll != 0)
             {
@@ -696,6 +725,7 @@ internal sealed class Scene
                 IsClipped = around.IsClipped,
                 IsVisible = around.IsVisible && opacity > 0 && scale > 0 && (moves || !group.IsLeaving),
                 TakesPointer = around.TakesPointer && scale > 0 && !group.IsLeaving,
+                Sides = sides,
             };
             if (group.Clip is { } clip)
             {
@@ -839,7 +869,7 @@ internal sealed class Scene
             var bounds = places[node.Group].Transform(node.Bounds);
             for (var i = node.Group; i >= index; i = groups[i].Parent)
             {
-                if (groups[i].Loop == 0 && groups[i].PointCount == 0)
+                if ((groups[i].Loop == 0 && groups[i].PointCount == 0) || groups[i].Sector != 0)
                 {
                     continue;
                 }
@@ -906,6 +936,31 @@ internal sealed class Scene
 
     private void DrawContent(PictureRecorder recorder, in SceneGroup group, in ScenePlace place, ref int next)
     {
+        if (group.Sector != 0)
+        {
+            ref readonly var sector = ref _sectors.AsSpan()[group.Sector - 1];
+            if (sector.Turns)
+            {
+                DrawTurned(recorder, group, place, sector.GetTurn(place.Sides) * GetMatrix(place, default));
+                return;
+            }
+
+            var (isSeen, shape) = sector.GetShape(place.Sides, _path ??= new PathBuilder());
+            if (shape is not null)
+            {
+                using (recorder.Clip(shape, GetMatrix(place, default)))
+                {
+                    Draw(recorder, group.Start, group.End, place, ref next);
+                }
+            }
+            else if (isSeen)
+            {
+                Draw(recorder, group.Start, group.End, place, ref next);
+            }
+
+            return;
+        }
+
         if (group.Opening == 0)
         {
             Draw(recorder, group.Start, group.End, place, ref next);
@@ -916,6 +971,18 @@ internal sealed class Scene
         using (recorder.Clip(opening.Rect, opening.GetMatrix() * GetMatrix(place, default)))
         {
             Draw(recorder, group.Start, group.End, place, ref next);
+        }
+    }
+
+    /// <summary>Draws the pictures of a group that turns. What is around it cuts it off, and does not turn.</summary>
+    private void DrawTurned(PictureRecorder recorder, in SceneGroup group, in ScenePlace place, in Matrix3x2F64 matrix)
+    {
+        using (recorder.Clip(place.Clip))
+        {
+            foreach (ref readonly var node in _nodes.AsSpan()[group.Start..group.End])
+            {
+                recorder.Draw(node.Segment.Recorder, Matrix3x2F64.CreateTranslation(node.Offset.X, node.Offset.Y) * matrix);
+            }
         }
     }
 
