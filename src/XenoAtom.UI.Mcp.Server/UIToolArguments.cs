@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Mcp.Server;
 /// <summary>The arguments of a call. An agent makes mistakes, so each error says what is right.</summary>
 public sealed class UIToolArguments
 {
-    private readonly IEnumerable<KeyValuePair<string, JsonElement>> _values;
+    private readonly KeyValuePair<string, JsonElement>[] _values;
     private readonly JsonElement _schema;
 
     /// <summary>Creates the arguments of a call.</summary>
@@ -19,7 +19,7 @@ public sealed class UIToolArguments
     /// <exception cref="UIToolException">The tool has no such argument.</exception>
     public UIToolArguments(JsonElement schema, IEnumerable<KeyValuePair<string, JsonElement>>? values)
     {
-        _values = values ?? [];
+        _values = values is null ? [] : [.. values];
         _schema = schema;
         var properties = schema.GetProperty("properties");
         foreach (var (name, _) in _values)

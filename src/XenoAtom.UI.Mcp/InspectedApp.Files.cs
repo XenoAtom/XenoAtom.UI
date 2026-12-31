@@ -17,7 +17,13 @@ internal sealed partial class InspectedApp
 
     private Task<ActResult> GiveFilesAsync(InputRequest request, CancellationToken cancellationToken)
     {
-        var paths = (request.Text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (request.Text is not null)
+        {
+            // Without this, a tool of an older version would cancel the dialog.
+            throw Refuse("The paths belong into the files, and not into the text.");
+        }
+
+        string[] paths = [.. request.Files ?? []];
         if (paths.Length > MaxFiles)
         {
             throw Refuse($"At most {MaxFiles} files can be given at once.");

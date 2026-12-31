@@ -21,7 +21,7 @@ internal sealed partial class MacColorSampler(WindowThreadRequests requests) : I
     private static readonly List<TaskCompletionSource<Color?>> s_waiting = [];
     private static unsafe Block* s_block;
 
-    public ValueTask<bool> CanPickAsync() => new(true);
+    public ValueTask<bool> CanPickAsync(CancellationToken cancellationToken = default) => new(true);
 
     public async ValueTask<Color?> PickAsync(CancellationToken cancellationToken = default)
     {

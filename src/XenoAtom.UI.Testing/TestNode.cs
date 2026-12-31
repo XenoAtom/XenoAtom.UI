@@ -171,13 +171,12 @@ public class TestNode : TestScope
     public void Hover() => MovePointerToCenter(needsPointer: (Node.Actions & ~SemanticActions.Focus) != 0);
 
     /// <summary>Moves the pointer to a place in it. A button that is down stays down, see <see cref="TestApplication.PointerDown()"/>, so this is a drag then.</summary>
-    /// <param name="place">The place, from its left top.</param>
+    /// <param name="placeInNode">The place, from its left top. It can also be outside of it.</param>
     /// <exception cref="TestFailedException">It is not there.</exception>
-    public void Hover(PointF64 place)
+    public void Hover(PointF64 placeInNode)
     {
         _driver.Turn();
-        var bounds = FindNode().Bounds;
-        _driver.MovePointer(FindWindow(), new PointF64(bounds.Left + place.X, bounds.Top + place.Y));
+        _driver.MovePointer(FindWindow(), GetPlaceInWindow(placeInNode));
     }
 
     /// <summary>Moves the pointer to a place in the text that it shows, to select a part of the text with the button down.</summary>
@@ -218,9 +217,9 @@ public class TestNode : TestScope
     }
 
     /// <summary>Presses the left button over its center, moves the pointer, and lets the button go.</summary>
-    /// <param name="position">The place in the window where the button goes up.</param>
+    /// <param name="placeInNode">The place where the button goes up, from the left top that the visual has before the drag. It can also be outside of it.</param>
     /// <exception cref="TestFailedException">It cannot be seen, something covers it, or it is not there.</exception>
-    public void DragTo(PointF64 position) => Drag(_ => position);
+    public void DragTo(PointF64 placeInNode) => Drag(_ => GetPlaceInWindow(placeInNode));
 
     /// <summary>Turns the wheel with the pointer over its center.</summary>
     /// <param name="x">The steps to the right end of the content.</param>
@@ -242,6 +241,7 @@ public class TestNode : TestScope
     /// <returns>The picture.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A number of the options makes no sense, or the picture would be too large.</exception>
+    /// <exception cref="NotSupportedException">The options ask for secrets, and the application runs in another process.</exception>
     /// <exception cref="TestFailedException">There is no match, more than one, or nothing of it can be seen.</exception>
     public Bitmap Capture(CaptureOptions options) => Render(options, Target);
 
@@ -261,6 +261,12 @@ public class TestNode : TestScope
         return _query.FindOne(_driver, scope, _around?.Description);
     }
 
+    private PointF64 GetPlaceInWindow(PointF64 placeInNode)
+    {
+        var bounds = FindNode().Bounds;
+        return new PointF64(bounds.Left + placeInNode.X, bounds.Top + placeInNode.Y);
+    }
+
     private NodeRef FindWindow() => FindWindow(Target);
 
     private NodeRef FindWindow(NodeRef target) => _driver.Capture(new SnapshotOptions { Target = target, MaxNodes = 1 }).Windows[0].Target;
@@ -273,7 +279,8 @@ public class TestNode : TestScope
             throw new TestFailedException($"{node} does not have the action {action}. It has: {node.Actions}.");
         }
 
-        if ((node.States & SemanticStates.Disabled) != 0)
+        // What cannot be used can still be looked at.
+        if ((node.States & SemanticStates.Disabled) != 0 && action != SemanticActions.ScrollIntoView)
         {
             throw new TestFailedException($"{node} is disabled, so {action} does nothing.");
         }
@@ -304,7 +311,7 @@ public class TestNode : TestScope
         // The test can have opened a window or changed a value itself, and a person sees the result before the hand moves.
         _driver.Turn();
         var node = Node;
-        if (!IsCenterVisible(node) && (node.Actions & SemanticActions.ScrollIntoView) != 0 && _driver.IsEnabled(node.Target))
+        if (!IsCenterVisible(node) && (node.Actions & SemanticActions.ScrollIntoView) != 0)
         {
             ScrollIntoView();
         }

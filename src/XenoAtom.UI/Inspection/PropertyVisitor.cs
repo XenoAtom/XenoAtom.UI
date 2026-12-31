@@ -6,10 +6,21 @@ namespace XenoAtom.UI.Inspection;
 
 /// <summary>
 /// Gets each public bindable property of a visual with its type, without reflection: the generator writes <see cref="Visual.VisitProperties"/>, which calls it for each one. The tools that
-/// show and set properties derive from it.
+/// show and set properties derive from it, and begin with <see cref="VisitProperties"/>.
 /// </summary>
 public abstract class PropertyVisitor
 {
+    /// <summary>Looks at all properties of a visual, also when it is in no window. Those of a visual for a secret come here too: a tool that shows them to others leaves such a visual out.</summary>
+    /// <param name="visual">The visual.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="visual"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void VisitProperties(Visual visual)
+    {
+        ArgumentNullException.ThrowIfNull(visual);
+        visual.VerifyAccess();
+        visual.VisitProperties(this);
+    }
+
     /// <summary>Begins with the properties that a class declares itself. The base class comes first.</summary>
     /// <param name="name">The name of the class, such as <c>TextBox</c>.</param>
     public virtual void VisitType(string name)

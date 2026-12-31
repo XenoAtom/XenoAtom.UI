@@ -71,6 +71,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private static readonly (PhysicalKey Key, KeyModifiers Modifier)[] s_modifierKeys =
     [
         (PhysicalKey.ControlLeft, KeyModifiers.Control), (PhysicalKey.AltLeft, KeyModifiers.Alt), (PhysicalKey.ShiftLeft, KeyModifiers.Shift), (PhysicalKey.SystemLeft, KeyModifiers.System),
+        (PhysicalKey.AltRight, KeyModifiers.AltGr),
     ];
 
     private (NodeRef Window, PointF64 Place)? _pointer;
@@ -803,6 +804,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     bool ITestDriver.IsEnabled(NodeRef target) => Inspector.GetVisual(target) is { IsEffectivelyEnabled: true };
 
     WindowState ITestDriver.GetState(NodeRef window) => FindPlatformWindow(window).State;
+
+    WindowProgress ITestDriver.GetProgress(NodeRef window) => FindPlatformWindow(window).Progress;
 
     bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value)
     {

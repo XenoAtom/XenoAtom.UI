@@ -32,14 +32,11 @@ public sealed class TestLauncher : IPlatformLauncher
     /// <summary>Gets or sets what the system answers for a file: whether an application was found for it. By default one is found at once.</summary>
     public Func<FileGrant, ValueTask<bool>> AnswerForFile { get; set; } = static _ => new ValueTask<bool>(true);
 
-    /// <inheritdoc/>
-    public ValueTask<bool> OpenAsync(FileGrant file, CancellationToken cancellationToken = default) => Add(_files, file, cancellationToken);
+    ValueTask<bool> IPlatformLauncher.OpenAsync(FileGrant file, CancellationToken cancellationToken) => Add(_files, file, cancellationToken);
 
-    /// <inheritdoc/>
-    public ValueTask<bool> ShowInFolderAsync(FileGrant file, CancellationToken cancellationToken = default) => Add(_shown, file, cancellationToken);
+    ValueTask<bool> IPlatformLauncher.ShowInFolderAsync(FileGrant file, CancellationToken cancellationToken) => Add(_shown, file, cancellationToken);
 
-    /// <inheritdoc/>
-    public ValueTask<bool> OpenAsync(Uri link, CancellationToken cancellationToken = default)
+    ValueTask<bool> IPlatformLauncher.OpenAsync(Uri link, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(link);
         cancellationToken.ThrowIfCancellationRequested();

@@ -157,7 +157,7 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
 
         public override bool TryReadShown(out long frame, out TimeSpan age)
         {
-            var isRead = _presenter.TryReadShown(out frame, out var timestamp);
+            var isRead = _presenter.TryReadShown(out frame, out _, out var timestamp);
             age = isRead ? Stopwatch.GetElapsedTime(timestamp) : default;
             return isRead;
         }

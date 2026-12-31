@@ -111,7 +111,8 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             Role.Button or Role.Link or Role.MenuItem => (SemanticActions.Press, false, false),
             Role.ToggleButton or Role.CheckBox or Role.Switch => (SemanticActions.Toggle, true, false),
             Role.RadioButton or Role.Tab => (SemanticActions.Select, false, false),
-            Role.TextBox or Role.PasswordBox or Role.SearchBox => ((node.States & SemanticStates.ReadOnly) == 0 ? SemanticActions.SetValue : SemanticActions.None, false, false),
+            // A part of a long text cannot be written back.
+            Role.TextBox or Role.PasswordBox or Role.SearchBox => ((node.States & SemanticStates.ReadOnly) == 0 && node.ValuePart is null ? SemanticActions.SetValue : SemanticActions.None, false, false),
             // Without a step somebody can only write the number.
             Role.Slider or Role.NumberBox => ((node.States & SemanticStates.ReadOnly) == 0 && node.Range is not { Step: 0 } ? SemanticActions.Increase | SemanticActions.Decrease : SemanticActions.None, false, true),
             Role.Meter => (SemanticActions.None, false, true),
@@ -561,7 +562,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             Expect(stage.Probe.IsFromProgram is null or false, "After a click of a person its event says that a program has acted.");
             var hasEvent = stage.Probe.IsFromProgram is not null;
             driver.Perform(first.Target, SemanticActions.Select, value: null);
-            Expect(!hasEvent || stage.Probe.IsFromProgram == true, "After the action of a program its event says that a person has acted.");
+            Expect(!hasEvent || stage.Probe.IsFromProgram is not false, "After the action of a program its event says that a person has acted.");
             return;
         }
 
@@ -579,11 +580,11 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
         Expect(!isFromProgram, "After a click of a person its event says that a program has acted.");
         ((ITestDriver)stage.App).Perform(stage.Subject.Target, (action & SemanticActions.Press) != 0 ? SemanticActions.Press : SemanticActions.Toggle, value: null);
-        Expect(stage.Probe.IsFromProgram == true, "After the action of a program its event says that a person has acted.");
+        Expect(stage.Probe.IsFromProgram is not false, "After the action of a program its event says that a person has acted.");
         if (stage.FocusByTab())
         {
             stage.App.PressKey(Key.Space);
-            Expect(stage.Probe.IsFromProgram == false, "After a key of a person its event says that a program has acted.");
+            Expect(stage.Probe.IsFromProgram is not true, "After a key of a person its event says that a program has acted.");
         }
     }
 

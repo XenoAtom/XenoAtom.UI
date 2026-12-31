@@ -19,6 +19,12 @@ public struct Semantics
     /// <summary>Gets or sets its value as text, such as the text in a field.</summary>
     public string? Value { get; set; }
 
+    /// <summary>
+    /// Gets or sets which part of its text <see cref="Value"/> is, or <see langword="null"/> when it is all of it. A visual that tells only a part does not have
+    /// <see cref="SemanticActions.SetValue"/>: who writes back what they have read would delete the rest.
+    /// </summary>
+    public SemanticValuePart? ValuePart { get; set; }
+
     /// <summary>Gets or sets its number and the range of it, or <see langword="null"/>.</summary>
     public SemanticRange? Range { get; set; }
 

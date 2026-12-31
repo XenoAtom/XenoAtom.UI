@@ -180,8 +180,8 @@ public sealed partial class TestingFindTests
         Assert.IsTrue(app.FindWindow("Main").Find(Role.Button).IsFocused);
 
         window.RequestClose();
-        Assert.ThrowsExactly<TestFailedException>(() => window.Title);
-        Assert.AreEqual("Main", app.FindWindow("Main").Title);
+        Assert.ThrowsExactly<TestFailedException>(() => window.Name);
+        Assert.AreEqual("Main", app.FindWindow("Main").Name);
         app.Find(Role.Button, "Go").Click();
         app.RequestClose();
         Assert.IsFalse(app.IsRunning);

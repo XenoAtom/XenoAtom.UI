@@ -21,7 +21,7 @@ public sealed class TestDialogs : IPlatformDialogs
     /// <summary>Chooses files or a folder in the first dialog that is open. Nothing has to be there on the disk.</summary>
     /// <param name="paths">The paths. Without one, the user cancels.</param>
     /// <exception cref="InvalidOperationException">No dialog is open.</exception>
-    public void Answer(params IEnumerable<string> paths) => Answer(new FileList(paths));
+    public void Answer(params ReadOnlySpan<string> paths) => Answer(new FileList(paths.ToArray()));
 
     /// <summary>Chooses files or a folder in the first dialog that is open, such as grants without a path.</summary>
     /// <param name="files">The files. Without one, the user cancels.</param>

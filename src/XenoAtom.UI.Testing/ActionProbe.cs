@@ -27,5 +27,9 @@ public sealed class ActionProbe
     }
 
     /// <summary>Call this when the control acts, and does not tell who was behind it.</summary>
-    public void Acted() => Count++;
+    public void Acted()
+    {
+        Count++;
+        IsFromProgram = null;
+    }
 }
