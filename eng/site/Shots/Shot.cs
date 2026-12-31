@@ -38,11 +38,20 @@ internal abstract class Shot(string name)
     /// <summary>Gets the widths of the files in pixels, the smallest first. The app is drawn again for each, so its texts are as sharp as in a window.</summary>
     public int[] Widths { get; init; } = [800, 1500, 2400];
 
+    /// <summary>Gets the pixels of the only file for each unit, or 0 to use <see cref="Widths"/>. It is for a picture whose size depends on what is in it.</summary>
+    public double Scale { get; init; }
+
     /// <summary>Gets how good the files are, from 0 to 100. A photo needs less than a thin line.</summary>
     public int Quality { get; init; } = 82;
 
     /// <summary>Gets the part of the window that is shown, or <see langword="null"/> for all of it.</summary>
     public Func<TestApplication, RectF64>? Part { get; init; }
+
+    /// <summary>Gets the title of the window in the picture, or <see langword="null"/> when the app has only one.</summary>
+    public string? Title { get; init; }
+
+    /// <summary>Draws the app.</summary>
+    public Bitmap Capture(TestApplication app, CaptureOptions options) => Title is { } title ? app.FindWindow(title).Capture(options) : app.Capture(options);
 
     /// <summary>Opens the app and does the steps.</summary>
     public abstract TestApplication Open(ShotLook look);

@@ -17,6 +17,13 @@
     font-display: swap;
 }
 
+@font-face {
+    font-family: "Outfit";
+    src: url("../fonts/Outfit.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
 @mixin code-colors {
     --lunet-code-bg: #0b0f18;
     --lunet-code-selection-bg: #163f6d;
@@ -37,6 +44,28 @@
     --lunet-prism-regex: #ffbc66;
     --lunet-prism-important: #c9a5ff;
     --lunet-prism-toolbar-foreground: #adb7c7;
+}
+
+@mixin light-code-colors {
+    --lunet-code-bg: #f6f8fa;
+    --lunet-code-selection-bg: #cfe5fc;
+    --lunet-prism-text: #1c2636;
+    --lunet-prism-comment: #5b677a;
+    --lunet-prism-punctuation: #4c586c;
+    --lunet-prism-operator: #4c586c;
+    --lunet-prism-keyword: #0053bf;
+    --lunet-prism-keyword-alt: #0053bf;
+    --lunet-prism-class-name: #0b6b48;
+    --lunet-prism-function: #7a4a00;
+    --lunet-prism-string: #a43a12;
+    --lunet-prism-number: #a3174a;
+    --lunet-prism-tag: #0053bf;
+    --lunet-prism-tag-punctuation: #5b677a;
+    --lunet-prism-attr-name: #0b6b48;
+    --lunet-prism-attr-value: #a43a12;
+    --lunet-prism-regex: #a43a12;
+    --lunet-prism-important: #6b35b0;
+    --lunet-prism-toolbar-foreground: #4c586c;
 }
 
 @mixin shared-colors {
@@ -68,35 +97,31 @@
     --bs-link-color-rgb: var(--accent-ink-rgb);
     --bs-link-hover-color: var(--accent);
     --bs-link-hover-color-rgb: var(--accent-rgb);
-    @include code-colors;
 }
 
 :root,
 :root[data-bs-theme="light"] {
-    --ground: #e3e6ec;
-    --ground-rgb: 227, 230, 236;
-    --plate: #f6f7f9;
-    --key: #fcfdfe;
-    --well: #d5dae2;
+    --ground: #ffffff;
+    --card: #ffffff;
+    --ground-rgb: 255, 255, 255;
+    --plate: #f7f8fa;
+    --key: #ffffff;
+    --well: #eceff4;
     --ink: #141c2a;
     --text: #333e50;
     --text-rgb: 51, 62, 80;
     --faint: #4c586c;
-    --line: #cdd3db;
+    --line: #e2e6ec;
     --line-strong: #6c798c;
     --accent: #0369e1;
     --accent-rgb: 3, 105, 225;
     --accent-ink: #0053bf;
     --accent-ink-rgb: 0, 83, 191;
     --on-accent: #ffffff;
-    --tint: #cfe5fc;
+    --tint: #e6f1fe;
     --signal: #cf5800;
     --signal-ink: #a34300;
     --signal-soft: #fadebc;
-    --paper: #fcfdfe;
-    --hue-ink: 45% 0.16;
-    --hue-strong: 57% 0.19;
-    --hue-soft: 93% 0.045;
     --chart-1: #0369e1;
     --chart-2: #d36300;
     --chart-3: #cb1e5a;
@@ -104,13 +129,15 @@
     --chart-5: #7d40c8;
     --chart-6: #18875e;
     --edge: inset 0 1px 0 #ffffff;
-    --shadow: inset 0 1px 0 #ffffff, 0 1px 2px #2739522b;
-    --shadow-window: 0 0 0 1px #2739524c, 0 30px 80px -10px #27395257, 0 6px 18px #27395238;
+    --shadow: 0 1px 2px #1b2a4a1a;
+    --shadow-window: 0 0 0 1px #1b2a4a1f, 0 2px 6px #1b2a4a14, 0 24px 48px -12px #1b2a4a38, 0 60px 120px -24px #1b2a4a2b;
     @include shared-colors;
+    @include light-code-colors;
 }
 
 :root[data-bs-theme="dark"] {
     --ground: #060911;
+    --card: #0d121b;
     --ground-rgb: 6, 9, 17;
     --plate: #141923;
     --key: #272f3e;
@@ -130,10 +157,6 @@
     --signal: #ffa532;
     --signal-ink: #ffbc66;
     --signal-soft: #55310f;
-    --paper: #0d121b;
-    --hue-ink: 82% 0.12;
-    --hue-strong: 72% 0.17;
-    --hue-soft: 32% 0.075;
     --chart-1: #4bb6ff;
     --chart-2: #ffa532;
     --chart-3: #ff6f9c;
@@ -142,11 +165,13 @@
     --chart-6: #4bdc9b;
     --edge: inset 0 1px 0 #ffffff14;
     --shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #0008;
-    --shadow-window: 0 0 0 1px #ffffff1c, 0 30px 80px -10px #000c, 0 6px 18px #0008;
+    --shadow-window: 0 0 0 1px #ffffff26, 0 24px 48px -12px #000c, 0 60px 120px -24px #000;
     @include shared-colors;
+    @include code-colors;
 }
 
 :root {
+    --title: "Outfit", "Recursive", system-ui, sans-serif;
     --sans: "Recursive", "Segoe UI", system-ui, sans-serif;
     --mono: "Recursive Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --header-height: 60px;
@@ -190,8 +215,8 @@ a {
 }
 
 h1, h2, h3, h4, h5, h6 {
-    font-family: var(--sans);
-    font-weight: 700;
+    font-family: var(--title);
+    font-weight: 600;
     color: var(--ink);
     letter-spacing: -0.02em;
     scroll-margin-top: calc(var(--header-height) + 1.5rem);
@@ -268,7 +293,8 @@ code, kbd, pre, samp {
     position: sticky;
     top: 0;
     z-index: 1030;
-    background: var(--plate);
+    background: color-mix(in srgb, var(--ground) 92%, transparent);
+    backdrop-filter: blur(12px);
     box-shadow: 0 1px 0 var(--line);
 }
 
@@ -470,7 +496,6 @@ code, kbd, pre, samp {
 
 /* The menu, the text and what is on the page. On a phone the text comes alone, and buttons above it open the other two */
 .page {
-    --hue: var(--accent-ink);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0 2rem;
@@ -502,13 +527,15 @@ code, kbd, pre, samp {
     }
 }
 
-/* A long text stands on the brightest surface, and the chassis is around it */
+/* The page is white, and a thin line stands between the menu and the text */
 .page-text {
     min-width: 0;
-    border-radius: 16px;
-    padding: clamp(1.2rem, 3vw, 2.6rem) clamp(1.1rem, 4vw, 3.6rem) 2.5rem;
-    background: var(--paper);
-    box-shadow: var(--edge);
+    padding: .25rem 0 2.5rem;
+
+    @media (min-width: 768px) {
+        padding-left: clamp(1.5rem, 3.5vw, 3.6rem);
+        border-left: 1px solid var(--line);
+    }
 
     > * {
         max-width: 54rem;
@@ -541,21 +568,6 @@ code, kbd, pre, samp {
     }
 }
 
-/* Each part of the guide has a hue of its own, and always its name beside it. All are equally strong on their ground */
-$parts: (start: 255, concepts: 300, build-a-window: 45, work-with-the-user: 12, show-data: 160, the-look: 345, good-for-everybody: 205, work-that-takes-long: 75, make-it-right: 135, ship-it: 275, go-further: 325, recipes: 100, coming-from: 225);
-
-@each $name, $angle in $parts {
-    .part-#{$name} {
-        --angle: #{$angle};
-    }
-}
-
-.part {
-    --hue: oklch(var(--hue-ink) var(--angle, 255));
-    --hue-mark: oklch(var(--hue-strong) var(--angle, 255));
-    --hue-ground: oklch(var(--hue-soft) var(--angle, 255));
-}
-
 .part-name,
 .part-title {
     display: flex;
@@ -563,18 +575,13 @@ $parts: (start: 255, concepts: 300, build-a-window: 45, work-with-the-user: 12, 
     gap: 0.6rem;
     margin: 0;
     font-weight: 700;
-    color: var(--hue);
-
-    i {
-        width: 0.95rem;
-        height: 0.95rem;
-        border-radius: 4px;
-        background: var(--hue-mark);
-    }
+    color: var(--ink);
 }
 
 .part-name {
-    font-size: 1.05rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--accent-ink);
 }
 
 .part-title {
@@ -605,9 +612,8 @@ $parts: (start: 255, concepts: 300, build-a-window: 45, work-with-the-user: 12, 
         }
 
         &[aria-current] {
-            color: var(--ink);
-            background: var(--hue-ground, var(--tint));
-            box-shadow: inset 3px 0 0 var(--hue-mark, var(--accent));
+            color: var(--accent-ink);
+            background: var(--tint);
             font-weight: 650;
         }
     }
@@ -633,9 +639,9 @@ html[data-bs-theme="dark"] .shot-light {
 .js-toc-content {
     > h1 {
         font-size: clamp(2rem, 5vw, 2.75rem);
-        font-weight: 800;
-        line-height: 1.12;
-        letter-spacing: -0.035em;
+        font-weight: 600;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
         margin: 0.25rem 0 1rem;
     }
 
@@ -772,7 +778,7 @@ html[data-bs-theme="dark"] .shot-light {
     }
 }
 
-/* Code is always dark */
+/* Code */
 div.code-toolbar,
 #lunet pre {
     border-radius: var(--radius-plate);
@@ -789,10 +795,10 @@ div.code-toolbar,
     // A light at the right edge says that a line goes on. At its end, the cover that moves with the text hides it
     background:
         linear-gradient(to left, var(--lunet-code-bg) 40%, transparent) 100% 0 / 5rem 100% no-repeat local,
-        linear-gradient(to left, #7ecdff73, transparent) 100% 0 / 2.2rem 100% no-repeat scroll,
+        linear-gradient(to left, color-mix(in srgb, var(--accent) 45%, transparent), transparent) 100% 0 / 2.2rem 100% no-repeat scroll,
         var(--lunet-code-bg);
     line-height: 1.6;
-    box-shadow: 0 0 0 1px #ffffff14;
+    box-shadow: 0 0 0 1px var(--line);
 
     code {
         padding: 0;
@@ -857,9 +863,9 @@ kbd {
     button {
         padding: 0.3rem 0.5rem;
         border-radius: 6px;
-        background: #272f3e;
-        box-shadow: none;
-        color: #edf0f6;
+        background: var(--key);
+        box-shadow: 0 0 0 1px var(--line);
+        color: var(--ink);
     }
 }
 
@@ -964,5 +970,43 @@ kbd {
         animation: none !important;
         transition: none !important;
         scroll-behavior: auto !important;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   Cards with a picture of a control, on the front page and in the overview
+   --------------------------------------------------------------------------- */
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 1.25rem;
+    margin: 3rem 0 2.2rem;
+}
+
+.card-link {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--card);
+    color: var(--ink);
+    font-weight: 600;
+    transition: border-color .15s, box-shadow .15s;
+
+    &:hover {
+        border-color: transparent;
+        color: var(--ink);
+        box-shadow: var(--shadow-window);
+    }
+
+    .shot {
+        width: 100%;
+    }
+
+    span {
+        display: block;
+        padding: .8rem 1.2rem;
+        border-top: 1px solid var(--line);
     }
 }

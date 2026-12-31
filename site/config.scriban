@@ -18,9 +18,9 @@ site_project_content_license_name = "CC BY 4.0"
 site_project_content_license_url = "https://creativecommons.org/licenses/by/4.0/"
 
 # All sites of XenoAtom share one address, so a mode that a reader has chosen on another one would come here too without a key of our own.
-template_theme_default_mode = "system"
+template_theme_default_mode = "light"
 template_theme_storage_key = "xenoatom-ui-theme"
-template_theme_override_styles = ["/css/ui.scss"]
+template_theme_override_styles = ["/css/ui.scss", "/css/front.scss"]
 
 with bundle
     js "/js/ui.js"

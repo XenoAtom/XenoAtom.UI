@@ -61,7 +61,7 @@ internal sealed class ShotFolder(string site)
             var width = entry.Files[i];
             var png = Path.Join(raw is null ? Path.GetTempPath() : Directory.CreateDirectory(raw).FullName, raw is null ? $"xaui-shot-{Guid.NewGuid():N}.png" : $"{name}-{width}.png");
             var file = Path.Join(Pictures, GetFileName(name, entry, width));
-            app.Capture(new CaptureOptions { Region = part, Scale = width / part.Width }).Save(png);
+            shot.Capture(app, new CaptureOptions { Region = part, Scale = width / part.Width, ShowSecrets = true }).Save(png);
             Encode(png, file, shot.Quality);
             sizes[i] = new FileInfo(file).Length;
             if (raw is null)
@@ -102,8 +102,8 @@ internal sealed class ShotFolder(string site)
     private static ShotEntry Describe(Shot shot, TestApplication app)
     {
         var part = GetPart(shot, app);
-        var bitmap = app.Capture(new CaptureOptions { Region = part, Scale = 1 });
-        return new ShotEntry((int)Math.Round(part.Width), (int)Math.Round(part.Height), shot.Widths, Convert.ToHexStringLower(SHA256.HashData(bitmap.Pixels))[..16]);
+        var bitmap = shot.Capture(app, new CaptureOptions { Region = part, Scale = 1, ShowSecrets = true });
+        return new ShotEntry((int)Math.Round(part.Width), (int)Math.Round(part.Height), shot.Scale > 0 ? [(int)Math.Round(part.Width * shot.Scale)] : shot.Widths, Convert.ToHexStringLower(SHA256.HashData(bitmap.Pixels))[..16]);
     }
 
     private static void Encode(string png, string webp, int quality)

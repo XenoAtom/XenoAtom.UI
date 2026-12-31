@@ -33,7 +33,7 @@ layout: base
     end
   end
 ~}}
-<div class="page{{ if part_here != "" }} part part-{{ part_here | string.handleize }}{{ end }}">
+<div class="page">
   {{~ if menu != null ~}}
   <nav id="docs-sidebar-menu" class="offcanvas-md offcanvas-start menu-sidebar" tabindex="-1" aria-label="{{ site.docs_menu_label }}">
     <div class="offcanvas-header">
@@ -45,14 +45,14 @@ layout: base
       {{ menu.render { kind: "menu", collapsible: true, depth: 6 } }}
       {{~ else ~}}
       {{~ if page.section == "docs" ~}}
-      <p class="part-title part part-start"><i aria-hidden="true"></i>Start</p>
+      <p class="part-title">Start</p>
       {{~ end ~}}
-      <ul class="page-menu{{ if page.section == "docs" }} part part-start{{ end }}">
+      <ul class="page-menu">
         {{~ for entry in entries ~}}
         {{~ if entry.separator ~}}
       </ul>
-      <p class="part-title part part-{{ entry.title | string.handleize }}"><i aria-hidden="true"></i>{{ entry.title }}</p>
-      <ul class="page-menu part part-{{ entry.title | string.handleize }}">
+      <p class="part-title">{{ entry.title }}</p>
+      <ul class="page-menu">
         {{~ else ~}}
         <li><a href="{{ entry.page.url }}"{{ if entry.page.url == page.url }} aria-current="page"{{ end }}>{{ entry.title }}</a></li>
         {{~ end ~}}
@@ -65,7 +65,7 @@ layout: base
   <div class="page-text js-toc-content">
     <div class="page-top">
       {{~ if part_here != "" ~}}
-      <p class="part-name"><i aria-hidden="true"></i>{{ part_here }}</p>
+      <p class="part-name">{{ part_here }}</p>
       {{~ else if menu != null ~}}
       {{ menu.breadcrumb }}
       {{~ end ~}}

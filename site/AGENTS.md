@@ -15,8 +15,9 @@ The public website, <https://xenoatom.github.io/ui>, built with [lunet](https://
 | `controls/` | The pages of the controls |
 | `docs/menu.yml`, `menu.yml` | The menu of the guide, and the one at the top. A new page needs an entry |
 | `img/shots/` | The pictures of apps. `../eng/site/Shots` takes them. Nobody edits one by hand |
-| `fonts/` | Recursive, the font of the framework, from `../artifacts/timbre` |
-| `.lunet/layouts`, `.lunet/css`, `.lunet/js` | The look, over the [template of XenoAtom](https://github.com/XenoAtom/lunet_template). The colors are those of [Timbre](../artifacts/timbre/DESIGN.md) |
+| `fonts/` | Recursive, the font of the framework, from `../artifacts/timbre`, and Outfit, the font of the logo, for headings |
+| `.lunet/layouts`, `.lunet/css`, `.lunet/js` | The look, over the [template of XenoAtom](https://github.com/XenoAtom/lunet_template). The page is white, or dark, with one accent from [Timbre](../artifacts/timbre/DESIGN.md) for links and buttons. Other colors come from the pictures and from the bands of the logo |
+| `.lunet/includes/bands-*.html` | The bands on the front page. `node ../eng/site/bands.mjs` writes them |
 | `config.scriban` | The name, the address, and the packages of the API reference with a line about each |
 
 How the library works inside, and how to work on it, is in [`../doc`](../doc/readme.md). It does not belong here.
@@ -38,7 +39,7 @@ A page names the dark picture of a shot: `![Files with a folder of photos](../im
 
 ## Parts of the guide
 
-A `separator` in `docs/menu.yml` starts a part. Its title stands in the menu and above the heading of each page, with a hue of its own. The hue comes from the title, in the list `$parts` of `.lunet/css/ui.scss`: a new part needs a line there, and without one it is blue.
+A `separator` in `docs/menu.yml` starts a part. Its title stands in the menu and above the heading of each page.
 
 The comments for the test of the code (`<!-- given: … -->`, `<!-- file: … -->`, `<!-- in: … -->`) are not in the page that a reader gets.
 

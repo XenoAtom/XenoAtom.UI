@@ -32,6 +32,7 @@ internal sealed record Hue(string Dark, string Light, string DarkAccent, string 
     public static readonly Hue Gold = new("#FFCB3D", "#FFD84D", "#8A3FE0", "#7A2BE0");
     public static readonly Hue Violet = new("#5426A6", "#CBB0FF", "#FF8A3B", "#D34A00");
     public static readonly Hue Mint = new("#07603F", "#84E3B5", "#FF5C9E", "#C81E68");
+    public static readonly Hue Teal = new("#005A6E", "#7FDCEB", "#FFB52E", "#B3261E");
 }
 
 /// <summary>Controls on a colored ground, for the front page.</summary>
