@@ -22,6 +22,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: src/global.json
+          dotnet-version: 10.0.x # lunet runs on it
       - run: dotnet test XenoAtom.UI.Docs.Tests -c Release
         working-directory: src
       - run: dotnet test XenoAtom.UI.Site.Tests -c Release # finds an old picture, and names the command that takes it again

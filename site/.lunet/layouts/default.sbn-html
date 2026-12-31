@@ -22,9 +22,9 @@ layout: base
   # What is only for the test of the code does not belong to the page
   text = content | regex.replace `<!--\s*(?:given|file|in):.*?-->\s*` "" "s"
 
-  # A page names the dark picture. Its size and the light one come from the list of the shots
-  for match in (content | regex.matches `<img src="[^"]*/img/shots/([a-z0-9-]+)-dark\.webp"[^>]*?alt="([^"]*)"[^>]*>`)
-    shot = site.data.shots[match[1] + "-dark"]
+  # A page names the picture of one mode, by rule the light one. Its size and the one of the other mode come from the list of the shots
+  for match in (content | regex.matches `<img src="[^"]*/img/shots/([a-z0-9-]+)-(?:dark|light)\.webp"[^>]*?alt="([^"]*)"[^>]*>`)
+    shot = site.data.shots[match[1] + "-light"]
     if shot != null
       width = shot.width > 860 ? 860 : shot.width
       sizes = "(max-width: " + (width + 40) + "px) 94vw, " + width + "px"
