@@ -55,7 +55,8 @@ internal static class MeterShape
     /// <param name="isLow">Whether it is the part from the value up to the start of the light, for a value below it.</param>
     /// <param name="radius">The radius of the corners, also at the value.</param>
     /// <param name="isFromMinimum">Whether the light always begins at the smallest value, as in a battery.</param>
-    public static LitScope Light(Meter control, DrawContext context, RectF64 track, bool isLow = false, double radius = 0, bool isFromMinimum = false)
+    /// <param name="isAtOnce">Whether the edge is at its place at once, and does not glide.</param>
+    public static LitScope Light(Meter control, DrawContext context, RectF64 track, bool isLow = false, double radius = 0, bool isFromMinimum = false, bool isAtOnce = false)
     {
         var length = GetLength(control, track);
         var fraction = control.Fraction;
@@ -63,9 +64,10 @@ internal static class MeterShape
             ? context.Clipping(isLow ? GetPart(control, track, 0, start * length) : GetPart(control, track, start * length, length))
             : radius > 0 ? context.ClippingRound(track, radius) : default;
         var way = (isLow ? fraction : fraction - 1) * length;
-        var edge = context.Following(isLow ? LowEdge : Edge, GetWay(control, way), Motion.Eighth);
+        var motion = isAtOnce ? Motion.None : Motion.Eighth;
+        var edge = context.Following(isLow ? LowEdge : Edge, GetWay(control, way), motion);
         var clip = context.ClippingRound(track, radius);
-        return new LitScope(scope, edge, clip, context.Following(isLow ? LowMarks : Marks, GetWay(control, -way), Motion.Eighth));
+        return new LitScope(scope, edge, clip, context.Following(isLow ? LowMarks : Marks, GetWay(control, -way), motion));
     }
 
     /// <summary>Lets a line that is drawn at the left or at the upper edge stay at the highest value.</summary>
@@ -101,7 +103,7 @@ internal static class MeterShape
 
     /// <summary>Gets the place of the line that <see cref="TryHoldPeak"/> moves.</summary>
     public static RectF64 GetPeak(Meter control, RectF64 track, double line, double over)
-        => control.IsVertical ? RectF64.FromSize(track.Left - over, 0, track.Width + (2 * over), line) : RectF64.FromSize(0, track.Top - over, line, track.Height + (2 * over));
+        => control.IsVertical ? RectF64.FromSize(track.Left - over, track.Top, track.Width + (2 * over), line) : RectF64.FromSize(track.Left, track.Top - over, line, track.Height + (2 * over));
 
     /// <summary>Gets how many of several segments are lit. The first one is as soon as there is something, and the last one only when all is.</summary>
     public static int GetLit(double fraction, int count) => fraction switch

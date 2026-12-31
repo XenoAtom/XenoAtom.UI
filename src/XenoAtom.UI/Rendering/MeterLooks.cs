@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Rendering;
 /// var meter = new Meter { Look = MeterLooks.Battery };   // This one
 /// Application.Current.Use(MeterLooks.Solid);             // All of them
 /// </code>
-/// Each one can have <see cref="LevelControl.Colors"/>, limits, a target and a highest value.
+/// Each one can have <see cref="LevelControl.Colors"/> and limits. All but <see cref="Battery"/> and <see cref="Signal"/> also show a target and a highest value.
 /// </remarks>
 public static class MeterLooks
 {

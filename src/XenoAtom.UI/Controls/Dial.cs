@@ -30,7 +30,13 @@ public sealed partial class Dial : RangeControl
     // Where the hand was last, in this dial, and the place in the range that it has reached. The steps are only in the value that is written, so a slow hand reaches the next one too.
     private PointF64 _hand;
     private SizeF64 _grip;
-    private double _held;
+    private double _place;
+
+    // The place at which the hand began to count, its way since then, and how long the way for the whole range is. Many small ways are added before the division: parts of the range would
+    // lose a little with each one, and the hand would end just before the largest value.
+    private double _start;
+    private double _way;
+    private double _wholeWay;
 
     // How far the dot of the live value has turned, in whole turns. Only the drawing asks for it.
     private double _liveTurn;
@@ -156,7 +162,7 @@ public sealed partial class Dial : RangeControl
         // On its way to its place, the dial is seen away from there. The grip is this distance, so nothing turns under a hand that rests.
         var (seen, held) = (e.GetPosition(this), e.GetHeldPosition(this));
         _grip = new SizeF64(held.X - seen.X, held.Y - seen.Y);
-        (_hand, _held, _isWaiting) = (GetHand(e), Fraction, false);
+        (_hand, _place, _wholeWay, _isWaiting) = (GetHand(e), Fraction, 0, false);
         if (!IsEndless)
         {
             return;
@@ -185,7 +191,7 @@ public sealed partial class Dial : RangeControl
             return;
         }
 
-        var (last, part) = (_hand, (e.Modifiers & KeyModifiers.Shift) != 0 ? 1d / FinePart : 1);
+        var (last, longer) = (_hand, (e.Modifiers & KeyModifiers.Shift) != 0 ? FinePart : 1);
         _hand = hand;
         if (_isWaiting)
         {
@@ -196,11 +202,11 @@ public sealed partial class Dial : RangeControl
         if (IsEndless)
         {
             var center = DialShape.GetPlace(this, Bounds).Center;
-            Turn(GetTurn(center, last, hand) / Math.Tau * part);
+            Turn(GetTurn(center, last, hand), Math.Tau * longer);
         }
         else
         {
-            Turn((hand.X - last.X - (hand.Y - last.Y)) / WholeWay * part);
+            Turn(hand.X - last.X - (hand.Y - last.Y), WholeWay * longer);
         }
     }
 
@@ -236,15 +242,33 @@ public sealed partial class Dial : RangeControl
     private void PointTo(PointF64 hand)
     {
         var place = DialShape.GetPlace(this, Bounds);
-        var turn = (Math.Atan2(hand.Y - place.Center.Y, hand.X - place.Center.X) - place.Start) / Math.Tau;
-        _held = 0;
-        Turn(turn);
+        (_place, _wholeWay) = (0, 0);
+        Turn(Math.Atan2(hand.Y - place.Center.Y, hand.X - place.Center.X) - place.Start, Math.Tau);
     }
 
-    /// <summary>Goes on by a part of the way.</summary>
-    private void Turn(double part)
+    /// <summary>Goes on by a way of the hand.</summary>
+    /// <param name="way">The way.</param>
+    /// <param name="wholeWay">How long the way for the whole range is.</param>
+    private void Turn(double way, double wholeWay)
     {
-        _held = IsEndless ? RangeMath.Wrap(_held + part, 0, 1) : RangeMath.Clamp(_held + part, 0, 1);
-        Change(GetAt(_held));
+        if (wholeWay != _wholeWay)
+        {
+            (_start, _way, _wholeWay) = (_place, 0, wholeWay);
+        }
+
+        _way += way;
+        _place = _start + (_way / _wholeWay);
+        if (IsEndless)
+        {
+            _place = RangeMath.Wrap(_place, 0, 1);
+        }
+        else if (_place is < 0 or > 1)
+        {
+            // At an end the way back begins at once.
+            _place = RangeMath.Clamp(_place, 0, 1);
+            (_start, _way) = (_place, 0);
+        }
+
+        Change(GetAt(_place));
     }
 }
