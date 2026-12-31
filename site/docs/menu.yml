@@ -25,3 +25,15 @@ doc:
   - {path: windows.md, title: "Windows"}
   - {path: more-windows.md, title: "Tool windows and windows inside a window"}
   - {path: title-bar.md, title: "The title bar"}
+
+  - {separator: true, title: "Work with the user"}
+  - {path: buttons.md, title: "Buttons and choices"}
+  - {path: text-fields.md, title: "Text fields"}
+  - {path: forms.md, title: "Forms and errors"}
+  - {path: pickers.md, title: "Dates, times and colors"}
+  - {path: commands.md, title: "Commands and shortcuts"}
+  - {path: menus.md, title: "Menus and the command palette"}
+  - {path: dialogs.md, title: "Dialogs, tooltips and toasts"}
+  - {path: input.md, title: "Pointer, focus and keys"}
+  - {path: drag-and-drop.md, title: "Drag and drop"}
+  - {path: files.md, title: "Files and clipboard"}

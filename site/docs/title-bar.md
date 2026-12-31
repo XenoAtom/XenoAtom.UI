@@ -30,7 +30,7 @@ var window = new Window("Letters")
 
 - **The title** is the `Title` of the window.
 - **The icon** appears on Windows and Linux. No window has one on macOS.
-- **`Content`** gets the space between the title and the window buttons. The user can still drag the window by the free parts of the bar.
+- **`Content`** gets the space between the title and the window buttons. It sits at the end of this space, unless you set its `HorizontalAlignment`. The user can still drag the window by the free parts of the bar.
 - **The window buttons** are on the left on macOS, and on the right on Windows and Linux.
 
 Without any of this code, the bar still has the title and the buttons. Its height is part of the `Height` of the window.
@@ -71,4 +71,4 @@ With `TitleBar = null`, your content fills the whole window. Someone still has t
 
 ## Next step
 
-The window is complete. The next part of the guide is about what the user does in it.
+The window is complete. Now let the user do something in it, starting with [buttons and choices](buttons.md).
