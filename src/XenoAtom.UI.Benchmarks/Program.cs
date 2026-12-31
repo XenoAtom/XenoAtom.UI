@@ -9,6 +9,7 @@ using XenoAtom.UI;
 using XenoAtom.UI.Benchmarks;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 
 // Measures what a change costs, with both threads of an app on one. "Update" is the time in which the UI thread measures, arranges and records. "Frame" is the time of the window
@@ -53,6 +54,9 @@ switch (args)
         return;
     case ["docks"]:
         Docks.Run();
+        return;
+    case ["docks", "drag"]:
+        Docks.RunDrag();
         return;
     case ["pages"]:
         Pages.Run();
@@ -233,6 +237,8 @@ namespace XenoAtom.UI.Benchmarks
         public Window Window { get; }
 
         public void Resize(SizeF64 size) => _platform.Resize(size);
+
+        public void Input(in InputEvent input) => _platform.Input(input);
 
         /// <summary>Shows more frames of what moves, one directly after the other.</summary>
         public void Tick(int count)

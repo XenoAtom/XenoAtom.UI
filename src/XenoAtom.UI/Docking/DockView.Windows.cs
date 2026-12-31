@@ -20,6 +20,8 @@ public partial class DockView : IDragOutside
     // They open and close also while the main window is minimized and has no frames.
     private IDisposable? _windowFollower;
 
+    private bool _closesWindow;
+
     /// <summary>
     /// Gets or sets whether a pane can have a window of the system. By default <see langword="true"/>. Otherwise, and on a window system with one window, it floats inside of the main one. An app that
     /// wants neither says so with <see cref="Accepts"/>.
@@ -124,7 +126,7 @@ public partial class DockView : IDragOutside
         }
 
         drag.IsDropped = true;
-        if (!drag.IsAlone && Bind.Previewed.Peek() is { } next && CanChange)
+        if (!drag.IsAlone && FindDropped(drag) is { } next)
         {
             Change(next);
             SystemWindow?.Announce(Describe(drag.Pane, drag.Place));
@@ -176,7 +178,18 @@ public partial class DockView : IDragOutside
             if (_drag?.SourceId != id && !Has(wanted, id))
             {
                 _windows.Remove(id);
-                open.Window.Close();
+                Leave(open.Window);
+
+                // The window below gives the keyboard to the control that had it before. The user has not gone there, so the layout stays as it is.
+                _closesWindow = true;
+                try
+                {
+                    open.Window.Close();
+                }
+                finally
+                {
+                    _closesWindow = false;
+                }
             }
         }
 
@@ -204,6 +217,16 @@ public partial class DockView : IDragOutside
             }
 
             return false;
+        }
+    }
+
+    /// <summary>A window closes. When the user has worked there, the pane before gets the keyboard.</summary>
+    private void Leave(Window window)
+    {
+        // One that floats has the keyboard of the main window also while the user works with another app.
+        if ((window.IsActive || (window.IsInner && ReferenceEquals(_area?.ActiveWindow, window))) && _focusNext is null)
+        {
+            FocusBack();
         }
     }
 
@@ -317,11 +340,11 @@ public partial class DockView : IDragOutside
     /// <returns>The place in the window, or <see langword="null"/> when the pane goes somewhere else.</returns>
     internal RectF64? FindFloatingPlace(DockDrag drag, PointF64 pointer)
     {
-        if (drag.Place is not { Kind: DockPlace.PlaceKind.Window } || HasSeveralWindows)
-        {
-            return null;
-        }
+        return drag.Place is { Kind: DockPlace.PlaceKind.Window } && !HasSeveralWindows ? GetFloatingPlace(drag, pointer) : null;
+    }
 
+    private RectF64 GetFloatingPlace(DockDrag drag, PointF64 pointer)
+    {
         var (area, size) = (_main.GetShownArea(), drag.WindowSize);
         size = new SizeF64(Math.Min(size.Width, area.Width), Math.Min(size.Height, area.Height));
         var left = pointer.X - drag.Grip.X - (IsRightToLeft ? size.Width - drag.TabSize.Width : 0);
@@ -337,23 +360,32 @@ public partial class DockView : IDragOutside
         return new SizeF64(Math.Round(Math.Min(size.Width, area.Width * Largest)), Math.Round(Math.Min(size.Height, area.Height * Largest)));
     }
 
-    /// <summary>Gets the layout after the drop: the one that is previewed, where a window that floats is at its place.</summary>
+    /// <summary>Gets a place with the corner of a window that floats, which follows the pointer.</summary>
+    private DockPlace GetExact(DockDrag drag, DockPlace place)
+    {
+        if (place.Kind != DockPlace.PlaceKind.Window || HasSeveralWindows)
+        {
+            return place;
+        }
+
+        // A layout counts from the start of the text.
+        var (area, window) = (_main.GetShownArea(), GetFloatingPlace(drag, drag.PointInWindow));
+        var left = IsRightToLeft ? area.Right - window.Right : window.Left - area.Left;
+        return DockPlace.Floating(RectF64.FromSize(left, window.Top - area.Top, window.Width, window.Height));
+    }
+
+    /// <summary>Gets the layout after the drop, or <see langword="null"/> when nothing moves. The rules are asked again: since the last move the app can have changed them, and what is there.</summary>
     private DockLayout? FindDropped(DockDrag drag)
     {
-        if (drag.Place is null || Bind.Previewed.Peek() is not { } next)
+        Preview(drag.Wanted);
+        if (drag.Place is not { } place || !IsRight(drag, place) || Bind.Previewed.Peek() is not { } next)
         {
             return null;
         }
 
-        if (FindFloatingPlace(drag, drag.PointInWindow) is not { } place)
-        {
-            return next;
-        }
-
-        // A layout counts from the start of the text.
-        var area = _main.GetShownArea();
-        var left = IsRightToLeft ? area.Right - place.Right : place.Left - area.Left;
-        return drag.GetNext(Bind.Layout.Peek(), DockPlace.Floating(RectF64.FromSize(left, place.Top - area.Top, place.Width, place.Height)));
+        // The one that is previewed has the window already that is at the pointer.
+        var exact = GetExact(drag, place);
+        return exact == place ? next : drag.GetNext(Bind.Layout.Peek(), exact);
     }
 
     private void Open(DockWindow wanted)
@@ -386,9 +418,16 @@ public partial class DockView : IDragOutside
         window.Closing += async e =>
         {
             // When the main window closes or the system ends, the app decides, and the layout keeps the windows for the next time.
-            if (e.Reason == CloseReason.User && !window.IsAskedWithOwner && Bind.Layout.Peek().FindWindow(id) is { } content && !await CloseAsync(DockLayout.GroupsOf(content.Content).SelectMany(GetOpen)).ConfigureAwait(true))
+            if (e.Reason == CloseReason.User && !window.IsAskedWithOwner && Bind.Layout.Peek().FindWindow(id) is { } content)
             {
-                e.IsCanceled = true;
+                await CloseAsync(DockLayout.GroupsOf(content.Content).SelectMany(GetOpen)).ConfigureAwait(true);
+
+                // Somebody can have said no, and some panes cannot be closed. The layout has the window as long as it has a pane.
+                e.IsCanceled = Bind.Layout.Peek().FindWindow(id) is { } left && HasThere(left);
+                if (!e.IsCanceled)
+                {
+                    Leave(window);
+                }
             }
         };
         window.Closed += (_, _) =>

@@ -217,6 +217,17 @@ public sealed partial class DockView : Visual, IDockRoom
 
     private void OnLayoutChanged(DockLayout next)
     {
+        if (_drag is { } drag && Bind.Previewed.Peek() is not null)
+        {
+            // The hand can rest, and the user sees what the app has changed.
+            Preview(drag.Wanted);
+        }
+        else if (Bind.Peeked.Peek() is { } peeked && GetPeeked(next, peeked) is null)
+        {
+            // It was closed, or it is back at its place.
+            Peeked = null;
+        }
+
         var before = _told;
         _told = next;
         if (Changed is not { } changed || before is null)
@@ -261,9 +272,9 @@ public sealed partial class DockView : Visual, IDockRoom
             using var untracked = Run.Untracked();
             var index = view.IndexOf(tab);
             var place = index + 1 < view.Tabs.Count ? DockPlace.Before(_byTab[view.Tabs[index + 1]].Key) : index > 0 ? DockPlace.With(_byTab[view.Tabs[index - 1]].Key) : (DockPlace?)null;
-            if (place is { } next)
+            if (place is { } wanted && Bind.Layout.Peek().Move(pane.Key, wanted) is var next && IsAccepted([pane], next))
             {
-                Change(Bind.Layout.Peek().Move(pane.Key, next));
+                Change(next);
             }
         }
 
@@ -282,7 +293,7 @@ public sealed partial class DockView : Visual, IDockRoom
     }
 
     // The wheel also scrolls what is not active.
-    private bool CanUse(Visual source) => source is not ScrollViewer && CanChange && Bind.Previewed.Peek() is null;
+    private bool CanUse(Visual source) => source is not ScrollViewer && !_closesWindow && CanChange && Bind.Previewed.Peek() is null;
 
     /// <summary>The user does something in a pane, in whichever window.</summary>
     internal void OnPaneUsed(Visual source)
@@ -366,7 +377,7 @@ public sealed partial class DockView : Visual, IDockRoom
     protected override void OnArrange(ArrangeContext context)
     {
         _ = Children;
-        var (bounds, strip) = (context.Bounds, DockStrip.GetWidth(context));
+        var (bounds, strip) = (context.Bounds, GetStripWidth(context));
         if (ReferenceEquals(_left.Parent, this))
         {
             context.Arrange(_left, new RectF64(0, 0, strip, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
@@ -388,10 +399,13 @@ public sealed partial class DockView : Visual, IDockRoom
         }
     }
 
+    /// <summary>Gets how wide a strip is. Two of them always fit into the view.</summary>
+    private static double GetStripWidth(ArrangeContext context) => Math.Min(DockStrip.GetWidth(context), Math.Floor(context.Bounds.Width / 2));
+
     /// <summary>Gets the room between the strips: as the layout has it, and as a drag shows it.</summary>
     internal (RectF64 Now, RectF64 Shown) GetAreas(ArrangeContext context)
     {
-        var (bounds, strip) = (new RectF64(default, context.Bounds.Size), DockStrip.GetWidth(context));
+        var (bounds, strip) = (new RectF64(default, context.Bounds.Size), GetStripWidth(context));
         return (GetArea(LayoutStrips), GetArea(ShownStrips));
 
         RectF64 GetArea((bool Left, bool Right) strips)
@@ -578,30 +592,50 @@ public sealed partial class DockView : Visual, IDockRoom
         bool IsHere(DockKey key) => layout.WindowOf(key)?.Id == ground.WindowId && _rows.TryGetValue(layout.GroupOf(key)!.Id, out var row) && ReferenceEquals(row.Parent, ground);
     }
 
-    /// <summary>Looks again at what the panes say of themselves, with the next frame.</summary>
-    internal void UpdateLater() => Version++;
+    /// <summary>A pane has other tools, or says for the first time which ones. Those of a tab that is not open are shown when it opens, so many tabs do not begin all again for each of them.</summary>
+    internal void OnToolsChanged(Tab tab, Visual? tools)
+    {
+        if (tab.View is { } row && ReferenceEquals(row.OpenTab, tab) && row.EndPart is DockHead head && !ReferenceEquals(head.Tools, tools))
+        {
+            Version++;
+        }
+    }
 
     /// <summary>Makes the window of a pane the active one, when the user works with another one of the app. It takes nothing from other apps.</summary>
     private static void BringToFront(DockGround ground)
     {
-        if (ground.SystemWindow is not { IsActive: false } window)
+        if (ground.SystemWindow is { IsActive: false } window && IsAppActive)
         {
-            return;
+            window.Activate();
         }
+    }
 
-        foreach (var other in Application.Current.SystemWindows)
+    /// <summary>Gets whether the user works with a window of this app.</summary>
+    private static bool IsAppActive
+    {
+        get
         {
-            if (other.IsActive)
+            foreach (var window in Application.Current.SystemWindows)
             {
-                window.Activate();
-                return;
+                if (window.IsActive)
+                {
+                    return true;
+                }
             }
+
+            return false;
         }
     }
 
     /// <summary>Gives the keyboard to a pane with the next frame.</summary>
     private void FocusLater(DockKey key)
     {
+        if (Bind.Layout.Peek().WindowOf(key) is { } own && FindOpenWindow(own.Id) is { } window && (window.State & Hosting.WindowState.Hidden) != 0 && (window.IsInner || IsAppActive))
+        {
+            // It makes no frame while it is minimized, so it comes back from here.
+            window.State &= ~Hosting.WindowState.Hidden;
+        }
+
         _focusNext = key;
         Version++;
     }
@@ -648,10 +682,9 @@ public sealed partial class DockView : Visual, IDockRoom
         }
 
         view!.Row.Gap = gap;
-        view.Row.WidthBefore = drag?.Rows.TryGetValue(group.Id, out var before) == true ? before.Width : null;
         var open = group.Selected is { } selected && Find(selected) is { } wanted && drag?.Has(selected) != true && wanted.Tab is { } wantedTab && ReferenceEquals(wantedTab.View, view)
             ? wantedTab
-            : FindOpen(view, layout);
+            : FindOpen(view, layout, group.Id);
         if (!ReferenceEquals(view.SelectedTab, open))
         {
             view.ChooseFromDock(open);
@@ -660,9 +693,14 @@ public sealed partial class DockView : Visual, IDockRoom
         return view;
     }
 
-    /// <summary>Finds the tab that opens in a row whose own one is away: the one that was used last.</summary>
-    private Tab FindOpen(TabView view, DockLayout layout)
+    /// <summary>Finds the tab that is open in a row while a drag shows another one there: its own one, or without it the one that was used last.</summary>
+    private Tab FindOpen(TabView view, DockLayout layout, int id)
     {
+        if (FindGroup(Bind.Layout.Peek(), id)?.Selected is { } own && _panes.GetValueOrDefault(own)?.Tab is { } there && ReferenceEquals(there.View, view))
+        {
+            return there;
+        }
+
         foreach (var key in layout.Recent)
         {
             if (_panes.GetValueOrDefault(key)?.Tab is { } tab && ReferenceEquals(tab.View, view))

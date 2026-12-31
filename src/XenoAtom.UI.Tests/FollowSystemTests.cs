@@ -151,6 +151,18 @@ public sealed class FollowSystemTests
     }
 
     [TestMethod]
+    public void WhatAsksForReducedMotion_FollowsTheSystemAndTheApp()
+    {
+        Button button = null!;
+        using var app = TestApplication.Show(button = new Button("Play").IsEnabled(static () => !Application.Current.HasReducedMotion));
+        Assert.IsTrue(button.IsEnabled);
+        app.System.HasReducedMotion = true;
+        Assert.IsFalse(button.IsEnabled);
+        app.Run(() => app.Application.ReducesMotion = false);
+        Assert.IsTrue(button.IsEnabled);
+    }
+
+    [TestMethod]
     public void MotionOfTheApp_CountsMoreThanTheSystem()
     {
         using var app = Show(new SystemSettings { HasReducedMotion = true });

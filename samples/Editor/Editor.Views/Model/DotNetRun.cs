@@ -232,8 +232,12 @@ public sealed class DotNetRun : IDisposable
         }
     }
 
-    /// <summary>Stops the run.</summary>
-    public void Stop() => _end?.Cancel();
+    /// <summary>Stops the run, and one that waits for its end does not start.</summary>
+    public void Stop()
+    {
+        _asked++;
+        _end?.Cancel();
+    }
 
     /// <inheritdoc/>
     public void Dispose() => Stop();

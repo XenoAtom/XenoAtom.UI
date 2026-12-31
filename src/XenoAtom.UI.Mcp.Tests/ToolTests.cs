@@ -172,6 +172,22 @@ public class ToolTests
     }
 
     [TestMethod]
+    public void APictureThatIsAllNew_HasNoMarks()
+    {
+        using var scope = new ToolScope(CreateCounter);
+        scope.Call("ui_screenshot", """{ "keep": "dark" }""");
+        scope.App.Run(() => scope.App.Application.Use(Theme.Aubade));
+        scope.App.FinishMotion();
+        var result = scope.CallRaw("ui_screenshot", """{ "compare": "dark" }""");
+        var text = string.Concat(result.Content.OfType<TextContentBlock>().Select(static block => block.Text));
+        Assert.Contains("of the picture is different, so it has no marks", text);
+        var now = scope.CallRaw("ui_screenshot", "{}");
+        CollectionAssert.AreEqual(GetPicture(now), GetPicture(result));
+
+        static byte[] GetPicture(CallToolResult result) => result.Content.OfType<ImageContentBlock>().Single().DecodedData.ToArray();
+    }
+
+    [TestMethod]
     [DataRow("ui_tree", """{ "nodes": "1" }""", "The arguments are app, node, visual, limit")]
     [DataRow("ui_tree", """{ "limit": 0 }""", "from 1 to 2000")]
     [DataRow("ui_get", "{}", "\"node\" is missing")]

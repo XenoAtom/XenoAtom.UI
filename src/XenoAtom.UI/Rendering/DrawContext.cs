@@ -646,7 +646,7 @@ public readonly ref struct DrawContext
         var role = color.IsInherited ? Ink : color;
         var ground = role == ThemeColor.OnAccent ? ThemeColor.Accent : role == ThemeColor.OnFault ? ThemeColor.Fault : role == ThemeColor.OnSignal ? ThemeColor.Signal : ThemeColor.Plate;
         var contrast = LoopPainter.GetContrast(ink, Theme[ground]);
-        var isCalm = _visual.SystemWindow!.Application!.TracksReducedMotion;
+        var isCalm = _visual.SystemWindow!.Application!.HasReducedMotion;
         _run.AddFigure(new Scenes.SceneFigure
         {
             Painter = LoopPainter.Default,

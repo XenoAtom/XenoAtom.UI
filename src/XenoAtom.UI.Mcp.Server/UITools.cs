@@ -25,6 +25,9 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
     private const int MaxSearchedNodes = 10_000;
     private const int MaxMatches = 50;
     private const int MaxRegions = 10;
+
+    // With a larger share of different pixels, a compared picture is given without marks.
+    private const double MaxMarkedShare = .75;
     private const int MaxKept = 20;
     private const int MaxLogs = 10;
     private const int MaxCutNodes = 5;
@@ -826,6 +829,14 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
         if (comparison.IsEqual)
         {
             text.Append("No pixel differs.\n");
+            return null;
+        }
+
+        // After another theme the marks would cover all of it, and nobody could see the new look.
+        var share = (double)comparison.DifferentPixels / comparison.ComparedPixels;
+        if (share > MaxMarkedShare)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"{Math.Floor(share * 100):0} % of the picture is different, so it has no marks.\n");
             return null;
         }
 
