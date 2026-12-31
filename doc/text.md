@@ -104,6 +104,7 @@ A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees. For s
 - **`IsReadOnly`** lets the user select, and change nothing.
 - **`Select(start, length)`** selects a part, such as a file name without its ending. `SelectAll` selects everything.
 - **Size:** a field is 200 units wide, or what the layout gives it. It does not grow with its text: a long text goes to the side, so that the caret is seen.
+- **A very long text**, such as a file that somebody has pasted by mistake, costs only what is seen: above 8,192 characters, only the text around the caret gets glyphs.
 
 ### Errors and values
 

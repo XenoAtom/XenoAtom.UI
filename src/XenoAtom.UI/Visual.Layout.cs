@@ -457,8 +457,13 @@ public partial class Visual
             },
             vertical == VerticalAlignment.Stretch && double.IsNaN(fixedHeight),
             scale);
-        Position = Parent!.Mirror(x, y, width);
-        Size = new SizeF64(width, height);
+        var (position, size) = (Parent!.Mirror(x, y, width), new SizeF64(width, height));
+        if (Bind.Position.Peek() != position || Bind.Size.Peek() != size)
+        {
+            Window!.OnPlaced();
+        }
+
+        (Position, Size) = (position, size);
         _arrange!.Start();
     }
 

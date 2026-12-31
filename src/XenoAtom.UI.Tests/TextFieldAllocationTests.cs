@@ -18,11 +18,13 @@ public sealed class TextFieldAllocationTests
     private static readonly TestOptions s_options = new() { Features = PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput };
 
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void AKey_AllocatesNothing_InALongText(bool isSecret)
+    [DataRow(false, 100)]
+    [DataRow(true, 100)]
+    [DataRow(false, 2000)]
+    [DataRow(true, 2000)]
+    public void AKey_AllocatesNothing_InALongText(bool isSecret, int count)
     {
-        var field = Create(isSecret);
+        var field = Create(isSecret, count);
         using var app = TextFieldTests.Start(field, s_options);
         app.Run(() => field.Focus());
         app.PressKey(Key.End);
@@ -34,11 +36,13 @@ public sealed class TextFieldAllocationTests
     }
 
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void TheCaret_AndASelectionThatGrows_AllocateNothing(bool isSecret)
+    [DataRow(false, 100)]
+    [DataRow(true, 100)]
+    [DataRow(false, 2000)]
+    [DataRow(true, 2000)]
+    public void TheCaret_AndASelectionThatGrows_AllocateNothing(bool isSecret, int count)
     {
-        var field = Create(isSecret);
+        var field = Create(isSecret, count);
         using var app = TextFieldTests.Start(field, s_options);
         app.Run(() => field.Focus());
         app.Run(() => field.Editor.Select(50, new TextPosition(50)));
@@ -55,7 +59,7 @@ public sealed class TextFieldAllocationTests
     [TestMethod]
     public void APointerThatSelects_AllocatesNothing()
     {
-        var field = Create(isSecret: false);
+        var field = Create(isSecret: false, 100);
         using var app = TextFieldTests.Start(field, s_options);
         TextFieldKeyTests.Press(app, new PointF64(20, 14));
         var x = 30;
@@ -70,6 +74,20 @@ public sealed class TextFieldAllocationTests
         Assert.IsGreaterThan(1, field.Editor.Selection.Length);
     }
 
+    [TestMethod]
+    public void AFirstLetterThatTurnsAVeryLongText_AllocatesNothing()
+    {
+        var field = Create(isSecret: false, 2000);
+        using var app = TextFieldTests.Start(field, s_options);
+        app.Run(() => field.Focus());
+        app.PressKey(Key.Home);
+        AssertNoAllocation(app, () =>
+        {
+            app.Type("א");
+            app.PressKey(Key.Backspace);
+        });
+    }
+
     /// <summary>Says which thread it was, when there are two.</summary>
     private static void AssertNoAllocation(TestApplication app, Action action)
     {
@@ -77,9 +95,9 @@ public sealed class TextFieldAllocationTests
         Assert.AreEqual(default, bytes);
     }
 
-    private static TextField Create(bool isSecret)
+    private static TextField Create(bool isSecret, int count)
     {
-        var text = string.Join(' ', Enumerable.Repeat("a word and one more", 100));
+        var text = string.Join(' ', Enumerable.Repeat("a word and one more", count));
         if (!isSecret)
         {
             return new TextBox().Text(text).Width(200);

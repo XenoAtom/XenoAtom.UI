@@ -126,5 +126,5 @@ public sealed class FloatLookTests
         return pixel.R + pixel.G + pixel.B;
     }
 
-    private TestApplication Show() => new(() => new Window("Test") { Width = 400, Height = 220, Content = new VStack(_button) });
+    private TestApplication Show() => new(() => new Window("Test") { Width = 400, Height = 220, Content = new VStack(_button) }, Moving.Options);
 }

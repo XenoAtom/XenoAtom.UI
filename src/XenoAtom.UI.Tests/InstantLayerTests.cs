@@ -38,7 +38,7 @@ public sealed class InstantLayerTests
 
     [TestMethod]
     [DynamicData(nameof(Kinds))]
-    public void WhatFloats_FadesByDefault(string kind, bool hasWindows)
+    public void WhatFloats_MovesByDefault(string kind, bool hasWindows)
     {
         using var app = Show(isAnimated: true, hasWindows, out var button);
         var close = Open(app, button, kind);
@@ -94,8 +94,12 @@ public sealed class InstantLayerTests
     {
         using var app = Show(isAnimated, hasWindows: false, out var button);
         Change(() => app.Window.Use(Theme.Aubade));
-        Change(() => app.Window.Use(new DraftSkin()));
         Change(() => button.Use(Theme.Marcato));
+
+        // With another layout it is there at once in each case.
+        app.Run(() => app.Window.Use(Theme.Aubade with { Density = Density.Touch }));
+        app.Turn();
+        AssertRests(app);
 
         void Change(Action change)
         {
@@ -194,10 +198,10 @@ public sealed class InstantLayerTests
 
     private static bool StaysInTheWindow(string kind) => kind is "Dialog" or "Toast";
 
-    /// <summary>The last picture of what has closed is still there. A window of its own closes at once in any case.</summary>
+    /// <summary>The last picture of what has closed is still there. A window of its own closes at once in any case, and so does a list that lies over its field: the choice is read there.</summary>
     private static void AssertLeaves(TestApplication app, string kind, bool hasWindows)
     {
-        Assert.AreEqual(!hasWindows || StaysInTheWindow(kind), app.Window.Motions.Leaving.Count > 0);
+        Assert.AreEqual(kind != "Select" && (!hasWindows || StaysInTheWindow(kind)), app.Window.Motions.Leaving.Count > 0);
         Assert.IsEmpty(app.Platform.Popups);
     }
 

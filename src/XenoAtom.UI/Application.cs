@@ -527,14 +527,11 @@ public sealed class Application
         bool Follows(SystemLook look) => (FollowSystem & look) != 0;
     }
 
-    private void FadeLook(bool isOther)
+    private void FadeLook(LookPart changed)
     {
-        if (isOther)
+        foreach (var window in _windows)
         {
-            foreach (var window in _windows)
-            {
-                window.FadeLook(window.Scope);
-            }
+            window.FadeLook(window.Scope, changed);
         }
     }
 

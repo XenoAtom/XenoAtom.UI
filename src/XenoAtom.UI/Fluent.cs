@@ -52,10 +52,8 @@ public static class Fluent
         public T Use(Theme theme)
         {
             ArgumentNullException.ThrowIfNull(theme);
-            if (self.GetOwnScope().Use(theme))
-            {
-                self.Window?.FadeLook(self.Scope);
-            }
+            var changed = self.GetOwnScope().Use(theme);
+            self.Window?.FadeLook(self.Scope, changed);
 
             return self;
         }
@@ -67,10 +65,8 @@ public static class Fluent
         public T Use(Skin skin)
         {
             ArgumentNullException.ThrowIfNull(skin);
-            if (self.GetOwnScope().Use(skin))
-            {
-                self.Window?.FadeLook(self.Scope);
-            }
+            var changed = self.GetOwnScope().Use(skin);
+            self.Window?.FadeLook(self.Scope, changed);
 
             return self;
         }

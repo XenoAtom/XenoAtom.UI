@@ -11,6 +11,9 @@ namespace XenoAtom.UI;
 /// <summary>Remembers where a part of a visual is, such as the thumb of a switch.</summary>
 internal sealed class MovingPart(WindowMotions motions, int number, int part, MovingPart? next)
 {
+    // From less than this a mark seems to fly in.
+    private const double StartScale = .5;
+
     private MovingPlace _place = new(default);
     private PointF64 _target;
     private Motion _motion;
@@ -24,6 +27,9 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     // What decides, beside the value, where it is, and whether this is something else than in the scene before.
     private (SizeF64 Size, bool IsRightToLeft, ControlRenderer? Renderer) _shape;
     private bool _hasNewShape;
+    private bool _comes;
+    private bool _fadesIn;
+    private MovingPlace? _last;
 
     public int Part => part;
 
@@ -44,13 +50,44 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
         _shape = shape;
     }
 
+    /// <summary>Gets whether it grows, or will in the next scene.</summary>
+    public bool IsComing => _comes || !_place.Scale.HasEnded(motions.Clock);
+
+    /// <summary>Lets it grow to its size once, where it is.</summary>
+    public void Come(Motion motion, double speed) => (_motion, _speed, _target, _comes) = (motion, speed, default, true);
+
+    /// <summary>Gets whether it was in no scene yet.</summary>
+    public bool IsNew => _scene == -1;
+
+    /// <summary>Gets where it is.</summary>
+    public MovingPlace Place => _place;
+
+    /// <summary>Lets it fade in when it is in a scene for the first time.</summary>
+    public void FadeIn(Motion motion, double speed) => (_motion, _speed, _target, _fadesIn) = (motion, speed, default, true);
+
+    /// <summary>Lets it go on from another one that is still seen, when it is in a scene for the first time.</summary>
+    public void ComeBackFrom(in MovingPlace place) => _last = place;
+
     /// <summary>Begins the group of the part in a scene. What is in it has its place in the group around, so only the way is added to it.</summary>
-    public void BeginGroup(Scene scene)
+    /// <param name="scene">The scene.</param>
+    /// <param name="origin">The place in the group around that stays where it is while the part grows.</param>
+    public void BeginGroup(Scene scene, PointF64 origin)
     {
         if (motions.IsComposing)
         {
             // With another shape the same value is somewhere else, and that is no step.
-            if (_scene != motions.Scenes.Before || motions.HasNoWays || motions.IsReduced || _hasNewShape)
+            if (_fadesIn && IsNew && _motion != Motion.None && !motions.HasNoWays && !motions.IsReduced)
+            {
+                _place = new MovingPlace(_target) { Fade = _last?.Fade ?? new MovingValue(WindowMotions.FirstStep) };
+                motions.Fade(ref _place.Fade, 1, _motion, _speed);
+            }
+            else if (_comes && !motions.HasNoWays && !motions.IsReduced)
+            {
+                _place = new MovingPlace(_target) { Fade = new MovingValue(0), Scale = new MovingValue(StartScale) };
+                motions.Fade(ref _place.Fade, 1, _motion, _speed);
+                motions.Grow(ref _place.Scale, 1, _motion, _speed);
+            }
+            else if (_scene != motions.Scenes.Before || motions.HasNoWays || motions.IsReduced || _hasNewShape)
             {
                 (_place, _lastStep) = (new MovingPlace(_target), null);
             }
@@ -63,10 +100,10 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
                 motions.Go(ref _place, _target, _motion, _speed);
             }
 
-            (_scene, _hasNewShape) = (motions.Scenes.Last, false);
+            (_scene, _hasNewShape, _comes) = (motions.Scenes.Last, false, false);
         }
 
-        scene.BeginGroup(new SceneGroup { Number = number, Part = part, Offset = _target, Opacity = 1 });
+        scene.BeginGroup(new SceneGroup { Number = number, Part = part, Offset = _target, Opacity = 1, Origin = origin });
         _place.AddTo(scene, motions.Clock);
     }
 }

@@ -20,7 +20,7 @@ public sealed class GallerySettingsTests
         {
             JsonElement[] values = setting.Value.TryGetProperty("enum", out var names) ? [.. names.EnumerateArray()]
                 : setting.Value.TryGetProperty("minimum", out var minimum) ? [minimum, setting.Value.GetProperty("maximum")]
-                : [JsonDocument.Parse("true").RootElement];
+                : [JsonDocument.Parse("true").RootElement, JsonDocument.Parse("false").RootElement];
             var isDefaultSeen = false;
             foreach (var value in values)
             {
@@ -30,7 +30,7 @@ public sealed class GallerySettingsTests
                 isDefaultSeen |= isDefault;
             }
 
-            Assert.AreEqual(setting.Value.TryGetProperty("enum", out _), isDefaultSeen);
+            Assert.AreNotEqual(setting.Value.TryGetProperty("minimum", out _), isDefaultSeen);
         }
     }
 

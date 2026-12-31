@@ -45,6 +45,7 @@ public sealed class InstantTests
     {
         var button = new Button("Go");
         using var app = Show(new VStack(button, new Probe(100, 50)));
+        app.Run(() => app.Application.Motions = MotionSettings.None);
         var normal = app.Capture();
         app.Find<Button>().Hover();
         var hovered = app.Capture();
@@ -63,6 +64,7 @@ public sealed class InstantTests
     public void ControlWithAState_SharesItsPicture()
     {
         using var app = Show(new VStack([.. Enumerable.Range(0, 5).Select(static i => new Button($"{i}"))]));
+        app.Run(() => app.Application.Motions = MotionSettings.None);
         var pictures = Count();
         app.FindAll<Button>()[2].Hover();
         Assert.AreEqual(pictures, Count());

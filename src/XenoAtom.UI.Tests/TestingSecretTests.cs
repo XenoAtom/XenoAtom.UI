@@ -111,7 +111,7 @@ public sealed class TestingSecretTests
         var isOpen = new State<bool>(true);
         using var app = TestApplication.Show(new VStack(
             new Field(new Probe(20, 20)),
-            new If(() => isOpen.Value, static () => new Probe(60, 40) { Fill = ThemeColor.Ink }).Transition(Transition.Fade, Motion.Quarter)));
+            new If(() => isOpen.Value, static () => new Probe(60, 40) { Fill = ThemeColor.Ink }).Transition(Transition.Fade, Motion.Quarter)), Moving.Options);
         app.Capture();
         app.Window.InvalidateScene();
         app.Turn();

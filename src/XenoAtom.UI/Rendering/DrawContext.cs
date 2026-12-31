@@ -300,7 +300,20 @@ public readonly ref struct DrawContext
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, or <paramref name="offset"/> is not finite.</exception>
     public PartScope Moving(int part, PointF64 offset) => Moving(part, offset, _visual.ControlMotions.Glide);
 
-    /// <summary>Does the same, for a control that sometimes wants its part to be there at once.</summary>
+    /// <summary>Lets a mark grow from its middle when it was not there before. What is around it, such as the box of a tick, is there at once.</summary>
+    /// <param name="center">Its middle.</param>
+    /// <param name="comes">Whether it was not there before.</param>
+    internal PartScope Coming(PointF64 center, bool comes)
+        => _run.TryBeginComing(_visual, 1, new PointF64(_offset.X + center.X, _offset.Y + center.Y), comes, _visual.ControlMotions.Glide) ? new PartScope(_run) : default;
+
+    /// <summary>Lets something fade in when the visual is seen for the first time. It stays a part of its own, so it can fade out alone.</summary>
+    internal PartScope FadingIn(int part, Motion motion)
+    {
+        _run.BeginFadingIn(_visual, part, motion);
+        return new PartScope(_run);
+    }
+
+    /// <summary>Moves a part like <see cref="Moving(int, PointF64)"/>, for a control that sometimes wants its part to be there at once.</summary>
     internal PartScope Moving(int part, PointF64 offset, Motion motion)
     {
         VerifyPart(part, offset);

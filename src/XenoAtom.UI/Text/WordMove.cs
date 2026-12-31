@@ -52,7 +52,7 @@ internal static class WordMove
     }
 
     /// <summary>Gets whether a move by word stops here. Signs such as a comma are a word on Windows, and are passed over elsewhere.</summary>
-    private static bool IsWord(ReadOnlySpan<char> text, TextRange word, bool skipsSigns)
+    public static bool IsWord(ReadOnlySpan<char> text, TextRange word, bool skipsSigns)
     {
         foreach (var rune in text[word.Start..word.End].EnumerateRunes())
         {

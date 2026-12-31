@@ -211,7 +211,7 @@ public sealed class MeterTests
 
     private static Meter Create(double value) => new() { Name = "Memory", Value = value, Maximum = 32, Unit = "GiB", CautionFrom = 24, FaultFrom = 29, HoldsPeak = true };
 
-    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 400, Height = 200, Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Start } });
+    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 400, Height = 200, Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Start } }, Moving.Options);
 
     private static void AssertRests(TestApplication app) => Assert.AreEqual(0, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(3))).Frames);
 

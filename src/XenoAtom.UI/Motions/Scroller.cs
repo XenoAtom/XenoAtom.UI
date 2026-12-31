@@ -59,6 +59,9 @@ internal sealed class Scroller : Run
     /// <summary>Gets the scroll viewer for a scene.</summary>
     public ref readonly SceneScroll Scroll => ref _scroll;
 
+    /// <summary>Gets whether no way is seen, however long somebody wants it to take.</summary>
+    private bool IsAtOnce => _window.Application is { } application && (application.IsStill || application.TracksReducedMotion);
+
     public override string ToString() => $"Scroll {_viewer}";
 
     /// <summary>Gets how far the content is moved when it is at an offset.</summary>
@@ -98,7 +101,7 @@ internal sealed class Scroller : Run
         }
 
         var isNew = target != GetOffset(_known, max, _window.Scale);
-        if (isNew && _viewer.PeekMotion(offset) == Motion.None)
+        if (isNew && (IsAtOnce || _viewer.PeekMotion(offset) == Motion.None))
         {
             return target;
         }
@@ -138,6 +141,13 @@ internal sealed class Scroller : Run
 
     /// <summary>Gets an offset that has counted from another place. When it is the same place, it is exactly the same offset.</summary>
     private PointF64 Move(PointF64 offset, double origin) => new(offset.X, offset.Y + (_origin - origin));
+
+    /// <summary>Gets the offset between the ends of the content, without a dependency of the current run.</summary>
+    public PointF64 PeekOffset()
+    {
+        using var untracked = Untracked();
+        return GetOffset(_viewer.Offset, _viewer.MaxOffset, _window.Scale);
+    }
 
     /// <summary>Hears from the window thread where the user has scrolled the content.</summary>
     public void OnScrolled(in ToldScroll scroll)
@@ -217,7 +227,7 @@ internal sealed class Scroller : Run
         var offset = _viewer.Offset;
         var wanted = GetOffset(offset, max, scale);
         var application = _window.Application!;
-        var (speed, isAtOnce) = (application.MotionSpeed, application.IsStill || application.TracksReducedMotion);
+        var (speed, isAtOnce) = (application.MotionSpeed, IsAtOnce);
         var duration = _scroll.Duration;
 
         // It is for this write only, also when that changes nothing.

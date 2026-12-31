@@ -36,6 +36,10 @@ internal sealed class AppRun(string folder, string app, bool usesGpu, int lines)
             info.ArgumentList.Add("--gpu");
         }
 
+        // glibc 2.43 on Arm asks Linux for pages of 2 MB for each heap of a thread. Whether there are some depends on what else has run on the computer, and then the same app has 14 to
+        // 22 MB more. So nobody gets them, unless the variable says something else.
+        info.Environment.TryAdd("GLIBC_TUNABLES", "glibc.malloc.hugetlb=0");
+
         Screen.MoveOut();
         var started = Stopwatch.GetTimestamp();
         _process = Process.Start(info)!;

@@ -11,6 +11,9 @@ namespace XenoAtom.UI.Controls;
 /// <summary>One of the choices of a <see cref="RadioGroup"/>. <see cref="RadioButton{T}"/> has the value for which it stands.</summary>
 public abstract partial class RadioButton : Pressable
 {
+    // Whether it had its dot in its last picture.
+    private DrawnMark _drawn;
+
     private protected RadioButton()
     {
     }
@@ -33,6 +36,9 @@ public abstract partial class RadioButton : Pressable
     /// <inheritdoc/>
     /// <remarks><see cref="IsOn"/> has the bit 4. A pointer that goes along the row leaves no trail.</remarks>
     protected override int FadingStates => IsOn ? 4 : 0;
+
+    /// <summary>Gets whether the dot in the next picture was not there before.</summary>
+    internal bool TakeNewMark(bool hasMark) => _drawn.Take(this, hasMark);
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

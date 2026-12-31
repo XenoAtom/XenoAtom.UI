@@ -33,7 +33,15 @@ public sealed class WindowFadeTests
         var middle = GetBrightness(app);
         app.Advance(Motion.Sixteenth.Duration);
         var end = GetBrightness(app);
-        Assert.IsTrue(old <= start && start < middle && middle < end, $"{old}, {start}, {middle}, {end}");
+        if (isReduced)
+        {
+            Assert.AreEqual(end, start, "Who wants less motion has the next look at once.");
+        }
+        else
+        {
+            Assert.IsTrue(old <= start && start < middle && middle < end, $"{old}, {start}, {middle}, {end}");
+        }
+
         Assert.AreEqual(GetBrightness(Theme.Aubade), end);
         app.Advance(TimeSpan.FromSeconds(1));
         Assert.IsNull(app.Platform.NextFrame, "Nothing runs while nothing changes.");

@@ -402,6 +402,41 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         _items.Add(new Item(ItemKind.Part) { Part = moving });
     }
 
+    /// <summary>Begins a part of a visual that grows to its size when it has just come. When it has arrived it is a part no more, and shares its picture again.</summary>
+    /// <param name="visual">The visual.</param>
+    /// <param name="part">The number of the part.</param>
+    /// <param name="center">The place in this group that stays where it is.</param>
+    /// <param name="comes">Whether it was not there before.</param>
+    /// <param name="motion">How long it takes.</param>
+    /// <returns>Whether there is a part.</returns>
+    public bool TryBeginComing(Visual visual, int part, PointF64 center, bool comes, Motion motion)
+    {
+        var moving = window.Motions.FindPart(visual.Number, part);
+        if (!comes ? moving is not { IsComing: true } : motion == Motion.None)
+        {
+            return false;
+        }
+
+        moving ??= window.Motions.GetPart(visual.Number, part);
+        if (comes)
+        {
+            moving.Come(motion, window.Application!.MotionSpeed);
+        }
+
+        Close();
+        _items.Add(new Item(ItemKind.Part) { Part = moving, Offset = center });
+        return true;
+    }
+
+    /// <summary>Begins a part of a visual that fades in when it is seen for the first time.</summary>
+    public void BeginFadingIn(Visual visual, int part, Motion motion)
+    {
+        var moving = window.Motions.GetPart(visual.Number, part);
+        moving.FadeIn(motion, window.Application!.MotionSpeed);
+        Close();
+        _items.Add(new Item(ItemKind.Part) { Part = moving });
+    }
+
     /// <summary>Begins a part of a visual that goes the same way again and again.</summary>
     public void BeginLoop(Visual visual, PointF64 from, PointF64 to, Motion period)
     {
@@ -566,7 +601,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                     scene.EndGroup();
                     break;
                 case ItemKind.Part:
-                    item.Part!.BeginGroup(scene);
+                    item.Part!.BeginGroup(scene, Add(offset, item.Offset));
                     AddTo(scene, offset, around, ref next);
                     scene.EndGroup();
                     break;

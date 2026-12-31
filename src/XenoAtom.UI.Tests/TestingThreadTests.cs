@@ -205,7 +205,7 @@ public sealed class TestingThreadTests
     }
 
     private static TestApplication Show(Visual content, Action presenting)
-        => new(() => new Window("Test") { Content = content }, new TestOptions { Threads = TestThreads.Two, Presenting = presenting });
+        => new(() => new Window("Test") { Content = content }, new TestOptions { HasMotion = true, Threads = TestThreads.Two, Presenting = presenting });
 
     private static void Allocate(int bytes) => s_kept = bytes == 0 ? s_kept : new byte[bytes];
 }

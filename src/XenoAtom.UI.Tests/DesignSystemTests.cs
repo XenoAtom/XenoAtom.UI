@@ -144,7 +144,7 @@ public sealed partial class DesignSystemTests
         foreach (var (motion, token) in new[] { (Motion.Grace, "grace"), (Motion.Sixteenth, "sixteenth"), (Motion.Eighth, "eighth"), (Motion.Quarter, "quarter") })
         {
             // Timbre writes whole milliseconds.
-            Assert.AreEqual(ParseUnits(durations.GetProperty(token).GetProperty("$value").GetString()!), motion.GetDuration(120).TotalMilliseconds, 1, token);
+            Assert.AreEqual(ParseUnits(durations.GetProperty(token).GetProperty("$value").GetString()!), motion.GetDuration(1).TotalMilliseconds, 1, token);
         }
     }
 

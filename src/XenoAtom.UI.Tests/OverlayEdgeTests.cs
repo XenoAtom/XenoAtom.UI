@@ -346,7 +346,7 @@ public sealed class OverlayEdgeTests
         app.Turn();
     }
 
-    private static TestApplication Create(Visual content) => new(() => new Window("Test") { Width = 400, Height = 200, Content = content });
+    private static TestApplication Create(Visual content) => new(() => new Window("Test") { Width = 400, Height = 200, Content = content }, Moving.Options);
 
     private sealed class Failing : Visual
     {
