@@ -68,3 +68,11 @@ doc:
   - {path: threads.md, title: "Work on other threads"}
   - {path: long-work.md, title: "Progress and cancel"}
   - {path: errors.md, title: "When something fails"}
+
+  - {separator: true, title: "Make it right"}
+  - {path: testing.md, title: "Tests without a window"}
+  - {path: test-pictures.md, title: "Pictures and trees in tests"}
+  - {path: inspector.md, title: "The inspector"}
+  - {path: diagnostics.md, title: "Why is it slow, why did it change"}
+  - {path: warnings.md, title: "Warnings of the compiler"}
+  - {path: agents.md, title: "Agents"}

@@ -91,4 +91,4 @@ Run with a debugger to stop at the first exception. A wrong thread, for example,
 
 ## Next step
 
-Your app now works, also when something goes wrong. The next part helps you keep it that way.
+Your app now works, also when something goes wrong. To keep it that way, [write a test](testing.md).
