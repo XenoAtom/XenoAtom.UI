@@ -376,6 +376,12 @@ public sealed class EditorWindow
 
     private async Task<bool> AskAsync(OpenText[] texts)
     {
+        // Something else can have closed the window while a text was written, and then nobody is left to answer.
+        if (_session.HasEnded)
+        {
+            return false;
+        }
+
         var (question, details) = texts is [var one]
             ? (one.Outside == OutsideChange.Gone ? $"Write {one.Name} again?" : $"Save the changes in {one.Name}?", one.Outside == OutsideChange.Gone ? "The file is not on the disk any more. This is the only copy of its text." : "Nobody can bring them back later.")
             : ($"Save the changes in {texts.Length} files?", string.Join(", ", texts.Take(6).Select(static text => text.Name)) + (texts.Length > 6 ? " and others" : ""));
@@ -682,7 +688,7 @@ public sealed class EditorWindow
         }
 
         return _session.Folder is { } folder
-            && await NameDialog.AskAsync(_context, $"Save {text.Name}", "Save", $"A name in {folder.Name}, such as notes/ideas.txt", name, NameDialog.CheckWay) is { } way
+            && !_session.HasEnded && await NameDialog.AskAsync(_context, $"Save {text.Name}", "Save", $"A name in {folder.Name}, such as notes/ideas.txt", name, NameDialog.CheckWay) is { } way
             && await text.SaveAsync(folder.GetPath(way), replacesChanges: false);
     }
 
