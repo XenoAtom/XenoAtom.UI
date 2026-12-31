@@ -41,13 +41,17 @@
 <div class="intro"><h2 id="code">This code is this window</h2><p>Two values, and a function for each text that shows them. A click on “One more” changes <code>people</code>, and both texts follow.</p></div>
 <div class="pair">{{ include "bill.sbn-html" }}<div class="window">{{ include "shot.sbn-html" "bill" "The window Share a bill: 21.60 each" "480px" }}</div></div>
 </section>
+<section class="section front-agent" aria-labelledby="agent">
+<div class="intro"><h2 id="agent">An agent can use your app</h2><p>Through MCP, an agent reads the tree of a running app, clicks with a pointer of its own, and takes a picture. Here it finds the service that has failed, and starts it.</p></div>
+<div class="motion"><div class="window">{{ include "shot.sbn-html" "agent" "The app System: the pointer of an agent chooses the service printer.hall, which has failed, and presses Start" "(max-width: 1100px) 96vw, 1040px" }}</div></div>
+</section>
 <section class="section front-different" aria-labelledby="different">
 <div class="intro"><h2 id="different">What is different here</h2></div>
 <div class="six"><div><h3>Only what has read a value runs again</h3><p>The tree of controls is built once. When a value changes, the functions that have read it run, and the rest of the window stays as it is.</p></div>
 <div><h3>Replace how a control is drawn</h3><p>A renderer is one class with one method. Your line sets it for one button, for a window or for the app, and the button does not know it.</p></div>
 <div><h3>The window goes on while your code works</h3><p>Your code has a thread of its own, and the window has another. A slow handler never blocks a window that the user moves.</p></div>
 <div><h3>Test without a window</h3><p>A test finds a button as a screen reader does, clicks it and looks at the pixels. It needs no display and no GPU.</p></div>
-<div><h3>An agent can use the app</h3><p>Through MCP, an agent reads the tree of a running app, presses a button, and takes a picture to compare.</p></div>
+<div><h3>One tree for everybody</h3><p>Each control says its role, its name and its state. A screen reader, a test and an agent read the same tree.</p></div>
 <div><h3>One native program</h3><p>NativeAOT keeps the controls that the app uses, and their renderers. Your user needs no .NET on the computer.</p></div></div>
 </section>
 <section class="section front-facts" aria-labelledby="facts">

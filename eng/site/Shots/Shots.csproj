@@ -15,7 +15,6 @@
     <PackageReference Include="XenoAtom.Reactive" GeneratePathProperty="true" />
     <ProjectReference Include="..\..\..\samples\Editor\Editor.Views\Editor.Views.csproj" />
     <ProjectReference Include="..\..\..\samples\Files\Files.Views\Files.Views.csproj" />
-    <ProjectReference Include="..\..\..\samples\Settings\Settings.Views\Settings.Views.csproj" />
     <ProjectReference Include="..\..\..\samples\System\SystemApp.Views\SystemApp.Views.csproj" />
     <ProjectReference Include="..\..\..\src\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
   </ItemGroup>

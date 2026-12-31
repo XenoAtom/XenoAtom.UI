@@ -50,6 +50,43 @@ internal abstract class Shot(string name)
     /// <summary>Gets the title of the window in the picture, or <see langword="null"/> when the app has only one.</summary>
     public string? Title { get; init; }
 
+    /// <summary>Gets what happens in the moving picture, which begins with the still one, or <see langword="null"/> when there is only the still one.</summary>
+    public Action<Film>? Moves { get; init; }
+
+    /// <summary>Gets the pixels of the moving picture for each unit. It has many frames, so it can have fewer than the still one.</summary>
+    public double MovingScale { get; init; } = 1.5;
+
+    /// <summary>Gets how good the frames of the moving picture are, from 0 to 100.</summary>
+    public int MovingQuality { get; init; } = 50;
+
+    /// <summary>Gets whether there is a moving picture in a look: in the two that follow the mode of the page.</summary>
+    public bool MovesIn(ShotLook look) => Moves is not null && look.Ending is ("dark" or "light");
+
+    /// <summary>Takes the frames of the moving picture.</summary>
+    /// <param name="app">The app, as the still picture shows it.</param>
+    /// <param name="options">The part and the scale.</param>
+    /// <param name="take">Gets each frame.</param>
+    public void TakeFrames(TestApplication app, CaptureOptions options, Action<Bitmap> take)
+    {
+        var film = new Film(app, over => take(Draw(over)));
+        Moves!(film);
+
+        Bitmap Draw(FilmOver? over)
+        {
+            var picture = Capture(app, options);
+            if (over is null)
+            {
+                return picture;
+            }
+
+            var part = options.Region ?? RectF64.FromSize(0, 0, Size.Width, Size.Height);
+            var frame = new PictureRecorder();
+            frame.DrawImage(picture, RectF64.FromSize(0, 0, picture.Width, picture.Height));
+            over(frame, Matrix3x2F64.CreateTranslation(-part.Left, -part.Top) * Matrix3x2F64.CreateScale(options.Scale));
+            return frame.ToBitmap(new Size32(picture.Width, picture.Height), new RenderOptions());
+        }
+    }
+
     /// <summary>Gets the computer on which the app runs.</summary>
     public TestOptions Options { get; init; } = s_desktop;
 

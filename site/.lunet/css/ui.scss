@@ -1030,6 +1030,10 @@ kbd {
     margin: 0 auto;
     padding: 3.5rem clamp(20px, 4vw, 48px) 5rem;
 
+    @media (max-width: 700px) {
+        padding-top: 1.6rem;
+    }
+
     h1 {
         margin: 0;
         font-family: var(--title);
@@ -1087,6 +1091,27 @@ kbd {
             min-width: 5rem;
             color: var(--faint);
         }
+
+        @media (max-width: 700px) {
+            flex-wrap: wrap;
+            gap: .4rem;
+            margin-top: 1.4rem;
+
+            input { flex: 1 0 100%; }
+            .found { min-width: 0; }
+        }
+    }
+}
+
+/* The long code of a picture, below the short one */
+.whole-code {
+    margin: -.4rem 0 1.6rem;
+
+    > summary {
+        width: fit-content;
+        padding: .3rem 0;
+        color: var(--accent-ink);
+        cursor: pointer;
     }
 }
 
@@ -1177,5 +1202,32 @@ kbd {
 
     .look-marcato {
         background: #000;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   The button that stops a moving picture */
+
+.motion,
+.stand {
+    position: relative;
+}
+
+.motion-key {
+    position: absolute;
+    right: 0.6rem;
+    bottom: 0.6rem;
+    padding: 0.2rem 0.7rem;
+    border: 0;
+    border-radius: var(--radius-key);
+    background: var(--key);
+    color: var(--ink);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    box-shadow: 0 0 0 1px var(--line);
+
+    .motion & {
+        bottom: -2.8rem;
+        right: 0;
     }
 }

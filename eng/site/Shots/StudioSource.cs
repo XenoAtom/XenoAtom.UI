@@ -38,6 +38,7 @@ internal sealed class StudioSource(TimeProvider time) : ISystemSource
     ];
 
     private readonly DateTimeOffset _begin = time.GetLocalNow();
+    private readonly Dictionary<string, DateTimeOffset> _started = [];
     private bool _hasSpoken;
 
     public string Name => "STUDIO";
@@ -53,13 +54,19 @@ internal sealed class StudioSource(TimeProvider time) : ISystemSource
         for (var i = 0; i < s_services.Length; i++)
         {
             var (name, summary, usual, swing, pace, memory, state) = s_services[i];
+            var isStarted = _started.TryGetValue(name, out var start);
+            if (isStarted)
+            {
+                (usual, memory, state) = (.8, 58, EntryState.Running);
+            }
+
             var isRunning = state == EntryState.Running;
             var wave = (Math.Sin((seconds / pace) + i) + (.6 * Math.Sin((seconds / (pace * .37)) + (i * 1.7))) + (.4 * Math.Sin((seconds / (pace * 3.1)) + (i * .3)))) / 2;
             entries.Add(new EntrySample(new EntryKey(name, default), name)
             {
                 Summary = summary,
                 State = state,
-                Run = isRunning ? new RunKey(310 + (i * 7), _begin - TimeSpan.FromHours(3 + (i * 17 % 90)) - TimeSpan.FromMinutes(i * 13)) : null,
+                Run = isRunning ? new RunKey(310 + (i * 7), isStarted ? start : _begin - TimeSpan.FromHours(3 + (i * 17 % 90)) - TimeSpan.FromMinutes(i * 13)) : null,
                 Load = isRunning ? Math.Max(.05, usual * (1 + (swing * wave))) : double.NaN,
                 Memory = (long)(memory * MiB * (1 + (.03 * wave))),
                 Actions = isRunning ? EntryActions.Stop | EntryActions.ForceStop : EntryActions.Start,
@@ -83,5 +90,14 @@ internal sealed class StudioSource(TimeProvider time) : ISystemSource
         });
     }
 
-    public ValueTask<ActionResult> ActAsync(EntryKey key, RunKey? run, EntryActions action, CancellationToken cancellationToken = default) => new(ActionResult.Refused);
+    public ValueTask<ActionResult> ActAsync(EntryKey key, RunKey? run, EntryActions action, CancellationToken cancellationToken = default)
+    {
+        if (action != EntryActions.Start)
+        {
+            return new ValueTask<ActionResult>(ActionResult.Refused);
+        }
+
+        _started[key.Service!] = time.GetLocalNow();
+        return new ValueTask<ActionResult>(ActionResult.Done);
+    }
 }

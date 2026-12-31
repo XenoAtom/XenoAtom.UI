@@ -44,7 +44,7 @@ dotnet run --project eng/site/Shots -c Release -- --data       # no pictures, on
 dotnet test src/XenoAtom.UI.Site.Tests -c Release    # fails for a picture that is old, missing or that no page shows
 ```
 
-When a control changes how it looks, the test names the pictures to take again. Look at them before you commit them.
+When a control changes how it looks, the test names the pictures to take again, with the command. Look at them before you commit them. The test compares the colors in `../eng/site/Shots/colors.json`, which the same command writes: the average of each small block, with a tolerance for the rounding of a new version of XenoAtom.Drawing.
 
 ## The controls
 
@@ -55,6 +55,9 @@ When a control changes how it looks, the test names the pictures to take again. 
 | Summary, code, forms and keys | Its page in `samples/Gallery` |
 | Properties | The first sentence of their XML docs |
 | Pictures of the states | `One` in the list |
+| Picture at the top | The sample, or `Main` in the list when the sample opens in a moment that shows little |
+| Picture in the overview | The same, or `Card` in the list when it is too large |
+| Short code, when the sample has more than 20 lines | The first block of `controls/<name>.md`, by hand: at most 15 lines, and the sample is folded below it |
 | What a screen reader gets | The tree of the picture at the top |
 | Which control fits better | `controls/<name>.md`, by hand |
 

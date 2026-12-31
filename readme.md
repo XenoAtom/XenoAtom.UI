@@ -2,12 +2,14 @@
 
 <img align="right" width="160px" height="160px" src="https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/img/XenoAtom.UI.png">
 
-XenoAtom.UI is a reactive UI framework for desktop applications in .NET. Interfaces are written in C#, without markup, and drawn on the GPU with [XenoAtom.Drawing](https://github.com/XenoAtom/XenoAtom.Drawing).
+XenoAtom.UI is a reactive UI framework for desktop applications in .NET. The window, its controls and their look are written in one language, without markup, and drawn on the GPU with [XenoAtom.Drawing](https://github.com/XenoAtom/XenoAtom.Drawing).
 
 It is made for Windows, macOS and Linux, and for [XenoAtom.Melody](https://github.com/XenoAtom/XenoAtom.Melody), an operating system written in C#.
 
 > [!NOTE]
-> This project is in development. There is no package yet, and only a few controls.
+> This project is in development. There is no package yet.
+
+![The sample Files: a folder with pictures](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/files-light-1500.webp)
 
 ```csharp
 using XenoAtom.UI;
@@ -41,7 +43,12 @@ Application.Run(Desktop.Vulkan, static () =>
 - **[Screen readers](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/screen-readers.md).** The controls say what they are, and a package connects them with the system.
 - **NativeAOT.** A program contains only the controls that it uses, and their renderers.
 
-![One window in four looks](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/img/looks.png)
+The same app in four looks. One line at its start changes:
+
+| | |
+| :---: | :---: |
+| ![Dark](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/look-nocturne-800.webp) | ![Light](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/look-aubade-800.webp) |
+| ![High contrast](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/look-marcato-800.webp) | ![Another skin](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/look-draft-800.webp) |
 
 ## 📐 Requirements
 

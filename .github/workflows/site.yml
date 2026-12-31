@@ -1,0 +1,31 @@
+name: site
+
+# Builds the website, and checks its pages and pictures. It publishes nothing: XenoAtom/ui does that.
+# Until the site is public it starts only by hand. Then it gets the push below, `ci` ignores `site/**`, and `AGENTS.md` says so.
+on:
+  workflow_dispatch:
+  # push:
+  #   paths:
+  #   - 'site/**'
+  #   - 'eng/site/**'
+
+jobs:
+  site:
+    permissions:
+      contents: read
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer finds the version in the tags
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: src/global.json
+      - run: dotnet test XenoAtom.UI.Docs.Tests -c Release
+        working-directory: src
+      - run: dotnet test XenoAtom.UI.Site.Tests -c Release # finds an old picture, and names the command that takes it again
+        working-directory: src
+      - run: dotnet tool install -g lunet --version 1.2.0
+      - run: lunet build # the pages and the API reference
+        working-directory: site

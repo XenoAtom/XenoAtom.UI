@@ -1,10 +1,11 @@
 {{~
   # A picture of eng/site/Shots, for both modes: include "shot.sbn-html" <name> <alt> <sizes>
   # With a fourth argument, the name is that of one look, which both modes show.
+  # Some have a moving picture too. ui.js shows it in the place of the still one, unless the reader wants less motion.
   for ending in ($4 ? [""] : ["-dark", "-light"])
     key = $1 + ending
     shot = site.data.shots[key]
     count = shot.files.size
 ~}}
-<img class="shot{{ if ending != "" }} shot{{ ending }}{{ end }}" alt="{{ $2 }}" width="{{ shot.width }}" height="{{ shot.height }}" loading="lazy" decoding="async" sizes="{{ $3 }}" src="{{ site.basepath }}/img/shots/{{ key }}{{ if count > 1 }}-{{ shot.files[0] }}{{ end }}.webp" srcset="{{ for w in shot.files }}{{ site.basepath }}/img/shots/{{ key }}{{ if !for.last }}-{{ w }}{{ end }}.webp {{ w }}w{{ if !for.last }}, {{ end }}{{ end }}">
+<img class="shot{{ if ending != "" }} shot{{ ending }}{{ end }}" alt="{{ $2 }}" width="{{ shot.width }}" height="{{ shot.height }}"{{ if shot.moves && !$4 }} data-moving="{{ site.basepath }}/img/shots/{{ key }}-moving.webp"{{ end }} loading="lazy" decoding="async" sizes="{{ $3 }}" src="{{ site.basepath }}/img/shots/{{ key }}{{ if count > 1 }}-{{ shot.files[0] }}{{ end }}.webp" srcset="{{ for w in shot.files }}{{ site.basepath }}/img/shots/{{ key }}{{ if !for.last }}-{{ w }}{{ end }}.webp {{ w }}w{{ if !for.last }}, {{ end }}{{ end }}">
 {{~ end ~}}

@@ -66,6 +66,7 @@ if (failures > 0)
 
 if (names.Count == 0)
 {
+    LinkPreview.Draw().Save(LinkPreview.GetFile(ShotFolder.Find()));
     ControlData.Write(ShotFolder.Find());
 }
 

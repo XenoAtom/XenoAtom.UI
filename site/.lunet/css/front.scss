@@ -102,6 +102,8 @@
     .front-apps article:nth-of-type(even) .window { order: 1; }
     .front-apps article p { margin: .7rem 0 0; }
 
+    .front-agent .motion { max-width: 1040px; margin: 3rem auto 2.8rem; }
+
     .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 3.5rem; align-items: center; margin-top: 3rem; }
     .pair > * { min-width: 0; }
     #lunet & .pair pre { margin: 0; }
