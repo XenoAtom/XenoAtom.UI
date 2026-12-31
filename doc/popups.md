@@ -165,7 +165,7 @@ if ((await rename.ShowAsync(list)).IsMain)
 - **The keyboard** goes to the first control of the content. When there is none, it goes to the safe button. Tab stays in the dialog. The keyboard goes back to its place when the dialog closes.
 - **The answer** is always one of the buttons, and comes once.
 - **`IsMain`:** Enter gives this answer when the control with the keyboard does not use the key. A button uses it.
-- **`IsSafe`:** nothing happens with this answer. Escape gives it, and so does the end of the owner or of the window. When no button is safe, the last one counts.
+- **`IsSafe`:** nothing happens with this answer. Escape gives it, and so does the end of the owner or of the window. A dialog with several buttons needs one, such as `DialogButton.Cancel`.
 - **`IsAnsweredByPerson`** is `false` after a test, an agent or code. Check it right after the `await` when only a person may decide: it belongs to the last answer.
 - When the window is small, the title and the content scroll, and the buttons stay. In a narrow window they take several lines, and one that is too low for them shows those around the button with the keyboard.
 
