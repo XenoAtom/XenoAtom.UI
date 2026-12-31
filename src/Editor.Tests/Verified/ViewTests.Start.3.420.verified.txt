@@ -1,8 +1,6 @@
 ﻿Window "Editor"
   TitleBar
     Button "Open folder"
-    Group "Open files"
-      TabList
     Button "Minimize"
     Button "Maximize"
     Button "Close"

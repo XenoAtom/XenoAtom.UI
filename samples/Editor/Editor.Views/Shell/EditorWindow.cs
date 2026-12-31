@@ -2,31 +2,42 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Globalization;
+using System.Text.Json;
 using Editor.Model;
 using Editor.Views;
 using Files.Model;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Docking;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Text;
 
 namespace Editor.Shell;
 
-/// <summary>The window of the app: the tabs of each side in the title, the files at the left, the code in the middle, and what was found at the right.</summary>
+/// <summary>The window of the app: the folder and what runs in the title, the texts in the middle, and tools around them that the user puts where they should be.</summary>
 public sealed class EditorWindow
 {
-    // In units with texts of 100 %. A smaller window loses the panel at the right first, then the second side, and then the tree. What somebody asks for then takes the place of the code.
-    private const double RoomForFind = 1000;
-    private const double RoomForTwo = 820;
-    private const double RoomForTree = 640;
-    private const double LeadWidth = 190;
-    private const double LeastTree = 180;
-    private const double LeastCode = 320;
-    private const double LeastFind = 280;
+    internal const string WriteLayout = "Write";
+    internal const string RunLayout = "Run";
+
+    internal static readonly DockKey FilesKey = "files";
+    internal static readonly DockKey SearchKey = "search";
+    internal static readonly DockKey ChangesKey = "changes";
+    internal static readonly DockKey OutlineKey = "outline";
+    internal static readonly DockKey ProblemsKey = "problems";
+    internal static readonly DockKey OutputKey = "output";
+
+    // In units with texts of 100 %. A smaller window folds its sides, one after the other. An icon at the edge shows a tool above the text then.
+    private const double RoomForRight = 1040;
+    private const double RoomForLeft = 720;
+    private const double RoomForBottom = 520;
+    private const double RoomForField = 900;
+    private const double FieldWidth = 300;
+    private const double LeadWidth = 220;
     private const double Seam = 3;
+    private const int MostTargets = 20;
 
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan s_saveDelay = TimeSpan.FromSeconds(1);
@@ -36,31 +47,26 @@ public sealed class EditorWindow
     private readonly EditorSession _session;
     private readonly EditorContext _context;
     private readonly Window _window;
-    private readonly EditorSide[] _sides;
-    private readonly State<int> _active = new(0);
-    private readonly State<bool> _hasTwo = new(false);
-    private readonly State<bool> _showsTree = new(true);
-    private readonly State<bool> _showsFind = new(false);
-    private readonly State<Part> _front = new(Part.Code);
-    private readonly State<double> _share = new(.5);
-    private readonly State<double> _treeShare = new(.18);
-    private readonly State<double> _codeShare = new(.67);
-    private readonly State<CodeEditor?> _next = new(null);
+    private readonly DockView _dock;
+    private readonly EditorDocuments _documents;
+    private readonly Dictionary<DockKey, DockPane> _tools;
+    private readonly BindableList<FoldedSide> _folded = [];
     private readonly Computed<double> _room;
     private readonly SidePlate _tree;
     private readonly FindPane _find;
-    private readonly Splitter _work;
-    private readonly Splitter _right;
+    private readonly OutlinePane _outline;
+    private readonly ChangesPane _changes;
+    private readonly ProblemPane _problems;
     private readonly EditorStore? _store;
     private readonly State<bool> _isReady = new(false);
     private readonly CommandPalette _palette = new();
     private readonly FilePalette _files;
-    private readonly ProblemPane _problems;
     private readonly PlaceTrail _trail;
-    private readonly State<bool> _showsProblems = new(false);
     private readonly State<int> _trailVersion = new(0);
     private int _going;
-    private readonly List<string> _closed = [];
+
+    // The layout from which a run has taken the window, until it is back there.
+    private string? _beforeRun;
 
     private string? _saved;
     private Task _write = Task.CompletedTask;
@@ -71,36 +77,52 @@ public sealed class EditorWindow
         _store = store;
         _session = new EditorSession(disk, _application.TimeProvider);
         _window = new Window("Editor") { Width = 1500, Height = 900, MinWidth = 420, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis };
-        _window.Title(() => _session.Folder is { } open ? VisibleText.Of($"{Active.Active?.View.Text.Name ?? "Editor"} - {open.Name}") : "Editor");
+        _window.Title(() => _session.Folder is { } open ? VisibleText.Of($"{ActiveFile?.Name ?? "Editor"} - {open.Name}") : "Editor");
         _context = new EditorContext(_session, _window);
         _room = new Computed<double>(() => _window.Size.Width / _context.TextScale);
-        var close = new Command("Close the panel", () => ShowFind(false)) { Icon = Icons.Close };
+        _dock = new DockView(CreatePane) { Name = "panes" };
+        _documents = new EditorDocuments(_context, _dock, way =>
+        {
+            _dock.Show(FilesKey);
+            _ = _tree!.RevealAsync(way);
+        });
         _context.Commands = CreateCommands();
-        _sides = [CreateSide("Open files", 0), CreateSide("Open files of the second side", 1)];
-        _tree = new SidePlate(_context, () => Active.Active?.View.Text, (path, stays) => Open(path, stays, takesFocus: stays));
-        _find = new FindPane(_context, OpenLine, close);
+        _tree = new SidePlate(_context, () => Active?.Text, (path, stays) => Open(path, stays, takesFocus: stays));
+        _find = new FindPane(_context, OpenLine);
+        _outline = new OutlinePane(_context, () => ActiveFile, GoToPart);
+        _changes = new ChangesPane(_context, OpenChange);
+        _problems = new ProblemPane(_context, OpenProblem);
         _files = new FilePalette(_context, OpenAt);
-        _problems = new ProblemPane(_context, OpenProblem, new Command("Close the problems", () => _showsProblems.Value = false) { Icon = Icons.Close });
         _trail = new PlaceTrail(_application.TimeProvider);
+        _tools = CreateTools();
         _session.Told += (text, action, run) => _context.Say(text, action is null ? null : new Command(action, run!));
-        _session.Removed += Remove;
+        _documents.Closed += text =>
+        {
+            _trail.Close(text);
+            _trailVersion.Value++;
+        };
 
-        var second = new Computed<bool>(() => HasTwo);
-        var split = new Splitter(
-            _sides[0].Visual.IsVisible(() => second.Value || ActiveIndex == 0),
-            _sides[1].Visual.IsVisible(() => second.Value || ActiveIndex == 1)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Share(_share);
-        var code = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
-            .Bottom(new Plate(_problems.Visual) { Padding = default, Margin = new InsetsF64(0, Seam, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch }.IsVisible(() => _showsProblems.Value))
-            .Center(split);
-        _right = new Splitter(
-            code.IsVisible(() => HasCode).MinWidth(() => LeastCode * _context.TextScale),
-            new Plate(_find.Visual) { Padding = default }.IsVisible(() => HasFind).MinWidth(() => LeastFind * _context.TextScale)) { Name = "Code and what was found" }.Share(_codeShare);
-        _work = new Splitter(
-            new Plate(_tree.Visual) { IsQuiet = true, Padding = default }.IsVisible(() => HasTree).MinWidth(() => LeastTree * _context.TextScale),
-            _right.IsVisible(() => HasCode || HasFind)) { Name = "Files and code" }.Share(_treeShare);
+        _dock.EmptyContent = new EmptySide(_context, (path, stays) => Open(path, stays));
+        _dock.AddLayout(WriteLayout, new DockLayout(new DockGroup())
+            .WithTools(DockSide.Left, new DockGroup(FilesKey, ChangesKey), 250)
+            .WithTools(DockSide.Right, new DockGroup(OutlineKey, SearchKey), 280)
+            .WithTools(DockSide.Bottom, new DockGroup(ProblemsKey, OutputKey), 200).Fold(DockSide.Bottom, true));
+        _dock.AddLayout(RunLayout, new DockLayout(new DockGroup())
+            .WithTools(DockSide.Left, new DockGroup(FilesKey, ChangesKey), 250).Fold(DockSide.Left, true)
+            .WithTools(DockSide.Right, new DockGroup(OutlineKey, SearchKey), 280).Fold(DockSide.Right, true)
+            .WithTools(DockSide.Bottom, DockSplit.Row(new DockGroup(OutputKey), new DockGroup(ProblemsKey)), 320)
+            .WithCorners(DockCorners.Bottom));
+        _dock.Closing += async e => e.IsCanceled = !await CanCloseAsync(e.Panes);
+
         var body = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(Seam, 0, Seam, 0) }
             .Bottom(CreateStatus().IsVisible(() => !IsStart))
-            .Center(new If(() => IsStart, () => new Plate(new If(() => _isReady.Value, () => new StartView(_context, OpenFolder, OpenLast)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }) { Padding = default }, () => _work) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
+
+            // The dock is always there, because it also says what has closed when nothing is open any more.
+            .Center(new ZStack(
+                _dock.IsVisible(() => !IsStart),
+                new If(() => IsStart, () => new Plate(new If(() => _isReady.Value, () => new StartView(_context, OpenFolder, OpenLast)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }) { Padding = default })
+                { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+            { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
         body.Drop((DropEvent e, FileList? _) => e.Effect = e.IsFromOutside && _session.Disk.IsOfComputer ? DropEffect.Copy : DropEffect.None, (DropEvent _, FileList files) => OpenAll(files));
         _window.TitleBar = CreateTitle();
         _window.Content = new ZStack(body, _files.Anchor) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
@@ -115,13 +137,31 @@ public sealed class EditorWindow
         _window.Closing += async e => e.IsCanceled = !await CanCloseAsync();
         _window.Closed += (_, _) => End();
 
-        // Where the keyboard is, is where a file opens.
-        _window.Watch(() => _window.FocusedVisual, FollowFocus);
-        _window.Watch(() => (Editor: _next.Value, IsThere: _next.Value is { Size.Height: > 0 }), next =>
+        // Some tools are there only with a folder, and with programs that find it.
+        _window.Watch(() => (_session.Folder is null, _session.Run is null), _ =>
         {
-            if (next.IsThere && next.Editor!.Focus())
+            foreach (var key in _tools.Keys)
             {
-                _next.Value = null;
+                _dock.Refresh(key);
+            }
+        });
+        _window.Watch(() => (_dock.LayoutName, _room.Value >= RoomForLeft, _room.Value >= RoomForRight, _window.Size.Height / _context.TextScale >= RoomForBottom, _isReady.Value), state =>
+        {
+            // What the last time has left comes first.
+            if (state is { LayoutName: { } name, Item5: true })
+            {
+                Fit(name, DockSide.Left, state.Item2);
+                Fit(name, DockSide.Right, state.Item3);
+                Fit(name, DockSide.Bottom, state.Item4);
+            }
+        });
+
+        // The keys work in the text whenever they work nowhere else.
+        _window.Watch(() => _window.FocusedVisual is null && Active is not null, isLost =>
+        {
+            if (isLost && _dock.ActiveDocument is { } pane && _dock.Layout.WindowOf(pane.Key) is null)
+            {
+                _dock.Show(pane.Key);
             }
         });
         _window.Watch(GetPlace, place =>
@@ -144,39 +184,35 @@ public sealed class EditorWindow
 
     internal EditorContext Context => _context;
 
+    internal DockView Dock => _dock;
+
+    internal EditorDocuments Documents => _documents;
+
     internal SidePlate Tree => _tree;
 
     internal FindPane Find => _find;
 
-    internal FilePalette Files => _files;
+    internal OutlinePane Outline => _outline;
+
+    internal ChangesPane Changes => _changes;
 
     internal ProblemPane Problems => _problems;
 
-    internal IReadOnlyList<EditorSide> Sides => _sides;
+    internal FilePalette Files => _files;
 
     /// <summary>Gets whether all of the last time is there again.</summary>
     internal bool IsReady => _isReady.Value;
 
-    /// <summary>Gets the side in which the keys work.</summary>
-    internal EditorSide Active => _sides[ActiveIndex];
+    /// <summary>Gets the text in which the keys work, or have worked last, or <see langword="null"/>.</summary>
+    internal FileView? Active => _documents.Active;
 
-    private int ActiveIndex => _hasTwo.Value ? _active.Value : 0;
-
-    private bool HasTwo => _hasTwo.Value && _room.Value >= RoomForTwo;
+    /// <summary>Gets the file of the active tab, which can also be one with its changes.</summary>
+    private IOutlined? ActiveFile => Active ?? (IOutlined?)_documents.ActiveChanges;
 
     private bool HasFolder => _session.Folder is not null;
 
     /// <summary>Gets whether nothing is open.</summary>
-    private bool IsStart => _session.Folder is null && _sides.All(static side => side.IsEmpty);
-
-    private bool HasTree => HasFolder && (_room.Value >= RoomForTree ? _showsTree.Value : _front.Value == Part.Tree);
-
-    private bool HasFind => HasFolder && _showsFind.Value && (_room.Value >= RoomForFind || _front.Value == Part.Find);
-
-    private bool HasCode => !HasFolder || (_front.Value == Part.Tree ? _room.Value >= RoomForTree : _front.Value != Part.Find || !_showsFind.Value || _room.Value >= RoomForFind);
-
-    /// <summary>Gets where the code begins, from the edge of the window on.</summary>
-    private double CodeStart => _work.Size.Width - _right.Size.Width + Seam;
+    private bool IsStart => _session.Folder is null && _documents.IsEmpty;
 
     /// <summary>Creates the window.</summary>
     /// <param name="disk">The disk.</param>
@@ -193,65 +229,79 @@ public sealed class EditorWindow
         return editor._window;
     }
 
-    /// <summary>Opens a file at the side in which the keys work.</summary>
+    /// <summary>Opens a file.</summary>
     /// <param name="path">Its path.</param>
     /// <param name="stays">Whether its tab stays when the next file is opened.</param>
     /// <param name="takesFocus">Whether the keyboard goes to its text.</param>
-    internal FileTab Open(string path, bool stays = true, bool takesFocus = true)
-    {
-        var text = _session.Open(path);
-        var tab = Active.Open(text, stays);
-        _session.Touch(text);
-        _front.Value = Part.Code;
-        if (takesFocus)
-        {
-            Focus(tab.View.Editor);
-        }
-
-        return tab;
-    }
-
-    /// <summary>Shows the open text at the second side too, or takes that side away.</summary>
-    internal void ToggleTwo()
-    {
-        if (_hasTwo.Peek())
-        {
-            foreach (var tab in _sides[1].Files.ToArray())
-            {
-                // Each text of this side has a tab at the other one from now on.
-                _sides[0].Open(tab.View.Text, stays: true);
-                _sides[1].Remove(tab);
-            }
-
-            _hasTwo.Value = false;
-            _active.Value = 0;
-        }
-        else
-        {
-            _hasTwo.Value = true;
-            _active.Value = 1;
-            if (_sides[0].Active is { } tab)
-            {
-                var beside = _sides[1].Open(tab.View.Text, stays: true);
-                beside.View.Editor.GoTo(tab.View.Editor.Line, tab.View.Editor.Column);
-                Focus(beside.View.Editor);
-            }
-        }
-    }
+    internal FileView Open(string path, bool stays = true, bool takesFocus = true) => Open(_session.Open(path), stays, takesFocus);
 
     /// <summary>Opens a folder in the place of the one that is open.</summary>
     internal void OpenFolder(string path)
     {
-        foreach (var side in _sides)
+        _documents.CloseUnchanged();
+        _tree.Expanded.Clear();
+        _session.OpenFolder(path);
+    }
+
+    internal void CloseFolder()
+    {
+        _documents.CloseUnchanged();
+        _session.CloseFolder();
+    }
+
+    /// <summary>Gets whether somebody can see a tool now.</summary>
+    internal bool IsSeen(DockKey key)
+        => _dock.Layout is var layout && layout.GroupOf(key) is { IsFolded: false } group && group.Selected == key && layout.Find(key) is { IsClosed: false } && (layout.Maximized is not { } large || layout.GroupOf(large) == group) && _dock.Find(key) is not null;
+
+    /// <summary>Saves all files, and builds or tests the folder.</summary>
+    internal async Task RunAsync(RunKind kind)
+    {
+        if (_session.Run is not { Target: not null } run)
         {
-            foreach (var tab in side.Files.Where(static tab => !tab.View.Text.IsChanged).ToArray())
+            return;
+        }
+
+        // The programs read the files, and not what is in the window.
+        foreach (var text in _session.Texts.Where(static text => text is { Path: not null, IsChanged: true }).ToArray())
+        {
+            if (_session.Texts.Contains(text) && !await SaveAsync(text))
             {
-                side.Remove(tab);
+                return;
             }
         }
 
-        _tree.Expanded.Clear();
-        _session.OpenFolder(path);
+        if (_session.Options.FollowsRuns && _dock.LayoutName != RunLayout)
+        {
+            _beforeRun = _dock.LayoutName;
+            _dock.ShowLayout(RunLayout);
+        }
+
+        var isRight = await run.RunAsync(kind);
+        if (_session.HasEnded || run != _session.Run)
+        {
+            return;
+        }
+
+        // Who has gone to another layout meanwhile stays there, and so does who has something to repair.
+        if (isRight && _beforeRun is { } before)
+        {
+            _beforeRun = null;
+            if (_dock.LayoutName == RunLayout)
+            {
+                _dock.ShowLayout(before);
+            }
+        }
+        else if (run.State == RunState.Failed && !IsSeen(ProblemsKey))
+        {
+            _tools[ProblemsKey].WantsAttention = true;
+        }
+    }
+
+    private FileView Open(OpenText text, bool stays, bool takesFocus)
+    {
+        var view = _documents.Open(text, stays, takesFocus);
+        _session.Touch(text);
+        return view;
     }
 
     /// <summary>Opens what somebody has dropped on the window: a folder in the place of the open one, and each file.</summary>
@@ -279,42 +329,61 @@ public sealed class EditorWindow
         Open(_session.Folder!.GetPath(way));
     }
 
-    private EditorSide CreateSide(string name, int index)
+    /// <summary>Says what a pane is: a tool, or a text.</summary>
+    private DockPane? CreatePane(DockKey key)
     {
-        var side = new EditorSide(
-            _context,
-            name,
-            () => new EmptySide(_context, (path, stays) => Open(path, stays)),
-            () => index == 0 && HasTree,
-            side => _hasTwo.Value ? side == Active : null,
-            way =>
-            {
-                ShowTree(true);
-                _ = _tree.RevealAsync(way);
-            });
-        side.Closing += CanCloseAsync;
-        side.Closed += OnClosed;
-        return side;
-    }
-
-    private void OnClosed(EditorSide side, FileTab tab)
-    {
-        var text = tab.View.Text;
-        if (text.Path is { } path)
+        if (!_tools.TryGetValue(key, out var tool))
         {
-            _closed.Add(path);
+            return _documents.Create(key);
         }
 
-        if (!_sides.Any(other => other.Files.Any(open => open.View.Text == text)))
+        return key.Name switch
         {
-            _session.Texts.Remove(text);
-            _trail.Close(text);
-            _trailVersion.Value++;
+            "files" or "search" => HasFolder,
+            "changes" or "output" => _session.Run is not null,
+            _ => true,
+        } ? tool : null;
+    }
+
+    private Dictionary<DockKey, DockPane> CreateTools()
+    {
+        var output = new OutputPane(_context);
+        return new Dictionary<DockKey, DockPane>
+        {
+            [FilesKey] = new DockPane("Files", () => _tree.Visual) { Icon = Icons.Folder, Tint = ThemeColor.Signal },
+            [ChangesKey] = new DockPane("Changes", () => _changes.List) { Icon = Icons.Branch, Tint = ThemeColor.Chart2, Tools = _changes.Tools }
+                .Badge(() => _session.Changes?.Status is { Changes.Length: > 0 and var count } ? $"{count}" : null).IsBusy(() => _session.Changes?.IsReading == true),
+            [OutlineKey] = new DockPane("Outline", () => _outline.List) { Icon = Icons.Tree, Tint = ThemeColor.Chart5 },
+            [SearchKey] = new DockPane("Search", () => _find.Visual) { Icon = Icons.Search, Tint = ThemeColor.Accent, Tools = _find.Tools, MinWidth = 260 }.IsBusy(() => _find.Search is { IsRunning: true }),
+            [ProblemsKey] = new DockPane("Problems", () => _problems.List) { Icon = Icons.Warning, Tint = ThemeColor.Caution }
+                .Badge(() => _problems.ErrorCount + _problems.WarningCount is > 0 and var count ? $"{count}" : null),
+            [OutputKey] = new DockPane("Output", () => output) { Icon = Icons.Terminal, Tint = ThemeColor.Ok, Tools = Button.IconOnly(_context.Commands.Stop).Kind(ButtonKind.Quiet).IsVisible(() => IsRunning) }
+                .IsBusy(() => IsRunning),
+        };
+    }
+
+    private bool IsRunning => _session.Run is { State: RunState.Running };
+
+    /// <summary>Folds a side for which the window has no room, and brings it back when there is some again. What the user has folded stays so.</summary>
+    private void Fit(string layout, DockSide side, bool hasRoom)
+    {
+        var fold = new FoldedSide(layout, side);
+        if (hasRoom)
+        {
+            if (_folded.Remove(fold))
+            {
+                _dock.Layout = _dock.Layout.Fold(side, false);
+            }
+        }
+        else if (!_folded.Contains(fold) && _dock.Layout.Fold(side, true) is var next && !next.Equals(_dock.Layout))
+        {
+            _folded.Add(fold);
+            _dock.Layout = next;
         }
     }
 
     /// <summary>Gets where the user is, or <see langword="null"/> while a file is still read. While somebody writes what to find in a file, the caret runs through matches that nobody has asked for.</summary>
-    private TextPlace? GetPlace() => Active.Active?.View is { Text: { Document.IsLoading: false } text } view && (view.Editor.IsFocused || view.Editor.SearchStatus == TextSearchStatus.None)
+    private TextPlace? GetPlace() => Active is { Text: { Document.IsLoading: false } text } view && (view.Editor.IsFocused || view.Editor.SearchStatus == TextSearchStatus.None)
         ? new TextPlace(text, text.Path, view.Editor.Line, view.Editor.Column)
         : null;
 
@@ -331,39 +400,66 @@ public sealed class EditorWindow
         var text = place.Text is { } open && _session.Texts.Contains(open) ? open : place.Path is { } path ? _session.Open(path) : null;
         if (text is not null)
         {
-            var tab = Active.Open(text, stays: false);
-            _front.Value = Part.Code;
-            Focus(tab.View.Editor);
-            await GoToAsync(tab.View, place.Line, place.Column);
+            await EditorDocuments.GoToAsync(Open(text, stays: false, takesFocus: true), place.Line, place.Column);
         }
 
         _trailVersion.Value++;
         _application.Dispatcher.Post(() => _going--);
     }
 
-    private void OpenProblem(FoundProblem found, bool takesFocus)
+    private void GoToPart(int line, bool takesFocus)
     {
-        var tab = Active.Files.FirstOrDefault(file => file.View.Text == found.Text) is not null || !_sides.Any(side => side.Files.Any(file => file.View.Text == found.Text))
-            ? Active.Open(found.Text, stays: true)
-            : _sides.First(side => side.Files.Any(file => file.View.Text == found.Text)).Open(found.Text, stays: true);
-        GoTo(tab.View, found.Line, found.Column);
-        if (takesFocus)
+        if (Active is { } view)
         {
-            Focus(tab.View.Editor);
+            GoTo(Open(view.Text, stays: false, takesFocus), line, 1);
+        }
+        else if (_documents.ActiveChanges is { } changes)
+        {
+            // One look stays in the changes, and two clicks open the file.
+            if (takesFocus && _session.Folder is { } folder)
+            {
+                GoTo(Open(folder.GetPath(changes.Way)), line, 1);
+            }
+            else
+            {
+                changes.GoTo(line);
+            }
         }
     }
 
-    /// <summary>Asks what becomes of the changes when the last tab of a text closes.</summary>
-    private async Task<bool> CanCloseAsync(EditorSide side, FileTab tab)
+    private void OpenProblem(ProblemPane.Row problem, bool takesFocus)
     {
-        var text = tab.View.Text;
-        if (_sides.Any(other => other != side && other.Files.Any(open => open.View.Text == text)))
+        if ((problem.Source ?? (problem.Path is { } path ? _session.Open(path) : null)) is not { } text)
         {
-            return true;
+            return;
         }
 
-        await text.WaitAsync();
-        return !text.IsChanged || await AskAsync([text]);
+        var view = Open(text, stays: false, takesFocus);
+        if (problem.Line > 0)
+        {
+            GoTo(view, problem.Line, problem.Column);
+        }
+    }
+
+    /// <summary>One look shows what is different, and two clicks open the file. Of a new one all is different.</summary>
+    private void OpenChange(GitChange change, bool wantsFile)
+    {
+        if (_session.Folder is { } folder && change.Kind != GitChangeKind.Deleted && (wantsFile || change.Kind == GitChangeKind.New))
+        {
+            Open(folder.GetPath(change.Way), wantsFile, wantsFile);
+        }
+        else
+        {
+            _documents.OpenChanges(change);
+        }
+    }
+
+    /// <summary>Asks once what becomes of the changes in all texts whose last pane closes.</summary>
+    private async Task<bool> CanCloseAsync(IReadOnlyList<DockPane> panes)
+    {
+        var texts = _documents.GetLast(panes);
+        await Task.WhenAll(texts.Select(static text => text.WaitAsync()));
+        return texts.Where(static text => text.IsChanged).ToArray() is not { Length: > 0 } changed || await AskAsync(changed);
     }
 
     /// <summary>A window that closes asks only about what would be lost.</summary>
@@ -403,22 +499,7 @@ public sealed class EditorWindow
         return !texts.Any(static text => text.IsChanged);
     }
 
-    private void Remove(OpenText text)
-    {
-        foreach (var side in _sides)
-        {
-            foreach (var tab in side.Files.Where(tab => tab.View.Text == text).ToArray())
-            {
-                side.Remove(tab);
-            }
-        }
-    }
-
-    private void OpenLine(FoundLine line, bool stays)
-    {
-        var tab = Open(line.File.Path, stays, takesFocus: stays);
-        Select(tab.View, line);
-    }
+    private void OpenLine(FoundLine line, bool stays) => Select(Open(line.File.Path, stays, takesFocus: stays), line);
 
     // Like a handler of an event: nobody waits for the end.
     private static async void Select(FileView view, FoundLine line)
@@ -442,45 +523,38 @@ public sealed class EditorWindow
         }
     }
 
-    private void FollowFocus(Visual? focused)
-    {
-        for (var visual = focused; visual is not null; visual = visual.Parent)
-        {
-            for (var i = 0; i < _sides.Length; i++)
-            {
-                if (visual == _sides[i].Visual || visual == _sides[i].Tabs)
-                {
-                    _active.Value = i;
-                    return;
-                }
-            }
-        }
-
-        // The keys work in the text whenever they work nowhere else.
-        if (focused is null && Active.Active is { } tab)
-        {
-            Focus(tab.View.Editor);
-        }
-    }
-
-    /// <summary>Gives the keyboard to a text. The one of a new tab is not in the window yet, so it gets the keyboard with the next layout.</summary>
-    private void Focus(CodeEditor editor) => _next.Value = editor;
-
     private TitleBar CreateTitle()
     {
         var bar = new TitleBar { Title = "", HorizontalAlignment = HorizontalAlignment.Stretch };
-        var start = new Computed<double>(() => bar.SystemButtons.Width is > 0 and var system ? system + 4 : 12);
-        var tools = new ToolBar(_context.Commands.GoToFile, _context.Commands.FindInFiles, _context.Commands.RunCommand);
-        var tabs = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Columns(Track.Auto, Track.Share(1)).Rows(Track.Share(1))
-            .Cell(0, 0, _sides[0].Tabs.IsVisible(() => HasTwo || ActiveIndex == 0).Width(() => HasTwo ? _sides[0].Visual.Size.Width + (Seam * 2) : double.NaN))
-            .Cell(0, 1, _sides[1].Tabs.IsVisible(() => HasTwo || ActiveIndex == 1));
+        var commands = _context.Commands;
+        var field = new Button(new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+            .Left(new Icon(Icons.Search) { Color = ThemeColor.InkFaint, VerticalAlignment = VerticalAlignment.Center })
+            .Right(new KeyCap(commands.GoToFile.Gesture) { VerticalAlignment = VerticalAlignment.Center })
+            .Center(new TextBlock("Go to a file") { Color = ThemeColor.InkFaint, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0) })) { Name = "Go to a file", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center }
+            .Width(() => FieldWidth * _context.TextScale).Click(GoToFile);
+        var hasField = new Computed<bool>(() => HasFolder && _room.Value >= RoomForField);
+        var layouts = new SegmentedControl<string>(new Computed<string>(() => _dock.LayoutName ?? WriteLayout), WriteLayout, RunLayout) { Name = "Layout", VerticalAlignment = VerticalAlignment.Center }
+            .OnChosen(e => _dock.ShowLayout(e.Value));
         bar.Content = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
-            .Left(new ZStack(CreateLead())
-                .Width(() => HasTree && HasCode ? Math.Max(0, CodeStart - start.Value) : double.NaN)
-                .MaxWidth(() => HasTree && HasCode ? double.PositiveInfinity : LeadWidth * _context.TextScale))
-            .Right(tools.VerticalAlignment(VerticalAlignment.Center).IsVisible(() => HasFolder))
-            .Center(tabs);
+            .Left(CreateLead())
+            .Right(new HStack(
+                new ToolBar(commands.GoToFile).VerticalAlignment(VerticalAlignment.Center).IsVisible(() => HasFolder && !hasField.Value),
+                CreateRunButton().VerticalAlignment(VerticalAlignment.Center).IsVisible(() => _session.Run?.Target is not null && !IsRunning),
+                new Button(commands.Stop) { VerticalAlignment = VerticalAlignment.Center }.IsVisible(() => IsRunning),
+                layouts.IsVisible(() => _session.Run is not null && hasField.Value),
+                new ToolBar(commands.FindInFiles, commands.RunCommand).VerticalAlignment(VerticalAlignment.Center).IsVisible(() => HasFolder)) { Spacing = 10 })
+            .Center(field.IsVisible(() => hasField.Value));
         return bar;
+    }
+
+    /// <summary>Makes the button that builds, with the tests and all projects in its list.</summary>
+    private SplitButton CreateRunButton()
+    {
+        var menu = new Menu();
+        menu.Add(new MenuItem(_context.Commands.Test));
+        menu.Add(new MenuSeparator());
+        menu.Add(new ForEach<string, string>(() => _session.Run?.Targets.Take(MostTargets) ?? [], static way => way, way => new MenuItem(new Command(VisibleText.Of(way.Value), () => _session.Run?.Target = way.Value) { CheckedWhen = () => _session.Run?.Target == way.Value })));
+        return new SplitButton(_context.Commands.Build, menu) { MenuName = "What to build" };
     }
 
     /// <summary>Makes the button with the open folder, which has the others in a list.</summary>
@@ -489,7 +563,7 @@ public sealed class EditorWindow
         var button = new Button(new HStack(
             Drawing.ForFolder(_context, static () => true, static () => ThemeColor.Accent).IsVisible(() => HasFolder),
             new TextBlock(() => VisibleText.Of(_session.Folder?.Name ?? "Editor")) { Kind = TextKind.Subheading, MaxLines = 1, Trimming = TextTrimming.End },
-            new Icon(Icons.ChevronDown) { Color = ThemeColor.InkFaint }) { Spacing = 7 }) { Name = "Open folder", Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(-6, 0, 0, 0) };
+            new Icon(Icons.ChevronDown) { Color = ThemeColor.InkFaint }) { Spacing = 7 }) { Name = "Open folder", Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(-6, 0, 0, 0) }.MaxWidth(() => LeadWidth * _context.TextScale);
         return button.Click(() =>
         {
             var menu = new Menu();
@@ -509,37 +583,21 @@ public sealed class EditorWindow
         });
     }
 
-    internal void CloseFolder()
-    {
-        foreach (var side in _sides)
-        {
-            foreach (var tab in side.Files.Where(static tab => !tab.View.Text.IsChanged).ToArray())
-            {
-                side.Remove(tab);
-            }
-        }
-
-        _session.CloseFolder();
-    }
-
     private Visual CreateStatus()
     {
-        var view = new Computed<FileView?>(() => Active.Active?.View);
+        var view = new Computed<FileView?>(() => Active);
         var branch = new HStack(new Icon(Icons.Branch) { Color = ThemeColor.InkFaint }, new TextBlock(() => VisibleText.Of(_session.Folder?.Branch ?? "")) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft }) { Spacing = 5, Margin = new InsetsF64(6, 0) };
-        var place = new StatusItem(new Command("Go to a line", () => view.Value?.ShowBar(static editor => editor.ShowLineBar())) { CanExecute = () => view.Value is { HasText: true } }).Text(() => view.Value is { HasText: true, Editor: var editor } ? $"{editor.Line}:{editor.Column}" : "");
+        var place = new StatusItem(new Command("Go to a line", () => view.Value?.Do(static editor => editor.ShowLineBar())) { CanExecute = () => view.Value is { HasText: true } }).Text(() => view.Value is { HasText: true, Editor: var editor } ? $"{editor.Line}:{editor.Column}" : "");
         var indent = CreateChoice("Indent", () => view.Value?.Text.Indent.Text, [.. ((Indent[])[new(2, false), new(3, false), new(4, false), new(8, false), new(4, true)]).Select(choice => (choice.Text, (Func<OpenText, bool>)(text => text.Indent == choice || (choice.HasTabs && text.Indent.HasTabs)), (Action<OpenText>)(text => text.Indent = choice)))]);
         var encoding = CreateChoice("Encoding, for the next save", () => view.Value?.Text.Document.Format is { } format ? GetName(format) : null, [.. ((TextFormat[])[new(TextEncoding.Utf8, false, default), new(TextEncoding.Utf8, true, default), new(TextEncoding.Utf16, true, default), new(TextEncoding.Latin1, false, default)]).Select(choice => (GetName(choice), (Func<OpenText, bool>)(text => text.Document.Format with { LineBreak = default } == choice), (Action<OpenText>)(text => text.Document.Format = choice with { LineBreak = text.Document.Format.LineBreak })))]);
         var lines = CreateChoice("Ends of the lines", () => view.Value?.Text.Document.Format.LineBreak switch { LineBreak.CarriageReturnLineFeed => "CRLF", LineBreak.CarriageReturn => "CR", LineBreak.LineFeed => "LF", _ => null }, [
             ("LF, as on macOS and Linux", static text => text.Document.Format.LineBreak == LineBreak.LineFeed, static text => text.SetLineBreak(LineBreak.LineFeed)),
             ("CRLF, as on Windows", static text => text.Document.Format.LineBreak == LineBreak.CarriageReturnLineFeed, static text => text.SetLineBreak(LineBreak.CarriageReturnLineFeed))]);
-        var count = new Computed<(int Errors, int Warnings)>(() =>
-        {
-            var warnings = _session.Texts.Sum(static text => text.Problems.Items.Count(static item => item.Problem.IsWarning));
-            return (_session.Texts.Sum(static text => text.Problems.Items.Count) - warnings, warnings);
-        });
+        var count = new Computed<(int Errors, int Warnings)>(() => (_problems.ErrorCount, _problems.WarningCount));
         var problems = new StatusItem(_context.Commands.ShowProblems).Text(() => count.Value is (0, 0) ? "No problems" : EditorContext.GetCount(count.Value.Errors + count.Value.Warnings, "problem", "problems")).Lamp(() => count.Value.Errors > 0 ? LampState.Fault : count.Value.Warnings > 0 ? LampState.Caution : LampState.Ok);
+        var run = new StatusItem(_context.Commands.ShowOutput).Text(() => _session.Run is { } run ? OutputPane.GetState(run) : "").Lamp(() => _session.Run?.State switch { RunState.Running => LampState.Busy, RunState.Failed => LampState.Fault, RunState.Succeeded => LampState.Ok, _ => LampState.Off });
         var kind = new StatusItem("").Text(() => view.Value?.Text.Kind.Name ?? "");
-        return new StatusBar(branch.IsVisible(() => _session.Folder?.Branch is not null), problems.IsVisible(() => count.Value is not (0, 0) || _showsProblems.Value || view.Value?.Text.Kind.Checker is not null))
+        return new StatusBar(branch.IsVisible(() => _session.Folder?.Branch is not null), problems.IsVisible(() => count.Value is not (0, 0) || IsSeen(ProblemsKey) || view.Value?.Text.Kind.Checker is not null), run.IsVisible(() => _session.Run is { State: not RunState.None }))
             .End(place.IsVisible(() => view.Value is not null), indent.IsVisible(() => view.Value is not null), encoding.IsVisible(() => view.Value is not null), lines.IsVisible(() => view.Value is not null), kind.IsVisible(() => view.Value is not null));
 
         // What the bar says is also where somebody changes it.
@@ -577,25 +635,29 @@ public sealed class EditorWindow
     {
         var commands = new EditorCommands
         {
-            NewText = new Command("New text", () => Focus(Active.Open(_session.Create(), stays: true).View.Editor)) { Icon = Icons.FilePlus, Gesture = KeyGesture.Primary(Key.N) },
+            NewText = new Command("New text", () => Open(_session.Create(), stays: true, takesFocus: true)) { Icon = Icons.FilePlus, Gesture = KeyGesture.Primary(Key.N) },
             OpenFile = new Command("Open a file", OpenFileAsync) { Icon = Icons.File, Gesture = KeyGesture.Primary(Key.O), CanExecute = () => _session.Disk.IsOfComputer },
             OpenFolder = new Command("Open a folder", OpenFolderAsync) { Icon = Icons.FolderOpen, Gesture = KeyGesture.Primary(Key.O, KeyModifiers.Shift), CanExecute = () => _session.Disk.IsOfComputer },
             GoToFile = new Command("Go to a file", GoToFile) { Icon = Icons.Compass, Gesture = KeyGesture.Primary(Key.P), CanExecute = () => HasFolder },
-            FindInFiles = new Command("Find in files", () => FindInFiles(replaces: false)) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.F, KeyModifiers.Shift), CanExecute = () => HasFolder, CheckedWhen = () => HasFind },
-            Split = new Command("Two sides", ToggleTwo) { Icon = Icons.Columns, Gesture = KeyGesture.Primary(Key.Backslash), CheckedWhen = () => _hasTwo.Value },
+            FindInFiles = new Command("Find in files", () => FindInFiles(replaces: false)) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.F, KeyModifiers.Shift), CanExecute = () => HasFolder, CheckedWhen = () => IsSeen(SearchKey) },
+            Split = new Command("Open beside", () => _documents.OpenBeside()) { Icon = Icons.Columns, Gesture = KeyGesture.Primary(Key.Backslash), CanExecute = () => Active is not null },
             RunCommand = new Command("Run a command", () => _palette.Open(_window)) { Icon = Icons.Bolt, Gesture = KeyGesture.Primary(Key.K) },
-            ShowProblems = new Command("Show the problems", () => _showsProblems.Value = !_showsProblems.Value) { Icon = Icons.Warning, Gesture = KeyGesture.Primary(Key.M, KeyModifiers.Shift), CheckedWhen = () => _showsProblems.Value },
-            ShowTree = new Command("Show the files", () => ShowTree(!HasTree)) { Icon = Icons.Sidebar, Gesture = KeyGesture.Primary(Key.B), CanExecute = () => HasFolder, CheckedWhen = () => HasTree },
+            ShowProblems = CreateToggle("Show the problems", ProblemsKey, Icons.Warning, KeyGesture.Primary(Key.M, KeyModifiers.Shift)),
+            ShowTree = CreateToggle("Show the files", FilesKey, Icons.Sidebar, KeyGesture.Primary(Key.B)),
+            ShowOutput = CreateToggle("Show the output", OutputKey, Icons.Terminal, KeyGesture.Primary(Key.J)),
+            Build = new Command("Build", () => RunAsync(RunKind.Build)) { Icon = Icons.Tool, Gesture = KeyGesture.Primary(Key.B, KeyModifiers.Shift), CanExecute = () => _session.Run?.Target is not null },
+            Test = new Command("Test", () => RunAsync(RunKind.Test)) { Icon = Icons.Checklist, Gesture = KeyGesture.Primary(Key.T, KeyModifiers.Alt), CanExecute = () => _session.Run?.Target is not null },
+            Stop = new Command("Stop", () => _session.Run?.Stop()) { Icon = Icons.Stop, CanExecute = () => IsRunning },
         };
         var replace = new Command("Replace in files", () => FindInFiles(replaces: true)) { Icon = Icons.Swap, Gesture = KeyGesture.Primary(Key.H, KeyModifiers.Shift), CanExecute = () => HasFolder };
-        var save = new Command("Save", SaveAsync) { Icon = Icons.Save, Gesture = KeyGesture.Primary(Key.S), CanExecute = () => Active.Active is not null };
+        var save = new Command("Save", SaveAsync) { Icon = Icons.Save, Gesture = KeyGesture.Primary(Key.S), CanExecute = () => Active is not null };
         var saveAs = new Command("Save under another name", async () =>
         {
-            if (Active.Active is { } tab)
+            if (Active is { } view)
             {
-                await SaveAsAsync(tab.View.Text);
+                await SaveAsAsync(view.Text);
             }
-        }) { Gesture = KeyGesture.Primary(Key.S, KeyModifiers.Shift), CanExecute = () => Active.Active is { View.Text.Document.IsReadOnly: false } && (_session.Disk.IsOfComputer || HasFolder) };
+        }) { Gesture = KeyGesture.Primary(Key.S, KeyModifiers.Shift), CanExecute = () => Active is { Text.Document.IsReadOnly: false } && (_session.Disk.IsOfComputer || HasFolder) };
         var saveAll = new Command("Save all", async () =>
         {
             // The new ones come last, because each asks for a name.
@@ -608,71 +670,81 @@ public sealed class EditorWindow
                 }
             }
         }) { Gesture = KeyGesture.Primary(Key.S, KeyModifiers.Alt), CanExecute = () => _session.Texts.Any(static text => text.Document.IsModified) };
-        var again = new Command("Open the closed tab again", () =>
-        {
-            Open(_closed[^1]);
-            _closed.RemoveAt(_closed.Count - 1);
-        }) { Icon = Icons.History, Gesture = KeyGesture.Primary(Key.T, KeyModifiers.Shift), CanExecute = () => _session.Texts.Count >= 0 && _closed.Count > 0 };
+        var again = new Command("Open the closed tab again", _documents.OpenClosed) { Icon = Icons.History, Gesture = KeyGesture.Primary(Key.T, KeyModifiers.Shift), CanExecute = () => _documents.HasClosed };
         var isMac = _application.KeyboardStyle == KeyboardStyle.Mac;
         var back = new Command("Back to the place before", () => GoTo(_trail.GoBack())) { Icon = Icons.Left, Gesture = isMac ? new KeyGesture(Key.Minus, KeyModifiers.Control) : new KeyGesture(Key.Left, KeyModifiers.Alt), CanExecute = () => _trailVersion.Value >= 0 && _trail.BackCount > 0 };
         var forward = new Command("Forward again", () => GoTo(_trail.GoForward())) { Icon = Icons.Right, Gesture = isMac ? new KeyGesture(Key.Minus, KeyModifiers.Control | KeyModifiers.Shift) : new KeyGesture(Key.Right, KeyModifiers.Alt), CanExecute = () => _trailVersion.Value >= 0 && _trail.ForwardCount > 0 };
-        Command[] all = [commands.GoToFile, commands.FindInFiles, replace, save, saveAs, saveAll, commands.NewText, commands.OpenFile, commands.OpenFolder, again, commands.Split, commands.ShowTree, commands.ShowProblems, back, forward];
-        foreach (var command in all)
+        var write = new Command("Layout for writing", () => { _dock.ShowLayout(WriteLayout); }) { Icon = Icons.Edit, CheckedWhen = () => _dock.LayoutName == WriteLayout };
+        var run = new Command("Layout for a build", () => { _dock.ShowLayout(RunLayout); }) { Icon = Icons.Panel, CheckedWhen = () => _dock.LayoutName == RunLayout };
+        var reset = new Command("Bring all tools back to their places", _dock.ResetLayout) { Icon = Icons.Restore };
+        Command[] all = [commands.GoToFile, commands.FindInFiles, replace, save, saveAs, saveAll, commands.NewText, commands.OpenFile, commands.OpenFolder, again, commands.Split, commands.Build, commands.Test, commands.Stop, back, forward];
+        Command[] panes = [commands.ShowTree, CreateToggle("Show the changes", ChangesKey, Icons.Branch, default), CreateToggle("Show the outline", OutlineKey, Icons.Tree, default), commands.ShowProblems, commands.ShowOutput, write, run, reset];
+        foreach (var command in all.Concat(panes))
         {
             _window.Commands.Add(command);
         }
 
+        // The editor has these keys too. Here they work while a tool has the keyboard, such as the list of the problems.
+        _window.Commands.Add(CreateStep("Go to the next problem", KeyModifiers.None, static editor => editor.GoToNextNote()));
+        _window.Commands.Add(CreateStep("Go to the previous problem", KeyModifiers.Shift, static editor => editor.GoToPreviousNote()));
         _window.Commands.Add(commands.RunCommand);
         _window.Commands.Add(new Command("Run a command", () => _palette.Open(_window)) { Gesture = KeyGesture.Primary(Key.P, KeyModifiers.Shift) });
         _palette.Add("Files", () => [.. all, _find.UndoReplacement, _tree.NewFile, _tree.NewFolder]);
-        _palette.Add("Text", () => Active.Active?.View is { HasText: true } view ? view.Editor.Commands.Where(command => command != commands.RunCommand) : []);
+        _palette.Add("Panes", () => panes);
+        _palette.Add("Text", () => Active is { HasText: true } view ? view.Editor.Commands.Where(command => command != commands.RunCommand) : []);
         return commands;
     }
 
-    private void ShowTree(bool isShown)
+    private Command CreateStep(string text, KeyModifiers modifiers, Action<CodeEditor> go) => new(text, () =>
     {
-        if (_room.Peek() >= RoomForTree)
+        Active!.Do(editor =>
         {
-            _showsTree.Value = isShown;
+            go(editor);
+            editor.Focus();
+        });
+    }) { Gesture = new KeyGesture(Key.F8, modifiers), CanExecute = () => Active is { HasText: true } };
+
+    /// <summary>Makes the command that shows a tool, and folds it when it is there already.</summary>
+    private Command CreateToggle(string text, DockKey key, IconData icon, KeyGesture gesture) => new(text, () =>
+    {
+        if (IsSeen(key))
+        {
+            _dock.Layout = _dock.Layout.Fold(key, true);
         }
         else
         {
-            _front.Value = isShown ? Part.Tree : Part.Code;
+            _dock.Show(key);
         }
-    }
+    }) { Icon = icon, Gesture = gesture, CanExecute = () => _dock.Panes.Any(pane => pane.Key == key) || _dock.Layout.Find(key) is { IsClosed: true }, CheckedWhen = () => IsSeen(key) };
 
-    private void ShowFind(bool isShown) => (_showsFind.Value, _front.Value) = (isShown, isShown ? Part.Find : Part.Code);
-
-    private void GoToFile() => _files.Open(Active.Active?.View.Text.Path is { } path ? _session.Folder?.GetWay(path) : null);
+    private void GoToFile() => _files.Open(Active?.Text.Path is { } path ? _session.Folder?.GetWay(path) : null);
 
     private void OpenAt(string way, int? line)
     {
         if (_session.Folder is { } folder)
         {
-            var tab = Open(folder.GetPath(way));
+            var view = Open(folder.GetPath(way));
             if (line is { } number)
             {
-                GoTo(tab.View, number, 1);
+                GoTo(view, number, 1);
             }
         }
     }
 
     private void FindInFiles(bool replaces)
     {
-        var text = Active.Active?.View.Editor.GetSelectedText() ?? "";
-        ShowFind(true);
-        _application.Dispatcher.Post(() => _find.Ask(text.Contains('\n') ? "" : text, replaces));
+        var text = Active?.Editor.GetSelectedText() ?? "";
+        _dock.Show(SearchKey);
+        _find.Ask(text.Contains('\n') ? "" : text, replaces);
     }
 
     private async Task SaveAsync()
     {
-        if (Active.Active is not { } tab)
+        if (Active is { } view)
         {
-            return;
+            _documents.Keep();
+            await SaveAsync(view.Text);
         }
-
-        tab.IsPassing = false;
-        await SaveAsync(tab.View.Text);
     }
 
     /// <summary>Saves a text. A new one gets its name first.</summary>
@@ -745,7 +817,6 @@ public sealed class EditorWindow
         }
 
         _session.Recall(memory);
-        (_showsTree.Value, _treeShare.Value, _codeShare.Value, _share.Value) = (memory.ShowsTree, memory.TreeShare, memory.CodeShare, memory.SideShare);
         if (!hasFolder && memory.Folder is { } last && !HasFolder && await IsFolderAsync(last) && !_session.HasEnded)
         {
             OpenFolder(last);
@@ -761,7 +832,7 @@ public sealed class EditorWindow
         _isReady.Value = true;
         if (_store is not null)
         {
-            _window.Watch(() => GetMemory(hasPlaces: false), _ => SaveLater());
+            _window.Watch(() => (_dock.Layout, GetMemory(hasPlaces: false)), _ => SaveLater());
         }
     }
 
@@ -787,42 +858,37 @@ public sealed class EditorWindow
             return;
         }
 
-        var shown = new HashSet<string>(StringComparer.Ordinal);
-        var selected = new FileTab?[2];
-        _hasTwo.Value |= memory.Tabs.Any(static tab => tab.Side == 1);
+        var (shown, keys) = (new HashSet<string>(StringComparer.Ordinal), _documents.Keys.ToList());
         foreach (var known in memory.Tabs)
         {
             var keptText = texts.FirstOrDefault(text => text.Id == known.Kept);
-            var text = keptText.Text is { IsCompleted: true } restored ? await restored : keptText.Text is null && known.Path is { } path ? _session.Open(path) : null;
-            if (text is null)
+            var text = keptText.Text is { IsCompleted: true } restored ? await restored : null;
+            if (text is null && (keptText.Text is not null || known.Path is null))
             {
                 continue;
             }
 
-            _ = keptText.Id is { } id && shown.Add(id);
-            var side = known.Side == 1 ? 1 : 0;
-            var tab = _sides[side].Open(text, !known.IsPassing);
-            GoTo(tab.View, known.Line, known.Column);
-            selected[side] = known.IsSelected ? tab : selected[side];
+            if ((_session.FindDocument(known.Id) ?? _session.RecallDocument(known.Id, known.Path, text)) is { } document)
+            {
+                _ = keptText.Id is { } id && shown.Add(id);
+                document.Places[known.View] = (known.Line, known.Column);
+                keys.Add(EditorDocuments.GetKey(document, known.View));
+            }
         }
 
+        // The layout can have texts that are gone, and somebody can have opened some while the disk has worked.
+        _dock.LoadLayouts(memory.Layouts?.GetRawText());
+        var layout = _dock.Layout.Items.Where(item => !_tools.ContainsKey(item.Key) && !keys.Contains(item.Key)).Aggregate(_dock.Layout, static (layout, item) => layout.Remove(item.Key));
+        _dock.Layout = keys.Aggregate(layout, static (layout, key) => layout.Add(new DockItem(key), DockPlace.Documents));
+        _folded.AddRange(memory.Folded);
         foreach (var text in texts.Where(text => !shown.Contains(text.Id)))
         {
             ShowWhenThere(text.Text);
         }
 
-        for (var side = 0; side < _sides.Length; side++)
+        if (_dock.ActiveDocument is { } active)
         {
-            if (selected[side] is { } tab)
-            {
-                _sides[side].Tabs.SelectedTab = tab.Tab;
-            }
-        }
-
-        _active.Value = _hasTwo.Value ? memory.ActiveSide : 0;
-        if (Active.Active is { } active)
-        {
-            Focus(active.View.Editor);
+            _dock.Show(active.Key);
         }
     }
 
@@ -831,25 +897,12 @@ public sealed class EditorWindow
     {
         if (await restored is { } text && !_session.HasEnded)
         {
-            _sides[0].Open(text, stays: true);
+            _documents.Open(text, stays: true, takesFocus: false);
         }
     }
 
     // Like a handler of an event: nobody waits for the end.
-    private static async void GoTo(FileView view, int line, int column) => await GoToAsync(view, line, column);
-
-    private static async Task GoToAsync(FileView view, int line, int column)
-    {
-        try
-        {
-            await view.Text.Document.Loading;
-            view.Editor.GoTo(Math.Clamp(line, 1, view.Text.Document.LineCount), Math.Max(1, column));
-        }
-        catch (Exception exception) when (DiskThread.IsFromDisk(exception) || exception is InvalidDataException or OperationCanceledException)
-        {
-            // The view says why it cannot be read.
-        }
-    }
+    private static async void GoTo(FileView view, int line, int column) => await EditorDocuments.GoToAsync(view, line, column);
 
     /// <summary>Gets what the next start has to know.</summary>
     /// <param name="hasPlaces">Whether it reads the places of the carets, which change with each key.</param>
@@ -858,17 +911,9 @@ public sealed class EditorWindow
         Options = _session.Options,
         Folder = _session.Folder?.Path,
         Folders = [.. _session.Recent.Select(KnownFolder.Create)],
-        Tabs = [.. _sides.SelectMany((side, index) => side.Files.Where(static file => file.View.Text.Path is not null || file.View.Text.IsChanged).Select(file => new KnownTab(
-            file.View.Text.Path,
-            hasPlaces ? _session.GetKeptId(file.View.Text) : null,
-            index,
-            hasPlaces ? file.View.Editor.Line : 1,
-            hasPlaces ? file.View.Editor.Column : 1) { IsSelected = file == side.Active, IsPassing = file.IsPassing }))],
-        ActiveSide = ActiveIndex,
-        ShowsTree = _showsTree.Value,
-        TreeShare = _treeShare.Value,
-        CodeShare = _codeShare.Value,
-        SideShare = _share.Value,
+        Tabs = [.. _documents.GetKnown(hasPlaces)],
+        Layouts = hasPlaces ? JsonElement.Parse(_dock.SaveLayouts()) : null,
+        Folded = [.. _folded],
     };
 
     /// <summary>Writes what the app knows a moment after the last change, so that a seam does not write with each step.</summary>
@@ -934,15 +979,8 @@ public sealed class EditorWindow
         WriteMemory().Wait(s_lastSave);
         _find.Dispose();
         _problems.Dispose();
+        _documents.Dispose();
         _session.Dispose();
         _store?.Dispose();
-    }
-
-    /// <summary>What a small window shows.</summary>
-    private enum Part
-    {
-        Code,
-        Tree,
-        Find,
     }
 }

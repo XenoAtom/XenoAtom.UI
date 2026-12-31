@@ -418,7 +418,7 @@ public class UnsavedTests
 
     private static int GetKept(EditorStore store) => Directory.GetFiles(store.Unsaved.Folder!, "*.text").Length;
 
-    private static string GetTabs(EditorBench bench) => bench.Get(() => string.Join(' ', bench.Editor.Sides.SelectMany(static side => side.Files).Select(static tab => tab.View.Text.Name + (tab.View.Text.IsChanged ? "*" : ""))));
+    private static string GetTabs(EditorBench bench) => bench.GetTabs();
 
     private static KeptText CreateKept(string id, string text) => new(id, null, id, null, new TextFormat(TextEncoding.Utf8, false, LineBreak.LineFeed), new TextSnapshot(text));
 }

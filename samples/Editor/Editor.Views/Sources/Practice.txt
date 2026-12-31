@@ -286,7 +286,7 @@ public static class StationReader
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <AssemblyName>tideline</AssemblyName>
+    <AssemblyName>tides</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Tideline/Tideline.csproj" />

@@ -77,15 +77,15 @@ public class CodeTests
         using var bench = new EditorBench();
         bench.App.Run(() => bench.Editor.Context.Commands.NewText.Execute());
         bench.App.Advance(TimeSpan.FromSeconds(1));
-        var idea = bench.Get(() => bench.Editor.Active.Active!);
+        var idea = bench.Get(() => bench.View.Text);
         bench.Open("readme.md");
         bench.App.Advance(TimeSpan.FromSeconds(1));
         var back = bench.Get(() => bench.Editor.Context.Window.Commands.Single(static command => command.Text == "Back to the place before"));
         var canGoBack = new Computed<bool>(() => back.CanExecute!());
         Assert.IsTrue(bench.Get(() => canGoBack.Value));
+        bench.Close(idea);
         bench.App.Run(() =>
         {
-            bench.Editor.Active.Remove(idea);
             Assert.IsFalse(back.CanExecute!());
             Assert.IsFalse(canGoBack.Value);
         });
@@ -201,7 +201,7 @@ public class CodeTests
         bench.App.Advance(TimeSpan.FromSeconds(1));
         bench.Open("readme.md");
         bench.App.Advance(TimeSpan.FromSeconds(1));
-        bench.App.Run(() => bench.Editor.Active.Remove(bench.Editor.Active.Files.First(static file => file.View.Text.Name == "Station.cs")));
+        bench.Close(first.Text);
         bench.App.PressKey(Key.Left, KeyModifiers.Alt);
         bench.App.WaitUntil(() => bench.View.Text.Name == "Station.cs" && bench.View.Editor.Line == 20);
         bench.App.FinishMotion();
@@ -246,11 +246,11 @@ public class CodeTests
         Assert.AreEqual(1, bench.Get(() => bench.View.Editor.Commands.Count(static command => command.Text == "Fold all")));
         bench.App.PressKey(key, modifiers);
         bench.App.FinishMotion();
-        bench.App.Type("two sides");
+        bench.App.Type("open beside");
         bench.App.PressKey(Key.Enter);
         bench.App.FinishMotion();
-        Assert.AreEqual(2, bench.Get(() => bench.Editor.Sides.Count(static side => !side.IsEmpty)));
-        Assert.DoesNotContain("two sides", bench.GetText(bench.View.Text));
+        Assert.AreEqual("readme.md readme.md", bench.GetTabs());
+        Assert.DoesNotContain("open beside", bench.GetText(bench.View.Text));
     }
 
     private static string Get(string name) => Path.Join(s_root, name);

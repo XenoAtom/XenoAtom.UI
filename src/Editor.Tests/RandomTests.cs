@@ -122,7 +122,7 @@ public class RandomTests
                     break;
                 case 12 when text is not null && random.Next(2) == 0:
                     Log("close");
-                    bench.App.Run(() => bench.Editor.Active.Remove(bench.Editor.Active.Files.First(file => file.View.Text == open)));
+                    bench.Close(open!);
                     texts.Remove(name);
                     break;
                 default:

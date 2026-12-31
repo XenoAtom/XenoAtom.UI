@@ -25,7 +25,7 @@ public class WorkTests
         Drop(Path.Join(folder.Path, "work"));
         bench.App.WaitUntil(() => bench.Get(() => bench.Session.Folder?.Name == "work"));
         Drop(file);
-        bench.App.WaitUntil(() => bench.Get(() => bench.Editor.Active.Active?.View.Text.Document.CurrentSnapshot.ToString() == "one\n"));
+        bench.App.WaitUntil(() => bench.Get(() => bench.Editor.Active?.Text.Document.CurrentSnapshot.ToString() == "one\n"));
 
         void Drop(string path)
         {
@@ -128,7 +128,7 @@ public class WorkTests
     {
         using var bench = new EditorBench();
         bench.Open("license.txt");
-        bench.App.Run(() => bench.Editor.Active.Active!.Tab.RequestClose());
+        bench.App.Run(bench.RequestClose);
         bench.App.WaitUntil(() => bench.Get(() => bench.Session.Texts.Count == 0));
         bench.Open("readme.md");
         ((PracticeDisk)bench.Disk).Delete(bench.Folder.GetPath("license.txt"));
@@ -149,7 +149,7 @@ public class WorkTests
         Assert.IsFalse(bench.App.Find(Role.Dialog).Find(Role.Button, "Create").IsEnabled);
         bench.App.Type("moon/Phase.cs");
         bench.App.PressKey(Key.Enter);
-        bench.App.WaitUntil(() => bench.Get(() => bench.Editor.Active.Active!.View.Text.Name) == "Phase.cs");
+        bench.App.WaitUntil(() => bench.Get(() => bench.View.Text.Name) == "Phase.cs");
         bench.App.WaitUntil(() => bench.Get(() => bench.Editor.Tree.Tree!.Selection.Contains("src/Tideline/moon/Phase.cs")));
         Assert.AreEqual("", ((PracticeDisk)bench.Disk).TryRead(bench.Folder.GetPath("src/Tideline/moon/Phase.cs")));
     }
@@ -162,29 +162,29 @@ public class WorkTests
         var path = bench.Folder.GetPath(Way);
         var text = bench.Open(Way).Text;
         bench.App.Type("mine ");
-        bench.App.Run(bench.Editor.ToggleTwo);
+        bench.App.Run(() => bench.Editor.Documents.OpenBeside());
         bench.App.FinishMotion();
         Close(1);
-        bench.App.WaitUntil(() => bench.Get(() => bench.Editor.Sides[1].IsEmpty));
+        bench.App.WaitUntil(() => bench.GetTabs() == "Station.cs*");
         Assert.HasCount(0, bench.App.FindAll(Role.Dialog));
 
         Answer("Cancel");
-        Assert.IsFalse(bench.Get(() => bench.Editor.Sides[0].IsEmpty));
+        Assert.IsFalse(bench.Get(() => bench.Editor.Documents.IsEmpty));
         Assert.IsTrue(bench.Get(() => text.IsChanged));
 
         // A save that fails keeps the tab.
         disk.Writing = _ => throw new IOException("No space is left on the disk.");
         Answer("Save");
         bench.App.WaitUntil(() => bench.Told.Count == 1);
-        Assert.IsFalse(bench.Get(() => bench.Editor.Sides[0].IsEmpty));
+        Assert.IsFalse(bench.Get(() => bench.Editor.Documents.IsEmpty));
 
         disk.Writing = null;
         Answer("Save");
-        bench.App.WaitUntil(() => bench.Get(() => bench.Editor.Sides[0].IsEmpty));
+        bench.App.WaitUntil(() => bench.Get(() => bench.Editor.Documents.IsEmpty));
         Assert.StartsWith("mine ", disk.TryRead(path)!);
         Assert.IsEmpty(bench.Get(() => bench.Session.Texts));
 
-        void Close(int side) => bench.App.Run(() => bench.Editor.Sides[side].Active!.Tab.RequestClose());
+        void Close(int view) => bench.App.Run(() => _ = bench.Editor.Dock.CloseAsync([bench.Editor.Dock.Panes.Single(pane => pane.IsDocument && pane.Key.View == view)]));
 
         void Answer(string button)
         {
@@ -220,7 +220,7 @@ public class WorkTests
             }
             else
             {
-                bench.Editor.Active.Active!.Tab.RequestClose();
+                bench.RequestClose();
             }
         });
         bench.App.WaitUntil(() => bench.App.FindAll(Role.Dialog).Count == 1);
@@ -295,22 +295,19 @@ public class WorkTests
     }
 
     [TestMethod]
-    public void ASmallWindow_ShowsWhatSomebodyAsksForInThePlaceOfTheCode()
+    public void ASmallWindow_ShowsAToolWhenSomebodyAsksForIt()
     {
         using var bench = new EditorBench(new SizeF64(560, 700));
         bench.Open(Way);
-        Assert.IsTrue(IsSeen(bench.View.Editor));
+        Assert.IsTrue(IsSeen(bench.View.Editor) && !IsSeen(bench.Editor.Tree.Visual));
         bench.App.Run(() => bench.Editor.Context.Commands.ShowTree.Execute());
         bench.App.FinishMotion();
-        Assert.IsTrue(IsSeen(bench.Editor.Tree.Filter) && !IsSeen(bench.View.Editor));
-        bench.Open("readme.md");
-        Assert.IsTrue(!IsSeen(bench.Editor.Tree.Filter) && IsSeen(bench.View.Editor));
-        bench.Find("tide");
-        Assert.IsTrue(IsSeen(bench.Editor.Find.Question) && !IsSeen(bench.View.Editor));
-        bench.App.Run(() => bench.Editor.Context.Commands.FindInFiles.Execute());
-        bench.App.Find(Role.Button, "Close the panel").Press();
+        Assert.IsTrue(IsSeen(bench.View.Editor) && IsSeen(bench.Editor.Tree.Visual));
+        bench.App.Run(() => bench.Editor.Context.Commands.ShowTree.Execute());
         bench.App.FinishMotion();
-        Assert.IsTrue(IsSeen(bench.View.Editor));
+        Assert.IsFalse(IsSeen(bench.Editor.Tree.Visual));
+        bench.Find("tide");
+        Assert.IsTrue(IsSeen(bench.View.Editor) && IsSeen(bench.Editor.Find.Visual));
 
         bool IsSeen(Visual visual) => bench.Get(() => visual is { IsEffectivelyVisible: true, Window: not null, Size.Width: > 200 });
     }

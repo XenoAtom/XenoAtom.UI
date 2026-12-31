@@ -3,11 +3,9 @@
     Button "Open folder"
     ToolBar
       Button "Go to a file"
+    ToolBar
       ToggleButton "Find in files" = off
       Button "Run a command"
-    Group "Open files"
-      TabList
-        Button "All tabs"
     Button "Minimize"
     Button "Maximize"
     Button "Close"
@@ -18,18 +16,28 @@
     Button "UTF-8" help "Encoding, for the next save"
     Button "LF" help "Ends of the lines"
     Status "C#"
-  Group "Files and code"
-    Group "Code and what was found"
+  Group "panes"
+    ToolBar "Tools"
+      ToggleButton "Files" = off
+      ToggleButton "Problems" = off
+    ToolBar "Tools"
+      ToggleButton "Outline" = off
+      ToggleButton "Search" = off
+    Group
+      TabList
+        Tab "Station.cs", 1 of 1 (Selected)
+          Button "Close tab"
       TabPanel "Station.cs"
         ToolBar
           Button "Find in this file"
-          ToggleButton "Two sides" = off
+          Button "Open beside"
           Button "View"
         Navigation "Way"
           Link "src"
-          Link "Tideline"
+          Button "More"
           Link "Station.cs" (Selected)
         TextBox "Text of Station.cs" = "using System.Collections.Immutable;\n\nnamespace Tideline;\n\n/// <summary>A harbor with a gauge.</summary>\npublic sealed class Station\n{\n    public required string Id { get; init; }\n\n    public required string Name { get; init; }\n\n    public double Latitude { get; init; }\n\n    public double Longitude { get; init; }\n\n    /// <summary>Gets the height of the water without any tide, in meters.</summary>\n    public double MeanLevel { get; init; }\n\n    public ImmutableArray<Wave> Waves { get; init; } = [];\n\n    /// <summary>Gets the height of the water at some time.</summary>\n    public double GetLevel(DateTimeOffset time)\n    {\n        var start = new DateTimeOffset(time.Year, 1, 1, 0, 0, 0, TimeSpan.Zero);\n        var hours = (time - start).TotalHours;\n        var level = MeanLevel;\n        foreach (var wave in Waves)\n        {\n            level += wave.GetLift(hours);\n        }\n\n        return level;\n    }\n}\n" (Focused) help "Press Esc and then Tab to leave the editor"
           ScrollArea
-            ScrollBar = 0 in 0..611
-            ScrollBar = 0 in 0..813
+            ScrollBar = 0 in 0..656
+            ScrollBar = 0 in 0..951
+      Button "More for this pane"

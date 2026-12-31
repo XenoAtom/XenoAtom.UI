@@ -75,18 +75,31 @@ internal sealed class EditorBench : IDisposable
     public List<string> Told { get; } = [];
 
     /// <summary>Gets the text in which the keys work.</summary>
-    public FileView View => Editor.Active.Active!.View;
+    public FileView View => Editor.Active!;
 
     /// <summary>Opens a file of the folder and waits until it is read.</summary>
     /// <param name="way">Its way.</param>
     public FileView Open(string way)
     {
-        FileTab tab = null!;
-        App.Run(() => tab = Editor.Open(Folder.GetPath(way)));
-        App.WaitUntil(() => !tab.View.Text.Document.IsLoading);
+        FileView view = null!;
+        App.Run(() => view = Editor.Open(Folder.GetPath(way)));
+        App.WaitUntil(() => !view.Text.Document.IsLoading);
         App.FinishMotion();
-        return tab.View;
+        return view;
     }
+
+    /// <summary>Closes the active tab as the user does. Call it on the thread of the app.</summary>
+    public void RequestClose() => _ = Editor.Dock.CloseAsync([Editor.Dock.ActiveDocument!]);
+
+    /// <summary>Closes a text without a question.</summary>
+    public void Close(OpenText text)
+    {
+        App.Run(() => Editor.Documents.Remove(Session.GetDocument(text)));
+        App.Turn();
+    }
+
+    /// <summary>Gets the open texts in the order of the layout, one for each view. One with changes has a star.</summary>
+    public string GetTabs() => Get(() => string.Join(' ', Editor.Documents.Keys.Select(Editor.Documents.Find).Select(static document => document!.Name + (document.Text is { IsChanged: true } ? "*" : ""))));
 
     /// <summary>Opens folders of the tree, one after the other.</summary>
     public void Expand(params ReadOnlySpan<string> ways)

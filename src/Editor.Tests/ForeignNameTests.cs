@@ -69,7 +69,7 @@ public class ForeignNameTests
         using var bench = Open(disk => disk.Write(GetPath(name), "a"));
         bench.Open(name);
         bench.App.Type("b");
-        bench.App.Run(() => bench.Editor.Active.Active!.Tab.RequestClose());
+        bench.App.Run(bench.RequestClose);
         bench.App.WaitUntil(() => bench.App.FindAll(Role.Dialog).Count > 0);
         Check(bench, $"Save the changes in {shown}?");
     }

@@ -28,7 +28,7 @@ public class EarlyBarTests
         // The other tab is chosen, and the key comes in the same turn.
         bench.App.Run(() =>
         {
-            bench.Editor.Active.Tabs.SelectedTab = bench.Editor.Active.Files.First(tab => tab.View == first).Tab;
+            bench.Editor.Open(first.Text.Path!);
             Assert.IsNull(first.Editor.Window);
             line.Command!.Execute(line);
             Assert.IsNull(first.Editor.CornerPart);

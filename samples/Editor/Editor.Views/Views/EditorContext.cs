@@ -65,4 +65,12 @@ internal sealed class EditorCommands
     public required Command ShowTree { get; init; }
 
     public required Command ShowProblems { get; init; }
+
+    public required Command ShowOutput { get; init; }
+
+    public required Command Build { get; init; }
+
+    public required Command Test { get; init; }
+
+    public required Command Stop { get; init; }
 }

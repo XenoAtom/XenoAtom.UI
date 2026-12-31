@@ -132,7 +132,7 @@ public class GoToFileTests
         bench.App.Type("lantern");
         bench.App.WaitUntil(() => bench.Editor.Files.Found.SequenceEqual(["src/Tideline/Lantern.cs"]));
         bench.App.PressKey(Key.Enter);
-        bench.App.WaitUntil(() => bench.Editor.Active.Active?.View.Text.Name == "Lantern.cs");
+        bench.App.WaitUntil(() => bench.Editor.Active?.Text.Name == "Lantern.cs");
     }
 
     [TestMethod]
@@ -150,7 +150,7 @@ public class GoToFileTests
         bench.Wait(bench.Folder.Files.ReadAsync);
         Assert.AreEqual("t", bench.Get(() => bench.Editor.Files.Found[0]));
         bench.App.PressKey(Key.Enter);
-        bench.App.WaitUntil(() => bench.Editor.Active.Active is not null);
+        bench.App.WaitUntil(() => bench.Editor.Active is not null);
         Assert.EndsWith(bench.Get(() => bench.View.Text.Name), chosen);
     }
 }

@@ -11,12 +11,23 @@ namespace Editor.Sources;
 
 /// <summary>The files of this computer.</summary>
 /// <param name="trash">The trash of the system, or <see langword="null"/>.</param>
-public sealed class ComputerDisk(IPlatformTrash? trash) : IDisk
+/// <param name="programs">The programs that find its files.</param>
+public sealed class ComputerDisk(IPlatformTrash? trash, IPrograms programs) : IDisk
 {
     private static readonly EnumerationOptions s_all = new() { AttributesToSkip = 0, IgnoreInaccessible = false, RecurseSubdirectories = false, ReturnSpecialDirectories = false };
 
+    /// <summary>Initializes a new instance of the <see cref="ComputerDisk"/> class with the programs of this computer.</summary>
+    /// <param name="trash">The trash of the system, or <see langword="null"/>.</param>
+    public ComputerDisk(IPlatformTrash? trash)
+        : this(trash, ComputerPrograms.Default)
+    {
+    }
+
     /// <inheritdoc/>
     public bool IsOfComputer => true;
+
+    /// <inheritdoc/>
+    public IPrograms? Programs => programs;
 
     /// <inheritdoc/>
     public IReadOnlyList<DiskEntry> Read(string folder)
