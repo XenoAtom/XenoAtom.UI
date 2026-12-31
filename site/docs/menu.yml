@@ -76,3 +76,15 @@ doc:
   - {path: diagnostics.md, title: "Why is it slow, why did it change"}
   - {path: warnings.md, title: "Warnings of the compiler"}
   - {path: agents.md, title: "Agents"}
+
+  - {separator: true, title: "Ship it"}
+  - {path: publish.md, title: "One native program"}
+  - {path: windows-os.md, title: "For Windows"}
+  - {path: macos.md, title: "For macOS"}
+  - {path: linux.md, title: "For Linux"}
+  - {path: safety.md, title: "Safety"}
+
+  - {separator: true, title: "Go further"}
+  - {path: own-control.md, title: "A control of your own"}
+  - {path: performance.md, title: "Speed and memory"}
+  - {path: window-system.md, title: "A window system of your own"}

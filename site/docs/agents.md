@@ -65,4 +65,4 @@ If your app asks something that a person must decide, it can check `IsFromProgra
 
 ## Next step
 
-Your app is tested, by you and by an agent. The next part is about how others get it.
+Your app is tested, by you and by an agent. Now [ship it](publish.md).
