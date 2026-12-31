@@ -4,6 +4,8 @@
 
 using System.Globalization;
 using System.Text;
+using Editor.Shell;
+using Editor.Sources;
 using Files.Shell;
 using Files.Sources;
 using Gallery.Shell;
@@ -30,7 +32,8 @@ internal static class Worlds
         ("Files", static _ => FilesWindow.Create(PracticeFiles.CreateSample(Application.Current.TimeProvider), store: null, folder: null)),
         ("Settings", static _ => SettingsWindow.Create(PracticeSettings.CreateMachine(Application.Current.TimeProvider), new SettingsLook(), firstGroup: null)),
         ("System", static _ => SystemWindow.Create(new PracticeSource(Application.Current.TimeProvider))),
-        ("Editor", static _ => CreateEditor()),
+        ("Editor", static _ => EditorWindow.Create(PracticeDisk.CreateSample(Application.Current.TimeProvider, out var project), store: null, project)),
+        ("Large text", static _ => CreateLargeText()),
     ];
 
     /// <summary>The window that stays, so that the app does not end when the others close.</summary>
@@ -47,7 +50,7 @@ internal static class Worlds
         IsRightToLeft = random.Next(4) == 0,
     };
 
-    private static Window CreateEditor()
+    private static Window CreateLargeText()
     {
         var text = new StringBuilder();
         for (var i = 1; i <= LineCount; i++)
@@ -55,6 +58,6 @@ internal static class Worlds
             text.Append(CultureInfo.InvariantCulture, $"    var value{i} = Read({i * 37 % 900}); // line {i}\n");
         }
 
-        return new Window("Editor") { Width = 700, Height = 500, Content = new CodeEditor(new TextDocument(text.ToString())) { Name = "Code", LineComment = "//", FoldFinder = IndentFoldFinder.Default } };
+        return new Window("Large text") { Width = 700, Height = 500, Content = new CodeEditor(new TextDocument(text.ToString())) { Name = "Code", LineComment = "//", FoldFinder = IndentFoldFinder.Default } };
     }
 }
