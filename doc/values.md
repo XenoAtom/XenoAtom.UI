@@ -163,6 +163,7 @@ fader.Committed += (_, _) => Save(gain.Value);
 - **A finger** moves the cap. When it goes in the other direction, it scrolls what is around, and the value stays.
 - **Keys:** the arrows go one `Step`, Page Up and Page Down ten, Home and End to the ends. Without a `Step`, an arrow goes a hundredth of the range, and with Shift a tenth of that.
 - **Marks:** `MarkDistance` has a mark for each such step, and `Marks` has [chosen ones](#scales-and-marks).
+- **Range:** it goes from 0 to 1 until you set `Minimum` and `Maximum`. With a value outside of it, the cap stands at the end, and a warning in the output of the debugger says so once for each `Slider`, `Dial` and `ProgressBar`. An agent reads it with [`ui_messages`](agents.md).
 - **Color:** `Color` is the one of the track up to the cap.
 - **Direction:** `IsVertical` has the largest value at the top. From right to left, it is at the left.
 - **Room:** it takes all that there is in its direction. Set `Width` or `Height` for a fixed length.

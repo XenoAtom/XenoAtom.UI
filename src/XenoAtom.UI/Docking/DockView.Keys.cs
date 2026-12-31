@@ -75,7 +75,7 @@ public partial class DockView
 
         var size = tab.Bind.Size.Peek();
         var from = new RectF64(view.ContentPart.GetPositionInWindow(), view.ContentPart.Bind.Size.Peek());
-        var drag = _drag = new DockDrag(this, [pane], tab, new PointF64(size.Width / 2, size.Height / 2), from) { Ground = ground, WindowSize = GetWindowSize(from.Size, tab, ground, [pane]) };
+        var drag = _drag = new DockDrag(this, [pane], tab, new PointF64(size.Width / 2, size.Height / 2), from) { Ground = ground, Rows = GetRowPlaces(), WindowSize = GetWindowSize(from.Size, tab, ground, [pane]) };
         drag.Point = new PointF64(place.Center.X, place.Top + size.Height + ((place.Height - size.Height) / 2));
         var card = Lift(drag);
         var isDone = false;

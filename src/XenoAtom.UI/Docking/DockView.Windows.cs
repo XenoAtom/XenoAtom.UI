@@ -322,7 +322,7 @@ public partial class DockView : IDragOutside
             return null;
         }
 
-        var (area, size) = (new RectF64(_main.GetPositionInWindow(), _main.Bind.Size.Peek()), drag.WindowSize);
+        var (area, size) = (_main.GetShownArea(), drag.WindowSize);
         size = new SizeF64(Math.Min(size.Width, area.Width), Math.Min(size.Height, area.Height));
         var left = pointer.X - drag.Grip.X - (IsRightToLeft ? size.Width - drag.TabSize.Width : 0);
         left = Math.Round(Math.Clamp(left, area.Left, area.Right - size.Width));
@@ -333,7 +333,7 @@ public partial class DockView : IDragOutside
     private SizeF64 GetFloatingSize(SizeF64 size)
     {
         const double Largest = 2 / 3d;
-        var area = _main.Bind.Size.Peek();
+        var area = _main.Area.Size;
         return new SizeF64(Math.Round(Math.Min(size.Width, area.Width * Largest)), Math.Round(Math.Min(size.Height, area.Height * Largest)));
     }
 
@@ -351,9 +351,9 @@ public partial class DockView : IDragOutside
         }
 
         // A layout counts from the start of the text.
-        var (origin, width) = (_main.GetPositionInWindow(), _main.Bind.Size.Peek().Width);
-        var left = IsRightToLeft ? origin.X + width - place.Right : place.Left - origin.X;
-        return drag.GetNext(Bind.Layout.Peek(), DockPlace.Floating(RectF64.FromSize(left, place.Top - origin.Y, place.Width, place.Height)));
+        var area = _main.GetShownArea();
+        var left = IsRightToLeft ? area.Right - place.Right : place.Left - area.Left;
+        return drag.GetNext(Bind.Layout.Peek(), DockPlace.Floating(RectF64.FromSize(left, place.Top - area.Top, place.Width, place.Height)));
     }
 
     private void Open(DockWindow wanted)

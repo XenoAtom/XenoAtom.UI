@@ -43,7 +43,7 @@ public sealed class DockLookTests
     {
         var view = Create(DockStripMode.Folded);
         view.CanHaveWindows = false;
-        view.Layout = new DockLayout(view.Layout.Documents).Show("mixer", DockPlace.Floating(new RectF64(150, 60, 200, 110)));
+        view.Layout = new DockLayout(view.Layout.Documents).Show("mixer", DockPlace.Floating(RectF64.FromSize(150, 60, 200, 110)));
         return view;
     }, new StateSheetOptions { States = [ControlState.Normal, s_active] }).Verify();
 
