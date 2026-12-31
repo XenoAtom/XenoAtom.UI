@@ -48,7 +48,7 @@
       TabPanel "Why"
         ScrollArea
           Text "Values"
-          Text "Text ← nothing, because the Source counts" (ReadOnly)
+          Text "Text ← the Source, which has written this text" (ReadOnly)
           Text "Source ← this function, which the layout runs, so what the layout reads counts" (ReadOnly)
           Text "Its layout has read"
           Text "State<Int32> = 12" (ReadOnly)

@@ -63,7 +63,7 @@
           ScrollArea
             Group "Follow a value"
               Button "Follow a value" (Expanded)
-              TextBox "Text" = "" help "Not set"
+              Text "36 €" help "This value cannot be changed here."
               Text "function in Shop.cs:22" help "This value cannot be changed here."
             Group "By default"
               Button "By default" (Expanded)

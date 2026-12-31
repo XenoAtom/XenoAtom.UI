@@ -185,8 +185,21 @@ public sealed class ExplainTests
         var node = ToolTests.GetNumber(scope.Call("ui_find", """{ "role": "Text", "name": "Clicked" }"""));
         var text = scope.Call("ui_get", $$"""{ "node": "{{node}}" }""");
         Assert.Contains("its layout reads\n  State<Int32>", text);
-        Assert.Contains("Text = null (string?)\n    ← nothing, because the Source counts", text);
+        Assert.Contains("Text = Clicked 0 times (string?, read only)\n    ← the Source, which has written this text", text);
         Assert.Contains("    ← this function, which the layout runs", text);
+
+        // It would change nothing that somebody sees.
+        Assert.Contains("the Source writes the text", scope.CallWithError("ui_set", $$"""{ "node": "{{node}}", "property": "Text", "value": "Other" }"""));
+        Assert.Contains("the Source writes the text", scope.CallWithError("ui_set", $$"""{ "node": "{{node}}", "property": "Text", "value": "Other", "mode": "override" }"""));
+    }
+
+    [TestMethod]
+    public void ATextThatNobodyHasWrittenYetSaysSo()
+    {
+        using var scope = new ToolScope(static () => new Window("Test") { Content = new VStack(new TextBlock("Seen"), new TextBlock(static () => "Hidden").Id("label").IsVisible(false)) });
+        var text = scope.Call("ui_get", """{ "node": "#label" }""");
+        Assert.Contains("    ← the Source, which has written nothing yet", text);
+        Assert.DoesNotContain("Hidden", text, "Nobody runs the function of the app to look at it.");
     }
 
     [TestMethod]
@@ -237,6 +250,7 @@ public sealed class ExplainTests
 
         Assert.Contains("\"typed\".Value: a secret", answers[0]);
         Assert.Contains("State<String> \"typed\" is a secret", answers[4]);
+        Assert.Contains("Text is a secret (string?, read only)\n    ← the Source, which has written this text", answers[4]);
         Assert.Contains("State<String> \"typed\" is a secret", answers[5]);
         Assert.DoesNotContain("commands", answers[6]);
     }

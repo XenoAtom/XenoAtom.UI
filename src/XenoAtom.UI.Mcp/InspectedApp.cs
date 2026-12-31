@@ -265,6 +265,12 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
         for (var i = query.Skip; i < details.Properties.Length; i++)
         {
             var property = details.Properties[i];
+            if (content.HasTextSource && property.Name == nameof(TextBlock.Text))
+            {
+                // Its own value does not count, so nobody sees it, and a new one would change nothing.
+                property = property with { Value = content.WrittenText, IsSecret = content.IsTextSecret, CanSet = false, CanOverride = false, Error = null, Origin = null };
+            }
+
             var info = new PropertyInfo(
                 Cut(property.Name, MaxTextLength)!,
                 Cut(property.Type, MaxTextLength)!,
@@ -275,7 +281,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
                 property.IsSecret,
                 Cut(property.Value, MaxValueLength),
                 Cut(property.Error, MaxTextLength),
-                WriteOrigin(property.Origin) ?? (content.HasTextSource ? DescribeText(property.Name) : null),
+                WriteOrigin(property.Origin) ?? (content.HasTextSource ? DescribeText(property.Name, content.WrittenText is not null || content.IsTextSecret) : null),
                 property is { IsDefault: false, IsBound: false, CanSet: true } ? Cut(property.Default ?? "null", MaxTextLength) : null,
                 property.Choices is { Count: <= PropertyInfo.MaxChoices } choices ? choices : null);
             size += 150 + (info.Choices?.Sum(GetSize) ?? 0) + GetSize(info.Name) + GetSize(info.Type) + GetSize(info.Value) + GetSize(info.Error) + GetSize(info.Origin) + GetSize(info.Default);
@@ -309,10 +315,10 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
     }
 
     /// <summary>Tells how the two properties for the text of a label belong together. The function has no origin of its own, because the layout runs it.</summary>
-    private static string? DescribeText(string property) => property switch
+    private static string? DescribeText(string property, bool isWritten) => property switch
     {
         nameof(TextBlock.Source) => "this function, which the layout runs, so what the layout reads counts",
-        nameof(TextBlock.Text) => "nothing, because the Source counts",
+        nameof(TextBlock.Text) => isWritten ? "the Source, which has written this text" : "the Source, which has written nothing yet",
         _ => null,
     };
 
@@ -635,6 +641,11 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
 
             // A label can follow the same state as a field for a password.
             var isSecret = request.Value is not null && inspector.GetDetails(target)?.Properties.Any(property => property.Name == request.Property && property.IsSecret) == true;
+            if (request is { Property: nameof(TextBlock.Text), Change: not PropertyChange.Reset } && inspector.GetVisual(target) is TextBlock { Source: not null })
+            {
+                throw new JsonRpcException(InspectedAppErrors.Refused, $"[{target}] has a Source, and the Source writes the text. Change a value that it reads.");
+            }
+
             var isDone = request.Change switch
             {
                 PropertyChange.Set => inspector.SetProperty(target, request.Property, request.Value),
@@ -1078,12 +1089,21 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
         var target = Resolve(inspector, node);
 
         // A function that runs for one part can make a secret of another one.
-        return inspector.Read(_ =>
+        return inspector.Read(secrets =>
         {
             var details = inspector.GetDetails(target) ?? throw CreateGone(node);
             var semantic = inspector.Capture(new SnapshotOptions { Target = target, MaxNodes = 1, MaxTextLength = MaxTextLength }).Nodes;
             var commands = inspector.GetVisual(target) is Window ? inspector.GetCommands(target) : null;
-            return new Details(details, semantic.Length > 0 && semantic[0].Target == target ? semantic[0] : details.Node, commands, inspector.GetVisual(target) is TextBlock { IsTrimmed: true }, inspector.GetVisual(target) is TextBlock { Source: not null });
+            var shown = semantic.Length > 0 && semantic[0].Target == target ? semantic[0] : details.Node;
+            if (inspector.GetVisual(target) is not TextBlock label)
+            {
+                return new Details(details, shown, commands);
+            }
+
+            // The text of the last layout. The function of the app does not run because somebody looks.
+            var isSecret = label.Source is not null && secrets.IsMadeFromOne(label.Bind.Layout);
+            var written = label.Source is not null && !isSecret ? label.Shown?.Text.ToString() : null;
+            return new Details(details, shown, commands, label.IsTrimmed, label.Source is not null, written, isSecret);
         });
     }
 
@@ -1308,7 +1328,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
 
     private sealed record Tree(ImmutableArray<UINode> Nodes, string Scene, int Omitted, WindowInfo[] Windows, NodeRef Revealed);
 
-    private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands, bool IsCutOff, bool HasTextSource);
+    private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands, bool IsCutOff = false, bool HasTextSource = false, string? WrittenText = null, bool IsTextSecret = false);
 
     /// <summary>Counts the turns of the UI thread, but not those that only ask for the number.</summary>
     private sealed class TurnCounter

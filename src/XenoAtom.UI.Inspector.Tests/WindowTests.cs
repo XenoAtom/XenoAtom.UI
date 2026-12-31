@@ -16,6 +16,19 @@ namespace XenoAtom.UI.Inspector.Tests;
 public class WindowTests
 {
     [TestMethod]
+    public void ATextThatNobodyHasWrittenYetIsNotCalledNotSet()
+    {
+        using var app = new WatchedApp("Shop", static () =>
+        {
+            var pieces = new State<int>(12);
+            return new Window("Shop") { Content = new VStack(new TextBlock("Seen"), new TextBlock(() => $"{pieces.Value} pieces").Id("label").IsVisible(false)) };
+        });
+        using var bench = new InspectorBench(app);
+        bench.Select("TextBlock #label");
+        Assert.IsTrue(bench.App.Exists(Role.Text, "Follows a function"));
+    }
+
+    [TestMethod]
     public void TheOnlyAppIsOpenedAndItsTreeFollows()
     {
         using var app = new WatchedApp("Shop", Shop.Create);

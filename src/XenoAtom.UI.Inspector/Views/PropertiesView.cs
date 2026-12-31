@@ -74,6 +74,7 @@ internal static class PropertiesView
         { IsSecret: true } => Secret,
         { Error: { } error } => $"Fails: {error}",
         { Value: NoNumber } => null,
+        { Value: null, Origin: not null, CanSet: false, CanOverride: false } => "Follows a function",
         _ => property?.Value,
     };
 
