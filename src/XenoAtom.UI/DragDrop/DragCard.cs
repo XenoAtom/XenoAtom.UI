@@ -59,6 +59,9 @@ internal sealed partial class DragCard : Visual
     /// <summary>Gets how much of a row is seen.</summary>
     public double Zoom => _row is { Width: > WidestRow and var width } ? WidestRow / width : 1;
 
+    /// <summary>Gets what shows a row that is in its list too, or <see langword="null"/>. Who reads the window finds the one in the list.</summary>
+    public Visual? SecondRow => _row is null ? null : _plate;
+
     /// <summary>Lets go of the content.</summary>
     public void Release() => _plate.Content = null;
 
@@ -93,6 +96,11 @@ internal sealed partial class DragCard : Visual
         }
 
         context.Draw(_plate);
+        if (Zoom < 1)
+        {
+            DrawSoftEnd(context, bounds, radius);
+        }
+
         if (_number is not null)
         {
             var place = GetNumberPlace(_number.Size, bounds);
@@ -102,6 +110,15 @@ internal sealed partial class DragCard : Visual
 
         DrawSign(context, bounds);
         context.Draw(_reason);
+    }
+
+    /// <summary>A row that is too wide goes out at its end, so that no word is cut.</summary>
+    private void DrawSoftEnd(DrawContext context, RectF64 bounds, double radius)
+    {
+        const double Length = 56;
+        var (face, color) = (bounds.Deflate(1), context.GetColor(ThemeColor.Float));
+        var (from, to) = IsRightToLeft ? (face.Left + Length, face.Left) : (face.Right - Length, face.Right);
+        context.Recorder.FillRoundedRect(new RoundedRectF64(face, radius - 1), new LinearGradient(new PointF64(from, 0), new PointF64(to, 0), color.WithAlpha(0), color), context.Transform);
     }
 
     private static RectF64 GetNumberPlace(SizeF64 number, RectF64 bounds)

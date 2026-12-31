@@ -6,6 +6,7 @@ using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.DragDrop;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Inspection;
@@ -425,8 +426,8 @@ internal sealed class SnapshotBuilder
     {
         foreach (var child in visual.UntrackedChildren)
         {
-            // Nobody perceives what is not visible, but it is a part of the tree.
-            if (child.IsPresent || _tree == SnapshotTree.Visual)
+            // Nobody perceives what is not visible, and a row in the hand is in its list already. Both are a part of the tree.
+            if ((child.IsPresent && !(visual is DragCard card && ReferenceEquals(card.SecondRow, child))) || _tree == SnapshotTree.Visual)
             {
                 Add(child, parent, limit);
             }

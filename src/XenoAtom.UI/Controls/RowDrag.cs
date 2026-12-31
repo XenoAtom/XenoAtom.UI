@@ -24,6 +24,9 @@ internal abstract class RowDrag
     /// <summary>Gets whether somebody drags the row now, so that only a shadow of it is at its place.</summary>
     public abstract bool IsLifted(int index);
 
+    /// <summary>The items of the list have changed, and the rows have the indices of their items now.</summary>
+    public abstract void FinishChanges();
+
     /// <summary>Moves the current row, or the selected ones when it is one of them, by one place.</summary>
     /// <param name="step">1 or -1.</param>
     /// <returns>Whether the user can move rows here.</returns>
@@ -279,6 +282,18 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
 
     /// <inheritdoc/>
     public override bool IsLifted(int index) => _lifted is not null && _places?.BinarySearch(index) >= 0;
+
+    /// <inheritdoc/>
+    public override void FinishChanges()
+    {
+        if (_lifted is { } lifted)
+        {
+            _places = list.FindRows(lifted.Keys);
+            list.Rows.UpdateLifted();
+        }
+
+        list.Rows.KeepRoom(_places);
+    }
 
     private void Lift(Dragged rows)
     {

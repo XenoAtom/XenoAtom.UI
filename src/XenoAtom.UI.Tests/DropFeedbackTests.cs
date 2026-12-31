@@ -229,6 +229,56 @@ public sealed class DropFeedbackTests
         });
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void WhenTheItemsChangeBelowTheHand_TheRoomIsAtTheNewPlace(bool isOwn)
+    {
+        BindableList<string> items = [.. "abcdefgh".Select(static c => $"{c}")];
+        var (list, source) = (CreateList(items), new TextBlock("new").Drag(static () => new DragData("new")));
+        using var app = Show(false, false, list, source);
+        Start(app, app.Find(isOwn ? Role.ListItem : Role.Text, isOwn ? "h" : "new").Node.Bounds.Center);
+        app.MovePointer(new PointF64(Center(list, 6).X, Center(list, 6).Y - 6));
+        Assert.IsTrue(GetSlotOf(list).IsOpen);
+
+        // Most of them go, and the pointer rests.
+        app.Run(() => items.RemoveRange(1, 5));
+        app.Turn();
+        Assert.AreEqual(GetPlace(list, isOwn ? 1 : 2).Bottom, GetSlot(list).Top + (isOwn ? 24 : 0), 24.5);
+        Assert.IsLessThanOrEqualTo(list.Rows.Size.Height, GetSlot(list).Bottom);
+        app.Run(items.Clear);
+        app.Turn();
+        app.PointerUp();
+        Assert.AreEqual(isOwn ? "" : "new", string.Join(' ', items));
+    }
+
+    [TestMethod]
+    public void WhatIsInTheHand_IsNoSecondRowForAScreenReader()
+    {
+        var list = CreateList([.. "abcd".Select(static c => $"{c}")]);
+        using var app = Show(false, false, list);
+        Start(app, Center(list, 0));
+        app.MovePointer(Center(list, 2));
+        Assert.HasCount(1, app.FindAll(Role.ListItem, "a"));
+        Assert.HasCount(4, app.FindAll(Role.ListItem));
+        app.PressKey(Key.Escape);
+        app.PointerUp();
+    }
+
+    [TestMethod]
+    public void AGrid_MakesRoomUnderItsTitles()
+    {
+        var items = GridSample.CreateItems(6);
+        var grid = GridSample.Create(items).CanMoveItems();
+        using var app = new TestApplication(() => new Window("Test") { Width = 620, Height = 260, Content = grid }, new TestOptions { Scale = 2 });
+        var name = items[1].Name;
+        Start(app, new PointF64(grid.Rows.GetPositionInWindow().X + 40, Center(grid, 1).Y));
+        app.MovePointer(new PointF64(grid.Rows.GetPositionInWindow().X + 60, Center(grid, 4).Y - 6));
+        app.Capture().Verify();
+        app.PointerUp();
+        Assert.AreEqual(3, items.Select(static item => item.Name).ToList().IndexOf(name));
+    }
+
     private static TileView<string, string> CreateTiles(BindableList<string> items)
         => new TileView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value) { Height = 30 }) { TileWidth = 60, Width = 300, Height = 260, ItemText = static item => item }
             .CanMoveItems().DropBetweenItems((DropEvent _, int index, string text) => items.Insert(index, text));

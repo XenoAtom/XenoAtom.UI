@@ -191,6 +191,29 @@ internal sealed partial class ItemRows : Visual
         OpenSlot();
     }
 
+    /// <summary>The items have changed while the room is open. It stays where it is until the next move of the pointer, but not behind the last row.</summary>
+    /// <param name="lifted">Where the rows of this list are that are dragged, or <see langword="null"/>.</param>
+    public void KeepRoom(List<int>? lifted)
+    {
+        if (_room is not { } room)
+        {
+            return;
+        }
+
+        if (room.Lifted is not null && lifted is not { Count: > 0 })
+        {
+            // Nothing is left that could land.
+            _room = null;
+            _slot!.IsOpen = false;
+        }
+        else
+        {
+            _room = room with { Index = Math.Min(room.Index, Count), Lifted = room.Lifted is null ? null : lifted };
+        }
+
+        OnRowsChanged();
+    }
+
     /// <summary>Marks rows that somebody has dropped or pasted, for a moment.</summary>
     /// <param name="first">The first one.</param>
     /// <param name="count">How many. Of tiles only the first one is marked.</param>

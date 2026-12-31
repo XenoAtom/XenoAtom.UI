@@ -362,6 +362,7 @@ public abstract partial class ItemsView : Control, IItemList
 
         // Who works with a row that can be seen finds it at the same place.
         _rows.FinishChanges(found >= 0 && !double.IsNaN(top) ? (found, top) : null);
+        RowDrag?.FinishChanges();
         OnCurrentChanged();
     }
 
