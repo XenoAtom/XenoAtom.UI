@@ -60,6 +60,9 @@ public sealed partial class MenuBar : Control, IMenuHost
     /// <summary>Gets the visual with the items. A renderer gives it its place and draws it.</summary>
     public Visual ItemsPart => _row;
 
+    /// <inheritdoc/>
+    internal override HorizontalAlignment AlignmentInTitle => HorizontalAlignment.Start;
+
     /// <summary>Gets whether it is in a <see cref="TitleBar"/>, which has a face already.</summary>
     [Bindable]
     public partial bool IsInTitleBar { get; private set; }

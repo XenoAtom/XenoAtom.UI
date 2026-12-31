@@ -102,7 +102,7 @@ var bar = new MenuBar(
     new MenuBarItem("View", new MenuItem(detailsCommand)));
 
 window.Content = new VStack(bar, content);                 // on a plate of its own
-window.TitleBar = new TitleBar { Content = bar };          // or on the title
+window.TitleBar = new TitleBar { Content = bar };          // or on the title, at its start
 ```
 
 | Key | What it does |

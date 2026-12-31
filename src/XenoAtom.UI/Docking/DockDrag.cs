@@ -25,6 +25,9 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
 
     public IReadOnlyList<DockPane> Panes => panes;
 
+    /// <summary>Gets whether a document is among them, which stays among the documents.</summary>
+    public bool HasDocument { get; } = panes.Any(static pane => pane.IsDocument);
+
     /// <summary>Gets whether a whole group goes.</summary>
     public bool IsGroup { get; init; }
 
@@ -42,6 +45,12 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
 
     /// <summary>Gets how much room it needs in a row: that of all its tabs.</summary>
     public double RowWidth { get; init; } = tab.Bind.Size.Peek().Width;
+
+    /// <summary>
+    /// Gets where the tabs begin in each group and how wide their row is, by the number of the group, as it was before the drag. The place of the pointer is looked up with this, and not with the
+    /// rows that are seen: these get wider and narrower with what the drag shows.
+    /// </summary>
+    public required IReadOnlyDictionary<int, (double Left, double Width)> Rows { get; init; }
 
     /// <summary>Gets or sets the place at the pointer, also when the app refuses it.</summary>
     public DockPlace? Wanted { get; set; }

@@ -6,6 +6,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Sdl;
 
 namespace XenoAtom.UI.LongRuns;
 
@@ -87,6 +88,8 @@ internal sealed class WindowStage(Application application, PostingPlatform platf
         return true;
     });
 
+    public void ForgetLetters() => OnWindowThread(platform.ForgetLetters);
+
     public void SetSystem(bool isDark, bool isHighContrast, double textScale, bool hasReducedMotion)
     {
         // It belongs to the user of the computer.
@@ -138,6 +141,9 @@ internal sealed class PostingPlatform(IWindowPlatform inner) : IWindowPlatform, 
         _posted.Enqueue(action);
         inner.Wake();
     }
+
+    /// <summary>Empties what the renderer keeps, on the window thread. With a GPU it is in the memory of the driver.</summary>
+    public void ForgetLetters() => ((inner as SdlPlatform)?.Surfaces as SoftwareSurfaces)?.Trim();
 
     public void Start(IPlatformSink sink) => inner.Start(sink);
 

@@ -30,7 +30,8 @@ internal partial class DockGround
 
     private void AddDropTarget()
     {
-        this.Drop<DockGround, DockDrag>(
+        // The strips of the main window are in the view. They come and go with what a drag shows, and the pointer finds the panes also there.
+        (WindowId is null ? (Visual)_view : this).Drop<Visual, DockDrag>(
             (e, drag) =>
             {
                 if (drag is not null && ReferenceEquals(drag.View, _view))
@@ -71,7 +72,7 @@ internal partial class DockGround
     /// <summary>Gets where the others in a row make room, from the start of the row. Their sizes do not change by it.</summary>
     private static double GetGapLeft(TabView view)
     {
-        var (left, spacing) = (0d, view.Row.Spacing);
+        var (left, spacing) = (view.Bind.RowInsets.Peek().Left, view.Row.Spacing);
         for (var i = 0; i < view.Tabs.Count && i < view.Row.Gap?.Index; i++)
         {
             left += view.Tabs[i].IsPresent ? view.Tabs[i].Size.Width + spacing : 0;
@@ -127,27 +128,28 @@ internal partial class DockGround
 
         _signs.Pane = area is { } place ? new RectF64(place.Left, Math.Min(place.Bottom, place.Top + drag.TabSize.Height), place.Right, place.Bottom) : null;
         _signs.HasUsedOnly = isBeside;
-        _signs.Whole = WindowId is not null ? null : !drag.Pane.IsDocument ? Area : _view.Bind.Layout.Peek().Documents is DockSplit ? _shown.Documents : (RectF64?)null;
+        _signs.Whole = WindowId is not null ? null : !drag.HasDocument ? _shownArea : _view.Bind.Layout.Peek().Documents is DockSplit ? _shown.Documents : (RectF64?)null;
     }
 
     /// <summary>The pointer is over another window.</summary>
     public void HideSigns() => (_signs.Pane, _signs.Whole) = (null, null);
 
     /// <summary>Gets whether a pane can go beside or into a group. A document stays among the documents, and a group needs another pane.</summary>
-    private bool CanJoin(DockDrag drag, DockGroup group) => _view.FindOther(group, drag) is { } other && !(drag.Pane.IsDocument && _view.Bind.Layout.Peek().SideOf(other) is not null);
+    private bool CanJoin(DockDrag drag, DockGroup group) => _view.FindOther(group, drag) is { } other && _view.CanJoin(drag.HasDocument, other);
 
-    private DockPlace? Hit(DockDrag drag, PointF64 point)
+    /// <summary>Finds the place that a point means. It asks only what was there before the drag, never what is shown now: otherwise a preview could move what is below the pointer, without an end.</summary>
+    public DockPlace? Hit(DockDrag drag, PointF64 point)
     {
-        // Only the main window has sides.
-        var (hasSides, isDocument, bounds) = (WindowId is null, drag.Pane.IsDocument, Area);
+        // Only the main window has sides. A strip of icons is a part of its side.
+        var (hasSides, hasDocument, bounds) = (WindowId is null, drag.HasDocument, _area);
         var over = _base.FindAt(point);
         var band = over is { } row && point.Y < row.Bounds.Top + drag.TabSize.Height ? RowBand : Band;
-        if (hasSides && !isDocument && bounds.Contains(point) && FindSide(bounds, point, band, band) is { } edge)
+        if (hasSides && !hasDocument && new RectF64(default, _size).Contains(point) && FindSide(bounds, point, band, band) is { } edge)
         {
             return DockPlace.Edge(edge, GetEdgeLength(edge, drag));
         }
 
-        if (hasSides && isDocument && _base.Documents.Contains(point) && _view.Bind.Layout.Peek().Documents is DockSplit && FindSide(_base.Documents, point, band, band) is { } side)
+        if (hasSides && hasDocument && _base.Documents.Contains(point) && _view.Bind.Layout.Peek().Documents is DockSplit && FindSide(_base.Documents, point, band, band) is { } side)
         {
             return DockPlace.DocumentsEdge(side);
         }
@@ -195,10 +197,9 @@ internal partial class DockGround
         }
 
         var middle = x - (IsRightToLeft ? drag.TabSize.Width - drag.Grip.X : drag.Grip.X) + (drag.TabSize.Width / 2);
-        var (left, last) = (0d, default(DockKey?));
+        var (left, last) = (drag.Rows.GetValueOrDefault(group.Id).Left, default(DockKey?));
         for (var i = 0; i < view.Tabs.Count; i++)
         {
-            // Without the gap: in a row that is full it takes the room of a tab, and the place would change with what it shows.
             var width = view.Row.GetWidthWithoutGap(i);
             var key = _view.GetPane(view.Tabs[i]).Key;
             if (middle < left + (width / 2))
@@ -235,7 +236,7 @@ internal partial class DockGround
     private double GetEdgeLength(DockSide edge, DockDrag drag)
     {
         var isUpright = edge is DockSide.Left or DockSide.Right;
-        var all = isUpright ? _size.Width : _size.Height;
+        var all = isUpright ? _area.Width : _area.Height;
         var length = DockRules.GetDefaultLength(edge);
         if (_base.Find(drag.Key) is var (_, place) && _view.Bind.Layout.Peek().SideOf(drag.Key) is { } old && (old is DockSide.Left or DockSide.Right) == isUpright)
         {

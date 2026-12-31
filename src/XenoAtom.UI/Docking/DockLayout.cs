@@ -304,7 +304,7 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
 
     /// <summary>
     /// Makes this layout with the documents of another one, where the user has worked until now. An app with a layout for writing and one for a run calls it when it goes from one to
-    /// the other: the tools move, and the documents stay as they are, also those in windows of their own.
+    /// the other: the tools move, and the documents stay as they are, also those in windows of their own. One that stands among the tools at a side goes to the others.
     /// </summary>
     /// <param name="current">The layout with the documents.</param>
     /// <param name="isDocument">Says whether a pane is a document. All others are where this layout has them.</param>
@@ -315,13 +315,17 @@ public sealed partial class DockLayout : IEquatable<DockLayout>
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(isDocument);
 
-        // Tools that this layout has in the middle come behind the documents.
+        // Behind the documents of the middle come those that stand at a side, and then the tools that this layout has in the middle.
         var documents = Filter(current.Documents, isDocument);
-        var tools = GroupsOf(Documents).SelectMany(group => group.Items).Where(item => !isDocument(item.Key)).ToImmutableArray();
-        if (tools.Length > 0)
+        ImmutableArray<DockItem> others =
+        [
+            .. current._tools.Where(static side => side is not null).SelectMany(static side => GroupsOf(side!.Content)).SelectMany(static group => group.Items).Where(item => isDocument(item.Key)),
+            .. GroupsOf(Documents).SelectMany(static group => group.Items).Where(item => !isDocument(item.Key)),
+        ];
+        if (others.Length > 0)
         {
             var first = GroupsOf(documents).First();
-            documents = Replace(documents, first, first.With(first.Items.AddRange(tools), first.Selected))!;
+            documents = Replace(documents, first, first.With(first.Items.AddRange(others), first.Selected));
         }
 
         return new(new Parts

@@ -41,7 +41,7 @@ public partial class DockView
         var from = new RectF64(corner, view.ContentPart.Bind.Size.Peek());
         return Start(new DockDrag(this, [pane], tab, grip, from)
         {
-            Ground = ground, IsAlone = !ground.IsInside && IsAlone([pane]), HoldsWindows = HoldsWindows(ground), WindowSize = GetWindowSize(from.Size, tab, ground, [pane]),
+            Ground = ground, Rows = GetRowPlaces(), IsAlone = !ground.IsInside && IsAlone([pane]), HoldsWindows = HoldsWindows(ground), WindowSize = GetWindowSize(from.Size, tab, ground, [pane]),
         });
     }
 
@@ -75,7 +75,7 @@ public partial class DockView
 
         return Start(new DockDrag(this, panes, tab, new PointF64(size.Width / 2, size.Height / 2), new RectF64(view.ContentPart.GetPositionInWindow(), view.ContentPart.Bind.Size.Peek()))
         {
-            Ground = ground, IsAlone = !ground.IsInside && IsAlone(panes), HoldsWindows = HoldsWindows(ground), IsGroup = true, RowWidth = Math.Max(size.Width, width - view.Row.Bind.Spacing.Peek()),
+            Ground = ground, Rows = GetRowPlaces(), IsAlone = !ground.IsInside && IsAlone(panes), HoldsWindows = HoldsWindows(ground), IsGroup = true, RowWidth = Math.Max(size.Width, width - view.Row.Bind.Spacing.Peek()),
             WindowSize = GetWindowSize(view.ContentPart.Bind.Size.Peek(), tab, ground, panes),
         });
     }
@@ -98,6 +98,18 @@ public partial class DockView
         return HasSeveralWindows ? size : GetFloatingSize(size);
     }
 
+    /// <summary>Gets where all rows of tabs are in their groups now.</summary>
+    internal Dictionary<int, (double Left, double Width)> GetRowPlaces()
+    {
+        var places = new Dictionary<int, (double Left, double Width)>(_rows.Count);
+        foreach (var (id, row) in _rows)
+        {
+            places.Add(id, (row.Bind.RowInsets.Peek().Left, row.Row.Bind.Size.Peek().Width));
+        }
+
+        return places;
+    }
+
     private bool CanLift(DockPane pane) => CanChange && !Bind.IsLocked.Peek() && pane.Bind.CanMove.Peek();
 
     private bool Start(DockDrag drag)
@@ -108,7 +120,7 @@ public partial class DockView
             Allowed = DropEffect.Move,
 
             // The main window finds what floats in it.
-            Target = drag.Ground is { IsInside: true } ? _main : drag.Ground,
+            Target = drag.Ground is { WindowId: not null, IsInside: false } other ? other : this,
             CreateOverlay = () => Lift(drag),
             Outside = HasSeveralWindows || drag.HomeWindow is not null ? this : null,
             Ended = _ => End(drag),
