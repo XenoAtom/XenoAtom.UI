@@ -129,39 +129,19 @@ public sealed class InstantScrollTests
         AssertIsThere(app, viewer);
     }
 
-    /// <summary>A theme that a part of the window gets for the first time counts for the next step.</summary>
-    [TestMethod]
-    [DataRow(false, false)]
-    [DataRow(false, true)]
-    [DataRow(true, false)]
-    [DataRow(true, true)]
-    public void ThemeOfAPart_CountsForTheNextStep(bool isAnimated, bool isOfTheParent)
-    {
-        using var app = Show(!isAnimated, out var viewer);
-        app.MovePointer(s_middle);
-        app.Run(() => (isOfTheParent ? viewer.Parent! : viewer).Use(Theme.Nocturne with { AnimatesControls = isAnimated }));
-        app.FinishMotion();
-        Scroll(app, viewer, "Wheel");
-        Assert.AreEqual(viewer.Step, viewer.Offset.Y, 1);
-        Assert.AreEqual(isAnimated, app.Window.View!.IsMoving);
-        Assert.AreEqual(!isAnimated, viewer.Offset == GetSeen(viewer));
-    }
-
-    /// <summary>Each scroll viewer around a visual goes there as its own theme says.</summary>
+    /// <summary>Each scroll viewer around a visual goes there in the same way.</summary>
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void ScrollIntoView_AsksEachViewer(bool isInnerAnimated)
+    public void ScrollIntoView_AsksEachViewer(bool isSoft)
     {
         var target = new Button("Target");
         var inner = new ScrollViewer(new VStack(new Probe(50, 300), target)) { Height = 60, Width = 100 };
         var outer = new ScrollViewer(new VStack(new Probe(50, 300), inner)) { Height = 100, Width = 150 };
-        inner.Use(Theme.Nocturne with { AnimatesControls = isInnerAnimated });
-        outer.Use(Theme.Nocturne with { AnimatesControls = !isInnerAnimated });
-        using var app = Show(new VStack(outer), isAnimated: false);
+        using var app = Show(new VStack(outer), isSoft);
         app.Run(target.ScrollIntoView);
-        Assert.AreEqual(!isInnerAnimated, inner.Offset == GetSeen(inner));
-        Assert.AreEqual(isInnerAnimated, outer.Offset == GetSeen(outer));
+        Assert.AreEqual(!isSoft, inner.Offset == GetSeen(inner));
+        Assert.AreEqual(!isSoft, outer.Offset == GetSeen(outer));
         app.FinishMotion();
         Assert.IsTrue(inner.Offset.Y > 0 && outer.Offset.Y > 0);
         AssertIsThere(app, outer);
@@ -298,8 +278,9 @@ public sealed class InstantScrollTests
     private static TestApplication Show(Visual content, bool isAnimated) => new(() =>
     {
         var window = new Window("Test") { Width = 200, Height = 150, Content = content };
-        return isAnimated ? window.WithAnimatedControls() : window;
-    });
+        Application.Current.Motions = Moving.GetSettings(isAnimated);
+        return window;
+    }, Moving.Options);
 
     private static ListView<int, int> CreateList(int count) => CreateList(new BindableList<int>(Enumerable.Range(0, count)));
 

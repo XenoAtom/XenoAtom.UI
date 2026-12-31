@@ -113,10 +113,6 @@ public partial class Slider : Control
     /// <remarks>A finger moves the cap, and scrolls in the other direction.</remarks>
     protected internal override DragDirections TouchDrag => IsVertical ? DragDirections.Vertical : DragDirections.Horizontal;
 
-    /// <inheritdoc/>
-    /// <remarks><see cref="IsPressed"/> has the bit 2.</remarks>
-    protected override int FadingStates => base.FadingStates | (IsPressed ? 2 : 0);
-
     /// <summary>Gets how far an arrow goes.</summary>
     private protected virtual double KeyStep => Step > 0 ? Step : Math.Max(0, (Maximum / 100) - (Minimum / 100));
 

@@ -75,9 +75,6 @@ public sealed partial class Scope : Control
     /// <summary>Gets the visual with the words that there is no signal. A renderer gives it its place and draws it.</summary>
     public Visual Message => _message;
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     /// <summary>Gets where a value is in the range.</summary>
     /// <param name="value">The value.</param>
     /// <returns>0 for the bottom, 1 for the top, and the nearest of both for one outside of the range.</returns>

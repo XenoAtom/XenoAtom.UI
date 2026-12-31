@@ -59,7 +59,7 @@ public sealed class FollowSystemTests
     public void AThemeOfTheApp_Stays_ButContrastAndSizeAreForTheUser()
     {
         using var app = Show(new SystemSettings { IsDark = false, Accent = s_green });
-        var own = Theme.Nocturne with { Tempo = 90, Density = Density.Compact };
+        var own = Theme.Nocturne with { Density = Density.Compact };
         Use(app, own);
         app.System.IsDark = true;
         app.System.IsDark = false;
@@ -69,11 +69,11 @@ public sealed class FollowSystemTests
         app.System.Density = Density.Touch;
         Assert.AreEqual(own with { TextScale = 1.5 }, GetTheme(app));
         app.System.IsHighContrast = true;
-        Assert.AreEqual(Theme.Marcato with { Tempo = 90, Density = Density.Compact, TextScale = 1.5 }, GetTheme(app));
+        Assert.AreEqual(Theme.Marcato with { Density = Density.Compact, TextScale = 1.5 }, GetTheme(app));
 
         // Its own size counts more, also with strong contrasts.
         Use(app, own with { TextScale = 1.25 });
-        Assert.AreEqual(Theme.Marcato with { Tempo = 90, Density = Density.Compact, TextScale = 1.25 }, GetTheme(app));
+        Assert.AreEqual(Theme.Marcato with { Density = Density.Compact, TextScale = 1.25 }, GetTheme(app));
         Follow(app, SystemLook.None);
         Assert.AreEqual(own with { TextScale = 1.25 }, GetTheme(app));
     }
@@ -190,16 +190,16 @@ public sealed class FollowSystemTests
     }
 
     [TestMethod]
-    [DataRow(null, 120, 4)]
-    [DataRow(200, 120, 10)]
-    [DataRow(200, 60, 10)]
-    [DataRow(0, 120, 0)]
-    [DataRow(int.MaxValue, 120, 0)]
-    public void TheCaret_BlinksAsTheSystemSays(int? told, int tempo, int expected)
+    [DataRow(null, 1, 4)]
+    [DataRow(200, 1, 10)]
+    [DataRow(200, .5, 10)]
+    [DataRow(0, 1, 0)]
+    [DataRow(int.MaxValue, 1, 0)]
+    public void TheCaret_BlinksAsTheSystemSays(int? told, double speed, int expected)
     {
         var box = new TextBox();
         using var app = Show(new SystemSettings { CaretBlinkTime = told is { } value ? TimeSpan.FromMilliseconds(value) : null }, box);
-        app.Run(() => app.Application.Use(Theme.Nocturne with { Tempo = tempo }));
+        app.Run(() => app.Application.Motions = MotionSettings.Default with { Speed = speed });
         app.Run(() => box.Focus());
         app.FinishMotion();
         app.Advance(TimeSpan.FromMilliseconds(20));

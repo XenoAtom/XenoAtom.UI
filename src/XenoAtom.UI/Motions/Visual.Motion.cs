@@ -106,7 +106,7 @@ public partial class Visual
 
     /// <summary>
     /// Scrolls all that is around this visual as far as necessary, until the user can see it with some room around it. It happens after the next layout, so a
-    /// visual that was just added is found. The content is there at once, or after an eighth with <see cref="Theme.AnimatesControls"/>.
+    /// visual that was just added is found. The content is there at once, or after <see cref="MotionSettings.Scroll"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void ScrollIntoView() => ScrollLater(null);
@@ -137,8 +137,8 @@ public partial class Visual
         }
     }
 
-    /// <summary>Gets the motion of something that a control does by itself, as the theme here wants it.</summary>
-    internal Motion GetControlMotion(Motion motion) => Scope?.Theme.GetControlMotion(motion) ?? Motion.None;
+    /// <summary>Gets how long what a control does by itself takes. Out of a window it takes no time.</summary>
+    internal MotionSettings ControlMotions => Window?.Application?.ControlMotions ?? MotionSettings.None;
 
     /// <summary>
     /// Gets whether no scroll viewer around this visual hides it, now or on the way to where its content goes. The window can still be behind another one, and the visual behind something else.

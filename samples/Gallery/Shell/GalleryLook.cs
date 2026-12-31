@@ -34,8 +34,9 @@ internal sealed class GalleryLook
         Density = new(options.Density);
         TextSize = new(options.TextSize);
         Skin = new(options.Skin);
-        Tempo = new(options.Tempo);
-        AnimatesControls = new(options.AnimatesControls);
+        Speed = new(options.Speed);
+        MovesControls = new(options.MovesControls);
+        HasSoftScrolling = new(options.HasSoftScrolling);
         Motion = new(options.Motion);
         IsRightToLeft = new(options.IsRightToLeft);
         Apply();
@@ -52,10 +53,14 @@ internal sealed class GalleryLook
 
     public State<SkinChoice> Skin { get; }
 
-    public State<int> Tempo { get; }
+    /// <summary>Gets how fast everything moves, in percent.</summary>
+    public State<int> Speed { get; }
 
-    /// <summary>Gets whether controls glide and fade by themselves. Otherwise they answer at once.</summary>
-    public State<bool> AnimatesControls { get; }
+    /// <summary>Gets whether controls glide and fade by themselves. Otherwise all of it is there at once.</summary>
+    public State<bool> MovesControls { get; }
+
+    /// <summary>Gets whether the wheel and the keys scroll softly. Otherwise the content is there at once.</summary>
+    public State<bool> HasSoftScrolling { get; }
 
     /// <summary>Gets whether anything moves at all, also what a page asks for.</summary>
     public State<MotionChoice> Motion { get; }
@@ -90,11 +95,16 @@ internal sealed class GalleryLook
 
         _application.Use(Skin.Value == SkinChoice.Draft ? s_draft : XenoAtom.UI.Rendering.Skin.Default);
         _application.ReducesMotion = Motion.Value switch { MotionChoice.Less => true, MotionChoice.Full => false, _ => null };
+        _application.Motions = (MovesControls.Value ? MotionSettings.Default : MotionSettings.None) with
+        {
+            Speed = Speed.Value / 100d,
+            Scroll = HasSoftScrolling.Value ? XenoAtom.UI.Motion.Eighth : XenoAtom.UI.Motion.None,
+        };
         _window.FlowDirection = IsRightToLeft.Value ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
         Theme Create(Theme theme)
         {
-            theme = theme with { Density = Density.Value, TextScale = TextSize.Value / 100d, Tempo = Tempo.Value, AnimatesControls = AnimatesControls.Value };
+            theme = theme with { Density = Density.Value, TextScale = TextSize.Value / 100d };
             return accent is { } color ? theme.WithAccent(color) : theme;
         }
     }

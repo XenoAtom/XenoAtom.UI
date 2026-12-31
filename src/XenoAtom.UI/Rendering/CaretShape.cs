@@ -25,9 +25,9 @@ internal static class CaretShape
     /// <param name="context">What it is drawn with.</param>
     /// <param name="time">The time of <see cref="GetBlinkTime"/>.</param>
     /// <param name="start">When it begins with a caret that is there.</param>
-    /// <remarks>The system says how long it takes, whatever the tempo of the theme is.</remarks>
+    /// <remarks>The system says how long it takes, whatever the speed of the application is.</remarks>
     public static PartScope Blinking(DrawContext context, TimeSpan time, TimeSpan start)
-        => context.Pulsing(Pulse.Blink(new Motion(time * 2 * (context.Theme.Tempo / Motion.NormalTempo))) with { Start = start });
+        => context.Pulsing(Pulse.Blink(new Motion(time * 2 * context.MotionSpeed)) with { Start = start });
 
     /// <summary>Draws a caret.</summary>
     /// <param name="context">What it is drawn with.</param>

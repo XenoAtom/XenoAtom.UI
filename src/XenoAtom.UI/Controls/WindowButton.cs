@@ -37,8 +37,8 @@ public sealed partial class WindowButton : Pressable
     protected internal override WindowPart? WindowPart => _part;
 
     /// <inheritdoc/>
-    /// <remarks><see cref="IsWindowActive"/> has the bit 4.</remarks>
-    protected override int FadingStates => base.FadingStates | (IsWindowActive ? 4 : 0);
+    /// <remarks><see cref="IsWindowActive"/> has the bit 4. A pointer that goes along the row leaves no trail.</remarks>
+    protected override int FadingStates => IsWindowActive ? 4 : 0;
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

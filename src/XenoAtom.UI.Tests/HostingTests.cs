@@ -797,11 +797,11 @@ public sealed class HostingTests
 }
 
 /// <summary>An application on a <see cref="ScriptedPlatform"/>, on the thread of the test.</summary>
-internal sealed class ScriptedRun(ScriptedPlatform platform, Window window, TimeProvider time) : IDisposable
+internal sealed class ScriptedRun(ScriptedPlatform platform, Window window, TimeProvider time, bool hasSoftScrolling = false) : IDisposable
 {
     public ScriptedPlatform Platform => platform;
 
-    public ApplicationRunner Runner { get; } = new(platform, new ApplicationInfo { TimeProvider = time }, () => window);
+    public ApplicationRunner Runner { get; } = new(platform, new ApplicationInfo { TimeProvider = time }, () => hasSoftScrolling ? window.WithSoftScrolling() : window);
 
     public ScriptedWindow Window => platform.Windows[0];
 

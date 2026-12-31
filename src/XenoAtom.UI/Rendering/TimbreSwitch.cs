@@ -41,7 +41,7 @@ public class TimbreSwitch : ControlRenderer<Switch>
         // The cap is drawn where it is while the switch is off, and glides from there.
         var side = place.Height - (2 * Edge);
         var way = control.IsOn ? place.Width - place.Height : 0;
-        using (context.Moving(Cap, new PointF64(control.IsRightToLeft ? -way : way, 0), Motion.Sixteenth))
+        using (context.Moving(Cap, new PointF64(control.IsRightToLeft ? -way : way, 0)))
         {
             DrawCap(control, context, RectF64.FromSize(control.IsRightToLeft ? place.Right - Edge - side : place.Left + Edge, place.Top + Edge, side, side));
         }

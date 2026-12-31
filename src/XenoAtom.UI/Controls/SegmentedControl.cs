@@ -78,7 +78,7 @@ public abstract partial class SegmentedControl : ChoiceControl
         var (choice, size) = (GetChosenIndex(), Bind.Size.Peek());
         var glides = choice != _drawnChoice && size == _drawnSize;
         (_drawnChoice, _drawnSize) = (choice, size);
-        return glides ? Motion.Sixteenth : Motion.None;
+        return glides ? ControlMotions.Glide : Motion.None;
     }
 
     /// <summary>Finds the first segment on a way that can be used.</summary>

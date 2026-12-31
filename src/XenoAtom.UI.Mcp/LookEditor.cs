@@ -35,6 +35,7 @@ internal sealed class LookEditor
     // What the last request has asked for, until its answer is written. The size from before is no change of a tool any more, but it takes its time too.
     private readonly List<(Window Window, SizeF64 Size)> _askedSizes = [];
     private (bool? Before, bool? Now)? _reducedMotion;
+    private (double Before, double Now)? _speed;
 
     private LookEditor(Application application) => _application = application;
 
@@ -47,10 +48,13 @@ internal sealed class LookEditor
     public void Change(AppInspector inspector, NodeRef target, LookRequest request)
     {
         var visual = inspector.GetVisual(target);
-        if (visual is not null && request.HasReducedMotion is not null)
+        if (visual is not null && (request.HasReducedMotion is not null || request.MotionSpeed is not null))
         {
-            throw Refuse("Reduced motion is a setting of the whole app. Leave the node out.");
+            throw Refuse("How the app moves is a setting of the whole app. Leave the node out.");
         }
+
+        // The settings check the number.
+        var motions = request.MotionSpeed is { } speed ? _application.Motions with { Speed = speed } : null;
 
         // All of it is checked first, so that nothing is done in part.
         if (request.Direction is { } direction && !Enum.GetNames<FlowDirection>().Contains(direction, StringComparer.OrdinalIgnoreCase))
@@ -98,6 +102,14 @@ internal sealed class LookEditor
             }
         }
 
+        if (motions is not null)
+        {
+            // What the application has chosen for the times stays.
+            var now = _application.Motions.Speed;
+            _speed = (_speed is { } last && last.Now == now ? last.Before : now, motions.Speed);
+            _application.Motions = _application.Motions with { Speed = motions.Speed };
+        }
+
         if (request.HasReducedMotion is { } hasReducedMotion)
         {
             var now = _application.SystemSettings;
@@ -131,6 +143,7 @@ internal sealed class LookEditor
         {
             $"app: {Describe(_application.Theme)}{DescribeChange(_application.Scope)}",
             $"reduced motion: {(settings.HasReducedMotion == true ? "on" : "off")}{(_reducedMotion is { } changed && changed.Now == settings.HasReducedMotion ? ", changed by a tool" : "")}",
+            string.Create(CultureInfo.InvariantCulture, $"motion speed: {_application.Motions.Speed:0.##}{(_speed is { } speed && speed.Now == _application.Motions.Speed ? ", changed by a tool" : "")}{(_application.Motions with { Speed = 1 } == MotionSettings.None ? ", no control moves by itself" : "")}"),
         };
         foreach (var window in inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual }).Windows)
         {
@@ -279,6 +292,12 @@ internal sealed class LookEditor
         }
 
         _reducedMotion = null;
+        if (_speed is { } speed && speed.Now == _application.Motions.Speed)
+        {
+            _application.Motions = _application.Motions with { Speed = speed.Before };
+        }
+
+        _speed = null;
     }
 
     private void ResetTheme(StyleScope scope)
@@ -334,7 +353,7 @@ internal sealed class LookEditor
     /// <summary>Makes the theme of a request from the one that is there, or <see langword="null"/> when the request has none.</summary>
     private static Theme? CreateTheme(Theme now, LookRequest request)
     {
-        if (request is { Theme: null, Accent: null, Density: null, TextScale: null, Tempo: null })
+        if (request is { Theme: null, Accent: null, Density: null, TextScale: null })
         {
             return null;
         }
@@ -344,7 +363,7 @@ internal sealed class LookEditor
         {
             var other = s_themes.FirstOrDefault(other => name.Equals(other.Name, StringComparison.OrdinalIgnoreCase) || name.Equals(other.Mode.ToString(), StringComparison.OrdinalIgnoreCase))
                 ?? throw Refuse($"There is no theme \"{InspectedApp.Cut(name, 100)}\". There are {string.Join(", ", s_themes.Select(static other => $"{other.Name} ({other.Mode})"))}. A theme of the app itself has no name here.");
-            theme = other with { Density = now.Density, TextScale = now.TextScale, Tempo = now.Tempo, AnimatesControls = now.AnimatesControls, Fonts = now.Fonts };
+            theme = other with { Density = now.Density, TextScale = now.TextScale, Fonts = now.Fonts };
         }
 
         if (request.Accent is { } text)
@@ -372,14 +391,13 @@ internal sealed class LookEditor
             };
         }
 
-        // The theme checks both numbers.
-        theme = request.TextScale is { } scale ? theme with { TextScale = scale } : theme;
-        return request.Tempo is { } tempo ? theme with { Tempo = tempo } : theme;
+        // The theme checks the number.
+        return request.TextScale is { } scale ? theme with { TextScale = scale } : theme;
     }
 
     private static string Describe(Theme theme) => string.Create(
         CultureInfo.InvariantCulture,
-        $"theme {theme.Name} ({theme.Mode}), accent {((ColorRgba8)theme[ThemeColor.Accent]).ToString()}, density {theme.Density}, text scale {theme.TextScale:0.##}, tempo {theme.Tempo:0.##}");
+        $"theme {theme.Name} ({theme.Mode}), accent {((ColorRgba8)theme[ThemeColor.Accent]).ToString()}, density {theme.Density}, text scale {theme.TextScale:0.##}");
 
     private string DescribeChange(StyleScope scope) => _themes.TryGetValue(scope, out var change) && Equals(change.Now, scope.OwnTheme) ? ", changed by a tool" : "";
 

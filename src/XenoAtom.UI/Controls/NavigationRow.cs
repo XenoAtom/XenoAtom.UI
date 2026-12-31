@@ -50,9 +50,6 @@ public sealed class NavigationRow : ItemRow
     public Visual NumberPart => _number;
 
     /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

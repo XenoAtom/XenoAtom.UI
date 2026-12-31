@@ -44,7 +44,7 @@ internal static class BasePages
             Sample = ("IconSample.cs", IconSample.Create),
             Doc = "doc/controls.md",
         },
-        new("Motion", Group, Icons.Metronome, "All times are notes, so they fit each other. The tempo at the right makes all of them faster or slower. Controls answer at once, unless you choose Animated there.")
+        new("Motion", Group, Icons.Metronome, "All times are notes, so they fit each other. The speed at the right makes all of them faster or slower. What your hand holds, points at or scrolls is there at once in any case.")
         {
             Body = static _ => MotionPage.Create(),
             Sample = ("MotionSample.cs", MotionSample.Create),

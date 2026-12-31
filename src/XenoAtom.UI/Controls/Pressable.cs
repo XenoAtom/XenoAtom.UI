@@ -40,7 +40,7 @@ public abstract partial class Pressable : Control
 
     /// <inheritdoc/>
     /// <remarks>Hover has the bit 1, and <see cref="IsPressed"/> the bit 2.</remarks>
-    protected override int FadingStates => base.FadingStates | (IsPressed ? 2 : 0);
+    protected override int FadingStates => (IsHovered ? 1 : 0) | (IsPressed ? 2 : 0);
 
     /// <summary>
     /// Gets whether Enter presses the control too. By default <see langword="false"/>: in a dialog, Enter is for its main button, unless the keyboard is on another button.

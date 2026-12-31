@@ -6,7 +6,7 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>Draws a segmented control as a frame, with a thick line below the chosen segment. With <see cref="Theme.AnimatesControls"/> the line glides to its new place.</summary>
+/// <summary>Draws a segmented control as a frame, with a thick line below the chosen segment. The line glides to its new place.</summary>
 public class DraftSegmentedControl : ControlRenderer<SegmentedControl>
 {
     private const int Mark = 1;

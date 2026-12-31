@@ -6,7 +6,7 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>Draws a segmented control as a well, in which the chosen segment stands as a key. With <see cref="Theme.AnimatesControls"/> the key glides to its new place.</summary>
+/// <summary>Draws a segmented control as a well, in which the chosen segment stands as a key. The key glides to its new place.</summary>
 public class TimbreSegmentedControl : ControlRenderer<SegmentedControl>
 {
     private const int Mark = 1;

@@ -491,9 +491,6 @@ public sealed partial class BarPlot : Control
     internal override bool StartsPictures => true;
 
     /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);
@@ -514,9 +511,6 @@ public sealed partial class BarCursor : Control
 
     /// <inheritdoc/>
     internal override bool StartsPictures => true;
-
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

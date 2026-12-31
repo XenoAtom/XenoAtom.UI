@@ -25,9 +25,6 @@ public sealed partial class Spinner : Control
     public partial bool IsShown { get; private set; }
 
     /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);
@@ -61,7 +58,7 @@ public sealed partial class Spinner : Control
         }
         else if (!Bind.IsShown.Peek())
         {
-            _timer ??= new UITimer(Motion.Eighth.GetDuration(Scope!.Theme.Tempo), () => IsShown = true);
+            _timer ??= new UITimer(Motion.Eighth.Duration, () => IsShown = true);
             _timer.Start();
         }
     }

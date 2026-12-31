@@ -282,7 +282,7 @@ public sealed partial class FadeTests
 
     private static WindowView View(TestApplication app) => app.Window.View!;
 
-    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 100, Content = content }.WithAnimatedControls(), scale: 1);
+    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 100, Content = content }, Moving.Options);
 
     private static void Press(TestApplication app, InputEventKind kind) => app.Send(new InputEvent { Kind = kind, Position = s_middle, Button = PointerButton.Left });
 
@@ -342,7 +342,7 @@ public sealed partial class FadeTests
                 context.Fill(context.Bounds, Gray(value));
                 if (control.HasThumb)
                 {
-                    using (context.Moving(control.Part, new PointF64(control.IsOn ? 96 : 0, 0), Motion.Sixteenth))
+                    using (context.Moving(control.Part, new PointF64(control.IsOn ? 96 : 0, 0)))
                     {
                         context.Fill(RectF64.FromSize(0, 0, 4, 20), Gray(Pressed));
                     }

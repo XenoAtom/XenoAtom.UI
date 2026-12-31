@@ -31,8 +31,8 @@ public abstract partial class RadioButton : Pressable
     }
 
     /// <inheritdoc/>
-    /// <remarks><see cref="IsOn"/> has the bit 4.</remarks>
-    protected override int FadingStates => base.FadingStates | (IsOn ? 4 : 0);
+    /// <remarks><see cref="IsOn"/> has the bit 4. A pointer that goes along the row leaves no trail.</remarks>
+    protected override int FadingStates => IsOn ? 4 : 0;
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

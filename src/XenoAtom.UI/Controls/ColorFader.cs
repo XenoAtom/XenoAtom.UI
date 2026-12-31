@@ -126,6 +126,10 @@ public sealed class ColorFader : Slider
     };
 
     /// <inheritdoc/>
+    /// <remarks>The hand holds it.</remarks>
+    protected override int FadingStates => 0;
+
+    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

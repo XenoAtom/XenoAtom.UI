@@ -56,9 +56,6 @@ public sealed partial class ChartTable : Control
     internal override bool StartsPictures => true;
 
     /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

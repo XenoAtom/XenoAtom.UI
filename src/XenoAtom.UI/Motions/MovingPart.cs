@@ -14,7 +14,7 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     private MovingPlace _place = new(default);
     private PointF64 _target;
     private Motion _motion;
-    private double _tempo = Motion.NormalTempo;
+    private double _speed = 1;
     private long _scene = -1;
 
     // Whether it follows a value that comes in steps, and when the last step came since it was at its place at once.
@@ -30,9 +30,9 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     /// <summary>Gets another part of the same visual.</summary>
     public MovingPart? Next => next;
 
-    public void SetTarget(PointF64 target, Motion motion, double tempo, bool isEven, Visual visual)
+    public void SetTarget(PointF64 target, Motion motion, double speed, bool isEven, Visual visual)
     {
-        (_target, _motion, _tempo, _isEven) = (target, motion, tempo, isEven);
+        (_target, _motion, _speed, _isEven) = (target, motion, speed, isEven);
         if (!isEven)
         {
             // The picture would be made again for each change of what is read here.
@@ -56,11 +56,11 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
             }
             else if (_isEven)
             {
-                motions.Follow(ref _place, _target, _motion.GetDuration(_tempo), ref _lastStep);
+                motions.Follow(ref _place, _target, _motion.GetDuration(_speed), ref _lastStep);
             }
             else
             {
-                motions.Go(ref _place, _target, _motion, _tempo);
+                motions.Go(ref _place, _target, _motion, _speed);
             }
 
             (_scene, _hasNewShape) = (motions.Scenes.Last, false);
