@@ -60,6 +60,18 @@ public sealed class TestingDriverTests
         Assert.AreEqual("Editor", app.Window.Name);
     }
 
+    [TestMethod]
+    public void AnActionWithoutAnOrigin_ForgetsTheOneBefore()
+    {
+        var probe = new ActionProbe();
+        using var app = TestApplication.Show(new Button("Go").OnClicked(probe.Acted));
+        app.Find(Role.Button).Click();
+        Assert.AreEqual(false, probe.IsFromProgram);
+        probe.Acted();
+        Assert.IsNull(probe.IsFromProgram);
+        Assert.AreEqual(2, probe.Count);
+    }
+
     private sealed class KeyLog : Visual
     {
         public List<KeyModifiers> Modifiers { get; } = [];

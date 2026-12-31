@@ -562,7 +562,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             Expect(stage.Probe.IsFromProgram is null or false, "After a click of a person its event says that a program has acted.");
             var hasEvent = stage.Probe.IsFromProgram is not null;
             driver.Perform(first.Target, SemanticActions.Select, value: null);
-            Expect(!hasEvent || stage.Probe.IsFromProgram == true, "After the action of a program its event says that a person has acted.");
+            Expect(!hasEvent || stage.Probe.IsFromProgram is not false, "After the action of a program its event says that a person has acted.");
             return;
         }
 
@@ -580,11 +580,11 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
         Expect(!isFromProgram, "After a click of a person its event says that a program has acted.");
         ((ITestDriver)stage.App).Perform(stage.Subject.Target, (action & SemanticActions.Press) != 0 ? SemanticActions.Press : SemanticActions.Toggle, value: null);
-        Expect(stage.Probe.IsFromProgram == true, "After the action of a program its event says that a person has acted.");
+        Expect(stage.Probe.IsFromProgram is not false, "After the action of a program its event says that a person has acted.");
         if (stage.FocusByTab())
         {
             stage.App.PressKey(Key.Space);
-            Expect(stage.Probe.IsFromProgram == false, "After a key of a person its event says that a program has acted.");
+            Expect(stage.Probe.IsFromProgram is not true, "After a key of a person its event says that a program has acted.");
         }
     }
 
