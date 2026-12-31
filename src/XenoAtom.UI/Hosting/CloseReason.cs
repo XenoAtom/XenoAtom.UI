@@ -4,7 +4,9 @@
 
 namespace XenoAtom.UI.Hosting;
 
-/// <summary>Why a window should close.</summary>
+/// <summary>
+/// Why a window should close: because of the user, of a press outside of a popup, or of the system. A handler of <see cref="Window.Closing"/> can decide by it whether to ask.
+/// </summary>
 public enum CloseReason
 {
     /// <summary>The user has asked for it, or the application with <see cref="Window.RequestClose()"/>.</summary>

@@ -4,7 +4,9 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>Something that was set with <c>Use</c>.</summary>
+/// <summary>
+/// A theme, a skin or a style that counts for a visual, and where <c>Use</c> has set it. It answers why a control looks as it does, see <see cref="VisualDetails.Styles"/>.
+/// </summary>
 /// <param name="Name">The name of the type, and for a theme its name.</param>
 /// <param name="SetBy">The visual on which it was set, or none for the application.</param>
 public readonly record struct StyleSource(string Name, NodeRef SetBy);

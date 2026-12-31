@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>A line of a <see cref="LineChart"/>.</summary>
+/// <summary>A line of a <see cref="LineChart"/>: a name for the legend, the points, and how it is drawn.</summary>
 /// <example><code>new LineSeries("packages", data) { IsFilled = true }</code></example>
 public sealed partial class LineSeries : ChartSeries
 {

@@ -6,7 +6,10 @@ using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>Has any number of visuals and gives them their places. It draws nothing itself.</summary>
+/// <summary>
+/// What all panels have in common, such as <see cref="VStack"/> and <see cref="Grid"/>: any number of visuals, to which the panel gives their places. Derive from it for a
+/// layout of your own. It draws nothing itself.
+/// </summary>
 public abstract partial class Panel : Visual
 {
     /// <summary>Initializes a new instance of the <see cref="Panel"/> class.</summary>

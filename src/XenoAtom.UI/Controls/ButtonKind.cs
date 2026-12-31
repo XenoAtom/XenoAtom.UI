@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>What a button is for.</summary>
+/// <summary>How much a button matters among those beside it, and whether it destroys something. The renderer gives each kind its look.</summary>
 public enum ButtonKind
 {
     /// <summary>One of several actions.</summary>

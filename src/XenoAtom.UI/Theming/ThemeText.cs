@@ -6,7 +6,9 @@ using System.Globalization;
 
 namespace XenoAtom.UI;
 
-/// <summary>How a text looks, without its color.</summary>
+/// <summary>
+/// How a text looks, without its color. <see cref="ThemeSizes.GetText"/> gives it for each <see cref="TextKind"/>, so a renderer names what a text is for and no size.
+/// </summary>
 /// <param name="Size">The size of the font.</param>
 /// <param name="LineHeight">The height of a line.</param>
 /// <param name="Weight">The weight, from 300 to 800.</param>

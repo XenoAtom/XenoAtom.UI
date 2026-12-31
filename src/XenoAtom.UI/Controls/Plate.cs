@@ -9,6 +9,11 @@ using XenoAtom.UI.Rendering;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>A pane of a window. Text and controls stand on it. It fills the room that it gets.</summary>
+/// <example>
+/// <code>
+/// new Plate(new VStack(title, text).Spacing(8))
+/// </code>
+/// </example>
 public sealed partial class Plate : Control
 {
     /// <summary>Initializes a new instance of the <see cref="Plate"/> class.</summary>

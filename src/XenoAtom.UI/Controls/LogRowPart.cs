@@ -4,7 +4,9 @@
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>What a line of a <see cref="LogView"/> shows.</summary>
+/// <summary>
+/// One of the parts of a line in a <see cref="LogView"/>. A renderer gives each its place and its color, see <see cref="LogRow.PlaceText"/> and <see cref="LogRow.DrawText"/>.
+/// </summary>
 public enum LogRowPart : byte
 {
     /// <summary>When the line was written.</summary>

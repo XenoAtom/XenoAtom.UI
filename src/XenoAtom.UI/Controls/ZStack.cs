@@ -10,6 +10,11 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// It is as large as the largest visual in it. By default a visual stands at the start and at the top, and one that grows fills the stack.
 /// </remarks>
+/// <example>
+/// <code>
+/// new ZStack(photo, new TextBlock("New").Margin(8))
+/// </code>
+/// </example>
 public sealed class ZStack : Panel
 {
     /// <summary>Initializes a new instance of the <see cref="ZStack"/> class.</summary>

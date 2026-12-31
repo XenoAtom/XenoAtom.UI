@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>A property and its value.</summary>
+/// <summary>A property of a visual with its value, and whether a tool can change it. <see cref="VisualDetails.Properties"/> has all of them.</summary>
 /// <param name="Name">The name.</param>
 /// <param name="Type">The name of the type as in C#, such as <c>double</c>.</param>
 /// <param name="Value">The value as text, or <see langword="null"/> when it is <see langword="null"/>.</param>

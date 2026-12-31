@@ -4,7 +4,9 @@
 
 namespace XenoAtom.UI.Input;
 
-/// <summary>Where a text goes, for the keyboard and the input method.</summary>
+/// <summary>
+/// Where a text goes and what it is. A visual returns it from <see cref="Visual.GetTextInput"/>, and the system puts the list of an input method beside the caret.
+/// </summary>
 public readonly record struct TextInputRequest
 {
     /// <summary>Gets the line with the caret in the window, in units. A list of candidates opens beside it.</summary>
@@ -29,7 +31,7 @@ public readonly record struct TextInputRequest
     public int SelectionLength { get; init; }
 }
 
-/// <summary>What a text is.</summary>
+/// <summary>What somebody writes in a field, so that the system can offer the right keys, and learns no password.</summary>
 public enum TextInputKind
 {
     /// <summary>Any text.</summary>

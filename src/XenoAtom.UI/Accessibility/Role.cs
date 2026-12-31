@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Accessibility;
 
-/// <summary>What a visual is for somebody who does not see it.</summary>
+/// <summary>What a visual is for somebody who does not see it, such as a button, a heading or a list. A screen reader says it, and tests and agents find a control by it.</summary>
 public enum Role
 {
     /// <summary>Nothing that counts, such as a panel. Only what is in it does.</summary>

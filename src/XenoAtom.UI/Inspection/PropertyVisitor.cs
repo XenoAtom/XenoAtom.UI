@@ -4,7 +4,10 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>Looks at the properties of a visual, see <see cref="Visual.VisitProperties"/>.</summary>
+/// <summary>
+/// Gets each property of a visual with its type, without reflection: the generator writes <see cref="Visual.VisitProperties"/>, which calls it for each one. The tools that
+/// show and set properties derive from it.
+/// </summary>
 public abstract class PropertyVisitor
 {
     /// <summary>Begins with the properties that a class declares itself. The base class comes first.</summary>

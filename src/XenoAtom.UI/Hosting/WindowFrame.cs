@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Hosting;
 
-/// <summary>A frame of a window. Nobody keeps it, or something in it, after <see cref="IPlatformWindow.Present"/>.</summary>
+/// <summary>The picture of a window that the framework gives to a platform to show. Nobody keeps it, or something in it, after <see cref="IPlatformWindow.Present"/>.</summary>
 public readonly ref struct WindowFrame
 {
     /// <summary>Gets the whole content, in units.</summary>
