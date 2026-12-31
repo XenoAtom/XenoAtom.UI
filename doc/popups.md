@@ -3,7 +3,8 @@
 <!-- given:
 Application app = null!;
 Window window = null!;
-Visual icon = null!, volume = null!, balance = null!, list = null!, rows = null!, content = null!, form = null!, waves = null!;
+Visual icon = null!, volume = null!, balance = null!, list = null!, rows = null!, content = null!, waves = null!;
+Form form = null!;
 Button button = null!;
 Command openCommand = null!, detailsCommand = null!, saveCommand = null!, undoCommand = null!;
 BindableList<string> files = null!;
@@ -19,7 +20,6 @@ void Rename() { }
 MenuBar bar = null!;
 sealed record Service(Command Restart);
 BindableList<Service> services = null!;
-bool IsValid => true;
 State<int> length = new(4);
 -->
 
@@ -166,7 +166,7 @@ if ((await rename.ShowAsync(list)).IsMain)
 - **The answer** is always one of the buttons, and comes once.
 - **`IsMain`:** Enter gives this answer when the control with the keyboard does not use the key. A button uses it. So in a question without a field, where the safe button has the keyboard, Enter gives the safe answer, and this button has the ring.
 - **`IsSafe`:** nothing happens with this answer. Escape gives it, and so does the end of the owner or of the window. A dialog with several buttons needs one, such as `DialogButton.Cancel`.
-- **`Check`** runs when the user chooses the answer. With `false` the dialog stays open. The one of a form shows what is missing, see [Required fields](text.md#required-fields). With `CanChoose` the button is off instead, until the function returns `true`. Neither counts for the safe answer.
+- **`Check`** runs when the user chooses the answer. With `false` the dialog stays open. The one of a form shows what is missing, see [Required fields](text.md#required-fields). With `CanChoose` the button is off instead, until the function returns `true`. Neither counts for the safe answer, so a dialog with a `Check` needs one, also when it has only one button.
 - **`IsAnsweredByPerson`** is `false` after a test, an agent or code. Check it right after the `await` when only a person may decide: it belongs to the last answer.
 - When the window is small, the title and the content scroll, and the buttons stay. In a narrow window they take several lines, and one that is too low for them shows those around the button with the keyboard.
 

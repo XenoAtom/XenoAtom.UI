@@ -33,7 +33,8 @@ public sealed partial class Form : Panel
     /// Gets whether nothing is missing in a field and nothing is wrong, also when this is not shown yet. A command can depend on it. A function that reads it runs again when it changes.
     /// </summary>
     /// <remarks>
-    /// What is hidden or disabled does not count, and neither does what is not in the form now, such as a field in a closed <see cref="Collapsible"/> or in another tab.
+    /// What is hidden, disabled or read-only in the form does not count, and neither does what is not in it now, such as a field in a closed <see cref="Collapsible"/> or in another tab.
+    /// A form that is hidden or disabled itself still says what is missing in it.
     /// <code>
     /// var save = new Command("Save", Save) { CanExecute = () => form.IsComplete };
     /// </code>
@@ -103,20 +104,22 @@ public sealed partial class Form : Panel
                 continue;
             }
 
+            if (child is Field field && field.CanSolve)
+            {
+                first ??= field.Problem is not null ? field : null;
+                if (showsAll)
+                {
+                    // Also one that is right: from now on it is no new one.
+                    field.ShowProblem();
+                }
+            }
+
             if (child is IHasError known)
             {
                 // Its parts are no controls of the form. One that has no field for itself says too what is wrong.
                 first ??= known.Problem is not null ? child : null;
             }
-            else if (child is Field field && field.Control is not ({ IsVisible: false } or { IsEnabled: false }) && field.Problem is not null)
-            {
-                first ??= field;
-                if (showsAll)
-                {
-                    field.ShowProblem();
-                }
-            }
-            else
+            else if (first is null || showsAll)
             {
                 var found = FindProblem(child, showsAll);
                 first ??= found;

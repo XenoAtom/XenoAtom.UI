@@ -554,6 +554,277 @@ public sealed class RequiredFieldTests
         }
     }
 
+    /// <summary>To leave a field finishes it too. The app has cleared it before the keyboard is at its next place, and that is no way out of an empty field.</summary>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void WhatTheAppEmptiesOnTheWayOut_IsNew(bool isArea, bool isClick)
+    {
+        var text = new State<string>("");
+        Visual box = isArea ? new TextArea().Text(text).OnCommitted(_ => text.Value = "") : new TextBox().Text(text).OnCommitted(_ => text.Value = "");
+        var field = new Field("Name", box) { IsRequired = true };
+        using var app = TestApplication.Show(new Form(field, new Button("Next")));
+        app.Activate();
+        box.Focus();
+        app.Type("Ada");
+        if (isClick)
+        {
+            app.Find(Role.Button, "Next").Hover();
+            app.PointerDown();
+            app.Turn();
+            app.PointerUp();
+        }
+        else
+        {
+            app.PressKey(Key.Tab);
+        }
+
+        app.Turn();
+        Assert.AreEqual((false, "", null), (box.IsFocused, text.Value, field.ShownError));
+    }
+
+    [TestMethod]
+    public void WhatTheAppFillsAndEmpties_IsNew()
+    {
+        var (form, name, _) = CreateForm();
+        using var app = TestApplication.Show(form);
+        app.Run(() => _ = form.Check());
+        Assert.AreEqual(Missing, name.Error);
+        app.Run(() => name.Text = "Ada");
+        app.Run(() => name.Text = "");
+        Assert.IsNull(name.Error);
+    }
+
+    /// <summary>The source answers a letter with an empty text, as a field for commands does.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void WhatTheSourceEmpties_IsNew(bool isArea)
+    {
+        var text = new State<string>("a");
+        var source = new Binding<string>(text, new ClearsAtSharp());
+        Visual box = isArea ? new TextArea().Text(source) : new TextBox().Text(source);
+        var field = new Field("Name", box) { IsRequired = true };
+        using var app = TestApplication.Show(new Form(field));
+        app.Activate();
+        box.Focus();
+        app.PressKey(Key.End);
+        app.Type("#");
+        Assert.AreEqual(("", null), (text.Value, field.ShownError));
+    }
+
+    /// <summary>Somebody who opens the calendar goes on with the same field.</summary>
+    [TestMethod]
+    public void ACalendarThatOpens_DoesNotFinishAText()
+    {
+        var date = new DatePicker();
+        using var app = TestApplication.Show(new Form(new Field("Day", date) { IsRequired = true }));
+        app.Activate();
+        date.Focus();
+        app.Type("x");
+        app.PressKey(Key.Down, KeyModifiers.Alt);
+        app.Turn();
+        Assert.AreEqual((true, null), (date.IsOpen, date.Error));
+    }
+
+    /// <summary>A text area shows a letter before the app hears of it.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheFirstLetter_IsNoErrorInAnyFrame(bool hasSource)
+    {
+        var area = new TextArea().Validate(static _ => NoAddress);
+        _ = hasSource ? area.Text(new State<string>("")) : area;
+        var field = new Field("Text", area) { IsRequired = true };
+        var seen = new List<string?>();
+        using var app = TestApplication.Show(new Form(field, new TextBlock(() =>
+        {
+            seen.Add(area.Error);
+            seen.Add(((TextBlock)field.NotePart).Text);
+            return "Seen";
+        })));
+        app.Activate();
+        area.Focus();
+        app.Type("x");
+        app.Turn();
+        Assert.DoesNotContain(NoAddress, seen);
+    }
+
+    [TestMethod]
+    public void ACheckBox_IsMissingWhenSomebodyTurnsItOff()
+    {
+        var terms = new CheckBox("I accept the terms") { IsOn = true };
+        var field = new Field("Terms", terms) { IsRequired = true };
+        var form = new Form(field);
+        using var app = TestApplication.Show(form);
+        app.Activate();
+        terms.Focus();
+        app.PressKey(Key.Space);
+        Assert.AreEqual((false, Missing), (terms.IsOn, field.ShownError));
+
+        // Half of the terms is not enough.
+        app.Run(() => terms.IsMixed = true);
+        Assert.IsFalse(form.IsComplete);
+    }
+
+    [TestMethod]
+    public void Check_CountsForEachField()
+    {
+        // The first one is right, so it is no new field either.
+        var area = new TextArea().Validate(CheckAddress);
+        var inner = new TextBox();
+        var group = new Field("Address of the company", new VStack(new Field("City", inner) { IsRequired = true })) { Error = "Nobody lives there." };
+        var form = new Form(new Field("Text", area) { IsRequired = true }, group);
+        using var app = TestApplication.Show(form);
+        app.Activate();
+        area.Focus();
+        app.Type("a@");
+        Assert.IsFalse(Ask(app, form.Check));
+        Assert.AreEqual((null, Missing, true), (area.Error, inner.Error, inner.IsFocused));
+        area.Focus();
+        app.PressKey(Key.Backspace);
+        Assert.AreEqual(("a", NoAddress), (area.Text, area.Error));
+    }
+
+    [TestMethod]
+    public void WhatNobodyCanChange_DoesNotCount()
+    {
+        var (box, area) = (new TextBox { Text = "x", IsReadOnly = true }.Validate(CheckAddress), new TextArea { Text = "x", IsReadOnly = true }.Validate(CheckAddress));
+        var hidden = new Field("Hidden", new If(true, static () => new TextBox()) { IsVisible = false }) { IsRequired = true };
+        var form = new Form(new Field("Text", box) { IsRequired = true }, new Field("Area", area), hidden);
+        using var app = TestApplication.Show(form);
+        Assert.AreEqual((NoAddress, NoAddress, true), (box.Error, area.Error, form.IsComplete));
+    }
+
+    [TestMethod]
+    public void AnotherControlInTheField_IsHeard()
+    {
+        var field = new Field("Name", new TextBox()) { IsRequired = true };
+        var form = new Form(field);
+        using var app = TestApplication.Show(new VStack(form, new Button(new Command("Save", static () => { }) { CanExecute = () => form.IsComplete })));
+        Assert.IsFalse(app.Find(Role.Button, "Save").IsEnabled);
+        app.Run(() => field.Content = new TextBox { Text = "Ada" });
+        Assert.IsTrue(app.Find(Role.Button, "Save").IsEnabled);
+    }
+
+    [TestMethod]
+    public void RadioButtons_BelongToTheirOwnGroup()
+    {
+        var inner = new RadioGroup<int>(new RadioButton<int>(1, "Inner")) { Value = 1 };
+        var outer = new RadioGroup<int>(new RadioButton<int>(2, "Outer"), inner) { Value = -1 };
+        var form = new Form(new Field("Kind", outer) { IsRequired = true });
+        Assert.IsFalse(form.IsComplete);
+        outer.Value = 2;
+        Assert.IsTrue(form.IsComplete, "Without a window.");
+        using var app = TestApplication.Show(form);
+        app.Run(() => outer.Value = -1);
+        Assert.IsFalse(form.IsComplete);
+    }
+
+    [TestMethod]
+    public void HotReload_KeepsWhatIsBegun()
+    {
+        TextBox? box = null;
+        using var app = new TestApplication(() => new Window("Test") { Content = new Form(new Field("E-mail", box = new TextBox().Validate(CheckAddress)) { IsRequired = true }) });
+        app.Activate();
+        box!.Focus();
+        app.Type("x");
+        app.Run(() => Assert.IsTrue(HotReload.Reload(app.Application)));
+        app.Turn();
+        Assert.AreEqual(("x", null), (box.Text, box.Error));
+        app.PressKey(Key.Enter);
+        Assert.AreEqual(NoAddress, box.Error);
+        app.Run(() => Assert.IsTrue(HotReload.Reload(app.Application)));
+        app.Turn();
+        Assert.AreEqual(("x", NoAddress), (box.Text, box.Error));
+    }
+
+    /// <summary>The app fails while the press takes the keyboard, so there is no press that could end.</summary>
+    [TestMethod]
+    public void AHandlerThatFails_DoesNotHideTheError()
+    {
+        var mail = new TextBox().Validate(CheckAddress).OnCommitted(static _ => throw new InvalidOperationException("No connection"));
+        using var app = TestApplication.Show(new Form(new Field("E-mail", mail) { IsRequired = true }, new Button("Next")));
+        app.Activate();
+        mail.Focus();
+        app.Type("ada");
+        var place = app.Find(Role.Button, "Next").Bounds.Center;
+        var target = app.Window.GetNumber(app.Find<Button>().Visual);
+        app.Run(() => Assert.ThrowsExactly<InvalidOperationException>(() => app.Window.HandleInput(
+            app.Window.View!,
+            new InputEvent { Kind = InputEventKind.PointerPressed, Button = PointerButton.Left, HeldButtons = PointerButtons.Left, Position = place, Target = target })));
+        Assert.AreEqual((false, NoAddress), (mail.IsFocused, mail.Error));
+    }
+
+    /// <summary>An error that is not shown yet can quote a password too. When it comes, the password is another one, and nobody would know the old one in it.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AnErrorThatWaits_TellsNoPassword(bool isRequired)
+    {
+        const string sample = "demotext";
+        string? last = null;
+        var box = new PasswordBox().Validate(password => last = password.SequenceEqual(sample) ? $"Do not use {sample} here." : last);
+        using var app = TestApplication.Show(new Form(new Field("Password", box) { IsRequired = isRequired }));
+        app.Activate();
+        box.Focus();
+        app.Type(sample);
+        app.Turn();
+        app.Type("z");
+        app.PressKey(Key.Enter);
+        app.Turn();
+        Assert.IsNotNull(box.Error);
+        Assert.DoesNotContain(sample, app.GetTree());
+    }
+
+    [TestMethod]
+    public void TheLog_DoesNotTellWhetherThereIsAPassword()
+    {
+        var box = new PasswordBox();
+        using var app = TestApplication.Show(new Form(new Field("Password", box) { IsRequired = true }));
+        using var listening = app.Inspector.Changes.Listen();
+        app.Activate();
+        box.Focus();
+        app.Type("demo");
+        app.Run(box.Clear);
+        Assert.IsEmpty(app.Inspector.Changes.GetEntries().Where(static entry => entry is { IsSecret: false, NewValue: "True" or "False" } && entry.Subject.StartsWith("Field", StringComparison.Ordinal)).ToArray());
+    }
+
+    [TestMethod]
+    public void ARendererOfAnotherOne_HasTheErrorToo()
+    {
+        var box = new TextBox();
+        var form = new Form(new Field("Name", box) { IsRequired = true }.Use(new StackedField()));
+        using var app = TestApplication.Show(form);
+        Assert.IsFalse(Ask(app, form.Check));
+        Assert.AreEqual(Missing, box.Error);
+        Assert.Contains("TextBox \"Name\" = \"\" (Focused, Invalid, Required) error \"This is required.\"", app.GetTree());
+    }
+
+    /// <summary>Escape would give the only answer without its check.</summary>
+    [TestMethod]
+    public void ACheckOfTheOnlyButton_NeedsASafeOne()
+    {
+        var add = new DialogButton("Add") { IsMain = true, Check = static () => false };
+        Assert.ThrowsExactly<ArgumentException>(() => new Dialog("New person", null, add));
+        Assert.IsNotNull(new Dialog("New person", null, add with { IsSafe = true }));
+        Assert.IsNotNull(new Dialog("New person", null, add with { Check = null }));
+    }
+
+    private sealed class StackedField : ComposedRenderer<Field>
+    {
+        protected override Visual Build(Field field) => new VStack(Part(field, () => field.LabelPart), Part(field, () => field.Content), Part(field, () => field.NotePart));
+    }
+
+    private sealed class ClearsAtSharp() : BindingAccessor<string>("ClearsAtSharp", isReadOnly: false, isCorrected: false)
+    {
+        public override string GetValue(object owner) => ((State<string>)owner).Value;
+
+        public override void SetValue(object owner, string value) => ((State<string>)owner).Value = value.Contains('#') ? "" : value;
+    }
+
     private static bool Ask(TestApplication app, Func<bool> question)
     {
         var answer = false;

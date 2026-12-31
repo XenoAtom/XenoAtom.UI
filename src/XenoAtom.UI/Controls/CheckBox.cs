@@ -37,8 +37,8 @@ public sealed partial class CheckBox : Toggleable, ICanBeEmpty
     [Bindable(Kind = PropertyKind.Picture)]
     public partial bool IsMixed { get; set; }
 
-    /// <summary>What is off is not accepted.</summary>
-    bool ICanBeEmpty.HasNoValue => !IsOn && !IsMixed;
+    /// <summary>What is off is not accepted, and neither is a part of it.</summary>
+    bool ICanBeEmpty.HasNoValue => !IsOn || IsMixed;
 
     /// <inheritdoc/>
     /// <remarks><see cref="IsMixed"/> has the bit 8.</remarks>
@@ -70,6 +70,7 @@ public sealed partial class CheckBox : Toggleable, ICanBeEmpty
         var isOn = IsMixed || !IsOn;
         Mix(false);
         Turn(isOn);
+        Field.FindRequired(this)?.OnEdited(isDeleted: !isOn);
     }
 
     private void Mix(bool isMixed)

@@ -94,7 +94,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
     /// <remarks>In a <see cref="Field"/> with <see cref="Field.IsRequired"/> it is <see langword="null"/> as long as nobody has had the chance to fill it in. <see cref="Form.IsComplete"/> knows already.</remarks>
     public string? Error => Field.GetShownError(this, Problem);
 
-    string? IHasError.Problem => Problem;
+    string? IHasError.Problem => CanEdit ? Problem : null;
 
     bool ICanBeEmpty.HasNoValue => CanEdit && string.IsNullOrWhiteSpace(Text);
 
@@ -142,7 +142,6 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
     /// <inheritdoc/>
     protected internal override bool OnAction(in SemanticRequest request)
     {
-        BeginInput();
         if (!base.OnAction(request))
         {
             return false;
@@ -150,6 +149,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
 
         if (request.Action == SemanticActions.SetValue)
         {
+            Field.FindRequired(this)?.OnLeft();
             Commit(isKey: false);
         }
 
@@ -159,7 +159,6 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
-        BeginInput();
         var command = SystemWindow!.Application!.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
         if (e.Key == Key.Enter && (e.Modifiers == command || (e.Modifiers == KeyModifiers.None && EnterCommits && Completions is not { IsOpen: true })))
         {
@@ -174,23 +173,6 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
 
         base.OnKeyDown(ref e);
     }
-
-    /// <inheritdoc/>
-    protected internal override void OnTextInput(in TextInputEvent e)
-    {
-        BeginInput();
-        base.OnTextInput(e);
-    }
-
-    /// <inheritdoc/>
-    protected internal override void OnFocusGot()
-    {
-        BeginInput();
-        base.OnFocusGot();
-    }
-
-    /// <summary>What has changed until now was the app. A document changes before the app hears of an edit, so nobody could tell it later.</summary>
-    private void BeginInput() => Field.FindRequired(this)?.Settle();
 
     /// <inheritdoc/>
     protected internal override void OnReloaded(Visual old)
@@ -225,10 +207,15 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
         _isOfProgram = (_isEdited && _isOfProgram) || isOfProgram;
         _isEdited = true;
 
+        // The document has the text already, and a source gets it with TellText. So the field looks before the next frame, and again after the answer of the source.
+        var field = Field.FindRequired(this);
+        var isDeleted = field is not null && Field.HasOnlySpaces(new TextOfNode(Bind.Document.Peek().Root));
+        field?.OnEdited(isDeleted);
+
         // Code of the app can take long. The new text is on its way to the screen before it runs.
         SystemWindow?.FrameNow();
         TellText();
-        Field.FindRequired(this)?.OnEdited();
+        field?.OnEdited(isDeleted);
     }
 
     private protected override void OnLeft() => Commit(isKey: false);
@@ -246,7 +233,12 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
                 _isEdited = _isOfProgram = false;
             }
 
-            Field.FindRequired(this)?.OnLeft();
+            if (isKey || !IsFocused)
+            {
+                // Before the app: it can clear the text, or fail.
+                Field.FindRequired(this)?.OnLeft();
+            }
+
             Raise(CommittedEvent);
         }
     }

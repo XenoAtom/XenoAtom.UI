@@ -28,11 +28,11 @@ public abstract partial class RadioGroup : Panel, IItemGroup, ICanBeEmpty
         {
             return !HasChosen(this);
 
-            static bool HasChosen(Visual around)
+            bool HasChosen(Visual around)
             {
                 foreach (var child in around.Children)
                 {
-                    if (child is RadioButton button ? button.IsOn : HasChosen(child))
+                    if (child is RadioButton button ? HasValueOf(button) : child is not RadioGroup && HasChosen(child))
                     {
                         return true;
                     }
@@ -42,6 +42,9 @@ public abstract partial class RadioGroup : Panel, IItemGroup, ICanBeEmpty
             }
         }
     }
+
+    /// <summary>Gets whether the value is the one of a button in the group. The button itself knows its group only in a window.</summary>
+    private protected abstract bool HasValueOf(RadioButton button);
 
     /// <summary>Gets the button that is chosen.</summary>
     Visual? IItemGroup.Entry

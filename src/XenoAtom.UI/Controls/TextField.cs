@@ -118,7 +118,7 @@ public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISele
     /// <remarks>In a <see cref="Field"/> with <see cref="Field.IsRequired"/> it is <see langword="null"/> as long as nobody has had the chance to fill it in. <see cref="Form.IsComplete"/> knows already.</remarks>
     public string? Error => Field.GetShownError(this, ShownProblem);
 
-    string? IHasError.Problem => Problem;
+    string? IHasError.Problem => CanEdit ? Problem : null;
 
     bool ICanBeEmpty.HasNoValue => CanEdit && HasNoText;
 
@@ -331,6 +331,7 @@ public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISele
 
         Editor.SelectAll();
         Edit(Editor.Selection.IsEmpty && request.Value!.Length == 0 ? false : Editor.Insert(request.Value, EditKind.Other, GetTime()));
+        Field.FindRequired(this)?.OnLeft();
         Commit(isEnter: false);
         return true;
     }
@@ -557,19 +558,15 @@ public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISele
     /// <summary>Brings the editor to the text of the app. A change from there can wait for the next frame.</summary>
     private protected virtual void BeginEdit()
     {
-        using (Run.Untracked())
+        using var untracked = Run.Untracked();
+        if (Editor.Look.Texts is null && Scope is { } scope)
         {
-            if (Editor.Look.Texts is null && Scope is { } scope)
-            {
-                // Its renderer does not show the text.
-                _view.SetLook(this, scope.Sizes);
-            }
-
-            ReadText();
-            Editor.MaxLength = MaxLength;
+            // Its renderer does not show the text.
+            _view.SetLook(this, scope.Sizes);
         }
 
-        Field.FindRequired(this)?.Settle();
+        ReadText();
+        Editor.MaxLength = MaxLength;
     }
 
     /// <summary>Shows a text that the app has written.</summary>
@@ -591,6 +588,8 @@ public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISele
             MarkEdited();
 
             // Code of the app can take long. The new text is on its way to the screen before it runs.
+            var field = Field.FindRequired(this);
+            var isDeleted = field is not null && (Editor.IsSecret ? Editor.Text.Length == 0 : Field.HasOnlySpaces(Editor.Text));
             SystemWindow?.FrameNow();
             if (isUndone)
             {
@@ -601,7 +600,7 @@ public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISele
                 TellText();
             }
 
-            Field.FindRequired(this)?.OnEdited();
+            field?.OnEdited(isDeleted);
         }
     }
 
@@ -649,7 +648,12 @@ public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISele
             }
 
             FinishText();
-            Field.FindRequired(this)?.OnLeft();
+            if (isEnter || !IsFocused)
+            {
+                // Before the app: it can clear the text, or fail.
+                Field.FindRequired(this)?.OnLeft();
+            }
+
             Raise(CommittedEvent);
         }
     }

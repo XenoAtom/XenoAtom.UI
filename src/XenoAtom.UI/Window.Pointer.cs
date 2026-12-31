@@ -54,7 +54,7 @@ public partial class Window
     private List<Action>? _afterPress;
     private bool _isPressing;
 
-    /// <summary>Does something when no button is down: at once, or after the click. It is for what would move what is pressed away below the pointer.</summary>
+    /// <summary>Does something when no press is going on: at once, or after the click. It is for what would move what is pressed away below the pointer.</summary>
     internal void AfterPress(Action action)
     {
         if (_isPressing || _press.IsDown)
@@ -176,14 +176,21 @@ public partial class Window
             ClosePassed(target);
             var focused = _focused;
             _isPressing = true;
+            var isDone = false;
             try
             {
                 Inner?.OnPressed(found);
                 FocusFrom(target);
+                isDone = true;
             }
             finally
             {
                 _isPressing = false;
+                if (!isDone)
+                {
+                    // Code of the app has failed, so there is no press that ends.
+                    EndAfterPress();
+                }
             }
 
             HasPressMovedFocus = !ReferenceEquals(_focused, focused);

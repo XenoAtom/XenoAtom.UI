@@ -41,7 +41,7 @@ public sealed record DialogButton(string Text)
 
     /// <summary>
     /// Gets whether nothing happens with it. It is also the answer when the user presses Escape or closes the window, and when the owner of the dialog goes
-    /// away. A dialog with several buttons needs one.
+    /// away. A dialog with several buttons needs one, and so does one with a <see cref="Check"/>.
     /// </summary>
     public bool IsSafe { get; init; }
 

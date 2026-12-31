@@ -10,7 +10,7 @@ void Save() { }
 void Send() { }
 sealed partial class AppSettings { [Bindable] public partial DateOnly Start { get; set; } }
 AppSettings settings = null!;
-State<string> host = new(""), number = new(""), name = new("");
+State<string> host = new(""), number = new(""), name = new(""), mail = new("");
 TextBox user = null!;
 State<int> port = new(80);
 string? IsPort(int port) => port is > 0 and < 65536 ? null : "Use 1 to 65535.";
@@ -209,7 +209,7 @@ var save = new Button("Save").Click(() =>
 - **`IsComplete`** is for a button that is off until then: `new Command("Save", Save) { CanExecute = () => form.IsComplete }`. It knows also what is not shown yet, so do not ask `Error` for this.
 - **What counts:** all that is wrong in the form, also in a field that is not required. What is hidden, disabled or read-only does not count, and neither does what is not in the form now, such as a field in a closed `Collapsible` or on another tab.
 - **A new form:** a field that the app empties is quiet again, and so is a dialog that opens again. `BeginNew()` does this for fields that are red and were empty already, so call it in a command such as "Clear". It changes no value.
-- **What is empty:** a text with only spaces, a date that is `null`, a `Select` or radio buttons without a choice, and a check box that is off, such as "I accept the terms". A number, a switch or a slider always has a value. For several controls in one field, and for a control of your own, say with the `Error` of the field what is missing.
+- **What is empty:** a text with only spaces, a date that is `null`, a `Select` or radio buttons without a choice, and a check box that is off or mixed, such as "I accept the terms". A number, a switch or a slider always has a value. For several controls in one field, and for a control of your own, say with the `Error` of the field what is missing.
 - **The words** are [`UIStrings.Required`](languages.md). When `Validate` says something about an empty text, this is shown instead.
 
 ### Keys

@@ -145,6 +145,7 @@ sealed class LengthMarginRenderer : ControlRenderer<LengthMargin> { public stati
 string? IsPort(int port) => port > 0 ? null : "A port is a number from 1.";
 
 // only for: src/XenoAtom.UI/Controls/Form.cs
+Form form = null!;
 State<string> name = new("");
 
 // only for: src/XenoAtom.UI/Controls/Group.cs
