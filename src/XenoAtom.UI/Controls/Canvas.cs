@@ -278,7 +278,7 @@ public sealed partial class Canvas : Visual
             return;
         }
 
-        _hold = ExactView.ToPlane(e.GetPosition(this));
+        _hold = ExactView.ToPlane(e.GetHeldPosition(this));
         if (e.Button == PointerButton.Middle)
         {
             (_isPanning, e.IsHandled) = (true, true);
@@ -320,7 +320,7 @@ public sealed partial class Canvas : Visual
         }
 
         e.IsHandled = true;
-        var (place, zoom) = (e.GetPosition(this), ActualZoom);
+        var (place, zoom) = (e.GetHeldPosition(this), ActualZoom);
         Show(new PointF64(hold.X - (place.X / zoom), hold.Y - (place.Y / zoom)), zoom);
     }
 

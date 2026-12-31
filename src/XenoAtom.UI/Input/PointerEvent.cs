@@ -81,14 +81,25 @@ public struct PointerEvent
     /// <summary>Gets the place in the window where the button went down, or <see cref="PositionInWindow"/> while none is down.</summary>
     public PointF64 PressPositionInWindow { get; }
 
-    /// <summary>Gets the place in a visual.</summary>
+    /// <summary>Gets the place in a visual, where the user sees it. A visual that is on its way is not at its place in the layout yet.</summary>
     /// <param name="visual">The visual.</param>
     /// <returns>The place from its upper left corner.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="visual"/> is <see langword="null"/>.</exception>
     public readonly PointF64 GetPosition(Visual visual)
     {
         ArgumentNullException.ThrowIfNull(visual);
+        return GetPosition(visual, visual.ToLayout(PositionInWindow));
+    }
+
+    /// <summary>
+    /// Gets the place in a visual as if it were at its place in the layout. What holds something for the hand counts its way from here: nothing changes then under a hand that rests while the visual
+    /// is on its way.
+    /// </summary>
+    internal readonly PointF64 GetHeldPosition(Visual visual) => GetPosition(visual, PositionInWindow);
+
+    private static PointF64 GetPosition(Visual visual, PointF64 point)
+    {
         var origin = visual.GetPositionInWindow();
-        return new PointF64(PositionInWindow.X - origin.X, PositionInWindow.Y - origin.Y);
+        return new PointF64(point.X - origin.X, point.Y - origin.Y);
     }
 }

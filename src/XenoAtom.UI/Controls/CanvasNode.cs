@@ -152,7 +152,7 @@ public abstract partial class CanvasNode : Visual
         (e.IsHandled, _isPressed, _isMoving, _start) = (true, true, false, Area);
         if (Canvas is { } canvas)
         {
-            var place = canvas.ToPlane(e.GetPosition(canvas));
+            var place = canvas.ToPlane(e.GetHeldPosition(canvas));
             _grip = new SizeF64(place.X - _start.Left, place.Y - _start.Top);
         }
     }
@@ -178,7 +178,7 @@ public abstract partial class CanvasNode : Visual
             (_isMoving, IsMoving) = (true, true);
         }
 
-        var place = canvas.ToPlane(e.GetPosition(canvas));
+        var place = canvas.ToPlane(e.GetHeldPosition(canvas));
         MoveTo(canvas.Snap(new PointF64(place.X - _grip.Width, place.Y - _grip.Height)));
     }
 
