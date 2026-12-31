@@ -5059,7 +5059,7 @@ sealed class TextSnapshot
 readonly struct TextStep : IDisposable
   void Dispose()
 
-[InterpolatedStringHandler] ref struct UIText
+[InterpolatedStringHandler] ref struct UIText : IDisposable
   UIText(int literalLength, int formattedCount)
   UIText(string? text)
   ReadOnlySpan<char> Characters { get; }
@@ -5070,6 +5070,7 @@ readonly struct TextStep : IDisposable
   void AppendFormatted<T>(T value, int alignment, string? format)
   void AppendFormatted<T>(T value, string? format)
   void AppendLiteral(string value)
+  void Dispose()
   static implicit operator UIText(string? text)
 
 // Types of other packages in this API

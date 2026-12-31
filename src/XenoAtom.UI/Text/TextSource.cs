@@ -5,5 +5,5 @@
 namespace XenoAtom.UI;
 
 /// <summary>Writes a text that follows values: <c>() => $"{count.Value} files"</c>.</summary>
-/// <returns>The text. It goes into memory that is used again, so it allocates nothing.</returns>
+/// <returns>The text. It goes into memory that is used again, so it allocates nothing. Who calls this disposes it.</returns>
 public delegate Text.UIText TextSource();
