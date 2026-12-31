@@ -196,6 +196,12 @@ public abstract partial class DocumentEditor
     /// <summary>Lets a run hear of the text and of the carets, and brings them up to date.</summary>
     private void Read()
     {
+        if (Run.Current is null)
+        {
+            // A run hears of the text of the app with the next frame. It must not change what it can have read before.
+            ReadSource();
+        }
+
         _ = (Document.Version, CaretsVersion);
         Sync();
     }
@@ -701,7 +707,7 @@ public abstract partial class DocumentEditor
             case TextInputEventKind.Delete:
                 DeleteAround(e.DeleteBefore, e.DeleteAfter, e.Time);
                 break;
-            case TextInputEventKind.Commit:
+            case TextInputEventKind.Commit when e.Text.Length > 0:
                 // What an input method has made is one step of undo, and a letter belongs to the word.
                 var isTyped = !Window!.HasComposed && e.Text.Length <= 2;
                 if (!isTyped || !OnTyped(e.Text))

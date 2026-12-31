@@ -251,8 +251,13 @@ public abstract partial class DocumentEditor : IEditTarget
 
         // Somebody has gone on meanwhile, and the carets stay there.
         var edits = new TextEdit[request.Carets.Count];
-        text = string.Join(_shownDocument!.Format.LineBreakText, SplitLines(text));
-        text = text[..TextCharacters.FindFit(text, GetRoom(request.Carets.SelectedLength, edits.Length))];
+        var lineBreak = _shownDocument!.Format.LineBreakText;
+        using (var buffer = new PooledBuffer<char>(checked(text.Length * lineBreak.Length)))
+        {
+            var clean = buffer.Span[..TextCharacters.Clean(text, buffer.Span, lineBreak)];
+            text = new string(clean[..TextCharacters.FindFit(clean, GetRoom(request.Carets.SelectedLength, edits.Length))]);
+        }
+
         if (text.Length == 0)
         {
             // What cannot be written does not delete what was selected.

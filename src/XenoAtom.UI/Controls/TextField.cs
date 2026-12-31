@@ -354,6 +354,11 @@ public abstract partial class TextField : Control, IHasError
             case TextInputEventKind.Delete:
                 Edit(Editor.DeleteAround(e.DeleteBefore, e.DeleteAfter, e.Time), e.Time);
                 break;
+            case TextInputEventKind.Commit when e.Text.Length == 0:
+                // No result, and what is selected stays.
+                Editor.EndComposition();
+                Edit(hasNewText: false, e.Time);
+                break;
             default:
                 // What an input method has made is one step of undo, and a letter belongs to the word.
                 var kind = Window!.HasComposed || e.Text.Length > 2 ? EditKind.Other : EditKind.Typing;

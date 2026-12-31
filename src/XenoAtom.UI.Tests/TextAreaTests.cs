@@ -361,6 +361,67 @@ public sealed class TextAreaTests
     }
 
     [TestMethod]
+    public void ATextOfTheClipboardThatComesLate_IsClean()
+    {
+        var area = new TextArea { Text = "abc" };
+        using var app = DocumentEditorTests.Start(area);
+        app.System.Clipboard.Text = "1\0\r\n2";
+        app.System.Clipboard.IsBusy = true;
+        app.PressKey(Key.V, KeyModifiers.Control);
+        app.PressKey(Key.End);
+        app.System.Clipboard.IsBusy = false;
+        Assert.AreEqual("1\n2abc", area.Text);
+    }
+
+    [TestMethod]
+    public void AnEmptyResultOfAnInputMethod_DeletesNothing()
+    {
+        var area = new TextArea { Text = "one two" };
+        using var app = DocumentEditorTests.Start(area);
+        app.Run(() => area.Select(0, 3));
+        Compose(app, "に");
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "" });
+        Assert.AreEqual("one two", area.Text);
+        Assert.AreEqual(new EditorCaret(0, 3), area.MainCaret);
+    }
+
+    [TestMethod]
+    public void AnAreaThatGoes_GivesItsDocumentBackWhatWasSelected()
+    {
+        var document = new TextDocument("one two");
+        var isShown = new State<bool>(true);
+        var area = new TextArea { Document = document };
+        using var app = DocumentEditorTests.Start(new VStack(new If(() => isShown.Value, () => area)));
+        app.Run(() =>
+        {
+            area.Focus();
+            area.Select(0, 3);
+        });
+        Compose(app, "に");
+        Assert.AreEqual(" two", document.ToString());
+        app.Run(() => isShown.Value = false);
+        app.Turn();
+        Assert.IsNull(area.Window);
+        Assert.AreEqual("one two", document.ToString());
+        Assert.IsFalse(document.CanRedo);
+    }
+
+    [TestMethod]
+    public void WhatSomebodyAsksFor_IsOfTheNewestText()
+    {
+        var text = new State<string>("before");
+        var area = new TextArea().Text(text);
+        using var app = DocumentEditorTests.Start(area);
+        app.Run(() =>
+        {
+            area.SelectAll();
+            text.Value = "new";
+            Assert.AreEqual(3, area.MainCaret.Position);
+            Assert.AreEqual("new", area.GetSelectedText());
+        });
+    }
+
+    [TestMethod]
     public void EachCaret_GetsItsLine_WhenAllHaveRoom()
     {
         var area = new TextArea { Text = "ab", MaxLength = 4 };
