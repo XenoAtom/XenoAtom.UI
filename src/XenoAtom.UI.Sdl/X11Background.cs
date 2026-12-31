@@ -28,10 +28,8 @@ internal sealed unsafe partial class X11Background : WindowBackground
 
     public X11Background(SDL_Window window)
     {
-        _display = SdlWindow.FindPointer(window, SDL_PROP_WINDOW_X11_DISPLAY_POINTER);
-        _window = (nuint)SDL_GetNumberProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
-        WindowAttributes attributes;
-        if (_display != 0 && XGetWindowAttributes(_display, _window, &attributes) != 0 && attributes.Visual is not null)
+        (_display, _window) = X11Window.Find(window);
+        if (X11Window.TryGetAttributes(window, out var attributes) && attributes.Visual is not null)
         {
             (_red, _green, _blue) = (attributes.Visual->RedMask, attributes.Visual->GreenMask, attributes.Visual->BlueMask);
             _alpha = attributes.Depth == 32 ? uint.MaxValue & ~(_red | _green | _blue) : 0;
@@ -62,49 +60,6 @@ internal sealed unsafe partial class X11Background : WindowBackground
         }
     }
 
-    // Visual
-    [StructLayout(LayoutKind.Sequential)]
-    private struct VisualType
-    {
-        public nint Data;
-        public nuint Id;
-        public int Class;
-        public nuint RedMask;
-        public nuint GreenMask;
-        public nuint BlueMask;
-        public int BitsPerColor;
-        public int ColormapSize;
-    }
-
-    // XWindowAttributes
-    [StructLayout(LayoutKind.Sequential)]
-    private struct WindowAttributes
-    {
-        public int X;
-        public int Y;
-        public int Width;
-        public int Height;
-        public int Border;
-        public int Depth;
-        public VisualType* Visual;
-        public nuint Root;
-        public int Class;
-        public int BitGravity;
-        public int WindowGravity;
-        public int BackingStore;
-        public nuint BackingPlanes;
-        public nuint BackingPixel;
-        public int SavesUnder;
-        public nuint Colormap;
-        public int IsColormapInstalled;
-        public int MapState;
-        public nint AllEvents;
-        public nint OwnEvents;
-        public nint BlockedEvents;
-        public int OverridesRedirect;
-        public nint Screen;
-    }
-
     // XSetWindowAttributes
     [StructLayout(LayoutKind.Sequential)]
     private struct Changes
@@ -125,9 +80,6 @@ internal sealed unsafe partial class X11Background : WindowBackground
         public nuint Colormap;
         public nuint Cursor;
     }
-
-    [LibraryImport("libX11.so.6")]
-    private static partial int XGetWindowAttributes(nint display, nuint window, WindowAttributes* result);
 
     [LibraryImport("libX11.so.6")]
     private static partial int XChangeWindowAttributes(nint display, nuint window, nuint mask, Changes* changes);

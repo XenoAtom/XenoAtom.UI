@@ -56,8 +56,10 @@ public abstract partial class Select : ChoiceControl
     protected internal override bool IsPointerTarget => true;
 
     /// <inheritdoc/>
-    /// <remarks>Hover has the bit 1. <see cref="IsPressed"/> and <see cref="IsOpen"/> have the bit 2.</remarks>
-    protected override int FadingStates => (IsHovered ? 1 : 0) | (IsPressed || IsOpen ? 2 : 0);
+    /// <remarks>
+    /// Hover has the bit 1, and <see cref="IsPressed"/> the bit 2. <see cref="IsOpen"/> has none: a list closes when somebody has chosen, and the text from before would fade over the new one.
+    /// </remarks>
+    protected override int FadingStates => (IsHovered ? 1 : 0) | (IsPressed ? 2 : 0);
 
     /// <summary>Opens the list. It does nothing when the list is open, without choices, or while the control is disabled.</summary>
     /// <exception cref="InvalidOperationException">The control is not in a window, or this is not the UI thread.</exception>

@@ -203,6 +203,66 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// <summary>Takes the changes of the items, before somebody uses an index.</summary>
     internal void UpdateNow() => Sync();
 
+    /// <inheritdoc/>
+    internal sealed override Func<(int First, int Count)?> WatchNew()
+    {
+        // To compare more of them would take longer than a frame.
+        const int Most = 20_000;
+        UpdateNow();
+        if (RowCount > Most)
+        {
+            return static () => null;
+        }
+
+        var keys = new HashSet<TKey>(RowCount, Bind.Selection.Peek().Comparer);
+        for (var i = 0; i < RowCount; i++)
+        {
+            if (GetKeyAt(i) is (true, { } key))
+            {
+                keys.Add(key);
+            }
+        }
+
+        return () =>
+        {
+            UpdateNow();
+            for (var i = 0; i < RowCount; i++)
+            {
+                if (!IsNew(i))
+                {
+                    continue;
+                }
+
+                var end = i + 1;
+                while (end < RowCount && IsNew(end))
+                {
+                    end++;
+                }
+
+                return (i, end - i);
+            }
+
+            return null;
+        };
+
+        bool IsNew(int index) => GetKeyAt(index) is (true, { } key) && !keys.Contains(key);
+    }
+
+    /// <inheritdoc/>
+    internal sealed override RectF64? FindInWindow(int index)
+    {
+        UpdateNow();
+        if ((uint)index >= (uint)RowCount)
+        {
+            return null;
+        }
+
+        var (origin, bounds) = (Rows.GetPositionInWindow(), Rows.GetBounds(index));
+        var (corner, viewport) = (ScrollPart.GetPositionInWindow(), ScrollPart.Bind.Viewport.Peek());
+        var place = bounds.Offset(new SizeF64(origin.X, origin.Y));
+        return place.Bottom < corner.Y + viewport.Top || place.Top > corner.Y + viewport.Bottom ? null : place;
+    }
+
     /// <summary>Gets the key of a row, when it has an item that is here.</summary>
     internal (bool IsHere, TKey? Key) GetKeyAt(int index)
         => (uint)index < (uint)_items.Count && GetKind(index) == RowKind.Item ? (true, GetKey(index)) : default;

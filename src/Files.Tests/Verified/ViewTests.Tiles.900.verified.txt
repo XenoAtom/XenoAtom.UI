@@ -36,26 +36,26 @@
     SearchBox "Search" = ""
     Button "View options"
     Group "Filters"
-      ToggleButton "All" = on = "21 items"
+      ToggleButton "All" = on = "19 items"
       ToggleButton "Folders" = off = "2 items"
-      ToggleButton "Pictures" = off = "17 items"
+      ToggleButton "Pictures" = off = "15 items"
       ToggleButton "Films" = off = "2 items"
       ToggleButton "Last 7 days" = off = "15 items"
-      ToggleButton "Above 1 MB" = off = "19 items"
-    List "Files", 21 items (Focused)
+      ToggleButton "Above 1 MB" = off = "2 items"
+    List "Files", 19 items (Focused)
       ScrollArea
         Heading "Folders 2"
-        ListItem "Summer by the sea", 1 of 21
-        ListItem "Winter in the hut", 2 of 21
+        ListItem "Power stations", 1 of 19
+        ListItem "Water", 2 of 19
         Heading "Today 7"
-        ListItem "First light.png 2.4 MB", 3 of 21 (Selected)
-        ListItem "Lake in the morning.png 3.6 MB", 4 of 21
-        ListItem "Balloons over the valley.mp4 412 MB", 5 of 21
-        ListItem "Red dunes.png 3.4 MB", 6 of 21
-        ListItem "City at ten.png 2.9 MB", 7 of 21
-        ListItem "Fog in the forest.png 2.4 MB", 8 of 21
-        ListItem "Northern light.png 4.0 MB", 9 of 21
-        ScrollBar = 35 in 0..1591
+        ListItem "First light.jpg 241 KB", 3 of 19 (Selected)
+        ListItem "Lake in the morning.jpg 250 KB", 4 of 19
+        ListItem "Balloons over the valley.mp4 412 MB", 5 of 19
+        ListItem "Red dunes.jpg 238 KB", 6 of 19
+        ListItem "Harbor at dusk.jpg 245 KB", 7 of 19
+        ListItem "Fog in the forest.jpg 237 KB", 8 of 19
+        ListItem "Northern light.jpg 243 KB", 9 of 19
+        ScrollBar = 35 in 0..1382
     Group "Selected"
       ToggleButton "Show preview" = off
       Button "Copy" help "Copy"
@@ -63,4 +63,4 @@
       Button "Move to trash" help "Move to trash"
       Button "Select nothing"
       Text "1 selected"
-      Text "2.4 MB"
+      Text "241 KB"

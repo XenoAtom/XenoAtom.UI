@@ -25,6 +25,9 @@ internal sealed record GalleryPage(string Name, string Group, IconData Icon, str
     /// <summary>Gets the name of the file in <c>Samples</c>, and what it shows.</summary>
     public (string File, Func<Visual> Create)? Sample { get; init; }
 
+    /// <summary>Gets whether what the person can try needs the whole width, so that the code stands below it.</summary>
+    public bool IsWide { get; init; }
+
     /// <summary>Gets the file under <c>doc/</c> that says more.</summary>
     public string? Doc { get; init; }
 

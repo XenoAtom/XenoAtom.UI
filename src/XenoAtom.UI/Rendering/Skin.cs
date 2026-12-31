@@ -156,6 +156,16 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<LogView> GetLogView(LogView log) => TimbreLogView.Default;
 
+    /// <summary>Gets what draws a dial.</summary>
+    /// <param name="dial">The dial.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Dial> GetDial(Dial dial) => TimbreDial.Default;
+
+    /// <summary>Gets what draws a gauge.</summary>
+    /// <param name="gauge">The gauge.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Gauge> GetGauge(Gauge gauge) => TimbreGauge.Default;
+
     /// <summary>Gets what draws a meter.</summary>
     /// <param name="meter">The meter.</param>
     /// <returns>The renderer.</returns>
@@ -224,12 +234,17 @@ public class Skin
     /// <summary>Gets what draws a spinner.</summary>
     /// <param name="spinner">The spinner.</param>
     /// <returns>The renderer.</returns>
-    public virtual ControlRenderer<Spinner> GetSpinner(Spinner spinner) => TimbreSpinner.Default;
+    public virtual ControlRenderer<Spinner> GetSpinner(Spinner spinner) => SpinnerLooks.Sweep;
 
     /// <summary>Gets what draws the seam of a splitter.</summary>
     /// <param name="handle">What the user takes.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => TimbreSplitterHandle.Default;
+
+    /// <summary>Gets what draws the edge and the shadow of a window in a <see cref="WindowArea"/>.</summary>
+    /// <param name="border">What is around the window.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<WindowBorder> GetWindowBorder(WindowBorder border) => TimbreWindowBorder.Default;
 
     /// <summary>Gets what draws a switch.</summary>
     /// <param name="control">The switch.</param>
@@ -406,6 +421,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Collapsible> GetCollapsible(Collapsible collapsible) => TimbreCollapsible.Default;
 
+    /// <summary>Gets what draws a place for files or other things that somebody drops.</summary>
+    /// <param name="zone">The control.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DropZone> GetDropZone(DropZone zone) => TimbreDropZone.Default;
+
     /// <summary>Gets what draws the title of a <see cref="Collapsible"/>.</summary>
     /// <param name="header">The title.</param>
     /// <returns>The renderer.</returns>
@@ -520,4 +540,8 @@ public class Skin
     /// <param name="key">The name.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ChartKey> GetChartKey(ChartKey key) => TimbreChartKey.Default;
+
+    /// <summary>Gets what draws where something can be dropped.</summary>
+    /// <returns>The look.</returns>
+    public virtual DropLook GetDropLook() => DropLook.Default;
 }

@@ -6,6 +6,7 @@ using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.DragDrop;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Inspection;
@@ -247,7 +248,7 @@ internal sealed class SnapshotBuilder
         var isInLayer = false;
         for (var around = visual; around is not null; around = around.Parent)
         {
-            if ((around.ClipToBounds && !isInLayer) || around is Window)
+            if (((around.ClipToBounds || around is Window) && !isInLayer) || ReferenceEquals(around, visual.SystemWindow))
             {
                 bounds = RectF64.Intersect(bounds, GetBounds(around, isAtRest));
             }
@@ -276,9 +277,11 @@ internal sealed class SnapshotBuilder
         return scroller.Viewport.Offset(new SizeF64(viewer.Left, viewer.Top));
     }
 
-    /// <summary>Finds what lies over a part of the window that shows a visual: a popup, or a dialog, which keeps everything behind it from being used.</summary>
+    /// <summary>
+    /// Finds what lies over a part of the window that shows a visual: a popup, another window of a <see cref="WindowArea"/>, or a dialog, which keeps everything behind it from being used.
+    /// </summary>
     /// <returns>The topmost one, or <see langword="null"/>. Visuals of the same layer that are drawn over each other are not looked at.</returns>
-    public static Layer? FindOver(Visual visual, RectF64 part)
+    public static Visual? FindOver(Visual visual, RectF64 part)
     {
         var root = visual;
         while (root is not Layer && root.Parent is { } parent)
@@ -296,7 +299,35 @@ internal sealed class SnapshotBuilder
             }
         }
 
-        return null;
+        // The area nearest to the root has the windows that lie on top.
+        Visual? found = null;
+        for (var (inside, around) = (visual, visual.Parent); around is not null; (inside, around) = (around, around.Parent))
+        {
+            if (around is WindowArea { Borders: var borders })
+            {
+                found = FindIn(borders, inside) ?? found;
+            }
+            else if (around is Window { Over: WindowArea { Borders: var last } over } && !ReferenceEquals(over, inside))
+            {
+                // These lie over the whole content.
+                found = FindIn(last, inside) ?? found;
+            }
+        }
+
+        return found;
+
+        Visual? FindIn(List<WindowBorder> borders, Visual inside)
+        {
+            for (var i = borders.Count - 1; i >= 0 && !ReferenceEquals(borders[i], inside); i--)
+            {
+                if (borders[i] is { IsEffectivelyVisible: true, IsHitTestVisible: true } border && RectF64.Intersect(GetBounds(border.ShownWindow), part) is { Width: > 0, Height: > 0 })
+                {
+                    return border.ShownWindow;
+                }
+            }
+
+            return null;
+        }
     }
 
     /// <summary>Gets the part of the coordinates of a window that is seen in one piece: the window, or a popup that has a window of its own.</summary>
@@ -425,8 +456,8 @@ internal sealed class SnapshotBuilder
     {
         foreach (var child in visual.UntrackedChildren)
         {
-            // Nobody perceives what is not visible, but it is a part of the tree.
-            if (child.IsPresent || _tree == SnapshotTree.Visual)
+            // Nobody perceives what is not visible, and a row in the hand is in its list already. Both are a part of the tree.
+            if ((child.IsPresent && !(visual is DragCard card && ReferenceEquals(card.SecondRow, child))) || _tree == SnapshotTree.Visual)
             {
                 Add(child, parent, limit);
             }

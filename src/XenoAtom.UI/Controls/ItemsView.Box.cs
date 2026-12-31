@@ -287,13 +287,14 @@ public abstract partial class ItemsView
         private PointF64 GetPointer()
         {
             var (origin, viewport, width) = (list._rows.GetPositionInWindow(), list.ScrollPart.Bind.Viewport.Peek().Height, list._rows.Bind.Size.Peek().Width);
-            return new PointF64(Math.Clamp(_pointer.X - origin.X, 0, width), Math.Clamp(_pointer.Y - origin.Y, _seen, _seen + viewport));
+            var pointer = list.ScrollPart.ToLayout(_pointer);
+            return new PointF64(Math.Clamp(pointer.X - origin.X, 0, width), Math.Clamp(pointer.Y - origin.Y, _seen, _seen + viewport));
         }
 
         private double GetPull()
         {
             var viewer = list.ScrollPart;
-            var (place, viewport) = (_pointer.Y - viewer.GetPositionInWindow().Y, viewer.Bind.Viewport.Peek());
+            var (place, viewport) = (viewer.ToLayout(_pointer).Y - viewer.GetPositionInWindow().Y, viewer.Bind.Viewport.Peek());
             var speed = EdgeScroll.GetSpeed(place, viewport.Top, viewport.Bottom);
             _canPull |= speed == 0 || place < viewport.Top || place > viewport.Bottom;
             return _canPull && EdgeScroll.CanScroll(speed, viewer.Bind.Offset.Peek().Y, viewer.PeekMaxOffset().Y) ? speed : 0;

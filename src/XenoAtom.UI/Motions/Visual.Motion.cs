@@ -212,8 +212,25 @@ public partial class Visual
         static RectF64 Union(RectF64 a, RectF64 b) => new(Math.Min(a.Left, b.Left), Math.Min(a.Top, b.Top), Math.Max(a.Right, b.Right), Math.Max(a.Bottom, b.Bottom));
     }
 
+    /// <summary>Gets where something in this visual is in the layout, from the place in the window where the user sees and points at it. While the visual is on its way, these are two places.</summary>
+    /// <param name="seen">The place in the window, such as that of the pointer.</param>
+    /// <returns>The place in the window when nothing moves.</returns>
+    internal PointF64 ToLayout(PointF64 seen)
+    {
+        if (SystemWindow is not { Motions.IsEmpty: false })
+        {
+            return seen;
+        }
+
+        var (bounds, origin, size) = (GetSeenBounds(), GetPositionInWindow(), Bind.Size.Peek());
+        return new PointF64(
+            origin.X + ((seen.X - bounds.Left) * (bounds.Width > 0 ? size.Width / bounds.Width : 1)),
+            origin.Y + ((seen.Y - bounds.Top) * (bounds.Height > 0 ? size.Height / bounds.Height : 1)));
+    }
+
     /// <summary>Gets where this visual is in the last frame that the user has seen. Something that moves is not at its place in the layout yet.</summary>
-    internal RectF64 GetSeenBounds()
+    /// <param name="isScrolled">Whether each scroll counts as arrived. Who scrolls and asks in the same turn wants this.</param>
+    internal RectF64 GetSeenBounds(bool isScrolled = false)
     {
         if (SystemWindow is not { Motions: { IsEmpty: false } motions })
         {
@@ -232,7 +249,7 @@ public partial class Visual
 
             bounds = motions.Find(visual.Number)?.Move(bounds) ?? bounds;
             var position = visual.Bind.Position.Peek();
-            var shift = visual.ScrolledBy?.GetSeenShift(motions.Clock) ?? default;
+            var shift = (isScrolled ? visual.ScrolledBy?.PeekShift() : visual.ScrolledBy?.GetSeenShift(motions.Clock)) ?? default;
             bounds = bounds.Offset(new SizeF64(position.X + shift.Width, position.Y + shift.Height));
         }
 

@@ -182,7 +182,11 @@ unused_by_counter=(
   TimbreLamp
   TimbreProgressBar
   TimbreRule
-  TimbreSpinner
+  SpinnerLook
+  LoopPainter
+  LoopPicture
+  LoopMark
+  LoopValue
   Controls_ImageCache
   Controls_ImageLoader
   Controls_Form_
@@ -244,6 +248,13 @@ unused_by_counter=(
   DockStrip
   Controls_Meter
   TimbreMeter
+  Controls_Gauge
+  TimbreGauge
+  Controls_Dial
+  TimbreDial
+  ColorScale
+  ValueScale
+  ValueMarks
   MeasureText
   Sparkline
   Controls_Scope

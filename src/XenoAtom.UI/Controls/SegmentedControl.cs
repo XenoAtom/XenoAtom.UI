@@ -76,14 +76,16 @@ public abstract partial class SegmentedControl : ChoiceControl
     /// </summary>
     /// <param name="place">The place of the chosen segment.</param>
     /// <returns>
-    /// How long it takes, and where the mark begins. It has the width of the new segment at once. So it begins with its back edge where that of the old one is, and is never outside of the control.
+    /// How long it takes, where the mark begins, and how far it can go. It has the width of the new segment at once. So it begins with its back edge where that of the old one is, and is never
+    /// outside of the control.
     /// </returns>
-    internal (Motion Motion, PointF64 Start) TakeMarkMotion(RectF64 place)
+    internal (Motion Motion, (PointF64 Place, SizeF64 Room) Start) TakeMarkMotion(RectF64 place)
     {
         var (choice, size, old) = (GetChosenIndex(), Bind.Size.Peek(), _drawnMark);
         var glides = choice != _drawnChoice && size == _drawnSize;
         (_drawnChoice, _drawnSize, _drawnMark) = (choice, size, place);
-        return (glides ? ControlMotions.Glide : Motion.None, new PointF64(place.Left < old.Left ? old.Right - place.Width : old.Left, old.Top));
+        var start = new PointF64(place.Left < old.Left ? old.Right - place.Width : old.Left, old.Top);
+        return (glides ? ControlMotions.Glide : Motion.None, (start, new SizeF64(size.Width - place.Width, size.Height - place.Height)));
     }
 
     /// <summary>Finds the first segment on a way that can be used.</summary>

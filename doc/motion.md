@@ -22,12 +22,13 @@ An app does nothing for this. The value, the keyboard and what a screen reader s
 | They close | Goes back there. The list of a `Select` and a dialog are gone at once | `Close` | 62 ms |
 | A dialog opens | Grows a little, from its owner | `Dialog` | 188 ms |
 | `Collapsible` and `Accordion` | Make room, and what is below glides | `Room` | 188 ms |
+| A window of a [`WindowArea`](window-systems.md#windows-inside-of-a-window) is maximized or restored, `Tile` and `Cascade` | Glides to its place | `Room` | 188 ms |
 | Another theme, skin or accent | The old colors fade | `Look` | 125 ms |
 
 | Never moves by itself | |
 | :--- | :--- |
 | Scroll bars, the wheel, pages, keys that scroll, `ScrollIntoView()` | An app can ask for a soft way with `Scroll` |
-| Sliders, splitters, dragged numbers, the width of a column, any drag | They are where the pointer is |
+| Sliders, splitters, dragged numbers, the width of a column, a window in an area, any drag | They are where the pointer is |
 | The start of a hover and of a press | |
 | A hover on what stands in a row: items of lists, trees, grids, menus, tabs, and buttons with `ButtonKind.Quiet` | Both ends are there at once, so no trail follows the pointer |
 | The caret, typed text, a selection | |
@@ -51,7 +52,7 @@ app.Motions = MotionSettings.None;                              // No control mo
 ```
 
 - **It counts from the next action on.** What is on its way still arrives.
-- **`Speed`** also counts for each `Motion` of the app, and for what repeats. With 0.1 the author of a control sees each step.
+- **`Speed`** goes from 0.01 to 100. It also counts for each `Motion` of the app, and for what repeats. With 0.1 the author of a control sees each step.
 - **`MotionSettings.None`** is for controls. A visual to which the app gives a `Motion` still moves, and so does what repeats because it says something (a spinner, progress without an end, a caret), progress that the machine tells in steps, and what a finger has thrown or pulled beyond an end.
 - **To try it:** the bar at the right of the [gallery](getting-started.md#the-gallery) has the speed and each time.
 - **In a test** nothing moves unless it asks for it, see [`HasMotion`](testing.md#time).
@@ -71,10 +72,10 @@ new ForEach<Row, int>(rows, static r => r.Id, static r => new RowView(r)).Animat
 - **`Animate`** makes a visual glide when the layout gives it another place. Its `Position` is the new one at once. A new target on the way starts from the place and the speed that the user sees. On a `ForEach`, each row glides too.
 - **A visual that grows** shows more and more of its new picture, so a text never stretches. One that shrinks is small at once.
 - **`Opacity`** says how visible a visual with all that is in it is. A change records nothing again.
-- **The pointer finds what is seen**, not the target. A visual that glides away from under a resting pointer is not hovered any more. The inspector and pictures use the same places.
+- **The pointer finds what is seen**, not the target, and `GetPosition` of its events counts from there too. A visual that glides away from under a resting pointer is not hovered any more. The inspector and pictures use the same places.
 - **The hand wins:** when the size of the window changes, its content is at the new place at once.
 - **Nobody saw it, so nothing moves:** what has changed in a hidden window, before the first frame, or for a visual that was not there, is at its place at once.
-- **Less motion:** when the system asks for it, everything is at its place at once, what comes and goes only fades, and what repeats stands still.
+- **Less motion:** when the system asks for it, everything is at its place at once, what comes and goes only fades, and what repeats stands still. A spinner then fades slowly at its place.
 - **A visual without effects costs nothing.** One with effects is recorded at its own corner, and then only its place changes.
 
 ## What comes and goes
@@ -100,10 +101,13 @@ using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0)))
 
 - **A state that begins is there at once.** When one ends, the old look fades on top of the new one. A control says with `FadingStates` which states do this, one bit for each, and by default none does. A button has bits for hover and press, and an item in a row has none. A renderer that shows no such state is not called for it.
 - **`context.Moving(part, offset)`** lets a part of a control glide. The number says which part it is in the next drawing.
-- **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp of a spinner, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change. One that nobody sees, such as in a part that is scrolled away, draws nothing.
+- **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp in a row, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change. One that nobody sees, such as in a part that is scrolled away, draws nothing.
+- **`context.Loop(picture, place, color)`** draws a `LoopPicture`: marks that move, turn, grow and fade again and again, as in a [spinner](display.md#your-own-spinner). It is one picture for the window thread, however many marks it has. One up to 80 pixels high leaves out refreshes of the display as long as 60 in a second remain.
 - **`context.Looping(from, to, period)`** goes the same way again and again, always with the same speed: the piece of a progress bar that waits. It draws in each refresh of the display while somebody can see it. With reduced motion it stands in the middle of its way.
 - **`context.Following(part, offset, longest)`** follows a value that the machine tells in steps. It goes evenly, and takes a little longer than the steps are apart, so it does not stop between them and does not lag behind a value that comes often. After a pause the first step takes the longest time, and steps that come meanwhile arrive with it. When the control gets another size, flow direction or renderer, it is at its new place at once. What answers the hand of the user is a `Moving`. `MotionSettings.None` does not stop what repeats or follows, because it says something that no hand has done.
 - **`context.Passing(way)`** passes through places, each at its moment on the clock of the app: the curve of a scope, which moves with the time. It draws only while the way goes on and somebody can see it. One that is slow leaves out refreshes of the display, as long as a step is not longer than six tenths of a pixel and there are 60 frames a second. A very slow one draws only when it has moved an eighth of a pixel. When something else needs a frame, all ways come along in it. Two places with the same moment are a step, which costs one frame. With reduced motion it stays at each place until it is time for the next one.
+- **`context.Sweeping(part, center, radius, start, end, longest)`** shows only a sector of what is drawn in it, and its two sides follow a value as with `Following`: the lit arc of a gauge. The angles are in radians, clockwise from the right.
+- **`context.Turning(part, center, radius, angle, longest)`** turns what is drawn in it, and the angle follows a value: a needle. There can be no visual and no other part in it.
 - **`context.Clipping(rect)`** cuts off what moves in it, and `Clipping(rect, lean)` does so with sides that lean.
 
 <!-- in: sealed class WaitingLook : ControlRenderer<ProgressBar> { public override void Render(ProgressBar control, DrawContext context) -->

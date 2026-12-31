@@ -375,6 +375,13 @@ public class UIStrings
     /// <summary>Gets what a screen reader says for a <see cref="Controls.Image"/> whose file cannot be shown.</summary>
     public virtual string ImageHasFailed => "This image cannot be shown.";
 
+    /// <summary>Gets what a screen reader says of the step at which the work is.</summary>
+    /// <param name="name">The name of the step.</param>
+    /// <param name="step">Its number, from 1 on.</param>
+    /// <param name="count">How many there are.</param>
+    /// <returns>Such as "Check, step 2 of 3".</returns>
+    public virtual string GetStep(string name, int step, int count) => $"{name}, step {step} of {count}";
+
     /// <summary>Gets what a screen reader says for a measured value, such as the one of a <see cref="Controls.Meter"/>.</summary>
     /// <param name="value">The value, as it is written.</param>
     /// <param name="maximum">The largest value, or <see langword="null"/> when it says nothing.</param>
@@ -397,7 +404,7 @@ public class UIStrings
     /// <summary>Gets what a screen reader says for a measured value that is not there.</summary>
     public virtual string NoSignal => "No signal";
 
-    /// <summary>Gets what a screen reader says for a <see cref="Controls.Scope"/> that stands still because somebody looks at it.</summary>
+    /// <summary>Gets what a screen reader says for what waits until somebody goes on with it: a <see cref="Controls.Scope"/> that stands still, or the work of a <see cref="Controls.ProgressBar"/>.</summary>
     public virtual string Paused => "Paused";
 
     /// <summary>Gets the name of the seam of a <see cref="Controls.Splitter"/>. A screen reader says it.</summary>
@@ -411,6 +418,30 @@ public class UIStrings
 
     /// <summary>Gets the name of the same button while the window fills the display.</summary>
     public virtual string Restore => "Restore";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Next"/>.</summary>
+    public virtual string NextWindow => "Next window";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Previous"/>.</summary>
+    public virtual string PreviousWindow => "Previous window";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Close"/>.</summary>
+    public virtual string CloseWindow => "Close window";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.CloseAll"/>.</summary>
+    public virtual string CloseAllWindows => "Close all windows";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Tile"/>.</summary>
+    public virtual string TileWindows => "Windows side by side";
+
+    /// <summary>Gets the text of <see cref="Controls.WindowCommands.Cascade"/>.</summary>
+    public virtual string CascadeWindows => "Windows in steps";
+
+    /// <summary>Gets the text of the command with which the arrow keys move a window in a <see cref="Controls.WindowArea"/>.</summary>
+    public virtual string MoveWindow => "Move";
+
+    /// <summary>Gets the text of the command with which the arrow keys change the size of a window in a <see cref="Controls.WindowArea"/>.</summary>
+    public virtual string ResizeWindow => "Size";
 
     /// <summary>Gets the name of the button for what has no room, such as in a <see cref="Controls.MenuBar"/>. A screen reader says it.</summary>
     public virtual string More => "More";
@@ -570,6 +601,40 @@ public class UIStrings
 
     /// <summary>Gets what a screen reader says for the arrow of a <see cref="Controls.SplitButton"/> that has no name of its own.</summary>
     public virtual string OtherActions => "Other actions";
+
+    /// <summary>Gets the button of a <see cref="DropZone"/> that opens the dialog for files.</summary>
+    public virtual string ChooseFiles => "Choose files…";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says while something is over it, and nobody knows yet how much it is.</summary>
+    public virtual string DropHere => "Let go to add it";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says while something is over it.</summary>
+    /// <param name="count">How many things. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetDropCount(long count) => count == 1 ? "Let go to add it" : "Let go to add {0}";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says while it works with what was dropped.</summary>
+    /// <param name="count">How many things. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetAddingCount(long count) => count == 1 ? "Adding it" : "Adding {0}";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says when all that was dropped is there.</summary>
+    /// <param name="count">How many things. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetAddedCount(long count) => count == 1 ? "Added" : "{0} added";
+
+    /// <summary>Gets what a screen reader says when somebody has moved an item of a list to another place in it.</summary>
+    /// <param name="place">The place of the item now, from 1 on. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetMovedTo(long place) => "Moved to place {0}";
+
+    /// <summary>Gets why a <see cref="DropZone"/> does not take a file.</summary>
+    /// <param name="names">The names of what it takes, such as "Pictures".</param>
+    /// <returns>The words.</returns>
+    public virtual string GetOnly(string names) => $"Only {names}";
+
+    /// <summary>Gets what a <see cref="DropZone"/> says when it does not take something and the app gives no reason.</summary>
+    public virtual string NotTaken => "This does not go here";
 
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";

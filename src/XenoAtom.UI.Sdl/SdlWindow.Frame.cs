@@ -27,6 +27,7 @@ internal sealed partial class SdlWindow
     private WindowPartArea[] _parts = [];
     private int _partCount;
     private bool _isResizable;
+    private bool _hasEdges;
     private WindowsFrame? _windowsFrame;
 
     // Where SDL has asked last, and the presses on the title.
@@ -46,12 +47,25 @@ internal sealed partial class SdlWindow
     /// <summary>Lets the content go up to the edges of the window.</summary>
     private void StartFrame(in WindowRequest request)
     {
+        if (request.Frame == WindowFrameKind.None)
+        {
+            // Its content can move it.
+            _self = new GCHandle<SdlWindow>(this);
+            if (!SetHitTest())
+            {
+                _self.Dispose();
+            }
+
+            return;
+        }
+
         if (request.Frame != WindowFrameKind.Content)
         {
             return;
         }
 
-        _isResizable = !request.SizeToContent;
+        _hasEdges = true;
+        _isResizable = !IsFixed(request);
         _self = new GCHandle<SdlWindow>(this);
         if (!SetHitTest())
         {
@@ -72,6 +86,9 @@ internal sealed partial class SdlWindow
                 break;
         }
     }
+
+    /// <summary>Gets whether the user cannot change the size.</summary>
+    private static bool IsFixed(in WindowRequest request) => request.SizeToContent || request.HasFixedSize;
 
     private unsafe bool SetHitTest() => SDL_SetWindowHitTest(_handle, new(&HitTest), (void*)GCHandle<SdlWindow>.ToIntPtr(_self));
 
@@ -98,7 +115,7 @@ internal sealed partial class SdlWindow
     }
 
     /// <summary>Gets where the system draws its buttons over the content.</summary>
-    private RectF64 GetSystemButtons() => !_self.IsAllocated || !_platform.IsCocoa
+    private RectF64 GetSystemButtons() => !_hasEdges || !_self.IsAllocated || !_platform.IsCocoa
         ? default
         : MacFrame.GetButtons(FindPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER));
 
@@ -214,10 +231,10 @@ internal sealed partial class SdlWindow
             }
 
             // It acts at the press. SDL does not tell when the button goes up.
-            if (clicks == 2)
+            if (clicks == 2 && _hasEdges)
             {
-                // A window that has its own size stays as it is, or the system would beep.
-                MacFrame.UseDoubleClick(FindPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER), _isResizable);
+                // A tool and a window that has its own size stay as they are, or the system would beep. One without a frame has no title for this.
+                MacFrame.UseDoubleClick(FindPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER), _isResizable && !_request.IsTool, CanBeSmall);
             }
 
             return;
@@ -272,7 +289,8 @@ internal sealed partial class SdlWindow
     /// <returns>Whether the button was for the menu, so that the application does not hear of it.</returns>
     public bool TakesMenuOfTitle(bool isDown, float x, float y)
     {
-        if (!_self.IsAllocated || OperatingSystem.IsMacOS())
+        // A window without a frame has only its own menus.
+        if (!_hasEdges || !_self.IsAllocated || OperatingSystem.IsMacOS())
         {
             return false;
         }
@@ -304,11 +322,11 @@ internal sealed partial class SdlWindow
         SDL_ShowWindowSystemMenu(_handle, 0, (int)(bottom / UnitsPerPoint));
     }
 
-    /// <summary>Gets whether the user can make the window as large as the display: not one with a size of its own or with a limit.</summary>
-    internal bool CanBeLarge => _isResizable && _request.MaxSize is { Width: <= 0, Height: <= 0 };
+    /// <summary>Gets whether the user can make the window as large as the display: not a tool, and not one with a size of its own or with a limit.</summary>
+    internal bool CanBeLarge => _isResizable && !_request.IsTool && _request.MaxSize is { Width: <= 0, Height: <= 0 };
 
-    /// <summary>Gets whether the window can become small by itself: not one that belongs to another one.</summary>
-    internal bool CanBeSmall => _request.Owner is null;
+    /// <summary>Gets whether the window can become small by itself: not a tool, and not one that belongs to another one.</summary>
+    internal bool CanBeSmall => _request is { Owner: null, IsTool: false };
 
     /// <summary>Gets whether a place is on the button that makes the window large, and the window can become large.</summary>
     internal bool IsOnMaximizeButton(PointF64 position)

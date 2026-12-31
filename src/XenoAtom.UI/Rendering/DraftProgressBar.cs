@@ -31,39 +31,98 @@ public class DraftProgressBar : ControlRenderer<ProgressBar>
             return;
         }
 
-        context.Fill(RectF64.FromSize(0, top + ((Height - 1) / 2), width, 1), ThemeColor.Line);
-        for (var i = 0; i <= Parts; i++)
-        {
-            context.Fill(RectF64.FromSize(i * (width - 1) / Parts, top, 1, Height), ThemeColor.Line);
-        }
+        var (color, room) = (ProgressShape.GetColor(control), Math.Min(width, ProgressShape.GetSignRoom(control, Height)));
+        var sign = room > 0 ? ProgressShape.GetSignPlace(control, width, room, Line, width / 4) : (Start: width, End: width);
+        DrawRest(control, context, top, 0, sign.Start);
+        DrawRest(control, context, top, sign.End, width);
+        var (known, end) = control.GetMoments();
 
+        var done = ProgressShape.GetDone(control, room);
         using (context.Clipping(RectF64.FromSize(0, top, width, Height)))
         {
-            if (control.Done is { } done)
+            if (control.SecondDone is { } second)
             {
-                using (ProgressShape.Follow(control, context, ProgressShape.Piece, done, width, Line))
+                using (room > 0 ? context.Clipping(ProgressShape.Mirror(control, context, new RectF64(sign.End, top, width, top + Height))) : default)
+                using (ProgressShape.Follow(control, context, ProgressShape.Second, second, width, Line))
                 {
-                    DrawPiece(control, context, top, ProgressShape.Start, width);
+                    DrawPiece(control, context, top, ProgressShape.Start, width, context.GetColor(color).WithAlpha(ProgressShape.SecondStrength));
                 }
             }
-            else if (control.IsFailed)
+
+            if (ProgressShape.RunsOut(control, context, known))
             {
-                DrawPiece(control, context, top, 0, width);
+                using (ProgressShape.RunOut(control, context, width, width / 4, known!.Value))
+                {
+                    DrawPiece(control, context, top, 0, width / 4, color);
+                }
             }
-            else
+
+            if (done is { } value)
+            {
+                using (ProgressShape.Follow(control, context, ProgressShape.Piece, Math.Max(0, value - (room / width)), width, Line))
+                {
+                    DrawPiece(control, context, top, ProgressShape.Start, width, color);
+                }
+
+                using (ProgressShape.Follow(control, context, ProgressShape.Light, value, width, Math.Max(Line, room)))
+                {
+                    if (value > 0)
+                    {
+                        ProgressShape.DrawSign(control, context, RectF64.FromSize(0, top, width, Height), color);
+                    }
+                }
+            }
+            else if (ProgressShape.Runs(control))
             {
                 using (ProgressShape.Run(control, context, width, width / 4))
                 {
-                    DrawPiece(control, context, top, 0, width / 4);
+                    DrawPiece(control, context, top, 0, width / 4, color);
+                }
+            }
+            else
+            {
+                var start = ProgressShape.GetRest(width, width / 4);
+                DrawPiece(control, context, top, start, start + (width / 4) - room, color);
+                ProgressShape.DrawSign(control, context, RectF64.FromSize(start, top, width / 4, Height), color);
+            }
+
+            if (end is { } ended)
+            {
+                for (var i = 0; i < ProgressShape.Glints; i++)
+                {
+                    var light = color;
+                    using (ProgressShape.Glint(control, context, RectF64.FromSize(0, top, width, Height), ended, i, ref light))
+                    {
+                        DrawPiece(control, context, top, ProgressShape.Start, width, light);
+                    }
                 }
             }
         }
     }
 
-    private static void DrawPiece(ProgressBar control, DrawContext context, double top, double start, double end)
+    // The line with its marks, from one place of the track to another one. The mark at the end belongs to it.
+    private static void DrawRest(ProgressBar control, DrawContext context, double top, double start, double end)
+    {
+        if (!(end > start))
+        {
+            return;
+        }
+
+        context.Fill(ProgressShape.Mirror(control, context, new RectF64(start, top + ((Height - 1) / 2), end, top + ((Height + 1) / 2))), ThemeColor.Line);
+        for (var i = 0; i <= Parts; i++)
+        {
+            var left = i * (context.Bounds.Width - 1) / Parts;
+            if (left >= start && left + 1 <= end)
+            {
+                context.Fill(ProgressShape.Mirror(control, context, RectF64.FromSize(left, top, 1, Height)), ThemeColor.Line);
+            }
+        }
+    }
+
+    private static void DrawPiece(ProgressBar control, DrawContext context, double top, double start, double end, ThemeColor color)
     {
         var left = control.IsRightToLeft ? context.Bounds.Right - end : start;
         var place = RectF64.FromSize(left, top + ((Height - Line) / 2), end - start, Line);
-        context.Fill(place, control.IsFailed ? ThemeColor.Fault : ThemeColor.Signal);
+        context.Fill(place, color);
     }
 }

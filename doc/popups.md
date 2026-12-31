@@ -161,7 +161,7 @@ if ((await rename.ShowAsync(list)).IsMain)
 }
 ```
 
-- **Where it stands:** `ShowAsync(owner)` opens it above the window of the owner. Nothing behind it can be used, and all menus and popups of the window close first. `ShowAsync()` opens a window of its own, as large as its content, and the other windows can still be used. The window system needs `SeveralWindows` for this, see [Window systems](window-systems.md#what-a-window-system-can-do).
+- **Where it stands:** `ShowAsync(owner)` opens it above the window of the owner. Nothing behind it can be used, and all menus and popups of the window close first. `ShowAsync()` opens a window of its own, as large as its content, and the other windows can still be used. Where the system shows only one window, it stands over the content of this one, see [Window systems](window-systems.md#what-a-window-system-can-do).
 - **The keyboard** goes to the first control of the content. When there is none, it goes to the safe button. Tab stays in the dialog. The keyboard goes back to its place when the dialog closes.
 - **The answer** is always one of the buttons, and comes once.
 - **`IsMain`:** Enter gives this answer when the control with the keyboard does not use the key. A button uses it. So in a question without a field, where the safe button has the keyboard, Enter gives the safe answer, and this button has the ring.

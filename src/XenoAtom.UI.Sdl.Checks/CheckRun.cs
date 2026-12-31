@@ -148,12 +148,16 @@ internal sealed class CheckRun
         return await Platform.Do(() => SDL_GetWindowPosition(handle, out var x, out var y) ? (x, y) : default);
     }
 
-    /// <summary>Waits until no frame and no event of a window has come for a while. An animation of the window system can take some tenths of a second.</summary>
+    /// <summary>
+    /// Waits until no frame and no event of a window has come for a while. An animation of the window system can take some tenths of a second. With X11, SDL can hold the window thread
+    /// for a second after another state of a window. That is no rest, so the thread has to answer each time.
+    /// </summary>
     public async Task Settle()
     {
         for (var (quiet, last) = (0, -1L); quiet < 15;)
         {
             await Task.Delay(20);
+            await Platform.Do(() => true);
             var next = Platform.Activity;
             quiet = next == last && !Platform.IsPresenting ? quiet + 1 : 0;
             last = next;

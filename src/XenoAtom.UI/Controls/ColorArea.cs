@@ -186,12 +186,14 @@ public sealed partial class ColorArea : Control
         Commit();
         IsPressed = true;
         Begin();
-        var (position, handle) = (e.GetPosition(this), Handle);
+        var (position, held, handle) = (e.GetPosition(this), e.GetHeldPosition(this), Handle);
         var isOnHandle = handle.Contains(position);
-        _grip = isOnHandle ? position - handle.Center : default;
+
+        // On its way to its place, the area is seen away from there. The grip has this distance too.
+        _grip = held - (isOnHandle ? handle.Center : position);
         if (!isOnHandle)
         {
-            MoveTo(position);
+            MoveTo(held);
         }
     }
 
@@ -203,7 +205,7 @@ public sealed partial class ColorArea : Control
             e.IsHandled = true;
             if (e.IsDragging || _isMoved)
             {
-                MoveTo(e.GetPosition(this));
+                MoveTo(e.GetHeldPosition(this));
             }
         }
     }
@@ -216,7 +218,7 @@ public sealed partial class ColorArea : Control
             e.IsHandled = true;
             if (e.IsDragging || _isMoved)
             {
-                MoveTo(e.GetPosition(this));
+                MoveTo(e.GetHeldPosition(this));
             }
 
             Commit();

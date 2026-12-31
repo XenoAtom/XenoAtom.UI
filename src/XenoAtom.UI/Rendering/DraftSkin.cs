@@ -11,6 +11,12 @@ namespace XenoAtom.UI.Rendering;
 public class DraftSkin : Skin
 {
     /// <inheritdoc/>
+    public override DropLook GetDropLook() => DraftDropLook.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<DropZone> GetDropZone(DropZone zone) => DraftDropZone.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Button> GetButton(Button button) => DraftButton.Default;
 
     /// <inheritdoc/>
@@ -146,6 +152,12 @@ public class DraftSkin : Skin
     public override ControlRenderer<MenuBarItem> GetMenuBarItem(MenuBarItem item) => DraftMenuBarItem.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Dial> GetDial(Dial dial) => DraftDial.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Gauge> GetGauge(Gauge gauge) => DraftGauge.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Meter> GetMeter(Meter meter) => DraftMeter.Default;
 
     /// <inheritdoc/>
@@ -194,10 +206,13 @@ public class DraftSkin : Skin
     public override ControlRenderer<Sparkline> GetSparkline(Sparkline sparkline) => DraftSparkline.Default;
 
     /// <inheritdoc/>
-    public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => DraftSpinner.Default;
+    public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => SpinnerLooks.Spokes;
 
     /// <inheritdoc/>
     public override ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => DraftSplitterHandle.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<WindowBorder> GetWindowBorder(WindowBorder border) => DraftWindowBorder.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;

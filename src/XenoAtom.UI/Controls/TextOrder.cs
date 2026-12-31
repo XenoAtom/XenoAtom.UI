@@ -103,8 +103,8 @@ internal sealed class TextOrder
         return false;
     }
 
-    /// <summary>Gets where a text is in the window.</summary>
-    public static RectF64 GetBounds(ISelectableText text) => text.Host.GetPositionInWindow() is var origin ? text.Place.Offset(new SizeF64(origin.X, origin.Y)) : default;
+    /// <summary>Gets where a text is seen in the window, when each scroll has arrived. The pointer comes to it there.</summary>
+    public static RectF64 GetBounds(ISelectableText text) => text.Host.GetSeenBounds(isScrolled: true) is var host ? text.Place.Offset(new SizeF64(host.Left, host.Top)) : default;
 
     /// <summary>Finds the text that is nearest to a point.</summary>
     /// <param name="point">The point in the window.</param>
@@ -267,8 +267,8 @@ internal sealed class TextOrder
 
             if (node.View is { } viewer)
             {
-                var origin = viewer.GetPositionInWindow();
-                var view = viewer.Bind.Viewport.Peek().Offset(new SizeF64(origin.X, origin.Y));
+                var origin = viewer.GetSeenBounds(isScrolled: true);
+                var view = viewer.Bind.Viewport.Peek().Offset(new SizeF64(origin.Left, origin.Top));
                 bounds = new RectF64(
                     Math.Clamp(bounds.Left, view.Left, view.Right),
                     Math.Clamp(bounds.Top, view.Top, view.Bottom),

@@ -19,6 +19,7 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, long sce
     private long _scene = scene;
     private int _group = group;
     private bool _hasStarted;
+    private bool _isReduced;
 
     /// <summary>Gets up to where it is seen at the end of its way, or not a number for an edge that stays.</summary>
     public SizeF64 Edges { get; init; } = new(double.NaN, double.NaN);
@@ -31,13 +32,18 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, long sce
     /// </summary>
     private bool IsThere => _scene == (motions.IsComposing ? motions.Scenes.Before : motions.Scenes.Last);
 
+    /// <summary>Gets whether nothing of it is seen any more. When an edge has arrived, it is behind the edge, also when it still slides.</summary>
+    private bool IsOver => _hasStarted && (_place.HasEnded(motions.Clock)
+        || (!double.IsNaN(Edges.Width) && _place.Right.HasEnded(motions.Clock))
+        || (!double.IsNaN(Edges.Height) && _place.Bottom.HasEnded(motions.Clock)));
+
     /// <summary>Takes the pictures out of a list whose visuals have come back, and tells those where they are seen.</summary>
     public static void HandBack(WindowMotions motions, List<LeavingPicture>? pictures)
     {
         for (var i = (motions.IsComposing ? pictures?.Count ?? 0 : 0) - 1; i >= 0; i--)
         {
             var picture = pictures![i];
-            if (picture.IsThere && (picture.Layer is { } layer ? motions.GoOnFrom(layer, picture._place) : motions.GoOnFrom(picture._number, picture._place)))
+            if (picture.IsThere && !picture.IsOver && (picture.Layer is { } layer ? motions.GoOnFrom(layer, picture._place) : motions.GoOnFrom(picture._number, picture._place)))
             {
                 pictures.RemoveAt(i);
             }
@@ -70,14 +76,14 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, long sce
         // Another scene is only a copy of the last one for a picture.
         if (motions.IsComposing)
         {
-            if (motions.HasNoWays || (_hasStarted && _place.HasEnded(motions.Clock)))
+            if (motions.HasNoWays || IsOver || (_hasStarted && motions.IsReduced && !_isReduced))
             {
                 return false;
             }
 
             if (!_hasStarted)
             {
-                _hasStarted = true;
+                (_hasStarted, _isReduced) = (true, motions.IsReduced);
                 var (x, y) = (_place.X.Curve.Target, _place.Y.Curve.Target);
                 var chosen = motions.Choose(transition);
                 motions.Go(ref _place, new PointF64(x + chosen.Way.Width, y + chosen.Way.Height), motion, speed);

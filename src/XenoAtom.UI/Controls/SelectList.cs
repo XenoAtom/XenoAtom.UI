@@ -308,13 +308,13 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     private int FindRow(PointF64 position)
     {
         // The rows are where the user sees them, also while they scroll.
-        var (origin, viewport) = (_viewer.GetPositionInWindow(), _viewer.Viewport);
-        if (_rows.RowHeight <= 0 || !viewport.Offset(new SizeF64(origin.X, origin.Y)).Contains(position))
+        var (origin, viewport, inViewer) = (_viewer.GetPositionInWindow(), _viewer.Viewport, _viewer.ToLayout(position));
+        if (_rows.RowHeight <= 0 || !viewport.Offset(new SizeF64(origin.X, origin.Y)).Contains(inViewer))
         {
             return -1;
         }
 
-        var row = (int)Math.Floor((position.Y - _rows.GetSeenBounds().Top) / _rows.RowHeight);
+        var row = (int)Math.Floor((_rows.ToLayout(position).Y - _rows.GetPositionInWindow().Y) / _rows.RowHeight);
         return row >= 0 && row < _rows.Children.Length ? row : -1;
     }
 

@@ -51,11 +51,15 @@ internal static partial class MacFrame
     /// <summary>Does what the user has chosen in the settings of the system for a double click on a title: to make the window large, to put it into the Dock, or nothing.</summary>
     /// <param name="window">The window.</param>
     /// <param name="isResizable">Whether it can have another size.</param>
-    public static void UseDoubleClick(nint window, bool isResizable)
+    /// <param name="canBeSmall">Whether it can go into the Dock.</param>
+    public static void UseDoubleClick(nint window, bool isResizable, bool canBeSmall)
     {
         if (IsDoubleClickFor("Minimize"))
         {
-            Send(window, sel_registerName("performMiniaturize:"), 0);
+            if (canBeSmall)
+            {
+                Send(window, sel_registerName("performMiniaturize:"), 0);
+            }
         }
         else if (isResizable && !IsDoubleClickFor("None"))
         {
@@ -87,9 +91,11 @@ internal static partial class MacFrame
             return default;
         }
 
-        // The first one closes the window, and the last one makes it large.
+        // The first one closes the window, and the last one makes it large. A tool has only the first one.
         var (first, last) = (GetButton(window, 0), GetButton(window, 2));
-        if (first.Width <= 0 || last.Width <= 0)
+        last = last.Width > 0 ? last : GetButton(window, 1);
+        last = last.Width > 0 ? last : first;
+        if (first.Width <= 0)
         {
             return default;
         }

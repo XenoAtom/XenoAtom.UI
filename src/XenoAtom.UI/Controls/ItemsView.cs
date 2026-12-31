@@ -42,6 +42,9 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets or sets what lets the user drag the rows and drop something on them, or <see langword="null"/> when the app wants neither.</summary>
     private protected RowDrag? RowDrag { get; set; }
 
+    /// <summary>Gets whether somebody drags the row at an index.</summary>
+    internal bool IsLifted(int index) => RowDrag?.IsLifted(index) == true;
+
     private protected ItemsView()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -196,6 +199,9 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Takes the changes of the items, at the start of a frame in which the rows are found again.</summary>
     internal virtual void UpdateItems() => SyncItems();
 
+    /// <summary>Gets a number for how all rows look, beside their items and the sizes of the theme. With another one the list forgets how high and how wide they were.</summary>
+    internal virtual int RowLook => 0;
+
     /// <summary>Makes a row for an item, with a visual in it.</summary>
     internal abstract ItemRow CreateRow(int index);
 
@@ -210,6 +216,13 @@ public abstract partial class ItemsView : Control, IItemList
 
     /// <summary>Gets whether a row is the header of a group.</summary>
     internal abstract bool IsHeader(int index);
+
+    /// <summary>Remembers which items are there now.</summary>
+    /// <returns>What finds the first rows, one after the other, with an item that has come since then. It returns <see langword="null"/> when there are none, or when the list is too long to compare.</returns>
+    internal abstract Func<(int First, int Count)?> WatchNew();
+
+    /// <summary>Gets where a row is in the window, or <see langword="null"/> when nobody can see it.</summary>
+    internal abstract RectF64? FindInWindow(int index);
 
     /// <summary>Gets what a row has to be for what it shows.</summary>
     internal abstract RowKind GetKind(int index);
@@ -352,6 +365,7 @@ public abstract partial class ItemsView : Control, IItemList
 
         // Who works with a row that can be seen finds it at the same place.
         _rows.FinishChanges(found >= 0 && !double.IsNaN(top) ? (found, top) : null);
+        RowDrag?.FinishChanges();
         OnCurrentChanged();
     }
 

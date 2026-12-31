@@ -9,9 +9,6 @@ namespace XenoAtom.UI.Rendering;
 /// <summary>The layout of a slider and the places of its marks, for all skins.</summary>
 internal static class SliderShape
 {
-    // Marks that are nearer to each other say nothing.
-    private const double MinMarkDistance = 3;
-
     public static SizeHints Measure(Slider control, MeasureContext context)
     {
         var (length, breadth) = Slider.GetCap(context.Sizes);
@@ -72,17 +69,19 @@ internal static class SliderShape
         context.Outline(place, 0, 1, control.IsEffectivelyEnabled ? ThemeColor.Ink : ThemeColor.InkOff);
     }
 
-    /// <summary>Draws the marks beside the track: the default value, and those with the same distance.</summary>
+    /// <summary>Draws the marks beside the track.</summary>
     public static void DrawMarks(Slider control, DrawContext context, RectF64 track, ThemeColor color)
     {
-        var (minimum, maximum, distance) = (control.Minimum, control.Maximum, control.MarkDistance);
-        if (distance > 0 && maximum > minimum && Math.Abs(control.GetPlace(minimum + distance) - control.GetPlace(minimum)) >= MinMarkDistance)
+        var (minimum, maximum) = (control.Minimum, control.Maximum);
+        var marks = new MarkList(control.Marks, control.MarkDistance, control.Range, Math.Abs(control.GetPlace(maximum) - control.GetPlace(minimum)));
+        var last = double.NaN;
+        for (var i = 0; i < marks.Count; i++)
         {
-            // The distance in pixels says that there are not many. Half of each, because the range can be larger than the largest number.
-            var last = Math.Floor((((maximum / 2) - (minimum / 2)) / distance * 2) + 1e-6);
-            for (var i = 0; i <= last; i++)
+            var at = marks[i].Value;
+            if (at >= minimum && at <= maximum && !(Math.Abs(control.GetPlace(at) - last) < MarkList.LeastSpace))
             {
-                DrawMark(control, context, track, color, ((minimum / 2) + (i * (distance / 2))) * 2, 3);
+                last = control.GetPlace(at);
+                DrawMark(control, context, track, color, at, 3);
             }
         }
 

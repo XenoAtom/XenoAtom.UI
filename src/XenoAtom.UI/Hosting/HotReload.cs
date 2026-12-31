@@ -4,6 +4,7 @@
 
 using System.Reflection.Metadata;
 using System.Runtime.CompilerServices;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -113,13 +114,17 @@ internal static class HotReload
         }
 
         var next = loop.FirstWindow;
+        var (focused, active) = (old.FocusedVisual, old.Inner?.Active);
         Go(static (application, old, next) => MoveOverlay(application, old, next));
-        Go(static (_, old, next) => MoveFocus(old, next));
+        Go(static (_, old, next) => MoveWindows(old, next));
+        Go((_, old, next) => MoveFocus(old, next, focused, active));
 
         // The user can have scrolled a moment ago.
         Go(static (_, old, next) => next.Motions.Main.Hear(old));
         Go(static (_, old, _) => old.Leave());
         Go(static (_, old, next) => HandOver(old, next));
+        Go(static (_, old, _) => CloseWindows(old));
+        old.EndOpen();
         Go(static (_, old, _) => old.TellClosed());
         if (next.HasToClose)
         {
@@ -155,11 +160,49 @@ internal static class HotReload
         }
     }
 
-    private static void MoveFocus(Window old, Window next)
+    /// <summary>Lets the windows in areas go into the new window. They stay open.</summary>
+    private static void MoveWindows(Visual old, Window next)
     {
-        if (old.FocusedVisual is { } focused && FindSame(focused, next) is { } same)
+        if (old is WindowArea area)
+        {
+            // The new window has no area over its content until it needs one.
+            var place = !IsOver(area) ? FindSame(area, next) as WindowArea : area.Borders.Count > 0 ? InnerWindows.GetOver(next) : null;
+            place?.TakeWindows(area);
+        }
+
+        for (var i = 0; i < old.UntrackedChildren.Length; i++)
+        {
+            MoveWindows(old.UntrackedChildren[i], next);
+        }
+    }
+
+    /// <summary>Closes the windows in areas of the window before. The new code has opened the same ones.</summary>
+    private static void CloseWindows(Visual old)
+    {
+        if (old is WindowArea area)
+        {
+            while (area.Borders is [.., var border])
+            {
+                border.Close();
+            }
+        }
+
+        for (var i = 0; i < old.UntrackedChildren.Length; i++)
+        {
+            CloseWindows(old.UntrackedChildren[i]);
+        }
+    }
+
+    private static void MoveFocus(Window old, Window next, Visual? focused, Window? active)
+    {
+        // What is in a window of an area has come along.
+        if (focused is not null && (ReferenceEquals(focused.SystemWindow, next) ? focused : FindSame(focused, next)) is { } same)
         {
             next.SetFocus(same);
+        }
+        else if (active is not null && (ReferenceEquals(active.SystemWindow, next) ? active : FindSame(active, next)) is Window window)
+        {
+            window.Activate();
         }
 
         MoveLastFocused(old, next);
@@ -192,7 +235,7 @@ internal static class HotReload
     /// <summary>Finds the visual that has the place of another one: the one with its <see cref="Visual.Id"/>, else the one at the same place in the tree.</summary>
     internal static Visual? FindSame(Visual old, Window window)
     {
-        if (old is Window)
+        if (old is Window { IsInner: false })
         {
             return window;
         }
@@ -205,6 +248,16 @@ internal static class HotReload
         if (old.Parent is not { } parent || old is Layer || FindSame(parent, window) is not { } place)
         {
             return null;
+        }
+
+        if (old is WindowBorder border)
+        {
+            return (place as WindowArea)?.FindSame(border);
+        }
+
+        if (IsOver(old))
+        {
+            return window.Over;
         }
 
         // Only visuals of its type count, so a new text above a button does not matter.
@@ -221,7 +274,7 @@ internal static class HotReload
 
         foreach (var child in place.UntrackedChildren)
         {
-            if (child.GetType() == old.GetType() && index-- == 0)
+            if (child.GetType() == old.GetType() && !IsOver(child) && index-- == 0)
             {
                 // One with a name of its own is another one.
                 return child.Id is null || child.Id == old.Id ? child : null;
@@ -248,6 +301,9 @@ internal static class HotReload
             return null;
         }
     }
+
+    /// <summary>Gets whether a visual is the area for the other windows of the app, which no code of the app has made.</summary>
+    private static bool IsOver(Visual visual) => visual.Parent is Window { Over: { } over } && ReferenceEquals(over, visual);
 
     /// <summary>Who changes the code looks at the console of <c>dotnet watch</c>.</summary>
     private static void Report(string message, Exception exception) => Console.Error.WriteLine($"XenoAtom.UI: hot reload. {message} {exception}");

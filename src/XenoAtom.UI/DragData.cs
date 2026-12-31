@@ -49,7 +49,7 @@ public sealed class DragData
     public Action<DropEffect>? Ended { get; init; }
 
     /// <summary>Gets or sets which rows of a list these are, or <see langword="null"/> for something else.</summary>
-    internal object? Rows { get; set; }
+    internal DragDrop.DraggedRows? Rows { get; set; }
 
     /// <summary>Gets what creates the picture in each window over which the pointer comes, or <see langword="null"/> for <see cref="Picture"/> on a small plate.</summary>
     internal Func<DragDrop.DragOverlay>? CreateOverlay { get; init; }

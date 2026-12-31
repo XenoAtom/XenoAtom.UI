@@ -157,6 +157,21 @@ public sealed class WatchTests
         app.Run(() => followers[0].Dispose());
     }
 
+    /// <summary>The first layout of a list in a narrow window took ten rounds until nothing was new. That is no loop.</summary>
+    [TestMethod]
+    public void PhaseThatSettlesLate_IsNotReported()
+    {
+        var (count, notices) = (new State<int>(0), new List<string?>());
+        using var app = new TestApplication(static () => new Window("Follow"));
+        app.Application.Noticed += (message, _) => notices.Add(message);
+        IDisposable? follower = null;
+        app.Run(() => follower = app.Window.SystemWindow!.Queue.Follow(() => count.Value, value => count.Value = Math.Min(value + 1, 12)));
+        app.Turn();
+        Assert.AreEqual(12, count.Value);
+        Assert.IsEmpty(notices, string.Join('\n', notices));
+        app.Run(() => follower!.Dispose());
+    }
+
     [TestMethod]
     [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void SteadyWatch_AllocatesNothing()

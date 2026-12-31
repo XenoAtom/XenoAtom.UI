@@ -18,7 +18,7 @@ public class TimbreWindowButton : ControlRenderer<WindowButton>
     public override SizeHints Measure(WindowButton control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var face = GetFaceSize(context.Sizes);
+        var face = GetFaceSize(control, context.Sizes);
         return new SizeHints(context.RoundUp(new SizeF64(face.Width + 2, face.Height)));
     }
 
@@ -26,7 +26,7 @@ public class TimbreWindowButton : ControlRenderer<WindowButton>
     public override void Render(WindowButton control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var (bounds, size) = (context.Bounds, GetFaceSize(context.Theme.Sizes));
+        var (bounds, size) = (context.Bounds, GetFaceSize(control, context.Theme.Sizes));
         var left = control.IsRightToLeft ? bounds.Right - 1 - size.Width : bounds.Left + 1;
         var face = RectF64.FromSize(left, Visual.Round((bounds.Height - size.Height) / 2, control.SystemWindow!.Scale), size.Width, size.Height);
         DrawFace(control, context, face);
@@ -77,5 +77,6 @@ public class TimbreWindowButton : ControlRenderer<WindowButton>
         };
     }
 
-    private static SizeF64 GetFaceSize(ThemeSizes sizes) => new(sizes.Control + 2, sizes.Control - 2);
+    private static SizeF64 GetFaceSize(WindowButton control, ThemeSizes sizes)
+        => control.IsOnToolTitle ? new SizeF64(sizes.SmallIcon + 10, sizes.SmallIcon + 8) : new SizeF64(sizes.Control + 2, sizes.Control - 2);
 }

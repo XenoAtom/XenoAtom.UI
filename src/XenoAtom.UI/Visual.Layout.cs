@@ -312,6 +312,11 @@ public partial class Visual
             return default;
         }
 
+        if (this is Window window)
+        {
+            return window.MeasureInner(context);
+        }
+
         var margin = context.Round(Margin);
         var (minWidth, minHeight) = (GetMin(MinWidth), GetMin(MinHeight));
         var (maxWidth, maxHeight) = (GetMax(MaxWidth, minWidth), GetMax(MaxHeight, minHeight));
@@ -388,10 +393,19 @@ public partial class Visual
         if (PlaceParent is null)
         {
             // Nobody gives a window or a layer its place, where the others find the direction.
-            IsRightToLeft = FlowDirection == FlowDirection.Inherited ? Parent is { IsRightToLeft: true } : FlowDirection == FlowDirection.RightToLeft;
+            SetDirection(FlowDirection == FlowDirection.Inherited ? Parent is { IsRightToLeft: true } : FlowDirection == FlowDirection.RightToLeft);
         }
 
         OnArrange(context);
+    }
+
+    private void SetDirection(bool isRightToLeft)
+    {
+        if (Bind.IsRightToLeft.Peek() != isRightToLeft)
+        {
+            IsRightToLeft = isRightToLeft;
+            SystemWindow?.EndLookFade();
+        }
     }
 
     /// <summary>Gets the place that somebody gave to a visual in this one, as it is in the window. All other calculations start at the left.</summary>
@@ -407,8 +421,18 @@ public partial class Visual
         // Edges are rounded, and not lengths: so two that share an edge have no gap between them.
         var (left, top) = (Round(slot.Left, scale), Round(slot.Top, scale));
         var room = new SizeF64(Math.Max(0, Round(slot.Right, scale) - left), Math.Max(0, Round(slot.Bottom, scale) - top));
+        if (TakesWholePlace)
+        {
+            // The Width and the Height of a window are those with which it opens. After this the user and the area decide.
+            IsRightToLeft = FlowDirection == FlowDirection.Inherited ? Parent!.IsRightToLeft : FlowDirection == FlowDirection.RightToLeft;
+            room = IsVisible ? room : default;
+            (Position, Size) = (Parent!.Mirror(left, top, room.Width), room);
+            _arrange!.Start();
+            return;
+        }
+
         var hints = Measure(new LayoutConstraints(room), text: null, MeasureRun.ArrangeAsker);
-        IsRightToLeft = FlowDirection == FlowDirection.Inherited ? Parent!.IsRightToLeft : FlowDirection == FlowDirection.RightToLeft;
+        SetDirection(FlowDirection == FlowDirection.Inherited ? Parent!.IsRightToLeft : FlowDirection == FlowDirection.RightToLeft);
         if (IsCollapsed)
         {
             (Position, Size) = (Parent!.Mirror(left, top, 0), default);

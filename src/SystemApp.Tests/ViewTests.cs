@@ -60,6 +60,23 @@ public class ViewTests
     }
 
     [TestMethod]
+    [DataRow(420, 3)]
+    [DataRow(1200, 1)]
+    public void EachDisk_HasItsGauge_InTheWindow(int width, int rows)
+    {
+        using var bench = new SystemBench(new SizeF64(width, 720));
+        bench.App.PressKey(Key.D3, KeyModifiers.Control);
+        bench.App.FinishMotion();
+        var disks = bench.App.FindAll(Role.Meter, static node => node.Name is "System" or "Studio" or "Archive");
+        CollectionAssert.AreEqual(new[] { "42 %", "86 %", "97 %" }, disks.Select(static node => node.Value).ToArray());
+        Assert.HasCount(rows, disks.Select(static node => node.Bounds.Top).Distinct().ToArray());
+        foreach (var text in bench.App.FindAll(Role.Text, static node => node.Name?.EndsWith("free", StringComparison.Ordinal) == true))
+        {
+            Assert.IsLessThanOrEqualTo(width - 16, text.Bounds.Right);
+        }
+    }
+
+    [TestMethod]
     public void LargeTexts()
     {
         using var bench = new SystemBench(theme: Theme.Aubade with { TextScale = 1.5 });

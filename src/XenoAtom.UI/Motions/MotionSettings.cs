@@ -27,13 +27,13 @@ public sealed record MotionSettings
 
     /// <summary>
     /// Gets how fast everything is that moves in the application: 2 takes half of the time, and 0.1 shows each step to somebody who builds a control. It also counts for each <see cref="Motion"/> of the
-    /// application, and for what repeats. By default 1.
+    /// application, and for what repeats. From 0.01 to 100, and by default 1.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is not a positive number.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value is less than 0.01 or more than 100.</exception>
     public double Speed
     {
         get;
-        init => field = value > 0 && double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A speed is a positive number.");
+        init => field = value is >= .01 and <= 100 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A speed is at least 0.01 and at most 100. For no motion at all, use MotionSettings.None.");
     } = 1;
 
     /// <summary>Gets how long the look of a state that has ended still fades, such as the light on a button that the pointer has left. A state that begins is there at once.</summary>
@@ -57,7 +57,7 @@ public sealed record MotionSettings
     /// </summary>
     public Motion Look { get; init; } = Motion.Sixteenth;
 
-    /// <summary>Gets how long it takes to make room, such as for what a <see cref="Controls.Collapsible"/> shows, and to close it again.</summary>
+    /// <summary>Gets how long it takes to make room, such as for what a <see cref="Controls.Collapsible"/> shows, and to close it again. A window in a <see cref="Controls.WindowArea"/> that is maximized takes it too.</summary>
     public Motion Room { get; init; } = Motion.DottedSixteenth;
 
     /// <summary>

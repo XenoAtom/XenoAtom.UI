@@ -31,6 +31,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     // Whether the window was maximized or full screen when it was hidden, or was asked to become it since then. With Wayland SDL cannot take this back before somebody sees it.
     private WindowState _hiddenSizeState;
 
+    // The window was asked to hide, and a window manager of X11 has not done it yet. Without it, a window that is wanted back at once would stay away.
+    private bool _isHiding;
+
     // The limits have to be set as soon as somebody sees the window again.
     private bool _awaitsLimits;
 
@@ -111,13 +114,15 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
-        var flags = (request.SizeToContent ? 0 : SDL_WindowFlags.SDL_WINDOW_RESIZABLE) | SDL_WindowFlags.SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WindowFlags.SDL_WINDOW_HIDDEN | platform.Surfaces.WindowFlags
+        var flags = (IsFixed(request) ? 0 : SDL_WindowFlags.SDL_WINDOW_RESIZABLE) | SDL_WindowFlags.SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WindowFlags.SDL_WINDOW_HIDDEN | platform.Surfaces.WindowFlags
             | ((request.State & WindowState.Maximized) != 0 ? SDL_WindowFlags.SDL_WINDOW_MAXIMIZED : 0)
             | ((request.State & WindowState.FullScreen) != 0 ? SDL_WindowFlags.SDL_WINDOW_FULLSCREEN : 0)
+            | (request.IsTool ? SDL_WindowFlags.SDL_WINDOW_UTILITY : 0)
+            | (request.IsAlwaysOnTop ? SDL_WindowFlags.SDL_WINDOW_ALWAYS_ON_TOP : 0)
             | GetFrameFlags(request.Frame);
         var scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
         var (width, height) = GetSize(request.Size, scale > 0 ? scale : 1);
-        _handle = SdlException.Check(SDL_CreateWindow(request.Title, width, height, flags));
+        _handle = request.IsTransparent ? CreateTransparent(request.Title, width, height, flags, request.Owner) : SdlException.Check(SDL_CreateWindow(request.Title, width, height, flags));
         try
         {
             Id = SDL_GetWindowID(_handle);
@@ -131,11 +136,11 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
             _request = request;
             OfferDrops();
-            _background = WindowBackground.Create(_handle);
+            _background = _isTransparent ? null : WindowBackground.Create(_handle);
             StartFrame(request);
             SetLimits(request);
             SetIcon(request.Icon);
-            if (request.Owner is SdlWindow owner)
+            if (request.Owner is SdlWindow { _isDisposed: false } owner)
             {
                 // Some systems cannot do it. Then the window stays where the user puts it.
                 SDL_SetWindowParent(_handle, owner._handle);
@@ -152,7 +157,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _metrics = GetMetrics();
             (_normalSize, _restoresSize) = (request.Size, _state != 0);
             StartPlacement(request, placement);
-            _surface = platform.Surfaces.Create(_handle, isTransparent: false);
+            _surface = platform.Surfaces.Create(_handle, _isTransparent);
             _wanted = CreateWanted();
 
             // The last one, because it has to end before the window.
@@ -218,11 +223,25 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
-        var isOther = request.TakesDrops != _request.TakesDrops;
-        _request = request;
-        if (isOther)
+        var old = _request;
+
+        // It can come before the window is shown, and only the first request knows this.
+        _request = request with { PlacedIn = old.PlacedIn };
+        if (request.TakesDrops != old.TakesDrops)
         {
             OfferDrops();
+        }
+
+        if (IsFixed(request) != IsFixed(old))
+        {
+            SDL_SetWindowResizable(_handle, !IsFixed(request));
+            _isResizable = _hasEdges && !IsFixed(request);
+        }
+
+        if (request.IsAlwaysOnTop != old.IsAlwaysOnTop)
+        {
+            // With Wayland it does nothing.
+            SDL_SetWindowAlwaysOnTop(_handle, request.IsAlwaysOnTop);
         }
 
         SdlException.Check(SDL_SetWindowTitle(_handle, request.Title));
@@ -363,9 +382,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         // A system can refuse each of them. The events tell what has happened.
-        if (IsHidden)
+        if (IsHidden || _isHiding)
         {
             _hiddenSizeState |= state & (WindowState.Maximized | WindowState.FullScreen);
+            _isHiding = false;
             SDL_RestoreWindow(_handle);
         }
 
@@ -389,6 +409,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         _hiddenSizeState |= GetSizeState();
+        _isHiding = true;
         SDL_MinimizeWindow(_handle);
     }
 
@@ -659,7 +680,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
                 break;
             case SDL_EventType.SDL_EVENT_WINDOW_ENTER_FULLSCREEN or SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-                if (_self.IsAllocated && _platform.IsCocoa && e.type == SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
+                if (_hasEdges && _self.IsAllocated && _platform.IsCocoa && e.type == SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
                 {
                     // SDL gives the window its own style again.
                     ApplyMacFrame();
@@ -758,6 +779,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         void Show()
         {
             _isShown = true;
+            PlaceAtOwner();
             ShowNative();
             PlaceShown();
             if ((_firstState & WindowState.Hidden) != 0)
@@ -769,12 +791,22 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     private void UpdateState(in SDL_WindowEvent e)
     {
+        // While a window manager of X11 minimizes a window, SDL can take it for restored, because the list of its states does not say yet that it is hidden. SDL 3.4.22 still does this, and tells
+        // nothing more when the window comes back. The server knows whether the window is there, and wants its content then.
+        var comesBack = _platform.IsX11 && (_state & WindowState.Hidden) != 0
+            && e.type is (SDL_EventType.SDL_EVENT_WINDOW_RESTORED or SDL_EventType.SDL_EVENT_WINDOW_MAXIMIZED or SDL_EventType.SDL_EVENT_WINDOW_EXPOSED);
+        if (comesBack && !X11Window.IsMapped(_handle))
+        {
+            return;
+        }
+
         var state = e.type switch
         {
             SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED => _state | WindowState.Active,
             SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST => _state & ~WindowState.Active,
             SDL_EventType.SDL_EVENT_WINDOW_MINIMIZED or SDL_EventType.SDL_EVENT_WINDOW_HIDDEN => _state | WindowState.Hidden,
             SDL_EventType.SDL_EVENT_WINDOW_SHOWN when (SDL_GetWindowFlags(_handle) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) == 0 => _state & ~WindowState.Hidden,
+            SDL_EventType.SDL_EVENT_WINDOW_EXPOSED when comesBack => (_state & ~(WindowState.Hidden | WindowState.Covered | WindowState.Maximized)) | (GetSizeState() & WindowState.Maximized),
             SDL_EventType.SDL_EVENT_WINDOW_RESTORED => (_state & ~(WindowState.Hidden | WindowState.Maximized)) | (GetSizeState() & WindowState.Maximized),
             SDL_EventType.SDL_EVENT_WINDOW_MAXIMIZED => (_state & ~WindowState.Hidden) | WindowState.Maximized,
             SDL_EventType.SDL_EVENT_WINDOW_ENTER_FULLSCREEN => _state | WindowState.FullScreen,
@@ -796,6 +828,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         _state = state;
+        _isHiding &= (state & WindowState.Hidden) == 0;
         if (e.type == SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED)
         {
             _platform.Menus?.OnOwnerChanged(Sink, true);
@@ -893,8 +926,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// </summary>
     private bool HasOwnSize => (GetSizeState() | _hiddenSizeState | (_state & (WindowState.Maximized | WindowState.FullScreen))) == 0;
 
-    /// <summary>Gets whether nobody sees the window. The flag of SDL is there at once, the event comes later.</summary>
-    private bool IsHidden => (_state & WindowState.Hidden) != 0 || (SDL_GetWindowFlags(_handle) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) != 0;
+    /// <summary>Gets whether nobody sees the window. The flag of SDL comes before the event.</summary>
+    internal bool IsHidden => (_state & WindowState.Hidden) != 0 || (SDL_GetWindowFlags(_handle) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) != 0;
 
     private WindowState GetSizeState()
     {

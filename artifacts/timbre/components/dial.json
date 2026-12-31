@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "id": "dial",
+  "name": "Dial",
+  "category": "Edit",
+  "description": "A knob. The mark at its edge says the value, and the track around it is azure up to there, because you set it. A drag up or to the right turns it, wherever the hand has pressed, and it has no spring. A balance is filled from its middle. A large one has a fine grip and can show its number. A double click goes back to the default. One that is off has a frame and no light.",
+  "states": [
+    "rest",
+    "focus",
+    "disabled"
+  ],
+  "variants": [
+    {
+      "id": "knobs",
+      "label": "Knobs",
+      "root": {
+        "tag": "div",
+        "className": "row",
+        "children": [
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Gain"
+              },
+              {
+                "tag": "div",
+                "className": "d gain",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "track"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "fill"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "cap",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "mark"
+                      }
+                    ]
+                  }
+                ],
+                "attributes": {
+                  "role": "slider",
+                  "tabindex": "0",
+                  "aria-label": "Gain"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "num",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "-6.0"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "unit",
+                    "text": "dB"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Balance"
+              },
+              {
+                "tag": "div",
+                "className": "d bal is-focus",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "track"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "fill"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "cap",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "mark"
+                      }
+                    ]
+                  }
+                ],
+                "attributes": {
+                  "role": "slider",
+                  "tabindex": "0",
+                  "aria-label": "Balance"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "num",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "28"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "unit",
+                    "text": "left"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "Mix"
+              },
+              {
+                "tag": "div",
+                "className": "d mix is-off",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "track"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "fill"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "cap",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "mark"
+                      }
+                    ]
+                  }
+                ],
+                "attributes": {
+                  "role": "slider",
+                  "tabindex": "0",
+                  "aria-label": "Mix"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "num",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "30"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "unit",
+                    "text": "%"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .unit{font-weight:400;color:var(--ds-color-ink-faint);} .name{color:var(--ds-color-ink-soft);} .row{display:flex;flex-wrap:wrap;gap:var(--ds-space-lg,24px);align-items:end;} .cell{display:grid;justify-items:center;gap:var(--ds-space-sm);} .num{display:inline-flex;gap:3px;} .d{position:relative;width:48px;height:48px;border-radius:50%;outline:none;} .d .track,.d .fill{position:absolute;inset:0;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));} .track{background:conic-gradient(from 225deg,var(--ds-color-rest) 0 270deg,#0000 0);} .fill{background:conic-gradient(from calc(225deg + var(--s)),var(--ds-color-accent) 0 var(--l),#0000 0);} .d .cap{position:absolute;inset:7px;border-radius:50%;background:var(--ds-color-cap);box-shadow:var(--ds-shadow-cap);transform:rotate(calc(225deg + var(--t)));} .d .mark{position:absolute;left:50%;top:1px;width:2px;height:10px;margin-left:-1px;border-radius:1px;background:var(--ds-color-cap-value);} .d.is-focus .cap{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .gain{--s:0deg;--l:202deg;--t:202deg;} .bal{--s:97deg;--l:38deg;--t:97deg;} .mix{--s:0deg;--l:81deg;--t:81deg;} .is-off .fill{background:none;} .is-off .cap{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);} .is-off .mark{background:var(--ds-color-ink-off);}"
+}

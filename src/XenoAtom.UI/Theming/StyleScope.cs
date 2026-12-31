@@ -74,9 +74,14 @@ internal sealed class StyleScope
     /// <summary>Gets what was set here: renderers, styles and words, the skin, the theme.</summary>
     public IEnumerable<object> GetOwnParts() => [.. _parts.Value, .. new object?[] { _skin.Value, _theme.Value }.OfType<object>()];
 
-    /// <summary>Gets what draws a control: the nearest renderer or skin.</summary>
+    /// <summary>Gets what draws a control: its own look, or the nearest renderer or skin.</summary>
     public ControlRenderer GetRenderer(Control control)
     {
+        if (control.OwnLook is { } look && !IsAround(look, control))
+        {
+            return look;
+        }
+
         for (var scope = this; scope is not null; scope = scope.Parent)
         {
             // One for this control comes before one for its base class, in whatever order the app has given them.
@@ -119,6 +124,20 @@ internal sealed class StyleScope
 
             return false;
         }
+    }
+
+    /// <summary>Gets what draws the marks of a drag: the one of the nearest skin.</summary>
+    public DropLook GetDropLook()
+    {
+        for (var scope = this; scope is not null; scope = scope.Parent)
+        {
+            if (scope._skin.Value is { } skin)
+            {
+                return skin.GetDropLook();
+            }
+        }
+
+        return Skin.Default.GetDropLook();
     }
 
     /// <summary>Gets a value from the nearest style that has it.</summary>

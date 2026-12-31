@@ -55,6 +55,23 @@ public sealed class DropEvent
         }
     }
 
+    /// <summary>Gets why nothing can be dropped here, or <see langword="null"/>.</summary>
+    internal string? Refusal { get; private set; }
+
+    /// <summary>Gets or sets whether the target has made room for what is dropped, so that the room says where it lands and not <see cref="Mark"/>.</summary>
+    internal bool HasRoom { get; set; }
+
+    /// <summary>Takes nothing, as <see cref="DropEffect.None"/> does, and says why. The person reads it beside the pointer when no target around this one takes it. The other handlers of
+    /// this visual are not asked then, so a document that was refused does not come as a text.</summary>
+    /// <param name="reason">A few words, such as "Only pictures".</param>
+    /// <exception cref="ArgumentException"><paramref name="reason"/> is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="reason"/> is <see langword="null"/>.</exception>
+    public void Refuse(string reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        (_effect, Refusal) = (DropEffect.None, reason);
+    }
+
     /// <summary>
     /// Gets or sets the part of <see cref="Target"/> with a line around it, or <see langword="null"/> for all of it. A part without a width or without a height is a single line, such as the one
     /// between two rows where something goes.
@@ -68,8 +85,8 @@ public sealed class DropEvent
     public PointF64 GetPosition(Visual visual)
     {
         ArgumentNullException.ThrowIfNull(visual);
-        var origin = visual.GetPositionInWindow();
-        return new PointF64(_position.X - origin.X, _position.Y - origin.Y);
+        var (origin, point) = (visual.GetPositionInWindow(), visual.ToLayout(_position));
+        return new PointF64(point.X - origin.X, point.Y - origin.Y);
     }
 
     /// <param name="target">The visual with the handler.</param>
@@ -81,6 +98,7 @@ public sealed class DropEvent
     internal void Begin(Visual target, PointF64 position, KeyModifiers modifiers, DropEffect allowed, bool isFromOutside, KeyboardStyle style)
     {
         (Target, _position, Modifiers, Allowed, IsFromOutside, Mark, IsPaste) = (target, position, modifiers, allowed, isFromOutside, null, false);
+        (Refusal, HasRoom) = (null, false);
         var (copies, moves) = style == KeyboardStyle.Mac
             ? ((modifiers & KeyModifiers.Alt) != 0, (modifiers & KeyModifiers.System) != 0)
             : ((modifiers & KeyModifiers.Control) != 0, (modifiers & KeyModifiers.Shift) != 0);
@@ -110,6 +128,7 @@ public sealed class DropEvent
         var origin = target.GetPositionInWindow();
         var size = target.Bind.Size.Peek();
         (Target, _position, Modifiers, Allowed, IsFromOutside, Mark, IsPaste) = (target, new PointF64(origin.X + size.Width / 2, origin.Y + size.Height / 2), KeyModifiers.None, effect == DropEffect.Move ? allowed : allowed & ~DropEffect.Move, isFromOutside, null, true);
+        (Refusal, HasRoom) = (null, false);
         Effect = effect;
     }
 

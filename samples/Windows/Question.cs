@@ -10,9 +10,9 @@ namespace WindowsSample;
 /// <summary>A window that is as large as its content. The user must answer it before its owner goes on.</summary>
 internal static class Question
 {
-    public static Task<bool> AskAsync(Window owner)
+    public static async Task<bool> AskAsync(Window owner)
     {
-        var answer = new TaskCompletionSource<bool>();
+        var answer = false;
         var hasMore = new State<bool>(false);
         var window = new Window("A question") { Owner = owner, IsModal = true, SizeToContent = true };
         window.Content = new Plate(
@@ -23,18 +23,13 @@ internal static class Question
                     new Button("Yes").Primary().Click(() => Close(true)),
                     new Button("No").Click(() => Close(false)),
                     new Button(new TextBlock(() => hasMore.Value ? "Less" : "More")).Kind(ButtonKind.Quiet).Click(() => hasMore.Value = !hasMore.Value)).Spacing(8)).Spacing(12)).Padding(16);
-        window.Closing += _ =>
-        {
-            answer.TrySetResult(false);
-            return default;
-        };
-        Application.Current.Show(window);
-        return answer.Task;
+        await Application.Current.ShowAsync(window);
+        return answer;
 
         void Close(bool result)
         {
+            answer = result;
             window.Close();
-            answer.TrySetResult(result);
         }
     }
 }

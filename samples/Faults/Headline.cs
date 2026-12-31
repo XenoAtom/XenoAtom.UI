@@ -31,7 +31,7 @@ internal sealed class Headline : Panel
 
         if (Children[0].Size.Height > 24 && _lost.Value < _name.Value.Length - 1)
         {
-            _lost.Value += 2;
+            _lost.Value++;
         }
     }
 }
