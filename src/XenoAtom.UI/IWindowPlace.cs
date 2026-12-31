@@ -13,6 +13,9 @@ internal interface IWindowPlace
     /// <summary>Gets the window around the area, also when it is not open, or <see langword="null"/> without one.</summary>
     Window? Around { get; }
 
+    /// <summary>Gets where the window stands in the window of the system when it is neither maximized nor put away, or <see langword="null"/> before it has a place.</summary>
+    RectF64? SeenPlace { get; }
+
     /// <summary>Opens another window beside this one in the area.</summary>
     void ShowBeside(Window window);
 
@@ -68,4 +71,7 @@ internal interface IInnerWindows
 
     /// <summary>The scale of the window around them has changed, or whether it shows who has the keyboard.</summary>
     void Mirror();
+
+    /// <summary>A visual has left the window.</summary>
+    void Forget(Visual visual);
 }

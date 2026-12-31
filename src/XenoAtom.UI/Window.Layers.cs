@@ -293,7 +293,7 @@ public partial class Window
                 break;
             case UIMessageKind.StateChanged:
                 layer.IsWindowCovered = (message.State & (WindowState.Hidden | WindowState.Covered)) != 0;
-                WatchState();
+                WatchStates();
                 break;
             case UIMessageKind.SceneSeen:
                 OnSceneSeen(message.View, message.SceneNumber, message.Time);
@@ -430,7 +430,7 @@ public partial class Window
 
         InvalidateGroups();
         InvalidateScene();
-        WatchState();
+        WatchStates();
     }
 
     /// <summary>Closes the layers that belong to a visual which leaves the window, or stand at it.</summary>
@@ -583,10 +583,11 @@ public partial class Window
     /// <summary>
     /// Closes all menus and popups, because a dialog opens. It has no window of its own, so one of them that has could lie over it.
     /// </summary>
-    internal void CloseFloats()
+    /// <param name="onlyBlocked">Whether those stay that the user can still use, such as the ones of another window in an area.</param>
+    internal void CloseFloats(bool onlyBlocked = false)
     {
         // A handler can open the next menu for the one that has closed. One that does it each time is not stopped here.
-        for (var round = 0; round < 4 && CloseLayers(static layer => layer is { IsModal: false, Anchor: not null }); round++)
+        for (var round = 0; round < 4 && CloseLayers(layer => layer is { IsModal: false, Anchor: not null } && (!onlyBlocked || IsBehindModalLayer(layer))); round++)
         {
         }
     }

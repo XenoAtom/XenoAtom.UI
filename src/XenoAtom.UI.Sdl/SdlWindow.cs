@@ -140,7 +140,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             StartFrame(request);
             SetLimits(request);
             SetIcon(request.Icon);
-            if (request.Owner is SdlWindow owner)
+            if (request.Owner is SdlWindow { _isDisposed: false } owner)
             {
                 // Some systems cannot do it. Then the window stays where the user puts it.
                 SDL_SetWindowParent(_handle, owner._handle);
@@ -224,7 +224,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         var old = _request;
-        _request = request;
+
+        // It can come before the window is shown, and only the first request knows this.
+        _request = request with { PlacedIn = old.PlacedIn };
         if (request.TakesDrops != old.TakesDrops)
         {
             OfferDrops();
@@ -678,7 +680,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
                 break;
             case SDL_EventType.SDL_EVENT_WINDOW_ENTER_FULLSCREEN or SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-                if (_self.IsAllocated && _platform.IsCocoa && e.type == SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
+                if (_hasEdges && _self.IsAllocated && _platform.IsCocoa && e.type == SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
                 {
                     // SDL gives the window its own style again.
                     ApplyMacFrame();

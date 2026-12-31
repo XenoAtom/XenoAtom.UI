@@ -215,7 +215,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         Application = new Application(this, _windows);
         var window = _create() ?? throw new InvalidOperationException("The application has created no window.");
         FirstWindow = window;
-        Application.Open(window);
+        Application.OpenFirst(window);
         if (MetadataUpdater.IsSupported)
         {
             // Only during development. Otherwise the compiler leaves it out.

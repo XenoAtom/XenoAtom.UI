@@ -33,7 +33,7 @@ namespace XenoAtom.UI;
 public sealed class Application
 {
     // A window can open the next one when it closes, such as a dialog that asks again. Without a limit the end would never come.
-    private const int MaxOpensAtEnd = 16;
+    internal const int MaxOpensAtEnd = 16;
 
     [ThreadStatic]
     private static Application? t_current;
@@ -50,8 +50,16 @@ public sealed class Application
     // It counts the windows that were removed.
     private int _changes;
 
-    // How many windows can still open while Shutdown closes them, or null at any other time.
+    // How many windows can still open while others close because of the end or of the window to which they belong, or null at any other time.
     private int? _opensLeft;
+
+    // The window that comes into the place of the first one now, after a change of the code. What opens meanwhile belongs to it.
+    private Window? _replacing;
+
+    // How many windows of the system are about to close, and one that waits for them, where the window system shows only one.
+    private int _goingViews;
+    private WindowView? _waiting;
+
     private readonly WindowLoop _windowLoop;
     private readonly State<SystemSettings> _settings;
     private readonly State<bool?> _reducesMotion = new(null);
@@ -561,9 +569,12 @@ public sealed class Application
     /// <exception cref="InvalidOperationException">
     /// The window or its owner cannot be opened now, the calling thread is not the UI thread, or the windows open new ones again and again while the application ends.
     /// </exception>
-    /// <exception cref="PlatformNotSupportedException">The window system has only one window. See <see cref="Features"/>.</exception>
     /// <remarks>
     /// The window opens later. When the system cannot create it, <see cref="Failed"/> gets the error, and the window is closed.
+    /// <para>
+    /// A window system without <see cref="PlatformFeatures.SeveralWindows"/> shows only the first window. The others then stand over the content of this one, as in a
+    /// <see cref="Controls.WindowArea"/>, and close with it.
+    /// </para>
     /// </remarks>
     public void Show(Window window)
     {
@@ -571,12 +582,19 @@ public sealed class Application
         Dispatcher.VerifyAccess();
         if (window.IsInner)
         {
-            VerifyCanShow(window);
-            foreach (var other in TakeOut(window))
+            VerifyCanOpen(window);
+            if (GetOver() is { } area)
             {
-                Open(other);
-                other.FocusLast();
+                if (window.InnerPlace is Controls.WindowBorder { Area: var current } && ReferenceEquals(current, area))
+                {
+                    throw new InvalidOperationException($"{window} is open already.");
+                }
+
+                area.Show(window);
+                return;
             }
+
+            new WindowMove(this, OpenAgain).Run(window);
         }
         else if (window.IsOpen)
         {
@@ -586,11 +604,25 @@ public sealed class Application
         {
             place.ShowBeside(window);
         }
+        else if (GetOver() is { } over)
+        {
+            over.Show(window);
+        }
         else
         {
             Open(window);
         }
     }
+
+    private void OpenAgain(Window window)
+    {
+        Open(window);
+        window.FocusLast();
+    }
+
+    /// <summary>Gets the place for one more window where the window system shows only one: over the content of the first one. Elsewhere it is <see langword="null"/>.</summary>
+    private WindowArea? GetOver()
+        => (Features & PlatformFeatures.SeveralWindows) == 0 && (_replacing ?? _windows.Find(static window => !window.IsClosing)) is { } first ? InnerWindows.GetOver(first) : null;
 
     /// <summary>Opens a window that belongs to another one beside a visual, such as a tool beside the button that opens it.</summary>
     /// <param name="window">The window. It is not open yet, and has an <see cref="Window.Owner"/>.</param>
@@ -601,7 +633,6 @@ public sealed class Application
     /// <exception cref="ArgumentNullException"><paramref name="window"/> or <paramref name="beside"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="beside"/> is not in the owner of the window.</exception>
     /// <exception cref="InvalidOperationException">The window is open already, or <see cref="Show(Window)"/> cannot open it.</exception>
-    /// <exception cref="PlatformNotSupportedException">The window system has only one window. See <see cref="Features"/>.</exception>
     public void Show(Window window, Visual beside)
     {
         ArgumentNullException.ThrowIfNull(window);
@@ -629,6 +660,28 @@ public sealed class Application
         }
     }
 
+    /// <summary>Opens a window where a part of a visual is seen, such as a pane that the user tears out. With Wayland the system chooses the place.</summary>
+    /// <param name="window">The window. It is not open yet.</param>
+    /// <param name="visual">The visual.</param>
+    /// <param name="place">The place of the window, with its title, from the corner of the visual.</param>
+    internal void ShowAt(Window window, Visual visual, RectF64 place)
+    {
+        if (window.IsOpen)
+        {
+            throw new InvalidOperationException($"{window} is open already.");
+        }
+
+        window.Seen = visual.SystemWindow?.View is { } view ? (view, new RectF64(visual.GetPositionInWindow() + new SizeF64(place.Left, place.Top), place.Size)) : null;
+        try
+        {
+            Show(window);
+        }
+        finally
+        {
+            window.Seen = null;
+        }
+    }
+
     /// <summary>Opens a window as <see cref="Show(Window)"/> does, and waits until it has closed.</summary>
     /// <param name="window">The window. It is not open yet.</param>
     /// <returns>A task that ends after <see cref="Window.Closed"/>, also when the system cannot create the window.</returns>
@@ -644,7 +697,6 @@ public sealed class Application
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The window is open already, or <see cref="Show(Window)"/> cannot open it.</exception>
-    /// <exception cref="PlatformNotSupportedException">The window system has only one window. See <see cref="Features"/>.</exception>
     public Task ShowAsync(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
@@ -676,18 +728,52 @@ public sealed class Application
         }
     }
 
-    /// <summary>Opens the first window. It has no owner, and there is no other place for it.</summary>
+    /// <summary>Opens the window that the app returns at its start. Where the window system shows only one, those that the app has opened before stand over it.</summary>
+    internal void OpenFirst(Window window)
+    {
+        if (GetOver() is null || window.IsOpen)
+        {
+            Open(window);
+            return;
+        }
+
+        var isOpen = false;
+        new WindowMove(this, early =>
+        {
+            if (!isOpen)
+            {
+                isOpen = true;
+                Open(window);
+            }
+
+            GetOver()!.Open(early, this);
+        }).Run(_windows[0]);
+        if (!isOpen)
+        {
+            Open(window);
+        }
+    }
+
+    /// <summary>Opens a window on the screen.</summary>
     internal void Open(Window window)
     {
-        VerifyCanShow(window);
-        _opensLeft--;
-        var view = new WindowView(window, Loop, _windowLoop, window.CreateRequest(), window.Owner is { } owner ? (owner.SystemWindow ?? owner).View : null);
+        VerifyCanOpen(window);
+        var view = new WindowView(window, Loop, _windowLoop, window.CreateRequest(), window.Owner is { } owner ? (owner.SystemWindow ?? owner).View : null) { PlacedIn = window.Seen?.View };
+        window.Seen = null;
 
         // It counts from here on, because its visuals can open and close windows while they come into it.
         window.BeginOpen();
         _windows.Add(window);
         AddOpen(window);
-        _windowLoop.Post(view.Create);
+        if (_goingViews > 0 && (Features & PlatformFeatures.SeveralWindows) == 0)
+        {
+            _waiting = view;
+        }
+        else
+        {
+            _windowLoop.Post(view.Create);
+        }
+
         window.IsOpening = true;
         try
         {
@@ -724,43 +810,49 @@ public sealed class Application
         {
             Remove(window);
         }
-        else if (window.IsModal)
+        else if (window is { IsOpen: true, IsModal: true })
         {
             UpdateBlocked();
-            window.Owner?.OnModalOpened();
+            if (window.Owner is { } owner)
+            {
+                (owner.SystemWindow ?? owner).OnModalOpened(owner);
+            }
         }
     }
 
     /// <summary>A window in an area counts as the others.</summary>
     internal void VerifyCanOpen(Window window)
     {
+        if (window.IsClosing || window.IsMoving)
+        {
+            throw new InvalidOperationException($"{window} closes, or goes to another place.");
+        }
+
         if (window.Owner is { IsOpen: false } owner)
         {
             throw new InvalidOperationException($"{owner}, the owner of {window}, is not open.");
         }
 
-        if (_opensLeft == 0)
+        if (_opensLeft <= 0)
         {
-            throw new InvalidOperationException($"{window} cannot be opened: the application ends, and its windows open new ones again and again.");
+            throw new InvalidOperationException($"{window} cannot be opened: others close, and open new ones again and again.");
         }
-    }
-
-    private void VerifyCanShow(Window window)
-    {
-        // A window that is still opening counts.
-        if (_windows.Count > 0 && (Features & PlatformFeatures.SeveralWindows) == 0)
-        {
-            throw new PlatformNotSupportedException($"{window} cannot be opened: this window system shows one window at a time.");
-        }
-
-        VerifyCanOpen(window);
     }
 
     /// <summary>A window is open, and it or the one around its area is on the screen.</summary>
     internal void AddOpen(Window window)
     {
+        _opensLeft--;
         _openVersion.Value = _openVersion.Peek() + 1;
-        _open.Add(window);
+
+        // One that comes from another place keeps its turn, because the one that was opened last closes first. But it comes after the one to which it belongs.
+        var index = _open.Count;
+        while (index > 0 && _open[index - 1] is var before && before.OpenedAt > window.OpenedAt && !ReferenceEquals(before, window.Owner) && !ReferenceEquals(before, window.InnerPlace?.Around))
+        {
+            index--;
+        }
+
+        _open.Insert(index, window);
     }
 
     internal void RemoveOpen(Window window)
@@ -771,45 +863,35 @@ public sealed class Application
         }
     }
 
-    /// <summary>
-    /// Takes a window out of its place, and those that belong to it, without closing them. The caller shows them somewhere else at once, in the order of the list.
-    /// </summary>
-    internal List<Window> TakeOut(Window window)
+    /// <summary>Takes a window from the screen without closing it. It opens somewhere else at once.</summary>
+    internal void TakeFromScreen(Window window)
     {
-        var taken = new List<Window>();
-        TakeOut(window, taken);
-        return taken;
-    }
-
-    private void TakeOut(Window window, List<Window> taken)
-    {
-        // The window system closes what belongs to a window together with it, so they go first.
-        while (_open.FindLast(other => ReferenceEquals(other.Owner, window) && !other.IsClosing) is { } owned)
-        {
-            TakeOut(owned, taken);
-        }
-
-        taken.Insert(0, window);
-        window.KeepFocus();
-        window.IsMoving = true;
+        var view = window.View;
         try
         {
-            if (window.InnerPlace is { } place)
-            {
-                place.Remove();
-            }
-            else if (window.View is { } view)
-            {
-                LeaveScreen(window);
-                view.Close();
-            }
+            LeaveScreen(window);
         }
         finally
         {
-            window.IsMoving = false;
+            view?.Close();
+            UpdateBlocked();
+        }
+    }
+
+    private void CloseView(WindowView view)
+    {
+        if (ReferenceEquals(_waiting, view))
+        {
+            // The system has never seen it.
+            _waiting = null;
         }
 
-        UpdateBlocked();
+        view.Close();
+        if (--_goingViews == 0 && _waiting is { } waiting)
+        {
+            _waiting = null;
+            _windowLoop.Post(waiting.Create);
+        }
     }
 
     /// <summary>Takes the visuals out of a window of the system. The caller closes its other side.</summary>
@@ -878,7 +960,7 @@ public sealed class Application
 
     internal void Remove(Window window)
     {
-        if (window.IsOpening)
+        if (window.IsOpening || window.IsMoving)
         {
             window.HasToClose = true;
             return;
@@ -891,8 +973,9 @@ public sealed class Application
 
         // A visual that leaves can close other windows, or fail. The window goes in each case, and the first error comes at the end.
         window.IsClosing = true;
-        var error = RemoveOwned(window);
         var view = window.View;
+        _goingViews += view is null ? 0 : 1;
+        var error = RemoveOwned(window);
         try
         {
             if (window.InnerPlace is { } place)
@@ -909,10 +992,16 @@ public sealed class Application
             error ??= ExceptionDispatchInfo.Capture(exception);
         }
 
+        // What has left can have opened another one that belongs to it.
+        error ??= RemoveOwned(window);
         window.IsClosing = false;
         window.EndOpen();
         UpdateBlocked();
-        view?.Close();
+        if (view is not null)
+        {
+            CloseView(view);
+        }
+
         try
         {
             window.TellClosed();
@@ -934,7 +1023,7 @@ public sealed class Application
     /// <remarks>When the new window fails, nothing has changed.</remarks>
     internal void Replace(Window old, Window window)
     {
-        if (window.Application is not null || old.IsOpening || old.IsClosing)
+        if (window.IsOpen || old.IsOpening || old.IsClosing)
         {
             throw new InvalidOperationException($"{window} cannot take the place of {old} now.");
         }
@@ -953,6 +1042,7 @@ public sealed class Application
         int index;
         try
         {
+            _replacing = window;
             window.OpenInPlaceOf(old);
             index = _windows.IndexOf(old);
             if (index < 0)
@@ -970,6 +1060,7 @@ public sealed class Application
         }
         finally
         {
+            _replacing = null;
             window.IsOpening = false;
         }
 
@@ -1006,10 +1097,14 @@ public sealed class Application
 
     /// <summary>Closes the windows that belong to another one or stand in an area of it, the last one first.</summary>
     /// <returns>The first error.</returns>
-    private ExceptionDispatchInfo? RemoveOwned(Window window)
+    internal ExceptionDispatchInfo? RemoveOwned(Window window)
     {
         ExceptionDispatchInfo? error = null;
-        while (_open.FindLast(other => ReferenceEquals(other.BelongsTo, window) && !other.IsClosing) is { } owned)
+
+        // Each one can open another one that belongs to the window too.
+        var opensLeft = _opensLeft;
+        _opensLeft ??= MaxOpensAtEnd;
+        while (_open.FindLast(other => ReferenceEquals(other.BelongsTo, window) && other is { IsClosing: false, IsMoving: false }) is { } owned)
         {
             try
             {
@@ -1022,6 +1117,7 @@ public sealed class Application
             }
         }
 
+        _opensLeft = opensLeft is null ? null : _opensLeft;
         return error;
     }
 

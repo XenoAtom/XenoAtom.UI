@@ -85,6 +85,13 @@ public readonly record struct WindowRequest(string Title, SizeF64 Size)
     public PopupPlacement Placement { get; init; }
 
     /// <summary>
+    /// Gets the window in which this one was seen until now, or <see langword="null"/>. It is there when a window leaves an area of another one, or when the user tears something out. The new window
+    /// then opens where <see cref="Placement"/> says in the coordinates of that window, so that it seems to stay where it is. This comes before the place and the size of the <see cref="Key"/>.
+    /// A platform that knows no places leaves it out, and needs it no more after <see cref="IWindowPlatform.Create"/>.
+    /// </summary>
+    public IPlatformWindow? PlacedIn { get; init; }
+
+    /// <summary>
     /// Gets the edges of a popup that are only for its shadow. They are in <see cref="Size"/>, and do not count for the place: they can lie over the
     /// anchor and outside of the display. A platform that cannot make the popup transparent leaves them away, see <see cref="WindowMetrics.IsTransparent"/>.
     /// </summary>

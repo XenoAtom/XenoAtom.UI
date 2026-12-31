@@ -67,7 +67,11 @@ public sealed partial class Window : Visual
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Content
     {
-        get => Children is [.., var last] && !ReferenceEquals(last, _titlePlace) ? last : null;
+        get
+        {
+            _ = Children;
+            return UntrackedContent;
+        }
         set
         {
             VerifyAccess();
@@ -84,7 +88,7 @@ public sealed partial class Window : Visual
 
             if (value is not null)
             {
-                AddChild(value);
+                InsertChild(IndexOfContent, value);
             }
         }
     }
@@ -240,6 +244,11 @@ public sealed partial class Window : Visual
         {
             context.Arrange(content, new RectF64(bounds.Left, bounds.Top + top, bounds.Right, bounds.Bottom));
         }
+
+        if (_over is { } over)
+        {
+            context.Arrange(over, new RectF64(bounds.Left, bounds.Top + top, bounds.Right, bounds.Bottom), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
     }
 
     /// <inheritdoc/>
@@ -277,6 +286,9 @@ public sealed partial class Window : Visual
         Application = application;
         View = view;
         _queue = application.CreateQueue();
+
+        // In an area it had a place, and nothing lays it out in the window of the system.
+        Position = default;
         if (ReferenceEquals(view.Window, this))
         {
             // Otherwise it comes into the place of another window, whose frames are still drawn.
@@ -302,6 +314,12 @@ public sealed partial class Window : Visual
             }
 
             throw;
+        }
+
+        if (!ReferenceEquals(View, view))
+        {
+            // Code in it has closed the window to which it belongs, so it has closed too.
+            return;
         }
 
         Frames ??= application.Frames?.Open(this);
@@ -611,6 +629,7 @@ public sealed partial class Window : Visual
         ForgetInput(visual);
         ForgetNumber(visual);
         Motions.Forget(visual);
+        Inner?.Forget(visual);
     }
 
     /// <summary>A visual shows something else from now on, and nobody has used it. Whoever knows it from before does not find it any more.</summary>

@@ -24,7 +24,7 @@ public sealed class ExploreInnerWindowsTests
     public void EveryControl_IsRightInAnInnerWindow(int seed)
         => Explorer.Run(
             () => CreateWindow(isAnimated: seed / 2 % 2 == 1),
-            new TestOptions { Features = new TestOptions().Features & ~(seed % 2 == 0 ? PlatformFeatures.None : PlatformFeatures.Popups) },
+            new TestOptions { Features = new TestOptions().Features & ~(seed % 2 == 0 ? PlatformFeatures.None : PlatformFeatures.Popups) & ~(seed % 3 == 0 ? PlatformFeatures.SeveralWindows : PlatformFeatures.None) },
             seed,
             ActionsPerLife,
             looksAtFocus: true);
@@ -46,11 +46,31 @@ public sealed class ExploreInnerWindowsTests
                     new Button("Ask").Click(() => area.Show(CreateSmall(area.ActiveWindow, isModal: true))),
                     new Button("Side by side").Click(area.Tile),
                     new Button("In steps").Click(area.Cascade),
-                    new Button("Close").Click(() => area.ActiveWindow?.RequestClose())) { Spacing = 4 })
+                    new Button("Close").Click(() => area.ActiveWindow?.RequestClose()),
+                    new Button("Out and in").Click(Move)) { Spacing = 4 })
                 .Cell(1, 0, area),
         };
         area.Show(ExploreControlsTests.CreateWindow(isAnimated));
         return window;
+
+        // Where the system shows one window, the others stand over all of its content.
+        void Move()
+        {
+            var application = Application.Current;
+            if ((application.Features & PlatformFeatures.SeveralWindows) != 0)
+            {
+                return;
+            }
+
+            if (area.ActiveWindow is { } active)
+            {
+                application.Show(active);
+            }
+            else if (application.OpenWindows is [_, .., var last])
+            {
+                area.Show(last);
+            }
+        }
 
         Window CreateSmall(Window? owner, bool isTool = false, bool isModal = false)
         {

@@ -46,7 +46,7 @@ public partial class Window
         get
         {
             // The application can want it back before the system has done so.
-            if (_isHidden || SystemWindow is not { } system || system._isHidden || (Bind.ShownState.Peek() & (WindowState.Active | WindowState.Hidden | WindowState.Covered)) != WindowState.Active)
+            if (_isHidden || !IsEffectivelyVisible || SystemWindow is not { } system || system._isHidden || (Bind.ShownState.Peek() & (WindowState.Active | WindowState.Hidden | WindowState.Covered)) != WindowState.Active)
             {
                 return false;
             }
@@ -192,27 +192,68 @@ public partial class Window
     private (List<SeenPart> Parts, bool CanBeSeen) GetContent()
     {
         var parts = new List<SeenPart>();
-        var canBeSeen = SeenPart.Add(parts, this);
+        var canBeSeen = IsEffectivelyVisible && SeenPart.Add(parts, this, this);
         foreach (var layer in SystemWindow!._layers)
         {
-            if (!layer.IsEffectivelyVisible)
+            if (IsOwn(layer) && layer.IsEffectivelyVisible)
             {
-                continue;
-            }
-
-            if (!IsInner || (layer.InnerOwner is { } owner && IsSelfOrAround(owner)))
-            {
-                canBeSeen &= SeenPart.Add(parts, layer);
-            }
-            else if (!layer.HasWindow)
-            {
-                // A menu or a dialog of something else lies over this window.
-                var place = layer.Scrim.IsInherited ? new RectF64(layer.Frame.GetPositionInWindow(), layer.Frame.Bind.Size.Peek()) : layer.SystemWindow!.Bounds;
-                canBeSeen &= !place.IntersectsWith(new RectF64(GetPositionInWindow(), Bind.Size.Peek()));
+                canBeSeen &= SeenPart.Add(parts, layer, this);
             }
         }
 
         return (parts, canBeSeen);
+    }
+
+    /// <summary>Gets whether a menu or a dialog belongs to this window, and not to one in it or around it.</summary>
+    private bool IsOwn(Layer layer) => ReferenceEquals(layer.InnerOwner ?? SystemWindow, this);
+
+    /// <summary>
+    /// Gets whether something lies over a visual of this window: the menu or the dialog of another one, or a message or a tooltip. A menu or a dialog of this window is a part of its
+    /// question: the user answers there.
+    /// </summary>
+    /// <param name="visual">The visual.</param>
+    /// <param name="bounds">Its place in the window of the system.</param>
+    internal bool IsBelowLayer(Visual visual, RectF64 bounds)
+    {
+        var layers = SystemWindow!._layers;
+        var (own, isInWindow) = (GetLayer(visual), false);
+        var index = -1;
+        if (own is not null)
+        {
+            (index, isInWindow) = (layers.IndexOf(own), own.HasWindow);
+        }
+
+        for (var i = 0; i < layers.Count; i++)
+        {
+            // One with a window of its own lies above all that is drawn in this window.
+            var layer = layers[i];
+            var isAbove = layer.HasWindow == isInWindow ? i > index : layer.HasWindow;
+            if (!isAbove || !layer.IsEffectivelyVisible || (IsOwn(layer) && !layer.IsPassive))
+            {
+                continue;
+            }
+
+            // The scrim of a dialog that belongs to no inner window lies over all.
+            var place = !layer.Scrim.IsInherited && layer.InnerOwner is null ? SystemWindow.Bounds : new RectF64(layer.Content.GetPositionInWindow(), layer.Content.Bind.Size.Peek());
+            if (SeenPart.IsCovered(place, visual, bounds))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Tells the watches of this window and of those in it whether a person can look at them now.</summary>
+    private void WatchStates()
+    {
+        if (FindWatched() is { } windows)
+        {
+            foreach (var window in windows)
+            {
+                window.WatchState();
+            }
+        }
     }
 
     private void WatchState()

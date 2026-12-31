@@ -21,7 +21,7 @@ internal sealed partial class SdlWindow
     /// <summary>Changes a request to the size and the state that the window had when it was closed. One that the user holds comes to the pointer.</summary>
     private static WindowRequest Remember(SdlPlatform platform, in WindowRequest request, out SdlPlacement? placement)
     {
-        placement = request is { Key: { } key, Kind: WindowKind.Normal, Grip: null } ? platform.Placements.Find(key) : null;
+        placement = request is { Key: { } key, Kind: WindowKind.Normal, Grip: null, PlacedIn: null } ? platform.Placements.Find(key) : null;
         if (placement is not { } last)
         {
             return request;
@@ -54,21 +54,26 @@ internal sealed partial class SdlWindow
     }
 
     /// <summary>
-    /// Brings a window that belongs to another one to the middle of it, or beside a part of it, before it is shown. Its size is known only now. With Wayland the compositor does it.
+    /// Brings a window that belongs to another one to the middle of it, or beside a part of it, and one that was seen in another one to its place there. It is not shown yet, and its size is known
+    /// only now. With Wayland the compositor does it.
     /// </summary>
     private void PlaceAtOwner()
     {
-        if (IsPopup || _hasPlace || IsHeld || _platform.IsWayland || _request.Owner is not SdlWindow { _isDisposed: false } owner || GetSizeState() != 0
+        var other = _request.PlacedIn ?? _request.Owner;
+        _request = _request with { PlacedIn = null };
+        if (IsPopup || _hasPlace || IsHeld || _platform.IsWayland || other is not SdlWindow { _isDisposed: false } owner || GetSizeState() != 0
             || !SDL_GetWindowPosition(owner._handle, out var x, out var y) || !SDL_GetWindowSize(owner._handle, out var ownerWidth, out var ownerHeight)
             || !SDL_GetWindowSize(_handle, out var width, out var height) || !SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(owner._handle), out var room))
         {
             return;
         }
 
+        // It can come from a display with another scale, and gets the size that it has beside its owner.
+        var units = owner.UnitsPerPoint;
+        (width, height) = ((int)Math.Round(width * UnitsPerPoint / units), (int)Math.Round(height * UnitsPerPoint / units));
         var (left, top) = (x + ((ownerWidth - width) / 2), y + ((ownerHeight - height) / 2));
         if (_request.Placement is { Changes: not 0 } wanted)
         {
-            var units = owner.UnitsPerPoint;
             var place = wanted.Find(new SizeF64(width * units, height * units), RectF64.FromSize((room.x - x) * units, (room.y - y) * units, room.w * units, room.h * units));
             (left, top) = (x + (int)Math.Round(place.Left / units), y + (int)Math.Round(place.Top / units));
         }

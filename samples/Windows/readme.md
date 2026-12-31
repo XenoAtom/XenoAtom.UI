@@ -1,6 +1,6 @@
 # Windows
 
-The sample opens each kind of window that an app can have today, and shows what the system says about its main window.
+The sample opens each kind of window that an app can have, and shows what the system says about its main window. It is for a person who tests a system. The page *Windows* of the [Gallery](../Gallery) shows what an app does with them.
 
 ```sh
 dotnet run              # with the GPU
@@ -14,7 +14,7 @@ A program checks most of this on Linux and macOS: [XenoAtom.UI.Sdl.Checks](../..
 **Main window**
 
 - [ ] Drag each edge, quickly. The content follows without a white or black border, and never flickers.
-- [ ] The window does not get smaller than 420 × 640 units.
+- [ ] The window does not get smaller than 420 × 680 units.
 - [ ] Bring it to a display with another scale. The text is sharp, the size in units stays, and the buttons are where the pointer is.
 - [ ] *Large* and *Whole display*, twice each. The state in the window is right, also when you use the buttons on the title.
 - [ ] Press *Move*, then *Hide for 3 seconds*. The processor has nothing to do while the window is hidden. The window comes back with its picture at once.
@@ -24,6 +24,10 @@ A program checks most of this on Linux and macOS: [XenoAtom.UI.Sdl.Checks](../..
 **Other windows**
 
 - [ ] *Above this one* stays above the main window, and closes with it.
+- [ ] *A question* and *A tool* open in the middle of the main window, except with a tiling window manager.
+- [ ] *A tool* has a lower title with one button, stays above the main window, and is not in the task bar.
+- [ ] *A note* has round corners, and what is behind it can be seen beside them. A drag on its paper moves it, and *Close* closes it.
+- [ ] *On top* stays above the windows of other apps, except with Wayland. Nobody can change its size.
 - [ ] *A question*: the main window takes no click until you answer. *More* and *Less* change the size of the window, and you cannot change it at the edge.
 - [ ] *That asks*: close it with the button on its title. *No* keeps it open.
 - [ ] End the app with the command of the system (⌘Q on macOS). The window that asks can say no.

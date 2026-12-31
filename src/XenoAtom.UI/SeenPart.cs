@@ -39,8 +39,9 @@ internal readonly record struct SeenPart(Visual Visual, WindowView? View, RectF6
     /// <summary>Adds what a visual and all in it say.</summary>
     /// <param name="parts">Gets the parts.</param>
     /// <param name="visual">The visual.</param>
+    /// <param name="window">The window that asks the question.</param>
     /// <returns>Whether a person can see at least something of each part. What is scrolled away does not count: a person can scroll.</returns>
-    public static bool Add(List<SeenPart> parts, Visual visual)
+    public static bool Add(List<SeenPart> parts, Visual visual, Window window)
     {
         if (!visual.IsPresent)
         {
@@ -70,7 +71,7 @@ internal readonly record struct SeenPart(Visual Visual, WindowView? View, RectF6
                 States = semantics.States & ~SemanticStates.Pressed,
             };
             parts.Add(part);
-            isSeen = part.SaysNothing || (CanBeSeen(visual) && visual.SystemWindow!.Inner?.IsCovered(visual, part.Bounds) != true);
+            isSeen = part.SaysNothing || (CanBeSeen(visual) && !window.IsBelowLayer(visual, part.Bounds) && visual.SystemWindow!.Inner?.IsCovered(visual, part.Bounds) != true);
         }
 
         if (!semantics.IsSecret)
@@ -83,14 +84,24 @@ internal readonly record struct SeenPart(Visual Visual, WindowView? View, RectF6
                     continue;
                 }
 
-                isSeen &= Add(parts, child);
+                isSeen &= Add(parts, child, window);
             }
         }
 
         return isSeen;
     }
 
-    private bool SaysNothing => Visual is Window or Layer || (Role is Role.None or Role.Group or Role.Text && string.IsNullOrEmpty(Name) && string.IsNullOrEmpty(Value));
+    /// <summary>Gets whether something lies over a visual. A window can have content that says nothing, such as a drawing, so of the window itself something has to be left.</summary>
+    /// <param name="place">What lies above.</param>
+    /// <param name="visual">The visual.</param>
+    /// <param name="bounds">Where the visual is.</param>
+    public static bool IsCovered(RectF64 place, Visual visual, RectF64 bounds)
+    {
+        var common = RectF64.Intersect(place, bounds);
+        return common is { Width: > 0, Height: > 0 } && (visual is not Window || common == bounds);
+    }
+
+    private bool SaysNothing => Visual is Layer || (Visual is not Window && Role is Role.None or Role.Group or Role.Text && string.IsNullOrEmpty(Name) && string.IsNullOrEmpty(Value));
 
     /// <summary>Gets whether something is left of a visual at the end of its way.</summary>
     private static bool CanBeSeen(Visual visual)
@@ -103,7 +114,8 @@ internal readonly record struct SeenPart(Visual Visual, WindowView? View, RectF6
                 return false;
             }
 
-            if (around.ClipToBounds)
+            // The border of a window in an area cuts off what does not fit into the window.
+            if (around.ClipToBounds || around is Window)
             {
                 bounds = RectF64.Intersect(bounds, GetBounds(around));
             }

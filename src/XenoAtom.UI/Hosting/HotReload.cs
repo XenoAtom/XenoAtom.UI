@@ -124,6 +124,7 @@ internal static class HotReload
         Go(static (_, old, _) => old.Leave());
         Go(static (_, old, next) => HandOver(old, next));
         Go(static (_, old, _) => CloseWindows(old));
+        old.EndOpen();
         Go(static (_, old, _) => old.TellClosed());
         if (next.HasToClose)
         {
@@ -164,7 +165,9 @@ internal static class HotReload
     {
         if (old is WindowArea area)
         {
-            (FindSame(area, next) as WindowArea)?.TakeWindows(area);
+            // The new window has no area over its content until it needs one.
+            var place = !IsOver(area) ? FindSame(area, next) as WindowArea : area.Borders.Count > 0 ? InnerWindows.GetOver(next) : null;
+            place?.TakeWindows(area);
         }
 
         for (var i = 0; i < old.UntrackedChildren.Length; i++)
@@ -252,6 +255,11 @@ internal static class HotReload
             return (place as WindowArea)?.FindSame(border);
         }
 
+        if (IsOver(old))
+        {
+            return window.Over;
+        }
+
         // Only visuals of its type count, so a new text above a button does not matter.
         var index = 0;
         foreach (var child in parent.UntrackedChildren)
@@ -266,7 +274,7 @@ internal static class HotReload
 
         foreach (var child in place.UntrackedChildren)
         {
-            if (child.GetType() == old.GetType() && index-- == 0)
+            if (child.GetType() == old.GetType() && !IsOver(child) && index-- == 0)
             {
                 // One with a name of its own is another one.
                 return child.Id is null || child.Id == old.Id ? child : null;
@@ -293,6 +301,9 @@ internal static class HotReload
             return null;
         }
     }
+
+    /// <summary>Gets whether a visual is the area for the other windows of the app, which no code of the app has made.</summary>
+    private static bool IsOver(Visual visual) => visual.Parent is Window { Over: { } over } && ReferenceEquals(over, visual);
 
     /// <summary>Who changes the code looks at the console of <c>dotnet watch</c>.</summary>
     private static void Report(string message, Exception exception) => Console.Error.WriteLine($"XenoAtom.UI: hot reload. {message} {exception}");

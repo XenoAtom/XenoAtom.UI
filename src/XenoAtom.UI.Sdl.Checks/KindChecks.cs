@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 internal static class KindChecks
 {
     public static (string Name, Action<CheckOptions> Run)[] All { get; } =
-        [("kind-place", OpensAtItsOwner), ("kind-flags", TellsTheSystem), ("kind-moved", MovesWithItsContent), ("kind-shape", ShowsWhatIsBehind), ("kind-shape-first", HasAShapeAsTheFirstWindow)];
+        [("kind-place", OpensAtItsOwner), ("kind-leave", LeavesItsArea), ("kind-flags", TellsTheSystem), ("kind-moved", MovesWithItsContent), ("kind-shape", ShowsWhatIsBehind), ("kind-shape-first", HasAShapeAsTheFirstWindow)];
 
     private static void OpensAtItsOwner(CheckOptions options)
     {
@@ -40,6 +40,38 @@ internal static class KindChecks
             var (found, place) = (await GetBounds(run, tool), button.GetPositionInWindow());
             var steps = main.Width / window.Size.Width;
             CheckRun.IsTrue(IsNear(found.X, main.X + ((place.X + button.Size.Width) * steps)) && IsNear(found.Y, main.Y + (place.Y * steps)), $"{found} is beside the button at {place} of {main}");
+        });
+    }
+
+    private static void LeavesItsArea(CheckOptions options)
+    {
+        var area = new WindowArea { Margin = new InsetsF64(30, 20, 10, 10) };
+        CheckRun.Start(options, () => new Window("Main") { Width = 420, Height = 300, Content = area }, async (run, window) =>
+        {
+            await run.ShowsItsScene(window);
+            if (run.Platform.Driver == "wayland")
+            {
+                throw new CheckSkippedException("With Wayland the compositor chooses the place, and nobody learns it.");
+            }
+
+            var letter = new Window("Letter") { FrameKind = WindowFrameKind.None };
+            area.Show(letter);
+            area.SetPlace(letter, RectF64.FromSize(100, 60, 200, 120));
+            await run.ShowsItsScene(window);
+            var main = await GetBounds(run, window);
+            var (corner, steps) = (area.GetPositionInWindow(), main.Width / window.Size.Width);
+            window.Application!.Show(letter);
+            await run.ShowsItsScene(letter);
+            var found = await GetBounds(run, letter);
+            CheckRun.IsTrue(IsNear(found.X, main.X + ((corner.X + 100) * steps)) && IsNear(found.Y, main.Y + ((corner.Y + 60) * steps)), $"{found} is where the window was in {main}");
+            CheckRun.IsTrue(IsNear(found.Width, 200 * steps) && IsNear(found.Height, 120 * steps), $"{found} has the size that the window had");
+
+            // Beside its owner there is room for a tool.
+            var tool = new Window("Tools") { Width = 120, Height = 160, Owner = window, IsTool = true, FrameKind = WindowFrameKind.None };
+            window.Application!.Show(tool);
+            await run.ShowsItsScene(tool);
+            var side = await GetBounds(run, tool);
+            CheckRun.IsTrue(side.X >= main.X + main.Width || side.X + side.Width <= main.X, $"{side} is beside {main}");
         });
     }
 

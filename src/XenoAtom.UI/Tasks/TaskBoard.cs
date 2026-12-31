@@ -95,9 +95,9 @@ internal sealed class TaskBoard
 
     private void OnLeaving(Visual visual)
     {
-        if (visual is Window { IsMoving: true } moving)
+        if (visual is Window { IsMoving: true } or Window { IsInner: true, IsClosing: false } && visual is Window moving)
         {
-            // It stays open. Another button of the system shows how far its tasks are.
+            // It stays open, also when its area leaves the window. The button of the system there does not show its tasks any more.
             if (_windows.TryGetValue(moving, out var going))
             {
                 going.Invalidate();
@@ -106,12 +106,15 @@ internal sealed class TaskBoard
             return;
         }
 
-        // One in an area that leaves its window stays open too.
-        if (visual is not Window { IsClosing: true } window)
+        if (visual is Window { IsClosing: true } window)
         {
-            return;
+            Forget(window);
         }
+    }
 
+    /// <summary>A window has closed. Its tasks go on without it.</summary>
+    public void Forget(Window window)
+    {
         if (_windows.Remove(window, out var tasks))
         {
             tasks.Dispose();

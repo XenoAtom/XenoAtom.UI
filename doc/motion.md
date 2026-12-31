@@ -22,12 +22,13 @@ An app does nothing for this. The value, the keyboard and what a screen reader s
 | They close | Goes back there. The list of a `Select` and a dialog are gone at once | `Close` | 62 ms |
 | A dialog opens | Grows a little, from its owner | `Dialog` | 188 ms |
 | `Collapsible` and `Accordion` | Make room, and what is below glides | `Room` | 188 ms |
+| A window of a [`WindowArea`](window-systems.md#windows-inside-of-a-window) is maximized or restored, `Tile` and `Cascade` | Glides to its place | `Room` | 188 ms |
 | Another theme, skin or accent | The old colors fade | `Look` | 125 ms |
 
 | Never moves by itself | |
 | :--- | :--- |
 | Scroll bars, the wheel, pages, keys that scroll, `ScrollIntoView()` | An app can ask for a soft way with `Scroll` |
-| Sliders, splitters, dragged numbers, the width of a column, any drag | They are where the pointer is |
+| Sliders, splitters, dragged numbers, the width of a column, a window in an area, any drag | They are where the pointer is |
 | The start of a hover and of a press | |
 | A hover on what stands in a row: items of lists, trees, grids, menus, tabs, and buttons with `ButtonKind.Quiet` | Both ends are there at once, so no trail follows the pointer |
 | The caret, typed text, a selection | |
