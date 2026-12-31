@@ -144,7 +144,7 @@ public abstract partial class DocumentEditor : IEditTarget
         Colors.Stop();
         _matches?.Stop();
         _searchJob?.Cancel();
-        EndFolds();
+        _folds?.End();
         _hint?.Close();
         _completions?.Close();
         _menu?.Close();

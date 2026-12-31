@@ -242,7 +242,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `StatusBar` | 22 KB | 8.9 KB |
 | `Switch` | 16 KB | 9.0 KB |
 | `TabView` | 244 KB | 63.0 KB |
-| `TextArea` | 954 KB | 49.2 KB |
+| `TextArea` | 574 KB | 49.2 KB |
 | `TextBox` | 327 KB | 7.3 KB |
 | `TitleBar` | 47 KB | 15.0 KB |
 | `Toast` | 78 KB | – |
@@ -309,7 +309,7 @@ An app refuses a member that it does not know. So a member that a request gets l
 
 ## NativeAOT
 
-Each program contains only the controls that it uses, and their renderers. It has nothing of the [inspection](inspection.md) that it does not call. After a change in `Control`, `Skin`, a renderer or the inspection, publish two programs and look into their map files:
+Each program contains only the controls that it uses, and their renderers. It has nothing of the [inspection](inspection.md) that it does not call. After a change in `Control`, `Skin`, a renderer or the inspection, publish some small programs and look into their map files:
 
 ```sh
 ../eng/native/check.sh

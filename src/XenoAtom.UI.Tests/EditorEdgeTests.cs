@@ -18,6 +18,76 @@ public sealed class EditorEdgeTests
     private const KeyModifiers Shift = KeyModifiers.Shift;
     private const string Emoji = "😀";
 
+    // ---- A run that only reads
+
+    /// <summary>A computed value must only read, and the editor has not gone with the document yet.</summary>
+    [TestMethod]
+    [DataRow("insert", false)]
+    [DataRow("insert", true)]
+    [DataRow("remove", false)]
+    [DataRow("remove", true)]
+    [DataRow("join", false)]
+    [DataRow("undo", false)]
+    [DataRow("undo", true)]
+    [DataRow("load", false)]
+    [DataRow("load", true)]
+    [DataRow("document", false)]
+    [DataRow("document", true)]
+    public void AComputed_ReadsTheCarets_RightAfterAChange(string change, bool isComposing)
+    {
+        var editor = new CodeEditor(new TextDocument("zero\none two\nthree"));
+        using var app = DocumentEditorTests.Start(editor);
+        app.Run(() => editor.Document.Insert(0, "- "));
+        app.Run(() => editor.Select([new EditorCaret(2), new EditorCaret(7, 10), new EditorCaret(15, 20)], 1));
+        if (isComposing)
+        {
+            app.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "\u306b", Caret = 1 });
+        }
+
+        app.Run(() =>
+        {
+            var state = new Computed<string>(GetState);
+            Assert.AreEqual(GetState(), state.Value);
+            var document = editor.Document;
+            switch (change)
+            {
+                case "insert":
+                    document.Insert(3, "x\ny");
+                    break;
+                case "remove":
+                    document.Remove(1, 7);
+                    break;
+                case "join":
+                    // Two of the carets are at the same place now.
+                    document.Remove(2, 6);
+                    break;
+                case "undo":
+                    document.Undo();
+                    break;
+                case "load":
+                    document.Load(new TextContent(new TextSnapshot("a"), document.Format));
+                    break;
+                default:
+                    editor.Document = new TextDocument("other");
+                    break;
+            }
+
+            var read = state.Value;
+            var line = editor.Line;
+            Assert.AreEqual(read, state.Value);
+            Assert.AreEqual(line, editor.Line, "A read tells nobody anything.");
+            Assert.AreEqual(GetState(), read, "This is where the editor goes.");
+            Assert.AreEqual(read, state.Value);
+        });
+        app.Turn();
+
+        string GetState()
+        {
+            var carets = Enumerable.Range(0, editor.CaretCount).Select(editor.GetCaret).Select(static caret => string.Create(CultureInfo.InvariantCulture, $"{caret.Anchor}-{caret.Position}"));
+            return $"{string.Join(' ', carets)} {editor.MainCaret.Position.ToString(CultureInfo.InvariantCulture)} {editor.GetSelectedText()}";
+        }
+    }
+
     // ---- Words beside a fold
 
     [TestMethod]

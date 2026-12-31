@@ -49,6 +49,28 @@ public sealed class DocumentEditorTests
     }
 
     [TestMethod]
+    public void AReplacedSelection_ComesBackSelected()
+    {
+        var editor = new CodeEditor(new TextDocument("one two three"));
+        using var app = Start(editor);
+        app.Run(() => editor.Select(7, 4));
+        app.Type("2nd");
+        Assert.AreEqual("one 2nd three", editor.Document.ToString());
+        while (editor.Document.CanUndo)
+        {
+            app.PressKey(Key.Z, KeyModifiers.Control);
+        }
+
+        Assert.AreEqual(("one two three", new EditorCaret(7, 4)), (editor.Document.ToString(), editor.MainCaret));
+        while (editor.Document.CanRedo)
+        {
+            app.PressKey(Key.Y, KeyModifiers.Control);
+        }
+
+        Assert.AreEqual(("one 2nd three", new EditorCaret(7)), (editor.Document.ToString(), editor.MainCaret));
+    }
+
+    [TestMethod]
     public void Enter_WritesTheLineBreakOfTheDocument()
     {
         var editor = new CodeEditor(new TextDocument("one\r\ntwo"));

@@ -115,6 +115,7 @@ public abstract partial class DocumentEditor
         if (_notes is null)
         {
             _notes = new EditorNotes();
+            _hint ??= new EditorHint(this);
             if (!IsField)
             {
                 InsertMargin(0, new EditorSigns(this));
