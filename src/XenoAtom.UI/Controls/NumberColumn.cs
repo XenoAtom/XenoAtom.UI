@@ -36,6 +36,9 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
     /// <summary>Gets what says whether an item has a number. One without shows a dash and comes last in both orders. By default all have one.</summary>
     public Func<T, bool>? HasValue { get; init; }
 
+    /// <summary>Gets what makes the control in which the user changes the value, or <see langword="null"/> for the usual one. It writes into the state that it gets.</summary>
+    public Func<State<TValue>, Visual>? Editor { get; init; }
+
     private protected override TextAlign DefaultAlign => TextAlign.End;
 
     private protected override bool HasOrder => true;
@@ -96,5 +99,5 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
         return item => (has is null || has(item)) && get(item) is var value && (value.Equals(limit) ? isEqual : first == '>' ? value > limit : first == '<' && value < limit);
     }
 
-    private protected override Visual CreateEditor(State<TValue> value) => new NumberBox<TValue>(value) { Unit = Unit }.Validate(value => Check?.Invoke(value));
+    private protected override Visual CreateEditor(State<TValue> value) => Editor is { } create ? create(value) : new NumberBox<TValue>(value) { Unit = Unit }.Validate(value => Check?.Invoke(value));
 }

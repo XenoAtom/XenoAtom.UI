@@ -2160,6 +2160,7 @@ sealed class NumberBox<T> : ValueField<T> where T : struct, INumber<T>, IMinMaxV
 
 sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue> where TValue : struct, INumber<TValue>, IMinMaxValue<TValue>
   NumberColumn(string name, Func<T, TValue> get)
+  Func<State<TValue>, Visual>? Editor { get; init; }
   string? Format { get; init; }
   Func<T, bool>? HasValue { get; init; }
   string? Unit { get; init; }
@@ -2581,6 +2582,7 @@ sealed class TextColumn<T> : ValueColumn<T, string>
   TextColumn(string name, Func<T, string?> get)
   Func<T, ThemeColor>? Color { get; init; }
   Func<T, string?>? Detail { get; init; }
+  Func<State<string>, Visual>? Editor { get; init; }
   Func<T, string, int>? GetSelected { get; init; }
   Func<T, IconData?>? Icon { get; init; }
   [DefaultValue(TextKind.Body)] TextKind Kind { get; init; }
@@ -2756,7 +2758,6 @@ sealed class VStack : Panel
 
 abstract class ValueColumn<T, TValue> : DataGridColumn<T>
   Func<TValue, string?>? Check { get; init; }
-  Func<State<TValue>, Visual>? Editor { get; init; }
   Action<T, TValue>? Write { get; init; }
 
 abstract class ValueField<T> : TextField

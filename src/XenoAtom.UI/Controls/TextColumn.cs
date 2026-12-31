@@ -51,6 +51,9 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
     /// </summary>
     public Func<T, string, int>? GetSelected { get; init; }
 
+    /// <summary>Gets what makes the control in which the user changes the value, or <see langword="null"/> for the usual one. It writes into the state that it gets.</summary>
+    public Func<State<string>, Visual>? Editor { get; init; }
+
     private protected override bool HasOrder => true;
 
     /// <inheritdoc/>
@@ -96,7 +99,7 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
         return Order ?? ((a, b) => compare.Compare(get(a), get(b), CompareOptions.IgnoreCase));
     }
 
-    private protected override Visual CreateEditor(State<string> value) => new TextBox().Text(value).Validate(value => Check?.Invoke(value));
+    private protected override Visual CreateEditor(State<string> value) => Editor is { } create ? create(value) : new TextBox().Text(value).Validate(value => Check?.Invoke(value));
 
     private string GetShown(T item) => Shown is { } show ? show(Get(item)) : Get(item);
 

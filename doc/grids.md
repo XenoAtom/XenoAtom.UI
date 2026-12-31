@@ -77,7 +77,7 @@ new NumberColumn<Service, int>("Priority", static s => s.Priority)
 }
 ```
 
-- **Enter, F2 or a double click** opens the cell. The usual control is a `TextBox` or a `NumberBox`, and `Editor` makes another one, for example a `Select`.
+- **Enter, F2 or a double click** opens the cell. The usual control is a `TextBox` or a `NumberBox`, and `Editor` of the column makes another one, for example a `Select`.
 - **When Enter opens the item,** as with files, set `EditsWithEnter = false`. Then Enter and a double click raise `Activated`, and only F2 opens the cell. `GetSelected` of a `TextColumn` selects a part of the text, such as a name without its ending.
 - **Enter** takes the value, **Escape** gives it up, and **Tab** takes it and goes to the next cell of the row that can be written. Up and Down take it and go to another row.
 - **A value that `Check` refuses** does not leave the cell with a key. A click somewhere else gives it up, while a valid value is kept.
