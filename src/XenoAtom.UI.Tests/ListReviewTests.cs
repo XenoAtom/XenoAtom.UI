@@ -360,7 +360,7 @@ public sealed class ListReviewTests
     {
         var list = Make(new BindableList<string>(Enumerable.Range(0, 100).Select(x => x.ToString())));
         var after = new Button("Next");
-        using var app = Show(new DockLayout().Center(list).Bottom(after));
+        using var app = Show(new EdgeLayout().Center(list).Bottom(after));
         app.Run(() => list.Focus());
         app.PressKey(Key.Tab);
         Assert.AreSame(after, app.Window.FocusedVisual);

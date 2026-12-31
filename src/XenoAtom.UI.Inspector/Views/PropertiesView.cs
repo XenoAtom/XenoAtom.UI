@@ -28,7 +28,7 @@ internal static class PropertiesView
             using var untracked = Run.Untracked();
             return CreateRows(session);
         });
-        return new DockLayout()
+        return new EdgeLayout()
             .Top(new WrapStack(CreateChip(ValueSource.Followed, IsFollowing), CreateChip(ValueSource.Set, static property => !IsFollowing(property) && IsChanged(property)), CreateChip(ValueSource.Default, static property => !IsFollowing(property) && !IsChanged(property))) { Spacing = 6, LineSpacing = 4, Margin = new InsetsF64(0, 0, 0, 8) })
             .Top(new TextBlock("The app is read-only, so its values can only be looked at.") { Color = ThemeColor.InkSoft, Margin = new InsetsF64(0, 0, 0, 8) }.IsVisible(() => session.IsReadOnly))
             .Center(new HStack(grid.Grow(1)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });

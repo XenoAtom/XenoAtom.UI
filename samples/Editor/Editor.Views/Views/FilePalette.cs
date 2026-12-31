@@ -160,11 +160,11 @@ internal sealed class FilePalette
         _open(way, line);
     }
 
-    private DockLayout CreateRow(State<string> item)
+    private EdgeLayout CreateRow(State<string> item)
     {
         var name = new Computed<string>(() => item.Value[(item.Value.LastIndexOf('/') + 1)..]);
         var folder = new Computed<string>(() => item.Value[..Math.Max(0, item.Value.LastIndexOf('/'))]);
-        return new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+        return new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(Drawing.ForKind(_context, () => FileKind.Get(item.Value), 22).VerticalAlignment(VerticalAlignment.Center))
             .Right(new KeyCap(new KeyGesture(Key.Enter)) { Name = "", VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 4, 0) }.IsVisible(() => _list.Selection.Contains(item.Value)))
             .Center(new VStack(

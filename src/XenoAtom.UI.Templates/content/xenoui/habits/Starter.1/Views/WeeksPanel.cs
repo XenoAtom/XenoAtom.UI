@@ -46,7 +46,7 @@ public sealed class WeeksPanel(HabitList habits) : Component
 
     private int Count(int ago) => habits.Items.Count(habit => habit.IsDone(habits.Today.AddDays(-ago)));
 
-    private DockLayout CreateRun(Habit habit) => new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+    private EdgeLayout CreateRun(Habit habit) => new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
         .Left(new Chip { Side = 24, Margin = new InsetsF64(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center }.Icon(() => habit.Kind.GetIcon()).Hue(() => habit.Kind.GetHue()))
         .Center(new TextBlock(() => habit.Name) { MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center })
         .Right(new TextBlock(() => $"{habit.CountRun(habits.Today)}") { Kind = TextKind.Numeric, VerticalAlignment = VerticalAlignment.Center });

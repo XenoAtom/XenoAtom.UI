@@ -16,7 +16,7 @@ A `CodeEditor` shows a [`TextDocument`](documents.md) of any size, and somebody 
 var document = TextDocument.Open(file);
 var editor = new CodeEditor(document) { Name = "Code" };
 
-new DockLayout()
+new EdgeLayout()
     .Bottom(new TextBlock(() => $"Line {editor.Line}, column {editor.Column}"))
     .Center(new Plate(editor) { Padding = default });
 ```

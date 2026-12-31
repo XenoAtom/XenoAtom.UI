@@ -259,7 +259,7 @@ public sealed class ListViewTests
     {
         var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100)), static i => i, static item => new HStack(new TextBox { Name = "Text" }.Id("text"), new Button("Go")));
         var (before, after) = (new Button("Before"), new Button("After"));
-        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 300, Content = new DockLayout().Top(before).Center(list).Bottom(after) });
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 300, Content = new EdgeLayout().Top(before).Center(list).Bottom(after) });
         app.Run(() => before.Focus());
         app.PressKey(Key.Tab);
         Assert.IsTrue(list.IsFocused);

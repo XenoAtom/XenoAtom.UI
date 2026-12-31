@@ -176,7 +176,7 @@ public sealed partial class SettingsView : Component
         var pages = new ZStack(
             new ForEach<GroupEditor, string>(_opened, static group => group.Name, group => GetPage(group.Value).IsVisible(() => Page == group.Value), new ZStack()) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch },
             new If(() => Session.Groups.Count == 0, CreateNothing)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
-        var plate = new Plate(new DockLayout().Top(new If(() => !HasRoomForList, CreateListButton)).Center(pages)) { Padding = default }.FocusScope(FocusScope.Pane);
+        var plate = new Plate(new EdgeLayout().Top(new If(() => !HasRoomForList, CreateListButton)).Center(pages)) { Padding = default }.FocusScope(FocusScope.Pane);
         var side = new Plate(CreateSide(_filter, _search, static () => { })) { IsQuiet = true, Padding = default }.MinWidth(static () => 180 * TextScale).MaxWidth(static () => 360 * TextScale).FocusScope(FocusScope.Pane).IsVisible(() => HasRoomForList);
         return new Splitter(side, plate) { Share = .25 };
     }
@@ -344,7 +344,7 @@ public sealed partial class SettingsView : Component
     }
 
     /// <summary>The search, and below it the pages or what the search has found.</summary>
-    private DockLayout CreateSide(State<string> filter, TextBox search, Action opened)
+    private EdgeLayout CreateSide(State<string> filter, TextBox search, Action opened)
     {
         search.Name(() => Words.FindSetting).Placeholder(() => Words.FindSetting);
 
@@ -365,7 +365,7 @@ public sealed partial class SettingsView : Component
         var list = new VStack(
             new If(() => string.IsNullOrWhiteSpace(filter.Value), () => pages, () => results) { KeepsContent = true },
             new TextBlock(() => Words.GetNothingFound(filter.Value)).Color(ThemeColor.InkFaint).Margin(8).IsVisible(() => !string.IsNullOrWhiteSpace(filter.Value) && Session.Search(filter.Value).Count == 0)) { Padding = new InsetsF64(8, 0, 8, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
-        return new DockLayout().Top(new VStack(search) { Padding = new InsetsF64(8, 8, 8, 4), HorizontalAlignment = HorizontalAlignment.Stretch }).Center(new ScrollViewer(list));
+        return new EdgeLayout().Top(new VStack(search) { Padding = new InsetsF64(8, 8, 8, 4), HorizontalAlignment = HorizontalAlignment.Stretch }).Center(new ScrollViewer(list));
 
         void Choose(FoundSetting found)
         {

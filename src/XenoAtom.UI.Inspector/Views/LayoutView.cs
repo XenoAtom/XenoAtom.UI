@@ -55,7 +55,7 @@ internal static class LayoutView
         var content = new Tinted(size, ThemeColor.Chart1, .28) { Radius = 4, Padding = new InsetsF64(10, 14), HorizontalAlignment = HorizontalAlignment.Stretch };
         return CreateRing("Margin", ThemeColor.Chart2, margin, CreateRing("Padding", ThemeColor.Chart6, padding, content)).MaxWidth(460).HorizontalAlignment(HorizontalAlignment.Center).Margin(new InsetsF64(0, 4, 0, 8));
 
-        static Tinted CreateRing(string name, ThemeColor color, Computed<InsetsF64> insets, Visual inner) => new(new DockLayout()
+        static Tinted CreateRing(string name, ThemeColor color, Computed<InsetsF64> insets, Visual inner) => new(new EdgeLayout()
             .Top(new ZStack(
                 new TextBlock(name) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft },
                 Number(() => insets.Value.Top).HorizontalAlignment(HorizontalAlignment.Center)) { HorizontalAlignment = HorizontalAlignment.Stretch })

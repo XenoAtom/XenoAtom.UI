@@ -62,7 +62,7 @@ public sealed class PlaceTests
         {
             Width = 200,
             Height = 200,
-            Content = new DockLayout()
+            Content = new EdgeLayout()
                 .Top(new Button("Above") { Height = 40 })
                 .Bottom(new TextBlock("Below") { Height = 40 })
                 .Center(new ScrollViewer(new VStack([.. Enumerable.Range(0, 20).Select(static i => new Button($"Row {i}") { Height = 40 })])) { Id = "list" }),

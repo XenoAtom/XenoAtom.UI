@@ -69,7 +69,7 @@ It finds each `TextBlock` and each `Paragraph` in it, however deep, in stacks, g
 - **What is left out:** what uses the pointer keeps it, such as a button, a slider, a field, a list, or a visual with a handler for a click. Its words are not selected. A text with `IsSelectable` and another area have a selection of their own. `SelectsText(false)` leaves out any other visual with all that is in it, such as line numbers.
 - **Pointer:** a drag selects, also from a link, which only opens with a click. Shift with a click goes on to this place. A double click selects words and a third click a paragraph, and a drag goes on with them. Between two texts it is the nearest place. Beyond the edge of a `ScrollViewer` the text scrolls along.
 - **Keys:** the area is one stop for Tab, and the links in it are others. Shift with the arrows goes from text to text. The keys to copy and to select all work as in a field, and Esc selects nothing. The menu has the same commands.
-- **The copy** has the texts in the order in which they are read: a `Grid` row by row, and a `DockLayout` from its start over the center to its end. Between two texts in one row of a `Grid` there is a tab, and between all others a new line. A cell without a text keeps its tab, so the columns stay below each other in a spreadsheet. A column without any text is left out. A text that is cut by `…` is copied whole. A row without letters has no line.
+- **The copy** has the texts in the order in which they are read: a `Grid` row by row, and a `EdgeLayout` from its start over the center to its end. Between two texts in one row of a `Grid` there is a tab, and between all others a new line. A cell without a text keeps its tab, so the columns stay below each other in a spreadsheet. A column without any text is left out. A text that is cut by `…` is copied whole. A row without letters has no line.
 - **One at a time:** a window has one selection, and it goes with the keyboard. So a button that quotes the selection has to take it with `GetSelectedText` before it gets the keyboard, or be a command with a key.
 - `SelectAllText` and `ClearSelection` do for the app what the keys do for the user.
 
@@ -104,6 +104,7 @@ A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees. For s
 - **`IsReadOnly`** lets the user select, and change nothing.
 - **`Select(start, length)`** selects a part, such as a file name without its ending. `SelectAll` selects everything.
 - **Size:** a field is 200 units wide, or what the layout gives it. It does not grow with its text: a long text goes to the side, so that the caret is seen.
+- **A very long text**, such as a file that somebody has pasted by mistake, costs only what is seen: above 8,192 characters, only the text around the caret gets glyphs.
 
 ### Errors and values
 

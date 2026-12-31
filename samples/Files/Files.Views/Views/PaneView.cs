@@ -108,7 +108,7 @@ internal sealed class PaneView : IDisposable
         var none = new Command("Select nothing", view.Selection.Clear) { Icon = Icons.Close };
 
         Visual Act(Command command) => new If(hasRoom, () => new Button(command), () => Button.IconOnly(command));
-        return new SelectionPlate(new DockLayout()
+        return new SelectionPlate(new EdgeLayout()
             .Left(new Drawing(context, new SizeF64(20, 20), static (draw, place) => draw.DrawChip(place, ThemeColor.Accent, Icons.Check)) { Margin = new InsetsF64(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center })
             .Right(new HStack(Button.IconOnly(context.Preview).IsVisible(() => !hasPreview()), Act(actions.Copy), Act(actions.Rename), Act(actions.Delete), Button.IconOnly(none).Kind(ButtonKind.Quiet)) { Spacing = 6, Margin = new InsetsF64(18, 0, 0, 0) })
             .Center(new HStack(

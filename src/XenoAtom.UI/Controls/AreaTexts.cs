@@ -57,7 +57,7 @@ internal static class AreaTexts
 
         var view = around as ScrollViewer;
         var group = children.Length > 1 || view is not null ? order.BeginGroup(view) : -1;
-        if (children.Length > 1 && around is Grid or DockLayout)
+        if (children.Length > 1 && around is Grid or EdgeLayout)
         {
             AddSorted(around, children, order);
         }
@@ -120,7 +120,7 @@ internal static class AreaTexts
         var grid = around as Grid;
         for (var i = 0; i < children.Length; i++)
         {
-            sorted[i] = new Child(grid is not null ? GetPlace(grid.GetCell(children[i])) : ((DockLayout)around).GetReadingPlace(children[i], i), i);
+            sorted[i] = new Child(grid is not null ? GetPlace(grid.GetCell(children[i])) : ((EdgeLayout)around).GetReadingPlace(children[i], i), i);
         }
 
         sorted.Sort();

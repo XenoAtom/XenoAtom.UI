@@ -46,7 +46,7 @@ internal sealed class TreePage
         Search.ResultCount(() => _missing.Value is { } missing && Search.Text == missing ? 0 : null);
         Search.OnCommitted(async _ => _missing.Value = Search.Text is { Length: > 0 } term && session.CanAsk && !await session.FindNextAsync(term) ? term : null);
         var kind = new Computed<TreeKind>(() => session.IsVisual ? TreeKind.Visuals : TreeKind.Semantics);
-        Content = new DockLayout()
+        Content = new EdgeLayout()
             .Top(new WrapStack(
                 new SegmentedControl<TreeKind>(kind, TreeKind.Visuals, TreeKind.Semantics) { Name = "Tree of" }.IsEnabled(() => !session.IsRecorded).OnChosen(e => session.IsVisual = e.Value == TreeKind.Visuals),
                 new Button(new HStack(new Icon(Icons.Target) { Color = ThemeColor.AccentInk }, new TextBlock("Pick")) { Spacing = 6 }) { IsTool = true, Name = "Pick with the pointer in the app" }.IsChecked(() => session.IsPicking).IsEnabled(() => session.CanAsk && !session.IsRecorded).Click(() => session.IsPicking = !session.IsPicking),

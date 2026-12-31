@@ -22,7 +22,7 @@ internal static class CodeView
         var text = new TextBlock(code) { Kind = TextKind.Code, Spans = CodeColors.Find(code), IsSelectable = true, Wrapping = TextWrapping.NoWrap, Margin = new InsetsF64(16, 14) };
 
         // Code goes from left to right in each language.
-        return new Plate(new DockLayout()
+        return new Plate(new EdgeLayout()
             .Right(button)
             .Center(new ScrollViewer(text) { Directions = ScrollDirections.Horizontal, HorizontalAlignment = HorizontalAlignment.Stretch }.FlowDirection(FlowDirection.LeftToRight))) { Padding = default }.HorizontalAlignment(HorizontalAlignment.Stretch).Use(CodePlate.Default);
     }
