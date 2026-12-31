@@ -44,6 +44,9 @@ internal sealed class Scroller : Run
 
     public ScrollViewer Viewer => _viewer;
 
+    /// <summary>Gets how often the user has scrolled the content. It only tells that somebody did, so it can begin again after the largest number.</summary>
+    public int UserScrolls { get; private set; }
+
     /// <summary>Gets what scrolls.</summary>
     public Visual? Content => _viewer.UntrackedContent;
 
@@ -162,6 +165,7 @@ internal sealed class Scroller : Run
         var offset = scroll.Offset.Y > 0 ? Move(scroll.Offset, scroll.Origin) : scroll.Offset;
         _known = _read = ScrollPlaces.Clamp(offset, _viewer.PeekMaxOffset());
         _viewer.Offset = _known;
+        UserScrolls = unchecked(UserScrolls + 1);
         _viewer.MarkUsed();
         _window.OnScrolled(_viewer);
     }

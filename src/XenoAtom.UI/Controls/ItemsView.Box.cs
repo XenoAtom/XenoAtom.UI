@@ -29,6 +29,9 @@ public abstract partial class ItemsView
     /// </summary>
     private protected abstract class SelectionBox(ItemsView list)
     {
+        // An app can move the list after each change of the selection, and that changes it again. Nobody sees more than some of that.
+        private const int MostFollows = 20;
+
         private enum Step
         {
             /// <summary>No button is down that is for the rectangle.</summary>
@@ -52,9 +55,10 @@ public abstract partial class ItemsView
         private (int Index, double Below, double X) _start;
         private TouchedLines _touched;
 
-        // What was touched before that, and how large the view was when it changed.
-        private TouchedLines _before;
+        // Since the user has moved something: how large the view was then, and how often the selection has followed the list.
         private SizeF64 _view;
+        private int _follows;
+        private int _userScrolls;
 
         // What is touched has to be found again: other items are there.
         private bool _isOld;
@@ -106,7 +110,7 @@ public abstract partial class ItemsView
             var (place, rows) = (e.GetPosition(list._rows), list._rows);
             var index = rows.FindIndex(place.Y);
             _start = (index, place.Y - rows.GetPlace(Math.Max(0, index)).Top, place.X);
-            (_pointer, _touched, _before, _step, _canPull, _isOld) = (e.Position, TouchedLines.None, TouchedLines.None, Step.Pressed, false, true);
+            (_pointer, _touched, _step, _canPull, _isOld) = (e.Position, TouchedLines.None, Step.Pressed, false, true);
             GetPull();
             Begin(keeps: (e.Modifiers & (KeyModifiers.Shift | list.PrimaryKey)) != 0);
         }
@@ -232,7 +236,7 @@ public abstract partial class ItemsView
         }
 
         /// <summary>Shows the rectangle, and selects what it touches.</summary>
-        /// <param name="isMoved">Whether the user has moved the pointer, or something else has moved below it.</param>
+        /// <param name="isMoved">Whether the user has moved the pointer, or the list has moved by itself.</param>
         private void Update(bool isMoved = true)
         {
             list.Sync();
@@ -248,9 +252,14 @@ public abstract partial class ItemsView
             // The part far outside of the view is seen by nobody, and with a hundred thousand rows it would be millions of pixels high.
             _frame!.Place = new RectF64(area.Left, Math.Max(area.Top, _seen - viewport.Height), area.Right, Math.Min(area.Bottom, _seen + (2 * viewport.Height)));
 
-            // The app can show a bar for what is selected, which takes room from the list and moves the items. When that would take the selection back, the bar would go,
-            // the items would move again, and so on without end. So the selection waits for the pointer.
-            if (!isMoved && !_isOld && now == _before && now != old && viewport != _view)
+            // The app can show a bar for what is selected, which takes room from the list and moves the items. When the selection followed that, the bar could go, the items would
+            // move again, and so on without end. So it waits until the user moves the pointer or scrolls.
+            var userScrolls = list.ScrollPart.Scroller?.UserScrolls ?? 0;
+            if (isMoved || userScrolls != _userScrolls)
+            {
+                (_view, _follows, _userScrolls) = (viewport, 0, userScrolls);
+            }
+            else if (!_isOld && now != old && (viewport != _view || ++_follows > MostFollows))
             {
                 _shape = shape;
                 return;
@@ -259,8 +268,6 @@ public abstract partial class ItemsView
             (_touched, _isOld, _shape) = (now, false, shape);
             if (isOther || old != now)
             {
-                (_before, _view) = (old != now ? old : _before, viewport);
-
                 // The last thing here: the app hears of it, and can take the list away.
                 Select(old, now, isOther);
             }
