@@ -2924,6 +2924,18 @@ sealed class DockLayout : IEquatable<DockLayout>
 abstract class DockNode
   static implicit operator DockNode(string name)
 
+sealed class DockPane
+  DockPane(string title, Func<Visual> create)
+  [Bindable] bool CanClose { get; set; }
+  [Bindable] IconData? Icon { get; set; }
+  [Bindable] bool IsChanged { get; set; }
+  bool IsDocument { get; init; }
+  DockKey Key { get; }
+  [Bindable] ThemeColor? Tint { get; set; }
+  [Bindable] string Title { get; set; }
+  event EventHandler Closed
+  event Func<TabClosingEvent, ValueTask> Closing
+
 readonly record struct DockPlace
   static DockPlace Documents { get; }
   static DockPlace Before(DockKey key)
@@ -2948,6 +2960,16 @@ sealed class DockSplit : DockNode, IEquatable<DockSplit>
   static DockSplit Row(params ImmutableArray<DockNode> children)
 
 sealed record DockTools(DockNode Content, double Length)
+
+sealed class DockView : Visual
+  DockView(Func<DockKey, DockPane?> create)
+  DockPane? ActiveDocument { get; }
+  DockPane? ActivePane { get; }
+  [Bindable] DockLayout Layout { get; set; }
+  DockPane? Find(DockKey key)
+  void Refresh(DockKey key)
+  void Show(DockItem item, DockPlace place)
+  void Show(DockKey key)
 
 sealed record DockWindow(DockNode Content, SizeF64 Size)
   string Id { get; init; }
