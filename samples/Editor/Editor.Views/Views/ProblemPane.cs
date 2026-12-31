@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using Editor.Model;
-using Files.Views;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
@@ -19,7 +18,7 @@ internal sealed class ProblemPane : IDisposable
 
     private readonly EditorContext _context;
     private readonly BindableList<Row> _rows = [];
-    private readonly Run _follower;
+    private readonly IDisposable _follower;
 
     /// <summary>Initializes a new instance of the <see cref="ProblemPane"/> class.</summary>
     /// <param name="context">What the window shares.</param>
@@ -48,7 +47,7 @@ internal sealed class ProblemPane : IDisposable
             .Right(Button.IconOnly(close).Kind(ButtonKind.Quiet))
             .Center(new TextBlock("Problems") { Kind = TextKind.Subheading, VerticalAlignment = VerticalAlignment.Center });
         Visual = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Top(head).Center(List);
-        _follower = new Follower<FoundProblem[]>(() => [.. context.Session.Texts.SelectMany(static text => text.Problems.Items)], Show).Start();
+        _follower = Dispatcher.Current.Follow<FoundProblem[]>(() => [.. context.Session.Texts.SelectMany(static text => text.Problems.Items)], Show);
     }
 
     /// <summary>Gets the visual.</summary>

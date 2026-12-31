@@ -27,7 +27,7 @@ internal sealed class FilesList : IDisposable
     private (FileColumn Column, DataGridColumn<FileEntry> Shown)[] _columns = [];
     private bool _isSelecting;
     private bool _renamesNext;
-    private readonly Run[] _followers;
+    private readonly IDisposable[] _followers;
     private bool _writesSort;
 
     /// <summary>Initializes a new instance of the <see cref="FilesList"/> class.</summary>
@@ -52,9 +52,9 @@ internal sealed class FilesList : IDisposable
         _slot = new ContentSlot(new ComputedVisual(() => Get(_shown.Value)));
         _view.Arrived += OnArrived;
         _followers = [
-            new Follower<DataGridSort?>(() => Grid.Sorts.Count > 0 ? Grid.Sorts[0] : null, TakeSort).Start(),
-            new Follower<FolderLook>(() => pane.Look, ShowSort).Start(),
-            new Follower<FileEntry[]>(() => _shown.Value == FilesView.Wall ? [.. _view.Items] : [], _shapes.Read).Start(),
+            Dispatcher.Current.Follow<DataGridSort?>(() => Grid.Sorts.Count > 0 ? Grid.Sorts[0] : null, TakeSort),
+            Dispatcher.Current.Follow(() => pane.Look, ShowSort),
+            Dispatcher.Current.Follow<FileEntry[]>(() => _shown.Value == FilesView.Wall ? [.. _view.Items] : [], _shapes.Read),
         ];
     }
 

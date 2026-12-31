@@ -22,6 +22,6 @@
     <PackageVersion Include="XenoAtom.Interop.moltenvk" Version="1.0.1" />
     <PackageVersion Include="XenoAtom.Interop.sdl3" Version="1.0.1" />
     <PackageVersion Include="XenoAtom.JsonRpc" Version="1.5.0" />
-    <PackageVersion Include="XenoAtom.Reactive" Version="0.7.0" />
+    <PackageVersion Include="XenoAtom.Reactive" Version="0.8.1" />
   </ItemGroup>
 </Project>

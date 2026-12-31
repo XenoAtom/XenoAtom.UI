@@ -110,7 +110,7 @@ internal sealed partial class DataGridSeam : Visual
         {
             foreach (var (column, width) in _before ?? [])
             {
-                column.Bind.Width.SetByUser(width);
+                column.Bind.Width.TrySetValue(width);
             }
 
             (IsHeld, _before) = (false, null);

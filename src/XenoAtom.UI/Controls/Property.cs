@@ -86,7 +86,7 @@ public class Property<T> : Property
     public Func<T, string?>? Format { get; init; }
 
     /// <inheritdoc/>
-    public override bool IsReadOnly => _value.IsConstant || !_value.Binding.CanBeWritten();
+    public override bool IsReadOnly => _value.IsConstant || !_value.Binding.CanWrite;
 
     /// <inheritdoc/>
     public override bool IsChanged => _hasDefault && !EqualityComparer<T>.Default.Equals(_value.GetValue(), _default);
