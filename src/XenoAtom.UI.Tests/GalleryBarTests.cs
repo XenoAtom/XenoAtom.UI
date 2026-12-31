@@ -63,6 +63,18 @@ public sealed class GalleryBarTests
         app.Capture().Verify("Meter");
     }
 
+    [TestMethod]
+    public void WhenNothingRuns_ThePageNeedsNoTimer()
+    {
+        using var app = Show("Progress bar");
+        app.Find(Role.RadioButton, "Paused").Select();
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsNull(app.NextTimer);
+        app.Find(Role.RadioButton, "At work").Select();
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsNotNull(app.NextTimer);
+    }
+
     private static TestApplication Show(string page)
     {
         var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = page }));

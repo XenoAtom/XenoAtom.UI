@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using Gallery.Looks;
+using Pictures;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
@@ -14,12 +15,14 @@ namespace Gallery.Desk;
 /// <summary>Creates each window of the page. None of them knows whether it stands on the screen or in an area.</summary>
 internal sealed class DeskWindows
 {
-    private readonly State<Mood> _mood = new(Mood.All[0]);
-    private readonly State<double> _sun = new(.35);
+    private static readonly SamplePhoto[] s_photos = [.. new[] { "Harbor at dusk", "First light", "Northern light", "Red dunes", "Fog in the forest", "Poppy" }.Select(static name => SamplePhoto.All.Single(photo => photo.Name == name))];
+
+    private readonly State<SamplePhoto> _photo = new(s_photos[0]);
+    private readonly State<double> _mount = new(12);
 
     public Window CreatePicture()
     {
-        var window = new Window("Hills") { Width = 400, Height = 290, MinWidth = 220, MinHeight = 160 };
+        var window = new Window(_photo.Value.Name) { Width = 400, Height = 290, MinWidth = 220, MinHeight = 160 }.Title(() => _photo.Value.Name);
         var print = new Button("Print…");
         var status = new State<string>("");
         print.Clicked += async (_, _) =>
@@ -29,33 +32,33 @@ internal sealed class DeskWindows
                 status.Value = copies == 1 ? "1 copy is on its way" : $"{copies} copies are on their way";
             }
         };
-        window.TitleBar = new TitleBar { Content = print.Kind(ButtonKind.Quiet) }.Subtitle(() => status.Value.Length > 0 ? status.Value : _mood.Value.Name);
-        window.Content = CreateLandscape();
+        window.TitleBar = new TitleBar { Content = print.Kind(ButtonKind.Quiet) }.Subtitle(() => status.Value);
+        window.Content = CreatePhoto(() => _photo.Value).Margin(() => new InsetsF64(_mount.Value));
         return window;
     }
 
     /// <summary>Creates a tool. It belongs to the picture: it stays above it, and closes with it.</summary>
     public Window CreatePalette(Window picture)
     {
-        var moods = new Grid { ColumnSpacing = 2, RowSpacing = 2 };
-        foreach (var (index, mood) in Mood.All.Index())
+        var photos = new Grid { ColumnSpacing = 2, RowSpacing = 2 };
+        foreach (var (index, photo) in s_photos.Index())
         {
-            var preview = Landscape.Create(() => mood, static () => .5).Width(56).Height(36);
-            moods.Cell(index / 3, index % 3, new Button(new VStack(preview, new TextBlock(mood.Name)).Spacing(3))
-                .Name(mood.Name)
-                .IsChecked(() => _mood.Value == mood)
-                .Click(() => _mood.Value = mood)
+            photos.Cell(index / 3, index % 3, new Button(CreatePhoto(() => photo).Width(64).Height(48))
+                .Name(photo.Name)
+                .Tooltip(photo.Name)
+                .IsChecked(() => _photo.Value == photo)
+                .Click(() => _photo.Value = photo)
                 .Use(PictureButton.Default));
         }
 
-        return new Window("Colors")
+        return new Window("Photos")
         {
             Owner = picture,
             IsTool = true,
             SizeToContent = true,
             Content = new VStack(
-                moods.FocusScope(FocusScope.Group),
-                new HStack(new TextBlock("Sun").Color(ThemeColor.InkSoft), new Slider(_sun) { Name = "Height of the sun" }.Grow(1)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch }) { Spacing = 8, Padding = new InsetsF64(8) },
+                photos.FocusScope(FocusScope.Group),
+                new HStack(new TextBlock("Mount").Color(ThemeColor.InkSoft), new Slider(_mount) { Name = "Width of the mount", Maximum = 48 }.Grow(1)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch }) { Spacing = 8, Padding = new InsetsF64(8) },
         };
     }
 
@@ -68,7 +71,7 @@ internal sealed class DeskWindows
         var window = new Window("Print") { Owner = owner, IsModal = true, SizeToContent = true };
         window.Content = new VStack(
             new HStack(
-                Landscape.Create(() => _mood.Value, () => _sun.Value).Width(84).Height(54),
+                CreatePhoto(() => _photo.Value).Width(96).Height(72),
                 new VStack(new TextBlock("How many copies?").Kind(TextKind.Heading), new NumberBox<int>(copies) { Name = "Copies", Minimum = 1, Maximum = 99, Width = 110 }).Spacing(8)) { Spacing = 14 },
             new HStack(
                 new Button("Cancel").Click(window.Close),
@@ -90,7 +93,7 @@ internal sealed class DeskWindows
                 new TextBlock("Saturday").Kind(TextKind.Heading).Grow(1),
                 new Button(new Icon(Icons.Close)) { Name = "Close the note" }.Kind(ButtonKind.Quiet).Click(window.Close)) { HorizontalAlignment = HorizontalAlignment.Stretch },
             new CheckBox("Call the frame maker") { IsOn = true },
-            new CheckBox("Print the hills"),
+            new CheckBox("Print the harbor"),
             new CheckBox("Buy tea for Mika")) { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Stretch })
         {
             Padding = new InsetsF64(14, 12, 14, 12),
@@ -122,7 +125,7 @@ internal sealed class DeskWindows
     {
         (string From, string Subject, string Text)[] letters =
         [
-            ("Mika", "The frames are here", "The oak ones look best with Dusk. Shall I bring them on Saturday?"),
+            ("Mika", "The frames are here", "The oak ones look best with the harbor. Shall I bring them on Saturday?"),
             ("Harbor Gallery", "Your pictures in May", "We have the long wall for you, from the 4th to the 30th. Please send us six titles."),
             ("Aunt Rosa", "Photos of the garden", "The pear tree is in bloom. I have never seen so many bees."),
             ("Print shop", "Order 2291 is ready", "Twelve sheets on cotton paper. We are open until seven."),
@@ -164,18 +167,18 @@ internal sealed class DeskWindows
     }
 
     /// <summary>Creates the picture that an app shows while it starts. A click closes it.</summary>
-    public Window CreateStart()
+    public static Window CreateStart()
     {
-        var window = new Window("Hills 4") { Width = 380, Height = 230, FrameKind = WindowFrameKind.None, TitleBar = null, IsMovedByContent = true, CanResize = false };
+        var window = new Window("Daylight") { Width = 380, Height = 230, FrameKind = WindowFrameKind.None, TitleBar = null, IsMovedByContent = true, CanResize = false };
         window.Content = new ZStack(
-            CreateLandscape(),
+            CreatePhoto(static () => SamplePhoto.NorthernLight),
             new VStack(
-                new TextBlock("Hills 4").Kind(TextKind.Display).Color((ThemeColor)Colors.White),
-                new TextBlock("Pictures from far away").Color((ThemeColor)Colors.White),
-                new Button("Begin").Primary().Click(window.Close).Margin(new InsetsF64(0, 12, 0, 0))) { Padding = new InsetsF64(24) });
+                new TextBlock("Daylight").Kind(TextKind.Display).Color((ThemeColor)Colors.White),
+                new TextBlock("A home for your photos").Color((ThemeColor)Colors.White),
+                new Button("Begin").Primary().Click(window.Close).Margin(new InsetsF64(0, 12, 0, 0))) { Padding = new InsetsF64(24) }) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         return window;
     }
 
-    private Canvas CreateLandscape()
-        => Landscape.Create(() => _mood.Value, () => _sun.Value).HorizontalAlignment(HorizontalAlignment.Stretch).VerticalAlignment(VerticalAlignment.Stretch);
+    private static Image CreatePhoto(Func<SamplePhoto> photo)
+        => new Image { Fit = ImageFit.Cover, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Path(() => photo().Path).Name(() => photo().Description);
 }
