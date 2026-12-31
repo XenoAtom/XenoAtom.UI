@@ -65,6 +65,13 @@ public class ContractTests
         }
     }
 
+    [TestMethod]
+    public void ARequiredNameCanHaveEachCharacter()
+    {
+        var tool = UITools.Create("test", "A test.", isReadOnly: true, """{ "a\"b": { "type": "string" } }""", "a\"b");
+        Assert.AreEqual("a\"b", tool.InputSchema.GetProperty("required")[0].GetString());
+    }
+
     private sealed class KeyLog(List<KeyModifiers> modifiers) : Visual
     {
         protected internal override bool IsFocusable => true;

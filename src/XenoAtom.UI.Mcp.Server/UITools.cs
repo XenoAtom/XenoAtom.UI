@@ -140,7 +140,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(description);
         ArgumentNullException.ThrowIfNull(properties);
-        var names = string.Join(", ", required.ToArray().Select(static item => $"\"{item}\""));
+        var names = string.Join(", ", required.ToArray().Select(static item => $"\"{JsonEncodedText.Encode(item)}\""));
         using var schema = JsonDocument.Parse($$"""{ "type": "object", "properties": {{properties}}, "required": [{{names}}], "additionalProperties": false }""");
         return new Tool
         {
