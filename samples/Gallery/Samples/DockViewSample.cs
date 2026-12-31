@@ -106,7 +106,7 @@ internal static class DockViewSample
             {
                 if (files.TryGetCurrent(out var name))
                 {
-                    made!.Layout = made.Layout.Show(new DockItem(name) { IsPreview = made.Layout.Find(name) is null }, DockPlace.Documents);
+                    made!.Show(new DockItem(name) { IsPreview = made.Layout.Find(name) is null }, DockPlace.Documents, takesFocus: false);
                 }
             };
             files.Activated += (_, e) => made!.Show(new DockItem(e.Value), DockPlace.Documents);
