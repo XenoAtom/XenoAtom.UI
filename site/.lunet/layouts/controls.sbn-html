@@ -1,0 +1,32 @@
+---
+layout: home
+---
+{{~
+  # The overview of all controls, in the groups of the gallery. The data comes from eng/site/Shots
+  groups = [
+    ["Act", "Something happens"],
+    ["Choose", "One of several, on or off, more or less"],
+    ["Edit", "Texts, numbers, dates and colors"],
+    ["Show", "Texts, pictures, levels and curves"],
+    ["Data", "Many items"],
+    ["Place", "Where things stand"],
+    ["Above", "What comes and goes above the window"]
+  ]
+~}}
+<div class="overview">
+<h1>Controls</h1>
+<p>{{ site.data.controls.size }} controls and parts, each with its picture, its code, its keys and what a screen reader says.</p>
+<p class="find" hidden><i class="bi bi-search" aria-hidden="true"></i><input id="find-control" type="search" class="form-control" placeholder="Find a control" aria-label="Find a control" autocomplete="off"><span class="found" role="status"></span></p>
+{{~ for group in groups ~}}
+<section class="group" aria-labelledby="{{ group[0] | string.downcase }}">
+<h2 id="{{ group[0] | string.downcase }}">{{ group[0] }} <small>{{ group[1] }}</small></h2>
+<div class="cards">
+{{~ for control in site.data.controls ~}}
+{{~ if control.group == group[0] ~}}
+<a class="card-link" href="{{ site.basepath }}/controls/{{ control.slug }}/" data-find="{{ control.name + " " + control.summary | html.escape }}{{ for class in control.classes }} {{ class.name | html.escape }}{{ end }}">{{ include "shot.sbn-html" ("control-" + control.slug + "-card") "" "(max-width: 700px) 92vw, 300px" }}<span>{{ control.name }}</span></a>
+{{~ end ~}}
+{{~ end ~}}
+</div>
+</section>
+{{~ end ~}}
+</div>

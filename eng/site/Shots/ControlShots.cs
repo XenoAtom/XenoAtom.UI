@@ -27,9 +27,17 @@ internal static class ControlShots
     private static readonly ShotLook[] s_modes = [new("dark", Theme.Nocturne), new("light", Theme.Aubade)];
     private static readonly ShotLook[] s_looks = [.. s_modes, new("marcato", Theme.Marcato), new("draft", Theme.Aubade, new DraftSkin())];
 
+    // The words are the ones on the page
+    private static readonly (string Name, ControlState State)[] s_states =
+        [("Normal", ControlState.Normal), ("Hovered", ControlState.Hovered), ("Pressed", ControlState.Pressed), ("Focused", ControlState.Focused), ("Off", ControlState.Disabled)];
+
     public static IEnumerable<Shot> All => ControlList.All.SelectMany(Create);
 
     public static string GetExampleName(ControlPage page, int index) => $"control-{page.Slug}-{index + 1}";
+
+    /// <summary>Gets the states of a control on its page, and the names of their pictures.</summary>
+    public static IEnumerable<(string State, string Shot)> GetStates(ControlPage page)
+        => page.One is null ? [] : s_states.Select(state => (state.Name, $"control-{page.Slug}-{state.Name.ToLowerInvariant()}"));
 
     private static IEnumerable<Shot> Create(ControlPage page)
     {
@@ -50,6 +58,15 @@ internal static class ControlShots
             yield return new Shot<bool>(GetExampleName(page, i), () => (CreateWindow(example.Create, isCard: false), true), static (_, _) => { })
             {
                 Size = GetSize(page), Scale = 2, Quality = 80, Looks = s_modes, Part = static app => Inflate(FindContent(app), 24),
+            };
+        }
+
+        foreach (var ((_, name), (_, state)) in GetStates(page).Zip(s_states))
+        {
+            // All states of a control have one size, so that they stand in a line
+            yield return new Shot<bool>(name, () => (CreateWindow(() => page.One!().Id("one"), isCard: true), true), (app, _) => { state.Set(app, app.Find("one")); app.FinishMotion(); })
+            {
+                Size = new SizeF64(220 + (2 * Margin), 120 + (2 * Margin)), Scale = 2, Quality = 80, Looks = s_modes, Part = static app => Inflate(app.Find("one").Bounds, 14),
             };
         }
 

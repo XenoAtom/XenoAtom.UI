@@ -103,6 +103,7 @@
 :root[data-bs-theme="light"] {
     --ground: #ffffff;
     --card: #ffffff;
+    --stand: #eff1f4; // The ground of a window, as in the pictures
     --ground-rgb: 255, 255, 255;
     --plate: #f7f8fa;
     --key: #ffffff;
@@ -138,6 +139,7 @@
 :root[data-bs-theme="dark"] {
     --ground: #060911;
     --card: #0d121b;
+    --stand: #141923;
     --ground-rgb: 6, 9, 17;
     --plate: #141923;
     --key: #272f3e;
@@ -1008,5 +1010,168 @@ kbd {
         display: block;
         padding: .8rem 1.2rem;
         border-top: 1px solid var(--line);
+    }
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* ---------------------------------------------------------------------------
+   The controls: the overview, and the page of each
+   --------------------------------------------------------------------------- */
+
+.overview {
+    max-width: 1296px;
+    margin: 0 auto;
+    padding: 3.5rem clamp(20px, 4vw, 48px) 5rem;
+
+    h1 {
+        margin: 0;
+        font-family: var(--title);
+        font-size: clamp(2.4rem, 5vw, 3.6rem);
+        font-weight: 600;
+        letter-spacing: -.02em;
+    }
+
+    h1 + p {
+        max-width: 40rem;
+        margin: .8rem 0 0;
+        font-size: 1.15rem;
+    }
+
+    h2 {
+        margin: 3.5rem 0 0;
+        font-family: var(--title);
+        font-size: 1.7rem;
+        font-weight: 600;
+
+        small {
+            margin-left: .6rem;
+            font-family: var(--sans);
+            font-size: 1rem;
+            font-weight: 400;
+            color: var(--faint);
+        }
+    }
+
+    .cards {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr));
+        margin: 1.4rem 0 0;
+    }
+
+    .find {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        max-width: 34rem;
+        margin: 2rem 0 0;
+
+        .bi {
+            position: absolute;
+            left: 1rem;
+        }
+
+        input {
+            flex: 1;
+            height: 3rem;
+            padding-left: 2.7rem;
+        }
+
+        .found {
+            min-width: 5rem;
+            color: var(--faint);
+        }
+    }
+}
+
+/* A control stands on the ground of its window, with a line around it */
+.stand,
+.states,
+.looks figure {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.stand {
+    display: flex;
+    justify-content: center;
+    margin: 1.4rem 0;
+    padding: 1.2rem;
+    background: var(--stand);
+}
+
+#lunet .stand .shot,
+#lunet .states .shot,
+#lunet .looks .shot {
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.states {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-evenly;
+    gap: 1.2rem .4rem;
+    margin: 1.4rem 0;
+    padding: 1.2rem;
+    background: var(--card);
+
+    figure {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+        margin: 0;
+    }
+}
+
+.states figcaption,
+.looks figcaption {
+    font-size: .92rem;
+    color: var(--faint);
+}
+
+.looks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: 1.2rem;
+    margin: 1.4rem 0;
+
+    figure {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+    }
+
+    .shot {
+        max-height: 420px;
+        margin: auto !important;
+        object-fit: contain;
+    }
+
+    figcaption {
+        margin-top: auto;
+        padding: .7rem 1.1rem;
+        border-top: 1px solid var(--line);
+        background: var(--card);
+    }
+
+    // The ground of the picture goes on beside it
+    .look-light,
+    .look-draft {
+        background: #eff1f4;
+    }
+
+    .look-dark {
+        background: #141923;
+    }
+
+    .look-marcato {
+        background: #000;
     }
 }

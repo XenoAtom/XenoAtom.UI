@@ -37,6 +37,9 @@ internal sealed record ControlPage(string Name, params Type[] Types)
     /// <summary>Gets what the picture in the overview shows of the window, or <see langword="null"/> for everything in it.</summary>
     public Func<TestApplication, RectF64>? CardPart { get; init; }
 
+    /// <summary>Gets one control for the pictures of its states, or <see langword="null"/> when the pointer and the keyboard do not change how it looks.</summary>
+    public Func<Visual>? One { get; init; }
+
     /// <summary>Gets whether the examples of the gallery say something in a picture. A button that opens something does not.</summary>
     public bool HasExamples { get; init; } = true;
 
@@ -58,29 +61,29 @@ internal static class ControlList
 {
     public static ControlPage[] All { get; } =
     [
-        new("Button", typeof(Button)) { Card = ControlCards.Buttons },
-        new("Split button", typeof(SplitButton)) { Parts = [typeof(SplitButtonPart)], Card = ControlCards.Install, CardSteps = static app => app.Find(Role.Button, "More ways to install").Click() },
+        new("Button", typeof(Button)) { Card = ControlCards.Buttons, One = static () => new Button("Save").Primary() },
+        new("Split button", typeof(SplitButton)) { Parts = [typeof(SplitButtonPart)], Card = ControlCards.Install, CardSteps = static app => app.Find(Role.Button, "More ways to install").Click(), One = static () => new SplitButton("Install", new Menu(new MenuItem("Download only", static () => { }))) },
         new("Command", typeof(Command)) { Card = ControlCards.Commands },
         new("Drag and drop"),
         new("Drop zone", typeof(DropZone)),
-        new("Link", typeof(Link)),
+        new("Link", typeof(Link)) { One = static () => new Link("The guide", new Uri("https://xenoatom.github.io/ui/")) },
         new("Menu", typeof(Menu), typeof(MenuItem), typeof(MenuSeparator)) { Steps = static app => app.Find(Role.Button, "Edit").Click(), Room = new SizeF64(420, 400), HasExamples = false, Card = ControlCards.MenuButton, CardSteps = static app => app.Find(Role.Button).Click() },
 
-        new("Check box", typeof(CheckBox)),
-        new("Switch", typeof(Switch)) { Card = ControlCards.Switches },
-        new("Toggle button", typeof(ToggleButton)),
+        new("Check box", typeof(CheckBox)) { One = static () => new CheckBox("Keep the takes") { IsOn = true } },
+        new("Switch", typeof(Switch)) { Card = ControlCards.Switches, One = static () => new Switch("Follow the system") { IsOn = true } },
+        new("Toggle button", typeof(ToggleButton)) { One = static () => new ToggleButton("Snap") { IsOn = true } },
         new("Radio group", typeof(RadioGroup<>), typeof(RadioButton<>)),
         new("Segmented control", typeof(SegmentedControl<>)) { Parts = [typeof(SegmentButton)], Card = ControlCards.Only(SegmentedSample.Create, 0) },
         new("Select", typeof(Select<>)) { Parts = [typeof(SelectItem)], Steps = static app => app.Find(Role.ComboBox, "Sample rate").Expand(), Room = new SizeF64(420, 360) },
         new("Combo box", typeof(ComboBox), typeof(ComboBox<>)) { Parts = [typeof(ComboRow)], Steps = static app => app.Find(Role.ComboBox, "City").Expand(), Room = new SizeF64(420, 520) },
-        new("Slider", typeof(Slider)) { Card = ControlCards.Sliders },
-        new("Dial", typeof(Dial)),
+        new("Slider", typeof(Slider)) { Card = ControlCards.Sliders, One = static () => new Slider(new State<double>(.5)) { Name = "Volume", Width = 120 } },
+        new("Dial", typeof(Dial)) { One = static () => new Dial(new State<double>(.6)) { Name = "Volume" } },
 
-        new("Text box", typeof(TextBox), typeof(TextBox<>)),
+        new("Text box", typeof(TextBox), typeof(TextBox<>)) { One = static () => new TextBox { Name = "Name", Text = "Mika", Width = 120 } },
         new("Text area", typeof(TextArea)),
-        new("Search box", typeof(SearchBox)),
-        new("Number box", typeof(NumberBox<>)),
-        new("Date picker", typeof(DatePicker)) { Parts = [typeof(CalendarDay)], Steps = static app => app.Find(Role.DatePicker, "From").Expand(), Room = new SizeF64(420, 520), Card = ControlCards.Day, CardSteps = static app => app.Find(Role.DatePicker).Expand() },
+        new("Search box", typeof(SearchBox)) { One = static () => new SearchBox { Name = "Search", Width = 120 } },
+        new("Number box", typeof(NumberBox<>)) { One = static () => new NumberBox<int>(new State<int>(48)) { Name = "Tracks", Width = 120 } },
+        new("Date picker", typeof(DatePicker)) { Parts = [typeof(CalendarDay)], Steps = static app => app.Find(Role.DatePicker, "From").Expand(), Room = new SizeF64(420, 520), Card = ControlCards.Day, CardSteps = static app => app.Find(Role.DatePicker).Expand(), One = static () => new DatePicker(new State<DateOnly>(new DateOnly(2027, 1, 7))) { Name = "From", Width = 120 } },
         new("Time picker", typeof(TimePicker)),
         new("Color picker", typeof(ColorPicker), typeof(ColorPanel), typeof(ColorArea), typeof(ColorFader), typeof(ColorSwatch)) { Card = ControlCards.Colors },
         new("Field", typeof(Field), typeof(Form)),
