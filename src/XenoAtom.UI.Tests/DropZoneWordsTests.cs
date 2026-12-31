@@ -171,15 +171,22 @@ public sealed class DropZoneWordsTests
     }
 
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void WhatHasLandedInIt_IsMarked_AlsoWithoutAWay(bool isFromAnotherApp)
+    [DataRow("drag")]
+    [DataRow("another app")]
+    [DataRow("paste")]
+    public void WhatHasLandedInIt_IsMarked_AlsoWithoutAWay(string from)
     {
         var items = new BindableList<string>(["a", "b"]);
         var list = new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { ItemText = static item => item };
         var zone = new DropZone("Drop here") { ShowsContent = true, Content = list }.Take((string text) => items.Insert(1, text)).TakeFiles((FileList files) => items.Insert(1, files[0].Name));
         using var app = Show(new TextBlock("new").Drag(static () => new DragData("new")), zone);
-        if (isFromAnotherApp)
+        if (from == "paste")
+        {
+            app.Find(Role.ListItem, "a").Click();
+            app.System.Clipboard.Data = new ClipboardData { Text = "new" };
+            app.PressKey(Key.V, KeyModifiers.Control);
+        }
+        else if (from == "another app")
         {
             app.System.Drag.MoveTo(app.Find<DropZone>());
             app.System.Drag.Drop("/tmp/a.png");

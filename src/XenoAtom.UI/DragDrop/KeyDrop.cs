@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.DragDrop;
 
@@ -196,7 +197,7 @@ internal sealed class KeyDrop(Application application)
                     break;
                 }
 
-                Take(targets[i], data, content);
+                Take(window, targets[i], data, content);
                 return;
             }
         }
@@ -208,7 +209,7 @@ internal sealed class KeyDrop(Application application)
         }
     }
 
-    private void Take(DropTarget target, DragData data, object content)
+    private void Take(Window window, DropTarget target, DragData data, object content)
     {
         // What was cut is somewhere else now. A copy can be pasted again.
         var cut = _copied is { IsCut: true } copied && ReferenceEquals(copied.Data, data) ? copied : null;
@@ -220,14 +221,33 @@ internal sealed class KeyDrop(Application application)
         var effect = DropEffect.None;
         try
         {
+            var mark = (_event.Target as IDropWatcher)?.WatchLanding();
             target.Drop(_event, data, content);
             effect = _event.Effect;
+            if (mark is not null && window.Application is not null)
+            {
+                MarkAfterLayout(window, mark);
+            }
         }
         finally
         {
             _event.End();
             cut?.End(effect);
         }
+    }
+
+    /// <summary>Lets whoever has taken it mark what is new, as after a drag, when that has its place.</summary>
+    private static void MarkAfterLayout(Window window, Func<RectF64?> mark)
+    {
+        Run? run = null;
+        run = window.Queue.Add(
+            () =>
+            {
+                using var untracked = Run.Untracked();
+                run!.Dispose();
+                mark();
+            },
+            Phase.Group.GetOrder(0));
     }
 
     // Windows can add some zeros at the end.
