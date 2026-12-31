@@ -82,4 +82,39 @@ public sealed class GallerySynthTests
         Assert.AreEqual("-30.0 dB", app.Find(Role.Slider, "Volume").Value);
         Assert.IsNotNull(app.Capture());
     }
+
+    [TestMethod]
+    public void TheFastestMovement_DoesNotSeemToStandStill()
+    {
+        using var app = new TestApplication(static () => new Window("Test") { Width = 1000, Height = 900, Content = SynthPage.Create() });
+        var voice = new SynthVoice();
+        voice.Rate.Value = app.Find(Role.Slider, "Rate").Node.Range!.Value.Maximum;
+        var places = new HashSet<double>();
+        for (var i = 0; i < 10; i++)
+        {
+            voice.Advance(.05);
+            places.Add(Math.Round(voice.LiveCutoff.Value));
+        }
+
+        Assert.IsGreaterThan(2, places.Count);
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void TheSound_MovesWithFewAllocations()
+    {
+        using var app = new TestApplication(static () => new Window("Test") { Width = 1000, Height = 900, Content = SynthPage.Create() });
+        Play();
+        Play();
+        var bytes = app.Allocations(Play);
+        Assert.IsLessThan(5_000, bytes);
+
+        void Play()
+        {
+            for (var i = 0; i < 10; i++)
+            {
+                app.Advance(TimeSpan.FromMilliseconds(50));
+            }
+        }
+    }
 }

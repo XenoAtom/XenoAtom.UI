@@ -20,6 +20,9 @@ internal static class SynthPage
     // Below this level nothing is heard, and the meters end.
     private const double Silence = -60;
 
+    // The page asks 20 times in a second where the filter is. With a faster one nobody could follow it, and at 20 it would seem to stand still.
+    private const double MostRate = 8;
+
     private static readonly TimeSpan s_interval = TimeSpan.FromMilliseconds(50);
     private static readonly ValueMarks s_waveMarks = ValueMarks.Named((0, "Sine"), (1, "Tri"), (2, "Saw"), (3, "Square"), (4, "Noise"));
     private static readonly ValueMarks s_cutoffMarks = ValueMarks.Named((20, "20"), (200, "200"), (2_000, "2k"), (20_000, "20k"));
@@ -40,20 +43,20 @@ internal static class SynthPage
                 LineSpacing = 12,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             }.With(
-                CreatePanel("Oscillator", Icons.Wave, ThemeColor.Chart2, new Canvas { Name = "Wave", Ground = context => DrawWave(context, voice) },
+                CreatePanel("Oscillator", Icons.Wave, ThemeColor.Chart2, new Canvas { Name = "Wave", Ground = CreateWave(voice) },
                     CreateKnob("Wave", new Dial(voice.Wave) { Maximum = 4, Step = 1, Marks = s_waveMarks, Color = ThemeColor.Chart2, Width = 138 }, null),
                     CreateKnob("Octave", new Dial(voice.Octave) { Minimum = -2, Maximum = 2, Step = 1, FillFrom = 0, DefaultValue = 0, Kind = DialKind.Lights, Color = ThemeColor.Chart2 }, () => $"{voice.Octave.Value:+0;-0;0}"),
                     CreateKnob("Tune", new Dial(voice.Tune) { Minimum = -50, Maximum = 50, Step = 1, FillFrom = 0, DefaultValue = 0, Color = ThemeColor.Chart2 }, () => $"{voice.Tune.Value:+0;-0;0} ct")),
-                CreatePanel("Filter", Icons.Filter, ThemeColor.Chart1, new Canvas { Name = "Filter", Ground = context => DrawFilter(context, voice) },
+                CreatePanel("Filter", Icons.Filter, ThemeColor.Chart1, new Canvas { Name = "Filter", Ground = CreateFilter(voice) },
                     CreateKnob("Cutoff", new Dial(voice.Cutoff) { Minimum = 20, Maximum = 20_000, Scale = ValueScale.Logarithmic, Marks = s_cutoffMarks, DefaultValue = 640, Color = ThemeColor.Chart1, Width = 104 }.Modulation(voice.Depth).LiveValue(voice.LiveCutoff), () => GetFrequency(voice.Cutoff.Value)),
                     CreateKnob("Resonance", new Dial(voice.Resonance) { Minimum = -6, Maximum = 24, DefaultValue = 0, Color = ThemeColor.Chart1, Width = 56 }, () => $"{voice.Resonance.Value:0.0} dB")),
-                CreatePanel("Envelope", Icons.ChartLine, ThemeColor.Chart6, new Canvas { Name = "Envelope", Ground = context => DrawEnvelope(context, voice) },
+                CreatePanel("Envelope", Icons.ChartLine, ThemeColor.Chart6, new Canvas { Name = "Envelope", Ground = CreateEnvelope(voice) },
                     CreateFader("Attack", new Slider(voice.Attack) { Color = ThemeColor.Chart6, Minimum = 1, Maximum = 4_000, Scale = s_time }, () => GetTime(voice.Attack.Value)),
                     CreateFader("Decay", new Slider(voice.Decay) { Color = ThemeColor.Chart6, Minimum = 1, Maximum = 4_000, Scale = s_time }, () => GetTime(voice.Decay.Value)),
                     CreateFader("Sustain", new Slider(voice.Sustain) { Color = ThemeColor.Chart6 }, () => $"{voice.Sustain.Value:P0}"),
                     CreateFader("Release", new Slider(voice.Release) { Color = ThemeColor.Chart6, Minimum = 1, Maximum = 8_000, Scale = s_time }, () => GetTime(voice.Release.Value))),
-                CreatePanel("Movement", Icons.Sync, ThemeColor.Chart5, new Canvas { Name = "Movement", Ground = context => DrawMovement(context, voice) },
-                    CreateKnob("Rate", new Dial(voice.Rate) { Minimum = .1, Maximum = 20, Scale = ValueScale.Logarithmic, DefaultValue = 1, Color = ThemeColor.Chart5, Width = 56 }, () => $"{voice.Rate.Value:0.0#} Hz"),
+                CreatePanel("Movement", Icons.Sync, ThemeColor.Chart5, new Canvas { Name = "Movement", Ground = CreateMovement(voice) },
+                    CreateKnob("Rate", new Dial(voice.Rate) { Minimum = .1, Maximum = MostRate, Scale = ValueScale.Logarithmic, DefaultValue = 1, Color = ThemeColor.Chart5, Width = 56 }, () => $"{voice.Rate.Value:0.0#} Hz"),
                     CreateKnob("Depth", new Dial(voice.Depth) { Minimum = -1, FillFrom = 0, DefaultValue = 0, Color = ThemeColor.Chart5, Width = 56 }, () => $"{voice.Depth.Value:P0}")),
                 CreatePanel("Amplifier", Icons.Faders, ThemeColor.Chart3, null,
                     CreateKnob("Drive", new Dial(voice.Drive) { Kind = DialKind.Ring, Colors = s_heat, DefaultValue = 0, ShowsValue = true, Format = static value => $"{value:P0}", Width = 72 }, null),
@@ -138,31 +141,21 @@ internal static class SynthPage
 
     private static string GetTime(double value) => value >= 1000 ? $"{value / 1000:0.0} s" : $"{value:0} ms";
 
-    private static void DrawWave(CanvasContext context, SynthVoice voice)
-    {
-        var wave = (int)voice.Wave.Value;
-        DrawCurve(context, ThemeColor.Chart2, .5, x => .5 - (.38 * SynthVoice.GetWave(wave, x * 2 % 1)));
-    }
+    private static CanvasPainter CreateWave(SynthVoice voice) => CreateCurve(ThemeColor.Chart2, .5, x => .5 - (.38 * SynthVoice.GetWave((int)voice.Wave.Value, x * 2 % 1)));
 
-    private static void DrawFilter(CanvasContext context, SynthVoice voice)
-    {
-        // Both axes are those that people know: each decade has the same width, and 48 dB are the height.
-        var live = voice.LiveCutoff.Value;
-        DrawCurve(context, ThemeColor.Chart1, 1, x => Math.Clamp(.52 - (20 * Math.Log10(voice.GetFilter(20 * Math.Pow(1000, x), live)) / 52), .04, 1));
-    }
+    // Both axes are those that people know: each decade has the same width, and 48 dB are the height.
+    private static CanvasPainter CreateFilter(SynthVoice voice)
+        => CreateCurve(ThemeColor.Chart1, 1, x => Math.Clamp(.52 - (20 * Math.Log10(voice.GetFilter(20 * Math.Pow(1000, x), voice.LiveCutoff.Value)) / 52), .04, 1));
 
-    private static void DrawMovement(CanvasContext context, SynthVoice voice)
-    {
-        // Two seconds.
-        var (rate, depth) = (voice.Rate.Value, voice.Depth.Value);
-        DrawCurve(context, ThemeColor.Chart5, .5, x => .5 - (.42 * depth * (.5 - (.5 * Math.Cos(Math.Tau * rate * 2 * x)))));
-    }
+    // Two seconds.
+    private static CanvasPainter CreateMovement(SynthVoice voice)
+        => CreateCurve(ThemeColor.Chart5, .5, x => .5 - (.42 * voice.Depth.Value * (.5 - (.5 * Math.Cos(Math.Tau * voice.Rate.Value * 2 * x)))));
 
-    private static void DrawEnvelope(CanvasContext context, SynthVoice voice)
+    private static CanvasPainter CreateEnvelope(SynthVoice voice)
     {
-        var (attack, decay, release, sustain) = (GetWidth(voice.Attack.Value, 4_000), GetWidth(voice.Decay.Value, 4_000), GetWidth(voice.Release.Value, 8_000), voice.Sustain.Value);
-        DrawCurve(context, ThemeColor.Chart6, 1, x =>
+        return CreateCurve(ThemeColor.Chart6, 1, x =>
         {
+            var (attack, decay, release, sustain) = (GetWidth(voice.Attack.Value, 4_000), GetWidth(voice.Decay.Value, 4_000), GetWidth(voice.Release.Value, 8_000), voice.Sustain.Value);
             var level = x < attack ? x / attack
                 : x < attack + decay ? 1 - ((1 - sustain) * (x - attack) / decay)
                 : x < 1 - release ? sustain
@@ -173,12 +166,17 @@ internal static class SynthPage
         static double GetWidth(double time, double longest) => .02 + (.28 * Math.Cbrt(time / longest));
     }
 
-    /// <summary>Draws a curve in a well, with a soft area down or up to a line.</summary>
-    /// <param name="context">What it draws with.</param>
+    /// <summary>Creates what draws a curve in a well, with a soft area down or up to a line. It keeps the memory for the shapes, because the curve of the filter changes many times in a second.</summary>
     /// <param name="color">The color.</param>
     /// <param name="ground">Where the area ends, from 0 at the top to 1.</param>
     /// <param name="get">Gets the height of a place, both from 0 to 1.</param>
-    private static void DrawCurve(CanvasContext context, ThemeColor color, double ground, Func<double, double> get)
+    private static CanvasPainter CreateCurve(ThemeColor color, double ground, Func<double, double> get)
+    {
+        var (line, fill) = (new PathBuilder(), new PathBuilder());
+        return context => DrawCurve(context, color, ground, get, line, fill);
+    }
+
+    private static void DrawCurve(CanvasContext context, ThemeColor color, double ground, Func<double, double> get, PathBuilder line, PathBuilder fill)
     {
         var all = context.Bounds;
         context.Surface(all, 6, ThemeColor.Well, Relief.Well);
@@ -189,8 +187,8 @@ internal static class SynthPage
 
         var area = all.Deflate(8);
         var count = Math.Max(2, (int)area.Width);
-        var (line, fill) = (new PathBuilder(), new PathBuilder());
-        fill.MoveTo(new PointF64(area.Left, area.Top + (ground * area.Height)));
+        line.Clear();
+        fill.Clear().MoveTo(new PointF64(area.Left, area.Top + (ground * area.Height)));
         for (var i = 0; i <= count; i++)
         {
             var x = (double)i / count;
@@ -201,7 +199,7 @@ internal static class SynthPage
 
         fill.LineTo(new PointF64(area.Right, area.Top + (ground * area.Height)));
         context.Recorder.Fill(fill, context.GetColor(color).WithAlpha(.18), context.Transform);
-        context.Line(line.Build(), 2, color);
+        context.Recorder.Stroke(line, new Stroke(2) { Cap = LineCap.Round, Join = LineJoin.Round }, context.GetColor(color), context.Transform);
     }
 
     private static Canvas CreateKeys(SynthVoice voice)
