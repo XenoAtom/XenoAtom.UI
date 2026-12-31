@@ -370,6 +370,8 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
 
         public TKey[] Keys => keys;
 
+        public override Visual View => source.List;
+
         public override int Count => keys.Length;
 
         public override SizeF64 Size

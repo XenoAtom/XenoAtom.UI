@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Reactive;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
@@ -205,6 +206,49 @@ public sealed class DropZoneTests
 
         app.Find(Role.Text, "apple").DragTo(app.Find<DropZone>());
         AssertSaid("apple");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void WhatIsRefusedWithAReason_IsNotTakenAsAText(bool byKeys)
+    {
+        var zone = new DropZone("Drop here").Take((Fruit _) => _said.Add("fruit"), static _ => "No fruits").Take((string text) => _said.Add(text)).TakeFiles(static _ => { });
+        var stone = new Button("stone").Drag(static () => new DragData(new Fruit("stone"), "stone"));
+        using var app = Show(stone, zone);
+        if (byKeys)
+        {
+            app.PressKey(Key.Tab);
+            app.PressKey(Key.C, KeyModifiers.Control);
+            app.PressKey(Key.Tab);
+            app.PressKey(Key.V, KeyModifiers.Control);
+        }
+        else
+        {
+            app.MovePointer(app.Find(Role.Button, "stone").Node.Bounds.Center);
+            app.PointerDown();
+            app.MovePointer(app.Find<DropZone>().Node.Bounds.Center);
+            Assert.AreEqual(DropZoneState.Refused, zone.State);
+            app.PointerUp();
+        }
+
+        AssertSaid();
+        Assert.AreEqual(DropZoneState.Rest, zone.State);
+    }
+
+    [TestMethod]
+    public void WhatIsInItAlready_IsNotTakenAgain()
+    {
+        var fruits = new BindableList<Fruit>([new("apple"), new("pear")]);
+        var zone = new DropZone("Drop here") { ShowsContent = true }.Take((Fruit fruit) => _said.Add(fruit.Name));
+        zone.Content = new ListView<Fruit, string>(fruits, static fruit => fruit.Name, static fruit => new TextBlock(fruit.Value.Name)) { Height = 80, ItemText = static fruit => fruit.Name }.DragItems(static items => new DragData(items[0]));
+        using var app = Show(zone);
+        app.MovePointer(app.Find(Role.ListItem, "apple").Node.Bounds.Center);
+        app.PointerDown();
+        app.MovePointer(app.Find(Role.Text, "Drop here").Node.Bounds.Center);
+        Assert.AreEqual(DropZoneState.Rest, zone.State);
+        app.PointerUp();
+        AssertSaid();
     }
 
     [TestMethod]

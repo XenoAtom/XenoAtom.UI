@@ -61,7 +61,8 @@ public sealed class DropEvent
     /// <summary>Gets or sets whether the target has made room for what is dropped, so that the room says where it lands and not <see cref="Mark"/>.</summary>
     internal bool HasRoom { get; set; }
 
-    /// <summary>Takes nothing, as <see cref="DropEffect.None"/> does, and says why. The person reads it beside the pointer when no target around this one takes it.</summary>
+    /// <summary>Takes nothing, as <see cref="DropEffect.None"/> does, and says why. The person reads it beside the pointer when no target around this one takes it. The other handlers of
+    /// this visual are not asked then, so a document that was refused does not come as a text.</summary>
     /// <param name="reason">A few words, such as "Only pictures".</param>
     /// <exception cref="ArgumentException"><paramref name="reason"/> is empty.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="reason"/> is <see langword="null"/>.</exception>

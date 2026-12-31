@@ -169,9 +169,10 @@ internal sealed class KeyDrop(Application application)
                 continue;
             }
 
+            var refusedOrder = -1;
             for (var i = 0; i < targets.Count; i++)
             {
-                if (!targets[i].TryFind(data, out var content) || content is null)
+                if (targets[i].Order == refusedOrder || !targets[i].TryFind(data, out var content) || content is null)
                 {
                     continue;
                 }
@@ -186,6 +187,7 @@ internal sealed class KeyDrop(Application application)
                 targets[i].Over(_event, data, content);
                 if (_event.Effect == DropEffect.None || !ReferenceEquals(visual.SystemWindow, window))
                 {
+                    refusedOrder = _event.Refusal is null ? refusedOrder : targets[i].Order;
                     refusal ??= _event.Refusal;
                     continue;
                 }

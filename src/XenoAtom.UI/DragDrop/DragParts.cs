@@ -232,7 +232,7 @@ internal abstract class DropTarget
 }
 
 /// <inheritdoc/>
-internal sealed class DropTarget<T>(Action<DropEvent, T?>? over, Action<DropEvent, T> drop) : DropTarget
+internal class DropTarget<T>(Action<DropEvent, T?>? over, Action<DropEvent, T> drop) : DropTarget
     where T : class
 {
     public override bool TryFind(DragData? data, out object? content) => CanFind(data, out content);

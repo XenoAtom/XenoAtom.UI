@@ -378,9 +378,11 @@ internal sealed class DragSession : DragController
                 continue;
             }
 
+            // What was refused with a reason is not taken as something else, such as the text of a document.
+            var refusedOrder = -1;
             for (var i = 0; i < targets.Count; i++)
             {
-                if (!targets[i].TryFind(_data, out var content))
+                if (targets[i].Order == refusedOrder || !targets[i].TryFind(_data, out var content))
                 {
                     continue;
                 }
@@ -393,6 +395,7 @@ internal sealed class DragSession : DragController
                     break;
                 }
 
+                refusedOrder = _event.Refusal is null ? refusedOrder : targets[i].Order;
                 if (_refusal is not { Reason: not null })
                 {
                     _refusal = _event.Refusal is { } reason ? (visual, reason) : _refusal ?? (visual, null);

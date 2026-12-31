@@ -7,6 +7,9 @@ namespace XenoAtom.UI.DragDrop;
 /// <summary>The rows of a list that somebody drags, or has cut or copied.</summary>
 internal abstract class DraggedRows
 {
+    /// <summary>Gets the list, the tree or the grid from which they come.</summary>
+    public abstract Visual View { get; }
+
     /// <summary>Gets how many there are.</summary>
     public abstract int Count { get; }
 

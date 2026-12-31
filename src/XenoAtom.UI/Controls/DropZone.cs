@@ -16,6 +16,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// <para>With <see cref="TakeFiles(Action{FileList}, ReadOnlySpan{FileDialogFilter})"/> it also has a button that opens the dialog of the system, for somebody who does not drag.</para>
 /// <para>While <see cref="ShowsContent"/> is set, it shows its <see cref="Content"/>, and its own words are in one line below it.</para>
+/// <para>What somebody drags out of a list in its <see cref="Content"/> is in it already, so it does not take it again.</para>
 /// <para>With <see cref="IsOverlay"/> it takes no room for itself, and is there only during a drag. So a whole window can be one.</para>
 /// </remarks>
 public sealed partial class DropZone : Control, IDropWatcher
@@ -152,7 +153,8 @@ public sealed partial class DropZone : Control, IDropWatcher
 
         (_takeFiles, _filters, CanChoose) = (take, [.. filters], true);
         _refusals.Add(data => data.Find<FileList>() is { } found && Filter(found).Count > 0 ? null : "");
-        DragParts.Get(this).AddTarget(new DropTarget<FileList>(
+        DragParts.Get(this).AddTarget(new ZoneTarget<FileList>(
+            this,
             (e, files) =>
             {
                 if (files is not null && Filter(files).Count == 0)
@@ -189,7 +191,8 @@ public sealed partial class DropZone : Control, IDropWatcher
         ArgumentNullException.ThrowIfNull(take);
         ArgumentNullException.ThrowIfNull(refuse);
         _refusals.Add(data => data.Find<TData>() is { } found ? refuse(found) : "");
-        DragParts.Get(this).AddTarget(new DropTarget<TData>(
+        DragParts.Get(this).AddTarget(new ZoneTarget<TData>(
+            this,
             (e, data) =>
             {
                 if (data is not null && refuse(data) is { } reason)
@@ -301,6 +304,18 @@ public sealed partial class DropZone : Control, IDropWatcher
         semantics.States |= State == DropZoneState.Working ? SemanticStates.Busy : SemanticStates.None;
     }
 
+    /// <summary>Gets whether something is dragged that is in the zone already.</summary>
+    private bool IsOwn(DragData? data)
+    {
+        var visual = data?.Rows?.View;
+        while (visual is not null && !ReferenceEquals(visual, this))
+        {
+            visual = visual.Parent;
+        }
+
+        return visual is not null;
+    }
+
     private string? GetTitle()
     {
         var words = UIStrings.Of(this);
@@ -393,6 +408,16 @@ public sealed partial class DropZone : Control, IDropWatcher
     {
         (Reason, State) = (exception.Message, DropZoneState.Failed);
         SystemWindow?.Announce(exception.Message, isUrgent: true);
+    }
+
+    private sealed class ZoneTarget<TData>(DropZone owner, Action<DropEvent, TData?> over, Action<DropEvent, TData> drop) : DropTarget<TData>(over, drop)
+        where TData : class
+    {
+        public override bool TryFind(DragData? data, out object? content)
+        {
+            content = null;
+            return !owner.IsOwn(data) && base.TryFind(data, out content);
+        }
     }
 
     private sealed class Body(DropZone owner) : Structure
