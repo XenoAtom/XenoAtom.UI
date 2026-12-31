@@ -217,6 +217,12 @@ public sealed partial class DockView : Visual, IDockRoom
 
     private void OnLayoutChanged(DockLayout next)
     {
+        if (_drag is { } drag && Bind.Previewed.Peek() is not null)
+        {
+            // The hand can rest, and the user sees what the app has changed.
+            Preview(drag.Wanted);
+        }
+
         var before = _told;
         _told = next;
         if (Changed is not { } changed || before is null)
@@ -261,9 +267,9 @@ public sealed partial class DockView : Visual, IDockRoom
             using var untracked = Run.Untracked();
             var index = view.IndexOf(tab);
             var place = index + 1 < view.Tabs.Count ? DockPlace.Before(_byTab[view.Tabs[index + 1]].Key) : index > 0 ? DockPlace.With(_byTab[view.Tabs[index - 1]].Key) : (DockPlace?)null;
-            if (place is { } next)
+            if (place is { } wanted && Bind.Layout.Peek().Move(pane.Key, wanted) is var next && IsAccepted([pane], next))
             {
-                Change(Bind.Layout.Peek().Move(pane.Key, next));
+                Change(next);
             }
         }
 
@@ -654,10 +660,9 @@ public sealed partial class DockView : Visual, IDockRoom
         }
 
         view!.Row.Gap = gap;
-        view.Row.WidthBefore = drag?.Rows.TryGetValue(group.Id, out var before) == true ? before.Width : null;
         var open = group.Selected is { } selected && Find(selected) is { } wanted && drag?.Has(selected) != true && wanted.Tab is { } wantedTab && ReferenceEquals(wantedTab.View, view)
             ? wantedTab
-            : FindOpen(view, layout);
+            : FindOpen(view, layout, group.Id);
         if (!ReferenceEquals(view.SelectedTab, open))
         {
             view.ChooseFromDock(open);
@@ -666,9 +671,14 @@ public sealed partial class DockView : Visual, IDockRoom
         return view;
     }
 
-    /// <summary>Finds the tab that opens in a row whose own one is away: the one that was used last.</summary>
-    private Tab FindOpen(TabView view, DockLayout layout)
+    /// <summary>Finds the tab that is open in a row while a drag shows another one there: its own one, or without it the one that was used last.</summary>
+    private Tab FindOpen(TabView view, DockLayout layout, int id)
     {
+        if (FindGroup(Bind.Layout.Peek(), id)?.Selected is { } own && _panes.GetValueOrDefault(own)?.Tab is { } there && ReferenceEquals(there.View, view))
+        {
+            return there;
+        }
+
         foreach (var key in layout.Recent)
         {
             if (_panes.GetValueOrDefault(key)?.Tab is { } tab && ReferenceEquals(tab.View, view))

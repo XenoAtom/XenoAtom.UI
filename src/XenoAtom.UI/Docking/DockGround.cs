@@ -159,20 +159,24 @@ internal sealed partial class DockGround : Visual
             context.Arrange(empty, _shown.Documents, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
-        var ends = ArrangeTitle(context);
+        var (ends, lifted) = (ArrangeTitle(context), _view.Lifted);
         foreach (var (group, place) in _shown.Groups)
         {
             if (_view.FindRow(group.Id) is { } row && ReferenceEquals(row.Parent, this))
             {
                 row.IsInTitle = _title is not null && place.Top <= bounds.Top;
                 row.RowInsets = row.IsInTitle ? new InsetsF64(place.Left <= bounds.Left ? ends.Left : 0, 0, place.Right >= bounds.Right ? ends.Right : 0, 0) : default;
+
+                // The window can get another size during a drag, so the width comes from the layout without what the drag shows.
+                var before = _base.FindPlace(group.Id) is { } old && lifted?.Rows.GetValueOrDefault(group.Id) is { } known ? (Room: Math.Max(0, old.Width - known.Rest), known.Tabs) : ((double Room, IReadOnlyDictionary<Visual, double> Tabs)?)null;
+                (row.Row.WidthBefore, row.Row.WidthsBefore) = (before?.Room, before?.Tabs);
                 context.Arrange(row, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
             }
         }
 
-        if (_view.Lifted is { } drag && ReferenceEquals(drag.Ground, this))
+        if (lifted is not null && ReferenceEquals(lifted.Ground, this))
         {
-            ArrangeRoom(context, drag);
+            ArrangeRoom(context, lifted);
         }
 
         ArrangePeek(context, layout);

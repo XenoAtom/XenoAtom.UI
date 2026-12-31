@@ -459,7 +459,7 @@ public sealed partial class TabView : Control
     /// <summary>A key comes to a tab.</summary>
     internal void OnTabKey(Tab tab, ref KeyEvent e)
     {
-        if (e is { Modifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right } && _held is null && Bind.CanMoveTabs.Peek())
+        if (e is { Modifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right } && _held is null && Bind.CanMoveTabs.Peek() && Dock?.CanLift(tab) != false)
         {
             e.IsHandled = true;
             MoveTab(tab, (e.Key == Key.Right) == IsRightToLeft ? -1 : 1);
@@ -534,7 +534,7 @@ public sealed partial class TabView : Control
     /// <param name="pointer">Where the pointer is, from the left side of the row.</param>
     internal void Drag(double pointer)
     {
-        if (_held is not { } tab || !Bind.CanMoveTabs.Peek())
+        if (_held is not { } tab || !Bind.CanMoveTabs.Peek() || Dock?.CanLift(tab) == false)
         {
             return;
         }

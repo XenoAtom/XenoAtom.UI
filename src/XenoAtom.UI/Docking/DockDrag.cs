@@ -47,10 +47,13 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
     public double RowWidth { get; init; } = tab.Bind.Size.Peek().Width;
 
     /// <summary>
-    /// Gets where the tabs begin in each group and how wide their row is, by the number of the group, as it was before the drag. The place of the pointer is looked up with this, and not with the
-    /// rows that are seen: these get wider and narrower with what the drag shows.
+    /// Gets how each row of tabs was before the drag, by the number of its group. The place of the pointer is looked up with this, and not with the rows that are seen: these get wider and
+    /// narrower with what the drag shows.
     /// </summary>
-    public required IReadOnlyDictionary<int, (double Left, double Width)> Rows { get; init; }
+    public required IReadOnlyDictionary<int, DockRowPlace> Rows { get; init; }
+
+    /// <summary>Gets or sets the layout from which the preview was made.</summary>
+    public DockLayout? Layout { get; set; }
 
     /// <summary>Gets or sets the place at the pointer, also when the app refuses it.</summary>
     public DockPlace? Wanted { get; set; }
@@ -116,3 +119,9 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
     /// <summary>Gets the layout after it has gone to a place.</summary>
     public DockLayout GetNext(DockLayout layout, DockPlace place) => IsGroup ? layout.MoveGroup(Key, place) : layout.Move(Key, place);
 }
+
+/// <summary>A row of tabs as it was before a drag.</summary>
+/// <param name="Left">Where the tabs begin in their group.</param>
+/// <param name="Rest">How much wider the group is than the row.</param>
+/// <param name="Tabs">How wide each tab was that was seen.</param>
+internal sealed record DockRowPlace(double Left, double Rest, IReadOnlyDictionary<Visual, double> Tabs);
