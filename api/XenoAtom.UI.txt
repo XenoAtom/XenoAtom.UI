@@ -1948,7 +1948,7 @@ sealed class LineChart : Chart
   [Bindable] ChartAxis XAxis { get; set; }
   void ArrangePlot(ArrangeContext context, RectF64 area)
   bool HasNamesAtEnds(SizeF64 room)
-  void Zoom(double factor, double center)
+  void ZoomBy(double factor, double center)
 
 sealed class LineCursor : Control // only the library creates one
   LineChart Chart { get; }
