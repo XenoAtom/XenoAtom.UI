@@ -561,6 +561,53 @@ public sealed class Application
         }
     }
 
+    /// <summary>Opens a window as <see cref="Show(Window)"/> does, and waits until it has closed.</summary>
+    /// <param name="window">The window. It is not open yet.</param>
+    /// <returns>A task that ends after <see cref="Window.Closed"/>, also when the system cannot create the window.</returns>
+    /// <remarks>
+    /// This is for a window with an answer. The answer is a variable, which a button sets before it closes the window:
+    /// <code>
+    /// int? copies = null;
+    /// var window = new Window("Print") { Owner = Application.Current.Windows[0], IsModal = true, SizeToContent = true };
+    /// window.Content = new Button("Print").Click(() => { copies = 1; window.Close(); });
+    /// await Application.Current.ShowAsync(window);
+    /// </code>
+    /// <see cref="Dialog"/> has the questions with a text and some buttons.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The window is open already, or <see cref="Show(Window)"/> cannot open it.</exception>
+    /// <exception cref="PlatformNotSupportedException">The window system has only one window. See <see cref="Features"/>.</exception>
+    public Task ShowAsync(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        Dispatcher.VerifyAccess();
+        if (window.IsOpen)
+        {
+            throw new InvalidOperationException($"{window} is open already.");
+        }
+
+        // Who waits goes on at once, as with a dialog. The window is gone when it tells that it has closed.
+        var closed = new TaskCompletionSource();
+        window.Closed += OnClosed;
+        try
+        {
+            Show(window);
+        }
+        catch
+        {
+            window.Closed -= OnClosed;
+            throw;
+        }
+
+        return closed.Task;
+
+        void OnClosed(object? sender, EventArgs e)
+        {
+            window.Closed -= OnClosed;
+            closed.TrySetResult();
+        }
+    }
+
     /// <summary>Opens the first window. It has no owner, and there is no other place for it.</summary>
     internal void Open(Window window)
     {

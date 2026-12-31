@@ -37,6 +37,58 @@ Application.Current.Show(editor);
 - **Errors:** a window that cannot be created, or a frame that cannot be drawn, is an error of the app like others: `Application.Failed` gets it, or `Application.Run` throws it.
 - **Signals:** SIGTERM and SIGINT, such as Ctrl+C in a terminal, close the windows like the command of the system that ends an app, with `CloseReason.System` for `Closing`. The program goes on after `Application.Run`. When the app hangs, a signal ends it at once, or a second one does. A platform of your own does this itself, as the one of SDL does.
 
+### A window with an answer
+
+`Application.ShowAsync` opens a window and waits until it has closed. The answer is a variable:
+
+```csharp
+int? copies = null;
+var number = new State<int>(1);
+var window = new Window("Print") { Owner = Application.Current.Windows[0], IsModal = true, SizeToContent = true };
+window.Content = new VStack(new NumberBox<int>(number) { Name = "Copies" }, new Button("Print").Click(() =>
+{
+    copies = number.Value;
+    window.Close();
+}));
+await Application.Current.ShowAsync(window);
+```
+
+A question with a text and some buttons needs no window: [`Dialog`](popups.md) has it.
+
+## Windows inside of a window
+
+A `WindowArea` is a place in a window with windows in it: documents, tools, a designer. A `Window` is the same there and on the screen. Whoever shows it decides where it is:
+
+```csharp
+var desk = new WindowArea();
+var letter = new Window("Letter") { Width = 400, Height = 300, Content = new TextBox { Name = "Letter" } };
+desk.Show(letter);                       // in the area
+Application.Current.Show(letter);        // on the screen, with its text, caret and undo
+desk.Show(letter);                       // back again
+```
+
+- **Between the two** a window goes without closing. `Closing` and `Closed` do not come, and nothing in it is made again. The windows that belong to it go along.
+- **The user** moves a window by its title and its edges, in the next frame and without a motion. Two clicks on the title let it fill the area. The button that puts it away leaves a button at the lower edge of the area. A drag ends with Escape, and the window goes back.
+- **The keyboard:** Ctrl+F6 goes to the next window, with Shift to the one before, and after the last one to what is outside. Ctrl+F4 closes one. Alt+- opens the menu of its title, with which the arrows move and resize it. Tab stays in the window.
+- **Active** is the window in which a key would go, so only while the window around it is active too: `IsActive`. `WindowArea.ActiveWindow` is the one that was used last, also while the user is outside, such as on a toolbar. `StateChanged` comes first for the window around, then for those in it.
+- **The place** is known here: `GetPlace` and `SetPlace` have it from the corner of the area, at the start of the text. `PlaceChanged` comes once at the end of what the user does. A window always lies whole in its area. When this gets too small, the window is shown elsewhere or smaller, and goes back when there is room. With a `PlacementKey` the area keeps the place until the window opens again, and an app that saves its layout keeps `GetPlace` itself. `Tile` and `Cascade` lay the windows out.
+- **Owner and modal:** a window with an `Owner` in an area opens there too, also with `Application.Show`. `IsModal` blocks only the owner, and a dialog only its own window. The neighbors can be used. A menu can lie outside of its window, over the others.
+- **In front:** a window with `IsAlwaysOnTop` lies above the others, and a tool of the window around the area above its documents. Menus and dialogs lie above all of them.
+- **Closing** the window around asks those in it first, beginning with the one that was opened last. When one says no, all stay. Then each gets `Closed`, those that belong to another one before it.
+- **An area that leaves the window** takes its windows along. They stay open, and are there again with the area.
+- **A question:** `WatchSeen` of a window in an area also notices that another window lies over it.
+
+| Property | In an area |
+| :--- | :--- |
+| `IsTool` | A lower title with only the button to close it |
+| `CanResize = false` | The edges do nothing |
+| `IsMovedByContent` | A drag of the content moves the window. A button, a field, a text that can be selected and a scroll bar keep their drag |
+| `IsAlwaysOnTop` | In front of the others |
+| `FrameKind = WindowFrameKind.None` | No title, edge, shadow or round corners |
+| `TitleBar = null` | The content is the title, with the edges of a window. A visual with `WindowPart.Title` moves it |
+
+The window system does not know the first four yet, so on the screen such a window is like others.
+
 ## A question that matters
 
 "May this program read your files?" needs an answer of a person who has seen the question. `Window.WatchSeen` watches this:

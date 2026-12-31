@@ -126,6 +126,30 @@ internal static class PlacePages
             Sample = ("TitleBarSample.cs", TitleBarSample.Create),
             Doc = "doc/window-systems.md",
         },
+        new("Windows", Group, Icons.Layers, "A note, a tool, a question: each is a Window. The app shows it on the screen or in an area of another window, and it can go from one to the other while it is open.")
+        {
+            Body = static _ => WindowsPage.Create(),
+            IsWide = true,
+            Sample = ("WindowsSample.cs", WindowsSample.Create),
+            Keys = [("Ctrl+F6", "Goes to the next window on the desk"), ("Ctrl+F4", "Closes it"), ("Alt+-", "Opens the menu of its title"), ("Esc", "Ends a move, and the window goes back")],
+            Doc = "doc/window-systems.md",
+        },
+        new("Window area", Group, Icons.Panel, "A place with windows in it. A person moves them, changes their size, puts them away and brings them back, and none of them leaves it.")
+        {
+            Stage = static () =>
+            {
+                var area = new WindowArea { Width = 320, Height = 240 };
+                var sheet = new Window("Sheet") { Width = 210, Height = 130, Content = new TextBlock("One of two").Margin(12) };
+                area.Show(sheet);
+                area.SetPlace(sheet, RectF64.FromSize(12, 12, 210, 130));
+                var tool = new Window("Tool") { IsTool = true, Width = 150, Height = 96, Content = new TextBlock("In front").Margin(10) };
+                area.Show(tool);
+                area.SetPlace(tool, RectF64.FromSize(150, 110, 150, 96));
+                return new Stage(area, Knob.Number("Width", area.Bind.Width, 200, 360), Knob.Number("Height", area.Bind.Height, 160, 320), Knob.Switch("CanResize", sheet.Bind.CanResize), Knob.Value("ActiveWindow", () => area.ActiveWindow?.Title ?? Knob.NotSet));
+            },
+            Sample = ("WindowAreaSample.cs", WindowAreaSample.Create),
+            Doc = "doc/window-systems.md",
+        },
         new("Menu bar", Group, Icons.Menu, "The menus of an app beside each other. On macOS they are in the menu bar of the system.")
         {
             Stage = static () =>

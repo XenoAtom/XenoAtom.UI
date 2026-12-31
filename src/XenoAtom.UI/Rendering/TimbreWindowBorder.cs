@@ -7,7 +7,7 @@ using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>Draws what is around a window in a <see cref="WindowArea"/>: a large shadow, round corners and a thin line, which is stronger for the window that the user works with.</summary>
+/// <summary>Draws what is around a window in a <see cref="WindowArea"/>: a shadow, round corners and a thin line. The window that the user works with is higher, and has a mark at its upper edge.</summary>
 public class TimbreWindowBorder : ControlRenderer<WindowBorder>
 {
     /// <summary>Gets the renderer.</summary>
@@ -44,6 +44,11 @@ public class TimbreWindowBorder : ControlRenderer<WindowBorder>
             {
                 context.Fill(edge, scrim);
             }
+
+            if (control.HasEdge && control.IsWindowActive)
+            {
+                DrawMark(control, context, edge);
+            }
         }
 
         if (control.HasEdge)
@@ -62,7 +67,19 @@ public class TimbreWindowBorder : ControlRenderer<WindowBorder>
     /// <param name="context">What it draws with.</param>
     /// <param name="edge">The place of the window.</param>
     /// <param name="radius">The radius of its corners.</param>
-    protected virtual void DrawShadow(WindowBorder control, DrawContext context, RectF64 edge, double radius) => context.Shadow(edge, radius, context.Theme.FloatShadow);
+    protected virtual void DrawShadow(WindowBorder control, DrawContext context, RectF64 edge, double radius)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var shadow = context.Theme.FloatShadow;
+        context.Shadow(edge, radius, control.IsWindowActive ? shadow : shadow with { Offset = new SizeF64(0, shadow.Offset.Height / 4), Blur = shadow.Blur / 3 });
+    }
+
+    /// <summary>Draws the sign of the window that the user works with. It has a shape, so that nobody needs to compare colors.</summary>
+    /// <param name="control">The border.</param>
+    /// <param name="context">What it draws with. What is outside of the window is cut off.</param>
+    /// <param name="edge">The place of the window.</param>
+    protected virtual void DrawMark(WindowBorder control, DrawContext context, RectF64 edge)
+        => context.Fill(RectF64.FromSize(edge.Left, edge.Top, edge.Width, 2), ThemeColor.Accent);
 
     /// <inheritdoc/>
     protected override void DrawFocus(WindowBorder control, DrawContext context)

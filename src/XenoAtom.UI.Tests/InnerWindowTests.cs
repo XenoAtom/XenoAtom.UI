@@ -19,6 +19,33 @@ public sealed class InnerWindowTests
     private readonly List<string> _log = [];
 
     [TestMethod]
+    public void ShowAsync_WaitsForTheEnd()
+    {
+        using var app = new TestApplication(static () => new Window("Around") { Content = new Button("Go") });
+        var (answer, isDone) = (0, false);
+        var question = new Window("Question") { Owner = app.Window, IsModal = true };
+        Task? asking = null;
+        app.Run(() => asking = AskAsync());
+        Assert.IsFalse(isDone);
+        Assert.ThrowsExactly<InvalidOperationException>(() => _ = app.Application.ShowAsync(question));
+        app.Run(() =>
+        {
+            answer = 3;
+            question.Close();
+        });
+        Assert.AreEqual(TaskStatus.RanToCompletion, asking!.Status, $"{asking.Exception}");
+        Assert.IsTrue(isDone);
+
+        async Task AskAsync()
+        {
+            await app.Application.ShowAsync(question);
+            Assert.AreEqual(3, answer);
+            Assert.IsFalse(question.IsOpen);
+            isDone = true;
+        }
+    }
+
+    [TestMethod]
     public void AWindow_GoesToTheScreenAndBack_WithAllThatIsInIt()
     {
         using var app = Start();

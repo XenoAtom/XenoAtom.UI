@@ -13,8 +13,8 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A place in a window with windows in it, which the user moves, resizes, brings to the front, puts away and closes.</summary>
 /// <remarks>
 /// <code>
-/// var desk = new WindowArea { Content = picture };
-/// desk.Show(new Window("Brushes") { Width = 220, Height = 300, Content = brushes });
+/// var desk = new WindowArea();
+/// desk.Show(new Window("Note") { Width = 220, Height = 160, Content = new TextBlock("Drag my title.") });
 /// </code>
 /// <para>
 /// A <see cref="Window"/> is the same in an area and on the screen: whoever shows it decides where it is. <see cref="Application.Show"/> shows it on the screen, and an area shows it in itself.
