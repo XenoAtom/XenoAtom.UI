@@ -47,11 +47,11 @@ internal static class ViewOptions
         { Spacing = 12 }.Width(() => Width * context.TextScale);
     }
 
-    private static DockLayout CreateRow(string text, Visual control) => new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+    private static EdgeLayout CreateRow(string text, Visual control) => new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
         .Right(control)
         .Center(new TextBlock(text) { VerticalAlignment = VerticalAlignment.Center });
 
-    private static DockLayout CreateSwitch(string text, Func<bool> get, Action<bool> set)
+    private static EdgeLayout CreateSwitch(string text, Func<bool> get, Action<bool> set)
     {
         var toggle = new Switch { Name = text };
         toggle.IsOn(new Computed<bool>(get));

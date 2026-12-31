@@ -168,10 +168,10 @@ var form = new Grid { ColumnSpacing = 12, RowSpacing = 8 }
 - `Cell` with a visual that is in the grid already moves it.
 - A `WrapStack` with columns gets the height that the other rows leave. A panel of your own that needs more width when it is lower sets `WidthDependsOnHeight` in its `SizeHints`. All others hear no height, as in a stack.
 
-`DockLayout` is the frame of a window: bars at its edges, and the rest in the middle.
+`EdgeLayout` is the frame of a window: bars at its edges, and the rest in the middle.
 
 ```csharp
-var frame = new DockLayout()
+var frame = new EdgeLayout()
     .Top(new TextBlock("All services").Margin(8))
     .Left(new VStack(new Button("Overview"), new Button("Settings")))
     .Center(form);

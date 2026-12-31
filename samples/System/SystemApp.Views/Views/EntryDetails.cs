@@ -39,7 +39,7 @@ internal static class EntryDetails
         }
 
         return hasLog
-            ? new DockLayout().Top(top).Bottom(keys).Center(new Group("Log", new LogView(entry.Log) { Name = $"Log of {entry.Peek().Name}", MinHeight = 60, VerticalAlignment = VerticalAlignment.Stretch, HorizontalAlignment = HorizontalAlignment.Stretch }) { Margin = new InsetsF64(0, 12, 0, 0) })
-            : new DockLayout().Bottom(keys).Center(new ScrollViewer(top));
+            ? new EdgeLayout().Top(top).Bottom(keys).Center(new Group("Log", new LogView(entry.Log) { Name = $"Log of {entry.Peek().Name}", MinHeight = 60, VerticalAlignment = VerticalAlignment.Stretch, HorizontalAlignment = HorizontalAlignment.Stretch }) { Margin = new InsetsF64(0, 12, 0, 0) })
+            : new EdgeLayout().Bottom(keys).Center(new ScrollViewer(top));
     }
 }

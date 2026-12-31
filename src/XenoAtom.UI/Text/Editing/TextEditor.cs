@@ -49,15 +49,30 @@ internal readonly record struct EditorLook(TextService Texts, ThemeText Style, d
 /// </summary>
 /// <remarks>
 /// There are two texts. The document is what the app gets. What is seen can differ: a text in work stands in the place of the selection, and a secret shows a
-/// bullet for each character. <see cref="Layout"/> has the seen one, and <see cref="GetSeen"/> goes from one to the other.
+/// bullet for each character. The glyphs are those of the seen one, and <see cref="GetSeen"/> goes from one to the other. A very long text has them only near the caret, in
+/// <see cref="FieldParts"/>.
 /// </remarks>
 internal sealed class TextEditor(EditorText text)
 {
     private const char Bullet = '•';
 
+    /// <summary>What the second half of a line break is in one line. It has no width.</summary>
+    internal const char LineBreakRest = '\u034F';
+
+    /// <summary>The longest text that has all its glyphs. The time for a key and the memory grow with it: 8,192 letters take 2 ms and 2 MB.</summary>
+    internal const int LongestWhole = 8192;
+
     private static readonly SearchValues<char> s_controls = SearchValues.Create([.. Enumerable.Range(0, 0xA0).Select(static c => (char)c).Where(static c => char.IsControl(c)), '\u2028', '\u2029']);
 
     private readonly ReusableTextLayout _layout = new();
+    private FieldSegment _whole;
+
+    // Made for the first very long text, and kept, as the layout is: a text that is short and long in turn allocates nothing.
+    private FieldParts? _parts;
+    private bool _isInParts;
+
+    // How far the places of the glyphs have moved since somebody asked.
+    private double _shift;
     private EditorLook _look;
     private (int Text, int Composition) _laidOut = (-1, 0);
     private EditorSelection _selection;
@@ -89,6 +104,9 @@ internal sealed class TextEditor(EditorText text)
     /// <summary>Gets or sets the largest number of characters of .NET, or 0.</summary>
     public int MaxLength { get; set; }
 
+    /// <summary>Gets the length from which on a text has only the glyphs that are near the caret. A test has shorter ones.</summary>
+    public int LongestLayout { get; init; } = LongestWhole;
+
     /// <summary>Gets the lines of a page, for the moves by page.</summary>
     public int LinesInPage { get; set; } = 1;
 
@@ -118,8 +136,12 @@ internal sealed class TextEditor(EditorText text)
     }
 
     /// <summary>Gets what is seen. It is made again when it is old.</summary>
+    /// <exception cref="InvalidOperationException">There is no <see cref="Look"/> yet, or the text is so long that it has only <see cref="Parts"/>.</exception>
+    public ReusableTextLayout Layout => Parts is null ? _layout : throw new InvalidOperationException("Such a long text has no layout of its own.");
+
+    /// <summary>Gets the glyphs of a very long text, or <see langword="null"/> when <see cref="Layout"/> has all.</summary>
     /// <exception cref="InvalidOperationException">There is no <see cref="Look"/> yet.</exception>
-    public ReusableTextLayout Layout
+    internal FieldParts? Parts
     {
         get
         {
@@ -134,21 +156,51 @@ internal sealed class TextEditor(EditorText text)
                 _laidOut = (text.Version, _compositionVersion);
             }
 
-            return _layout;
+            return _isInParts ? _parts : null;
         }
+    }
+
+    /// <summary>Gets the glyphs with which the line begins. They have its height.</summary>
+    public ReusableTextLayout FirstLayout => Parts is { } parts ? parts.First : _layout;
+
+    /// <summary>Gets the glyphs between two places, or all of a text that is not very long.</summary>
+    public ReadOnlySpan<FieldSegment> GetSegments(double left, double right)
+    {
+        if (Parts is { } parts)
+        {
+            return parts.GetSegments(left, right);
+        }
+
+        _whole = new FieldSegment(_layout, 0, 0);
+        return new ReadOnlySpan<FieldSegment>(in _whole);
+    }
+
+    /// <summary>Gets a caret in what is seen, without a width.</summary>
+    public RectF64 GetCaret(TextPosition seen) => Parts is { } parts ? parts.GetCaret(seen) : _layout.GetCaret(seen);
+
+    /// <summary>Finds what is at a point, in what is seen.</summary>
+    public (TextPosition Position, TextRange Character) HitTest(PointF64 point)
+    {
+        if (Parts is { } parts)
+        {
+            return parts.HitTest(point);
+        }
+
+        var hit = _layout.HitTest(point);
+        return (hit.Position, hit.Character);
     }
 
     // ---- What is seen
 
-    /// <summary>Gets the caret in <see cref="Layout"/>, or <see langword="null"/> when the input method hides it.</summary>
+    /// <summary>Gets the caret in what is seen, or <see langword="null"/> when the input method hides it.</summary>
     public TextPosition? SeenCaret => !IsComposing ? new TextPosition(GetSeen(_selection.Caret.Index)) { IsAfterPrevious = _selection.Caret.IsAfterPrevious }
         : _compositionEvent.Caret < 0 ? null
         : new TextPosition(SeenComposition.Start + GetSeenLength(_composition.AsSpan(0, _compositionEvent.Caret))) { IsAfterPrevious = _compositionEvent.Caret > 0 };
 
-    /// <summary>Gets the selection in <see cref="Layout"/>. A text in work stands in its place.</summary>
+    /// <summary>Gets the selection in what is seen. A text in work stands in its place.</summary>
     public TextRange SeenSelection => IsComposing ? default : new TextRange(GetSeen(_selection.Start), GetSeen(_selection.End));
 
-    /// <summary>Gets the text in work in <see cref="Layout"/>.</summary>
+    /// <summary>Gets the text in work in what is seen.</summary>
     public TextRange SeenComposition
     {
         get
@@ -161,7 +213,7 @@ internal sealed class TextEditor(EditorText text)
     /// <summary>Gets the parts of the text in work.</summary>
     public int PartCount => _compositionEvent.Parts.Length;
 
-    /// <summary>Gets a part of the text in work in <see cref="Layout"/>, and whether the user chooses another text for it now.</summary>
+    /// <summary>Gets a part of the text in work in what is seen, and whether the user chooses another text for it now.</summary>
     public (TextRange Range, bool IsActive) GetPart(int index)
     {
         var part = _compositionEvent.Parts[index];
@@ -174,7 +226,17 @@ internal sealed class TextEditor(EditorText text)
     /// <summary>Gets the length of the document as a person sees it. Of a secret it is the number of bullets.</summary>
     public int SeenLength => GetSeenOfText(text.Length);
 
-    /// <summary>Gets the place in <see cref="Layout"/> of a place in the document.</summary>
+    /// <summary>Gets the length of what is seen, with a text in work.</summary>
+    public int ShownLength
+    {
+        get
+        {
+            var length = SeenLength;
+            return IsComposing ? length - (GetSeenOfText(_selection.End) - GetSeenOfText(_selection.Start)) + GetSeenLength(_composition) : length;
+        }
+    }
+
+    /// <summary>Gets the place in what is seen of a place in the document.</summary>
     public int GetSeen(int index)
     {
         var seen = GetSeenOfText(index);
@@ -187,7 +249,7 @@ internal sealed class TextEditor(EditorText text)
         return index < _selection.End ? composition.End : seen + composition.Length - (GetSeenOfText(_selection.End) - composition.Start);
     }
 
-    /// <summary>Gets the place in the document of a place in <see cref="Layout"/>. There must be no text in work.</summary>
+    /// <summary>Gets the place in the document of a place in what is seen. There must be no text in work.</summary>
     public int GetIndex(int seen)
     {
         if (!IsSecret)
@@ -197,12 +259,25 @@ internal sealed class TextEditor(EditorText text)
 
         var characters = ((SecretText)text).Characters;
         var index = 0;
-        for (; seen > 0 && index < characters.Length; seen--)
+        while (seen > 0 && index < characters.Length)
         {
-            index += GetCharacterLength(characters[index..]);
+            var length = Math.Min(seen, CountSingle(characters[index..]));
+            (index, seen) = (index + length, seen - length);
+            if (seen > 0 && index < characters.Length)
+            {
+                index += GetCharacterLength(characters[index..]);
+                seen--;
+            }
         }
 
         return index;
+    }
+
+    /// <summary>Gets how many characters of .NET at the start of a text are one for a person each, as far as this is easy to see. It is nearly always all but the last.</summary>
+    private static int CountSingle(ReadOnlySpan<char> characters)
+    {
+        var other = characters.IndexOfAnyExceptInRange(' ', '\u02FF');
+        return Math.Max(0, (other < 0 ? characters.Length : other) - 1);
     }
 
     private int GetSeenOfText(int index) => IsSecret ? GetSeenLength(((SecretText)text).Characters[..index]) : index;
@@ -215,8 +290,11 @@ internal sealed class TextEditor(EditorText text)
         }
 
         var count = 0;
-        for (; !characters.IsEmpty; count++)
+        while (!characters.IsEmpty)
         {
+            var length = CountSingle(characters);
+            count += length + 1;
+            characters = characters[length..];
             characters = characters[GetCharacterLength(characters)..];
         }
 
@@ -225,46 +303,129 @@ internal sealed class TextEditor(EditorText text)
 
     private void MakeLayout()
     {
-        var composition = SeenComposition;
-        var (start, end) = (composition.Start, GetSeenOfText(_selection.End));
-        var length = SeenLength;
-        var total = IsComposing ? length - (end - start) + composition.Length : length;
-        using var buffer = new PooledBuffer<char>(total);
-        var seen = buffer.Span[..total];
-        if (IsSecret)
+        var length = ShownLength;
+        var isLong = length > LongestLayout && !IsMultiline;
+        var kept = _laidOut.Text < 0 ? null : _isInParts ? _parts!.FindKept(length) : isLong ? FindKept(length) : null;
+        if (isLong)
         {
-            seen.Fill(Bullet);
-        }
-        else if (IsComposing)
-        {
-            text.CopyTo(0, seen[..start]);
-            _composition.CopyTo(seen[start..]);
-            text.CopyTo(_selection.End, seen[composition.End..]);
+            _parts ??= new FieldParts(this);
+            _parts.Refresh(_look);
         }
         else
         {
-            text.CopyTo(0, seen);
+            using var buffer = new PooledBuffer<char>(length);
+            var seen = buffer.Span[..length];
+            CopySeen(0, seen);
+            _look.Texts.BuildEdited(seen, _look.Style, _look.Texts.GetOptions(_look.Style, _look.MaxWidth, default), _layout);
         }
 
-        if (!IsMultiline)
+        _isInParts = isLong;
+        if (kept is var (position, x))
         {
-            // A text of the app can have several lines. It stays as it is, but it is seen as one line.
-            for (var rest = seen; rest.IndexOfAny(s_controls) is >= 0 and var index; rest = rest[(index + 1)..])
+            _shift += x - (isLong ? _parts!.MoveBase(position) : _layout.GetCaret(position).Left);
+        }
+    }
+
+    /// <summary>
+    /// Gets how far the places of the glyphs have moved since this was called the last time. Those of a very long text are counted from one of its parts, and that is another one after a
+    /// change. With this added, the text before the change stands where it was.
+    /// </summary>
+    public double TakeShift()
+    {
+        _ = Parts;
+        (var shift, _shift) = (_shift, 0);
+        return shift;
+    }
+
+    /// <summary>Finds a place before the change in the glyphs of the last text, when the text is getting parts.</summary>
+    private (TextPosition Position, double X)? FindKept(int length)
+    {
+        var same = Math.Min(CountSame(0, _layout.Text, length), Math.Min(_selection.Start, text.Length));
+        var position = new TextPosition(same) { IsAfterPrevious = same > 0 };
+        return (position, _layout.GetCaret(position).Left);
+    }
+
+    /// <summary>Counts the first characters that are the same as before.</summary>
+    /// <param name="start">Where they begin in what is seen.</param>
+    /// <param name="before">Those of before.</param>
+    /// <param name="shownLength">The length of what is seen now.</param>
+    internal int CountSame(int start, ReadOnlySpan<char> before, int shownLength)
+    {
+        var length = Math.Min(shownLength - start, before.Length);
+        if (length <= 0)
+        {
+            return 0;
+        }
+
+        using var buffer = new PooledBuffer<char>(length);
+        var now = buffer.Span[..length];
+        CopySeen(start, now);
+        return before.CommonPrefixLength(now);
+    }
+
+    /// <summary>Copies a part of what is seen.</summary>
+    internal void CopySeen(int start, Span<char> destination)
+    {
+        CopyWithComposition(start, destination);
+        if (IsMultiline || IsSecret)
+        {
+            return;
+        }
+
+        // A text of the app can have several lines. It stays as it is, but it is seen as one line.
+        if (start > 0 && destination is ['\n', ..])
+        {
+            Span<char> before = stackalloc char[1];
+            CopyWithComposition(start - 1, before);
+            destination[0] = before[0] == '\r' ? LineBreakRest : ' ';
+        }
+
+        for (var rest = destination; rest.IndexOfAny(s_controls) is >= 0 and var index; rest = rest[(index + 1)..])
+        {
+            if (rest[index..].StartsWith("\r\n"))
             {
-                if (rest[index..].StartsWith("\r\n"))
-                {
-                    // One character for the caret, as in the document. The second half has no width.
-                    rest[index++] = ' ';
-                    rest[index] = '\u034F';
-                }
-                else
-                {
-                    rest[index] = ' ';
-                }
+                // One character for the caret, as in the document.
+                rest[index++] = ' ';
+                rest[index] = LineBreakRest;
+            }
+            else
+            {
+                rest[index] = ' ';
             }
         }
+    }
 
-        _look.Texts.BuildEdited(seen, _look.Style, _look.MaxWidth, _layout);
+    private void CopyWithComposition(int start, Span<char> destination)
+    {
+        if (IsSecret)
+        {
+            destination.Fill(Bullet);
+            return;
+        }
+
+        if (!IsComposing)
+        {
+            text.CopyTo(start, destination);
+            return;
+        }
+
+        // Before the text in work, in it and behind it.
+        var composition = SeenComposition;
+        var end = start + destination.Length;
+        if (Math.Min(end, composition.Start) is var before && start < before)
+        {
+            text.CopyTo(start, destination[..(before - start)]);
+        }
+
+        if ((Math.Max(start, composition.Start), Math.Min(end, composition.End)) is var (from, to) && from < to)
+        {
+            _composition.AsSpan(from - composition.Start, to - from).CopyTo(destination[(from - start)..]);
+        }
+
+        if (Math.Max(start, composition.End) is var after && after < end)
+        {
+            text.CopyTo(after - composition.End + _selection.End, destination[(after - start)..]);
+        }
     }
 
     // ---- Caret and selection
@@ -288,7 +449,7 @@ internal sealed class TextEditor(EditorText text)
 
     public void SelectAll() => Select(0, new TextPosition(text.Length));
 
-    /// <summary>Selects the word at a place in <see cref="Layout"/>, as a double click does.</summary>
+    /// <summary>Selects the word at a place in what is seen, as a double click does.</summary>
     /// <returns>The word in the document.</returns>
     public TextRange SelectWord(int seen)
     {
@@ -297,7 +458,7 @@ internal sealed class TextEditor(EditorText text)
         return word;
     }
 
-    /// <summary>Gets the word at a place in <see cref="Layout"/>, in the document. A secret is one word, because its words would tell something.</summary>
+    /// <summary>Gets the word at a place in what is seen, in the document. A secret is one word, because its words would tell something.</summary>
     public TextRange GetWord(int seen)
     {
         if (IsSecret)
@@ -306,13 +467,20 @@ internal sealed class TextEditor(EditorText text)
         }
 
         // Behind the last character, the word before it is meant.
-        var word = Layout.GetWord(seen);
-        return word.Length == 0 && seen > 0 ? Layout.GetWord(seen - 1) : word;
+        var word = Find(seen);
+        return word.Length == 0 && seen > 0 ? Find(seen - 1) : word;
+
+        TextRange Find(int index) => Parts is { } parts ? parts.GetWord(index) : _layout.GetWord(index);
     }
 
-    /// <summary>Gets the line at a place in <see cref="Layout"/>, in the document, with the line break at its end.</summary>
+    /// <summary>Gets the line at a place in what is seen, in the document, with the line break at its end.</summary>
     public TextRange GetLine(TextPosition seen)
     {
+        if (Parts is not null)
+        {
+            return new TextRange(0, text.Length);
+        }
+
         var line = Layout.Lines[Layout.GetLineIndex(seen)].Range;
         return new TextRange(GetIndex(line.Start), GetIndex(line.End));
     }
@@ -331,8 +499,13 @@ internal sealed class TextEditor(EditorText text)
 
     private TextPosition FindTarget(CaretMove move, bool extends, bool stopsAtWordEnd, ref double column)
     {
-        var layout = Layout;
         var caret = new TextPosition(GetSeen(_selection.Caret.Index)) { IsAfterPrevious = _selection.Caret.IsAfterPrevious };
+        if (Parts is { } parts)
+        {
+            return FindTarget(parts, caret, move, extends, stopsAtWordEnd);
+        }
+
+        var layout = _layout;
         var lineIndex = layout.GetLineIndex(caret);
         var line = layout.Lines[lineIndex];
         if (!extends && !_selection.IsEmpty && move is CaretMove.Left or CaretMove.Right)
@@ -382,6 +555,26 @@ internal sealed class TextEditor(EditorText text)
         return ToDocument(layout.HitTest(new PointF64(column, place.Top + (place.Height / 2))).Position);
     }
 
+    /// <summary>Finds the end of a move in a very long text, which has one line.</summary>
+    private TextPosition FindTarget(FieldParts parts, TextPosition caret, CaretMove move, bool extends, bool stopsAtWordEnd)
+    {
+        switch (move)
+        {
+            case CaretMove.Left or CaretMove.Right when !extends && !_selection.IsEmpty:
+                return new TextPosition(move == CaretMove.Left != parts.IsRightToLeft ? _selection.Start : _selection.End);
+            case CaretMove.Left or CaretMove.Right:
+                return ToDocument(parts.GetPositionBeside(caret, toRight: move == CaretMove.Right));
+            case CaretMove.WordLeft or CaretMove.WordRight:
+                return new TextPosition(FindWord(_selection.Caret.Index, isForward: move == CaretMove.WordRight != parts.IsRightToLeft, stopsAtWordEnd));
+            case CaretMove.LineEnd:
+                return new TextPosition(text.Length) { IsAfterPrevious = true };
+            case CaretMove.Down or CaretMove.PageDown or CaretMove.TextEnd:
+                return new TextPosition(text.Length);
+            default:
+                return new TextPosition(0);
+        }
+    }
+
     private TextPosition ToDocument(TextPosition seen) => seen with { Index = GetIndex(seen.Index) };
 
     /// <summary>Finds the end of a move by word.</summary>
@@ -392,7 +585,7 @@ internal sealed class TextEditor(EditorText text)
             return isForward ? text.Length : 0;
         }
 
-        return WordMove.Find(new LayoutWords(Layout), index, isForward, stopsAtWordEnd);
+        return Parts is { } parts ? parts.FindWord(index, isForward, stopsAtWordEnd) : WordMove.Find(new LayoutWords(_layout), index, isForward, stopsAtWordEnd);
     }
 
     private void SetSelection(EditorSelection selection)

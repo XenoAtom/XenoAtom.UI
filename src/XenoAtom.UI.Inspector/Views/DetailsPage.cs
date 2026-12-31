@@ -29,7 +29,7 @@ internal sealed class DetailsPage
             new Tab("Picture", () => OrNothing(() => session.Picture is not null, () => session.IsRecorded ? "A recording has no picture" : "The window has no picture now", () => new PictureView(session))).IsVisible(() => !hasPicture())) { CanCloseTabs = false, CanMoveTabs = false, HasKeys = false };
         _tabs.OnSelectionChanged(_ => session.Tab = (DetailTab)Array.IndexOf([.. _tabs.Tabs], _tabs.SelectedTab));
         var look = new Computed<NodeLook>(() => session.Details?.Node is { } node ? NodeLook.Of(node) : NodeLook.Layout);
-        Content = new DockLayout()
+        Content = new EdgeLayout()
             .Top(CreateHead(goBack, hasTree, look))
             .Center(_tabs);
     }

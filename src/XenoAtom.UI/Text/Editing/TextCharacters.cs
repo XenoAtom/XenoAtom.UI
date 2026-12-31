@@ -98,10 +98,13 @@ internal static class TextCharacters
             return first + sure + found;
         }
 
-        // Letters and signs of Latin, and the characters of Chinese and Japanese, begin after nearly everything. The rest needs the analysis.
+        // Letters and signs of Latin, and the characters of Chinese and Japanese, begin after nearly everything. A space does so in all scripts, except behind the few signs that
+        // belong to what follows, such as the one of a number in Arabic. The rest needs the analysis.
         static bool IsSureStart(char before, char c)
-            => c is (>= ' ' and < '\u0300') or (>= '\u3041' and <= '\u3096') or (>= '\u30A1' and <= '\u30FA') or (>= '\u4E00' and <= '\u9FFF')
-                && before is < '\u0600' or (>= '\u3000' and <= '\u9FFF');
+            => (c is (>= ' ' and < '\u0300') or (>= '\u3041' and <= '\u3096') or (>= '\u30A1' and <= '\u30FA') or (>= '\u4E00' and <= '\u9FFF')
+                    && before is < '\u0600' or (>= '\u3000' and <= '\u9FFF'))
+                || (c == ' ' && !char.IsSurrogate(before)
+                    && before is not ((>= '\u0600' and <= '\u0605') or '\u06DD' or '\u070F' or '\u0890' or '\u0891' or '\u08E2' or '\u0D4E'));
     }
 
     /// <summary>Gets the end of the character that begins at a place.</summary>

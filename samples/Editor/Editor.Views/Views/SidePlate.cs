@@ -42,8 +42,8 @@ internal sealed class SidePlate
             new MenuSeparator(),
             new MenuItem(new Command("Show ignored files", () => context.Session.Folder!.ShowsIgnored ^= true) { CheckedWhen = () => context.Session.Folder?.ShowsIgnored == true }));
         more.Click(() => menu.Open(more));
-        Visual = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
-            .Top(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(8, 8, 6, 6) }.Right(more.Margin(new InsetsF64(4, 0, 0, 0))).Center(Filter))
+        Visual = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+            .Top(new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(8, 8, 6, 6) }.Right(more.Margin(new InsetsF64(4, 0, 0, 0))).Center(Filter))
             .Center(new ComputedVisual(Build) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
         Visual.Watch(GetOpenFolders, ways => context.Session.Folder?.Watch(ways)).Watch(() => (context.Session.Folder, getActive()?.Path), state => Follow(state.Path));
     }

@@ -182,7 +182,7 @@ internal sealed class RandomWorld
             case Grid grid:
                 grid.Cell(value % 4, value / 4 % 5, 1 + (value / 20), 1 + (value % 3 / 2), visual);
                 break;
-            case DockLayout dock:
+            case EdgeLayout dock:
                 _ = (value % 5) switch { 0 => dock.Center(visual), 1 => dock.Left(visual), 2 => dock.Top(visual), 3 => dock.Right(visual), _ => dock.Bottom(visual) };
                 break;
         }
@@ -232,7 +232,7 @@ internal sealed class RandomNode(int kind)
     private const int FirstStructure = 7;
     private const int LastStructure = 11;
 
-    private static readonly string[] s_names = ["VStack", "HStack", "ZStack", "TextBlock", "Probe", "Button", "Plate", "If", "ComputedVisual", "Component", "ForEach", "ForEach in a row", "Grid", "DockLayout", "WrapStack"];
+    private static readonly string[] s_names = ["VStack", "HStack", "ZStack", "TextBlock", "Probe", "Button", "Plate", "If", "ComputedVisual", "Component", "ForEach", "ForEach in a row", "Grid", "EdgeLayout", "WrapStack"];
 
     private readonly SortedDictionary<int, (Action<Visual, int> Set, int Value)> _properties = [];
 
@@ -304,7 +304,7 @@ internal sealed class RandomNode(int kind)
             9 => new RandomComponent(() => _panel = CreateStack()),
             10 => new ForEach<RandomNode, RandomNode>(_items, static node => node, static node => node.Value.Create()),
             12 => _panel = CreateGrid(),
-            13 => _panel = Place(new DockLayout()),
+            13 => _panel = Place(new EdgeLayout()),
             14 => _panel = new WrapStack(CreateChildren()),
             _ => new ForEach<RandomNode, RandomNode>(() => _items.Where(_ => _own.Value != 1), static node => node, static node => node.Value.Create(), new HStack { Spacing = 3 }),
         };

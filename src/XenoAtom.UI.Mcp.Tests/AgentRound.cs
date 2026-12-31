@@ -60,7 +60,7 @@ internal static class AgentRound
 
             // The frame of the system is not in the tree.
             FrameKind = Hosting.WindowFrameKind.System,
-            Content = new DockLayout()
+            Content = new EdgeLayout()
                 .Top(new MenuBar(new MenuBarItem("File", new MenuItem("Save", () => chosen.Value = "Save"), new MenuItem("Export", new MenuItem("As text", () => chosen.Value = "As text").Id("plain"), new MenuItem("As PDF", () => chosen.Value = "As PDF").Id("pdf")).Id("export")).Id("file"))
                 {
                     UsesSystemMenu = false,

@@ -261,7 +261,7 @@ public sealed class GalleryTests
 
         app.MovePointer(new PointF64(1, 1));
         app.FinishMotion();
-        app.Capture(app.Find<Visual>(static visual => visual is Plate { Content: DockLayout, IsQuiet: false }).Bounds).Verify();
+        app.Capture(app.Find<Visual>(static visual => visual is Plate { Content: EdgeLayout, IsQuiet: false }).Bounds).Verify();
         foreach (var title in titles)
         {
             app.Find(Role.ToggleButton, $"Use it: {title}").Click();

@@ -55,12 +55,12 @@ internal sealed partial class TextView : Visual
     }
 
     /// <summary>Finds the place in the text at a point of this visual.</summary>
-    public TextHit HitTest(PointF64 point) => Editor.Layout.HitTest(new PointF64(point.X - Inset - Bind.Shown.Peek().Left, point.Y - GetTop()));
+    public (TextPosition Position, TextRange Character) HitTest(PointF64 point) => Editor.HitTest(new PointF64(point.X - Inset - Bind.Shown.Peek().Left, point.Y - GetTop()));
 
     /// <summary>Gets the middle of the caret before a character, in this visual. A place outside of the text is the nearest one in it.</summary>
     public PointF64 GetCaretPlace(int index)
     {
-        var caret = Editor.Layout.GetCaret(new TextPosition(Math.Clamp(index, 0, Editor.SeenLength)));
+        var caret = Editor.GetCaret(new TextPosition(Math.Clamp(index, 0, Editor.SeenLength)));
         return new PointF64(caret.Left + Bind.Shown.Peek().Left + Inset, GetTop() + ((caret.Top + caret.Bottom) / 2));
     }
 
@@ -68,11 +68,10 @@ internal sealed partial class TextView : Visual
     public (RectF64 Line, double Caret) GetCaretLine()
     {
         // The input method can hide its caret, and its list of candidates still needs a place.
-        var layout = Editor.Layout;
         var position = Editor.SeenCaret ?? new TextPosition(Editor.SeenComposition.Start);
-        var line = layout.Lines[layout.GetLineIndex(position)];
+        var line = Editor.FirstLayout.Lines[0];
         var size = Bind.Size.Peek();
-        var caret = Math.Clamp(layout.GetCaret(position).Left + Bind.Shown.Peek().Left + Inset, 0, size.Width);
+        var caret = Math.Clamp(Editor.GetCaret(position).Left + Bind.Shown.Peek().Left + Inset, 0, size.Width);
         return (RectF64.FromSize(0, GetTop() + line.Top, size.Width, line.Height), caret);
     }
 
@@ -81,7 +80,7 @@ internal sealed partial class TextView : Visual
     {
         // The text never changes the size: a field that grows with each letter would push away what is beside it.
         SetLook(this, context.Sizes);
-        var line = Editor.Layout.Lines[0];
+        var line = Editor.FirstLayout.Lines[0];
         return new SizeHints
         {
             Natural = new SizeF64(2 * Inset, line.Height),
@@ -105,18 +104,19 @@ internal sealed partial class TextView : Visual
     protected override void OnRender(DrawContext context)
     {
         var shown = Shown;
-        var (editor, layout, top) = (Editor, Editor.Layout, GetTop());
+        var (editor, top) = (Editor, GetTop());
         var origin = new PointF64(Inset + shown.Left, top);
-        if (layout.Text.IsEmpty && shown.Placeholder is { } placeholder)
+        var length = editor.ShownLength;
+        if (length == 0 && shown.Placeholder is { } placeholder)
         {
             placeholder.Draw(context, new PointF64(IsAtRight ? Size.Width - Inset - placeholder.Width : Inset, top), ThemeColor.InkFaint);
         }
 
         var isUsed = _field.IsFocused;
-        if (isUsed && !IsAtRight && !layout.Text.IsEmpty && !editor.IsComposing && shown.Placeholder is { } picture && _field.FindRest() is >= 0 and var rest)
+        if (isUsed && !IsAtRight && length > 0 && !editor.IsComposing && shown.Placeholder is { } picture && _field.FindRest() is >= 0 and var rest)
         {
             // The picture stands so that its rest begins where the text ends.
-            var end = origin.X + layout.GetCaret(new TextPosition(layout.Text.Length) { IsAfterPrevious = true }).Left;
+            var end = origin.X + editor.GetCaret(new TextPosition(length) { IsAfterPrevious = true }).Left;
             using (context.Clipping(new RectF64(end, 0, Math.Max(end, Size.Width), Size.Height)))
             {
                 picture.Draw(context, new PointF64(end - picture.GetCaret(rest).Left, top), ThemeColor.InkFaint);
@@ -124,7 +124,11 @@ internal sealed partial class TextView : Visual
         }
 
         FillRange(context, editor.SeenSelection, origin, isUsed ? ThemeColor.AccentSoft : ThemeColor.Choice);
-        context.Text(layout, origin, ThemeColor.Inherited);
+        foreach (ref readonly var segment in GetSegments())
+        {
+            context.Text(segment.Layout, new PointF64(origin.X + segment.X, origin.Y), ThemeColor.Inherited);
+        }
+
         if (editor.IsComposing)
         {
             DrawComposition(context, origin);
@@ -132,7 +136,7 @@ internal sealed partial class TextView : Visual
 
         if (isUsed && _field.ShowsCaret && editor.SeenCaret is { } position)
         {
-            var caret = layout.GetCaret(position).Offset(new SizeF64(origin.X, origin.Y));
+            var caret = editor.GetCaret(position).Offset(new SizeF64(origin.X, origin.Y));
             var height = 16 * context.Theme.Sizes.TextScale;
             var time = CaretShape.GetBlinkTime(Window!);
             if (time == TimeSpan.Zero)
@@ -155,7 +159,7 @@ internal sealed partial class TextView : Visual
         => Editor.Look = new EditorLook(shown.Window!.Application!.Texts, sizes.GetText(_field.IsNumeric || _field.IsCode ? TextKind.Numeric : TextKind.Body), double.PositiveInfinity);
 
     /// <summary>The line is in the middle, on a whole pixel.</summary>
-    private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.Layout.Height) / 2, Window?.Scale ?? 1);
+    private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.FirstLayout.Height) / 2, Window?.Scale ?? 1);
 
     private TextLines? MakePlaceholder(TextLines? last)
     {
@@ -180,8 +184,15 @@ internal sealed partial class TextView : Visual
     /// </summary>
     private double FindLeft(double last)
     {
-        var (layout, room) = (Editor.Layout, Room);
+        var room = Room;
         using var untracked = Run.Untracked();
+        last += Editor.TakeShift();
+        if (Editor.Parts is { } parts)
+        {
+            return parts.Show(last, room, _field.IsUsed ? Editor.SeenCaret ?? new TextPosition(Editor.SeenComposition.Start) : null, isAtRight: IsAtRight && !_field.IsNumeric);
+        }
+
+        var layout = Editor.Layout;
 
         // The width of a line does not count the spaces at its end, and somebody who writes one wants to see it.
         var width = Math.Max(layout.Width, layout.GetCaret(new TextPosition(layout.Text.Length) { IsAfterPrevious = true }).Left);
@@ -202,10 +213,13 @@ internal sealed partial class TextView : Visual
             return;
         }
 
-        using var areas = GetAreas(range, out var count);
-        foreach (var area in areas.Span[..count])
+        foreach (ref readonly var segment in GetSegments())
         {
-            context.Fill(area.Offset(new SizeF64(origin.X, origin.Y)), color);
+            using var areas = GetAreas(segment, range, out var count);
+            foreach (var area in areas.Span[..count])
+            {
+                context.Fill(area.Offset(new SizeF64(origin.X, origin.Y)), color);
+            }
         }
     }
 
@@ -233,23 +247,40 @@ internal sealed partial class TextView : Visual
             return;
         }
 
-        var bottom = origin.Y + Editor.Layout.Lines[0].Baseline + 4;
-        using var areas = GetAreas(range, out var count);
-        foreach (var area in areas.Span[..count])
+        var bottom = origin.Y + Editor.FirstLayout.Lines[0].Baseline + 4;
+        foreach (ref readonly var segment in GetSegments())
         {
-            CaretShape.Underline(context, area.Offset(new SizeF64(origin.X, 0)), bottom + area.Top, isActive);
+            using var areas = GetAreas(segment, range, out var count);
+            foreach (var area in areas.Span[..count])
+            {
+                CaretShape.Underline(context, area.Offset(new SizeF64(origin.X, 0)), bottom + area.Top, isActive);
+            }
         }
     }
 
-    private PooledBuffer<RectF64> GetAreas(TextRange range, out int count)
+    /// <summary>Gets the glyphs that are in view.</summary>
+    private ReadOnlySpan<FieldSegment> GetSegments()
     {
+        var left = Bind.Shown.Peek().Left;
+        return Editor.GetSegments(-left - Inset, Bind.Size.Peek().Width - Inset - left);
+    }
+
+    /// <summary>Gets the areas of the characters of a range that are in some glyphs, from the start of the text.</summary>
+    private static PooledBuffer<RectF64> GetAreas(in FieldSegment segment, TextRange range, out int count)
+    {
+        range = segment.Clip(range);
         var areas = new PooledBuffer<RectF64>(8);
-        count = Editor.Layout.GetSelection(range, areas.Span);
+        count = segment.Layout.GetSelection(range, areas.Span);
         if (count > areas.Length)
         {
             areas.Dispose();
             areas = new PooledBuffer<RectF64>(count);
-            count = Editor.Layout.GetSelection(range, areas.Span);
+            count = segment.Layout.GetSelection(range, areas.Span);
+        }
+
+        foreach (ref var area in areas.Span[..count])
+        {
+            area = area.Offset(new SizeF64(segment.X, 0));
         }
 
         return areas;

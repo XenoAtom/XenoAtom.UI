@@ -201,6 +201,32 @@ public sealed class EditorLinesTests
         }
     }
 
+    /// <summary>The next part stands behind the spaces at the end of a part, on whichever side they are.</summary>
+    [TestMethod]
+    [DataRow('x', " ")]
+    [DataRow('x', "     ")]
+    [DataRow('x', "\t\t")]
+    [DataRow('x', "  \u3000")]
+    [DataRow('x', "  \u2003")]
+    [DataRow('x', "  \u200B")]
+    [DataRow('א', "     ")]
+    [DataRow('א', "\t\t")]
+    public void APartThatEndsWithSpaces_IsAsWideAsItIs(char letter, string spaces)
+    {
+        using var texts = new TextService();
+        var lines = new EditorLines();
+        lines.SetLook(new EditorLinesLook(texts, s_style, double.PositiveInfinity, 1, 4, IsCode: false));
+        lines.Load(new TextDocument(new string(letter, EditorLines.PartLength - spaces.Length) + spaces + new string(letter, 5000)).Root);
+        var line = lines.GetLine(0);
+        var (first, second) = (lines.GetPart(line, 0), lines.GetPart(line, 1));
+        var end = first.Layout.GetCaret(new TextPosition(first.Length) { IsAfterPrevious = true }).Left;
+        var (left, right) = (Math.Min(0, end), Math.Max(first.Layout.Width, end));
+        Assert.IsTrue(left < 0 || right > first.Layout.Width);
+        Assert.AreEqual(0, lines.GetOffset(line, first).Width + left, 1e-6);
+        Assert.AreEqual(right - left, lines.GetOffset(line, second).Width, 1e-6);
+        Assert.AreEqual(right - left + second.Layout.Width, lines.Width, 1e-6);
+    }
+
     /// <summary>A part begins one character sooner when it would cut one.</summary>
     [TestMethod]
     [DataRow(double.PositiveInfinity)]

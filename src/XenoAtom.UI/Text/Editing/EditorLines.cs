@@ -577,7 +577,7 @@ internal sealed class EditorLines
     public SizeF64 GetOffset(EditorLine line, EditorLinePart part)
     {
         var before = part.Number == 0 ? 0 : line.GetPlace(part.Number);
-        return _look.Wraps ? new SizeF64(0, GetTop(line.Index) + before) : new SizeF64(before, GetTop(line.Index));
+        return _look.Wraps ? new SizeF64(0, GetTop(line.Index) + before) : new SizeF64(before - part.Left, GetTop(line.Index));
     }
 
     // ---- Glyphs
@@ -646,10 +646,16 @@ internal sealed class EditorLines
         parts.Insert(place, part);
         Version++;
 
+        // The width of a layout does not count the spaces at its end. Somebody who writes one wants to see it, and the next part stands behind them. From right to left they are before
+        // the left edge.
         var layout = part.Layout;
+        var isBesideOthers = line.IsLong && !_look.Wraps;
+        var end = isBesideOthers || (number + 1 == line.PartCount && layout.Text is [.., ' ' or '\t']) ? layout.GetCaret(new TextPosition(layout.Text.Length) { IsAfterPrevious = true }).Left : 0;
+        part.Left = isBesideOthers ? Math.Min(0, end) : 0;
+        var width = Math.Max(layout.Width, end) - part.Left;
         if (line.IsLong)
         {
-            line.SetSize(number, _look.Wraps ? layout.Height : layout.Width);
+            line.SetSize(number, _look.Wraps ? layout.Height : width);
         }
 
         if (_look.Wraps)
@@ -661,9 +667,7 @@ internal sealed class EditorLines
             SetHeight(line, RowHeight);
         }
 
-        // The width of a line does not count the spaces at its end, and somebody who writes one wants to see it.
-        var end = number + 1 == line.PartCount && layout.Text is [.., ' ' or '\t'] ? layout.GetCaret(new TextPosition(layout.Text.Length) { IsAfterPrevious = true }).Left : 0;
-        line.Width = line.IsLong && !_look.Wraps ? line.GetPlace(line.PartCount) : Math.Max(layout.Width, end);
+        line.Width = isBesideOthers ? line.GetPlace(line.PartCount) : width;
         UseWidth(line);
         return part;
     }
@@ -1096,6 +1100,9 @@ internal sealed class EditorLinePart
 
     /// <summary>Gets or sets the number of its characters in the document.</summary>
     public int Length { get; set; }
+
+    /// <summary>Gets or sets where it begins at the left in its glyphs. It is negative when text from right to left ends with spaces, and other parts are beside it.</summary>
+    public double Left { get; set; }
 
     /// <summary>Gets or sets where the text of an input method is in the glyphs.</summary>
     public TextRange Composed { get; set; }

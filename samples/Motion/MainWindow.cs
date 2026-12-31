@@ -23,7 +23,7 @@ internal static class MainWindow
             Width = 720,
             Height = 480,
             Background = ThemeColor.Chassis,
-            Content = new DockLayout()
+            Content = new EdgeLayout()
                 .Top(new Plate(new HStack(
                     new Button("Pane").Click(() => isWide.Value = !isWide.Value),
                     new Button("Reverse").Click(() => names.Value = [.. names.Value.Reverse()]),

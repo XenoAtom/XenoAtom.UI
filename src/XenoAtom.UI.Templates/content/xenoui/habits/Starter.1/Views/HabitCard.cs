@@ -18,7 +18,7 @@ public sealed class HabitCard(HabitList habits, Habit habit) : Component
             new MenuSeparator(),
             new MenuItem(new Command("Remove", Remove) { Icon = Icons.Trash }) { IsDanger = true });
 
-        var head = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+        var head = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(new Chip { Margin = new InsetsF64(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center }.Icon(() => habit.Kind.GetIcon()).Hue(() => habit.Kind.GetHue()))
             .Center(new VStack(
                 new TextBlock(() => habit.Name) { Kind = TextKind.Subheading, MaxLines = 1, Trimming = TextTrimming.End },
@@ -32,7 +32,7 @@ public sealed class HabitCard(HabitList habits, Habit habit) : Component
             days.Cell(0, i, CreateDay(HabitList.Week - 1 - i));
         }
 
-        var goal = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+        var goal = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Center(new GoalBar { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch }.Name(() => $"Goal of {habit.Name}").Hue(() => habit.Kind.GetHue()).Value(() => (double)habit.CountWeek(habits.Today) / habit.Goal))
             .Right(new TextBlock(() => GetGoal()) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, Margin = new InsetsF64(12, 0, 0, 0) });
 
