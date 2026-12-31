@@ -6,7 +6,7 @@ using Files.Model;
 
 namespace Files.Views;
 
-/// <summary>Reads something, and gives it to a function each time when it is another one. It is for what is no visual, such as the disk.</summary>
+/// <summary>Reads something, and gives it to a function each time when it is another one. It is for what is no visual, such as the disk. One that follows what stays longer than its window has to be disposed with it: otherwise it keeps the window in memory.</summary>
 internal sealed class Follower<T>(Func<T> read, Action<T> use) : Run
 {
     private bool _isPosted;
@@ -22,14 +22,6 @@ internal sealed class Follower<T>(Func<T> read, Action<T> use) : Run
         }
 
         return this;
-    }
-
-    /// <summary>Begins to follow, and ends with the window. Without an end it would keep the window in memory, as long as it follows something that stays, such as the theme.</summary>
-    /// <param name="session">The session of the window.</param>
-    public void StartWith(FilesSession session)
-    {
-        session.EndWithThis(this);
-        Start();
     }
 
     protected override void Execute() => _value = read();
