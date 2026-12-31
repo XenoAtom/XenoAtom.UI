@@ -336,7 +336,11 @@ public abstract partial class DocumentEditor
         }
 
         _folds?.Move(changes);
-        if (!isRead)
+        if (isRead)
+        {
+            _folds?.HurryAfterRead(isWhole: !_wasLoading);
+        }
+        else
         {
             MoveDrag(changes);
         }

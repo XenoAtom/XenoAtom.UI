@@ -261,6 +261,16 @@ public abstract partial class DocumentEditor
             editor.TellFolds();
         }
 
+        /// <summary>A part of the file has come. Nobody writes, so there is no pause. While a long one comes, there is one after each part.</summary>
+        public void HurryAfterRead(bool isWhole)
+        {
+            if (isWhole || editor.TextLength <= QuickLength)
+            {
+                End();
+                Version = -1;
+            }
+        }
+
         /// <summary>It is another text.</summary>
         public void Forget()
         {
