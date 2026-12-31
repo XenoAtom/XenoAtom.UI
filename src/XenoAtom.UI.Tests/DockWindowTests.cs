@@ -3,7 +3,9 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Docking;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
 
@@ -135,6 +137,82 @@ public sealed class DockWindowTests
         void MoveOnDesk(PointF64 place) => window.MovePointer(new PointF64(place.X - own.Left, place.Y - own.Top));
     }
 
+    /// <summary>With Wayland nobody can move a window, and a finger is no mouse.</summary>
+    [TestMethod]
+    public void WhereNobodyCanHoldAWindow_ItOpensAtTheDrop()
+    {
+        using var ide = new DockStage(DockStage.Ide, new TestOptions { Features = PlatformFeatures.SeveralWindows });
+        ide.Lift("outline");
+        MoveOut();
+        Assert.HasCount(1, ide.App.Platform.Windows);
+        ide.App.MovePointer(new PointF64(990, 250));
+        Assert.IsTrue(ide.Tab("outline").IsLifted);
+        MoveOut();
+        ide.App.PointerUp();
+        Assert.HasCount(2, ide.App.Platform.Windows);
+        Assert.AreEqual("outline", ide.Tab("outline").Window!.Title);
+
+        // Alone in its window it goes to the other one, and this closes only at the end. Outside there is nothing more for it.
+        var (main, own) = (ide.App.Platform.Windows[0], ide.App.Platform.Windows[1]);
+        var (window, grip) = (ide.App.FindWindow("outline"), ide.Tab("outline").GetPositionInWindow() + new SizeF64(20, 12));
+        window.MovePointer(grip);
+        ide.App.PointerDown();
+        window.MovePointer(grip + new SizeF64(4, 60));
+        ide.App.Platform.Send(own, new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(-50, 0), HeldButtons = PointerButtons.Left, TargetWindow = -1 });
+        Assert.HasCount(2, ide.App.Platform.Windows);
+        Assert.AreSame(own.Window, ide.Tab("outline").Window);
+        window.MovePointer(new PointF64(main.Left + 990 - own.Left, main.Top + 250 - own.Top));
+        Assert.HasCount(2, ide.App.Platform.Windows);
+        ide.App.PointerUp();
+        Assert.HasCount(1, ide.App.Platform.Windows);
+        Assert.AreEqual(DockSide.Right, ide.Dock.Layout.SideOf("outline"), ide.Dock.Layout.ToString());
+
+        void MoveOut() => ide.App.MovePointer(s_outside);
+    }
+
+    /// <summary>The tabs are in the title: beside the buttons of the window, and what is free moves the window.</summary>
+    [TestMethod]
+    public void TheTabs_StandInTheTitle()
+    {
+        var dock = new DockView(static key => new DockPane(key.Name, () => new Button(key.Name)) { IsDocument = true }) { Layout = WithWindow };
+        using var test = HostingTests.Start(new ScriptedPlatform { Features = PlatformFeatures.SeveralWindows | PlatformFeatures.WindowParts }, new Window("Test") { Width = 1000, Height = 600, Content = dock });
+        test.Turn();
+        var (tab, parts) = (dock.Find("b.cs")!.Tab!, test.Platform.Windows[1].Parts);
+        var title = parts[0];
+        Assert.AreEqual(WindowPart.Title, title.Part);
+        Assert.AreEqual(tab.Size.Height, title.Bounds.Height);
+        var end = tab.View!.EndPart!;
+        var menu = RectF64.FromSize(end.GetPositionInWindow().X, end.GetPositionInWindow().Y, end.Size.Width, end.Size.Height);
+        foreach (var part in (WindowPart[])[WindowPart.Minimize, WindowPart.Maximize, WindowPart.Close])
+        {
+            Assert.IsGreaterThanOrEqualTo(menu.Right, parts.Single(other => other.Part == part).Bounds.Left, $"{part} is beside the menu of the pane.");
+        }
+
+        // The last one at a place counts.
+        Assert.AreEqual(WindowPart.Content, parts.Last(part => part.Bounds.Contains(tab.GetPositionInWindow() + new SizeF64(20, 12))).Part);
+        Assert.AreEqual(WindowPart.Title, parts.Last(part => part.Bounds.Contains(new PointF64((tab.GetPositionInWindow().X + tab.Size.Width + menu.Left) / 2, 10))).Part);
+    }
+
+    [TestMethod]
+    public void ItsWindow_LooksAsTheDockDoes()
+    {
+        using var ide = new DockStage(WithWindow);
+        var (main, own) = (ide.Dock.Window!, ide.Tab("b.cs").Window!);
+        Assert.AreSame(Theme.Nocturne, own.Scope!.Theme);
+
+        // For the first time, and then another one.
+        foreach (var theme in (Theme[])[Theme.Aubade, Theme.Nocturne])
+        {
+            ide.App.Run(() => main.Use(theme));
+            Assert.AreSame(theme, own.Scope!.Theme);
+            Assert.AreSame(theme, ide.Tab("b.cs").Scope!.Theme);
+        }
+
+        ide.App.Run(() => main.FlowDirection = FlowDirection.RightToLeft);
+        Assert.IsTrue(ide.Tab("b.cs").IsRightToLeft);
+        Assert.IsGreaterThan(own.Size.Width / 2, ide.Tab("b.cs").GetPositionInWindow().X);
+    }
+
     [TestMethod]
     public void ItsWindow_ClosesWithItsPanes_WhenNobodySaysNo()
     {
@@ -165,7 +243,7 @@ public sealed class DockWindowTests
     public void AWindow_OpensOthers_WhileTheMainOneIsMinimized()
     {
         using var ide = new DockStage(WithWindow.Move("outline", DockPlace.With("b.cs")));
-        ide.App.FindWindow("Test").ChangeState(Hosting.WindowState.Hidden);
+        ide.App.FindWindow("Test").ChangeState(WindowState.Hidden);
         ide.App.Run(() => ide.Dock.Layout = ide.Dock.Layout.Move("outline", DockPlace.Window(new SizeF64(300, 300))));
         Assert.HasCount(3, ide.App.Platform.Windows);
         Assert.AreEqual("outline", ide.Tab("outline").Window!.Title);

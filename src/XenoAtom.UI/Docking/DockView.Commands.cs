@@ -284,7 +284,7 @@ public partial class DockView
             }
         }
 
-        if (HasSeveralWindows && GetWindowOf([pane]) is null)
+        if (HasSeveralWindows && !IsAlone([pane]))
         {
             var size = pane.Tab?.View?.Bind.Size.Peek() ?? default;
             Add(strings.OwnWindow, DockPlace.Window(size.Width > 0 ? size : new SizeF64(700, 500)));

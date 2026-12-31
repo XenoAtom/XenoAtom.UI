@@ -58,8 +58,17 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
     /// <summary>Gets the window in which the button went down. It hears the pointer until the end.</summary>
     public Window? Source { get; } = tab.SystemWindow;
 
-    /// <summary>Gets the window of the layout that has only what is dragged, or <see langword="null"/>. It goes with the pointer itself.</summary>
-    public string? HomeWindow { get; init; }
+    /// <summary>Gets the window of the layout from which it comes, or <see langword="null"/> for the main one. It stays open until the end, because it hears the pointer.</summary>
+    public string? SourceId { get; } = (tab.View?.Parent as DockGround)?.WindowId;
+
+    /// <summary>Gets whether what is dragged is alone in the <see cref="SourceId"/>.</summary>
+    public bool IsAlone { get; init; }
+
+    /// <summary>Gets whether windows go with the pointer. Otherwise one opens at the drop, where the window system wants it.</summary>
+    public bool HoldsWindows { get; init; }
+
+    /// <summary>Gets the window that goes with the pointer because it has nothing else, or <see langword="null"/>.</summary>
+    public string? HomeWindow => IsAlone && HoldsWindows ? SourceId : null;
 
     /// <summary>Gets how large a window of its own is.</summary>
     public SizeF64 WindowSize { get; } = new(Math.Max(LeastWidth, from.Width), Math.Max(LeastHeight, from.Height + tab.Bind.Size.Peek().Height));

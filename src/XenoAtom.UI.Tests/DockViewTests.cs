@@ -182,8 +182,7 @@ public sealed class DockViewTests
     [TestMethod]
     public void OutOfTheWindow_TheTabStaysAtThePointer_AndNothingWouldChange()
     {
-        // As with Wayland, where nobody can hold a window.
-        using var ide = new DockStage(DockStage.Ide, new TestOptions { Features = PlatformFeatures.SeveralWindows });
+        using var ide = new DockStage(DockStage.Ide, new TestOptions { Features = PlatformFeatures.None });
         var before = ide.Places;
         ide.Lift("problems");
         ide.App.MovePointer(new PointF64(950, 230));

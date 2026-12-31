@@ -227,6 +227,9 @@ public partial class Window
         }
     }
 
+    /// <summary>Gets whether a person holds a button of the mouse, which the window system follows also outside of all windows.</summary>
+    internal bool IsPressOfMouse => _press is { IsDown: true, IsFromProgram: false } && _pressInput.PointerKind == PointerKind.Mouse;
+
     /// <summary>The button is down for a while at the same place.</summary>
     /// <param name="number">The press. There can be another one meanwhile.</param>
     private void Hold(int number)

@@ -216,22 +216,19 @@ internal sealed partial class DockGround : Visual
             return default;
         }
 
-        var bounds = context.Bounds;
-        context.Arrange(title, new RectF64(0, 0, bounds.Width, context.Measure(title, LayoutConstraints.Unbounded).Natural.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
-        var (left, right, system) = (0d, 0d, title.SystemButtons);
-        foreach (var button in title.Buttons)
-        {
-            if (button.IsVisible)
-            {
-                right += context.Measure(button, LayoutConstraints.Unbounded).Natural.Width;
-            }
-        }
+        var (bounds, hints, system) = (context.Bounds, context.Measure(title, LayoutConstraints.Unbounded), title.SystemButtons);
 
+        // It is no higher than the tabs, so that its buttons are in one line with them. The system has a height of its own for its buttons.
+        context.Arrange(title, new RectF64(0, 0, bounds.Width, system.Height > 0 ? hints.Natural.Height : TimbreTab.GetLeastHeight(context.Sizes)), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+
+        // Without a text only its buttons need room, and a little that stays free to take the window there.
+        var (left, right) = (0d, hints.Min.Width);
         if (system.Width > 0)
         {
             // They stay on their side also when the text runs from right to left.
             var isLeft = system.Center.X < bounds.Width / 2;
-            (left, right) = isLeft != IsRightToLeft ? (isLeft ? system.Right : bounds.Width - system.Left, right) : (left, isLeft ? system.Right : bounds.Width - system.Left);
+            var room = isLeft ? system.Right : bounds.Width - system.Left;
+            (left, right) = isLeft != IsRightToLeft ? (room, 0d) : (0d, room);
         }
 
         return (left, right);

@@ -30,6 +30,9 @@ public class TimbreTab : ControlRenderer<Tab>
     /// <summary>Gets the renderer.</summary>
     public static TimbreTab Default { get; } = new();
 
+    /// <summary>Gets how high a tab is, when its text is not higher.</summary>
+    internal static double GetLeastHeight(ThemeSizes sizes) => sizes.Control + 4;
+
     /// <inheritdoc/>
     public override SizeHints Measure(Tab control, MeasureContext context)
     {
@@ -43,7 +46,7 @@ public class TimbreTab : ControlRenderer<Tab>
             width = Math.Min(Longest, width + Math.Max(0, GetTextWidth(control, context, TextKind.LabelStrong) - GetTextWidth(control, context, TextKind.Label)));
         }
 
-        var natural = context.RoundUp(new SizeF64(side + width + end, Math.Max(context.Sizes.Control + 4, label.Height)));
+        var natural = context.RoundUp(new SizeF64(side + width + end, Math.Max(GetLeastHeight(context.Sizes), label.Height)));
 
         // In a narrow pane the open tab stays: with its icon or some letters, and without the cross.
         var least = control.View?.Dock is null ? side + Shortest + end : (2 * side) + (control.Icon is null ? Shortest : context.Sizes.Icon);
