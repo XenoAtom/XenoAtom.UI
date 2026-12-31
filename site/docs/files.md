@@ -109,4 +109,4 @@ await app.Trash!.MoveAsync(files);              // to the trash, not deleted
 
 ## Next step
 
-Your app can now ask for anything. The next part of the guide shows data.
+Your app can now ask for anything. Now show something, starting with [lists and tiles](lists.md).

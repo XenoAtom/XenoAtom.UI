@@ -1,0 +1,131 @@
+---
+title: Lists and tiles
+---
+
+# Lists and tiles
+
+A `ListView` shows any number of items. It only creates the rows you can see, so a million items cost no more than a few hundred.
+
+<!-- given:
+sealed record Service(string Name, int Memory, LampState State);
+sealed record Photo(string Name, string Path);
+BindableList<Service> services = [new("audio.engine", 212, LampState.Ok), new("audio.mixer", 96, LampState.Ok), new("network", 48, LampState.Caution), new("storage", 130, LampState.Ok)];
+BindableList<Photo> photos = [new("Alps", "a.jpg"), new("Lake", "b.jpg"), new("Forest", "c.jpg")];
+void Open(Service service) { }
+ItemSelection<string> selected = new();
+-->
+
+```csharp
+var selected = new ItemSelection<string>();
+
+var list = new ListView<Service, string>(
+    services,
+    static service => service.Name,             // the key
+    static service => new HStack(               // the row
+        new Lamp().State(() => service.Value.State),
+        new TextBlock(() => service.Value.Name).Grow(1),
+        new TextBlock(() => $"{service.Value.Memory} MiB")).Spacing(12))
+{
+    Name = "Services",
+    ItemText = static service => service.Name,
+    SelectionMode = SelectionMode.Several,
+    Selection = selected,
+}.OnActivated(e => Open(e.Value));
+```
+
+![Four services with a lamp, a name and their memory. The second one is selected](../img/shots/lists-dark.webp)
+
+- **The items** are a `BindableList<T>`. Change it, and the list follows.
+- **The key** is different for each item, such as an id. The selection belongs to it, so it stays correct when the list is sorted or loaded again.
+- **The row** is created by your function.
+- **`ItemText`** lets the user jump to an item by typing its first letters. Screen readers use it too.
+- **`Activated`** is raised on a double-click or <kbd>Enter</kbd>.
+
+## Read the item in functions
+
+When a row scrolls out of view, it is used again for another item. So its texts must follow the item:
+
+```csharp
+new ListView<Service, string>(services, static s => s.Name,
+    static s => new TextBlock(() => s.Value.Name));    // right: reads the item again
+
+new ListView<Service, string>(services, static s => s.Name,
+    static s => new TextBlock(s.Value.Name));          // wrong: keeps the first name
+```
+
+This is the one rule to remember about lists. If some rows need different parts, use an [`If`](changing-content.md) in the row.
+
+## The selection
+
+`ItemSelection` holds the keys of the selected items. A function can read it:
+
+```csharp
+var delete = new Command("Delete", () =>
+{
+    foreach (var service in services.Where(s => selected.Contains(s.Name)).ToList())
+    {
+        services.Remove(service);
+    }
+
+    selected.Clear();
+})
+{
+    CanExecute = () => !selected.IsEmpty,
+};
+```
+
+With `SelectionMode.Several`, the user can select with <kbd>Shift</kbd>, <kbd>Ctrl</kbd>, <kbd>Ctrl</kbd>+<kbd>A</kbd>, or by drawing a rectangle. Two lists can share one selection.
+
+## Change an item
+
+Replace the item in the list, and only its row changes:
+
+```csharp
+var index = 0;
+services[index] = services[index] with { Memory = 220 };
+```
+
+## Tiles
+
+A `TileView` puts the items side by side, as many as fit into a line. Everything else on this page works the same way:
+
+```csharp
+new TileView<Photo, string>(photos, static photo => photo.Path, static photo => new VStack(
+    new Image { Height = 110, Fit = ImageFit.Cover }.Path(() => photo.Value.Path),
+    new TextBlock(() => photo.Value.Name)).Spacing(4))
+{
+    Name = "Photos",
+    TileWidth = 160,
+    Spacing = 8,
+}
+```
+
+![Photos in lines, each with its name below](../img/shots/lists-tiles-dark.webp)
+
+With `ItemShape`, each photo keeps its proportions, and the tiles form a wall.
+
+## Check boxes
+
+If the user should pick items for a task, a `SelectionList` has a check box for each one. With `ShowsAll`, a box at the top checks all of them:
+
+```csharp
+new SelectionList<Service, string>(services, static service => service.Name)
+{
+    Name = "Services to restart",
+    ItemText = static service => service.Name,
+    ShowsAll = true,
+}
+```
+
+![A list with check boxes, and a line that says 2 of 4](../img/shots/lists-check-boxes-dark.webp)
+
+## Good to know
+
+- **`EmptyContent`** is what the list shows when there are no items. Say why it is empty and what to do.
+- **`RowHeight`** gives all rows the same height. The scroll bar is exact then.
+- **A list has no background.** Put it on a `Plate` if it needs one.
+- **For fewer than about a hundred items** that never scroll, a [`ForEach`](changing-content.md#one-visual-per-item) is simpler.
+
+## Next step
+
+Put a search field above the list: [Filter, sort and group](filter-and-group.md).

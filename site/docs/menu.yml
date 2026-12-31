@@ -37,3 +37,17 @@ doc:
   - {path: input.md, title: "Pointer, focus and keys"}
   - {path: drag-and-drop.md, title: "Drag and drop"}
   - {path: files.md, title: "Files and clipboard"}
+
+  - {separator: true, title: "Show data"}
+  - {path: lists.md, title: "Lists and tiles"}
+  - {path: filter-and-group.md, title: "Filter, sort and group"}
+  - {path: trees.md, title: "Trees"}
+  - {path: grids.md, title: "Data grids"}
+  - {path: many-items.md, title: "Very many items"}
+  - {path: logs.md, title: "Logs"}
+  - {path: live-values.md, title: "Live values"}
+  - {path: gauges.md, title: "Progress, meters and gauges"}
+  - {path: charts.md, title: "Charts"}
+  - {path: canvas.md, title: "Canvas"}
+  - {path: documents.md, title: "Long pages and large texts"}
+  - {path: code-editor.md, title: "Code editor"}
