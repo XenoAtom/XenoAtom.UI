@@ -34,7 +34,9 @@ internal sealed class ShotFolder(string site)
     public long Bytes => new DirectoryInfo(Pictures).EnumerateFiles().Sum(static file => file.Length);
 
     /// <summary>Finds the folder of the website from the place of this source file.</summary>
-    public static string Find([CallerFilePath] string path = "") => Path.GetFullPath(Path.Join(Path.GetDirectoryName(path), "..", "..", "..", "site"));
+    public static string Find() => FindFrom();
+
+    private static string FindFrom([CallerFilePath] string path = "") => Path.GetFullPath(Path.Join(Path.GetDirectoryName(path), "..", "..", "..", "site"));
 
     public Dictionary<string, ShotEntry> ReadList()
         => File.Exists(List) ? JsonSerializer.Deserialize<Dictionary<string, ShotEntry>>(File.ReadAllText(List), JsonSerializerOptions.Web)! : [];

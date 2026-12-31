@@ -151,8 +151,15 @@ internal static class AppShots
 
     private static void WaitForFiles(TestApplication app, FilesWindow files)
     {
-        app.WaitUntil(() => !files.Active.Pane.View.IsReading && files.Context.Contents.Waiting == 0 && !files.Active.List.Shapes.IsReading && files.Session.Readers.Values.All(static reader => reader.Last is not null));
-        app.FinishMotion();
+        // What has come is drawn, and then the preview asks for a larger picture
+        do
+        {
+            app.WaitUntil(IsReady);
+            app.FinishMotion();
+        }
+        while (!IsReady());
+
+        bool IsReady() => !files.Active.Pane.View.IsReading && files.Context.Contents.Waiting == 0 && !files.Active.List.Shapes.IsReading && files.Session.Readers.Values.All(static reader => reader.Last is not null);
     }
 
     private static void Click(TestApplication app, string name)
