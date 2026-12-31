@@ -23,12 +23,20 @@ template_theme_default_mode = "light"
 template_theme_storage_key = "xenoatom-ui-theme"
 template_theme_override_styles = ["/css/ui.scss", "/css/front.scss"]
 
+template_search_no_results_message = "Nothing in the guide and the controls. The API has all types."
+
 with bundle
     js "/js/ui.js"
 end
 
 site_project_init
 html.head.includes.add "description.sbn-html"
+html.head.includes.add "no-script.html"
+
+# The reference has thousands of pages. With them the index would have 18 MB in the place of 0.4.
+with search
+    excludes.add ["/api/**"]
+end
 
 # lunet loads the index of the search and its engine (0.6 MB) with each page. It opens its cache before that, so the cache
 # waits here until somebody goes into the search box. What was typed before the index was there is searched then.
@@ -40,7 +48,7 @@ html.head.metas.add `<script>(function () {
         if (e.target.id !== "search-input") return;
         document.removeEventListener("focusin", onFocus);
         resolve();
-        DefaultLunetSearchPromise.then(() => { if (e.target.value) e.target.dispatchEvent(new Event("input")); });
+        DefaultLunetSearchPromise.then(() => { if (e.target.value && document.activeElement === e.target) e.target.dispatchEvent(new Event("input")); });
     }));
     caches.open = name => name === "lunet.cache" ? wanted.then(() => open(name)) : open(name);
 })();</script>`
@@ -56,9 +64,11 @@ if !skip_api
             TargetFramework: "net11.0",
             UIApiReference: "true"
         }
-        # One project for each package. The start page shows the summaries.
+        # The types of XenoAtom.Drawing, such as Color, have a reference on their own site.
+        external_apis = [{ assembly: "XenoAtom.Drawing", url: "https://xenoatom.github.io/drawing/api" }]
+        # One project for each package. The start page shows the summaries. XenoAtom.Reactive has no site, so its pages are here.
         projects = [
-            { name: "XenoAtom.UI", summary: "The tree of visuals, layout, input, the controls, themes and motion.", path: "../src/XenoAtom.UI/XenoAtom.UI.csproj" },
+            { name: "XenoAtom.UI", summary: "The tree of visuals, layout, input, the controls, themes and motion.", path: "../src/XenoAtom.UI/XenoAtom.UI.csproj", references: ["XenoAtom.Reactive"] },
             { name: "XenoAtom.UI.Sdl", summary: "Windows for Windows, macOS and Linux.", path: "../src/XenoAtom.UI.Sdl/XenoAtom.UI.Sdl.csproj" },
             { name: "XenoAtom.UI.Vulkan", summary: "Shows the frames with the GPU.", path: "../src/XenoAtom.UI.Vulkan/XenoAtom.UI.Vulkan.csproj" },
             { name: "XenoAtom.UI.AccessKit", summary: "Connects windows with the screen readers of the system.", path: "../src/XenoAtom.UI.AccessKit/XenoAtom.UI.AccessKit.csproj" },

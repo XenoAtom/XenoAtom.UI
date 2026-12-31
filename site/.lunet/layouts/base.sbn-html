@@ -30,7 +30,10 @@ layout: _default
         <img src="{{site.basepath}}{{site.project_logo_path}}" alt="" width="30" height="30">
         <span class="wordmark">XenoAtom<b>.UI</b></span>
       </a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#site-menu" aria-controls="site-menu" aria-expanded="false" aria-label="Menu">
+      {{~ if site.search.enable ~}}
+      <button id="search-key" class="icon-button d-lg-none" type="button" aria-label="Search" aria-controls="site-menu"><i class="bi bi-search" aria-hidden="true"></i></button>
+      {{~ end ~}}
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#site-menu" aria-controls="site-menu" aria-expanded="false" aria-label="Website menu">
         <i class="bi bi-list" aria-hidden="true"></i>
       </button>
       <div id="site-menu" class="collapse navbar-collapse">
@@ -39,7 +42,7 @@ layout: _default
         <div class="{{prefix}}-search dropdown">
           <i class="bi bi-search" aria-hidden="true"></i>
           <input id="search-input" type="search" class="form-control" placeholder="Search" aria-label="Search" aria-controls="search-results" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-search-empty-message="{{site.search_empty_message}}" data-search-no-results-message="{{site.search_no_results_message}}">
-          <ul id="search-results" class="dropdown-menu p-0" role="listbox" aria-labelledby="search-input"></ul>
+          <ul id="search-results" class="dropdown-menu p-0" aria-labelledby="search-input"></ul>
         </div>
         {{~ end ~}}
         <div class="site-tools">

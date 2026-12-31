@@ -1,5 +1,19 @@
 // The scripts of the website. Every page also works without them.
 
+// On a small screen the search is in the menu, so its button in the bar opens the menu and goes there
+document.getElementById("search-key")?.addEventListener("click", () => {
+    bootstrap.Collapse.getOrCreateInstance("#site-menu", { toggle: false }).show();
+    document.getElementById("search-input").focus();
+});
+
+// From the field of the search into what it has found. Inside the list, Bootstrap has the arrow keys
+document.getElementById("search-input")?.addEventListener("keydown", e => {
+    const first = e.key === "ArrowDown" && document.querySelector("#search-results.show a");
+    if (!first) return;
+    e.preventDefault();
+    first.focus();
+});
+
 // The overview of the controls: a field that leaves only the cards with what is written in it
 (function () {
     const field = document.getElementById("find-control");
@@ -41,7 +55,7 @@ window.Prism?.hooks.add("complete", ({ element }) => {
 
 // A picture that has a moving one shows it while somebody can see it, with a button that stops it. Who wants less motion can start it.
 (function () {
-    const wantsLess = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const less = matchMedia("(prefers-reduced-motion: reduce)");
     const places = new Map();
     for (const picture of document.querySelectorAll("img[data-moving]")) {
         const place = picture.closest(".stand, .motion");
@@ -49,7 +63,7 @@ window.Prism?.hooks.add("complete", ({ element }) => {
     }
     for (const [place, pictures] of places) {
         const button = document.createElement("button");
-        let isRunning = !wantsLess, isSeen = false;
+        let isRunning = !less.matches, isSeen = false;
         const show = () => {
             for (const picture of pictures) {
                 const isShown = picture.offsetParent !== null; // The other one belongs to the other mode
@@ -70,6 +84,7 @@ window.Prism?.hooks.add("complete", ({ element }) => {
         button.type = "button";
         button.className = "motion-key";
         button.addEventListener("click", () => { isRunning = !isRunning; show(); });
+        less.addEventListener("change", () => { isRunning = !less.matches; show(); });
         place.append(button);
         new IntersectionObserver(entries => { isSeen = entries.at(-1).isIntersecting; show(); }, { threshold: .3 }).observe(place);
         new MutationObserver(show).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme", "data-theme", "class"] });

@@ -313,7 +313,7 @@ code, kbd, pre, samp {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    margin: 0;
+    margin: 0 auto 0 0;
     font-size: 1.15rem;
 }
 
@@ -596,6 +596,43 @@ code, kbd, pre, samp {
 
     &:first-child {
         margin-top: 0;
+    }
+}
+
+// A part of the side menu, which opens and closes
+.part {
+    > summary {
+        margin: 0;
+        padding: 0.35rem 0.55rem;
+        border-radius: 6px;
+        cursor: pointer;
+        list-style: none;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &::after {
+            content: "";
+            width: 0.42rem;
+            height: 0.42rem;
+            margin-left: auto;
+            border: solid currentColor;
+            border-width: 0 1.5px 1.5px 0;
+            transform: rotate(-45deg);
+        }
+
+        &:hover {
+            background: color-mix(in srgb, var(--ink) 7%, transparent);
+        }
+    }
+
+    &[open] {
+        padding-bottom: 0.6rem;
+
+        > summary::after {
+            transform: rotate(45deg);
+        }
     }
 }
 
@@ -1211,6 +1248,11 @@ kbd {
 .motion,
 .stand {
     position: relative;
+}
+
+// Room for the button, so that it covers nothing
+.stand:has([data-moving]) {
+    padding-bottom: 3.2rem;
 }
 
 .motion-key {
