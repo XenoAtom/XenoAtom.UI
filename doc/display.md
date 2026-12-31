@@ -1,5 +1,13 @@
 # Display
 
+<!-- given:
+State<string> backup = new("Backup");
+State<bool> isCopying = new(false), isLoading = new(true), isLogShown = new(false);
+State<double> progress = new(.4);
+State<string?> error = new(null);
+Visual files = null!, details = null!;
+-->
+
 The controls that show something, and with which nobody changes a value. Levels and curves of values that change all the time are in [Live values](live-values.md).
 
 ```csharp

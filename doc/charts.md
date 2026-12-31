@@ -1,5 +1,11 @@
 # Charts
 
+<!-- given:
+sealed record Service(string Name, double Code, double Data);
+BindableList<Service> services = null!;
+ChartData requests = null!, answers = null!;
+-->
+
 A chart answers one of two questions:
 
 - **How has it changed, and against others?** A `LineChart` has lines over time, or over another number.

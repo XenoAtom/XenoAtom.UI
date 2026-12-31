@@ -1,13 +1,26 @@
 # Files
 
+<!-- given:
+FileGrant file = null!, fonts = null!;
+FileList files = null!;
+CancellationToken token = default;
+Window window = null!;
+TestApplication app = null!;
+void Open(FileGrant file) { }
+void Open(FileList files) { }
+void Save(FileGrant file) { }
+sealed class NotesView : Component { public void Open(FileList files) { } protected override Visual Build() => new TextBlock(); }
+List<string> failed = [];
+-->
+
 How an app gets files from its user, and what it does with them. All of it uses `FileGrant`: a file or a folder that the user has given to the app.
 
 ## A file is a grant
 
 ```csharp
-file.Name                                             // "letter.txt"
+var name = file.Name;                                 // "letter.txt"
 await using var stream = await file.OpenReadAsync();  // or OpenWriteAsync, which begins with an empty file
-file.Path                                             // null where the system gives only access
+var path = file.Path;                                 // null where the system gives only access
 ```
 
 `ReplaceAsync` gives a file a new content without a moment in which it has only a part of it, and `GetStampAsync` tells whether somebody else has changed it. [Large texts](documents.md) use both.
@@ -16,15 +29,25 @@ Read `Path` only when nothing else helps. Some systems give an app access to a f
 
 ## Ask for a file
 
+<!-- in: abstract class PictureView : Component -->
 ```csharp
-if (await FileDialog.OpenAsync(this, new FileDialogFilter("Pictures", ["png", "jpg"])) is { } picture) { … }
-var files = await FileDialog.OpenSeveralAsync(this);
-if (await FileDialog.SaveAsync(this, "letter.txt") is { } file) { … }
+if (await FileDialog.OpenAsync(this, new FileDialogFilter("Pictures", ["png", "jpg"])) is { } picture)
+{
+    Open(picture);
+}
+
+if (await FileDialog.SaveAsync(this, "letter.txt") is { } letter)
+{
+    Save(letter);
+}
+
+var several = await FileDialog.OpenSeveralAsync(this);
 var folder = await FileDialog.OpenFolderAsync(this);
 ```
 
 The first argument is the window, or a visual in it. For a title, a first folder or a `CancellationToken`, create the dialog:
 
+<!-- in: abstract class FontsView : Component -->
 ```csharp
 await new FileDialog(FileDialogKind.Open) { Title = "Choose a font", StartFolder = fonts }.ShowAsync(this, token);
 ```
@@ -45,7 +68,7 @@ In a test nothing appears, and the test is the user:
 
 ```csharp
 app.Find(Role.Button, "Open").Click();
-app.System.Dialogs.Open.Single().Filters                // what the app has asked for
+var filters = app.System.Dialogs.Open.Single().Filters; // what the app has asked for
 app.System.Dialogs.Answer("/pictures/sea.png");         // or Cancel(), or Fail("There is no portal.")
 ```
 
@@ -64,9 +87,9 @@ See [Drag and drop](drag-and-drop.md).
 ```csharp
 Application.Run(Desktop.Default.WithSingleProcess(), new ApplicationInfo { AppId = "com.example.notes" }, () =>
 {
-    var window = new NotesWindow();
-    Application.Current.Opened += request => window.Open(request.Files);
-    return window;
+    var notes = new NotesView();
+    Application.Current.Opened += request => notes.Open(request.Files);
+    return new Window("Notes") { Content = notes };
 });
 ```
 

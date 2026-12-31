@@ -1,5 +1,19 @@
 # Values
 
+<!-- given:
+enum Update { AtNight, Ask, Never }
+enum View { List, Grid, Details }
+sealed record Device(string Output);
+State<Device> device = new(new("Speakers"));
+State<string> file = new(""), host = new("");
+string[] names = [];
+sealed record Country(string Name);
+Country[] countries = [];
+void Save(double gain) { }
+State<IReadOnlyDictionary<string, string>> values = null!;
+Task<string?> WriteAsync(string name, string? value) => Task.FromResult<string?>(null);
+-->
+
 The controls with which a person changes a value. Bind the value to a `State`, and it is the same on both sides:
 
 ```csharp

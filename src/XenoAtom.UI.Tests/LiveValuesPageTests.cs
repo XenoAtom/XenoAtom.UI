@@ -8,13 +8,10 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>The code of <c>doc/live-values.md</c>. It compiles, and does what the page says.</summary>
+/// <summary>What <c>doc/live-values.md</c> says of its examples. <c>XenoAtom.UI.Docs.Tests</c> compiles the page itself.</summary>
 [TestClass]
 public sealed class LiveValuesPageTests
 {
-    [TestMethod]
-    public void Page_HasThisCode() => PageCode.Verify("live-values.md");
-
     [TestMethod]
     public void Machine()
     {

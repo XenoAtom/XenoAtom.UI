@@ -1,5 +1,16 @@
 # Input
 
+<!-- given:
+State<bool> isBusy = new(false);
+void Select(bool isWord) { }
+void Search() { }
+Visual open = null!, save = null!, print = null!, search = null!, files = null!;
+Task SaveAsync() => Task.CompletedTask;
+sealed class AppSettings { public bool IsChanged => true; }
+AppSettings settings = null!;
+Window window = null!;
+-->
+
 ## Events
 
 An event of the pointer or the keyboard goes down from the window to the visual where it happens, and up again, until somebody sets `IsHandled`.

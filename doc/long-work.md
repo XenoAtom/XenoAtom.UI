@@ -1,7 +1,15 @@
 # Long work
 
+<!-- given:
+FileList files = null!;
+Task CopyAsync(FileGrant file, CancellationToken cancellationToken) => Task.CompletedTask;
+TestApplication app = null!;
+BackgroundTask copy = null!;
+-->
+
 A copy of 300 files takes a minute. The window goes on meanwhile, and the user sees how far the copy is and can stop it. `BackgroundTask` does this.
 
+<!-- in: abstract class FilesView : Component -->
 ```csharp
 var copy = BackgroundTask.Start(this, "Copy 300 files", async task =>
 {

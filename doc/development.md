@@ -17,6 +17,7 @@ dotnet test -c Release
 | `XenoAtom.UI.AccessKit` | Connects a window with the [screen readers](screen-readers.md) of the system |
 | `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
+| `XenoAtom.UI.Docs.Tests` | Compiles the code of the docs and follows their links: see [below](#code-in-the-docs) |
 | `XenoAtom.UI.Checked.Tests` | The tests of `XenoAtom.UI` once more, with a check for updates that were forgotten |
 | `XenoAtom.UI.Benchmarks` | Measures what a change costs in a window with 10,000 visuals |
 
@@ -64,6 +65,38 @@ When the two differ, a window shows an old value, and nothing tells. So `XenoAto
 The compiler of the runtime can leave out an object that nobody keeps, such as the list in `foreach (var mark in _marks ?? [])`. It does so on one processor and not on another one, so a test that counts allocations passes on one computer and fails on the next. `XenoAtom.UI.Checked.Tests` runs with [this optimization turned off](../src/XenoAtom.UI.Checked.Tests/Checked.runsettings), and sees each allocation on every computer.
 
 To go through a list that can be null, use `if (_marks is { } marks)`. An empty array is free, an empty `List<T>` is not.
+
+## Code in the docs
+
+`XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `doc/` and `skills/`, with the generators and the analyzers that an app gets. It takes some seconds:
+
+```sh
+dotnet test XenoAtom.UI.Docs.Tests -c Release
+```
+
+A block is what a reader copies: statements, one expression without a semicolon, members or types. An example with `using` lines is a whole file and has only these. All others see each namespace of the library but `XenoAtom.Drawing.Text`.
+
+What the code needs and does not show is in a comment on the same page, which only the author sees. Put it below the title:
+
+```text
+<!-- given:
+Window window = null!;
+sealed record Service(string Name, int Memory);
+void Save() { }
+-->
+```
+
+All blocks of the page can use it, and also the types of the other blocks. Their variables they cannot. The test fails when no block uses something of it any more. Three other comments stand right above a block:
+
+| Comment | |
+| :--- | :--- |
+| `<!-- in: abstract class View : Component -->` | The class around members, or around statements with `this`. It can end with the head of a method, as in `class Look : ControlRenderer<Switch> { public override void Render(Switch control, DrawContext context)` |
+| `<!-- wrong: XUI001 -->` | An example of a mistake. This warning has to come for each line with `// wrong`, and for no other |
+| `<!-- file: src/XenoAtom.UI.Tests/NewControlPageTests.cs -->` | The block is in this file, word for word, and is compiled and run there |
+
+There is no comment that leaves out a block. When one does not compile, repair it: write what a reader can use, and not `…`.
+
+The test also follows each link to a file or a heading of the repository, and looks for each member that a text names as `` `Type.Member` ``. It never asks another site.
 
 ## Benchmarks
 

@@ -8,13 +8,10 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>The samples of <c>doc/pages.md</c>.</summary>
+/// <summary>What <c>doc/pages.md</c> says of its examples. <c>XenoAtom.UI.Docs.Tests</c> compiles the page itself.</summary>
 [TestClass]
 public sealed class PagesPageTests
 {
-    [TestMethod]
-    public void Page_HasThisCode() => PageCode.Verify("pages.md");
-
     [TestMethod]
     public void ReleaseNotes_AreThere()
     {
