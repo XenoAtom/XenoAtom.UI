@@ -108,12 +108,12 @@ internal sealed class PlaceColumn(Func<string?> getFolder) : DataGridColumn<File
 {
     protected override void Show(FileEntry item, in DataGridCell cell) => cell.Text(GetPlace(item), ThemeColor.InkSoft);
 
-    protected override string GetText(FileEntry item) => GetPlace(item).ToString();
+    protected override string GetText(FileEntry item) => GetPlace(item);
 
-    private ReadOnlySpan<char> GetPlace(FileEntry item)
+    private string GetPlace(FileEntry item)
     {
-        var place = VisibleText.Of(item.Folder).AsSpan();
-        return getFolder() is { } open && VisibleText.Of(open) is var folder && place.StartsWith(folder, StringComparison.Ordinal) ? place[folder.Length..].TrimStart(['/', '\\']) : place;
+        var place = item.Folder;
+        return VisibleText.Of(getFolder() is { } folder && place.StartsWith(folder, StringComparison.Ordinal) ? place[folder.Length..].TrimStart('/', '\\') : place);
     }
 }
 

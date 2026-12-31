@@ -23,6 +23,8 @@ public class VisibleTextTests
     {
         Assert.AreEqual("A\r\nB\uFFFD\r\n\r\n\u240DC", VisibleText.OfLines("A\r\nB\u202E\r\n\r\n\rC"));
         Assert.AreEqual("A\u240D\u240AB", VisibleText.Of("A\r\nB"));
+        const string plain = "A\r\nB\r\n";
+        Assert.AreSame(plain, VisibleText.OfLines(plain));
     }
 
     [TestMethod]

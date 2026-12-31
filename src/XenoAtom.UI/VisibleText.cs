@@ -30,13 +30,7 @@ public static class VisibleText
     /// <param name="text">The text.</param>
     /// <returns>The text to show. It is <paramref name="text"/> itself when each sign in it can be seen.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
-    public static string OfLines(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-
-        // Two signs end a line on Windows, and one of them alone is none.
-        return text.Contains("\r\n", StringComparison.Ordinal) ? string.Join("\r\n", text.Split("\r\n").Select(static line => Replace(line, s_inLines))) : Replace(text, s_inLines);
-    }
+    public static string OfLines(string text) => Replace(text, s_inLines);
 
     /// <summary>Gets whether a sign changes the direction of the letters after it.</summary>
     internal static bool IsDirection(char c) => c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069';
@@ -53,21 +47,32 @@ public static class VisibleText
     private static string Replace(string text, SearchValues<char> signs)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var first = text.AsSpan().IndexOfAny(signs);
+        var first = Find(text, 0, signs);
         return first < 0 ? text : string.Create(text.Length, (text, signs, first), static (result, state) =>
         {
             state.text.CopyTo(result);
-            for (var rest = result[state.first..]; ;)
+            for (var i = state.first; i >= 0; i = Find(state.text, i + 1, state.signs))
             {
-                rest[0] = IsDirection(rest[0]) ? '\uFFFD' : GetSign(rest[0]);
-                if (rest.IndexOfAny(state.signs) is >= 0 and var next)
-                {
-                    rest = rest[next..];
-                    continue;
-                }
-
-                return;
+                result[i] = IsDirection(result[i]) ? '\uFFFD' : GetSign(result[i]);
             }
         });
+    }
+
+    private static int Find(string text, int start, SearchValues<char> signs)
+    {
+        while (text.AsSpan(start).IndexOfAny(signs) is >= 0 and var next)
+        {
+            start += next;
+
+            // Where the end of a line stays, it can have two signs, as on Windows.
+            if (text[start] != '\r' || start + 1 == text.Length || text[start + 1] != '\n' || signs.Contains('\n'))
+            {
+                return start;
+            }
+
+            start += 2;
+        }
+
+        return -1;
     }
 }
