@@ -218,6 +218,7 @@ static class Fluent
     T Use(Skin skin)
     T Use(Theme theme)
     T Use(UIStrings strings)
+    T Watch<TValue>(Func<TValue> read, Action<TValue> changed)
   extension<T>(T self) where T : Panel
     T Padding(double padding)
   extension(Plate self)
@@ -3701,8 +3702,8 @@ abstract class PropertyText<T>
 abstract class PropertyVisitor
   protected PropertyVisitor()
   abstract void Visit<T>(Binding<T> property, PropertyText<T> text)
-  virtual void VisitType(string name)
   virtual void VisitDefault<T>(Binding<T> property, PropertyText<T> text)
+  virtual void VisitType(string name)
 
 readonly record struct RecordedGroup(NodeRef Target, int Visuals, TimeSpan Time)
 

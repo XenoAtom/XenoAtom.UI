@@ -33,7 +33,6 @@ internal sealed class FindPane : IDisposable
     private readonly State<FolderReplacement?> _done = new(null);
     private readonly State<bool> _isShown = new(false);
     private readonly State<int?> _progress = new(null);
-    private readonly Run[] _followers;
     private readonly Computed<int> _letters;
     private readonly TextBox _replacementField;
     private readonly Command _replaceAll;
@@ -78,7 +77,7 @@ internal sealed class FindPane : IDisposable
 
         // In steps, so that a row does not change with each point while somebody moves the seam. What stands around a line needs about 112 units.
         _letters = new Computed<int>(() => Math.Max(16, (int)((Visual.Size.Width - (112 * context.TextScale)) / (LetterWidth * context.TextScale) / 4) * 4));
-        _followers = [new Follower<(string, string, TextSearchOptions, WorkFolder?)>(() => (_text.Value, _files.Value, _options.Value, context.Session.Folder), _ => AskLater()).Start()];
+        Visual.Watch(() => (_text.Value, _files.Value, _options.Value, context.Session.Folder), _ => AskLater());
     }
 
     /// <summary>Gets the visual.</summary>
@@ -121,11 +120,6 @@ internal sealed class FindPane : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        foreach (var follower in _followers)
-        {
-            follower.Dispose();
-        }
-
         _search.Peek()?.Cancel();
     }
 

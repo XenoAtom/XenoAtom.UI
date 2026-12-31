@@ -480,6 +480,7 @@ public abstract partial class Visual : DispatcherObject
 
         StartBuild(window);
         _input?.Drag?.Attach(window);
+        _input?.StartWatches(this, window);
         AttachChildren(window, ref error);
 
         // Something in this visual can have taken it out meanwhile, and even back in.
@@ -588,6 +589,7 @@ public abstract partial class Visual : DispatcherObject
         }
 
         Group = null;
+        _input?.StopWatches();
         try
         {
             EndBuild();

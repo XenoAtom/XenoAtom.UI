@@ -236,7 +236,7 @@ internal sealed class FilesList : IDisposable
             }
         };
         var hadKeyboard = false;
-        _ = new Follower<bool>(() => box.IsFocused, isFocused =>
+        box.Watch(() => box.IsFocused, isFocused =>
         {
             if (hadKeyboard && !isFocused)
             {
@@ -245,7 +245,7 @@ internal sealed class FilesList : IDisposable
             }
 
             hadKeyboard |= isFocused;
-        }).Start();
+        });
         Dispatcher.Current.Post(static ((TextBox box, FileEntry entry) state) =>
         {
             state.box.Focus();

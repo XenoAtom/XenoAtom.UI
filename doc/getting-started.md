@@ -70,7 +70,19 @@ A method with the name of a property sets it and returns the visual, so a tree i
 
 A text takes a function too. `new TextBlock(() => $"{count.Value}")` writes the characters into memory that it uses again, and from the second change on so do its lines and glyphs. A text that changes all the time allocates nothing.
 
-A function reads values and does not write them. The [documentation of XenoAtom.Reactive](https://github.com/XenoAtom/XenoAtom.Reactive/blob/main/doc/readme.md) describes the values, the bindings and the rules.
+A function reads values and does not write them. To do something with each new value that is no property, such as to read a file, a visual has `Watch`:
+
+```csharp
+var name = new State<string>("notes.txt");
+var text = new TextBlock();
+text.Watch(() => name.Value, async path => text.Text = await File.ReadAllTextAsync(path));   // now, and again for each other name
+```
+
+- **When:** in the next frame after the layout, on the UI thread, once for several changes. What the second function changes is in the same frame.
+- **How long:** while the visual is in a window. Nothing has to be ended, and nothing keeps the visual in memory. When it comes back, only a value that is another one now is told. In a hidden window it waits.
+- **What ends with a window** and is no value belongs into [`Window.Closed`](window-systems.md#windows-of-an-app).
+
+The [documentation of XenoAtom.Reactive](https://github.com/XenoAtom/XenoAtom.Reactive/blob/main/doc/readme.md) describes the values, the bindings and the rules.
 
 ## Other threads
 

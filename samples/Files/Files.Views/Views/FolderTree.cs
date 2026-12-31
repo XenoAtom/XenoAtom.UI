@@ -43,15 +43,14 @@ internal sealed class FolderTree
         Tree.OnActivatedApart(e => open(e.Value, true));
 
         // The first place is open from the start, so that nobody begins with a single line.
-        new Follower<Folder?>(() => session.Places.Count > 0 ? session.Places[0] : null, place =>
+        Tree.Watch(() => session.Places.Count > 0 ? session.Places[0] : null, place =>
         {
             if (place is not null)
             {
                 Tree.Expanded.Add(place.Id);
             }
-        }).StartWith(session);
-        new Follower<HashSet<Folder>>(GetOpen, session.SetOpen).StartWith(session);
-        new Follower<Folder?>(() => getPane().Current, Follow).StartWith(session);
+        });
+        Tree.Watch(GetOpen, session.SetOpen).Watch(() => getPane().Current, Follow);
     }
 
     /// <summary>Gets the tree.</summary>

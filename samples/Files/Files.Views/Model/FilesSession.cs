@@ -20,7 +20,6 @@ public sealed class FilesSession : IDisposable
     private readonly CompareInfo _language;
     private readonly CancellationTokenSource _end = new();
     private readonly Dictionary<Folder, FolderReader> _readers = [];
-    private readonly List<IDisposable> _others = [];
 
     // One is in it as often as somebody waits for it, so the end of one wait leaves the others alone.
     private readonly List<Folder> _loading = [];
@@ -295,17 +294,7 @@ public sealed class FilesSession : IDisposable
         }
 
         _readers.Clear();
-        foreach (var other in _others)
-        {
-            other.Dispose();
-        }
-
-        _others.Clear();
     }
-
-    /// <summary>Ends something else with this session.</summary>
-    /// <param name="other">What ends.</param>
-    internal void EndWithThis(IDisposable other) => _others.Add(other);
 
     /// <summary>Finds a folder that is there, by its path.</summary>
     /// <returns>The folder, or <see langword="null"/> when nobody can read it.</returns>

@@ -39,7 +39,7 @@
         TreeItem "WindowButton Minimize", 5 of 7, level 4
         TreeItem "WindowButton Maximize", 6 of 7, level 4
         TreeItem "WindowButton Close", 7 of 7, level 4
-        TreeItem "SystemContent", 2 of 2, level 2 (Collapsed)
+        TreeItem "DockLayout", 2 of 2, level 2 (Collapsed)
     Text "Button"
     Text "Action, 300 × 28 at 534, 5"
     Navigation "Way to the node"

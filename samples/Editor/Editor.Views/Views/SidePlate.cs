@@ -45,8 +45,7 @@ internal sealed class SidePlate
         Visual = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Top(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(8, 8, 6, 6) }.Right(more.Margin(new InsetsF64(4, 0, 0, 0))).Center(Filter))
             .Center(new ComputedVisual(Build) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
-        _ = new Follower<string[]>(GetOpenFolders, ways => context.Session.Folder?.Watch(ways)).Start();
-        _ = new Follower<(WorkFolder? Folder, string? Path)>(() => (context.Session.Folder, getActive()?.Path), state => Follow(state.Path)).Start();
+        Visual.Watch(GetOpenFolders, ways => context.Session.Folder?.Watch(ways)).Watch(() => (context.Session.Folder, getActive()?.Path), state => Follow(state.Path));
     }
 
     /// <summary>Gets the command that creates a file in the folder where somebody is.</summary>

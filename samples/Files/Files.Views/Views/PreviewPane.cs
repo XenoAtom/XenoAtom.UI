@@ -33,7 +33,9 @@ internal sealed class PreviewPane
         Preview = new FilePreview(context.Session.Source, context.MayLookInside);
         _selected = new Computed<IReadOnlyList<FileEntry>>(() => getPane().View.GetSelected());
         _subject = new Computed<Subject>(() => Preview.Entry is not null ? Subject.File : _selected.Value.Count > 1 ? Subject.Several : Subject.Folder);
-        new Follower<FileEntry?>(() => _selected.Value is [var entry] ? entry : null, Preview.Show).StartWith(context.Session);
+
+        // The window follows it, and not the pane: in a small window the pane has its content already when it comes, and the keyboard goes there.
+        context.Window.Watch(() => _selected.Value is [var entry] ? entry : null, Preview.Show);
         Visual = new ScrollViewer(new ComputedVisual(() => _subject.Value switch
         {
             Subject.File => CreateFile(),
