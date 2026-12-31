@@ -173,8 +173,8 @@ internal sealed class DeskWindows
         window.Content = new ZStack(
             CreatePhoto(static () => SamplePhoto.NorthernLight),
             new VStack(
-                new TextBlock("Daylight").Kind(TextKind.Display).Color((ThemeColor)Colors.White),
-                new TextBlock("A home for your photos").Color((ThemeColor)Colors.White),
+                new TextBlock("Daylight").Kind(TextKind.Display).Color(Colors.White),
+                new TextBlock("A home for your photos").Color(Colors.White),
                 new Button("Begin").Primary().Click(window.Close).Margin(new InsetsF64(0, 12, 0, 0))) { Padding = new InsetsF64(24) }) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         return window;
     }

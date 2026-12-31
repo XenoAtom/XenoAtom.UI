@@ -265,7 +265,6 @@ public partial class DockView
     /// <summary>Gets whether the pane is open after which a place is named, if it is one of these.</summary>
     private bool HasTarget(DockLayout layout, DockPlace place) => place.Key.IsEmpty || (layout.Find(place.Key) is { IsClosed: false } && Find(place.Key) is not null);
 
-
     private bool IsAccepted(IReadOnlyList<DockPane> panes, DockLayout next)
     {
         if (Accepts is { } accepts)

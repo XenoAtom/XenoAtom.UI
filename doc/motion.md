@@ -38,7 +38,7 @@ An app does nothing for this. The value, the keyboard and what a screen reader s
 - **What opens is complete in its first frame.** It never shines through, so it can be read while it moves, and it takes a key and a click from the start.
 - **A second action on the way** turns the motion around, from what the user sees and with its speed.
 - **Another look only fades what stays at its place.** With another density, size of texts or direction the new one is there at once, because two layouts over each other show each text twice.
-- **Less motion:** `Application.ReducesMotion` is the wish of the person. It follows the system, and wins over all of this.
+- **Less motion:** `Application.ReducesMotion` is the wish of the person. It follows the system, and wins over all of this. A motion of your own asks `Application.HasReducedMotion` before it starts.
 
 ## Speed and times
 

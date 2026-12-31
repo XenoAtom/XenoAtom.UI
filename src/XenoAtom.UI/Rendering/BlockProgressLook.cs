@@ -57,7 +57,7 @@ public class BlockProgressLook : ProgressBarLook
 
         // The blocks stay at their places, so this part is empty. It tells whether the bar was seen before.
         ProgressShape.Wait(control, context, ProgressShape.Piece, track.Width);
-        if (control.Done is null && IsAtWork(control) && !control.SystemWindow!.Application!.TracksReducedMotion)
+        if (control.Done is null && IsAtWork(control) && !control.SystemWindow!.Application!.HasReducedMotion)
         {
             DrawRest(control, context, track);
             var run = Keep(control, static () => new Runner());

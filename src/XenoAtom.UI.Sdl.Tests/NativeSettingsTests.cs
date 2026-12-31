@@ -35,7 +35,7 @@ public sealed class NativeSettingsTests
                 var changer = new Thread(() => settings.Changed!());
                 window.Content = new Controls.TextBlock(() =>
                 {
-                    if (application.TracksReducedMotion)
+                    if (application.HasReducedMotion)
                     {
                         second = application.Theme;
                         application.Dispatcher.Post(window.Close);
