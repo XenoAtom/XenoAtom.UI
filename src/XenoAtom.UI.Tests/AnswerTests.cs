@@ -140,9 +140,18 @@ public sealed class AnswerTests
     public void ANewSize_IsDrawnWithItsOwnScene()
     {
         using var app = new Shown();
+        using var canDraw = new ManualResetEventSlim();
         var frames = app.Screen.Frames.Count;
+
+        // Otherwise a fast app has the scene before the window thread has to wait for it.
+        app.Post(() => canDraw.Wait(s_timeout));
         app.Screen.Resize(150, 100);
-        app.Waiting = isReady => Assert.IsTrue(SpinWait.SpinUntil(isReady, s_timeout));
+        app.Waiting = isReady =>
+        {
+            Assert.IsFalse(isReady());
+            canDraw.Set();
+            Assert.IsTrue(SpinWait.SpinUntil(isReady, s_timeout));
+        };
         app.Windows.Turn();
         Assert.IsNull(app.Waiting, "It has waited.");
         Assert.HasCount(frames + 1, app.Screen.Frames);
