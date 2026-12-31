@@ -578,8 +578,14 @@ public sealed partial class DockView : Visual, IDockRoom
         bool IsHere(DockKey key) => layout.WindowOf(key)?.Id == ground.WindowId && _rows.TryGetValue(layout.GroupOf(key)!.Id, out var row) && ReferenceEquals(row.Parent, ground);
     }
 
-    /// <summary>Looks again at what the panes say of themselves, with the next frame.</summary>
-    internal void UpdateLater() => Version++;
+    /// <summary>A pane has other tools, or says for the first time which ones. Those of a tab that is not open are shown when it opens, so many tabs do not begin all again for each of them.</summary>
+    internal void OnToolsChanged(Tab tab, Visual? tools)
+    {
+        if (tab.View is { } row && ReferenceEquals(row.OpenTab, tab) && row.EndPart is DockHead head && !ReferenceEquals(head.Tools, tools))
+        {
+            Version++;
+        }
+    }
 
     /// <summary>Makes the window of a pane the active one, when the user works with another one of the app. It takes nothing from other apps.</summary>
     private static void BringToFront(DockGround ground)
