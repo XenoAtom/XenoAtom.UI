@@ -47,6 +47,10 @@ public sealed partial class DockView : Visual, IDockRoom
     private DockUpdate? _update;
     private DockKey? _focusNext;
     private bool _focusesBack;
+
+    // The pane that was used last.
+    private DockKey? _usedKey;
+
     // What has the keyboard now, or had it last in this view.
     private Visual? _lastInPeek;
 
@@ -72,12 +76,20 @@ public sealed partial class DockView : Visual, IDockRoom
         VerticalAlignment = VerticalAlignment.Stretch;
         AddCommands();
         this.Watch(() => Layout, OnLayoutChanged);
+        this.Watch(
+            () =>
+            {
+                // It begins and ends with another version.
+                ReadPanes();
+                return _drag is not { } drag || CanGo(drag);
+            },
+            _ => PreviewAgain());
         this.Watch(() => ActivePane is { WantsAttention: true } pane ? pane : null, static pane => pane?.WantsAttention = false);
     }
 
     /// <summary>Gets or sets where everything is. When it follows a function, only the app changes it.</summary>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
-    /// <remarks>When a pane goes that has the keyboard, its neighbor gets it and is the active one from then on.</remarks>
+    /// <remarks>When a pane goes that has the keyboard, its neighbor gets it and is the active one from then on. One that only moves stays the active one.</remarks>
     [Bindable(Kind = PropertyKind.Content, IsCorrected = true)]
     public partial DockLayout Layout { get; set; } = DockLayout.Empty;
 
@@ -163,7 +175,7 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <summary>Shows a pane wherever it is. When the layout does not have it, it goes to a place.</summary>
     /// <param name="item">The pane. One with <see cref="DockItem.IsPreview"/> takes the place of the last preview, except when that has changes that are not saved.</param>
     /// <param name="place">Where it goes when the layout does not have it.</param>
-    /// <param name="takesFocus">Whether it gets the keyboard. Without it, the keyboard stays where it is.</param>
+    /// <param name="takesFocus">Whether it gets the keyboard. Without it, the keyboard stays where it is, and the active pane too as long as it is seen.</param>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the layout follows a function.</exception>
     public void Show(DockItem item, DockPlace place, bool takesFocus)
     {
@@ -172,17 +184,23 @@ public sealed partial class DockView : Visual, IDockRoom
         foreach (var known in layout.Items)
         {
             // Somebody can have written in it since the last frame, and then its tab has not heard of it yet.
-            if (known.IsPreview && _panes.GetValueOrDefault(known.Key) is { IsChanged: true })
+            if (known.IsPreview && Find(known.Key) is { IsChanged: true })
             {
                 layout = layout.WithItem(known with { IsPreview = false });
             }
         }
 
-        Layout = layout.Show(item, place);
+        var next = layout.Show(item, place);
         if (takesFocus)
         {
+            Layout = next;
             FocusLater(item.Key);
+            return;
         }
+
+        // The user goes on in the pane with the keyboard, unless the new one is in its place.
+        Layout = layout.Recent is [var active, ..] && next.GroupOf(active)?.Selected == active && !next.IsCovered(active) ? next.Activate(active) : next;
+        Restore(item.Key);
     }
 
     /// <summary>Shows a pane that the layout has, wherever it is, and gives it the keyboard.</summary>
@@ -217,15 +235,11 @@ public sealed partial class DockView : Visual, IDockRoom
 
     private void OnLayoutChanged(DockLayout next)
     {
-        if (_drag is { } drag && Bind.Previewed.Peek() is not null)
+        PreviewAgain();
+        if (_drag is null && Bind.Peeked.Peek() is { } peeked)
         {
-            // The hand can rest, and the user sees what the app has changed.
-            Preview(drag.Wanted);
-        }
-        else if (Bind.Peeked.Peek() is { } peeked && GetPeeked(next, peeked) is null)
-        {
-            // It was closed, or it is back at its place.
-            Peeked = null;
+            // Another tab of the same group is above the others now, or it was closed, or it is back at its place.
+            Peeked = GetPeeked(next, peeked) is null ? null : next.GroupOf(peeked)!.Selected;
         }
 
         var before = _told;
@@ -267,14 +281,14 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <summary>The user has moved a tab in its row.</summary>
     internal void OnTabMoved(TabView view, Tab tab)
     {
-        if (CanChange && _byTab.TryGetValue(tab, out var pane))
+        if (_byTab.TryGetValue(tab, out var pane) && CanLift(pane))
         {
             using var untracked = Run.Untracked();
             var index = view.IndexOf(tab);
             var place = index + 1 < view.Tabs.Count ? DockPlace.Before(_byTab[view.Tabs[index + 1]].Key) : index > 0 ? DockPlace.With(_byTab[view.Tabs[index - 1]].Key) : (DockPlace?)null;
             if (place is { } wanted && Bind.Layout.Peek().Move(pane.Key, wanted) is var next && IsAccepted([pane], next))
             {
-                Change(next);
+                Change(next, [pane]);
             }
         }
 
@@ -293,7 +307,14 @@ public sealed partial class DockView : Visual, IDockRoom
     }
 
     // The wheel also scrolls what is not active.
-    private bool CanUse(Visual source) => source is not ScrollViewer && !_closesWindow && CanChange && Bind.Previewed.Peek() is null;
+    private bool CanUse(Visual source) => source is not ScrollViewer && !IsHandedOver(source) && CanChange && Bind.Previewed.Peek() is null;
+
+    /// <summary>
+    /// Gets whether a visual has got the keyboard only because another one has gone. The user has not gone there, so this counts only when the pane that was used last is not seen any more, and
+    /// no other one waits for the keyboard.
+    /// </summary>
+    private bool IsHandedOver(Visual source)
+        => source.SystemWindow is { IsHandingFocusOver: true } && (_focusesBack || _focusNext is not null || (_usedKey is { } used && IsSeen(Bind.Layout.Peek(), used)));
 
     /// <summary>The user does something in a pane, in whichever window.</summary>
     internal void OnPaneUsed(Visual source)
@@ -307,6 +328,7 @@ public sealed partial class DockView : Visual, IDockRoom
         {
             if (view.IsSelfOrAround(source) && view.Bind.SelectedTab.Peek() is { } tab && _byTab.TryGetValue(tab, out var pane))
             {
+                _usedKey = pane.Key;
                 Layout = Bind.Layout.Peek().Activate(pane.Key);
                 return;
             }
@@ -548,7 +570,7 @@ public sealed partial class DockView : Visual, IDockRoom
     {
         if (_focusNext is { } next)
         {
-            if (WillBeSeen(next))
+            if (IsSeen(layout, next))
             {
                 if (IsHere(next))
                 {
@@ -569,28 +591,52 @@ public sealed partial class DockView : Visual, IDockRoom
             return;
         }
 
-        foreach (var key in layout.Recent)
+        // The window that has it gives it the keyboard, with its next frame.
+        if (FindBack() is { } last)
         {
-            if (WillBeSeen(key))
+            if (!IsHere(last))
             {
-                if (IsHere(key))
-                {
-                    _focusesBack = false;
-                    _rows[layout.GroupOf(key)!.Id].FocusContent();
-                }
-
                 return;
             }
+
+            BringToFront(ground);
+            _rows[layout.GroupOf(last)!.Id].FocusContent();
         }
 
         _focusesBack = false;
 
-        // The window that has it gives it the keyboard, with its next frame.
-        bool WillBeSeen(DockKey key) => layout.GroupOf(key) is { } group && group.Selected == key && layout.Find(key) is { IsClosed: false } && Find(key) is not null
-            && (group.IsFolded ? GetPeeked(layout, PeekedNow) == key : layout.WindowOf(key) is not null || layout.Maximized is not { } large || group.IndexOf(large) >= 0);
+        // The pane that was used last, and without one the first that is there. One in a window that is minimized makes no frames.
+        DockKey? FindBack()
+        {
+            foreach (var key in layout.Recent)
+            {
+                if (CanTakeOver(key))
+                {
+                    return key;
+                }
+            }
+
+            foreach (var group in layout.Groups)
+            {
+                if (group.Selected is { } key && CanTakeOver(key))
+                {
+                    return key;
+                }
+            }
+
+            return null;
+        }
+
+        bool CanTakeOver(DockKey key) => IsSeen(layout, key) && !IsMinimized(FindOpenWindow(layout.WindowOf(key)?.Id));
 
         bool IsHere(DockKey key) => layout.WindowOf(key)?.Id == ground.WindowId && _rows.TryGetValue(layout.GroupOf(key)!.Id, out var row) && ReferenceEquals(row.Parent, ground);
     }
+
+    /// <summary>Gets whether the user sees a pane in a layout, except that its window can be minimized.</summary>
+    private bool IsSeen(DockLayout layout, DockKey key) => layout.GroupOf(key) is { } group && group.Selected == key && layout.Find(key) is { IsClosed: false } && Find(key) is not null
+        && (group.IsFolded ? GetPeeked(layout, PeekedNow) == key : !layout.IsCovered(key));
+
+    private static bool IsMinimized(Window? window) => window is not null && (window.State & Hosting.WindowState.Hidden) != 0;
 
     /// <summary>A pane has other tools, or says for the first time which ones. Those of a tab that is not open are shown when it opens, so many tabs do not begin all again for each of them.</summary>
     internal void OnToolsChanged(Tab tab, Visual? tools)
@@ -630,14 +676,18 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <summary>Gives the keyboard to a pane with the next frame.</summary>
     private void FocusLater(DockKey key)
     {
-        if (Bind.Layout.Peek().WindowOf(key) is { } own && FindOpenWindow(own.Id) is { } window && (window.State & Hosting.WindowState.Hidden) != 0 && (window.IsInner || IsAppActive))
-        {
-            // It makes no frame while it is minimized, so it comes back from here.
-            window.State &= ~Hosting.WindowState.Hidden;
-        }
-
+        Restore(key);
         _focusNext = key;
         Version++;
+    }
+
+    /// <summary>Brings the window of a pane back when it is minimized. It makes no frame until then, so this cannot wait for one.</summary>
+    private void Restore(DockKey key)
+    {
+        if (FindOpenWindow(Bind.Layout.Peek().WindowOf(key)?.Id) is { } window && IsMinimized(window) && (window.IsInner || IsAppActive))
+        {
+            window.State &= ~Hosting.WindowState.Hidden;
+        }
     }
 
     /// <summary>Brings the tabs of a group into its row.</summary>
@@ -758,7 +808,7 @@ public sealed partial class DockView : Visual, IDockRoom
     {
         foreach (var (key, pane) in _panes)
         {
-            if (layout.GroupOf(key) is null && _drag?.Has(key) != true && !IsInOtherLayout(key))
+            if (layout.GroupOf(key) is null && !IsInOtherLayout(key))
             {
                 _panes.Remove(key);
                 Forget(pane);

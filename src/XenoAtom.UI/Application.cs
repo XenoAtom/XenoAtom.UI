@@ -92,6 +92,7 @@ public sealed class Application
         Dispatcher.LoopDetected += WarnOfLoop;
         FrameClock = new FrameClock(this);
         t_current = this;
+        Context = SynchronizationContext.Current;
         UpdateTheme();
     }
 
@@ -154,6 +155,9 @@ public sealed class Application
 
     /// <summary>Gets the application of the calling thread, or <see langword="null"/>.</summary>
     internal static Application? CurrentOrNull => t_current;
+
+    /// <summary>Gets what brings an await back to the UI thread, see <see cref="LoopContext"/>.</summary>
+    internal SynchronizationContext? Context { get; }
 
     /// <summary>
     /// Gets or sets what gives another window system to each application that runs from now on, and changes what it says about itself. Only the start hook of <c>XenoAtom.UI.Mcp</c>

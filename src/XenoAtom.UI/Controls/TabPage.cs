@@ -100,7 +100,8 @@ internal sealed class TabBody(TabView view) : Structure
 
         // What the functions of the app read belongs to the visuals, and must not make them again.
         using var untracked = Run.Untracked();
-        var takesFocus = TakesFocus || SystemWindow!.HasFocusPlaceIn(this);
+        var isWanted = TakesFocus;
+        var takesFocus = isWanted || SystemWindow!.HasFocusPlaceIn(this);
         TakesFocus = false;
         if (!ReferenceEquals(tab, _shown))
         {
@@ -115,6 +116,7 @@ internal sealed class TabBody(TabView view) : Structure
         }
 
         // Without a control in it, the keyboard is on the tab.
+        using var handOver = isWanted ? default : SystemWindow!.HandFocusOver();
         if (takesFocus && tab is not null && !tab.Page.TakeFocus())
         {
             view.FocusTab(tab);

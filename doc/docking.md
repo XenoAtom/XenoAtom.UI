@@ -64,7 +64,7 @@ dock.Show("Notes.cs", DockPlace.Beside("Program.cs", DockSide.Right), takesFocus
 
 `Show` finds a pane wherever it is and gives it the keyboard, or leaves that where it is with `takesFocus: false`. It unfolds a side, makes a group small that covers the others, and brings a minimized window back.
 
-`ActivePane` had the keyboard last. `ActiveDocument` stays the same while a tool has it, so a menu or a status bar follows it:
+`ActivePane` had the keyboard last. It stays the same when the app shows another pane beside it with `takesFocus: false`, or moves it. `ActiveDocument` stays the same while a tool has it, so a menu or a status bar follows it:
 
 ```csharp
 new TextBlock(() => dock.ActiveDocument?.Title ?? "Nothing is open")
@@ -132,7 +132,7 @@ dock.ShowLayout("Debug");
 saved = dock.SaveLayouts();
 ```
 
-The tools go to their places in the other layout, and the documents stay open. Each layout remembers what the user has changed in it, and `ResetLayout` brings its first places back. `LoadLayouts` changes nothing and returns `false` when the text is broken or has no layout of the app. A tool that is new in this version of the app gets its place from the layout of `AddLayout`.
+The tools go to their places in the other layout, and the documents stay open. Each layout remembers what the user has changed in it, and `ResetLayout` brings its first places back. `LoadLayouts` changes nothing and returns `false` when the text is broken or has no layout of the app, and a layout that the text does not have stays as it is. A tool that is new in this version of the app gets its place from the layout of `AddLayout`.
 
 ## What the user can do
 
@@ -147,7 +147,7 @@ The tools go to their places in the other layout, and the documents stay open. E
 | Shift+Esc | Folds the tool |
 | The menu of a tab | Has all of this without a drag, also *Move with the arrow keys* |
 
-These are [commands](input.md#commands) of the view, so they are in the palette, and an app gives them other keys. `Undo` takes back what the user has moved or closed, and leaves alone what has opened or closed since then.
+These are [commands](input.md#commands) of the view, so they are in the palette, and an app gives them other keys. `Undo` takes back what the user has moved or closed, and leaves alone what has changed since then: other panes that were opened, closed or moved, and sides that were folded or made wider.
 
 ## Rules of the app
 

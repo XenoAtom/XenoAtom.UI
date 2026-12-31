@@ -273,6 +273,7 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
             return;
         }
 
+        using var handOver = system.HandFocusOver();
         var next = default(WindowBorder);
         if (border.ShownWindow.Owner is { IsInner: true } owner && owner.IsEffectivelyVisible && !IsLeaving(owner) && ReferenceEquals(owner.SystemWindow, system))
         {

@@ -34,7 +34,9 @@ internal sealed partial class DockGround : Visual
 
     private DockUpdate? _update;
     private SizeF64 _size;
-    private bool _isSeamMoved;
+
+    // The layout with the last move of a seam, until the next frame.
+    private DockLayout? _seamLayout;
 
     // Where groups can be: beside the strips of the layout, and beside those that come and go with a drag.
     private RectF64 _area;
@@ -99,11 +101,12 @@ internal sealed partial class DockGround : Visual
     /// <summary>The user has moved a seam.</summary>
     public void MoveSeam(in DockSeam seam, double length)
     {
-        // More than one move can come before the next frame, and each says the whole length.
-        if (_view.CanChange && (_isSeamMoved || ReferenceEquals(_view.Bind.Layout.Peek(), _arranged)))
+        // More than one move can come before the next frame, and each says the whole length. When something else has changed the layout, the seam waits for its frame.
+        var layout = _view.Bind.Layout.Peek();
+        if (_view.CanChange && (ReferenceEquals(layout, _arranged) || ReferenceEquals(layout, _seamLayout)))
         {
-            _isSeamMoved = true;
             _view.Layout = _shown.Move(_arranged, seam, length);
+            _seamLayout = _view.Bind.Layout.Peek();
         }
     }
 
@@ -149,8 +152,8 @@ internal sealed partial class DockGround : Visual
         var seam = context.Round(TimbreSplitterHandle.Seam);
 
         // The hand is at a seam, or at the edge of the window: then all follows at once.
-        PaneMotion = bounds.Size == _size && !_isSeamMoved && ControlMotions.Room is var room && room != Motion.None ? room with { HasFirstStep = true } : Motion.None;
-        (_size, _isSeamMoved, _arranged) = (bounds.Size, false, layout);
+        PaneMotion = bounds.Size == _size && _seamLayout is null && ControlMotions.Room is var room && room != Motion.None ? room with { HasFirstStep = true } : Motion.None;
+        (_size, _seamLayout, _arranged) = (bounds.Size, null, layout);
         (_area, _shownArea) = WindowId is null ? _view.GetAreas(context) : (bounds, bounds);
         Divide(_base, layout, _area, seam, scale);
         Divide(_shown, shown, _shownArea, seam, scale);
@@ -168,9 +171,10 @@ internal sealed partial class DockGround : Visual
                 row.RowInsets = row.IsInTitle ? new InsetsF64(place.Left <= bounds.Left ? ends.Left : 0, 0, place.Right >= bounds.Right ? ends.Right : 0, 0) : default;
 
                 // The window can get another size during a drag, so the width comes from the layout without what the drag shows.
-                var before = _base.FindPlace(group.Id) is { } old && lifted?.Rows.GetValueOrDefault(group.Id) is { } known ? (Room: Math.Max(0, old.Width - known.Rest), known.Tabs) : ((double Room, IReadOnlyDictionary<Visual, double> Tabs)?)null;
+                var before = _base.FindPlace(group.Id) is { } old && lifted?.Rows.GetValueOrDefault(group.Id) is { } known ? (Room: Math.Max(0, old.Width - known.Rest), known.Tabs) : ((double Room, Dictionary<Visual, double> Tabs)?)null;
                 (row.Row.WidthBefore, row.Row.WidthsBefore) = (before?.Room, before?.Tabs);
                 context.Arrange(row, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+                lifted?.Rows.TryAdd(group.Id, new DockRowPlace(row.RowInsets.Left, row.Size.Width - row.Row.Size.Width, []));
             }
         }
 
