@@ -270,6 +270,124 @@ public sealed class HostingTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void WindowThatTheSystemRefusesLater_IsAnErrorOnTheUIThread(bool isHandled)
+    {
+        var failures = new List<Exception>();
+        using var test = Start(new ScriptedPlatform(), new Window("Test"));
+        if (isHandled)
+        {
+            Application.Current.Failed += failures.Add;
+        }
+
+        var bad = new Window("Bad");
+        Application.Current.Show(bad);
+        test.Turn();
+        var refused = test.Platform.Windows[1];
+        var frames = refused.Frames.Count;
+        refused.Sink.Failed(new NotSupportedException("No window"));
+        refused.Sink.Failed(new NotSupportedException("Again"));
+        refused.Sink.Exposed();
+        if (isHandled)
+        {
+            test.Turn();
+            Assert.AreEqual("No window", failures.Single().Message);
+        }
+        else
+        {
+            Assert.AreEqual("No window", Assert.ThrowsExactly<NotSupportedException>(test.Turn).Message);
+        }
+
+        test.Turn();
+        Assert.IsNull(bad.Application);
+        Assert.HasCount(1, Application.Current.Windows);
+        Assert.HasCount(1, test.Platform.Windows);
+        Assert.HasCount(frames, refused.Frames);
+
+        // The window is gone, and nobody listens any more.
+        refused.Sink.Failed(new NotSupportedException("Late"));
+        test.Turn();
+        Assert.HasCount(isHandled ? 1 : 0, failures);
+    }
+
+    [TestMethod]
+    public void PopupThatTheSystemRefusesLater_StaysInTheWindowOfItsOwner()
+    {
+        var button = new Button("Menu");
+        using var test = Start(new ScriptedPlatform { Features = PlatformFeatures.Popups }, new Window("Test") { Width = 200, Height = 100, Content = new VStack(button) });
+        test.Turn();
+        var popup = new Layer { Anchor = button, Content = new Probe(80, 300) };
+        popup.Open(button);
+        test.Turn();
+        Assert.IsTrue(popup.HasWindow);
+        var frames = test.Window.Frames.Count;
+        test.Platform.Windows[1].Sink.Failed(new NotSupportedException("No popup"));
+        test.Turn();
+        Assert.IsTrue(popup.IsOpen);
+        Assert.IsFalse(popup.HasWindow);
+        Assert.HasCount(1, test.Platform.Windows);
+        Assert.IsGreaterThan(frames, test.Window.Frames.Count);
+        Assert.IsLessThanOrEqualTo(100.0, popup.Content.GetPositionInWindow().Y + popup.Content.Size.Height);
+    }
+
+    [TestMethod]
+    public void Post_GivesTheApplicationOnItsThread()
+    {
+        var log = new List<string>();
+        var platform = new ScriptedPlatform { Started = sink => sink.Post(application => log.Add($"start {application.Windows.Count} {ReferenceEquals(application, Application.Current)}")) };
+        using (var test = Start(platform, new Window("Test")))
+        {
+            Assert.IsEmpty(log, "There was no application yet.");
+            test.Turn();
+            CollectionAssert.AreEqual(new[] { "start 1 True" }, log);
+
+            var thread = new Thread(() => platform.Sink.Post(application => log.Add($"{application.Windows.Count} {Environment.CurrentManagedThreadId}")));
+            thread.Start();
+            thread.Join();
+            Assert.IsTrue(platform.IsWoken);
+            Assert.HasCount(1, log);
+            test.Turn();
+            Assert.AreEqual($"1 {Environment.CurrentManagedThreadId}", log[1]);
+
+            var failures = new List<Exception>();
+            Application.Current.Failed += failures.Add;
+            platform.Sink.Post(static _ => throw new NotSupportedException("Mine"));
+            test.Turn();
+            Assert.AreEqual("Mine", failures.Single().Message);
+
+            // The end comes first.
+            Application.Current.Shutdown();
+            platform.Sink.Post(_ => log.Add("late"));
+            test.Turn();
+        }
+
+        platform.Sink.Post(_ => log.Add("too late"));
+        Assert.HasCount(2, log);
+        Assert.ThrowsExactly<ArgumentNullException>(() => platform.Sink.Post(null!));
+    }
+
+    [TestMethod]
+    public void Post_RunsOnTheUIThreadOfItsOwn()
+    {
+        IPlatformSink sink;
+        var late = 0;
+        using (var run = new ThreadedRun(static () => new Window("Test")))
+        {
+            sink = run.Sink;
+            var (posted, ui) = (0, 0);
+            run.Run(() => ui = Environment.CurrentManagedThreadId);
+            sink.Post(application => Volatile.Write(ref posted, application.Windows.Count == 1 ? Environment.CurrentManagedThreadId : -1));
+            run.Until(() => Volatile.Read(ref posted) != 0);
+            Assert.AreEqual(ui, posted);
+            Assert.AreNotEqual(Environment.CurrentManagedThreadId, posted);
+        }
+
+        sink.Post(_ => late++);
+        Assert.AreEqual(0, late);
+    }
+
+    [TestMethod]
     public void Closing_CanSayNoAfterAnAwait()
     {
         var answers = new Queue<TaskCompletionSource<bool>>();

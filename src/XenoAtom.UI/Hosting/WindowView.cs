@@ -66,6 +66,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     // The platform has said that a frame has no use now, and will tell when it has.
     private bool _isRefused;
 
+    // The system has no window for it.
+    private bool _hasFailed;
+
     // The platform has told something new about the window. It can do so while it shows a frame, and then its answer is older than this.
     private bool _hasNews;
 
@@ -190,10 +193,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public WindowMetrics Metrics { get; set; }
 
     /// <summary>Gets whether the window can show a newer frame now.</summary>
-    public bool NeedsFrame => _isStale && _hasScene && !_isHidden && !_isRefused && !_waitsForFrame;
+    public bool NeedsFrame => _isStale && CanShowFrames && !_waitsForFrame;
 
     /// <summary>Gets whether it has something to show and somebody can see it.</summary>
-    public bool CanShowFrames => _hasScene && !_isHidden && !_isRefused;
+    public bool CanShowFrames => _hasScene && !_isHidden && !_isRefused && !_hasFailed;
 
     /// <summary>Gets whether there is a scene that the user will see, but does not see yet. Only the window thread uses it, after <see cref="Draw"/>.</summary>
     public bool HasUnseen => _platformWindow is not null && CanShowFrames && !ReferenceEquals(Scenes.Front, Scenes.Shown);
@@ -244,17 +247,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
         catch (Exception exception)
         {
-            ui.Post(() =>
-            {
-                if (popup is not null)
-                {
-                    popup.OnWindowFailed(this, exception);
-                }
-                else
-                {
-                    _window.FailToOpen(this, exception);
-                }
-            });
+            TellFailed(exception);
             return;
         }
 
@@ -264,6 +257,30 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             Resized(metrics);
         }
     }
+
+    /// <inheritdoc/>
+    public void Failed(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        if (_platformWindow is not null && !_hasFailed)
+        {
+            // The UI thread can give it a scene until it hears of it, so it closes the window as each other one.
+            _hasFailed = true;
+            TellFailed(exception);
+        }
+    }
+
+    private void TellFailed(Exception exception) => ui.Post(() =>
+    {
+        if (popup is not null)
+        {
+            popup.OnWindowFailed(this, exception);
+        }
+        else
+        {
+            _window.FailToOpen(this, exception);
+        }
+    });
 
     /// <summary>Called on the UI thread, which closes the window.</summary>
     public void Close() => windows.Post(Destroy);

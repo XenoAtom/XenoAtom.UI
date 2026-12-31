@@ -171,10 +171,10 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 | :--- | :--- |
 | `IWindowPlatform` | Says what it can do, creates windows, waits for events, and can be woken by any thread |
 | `IPlatformWindow` | One window: its size and state, `Present` for a frame, the pointer and the input of text |
-| `IPlatformSink` | What the platform tells about the app: settings of the user, or that the system ends it. `Turn` runs the window thread while the system has a loop of its own |
-| `IWindowSink` | What it tells about a window: input, another size or state, a request to close, the time for a frame |
+| `IPlatformSink` | What the platform tells about the app: settings of the user, or that the system ends it. `Turn` runs the window thread while the system has a loop of its own, and `Post` runs something with the application on its UI thread |
+| `IWindowSink` | What it tells about a window: input, another size or state, a request to close, the time for a frame, or that there is no window after all |
 
-Everything runs on the window thread, except `Wake`, `IWindowSemantics`, and the services that answer later: `IPlatformClipboard`, `IPlatformLauncher`, `IPlatformTrash` and `IPlatformColorSampler`. `IPlatformDialogs` is called on the window thread, with the window that asks, and answers later on any thread. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
+Everything runs on the window thread, except `Wake`, `IPlatformSink.Post`, `IWindowSemantics`, and the services that answer later: `IPlatformClipboard`, `IPlatformLauncher`, `IPlatformTrash` and `IPlatformColorSampler`. `IPlatformDialogs` is called on the window thread, with the window that asks, and answers later on any thread. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
 
 `PlatformTests` in `XenoAtom.UI.Testing` has what each window system must do, with the features that it says. Run them in your own tests:
 
@@ -196,6 +196,8 @@ A window system in which each window fills the screen tells it as the state `Win
 `Features` says it before the first window, and an app reads it in `Application.Features`. Without `SeveralWindows`, a second `Application.Show` throws a `PlatformNotSupportedException`.
 
 A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor in the owner, and the platform answers with `WindowMetrics.PlaceInOwner`. `PopupPlacement.Find` calculates the place for a platform that does not know how. The edges in `Insets` are only for a shadow. A platform leaves them away when the popup cannot be transparent, and says so with `IsTransparent`. A color in a transparent frame is multiplied by its alpha after the encoding for sRGB, because window systems mix the encoded numbers.
+
+When `Create` throws for a popup, its content stays in the window of the owner. A system that answers later, such as another process, returns the window and calls `IWindowSink.Failed` when it is refused, with the same result. Any other window closes then, and the app gets the error.
 
 `Metrics` of a window is `null` while there is no screen. Then nothing is laid out until `Resized` tells the first size.
 
