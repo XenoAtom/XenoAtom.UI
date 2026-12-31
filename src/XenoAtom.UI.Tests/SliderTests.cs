@@ -19,8 +19,8 @@ public sealed class SliderTests
     public void Slider_KeepsTheContract()
     {
         var options = new ContractOptions { Change = static control => ((Slider)control).Value = 1 - ((Slider)control).Value };
-        ControlContract.Verify(static probe => new Slider { Value = .3 }.OnValueCommitted(probe.Acted).Name("Volume"), options);
-        ControlContract.Verify(static probe => new Slider { Value = 1, Step = .25, IsVertical = true, DefaultValue = .5 }.OnValueCommitted(probe.Acted).Name("Volume"), options);
+        ControlContract.Verify(static probe => new Slider { Value = .3 }.OnCommitted(probe.Acted).Name("Volume"), options);
+        ControlContract.Verify(static probe => new Slider { Value = 1, Step = .25, IsVertical = true, DefaultValue = .5 }.OnCommitted(probe.Acted).Name("Volume"), options);
     }
 
     [TestMethod]
@@ -49,7 +49,7 @@ public sealed class SliderTests
     public void Drag_WritesOnTheWay_AndCommitsOnce()
     {
         var (value, commits, seen) = (new State<double>(0), 0, new List<double>());
-        using var app = TestApplication.Show(new Slider(value) { Maximum = 100, Step = 10, Width = 212, Margin = new InsetsF64(50, 30, 0, 0) }.OnValueCommitted(e => commits += e.IsFromProgram ? 100 : 1));
+        using var app = TestApplication.Show(new Slider(value) { Maximum = 100, Step = 10, Width = 212, Margin = new InsetsF64(50, 30, 0, 0) }.OnCommitted(e => commits += e.IsFromProgram ? 100 : 1));
         var slider = app.Find<Slider>();
         Press(app, At(slider, 0));
         foreach (var goal in new[] { 14, 26, 74, 500 })
@@ -71,7 +71,7 @@ public sealed class SliderTests
     public void Press_OnTheTrack_BringsTheCap_AndOnTheCapLeavesIt()
     {
         var (value, commits) = (new State<double>(.123), 0);
-        using var app = TestApplication.Show(new Slider(value) { Step = .1, Width = 212, Margin = new InsetsF64(50, 30, 0, 0) }.OnValueCommitted(_ => commits++));
+        using var app = TestApplication.Show(new Slider(value) { Step = .1, Width = 212, Margin = new InsetsF64(50, 30, 0, 0) }.OnCommitted(_ => commits++));
         var slider = app.Find<Slider>();
 
         // At the edge of the cap. The hand holds it there, and has not moved it.
@@ -103,7 +103,7 @@ public sealed class SliderTests
     public void Escape_AndACanceledPointer_GoBack()
     {
         var (value, commits, escapes) = (new State<double>(.2), 0, 0);
-        using var app = TestApplication.Show(new Slider(value) { Width = 212, Margin = new InsetsF64(50, 30, 0, 0) }.OnValueCommitted(_ => commits++));
+        using var app = TestApplication.Show(new Slider(value) { Width = 212, Margin = new InsetsF64(50, 30, 0, 0) }.OnCommitted(_ => commits++));
         app.Window.OnKeyDown((_, ref e) => escapes += e.Key == Key.Escape ? 1 : 0);
         var slider = app.Find<Slider>();
         Press(app, At(slider, .2));
@@ -127,7 +127,7 @@ public sealed class SliderTests
     public void Keys_Step_AndAHeldKeyCommitsOnce()
     {
         var (value, commits) = (new State<double>(0), new List<double>());
-        using var app = TestApplication.Show(new Slider(value) { Minimum = -1, Maximum = 1, Step = .1 }.OnValueCommitted(_ => commits.Add(value.Value)));
+        using var app = TestApplication.Show(new Slider(value) { Minimum = -1, Maximum = 1, Step = .1 }.OnCommitted(_ => commits.Add(value.Value)));
         app.PressKey(Key.Tab);
         app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Up });
         app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Up, IsRepeat = true });
@@ -150,7 +150,7 @@ public sealed class SliderTests
     public void DoubleClick_GoesToTheDefault()
     {
         var (value, commits) = (new State<double>(.9), new List<double>());
-        using var app = TestApplication.Show(new Slider(value) { DefaultValue = .5 }.OnValueCommitted(_ => commits.Add(value.Value)));
+        using var app = TestApplication.Show(new Slider(value) { DefaultValue = .5 }.OnCommitted(_ => commits.Add(value.Value)));
         app.Find<Slider>().DoubleClick();
         Assert.AreEqual(.5, value.Value);
         Assert.AreEqual(.5, commits[^1]);
@@ -191,7 +191,7 @@ public sealed class SliderTests
     public void ATool_SetsAValue_AndNothingWrong()
     {
         var (value, commits) = (new State<double>(0), new List<bool>());
-        using var app = TestApplication.Show(new Slider(value) { Minimum = -60, Maximum = 12, Step = .5, Format = static value => FormattableString.Invariant($"{value:0.0} dB"), Name = "Gain" }.OnValueCommitted(e => commits.Add(e.IsFromProgram)));
+        using var app = TestApplication.Show(new Slider(value) { Minimum = -60, Maximum = 12, Step = .5, Format = static value => FormattableString.Invariant($"{value:0.0} dB"), Name = "Gain" }.OnCommitted(e => commits.Add(e.IsFromProgram)));
         var gain = app.Find(Role.Slider, "Gain");
         gain.Fill("-6.2");
         Assert.AreEqual(-6, value.Value);

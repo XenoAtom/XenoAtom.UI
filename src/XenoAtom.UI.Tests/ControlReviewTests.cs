@@ -20,7 +20,7 @@ public sealed class ControlReviewTests
     public void Slider_ThatAProgramHasBegun_IsNoActOfAPerson()
     {
         var origins = new List<bool>();
-        using var app = TestApplication.Show(new Slider().OnValueCommitted(e => origins.Add(e.IsFromProgram)));
+        using var app = TestApplication.Show(new Slider().OnCommitted(e => origins.Add(e.IsFromProgram)));
         app.PressKey(Key.Tab);
         app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Up, IsFromProgram = true });
         app.PressKey(Key.A);
@@ -32,7 +32,7 @@ public sealed class ControlReviewTests
     public void Slider_ValueOfTheApp_IsNotCommitted()
     {
         int count = 0;
-        var slider = new Slider { Value = 1 }.OnValueCommitted(_ => count++);
+        var slider = new Slider { Value = 1 }.OnCommitted(_ => count++);
         using var app = TestApplication.Show(slider);
         app.PressKey(Key.Tab);
         app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Up });
@@ -45,7 +45,7 @@ public sealed class ControlReviewTests
     public void Slider_FromNoNumber_Commits()
     {
         int count = 0;
-        var slider = new Slider { Value = double.NaN }.OnValueCommitted(_ => count++);
+        var slider = new Slider { Value = double.NaN }.OnCommitted(_ => count++);
         using var app = TestApplication.Show(slider);
         app.PressKey(Key.Tab);
         app.PressKey(Key.Up);
@@ -204,7 +204,7 @@ public sealed class ControlReviewTests
     public void Slider_LeftByAPerson_IsStillOfTheProgram()
     {
         var origins = new List<bool>();
-        using var app = TestApplication.Show(new VStack(new Slider().OnValueCommitted(e => origins.Add(e.IsFromProgram)), new Button("After")));
+        using var app = TestApplication.Show(new VStack(new Slider().OnCommitted(e => origins.Add(e.IsFromProgram)), new Button("After")));
         app.PressKey(Key.Tab);
         app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Up, IsFromProgram = true });
         app.PressKey(Key.Tab);
@@ -479,7 +479,7 @@ public sealed class ControlReviewTests
     {
         var slider = new Slider { Value = .5 };
         var count = 0;
-        slider.OnValueCommitted(_ => count++);
+        slider.OnCommitted(_ => count++);
         using var app = TestApplication.Show(slider);
         app.PressKey(Key.Tab);
         app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Up });

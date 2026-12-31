@@ -252,7 +252,7 @@ public sealed class StructureControlsEdgeTests
     public void AColorThatTheAppRefuses_IsNotCommitted()
     {
         var (color, commits) = (new State<Color>(Color.FromSrgb(0, 0, 0xFF)), 0);
-        using var app = Show(new ColorPanel(new Binding<Color>(color, new Refusing())) { Name = "Accent" }.OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(new Binding<Color>(color, new Refusing())) { Name = "Accent" }.OnCommitted(_ => commits++));
         Write(app, "#FF0000");
         app.PressKey(Key.Tab);
         app.PressKey(Key.Up);

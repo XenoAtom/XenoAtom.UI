@@ -16,7 +16,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// <code>
 /// var accent = new State&lt;Color&gt;(Color.FromSrgb(0x4B, 0xB6, 0xFF));
-/// new ColorPanel(accent) { Name = "Accent" }.OnValueCommitted(_ =&gt; Save());
+/// new ColorPanel(accent) { Name = "Accent" }.OnCommitted(_ =&gt; Save());
 /// </code>
 /// <para>
 /// The faders and the numbers are those of a <see cref="ColorModel"/>. Another model never changes the color, and the numbers of the first one come back with it. A gray, black and
@@ -71,7 +71,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
         _pipette = new ColorPipette(this);
         AddChild(PipettePart = new If(() => HasPipette, CreatePipette));
         AddChild(Area = new ColorArea(this));
-        AddChild(HueStrip = new ColorFader(this).OnValueCommitted(_ => CommitMove()));
+        AddChild(HueStrip = new ColorFader(this).OnCommitted(_ => CommitMove()));
         AddChild(BeforePart = new ColorSwatch(this, () => Before, isBefore: true));
         AddChild(BlackText = CreateText(() => WriteContrast(isWhite: false)));
         BlackText.MaxLines = 2;
@@ -97,7 +97,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
     /// a color of the app.
     /// </summary>
     [RoutedEvent]
-    public partial event EventHandler<RoutedEventArgs>? ValueCommitted;
+    public partial event EventHandler<RoutedEventArgs>? Committed;
 
     /// <summary>
     /// Gets or sets the color. By default black. What somebody chooses has 8 bits for each part of sRGB, so that its text says all of it. One of the app stays as it is, also
@@ -567,7 +567,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
         _from = null;
         if (hasChanged)
         {
-            Raise(ValueCommittedEvent);
+            Raise(CommittedEvent);
         }
     }
 

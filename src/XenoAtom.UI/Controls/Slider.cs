@@ -13,9 +13,9 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A number that somebody sets by its place, such as a volume.</summary>
 /// <remarks>
 /// <code>
-/// new Slider(gain) { Minimum = -60, Maximum = 12, Step = .5, DefaultValue = 0 }.OnValueCommitted(_ =&gt; Save());
+/// new Slider(gain) { Minimum = -60, Maximum = 12, Step = .5, DefaultValue = 0 }.OnCommitted(_ =&gt; Save());
 /// </code>
-/// <see cref="Value"/> changes while the cap moves, and <see cref="ValueCommitted"/> comes once at the end.
+/// <see cref="Value"/> changes while the cap moves, and <see cref="Committed"/> comes once at the end.
 /// </remarks>
 public partial class Slider : Control
 {
@@ -53,7 +53,7 @@ public partial class Slider : Control
     /// Escape.
     /// </summary>
     [RoutedEvent]
-    public partial event EventHandler<RoutedEventArgs>? ValueCommitted;
+    public partial event EventHandler<RoutedEventArgs>? Committed;
 
     /// <summary>Gets or sets the value. One outside of the range stays as it is, and the cap is at the end.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
@@ -385,7 +385,7 @@ public partial class Slider : Control
         if (End() && HasChanged)
         {
             using var act = ProgramAct.BeginIf(_isOfProgram);
-            Raise(ValueCommittedEvent);
+            Raise(CommittedEvent);
         }
     }
 

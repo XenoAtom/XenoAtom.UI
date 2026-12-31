@@ -17,7 +17,7 @@ namespace XenoAtom.UI.Controls;
 /// <code>
 /// new ColorPicker(accent) { Name = "Accent" }
 /// </code>
-/// The color changes at once with each move in the panel, and <see cref="ValueCommitted"/> comes when the move has ended. Enter, Space, Up and Down open the panel, and Escape or a press
+/// The color changes at once with each move in the panel, and <see cref="Committed"/> comes when the move has ended. Enter, Space, Up and Down open the panel, and Escape or a press
 /// outside of it closes it. The color stays then: Escape takes a move back only while the hand holds the fader. Ctrl+V, or Cmd+V on a Mac, pastes a color such as <c>#4BB6FF</c>
 /// also while the panel is closed, and Ctrl+C copies its text.
 /// </remarks>
@@ -33,7 +33,7 @@ public sealed partial class ColorPicker : Pressable
     public ColorPicker()
     {
         _panel = new ColorPanel(Bind.Value).HasAlpha(Bind.HasAlpha).Model(Bind.Model).Models(Bind.Models).TextFormat(Bind.TextFormat).Swatches(Bind.Swatches);
-        _panel.OnValueCommitted(_ => Raise(ValueCommittedEvent));
+        _panel.OnCommitted(_ => Raise(CommittedEvent));
         this.ContextMenu(() => GetCommands().CreateMenu());
         AddChild(Label = new TextBlock(() => _panel.WriteHex()) { Kind = TextKind.Numeric, Wrapping = TextWrapping.NoWrap, MaxLines = 1 });
     }
@@ -42,9 +42,9 @@ public sealed partial class ColorPicker : Pressable
     /// <param name="value">The color, such as a <see cref="State{T}"/>. The user writes it.</param>
     public ColorPicker(Source<Color> value) : this() => this.Value(value);
 
-    /// <summary>Called when somebody has finished a change, see <see cref="ColorPanel.ValueCommitted"/>.</summary>
+    /// <summary>Called when somebody has finished a change, see <see cref="ColorPanel.Committed"/>.</summary>
     [RoutedEvent]
-    public partial event EventHandler<RoutedEventArgs>? ValueCommitted;
+    public partial event EventHandler<RoutedEventArgs>? Committed;
 
     /// <summary>Gets or sets the color, as <see cref="ColorPanel.Value"/>. By default black.</summary>
     [Bindable]

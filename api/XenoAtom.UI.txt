@@ -1435,7 +1435,7 @@ sealed class ColorPanel : Control
   [Bindable] ColorTextFormat TextFormat { get; set; }
   [Bindable] Color Value { get; set; }
   double WhiteTextContrast { get; }
-  [RoutedEvent] event EventHandler<RoutedEventArgs> ValueCommitted
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Committed
 
 sealed class ColorPicker : Pressable
   ColorPicker()
@@ -1448,7 +1448,7 @@ sealed class ColorPicker : Pressable
   [Bindable] BindableList<Color>? Swatches { get; set; }
   [Bindable] ColorTextFormat TextFormat { get; set; }
   [Bindable] Color Value { get; set; }
-  [RoutedEvent] event EventHandler<RoutedEventArgs> ValueCommitted
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Committed
   void Close()
   void Open()
 
@@ -2415,7 +2415,7 @@ class Slider : Control
   [Bindable] double Minimum { get; set; }
   [Bindable] double Step { get; set; }
   [Bindable] double Value { get; set; }
-  [RoutedEvent] event EventHandler<RoutedEventArgs> ValueCommitted
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Committed
   double GetPlace(double value)
 
 sealed class Sparkline : Control
