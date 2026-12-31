@@ -25,6 +25,9 @@ internal sealed record ControlPage(string Name, params Type[] Types)
     /// <summary>Gets what somebody does before the picture of the sample, such as opening a menu.</summary>
     public Action<TestApplication>? Steps { get; init; }
 
+    /// <summary>Gets what the main picture shows in the place of the sample. Only for a sample that runs on the real clock: its picture would depend on the speed of the computer.</summary>
+    public Func<Visual>? Main { get; init; }
+
     /// <summary>Gets the title of the window that the steps open, when the picture shows it and not the sample.</summary>
     public string? Opens { get; init; }
 
@@ -61,9 +64,9 @@ internal static class ControlList
 {
     public static ControlPage[] All { get; } =
     [
-        new("Button", typeof(Button)) { Card = ControlCards.Buttons, One = static () => new Button("Save").Primary() },
+        new("Button", typeof(Button)) { Steps = static app => Press(app, "Record", 3), Card = ControlCards.Buttons, One = static () => new Button("Save").Primary() },
         new("Split button", typeof(SplitButton)) { Parts = [typeof(SplitButtonPart)], Card = ControlCards.Install, CardSteps = static app => app.Find(Role.Button, "More ways to install").Click(), One = static () => new SplitButton("Install", new Menu(new MenuItem("Download only", static () => { }))) },
-        new("Command", typeof(Command)) { Card = ControlCards.Commands },
+        new("Command", typeof(Command)) { Steps = static app => { app.FindAll(Role.ToggleButton)[0].Click(); app.LeavePointer(); app.FinishMotion(); }, Card = ControlCards.Commands },
         new("Drag and drop"),
         new("Drop zone", typeof(DropZone)),
         new("Link", typeof(Link)) { One = static () => new Link("The guide", new Uri("https://xenoatom.github.io/ui/")) },
@@ -81,7 +84,7 @@ internal static class ControlList
 
         new("Text box", typeof(TextBox), typeof(TextBox<>)) { One = static () => new TextBox { Name = "Name", Text = "Mika", Width = 120 } },
         new("Text area", typeof(TextArea)),
-        new("Search box", typeof(SearchBox)) { One = static () => new SearchBox { Name = "Search", Width = 120 } },
+        new("Search box", typeof(SearchBox)) { Steps = static app => { app.Find(Role.SearchBox).Fill("ch"); app.Advance(TimeSpan.FromSeconds(1)); }, One = static () => new SearchBox { Name = "Search", Width = 120 } },
         new("Number box", typeof(NumberBox<>)) { One = static () => new NumberBox<int>(new State<int>(48)) { Name = "Tracks", Width = 120 } },
         new("Date picker", typeof(DatePicker)) { Parts = [typeof(CalendarDay)], Steps = static app => app.Find(Role.DatePicker, "From").Expand(), Room = new SizeF64(420, 520), Card = ControlCards.Day, CardSteps = static app => app.Find(Role.DatePicker).Expand(), One = static () => new DatePicker(new State<DateOnly>(new DateOnly(2027, 1, 7))) { Name = "From", Width = 120 } },
         new("Time picker", typeof(TimePicker)),
@@ -89,7 +92,7 @@ internal static class ControlList
         new("Field", typeof(Field), typeof(Form)),
         new("Property grid", typeof(PropertyGrid)) { Parts = [typeof(PropertyRow), typeof(PropertyReset)] },
         new("Masked input", typeof(MaskedInput)),
-        new("Password box", typeof(PasswordBox)) { Card = ControlCards.Password },
+        new("Password box", typeof(PasswordBox)) { Steps = static app => { app.Find(Role.PasswordBox).Click(); app.Type("correct horse"); }, Card = ControlCards.Password },
         new("Code editor", typeof(CodeEditor)) { Parts = [typeof(EditorPart), typeof(EditorNumbers), typeof(EditorSigns), typeof(EditorFolding), typeof(CompletionRow)] },
 
         new("Text", typeof(TextBlock)),
@@ -103,10 +106,10 @@ internal static class ControlList
         new("Meter", typeof(Meter)) { Card = ControlCards.Only(MeterSample.Create, 0, 1) },
         new("Gauge", typeof(Gauge)) { Card = ControlCards.Gauges },
         new("Progress bar", typeof(ProgressBar)) { Card = ControlCards.Progress },
-        new("Task list", typeof(TaskList)) { HasExamples = false, Card = ControlCards.Tasks, CardSteps = static app => app.Find(Role.Button).Click() },
+        new("Task list", typeof(TaskList)) { Main = ControlCards.Tasks, Steps = static app => { app.Find(Role.Button).Click(); app.LeavePointer(); app.Advance(TimeSpan.FromMilliseconds(700)); }, Room = new SizeF64(460, 300), HasExamples = false, Card = ControlCards.Tasks, CardSteps = static app => app.Find(Role.Button).Click() },
         new("Scope", typeof(Scope)),
         new("Sparkline", typeof(Sparkline)),
-        new("Spinner", typeof(Spinner)) { Card = ControlCards.Spinners },
+        new("Spinner", typeof(Spinner)) { Steps = static app => app.Advance(TimeSpan.FromMilliseconds(700)), Card = ControlCards.Spinners },
         new("Line chart", typeof(LineChart)) { Parts = [typeof(LinePlot), typeof(LineCursor), typeof(ChartKey), typeof(ChartTable)], Card = ControlCards.Chart },
         new("Bar chart", typeof(BarChart<>)) { Parts = [typeof(BarPlot), typeof(BarCursor)] },
         new("Canvas", typeof(Canvas)) { Card = ControlCards.Keys },
@@ -114,7 +117,7 @@ internal static class ControlList
 
         new("List", typeof(ListView<,>)) { Parts = [typeof(ListRow), typeof(ListHeader), typeof(WaitingRow)] },
         new("Tiles", typeof(TileView<,>)) { Parts = [typeof(TileRow)] },
-        new("Tree", typeof(TreeView<,>)) { Parts = [typeof(TreeRow), typeof(TreeFailureRow)], Card = TreeSample.Create, CardSteps = static app => { Expand(app, "Projects"); Expand(app, "Melody"); } },
+        new("Tree", typeof(TreeView<,>)) { Parts = [typeof(TreeRow), typeof(TreeFailureRow)], Steps = static app => { Expand(app, "Projects"); Expand(app, "Melody"); }, Room = new SizeF64(460, 400) },
         new("Selection list", typeof(SelectionList<,>)) { Parts = [typeof(CheckRow)] },
         new("Data grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(DataGridHeader), typeof(DataGridTitle)] },
         new("Log", typeof(LogView)) { Parts = [typeof(LogRow), typeof(LogBar)] },
@@ -130,11 +133,11 @@ internal static class ControlList
         new("Title bar", typeof(TitleBar)) { Parts = [typeof(WindowButton), typeof(WindowBorder)], Steps = static app => app.Find(Role.Button).Click(), Opens = "Letters", Card = ControlCards.Letters },
         new("Windows", typeof(Window)) { Steps = static app => app.Find(Role.Button, "Another name…").Click(), Opens = "Another name", Card = ControlCards.Note },
         new("Window area", typeof(WindowArea)) { Card = ControlCards.Sheets },
-        new("Menu bar", typeof(MenuBar)) { Parts = [typeof(MenuBarItem)], Card = ControlCards.Menus },
-        new("Tool bar", typeof(ToolBar)) { Card = ControlCards.Tools },
+        new("Menu bar", typeof(MenuBar)) { Parts = [typeof(MenuBarItem)], Steps = static app => app.FindAll(Role.MenuItem)[0].Click(), Card = ControlCards.Menus },
+        new("Tool bar", typeof(ToolBar)) { Steps = static app => Press(app, "Write", 3), Card = ControlCards.Tools },
         new("Navigation list", typeof(NavigationList<>)) { Parts = [typeof(NavigationRow)] },
         new("Breadcrumb", typeof(Breadcrumb<>)) { Parts = [typeof(BreadcrumbPart)], Card = ControlCards.Only(BreadcrumbSample.Create, 0) },
-        new("Tab view", typeof(TabView), typeof(Tab)) { CardSteps = static app => app.Find(Role.TextBox, "Note").Fill("Buy strings for the guitar") },
+        new("Tab view", typeof(TabView), typeof(Tab)) { Steps = static app => app.Find(Role.TextBox, "Note").Fill("Buy strings for the guitar") },
         new("Status bar", typeof(StatusBar), typeof(StatusItem)) { Card = ControlCards.Only(StatusBarSample.Create, 1) },
         new("Scroll area", typeof(ScrollViewer), typeof(ScrollBar)),
 
@@ -144,6 +147,17 @@ internal static class ControlList
         new("Dialog", typeof(Dialog)) { Steps = static app => app.Find(Role.Button).Click(), Room = new SizeF64(560, 320), HasExamples = false, CardPart = static _ => RectF64.FromSize(90, 110, 380, 280) },
         new("Toast", typeof(Toast)) { Steps = static app => app.Find(Role.Button).Click(), Room = new SizeF64(460, 240), HasExamples = false, Card = ControlCards.Message },
     ];
+
+    private static void Press(TestApplication app, string name, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            app.Find(Role.Button, name).Click();
+        }
+
+        app.LeavePointer();
+        app.FinishMotion();
+    }
 
     private static void Expand(TestApplication app, string folder)
     {

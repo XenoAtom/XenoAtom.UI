@@ -47,7 +47,7 @@ internal static class ControlShots
             Size = new SizeF64(page.CardPart is null ? CardWidth - 40 + (2 * Margin) : page.Room.Width, CardHeight + (2 * Margin)), Widths = [2 * (int)CardWidth], Quality = 80,
             Part = app => GetCard(page.Card is null && page.CardPart is { } part ? part(app) : FindContent(app)),
         };
-        yield return new Shot<bool>($"control-{page.Slug}", () => (CreateWindow(sample, isCard: false), true), Open)
+        yield return new Shot<bool>($"control-{page.Slug}", () => (CreateWindow(page.Main ?? sample, isCard: false), true), Open)
         {
             Size = GetSize(page), Scale = 2, Quality = 80, Looks = s_looks, Title = page.Opens,
             Part = app => page.Opens is { } title ? RectF64.FromSize(0, 0, app.FindWindow(title).Size.Width, app.FindWindow(title).Size.Height) : Inflate(FindContent(app), 24),

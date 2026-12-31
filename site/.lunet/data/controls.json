@@ -84,7 +84,7 @@
         "text": "Goes to the next one"
       }
     ],
-    "tree": "Button \"Record\"\nButton \"Clear\" (Disabled)\nText \"0 takes\""
+    "tree": "Button \"Record\" (Focused)\nButton \"Clear\"\nText \"3 takes\""
   },
   {
     "name": "Split button",
@@ -234,7 +234,7 @@
     ],
     "hasMoreProperties": false,
     "keys": [],
-    "tree": "ToggleButton \"Star\" = off help \"Keep this take\"\nToggleButton \"Star\" = off help \"Keep this take\"\nText \"Not kept\""
+    "tree": "ToggleButton \"Star\" = on (Focused) help \"Keep this take\"\nToggleButton \"Star\" = on help \"Keep this take\"\nText \"Kept\""
   },
   {
     "name": "Drag and drop",
@@ -1486,7 +1486,7 @@
         "text": "Searches at once"
       }
     ],
-    "tree": "SearchBox \"Search trees\" = \"\" help \"Search\"\nList \"Trees\", 20 items\n  ScrollArea\n    ListItem \"Alder\", 1 of 20\n    ListItem \"Apple\", 2 of 20\n    ListItem \"Ash\", 3 of 20\n    ListItem \"Beech\", 4 of 20\n    ListItem \"Birch\", 5 of 20\n    ListItem \"Cedar\", 6 of 20\n    ListItem \"Cherry\", 7 of 20\n    ListItem \"Elm\", 8 of 20\n    ScrollBar = 0 in 0..418"
+    "tree": "SearchBox \"Search trees\" = \"ch\" help \"Search\"\n  Status \"4 of 20\" (Live)\n  Button \"Clear\"\nList \"Trees\", 4 items\n  ScrollArea\n    ListItem \"Beech\", 1 of 4\n    ListItem \"Birch\", 2 of 4\n    ListItem \"Cherry\", 3 of 4\n    ListItem \"Larch\", 4 of 4"
   },
   {
     "name": "Number box",
@@ -2124,7 +2124,7 @@
     ],
     "hasMoreProperties": false,
     "keys": [],
-    "tree": "PasswordBox \"Password\" = \"\"\nButton \"Sign in\" (Disabled)"
+    "tree": "PasswordBox \"Password\" = \"•••••••••••••\" (Focused)\nButton \"Sign in\""
   },
   {
     "name": "Code editor",
@@ -2836,7 +2836,7 @@
     "properties": [],
     "hasMoreProperties": false,
     "keys": [],
-    "tree": "Button \"Copy 40 takes\"\nList"
+    "tree": "Button \"Copy 40 takes\" (Focused)\nList\n  ListItem \"Copy 40 takes\"\n    Button \"Cancel\"\n    ProgressBar \"Copy 40 takes\" = \"65 %\" = 0.65 in 0..1"
   },
   {
     "name": "Scope",
@@ -3657,7 +3657,7 @@
         "text": "Opens what the item stands for"
       }
     ],
-    "tree": "Tree \"Folders\", 3 items\n  ScrollArea\n    TreeItem \"Projects\", 1 of 3, level 1 (Collapsed)\n    TreeItem \"Server\", 2 of 3, level 1 (Collapsed)\n    TreeItem \"Trash\", 3 of 3, level 1"
+    "tree": "Tree \"Folders\", 7 items\n  ScrollArea\n    TreeItem \"Projects\", 1 of 3, level 1 (Expanded)\n    TreeItem \"Melody\", 1 of 2, level 2 (Expanded)\n    TreeItem \"apps\", 1 of 2, level 3\n    TreeItem \"drivers\", 2 of 2, level 3\n    TreeItem \"Drawing\", 2 of 2, level 2\n    TreeItem \"Server\", 2 of 3, level 1 (Collapsed)\n    TreeItem \"Trash\", 3 of 3, level 1"
   },
   {
     "name": "Selection list",
@@ -4529,7 +4529,7 @@
         "text": "Closes the menu, then goes back"
       }
     ],
-    "tree": "MenuBar\n  MenuItem \"File\" (Collapsed)\n  MenuItem \"View\" (Collapsed)\nText \"Nothing yet\""
+    "tree": "MenuBar\n  MenuItem \"File\" (Expanded)\n    Menu (Focused)\n      ScrollArea\n        MenuItem \"Save\"\n        MenuItem \"Export\" (Collapsed)\n  MenuItem \"View\" (Collapsed)\nText \"Nothing yet\""
   },
   {
     "name": "Tool bar",
@@ -4561,7 +4561,7 @@
         "text": "The first and the last one"
       }
     ],
-    "tree": "ToolBar\n  Button \"Write\"\n  Button \"Undo\" (Disabled)\n  Separator\n  ToggleButton \"Bold\" = off\nText \"0 steps, not bold\""
+    "tree": "ToolBar\n  Button \"Write\"\n  Button \"Undo\"\n  Separator\n  ToggleButton \"Bold\" = off\nText \"3 steps, not bold\""
   },
   {
     "name": "Navigation list",
@@ -4768,7 +4768,7 @@
         "text": "Closes the tab"
       }
     ],
-    "tree": "Group\n  TabList\n    Tab \"Note 1\", 1 of 2\n      Button \"Close tab\"\n    Tab \"Note 2\", 2 of 2 (Selected)\n      Button \"Close tab\"\n  TabPanel \"Note 2\"\n    TextBox \"Note\" = \"\"\n  Button \"New note\""
+    "tree": "Group\n  TabList\n    Tab \"Note 1\", 1 of 2\n      Button \"Close tab\"\n    Tab \"Note 2\" = \"Not saved\", 2 of 2 (Selected)\n      Button \"Close tab\"\n  TabPanel \"Note 2\"\n    TextBox \"Note\" = \"Buy strings for the guitar\"\n  Button \"New note\""
   },
   {
     "name": "Status bar",

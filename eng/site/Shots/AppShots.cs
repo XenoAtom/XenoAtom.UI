@@ -151,7 +151,7 @@ internal static class AppShots
 
     private static void WaitForFiles(TestApplication app, FilesWindow files)
     {
-        // What has come is drawn, and then the preview asks for a larger picture
+        // What has come is drawn, and then a tile can ask for a larger picture
         do
         {
             app.WaitUntil(IsReady);
@@ -159,7 +159,8 @@ internal static class AppShots
         }
         while (!IsReady());
 
-        bool IsReady() => !files.Active.Pane.View.IsReading && files.Context.Contents.Waiting == 0 && !files.Active.List.Shapes.IsReading && files.Session.Readers.Values.All(static reader => reader.Last is not null);
+        bool IsReady() => !files.Active.Pane.View.IsReading && files.Context.Contents.Waiting == 0 && !files.Active.List.Shapes.IsReading && files.Session.Readers.Values.All(static reader => reader.Last is not null)
+            && (files.Preview.Entry is null || files.Preview.Content is not null);
     }
 
     private static void Click(TestApplication app, string name)
