@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Docking;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -34,4 +35,18 @@ public sealed class DockRowTests
         Width = width, Height = 300, MinWidth = 100,
         Content = new DockView(static key => new DockPane(key.Name, static () => new TextBlock("Content")) { IsDocument = true, Icon = Icons.Folder }) { Layout = new DockLayout(new DockGroup([.. names.Select(static name => (DockItem)name)])) },
     });
+
+    [TestMethod]
+    public void WithoutRoomForItsMenu_APane_GivesTheKeyboardToNothingThatIsNotSeen()
+    {
+        // The document keeps its least width, and next to nothing is left for the tool.
+        var layout = new DockLayout(new DockGroup("a.cs")).WithTools(DockSide.Left, "files", 90);
+        using var app = new TestApplication(() => new Window("Test") { Width = 150, MinWidth = 100, Height = 300, Content = new DockView(static key => new DockPane(key.Name, static () => new TextBox())) { Layout = layout } });
+        for (var i = 0; i < 12; i++)
+        {
+            app.PressKey(Key.Tab);
+            var focused = app.Window.FocusedVisual!;
+            Assert.IsTrue(focused.Size.Width > 0, $"{focused} has no width.");
+        }
+    }
 }
