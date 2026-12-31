@@ -163,10 +163,24 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     /// <inheritdoc/>
     protected internal override void OnReloaded(Visual old)
     {
+        // What somebody has written comes back over the text of the new code, and its source hears of it.
+        ReadSource();
         base.OnReloaded(old);
         if (old is TextArea area)
         {
             (_isEdited, _isOfProgram) = (area._isEdited, area._isOfProgram);
+            if (!IsOwnDocument() && Bind.Document.Peek().ToString() != Bind.Text.Peek())
+            {
+                if (CanWriteText)
+                {
+                    TellText();
+                }
+                else
+                {
+                    _known = null;
+                    ReadSource();
+                }
+            }
         }
     }
 

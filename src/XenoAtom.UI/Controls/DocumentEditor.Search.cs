@@ -146,6 +146,11 @@ public abstract partial class DocumentEditor
         {
             if (text is not null)
             {
+                if (!HasRoom(match.Length, text.Length))
+                {
+                    return;
+                }
+
                 var end = match.Start + text.Length;
                 Edit([new TextEdit(match.Start, match.Length, text)], [new EditorCaret(end)], 0);
             }
@@ -169,8 +174,19 @@ public abstract partial class DocumentEditor
             return;
         }
 
-        Ask((snapshot, cancel) => FindReplacements(snapshot, search, replacement, cancel), edits => Edit(CollectionsMarshal.AsSpan(edits)), isOnlyForPlace: false);
+        Ask((snapshot, cancel) => FindReplacements(snapshot, search, replacement, cancel), Replace, isOnlyForPlace: false);
+
+        void Replace(List<TextEdit> edits)
+        {
+            if (HasRoom(edits.Sum(static edit => edit.Length), edits.Sum(static edit => edit.Text!.Length)))
+            {
+                Edit(CollectionsMarshal.AsSpan(edits));
+            }
+        }
     }
+
+    /// <summary>Gets whether a replacement can be written. A part of it would be another word, so without room the text stays.</summary>
+    private bool HasRoom(int replaced, int added) => added <= replaced || added <= GetRoom(replaced, count: 1);
 
     /// <summary>Selects all matches, each with a caret of its own. When there are more than 10,000, those far from the main caret are left out.</summary>
     /// <inheritdoc cref="FindNext" path="/remarks"/>
@@ -404,8 +420,14 @@ public abstract partial class DocumentEditor
                 return;
             }
 
-            owner._searchJob = null;
+            // Another document ends it.
             owner.Sync();
+            if (!ReferenceEquals(owner._searchJob, this))
+            {
+                return;
+            }
+
+            owner._searchJob = null;
             var isSameText = Version == owner._version;
             if (!hasResult || (IsOnlyForPlace && (!isSameText || Carets != owner.CaretList.Version)))
             {

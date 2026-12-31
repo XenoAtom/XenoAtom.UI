@@ -103,7 +103,7 @@ public abstract partial class DocumentEditor
             document.EndStep(CaretList.Items);
         }
 
-        EndEdit();
+        EndEdit(isEdited: _version != version);
         return _version != version;
     }
 
@@ -174,6 +174,7 @@ public abstract partial class DocumentEditor
             _wasLoading = document.IsLoading;
             var wasComposing = ForgetComposition();
             DropPastes();
+            _searchJob?.Cancel();
             Lines.Load(document.Root);
             Colors.Load(document.Root);
             _matches?.Apply(document, default);
@@ -572,7 +573,7 @@ public abstract partial class DocumentEditor
             document.EndStep(CaretList.Items);
         }
 
-        EndEdit();
+        EndEdit(isEdited: _version != version);
         return _version != version;
     }
 
@@ -641,15 +642,15 @@ public abstract partial class DocumentEditor
         Edit([new TextEdit(start, main.Start - start, ""), new TextEdit(main.End, end - main.End, "")]);
     }
 
-    /// <summary>What comes after each change of the text by the user.</summary>
-    private void EndEdit()
+    /// <summary>What comes after each key and command that can change the text.</summary>
+    private void EndEdit(bool isEdited)
     {
         TellCarets();
 
         // The carets stand still while somebody types.
         BlinkStart = GetTime();
         Reveal();
-        if (!_isClearing)
+        if (isEdited && !_isClearing)
         {
             OnEdited(_isPasted, _isPasted ? _isPastedByProgram : Window?.PersonActedAt is null);
         }
@@ -672,7 +673,7 @@ public abstract partial class DocumentEditor
                 CaretList.Set(carets.Span, Math.Min(CaretList.MainIndex, carets.Length - 1));
             }
 
-            EndEdit();
+            EndEdit(isEdited: true);
         }
     }
 

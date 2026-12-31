@@ -216,11 +216,11 @@ public abstract partial class DocumentEditor : IEditTarget
 
     private void EndPaste(PasteRequest request, string? text)
     {
-        // It hears of all changes until now.
+        // It hears of all changes until now. Another text drops it.
         ReadSource();
         Sync();
         _pastes?.Remove(request);
-        if (text is not { Length: > 0 } || !CanEditNow)
+        if (request.Editor is null || text is not { Length: > 0 } || !CanEditNow)
         {
             return;
         }
@@ -253,6 +253,12 @@ public abstract partial class DocumentEditor : IEditTarget
         var edits = new TextEdit[request.Carets.Count];
         text = string.Join(_shownDocument!.Format.LineBreakText, SplitLines(text));
         text = text[..TextCharacters.FindFit(text, GetRoom(request.Carets.SelectedLength, edits.Length))];
+        if (text.Length == 0)
+        {
+            // What cannot be written does not delete what was selected.
+            return;
+        }
+
         for (var i = 0; i < edits.Length; i++)
         {
             var caret = request.Carets.Items[i];
@@ -276,7 +282,7 @@ public abstract partial class DocumentEditor : IEditTarget
             return false;
         }
 
-        if (GetRoom(CaretList.SelectedLength, count: 1) < text.Length)
+        if (GetRoom(CaretList.SelectedLength, count: 1) < lines.Sum(static line => line.Length))
         {
             // It is cut as one text then.
             return false;

@@ -320,6 +320,122 @@ public sealed class TextAreaTests
     }
 
     [TestMethod]
+    public void AKeyThatChangesNothing_IsNoChange()
+    {
+        var (count, next) = (0, new Button("Next"));
+        using var app = DocumentEditorTests.Start(new VStack(new TextArea().OnCommitted(_ => count++), next));
+        app.PressKey(Key.Backspace);
+        app.PressKey(Key.Delete);
+        app.PressKey(Key.Tab);
+        Assert.IsTrue(next.IsFocused);
+        Assert.AreEqual(0, count);
+    }
+
+    [TestMethod]
+    public void ATextOfTheClipboard_IsNotForATextThatCameMeanwhile()
+    {
+        var text = new State<string>("before");
+        using var app = DocumentEditorTests.Start(new TextArea().Text(text));
+        app.System.Clipboard.Text = "PASTE";
+        app.System.Clipboard.IsBusy = true;
+        app.PressKey(Key.V, KeyModifiers.Control);
+
+        // Before the area has seen the new one.
+        text.Value = "after";
+        app.System.Clipboard.IsBusy = false;
+        Assert.AreEqual("after", text.Value);
+    }
+
+    [TestMethod]
+    public void ATextOfTheClipboardWithoutRoom_DeletesNothing()
+    {
+        var area = new TextArea { Text = "abc", MaxLength = 3 };
+        using var app = DocumentEditorTests.Start(area);
+        app.Run(() => area.Select(0, 1));
+        app.System.Clipboard.Text = "😀";
+        app.System.Clipboard.IsBusy = true;
+        app.PressKey(Key.V, KeyModifiers.Control);
+        app.PressKey(Key.End);
+        app.System.Clipboard.IsBusy = false;
+        Assert.AreEqual("abc", area.Text);
+    }
+
+    [TestMethod]
+    public void EachCaret_GetsItsLine_WhenAllHaveRoom()
+    {
+        var area = new TextArea { Text = "ab", MaxLength = 4 };
+        using var app = DocumentEditorTests.Start(area);
+        app.Run(() => area.Select([new EditorCaret(0), new EditorCaret(2)], 0));
+        app.System.Clipboard.Text = "1\n2";
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual("1ab2", area.Text);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AReplacement_NeedsRoom(bool isAll)
+    {
+        var area = new TextArea { Text = "one two", MaxLength = 7 };
+        using var app = DocumentEditorTests.Start(area);
+        app.Run(() => area.Search = new TextSearch("two", TextSearchOptions.None));
+        app.WaitUntil(() => area.MatchCount == 1);
+        Replace("twofold");
+        for (var i = 0; i < 20; i++)
+        {
+            Thread.Sleep(isAll ? 5 : 0);
+            app.Turn();
+        }
+
+        Assert.AreEqual("one two", area.Text);
+        Replace("2");
+        app.WaitUntil(() => area.Text == "one 2");
+
+        void Replace(string text) => app.Run(() =>
+        {
+            if (isAll)
+            {
+                area.ReplaceAllMatches(text);
+            }
+            else
+            {
+                area.Select(4, 7);
+                area.ReplaceMatch(text);
+            }
+        });
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void HotReload_WithANewSource_LeavesOneText(bool isReadOnly)
+    {
+        State<string> text = null!;
+        using var app = new HotReloadTests.Reloaded(() =>
+        {
+            var source = text = new State<string>("one");
+            return new Window("Test") { Content = isReadOnly ? new TextArea().Text(() => source.Value) : new TextArea().Text(source) };
+        });
+        var area = (TextArea)app.Window.Content!;
+        if (isReadOnly)
+        {
+            text.Value = "two";
+        }
+        else
+        {
+            area.Select(3, 3);
+            area.Write(" two");
+        }
+
+        app.Turn();
+        Assert.IsTrue(app.Reload());
+        app.Turn();
+        area = (TextArea)app.Window.Content!;
+        var expected = isReadOnly ? "one" : "one two";
+        Assert.AreEqual((expected, expected, expected), (area.Text, area.Document.ToString(), text.Value));
+    }
+
+    [TestMethod]
     public void ItsBarForASearch_StandsInIt_AndIsNoWayOut()
     {
         var count = 0;
