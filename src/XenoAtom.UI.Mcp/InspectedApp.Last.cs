@@ -12,14 +12,8 @@ partial class InspectedApp
     // Where the reader is in the frames of each window.
     private readonly Dictionary<NodeRef, FrameLog.Cursor> _told = [];
 
-    // Ends with the last turn of the UI thread. It still takes a question after this, and nobody answers it.
-    private readonly TaskCompletionSource _lastTurn = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
     // The streams that tell the rest.
     private readonly List<Task> _following = [];
-
-    /// <summary>Ends each question that the UI thread has not begun. Who waits for its answer reads nothing else, and would miss the rest.</summary>
-    internal void EndQuestions() => _lastTurn.TrySetResult();
 
     /// <summary>Waits until each stream that follows the frames has told the rest, and the reader has it.</summary>
     public Task WaitForLastAsync()
@@ -36,7 +30,18 @@ partial class InspectedApp
         lock (_lock)
         {
             // Of two answers at the same time, the later one can be the older one.
-            var last = _told.GetValueOrDefault(window);
+            if (!_told.TryGetValue(window, out var last))
+            {
+                foreach (var known in _told.Keys)
+                {
+                    if (AppInspector.Find(application)?.Frames.Knows(known) != true)
+                    {
+                        // It has closed. An app can open and close a window again and again.
+                        _told.Remove(known);
+                    }
+                }
+            }
+
             _told[window] = new FrameLog.Cursor(Math.Max(last.Scenes, next.Scenes), Math.Max(last.Frames, next.Frames), Math.Max(last.GpuTimes, next.GpuTimes), Math.Max(last.ShownTimes, next.ShownTimes));
         }
     }

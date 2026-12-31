@@ -9,6 +9,7 @@ using XenoAtom.JsonRpc;
 using XenoAtom.Reactive;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Mcp.Agents;
 using XenoAtom.UI.Mcp.Tool;
 using XenoAtom.UI.Testing;
@@ -194,6 +195,121 @@ public sealed class LastMomentTests
         }
     }
 
+    /// <summary>There is room for so many windows, and who reads nothing is told that it has not got all.</summary>
+    [TestMethod]
+    public void WhatHasNoRoomIsNoWholeEnd()
+    {
+        using var app = new TestApplication(CreateWindow);
+        var watcher = Watch(app);
+        CloseWindows(app, 201);
+        app.Dispose();
+        var pages = TakeAll(watcher);
+        Assert.IsTrue(watcher.HasEnded);
+        Assert.IsTrue(watcher.HasLost);
+        Assert.IsTrue(pages.Exists(static page => page.Changes is { Count: > 0 }), "The changes were lost with the frames.");
+    }
+
+    /// <summary>What an app gives to the framework can fail, and its window closes as without a reader.</summary>
+    [TestMethod]
+    public void AFailureWhileTheRestIsReadDoesNotReachTheApp()
+    {
+        using var app = new TestApplication(CreateWindow);
+        var watcher = Watch(app);
+        app.Run(() => watcher.AddLast(Fail()));
+        Assert.HasCount(1, TakeAll(watcher));
+        Assert.IsTrue(watcher.HasLost);
+
+        static IEnumerable<LastPage> Fail()
+        {
+            yield return new LastPage("1");
+            throw new InvalidOperationException("The clock of the app fails.");
+        }
+    }
+
+    [TestMethod]
+    public void AWindowThatWasReloadedTellsItsRest()
+    {
+        var text = new State<string>("One");
+        using var app = new TestApplication(() => new Window("Test") { Content = new TextBlock(() => text.Value) });
+        var watcher = Watch(app);
+        app.Run(() => Assert.IsTrue(HotReload.Reload(app.Application)));
+        TakeAll(watcher);
+        app.Run(() => text.Value = "Two");
+        app.Turn();
+        var window = app.Application.Windows[0];
+        var (node, scene) = (app.Inspector.GetNode(window).ToString(), window.SceneNumber);
+        app.Dispose();
+        var last = TakeAll(watcher).Where(static page => page.Frames is not null).ToArray();
+        Assert.IsNotEmpty(last);
+        Assert.IsTrue(last.All(page => page.Window == node));
+        Assert.AreEqual(scene, last.SelectMany(static page => page.Frames!.Frames).Max(static frame => frame.Scene));
+    }
+
+    /// <summary>A reader waits for the end of its question before it goes on with the stream.</summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public async Task AWaitEndsBeforeTheAppWaitsForItsReader()
+    {
+        using var scope = new ToolScope(CreateWindow);
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reading = Task.Run(async () =>
+        {
+            await foreach (var state in scope.Client.WatchAsync(new WatchRequest(HasFrames: true)))
+            {
+                if (state.Last is { IsEnd: true })
+                {
+                    return true;
+                }
+
+                if (!asked.Task.IsCompleted)
+                {
+                    var answer = scope.Client.WaitAsync(new WaitQuery(new NodeFilter(Id: "none"), Seconds: 50));
+                    asked.SetResult();
+                    await Assert.ThrowsExactlyAsync<JsonRpcException>(() => answer);
+                }
+            }
+
+            return false;
+        });
+        while (!asked.Task.IsCompleted)
+        {
+            scope.App.Turn();
+            Thread.Sleep(1);
+        }
+
+        // The first look has not found the node, and now it waits.
+        for (var i = 0; i < 50; i++)
+        {
+            scope.App.Turn();
+            Thread.Sleep(1);
+        }
+
+        scope.EndApp();
+        Assert.IsTrue(await reading);
+    }
+
+    /// <summary>Somebody who connects at the last moment follows nothing yet.</summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public void AQuestionOfWhoFollowsNothingEndsWithTheApp()
+    {
+        using var app = new TestApplication(CreateWindow);
+        InspectedApp? reader = null;
+        Task? question = null;
+        var isAnswered = false;
+        app.Run(() => reader = Create(app));
+        app.Application.Ending += () =>
+        {
+            var thread = new Thread(() => question = reader!.GetChangesAsync(new ChangeQuery()));
+            thread.Start();
+            thread.Join();
+        };
+        app.Application.Ended += () => isAnswered = ((IAsyncResult)question!).AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(20));
+        app.Dispose();
+        Assert.IsTrue(isAnswered);
+        Assert.AreEqual(JsonRpcErrorCodes.Unavailable, Assert.ThrowsExactly<JsonRpcException>(() => question!.GetAwaiter().GetResult()).Code);
+    }
+
     [TestMethod]
     [Timeout(60_000)]
     public async Task WhoDoesNotFollowTheFramesGetsNoRest()
@@ -291,6 +407,44 @@ public sealed class LastMomentTests
         }
 
         void Write(string pipe) => new RunningApp(Guid.NewGuid().ToString("N"), "Gone", int.MaxValue, DateTime.UtcNow, pipe).Write(_folder);
+    }
+
+    private static InspectedApp Create(TestApplication app) => new(app.Application, new McpEndpointOptions { Patience = TimeSpan.FromMinutes(1) }, "1", AgentDesk.Get(app.Application).Join());
+
+    /// <summary>Listens to an app as a stream does whose reader does not read.</summary>
+    private static AppWatcher Watch(TestApplication app)
+    {
+        AppWatcher watcher = null!;
+        app.Run(() =>
+        {
+            watcher = new AppWatcher(app.Application, new WatchRequest(HasFrames: true), Create(app));
+            app.Inspector.Frames.Listen();
+            app.Inspector.Changes.Listen();
+            watcher.Start();
+        });
+        return watcher;
+    }
+
+    private static void CloseWindows(TestApplication app, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var window = new Window("Short") { Content = new TextBlock("Short") };
+            app.Run(() => app.Application.Show(window));
+            app.Turn();
+            app.Run(window.Close);
+        }
+    }
+
+    private static List<LastPage> TakeAll(AppWatcher watcher)
+    {
+        var pages = new List<LastPage>();
+        while (watcher.TakeLast() is { } page)
+        {
+            pages.Add(page);
+        }
+
+        return pages;
     }
 
     /// <summary>Does something, and waits until the window thread has drawn it.</summary>

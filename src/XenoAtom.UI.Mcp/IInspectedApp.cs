@@ -874,11 +874,13 @@ public sealed record AppState(
 
 /// <summary>A part of what nobody can ask for any more.</summary>
 /// <param name="Window">The window of the frames.</param>
-/// <param name="Frames">Its frames that the reader has not got, or <see langword="null"/>.</param>
+/// <param name="Frames">
+/// Its frames that the reader has not got, or <see langword="null"/>. One that the reader asks for just while the window closes can come twice, with the same number.
+/// </param>
 /// <param name="Changes">Changes, the oldest one first, or <see langword="null"/>. The reader can have some of them, and an older page can come after a newer one.</param>
 /// <param name="IsEnd">
 /// Whether the application ends and all is told. The reader leaves the stream now, for which the application waits a short time. When a stream ends without this, the
-/// process was killed, or the reader was too slow, and the last quarter of a second can be missing.
+/// process was killed, or the reader was too slow, and something can be missing.
 /// </param>
 public sealed record LastPage(string? Window = null, FramePage? Frames = null, IReadOnlyList<ChangeInfo>? Changes = null, bool IsEnd = false);
 

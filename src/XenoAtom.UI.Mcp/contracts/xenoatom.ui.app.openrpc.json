@@ -1737,7 +1737,7 @@
             "default": null
           },
           "frames": {
-            "description": "Its frames that the reader has not got, or null.",
+            "description": "Its frames that the reader has not got, or null. One that the reader asks for just while the window closes can come twice, with the same number.",
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FramePage"
@@ -1757,7 +1757,7 @@
             "default": null
           },
           "isEnd": {
-            "description": "Whether the application ends and all is told. The reader leaves the stream now, for which the application waits a short time. When a stream ends without this, the process was killed, or the reader was too slow, and the last quarter of a second can be missing.",
+            "description": "Whether the application ends and all is told. The reader leaves the stream now, for which the application waits a short time. When a stream ends without this, the process was killed, or the reader was too slow, and something can be missing.",
             "type": "boolean",
             "default": false
           }

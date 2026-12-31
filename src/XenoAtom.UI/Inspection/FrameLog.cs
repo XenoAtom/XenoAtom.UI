@@ -235,6 +235,12 @@ public sealed partial class FrameLog
             return recorder;
         }
 
+        public override void Replace(Window old, Window window)
+        {
+            var (before, now) = (old.GetNodeRef(), window.GetNodeRef());
+            _windows = [.. _windows.Select(known => known.Window == before ? (now, known.Recorder) : known)];
+        }
+
         public WindowRecorder? Find(NodeRef window)
         {
             // The newest one: a window that is opened again keeps its number.

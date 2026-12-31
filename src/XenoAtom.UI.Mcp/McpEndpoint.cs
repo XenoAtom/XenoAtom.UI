@@ -115,7 +115,7 @@ public sealed class McpEndpoint : IDisposable
         }
 
         endpoint = new McpEndpoint(application, options);
-        _ = MessageLog.Get(application);
+        (_, _) = (MessageLog.Get(application), AgentDesk.Get(application));
         s_endpoints.AddOrUpdate(application, endpoint);
         return endpoint;
     }

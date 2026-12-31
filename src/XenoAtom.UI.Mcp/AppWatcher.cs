@@ -21,7 +21,7 @@ internal sealed class AppWatcher(Application application, WatchRequest request, 
     // The clock of a test stands still, and a thread hangs in real time.
     private static readonly TimeSpan s_longWork = TimeSpan.FromSeconds(1);
 
-    // A reader that does not read cannot make this grow without an end.
+    // A reader that does not read cannot make this grow without an end. The changes come once, and their log has a limit of its own.
     private const int MostLastPages = 200;
 
     private readonly Lock _lock = new();
@@ -31,6 +31,7 @@ internal sealed class AppWatcher(Application application, WatchRequest request, 
     private bool _isSignaled;
     private bool _hasChange;
     private bool _hasEnded;
+    private bool _hasLost;
     private (string Text, TimeSpan Time)? _hanging;
 
     // Only on the UI thread.
@@ -170,6 +171,18 @@ internal sealed class AppWatcher(Application application, WatchRequest request, 
         }
     }
 
+    /// <summary>Gets whether something is missing in what <see cref="TakeLast"/> gives, because there was no room or it could not be read.</summary>
+    public bool HasLost
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _hasLost;
+            }
+        }
+    }
+
     /// <summary>Takes the next part of what nobody can ask for any more, or <see langword="null"/>.</summary>
     public LastPage? TakeLast()
     {
@@ -225,16 +238,31 @@ internal sealed class AppWatcher(Application application, WatchRequest request, 
 
     private void OnWindowClosing(Window window) => AddLast(app.ReadLastFrames(window));
 
-    private void AddLast(IEnumerable<LastPage> pages)
+    internal void AddLast(IEnumerable<LastPage> pages)
     {
-        foreach (var page in pages)
+        try
         {
+            foreach (var page in pages)
+            {
+                lock (_lock)
+                {
+                    if (_last.Count < MostLastPages || page.Changes is not null)
+                    {
+                        _last.Enqueue(page);
+                    }
+                    else
+                    {
+                        _hasLost = true;
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // The clock is one of the app, and can fail. Its window closes all the same.
             lock (_lock)
             {
-                if (_last.Count < MostLastPages)
-                {
-                    _last.Enqueue(page);
-                }
+                _hasLost = true;
             }
         }
 
@@ -257,7 +285,6 @@ internal sealed class AppWatcher(Application application, WatchRequest request, 
         }
 
         _end.TrySetResult();
-        app.EndQuestions();
         TellChange();
     }
 

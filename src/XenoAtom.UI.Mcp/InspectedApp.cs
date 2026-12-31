@@ -458,7 +458,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
                             listening = inspector.Semantics.Listen(Hear);
                         }
 
-                        application.Ended += End;
+                        application.Ending += End;
                     }
 
                     return first;
@@ -479,7 +479,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
                 {
                     listening?.Dispose();
                     application.TurnEnded -= Look;
-                    application.Ended -= End;
+                    application.Ending -= End;
                 });
         }
 
@@ -954,7 +954,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
             _ =>
             {
                 application.SceneIsReady += End;
-                application.Ended += End;
+                application.Ending += End;
                 return true;
             },
             cancellationToken).ConfigureAwait(false);
@@ -971,7 +971,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
         void End()
         {
             application.SceneIsReady -= End;
-            application.Ended -= End;
+            application.Ending -= End;
             ending.TrySetResult();
         }
     }
@@ -1025,7 +1025,8 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
         try
         {
             // This waits for the end of the call only. What comes of it is looked at below.
-            await Task.WhenAny(call, _lastTurn.Task).WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
+            // Who waits for an answer that never comes reads nothing else, and would miss the last moment of the application.
+            await Task.WhenAny(call, _desk.LastTurn).WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
             if (!call.IsCompleted && Interlocked.CompareExchange(ref state, TakenBack, Waiting) == Waiting)
             {
                 throw CreateEnded();

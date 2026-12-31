@@ -45,7 +45,7 @@ partial class InspectedApp
 
                 if (hasEnded)
                 {
-                    if (request.HasFrames)
+                    if (request.HasFrames && !watcher.HasLost)
                     {
                         yield return (last ?? new AppState([], 0, 0)) with { Last = new LastPage(IsEnd: true) };
 
