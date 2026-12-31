@@ -3,6 +3,8 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
 
 namespace Editor.Model;
 
@@ -51,6 +53,9 @@ public ref struct JsonChecker
     {
         var checker = new JsonChecker(text, isRelaxed, hasManyValues);
         checker.Run();
+
+        // What has no end is known only at the end.
+        checker._problems.Sort(static (left, right) => left.Start.CompareTo(right.Start));
         return checker._problems;
     }
 
@@ -139,8 +144,8 @@ public ref struct JsonChecker
             comma = -1;
             if (next == Next.Name)
             {
-                ReadName(letter);
-                (next, end) = (Next.Colon, _place);
+                next = ReadName(letter);
+                end = _place;
                 continue;
             }
 
@@ -171,8 +176,6 @@ public ref struct JsonChecker
         {
             Add(level.Start, 1, $"This {_text[level.Start]} has no end");
         }
-
-        _problems.Sort(static (left, right) => left.Start.CompareTo(right.Start));
     }
 
     /// <summary>Between the values of a file with many of them stands no comma.</summary>
@@ -207,21 +210,24 @@ public ref struct JsonChecker
         _levels.RemoveRange(fits, _levels.Count - fits);
     }
 
-    private void ReadName(char letter)
+    /// <summary>Reads a name, or what stands in its place.</summary>
+    /// <returns>What comes behind it.</returns>
+    private Next ReadName(char letter)
     {
         var start = _place;
         if (letter == '"')
         {
             var isWhole = ReadText();
             var name = _text[start.._place].ToString();
-            ref var place = ref CollectionsMarshal.GetValueRefOrAddDefault(_levels[^1].Names!, name, out var isThere);
+            var key = name.Contains('\\') ? Decode(name) : name;
+            ref var place = ref CollectionsMarshal.GetValueRefOrAddDefault(_levels[^1].Names!, key, out var isThere);
             if (isThere && isWhole)
             {
                 Add(start, _place - start, $"{name} is there twice. Most programs take only the last one", isWarning: true);
             }
 
             place = start;
-            return;
+            return Next.Colon;
         }
 
         if (letter is '{' or '[')
@@ -232,11 +238,27 @@ public ref struct JsonChecker
             _levels.Add(new Level(start, letter == '{' ? new Dictionary<string, int>(StringComparer.Ordinal) : null));
             var depth = _levels.Count;
             SkipLevel(depth);
-            return;
+            return Next.Comma;
         }
 
         SkipWord();
         Add(start, _place - start, "A name needs quotes: \"name\"");
+        return Next.Colon;
+    }
+
+    /// <summary>Gets a name as a program reads it: <c>\u0061</c> is an <c>a</c>.</summary>
+    private static string Decode(string name)
+    {
+        try
+        {
+            var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(name));
+            return reader.Read() && reader.GetString() is { } text ? $"\"{text}\"" : name;
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        {
+            // It has a fault of its own, which is told.
+            return name;
+        }
     }
 
     /// <summary>Goes behind the end of a value that nobody can check.</summary>

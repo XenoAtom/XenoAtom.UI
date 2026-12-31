@@ -50,7 +50,46 @@ public class CodeTests
     [DataRow("var a = \"\\\" // |", true)]
     [DataRow("var a = \"//\"; |", false)]
     [DataRow("    * |", true)]
-    public void AComment_AndQuotes_AreSeen(string line, bool isIn) => Assert.AreEqual(isIn, WordCompleter.IsInWords(new TextSnapshot("first // x\n" + line.Replace("|", "", StringComparison.Ordinal) + "\nlast"), 11 + line.IndexOf('|'), "//"));
+    public void AComment_AndQuotes_AreSeen(string line, bool isIn) => Assert.AreEqual(isIn, WordCompleter.IsInWords(new TextSnapshot("first // x\n" + line.Replace("|", "", StringComparison.Ordinal) + "\nlast"), 11 + line.IndexOf('|'), FileKind.CSharp));
+
+    [TestMethod]
+    [DataRow("a.jsonc", "{ \"example\": 1 } // ex", false)]
+    [DataRow("a.jsonc", "{ \"example\": 1, \"ex", true)]
+    [DataRow("a.yml", "example: 1 # ex", false)]
+    [DataRow("a.yml", "example: 1\n* ex", true)]
+    [DataRow("a.cs", "var example = @\"C:\\\"; var x = ex", true)]
+    [DataRow("a.cs", "var example = $@\"a \"\"b\\\"; var x = ex", true)]
+    [DataRow("a.cs", "var example = @\"a \"\" ex", false)]
+    [DataRow("a.cs", "var example = \"C:\\\"; var x = ex", false)]
+    [DataRow("a.js", "var example = \"C:\\\\\"; var x = ex", true)]
+    public void Words_ComeByThemselves_OnlyWhereSomebodyWritesCode(string name, string line, bool isOffered)
+    {
+        var disk = new PracticeDisk(TimeProvider.System);
+        disk.Write(Get(name), line);
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        var text = bench.Open(name).Text;
+        Assert.AreEqual(isOffered, Complete(bench, text, text.Document.Length, isWanted: false).Any(static word => word.Text == "example"));
+    }
+
+    [TestMethod]
+    public void TheWayBack_KnowsWhenItsLastPlaceIsGone()
+    {
+        using var bench = new EditorBench();
+        bench.App.Run(() => bench.Editor.Context.Commands.NewText.Execute());
+        bench.App.Advance(TimeSpan.FromSeconds(1));
+        var idea = bench.Get(() => bench.Editor.Active.Active!);
+        bench.Open("readme.md");
+        bench.App.Advance(TimeSpan.FromSeconds(1));
+        var back = bench.Get(() => bench.Editor.Context.Window.Commands.Single(static command => command.Text == "Back to the place before"));
+        var canGoBack = new Computed<bool>(() => back.CanExecute!());
+        Assert.IsTrue(bench.Get(() => canGoBack.Value));
+        bench.App.Run(() =>
+        {
+            bench.Editor.Active.Remove(idea);
+            Assert.IsFalse(back.CanExecute!());
+            Assert.IsFalse(canGoBack.Value);
+        });
+    }
 
     [TestMethod]
     public void AWordThatIsChosen_IsWritten()

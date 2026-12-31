@@ -309,11 +309,11 @@ public sealed class EditorWindow
         {
             _session.Texts.Remove(text);
             _trail.Close(text);
+            _trailVersion.Value++;
         }
     }
 
-    /// <summary>Gets where somebody is, or <see langword="null"/> while a file is still read.</summary>
-    /// <summary>Gets where the user is. While somebody writes what to find in a file, the caret runs through matches that nobody has asked for.</summary>
+    /// <summary>Gets where the user is, or <see langword="null"/> while a file is still read. While somebody writes what to find in a file, the caret runs through matches that nobody has asked for.</summary>
     private TextPlace? GetPlace() => Active.Active?.View is { Text: { Document.IsLoading: false } text } view && (view.Editor.IsFocused || view.Editor.SearchStatus == TextSearchStatus.None)
         ? new TextPlace(text, text.Path, view.Editor.Line, view.Editor.Column)
         : null;
