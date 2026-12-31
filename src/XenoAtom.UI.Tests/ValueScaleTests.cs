@@ -19,6 +19,35 @@ public sealed class ValueScaleTests
     private static readonly ValueMarks s_decades = ValueMarks.Named((20, "20"), (200, "200"), (2_000, "2k"), (20_000, "20k"));
 
     [TestMethod]
+    [DoNotParallelize]
+    public void ADragWithNamesAndModulation_AllocatesNothing()
+    {
+        var (value, live) = (new State<double>(640), new State<double>(900));
+        var gauge = new Gauge { Kind = GaugeKind.Needle, Minimum = 20, Maximum = 20_000, Scale = ValueScale.Logarithmic, Marks = ValueMarks.At(20, 200, 2_000, 20_000), Width = 200 }.Value(value);
+        var dial = new Dial(value) { Minimum = 20, Maximum = 20_000, Scale = ValueScale.Logarithmic, Modulation = .3, Marks = ValueMarks.Named((20, "20"), (200, "200"), (2_000, "2k"), (20_000, "20k")) }.LiveValue(live);
+        using var app = TestApplication.Show(new VStack(dial, new Slider(value) { Minimum = 20, Maximum = 20_000, Scale = ValueScale.Power(2), Color = ThemeColor.Chart2 }, gauge) { Margin = new InsetsF64(100) });
+        var (center, step) = (app.Find<Dial>().Bounds.Center, 0);
+        Action change = () => live.Value = 700 + (step % 50);
+        app.Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = center });
+        app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = center, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+        Drag();
+        Drag();
+        var before = value.Value;
+        Assert.AreEqual(0, app.Allocations(Drag));
+        Assert.AreNotEqual(before, value.Value);
+
+        void Drag()
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                app.Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = center + new SizeF64(0, 60 * Math.Sin(++step / 10d)), HeldButtons = PointerButtons.Left });
+                app.Run(change);
+                app.Advance(TimeSpan.FromMilliseconds(17));
+            }
+        }
+    }
+
+    [TestMethod]
     [DataRow(1, true)]
     [DataRow(2, false)]
     public void NamesThatDoNotFit_AreNotThere_AndTheKnobHasTheRoom(double textScale, bool hasNames)
