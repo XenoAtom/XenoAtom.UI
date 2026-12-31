@@ -13,13 +13,13 @@ var price = new State<double>(20);
 var amount = new State<int>(3);
 var total = new Computed<double>(() => price.Value * amount.Value);
 
-var view = new VStack(
-    new Slider(price) { Name = "Price", Maximum = 100 },
-    new NumberBox<int>(amount) { Name = "Amount", Minimum = 1 },
-    new TextBlock(() => $"Together: {total.Value:0.00}"));
+var form = new Form(
+    new Field("Price", new Slider(price) { Maximum = 100 }),
+    new Field("Amount", new NumberBox<int>(amount) { Minimum = 1 }),
+    new Field("Together", new TextBlock(() => $"{total.Value:0.00}")));
 ```
 
-![A slider, a number field, and the text Together 60.00](../img/shots/values-dark.webp)
+![A slider, a number field, and the total 60.00](../img/shots/values-dark.webp)
 
 Move the slider, and the text shows the new total in the next frame. The number field is left alone, because it has not read the price.
 

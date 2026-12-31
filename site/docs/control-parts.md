@@ -15,9 +15,14 @@ sealed class PillButton : ControlRenderer<Button>
 {
     public override void Render(Button control, DrawContext context)
     {
-        var color = control.IsHovered ? ThemeColor.AccentHover : ThemeColor.Accent;
+        var (color, ink) = control switch
+        {
+            { IsEffectivelyEnabled: false } => (ThemeColor.Well, ThemeColor.InkOff),
+            { IsHovered: true } => (ThemeColor.AccentHover, ThemeColor.OnAccent),
+            _ => (ThemeColor.Accent, ThemeColor.OnAccent),
+        };
         context.Fill(context.Bounds, context.Bounds.Height / 2, color);
-        context.Content(control, ThemeColor.OnAccent);
+        context.Content(control, ink);
     }
 }
 ```

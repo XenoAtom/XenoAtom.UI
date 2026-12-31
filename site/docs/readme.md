@@ -20,7 +20,7 @@ Application.Run(Desktop.Default, static () =>
         Height = 140,
         Content = new VStack(
             new TextBlock(() => $"{volume.Value:0} %").Kind(TextKind.Headline),
-            new Slider(volume).Name("Volume")).Spacing(8).Padding(16),
+            new Slider(volume).Maximum(100).Name("Volume")).Spacing(8).Padding(16),
     };
 });
 ```
