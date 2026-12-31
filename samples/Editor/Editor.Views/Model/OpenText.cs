@@ -22,6 +22,12 @@ public enum OutsideChange
     Gone,
 }
 
+/// <summary>What the user knows of a text when they decide about its changes.</summary>
+/// <param name="Version">The version of the text.</param>
+/// <param name="Format">How it is written.</param>
+/// <param name="Outside">What somebody else has done with the file.</param>
+public readonly record struct TextState(long Version, TextFormat Format, OutsideChange Outside);
+
 /// <summary>A text that is open, in one tab or in one at each side. It has one history, so an undo at one side is one at the other.</summary>
 public sealed class OpenText
 {
@@ -89,6 +95,9 @@ public sealed class OpenText
 
     /// <summary>Gets whether the user has something that is not in the file.</summary>
     public bool IsChanged => Document.IsModified || Outside != OutsideChange.None;
+
+    /// <summary>Gets what the user can decide about now. It is another one after each change.</summary>
+    internal TextState State => new(Document.Version, Document.Format, Outside);
 
     /// <summary>Gets the file to which the changes belong. While <see cref="Outside"/> asks, it is the one of before.</summary>
     internal FileStamp? BaseStamp => _base ?? Document.Stamp;

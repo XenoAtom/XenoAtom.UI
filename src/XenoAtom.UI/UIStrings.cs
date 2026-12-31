@@ -207,6 +207,9 @@ public class UIStrings
     /// <summary>Gets what a field says while its text is no value. <see cref="Controls.TextBox{T}.InvalidText"/> can say more, because it knows the value.</summary>
     public virtual string InvalidValue => "This is not a valid value.";
 
+    /// <summary>Gets what a field with <see cref="Controls.Field.IsRequired"/> says when it has been left without a value. It is for a text, and also for a choice or a check box.</summary>
+    public virtual string Required => "This is required.";
+
     /// <summary>Gets what a <see cref="Controls.ComboBox{T}"/> says while no choice has what somebody has written.</summary>
     public virtual string NoSuchChoice => "No choice has this text.";
 

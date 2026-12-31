@@ -55,7 +55,7 @@ public class StepProgressLook : ProgressBarLook
         var hasRoom = true;
         for (var i = 0; i < steps.Count; i++)
         {
-            hasRoom &= context.MeasureText(steps[i], TextKind.Caption).Width + Icon + Beside <= GetPiece(control, context.Bounds, i, steps.Count).Width + 1;
+            hasRoom &= Visual.FitsInto(context.MeasureText(steps[i], TextKind.Caption).Width + Icon + Beside, GetPiece(control, context.Bounds, i, steps.Count).Width);
         }
 
         // Without room for all names, only the one of the step at work is there, and the signs of the others that it leaves free.

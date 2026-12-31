@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A field for a text of several lines, such as a description or a message. It grows with its text, up to <see cref="MaxRows"/>, and scrolls after that.</summary>
 /// <remarks>
 /// <para>
-/// Enter begins a new line, and Tab goes to the next control, as in each field. With <see cref="EnterCommits"/>, Enter finishes and Shift+Enter begins a new line, as in a chat.
+/// Enter begins a new line, and Tab goes to the next control, as in each field. With <see cref="EnterCommits"/>, Enter finishes and Shift+Enter begins a new line, as in a chat, which sends with <see cref="Submitted"/>.
 /// </para>
 /// <para>
 /// All lines stand at one side: at the left, or at the right when the layout goes from right to left. In each line the text goes the way of its first letter.
@@ -26,7 +26,7 @@ namespace XenoAtom.UI.Controls;
 /// new Field("Notes", new TextArea { MaxLength = 500 }.Text(notes));
 /// </code>
 /// </example>
-public sealed partial class TextArea : DocumentEditor, IHasError
+public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
 {
     private static readonly DocumentAccessor s_document = new();
 
@@ -59,8 +59,23 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     /// <summary>
     /// Called when somebody has finished: when the keyboard goes to another control after a change, and with Ctrl+Enter, or ⌘ and Enter on a Mac. Another window in front does not count.
     /// </summary>
+    /// <remarks>To send something, use <see cref="Submitted"/>: who only leaves the field has not sent it.</remarks>
     [RoutedEvent]
     public partial event EventHandler<RoutedEventArgs>? Committed;
+
+    /// <summary>
+    /// Called after <see cref="Committed"/> when somebody has finished with the key, such as to send a message: Enter with <see cref="EnterCommits"/>, and always Ctrl+Enter, or ⌘ and Enter on a Mac. It
+    /// never comes when the keyboard goes to another control.
+    /// </summary>
+    /// <remarks>
+    /// The Enter that takes a completion, or ends a text of an input method, does not count, and neither does one that is held. It also comes with an empty text and with one that has an
+    /// <see cref="Error"/>. The app can delete the text here, and the field keeps the keyboard. Set <see cref="RoutedEventArgs.IsHandled"/> when a dialog around the field must not close with the same key.
+    /// <code>
+    /// new TextArea { EnterCommits = true }.Text(message).OnSubmitted(_ => { Send(message.Value); message.Value = ""; });
+    /// </code>
+    /// </remarks>
+    [RoutedEvent]
+    public partial event EventHandler<RoutedEventArgs>? Submitted;
 
     /// <summary>Gets or sets the text.</summary>
     /// <remarks>
@@ -91,7 +106,14 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     private partial Func<string, string?>? Validator { get; set; }
 
     /// <summary>Gets what is wrong with the text, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
-    public string? Error => Validator?.Invoke(Text);
+    /// <remarks>In a <see cref="Field"/> with <see cref="Field.IsRequired"/> it is <see langword="null"/> as long as nobody has had the chance to fill it in. <see cref="Form.IsComplete"/> knows already.</remarks>
+    public string? Error => Field.GetShownError(this, Problem);
+
+    string? IHasError.Problem => CanEdit ? Problem : null;
+
+    bool ICanBeEmpty.HasNoValue => CanEdit && string.IsNullOrWhiteSpace(Text);
+
+    private string? Problem => Validator?.Invoke(Text);
 
     private protected override bool IsField => true;
 
@@ -142,6 +164,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
 
         if (request.Action == SemanticActions.SetValue)
         {
+            Field.FindRequired(this)?.OnLeft();
             Commit(isKey: false);
         }
 
@@ -154,10 +177,10 @@ public sealed partial class TextArea : DocumentEditor, IHasError
         var command = SystemWindow!.Application!.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
         if (e.Key == Key.Enter && (e.Modifiers == command || (e.Modifiers == KeyModifiers.None && EnterCommits && Completions is not { IsOpen: true })))
         {
-            // It stays free, as in the other fields: a dialog closes with it.
+            // It stays free unless the app uses it, as in the other fields: a dialog closes with it.
             if (!e.IsRepeat)
             {
-                Commit(isKey: true);
+                e.IsHandled = Submit();
             }
 
             return;
@@ -199,9 +222,15 @@ public sealed partial class TextArea : DocumentEditor, IHasError
         _isOfProgram = (_isEdited && _isOfProgram) || isOfProgram;
         _isEdited = true;
 
+        // The document has the text already, and a source gets it with TellText. So the field looks before the next frame, and again after the answer of the source.
+        var field = Field.FindRequired(this);
+        var isDeleted = field is not null && Field.HasOnlySpaces(new TextOfNode(Bind.Document.Peek().Root));
+        field?.OnEdited(isDeleted);
+
         // Code of the app can take long. The new text is on its way to the screen before it runs.
         SystemWindow?.FrameNow();
         TellText();
+        field?.OnEdited(isDeleted);
     }
 
     private protected override void OnLeft() => Commit(isKey: false);
@@ -219,8 +248,25 @@ public sealed partial class TextArea : DocumentEditor, IHasError
                 _isEdited = _isOfProgram = false;
             }
 
+            if (isKey || !IsFocused)
+            {
+                // Before the app: it can clear the text, or fail.
+                Field.FindRequired(this)?.OnLeft();
+            }
+
             Raise(CommittedEvent);
         }
+    }
+
+    /// <summary>Tells the app that somebody has finished with the key.</summary>
+    /// <returns>Whether the app has used it.</returns>
+    private bool Submit()
+    {
+        using var act = ProgramAct.BeginIf(_isOfProgram);
+        Commit(isKey: true);
+
+        // With Committed the app can have taken the field away.
+        return SystemWindow is not null && Raise(SubmittedEvent);
     }
 
     // ---- The text of the app

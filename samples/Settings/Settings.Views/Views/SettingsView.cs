@@ -349,9 +349,9 @@ public sealed partial class SettingsView : Component
         search.Name(() => Words.FindSetting).Placeholder(() => Words.FindSetting);
 
         // Enter takes the first one.
-        search.OnCommitted(_ =>
+        search.OnSubmitted(_ =>
         {
-            if (search.IsFocused && Session.Search(filter.Value) is [var first, ..])
+            if (Session.Search(filter.Value) is [var first, ..])
             {
                 Choose(first);
             }

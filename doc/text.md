@@ -10,7 +10,7 @@ void Save() { }
 void Send() { }
 sealed partial class AppSettings { [Bindable] public partial DateOnly Start { get; set; } }
 AppSettings settings = null!;
-State<string> host = new(""), number = new(""), name = new("");
+State<string> host = new(""), number = new(""), name = new(""), mail = new("");
 TextBox user = null!;
 State<int> port = new(80);
 string? IsPort(int port) => port is > 0 and < 65536 ? null : "Use 1 to 65535.";
@@ -91,13 +91,14 @@ var host = new State<string>("");
 var form = new VStack(
     new TextBox().Name("Host").Placeholder("db.example.com").Text(host),
     new TextBox().Name("Port").InputKind(TextInputKind.Number).MaxLength(5),
-    new PasswordBox().Name("Password").OnCommitted(_ => Connect()));
+    new PasswordBox().Name("Password").OnSubmitted(_ => Connect()));
 ```
 
 A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees. For several lines there is a [`TextArea`](#a-text-of-several-lines). For a text with a fixed form there is a [`MaskedInput`](#a-text-with-a-fixed-form), and for what somebody searches a [`SearchBox`](lists.md#only-some-items-in-another-order).
 
 - **`Text`** changes with each key. A `State<string>` gets a new `string` each time. A source can answer with another text, such as one in capitals or without a sign. The box shows it, and it belongs to the same step of undo. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
-- **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count.
+- **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count. Take a finished value here.
+- **`Submitted`** comes after it, and only with Enter. Send a message, add to a list or begin a search here: who only leaves the field has not sent anything. The handler can delete the text, and the field keeps the keyboard. In a dialog Enter also gives the main answer, so set `IsHandled` of the event when it only adds to a list.
 - **`MaxLength`** counts characters of .NET, and limits the user, not the app.
 - **Line breaks** of a pasted text become spaces, so the user never writes one into a field. A text of the app keeps its own, and they are seen as spaces.
 - **`Prefix` and `Suffix`** are visuals beside the text, such as an icon or a unit. `IsClearable(true)` shows a cross at the end that deletes the text. A field whose text is wrong has a warning at its end, beside its red ring.
@@ -115,7 +116,7 @@ var start = TextBox.For<DateOnly>().Name("Start").Value(settings.Bind.Start).Inv
 var save = new Command("Save", Save) { CanExecute = () => host.Error is null && start.Error is null };
 ```
 
-- **`Error`** is a value: the field has a red ring, a screen reader and a test read it, and a command can depend on it. Nothing keeps the user from writing such a text.
+- **`Error`** is a value: the field has a red ring, a screen reader and a test read it, and a command can depend on it. Nothing keeps the user from writing such a text. A field that must not be empty is [required](#required-fields), and needs no check for it.
 - **`TextBox<T>`** is a field for a value that is no text. For a number there is a [`NumberBox<T>`](values.md#a-number-that-is-written). `TextBox.For<T>()` makes one for each type of .NET that can be parsed and formatted, in the culture of the user. A date that the calendar of the user does not have is shown in the one of .NET. Give the constructor your own functions for another type.
 - **`Value`** changes with each key that makes a valid text. While the text is not valid, it stays what it was, and `Error` is the `InvalidText`, or a general word of [`UIStrings`](languages.md). When the user has finished, the text is written again as the value is: `7/1/27` becomes `07/01/2027`.
 
@@ -127,14 +128,14 @@ var form = new Form(
     new Field("Title", new TextBox()),
     new Field("Notes", new TextArea { MaxLength = 500 }.Text(notes).Validate(text => text.Contains("password") ? "Never write a password here." : null)));
 
-var message = new TextArea { Name = "Message", MinRows = 1, MaxRows = 6, EnterCommits = true }.OnCommitted(_ => Send());
+var message = new TextArea { Name = "Message", MinRows = 1, MaxRows = 6, EnterCommits = true }.OnSubmitted(_ => Send());
 ```
 
 A `TextArea` is the field for a description, a comment or a message. `Text`, `MaxLength`, `Validate`, `Error`, `IsReadOnly` and `Placeholder` are those of a `TextBox`.
 
 - **It grows with its text**, from `MinRows` to `MaxRows`: 3 and 8 when you do not say it. Then it scrolls. With a `Height`, or stretched in a grid, it has that height.
-- **Enter** begins a new line, and Tab goes to the next control. `Committed` comes when the keyboard goes to another control after a change, and with Ctrl+Enter, ⌘ and Enter on a Mac.
-- **`EnterCommits`** is for a chat: Enter finishes, and Shift+Enter begins a new line.
+- **Enter** begins a new line, and Tab goes to the next control. `Committed` comes when the keyboard goes to another control after a change, and with Ctrl+Enter, ⌘ and Enter on a Mac. Only the key raises `Submitted` too.
+- **`EnterCommits`** is for a chat: Enter finishes, and Shift+Enter begins a new line. Send with `Submitted`: `Committed` would also send a message that somebody has only begun.
 - **All lines stand at one side**: at the left, or at the right in an app that goes from right to left. This is the rule of all texts, see [`TextAlign`](#text-to-read). In each line the text goes the way of its first letter.
 - **It is an [editor](editors.md)** of a [`TextDocument`](documents.md), with its carets, its keys and its `Edit`. `ShowFindBar` shows its bar for a search, for which a `TextArea` has no key. A long text needs no `string` for each key as long as `Text` has no source: read the `Document` when you need it. With a source, change the source and not the document.
 - **For code it has nothing of its own:** no numbers of lines, no margin and no keys such as F8, so the app can use them. What it can use is there. [Notes](editors.md#notes) mark words, for example those with a wrong spelling, without a sign before the line. A [`Completer`](editors.md#completions) helps with names in a chat: Enter writes the name, and the next Enter sends the message.
@@ -164,7 +165,7 @@ A `MaskedInput` is a `TextBox` for a serial number, an address of the network or
 - **While somebody writes,** the field shows what is still missing.
 - **A paste** keeps the signs that fit. So `AB12 CD34 EF56` works for a mask with other separators.
 - **`Text`** has the separators. With `KeepsSeparators = false` it has only what was written, and the text of the app can be either. Do not use this with a `9`: without separators nobody knows where a group ends.
-- **`IsComplete`** says whether nothing is missing, for a command. A text that is not complete is an `Error`, once somebody has left the field. An empty field is no error: `Validate` can say that a text is needed, or that 300 is no part of an address.
+- **`IsComplete`** says whether nothing is missing, for a command. A text that is not complete is an `Error`, once somebody has left the field. An empty field is no error, except when it is [required](#required-fields). `Validate` can say that 300 is no part of an address.
 - **For a date, a time or a number** there are [pickers](pickers.md) and the [`NumberBox`](values.md#a-number-that-is-written), which know the culture of the user.
 
 A letter is on its way to the screen before the app gets the new text, so slow code of the app does not hold it back. The next letter waits until this code has ended.
@@ -186,6 +187,31 @@ A `Field` has a label, any control, and a text below it. A `Form` stands for a `
 - **The control** fills the rest of the line, unless it has a `Width` or an alignment. A form as wide as a large window is hard to read: give it a `MaxWidth`.
 - **In a narrow form**, or with large text, the labels stand above their controls.
 - **A click on the label** goes to the control.
+
+### Required fields
+
+```csharp
+var form = new Form(
+    new Field("Name", new TextBox().Text(name)) { IsRequired = true },
+    new Field("E-mail", new TextBox().Text(mail).Validate(text => text.Contains('@') ? null : "Write an address with an @.")) { IsRequired = true });
+var save = new Button("Save").Click(() =>
+{
+    if (form.Check())
+    {
+        Save();
+    }
+});
+```
+
+`IsRequired` is all that a field needs. Its label gets a star, a screen reader says "required", and a new form shows no error.
+
+- **When the error comes:** after the user has left the field without a value, has pressed Enter in it, or has deleted what was there. Until then `Error` is `null`, also the one of `Validate`: nobody reads after the first letter that this is no address. A value that is there from the start and is wrong, such as one of a file, shows its error at once.
+- **`Check()`** is for a button that is always on. It shows all errors, gives the keyboard to the first one, and returns whether the form is complete. In a dialog, give it to the button: `new DialogButton("Add") { IsMain = true, Check = form.Check }`. The dialog stays open until the form is complete.
+- **`IsComplete`** is for a button that is off until then: `new Command("Save", Save) { CanExecute = () => form.IsComplete }`. It knows also what is not shown yet, so do not ask `Error` for this.
+- **What counts:** all that is wrong in the form, also in a field that is not required. What is hidden, disabled or read-only does not count, and neither does what is not in the form now, such as a field in a closed `Collapsible` or on another tab.
+- **A new form:** a field that the app empties is quiet again, and so is a dialog that opens again. `BeginNew()` does this for fields that are red and were empty already, so call it in a command such as "Clear". It changes no value.
+- **What is empty:** a text with only spaces, a date that is `null`, a `Select` or radio buttons without a choice, and a check box that is off or mixed, such as "I accept the terms". A number, a switch or a slider always has a value. For several controls in one field, and for a control of your own, say with the `Error` of the field what is missing.
+- **The words** are [`UIStrings.Required`](languages.md). When `Validate` says something about an empty text, this is shown instead.
 
 ### Keys
 

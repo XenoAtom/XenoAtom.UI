@@ -72,7 +72,7 @@ internal static class MainWindow
         var search = new TextBox { Name = "Find a page", Placeholder = "Find a page", Prefix = new Icon(Icons.Search), IsClearable = true, HorizontalAlignment = HorizontalAlignment.Stretch }.Text(filter);
 
         // Enter opens the first page that is left.
-        search.Committed += (_, _) =>
+        search.Submitted += (_, _) =>
         {
             if (filter.Value.Length > 0 && Array.Find(pages, other => Matches(other, filter.Value)) is { } first)
             {

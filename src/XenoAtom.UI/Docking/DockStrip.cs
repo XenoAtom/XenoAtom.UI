@@ -79,7 +79,7 @@ internal sealed partial class DockStrip : Visual
         var items = Children[..^1];
         var (bounds, gap, side) = (context.Bounds, context.Round(Gap), context.Round(Side));
         var size = context.Round(TimbreDockStripItem.GetSide(context.Sizes));
-        var room = (int)Math.Max(0, Math.Floor((bounds.Height - (2 * side) + gap) / (size + gap)));
+        var room = CountFitting(size + gap, bounds.Height - (2 * side) + gap);
         var count = items.Length <= room ? items.Length : Math.Max(0, room - 1);
         ShownCount = count;
         var upper = Math.Min(UpperCount, count);
