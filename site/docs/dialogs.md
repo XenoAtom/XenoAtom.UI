@@ -44,11 +44,10 @@ To ask this before a window closes, see [the recipe](recipes.md#ask-before-closi
 
 ```csharp
 var name = new State<string>("notes.txt");
-var box = new TextBox().Text(name)
-    .Validate(static text => text.Length == 0 ? "Enter a name." : null);
+var form = new Form(new Field("Name", new TextBox().Text(name)) { IsRequired = true });
 
-var rename = new Dialog("Rename the file", new Form(new Field("Name", box)),
-    new DialogButton("Rename") { IsMain = true, CanChoose = () => box.Error is null },
+var rename = new Dialog("Rename the file", form,
+    new DialogButton("Rename") { IsMain = true, Check = form.Check },
     DialogButton.Cancel);
 
 if ((await rename.ShowAsync(window)).IsMain)
@@ -61,7 +60,8 @@ if ((await rename.ShowAsync(window)).IsMain)
 
 - **`IsMain`** is the button for <kbd>Enter</kbd>.
 - **`IsSafe`** is the button for <kbd>Esc</kbd>, where nothing happens. `DialogButton.Cancel` has it. The dialog also gives this answer when its window closes.
-- **`CanChoose`** turns the button off, here as long as the name is wrong.
+- **`Check`** runs when the user chooses the button. If it returns `false`, the dialog stays open. The one of a [form](forms.md#required-fields) also shows what is missing.
+- **`CanChoose`** turns a button off instead, until it returns `true`.
 
 You always get one of the buttons back, so there is no `null` to check.
 

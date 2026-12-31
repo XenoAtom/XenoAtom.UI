@@ -27,7 +27,7 @@ var basket = new Plate(new TextBlock(() => $"{done.Count} done"))
 
 The type connects the two: the basket takes a `Note`, so only a `Note` can be dropped there. While the user drags, every visual that takes it gets a dashed edge.
 
-`Text` is what the small card beside the pointer says. Without it, the card is empty for a type of your own. A `Picture` shows a visual instead.
+`Text` is what the small card beside the pointer says. Without it, a type of your own only gets a small sign. A `Picture` shows a visual instead.
 
 The framework moves nothing by itself. Your function decides what the drop means.
 

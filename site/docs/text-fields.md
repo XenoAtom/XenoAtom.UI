@@ -33,7 +33,8 @@ fields.Commands.Add(connect);
 ![An empty field with a gray example, a password field, and a button that is off](../img/shots/text-fields-dark.webp)
 
 - **`Text`** changes with every key. Here, the command turns on as soon as there is a host. Then the button and <kbd>Enter</kbd> work.
-- **`Committed`** is raised on <kbd>Enter</kbd>, and also when the user leaves the field after a change. That fits a setting that you save. For an action such as Connect, use a [command](commands.md).
+- **`Submitted`** is raised only on <kbd>Enter</kbd>. Use it to send a message, add to a list or start a search. The text can be empty or wrong, so check it first.
+- **`Committed`** is also raised when the user leaves the field after a change. That is right for saving a setting, and wrong for sending. For an action with a button, such as Connect, use a [command](commands.md).
 - **`Placeholder`** is an example, not a label. It disappears when the user types.
 
 ## Which one do I use?
@@ -53,19 +54,16 @@ fields.Commands.Add(connect);
 ```csharp
 var message = new State<string>("");
 
-var box = new TextArea { Name = "Message", MinRows = 1, MaxRows = 6, EnterCommits = true }
-    .Text(message);
-box.OnCommitted(_ =>
-{
-    if (box.IsFocused)      // not when the user has left the field
+var chat = new TextArea { Name = "Message", MinRows = 1, MaxRows = 6, EnterCommits = true }
+    .Text(message)
+    .OnSubmitted(_ =>
     {
         Send(message.Value);
         message.Value = "";
-    }
-});
+    });
 ```
 
-A `TextArea` grows with its text from `MinRows` to `MaxRows`, then it scrolls. <kbd>Enter</kbd> starts a new line. With `EnterCommits`, as in a chat, <kbd>Enter</kbd> raises `Committed`, and <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. Leaving the field raises it too, so the example checks `IsFocused`: a message that is not finished must not go out.
+A `TextArea` grows with its text from `MinRows` to `MaxRows`, then it scrolls. <kbd>Enter</kbd> starts a new line, and <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) submits. With `EnterCommits`, as in a chat, <kbd>Enter</kbd> submits and <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line.
 
 ## Search
 

@@ -68,7 +68,7 @@ public sealed partial class Rating : Visual
     protected override SizeHints OnMeasure(MeasureContext context)
     {
         var side = 20 * context.Sizes.TextScale;
-        return new(new SizeF64(5 * side, side));
+        return new(context.RoundUp(new SizeF64(5 * side, side)));
     }
 
     protected override void OnRender(DrawContext context)
@@ -139,7 +139,7 @@ new Rating { Name = "Rating" }.Value(stars);
 
 ![Five stars, three of them blue](../img/shots/own-control-rating-dark.webp)
 
-- **`OnMeasure`** says how large it wants to be. With `TextScale`, it grows with the text that the user has chosen.
+- **`OnMeasure`** says how large it wants to be. With `TextScale`, it grows with the text that the user has chosen. `RoundUp` makes whole pixels, also on a display with a scale of 125 %.
 - **`OnRender`** draws it. It reads `Value`, `IsFocused` and whether the control is enabled, so it runs again when one of them changes. The ring only appears for people who use the keyboard.
 - **`Describe` and `OnAction`** are for [screen readers](screen-readers.md) and tests.
 - **`TrySetValue`** changes the value, also the `State<int>` it is bound to.

@@ -97,7 +97,8 @@ internal static class GuideShots
         Part("pickers-color", new Example("pickers", 2), 320, steps: static app => app.Find(Role.ColorPicker, "Accent").Click()),
         Part("forms", new Example("forms", 0)),
         Part("forms-error", new Example("forms", 1), 400, steps: static app => app.Find(Role.TextBox, "Host").Fill("my server")),
-        Part("forms-properties", new Example("forms", 5), 420),
+        Part("forms-required", new Example("forms", 2), 400, steps: static app => app.Find(Role.Button, "Save").Click()),
+        Part("forms-properties", new Example("forms", 6), 420),
         Part("commands", new Example("commands", 0, ("Window window = null!;", "Window window = new(\"Editor\");"), ("var item = new MenuItem(save);", "//")), steps: static app =>
         {
             app.Find(Role.Button, "Save").Hover();
