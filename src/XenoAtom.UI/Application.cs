@@ -661,6 +661,15 @@ public sealed class Application
         _leavingWindows.Remove(window);
         UpdateBlocked();
         view.Close();
+        try
+        {
+            window.TellClosed();
+        }
+        catch (Exception exception)
+        {
+            error ??= ExceptionDispatchInfo.Capture(exception);
+        }
+
         if (_windows.Count == 0)
         {
             Loop.End();
