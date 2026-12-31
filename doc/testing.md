@@ -1,5 +1,20 @@
 # Testing
 
+<!-- given:
+Window CreateWindow() => new("Counter");
+Window CreateWindow(FakeNetwork network) => new("Network") { Content = new NetworkView(network) };
+sealed class FakeNetwork { public string Host { get; set; } = ""; }
+sealed class NetworkView(FakeNetwork network) : Component { protected override Visual Build() => new TextBlock($"Host: {network.Host}"); }
+sealed class CounterView : Component { protected override Visual Build() => new TextBlock("0"); }
+sealed partial class Knob : Control { protected override ControlRenderer GetRenderer(Skin skin) => null!; }
+sealed partial class Lever : Control { protected override ControlRenderer GetRenderer(Skin skin) => null!; }
+TestApplication app = null!;
+TestNode button = null!;
+void Verify(this TestApplication app, string? name = null) { }
+void Verify(this TestApplication app, string name, RectF64 region) { }
+void Verify(this TestNode node, string name) { }
+-->
+
 A test of a UI is as easy to write as a test of a method, and it does not fail at random. The package `XenoAtom.UI.Testing` runs an app without a window. The test is the UI thread. It needs no display, no GPU and no test framework: a failure is a `TestFailedException`.
 
 ## A model needs no app
@@ -16,6 +31,7 @@ Assert.AreEqual("Clicked 2 times", text.Value);
 ## A control, a view, an app
 
 ```csharp
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;

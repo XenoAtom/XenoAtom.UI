@@ -5,6 +5,8 @@ description: Write, look at, debug and test a desktop app with XenoAtom.UI, the 
 
 # XenoAtom.UI
 
+<!-- given: Window CreateWindow() => new("Connection"); -->
+
 The docs are in [doc/readme.md](../../doc/readme.md). Read the page that you need, and look at the result: an app that compiles can still look wrong.
 
 ## Look at the app
@@ -33,15 +35,18 @@ A person who wants to look for themselves opens the [inspector](../../doc/inspec
 ## Write a view
 
 ```csharp
-var count = new State<int>(0);
-return new Window("Counter")
+Application.Run(Desktop.Vulkan, static () =>
 {
-    Width = 320,
-    Height = 160,
-    Content = new VStack(
-        new TextBlock(() => $"Clicked {count.Value} times"),
-        new Button("Click").Primary().Click(() => count.Value++)).Spacing(12).Padding(16),
-};
+    var count = new State<int>(0);
+    return new Window("Counter")
+    {
+        Width = 320,
+        Height = 160,
+        Content = new VStack(
+            new TextBlock(() => $"Clicked {count.Value} times"),
+            new Button("Click").Primary().Click(() => count.Value++)).Spacing(12).Padding(16),
+    };
+});
 ```
 
 - **The function that builds a window runs once.** What changes later is a `State<T>`, a `BindableList<T>` or a `[Bindable]` property, and who shows it reads it in a function: `() => $"{count.Value}"`. A variable or `$"{count.Value}"` without `() =>` never changes on the screen.

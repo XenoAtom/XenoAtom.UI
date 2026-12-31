@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the C# of readme.md, doc/ and skills/, and follows their links. doc/development.md has the rules, under "Code in the docs". -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="MSTest" />
+    <PackageReference Include="XenoAtom.Drawing.Svg" />
+    <PackageReference Include="XenoAtom.Reactive" GeneratePathProperty="true" />
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- All that a page can use, and the generators and analyzers that an app gets with the package. -->
+    <Reference Include="$(PkgXenoAtom_Reactive)\analyzers\dotnet\cs\XenoAtom.Reactive.Generators.dll" />
+    <ProjectReference Include="..\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
+  </ItemGroup>
+</Project>

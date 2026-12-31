@@ -1,8 +1,12 @@
 # Controls
 
+<!-- given: Task SaveAsync() => Task.CompletedTask; -->
+
 A class that derives from `Visual` measures, arranges and draws itself. Use it for something with one look, such as a chart. A class that derives from `Control` leaves this to a [renderer](looks.md#renderers).
 
 ```csharp
+using XenoAtom.Drawing;
+using XenoAtom.UI;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
@@ -68,6 +72,9 @@ new Icon(Icons.Warning).Color(ThemeColor.CautionInk);
 ## A control with a renderer
 
 ```csharp
+using XenoAtom.Drawing;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Rendering;
 
 public sealed partial class Lamp : Control

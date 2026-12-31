@@ -1,5 +1,7 @@
 # Languages
 
+<!-- given: Window window = null!; -->
+
 An app writes its own texts. This page is about the few words that controls show by themselves, about numbers and dates, and about the direction.
 
 ## Words
@@ -34,6 +36,7 @@ Application.Current.Use(new GermanStrings()); // or window.Use(...), or for a pa
 
 A control of your own reads its words with `UIStrings.Of(this)`. In a function or in a run, it follows a change:
 
+<!-- in: abstract class NetworkView : Component -->
 ```csharp
 new TextBlock(() => UIStrings.Of(this).TryAgain)
 ```

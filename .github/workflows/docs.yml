@@ -1,0 +1,24 @@
+name: docs
+
+# The other workflow does not run when only the docs change. This one compiles their code and follows their links.
+on:
+  push:
+    paths:
+    - 'doc/**'
+    - 'readme.md'
+
+jobs:
+  docs:
+    permissions:
+      contents: read
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer finds the version in the tags
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: src/global.json
+      - run: dotnet test XenoAtom.UI.Docs.Tests -c Release
+        working-directory: src

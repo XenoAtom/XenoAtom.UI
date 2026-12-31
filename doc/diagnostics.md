@@ -1,5 +1,10 @@
 # Diagnostics
 
+<!-- given:
+Window window = null!;
+FrameLog frames = null!;
+-->
+
 Three ways to find out why an app is slow, or does something that it should not: numbers on the screen, a log of what led to a change, and the same numbers for code. All belong to `AppInspector`, which also tells [what is in the app](inspection.md). An app that does not call them does not contain them.
 
 ## The numbers on the screen
@@ -100,6 +105,6 @@ if (last.LastUpdate is { } update)
 A `Meter` of .NET can publish the numbers:
 
 ```csharp
-var meter = new Meter("MyApp.UI");
+var meter = new System.Diagnostics.Metrics.Meter("MyApp.UI");
 meter.CreateObservableGauge("frame.p99", () => frames.GetStatistics(window, TimeSpan.FromSeconds(10)).FrameTime.P99.TotalMilliseconds, "ms");
 ```

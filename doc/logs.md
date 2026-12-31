@@ -1,9 +1,15 @@
 # Logs
 
+<!-- given:
+LogDocument log = null!;
+State<LogSeverity> level = new(default);
+TestApplication app = null!;
+-->
+
 ```csharp
 var log = new LogDocument();
 
-new LogView(log) { Name = "Build" }
+var view = new LogView(log) { Name = "Build" };
 
 // From any thread:
 log.Add("Panel.cs");
