@@ -816,7 +816,7 @@ public sealed record Explanation(IReadOnlyList<string> Lines);
 /// <param name="Accent">A color such as <c>#2F6FED</c>.</param>
 /// <param name="Density">A name of <see cref="UI.Density"/>.</param>
 /// <param name="TextScale">The size of all texts, from 0.5 to 3.</param>
-/// <param name="Tempo">The beats of motion in a minute.</param>
+/// <param name="MotionSpeed">How fast everything moves, see <see cref="MotionSettings.Speed"/>. It is for the whole application.</param>
 /// <param name="Direction">A name of <see cref="FlowDirection"/>.</param>
 /// <param name="HasReducedMotion">Whether the application moves less, as when a person has asked the system for it. It is for the whole application.</param>
 /// <param name="Width">
@@ -831,7 +831,7 @@ public sealed record LookRequest(
     string? Accent = null,
     string? Density = null,
     double? TextScale = null,
-    double? Tempo = null,
+    double? MotionSpeed = null,
     string? Direction = null,
     bool? HasReducedMotion = null,
     double? Width = null,

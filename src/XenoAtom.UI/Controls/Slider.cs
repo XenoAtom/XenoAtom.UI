@@ -113,15 +113,11 @@ public partial class Slider : Control
     /// <remarks>A finger moves the cap, and scrolls in the other direction.</remarks>
     protected internal override DragDirections TouchDrag => IsVertical ? DragDirections.Vertical : DragDirections.Horizontal;
 
-    /// <inheritdoc/>
-    /// <remarks><see cref="IsPressed"/> has the bit 2.</remarks>
-    protected override int FadingStates => base.FadingStates | (IsPressed ? 2 : 0);
-
     /// <summary>Gets how far an arrow goes.</summary>
     private protected virtual double KeyStep => Step > 0 ? Step : Math.Max(0, (Maximum / 100) - (Minimum / 100));
 
     /// <summary>Gets whether the value is one that a person can change.</summary>
-    private protected virtual bool CanChange => Bind.Value.CanBeWritten();
+    private protected virtual bool CanChange => Bind.Value.CanWrite;
 
     /// <summary>Gets whether the value is another one than before the change that ends.</summary>
     private protected virtual bool HasChanged => !Value.Equals(_before);

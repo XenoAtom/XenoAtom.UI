@@ -77,9 +77,6 @@ public sealed partial class Meter : Control
     /// <summary>Gets where the value is in the range, from 0 to 1. Without a value it is 0.</summary>
     public double Fraction => GetFraction(Value);
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     /// <summary>Gets where a value is in the range.</summary>
     /// <param name="value">The value.</param>
     /// <returns>0 for the smallest one, 1 for the largest one, and the nearest of both for one outside of the range.</returns>

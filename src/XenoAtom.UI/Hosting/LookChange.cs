@@ -47,16 +47,16 @@ internal sealed class LookChange
     {
         var (size, scale) = (scene.Metrics.Size, scene.Metrics.Scale);
         var isSame = _size == size && _scale == scale;
-        if (!isSame)
+        if (!isSame || (_version != scene.Look.Version && scene.Look.Duration == TimeSpan.Zero))
         {
-            // The old frame would stand at a wrong place.
+            // The old frame would stand at a wrong place, or what is in it. Two texts over each other cannot be read.
             _old = null;
         }
 
         if (_version != scene.Look.Version)
         {
             // Somebody who moves a slider for the color gets each one at once. With a fade for each, the frames would hold all colors from before.
-            if (isSame && start >= _end && _isShown && !_isMixed)
+            if (isSame && scene.Look.Duration > TimeSpan.Zero && start >= _end && _isShown && !_isMixed)
             {
                 (_old, frame) = (frame, new PictureRecorder());
                 (_oldBackground, _isFadeShown) = (background, false);
@@ -68,7 +68,7 @@ internal sealed class LookChange
         if (_old is not null && !_isFadeShown)
         {
             // It begins with the first frame that the user sees.
-            _opacity = MotionCurve.Linear(1, 0, start, scene.Look.Duration);
+            _opacity = MotionCurve.Linear(1 - WindowMotions.FirstStep, 0, start, scene.Look.Duration);
             _end = start + scene.Look.Duration;
         }
 

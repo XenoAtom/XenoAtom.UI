@@ -57,6 +57,10 @@ public sealed partial class CalendarDay : Pressable
     protected override void OnPress() => _month.Take(this);
 
     /// <inheritdoc/>
+    /// <remarks>It stands in a row, where a pointer that moves would leave a trail.</remarks>
+    protected override int FadingStates => 0;
+
+    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

@@ -156,12 +156,12 @@ public abstract partial class BarChart : Chart
     protected internal override void OnReloaded(Visual old)
     {
         var chart = (BarChart)old;
-        Bind.ShowsTable.SetByUser(chart.ShowsTable);
-        Bind.CurrentIndex.SetByUser(chart.CurrentIndex);
+        Bind.ShowsTable.TrySetValue(chart.ShowsTable);
+        Bind.CurrentIndex.TrySetValue(chart.CurrentIndex);
         (CurrentSeries, Scroll) = (chart.CurrentSeries, chart.Scroll);
         for (var i = 0; i < SeriesCount && i < chart.SeriesCount; i++)
         {
-            GetSeries(i).Bind.IsShown.SetByUser(chart.GetSeries(i).IsShown);
+            GetSeries(i).Bind.IsShown.TrySetValue(chart.GetSeries(i).IsShown);
         }
     }
 
@@ -170,7 +170,7 @@ public abstract partial class BarChart : Chart
     {
         if (_isCurrentOfPointer && !_isPressed)
         {
-            Bind.CurrentIndex.SetByUser(null);
+            Bind.CurrentIndex.TrySetValue(null);
             (CurrentSeries, _isCurrentOfPointer) = (-1, false);
         }
     }
@@ -306,7 +306,7 @@ public abstract partial class BarChart : Chart
                 GoTo(_frame.Count - 1);
                 break;
             case Key.Escape when CurrentIndex is not null:
-                Bind.CurrentIndex.SetByUser(null);
+                Bind.CurrentIndex.TrySetValue(null);
                 CurrentSeries = -1;
                 break;
             default:
@@ -321,12 +321,12 @@ public abstract partial class BarChart : Chart
         var item = _frame.FindItem(place);
         if (item >= 0)
         {
-            Bind.CurrentIndex.SetByUser(item);
+            Bind.CurrentIndex.TrySetValue(item);
             (CurrentSeries, _isCurrentOfPointer) = (_frame.FindSeries(item, place), true);
         }
         else if (_isCurrentOfPointer)
         {
-            Bind.CurrentIndex.SetByUser(null);
+            Bind.CurrentIndex.TrySetValue(null);
             (CurrentSeries, _isCurrentOfPointer) = (-1, false);
         }
     }
@@ -343,7 +343,7 @@ public abstract partial class BarChart : Chart
     private void GoTo(int item)
     {
         item = Math.Clamp(item, 0, _frame.Count - 1);
-        Bind.CurrentIndex.SetByUser(item);
+        Bind.CurrentIndex.TrySetValue(item);
         _isCurrentOfPointer = false;
 
         // Its beginning, when not even one has room.
@@ -385,7 +385,7 @@ public abstract partial class BarChart : Chart
         get => Current >= 0 ? Current : null;
         set
         {
-            Bind.CurrentIndex.SetByUser(value is { } row ? (int)row : null);
+            Bind.CurrentIndex.TrySetValue(value is { } row ? (int)row : null);
             _isCurrentOfPointer = false;
         }
     }
@@ -491,9 +491,6 @@ public sealed partial class BarPlot : Control
     internal override bool StartsPictures => true;
 
     /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);
@@ -514,9 +511,6 @@ public sealed partial class BarCursor : Control
 
     /// <inheritdoc/>
     internal override bool StartsPictures => true;
-
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

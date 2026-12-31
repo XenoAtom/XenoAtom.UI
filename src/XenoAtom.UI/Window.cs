@@ -127,6 +127,10 @@ public sealed partial class Window : Visual
     /// <summary>Gets the <see cref="Scene.Look"/> for the next scene.</summary>
     internal (long Version, TimeSpan Duration) Look { get; private set; }
 
+    // How often the layout has given something another place, and how often it had when the renderers became other ones. It is -1 when the sizes are other ones.
+    private long _places;
+    private long? _placesOfLook;
+
     /// <summary>Gets the pictures that can be used again.</summary>
     internal SegmentPool Segments { get; } = new();
 
@@ -355,19 +359,31 @@ public sealed partial class Window : Visual
         InvalidateScene();
     }
 
-    /// <summary>The theme or the skin is another one, here or in a part of the window. With <see cref="Theme.AnimatesControls"/> the look from before fades.</summary>
-    /// <remarks>It fades over the whole window. So the window has to want it too: what answers at once beside the part would be covered.</remarks>
+    /// <summary>
+    /// The theme or the skin is another one, here or in a part of the window. The look from before fades, over the whole window, when everything stays at its place. Otherwise the new
+    /// one is there at once.
+    /// </summary>
     /// <param name="scope">What has another one, or <see langword="null"/> when it is in no window.</param>
-    internal void FadeLook(StyleScope? scope)
+    /// <param name="changed">What is another one.</param>
+    internal void FadeLook(StyleScope? scope, LookPart changed)
     {
-        if (scope?.Theme is { AnimatesControls: true } theme && Scope is { Theme.AnimatesControls: true })
+        if (changed != LookPart.None && scope is not null && Application is { ControlMotions.Look: var motion } application && motion != Motion.None)
         {
-            Look = (Look.Version + 1, Motion.Sixteenth.GetDuration(theme.Tempo));
+            Look = (Look.Version + 1, motion.GetDuration(application.MotionSpeed));
+            _placesOfLook = changed switch
+            {
+                LookPart.Sizes => -1,
+                LookPart.Renderers => _placesOfLook ?? _places,
+                _ => _placesOfLook,
+            };
 
             // Perhaps nothing in the window reads it. Only a frame can tell.
-            Application?.Loop.RequestFrame();
+            application.Loop.RequestFrame();
         }
     }
+
+    /// <summary>The layout gives a visual another place or size.</summary>
+    internal void OnPlaced() => _places++;
 
     internal void InvalidateGroups() => _groups?.Invalidate();
 
@@ -491,6 +507,12 @@ public sealed partial class Window : Visual
             // Nothing looks another way, so there is nothing that could fade with a later scene.
             Look = _lookOfScene;
         }
+        else if (_placesOfLook is { } places && places != _places)
+        {
+            Look = (Look.Version, TimeSpan.Zero);
+        }
+
+        _placesOfLook = null;
 
         if ((!isNew && !(_isOverlayInvalid && SceneNumber > 0)) || Group is null || View is not { } view)
         {

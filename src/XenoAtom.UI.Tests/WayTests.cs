@@ -149,7 +149,7 @@ public sealed class WayTests
 
     private static TimeSpan GetTime(TestApplication app) => ApplicationInfo.GetTime(app.Application.TimeProvider);
 
-    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 400, Height = 200, Content = new VStack(content) });
+    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 400, Height = 200, Content = new VStack(content) }, Moving.Options);
 
     private static void AssertRests(TestApplication app) => Assert.AreEqual(0, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(2))).Frames);
 

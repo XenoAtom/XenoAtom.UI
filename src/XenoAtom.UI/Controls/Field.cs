@@ -145,9 +145,6 @@ public partial class Field : Control
     /// <remarks>A click on the label goes to the control.</remarks>
     protected internal override bool IsPointerTarget => true;
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     /// <summary>For a renderer: tells how much room the label needs, and gets the width of all labels of the form.</summary>
     /// <param name="width">The width of this label.</param>
     /// <returns>The width of the widest label in the <see cref="Form"/>, or <paramref name="width"/> without one.</returns>

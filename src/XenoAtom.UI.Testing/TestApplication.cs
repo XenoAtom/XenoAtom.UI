@@ -107,7 +107,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         System = new TestSystem(this, _platform);
         var outer = SynchronizationContext.Current;
         Window? window = null;
-        var info = new ApplicationInfo { TimeProvider = _clock, ShowsFailedParts = options.ShowsFailedParts, KeyboardStyle = options.KeyboardStyle, Culture = options.Culture };
+        var info = new ApplicationInfo { TimeProvider = _clock, ShowsFailedParts = options.ShowsFailedParts, KeyboardStyle = options.KeyboardStyle, Culture = options.Culture, IsStill = !options.HasMotion };
         Func<Window> createWindow = () => window = create();
         _threads = options.Threads;
         _runner = _threads == TestThreads.Two ? new TwoThreadRunner(_platform, info, createWindow) : new OneThreadRunner(_platform, info, createWindow);
@@ -188,10 +188,17 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <param name="content">The control. Create it on the thread of the test.</param>
     /// <returns>The application.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
-    public static TestApplication Show(Visual content)
+    public static TestApplication Show(Visual content) => Show(content, new TestOptions());
+
+    /// <summary>Shows one visual in a window, with options for how the application runs.</summary>
+    /// <param name="content">The visual.</param>
+    /// <param name="options">The options, such as <see cref="TestOptions.HasMotion"/>.</param>
+    /// <returns>The application.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public static TestApplication Show(Visual content, TestOptions options)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return new TestApplication(() => new Window("Test") { Content = content });
+        return new TestApplication(() => new Window("Test") { Content = content }, options);
     }
 
     /// <summary>Uses an application at random, as a person does who tries everything, and looks for what is wrong in each application.</summary>
@@ -206,7 +213,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <exception cref="ArgumentNullException"><paramref name="create"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="actions"/> is negative.</exception>
     /// <exception cref="TestFailedException">Something is wrong. The inner exception is the first one.</exception>
-    public static void Explore(Func<Window> create, int seed, int actions) => Explore(create, seed, actions, new TestOptions());
+    public static void Explore(Func<Window> create, int seed, int actions) => Explore(create, seed, actions, new TestOptions { HasMotion = true });
 
     /// <summary>Uses an application at random, with options for how it runs.</summary>
     /// <param name="create">Creates the window, each time with a new model. Give it one without real files or a real network.</param>

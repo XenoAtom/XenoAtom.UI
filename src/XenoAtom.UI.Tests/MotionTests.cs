@@ -248,7 +248,7 @@ public sealed class MotionTests
     [TestMethod]
     public void VisualThatGrows_ShowsMore()
     {
-        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 40, Content = new HStack(_moving.Animate(Motion.Quarter)) }, scale: 1);
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 40, Content = new HStack(_moving.Animate(Motion.Quarter)) }, Moving.Options);
         _moving.Wanted = new SizeF64(200, 10);
         app.Turn();
         Assert.AreEqual(200, _moving.Size.Width);
@@ -312,7 +312,7 @@ public sealed class MotionTests
     public void Pointer_FindsWhatIsSeen()
     {
         var button = new Button("Go") { HorizontalAlignment = HorizontalAlignment.Start };
-        using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 60, Content = new HStack(_room, button.Animate(Motion.Quarter)) { Spacing = 0 } });
+        using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 60, Content = new HStack(_room, button.Animate(Motion.Quarter)) { Spacing = 0 } }, Moving.Options);
         var width = button.Size.Width;
         app.MovePointer(new PointF64(width / 2, 10));
         Assert.IsTrue(button.IsHovered);
@@ -344,7 +344,7 @@ public sealed class MotionTests
     public void PictureOnTheWay_IsWhatIsSeen(double scale)
     {
         var button = new Button("Go").Animate(Motion.Quarter).Opacity(.5);
-        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 60, Content = new HStack(_room, button) }, scale);
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 60, Content = new HStack(_room, button) }, Moving.Options with { Scale = scale });
         _ = app.Inspector.Render(default);
         var before = app.Find(Role.Button, "Go").Bounds;
         _room.Wanted = new SizeF64(200, 10);
@@ -359,7 +359,7 @@ public sealed class MotionTests
     [TestMethod]
     public void SecretOnTheWay_IsCoveredWhereItIsSeen()
     {
-        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 20, Content = new HStack(_room, new Secret(_moving).Animate(Motion.Quarter)) { Spacing = 0 } }, scale: 1);
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 20, Content = new HStack(_room, new Secret(_moving).Animate(Motion.Quarter)) { Spacing = 0 } }, Moving.Options);
         _ = app.Inspector.Render(default);
         _room.Wanted = new SizeF64(200, 10);
         app.Turn();
@@ -379,7 +379,7 @@ public sealed class MotionTests
         var front = new Probe(20, 20) { Fill = ThemeColor.Ink };
         var back = new Probe(20, 20) { Fill = ThemeColor.Accent };
         var stack = new ZStack(back, front).Opacity(() => opacity.Value);
-        using var app = new TestApplication(() => new Window("Test") { Width = 20, Height = 20, Content = stack });
+        using var app = new TestApplication(() => new Window("Test") { Width = 20, Height = 20, Content = stack }, Moving.Options);
         var opaque = GetPixel(app);
         var rendered = front.Rendered;
         opacity.Value = 0;
@@ -419,7 +419,7 @@ public sealed class MotionTests
             Width = 300,
             Height = 60,
             Content = new HStack(_room, _moving.Animate(Motion.Eighth), new Button("Go").Animate(Motion.Quarter).Opacity(() => opacity.Value)),
-        });
+        }, Moving.Options);
         var frames = app.FrameCount;
         Assert.AreEqual(0, app.Allocations(() =>
         {
@@ -441,7 +441,7 @@ public sealed class MotionTests
     public void VisualThatHasLeft_LeavesNothing()
     {
         var stack = new HStack(_room, _moving.Animate(Motion.Quarter));
-        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 60, Content = stack });
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 60, Content = stack }, Moving.Options);
         Assert.IsFalse(app.Window.Motions.IsEmpty);
         stack.Remove(_moving);
         app.Turn();
@@ -456,7 +456,7 @@ public sealed class MotionTests
     [TestMethod]
     public void EffectsAddedLater_CountFromThenOn()
     {
-        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 60, Content = new HStack(_room, _moving) { Spacing = 0 } });
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 60, Content = new HStack(_room, _moving) { Spacing = 0 } }, Moving.Options);
         Assert.IsTrue(app.Window.Motions.IsEmpty);
         _moving.Animation = Motion.Quarter;
         app.Turn();

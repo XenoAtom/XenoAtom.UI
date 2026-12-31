@@ -57,6 +57,7 @@ internal static class SvgPage
             wall.Add(new Button(new VStack(
                 new Image(drawing.CreateImage(1, hasPixels: false)) { HorizontalAlignment = HorizontalAlignment.Center }.MaxWidth(static () => (TileWidth - 8) * Math.Max(1, Application.Current.Theme.TextScale)),
                 new TextBlock(drawing.Name) { HorizontalAlignment = HorizontalAlignment.Center }).Spacing(4).HorizontalAlignment(HorizontalAlignment.Stretch))
+                .Kind(ButtonKind.Quiet)
                 .Name(drawing.Name)
                 .IsChecked(() => chosen.Value == drawing)
                 .Click(() => chosen.Value = drawing)
@@ -86,7 +87,7 @@ internal static class SvgPage
         var swatches = new HStack().FocusScope(FocusScope.Group);
         foreach (var (name, color) in GalleryLook.Accents)
         {
-            swatches.Add(new Button().Name(name).Tooltip(name).IsChecked(() => accent.Value == name).Click(() => accent.Value = name).Use(new SwatchButton(color is { } value ? value : null)));
+            swatches.Add(new Button { Kind = ButtonKind.Quiet }.Name(name).Tooltip(name).IsChecked(() => accent.Value == name).Click(() => accent.Value = name).Use(new SwatchButton(color is { } value ? value : null)));
         }
 
         return new VStack(swatches, new ComputedVisual(() =>

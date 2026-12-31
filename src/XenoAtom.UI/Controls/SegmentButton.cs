@@ -32,8 +32,8 @@ public sealed partial class SegmentButton : Pressable
     protected internal override bool IsFocusable => false;
 
     /// <inheritdoc/>
-    /// <remarks><see cref="IsChosen"/> has the bit 4.</remarks>
-    protected override int FadingStates => base.FadingStates | (IsChosen ? 4 : 0);
+    /// <remarks><see cref="IsChosen"/> has the bit 4. A pointer that goes along the row leaves no trail.</remarks>
+    protected override int FadingStates => IsChosen ? 4 : 0;
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

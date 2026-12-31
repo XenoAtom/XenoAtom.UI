@@ -44,7 +44,7 @@ public abstract partial class ValueField<T> : TextField
     private protected partial bool IsValid { get; set; } = true;
 
     /// <inheritdoc/>
-    private protected override bool CanWriteText => !ValueProperty.IsBound || ValueProperty.CanBeWritten();
+    private protected override bool CanWriteText => ValueProperty.CanWrite;
 
     /// <summary>Gets the property with the value.</summary>
     private protected abstract Binding<T> ValueProperty { get; }

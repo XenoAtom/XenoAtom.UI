@@ -59,6 +59,9 @@ internal sealed class Scroller : Run
     /// <summary>Gets the scroll viewer for a scene.</summary>
     public ref readonly SceneScroll Scroll => ref _scroll;
 
+    /// <summary>Gets whether no way is seen, however long somebody wants it to take.</summary>
+    private bool IsAtOnce => _window.Application is { } application && (application.IsStill || application.TracksReducedMotion);
+
     public override string ToString() => $"Scroll {_viewer}";
 
     /// <summary>Gets how far the content is moved when it is at an offset.</summary>
@@ -98,7 +101,7 @@ internal sealed class Scroller : Run
         }
 
         var isNew = target != GetOffset(_known, max, _window.Scale);
-        if (isNew && _viewer.PeekMotion(offset) == Motion.None)
+        if (isNew && (IsAtOnce || _viewer.PeekMotion(offset) == Motion.None))
         {
             return target;
         }
@@ -138,6 +141,13 @@ internal sealed class Scroller : Run
 
     /// <summary>Gets an offset that has counted from another place. When it is the same place, it is exactly the same offset.</summary>
     private PointF64 Move(PointF64 offset, double origin) => new(offset.X, offset.Y + (_origin - origin));
+
+    /// <summary>Gets the offset between the ends of the content, without a dependency of the current run.</summary>
+    public PointF64 PeekOffset()
+    {
+        using var untracked = Untracked();
+        return GetOffset(_viewer.Offset, _viewer.MaxOffset, _window.Scale);
+    }
 
     /// <summary>Hears from the window thread where the user has scrolled the content.</summary>
     public void OnScrolled(in ToldScroll scroll)
@@ -216,8 +226,8 @@ internal sealed class Scroller : Run
         var max = _viewer.MaxOffset;
         var offset = _viewer.Offset;
         var wanted = GetOffset(offset, max, scale);
-        var theme = _viewer.Scope!.Theme;
-        var isReduced = _window.Application!.TracksReducedMotion;
+        var application = _window.Application!;
+        var (speed, isAtOnce) = (application.MotionSpeed, IsAtOnce);
         var duration = _scroll.Duration;
 
         // It is for this write only, also when that changes nothing.
@@ -228,7 +238,7 @@ internal sealed class Scroller : Run
             _window.OnScrolled(_viewer);
 
             // Nobody can see the way in a window that is hidden.
-            duration = _window.IsHidden || _window.Motions.IsUnseen ? TimeSpan.Zero : motion.GetDuration(theme.Tempo);
+            duration = _window.IsHidden || _window.Motions.IsUnseen ? TimeSpan.Zero : motion.GetDuration(speed);
         }
 
         (_known, _read, _isRefused) = (wanted, offset, false);
@@ -246,13 +256,13 @@ internal sealed class Scroller : Run
             Target = wanted,
             Origin = _origin,
             Rows = _viewer.MadeRows,
-            Duration = isReduced ? TimeSpan.Zero : duration,
+            Duration = isAtOnce ? TimeSpan.Zero : duration,
             Viewport = viewport,
             Max = max,
             IsRightToLeft = _viewer.IsRightToLeft,
             Step = _viewer.Step,
-            StepDuration = isReduced ? TimeSpan.Zero : theme.GetControlMotion(Motion.Eighth).GetDuration(theme.Tempo),
-            ReturnDuration = isReduced ? TimeSpan.Zero : Motion.Eighth.GetDuration(theme.Tempo),
+            StepDuration = application.ControlMotions.Scroll.GetDuration(speed),
+            ReturnDuration = application.TracksReducedMotion ? TimeSpan.Zero : Motion.Eighth.GetDuration(speed),
             Scale = scale,
             Horizontal = _viewer.HorizontalBar?.GetSceneBar(viewport.Width, extent.Width) ?? default,
             Vertical = _viewer.VerticalBar?.GetSceneBar(viewport.Height, extent.Height) ?? default,

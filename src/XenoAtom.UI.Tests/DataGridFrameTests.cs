@@ -104,7 +104,7 @@ public sealed class DataGridFrameTests
     {
         var grid = Create(50, columns: 12);
         grid.FrozenColumns = 2;
-        using var app = new TestApplication(() => new Window("Test") { Width = 500, Height = 300, FlowDirection = direction, Content = grid }.WithAnimatedControls(), new TestOptions { Culture = CultureInfo.InvariantCulture });
+        using var app = new TestApplication(() => new Window("Test") { Width = 500, Height = 300, FlowDirection = direction, Content = grid }, new TestOptions { HasMotion = true, Culture = CultureInfo.InvariantCulture });
         app.Turn();
         app.Run(() => grid.ScrollPart.ScrollTo(new PointF64(300, 140), Motion.Eighth));
         for (var i = 0; i < 4; i++)

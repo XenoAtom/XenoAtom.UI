@@ -236,8 +236,8 @@ public sealed class PopupWindowMotionTests
                 },
             };
             var row = beside is null ? new HStack(Room) : new HStack(Room, beside);
-            Window = new Window("Test") { Width = 300, Height = 100, Content = new VStack(_button, row) }.WithAnimatedControls();
-            Run = new ScriptedRun(platform, Window, _clock);
+            Window = new Window("Test") { Width = 300, Height = 100, Content = new VStack(_button, row) };
+            Run = new ScriptedRun(platform, Window, _clock, hasSoftScrolling: true);
             Run.Turn();
         }
 

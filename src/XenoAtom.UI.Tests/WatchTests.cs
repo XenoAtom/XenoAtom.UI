@@ -146,6 +146,18 @@ public sealed class WatchTests
     }
 
     [TestMethod]
+    public void FollowersThatChangeEachOther_AreReported()
+    {
+        var (count, notices, followers) = (new State<int>(0), new List<string?>(), new List<IDisposable>());
+        using var app = new TestApplication(static () => new Window("Follow"));
+        app.Application.Noticed += (message, _) => notices.Add(message);
+        app.Run(() => followers.Add(Dispatcher.Current.Follow(() => count.Value, value => count.Value = value + 1)));
+        Assert.HasCount(1, notices);
+        StringAssert.Contains(notices[0], "values change each other without an end");
+        app.Run(() => followers[0].Dispose());
+    }
+
+    [TestMethod]
     [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void SteadyWatch_AllocatesNothing()
     {

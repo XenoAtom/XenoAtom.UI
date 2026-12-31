@@ -241,7 +241,7 @@ public sealed class TransitionTests
 
     private static WindowView View(TestApplication app) => app.Window.View!;
 
-    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 150, Content = content }, scale: 1);
+    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 150, Content = content }, Moving.Options);
 
     /// <summary>Gets how bright a pixel is. In the dark theme the ink is bright.</summary>
     private static int GetPixel(TestApplication app, int x, int y)

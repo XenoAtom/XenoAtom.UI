@@ -11,9 +11,6 @@ namespace XenoAtom.UI.Controls;
 public sealed class MenuSeparator : Control
 {
     /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
-    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

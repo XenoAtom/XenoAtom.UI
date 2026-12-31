@@ -82,9 +82,6 @@ public sealed partial class SplitButton : Control
     /// <summary>Gets the part that opens the menu. A renderer gives it its place and draws it.</summary>
     public SplitButtonPart ArrowPart => _arrow;
 
-    /// <inheritdoc/>
-    protected override int FadingStates => 0;
-
     /// <summary>Opens the menu below the button.</summary>
     /// <exception cref="InvalidOperationException">The button is not in a window, or this is not the UI thread.</exception>
     public void OpenMenu()

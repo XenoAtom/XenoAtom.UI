@@ -11,7 +11,7 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary><see cref="Theme.AnimatesControls"/> goes off while something is on its way. Nothing of it stays behind, neither a picture nor a frame.</summary>
+/// <summary><see cref="Application.Motions"/> go off while something is on its way. Nothing of it stays behind, neither a picture nor a frame.</summary>
 [TestClass]
 public sealed class InstantSwitchTests
 {
@@ -46,8 +46,8 @@ public sealed class InstantSwitchTests
         var viewer = new ScrollViewer(new VStack([.. Enumerable.Range(0, 40).Select(static i => new TextBlock($"Row {i}"))])) { Width = 200, Height = 80 };
         using var app = new TestApplication(
             () => new Window("Test") { Width = 400, Height = 300, Content = new VStack(button, toggle, segments, viewer) },
-            new TestOptions { Features = new TestOptions().Features & ~PlatformFeatures.Popups });
-        app.Application.Use(Theme.Nocturne with { AnimatesControls = wasAnimated });
+            new TestOptions { HasMotion = true, Features = new TestOptions().Features & ~PlatformFeatures.Popups });
+        app.Application.Motions = Moving.GetSettings(wasAnimated);
         if (isDraft)
         {
             app.Application.Use(new DraftSkin());
@@ -93,7 +93,7 @@ public sealed class InstantSwitchTests
 
                 break;
             default:
-                app.Run(() => app.Application.Use(Theme.Aubade with { AnimatesControls = wasAnimated }));
+                app.Run(() => app.Application.Use(Theme.Aubade));
                 break;
         }
 
@@ -101,7 +101,7 @@ public sealed class InstantSwitchTests
         {
             app.Advance(TimeSpan.FromMilliseconds(30));
             Assert.IsNotNull(app.Platform.NextFrame, "It is on its way.");
-            app.Run(() => app.Application.Use(app.Application.Theme with { AnimatesControls = false }));
+            app.Run(() => app.Application.Motions = MotionSettings.None);
             if (kind == "State")
             {
                 // The window has asked for this frame before.

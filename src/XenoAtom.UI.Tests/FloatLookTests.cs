@@ -98,7 +98,6 @@ public sealed class FloatLookTests
     public void Dialog_GrowsFromWhatHasAsked_BehindAScrimWithoutAnEdge(bool isReduced)
     {
         using var app = Show();
-        app.Window.WithAnimatedControls();
         app.Application.ReducesMotion = isReduced;
         app.FinishMotion();
         app.Run(() => _ = Dialog.AskAsync(_button, "Sure?"));
@@ -127,5 +126,5 @@ public sealed class FloatLookTests
         return pixel.R + pixel.G + pixel.B;
     }
 
-    private TestApplication Show() => new(() => new Window("Test") { Width = 400, Height = 220, Content = new VStack(_button) });
+    private TestApplication Show() => new(() => new Window("Test") { Width = 400, Height = 220, Content = new VStack(_button) }, Moving.Options);
 }

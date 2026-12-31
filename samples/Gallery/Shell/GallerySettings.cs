@@ -18,15 +18,15 @@ internal static class GallerySettings
         ("skin", "--skin"),
         ("density", "--density"),
         ("textSize", "--text"),
-        ("tempo", "--tempo"),
+        ("speed", "--speed"),
         ("motion", "--motion"),
     ];
 
-    // These options have no value: they are there or not.
-    private static readonly (string Name, string Option)[] s_switches =
+    // These options have no value: they are there with one of the two.
+    private static readonly (string Name, JsonValueKind With, string Option)[] s_switches =
     [
-        ("animatesControls", "--animated"),
-        ("isRightToLeft", "--rtl"),
+        ("movesControls", JsonValueKind.False, "--still"),
+        ("isRightToLeft", JsonValueKind.True, "--rtl"),
     ];
 
     /// <summary>Reads the file of the app.</summary>
@@ -70,9 +70,9 @@ internal static class GallerySettings
                     }
                 }
 
-                foreach (var (name, option) in s_switches)
+                foreach (var (name, with, option) in s_switches)
                 {
-                    if (document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True)
+                    if (document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == with)
                     {
                         all.Add(option);
                     }

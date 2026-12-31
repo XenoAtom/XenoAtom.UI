@@ -50,7 +50,7 @@ public sealed partial class RadioGroup<T> : RadioGroup
 
     private void Write(T value)
     {
-        if (Bind.Value.CanBeWritten())
+        if (Bind.Value.CanWrite)
         {
             Value = value;
         }

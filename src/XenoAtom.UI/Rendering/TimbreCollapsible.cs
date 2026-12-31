@@ -35,7 +35,10 @@ public class TimbreCollapsible : ControlRenderer<Collapsible>
         var bounds = context.Bounds;
         var height = Math.Min(bounds.Height, context.Measure(control.HeaderPart, new LayoutConstraints(bounds.Width, double.PositiveInfinity)).Natural.Height);
         context.Arrange(control.HeaderPart, new RectF64(0, 0, bounds.Width, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
-        context.Arrange(control.ContentPart, IsOpen(control) ? bounds.Deflate(context.Round(GetPadding(control, context.Sizes, height))) : default, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+
+        // While it closes, what has been in it is seen a little longer, at the same place.
+        var place = bounds.Deflate(context.Round(GetPadding(control, context.Sizes, height)));
+        context.Arrange(control.ContentPart, IsOpen(control) ? place : new RectF64(place.Left, place.Top, place.Right, place.Top), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
     }
 
     /// <inheritdoc/>

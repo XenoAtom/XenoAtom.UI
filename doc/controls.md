@@ -146,7 +146,7 @@ public sealed partial class Ring : Control
     }
 
     // After hot reload, a person finds what they have changed.
-    protected override void OnReloaded(Visual old) => Bind.Value.SetByUser(((Ring)old).Value);
+    protected override void OnReloaded(Visual old) => Bind.Value.TrySetValue(((Ring)old).Value);
 
     protected override void OnKeyDown(ref KeyEvent e)
     {
@@ -159,12 +159,11 @@ public sealed partial class Ring : Control
 
     private bool Change(double value)
     {
-        if (!double.IsFinite(value) || !Bind.Value.CanBeWritten())
+        if (!double.IsFinite(value) || !Bind.Value.TrySetValue(Math.Clamp(value, 0, 100)))
         {
             return false;
         }
 
-        Bind.Value.SetByUser(Math.Clamp(value, 0, 100));
         Raise(ChangedEvent);
         return true;
     }
@@ -198,6 +197,6 @@ public class RingRenderer : ControlRenderer<Ring>
 
 - **Texts:** `context.Text` writes in the fonts and the sizes of the theme, and `MeasureText` says how large a text gets. `UIText` puts a number into memory that is used again, and a string would be made for each picture. For a text with several styles, or one that somebody selects, put a `TextBlock` into the control.
 - **Curves:** `context.Recorder` has all that XenoAtom.Drawing can draw. Give `context.Transform` to each of its methods. `Keep` has a place in each control for what costs memory, such as the path.
-- **A value that follows a function** cannot be written: `new Ring().Value(() => cpu.Load)`. `CanBeWritten` asks for this, and `SetByUser` leaves such a value as it is. A write to the property would throw.
+- **A value that follows a function** cannot be written: `new Ring().Value(() => cpu.Load)`. `TrySetValue` leaves such a value as it is and says so, and `CanWrite` asks for this before. A write to the property would throw.
 - **`Describe` and `OnAction` belong together:** a slider with a range has `Increase`, `Decrease` and `SetValue`. A screen reader gives a number in `Number`, and a test or an agent a text in `Value`, which is in the invariant culture for what has a range.
 - **What a renderer draws is in no tree,** so say it in `Describe`. A visual in the control is a thing of its own there: a `TextBlock` for the number would be read once more. Only a button and others that take their name from their content take in its texts, and the visuals of a [`ComposedRenderer`](looks.md#a-look-made-of-visuals) are in no tree.

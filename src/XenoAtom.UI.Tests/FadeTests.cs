@@ -173,20 +173,20 @@ public sealed partial class FadeTests
     public void Pulse_IsAFormula()
     {
         var third = Pulse.Step(Motion.Quarter, .5, .75, .2);
-        Assert.AreEqual((.2, Milliseconds(250)), Round(third.GetValue(default, 120)));
-        Assert.AreEqual((1, Milliseconds(375)), Round(third.GetValue(Milliseconds(250), 120)));
-        Assert.AreEqual((.2, Milliseconds(750)), Round(third.GetValue(Milliseconds(375), 120)));
-        Assert.AreEqual((1, Milliseconds(750)), Round(third.GetValue(Milliseconds(500), 60)));
-        Assert.AreEqual((1, Milliseconds(-125)), Round(third.GetValue(Milliseconds(-200), 120)));
-        Assert.AreEqual((1, TimeSpan.MaxValue), Pulse.Step(Motion.Quarter, 0, 1, 0).GetValue(default, 120));
-        Assert.AreEqual((0, TimeSpan.MaxValue), Pulse.Step(Motion.Quarter, .3, .3, 0).GetValue(default, 120));
-        Assert.AreEqual((1, TimeSpan.MaxValue), default(Pulse).GetValue(default, 120));
+        Assert.AreEqual((.2, Milliseconds(250)), Round(third.GetValue(default, 1)));
+        Assert.AreEqual((1, Milliseconds(375)), Round(third.GetValue(Milliseconds(250), 1)));
+        Assert.AreEqual((.2, Milliseconds(750)), Round(third.GetValue(Milliseconds(375), 1)));
+        Assert.AreEqual((1, Milliseconds(750)), Round(third.GetValue(Milliseconds(500), .5)));
+        Assert.AreEqual((1, Milliseconds(-125)), Round(third.GetValue(Milliseconds(-200), 1)));
+        Assert.AreEqual((1, TimeSpan.MaxValue), Pulse.Step(Motion.Quarter, 0, 1, 0).GetValue(default, 1));
+        Assert.AreEqual((0, TimeSpan.MaxValue), Pulse.Step(Motion.Quarter, .3, .3, 0).GetValue(default, 1));
+        Assert.AreEqual((1, TimeSpan.MaxValue), default(Pulse).GetValue(default, 1));
         var soft = Pulse.Breathe(Motion.Quarter, .4) with { Start = Milliseconds(100) };
-        Assert.AreEqual((1, Milliseconds(100)), Round(soft.GetValue(Milliseconds(100), 120)));
-        Assert.AreEqual((.4, Milliseconds(350)), Round(soft.GetValue(Milliseconds(350), 120)));
+        Assert.AreEqual((1, Milliseconds(100)), Round(soft.GetValue(Milliseconds(100), 1)));
+        Assert.AreEqual((.4, Milliseconds(350)), Round(soft.GetValue(Milliseconds(350), 1)));
 
         // The caret begins again with each key.
-        Assert.AreEqual((1, Milliseconds(550)), Round((Pulse.Blink(Motion.Quarter) with { Start = Milliseconds(300) }).GetValue(Milliseconds(300), 120)));
+        Assert.AreEqual((1, Milliseconds(550)), Round((Pulse.Blink(Motion.Quarter) with { Start = Milliseconds(300) }).GetValue(Milliseconds(300), 1)));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(static () => Pulse.Blink(Motion.None));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(static () => Pulse.Step(Motion.Quarter, .5, .4, 0));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(static () => Pulse.Breathe(Motion.Quarter, double.NaN));
@@ -282,7 +282,7 @@ public sealed partial class FadeTests
 
     private static WindowView View(TestApplication app) => app.Window.View!;
 
-    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 100, Content = content }.WithAnimatedControls(), scale: 1);
+    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 100, Content = content }, Moving.Options);
 
     private static void Press(TestApplication app, InputEventKind kind) => app.Send(new InputEvent { Kind = kind, Position = s_middle, Button = PointerButton.Left });
 
@@ -319,7 +319,7 @@ public sealed partial class FadeTests
 
         protected internal override bool IsPointerTarget => true;
 
-        protected override int FadingStates => base.FadingStates | (IsPressed ? 2 : 0);
+        protected override int FadingStates => (IsHovered ? 1 : 0) | (IsPressed ? 2 : 0);
 
         protected override ControlRenderer GetRenderer(Skin skin) => Renderer.Default;
 
@@ -342,7 +342,7 @@ public sealed partial class FadeTests
                 context.Fill(context.Bounds, Gray(value));
                 if (control.HasThumb)
                 {
-                    using (context.Moving(control.Part, new PointF64(control.IsOn ? 96 : 0, 0), Motion.Sixteenth))
+                    using (context.Moving(control.Part, new PointF64(control.IsOn ? 96 : 0, 0)))
                     {
                         context.Fill(RectF64.FromSize(0, 0, 4, 20), Gray(Pressed));
                     }

@@ -4,7 +4,6 @@
 
 using System.Globalization;
 using XenoAtom.Drawing.Text;
-using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Text;
@@ -64,7 +63,7 @@ public partial class TextBox : TextField
 
     /// <inheritdoc/>
     private protected override bool CanWriteText
-        => !Bind.Text.IsBound || IsOwnDocument() || ReactiveInspector.GetOrigin(Bind.Text).Kind is ValueOriginKind.Writable or ValueOriginKind.Override;
+        => Bind.Text.CanWrite || IsOwnDocument();
 
     /// <summary>
     /// Creates a field for a value that is no text, such as a number, a date or an address. It reads and writes it in the culture of the user, see

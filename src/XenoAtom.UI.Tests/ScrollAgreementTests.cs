@@ -377,7 +377,7 @@ public sealed class ScrollAgreementTests : IDisposable
 
     private void Start(params ReadOnlySpan<Visual> more)
     {
-        _run = new ScriptedRun(new ScriptedPlatform(), new Window("Test") { Width = 200, Height = 220, Content = new VStack([_viewer, .. more]) { Spacing = 0, HorizontalAlignment = HorizontalAlignment.Stretch } }.WithAnimatedControls(), _time);
+        _run = new ScriptedRun(new ScriptedPlatform(), new Window("Test") { Width = 200, Height = 220, Content = new VStack([_viewer, .. more]) { Spacing = 0, HorizontalAlignment = HorizontalAlignment.Stretch } }, _time, hasSoftScrolling: true);
         _run.Turn();
     }
 

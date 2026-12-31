@@ -80,6 +80,7 @@ text.Watch(() => name.Value, async path => text.Text = await File.ReadAllTextAsy
 
 - **When:** in the next frame after the layout, on the UI thread, once for several changes. What the second function changes is in the same frame.
 - **How long:** while the visual is in a window. Nothing has to be ended, and nothing keeps the visual in memory. When it comes back, only a value that is another one now is told. In a hidden window it waits.
+- **Without a visual,** such as in a model, `Dispatcher.Current.Follow(read, changed)` does the same until somebody disposes what it returns.
 - **What ends with a window** and is no value belongs into [`Window.Closed`](window-systems.md#windows-of-an-app).
 
 The [documentation of XenoAtom.Reactive](https://github.com/XenoAtom/XenoAtom.Reactive/blob/main/doc/readme.md) describes the values, the bindings and the rules.
@@ -291,8 +292,9 @@ dotnet run --project samples/Gallery -- --page Button --theme Aubade --density C
 | `--density` | `Compact`, `Regular`, `Touch` |
 | `--text` | The size of texts in percent, such as `150` |
 | `--skin` | `Timbre`, `Draft` |
-| `--tempo` | Beats per minute, such as `120` |
-| `--animated` | [Controls glide and fade](motion.md). Otherwise they answer at once |
+| `--speed` | The speed of all [motion](motion.md) in percent, from `5` to `400` |
+| `--still` | No control moves by itself |
+| `--softscroll` | The wheel and the keys scroll with a soft way |
 | `--motion` | `System`, `Full`, `Less` |
 | `--rtl` | From right to left |
 | `--software` | Without the GPU |
