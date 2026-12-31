@@ -49,6 +49,31 @@ public class TimeLineTests
     }
 
     [TestMethod]
+    public void AnAppThatEnds_TellsItsLastFrame()
+    {
+        using var app = new WatchedApp("Shop", Shop.Create);
+        using var bench = new InspectorBench(app);
+        Open(bench);
+        app.Do(static test => test.Find("save").Click());
+        bench.WaitUntil(() => bench.Session.Frames is { Frames.Count: > 0 });
+
+        // The app ends before it looks again whether there is something to tell.
+        var scene = app.Do(static test =>
+        {
+            test.Resize(new SizeF64(test.Window.Size.Width + 40, test.Window.Size.Height));
+            test.Advance(TimeSpan.FromMilliseconds(100));
+            return test.Window.SceneNumber;
+        });
+        var end = Task.Run(app.Dispose);
+        bench.WaitUntil(() => bench.Session.Link == LinkState.Ended && end.IsCompleted);
+        Assert.AreEqual(scene, Read(bench, static session => session.Frames!.Frames[^1].Frame.Scene));
+
+        // And what has led to it.
+        bench.App.Run(() => bench.Inspector.TimeLine.Select(bench.Session.Frames!.Frames[^1].Key));
+        bench.WaitUntil(() => bench.Session.Causes is { Changes.Count: > 0 });
+    }
+
+    [TestMethod]
     public void AnotherRunOfTheApp_BeginsAgain()
     {
         using var app = new WatchedApp("Shop", Shop.Create);

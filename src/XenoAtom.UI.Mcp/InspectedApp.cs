@@ -1014,7 +1014,11 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
         try
         {
             // This waits for the end of the call only. What comes of it is looked at below.
-            await Task.WhenAny(call).WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
+            await Task.WhenAny(call, _lastTurn.Task).WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
+            if (!call.IsCompleted && Interlocked.CompareExchange(ref state, TakenBack, Waiting) == Waiting)
+            {
+                throw CreateEnded();
+            }
         }
         catch (Exception exception) when (exception is TimeoutException or OperationCanceledException)
         {

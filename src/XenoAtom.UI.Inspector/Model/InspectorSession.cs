@@ -843,6 +843,18 @@ internal sealed class InspectorSession : IDisposable
                     return;
                 }
 
+                if (state.Last is { } last)
+                {
+                    run.Add(last);
+                    if (last.IsEnd)
+                    {
+                        // The app waits for this.
+                        break;
+                    }
+
+                    continue;
+                }
+
                 var before = _state.Peek();
                 _state.Value = state;
                 (_link.Value, _problem.Value) = state.Activity is { } activity

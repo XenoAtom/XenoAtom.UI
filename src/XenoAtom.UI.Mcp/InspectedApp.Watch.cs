@@ -20,19 +20,49 @@ partial class InspectedApp
 
     public async IAsyncEnumerable<AppState> WatchAsync(WatchRequest request, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var watcher = new AppWatcher(application, request);
+        var watcher = new AppWatcher(application, request, this);
+        var following = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (request.HasFrames)
+        {
+            lock (_lock)
+            {
+                _following.Add(following.Task);
+            }
+        }
+
         try
         {
             AppState? last = null;
             var isListening = false;
             while (true)
             {
+                // The end comes after all that was told before it.
+                var hasEnded = watcher.HasEnded;
+                while (watcher.TakeLast() is { } page)
+                {
+                    yield return (last ?? new AppState([], 0, 0)) with { Last = page };
+                }
+
+                if (hasEnded)
+                {
+                    if (request.HasFrames)
+                    {
+                        yield return (last ?? new AppState([], 0, 0)) with { Last = new LastPage(IsEnd: true) };
+
+                        // The last answer of a stream is sent after the stream has ended, and the connection can close before it. So this waits until the reader
+                        // leaves, which says that it has got all.
+                        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                    }
+
+                    yield break;
+                }
+
                 if (await ReadAsync(last).ConfigureAwait(false) is { } state && (last is null || !AreEqual(state, last)))
                 {
                     yield return last = state;
                 }
 
-                await Task.Delay(request.IsLive ? s_timeBetweenLiveStates : s_timeBetweenStates, cancellationToken).ConfigureAwait(false);
+                await watcher.PauseAsync(request.IsLive ? s_timeBetweenLiveStates : s_timeBetweenStates, cancellationToken).ConfigureAwait(false);
                 if (isListening)
                 {
                     await watcher.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -77,6 +107,17 @@ partial class InspectedApp
                     watcher.TellChange();
                     return watcher.Hanging is var (what, since) ? Hang(before ?? new AppState([], 0, 0), what, since) : null;
                 }
+                catch (JsonRpcException exception) when (exception.Code == JsonRpcErrorCodes.Unavailable && isListening)
+                {
+                    // The UI thread takes no more questions, and tells its end right after this.
+                    await watcher.PauseAsync(options.Patience, cancellationToken).ConfigureAwait(false);
+                    if (!watcher.HasEnded)
+                    {
+                        throw;
+                    }
+
+                    return null;
+                }
                 catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.NotAnswering or InspectedAppErrors.Unknown)
                 {
                     // It is asked again, each time with the whole patience.
@@ -93,6 +134,12 @@ partial class InspectedApp
         finally
         {
             _ = McpEndpoint.RunLastAsync(application, watcher.Stop);
+            lock (_lock)
+            {
+                _following.Remove(following.Task);
+            }
+
+            following.SetResult();
         }
 
         static AppState Hang(AppState state, string activity, TimeSpan time) => state with { Activity = activity, ActivitySeconds = Math.Round(time.TotalSeconds, 1) };
@@ -123,8 +170,16 @@ partial class InspectedApp
             throw new JsonRpcException(InspectedAppErrors.NotFound, $"There are no frames of {query.Window}. It is no window, or it has closed.");
         }
 
-        return Task.FromResult(new FramePage(
-            now,
+        Remember(ParseNode(query.Window), page.Next);
+        return Task.FromResult(CreatePage(frames, page) with { Now = now });
+
+        static long Verify(long number) => number >= 0 ? number : throw new JsonRpcException(InspectedAppErrors.Refused, "A place in the log is not negative.");
+    }
+
+    private FramePage CreatePage(FrameLog frames, FrameLog.Page page)
+    {
+        return new FramePage(
+            GetMicroseconds(frames.GetTime(application.TimeProvider.GetTimestamp())),
             [.. page.Scenes.Select(CreateScene)],
             [.. page.Frames.Select(CreateFrame)],
             [.. page.GpuTimes.Select(CreateTime)],
@@ -134,9 +189,7 @@ partial class InspectedApp
             page.Next.GpuTimes,
             page.Next.ShownTimes,
             page.HasMore,
-            page.HasLost));
-
-        static long Verify(long number) => number >= 0 ? number : throw new JsonRpcException(InspectedAppErrors.Refused, "A place in the log is not negative.");
+            page.HasLost);
 
         SceneInfo CreateScene(FrameLog.SceneEntry scene) => new(
             scene.Scene,
@@ -199,7 +252,7 @@ partial class InspectedApp
                 }
 
                 var change = CreateChange(entry);
-                size += 450 + GetSize(change.Subject) + GetSize(change.Id) + GetSize(change.Name) + GetSize(change.OldValue) + GetSize(change.NewValue);
+                size += GetSize(change);
                 if (changes.Count > 0 && size > MaxPageBytes)
                 {
                     return new ChangePage(changes, oldest, HasMore: true);
@@ -211,6 +264,8 @@ partial class InspectedApp
             return new ChangePage(changes, oldest);
         },
         cancellationToken);
+
+    private static int GetSize(ChangeInfo change) => 450 + GetSize(change.Subject) + GetSize(change.Id) + GetSize(change.Name) + GetSize(change.OldValue) + GetSize(change.NewValue);
 
     private static ChangeInfo CreateChange(ChangeEntry entry) => new(
         entry.Number,

@@ -28,7 +28,7 @@ Application.Run(Desktop.Vulkan, static () =>
 });
 ```
 
-- **Nothing listens before this call.** The pipe has a random name and is for the same user only. There is no network port.
+- **Nothing listens before this call.** The pipe has a random name and is for the same user only. There is no network port. Its file goes with the app, and `app_list` removes the one of an app that was killed.
 - **A second call** returns the endpoint that is there. So the agent keeps its connection when hot reload creates the window again.
 - **`McpEndpointOptions.IsReadOnly`** lets others look and refuses actions, input and new values. The app checks this, not the tool.
 - **`McpEndpointOptions.ShowsAgents`** is on: the user sees [where an agent is](#the-user-sees-the-agent). Off, an agent does the same without a pointer and without waiting.
@@ -185,7 +185,7 @@ ui_explain { app: "recording-1", frames: "late" }
 - **A file is written where the agent says,** and its folder must be there. One that is there already stays, unless the call has `overwrite`.
 - **The texts of the app** are only in the file as `include` says: `names`, `values` and `messages`. Without it these are the names. A secret never is.
 - **An open recording** answers `ui_tree`, `ui_find`, `ui_get`, `ui_explain` and `ui_messages`. It has no picture, and nothing in it can be changed. A call has to name it, unless no app runs.
-- **When the app ends** while it is recorded, `save` still works. The file has no values and no messages then.
+- **When the app ends** while it is recorded, `save` still works. The file has no values and no messages then. The app hands over its last frames and changes before it goes, also after an exception. A process that is killed cannot do this: up to a quarter of a second before its end can be missing, and the answer says so.
 
 ## Try it
 

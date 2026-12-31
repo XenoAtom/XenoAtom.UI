@@ -84,7 +84,7 @@ An agent records, saves and opens the same files with [`ui_record`](agents.md#re
 
 ## When the app hangs or ends
 
-The last state stays, and a line above it says what is wrong. When the UI thread hangs in an input or an action, the line has its name. After the end of the app, the inspector connects by itself when the same program starts again, and selects the node with the same `Id`. **Connect again** (Ctrl+R) does it now.
+The last state stays, and a line above it says what is wrong. An app that ends hands over its last frames and changes, also after an exception. It waits at most half a second for this, and a process that is killed does not do it. When the UI thread hangs in an input or an action, the line has its name. After the end of the app, the inspector connects by itself when the same program starts again, and selects the node with the same `Id`. **Connect again** (Ctrl+R) does it now.
 
 ## What it costs the app
 
