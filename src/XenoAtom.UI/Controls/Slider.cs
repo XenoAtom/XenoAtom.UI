@@ -121,7 +121,7 @@ public partial class Slider : Control
     private protected virtual double KeyStep => Step > 0 ? Step : Math.Max(0, (Maximum / 100) - (Minimum / 100));
 
     /// <summary>Gets whether the value is one that a person can change.</summary>
-    private protected virtual bool CanChange => ((Binding)Bind.Value).CanBeWritten();
+    private protected virtual bool CanChange => Bind.Value.CanBeWritten();
 
     /// <summary>Gets whether the value is another one than before the change that ends.</summary>
     private protected virtual bool HasChanged => !Value.Equals(_before);

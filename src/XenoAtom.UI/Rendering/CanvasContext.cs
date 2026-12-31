@@ -143,10 +143,8 @@ public readonly ref struct CanvasContext
             return 0;
         }
 
-        var lineHeight = _visual.Scope!.Sizes.GetText(kind).LineHeight;
         var side = TextSides.Get(align, isRightToLeft: false);
-        var count = (int)Math.Clamp(Math.Floor((place.Height / lineHeight) + .01), 1, 1000);
-        var rules = new TextRules { Side = side, MaxLines = count, Trimming = TextTrimming.End, Wrapping = count > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap };
+        var rules = TextRules.ForPlace(side, place.Height, _visual.Scope!.Sizes.GetText(kind).LineHeight);
         var lines = _texts[_texts.Add(_visual, text, kind, rules, place.Width)];
         if (lines.Lines is not [var line, ..])
         {

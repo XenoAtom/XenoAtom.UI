@@ -29,6 +29,8 @@ internal sealed class TextService : IDisposable
 
     private readonly Dictionary<ThemeText, double> _baselines = [];
 
+    private TextLines? _linesForNow;
+
     /// <summary>What stands for a part that is not shown.</summary>
     public const string Ellipsis = "\u2026";
 
@@ -70,6 +72,26 @@ internal sealed class TextService : IDisposable
 
     /// <summary>Makes the glyphs of a text in one line that stays.</summary>
     public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style) => Build(new TextParts(text, style), GetStyle(style).Options);
+
+    /// <summary>Makes the lines of a text that is drawn at once. They are the ones of the next text too.</summary>
+    public TextLines CreateForNow(ReadOnlySpan<char> text, in TextLook look, double maxWidth)
+    {
+        var lines = _linesForNow ??= new TextLines(isReusable: true);
+        if (lines.Version == 0 || !lines.AreFor(text, look, maxWidth))
+        {
+            lines.Fill(this, text, look, maxWidth, version: 1);
+        }
+
+        return lines;
+    }
+
+    /// <summary>Gets the size of a text in one line, on whole pixels.</summary>
+    public static SizeF64 Measure(Visual visual, ReadOnlySpan<char> text, TextKind kind)
+    {
+        var (style, window) = (visual.Scope!.Sizes.GetText(kind), visual.Window!);
+        var width = text.IsEmpty ? 0 : window.Application!.Texts.Measure(new TextParts(text, style));
+        return new SizeF64(Visual.RoundUp(width, window.Scale), Visual.RoundUp(style.LineHeight, window.Scale));
+    }
 
     /// <summary>Gets how wide a text is in one line.</summary>
     public double Measure(in TextParts parts) => Append(GetBuilders(parts.Style.Fonts).OfChanges, parts).Measure(GetStyle(parts.Style).Options).Width;

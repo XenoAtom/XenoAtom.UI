@@ -63,6 +63,11 @@ sealed class BackgroundTask // only the library creates one
 
 enum BackgroundTaskState { Running, Canceling, Done, Canceled, Failed }
 
+static class BindingExtensions
+  static bool CanBeWritten(this Binding property)
+  static bool CanBeWritten<T>(this Binding<T> property)
+  static void SetByUser<T>(this Binding<T> property, T value)
+
 sealed class ChartData
   ChartData()
   ChartData(ReadOnlySpan<ChartPoint> points)
@@ -4286,6 +4291,7 @@ readonly ref struct DrawContext
   Color GetColor(ThemeColor color)
   void Icon(IconData icon, RectF64 place, ThemeColor color)
   PartScope Looping(PointF64 from, PointF64 to, Motion period)
+  SizeF64 MeasureText(ReadOnlySpan<char> text, TextKind kind)
   PartScope Moving(int part, PointF64 offset, Motion motion)
   void Outline(RectF64 rect, double radius, double width, ThemeColor color)
   PartScope Passing(params ReadOnlySpan<WayPoint> way)
@@ -4294,6 +4300,8 @@ readonly ref struct DrawContext
   void Shadow(RectF64 rect, double radius, in Shadow shadow)
   TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : IControlStyle where TValue : struct
   void Surface(RectF64 rect, double radius, ThemeColor color, Relief relief)
+  double Text(ReadOnlySpan<char> text, RectF64 place, TextKind kind, ThemeColor color)
+  double Text(ReadOnlySpan<char> text, RectF64 place, TextKind kind, ThemeColor color, TextAlign align)
   void Text(ReusableTextLayout layout, PointF64 position, ThemeColor color)
   void Text(TextLayout layout, PointF64 position, ThemeColor color)
   void TopLight(RectF64 rect, double radius, ThemeColor color)
@@ -4324,6 +4332,7 @@ readonly ref struct MeasureContext
   double GetBaseline(double height)
   SizeHints Measure(Visual child, in LayoutConstraints constraints)
   SizeHints Measure(Visual child, in LayoutConstraints constraints, TextKind textKind)
+  SizeF64 MeasureText(ReadOnlySpan<char> text, TextKind kind)
   InsetsF64 Round(InsetsF64 insets)
   double Round(double value)
   SizeF64 RoundUp(SizeF64 size)

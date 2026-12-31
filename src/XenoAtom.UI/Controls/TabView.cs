@@ -558,7 +558,7 @@ public sealed partial class TabView : Control
     /// <summary>Makes a tab the open one, unless only the app can.</summary>
     private void Choose(Tab? tab)
     {
-        if (((Binding)Bind.SelectedTab).CanBeWritten())
+        if (Bind.SelectedTab.CanBeWritten())
         {
             SelectedTab = tab;
         }
