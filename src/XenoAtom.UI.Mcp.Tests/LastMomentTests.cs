@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using XenoAtom.JsonRpc;
@@ -128,6 +129,27 @@ public sealed class LastMomentTests
 
         // Without a limit it would wait until the time of this test is over.
         scope.EndApp();
+    }
+
+    /// <summary>They wait at the same time, not one after the other: these would hold it open for twelve seconds.</summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public void ManyReadersThatDoNotReadHoldNoAppOpen()
+    {
+        using var scope = new ToolScope(CreateWindow);
+        for (var i = 0; i < 40; i++)
+        {
+            var (one, two) = JsonRpcMemoryTransport.CreatePair();
+            scope.App.Run(() => _ = McpEndpoint.Serve(scope.App.Application, one));
+            var connection = new JsonRpcConnection(two);
+            connection.Start();
+            var states = connection.GetClient<IInspectedApp>().WatchAsync(new WatchRequest(HasFrames: true)).GetAsyncEnumerator(TestContext.CancellationToken);
+            Assert.IsTrue(scope.Wait(states.MoveNextAsync().AsTask()));
+        }
+
+        var start = Stopwatch.GetTimestamp();
+        scope.EndApp();
+        Assert.IsLessThan(8, Stopwatch.GetElapsedTime(start).TotalSeconds);
     }
 
     /// <summary>A reader that waits for an answer reads nothing else, and would miss the last moment.</summary>

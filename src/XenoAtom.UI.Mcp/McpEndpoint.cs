@@ -33,6 +33,9 @@ public sealed class McpEndpoint : IDisposable
     // Hot reload runs the function that starts it again.
     private static readonly ConditionalWeakTable<Application, McpEndpoint> s_endpoints = [];
 
+    // When an application that ends stops waiting, in milliseconds of the computer. All its connections share it.
+    private static readonly ConditionalWeakTable<Application, StrongBox<long>> s_waits = [];
+
     private readonly CancellationTokenSource _end = new();
     private readonly Application _application;
     private readonly string _file;
@@ -158,7 +161,7 @@ public sealed class McpEndpoint : IDisposable
 
         void Close()
         {
-            reader.WaitForLastAsync().Wait(s_lastTime);
+            WaitForLast(application, reader.WaitForLastAsync());
             _ = connection.CloseAsync();
         }
     }
@@ -186,9 +189,16 @@ public sealed class McpEndpoint : IDisposable
             last = Task.WhenAll([.. _readers.Select(static reader => reader.WaitForLastAsync())]);
         }
 
-        last.Wait(s_lastTime);
+        WaitForLast(_application, last);
         Dispose();
         Task.WaitAll(_listening, s_closeTime);
+    }
+
+    /// <summary>Waits for a reader. All of them read at the same time, so the limit is one for the application and not one for each.</summary>
+    private static void WaitForLast(Application application, Task last)
+    {
+        var end = s_waits.GetValue(application, static _ => new StrongBox<long>(Environment.TickCount64 + (long)s_lastTime.TotalMilliseconds)).Value;
+        last.Wait((int)Math.Max(0, end - Environment.TickCount64));
     }
 
     internal static string GetName(Application application) => application.Info.Name ?? AppDomain.CurrentDomain.FriendlyName;
