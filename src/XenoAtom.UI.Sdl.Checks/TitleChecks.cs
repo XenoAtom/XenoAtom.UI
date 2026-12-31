@@ -129,7 +129,7 @@ internal static class TitleChecks
             if (run.User.CanRestore)
             {
                 window.State = WindowState.None;
-                await run.Until(() => run.Platform.Do(() => (SDL_GetWindowFlags(run.Platform.Get(window).Inner.NativeWindow) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) == 0).Result);
+                await run.Until(() => run.Platform.Do(() => !run.Platform.Get(window).Inner.IsHidden).Result);
                 await run.ShowsItsScene(window);
                 run.User.Click(close);
                 await run.Until(() => closing == 1);
