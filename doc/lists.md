@@ -193,10 +193,10 @@ The function is asked for all items after each change, so it only gives a number
 With `SelectionMode.Several` the user draws a rectangle with the left button, and each item that it touches is selected at once. An app does nothing for it.
 
 - **It begins at an empty place:** between two tiles, below the last row, on the header of a group. Where the rows [cannot be dragged](drag-and-drop.md#the-rows-of-a-list) it also begins on a row, because a list without room beside its rows has no other place. In a [`DataGrid`](grids.md#what-the-user-does) whose rows can be dragged, it begins where a cell shows nothing and the row is not selected yet.
-- **Ctrl, ⌘ or Shift** keep what was selected before.
+- **Ctrl, ⌘ or Shift** keep what was selected before. When the rectangle begins on a row, what the press alone would have selected with Shift does not count any more.
 - **Escape** goes back to what was selected before the press.
 - **Near the upper and the lower edge the list scrolls,** and the wheel works too. The first corner stays with its item, also when others come and go.
-- **Afterwards** the item at the pointer is the current one, and Shift goes on from the other end.
+- **Afterwards** the item at the pointer is the current one, and Shift goes on from the opposite corner.
 - **[Items that are not here](#items-that-are-not-here)** are selected when they come. What is still missing when the button goes up is asked for with one request.
 - **A finger scrolls** and draws nothing.
 
