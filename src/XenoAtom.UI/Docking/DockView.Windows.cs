@@ -235,7 +235,8 @@ public partial class DockView : IDragOutside
         window.Bind.Title.BindTo(new Computed<string>(() => GetTitle(id)));
         window.Closing += async e =>
         {
-            if (Bind.Layout.Peek().FindWindow(id) is { } content && !await CloseAsync(DockLayout.GroupsOf(content.Content).SelectMany(GetOpen)).ConfigureAwait(true))
+            // When the main window closes or the system ends, the app decides, and the layout keeps the windows for the next time.
+            if (e.Reason == CloseReason.User && !window.IsAskedWithOwner && Bind.Layout.Peek().FindWindow(id) is { } content && !await CloseAsync(DockLayout.GroupsOf(content.Content).SelectMany(GetOpen)).ConfigureAwait(true))
             {
                 e.IsCanceled = true;
             }
