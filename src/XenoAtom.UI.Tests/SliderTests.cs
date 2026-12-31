@@ -46,6 +46,23 @@ public sealed class SliderTests
         }).Verify();
 
     [TestMethod]
+    public void AColor_IsOnTheTrack_AndOnTheCap()
+    {
+        var slider = new Slider { Value = .5, Width = 100, Color = Colors.Red };
+        using var app = new TestApplication(() => new Window("Test") { Content = slider });
+        var (bitmap, bounds, cap) = (app.Capture(), slider.GetSeenBounds(), slider.Cap);
+        Assert.IsTrue(IsRed(bounds.Left + 10, bounds.Center.Y));
+        Assert.IsTrue(IsRed(bounds.Left + cap.Center.X, bounds.Center.Y));
+        Assert.IsFalse(IsRed(bounds.Right - 10, bounds.Center.Y));
+
+        bool IsRed(double x, double y)
+        {
+            var pixel = ((int)y * bitmap.Stride) + ((int)x * 4);
+            return bitmap.Pixels[pixel] - bitmap.Pixels[pixel + 2] > 80;
+        }
+    }
+
+    [TestMethod]
     public void Drag_WritesOnTheWay_AndCommitsOnce()
     {
         var (value, commits, seen) = (new State<double>(0), 0, new List<double>());

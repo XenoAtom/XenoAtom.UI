@@ -49,7 +49,7 @@ public class DraftSlider : ControlRenderer<Slider>
     protected virtual void DrawFill(Slider control, DrawContext context, RectF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);
-        context.Fill(control.IsVertical ? new RectF64(place.Left - 1, place.Top, place.Right + 1, place.Bottom) : new RectF64(place.Left, place.Top - 1, place.Right, place.Bottom + 1), control.IsEffectivelyEnabled ? ThemeColor.Accent : ThemeColor.Line);
+        context.Fill(control.IsVertical ? new RectF64(place.Left - 1, place.Top, place.Right + 1, place.Bottom) : new RectF64(place.Left, place.Top - 1, place.Right, place.Bottom + 1), control.IsEffectivelyEnabled ? control.Color : ThemeColor.Line);
     }
 
     /// <summary>Draws the cap.</summary>

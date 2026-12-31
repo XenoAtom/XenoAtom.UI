@@ -18,6 +18,9 @@ internal static class DialShape
 
     private const double Least = 16;
 
+    // With names around it a smaller knob could not be turned well, so there are none then.
+    private const double LeastWithNames = 28;
+
     // Between the marks and the names.
     private const double NameSpace = 3;
 
@@ -43,14 +46,15 @@ internal static class DialShape
         // It is round, so a width alone says the height too.
         var set = Math.Max(context.MinSize.Width, context.MinSize.Height);
         var (width, height) = (context.Constraints.MaxWidth, context.Constraints.MaxHeight);
-        if (!HasNames(control))
+        var room = new SizeF64(Math.Min(width, context.MinSize.Width > 0 ? context.MinSize.Width : width), Math.Min(height, context.MinSize.Height > 0 ? context.MinSize.Height : height));
+        if (!HasNames(control) || 2 * GetOuter(control, room, double.PositiveInfinity) < LeastWithNames)
         {
             diameter = Math.Max(Least, Math.Min(set > 0 ? set : diameter, Math.Min(width, height)));
             return new SizeHints(context.RoundUp(new SizeF64(diameter, diameter))) { Min = new SizeF64(Least, Least), ShrinkX = 1, ShrinkY = 1, Baseline = context.GetBaseline(diameter) };
         }
 
         // The names are around it, so a size that is set is the one with them.
-        diameter = 2 * GetOuter(control, new SizeF64(Math.Min(width, context.MinSize.Width > 0 ? context.MinSize.Width : width), Math.Min(height, context.MinSize.Height > 0 ? context.MinSize.Height : height)), set > 0 ? double.PositiveInfinity : diameter / 2);
+        diameter = 2 * GetOuter(control, room, set > 0 ? double.PositiveInfinity : diameter / 2);
         diameter = Math.Max(Least, double.IsFinite(diameter) ? diameter : set);
         var whole = GetSize(control, diameter / 2);
         return new SizeHints(context.RoundUp(whole)) { Min = new SizeF64(Least, Least), ShrinkX = 1, ShrinkY = 1, Baseline = context.GetBaseline(whole.Height) };
@@ -140,7 +144,7 @@ internal static class DialShape
         var (minimum, maximum) = (control.Minimum, control.Maximum);
         var inner = place.Radius + 1.5 + GetModulationRoom(control);
         var length = GetMarkRoom(control, diameter) - 1.5;
-        var hasNames = HasNames(control) && diameter < Math.Max(context.Bounds.Width, context.Bounds.Height) - 1;
+        var hasNames = ShowsNames(control, context.Bounds);
         var marks = new MarkList(control.Marks, control.MarkDistance, control.Range, place.Sweep * place.Radius);
         var last = double.NegativeInfinity;
         for (var i = 0; i < marks.Count; i++)
@@ -220,12 +224,12 @@ internal static class DialShape
         return false;
     }
 
+    /// <summary>Gets whether there are names, and room for them.</summary>
+    internal static bool ShowsNames(Dial control, RectF64 bounds) => HasNames(control) && 2 * GetOuter(control, bounds.Size, double.PositiveInfinity) >= LeastWithNames;
+
     /// <summary>Gets the diameter of all but the names. Without room for them it is as large as there is room, and there are no names.</summary>
     private static double GetDiameter(Dial control, RectF64 bounds)
-    {
-        var whole = Math.Min(bounds.Width, bounds.Height);
-        return HasNames(control) && 2 * GetOuter(control, bounds.Size, whole / 2) is >= Least and var diameter ? diameter : whole;
-    }
+        => ShowsNames(control, bounds) ? 2 * GetOuter(control, bounds.Size, double.PositiveInfinity) : Math.Min(bounds.Width, bounds.Height);
 
     /// <summary>Gets the largest radius for which all names are in a room around the center.</summary>
     private static double GetOuter(Dial control, SizeF64 room, double most)

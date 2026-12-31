@@ -19,6 +19,36 @@ public sealed class ValueScaleTests
     private static readonly ValueMarks s_decades = ValueMarks.Named((20, "20"), (200, "200"), (2_000, "2k"), (20_000, "20k"));
 
     [TestMethod]
+    [DataRow(1, true)]
+    [DataRow(2, false)]
+    public void NamesThatDoNotFit_AreNotThere_AndTheKnobHasTheRoom(double textScale, bool hasNames)
+    {
+        var dial = new Dial { Maximum = 4, Step = 1, Value = 2, Width = 150, Marks = ValueMarks.Named((0, "Sine"), (1, "Triangle"), (2, "Saw"), (3, "Square"), (4, "Noise")) };
+        using var app = new TestApplication(() => new Window("Test") { Content = dial });
+        app.Run(() => app.Window.Use(Theme.Nocturne with { TextScale = textScale }));
+        var place = DialShape.GetPlace(dial, dial.Bounds);
+        Assert.AreEqual(hasNames, DialShape.ShowsNames(dial, dial.Bounds));
+        Assert.AreEqual(150, dial.Size.Width);
+        Assert.IsGreaterThan(hasNames ? 10 : 60, place.Radius);
+    }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void WithoutAWidth_ADialHasTheRoomForItsNames(double textScale)
+    {
+        var dial = new Dial { Maximum = 1, Step = 1, Marks = ValueMarks.Named((0, "Sine"), (1, "Triangle")) };
+        using var app = new TestApplication(() => new Window("Test") { Content = new HStack(dial) { VerticalAlignment = VerticalAlignment.Top } });
+        app.Run(() => app.Window.Use(Theme.Nocturne with { TextScale = textScale }));
+        app.Window.Resize(new SizeF64(600, 400));
+        var place = DialShape.GetPlace(dial, dial.Bounds);
+        Assert.IsTrue(DialShape.ShowsNames(dial, dial.Bounds));
+        Assert.IsGreaterThan(16, place.Radius);
+        var name = DialShape.GetNamePlace(dial, dial.Bounds, place.GetAngle(1), "Triangle");
+        Assert.IsLessThanOrEqualTo(dial.Size.Width + 1, name.Right);
+    }
+
+    [TestMethod]
     public void Scale_GoesThereAndBack()
     {
         foreach (var (scale, minimum, maximum) in new[]

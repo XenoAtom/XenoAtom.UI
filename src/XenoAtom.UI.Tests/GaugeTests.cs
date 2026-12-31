@@ -213,6 +213,49 @@ public sealed class GaugeTests
     }
 
     [TestMethod]
+    [DataRow(GaugeArc.Flat, 180, 0)]
+    [DataRow(GaugeArc.Half, 180, 0)]
+    [DataRow(GaugeArc.ThreeQuarters, 0, 180)]
+    [DataRow(GaugeArc.Ring, 200, 200)]
+    public void ANeedle_EndsBeforeTheNumbers_AndTheyAreInTheGauge(GaugeArc arc, double width, double height)
+    {
+        var gauge = new Gauge { Kind = GaugeKind.Needle, Arc = arc, Minimum = -20, Maximum = 3, Marks = ValueMarks.At(-20, -10, -5, 0, 3), Value = 0 };
+        gauge.Width = width > 0 ? width : double.NaN;
+        gauge.Height = height > 0 ? height : double.NaN;
+        using var app = Show(gauge);
+        var place = GaugeShape.GetPlace(gauge, gauge.Bounds);
+        Assert.IsGreaterThan(0, place.LabelRoom);
+
+        // The arc is between the needle and the numbers, and all of their room is in the gauge.
+        foreach (var value in new double[] { -20, -10, -5, 0, 3 })
+        {
+            var point = place.GetPoint(place.GetAngle(gauge.GetFraction(value)), place.Radius + 3 + (place.LabelRoom / 2));
+            Assert.IsTrue(point.X >= 10 && point.X <= gauge.Size.Width - 10 && point.Y >= 6 && point.Y <= gauge.Size.Height - 6, $"{value} is at {point} in {gauge.Size}");
+        }
+    }
+
+    [TestMethod]
+    public void ASmallNeedle_KeepsItsArc_AndHasNoNumbers()
+    {
+        var gauge = new Gauge { Kind = GaugeKind.Needle, Arc = GaugeArc.Half, Minimum = -20, Maximum = 3, MarkDistance = 5, Value = 0, Width = 80 };
+        using var app = Show(gauge);
+        var place = GaugeShape.GetPlace(gauge, gauge.Bounds);
+        Assert.AreEqual(0, place.LabelRoom);
+        Assert.IsGreaterThan(35, place.Radius);
+    }
+
+    [TestMethod]
+    public void AContent_LeavesTheNumbersOfTheScaleFree()
+    {
+        var content = new TextBlock("Living room");
+        var gauge = new Gauge { Kind = GaugeKind.Band, Arc = GaugeArc.Ring, MarkDistance = .25, Value = .4, Content = content };
+        using var app = Show(gauge);
+        var place = GaugeShape.GetPlace(gauge, gauge.Bounds);
+        Assert.IsLessThanOrEqualTo(place.InnerRadius - GaugeShape.MarkRoom - place.LabelRoom, double.Hypot(content.Size.Width, content.Size.Height) / 2);
+        Assert.IsGreaterThan(0, place.LabelRoom);
+    }
+
+    [TestMethod]
     public void Rings_HaveTheSameCenter_AndTheSameThickness_AndEachHasItsName()
     {
         var gauge = CreateRings();

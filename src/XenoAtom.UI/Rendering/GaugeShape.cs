@@ -57,7 +57,46 @@ internal static class GaugeShape
         };
     }
 
+    /// <summary>Gets the room that the numbers of a needle need around its arc.</summary>
+    private static InsetsF64 GetLabelInsets(Gauge control)
+    {
+        var room = GaugeText.GetLabelRoom(control.Scope!.Sizes);
+
+        // The first and the last number of a flat one stand at its corners, half beside the arc and half above it. A number is wider than high.
+        var side = control.Arc == GaugeArc.Flat ? .9 * room : room + 3;
+        return new InsetsF64(side, room, side, control.Arc switch
+        {
+            GaugeArc.Half or GaugeArc.Flat => 0,
+            GaugeArc.Ring or GaugeArc.FromTop => room,
+            _ => room * Math.Sqrt(.5),
+        });
+    }
+
     public static SizeHints Measure(Gauge control, MeasureContext context)
+    {
+        if (control.Kind == GaugeKind.Needle && control.HasScale)
+        {
+            var insets = GetLabelInsets(control);
+            var diameter = GetDiameter(control, context, new SizeF64(insets.Left + insets.Right, insets.Top + insets.Bottom));
+            if (diameter >= Detailed && GaugeText.HasLabels(control, CreatePlace(control, default, diameter / 2)))
+            {
+                return CreateHints(control, context, diameter, new SizeF64(insets.Left + insets.Right, insets.Top + insets.Bottom));
+            }
+        }
+
+        return CreateHints(control, context, GetDiameter(control, context, default), default);
+    }
+
+    private static SizeHints CreateHints(Gauge control, MeasureContext context, double diameter, SizeF64 around)
+    {
+        var extent = GetExtent(control);
+        return new SizeHints(context.RoundUp(GetSize(extent, diameter, around))) { Min = context.RoundUp(GetSize(extent, LeastDiameter, default)), ShrinkX = 1, ShrinkY = 1 };
+
+        static SizeF64 GetSize(RectF64 extent, double diameter, SizeF64 around) => new((diameter / 2 * extent.Width) + around.Width, (diameter / 2 * extent.Height) + around.Height);
+    }
+
+    /// <summary>Gets the diameter that the gauge would like to have, with some room around it.</summary>
+    private static double GetDiameter(Gauge control, MeasureContext context, SizeF64 around)
     {
         var extent = GetExtent(control);
         var diameter = NaturalDiameter * context.Sizes.TextScale;
@@ -69,11 +108,9 @@ internal static class GaugeShape
 
         // A width alone says the height too, and the other way around.
         var (width, height) = (context.MinSize.Width, context.MinSize.Height);
-        diameter = width > 0 || height > 0 ? Math.Max(width / extent.Width, height / extent.Height) * 2 : diameter;
-        diameter = Math.Max(LeastDiameter, Math.Min(diameter, Math.Min(context.Constraints.MaxWidth / extent.Width, context.Constraints.MaxHeight / extent.Height) * 2));
-        return new SizeHints(context.RoundUp(GetSize(extent, diameter))) { Min = context.RoundUp(GetSize(extent, LeastDiameter)), ShrinkX = 1, ShrinkY = 1 };
-
-        static SizeF64 GetSize(RectF64 extent, double diameter) => new(diameter / 2 * extent.Width, diameter / 2 * extent.Height);
+        diameter = width > 0 || height > 0 ? Math.Max((width - around.Width) / extent.Width, (height - around.Height) / extent.Height) * 2 : diameter;
+        var most = Math.Min((context.Constraints.MaxWidth - around.Width) / extent.Width, (context.Constraints.MaxHeight - around.Height) / extent.Height) * 2;
+        return Math.Max(LeastDiameter, Math.Min(diameter, most));
     }
 
     public static void Arrange(Gauge control, ArrangeContext context, in ArcPlace place)
@@ -105,13 +142,41 @@ internal static class GaugeShape
     }
 
     /// <summary>Gets where the arc is: in the middle of the control, as large as it fits.</summary>
+    /// <remarks>The numbers of a needle are outside of its arc, so that the needle never lies on the one that it points to.</remarks>
     public static ArcPlace GetPlace(Gauge control, RectF64 bounds)
+    {
+        ArcPlace place;
+        if (control.Kind == GaugeKind.Needle && control.HasScale)
+        {
+            var insets = GetLabelInsets(control);
+            var inner = new RectF64(bounds.Left + insets.Left, bounds.Top + insets.Top, bounds.Right - insets.Right, bounds.Bottom - insets.Bottom);
+            if (inner.Width > 0 && inner.Height > 0 && HasDetails(place = Fit(control, inner)) && GaugeText.HasLabels(control, place))
+            {
+                return place with { LabelRoom = GaugeText.GetLabelRoom(control.Scope!.Sizes) };
+            }
+
+            return Fit(control, bounds);
+        }
+
+        place = Fit(control, bounds);
+        return HasDetails(place) && GaugeText.HasLabels(control, place) ? place with { LabelRoom = GaugeText.GetLabelRoom(control.Scope!.Sizes) } : place;
+    }
+
+    private static ArcPlace Fit(Gauge control, RectF64 bounds)
     {
         var extent = GetExtent(control);
         var whole = Math.Max(0, Math.Min(bounds.Width / extent.Width, bounds.Height / extent.Height));
+        return CreatePlace(control, new PointF64(bounds.Center.X, bounds.Center.Y - (whole * (extent.Top + extent.Bottom) / 2)), whole);
+    }
+
+    /// <summary>Creates the place of an arc.</summary>
+    /// <param name="control">The gauge.</param>
+    /// <param name="center">Its center.</param>
+    /// <param name="whole">The radius with the lines outside of the arc.</param>
+    private static ArcPlace CreatePlace(Gauge control, PointF64 center, double whole)
+    {
         var radius = Math.Max(0, whole - GetOutside(control, 2 * whole));
         var (start, sweep) = GetArc(control);
-        var center = new PointF64(bounds.Center.X, bounds.Center.Y - (whole * (extent.Top + extent.Bottom) / 2));
         return new ArcPlace(center, radius, Math.Min(radius, GetThickness(control, 2 * whole)), start, sweep);
     }
 
@@ -195,7 +260,7 @@ internal static class GaugeShape
 
     /// <summary>Gets the radius of the place in the middle, inside of the arc and its scale.</summary>
     private static double GetFree(Gauge control, in ArcPlace place)
-        => Math.Max(0, place.InnerRadius - (control.HasScale && HasDetails(place) ? MarkRoom : 0) - (HasDetails(place) ? 4 : 1));
+        => Math.Max(0, place.InnerRadius - (control.HasScale && HasDetails(place) ? MarkRoom : 0) - (control.Kind == GaugeKind.Needle ? 0 : place.LabelRoom) - (HasDetails(place) ? 4 : 1));
 
     /// <summary>Gets the sides of a mark. It stays within the arc, as the line of a meter does.</summary>
     private static (double From, double To) GetSides(in ArcPlace place, double fraction, double width)
@@ -251,9 +316,10 @@ internal static class GaugeShape
     {
         // The thickness has a least and a largest one, so there is no formula for it. Each step brings it a tenth of the rest nearer.
         var diameter = 2 * radius;
+        var scale = !control.HasScale ? 0 : control.Kind == GaugeKind.Needle ? MarkRoom : MarkRoom + GaugeText.GetLabelRoom(control.Scope!.Sizes);
         for (var i = 0; i < 24; i++)
         {
-            var outside = GetOutside(control, diameter) + GetThickness(control, diameter) + (diameter < Detailed ? 1 : 4 + (control.HasScale ? MarkRoom : 0));
+            var outside = GetOutside(control, diameter) + GetThickness(control, diameter) + (diameter < Detailed ? 1 : 4 + scale);
             diameter = 2 * (radius + outside);
         }
 

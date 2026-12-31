@@ -45,8 +45,6 @@ internal static class GaugeText
             return;
         }
 
-        // Around the numbers of the scale there is less room.
-        room = room with { Radius = room.Radius - (control.Kind != GaugeKind.Needle && HasLabels(control, context, place) ? GetLabelRoom(context) : 0) };
         using var text = Write(value, format);
 
         // A value with the most decimals can be longer than both ends of the range.
@@ -105,15 +103,14 @@ internal static class GaugeText
         context.Text(name, new RectF64(place.Center.X - place.Radius, top, place.Center.X - gap, top + style.LineHeight), style, control.IsEffectivelyEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff, control.IsRightToLeft ? TextAlign.Start : TextAlign.End);
     }
 
-    /// <summary>Draws the marks of the scale inside of the arc, with their names or numbers where there is room.</summary>
+    /// <summary>Draws the marks of the scale inside of the arc, with their names or numbers where there is room: outside of the arc of a needle, and inside of another one.</summary>
     public static void DrawScale(Gauge control, DrawContext context, in ArcPlace place, ThemeColor color)
     {
         var marks = GetMarks(control, place);
-        var hasLabels = HasLabels(control, context, place);
         var ink = control.IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff;
         var small = context.Sizes.GetText(TextKind.Caption);
-        var room = GetLabelRoom(context);
-        var radius = place.InnerRadius - GaugeShape.MarkRoom - (room / 2);
+        var room = place.LabelRoom;
+        var radius = GetLabelRadius(control, place, room);
 
         // From the end on, because there are the values that matter on a scale whose marks come nearer to each other.
         var (last, lastLabel) = (double.PositiveInfinity, double.PositiveInfinity);
@@ -131,7 +128,7 @@ internal static class GaugeText
             last = way;
             var angle = place.GetAngle(fraction);
             place.DrawSpoke(context, angle, place.InnerRadius - GaugeShape.MarkRoom + 1, place.InnerRadius - 2, 1, color);
-            if (hasLabels && (lastLabel - way) * radius >= room * .9)
+            if (room > 0 && (lastLabel - way) * radius >= room * .9)
             {
                 lastLabel = way;
                 using var text = Write(value, "#,0.##");
@@ -253,7 +250,8 @@ internal static class GaugeText
 
     private static MarkList GetMarks(Gauge control, in ArcPlace place) => new(control.Marks, control.MarkDistance, control.Range, place.Sweep * place.InnerRadius);
 
-    private static bool HasLabels(Gauge control, DrawContext context, in ArcPlace place)
+    /// <summary>Gets whether there is room for the numbers of the scale.</summary>
+    public static bool HasLabels(Gauge control, in ArcPlace place)
     {
         var count = GetMarks(control, place).Count;
         if (count == 0)
@@ -262,10 +260,14 @@ internal static class GaugeText
         }
 
         // A label is about as wide as four digits, and the number in the middle comes first. Equal steps have all of their labels or none.
-        var room = GetLabelRoom(context);
-        var radius = place.InnerRadius - GaugeShape.MarkRoom - room;
+        var room = GetLabelRoom(control.Scope!.Sizes);
+        var radius = GetLabelRadius(control, place, room) - (room / 2);
         return radius > 1.6 * room && (control.Marks is not null || !control.Range.IsLinear || place.Sweep * radius / Math.Max(1, count - 1) > room);
     }
 
-    private static double GetLabelRoom(DrawContext context) => 2 * context.Sizes.GetText(TextKind.Caption).Size;
+    public static double GetLabelRoom(ThemeSizes sizes) => 2 * sizes.GetText(TextKind.Caption).Size;
+
+    /// <summary>Gets how far the middle of a number is from the center.</summary>
+    private static double GetLabelRadius(Gauge control, in ArcPlace place, double room)
+        => control.Kind == GaugeKind.Needle ? place.Radius + 3 + (room / 2) : place.InnerRadius - GaugeShape.MarkRoom - (room / 2);
 }

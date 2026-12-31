@@ -12,6 +12,9 @@ namespace XenoAtom.UI.Rendering;
 /// <param name="Sweep">The angle that it covers.</param>
 public readonly record struct ArcPlace(PointF64 Center, double Radius, double Thickness, double Start, double Sweep)
 {
+    /// <summary>Gets the room for the numbers of the scale: outside of the arc of a needle, and inside of another one. It is 0 where there are none.</summary>
+    internal double LabelRoom { get; init; }
+
     /// <summary>Gets the inner radius.</summary>
     public double InnerRadius => Math.Max(0, Radius - Thickness);
 

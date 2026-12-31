@@ -36,6 +36,10 @@ public partial class Slider : RangeControl
     [Bindable(Kind = PropertyKind.Content)]
     public partial bool IsVertical { get; set; }
 
+    /// <summary>Gets or sets the color of the part up to the value and of the line on the cap, such as one color for each group of a mixer. By default <see cref="ThemeColor.Accent"/>. A <see cref="ColorFader"/> has the colors that it chooses.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial ThemeColor Color { get; set; } = ThemeColor.Accent;
+
     /// <summary>Gets the place of the cap. Its size comes from the theme.</summary>
     public RectF64 Cap
     {
