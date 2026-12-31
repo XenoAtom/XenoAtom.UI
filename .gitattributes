@@ -2,3 +2,5 @@
 * text=auto
 *.sh text eol=lf
 *.verified.txt text eol=lf working-tree-encoding=UTF-8
+# The public API of the packages: GitHub shows it with the colors of C#
+api/*.txt text eol=lf linguist-language=C#

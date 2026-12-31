@@ -1,0 +1,22 @@
+// What others can use of XenoAtom.UI.Sdl
+//
+// doc/development.md, "The public API", says how this file is written. A test compares it with the code.
+//
+// [Bindable]     Bind has the property. A visual has two fluent methods too, X(Source<T>) and X(Func<T>), when others can set it and it is no delegate.
+// [RoutedEvent]  There is the field XEvent and the fluent method OnX(handler).
+// record A(...)  The parameters are properties too, and the members that the compiler writes are there.
+// Not here:      what is public without the word "public", and an override that changes nothing for a caller.
+
+namespace XenoAtom.UI.Sdl
+
+static class Desktop
+  static IWindowPlatform Default { get; }
+  static IWindowPlatform Software { get; }
+  static IWindowPlatform Vulkan { get; }
+  static IWindowPlatform WithSingleProcess(this IWindowPlatform platform)
+
+sealed class SdlException : Exception
+  SdlException(string message)
+
+// Types of other packages in this API
+//   XenoAtom.UI: IWindowPlatform
