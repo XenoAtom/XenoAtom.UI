@@ -12,12 +12,18 @@ public sealed class FilesSession : IDisposable
 {
     private static readonly TimeSpan s_step = TimeSpan.FromSeconds(1);
 
+    // A folder that gets another name while the folder around it is read can be missing there. The next reading finds it.
+    private static readonly TimeSpan s_longestGone = TimeSpan.FromSeconds(5);
+
     private readonly TimeProvider _time;
     private readonly CultureInfo _culture;
     private readonly CompareInfo _language;
     private readonly CancellationTokenSource _end = new();
     private readonly Dictionary<Folder, FolderReader> _readers = [];
-    private readonly HashSet<Folder> _loading = [];
+
+    // One is in it as often as somebody waits for it, so the end of one wait leaves the others alone.
+    private readonly List<Folder> _loading = [];
+
     private readonly BindableList<FolderPane> _panes = [];
     private readonly BindableList<Folder> _pins = [];
     private readonly State<FilesOptions> _options = new(new FilesOptions());
@@ -26,6 +32,7 @@ public sealed class FilesSession : IDisposable
 
     // The folders that have a color or a look of their own, and what is known of those that nobody has met yet.
     private readonly HashSet<Folder> _marked = [];
+    private readonly Dictionary<FileNumber, (Folder Folder, long Time)> _gone = [];
     private readonly Dictionary<string, KnownFolder> _known = new(StringComparer.Ordinal);
     private DateOnly _day;
     private HashSet<Folder> _open = [];
@@ -477,9 +484,12 @@ public sealed class FilesSession : IDisposable
         {
             if (folder.Children.IsLoaded)
             {
-                // The tree shows the reason in its place.
                 folder.Children.Items.Clear();
-                _ = folder.Children.ReloadAsync();
+                if (folder.Children is { IsLoading: false, Error: null })
+                {
+                    // The tree shows the reason in its place. Who waits for the folder already gets it from this reading.
+                    _ = folder.Children.ReloadAsync();
+                }
             }
 
             if (reading.Error is DirectoryNotFoundException && IsShown(folder))
@@ -495,7 +505,7 @@ public sealed class FilesSession : IDisposable
             Take(folder, folders);
         }
 
-        if (folder.Children.Error is not null)
+        if (folder.Children is { IsLoading: false, Error: not null })
         {
             // It can be read again.
             _ = folder.Children.ReloadAsync();
@@ -506,11 +516,23 @@ public sealed class FilesSession : IDisposable
     private void Take(Folder parent, ImmutableArray<SubFolder> folders)
     {
         var byNumber = new Dictionary<FileNumber, Folder>();
+        foreach (var (number, (gone, time)) in _gone)
+        {
+            if (_time.GetElapsedTime(time) > s_longestGone)
+            {
+                _gone.Remove(number);
+            }
+            else if (gone.Parent == parent)
+            {
+                byNumber.Add(number, gone);
+            }
+        }
+
         foreach (var known in parent.Known.Values)
         {
             if (known.Number is { } number)
             {
-                byNumber.TryAdd(number, known);
+                byNumber[number] = known;
             }
         }
 
@@ -520,6 +542,7 @@ public sealed class FilesSession : IDisposable
         {
             if (sub.Number is { } number && byNumber.TryGetValue(number, out var folder) && taken.Add(folder))
             {
+                _gone.Remove(number);
                 next[sub.Name] = folder;
             }
         }
@@ -538,12 +561,17 @@ public sealed class FilesSession : IDisposable
             (folder.Name, folder.Number, folder.IsLink, folder.IsHidden) = (sub.Name, sub.Number ?? folder.Number, sub.IsLink, sub.IsHidden);
         }
 
-        // The open folder can have gone. It stays known until its own reading says so.
         foreach (var (name, folder) in parent.Known)
         {
-            if (!taken.Contains(folder) && _panes.Any(pane => folder.IsAround(pane.OpenFolder)))
+            if (taken.Contains(folder))
             {
-                next.TryAdd(name, folder);
+                continue;
+            }
+
+            // The open folder can have gone. It stays known until its own reading says so.
+            if (!(_panes.Any(pane => folder.IsAround(pane.OpenFolder)) && next.TryAdd(name, folder)) && folder.Number is { } number)
+            {
+                _gone[number] = (folder, _time.GetTimestamp());
             }
         }
 
@@ -694,9 +722,9 @@ public sealed class FilesSession : IDisposable
                 }
             }
 
-            foreach (var reader in _readers.Values)
+            foreach (var (folder, reader) in _readers)
             {
-                reader.Check();
+                reader.Check(IsShown(folder));
             }
         }
 

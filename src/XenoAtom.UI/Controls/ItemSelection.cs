@@ -216,13 +216,18 @@ public sealed class ItemSelection<TKey>
         Change(true);
     }
 
-    private bool Put(TKey key, bool isSelected)
+    /// <summary>Gets whether the same items are selected.</summary>
+    internal bool IsSame(ItemSelection<TKey> other) => _hasAll == other._hasAll && _keys.SetEquals(other._keys);
+
+    /// <summary>Selects an item or not, without telling it. <see cref="Change"/> tells of all of them.</summary>
+    internal bool Put(TKey key, bool isSelected)
     {
         ArgumentNullException.ThrowIfNull(key);
         return isSelected != _hasAll ? _keys.Add(key) : _keys.Remove(key);
     }
 
-    private bool Change(bool hasChanged)
+    /// <summary>Tells that something has changed, when it has.</summary>
+    internal bool Change(bool hasChanged)
     {
         if (hasChanged)
         {

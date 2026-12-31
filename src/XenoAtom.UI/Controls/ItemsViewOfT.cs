@@ -698,9 +698,22 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         Select(0, static (selection, _) => selection.SetAll());
     }
 
+    /// <inheritdoc/>
+    private protected sealed override void SelectNothing()
+    {
+        EndLater();
+        Select(0, static (selection, _) => selection.Clear());
+    }
+
     /// <summary>Selects a range of which some items are not here. Their keys are asked for with one request.</summary>
+    /// <param name="from">The first one.</param>
+    /// <param name="to">The last one.</param>
+    /// <param name="keepsOthers">Whether the items that are selected already stay so.</param>
+    /// <param name="selection">The selection.</param>
+    /// <param name="version">Its version. When it is another one, somebody else has selected something.</param>
+    /// <param name="isIn">Which items of the range are meant, or <see langword="null"/> for all.</param>
     /// <remarks>Like a handler of an event: nobody waits for the end.</remarks>
-    private async void SelectLater(int from, int to, bool keepsOthers, ItemSelection<TKey> selection, int version)
+    private async void SelectLater(int from, int to, bool keepsOthers, ItemSelection<TKey> selection, int version, bool[]? isIn = null)
     {
         if (!IsStill(selection, version))
         {
@@ -720,7 +733,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         _rangeWork = null;
         if (items is not null && IsStill(selection, version))
         {
-            SelectKeys(items.Select(GetKey), keepsOthers);
+            SelectKeys(items.Where((_, i) => isIn is null || (i < isIn.Length && isIn[i])).Select(GetKey), keepsOthers);
         }
     }
 
@@ -746,6 +759,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     private void OnSourceChanged()
     {
         Sync();
+        OnItemsLoaded();
         if (_selectsLater is var (index, selection, version) && (index != Bind.CurrentIndex.Peek() || _items.IsLoaded(index)))
         {
             _selectsLater = null;

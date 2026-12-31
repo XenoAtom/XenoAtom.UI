@@ -99,6 +99,8 @@ internal sealed partial class ItemRows : Visual
     // Whether the item gets to the top of the viewport, and not only into it.
     private bool _goesToTop;
 
+    private SelectionFrame? _frame;
+
     // Ends the way after the layout, when the list is there.
     private Run? _arrival;
 
@@ -117,6 +119,25 @@ internal sealed partial class ItemRows : Visual
 
     /// <summary>A run that calls this runs again when other rows are there.</summary>
     public void Track() => _ = Version;
+
+    /// <summary>Gets or sets the rectangle that somebody draws over the rows, or <see langword="null"/>.</summary>
+    public SelectionFrame? Frame
+    {
+        get => _frame;
+        set
+        {
+            if (_frame is { } old)
+            {
+                RemoveChild(old);
+            }
+
+            _frame = value;
+            if (value is not null)
+            {
+                AddChild(value);
+            }
+        }
+    }
 
     /// <summary>Gets the space around all rows.</summary>
     [Bindable(Kind = PropertyKind.Content)]
@@ -197,6 +218,42 @@ internal sealed partial class ItemRows : Visual
 
     /// <summary>Gets the first and the last item of the line of an item.</summary>
     public (int First, int Last) GetLine(int index) => _heights.Items.GetLine(index);
+
+    /// <summary>Gets what is not the same any more when a line can have other items or sides, although the items are the same.</summary>
+    public (ItemLayout Layout, int Version) Shape => (_heights.Items, _heights.Items.Version);
+
+    /// <summary>Finds what a rectangle touches.</summary>
+    /// <param name="area">The rectangle, from left to right in each language. What is only between two lines touches none.</param>
+    public TouchedLines FindTouched(RectF64 area)
+    {
+        var items = _heights.Items;
+        var (top, bottom) = ((long)Math.Floor((area.Top - Top) * _scale), (long)Math.Floor((area.Bottom - Top) * _scale));
+        if (Count == 0 || bottom < 0 || top >= items.Total)
+        {
+            return TouchedLines.None;
+        }
+
+        var (first, last) = (items.Find(top), items.GetLine(items.Find(bottom)).Last);
+        if (items.GetTop(first) + items.GetHeight(first) <= top)
+        {
+            first = items.GetLine(first).Last + 1;
+        }
+
+        if (!HasSides)
+        {
+            return new TouchedLines(first, last, 0, 0);
+        }
+
+        var (width, left) = (Bind.Size.Peek().Width, Visual.Round(Padding, _scale).Left);
+        var (start, end) = IsRightToLeft ? (width - area.Right, width - area.Left) : (area.Left, area.Right);
+        return new TouchedLines(first, last, (int)Math.Floor((start - left) * _scale), (int)Math.Floor((end - left) * _scale));
+    }
+
+    /// <summary>Gets which items of a line are touched. Without one the last is before the first.</summary>
+    /// <param name="line">The first item of the line.</param>
+    /// <param name="touched">What is touched.</param>
+    public (int First, int Last) GetTouched(int line, in TouchedLines touched)
+        => touched.HasLineOf(line) ? _heights.Items.GetTouched(line, touched.Left, touched.Right) : (line, line - 1);
 
     /// <summary>Finds the item of a line that is the nearest one to a place.</summary>
     /// <param name="index">An item of the line.</param>
@@ -414,6 +471,12 @@ internal sealed partial class ItemRows : Visual
             var index = row.Bind.Index.Peek();
             var ((top, height), (left, wide)) = (GetPlace(index), GetSide(index, width));
             context.Arrange(row, RectF64.FromSize(padding.Left + left, top, wide, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        if (_frame is { } frame)
+        {
+            var place = frame.Place;
+            context.Arrange(frame, IsRightToLeft ? RectF64.FromSize(context.Bounds.Width - place.Right, place.Top, place.Width, place.Height) : place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
         // Only then, so that the size of a header does not depend on how far it has gone.
@@ -992,7 +1055,7 @@ internal sealed partial class ItemRows : Visual
     /// <summary>A screen reader and the Tab key go through the rows in the order of the items.</summary>
     private void SortChildren()
     {
-        var children = ArrayPool<Visual>.Shared.Rent(_rows.Count + _spare.Count + _leaving.Count);
+        var children = ArrayPool<Visual>.Shared.Rent(_rows.Count + _spare.Count + _leaving.Count + 1);
         var count = 0;
         foreach (var row in _rows)
         {
@@ -1007,6 +1070,11 @@ internal sealed partial class ItemRows : Visual
         foreach (var row in _leaving)
         {
             children[count++] = row;
+        }
+
+        if (_frame is not null)
+        {
+            children[count++] = _frame;
         }
 
         ReorderChildren(children.AsSpan(0, count));

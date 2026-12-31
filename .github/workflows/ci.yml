@@ -31,7 +31,11 @@ jobs:
     permissions:
       contents: read
     runs-on: 'ubuntu-latest'
-    timeout-minutes: 20 # It takes 7 minutes, and more when the mirrors of Ubuntu are slow
+    timeout-minutes: 20 # It takes 12 minutes, and more when the mirrors of Ubuntu are slow
+    strategy:
+      fail-fast: false
+      matrix:
+        display: ['x11', 'wayland']
     env:
       CHECKS: dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll
     steps:
@@ -50,33 +54,33 @@ jobs:
 
       # Each one also runs after a failure of another one, so a run shows all that is wrong. The job fails when one of them has failed.
       - run: eng/windows/check-x11.sh $CHECKS --pictures pictures/x11
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'x11' }}
       - run: eng/windows/check-x11.sh $CHECKS software --pictures pictures/software
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'x11' }}
       - run: eng/windows/check-x11.sh eng/windows/with-ibus.sh $CHECKS software input-method text-popup --pictures pictures/input-method
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'x11' }}
       - run: eng/windows/check-x11.sh eng/windows/with-portal.sh $CHECKS software settings file-dialog-portal task-bar pipette --pictures pictures/settings
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'x11' }}
       - run: eng/windows/check-x11.sh eng/windows/with-reader.sh $CHECKS software reader reader-popup reader-windows
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'x11' }}
       - run: eng/windows/check-wayland.sh $CHECKS --pictures pictures/wayland
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'wayland' }}
       - run: eng/windows/check-wayland.sh $CHECKS software platform wayland-screen wayland-popup cpu-memory --pictures pictures/wayland-software
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'wayland' }}
       - run: eng/windows/check-wayland-user.sh $CHECKS software --pictures pictures/wayland-user
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'wayland' }}
       - run: CHECK_COMPOSITOR=sway eng/windows/check-wayland-user.sh $CHECKS software title-pointers
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'wayland' }}
       - run: CHECK_SCALE=2 eng/windows/check-wayland.sh $CHECKS software wayland-screen wayland-popup --pictures pictures/wayland-scale
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'wayland' }}
       - run: eng/windows/check-wayland.sh eng/windows/with-reader.sh $CHECKS software reader reader-popup
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'wayland' }}
       - run: eng/windows/check-wayland.sh eng/windows/with-portal.sh $CHECKS software settings
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'wayland' }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: windows
+          name: windows-${{ matrix.display }}
           path: pictures # what the windows have shown, and what they should
           if-no-files-found: ignore
 

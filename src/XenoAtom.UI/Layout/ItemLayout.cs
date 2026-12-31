@@ -47,6 +47,12 @@ internal abstract class ItemLayout
     /// <summary>Gets the first and the last item of the line of an item.</summary>
     public virtual (int First, int Last) GetLine(int index) => (index, index);
 
+    /// <summary>Gets a number that is another one when a line can have other items or sides, although the items are the same.</summary>
+    public virtual int Version => 0;
+
+    /// <summary>Gets which items of a line are between two sides, in pixels from its start. A line with one item has it everywhere.</summary>
+    public virtual (int First, int Last) GetTouched(int line, int left, int right) => (line, line);
+
     /// <summary>Gets whether an item with this height changes the places of others.</summary>
     /// <param name="row">The row that was measured.</param>
     /// <param name="index">Its item.</param>
