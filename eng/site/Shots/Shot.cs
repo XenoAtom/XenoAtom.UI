@@ -1,0 +1,78 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Testing;
+
+namespace Shots;
+
+/// <summary>A picture of the website: an app, what somebody does in it, and the part that is shown. It is taken in each of its themes.</summary>
+/// <param name="name">The name of its files, such as <c>files</c> for <c>files-dark.webp</c>.</param>
+internal abstract class Shot(string name)
+{
+    // The window draws its title, as on each desktop. The day is a Thursday in summer, so that dates and times say something.
+    private static readonly TestOptions s_desktop = new()
+    {
+        Features = new TestOptions().Features | PlatformFeatures.WindowParts,
+        Start = new DateTimeOffset(2026, 7, 9, 16, 20, 0, TimeSpan.Zero),
+        WaitsForImages = true,
+    };
+
+    public string Name { get; } = name;
+
+    /// <summary>Gets the size of the window, in units.</summary>
+    public SizeF64 Size { get; init; } = new(1500, 900);
+
+    /// <summary>Gets the looks, with the ending of the file for each.</summary>
+    public (string Ending, Theme Theme)[] Looks { get; init; } = [("dark", Theme.Nocturne), ("light", Theme.Aubade)];
+
+    /// <summary>Gets the widths of the files in pixels, the smallest first. The app is drawn again for each, so its texts are as sharp as in a window.</summary>
+    public int[] Widths { get; init; } = [800, 1500, 2400];
+
+    /// <summary>Gets how good the files are, from 0 to 100. A photo needs less than a thin line.</summary>
+    public int Quality { get; init; } = 82;
+
+    /// <summary>Gets the part of the window that is shown, or <see langword="null"/> for all of it.</summary>
+    public Func<TestApplication, RectF64>? Part { get; init; }
+
+    /// <summary>Opens the app and does the steps.</summary>
+    public abstract TestApplication Open(Theme theme);
+
+    protected static TestOptions Desktop => s_desktop;
+}
+
+/// <summary>A picture of an app whose steps need more than its window.</summary>
+/// <typeparam name="T">What the steps work with, such as the model of the app.</typeparam>
+/// <param name="name">The name of its files.</param>
+/// <param name="create">Creates the window, on the thread of the app.</param>
+/// <param name="steps">What somebody does before the picture is taken.</param>
+internal sealed class Shot<T>(string name, Func<(Window Window, T App)> create, Action<TestApplication, T> steps) : Shot(name)
+{
+    /// <inheritdoc/>
+    public override TestApplication Open(Theme theme)
+    {
+        T model = default!;
+        var app = new TestApplication(() =>
+        {
+            Application.Current.Use(theme);
+            (var window, model) = create();
+            (window.Width, window.Height) = (Size.Width, Size.Height);
+            return window;
+        }, Desktop);
+        try
+        {
+            app.Activate();
+            app.FinishMotion();
+            steps(app, model);
+            app.FinishMotion();
+            return app;
+        }
+        catch
+        {
+            app.Dispose();
+            throw;
+        }
+    }
+}

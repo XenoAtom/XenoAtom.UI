@@ -1,0 +1,14 @@
+{
+  "editor-dark": {"width":1500,"height":900,"files":[800,1500,2400],"hash":"cc112d17a6dec67e"},
+  "editor-light": {"width":1500,"height":900,"files":[800,1500,2400],"hash":"847bdc429f2b44d0"},
+  "files-dark": {"width":1500,"height":900,"files":[800,1500,2400],"hash":"895c6f9d3597be82"},
+  "files-light": {"width":1500,"height":900,"files":[800,1500,2400],"hash":"4fc7e76ca3af8bb1"},
+  "settings-dark": {"width":1040,"height":700,"files":[800,1500,2080],"hash":"54c1dc2d23a1f1da"},
+  "settings-light": {"width":1040,"height":700,"files":[800,1500,2080],"hash":"19e4e0e26354f93d"},
+  "synthesizer-dark": {"width":1500,"height":960,"files":[800,1500,2400],"hash":"3e1faf0c9c62a3cf"},
+  "synthesizer-light": {"width":1500,"height":960,"files":[800,1500,2400],"hash":"67b7ff28cbc3a7a4"},
+  "system-dark": {"width":1300,"height":780,"files":[800,1500,2400],"hash":"c2a11783634f112f"},
+  "system-light": {"width":1300,"height":780,"files":[800,1500,2400],"hash":"8b22e3a405f7c502"},
+  "system-overview-dark": {"width":1300,"height":780,"files":[800,1500,2400],"hash":"fed0b8525f1b2bf8"},
+  "system-overview-light": {"width":1300,"height":780,"files":[800,1500,2400],"hash":"617432f5c914edcd"}
+}
