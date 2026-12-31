@@ -3,6 +3,8 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Files.Model;
@@ -69,7 +71,7 @@ public sealed class FoundFile : FoundItem
 public sealed class FoundLine : FoundItem
 {
     // Of a very long line, such as in a file without line breaks, only the part around the match is kept.
-    private const int LongestText = 1000;
+    internal const int LongestText = 1000;
     private const int MostBefore = 600;
     private const int Before = 200;
     private const string Ellipsis = "…";
@@ -78,9 +80,9 @@ public sealed class FoundLine : FoundItem
     private readonly string _line;
     private readonly int _lineStart;
 
-    internal FoundLine(string way, int index, string line, IReadOnlyList<TextRange> matches) : base($"{way}:{index}")
+    internal FoundLine(string way, int index, string line, IReadOnlyList<TextRange> matches, string? digest) : base($"{way}:{index}")
     {
-        (Index, Matches) = (index, matches);
+        (Index, Matches, Digest) = (index, matches, digest);
 
         // The indent says nothing here.
         var first = matches[0].Start;
@@ -98,6 +100,9 @@ public sealed class FoundLine : FoundItem
 
     /// <summary>Gets where the matches are in the line. A match that goes over several lines ends with the line.</summary>
     public IReadOnlyList<TextRange> Matches { get; }
+
+    /// <summary>Gets what tells whether the part that <see cref="Text"/> leaves out is the same: the rest of a very long line, or of a match that goes over several. It is <see langword="null"/> when nothing is left out.</summary>
+    internal string? Digest { get; }
 
     /// <summary>Gets the line without its indent. Of a very long one it is the part around the first match.</summary>
     public string Text { get; }
@@ -301,12 +306,15 @@ public sealed class FolderSearch
         {
             var line = text.GetLine(text.GetLineIndex(ranges[i].Start));
             matches.Clear();
+            var end = line.End;
             for (; i < ranges.Count && ranges[i].Start <= line.End; i++)
             {
+                end = Math.Max(end, ranges[i].End);
                 matches.Add(new TextRange(ranges[i].Start - line.Start, Math.Min(ranges[i].End, line.End) - line.Start));
             }
 
-            lines.Add(new FoundLine(way, line.Index, text.GetText(line), [.. matches]));
+            var digest = end > line.End || line.Length > FoundLine.LongestText ? Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(text.GetText(line.Start, end - line.Start).AsSpan()))) : null;
+            lines.Add(new FoundLine(way, line.Index, text.GetText(line), [.. matches], digest));
         }
 
         return lines;

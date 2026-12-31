@@ -48,6 +48,8 @@ public sealed class UnsavedStore(string root) : IDisposable
                         continue;
                     }
 
+                    // An older version can have made it, or the user has brought it from another computer.
+                    OwnFiles.CreateFolder(folder);
                     if (_hold is null)
                     {
                         (_folder, _hold) = (folder, hold);
@@ -155,6 +157,7 @@ public sealed class UnsavedStore(string root) : IDisposable
             }
             else if (file.EndsWith(Ending, StringComparison.Ordinal))
             {
+                OwnFiles.Close(file);
                 try
                 {
                     using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);

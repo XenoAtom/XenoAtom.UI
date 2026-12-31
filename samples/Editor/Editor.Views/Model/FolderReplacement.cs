@@ -98,20 +98,45 @@ public sealed class FolderReplacement
         }
     }
 
-    private async Task<string?> ReplaceAsync(TextSearch matcher, FoundFile found, HashSet<FoundLine> lines, string replacement)
+    private Task<string?> ReplaceAsync(TextSearch matcher, FoundFile found, HashSet<FoundLine> lines, string replacement)
+        => WorkAsync(found.Path, encoding: null, (open, document) => ReplaceAsync(matcher, found, lines, replacement, open, document));
+
+    /// <summary>Does something with a file. When it is open, nobody else saves its text or gives it another name meanwhile, so what was looked at is what is written.</summary>
+    private async Task<string?> WorkAsync(string path, TextEncoding? encoding, Func<OpenText?, TextDocument, Task<string?>> work)
     {
-        var open = _session.Find(found.Path);
-        var document = open?.Document ?? TextDocument.Open(_session.Disk.GetFile(found.Path));
-        await document.Loading;
-        if (document.IsReadOnly)
+        if (_session.Find(path) is not { } open)
         {
-            return "is read by another part of the app now";
+            var document = TextDocument.Open(_session.Disk.GetFile(path), encoding);
+            await document.Loading;
+            return await work(null, document);
         }
 
+        await open.Document.Loading;
+        var reason = await open.RunAloneAsync(async () => !_session.Texts.Contains(open) ? "was closed"
+            : open.Path != path ? "has another name now"
+            : open.Document.IsReadOnly ? "is read by another part of the app now"
+            : await work(open, open.Document));
+        if (reason is not null)
+        {
+            // What another program has written is seen, and without changes here it is taken.
+            await open.CheckAsync();
+        }
+
+        return reason;
+    }
+
+    private async Task<string?> ReplaceAsync(TextSearch matcher, FoundFile found, HashSet<FoundLine> lines, string replacement, OpenText? open, TextDocument document)
+    {
         var isWritten = open is not { IsChanged: true };
         if (GetEdits(matcher, found, lines, document.CurrentSnapshot, replacement) is not { } edits)
         {
             return "has changed since the search";
+        }
+
+        if (edits.Count == 0)
+        {
+            // All of it is as somebody wants it already.
+            return null;
         }
 
         Apply(document, edits, isUndo: false);
@@ -129,10 +154,9 @@ public sealed class FolderReplacement
     private async Task<string?> UndoAsync(ReplacedFile file)
     {
         const string HasChanged = "has changed since then";
-        var open = _session.Find(file.Found.Path);
         if (file.Text is { } text)
         {
-            if (open != text)
+            if (!_session.Texts.Contains(text))
             {
                 return "was closed";
             }
@@ -147,15 +171,16 @@ public sealed class FolderReplacement
         }
 
         // The new text can have the bytes of another encoding, such as two letters of Latin-1 that are one in UTF-8. So nobody guesses here.
-        var document = open?.Document ?? TextDocument.Open(_session.Disk.GetFile(file.Found.Path), file.Encoding);
-        await document.Loading;
-        if (document.IsReadOnly || open is { IsChanged: true } || document.Stamp != file.Stamp || document.Format.Encoding != file.Encoding)
+        return await WorkAsync(file.Found.Path, file.Encoding, async (open, document) =>
         {
-            return HasChanged;
-        }
+            if (open is { IsChanged: true } || document.Stamp != file.Stamp || document.Format.Encoding != file.Encoding)
+            {
+                return HasChanged;
+            }
 
-        Apply(document, file.Edits, isUndo: true);
-        return await WriteAsync(open, document, file.Found.Path) is null ? null : HasChanged;
+            Apply(document, file.Edits, isUndo: true);
+            return await WriteAsync(open, document, file.Found.Path);
+        });
     }
 
     /// <summary>Writes a text that was the same as its file. When that fails, it is the same again.</summary>
@@ -165,7 +190,7 @@ public sealed class FolderReplacement
         var version = document.Version;
         try
         {
-            if (open is null ? await document.SaveAsync(_session.Disk.GetFile(path)) : await open.WriteAsync())
+            if (open is null ? await document.SaveAsync(new GuardedFile(_session.Disk.GetFile(path), isThere: true)) : await open.WriteAsync())
             {
                 return null;
             }
@@ -177,12 +202,6 @@ public sealed class FolderReplacement
         }
 
         GoBack();
-        if (open is not null)
-        {
-            // What the other program has written is seen, and without changes here it is taken.
-            await open.CheckAsync();
-        }
-
         return "was changed by another program";
 
         void GoBack()
@@ -190,7 +209,7 @@ public sealed class FolderReplacement
             // Somebody can write in the tab while the disk works. Then all of it stays as a change.
             if (document.Version == version)
             {
-                document.Undo();
+                document.TakeBack();
             }
         }
     }
@@ -203,7 +222,7 @@ public sealed class FolderReplacement
         var now = FolderSearch.FindLines(matcher, found.Way, text, FolderSearch.MostMatches, ranges, CancellationToken.None);
 
         // Other lines can have come above them, so the number of a line does not count.
-        if (now.Count != found.AllLines.Count || !now.Zip(found.AllLines).All(static pair => pair.First.Text == pair.Second.Text && pair.First.Matches.SequenceEqual(pair.Second.Matches)))
+        if (now.Count != found.AllLines.Count || !now.Zip(found.AllLines).All(static pair => pair.First.Text == pair.Second.Text && pair.First.Digest == pair.Second.Digest && pair.First.Matches.SequenceEqual(pair.Second.Matches)))
         {
             return null;
         }
@@ -220,8 +239,11 @@ public sealed class FolderReplacement
             for (var j = first; j < first + now[i].Matches.Count; j++)
             {
                 var edit = new Edit(ranges[j].Start, moved, text.GetText(ranges[j].Start, ranges[j].Length), matcher.GetReplacement(text, ranges[j], replacement));
-                edits.Add(edit);
-                moved += edit.New.Length - edit.Old.Length;
+                if (edit.New != edit.Old)
+                {
+                    edits.Add(edit);
+                    moved += edit.New.Length - edit.Old.Length;
+                }
             }
         }
 

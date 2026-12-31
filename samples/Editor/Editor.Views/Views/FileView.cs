@@ -67,7 +67,8 @@ internal sealed class FileView : IDisposable
         var head = new Ground(text, new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(10, 5, 6, 5) }.Right(tools).Center(Way.VerticalAlignment(VerticalAlignment.Center)), isJoined, isActive);
         Visual = new Plate(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Top(head)
-            .Top(new If(() => text.Outside != OutsideChange.None, () => CreateNews(context, text)) { HorizontalAlignment = HorizontalAlignment.Stretch })
+            .Top(new If(() => text.Outside == OutsideChange.Changed, () => CreateNews(context, text, isGone: false)) { HorizontalAlignment = HorizontalAlignment.Stretch })
+            .Top(new If(() => text.Outside == OutsideChange.Gone, () => CreateNews(context, text, isGone: true)) { HorizontalAlignment = HorizontalAlignment.Stretch })
             .Center(new If(() => text.Document.LoadError is not null, () => CreateError(context, text), () => Editor) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })) { Padding = default };
     }
 
@@ -103,9 +104,8 @@ internal sealed class FileView : IDisposable
     }).Start();
 
     /// <summary>Makes what stands above a text whose file another program has changed.</summary>
-    private static Visual CreateNews(EditorContext context, OpenText text)
+    private static Visual CreateNews(EditorContext context, OpenText text, bool isGone)
     {
-        var isGone = text.Outside == OutsideChange.Gone;
         var words = new VStack(
             new TextBlock(isGone ? "The file is not there any more" : "Another program has changed this file") { Kind = TextKind.LabelStrong },
             new TextBlock(isGone ? "Your text stays here. Save it to write the file again." : "You have changes too. Nothing is written until you choose.") { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap }) { Spacing = 2 };

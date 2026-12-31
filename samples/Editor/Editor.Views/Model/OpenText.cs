@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using Files.Model;
 using XenoAtom.UI;
 using XenoAtom.UI.Text;
@@ -120,13 +121,15 @@ public sealed class OpenText
     /// <param name="replacesChanges">Whether it goes over what somebody else has written there. Without it nothing is written until the user has chosen.</param>
     /// <returns>Whether it was written. If not, <see cref="Outside"/> or a message says why.</returns>
     /// <exception cref="InvalidOperationException">It has no file yet.</exception>
-    public Task<bool> SaveAsync(bool replacesChanges = false) => SaveAsync(Path ?? throw new InvalidOperationException("A new text needs a path."), replacesChanges);
+    public Task<bool> SaveAsync(bool replacesChanges = false) => Path is null ? throw new InvalidOperationException("A new text needs a path.") : SaveToAsync(null, replacesChanges);
 
     /// <summary>Writes the text into a file, which is the one of the text from then on.</summary>
     /// <param name="path">The path.</param>
     /// <param name="replacesChanges">Whether it goes over what is there.</param>
     /// <returns>Whether it was written.</returns>
-    public async Task<bool> SaveAsync(string path, bool replacesChanges)
+    public Task<bool> SaveAsync(string path, bool replacesChanges) => SaveToAsync(path, replacesChanges);
+
+    private async Task<bool> SaveToAsync(string? other, bool replacesChanges)
     {
         if (Document.IsReadOnly)
         {
@@ -135,6 +138,9 @@ public sealed class OpenText
 
         _saves.Value++;
         await _alone.WaitAsync();
+
+        // The file can have got another name while this one has waited.
+        var path = other ?? _path.Peek()!;
         try
         {
             var isWritten = await WriteAsync(path, replacesChanges);
@@ -151,7 +157,7 @@ public sealed class OpenText
             _session.Say($"{System.IO.Path.GetFileName(path)} is not saved. {exception.Message}", "Save as UTF-8", () =>
             {
                 Document.Format = Document.Format with { Encoding = TextEncoding.Utf8, HasByteOrderMark = false };
-                _ = SaveAsync(path, replacesChanges);
+                _ = SaveToAsync(other, replacesChanges);
             });
             return false;
         }
@@ -167,21 +173,19 @@ public sealed class OpenText
         }
     }
 
-    /// <summary>Writes the text into its file for somebody who tells the user about many files at once.</summary>
+    /// <summary>Writes the text into its file for somebody who tells the user about many files at once, and who has the text alone, see <see cref="RunAloneAsync{T}"/>.</summary>
     /// <returns>Whether it was written. If not, another program has changed the file.</returns>
-    /// <exception cref="IOException">The file cannot be written.</exception>
+    /// <exception cref="IOException">The file cannot be written, or is not there any more.</exception>
     /// <exception cref="InvalidDataException">The encoding does not have a character of the text.</exception>
     internal async Task<bool> WriteAsync()
     {
         _saves.Value++;
-        await _alone.WaitAsync();
         try
         {
-            return await WriteAsync(Path!, replacesChanges: false);
+            return await WriteAsync(Path!, replacesChanges: false, isThere: true);
         }
         finally
         {
-            _alone.Release();
             _saves.Value--;
         }
     }
@@ -192,7 +196,7 @@ public sealed class OpenText
         await _alone.WaitAsync();
         try
         {
-            if (!Document.IsLoading && Document.File is not null)
+            if (!Document.IsLoading && _path.Peek() is not null)
             {
                 await ReadAsync();
             }
@@ -230,8 +234,9 @@ public sealed class OpenText
             }
             else if (!await Document.HasFileChangedAsync())
             {
-                // Somebody can have brought it back. A question from before the last start stays, as long as there is something to ask about.
-                _outside.Value = _base is not null && Document.IsModified ? OutsideChange.Changed : OutsideChange.None;
+                // Somebody can have brought it back. A question from before the last start stays, as long as there is something to ask about. An undo to the text of the file has answered it.
+                _base = Document.IsModified ? _base : null;
+                _outside.Value = _base is not null ? OutsideChange.Changed : OutsideChange.None;
             }
             else if (Document.IsModified)
             {
@@ -280,18 +285,21 @@ public sealed class OpenText
 
     /// <summary>Does something with the file while nobody reads or writes it, such as giving it another name.</summary>
     /// <param name="action">What it does.</param>
-    internal async Task RunAloneAsync(Func<Task> action)
+    internal async Task<T> RunAloneAsync<T>(Func<Task<T>> action)
     {
         await _alone.WaitAsync();
         try
         {
-            await action();
+            return await action();
         }
         finally
         {
             _alone.Release();
         }
     }
+
+    /// <summary>Waits until all that was asked of the file is done. Only then somebody knows whether the text has changes.</summary>
+    internal Task WaitAsync() => IsSaving ? RunAloneAsync(static () => Task.FromResult(true)) : Task.CompletedTask;
 
     /// <summary>The app has given the file another name.</summary>
     /// <param name="path">The new path.</param>
@@ -308,52 +316,89 @@ public sealed class OpenText
     /// <inheritdoc/>
     public override string ToString() => Name;
 
-    private async Task<bool> WriteAsync(string path, bool replacesChanges)
+    /// <param name="path">The path.</param>
+    /// <param name="replacesChanges">Whether it goes over what is there.</param>
+    /// <param name="isThere">Whether the file has to be there. Otherwise one that is gone is made again.</param>
+    private async Task<bool> WriteAsync(string path, bool replacesChanges, bool isThere = false)
     {
-        var isOwn = path == _path.Peek();
-        if (!isOwn && _session.Find(path) is not null)
+        var own = _path.Peek();
+        if (path != own && await FindOpenAsync(path) is { } open)
         {
-            _session.Say($"{System.IO.Path.GetFileName(path)} is open here, with a text of its own. Close it first.");
-            return false;
-        }
-
-        if (!replacesChanges)
-        {
-            if (isOwn && _outside.Peek() == OutsideChange.Changed)
+            if (open != this)
             {
+                _session.Say($"{System.IO.Path.GetFileName(path)} is open here, with a text of its own. Close it first.");
                 return false;
             }
 
-            // The document asks only about the file that it has read.
-            if ((!isOwn || Document.File is null || _outside.Peek() == OutsideChange.Gone) && await DiskThread.Run(() => _session.Disk.Look(path)) is not null)
-            {
-                if (isOwn)
-                {
-                    _outside.Value = OutsideChange.Changed;
-                }
-                else
-                {
-                    _session.Say($"{System.IO.Path.GetFileName(path)} is there already.");
-                }
+            path = own!;
+        }
 
+        var isOwn = path == own;
+        if (isOwn && !replacesChanges && _outside.Peek() == OutsideChange.Changed)
+        {
+            return false;
+        }
+
+        // The document asks only about the file that it has read. Where it knows of none, nothing may be there.
+        var isNew = !replacesChanges && (!isOwn || Document.File is null || _outside.Peek() == OutsideChange.Gone);
+        var file = _session.Disk.GetFile(path);
+        var guarded = isNew || isThere ? new GuardedFile(file, isThere) : null;
+        try
+        {
+            if (!await Document.SaveAsync(guarded ?? file, replacesChanges))
+            {
+                _outside.Value = OutsideChange.Changed;
                 return false;
             }
         }
-
-        if (!await Document.SaveAsync(_session.Disk.GetFile(path), replacesChanges))
+        catch (IOException) when (isNew && guarded!.HasRefused)
         {
-            _outside.Value = OutsideChange.Changed;
+            if (isOwn)
+            {
+                _outside.Value = OutsideChange.Changed;
+            }
+            else
+            {
+                _session.Say($"{System.IO.Path.GetFileName(path)} is there already.");
+            }
+
             return false;
+        }
+
+        if (guarded is not null)
+        {
+            // Only this one time.
+            Document.MoveTo(file);
         }
 
         (_path.Value, _outside.Value, _base) = (path, OutsideChange.None, null);
         return true;
     }
 
+    /// <summary>Finds the open text of a file. Most disks of macOS and Windows take <c>A.txt</c> and <c>a.txt</c> for the same name.</summary>
+    private async Task<OpenText?> FindOpenAsync(string path)
+    {
+        if (_session.Find(path) is { } open)
+        {
+            return open;
+        }
+
+        foreach (var text in _session.Texts.ToArray())
+        {
+            if (text._path.Peek() is { } other && string.Compare(other, path, CultureInfo.InvariantCulture, CompareOptions.IgnoreCase) == 0
+                && await _session.Disk.GetFile(other).GetStampAsync() is { } stamp && stamp == await _session.Disk.GetFile(path).GetStampAsync())
+            {
+                return text;
+            }
+        }
+
+        return null;
+    }
+
     private async Task ReadAsync()
     {
         // The text of before stays in memory for undo. For a long log that grows all the time that would be too much.
-        await Document.ReloadAsync(keepsSteps: Document.IsModified || Document.Length < LongestKept);
+        await Document.ReloadAsync(_session.Disk.GetFile(_path.Peek()!), keepsSteps: Document.IsModified || Document.Length < LongestKept);
         (_outside.Value, _base) = (OutsideChange.None, null);
     }
 

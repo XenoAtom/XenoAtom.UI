@@ -128,6 +128,8 @@ public class WorkTests
     {
         using var bench = new EditorBench();
         bench.Open("license.txt");
+        bench.App.Run(() => bench.Editor.Active.Active!.Tab.RequestClose());
+        bench.App.WaitUntil(() => bench.Get(() => bench.Session.Texts.Count == 0));
         bench.Open("readme.md");
         ((PracticeDisk)bench.Disk).Delete(bench.Folder.GetPath("license.txt"));
         Assert.IsTrue(bench.Wait(() => bench.Session.RenameAsync(bench.Folder.GetPath("readme.md"), "license.txt")));

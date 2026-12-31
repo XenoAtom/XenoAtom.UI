@@ -357,11 +357,22 @@ public sealed class EditorWindow
     private async Task<bool> CanCloseAsync(EditorSide side, FileTab tab)
     {
         var text = tab.View.Text;
-        return !text.IsChanged || _sides.Any(other => other != side && other.Files.Any(open => open.View.Text == text)) || await AskAsync([text]);
+        if (_sides.Any(other => other != side && other.Files.Any(open => open.View.Text == text)))
+        {
+            return true;
+        }
+
+        await text.WaitAsync();
+        return !text.IsChanged || await AskAsync([text]);
     }
 
     /// <summary>A window that closes asks only about what would be lost.</summary>
-    private async Task<bool> CanCloseAsync() => (await _session.KeepAllAsync()).ToArray() is not { Length: > 0 } lost || await AskAsync(lost);
+    private async Task<bool> CanCloseAsync()
+    {
+        // A disk that does not answer must not hold the window for ever. The file has its old text or the new one then, and never a part.
+        await Task.WhenAny(Task.WhenAll(_session.Texts.Select(static text => text.WaitAsync())), Task.Delay(s_patience, _session.Time));
+        return (await _session.KeepAllAsync()).ToArray() is not { Length: > 0 } lost || await AskAsync(lost);
+    }
 
     private async Task<bool> AskAsync(OpenText[] texts)
     {
@@ -581,9 +592,14 @@ public sealed class EditorWindow
         }) { Gesture = KeyGesture.Primary(Key.S, KeyModifiers.Shift), CanExecute = () => Active.Active is { View.Text.Document.IsReadOnly: false } && (_session.Disk.IsOfComputer || HasFolder) };
         var saveAll = new Command("Save all", async () =>
         {
-            foreach (var text in _session.Texts.Where(static text => text is { Path: not null, Document.IsModified: true }).ToArray())
+            // The new ones come last, because each asks for a name.
+            foreach (var text in _session.Texts.Where(static text => text.Document.IsModified).OrderBy(static text => text.Path is null).ToArray())
             {
-                await text.SaveAsync();
+                // The user can have closed it meanwhile, and its changes with it.
+                if (_session.Texts.Contains(text) && text.Document.IsModified && !await SaveAsync(text) && text.Path is null)
+                {
+                    break;
+                }
             }
         }) { Gesture = KeyGesture.Primary(Key.S, KeyModifiers.Alt), CanExecute = () => _session.Texts.Any(static text => text.Document.IsModified) };
         var again = new Command("Open the closed tab again", () =>

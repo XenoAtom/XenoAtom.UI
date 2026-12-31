@@ -235,6 +235,12 @@ public sealed class EditorSession : IDisposable
         var texts = GetTextsIn(path);
         return TryAsync($"{Path.GetFileName(path)} keeps its name.", () => RunAloneAsync(texts, 0, async () =>
         {
+            // The file of a text that is open can be gone, and then the disk would allow it.
+            if (Texts.FirstOrDefault(text => text.Path is { } file && IsIn(file, to) && !IsIn(file, path)) is { } other)
+            {
+                throw new IOException($"{other.Name} is open here, with a text of its own. Close it first.");
+            }
+
             await DiskThread.Run(() =>
             {
                 Disk.Rename(path, to);
@@ -247,7 +253,8 @@ public sealed class EditorSession : IDisposable
                 Rename(root, path, to);
             }
 
-            foreach (var text in texts)
+            // One of before can have another file meanwhile.
+            foreach (var text in GetTextsIn(path))
             {
                 text.MoveTo(to + text.Path![path.Length..]);
             }
@@ -267,7 +274,7 @@ public sealed class EditorSession : IDisposable
             return false;
         }
 
-        foreach (var text in texts)
+        foreach (var text in GetTextsIn(path))
         {
             if (text.Document.IsModified)
             {
@@ -371,7 +378,11 @@ public sealed class EditorSession : IDisposable
     }
 
     /// <summary>Does something while nobody reads or writes some texts.</summary>
-    private static Task RunAloneAsync(OpenText[] texts, int start, Func<Task> action) => start == texts.Length ? action() : texts[start].RunAloneAsync(() => RunAloneAsync(texts, start + 1, action));
+    private static Task RunAloneAsync(OpenText[] texts, int start, Func<Task> action) => start == texts.Length ? action() : texts[start].RunAloneAsync(async () =>
+    {
+        await RunAloneAsync(texts, start + 1, action);
+        return true;
+    });
 
     private async Task RefreshAsync(string path)
     {

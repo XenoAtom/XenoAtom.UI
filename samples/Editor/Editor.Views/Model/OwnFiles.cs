@@ -44,15 +44,36 @@ internal static class OwnFiles
         return new FileStream(path, options);
     }
 
+    /// <summary>Takes the rights of all others from a file, such as one that an older version has made.</summary>
+    public static void Close(string path)
+    {
+        if (!OperatingSystem.IsWindows() && File.GetUnixFileMode(path) != OwnFile)
+        {
+            File.SetUnixFileMode(path, OwnFile);
+        }
+    }
+
+    /// <summary>Deletes what a process has left that ended while it wrote a file. One that still writes needs no day.</summary>
+    public static void DeleteOld(string path)
+    {
+        foreach (var part in Directory.GetFiles(Path.GetDirectoryName(path)!, $"{Path.GetFileName(path)}.*{NewEnding}"))
+        {
+            if (DateTime.UtcNow - File.GetLastWriteTimeUtc(part) > TimeSpan.FromDays(1))
+            {
+                File.Delete(part);
+            }
+        }
+    }
+
     /// <summary>Gives a file a new content. The old one is there until the new one is whole and on the disk.</summary>
     public static void Replace<TState>(string path, TState state, Action<Stream, TState> write)
     {
         CreateFolder(Path.GetDirectoryName(path)!);
-        var part = path + NewEnding;
+
+        // Another process of the app can write the same file at this moment.
+        var part = $"{path}.{Guid.NewGuid():N}{NewEnding}";
         try
         {
-            // One of before can have other rights.
-            File.Delete(part);
             using (var stream = Open(part, FileMode.CreateNew))
             {
                 write(stream, state);

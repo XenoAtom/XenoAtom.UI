@@ -69,9 +69,24 @@ public class UnsavedTests
         // An older version, or the user, can have made the folder with other rights.
         Directory.CreateDirectory(own, (UnixFileMode)0b111_111_111);
         Directory.CreateDirectory(Path.Join(own, "unsaved"), (UnixFileMode)0b111_111_111);
+
+        // Two of these: the texts of the second one move into the first one.
+        foreach (var name in (string[])["one", "two"])
+        {
+            var old = Path.Join(own, "unsaved", name);
+            Directory.CreateDirectory(old, (UnixFileMode)0b111_101_101);
+            var file = Path.Join(old, $"{name}.text");
+            using (var stream = File.Create(file))
+            {
+                CreateKept(name, "secret").Write(stream);
+            }
+
+            File.SetUnixFileMode(file, (UnixFileMode)0b110_100_100);
+        }
+
         using (var store = new EditorStore(own))
         {
-            store.Unsaved.Open();
+            Assert.HasCount(2, store.Unsaved.Open());
             store.Unsaved.Write(CreateKept("a", "secret"));
             store.Write("{}");
             var paths = Directory.GetFileSystemEntries(own, "*", SearchOption.AllDirectories).Append(own).ToArray();

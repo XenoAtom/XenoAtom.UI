@@ -64,7 +64,7 @@ internal sealed class EditorSide
         if (tab is null)
         {
             // Who only looks at one file after the other has one tab for all of them.
-            var passing = _tabs.FirstOrDefault(static tab => tab.IsPassing);
+            var passing = _tabs.FirstOrDefault(static tab => tab.IsPassing && !tab.View.Text.IsChanged);
             var place = passing is null ? Tabs.SelectedTab is { } selected ? Tabs.Tabs.ToList().IndexOf(selected) + 1 : 0 : Tabs.Tabs.ToList().IndexOf(passing.Tab);
             tab = Create(text, !stays);
             Tabs.Insert(place, tab.Tab);

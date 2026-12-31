@@ -214,7 +214,15 @@ internal sealed class FindPane : IDisposable
         await Task.Delay(s_delay, _context.Session.Time);
         if (asked == _asked && _context.Session is { HasEnded: false, Folder: { } folder } session)
         {
-            var open = session.Texts.Where(static text => text.Path is not null && !text.Document.IsReadOnly).ToDictionary(static text => text.Path!, static text => text.Document.CurrentSnapshot, StringComparer.Ordinal);
+            var open = new Dictionary<string, TextSnapshot>(StringComparer.Ordinal);
+            foreach (var text in session.Texts)
+            {
+                if (text is { Path: { } path, Document.IsReadOnly: false })
+                {
+                    open[path] = text.Document.CurrentSnapshot;
+                }
+            }
+
             _search.Value = FolderSearch.Start(new SearchQuestion(_text.Peek(), _options.Peek(), _files.Peek()), session.Disk, folder.Path, open);
         }
     }

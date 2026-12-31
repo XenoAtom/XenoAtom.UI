@@ -126,6 +126,7 @@ public sealed class EditorStore(string folder) : IDisposable
     {
         try
         {
+            OwnFiles.DeleteOld(_memory);
             return EditorMemory.Read(File.ReadAllText(_memory));
         }
         catch (Exception exception) when (DiskThread.IsFromDisk(exception))

@@ -88,7 +88,7 @@ internal sealed class UnsavedKeeper : IDisposable
         if (!_entries.TryGetValue(text, out var entry))
         {
             _entries[text] = entry = new Entry(text);
-            entry.Follower = new Follower<(int, bool, string?, bool)>(() => (text.Document.Version, text.IsChanged, text.Path, text.IsInWork), state => OnChanged(entry, state.Item2)).Start();
+            entry.Follower = new Follower<(int, bool, string?, bool, TextFormat, FileStamp?)>(() => (text.Document.Version, text.IsChanged, text.Path, text.IsInWork, text.Document.Format, text.BaseStamp), state => OnChanged(entry, state.Item2)).Start();
         }
 
         return entry;
@@ -176,13 +176,13 @@ internal sealed class UnsavedKeeper : IDisposable
         }
 
         var document = text.Document;
-        var key = (Text: isInWork ? entry.Before! : document.CurrentSnapshot, text.Path);
+        var key = (Text: isInWork ? entry.Before! : document.CurrentSnapshot, text.Path, document.Format, text.BaseStamp);
         if (document.IsLoading || (key == entry.Written && entry.Last is not { IsCompletedSuccessfully: true, Result: false }))
         {
             return;
         }
 
-        var kept = new KeptText(entry.Id, text.Path, text.Name, text.BaseStamp, document.Format, key.Text);
+        var kept = new KeptText(entry.Id, text.Path, text.Name, key.BaseStamp, key.Format, key.Text);
         entry.IsThere = true;
         entry.Written = key;
         entry.Last = DiskThread.Run(() =>
@@ -229,7 +229,7 @@ internal sealed class UnsavedKeeper : IDisposable
         public TextSnapshot? Before { get; set; }
 
         /// <summary>Gets or sets what the last write was about.</summary>
-        public (TextSnapshot, string?)? Written { get; set; }
+        public (TextSnapshot, string?, TextFormat, FileStamp?)? Written { get; set; }
 
         /// <summary>Gets or sets the last work on the disk. It says whether that was done, and never fails.</summary>
         public Task<bool> Last { get; set; } = Task.FromResult(true);
