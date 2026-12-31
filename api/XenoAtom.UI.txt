@@ -224,6 +224,8 @@ static class Fluent
     T Padding(double padding)
   extension(Plate self)
     Plate Padding(double padding)
+  extension(TabView self)
+    TabView Padding(double padding)
   extension(Link self)
     Link Click(Action action)
   extension(Button self)
@@ -515,7 +517,7 @@ sealed class Popup
   Visual Content { get; }
   bool IsDismissedOutside { get; init; }
   bool IsOpen { get; }
-  InsetsF64 Padding { get; set; }
+  InsetsF64 Padding { get; init; }
   PopupSide Side { get; init; }
   bool TakesKeyboard { get; init; }
   event EventHandler Closed
@@ -982,9 +984,9 @@ abstract class Visual : DispatcherObject, IRunNotifier
   protected virtual void OnArrange(ArrangeContext context)
   protected virtual void OnAttached()
   protected virtual void OnDetached()
+  protected virtual void OnFocusGot()
   protected virtual void OnFocusLost()
   protected virtual void OnKeyCanceled()
-  protected virtual void OnFocusGot()
   protected virtual void OnKeyDown(ref KeyEvent e)
   protected virtual void OnKeyUp(ref KeyEvent e)
   protected virtual SizeHints OnMeasure(MeasureContext context)
@@ -2058,14 +2060,14 @@ sealed class Menu : Visual
   bool IsOpen { get; }
   event EventHandler Closed
   void Add(Visual item)
+  void Clear()
   void Close()
   void Open(Visual owner)
   void Open(Visual owner, PointF64 position)
-  void Clear()
+  bool Remove(Visual item)
 
 sealed class MenuBar : Control
   MenuBar(params ReadOnlySpan<MenuBarItem> items)
-  bool Remove(Visual item)
   [Bindable] bool IsInSystemMenu { get; }
   [Bindable] bool IsInTitleBar { get; }
   bool IsOpen { get; }
@@ -2724,13 +2726,12 @@ sealed class TreeFailureRow : ItemRow // only the library creates one
 
 sealed class TreeRename<T>
   TreeRename(Func<T, string?> getName, Action<T, string> setName)
-  Func<T, string, string?>? Check { get; init; }
   Func<T, string?> GetName { get; }
   Func<T, string, int>? GetSelected { get; init; }
   Action<T, string> SetName { get; }
+  Func<T, string, string?>? Validate { get; init; }
 
 sealed class TreeRow : ItemRow // only the library creates one
-  Func<T, string, string?>? Validate { get; init; }
   RectF64 ArrowPlace { get; set; }
   int DeepestLevel { get; }
   [Bindable] Visual? Editor { get; }
@@ -2759,10 +2760,9 @@ sealed class VStack : Panel
   [Bindable] double Spacing { get; set; }
 
 abstract class ValueColumn<T, TValue> : DataGridColumn<T>
-  Func<TValue, string?>? Check { get; init; }
   Func<State<TValue>, Visual>? Editor { get; init; }
-  Action<T, TValue>? Write { get; init; }
   Func<TValue, string?>? Validate { get; init; }
+  Action<T, TValue>? Write { get; init; }
 
 abstract class ValueField<T> : TextField
   void ShowValue()

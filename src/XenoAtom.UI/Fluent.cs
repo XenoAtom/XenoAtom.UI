@@ -160,6 +160,20 @@ public static class Fluent
         }
     }
 
+    /// <summary>Methods for tabs.</summary>
+    /// <param name="self">The tabs.</param>
+    extension(TabView self)
+    {
+        /// <summary>Sets the same space at all sides around the content of a tab.</summary>
+        /// <param name="padding">The space.</param>
+        /// <returns>The tabs.</returns>
+        public TabView Padding(double padding)
+        {
+            self.Padding = new InsetsF64(padding);
+            return self;
+        }
+    }
+
     /// <summary>Methods for a link.</summary>
     /// <param name="self">The link.</param>
     extension(Link self)
