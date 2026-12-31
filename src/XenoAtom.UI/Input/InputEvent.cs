@@ -60,8 +60,11 @@ public readonly record struct InputEvent
     /// <summary>Gets whether a program sent this, and not a person.</summary>
     public bool IsFromProgram { get; init; }
 
-    /// <summary>Gets whether a key goes up because nobody goes on with what it has begun. The controls take back what it has pressed, as when the keyboard goes to another one.</summary>
-    internal bool IsCanceled { get; init; }
+    /// <summary>
+    /// Gets whether a <see cref="InputEventKind.KeyUp"/> comes although the user has not released the key, for example because the window system took it for a shortcut of its own.
+    /// The controls take back what the key has begun: a button that is held down with Space goes up and is not clicked.
+    /// </summary>
+    public bool IsCanceled { get; init; }
 
     /// <summary>Gets the number of the visual that is seen at <see cref="Position"/>, or 0. For a key, it is the only one that may have the keyboard when it goes down, or 0.</summary>
     internal int Target { get; init; }
