@@ -171,6 +171,32 @@ public class CodeTests
         bench.App.WaitUntil(() => bench.View.Text.Name == "readme.md");
     }
 
+    /// <summary>What somebody looks for in a file comes nearer with each letter, and the caret goes along.</summary>
+    [TestMethod]
+    public void TheWayBack_LeavesOutWhatASearchRunsThrough()
+    {
+        using var bench = new EditorBench();
+        bench.Open("readme.md");
+        bench.App.Advance(TimeSpan.FromSeconds(1));
+        var view = bench.Open("src/Tideline/TideTable.cs");
+        bench.App.Advance(TimeSpan.FromSeconds(1));
+        bench.App.PressKey(Key.F, KeyModifiers.Control);
+        foreach (var letter in "public string")
+        {
+            bench.App.Type(letter.ToString());
+            bench.App.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        bench.App.PressKey(Key.Escape);
+        bench.App.Advance(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(37, bench.Get(() => view.Editor.Line));
+        bench.App.PressKey(Key.Left, KeyModifiers.Alt);
+        Assert.AreEqual((1, "TideTable.cs"), bench.Get(() => (bench.View.Editor.Line, bench.View.Text.Name)));
+        bench.App.Advance(TimeSpan.FromSeconds(1));
+        bench.App.PressKey(Key.Left, KeyModifiers.Alt);
+        Assert.AreEqual("readme.md", bench.Get(() => bench.View.Text.Name));
+    }
+
     [TestMethod]
     [DataRow(Key.K, KeyModifiers.Control)]
     [DataRow(Key.P, KeyModifiers.Control | KeyModifiers.Shift)]

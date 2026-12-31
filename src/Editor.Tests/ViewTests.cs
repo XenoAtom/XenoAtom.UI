@@ -84,10 +84,12 @@ public class ViewTests
     {
         using var bench = Create(1500, 860, Theme.Nocturne);
         OpenProject(bench);
-        bench.Find("station");
+
+        // All rows are in view. A list only estimates the height of those that nobody has seen.
+        bench.Find("GetLevel");
         bench.App.Run(() => bench.Editor.Find.Ask("", replaces: true));
         bench.App.Find(Role.TextBox, "Replace with").Focus();
-        bench.App.Type("harbor");
+        bench.App.Type("GetHeight");
         Verify(bench);
     }
 

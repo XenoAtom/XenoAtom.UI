@@ -268,7 +268,7 @@ internal sealed class FindPane : IDisposable
         var tree = Tree = new TreeView<FoundItem, string>(search.Files, static item => item.Key, static item => item is FoundFile file ? file.Lines : null, CreateRow)
         {
             Name = "What was found",
-            ItemText = static item => item is FoundFile file ? file.Name : ((FoundLine)item).Text,
+            ItemText = static item => item is FoundFile file ? $"{file.Name}, {(file.Folder.Length > 0 ? $"{file.Folder}, " : "")}{EditorContext.GetCount(file.Count, "match", "matches")}" : $"{((FoundLine)item).Index + 1}: {((FoundLine)item).Text}",
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };

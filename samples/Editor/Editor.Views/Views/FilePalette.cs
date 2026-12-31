@@ -161,7 +161,7 @@ internal sealed class FilePalette
         var folder = new Computed<string>(() => item.Value[..Math.Max(0, item.Value.LastIndexOf('/'))]);
         return new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(Drawing.ForKind(_context, () => FileKind.Get(item.Value), 22).VerticalAlignment(VerticalAlignment.Center))
-            .Right(new KeyCap(new KeyGesture(Key.Enter)) { VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 4, 0) }.IsVisible(() => _list.Selection.Contains(item.Value)))
+            .Right(new KeyCap(new KeyGesture(Key.Enter)) { Name = "", VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 4, 0) }.IsVisible(() => _list.Selection.Contains(item.Value)))
             .Center(new VStack(
                 new TextBlock(() => name.Value) { MaxLines = 1, Trimming = TextTrimming.Middle }.Spans(() => GetSpans(name.Value)),
                 new TextBlock(() => folder.Value.Length > 0 ? folder.Value : "at the top") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle }) { VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(11, 0, 0, 0) });

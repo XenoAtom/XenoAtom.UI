@@ -65,7 +65,7 @@
     TextBox "Go to a file" = "ti" (Focused) help "Letters of a name, such as edwin, or edwin:120 for a line"
     List "Files", 14 items
       ScrollArea
-        ListItem "Enter TideTable.cs src/Tideline", 1 of 14 (Selected)
+        ListItem "TideTable.cs src/Tideline", 1 of 14 (Selected)
         ListItem "Tideline.slnx at the top", 2 of 14
         ListItem "Tideline.csproj src/Tideline", 3 of 14
         ListItem "TideTableTests.cs tests/Tideline.Tests", 4 of 14

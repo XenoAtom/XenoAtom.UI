@@ -63,50 +63,24 @@
       ToggleButton "Replace" = on
       Button "Close the panel"
       Text "Find in files"
-      TextBox "Find in files" = "station"
-      TextBox "Replace with" = "harbor" (Focused)
+      TextBox "Find in files" = "GetLevel"
+      TextBox "Replace with" = "GetHeight" (Focused)
       TextBox "In which files" = "" help "All files, or such as *.cs, src/, !tests/"
       ToggleButton "Capital and small letters are not the same" = off
       ToggleButton "Only whole words" = off
       ToggleButton "The text is a pattern of .NET" = off
-      Text "43 matches in 8 files"
+      Text "7 matches in 2 files"
       Button "Replace all"
       Text "Files without changes are saved"
       Separator
-      Tree "What was found", 40 items
+      Tree "What was found", 7 items
         ScrollArea
-          TreeItem "stations.json", 1 of 8, level 1 (Expanded)
-          TreeItem "\"stations\": [", 1 of 1, level 2
-          TreeItem "Station.cs", 2 of 8, level 1 (Expanded)
-          TreeItem "public sealed class Station", 1 of 1, level 2
-          TreeItem "StationReader.cs", 3 of 8, level 1 (Expanded)
-          TreeItem "/// <summary>Reads the stations that travel with the library.</summary>", 1 of 9, level 2
-          TreeItem "public static class StationReader", 2 of 9, level 2
-          TreeItem "/// <summary>Reads all stations.</summary>", 3 of 9, level 2
-          TreeItem "public static ImmutableArray<Station> ReadAll()", 4 of 9, level 2
-          TreeItem "using var stream = typeof(StationReader).Assembly.GetManifestResourceStream(\"stations.json\")!;", 5 of 9, level 2
-          TreeItem "throw new FormatException($\"The stations have the version {version}, and this program knows {NewestVersion}.\");", 6 of 9, level 2
-          TreeItem "return [.. json.RootElement.GetProperty(\"stations\").EnumerateArray().Select(Read)];", 7 of 9, level 2
-          TreeItem "// TODO: read the time zone of a station too, so that nobody has to name it.", 8 of 9, level 2
-          TreeItem "private static Station Read(JsonElement json) => new()", 9 of 9, level 2
-          TreeItem "Tideline.csproj", 4 of 8, level 1 (Expanded)
-          TreeItem "<!-- The stations travel with the library. -->", 1 of 2, level 2
-          TreeItem "<EmbeddedResource Include=\"../../data/stations.json\" LogicalName=\"stations.json\" />", 2 of 2, level 2
-          TreeItem "TideTable.cs", 5 of 8, level 1 (Expanded)
-          TreeItem "/// <summary>The times of high and low water at a station.</summary>", 1 of 8, level 2
-          TreeItem "public sealed class TideTable(Station station)", 2 of 8, level 2
-          TreeItem "/// <summary>Gets the station.</summary>", 3 of 8, level 2
-          TreeItem "public Station Station => station;", 4 of 8, level 2
-          TreeItem "var (before, level) = (station.GetLevel(from - s_step), station.GetLevel(from));", 5 of 8, level 2
-          TreeItem "var next = station.GetLevel(time + s_step);", 6 of 8, level 2
-          TreeItem "yield return new Tide(turn, station.GetLevel(turn), level > before);", 7 of 8, level 2
-          TreeItem "var (first, second) = (station.GetLevel(from + third), station.GetLevel(to - third));", 8 of 8, level 2
-          TreeItem "Program.cs", 6 of 8, level 1 (Expanded)
-          TreeItem "// tideline <station> [--days <number>]", 1 of 8, level 2
-          TreeItem "Console.Error.WriteLine(\"Name a station, such as brest.\");", 2 of 8, level 2
-          TreeItem "var station = StationReader.ReadAll().FirstOrDefault(station => station.Id == id);", 3 of 8, level 2
-          TreeItem "if (station is null)", 4 of 8, level 2
-          TreeItem "Console.Error.WriteLine($\"There is no station {id}.\");", 5 of 8, level 2
-          ScrollBar = 0 in 0..655
+          TreeItem "Station.cs, src/Tideline, 1 match", 1 of 2, level 1 (Expanded)
+          TreeItem "22: public double GetLevel(DateTimeOffset time)", 1 of 1, level 2
+          TreeItem "TideTable.cs, src/Tideline, 6 matches", 2 of 2, level 1 (Expanded)
+          TreeItem "21: var (before, level) = (station.GetLevel(from - s_step), station.GetLevel(from));", 1 of 4, level 2
+          TreeItem "24: var next = station.GetLevel(time + s_step);", 2 of 4, level 2
+          TreeItem "29: yield return new Tide(turn, station.GetLevel(turn), level > before);", 3 of 4, level 2
+          TreeItem "53: var (first, second) = (station.GetLevel(from + third), station.GetLevel(to - third));", 4 of 4, level 2
       Splitter "Resize" = 0.669672131147541 in 0.26229508196721313..0.7704918032786885
     Splitter "Resize" = 0.17974513749161636 in 0.12072434607645875..0.5955734406438632
