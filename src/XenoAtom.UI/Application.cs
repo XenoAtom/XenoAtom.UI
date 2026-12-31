@@ -743,10 +743,18 @@ public sealed class Application
     /// <summary>Gets or sets the move that brings windows to another place now.</summary>
     internal WindowMove? Move { get; set; }
 
-    /// <summary>Opens the window that the app returns at its start. Where the window system shows only one, those that the app has opened before stand over it.</summary>
+    /// <summary>Opens the window that the app returns at its start, when the app has not shown it itself. Where the window system shows only one, those that the app has opened before stand over it.</summary>
+    /// <exception cref="InvalidOperationException">The window stands in an area, and none is on the screen.</exception>
     internal void OpenFirst(Window window)
     {
-        if (window.IsOpen || _openOver is not { } openOver)
+        if (window.IsOpen)
+        {
+            if (_windows.Count == 0)
+            {
+                throw new InvalidOperationException($"{window} stands in a window area that is in no window, so nobody would see it. Return the window with the area.");
+            }
+        }
+        else if (_openOver is not { } openOver)
         {
             Open(window);
         }

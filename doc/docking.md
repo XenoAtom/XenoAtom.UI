@@ -100,7 +100,7 @@ dock.Layout = dock.Layout.Move("output", DockPlace.Window(new SizeF64(700, 400))
 
 ```csharp
 dock.CanHaveWindows = false;   // no windows of the system
-dock.Layout = dock.Layout.Move("outline", DockPlace.Floating(new RectF64(300, 120, 700, 440)));
+dock.Layout = dock.Layout.Move("outline", DockPlace.Floating(RectF64.FromSize(300, 120, 400, 320)));
 ```
 
 - **A pane floats** above the others in the same cases, when `CanHaveWindows` is `false` or the window system has one window only. The user drops it in the middle of a pane, and moves the window by the free part of its title. The row of tabs is where a pane joins a group.
@@ -117,7 +117,7 @@ output.WantsAttention = true;
 ```
 
 - **`Tools`** stand at the end of the row of tabs while the pane is open. `CreateMenuItems` adds lines to its menu.
-- **A folded side** is a strip of icons. One click shows a tool above the content, and it goes when the keyboard leaves it, or with Esc. Its pin brings it back into the layout. With `Strips = DockStripMode.Always` each tool has an icon all the time. The strips change after a drag, not during it.
+- **A folded side** is a strip of icons. One click shows a tool above the content, and it goes when the keyboard leaves it, or with Esc. Its pin brings it back into the layout. With `Strips = DockStripMode.Always` each tool has an icon all the time. A drag shows them as they are after the drop, and a tool that is dropped on a strip goes to its side.
 - **An icon** shows the `Badge`, the `Progress`, whether the tool is busy, and whether it wants attention.
 - **`EmptyContent`** is in the middle while no document is open.
 

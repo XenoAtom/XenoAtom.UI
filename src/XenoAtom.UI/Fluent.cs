@@ -45,6 +45,16 @@ public static class Fluent
             return self;
         }
 
+        /// <summary>Fills the room that the visual gets, in both directions: sets <see cref="Visual.HorizontalAlignment"/> and <see cref="Visual.VerticalAlignment"/>.</summary>
+        /// <returns>The visual.</returns>
+        /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+        public T Stretch()
+        {
+            self.HorizontalAlignment = HorizontalAlignment.Stretch;
+            self.VerticalAlignment = VerticalAlignment.Stretch;
+            return self;
+        }
+
         /// <summary>Changes the theme for this visual and everything in it.</summary>
         /// <param name="theme">The theme.</param>
         /// <returns>The visual.</returns>
@@ -190,6 +200,46 @@ public static class Fluent
         }
     }
 
+    /// <summary>Methods for the progress bar.</summary>
+    /// <param name="self">The progress bar.</param>
+    extension(ProgressBar self)
+    {
+        /// <summary>Lets <see cref="ProgressBar.Value"/> follow a value that is always known, such as a <c>State&lt;double&gt;</c>.</summary>
+        /// <param name="value">What to follow.</param>
+        /// <returns>The progress bar.</returns>
+        /// <exception cref="ArgumentException"><paramref name="value"/> is empty.</exception>
+        public ProgressBar Value(Binding<double> value)
+        {
+            self.Bind.Value.BindTo(FollowKnown(value));
+            return self;
+        }
+
+        /// <summary>Lets <see cref="ProgressBar.SecondValue"/> follow a value that is always known, such as a <c>State&lt;double&gt;</c>.</summary>
+        /// <param name="value">What to follow.</param>
+        /// <returns>The progress bar.</returns>
+        /// <exception cref="ArgumentException"><paramref name="value"/> is empty.</exception>
+        public ProgressBar SecondValue(Binding<double> value)
+        {
+            self.Bind.SecondValue.BindTo(FollowKnown(value));
+            return self;
+        }
+    }
+
+    /// <summary>Methods for the zone.</summary>
+    /// <param name="self">The zone.</param>
+    extension(DropZone self)
+    {
+        /// <summary>Lets <see cref="DropZone.Progress"/> follow a value that is always known, such as a <c>State&lt;double&gt;</c>.</summary>
+        /// <param name="value">What to follow.</param>
+        /// <returns>The zone.</returns>
+        /// <exception cref="ArgumentException"><paramref name="value"/> is empty.</exception>
+        public DropZone Progress(Binding<double> value)
+        {
+            self.Bind.Progress.BindTo(FollowKnown(value));
+            return self;
+        }
+    }
+
     /// <summary>Methods for a button.</summary>
     /// <param name="self">The button.</param>
     extension(Button self)
@@ -272,5 +322,16 @@ public static class Fluent
             self.IsClearable = value;
             return self;
         }
+    }
+
+    // C# finds no way from a State<double> to a Source<double?> by itself.
+    private static Computed<double?> FollowKnown(Binding<double> value)
+    {
+        if (value.IsEmpty)
+        {
+            throw new ArgumentException("There is nothing to follow.", nameof(value));
+        }
+
+        return new Computed<double?>(() => value.GetValue());
     }
 }

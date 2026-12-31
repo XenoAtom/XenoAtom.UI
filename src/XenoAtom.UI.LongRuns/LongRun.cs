@@ -68,6 +68,8 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
                 {
                     nextSample += s_sampleInterval;
 
+                    stage.ForgetLetters();
+
                     // This also gives back what a large moment has left, such as a text of 5 MB in a field. Otherwise the collector keeps it for a while.
                     GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
                     var (windows, visuals) = stage.Do(() => (stage.Application.SystemWindows.Count, Count(stage.Application)));

@@ -154,6 +154,16 @@ public sealed partial class Dial : RangeControl
     }
 
     /// <inheritdoc/>
+    private protected override void CheckRange()
+    {
+        // Without an end, each number is a place on the way around.
+        if (!IsEndless)
+        {
+            base.CheckRange();
+        }
+    }
+
+    /// <inheritdoc/>
     private protected override double ToRange(double value) => IsEndless ? RangeMath.Wrap(value, Minimum, Maximum) : base.ToRange(value);
 
     /// <inheritdoc/>

@@ -247,6 +247,47 @@ public sealed class WindowEndTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AFirstWindowThatTheAppHasShown_OpensOnce_AndEndsTheApplication(bool hasOther)
+    {
+        var first = new Window("First");
+        using var runner = new ApplicationRunner(new ScriptedPlatform(), () =>
+        {
+            if (hasOther)
+            {
+                Application.Current.Show(new Window("Other"));
+            }
+
+            Application.Current.Show(first);
+            return first;
+        });
+        runner.Turn();
+        var windows = Application.Current.Windows.ToArray();
+        Assert.HasCount(hasOther ? 2 : 1, windows);
+        Assert.AreSame(first, windows[^1]);
+        foreach (var window in windows)
+        {
+            Assert.IsTrue(runner.IsRunning);
+            window.Close();
+        }
+
+        Assert.IsFalse(runner.IsRunning);
+    }
+
+    [TestMethod]
+    public void AFirstWindowInAnAreaThatNobodySees_IsRefused()
+    {
+        var error = Assert.ThrowsExactly<InvalidOperationException>(() => new ApplicationRunner(new ScriptedPlatform(), () =>
+        {
+            var window = new Window("First");
+            _area.Show(window);
+            return window;
+        }));
+        StringAssert.Contains(error.Message, "Return the window with the area.");
+    }
+
+    [TestMethod]
     public void TheLastWindow_EndsTheApplication_WhenNothingIsLeftOfTheFirst()
     {
         using var runner = new ApplicationRunner(new ScriptedPlatform(), static () => new Window("First"));

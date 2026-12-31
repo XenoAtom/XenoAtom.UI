@@ -109,6 +109,21 @@ public sealed class DockStripTests
         Assert.AreEqual(width, ide.Place("a.cs").Width);
     }
 
+    /// <summary>A half is the middle of the panes, and not of the panes with the strips.</summary>
+    [TestMethod]
+    [DataRow(DockStripMode.Folded)]
+    [DataRow(DockStripMode.Always)]
+    public void TheValueOfASeam_CountsBetweenTheStrips(DockStripMode strips)
+    {
+        using var ide = new DockStage(new DockLayout(new DockGroup("a.cs")).WithTools(DockSide.Left, new DockGroup("files"), 200));
+        ide.Dock.Strips = strips;
+        ide.App.Turn();
+        ide.App.Find(Role.Splitter).Fill("0.5");
+        ide.App.Turn();
+        var (files, code) = (ide.Tab("files").View!, ide.Tab("a.cs").View!);
+        Assert.AreEqual(code.Size.Width, files.Size.Width, 6, "Both have the same width.");
+    }
+
     [TestMethod]
     public void TheSeamOfAFoldedSide_ChangesItsLength()
     {

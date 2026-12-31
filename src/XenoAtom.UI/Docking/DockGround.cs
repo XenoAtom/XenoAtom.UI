@@ -36,6 +36,10 @@ internal sealed partial class DockGround : Visual
     private SizeF64 _size;
     private bool _isSeamMoved;
 
+    // Where groups can be: beside the strips of the layout, and beside those that come and go with a drag.
+    private RectF64 _area;
+    private RectF64 _shownArea;
+
     // The layout with the seams that the user sees.
     private DockLayout _arranged = DockLayout.Empty;
 
@@ -81,8 +85,16 @@ internal sealed partial class DockGround : Visual
     [Bindable(Kind = PropertyKind.Picture)]
     private partial TabView? Landing { get; set; }
 
-    // Where groups can be.
-    private RectF64 Area => new(0, 0, _size.Width, _size.Height);
+    /// <summary>Gets the area with the groups, between the strips, without what a drag shows.</summary>
+    public RectF64 Area => _area;
+
+    /// <summary>Gets where the groups can be in the window, with what a drag shows.</summary>
+    public RectF64 GetShownArea()
+    {
+        var (origin, area) = (GetPositionInWindow(), _shownArea);
+        area = IsRightToLeft ? RectF64.FromSize(_size.Width - area.Right, area.Top, area.Width, area.Height) : area;
+        return area.Offset(new SizeF64(origin.X, origin.Y));
+    }
 
     /// <summary>The user has moved a seam.</summary>
     public void MoveSeam(in DockSeam seam, double length)
@@ -139,8 +151,9 @@ internal sealed partial class DockGround : Visual
         // The hand is at a seam, or at the edge of the window: then all follows at once.
         PaneMotion = bounds.Size == _size && !_isSeamMoved && ControlMotions.Room is var room && room != Motion.None ? room with { HasFirstStep = true } : Motion.None;
         (_size, _isSeamMoved, _arranged) = (bounds.Size, false, layout);
-        Divide(_base, layout, bounds, seam, scale);
-        Divide(_shown, shown, bounds, seam, scale);
+        (_area, _shownArea) = WindowId is null ? _view.GetAreas(context) : (bounds, bounds);
+        Divide(_base, layout, _area, seam, scale);
+        Divide(_shown, shown, _shownArea, seam, scale);
         if (_view.EmptyContent is { } empty && ReferenceEquals(empty.Parent, this))
         {
             context.Arrange(empty, _shown.Documents, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
