@@ -35,7 +35,7 @@ public partial class Window
             watch.OnAttention(IsAttentive, Now);
 
             // What is on the display already was not watched, so it is shown once more.
-            InvalidateScene();
+            SystemWindow!.InvalidateScene();
         }
 
         return watch;
@@ -46,12 +46,12 @@ public partial class Window
         get
         {
             // The application can want it back before the system has done so.
-            if (_isHidden || (Bind.ShownState.Peek() & (WindowState.Active | WindowState.Hidden | WindowState.Covered)) != WindowState.Active)
+            if (_isHidden || SystemWindow is not { } system || system._isHidden || (Bind.ShownState.Peek() & (WindowState.Active | WindowState.Hidden | WindowState.Covered)) != WindowState.Active)
             {
                 return false;
             }
 
-            foreach (var layer in _layers)
+            foreach (var layer in system._layers)
             {
                 if (layer.IsWindowCovered && layer.IsEffectivelyVisible)
                 {
@@ -70,8 +70,29 @@ public partial class Window
         if (_watches is { } watches && watches.Remove(watch) && watches.Count == 0)
         {
             _watches = null;
-            WatchViews(0);
+            if (SystemWindow is { } system && system.FindWatched() is null)
+            {
+                system.WatchViews(0);
+            }
         }
+    }
+
+    /// <summary>Gets this window and those in it that somebody watches, or <see langword="null"/> when nobody watches any.</summary>
+    private List<Window>? FindWatched()
+    {
+        List<Window>? found = _watches is null ? null : [this];
+        if (Inner is not null && Application is { OpenWindows: var windows })
+        {
+            for (var i = 0; i < windows.Count; i++)
+            {
+                if (windows[i] is { IsInner: true, _watches: not null } window && ReferenceEquals(window.SystemWindow, this))
+                {
+                    (found ??= []).Add(window);
+                }
+            }
+        }
+
+        return found;
     }
 
     /// <summary>A window has shown a scene for the first time, or can no longer show it.</summary>
@@ -80,11 +101,14 @@ public partial class Window
     /// <param name="time">When it was seen.</param>
     internal void OnSceneSeen(WindowView view, long scene, TimeSpan time)
     {
-        if (_watches is { } watches)
+        if (FindWatched() is { } windows)
         {
-            foreach (var watch in watches)
+            foreach (var window in windows)
             {
-                watch.OnSeen(view, scene, time);
+                foreach (var watch in window._watches!)
+                {
+                    watch.OnSeen(view, scene, time);
+                }
             }
         }
     }
@@ -95,7 +119,7 @@ public partial class Window
     /// </summary>
     internal void UpdateWatches()
     {
-        if (_watches is null || Application is not { } application)
+        if (FindWatched() is null || Application is not { } application)
         {
             return;
         }
@@ -106,41 +130,52 @@ public partial class Window
             loop.RunFrames();
         }
 
-        if (_isSceneInvalid || loop.IsFrameRequested)
+        if (FindWatched() is not { } windows)
         {
-            // It waits for something, such as another size, or the windows have no end.
-            LeaveContent();
+            return;
         }
-        else if (_watches is { } watches && View is not null)
+
+        foreach (var window in windows)
         {
-            // A name for screen readers changes no picture.
-            var (parts, canBeSeen) = _getContent!();
-            if (!watches.TrueForAll(watch => watch.IsContent(parts, canBeSeen)))
+            if (_isSceneInvalid || loop.IsFrameRequested)
             {
-                LeaveContent();
-                InvalidateScene();
+                // It waits for something, such as another size, or the windows have no end.
+                window.LeaveContent();
+            }
+            else if (window._watches is { } watches && View is not null)
+            {
+                // A name for screen readers changes no picture.
+                var (parts, canBeSeen) = window._getContent!();
+                if (!watches.TrueForAll(watch => watch.IsContent(parts, canBeSeen)))
+                {
+                    window.LeaveContent();
+                    InvalidateScene();
+                }
             }
         }
     }
 
     private void WatchScene(WindowView view)
     {
-        if (_watches is not { } watches)
+        if (FindWatched() is not { } windows)
         {
             return;
         }
 
-        var (parts, canBeSeen) = _getContent!();
-        var isNew = false;
-        foreach (var watch in watches)
+        foreach (var window in windows)
         {
-            isNew |= watch.OnScene(SceneNumber, parts, canBeSeen, view);
-        }
+            var (parts, canBeSeen) = window._getContent!();
+            var isNew = false;
+            foreach (var watch in window._watches!)
+            {
+                isNew |= watch.OnScene(SceneNumber, parts, canBeSeen, view);
+            }
 
-        if (isNew)
-        {
-            WatchViews(SceneNumber);
-            WatchState();
+            if (isNew)
+            {
+                WatchViews(SceneNumber);
+                window.WatchState();
+            }
         }
     }
 
@@ -158,9 +193,23 @@ public partial class Window
     {
         var parts = new List<SeenPart>();
         var canBeSeen = SeenPart.Add(parts, this);
-        foreach (var layer in _layers)
+        foreach (var layer in SystemWindow!._layers)
         {
-            canBeSeen &= !layer.IsEffectivelyVisible || SeenPart.Add(parts, layer);
+            if (!layer.IsEffectivelyVisible)
+            {
+                continue;
+            }
+
+            if (!IsInner || (layer.InnerOwner is { } owner && IsSelfOrAround(owner)))
+            {
+                canBeSeen &= SeenPart.Add(parts, layer);
+            }
+            else if (!layer.HasWindow)
+            {
+                // A menu or a dialog of something else lies over this window.
+                var place = layer.Scrim.IsInherited ? new RectF64(layer.Frame.GetPositionInWindow(), layer.Frame.Bind.Size.Peek()) : layer.SystemWindow!.Bounds;
+                canBeSeen &= !place.IntersectsWith(new RectF64(GetPositionInWindow(), Bind.Size.Peek()));
+            }
         }
 
         return (parts, canBeSeen);

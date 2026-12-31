@@ -247,7 +247,7 @@ internal sealed class SnapshotBuilder
         var isInLayer = false;
         for (var around = visual; around is not null; around = around.Parent)
         {
-            if ((around.ClipToBounds && !isInLayer) || around is Window)
+            if (((around.ClipToBounds || around is Window) && !isInLayer) || ReferenceEquals(around, visual.SystemWindow))
             {
                 bounds = RectF64.Intersect(bounds, GetBounds(around, isAtRest));
             }

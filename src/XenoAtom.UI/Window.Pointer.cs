@@ -70,8 +70,8 @@ public partial class Window
     private void DispatchPointer(in InputEvent input)
     {
         // The scene that the user has seen can be old. What was hidden since, or is behind a new dialog, gets nothing.
-        var target = _targets.GetValueOrDefault(input.Target);
-        target = CanHavePointer(target) ? target : null;
+        var found = _targets.GetValueOrDefault(input.Target);
+        var target = CanHavePointer(found) ? found : null;
 
         // While a visual has the pointer, no other one shows that the pointer is over it.
         SetHovered(_captured is null || (target is not null && IsInPlace(_captured, target)) ? target : null);
@@ -79,7 +79,7 @@ public partial class Window
         {
             case InputEventKind.PointerPressed:
                 _firstKey = null;
-                Press(target, input);
+                Press(found, target, input);
                 break;
             case InputEventKind.PointerReleased when _press.IsOf(input) && _press.Button == input.Button:
                 Release(target, input);
@@ -118,9 +118,12 @@ public partial class Window
         }
     }
 
-    private void Press(Visual? target, in InputEvent input)
+    /// <param name="found">What is under the pointer, also when a dialog keeps it.</param>
+    /// <param name="target">The same when it can be used, or <see langword="null"/>.</param>
+    /// <param name="input">The event.</param>
+    private void Press(Visual? found, Visual? target, in InputEvent input)
     {
-        IsFocusVisible = false;
+        SetFocusVisible(false);
         if (_press.IsDown && !(_captured is not null && _press.IsOf(input) && _press.Button != input.Button))
         {
             // The button has gone up somewhere else, or it is another finger or another button while nobody wants the first one.
@@ -138,6 +141,7 @@ public partial class Window
 
             ClosePassed(target);
             var focused = _focused;
+            Inner?.OnPressed(found);
             FocusFrom(target);
             HasPressMovedFocus = !ReferenceEquals(_focused, focused);
 
@@ -437,7 +441,7 @@ public partial class Window
     }
 
     /// <summary>Gets where an event happens: at what is under the pointer, else at who holds the pointer, else at the window or the dialog in it.</summary>
-    private Visual GetSource(Visual? target) => target ?? _captured ?? (Visual?)ModalLayer ?? this;
+    private Visual GetSource(Visual? target) => target ?? _captured ?? (Visual?)FindModalLayer(inner: null) ?? this;
 
     private bool IsInside(Visual? target) => _captured is null || (target is not null && IsInPlace(_captured, target));
 

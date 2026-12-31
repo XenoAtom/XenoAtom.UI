@@ -913,6 +913,16 @@ internal sealed class Scene
         }
 
         ref readonly var opening = ref _openings.AsSpan()[group.Opening - 1];
+        if (opening.Radius > 0)
+        {
+            using (recorder.Clip(new RoundedRectF64(opening.Rect, opening.Radius), GetMatrix(place, default)))
+            {
+                Draw(recorder, group.Start, group.End, place, ref next);
+            }
+
+            return;
+        }
+
         using (recorder.Clip(opening.Rect, opening.GetMatrix() * GetMatrix(place, default)))
         {
             Draw(recorder, group.Start, group.End, place, ref next);

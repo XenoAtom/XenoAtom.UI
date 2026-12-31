@@ -28,10 +28,69 @@ public partial class Window
     public partial bool IsFocusVisible { get; private set; }
 
     /// <summary>Gets where a key begins its way: at the visual with the keyboard, or where it was.</summary>
-    private Visual KeySource => _focused ?? GetFocusPlace()?.Parent ?? (Visual?)ModalLayer ?? this;
+    internal Visual KeySource => _focused ?? GetFocusPlace()?.Parent ?? (Visual?)ModalLayer ?? Inner?.Active ?? this;
+
+    /// <summary>Gets the visual that has the keyboard, or the place where it was.</summary>
+    internal Visual? KeyPlace => _focused ?? GetFocusPlace()?.Parent;
 
     /// <summary>A key with Alt or Ctrl has moved the keyboard. <see cref="IsFocusVisible"/> does not follow such a key by itself, because most of them are shortcuts.</summary>
-    internal void ShowFocus() => IsFocusVisible = true;
+    internal void ShowFocus() => SetFocusVisible(true);
+
+    private void SetFocusVisible(bool isVisible)
+    {
+        IsFocusVisible = isVisible;
+        Inner?.Mirror();
+    }
+
+    /// <summary>For the side of the system window: lets a window in it know what the user would see of the keyboard.</summary>
+    internal void MirrorFocus(Visual? focused, bool isFocusVisible) => (FocusedVisual, IsFocusVisible) = (focused, isFocusVisible);
+
+    /// <summary>Remembers what has the keyboard, before the window goes to another place.</summary>
+    internal void KeepFocus()
+    {
+        if (FocusedVisual is { } focused)
+        {
+            GetInput().LastFocused = focused;
+        }
+    }
+
+    /// <summary>Gives the keyboard to what had it in another place.</summary>
+    internal void FocusLast()
+    {
+        if (Input?.LastFocused is { } last && IsInPlace(this, last))
+        {
+            SetFocus(last);
+        }
+    }
+
+    /// <summary>Gives the keyboard to a window in this one: to the visual that had it there last, or else to the window itself.</summary>
+    /// <param name="root">The window, or the dialog that has to be answered first in it.</param>
+    internal void FocusRoot(Visual root)
+    {
+        if (root is Layer)
+        {
+            if (!root.IsSelfOrAround(_focused))
+            {
+                FocusIn(root);
+            }
+
+            return;
+        }
+
+        if (IsInPlace(root, KeySource) || (root.Input?.LastFocused is { } last && IsInPlace(root, last) && SetFocus(last)))
+        {
+            return;
+        }
+
+        (_focusPlace, _lostFocus) = (null, null);
+        SetFocus(null);
+        if (_focused is null)
+        {
+            // Without a control, the keys go to the window. Tab begins at its first control.
+            _focusPlace = (root, 0);
+            Inner?.OnFocusMoved();
+        }
+    }
 
     internal bool SetFocus(Visual? visual)
     {
@@ -96,6 +155,7 @@ public partial class Window
             }
         }
 
+        Inner?.OnFocusMoved();
         return ReferenceEquals(_focused, visual);
     }
 
@@ -197,7 +257,7 @@ public partial class Window
         }
 
         var scope = parent;
-        while (scope is { Input: null or { FocusScope: FocusScope.None }, PlaceParent: { } around })
+        while (!scope.TakesWholePlace && scope is { Input: null or { FocusScope: FocusScope.None }, PlaceParent: { } around })
         {
             scope = around;
         }
@@ -265,6 +325,9 @@ public partial class Window
                     SetFocus(null);
                 }
 
+                break;
+            default:
+                Inner?.Navigate(input);
                 break;
         }
     }
@@ -459,7 +522,7 @@ public partial class Window
         var modal = ModalLayer;
         if (modal is null)
         {
-            Search(this);
+            Search(Inner?.Active ?? this);
         }
 
         for (var i = modal is null ? 0 : _layers.IndexOf(modal); i < _layers.Count; i++)

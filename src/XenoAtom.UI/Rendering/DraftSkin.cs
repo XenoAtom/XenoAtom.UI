@@ -196,6 +196,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => DraftSplitterHandle.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<WindowBorder> GetWindowBorder(WindowBorder border) => DraftWindowBorder.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;
 
     /// <inheritdoc/>

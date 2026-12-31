@@ -33,7 +33,18 @@ public partial class Window
     internal void FindCommands(Action<Visual?, CommandCollection> found)
     {
         VerifyAccess();
-        using var route = new EventRoute(KeySource, isKey: true);
+        if (_place is not null)
+        {
+            (SystemWindow ?? this).FindCommands(IsSelfOrAround(SystemWindow?.KeySource) ? SystemWindow!.KeySource : this, found);
+            return;
+        }
+
+        FindCommands(KeySource, found);
+    }
+
+    private void FindCommands(Visual source, Action<Visual?, CommandCollection> found)
+    {
+        using var route = new EventRoute(source, isKey: true);
         for (var i = 0; i < route.Count; i++)
         {
             if (route[i] is { Input.Commands: CommandCollection commands, IsEffectivelyEnabled: true } visual)

@@ -47,16 +47,22 @@ public partial class Window
     }
 
     /// <summary>Gets whether the application draws the title and the edges, and the window system can leave them to it.</summary>
-    internal bool HasOwnFrame => FrameKind == WindowFrameKind.Content && ((Application?.Features ?? 0) & PlatformFeatures.WindowParts) != 0;
+    internal bool HasOwnFrame => _place is not null ? FrameKind != WindowFrameKind.None : FrameKind == WindowFrameKind.Content && ((Application?.Features ?? 0) & PlatformFeatures.WindowParts) != 0;
 
     /// <summary>Gets whether the system draws the title of this window.</summary>
-    internal bool HasSystemTitle => FrameKind == WindowFrameKind.System || (FrameKind == WindowFrameKind.Content && !HasOwnFrame);
+    internal bool HasSystemTitle => _place is null && (FrameKind == WindowFrameKind.System || (FrameKind == WindowFrameKind.Content && !HasOwnFrame));
+
+    /// <summary>Gets whether the user can put the window away. One that belongs to another one goes with it.</summary>
+    internal bool CanMinimize => _owner is null && !IsTool;
+
+    /// <summary>Gets whether the window can fill the display: not one with a size of its own or with a limit.</summary>
+    internal bool CanMaximize => CanResize && !IsTool && !SizeToContent && !HasLargestSize;
 
     private Visual? UntrackedContent => UntrackedChildren is [.., var last] && !ReferenceEquals(last, _titlePlace) ? last : null;
 
     /// <summary>Gets whether nobody else shows where the window ends. One that fills the display has no edge.</summary>
     private bool HasPlainEdge
-        => HasOwnFrame && (Application!.Features & PlatformFeatures.PlainEdges) != 0 && (State & (WindowState.Maximized | WindowState.FullScreen)) == 0;
+        => _place is null && HasOwnFrame && (Application!.Features & PlatformFeatures.PlainEdges) != 0 && (State & (WindowState.Maximized | WindowState.FullScreen)) == 0;
 
     /// <summary>Gives the window its bar when the application has said nothing about it. The kind of the frame can be another one than when it was open before.</summary>
     private void MakeTitleBar()
@@ -95,6 +101,21 @@ public partial class Window
             _titlePlace = place;
             InsertChild(0, place);
         }
+    }
+
+    /// <summary>Answers the area: how large the content wants to be, within the limits of the app. Only one with <see cref="SizeToContent"/> is asked.</summary>
+    internal SizeHints MeasureInner(MeasureContext context)
+    {
+        if (_place is null || !SizeToContent)
+        {
+            return new SizeHints(_place is null ? Size : default);
+        }
+
+        var (min, max) = (LeastSize, LargestSize);
+        var room = SizeF64.Min(new SizeF64(context.Constraints.MaxWidth, context.Constraints.MaxHeight), new SizeF64(max.Width > 0 ? max.Width : double.PositiveInfinity, max.Height > 0 ? max.Height : double.PositiveInfinity));
+        var title = _titlePlace is { } bar ? context.Measure(bar, LayoutConstraints.Unbounded).Natural : default;
+        var natural = UntrackedContent is { } content ? context.Measure(content, new LayoutConstraints(room.Width, Math.Max(0, room.Height - title.Height))).Natural : default;
+        return new SizeHints(context.RoundUp(LimitSize(new SizeF64(Math.Max(natural.Width, title.Width), natural.Height + title.Height))));
     }
 
     /// <summary>Finds the size that the bar needs.</summary>

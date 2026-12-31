@@ -819,6 +819,7 @@ class UIStrings
   virtual string MoveLinesDown { get; }
   virtual string MoveLinesUp { get; }
   virtual string MoveNode { get; }
+  virtual string MoveWindow { get; }
   virtual string NextMonth { get; }
   virtual string NextTab { get; }
   virtual string No { get; }
@@ -847,6 +848,7 @@ class UIStrings
   virtual string ReplaceInText { get; }
   virtual string ReplaceWith { get; }
   virtual string ResizeParts { get; }
+  virtual string ResizeWindow { get; }
   virtual string Restore { get; }
   virtual string RunHint { get; }
   virtual string Saturation { get; }
@@ -1022,13 +1024,17 @@ sealed class Window : Visual
   Window(string title)
   Application? Application { get; }
   [Bindable] ThemeColor Background { get; set; }
+  [Bindable] [DefaultValue(true)] bool CanResize { get; set; }
   Visual? Content { get; set; }
   [Bindable] Visual? FocusedVisual { get; }
   WindowFrameKind FrameKind { get; set; }
   [Bindable] Bitmap? Icon { get; set; }
   bool IsActive { get; }
+  bool IsAlwaysOnTop { get; set; }
   [Bindable] bool IsFocusVisible { get; }
   bool IsModal { get; set; }
+  [Bindable] bool IsMovedByContent { get; set; }
+  bool IsTool { get; set; }
   Window? Owner { get; set; }
   string? PlacementKey { get; set; }
   [Bindable] double Scale { get; }
@@ -2829,10 +2835,36 @@ sealed class VisualPart : FlowPart
 sealed class WaitingRow : ItemRow // only the library creates one
   [Bindable] bool HasFailed { get; }
 
+sealed class WindowArea : Visual
+  WindowArea()
+  [Bindable] Window? ActiveWindow { get; }
+  Visual? Content { get; set; }
+  IReadOnlyList<Window> Windows { get; }
+  event EventHandler<WindowPlaceChangedEventArgs> PlaceChanged
+  void Cascade()
+  RectF64 GetPlace(Window window)
+  void SetPlace(Window window, RectF64 place)
+  void Show(Window window)
+  void Tile()
+
+sealed class WindowBorder : Control // only the library creates one
+  RectF64 Edge { get; }
+  bool HasEdge { get; }
+  [Bindable] bool IsMovedByKeys { get; }
+  bool IsWindowActive { get; }
+  [Bindable] ThemeColor? Scrim { get; }
+  Window ShownWindow { get; }
+
 sealed class WindowButton : Pressable // only the library creates one
   bool IsRestoring { get; }
   bool IsWindowActive { get; }
   WindowPart Part { get; }
+
+sealed class WindowPlaceChangedEventArgs : EventArgs
+  WindowPlaceChangedEventArgs(Window window, RectF64 from, RectF64 to)
+  RectF64 From { get; }
+  RectF64 To { get; }
+  Window Window { get; }
 
 sealed class WrapStack : Panel
   WrapStack(params ReadOnlySpan<Visual> children)
@@ -4269,6 +4301,10 @@ class DraftWaitingRow : TimbreWaitingRow
   DraftWaitingRow()
   static DraftWaitingRow Default { get; }
 
+class DraftWindowBorder : TimbreWindowBorder
+  DraftWindowBorder()
+  static DraftWindowBorder Default { get; }
+
 class DraftWindowButton : TimbreWindowButton
   DraftWindowButton()
   static DraftWindowButton Default { get; }
@@ -4283,6 +4319,7 @@ readonly ref struct DrawContext
   void BeginPicture()
   PartScope Clipping(RectF64 rect)
   PartScope Clipping(RectF64 rect, double lean)
+  PartScope ClippingRound(RectF64 rect, double radius)
   void Content(Control control, ThemeColor ink)
   void Draw(Visual child)
   void Draw(Visual child, ThemeColor ink)
@@ -4437,6 +4474,7 @@ class Skin
   virtual ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row)
   virtual ControlRenderer<TreeRow> GetTreeRow(TreeRow row)
   virtual ControlRenderer<WaitingRow> GetWaitingRow(WaitingRow row)
+  virtual ControlRenderer<WindowBorder> GetWindowBorder(WindowBorder border)
   virtual ControlRenderer<WindowButton> GetWindowButton(WindowButton button)
   TPart Part<TPart>(TPart fallback) where TPart : SkinPart
 
@@ -4981,6 +5019,12 @@ class TimbreWaitingRow : ControlRenderer<WaitingRow>
   TimbreWaitingRow()
   static TimbreWaitingRow Default { get; }
   protected virtual void DrawBar(WaitingRow control, DrawContext context, RectF64 bounds)
+
+class TimbreWindowBorder : ControlRenderer<WindowBorder>
+  TimbreWindowBorder()
+  static TimbreWindowBorder Default { get; }
+  protected virtual void DrawShadow(WindowBorder control, DrawContext context, RectF64 edge, double radius)
+  protected virtual double GetRadius(DrawContext context)
 
 class TimbreWindowButton : ControlRenderer<WindowButton>
   TimbreWindowButton()

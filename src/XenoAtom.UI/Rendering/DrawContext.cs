@@ -457,6 +457,20 @@ public readonly ref struct DrawContext
         return new PartScope(_run);
     }
 
+    /// <summary>Cuts off what is drawn until the end of the <c>using</c>, also what moves in it, with round corners.</summary>
+    /// <param name="rect">What is seen.</param>
+    /// <param name="radius">The radius of the corners.</param>
+    /// <returns>The scope. Get <see cref="Recorder"/> again in it and after it.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rect"/> is not finite, or <paramref name="radius"/> is negative or not finite.</exception>
+    public PartScope ClippingRound(RectF64 rect, double radius)
+    {
+        VerifyPlace(rect.TopLeft, nameof(rect));
+        VerifyPlace(new PointF64(rect.Right, rect.Bottom), nameof(rect));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(radius >= 0 && double.IsFinite(radius), true, nameof(radius));
+        _run.BeginOpening(_visual, Move(rect), lean: 0, Math.Min(radius, Math.Min(rect.Width, rect.Height) / 2));
+        return new PartScope(_run);
+    }
+
     /// <summary>Lets what is drawn until the end of the scope go with the thumb of a scroll bar. Draw it at <see cref="ScrollBar.Thumb"/>.</summary>
     /// <param name="bar">The scroll bar that is drawn.</param>
     /// <returns>The scope of the thumb. Get <see cref="Recorder"/> again in it and after it.</returns>

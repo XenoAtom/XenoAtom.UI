@@ -70,13 +70,19 @@ internal readonly record struct SeenPart(Visual Visual, WindowView? View, RectF6
                 States = semantics.States & ~SemanticStates.Pressed,
             };
             parts.Add(part);
-            isSeen = part.SaysNothing || CanBeSeen(visual);
+            isSeen = part.SaysNothing || (CanBeSeen(visual) && visual.SystemWindow!.Inner?.IsCovered(visual, part.Bounds) != true);
         }
 
         if (!semantics.IsSecret)
         {
             foreach (var child in visual.UntrackedChildren)
             {
+                if (child.ShowsWindow)
+                {
+                    // A window in this one says something of its own.
+                    continue;
+                }
+
                 isSeen &= Add(parts, child);
             }
         }

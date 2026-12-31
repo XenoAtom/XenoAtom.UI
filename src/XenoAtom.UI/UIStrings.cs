@@ -411,6 +411,12 @@ public class UIStrings
     /// <summary>Gets the name of the same button while the window fills the display.</summary>
     public virtual string Restore => "Restore";
 
+    /// <summary>Gets the text of the command with which the arrow keys move a window in a <see cref="Controls.WindowArea"/>.</summary>
+    public virtual string MoveWindow => "Move";
+
+    /// <summary>Gets the text of the command with which the arrow keys change the size of a window in a <see cref="Controls.WindowArea"/>.</summary>
+    public virtual string ResizeWindow => "Size";
+
     /// <summary>Gets the name of the button for what has no room, such as in a <see cref="Controls.MenuBar"/>. A screen reader says it.</summary>
     public virtual string More => "More";
 
