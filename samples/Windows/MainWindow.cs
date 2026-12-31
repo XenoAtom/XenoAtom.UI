@@ -15,7 +15,7 @@ internal static class MainWindow
 {
     public static Window Create()
     {
-        var window = new Window("Windows") { Width = 460, Height = 680, MinWidth = 420, MinHeight = 640, PlacementKey = "main", Background = ThemeColor.Chassis };
+        var window = new Window("Windows") { Width = 460, Height = 720, MinWidth = 420, MinHeight = 680, PlacementKey = "main", Background = ThemeColor.Chassis };
         var isMoving = new State<bool>(false);
         var isRight = new State<bool>(false);
         window.Content = new VStack(
@@ -37,6 +37,10 @@ internal static class MainWindow
                     new HStack(
                         new Button("A question").Click(() => _ = Question.AskAsync(window)),
                         new Button("That asks").Click(() => Show(CreateAsking()))).Spacing(8),
+                    new HStack(
+                        new Button("A tool").Click(() => Show(new Window("A tool") { Width = 200, Height = 240, Owner = window, IsTool = true, Content = Text("It is not in the task bar.") })),
+                        new Button("A note").Click(() => Show(CreateNote())),
+                        new Button("On top").Click(() => Show(new Window("On top") { Width = 300, Height = 160, IsAlwaysOnTop = true, CanResize = false, Content = Text("It stays above other apps.") }))).Spacing(8),
                     new HStack(
                         new Button("With a menu").Click(() => Show(OwnTitle.CreateWindow())),
                         new Button("Title of the system").Click(() => Show(new Window("Title of the system") { Width = 300, Height = 160, FrameKind = WindowFrameKind.System, Content = Text("The system draws the title.") }))).Spacing(8)).Spacing(12)).Padding(16).HorizontalAlignment(HorizontalAlignment.Stretch),
@@ -75,6 +79,14 @@ internal static class MainWindow
             isRight.Value = !isRight.Value;
             await Task.Delay(TimeSpan.FromSeconds(1));
         }
+    }
+
+    /// <summary>Creates a window without a title and with round corners. Its content moves it.</summary>
+    private static Window CreateNote()
+    {
+        var window = new Window("A note") { Width = 260, Height = 150, FrameKind = WindowFrameKind.None, TitleBar = null, IsMovedByContent = true, IsTransparent = true };
+        window.Content = new Plate(new VStack(new TextBlock("Drag me."), new Button("Close").Click(window.Close)).Spacing(12)).Padding(16);
+        return window;
     }
 
     /// <summary>Creates a window that closes only after a question.</summary>
