@@ -172,6 +172,16 @@ public sealed class LoopTests
         }
     }
 
+    /// <summary>A renderer that makes a spinner of others gives them the look of the first one. This one is already around them.</summary>
+    [TestMethod]
+    public void AComposedLook_IsNotUsedAgainInItself()
+    {
+        var look = new FramedLook();
+        using var app = TestApplication.Show(new VStack(new Spinner { Look = look }));
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(1, look.Count);
+    }
+
     /// <summary>In each theme and size, a look says that something goes on also when it stands still.</summary>
     [TestMethod]
     [DynamicData(nameof(Looks))]
@@ -291,6 +301,17 @@ public sealed class LoopTests
             using var app = TestApplication.Show(new Spinner { Look = GetLook(name), Height = 64 }.FlowDirection(direction));
             app.Advance(TimeSpan.FromSeconds(1.33));
             return app.Capture();
+        }
+    }
+
+    private sealed class FramedLook : ComposedRenderer<Spinner>
+    {
+        public int Count { get; private set; }
+
+        protected override Visual Build(Spinner control)
+        {
+            Assert.IsLessThan(5, ++Count, "It is made in itself.");
+            return new Plate(new Spinner().Look(() => control.Look));
         }
     }
 
