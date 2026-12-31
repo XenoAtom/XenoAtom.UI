@@ -18,7 +18,4 @@ public sealed record EditorOptions
 
     /// <summary>Gets whether words are offered while somebody writes.</summary>
     public bool Completes { get; init; } = true;
-
-    /// <summary>Gets how wide the tree is, in units with texts of 100 %.</summary>
-    public double TreeWidth { get; init; } = 268;
 }

@@ -249,7 +249,11 @@ public sealed class WorkFolder : IDisposable
     }
 
     // Like a handler of an event: nobody waits for the end.
-    private async void Refresh(string way)
+    private async void Refresh(string way) => await RefreshAsync(way);
+
+    /// <summary>Reads one folder of the tree again, when the tree has read it before.</summary>
+    /// <param name="way">Its way, or an empty text for the open one.</param>
+    internal async Task RefreshAsync(string way)
     {
         var folder = way.Length > 0 ? Find(way) : null;
         if (_isDisposed || (way.Length > 0 && folder is not { Children.IsLoaded: true }))

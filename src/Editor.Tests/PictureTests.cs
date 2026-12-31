@@ -76,6 +76,31 @@ public class PictureTests
             Save(bench, $"two-{look}");
         }
 
+        // The first start, one folder, and as many as somebody has after a year.
+        foreach (var count in (int[])[0, 1, 20])
+        {
+            using var bench = new EditorBench(s_size, theme, folder: "");
+            bench.App.Run(() => bench.Session.Recall(new EditorMemory
+            {
+                Folders = [.. Enumerable.Range(0, count).Select(static i => new KnownFolder(
+                    $"/work/{((string[])["Tideline", "harbor-map", "Station.Tools", "moon", "notes"])[i % 5]}{(i < 5 ? "" : $"-{i / 5}")}",
+                    default,
+                    i % 3 == 0 ? "main" : $"fix/line-{i}",
+                    40 + (i * i * 17),
+                    [new KnownShare(((string[])["C#", "JSON", "Text", "XML", "Script"])[i % 5], .7), new KnownShare("Settings", .3)],
+                    ["readme.md", $"src/Part{i}.cs"]))],
+            }));
+            Save(bench, $"start-{count}-{look}");
+        }
+
+        using (var bench = new EditorBench(new SizeF64(560, 800), theme))
+        {
+            bench.Open("src/Tideline/Station.cs");
+            Save(bench, $"small-{look}");
+            bench.Find("tide");
+            Save(bench, $"small-find-{look}");
+        }
+
         void Save(EditorBench bench, string name)
         {
             bench.App.FinishMotion();

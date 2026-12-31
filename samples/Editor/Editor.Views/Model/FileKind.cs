@@ -11,12 +11,14 @@ namespace Editor.Model;
 /// <summary>What the app knows about files with the same ending: a name, a color and a sign, and how their text is read.</summary>
 public sealed class FileKind
 {
+    private static readonly List<FileKind> s_all = [];
     private static readonly Dictionary<string, FileKind> s_byEnding = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, FileKind> s_byName = new(StringComparer.OrdinalIgnoreCase);
 
     private FileKind(string name, ThemeColor hue, IconData sign, params ReadOnlySpan<string> endings)
     {
         (Name, Hue, Sign) = (name, hue, sign);
+        s_all.Add(this);
         foreach (var ending in endings)
         {
             // A name begins with a slash here, because an ending has no name before it.
@@ -64,7 +66,11 @@ public sealed class FileKind
     public static FileKind Media { get; } = new("Picture or sound", ThemeColor.Chart3, FileSigns.Picture, ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".icns", ".tif", ".tiff", ".avif", ".psd", ".wav", ".mp3", ".ogg", ".flac", ".mp4", ".mov", ".webm", ".ttf", ".otf", ".woff", ".woff2");
 
     /// <summary>All others.</summary>
-    public static FileKind Other { get; } = new("Text", ThemeColor.InkFaint, FileSigns.Lines) { Brackets = "(){}[]" };
+    public static FileKind Other { get; } = new("Plain text", ThemeColor.InkFaint, FileSigns.Lines) { Brackets = "(){}[]" };
+
+    /// <summary>Finds a kind by its <see cref="Name"/>. For one that nobody knows it is <see cref="Other"/>.</summary>
+    /// <param name="name">The name.</param>
+    public static FileKind Find(string? name) => s_all.Find(kind => kind.Name == name) ?? Other;
 
     /// <summary>Gets the name that the user reads.</summary>
     public string Name { get; }

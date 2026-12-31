@@ -19,7 +19,7 @@
     <!-- What two samples need stays in one place. -->
     <Compile Include="..\..\Gallery\Code\*.cs" LinkBase="Code" />
     <Compile Include="..\..\Files\Files.Views\Model\DiskThread.cs" Link="Model\DiskThread.cs" />
-    <Compile Include="..\..\Files\Files.Views\Views\ContentSlot.cs" Link="Views\ContentSlot.cs" />
+    <Compile Include="..\..\Files\Files.Views\Model\FileNames.cs" Link="Model\FileNames.cs" />
     <Compile Include="..\..\Files\Files.Views\Views\Follower.cs" Link="Views\Follower.cs" />
   </ItemGroup>
 </Project>

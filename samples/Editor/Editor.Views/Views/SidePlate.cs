@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using Editor.Model;
+using Files.Model;
 using Files.Views;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
@@ -29,8 +30,13 @@ internal sealed class SidePlate
         Filter = new SearchBox { Name = "Filter files", Placeholder = "Filter files", HorizontalAlignment = HorizontalAlignment.Stretch };
         var refresh = new Command("Read the folder again", () => context.Session.Folder?.Refresh()) { Icon = Icons.Sync };
         var close = new Command("Close all folders", () => Expanded.Clear()) { Icon = Icons.Collapse };
+        NewFile = new Command("New file", () => _ = CreateAsync(isFolder: false)) { Icon = Icons.FilePlus, Gesture = KeyGesture.Primary(Key.N, KeyModifiers.Alt), CanExecute = () => context.Session.Folder is not null };
+        NewFolder = new Command("New folder", () => _ = CreateAsync(isFolder: true)) { Icon = Icons.FolderPlus, CanExecute = NewFile.CanExecute };
         var more = new Button(new Icon(Icons.MoreVertical)) { Name = "Options of the tree", Kind = ButtonKind.Quiet };
         var menu = new Menu(
+            new MenuItem(NewFile),
+            new MenuItem(NewFolder),
+            new MenuSeparator(),
             new MenuItem(close),
             new MenuItem(refresh),
             new MenuSeparator(),
@@ -42,6 +48,12 @@ internal sealed class SidePlate
         _ = new Follower<string[]>(GetOpenFolders, ways => context.Session.Folder?.Watch(ways)).Start();
         _ = new Follower<(WorkFolder? Folder, string? Path)>(() => (context.Session.Folder, getActive()?.Path), state => Follow(state.Path)).Start();
     }
+
+    /// <summary>Gets the command that creates a file in the folder where somebody is.</summary>
+    public Command NewFile { get; }
+
+    /// <summary>Gets the command that creates a folder there.</summary>
+    public Command NewFolder { get; }
 
     /// <summary>Gets the visual.</summary>
     public Visual Visual { get; }
@@ -81,7 +93,7 @@ internal sealed class SidePlate
         var tree = Tree = new TreeView<TreeNode, string>(folder.Items, static node => node.Way, static node => node.Children, CreateRow)
         {
             Name = "Files",
-            ItemText = static node => node.Name,
+            ItemText = node => IsChanged(node) ? $"{node.Name}, {UIStrings.Of(_context.Window.Content!).TabIsNotSaved}" : node.Name,
             Expanded = Expanded,
             SelectionMode = SelectionMode.One,
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -103,7 +115,102 @@ internal sealed class SidePlate
                 _open(folder.GetPath(e.Value.Way), true);
             }
         });
+        tree.Rename = new TreeRename<TreeNode>(static node => node.Name, Rename)
+        {
+            Check = static (_, name) => FileNames.Check(name),
+
+            // The ending says what a file is, so it stays unless somebody wants another one.
+            GetSelected = static (node, name) => !node.IsFolder && name.LastIndexOf('.') is > 0 and var end ? end : name.Length,
+        };
+        var rename = new Command("Rename", () => { tree.BeginRename(); }) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = HasNode };
+        var delete = new Command("Move to trash", () =>
+        {
+            if (tree.TryGetCurrent(out var node))
+            {
+                _ = _context.Session.MoveToTrashAsync(GetPath(folder, node));
+            }
+        }) { Icon = Icons.Trash, Gesture = OperatingSystem.IsMacOS() ? KeyGesture.Primary(Key.Backspace) : new KeyGesture(Key.Delete), CanExecute = HasNode };
+        var copy = new Command("Copy the path", () =>
+        {
+            if (tree.TryGetCurrent(out var node) && _context.Application.Clipboard is { } clipboard)
+            {
+                _ = clipboard.SetTextAsync(GetPath(folder, node));
+            }
+        }) { Icon = Icons.Copy, CanExecute = HasNode };
+        var show = new Command("Show in the system", async () =>
+        {
+            if (tree.TryGetCurrent(out var node) && (_context.Application.Launcher is not { } launcher || !await launcher.ShowInFolderAsync(new FileGrant(GetPath(folder, node)))))
+            {
+                _context.Say("The system does not show it.");
+            }
+        }) { Icon = Icons.External, CanExecute = () => folder.Disk.IsOfComputer && HasNode() };
+        tree.Commands.Add(delete);
+        tree.ContextMenu(() => HasNode()
+            ? new Menu(new MenuItem(NewFile), new MenuItem(NewFolder), new MenuSeparator(), new MenuItem(copy), new MenuItem(show), new MenuSeparator(), new MenuItem(rename), new MenuItem(delete) { IsDanger = true })
+            : new Menu(new MenuItem(NewFile), new MenuItem(NewFolder)));
         return tree;
+
+        bool HasNode() => tree.TryGetCurrent(out _);
+    }
+
+    private static string GetPath(WorkFolder folder, TreeNode node) => folder.GetPath(node.Way.TrimEnd('/'));
+
+    /// <summary>Asks for a name and creates a file or a folder, in the folder of the tree where somebody is.</summary>
+    private async Task CreateAsync(bool isFolder)
+    {
+        if (_context.Session.Folder is not { } folder)
+        {
+            return;
+        }
+
+        var way = Tree is { } tree && tree.TryGetCurrent(out var node) ? node.IsFolder ? node.Way : node.Parent?.Way ?? "" : "";
+        var name = await NameDialog.AskAsync(
+            _context,
+            $"New {(isFolder ? "folder" : "file")} in {(way.Length > 0 ? way.TrimEnd('/') : folder.Name)}",
+            "Create",
+            isFolder ? "A name, or several folders such as views/start" : "A name with its ending. Folders before it are made, too, such as views/Start.cs",
+            "",
+            NameDialog.CheckWay);
+        if (name is not null && folder == _context.Session.Folder && await _context.Session.CreateAsync(way, name.TrimEnd('/'), isFolder) is { } created)
+        {
+            if (isFolder)
+            {
+                await RevealAsync(created);
+            }
+            else
+            {
+                _open(folder.GetPath(created), true);
+            }
+        }
+    }
+
+    // Like a handler of an event: nobody waits for the end.
+    private async void Rename(TreeNode node, string name)
+    {
+        if (_context.Session.Folder is not { } folder || name == node.Name)
+        {
+            return;
+        }
+
+        // A folder that is open stays open, and so does all in it.
+        var (from, to) = (node.Way, $"{node.Parent?.Way}{name}{(node.IsFolder ? "/" : "")}");
+        var opened = Expanded.Keys.Where(way => way.StartsWith(from, StringComparison.Ordinal) && node.IsFolder).ToArray();
+        foreach (var way in opened)
+        {
+            Expanded.Add(to + way[from.Length..]);
+        }
+
+        var isDone = await _context.Session.RenameAsync(GetPath(folder, node), name);
+        foreach (var way in opened)
+        {
+            Expanded.Remove(isDone ? way : to + way[from.Length..]);
+        }
+
+        // The tree goes to the open file by itself.
+        if (isDone && !(_getActive()?.Path is { } path && folder.GetWay(path) == to))
+        {
+            await RevealAsync(to);
+        }
     }
 
     private HStack CreateRow(State<TreeNode> item)
@@ -111,7 +218,7 @@ internal sealed class SidePlate
         var sign = new ZStack(
             new If(() => item.Value.IsFolder, () => Drawing.ForFolder(_context, () => Expanded.Contains(item.Value.Way), () => item.Value.IsIgnored ? ThemeColor.InkOff : ThemeColor.InkFaint), () => Drawing.ForKind(_context, () => item.Value.Kind)));
         var name = new TextBlock(() => item.Value.Name) { MaxLines = 1, Trimming = TextTrimming.End }.Color(() => item.Value.IsIgnored ? ThemeColor.InkFaint : ThemeColor.Ink);
-        var change = new Drawing(_context, new SizeF64(7, 7), static (draw, place) => draw.Fill(place, place.Width / 2, ThemeColor.Signal)) { VerticalAlignment = VerticalAlignment.Center };
+        var change = Drawing.ForChange(_context).VerticalAlignment(VerticalAlignment.Center);
         return new HStack(sign, name, change.IsVisible(() => IsChanged(item.Value))) { Spacing = 8 };
     }
 

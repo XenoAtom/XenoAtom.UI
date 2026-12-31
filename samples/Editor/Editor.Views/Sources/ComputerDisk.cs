@@ -73,7 +73,11 @@ public sealed class ComputerDisk(IPlatformTrash? trash) : IDisk
     }
 
     /// <inheritdoc/>
-    public void CreateFile(string path) => new FileStream(path, FileMode.CreateNew).Dispose();
+    public void CreateFile(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        new FileStream(path, FileMode.CreateNew).Dispose();
+    }
 
     /// <inheritdoc/>
     public void CreateFolder(string path)

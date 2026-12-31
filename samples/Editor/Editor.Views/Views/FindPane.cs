@@ -18,6 +18,9 @@ internal sealed class FindPane : IDisposable
     // Somebody who writes a word does not want a search for each letter.
     private static readonly TimeSpan s_delay = TimeSpan.FromMilliseconds(250);
 
+    // Of the text for code, whose letters all have one width.
+    private const double LetterWidth = 7.6;
+
     private readonly EditorContext _context;
     private readonly Action<FoundLine, bool> _open;
     private readonly State<string> _text = new("");
@@ -25,6 +28,7 @@ internal sealed class FindPane : IDisposable
     private readonly State<TextSearchOptions> _options = new(TextSearchOptions.None);
     private readonly State<FolderSearch?> _search = new(null);
     private readonly Run[] _followers;
+    private readonly Computed<int> _letters;
     private int _asked;
 
     /// <summary>Initializes a new instance of the <see cref="FindPane"/> class.</summary>
@@ -48,6 +52,9 @@ internal sealed class FindPane : IDisposable
             .Top(form)
             .Top(new Rule())
             .Center(new ComputedVisual(Build) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
+
+        // In steps, so that a row does not change with each point while somebody moves the seam. What stands around a line needs about 112 units.
+        _letters = new Computed<int>(() => Math.Max(16, (int)((Visual.Size.Width - (112 * context.TextScale)) / (LetterWidth * context.TextScale) / 4) * 4));
         _followers = [new Follower<(string, string, TextSearchOptions, WorkFolder?)>(() => (_text.Value, _files.Value, _options.Value, context.Session.Folder), _ => AskLater()).Start()];
     }
 
@@ -179,20 +186,23 @@ internal sealed class FindPane : IDisposable
         return new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(Drawing.ForKind(_context, () => get()?.Kind ?? FileKind.Other).VerticalAlignment(VerticalAlignment.Center))
             .Right(new TextBlock(() => $"{get()?.Count}") { Kind = TextKind.Numeric, Color = ThemeColor.InkFaint, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 6, 0) })
-            .Center(new HStack(
-                new TextBlock(() => get()?.Name) { Kind = TextKind.LabelStrong, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock(() => get()?.Folder) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle, VerticalAlignment = VerticalAlignment.Center }) { Spacing = 8, Margin = new InsetsF64(8, 0, 0, 0) });
+            .Center(new VStack(
+                new TextBlock(() => get()?.Name) { Kind = TextKind.LabelStrong, MaxLines = 1, Trimming = TextTrimming.Middle },
+                new TextBlock(() => get()?.Folder) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle }.IsVisible(() => get()?.Folder.Length > 0)) { Margin = new InsetsF64(8, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center })
+            .Tooltip(() => get()?.Way);
     }
 
     private DockLayout CreateLine(State<FoundItem> item)
     {
         var get = () => item.Value as FoundLine;
+        var shown = new Computed<(string Text, int Start)>(() => get()?.GetShown(_letters.Value) ?? ("", 0));
         return new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(new TextBlock(() => $"{get()?.Index + 1}") { Kind = TextKind.Code, Color = ThemeColor.InkFaint, TextAlign = TextAlign.End, VerticalAlignment = VerticalAlignment.Center }.MinWidth(() => 30 * _context.TextScale))
-            .Center(new TextBlock(() => get()?.Text) { Kind = TextKind.Code, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(10, 0, 0, 0) }.Spans(() => GetSpans(get())));
+            .Center(new TextBlock(() => shown.Value.Text) { Kind = TextKind.Code, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(10, 0, 0, 0) }.Spans(() => GetSpans(get(), shown.Value.Text.Length, shown.Value.Start)))
+            .Tooltip(() => get()?.Text);
     }
 
     /// <summary>The match is strong and has a color, so it is seen without the color too.</summary>
-    private static TextSpan[] GetSpans(FoundLine? line)
-        => line is null ? [] : [.. line.Matches.Where(match => match.Start >= line.TextStart && match.Start < line.TextStart + line.Text.Length).Select(match => new TextSpan(match.Start - line.TextStart, Math.Min(match.Length, line.TextStart + line.Text.Length - match.Start)) { Color = ThemeColor.Accent, Weight = 700 })];
+    private static TextSpan[] GetSpans(FoundLine? line, int length, int start)
+        => line is null ? [] : [.. line.Matches.Where(match => match.Start >= start && match.Start < start + length).Select(match => new TextSpan(match.Start - start, Math.Min(match.Length, start + length - match.Start)) { Color = ThemeColor.Accent, Weight = 700 })];
 }

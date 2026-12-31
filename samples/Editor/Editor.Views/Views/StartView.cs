@@ -50,7 +50,6 @@ internal sealed class StartView : Component
             SelectionMode = SelectionMode.One,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
-            EmptyContent = () => new TextBlock("The folders that you open are here the next time.") { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap },
         }.TileWidth(() => TileWidth * _context.TextScale).RowHeight(() => FolderTile.UsualHeight * _context.TextScale);
         tiles.OnActivated(e => _openFolder(e.Value.Path));
 
@@ -61,32 +60,32 @@ internal sealed class StartView : Component
             new Button(commands.NewText)) { Spacing = 8 };
         var head = new VStack(
             new TextBlock("Where do you want to work?") { Kind = TextKind.Display, Wrapping = TextWrapping.Wrap },
-            new TextBlock(() => session.Recent.Count == 0 ? "Open a folder, and its files stand at the left." : "Go on in a folder of the last time, or open another one.") { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap },
+            new TextBlock(() => session.Recent.Count == 0 ? "Open a folder, or drop one here. The next time it is in this place." : "Go on in a folder of the last time, or open another one.") { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap },
             begin.Margin(new InsetsF64(0, 16, 0, 0))) { Spacing = 6, Margin = new InsetsF64(0, 0, 0, 26) };
         var last = new If(() => Size.Width >= RoomForLast * _context.TextScale && session.Recent.Any(static folder => folder.Files.Length > 0), CreateLast);
         return new Backdrop(new DockLayout { Padding = new InsetsF64(40, 44, 40, 20), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .MaxWidth(() => WidestPage * _context.TextScale)
             .Top(head)
             .Right(last)
-            .Center(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Top(CreateTitle("Folders").IsVisible(() => session.Recent.Count > 0)).Center(tiles)));
+            .Center(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+                .Top(new TextBlock(() => session.Recent.Count > 0 ? "Folders" : "Four keys to begin with") { Kind = TextKind.Heading, Margin = new InsetsF64(0, 0, 0, 12) })
+                .Center(new If(() => session.Recent.Count > 0, () => tiles, () => KeyList.Create(_context)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })));
     }
-
-    private static TextBlock CreateTitle(string text) => new(text) { Kind = TextKind.Heading, Margin = new InsetsF64(0, 0, 0, 12) };
 
     /// <summary>Makes the list with the files that somebody has used last, those of all folders.</summary>
     private VStack CreateLast()
     {
         var files = new ForEach<(RecentFolder Folder, string Way), string>(GetLast, static file => $"{file.Folder.Path}\n{file.Way}", item =>
         {
-            var name = new TextBlock(() => item.Value.Way[(item.Value.Way.LastIndexOf('/') + 1)..]) { MaxLines = 1, Trimming = TextTrimming.Middle };
-            var place = new TextBlock(() => GetPlace(item.Value.Folder, item.Value.Way)) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle };
+            // Many projects have a file with the same name, so each says its own.
+            var project = new TextBlock(() => item.Value.Folder.Name) { Kind = TextKind.Caption, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 0, 0) };
+            var name = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Left(new TextBlock(() => item.Value.Way[(item.Value.Way.LastIndexOf('/') + 1)..]) { MaxLines = 1, Trimming = TextTrimming.Middle }).Center(project);
+            var place = new TextBlock(() => item.Value.Way.LastIndexOf('/') is > 0 and var end ? item.Value.Way[..end] : "at the top") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle };
             return new Button(new HStack(Drawing.ForKind(_context, () => FileKind.Get(item.Value.Way), 22), new VStack(name, place) { Spacing = 1 }) { Spacing = 11, HorizontalAlignment = HorizontalAlignment.Stretch }) { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Stretch }
-                .Name(() => item.Value.Way).MinHeight(() => 44 * _context.TextScale).Click(() => _openFile(item.Value.Folder.Path, item.Value.Way));
+                .Name(() => $"{item.Value.Way}, {item.Value.Folder.Name}").MinHeight(() => 44 * _context.TextScale).Click(() => _openFile(item.Value.Folder.Path, item.Value.Way));
         });
-        return new VStack(CreateTitle("Files").Margin(new InsetsF64(10, 0, 0, 8)), files) { Margin = new InsetsF64(28, 0, 0, 0) }.Width(() => LastWidth * _context.TextScale);
+        return new VStack(new TextBlock("Files") { Kind = TextKind.Heading, Margin = new InsetsF64(10, 0, 0, 8) }, files) { Margin = new InsetsF64(28, 0, 0, 0) }.Width(() => LastWidth * _context.TextScale);
     }
-
-    private static string GetPlace(RecentFolder folder, string way) => way.LastIndexOf('/') is > 0 and var end ? $"{folder.Name}/{way[..end]}" : folder.Name;
 
     /// <summary>Takes one file of each folder after the other, so that a folder with many does not hide the rest.</summary>
     private IEnumerable<(RecentFolder Folder, string Way)> GetLast()
@@ -197,6 +196,24 @@ internal sealed class StartView : Component
     }
 }
 
+/// <summary>The keys that matter most, for somebody who does not know the app.</summary>
+internal static class KeyList
+{
+    /// <summary>Makes the list.</summary>
+    public static Visual Create(EditorContext context)
+    {
+        var commands = context.Commands;
+        var keys = new Grid { ColumnSpacing = 22, RowSpacing = 11, HorizontalAlignment = HorizontalAlignment.Start, VerticalAlignment = VerticalAlignment.Top }.Columns(Track.Auto, Track.Auto);
+        var row = 0;
+        foreach (var command in (ReadOnlySpan<Command>)[commands.GoToFile, commands.FindInFiles, commands.RunCommand, commands.Split])
+        {
+            keys.Cell(row, 0, new TextBlock(() => command.Text) { Color = ThemeColor.InkSoft }).Cell(row++, 1, new KeyCap(command.Gesture) { HorizontalAlignment = HorizontalAlignment.End });
+        }
+
+        return keys;
+    }
+}
+
 /// <summary>What a side shows without a file: the last ones, and the keys that matter.</summary>
 internal sealed class EmptySide(EditorContext context, Action<string, bool> open) : Component
 {
@@ -207,19 +224,11 @@ internal sealed class EmptySide(EditorContext context, Action<string, bool> open
     {
         var session = context.Session;
         var last = new Computed<IReadOnlyList<string>>(() => session.Folder is { } folder && session.Recent.FirstOrDefault(recent => recent.Path == folder.Path) is { } recent ? [.. recent.Files.Take(MostFiles)] : []);
-        var commands = context.Commands;
-        var keys = new Grid { ColumnSpacing = 22, RowSpacing = 11 }.Columns(Track.Auto, Track.Auto);
-        var row = 0;
-        foreach (var command in (ReadOnlySpan<Command>)[commands.GoToFile, commands.FindInFiles, commands.RunCommand, commands.Split])
-        {
-            keys.Cell(row, 0, new TextBlock(() => command.Text) { Color = ThemeColor.InkSoft }).Cell(row++, 1, new KeyCap(command.Gesture) { HorizontalAlignment = HorizontalAlignment.End });
-        }
-
         return new VStack(
             new If(() => last.Value.Count > 0, () => new VStack(
                 new TextBlock("Go on with") { Kind = TextKind.Heading, Margin = new InsetsF64(10, 0, 0, 8) },
                 new VStack(new ForEach<string, string>(() => last.Value, static way => way, way => CreateFile(way.Value))) { Spacing = 1 }) { Margin = new InsetsF64(-10, 0, 0, 30) }),
-            keys) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            KeyList.Create(context)) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     }
 
     private Button CreateFile(string way)

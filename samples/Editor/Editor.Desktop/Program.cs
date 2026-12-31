@@ -47,9 +47,10 @@ Application.Run((isSoftware ? Desktop.Software : Desktop.Default).WithScreenRead
 #endif
     if (isPractice)
     {
-        return EditorWindow.Create(PracticeDisk.CreateSample(application.TimeProvider, out var project), project);
+        return EditorWindow.Create(PracticeDisk.CreateSample(application.TimeProvider, out var project), store: null, project);
     }
 
-    return EditorWindow.Create(new ComputerDisk(application.Trash), folder);
+    var store = application.Identity?.SettingsFolder is { } own ? new EditorStore(own) : null;
+    return EditorWindow.Create(new ComputerDisk(application.Trash), store, folder);
 });
 return 0;

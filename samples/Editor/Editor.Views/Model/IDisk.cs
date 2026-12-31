@@ -39,11 +39,11 @@ public interface IDisk
     /// <returns>What ends it, or <see langword="null"/> when nobody can tell.</returns>
     IDisposable? Watch(string folder, Action hint);
 
-    /// <summary>Creates an empty file.</summary>
+    /// <summary>Creates an empty file, and the folders around it.</summary>
     /// <param name="path">Its path. Nothing may be there.</param>
     void CreateFile(string path);
 
-    /// <summary>Creates a folder.</summary>
+    /// <summary>Creates a folder, and those around it.</summary>
     /// <param name="path">Its path. Nothing may be there.</param>
     void CreateFolder(string path);
 

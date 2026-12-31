@@ -65,12 +65,10 @@ public sealed class FoundFile : FoundItem
 /// <summary>A line in which something was found.</summary>
 public sealed class FoundLine : FoundItem
 {
-    // More of a line is no use in a list.
-    private const int LongestText = 240;
-
-    // A narrow list has to show the match, so a line begins shortly before one that is further away.
-    private const int MostBefore = 24;
-    private const int Before = 12;
+    // Of a very long line, such as in a file without line breaks, only the part around the match is kept.
+    private const int LongestText = 1000;
+    private const int MostBefore = 600;
+    private const int Before = 200;
     private const string Ellipsis = "…";
 
     internal FoundLine(string way, int index, string line, IReadOnlyList<TextRange> matches) : base($"{way}:{index}")
@@ -80,15 +78,8 @@ public sealed class FoundLine : FoundItem
         // The indent says nothing here.
         var first = matches[0].Start;
         var indent = line.Length - line.AsSpan().TrimStart().Length;
-        var isCut = first - indent > MostBefore;
-        TextStart = isCut ? first - Before : Math.Min(first, indent);
-        if (isCut && char.IsLowSurrogate(line[TextStart]))
-        {
-            TextStart--;
-        }
-
-        Text = $"{(isCut ? Ellipsis : "")}{line.AsSpan(TextStart, Math.Min(LongestText, line.Length - TextStart))}";
-        TextStart -= isCut ? Ellipsis.Length : 0;
+        TextStart = first - indent > MostBefore ? first - Before : Math.Min(first, indent);
+        Text = line.AsSpan(TextStart, Math.Min(LongestText, line.Length - TextStart)).TrimEnd().ToString();
     }
 
     /// <summary>Gets the file.</summary>
@@ -100,11 +91,33 @@ public sealed class FoundLine : FoundItem
     /// <summary>Gets where the matches are in the line. A match that goes over several lines ends with the line.</summary>
     public IReadOnlyList<TextRange> Matches { get; }
 
-    /// <summary>Gets the part of the line that a list shows.</summary>
+    /// <summary>Gets the line without its indent. Of a very long one it is the part around the first match.</summary>
     public string Text { get; }
 
-    /// <summary>Gets what has to be taken away from a place in the line to get the one in <see cref="Text"/>.</summary>
+    /// <summary>Gets where <see cref="Text"/> begins in the line.</summary>
     public int TextStart { get; }
+
+    /// <summary>Gets what a list shows that has room for some letters. It begins at the start of the line, unless the first match would not be seen then.</summary>
+    /// <param name="room">The number of letters.</param>
+    /// <returns>The text, and what has to be taken away from a place in the line to get the one in the text.</returns>
+    public (string Text, int Start) GetShown(int room)
+    {
+        var (start, length) = (Matches[0].Start - TextStart, Matches[0].Length);
+        if (start + length <= room)
+        {
+            return (Text, TextStart);
+        }
+
+        // The match and a little of what follows stand at the end of the room, or the start of a match that is longer than that.
+        var cut = Math.Clamp(start + length + (room / 4) - room + Ellipsis.Length, 1, Math.Max(1, start - Ellipsis.Length));
+        cut = Math.Min(cut, Text.Length);
+        if (cut < Text.Length && char.IsLowSurrogate(Text[cut]))
+        {
+            cut--;
+        }
+
+        return (Ellipsis + Text[cut..], TextStart + cut - Ellipsis.Length);
+    }
 }
 
 /// <summary>Looks for a text in all files of a folder, on threads of its own. What it finds comes in the order of the tree, while it still reads.</summary>

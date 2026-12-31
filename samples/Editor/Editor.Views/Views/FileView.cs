@@ -16,7 +16,7 @@ namespace Editor.Views;
 /// <summary>A text at one side: the way to its file, what somebody can do with it, and the code.</summary>
 internal sealed class FileView : IDisposable
 {
-    private readonly List<Run> _followers = [];
+    private Run? _follower;
 
     /// <summary>Initializes a new instance of the <see cref="FileView"/> class.</summary>
     /// <param name="context">What the window shares.</param>
@@ -72,11 +72,19 @@ internal sealed class FileView : IDisposable
     /// <summary>Follows nothing any more.</summary>
     public void Dispose()
     {
-        foreach (var follower in _followers)
-        {
-            follower.Dispose();
-        }
+        _follower?.Dispose();
+        _follower = null;
     }
+
+    /// <summary>Calls something as soon as the text has changes, until the view goes.</summary>
+    /// <param name="action">What it calls.</param>
+    public void WhenChanged(Action action) => _follower = new Follower<bool>(() => Text.IsChanged, isChanged =>
+    {
+        if (isChanged)
+        {
+            action();
+        }
+    }).Start();
 
     /// <summary>Makes what stands above a text whose file another program has changed.</summary>
     private static Visual CreateNews(EditorContext context, OpenText text)
@@ -109,7 +117,7 @@ internal sealed class FileView : IDisposable
             Drawing.ForKind(context, () => text.Kind, 56).HorizontalAlignment(HorizontalAlignment.Center),
             new TextBlock(isNoText ? $"{text.Name} is no text" : $"{text.Name} cannot be read") { Kind = TextKind.Heading, HorizontalAlignment = HorizontalAlignment.Center },
             new TextBlock(isNoText ? text.Kind.Name : text.Document.LoadError?.Message) { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center },
-            new Button(open) { HorizontalAlignment = HorizontalAlignment.Center, Margin = new InsetsF64(0, 8, 0, 0) }) { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            new HStack(new Button(open), new Button("Read it again").Click(() => _ = text.ReloadAsync())) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new InsetsF64(0, 8, 0, 0) }) { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     }
 
     /// <summary>What is behind the head: the color of the file, which the open tab has too.</summary>

@@ -34,6 +34,9 @@ internal sealed class EditorSide
         { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
     }
 
+    /// <summary>Asked before the user closes a tab. It says whether the tab can go.</summary>
+    public event Func<EditorSide, FileTab, Task<bool>>? Closing;
+
     /// <summary>Called after a tab has gone.</summary>
     public event Action<EditorSide, FileTab>? Closed;
 
@@ -105,6 +108,7 @@ internal sealed class EditorSide
         FileTab? file = null;
         var view = new FileView(_context, text, () => _isJoined() && Tabs.Tabs is [var first, ..] && first == file!.Tab, () => _isActive(this), _reveal);
         file = new FileTab(_context, view, isPassing);
+        file.Tab.Closing += async e => e.IsCanceled = Closing is { } closing && !await closing(this, file);
         file.Tab.Closed += (_, _) => Forget(file);
         _tabs.Add(file);
         return file;
@@ -144,6 +148,9 @@ internal sealed class FileTab
             }
         });
         Tab = new Tab("", view.Visual) { Mark = sign }.Text(() => text.Name).Tint(() => text.Kind.Hue).IsChanged(() => text.IsChanged);
+
+        // A text in which somebody has written stays, also when it is saved.
+        view.WhenChanged(() => IsPassing = false);
     }
 
     /// <summary>Gets the tab.</summary>
@@ -152,10 +159,10 @@ internal sealed class FileTab
     /// <summary>Gets the text in it.</summary>
     public FileView View { get; }
 
-    /// <summary>Gets or sets whether the next file takes the tab. A text with changes always stays.</summary>
+    /// <summary>Gets or sets whether the next file takes the tab. Once somebody has written in the text, it stays.</summary>
     public bool IsPassing
     {
-        get => _isPassing.Value && !View.Text.IsChanged;
+        get => _isPassing.Value;
         set => _isPassing.Value = value;
     }
 }

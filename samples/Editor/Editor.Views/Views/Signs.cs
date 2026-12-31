@@ -20,6 +20,9 @@ internal sealed class Drawing(EditorContext context, SizeF64 size, Action<DrawCo
     /// <summary>Makes the sign of a folder, open or closed.</summary>
     public static Drawing ForFolder(EditorContext context, Func<bool> isOpen, Func<ThemeColor> hue) => new(context, new SizeF64(SignSize, SignSize), (draw, place) => draw.Icon(isOpen() ? Signs.FolderOpen : Signs.Folder, place, hue()));
 
+    /// <summary>Makes the mark of a text that is not saved. It has the shape and the color of the one in a tab. The name of the row says it, too.</summary>
+    public static Drawing ForChange(EditorContext context) => new(context, new SizeF64(7, 7), static (draw, place) => draw.Fill(place, 2, ThemeColor.Accent));
+
     protected override SizeHints OnMeasure(MeasureContext measure) => new(measure.RoundUp(new SizeF64(size.Width * context.TextScale, size.Height * context.TextScale)));
 
     protected override void OnRender(DrawContext context) => draw(context, context.Bounds);

@@ -24,13 +24,20 @@ public enum OutsideChange
 /// <summary>A text that is open, in one tab or in one at each side. It has one history, so an undo at one side is one at the other.</summary>
 public sealed class OpenText
 {
+    private const int LongestKept = 4 * 1024 * 1024;
+
     private readonly EditorSession _session;
     private readonly State<string?> _path;
     private readonly State<OutsideChange> _outside = new(OutsideChange.None);
     private readonly State<Indent> _indent;
-    private readonly State<bool> _isSaving = new(false);
+    private readonly State<int> _saves = new(0);
     private readonly string _newName;
-    private bool _isChecking;
+
+    // One after the other: a file is read, written, looked at or renamed.
+    private readonly SemaphoreSlim _alone = new(1);
+
+    // The file that the changes belong to, when the text has come back after a start and the file is another one meanwhile.
+    private FileStamp? _base;
 
     internal OpenText(EditorSession session, string? path, string newName, TextDocument document)
     {
@@ -63,13 +70,16 @@ public sealed class OpenText
     public OutsideChange Outside => _outside.Value;
 
     /// <summary>Gets whether it is written now.</summary>
-    public bool IsSaving => _isSaving.Value;
+    public bool IsSaving => _saves.Value > 0;
 
     /// <summary>Gets whether the user has something that is not in the file.</summary>
     public bool IsChanged => Document.IsModified || Outside != OutsideChange.None;
 
+    /// <summary>Gets the file to which the changes belong. While <see cref="Outside"/> asks, it is the one of before.</summary>
+    internal FileStamp? BaseStamp => _base ?? Document.Stamp;
+
     /// <summary>Writes the text into its file.</summary>
-    /// <param name="replacesChanges">Whether it goes over what somebody else has written there.</param>
+    /// <param name="replacesChanges">Whether it goes over what somebody else has written there. Without it nothing is written until the user has chosen.</param>
     /// <returns>Whether it was written. If not, <see cref="Outside"/> or a message says why.</returns>
     /// <exception cref="InvalidOperationException">It has no file yet.</exception>
     public Task<bool> SaveAsync(bool replacesChanges = false) => SaveAsync(Path ?? throw new InvalidOperationException("A new text needs a path."), replacesChanges);
@@ -80,67 +90,84 @@ public sealed class OpenText
     /// <returns>Whether it was written.</returns>
     public async Task<bool> SaveAsync(string path, bool replacesChanges)
     {
-        if (_isSaving.Peek() || Document.IsReadOnly)
+        if (Document.IsReadOnly)
         {
             return false;
         }
 
-        _isSaving.Value = true;
+        _saves.Value++;
+        await _alone.WaitAsync();
         try
         {
-            if (!await Document.SaveAsync(_session.Disk.GetFile(path), replacesChanges || _outside.Peek() == OutsideChange.Gone))
+            return await WriteAsync(path, replacesChanges);
+        }
+        catch (InvalidDataException exception)
+        {
+            _session.Say($"{System.IO.Path.GetFileName(path)} is not saved. {exception.Message}", "Save as UTF-8", () =>
             {
-                _outside.Value = OutsideChange.Changed;
-                return false;
-            }
-
-            (_path.Value, _outside.Value) = (path, OutsideChange.None);
-            return true;
+                Document.Format = Document.Format with { Encoding = TextEncoding.Utf8, HasByteOrderMark = false };
+                _ = SaveAsync(path, replacesChanges);
+            });
+            return false;
         }
         catch (Exception exception) when (DiskThread.IsFromDisk(exception))
         {
-            _session.Say($"{System.IO.Path.GetFileName(path)} could not be saved. {exception.Message}");
+            _session.Say($"{System.IO.Path.GetFileName(path)} is not saved. {exception.Message}");
             return false;
         }
         finally
         {
-            _isSaving.Value = false;
+            _alone.Release();
+            _saves.Value--;
         }
     }
 
-    /// <summary>Takes the text of the file in the place of this one.</summary>
+    /// <summary>Takes the text of the file in the place of this one. Undo gives this one back.</summary>
     public async Task ReloadAsync()
     {
+        await _alone.WaitAsync();
         try
         {
-            await Document.ReloadAsync();
-            _outside.Value = OutsideChange.None;
+            if (!Document.IsLoading && Document.File is not null)
+            {
+                await ReadAsync();
+            }
         }
         catch (Exception exception) when (DiskThread.IsFromDisk(exception) || exception is InvalidDataException)
         {
-            _session.Say($"{Name} could not be read. {exception.Message}");
+            _session.Say($"{Name} cannot be read. {exception.Message}");
+        }
+        finally
+        {
+            _alone.Release();
         }
     }
 
     /// <summary>Looks whether somebody else has changed the file. Without changes of the user the new text is taken.</summary>
     public async Task CheckAsync()
     {
-        if (_isChecking || _isSaving.Peek() || _path.Peek() is not { } path || Document.IsReadOnly)
+        // Who writes or reads now sees the change too.
+        if (_alone.CurrentCount == 0 || _path.Peek() is not { } path || Document.IsReadOnly)
         {
             return;
         }
 
-        _isChecking = true;
+        await _alone.WaitAsync();
         try
         {
-            if (!await Document.HasFileChangedAsync())
-            {
-                // Somebody can have brought it back.
-                _outside.Value = OutsideChange.None;
-            }
-            else if (await DiskThread.Run(() => _session.Disk.Look(path)) is null)
+            if (await DiskThread.Run(() => _session.Disk.Look(path)) is null)
             {
                 _outside.Value = OutsideChange.Gone;
+            }
+            else if (Document.File is null)
+            {
+                // The file was gone when the text came back after a start.
+                _outside.Value = OutsideChange.Changed;
+            }
+            else if (!await Document.HasFileChangedAsync())
+            {
+                // Somebody can have brought it back. A question from before the last start stays, as long as there is something to ask about.
+                _outside.Value = _base is not null && Document.IsModified ? OutsideChange.Changed : OutsideChange.None;
             }
             else if (Document.IsModified)
             {
@@ -148,21 +175,123 @@ public sealed class OpenText
             }
             else
             {
-                await ReloadAsync();
+                await ReadAsync();
             }
         }
-        catch (Exception exception) when (DiskThread.IsFromDisk(exception))
+        catch (Exception exception) when (DiskThread.IsFromDisk(exception) || exception is InvalidDataException)
         {
-            // A disk that does not answer now may do so later.
+            // A disk that does not answer now may do so later, and what is no text now is seen when it is opened.
         }
         finally
         {
-            _isChecking = false;
+            _alone.Release();
         }
+    }
+
+    /// <summary>Puts a text over the one of the file, as one step. It was kept when the app ended.</summary>
+    /// <param name="kept">The text.</param>
+    internal void Restore(KeptText kept)
+    {
+        // When the app has ended just after a save, both are the same.
+        if (kept.Text.ToString() is var text && text != Document.CurrentSnapshot.ToString())
+        {
+            Document.Replace(0, Document.Length, text);
+        }
+
+        Document.Format = kept.Format;
+        if (Path is null)
+        {
+            return;
+        }
+
+        if (Document.File is null)
+        {
+            _outside.Value = OutsideChange.Gone;
+        }
+        else if (Document.IsModified && kept.Stamp != Document.Stamp)
+        {
+            (_base, _outside.Value) = (kept.Stamp ?? default(FileStamp), OutsideChange.Changed);
+        }
+    }
+
+    /// <summary>Does something with the file while nobody reads or writes it, such as giving it another name.</summary>
+    /// <param name="action">What it does.</param>
+    internal async Task RunAloneAsync(Func<Task> action)
+    {
+        await _alone.WaitAsync();
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            _alone.Release();
+        }
+    }
+
+    /// <summary>The app has given the file another name.</summary>
+    /// <param name="path">The new path.</param>
+    internal void MoveTo(string path)
+    {
+        if (Document.File is not null)
+        {
+            Document.MoveTo(_session.Disk.GetFile(path));
+        }
+
+        _path.Value = path;
     }
 
     /// <inheritdoc/>
     public override string ToString() => Name;
+
+    private async Task<bool> WriteAsync(string path, bool replacesChanges)
+    {
+        var isOwn = path == _path.Peek();
+        if (!isOwn && _session.Find(path) is not null)
+        {
+            _session.Say($"{System.IO.Path.GetFileName(path)} is open here, with a text of its own. Close it first.");
+            return false;
+        }
+
+        if (!replacesChanges)
+        {
+            if (isOwn && _outside.Peek() == OutsideChange.Changed)
+            {
+                return false;
+            }
+
+            // The document asks only about the file that it has read.
+            if ((!isOwn || Document.File is null || _outside.Peek() == OutsideChange.Gone) && await DiskThread.Run(() => _session.Disk.Look(path)) is not null)
+            {
+                if (isOwn)
+                {
+                    _outside.Value = OutsideChange.Changed;
+                }
+                else
+                {
+                    _session.Say($"{System.IO.Path.GetFileName(path)} is there already.");
+                }
+
+                return false;
+            }
+        }
+
+        if (!await Document.SaveAsync(_session.Disk.GetFile(path), replacesChanges))
+        {
+            _outside.Value = OutsideChange.Changed;
+            return false;
+        }
+
+        (_path.Value, _outside.Value, _base) = (path, OutsideChange.None, null);
+        return true;
+    }
+
+    private async Task ReadAsync()
+    {
+        // The text of before stays in memory for undo. For a long log that grows all the time that would be too much.
+        await Document.ReloadAsync(keepsSteps: Document.IsModified || Document.Length < LongestKept);
+        (_outside.Value, _base) = (OutsideChange.None, null);
+    }
 
     // Like a handler of an event: nobody waits for the end.
     private async void FindIndent()
