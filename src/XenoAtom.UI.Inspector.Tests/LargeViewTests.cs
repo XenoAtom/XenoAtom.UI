@@ -76,10 +76,9 @@ public class LargeViewTests
 
         bench.WaitForPicture(app);
 
-        // All is done, so the picture that this asks for is the last one.
-        var before = bench.Read(static session => session.Picture);
+        // One that was asked for before the click can still come after it.
         bench.App.Find(Accessibility.Role.Switch, "Agents").Click();
-        bench.WaitUntil(() => bench.Session.Picture is { } picture && !ReferenceEquals(picture, before));
+        bench.WaitUntil(() => bench.Session.Picture is { HasPointers: true });
         bench.App.FinishMotion();
         bench.App.Verify(isDark ? "dark" : "light");
 
