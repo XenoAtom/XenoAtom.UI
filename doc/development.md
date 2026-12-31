@@ -17,6 +17,7 @@ dotnet test -c Release
 | `XenoAtom.UI.AccessKit` | Connects a window with the [screen readers](screen-readers.md) of the system |
 | `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
+| `XenoAtom.UI.Templates` | What `dotnet new xenoui` creates: see [below](#the-template) |
 | `XenoAtom.UI.Docs.Tests` | Compiles the code of the docs and follows their links: see [below](#code-in-the-docs) |
 | `XenoAtom.UI.Checked.Tests` | The tests of `XenoAtom.UI` once more, with a check for updates that were forgotten |
 | `XenoAtom.UI.Benchmarks` | Measures what a change costs in a window with 10,000 visuals |
@@ -97,6 +98,21 @@ All blocks of the page can use it, and also the types of the other blocks. Their
 There is no comment that leaves out a block. When one does not compile, repair it: write what a reader can use, and not `…`.
 
 The test also follows each link to a file or a heading of the repository, and looks for each member that a text names as `` `Type.Member` ``. It never asks another site.
+
+## The template
+
+`src/XenoAtom.UI.Templates/content/xenoui/` has the files of a new app: `common/`, and with them `habits/` for the sample or `empty/` for `--empty`. This checks them in half a minute, and CI does it for each push:
+
+```sh
+eng/templates/check.sh              # or with a new folder, which keeps the apps and the packages
+```
+
+- **As a user does:** it packs the libraries, installs the template, creates two apps, runs their tests, also a day ahead and in German, and publishes a native program. The search for the endpoint of agents must find it in Debug, and nothing of it in Release.
+- **Nothing stays on the computer:** the packages and the templates go into the folder of the check, not into those of the user.
+- **The names:** `Starter.1` in a file is the name that the user has chosen, and `Starter._1` is this name in C#. So `my-app` gives `my-app.csproj` and `namespace my_app`. An app cannot be built in this folder, only what `dotnet new` makes of it.
+- **`#if DEBUG`** needs `//-:cnd:noEmit` around it. Otherwise `dotnet new` decides it, and the app has no endpoint in Debug either.
+- **The versions** are written when the package is made: that of the new packages, and that of `MSTest` here.
+- **The code** is what a new user reads first. One idea for each file, few comments, and a comment says why.
 
 ## Benchmarks
 

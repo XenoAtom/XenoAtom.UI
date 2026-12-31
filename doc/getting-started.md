@@ -8,6 +8,19 @@ sealed class Details : Component { protected override Visual Build() => new Text
 sealed record Service(string Name, int Memory);
 -->
 
+## A new project
+
+```sh
+dotnet new install XenoAtom.UI.Templates
+dotnet new xenoui -n Letters           # an app with a sample, its controls and its tests
+dotnet new xenoui -n Letters --empty   # an empty window and its test
+```
+
+The app runs on Windows, macOS and Linux, and `dotnet publish` makes a native program of it. A Debug build has the [endpoint for agents](agents.md), and a Release build has none.
+
+> [!NOTE]
+> No package is on nuget.org yet. [The template](development.md#the-template) can be tried from the repository.
+
 ## An app
 
 ```csharp
