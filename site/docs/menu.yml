@@ -51,3 +51,15 @@ doc:
   - {path: canvas.md, title: "Canvas"}
   - {path: documents.md, title: "Long pages and large texts"}
   - {path: code-editor.md, title: "Code editor"}
+
+  - {separator: true, title: "The look"}
+  - {path: colors.md, title: "Colors, density and text size"}
+  - {path: own-theme.md, title: "Your own theme"}
+  - {path: own-renderer.md, title: "Your own renderer"}
+  - {path: motion.md, title: "Motion"}
+
+  - {separator: true, title: "Good for everybody"}
+  - {path: screen-readers.md, title: "Screen readers"}
+  - {path: keyboard.md, title: "Without a pointer"}
+  - {path: readable.md, title: "Contrast, text size and less motion"}
+  - {path: languages.md, title: "Languages and direction"}
