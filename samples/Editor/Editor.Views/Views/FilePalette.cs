@@ -28,6 +28,7 @@ internal sealed class FilePalette
     private readonly Popup _popup;
     private Run? _follower;
     private string? _current;
+    private string? _shown;
 
     /// <summary>Initializes a new instance of the <see cref="FilePalette"/> class.</summary>
     /// <param name="context">What the window shares.</param>
@@ -71,8 +72,9 @@ internal sealed class FilePalette
             return;
         }
 
-        _ = folder.Files.ReadWhenOldAsync();
-        _current = current;
+        // Nobody hears of a new file in a folder that the tree has not opened, and all names are read at once.
+        _ = folder.Files.ReadAsync();
+        (_current, _shown) = (current, null);
         _text.Value = "";
         _follower = new Follower<List<string>>(Find, Show).Start();
         _popup.Open(Anchor);
@@ -93,11 +95,14 @@ internal sealed class FilePalette
 
     private void Show(List<string> found)
     {
+        // Other letters begin at the best file. When only the names were read again, the row that somebody has chosen stays.
+        var chosen = _shown == _text.Peek() && _list.CurrentIndex > 0 && _list.CurrentIndex < _found.Count ? _found[_list.CurrentIndex] : null;
+        _shown = _text.Peek();
         _found.Clear();
         _found.AddRange(found);
         if (found.Count > 0)
         {
-            GoTo(0);
+            GoTo(chosen is null ? 0 : Math.Max(0, found.IndexOf(chosen)));
         }
     }
 

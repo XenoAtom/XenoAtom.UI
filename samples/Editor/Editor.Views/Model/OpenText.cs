@@ -131,7 +131,14 @@ public sealed class OpenText
         await _alone.WaitAsync();
         try
         {
-            return await WriteAsync(path, replacesChanges);
+            var isWritten = await WriteAsync(path, replacesChanges);
+            if (!isWritten && path == _path.Peek() && _outside.Peek() == OutsideChange.Changed)
+            {
+                // The question stands above the text. Who only presses the keys has to hear that they did nothing.
+                _session.Say($"{Name} is not saved. Choose first which text stays.");
+            }
+
+            return isWritten;
         }
         catch (InvalidDataException exception)
         {

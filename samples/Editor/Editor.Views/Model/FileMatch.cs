@@ -121,7 +121,6 @@ public static class FileMatch
 
                     at += next + 1;
                 }
-
             }
 
             // Letters side by side in the middle of a word say less than the starts of words: `ew` means EditorWindow and not TimeWindow.

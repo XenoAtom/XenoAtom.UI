@@ -22,8 +22,13 @@ public class SaveTests
         disk.Write(path, "theirs\n");
 
         // Whoever presses the keys twice has not answered.
-        Assert.IsFalse(bench.Wait(() => text.SaveAsync()));
-        Assert.IsFalse(bench.Wait(() => text.SaveAsync()));
+        for (var i = 1; i <= 2; i++)
+        {
+            Assert.IsFalse(bench.Wait(() => text.SaveAsync()));
+            Assert.HasCount(i, bench.Told);
+            Assert.Contains("Station.cs is not saved", bench.Told[^1]);
+        }
+
         Assert.AreEqual(OutsideChange.Changed, bench.Get(() => text.Outside));
         Assert.AreEqual("theirs\n", disk.TryRead(path));
 

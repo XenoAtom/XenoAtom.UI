@@ -120,4 +120,37 @@ public class GoToFileTests
             bench.App.FinishMotion();
         }
     }
+
+    [TestMethod]
+    public void AFileInAFolderThatNobodyHasOpened_IsFoundWhenItIsNew()
+    {
+        using var bench = new EditorBench();
+        bench.App.WaitUntil(() => bench.Folder.Files.IsThere);
+        Assert.IsNull(bench.Get(() => bench.Folder.Find("src/Tideline/Station.cs")), "The tree has not read this folder.");
+        bench.App.Run(() => ((Editor.Sources.PracticeDisk)bench.Disk).Write(bench.Folder.GetPath("src/Tideline/Lantern.cs"), "class Lantern;\n"));
+        bench.App.PressKey(Key.P, KeyModifiers.Control);
+        bench.App.Type("lantern");
+        bench.App.WaitUntil(() => bench.Editor.Files.Found.SequenceEqual(["src/Tideline/Lantern.cs"]));
+        bench.App.PressKey(Key.Enter);
+        bench.App.WaitUntil(() => bench.Editor.Active.Active?.View.Text.Name == "Lantern.cs");
+    }
+
+    [TestMethod]
+    public void TheRowThatSomebodyHasChosen_StaysWhenTheNamesAreReadAgain()
+    {
+        using var bench = new EditorBench();
+        bench.App.WaitUntil(() => bench.Folder.Files.IsThere);
+        bench.App.PressKey(Key.P, KeyModifiers.Control);
+        bench.App.Type("t");
+        bench.App.WaitUntil(() => !bench.Folder.Files.IsReading);
+        bench.App.PressKey(Key.Down);
+        bench.App.PressKey(Key.Down);
+        var chosen = bench.Get(() => bench.Editor.Files.Found[2]);
+        bench.App.Run(() => ((Editor.Sources.PracticeDisk)bench.Disk).Write(bench.Folder.GetPath("t"), "new\n"));
+        bench.Wait(bench.Folder.Files.ReadAsync);
+        Assert.AreEqual("t", bench.Get(() => bench.Editor.Files.Found[0]));
+        bench.App.PressKey(Key.Enter);
+        bench.App.WaitUntil(() => bench.Editor.Active.Active is not null);
+        Assert.EndsWith(bench.Get(() => bench.View.Text.Name), chosen);
+    }
 }

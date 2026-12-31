@@ -18,7 +18,6 @@ public sealed class FileIndex(FolderWalk walk) : IDisposable
     private readonly State<bool> _isThere = new(false);
     private readonly CancellationTokenSource _end = new();
     private Task _reading = Task.CompletedTask;
-    private bool _isOld = true;
 
     /// <summary>Gets the files, in the order of the tree.</summary>
     public ImmutableArray<WalkedFile> Files => _files.Value;
@@ -36,18 +35,12 @@ public sealed class FileIndex(FolderWalk walk) : IDisposable
     /// <returns>A task that ends when they are there. It never fails.</returns>
     public Task ReadAsync() => _isReading.Peek() ? _reading : _reading = Read();
 
-    /// <summary>Reads them when something has changed since the last time, as far as the app knows.</summary>
-    public Task ReadWhenOldAsync() => _isOld ? ReadAsync() : _reading;
-
     /// <inheritdoc/>
     public void Dispose() => _end.Cancel();
 
-    /// <summary>Something in the folder has changed.</summary>
-    internal void MarkOld() => _isOld = true;
-
     private async Task Read()
     {
-        (_isReading.Value, _isOld) = (true, false);
+        _isReading.Value = true;
         try
         {
             var (files, shares) = await DiskThread.Run(() =>
@@ -60,7 +53,6 @@ public sealed class FileIndex(FolderWalk walk) : IDisposable
         catch (Exception exception) when (DiskThread.IsFromDisk(exception) || exception is OperationCanceledException)
         {
             // The tree says what is wrong with the folder.
-            _isOld = true;
         }
 
         _isReading.Value = false;

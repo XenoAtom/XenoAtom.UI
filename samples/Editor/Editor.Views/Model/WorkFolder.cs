@@ -326,7 +326,6 @@ public sealed class WorkFolder : IDisposable
         if (isChanged)
         {
             _version.Value = _version.Peek() + 1;
-            Files.MarkOld();
         }
 
         static bool IsIn(List<WalkedEntry> entries, int start, TreeNode node)
