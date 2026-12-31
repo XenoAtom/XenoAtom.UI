@@ -58,8 +58,8 @@ sealed class BackgroundTask // only the library creates one
   void Report(double progress)
   void Report(double progress, string? detail)
   void Report(long done, long total, string? detail)
+  void Retry()
   static BackgroundTask Start(Visual owner, string name, Func<BackgroundTask, Task> work)
-  void TryAgain()
 
 enum BackgroundTaskState { Running, Canceling, Done, Canceled, Failed }
 
@@ -2716,7 +2716,7 @@ sealed class TreeFailureRow : ItemRow // only the library creates one
   Visual Label { get; }
   [Bindable] int Level { get; }
   [Bindable] string Message { get; }
-  Visual TryAgainPart { get; }
+  Visual RetryPart { get; }
 
 sealed class TreeRename<T>
   TreeRename(Func<T, string?> getName, Action<T, string> setName)

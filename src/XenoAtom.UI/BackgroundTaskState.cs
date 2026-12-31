@@ -19,6 +19,6 @@ public enum BackgroundTaskState
     /// <summary>It has ended because somebody has canceled it.</summary>
     Canceled,
 
-    /// <summary>It has ended with an error, see <see cref="BackgroundTask.Error"/>. <see cref="BackgroundTask.TryAgain"/> starts it once more.</summary>
+    /// <summary>It has ended with an error, see <see cref="BackgroundTask.Error"/>. <see cref="BackgroundTask.Retry"/> starts it once more.</summary>
     Failed,
 }
