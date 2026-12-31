@@ -6,7 +6,7 @@ using XenoAtom.UI.Mcp;
 
 namespace XenoAtom.UI.Inspector.Model;
 
-/// <summary>The apps of this user on this computer. The system tells when one comes or goes, so nothing asks again and again.</summary>
+/// <summary>The apps of this user on this computer. The system tells when one comes or goes, mostly: it can do so late or never.</summary>
 internal sealed class LocalAppSource : IAppSource
 {
     private readonly string _folder;
@@ -22,11 +22,12 @@ internal sealed class LocalAppSource : IAppSource
             _watcher.Created += OnChanged;
             _watcher.Deleted += OnChanged;
             _watcher.Renamed += OnChanged;
+            _watcher.Error += (_, _) => Changed?.Invoke();
             _watcher.EnableRaisingEvents = true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
-            // Then the list is only read when somebody asks for it.
+            // Then the list is only read while somebody sees it.
             _watcher?.Dispose();
             _watcher = null;
         }
