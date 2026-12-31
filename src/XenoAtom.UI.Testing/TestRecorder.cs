@@ -155,7 +155,7 @@ internal sealed class TestRecorder(TestApplication app, TestPlatform platform, T
     /// <summary>Gets whether a key goes to something that nobody may read.</summary>
     private bool WritesSecret()
     {
-        foreach (var window in app.IsRunning ? app.Application.Windows : [])
+        foreach (var window in app.IsRunning ? app.Application.SystemWindows : [])
         {
             // The next one to get the keyboard can be a secret.
             if (window.IsFocusMoving || (window.FocusedVisual is { } visual && SnapshotBuilder.IsSecret(visual)))

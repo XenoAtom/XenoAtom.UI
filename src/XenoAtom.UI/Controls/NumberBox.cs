@@ -207,7 +207,7 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     protected internal override void OnPointerPressed(ref PointerEvent e)
     {
         // Only the press that brings the keyboard can drag the number. A later one selects the text.
-        if (!IsFocused || Window?.HasPressMovedFocus != true || e.Button != PointerButton.Left || !CanStepAtAll)
+        if (!IsFocused || SystemWindow?.HasPressMovedFocus != true || e.Button != PointerButton.Left || !CanStepAtAll)
         {
             base.OnPointerPressed(ref e);
             return;

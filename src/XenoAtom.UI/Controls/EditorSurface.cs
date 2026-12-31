@@ -177,6 +177,6 @@ internal sealed partial class EditorSurface : Visual
             }
         }
 
-        protected override void OnInvalidated(in RunInvalidation invalidation) => surface.Window?.Queue.Enqueue(this, invalidation);
+        protected override void OnInvalidated(in RunInvalidation invalidation) => surface.SystemWindow?.Queue.Enqueue(this, invalidation);
     }
 }

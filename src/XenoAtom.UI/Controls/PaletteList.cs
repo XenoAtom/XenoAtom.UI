@@ -107,7 +107,7 @@ internal sealed partial class PaletteList : ItemsView<PaletteEntry, int>, ILeads
     protected override ControlRenderer GetRenderer(Skin skin) => skin.GetListView(this);
 
     /// <inheritdoc/>
-    protected override void OnAttached() => _update = Window!.Queue.Add(Update);
+    protected override void OnAttached() => _update = SystemWindow!.Queue.Add(Update);
 
     /// <inheritdoc/>
     protected override void OnDetached()

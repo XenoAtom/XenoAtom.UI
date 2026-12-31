@@ -59,7 +59,7 @@ internal sealed class SemanticReading : IDisposable
     /// <summary>Selects a part of the text of a field or an editor.</summary>
     public static void SelectText(Application application, NodeRef target, SemanticSelection selection)
     {
-        if (AppInspector.Get(application).GetVisual(target) is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } visual and ISelectsText text && visual.Window!.CanUse(visual))
+        if (AppInspector.Get(application).GetVisual(target) is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } visual and ISelectsText text && visual.SystemWindow!.CanUse(visual))
         {
             visual.MarkUsed();
             text.Select(selection);

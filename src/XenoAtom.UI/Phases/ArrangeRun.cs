@@ -23,7 +23,7 @@ internal sealed class ArrangeRun(Visual visual) : Run, IVisualRun
         if (!_isStarted)
         {
             _isStarted = true;
-            visual.Window!.Queue.Enqueue(this);
+            visual.SystemWindow!.Queue.Enqueue(this);
         }
     }
 
@@ -32,7 +32,7 @@ internal sealed class ArrangeRun(Visual visual) : Run, IVisualRun
         visual.ForgetAnswersFor(MeasureRun.ArrangeAsker);
         if (visual.IsVisible)
         {
-            visual.Window?.Frames?.Arranged(visual);
+            visual.SystemWindow?.Frames?.Arranged(visual);
             try
             {
                 visual.ArrangeChildren(new ArrangeContext(visual));
@@ -41,9 +41,9 @@ internal sealed class ArrangeRun(Visual visual) : Run, IVisualRun
             {
             }
 
-            visual.Window?.Application?.Changes?.Arranged(visual);
+            visual.SystemWindow?.Application?.Changes?.Arranged(visual);
         }
     }
 
-    protected override void OnInvalidated(in RunInvalidation invalidation) => visual.Window?.Queue.Enqueue(this, invalidation);
+    protected override void OnInvalidated(in RunInvalidation invalidation) => visual.SystemWindow?.Queue.Enqueue(this, invalidation);
 }

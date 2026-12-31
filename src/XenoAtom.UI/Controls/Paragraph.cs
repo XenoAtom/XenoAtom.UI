@@ -165,7 +165,7 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
         {
             // The queue does this before it goes on, and then measures again.
             _isLinking = true;
-            Window!.Queue.Enqueue(new LinkRun(this));
+            SystemWindow!.Queue.Enqueue(new LinkRun(this));
         }
 
         var lines = GetLines(text, context.TextKind, context.Sizes, context.Constraints.MaxWidth);
@@ -314,7 +314,7 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
         var look = new TextLook(style) { Rules = new TextRules { Side = TextSides.Get(TextAlign, Bind.IsRightToLeft.Peek()), Wrapping = Wrapping }, Spans = text.GetSpans(style.Weight) };
 
         // A size ends on a pixel, and there a text can lose the last bits of its width. It must not get a second line for this.
-        return _lines.Get(Window!.Application!, text.Text, look, maxWidth + (RoundingTolerance / Window.Scale));
+        return _lines.Get(SystemWindow!.Application!, text.Text, look, maxWidth + (RoundingTolerance / SystemWindow.Scale));
     }
 
     private bool HasLinksOf(RunText text)
@@ -340,7 +340,7 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
     private void MakeLinks()
     {
         _isLinking = false;
-        if (Window is null)
+        if (SystemWindow is null)
         {
             return;
         }

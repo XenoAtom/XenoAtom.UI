@@ -125,7 +125,7 @@ public class TimbreChartTable : ControlRenderer<ChartTable>
         }
         else
         {
-            context.Fill(new RectF64(place.Left, place.Bottom - (1 / control.Window!.Scale), place.Right, place.Bottom), ThemeColor.Line);
+            context.Fill(new RectF64(place.Left, place.Bottom - (1 / control.SystemWindow!.Scale), place.Right, place.Bottom), ThemeColor.Line);
         }
     }
 

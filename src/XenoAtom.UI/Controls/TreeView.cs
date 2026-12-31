@@ -210,7 +210,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     {
         ArgumentNullException.ThrowIfNull(path);
         VerifyAccess();
-        var (reveal, ways, selection, window) = (++_reveal, Ways, Bind.Selection.Peek(), Window);
+        var (reveal, ways, selection, window) = (++_reveal, Ways, Bind.Selection.Peek(), SystemWindow);
         var version = selection.Version;
         for (var i = 0; i < path.Count; i++)
         {
@@ -233,7 +233,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
             if (lazy is { IsLoaded: false })
             {
                 await lazy.LoadAsync();
-                if (reveal != _reveal || ways != Ways || !IsStill(selection, version) || (window is not null && Window is null) || !lazy.IsLoaded)
+                if (reveal != _reveal || ways != Ways || !IsStill(selection, version) || (window is not null && SystemWindow is null) || !lazy.IsLoaded)
                 {
                     return false;
                 }
@@ -631,7 +631,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
 
     private void KeepLater(bool isFirst)
     {
-        if (isFirst && Window?.Application is { } application)
+        if (isFirst && SystemWindow?.Application is { } application)
         {
             // This can be the middle of a frame, in which nobody can change what is selected.
             application.Loop.Post(static state =>

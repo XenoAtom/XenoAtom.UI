@@ -93,9 +93,9 @@ public sealed partial class MenuBar : Control, IMenuHost
 
     private protected override bool IsEmpty => IsInSystemMenu;
 
-    private bool HasLetters => Window?.Application is { KeyboardStyle: not KeyboardStyle.Mac };
+    private bool HasLetters => SystemWindow?.Application is { KeyboardStyle: not KeyboardStyle.Mac };
 
-    private bool HasKeyboard => IsOwn(Window?.FocusedVisual);
+    private bool HasKeyboard => IsOwn(SystemWindow?.FocusedVisual);
 
     /// <summary>Gets the place of the letter of an item in its text, or -1.</summary>
     internal int GetLetterIndex(MenuBarItem item) => _row.Items.IndexOf(item) is >= 0 and var index ? _letters.Value[index] : -1;
@@ -114,7 +114,7 @@ public sealed partial class MenuBar : Control, IMenuHost
     protected override void OnAttached()
     {
         base.OnAttached();
-        var window = Window!;
+        var window = SystemWindow!;
         for (var visual = PlaceParent; visual is not null && !IsInTitleBar; visual = visual.PlaceParent)
         {
             IsInTitleBar = visual is TitleBar;
@@ -138,7 +138,7 @@ public sealed partial class MenuBar : Control, IMenuHost
     /// <inheritdoc/>
     protected override void OnDetached()
     {
-        var window = Window!;
+        var window = SystemWindow!;
         _systemMenu?.End();
         _systemMenu = null;
 
@@ -156,7 +156,7 @@ public sealed partial class MenuBar : Control, IMenuHost
     /// <param name="isByKey">Whether a key opens it. Then its first item is chosen.</param>
     internal void Open(MenuBarItem item, bool isByKey)
     {
-        if (!item.IsEffectivelyEnabled || !item.IsVisible || Window is null)
+        if (!item.IsEffectivelyEnabled || !item.IsVisible || SystemWindow is null)
         {
             return;
         }
@@ -174,7 +174,7 @@ public sealed partial class MenuBar : Control, IMenuHost
 
             if (isByKey)
             {
-                Window.ShowFocus();
+                SystemWindow.ShowFocus();
             }
 
             if (isByKey || HasKeyboard)
@@ -213,7 +213,7 @@ public sealed partial class MenuBar : Control, IMenuHost
         }
     }
 
-    private bool CanOpen(MenuBarItem item) => _opened is null && Window is { } window && ReferenceEquals(item.Window, window) && item.IsEffectivelyVisible && window.CanUse(this);
+    private bool CanOpen(MenuBarItem item) => _opened is null && SystemWindow is { } window && ReferenceEquals(item.SystemWindow, window) && item.IsEffectivelyVisible && window.CanUse(this);
 
     /// <summary>Gets the item that gets the keyboard when another one has lost its place: the one for the menus without room, or the last one when all have room again.</summary>
     internal MenuBarItem? GetHeir() => _more.IsEffectivelyVisible ? _more : ItemTree.GetNext<MenuBarItem>(_row, null, -1);
@@ -222,7 +222,7 @@ public sealed partial class MenuBar : Control, IMenuHost
     internal void UseFromSystem(MenuItem item)
     {
         // Nobody goes past a dialog.
-        if (Window is not { Application: { } application } window || !window.CanUse(this))
+        if (SystemWindow is not { Application: { } application } window || !window.CanUse(this))
         {
             return;
         }
@@ -231,7 +231,7 @@ public sealed partial class MenuBar : Control, IMenuHost
         window.DismissLayers();
 
         // What the user saw can have changed meanwhile.
-        if (!ReferenceEquals(item.Window, window) || !IsOffered(item) || !item.IsEffectivelyEnabled)
+        if (!ReferenceEquals(item.SystemWindow, window) || !IsOffered(item) || !item.IsEffectivelyEnabled)
         {
             return;
         }
@@ -270,7 +270,7 @@ public sealed partial class MenuBar : Control, IMenuHost
         var (letters, culture) = (_letters.Value, UIStrings.Of(this).Language);
 
         // The app can have chosen a letter twice. Then each press goes on to the next one.
-        var first = Window?.FocusedVisual is { } focused ? items.IndexOf(focused) + 1 : 0;
+        var first = SystemWindow?.FocusedVisual is { } focused ? items.IndexOf(focused) + 1 : 0;
         for (var i = 0; i < items.Length; i++)
         {
             var index = (first + i) % items.Length;
@@ -344,7 +344,7 @@ public sealed partial class MenuBar : Control, IMenuHost
     /// <summary>The pointer moves beside the open menu, so another one can open.</summary>
     internal void OnPointerOutside(PointF64 position)
     {
-        if (!Window!.IsPointerResting && FindItem(position) is { } item && !ReferenceEquals(item, _opened))
+        if (!SystemWindow!.IsPointerResting && FindItem(position) is { } item && !ReferenceEquals(item, _opened))
         {
             Open(item, isByKey: false);
         }
@@ -391,7 +391,7 @@ public sealed partial class MenuBar : Control, IMenuHost
     Visual? IMenuHost.LeaveMenus()
     {
         GoBack();
-        return Window?.FocusedVisual;
+        return SystemWindow?.FocusedVisual;
     }
 
     /// <inheritdoc/>
@@ -458,7 +458,7 @@ public sealed partial class MenuBar : Control, IMenuHost
 
     private void OnWindowChanged(object? sender, EventArgs e)
     {
-        if (Window is { IsActive: false })
+        if (SystemWindow is { IsActive: false })
         {
             // The user works with another window, and comes back to the content and not to the bar.
             (_isAltDown, _isAltAlone) = (false, false);
@@ -476,7 +476,7 @@ public sealed partial class MenuBar : Control, IMenuHost
         }
         else if (ItemTree.GetNext<MenuBarItem>(_row, null, 1) is { } first)
         {
-            Window!.ShowFocus();
+            SystemWindow!.ShowFocus();
             TakeKeyboard(first);
         }
     }
@@ -486,8 +486,8 @@ public sealed partial class MenuBar : Control, IMenuHost
         if (!HasKeyboard)
         {
             // A popup would stay open below the menus.
-            Window!.DismissLayersBeside(this);
-            _before = Window?.FocusedVisual;
+            SystemWindow!.DismissLayersBeside(this);
+            _before = SystemWindow?.FocusedVisual;
         }
 
         item.Focus();
@@ -498,10 +498,10 @@ public sealed partial class MenuBar : Control, IMenuHost
     {
         var before = _before;
         _before = null;
-        if (HasKeyboard && !(before is not null && Window!.SetFocus(before)))
+        if (HasKeyboard && !(before is not null && SystemWindow!.SetFocus(before)))
         {
             // It has gone meanwhile, or nobody had it.
-            Window!.SetFocus(null);
+            SystemWindow!.SetFocus(null);
         }
     }
 

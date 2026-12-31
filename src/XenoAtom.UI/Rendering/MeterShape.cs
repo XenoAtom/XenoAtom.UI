@@ -27,8 +27,8 @@ internal static class MeterShape
     {
         var (width, height) = (context.Bounds.Width, context.Bounds.Height);
         return control.IsVertical
-            ? RectF64.FromSize(Visual.Round((width - Breadth) / 2, control.Window!.Scale) + 1, 0, Breadth - 2, height)
-            : RectF64.FromSize(0, Visual.Round((height - Breadth) / 2, control.Window!.Scale) + 1, width, Breadth - 2);
+            ? RectF64.FromSize(Visual.Round((width - Breadth) / 2, control.SystemWindow!.Scale) + 1, 0, Breadth - 2, height)
+            : RectF64.FromSize(0, Visual.Round((height - Breadth) / 2, control.SystemWindow!.Scale) + 1, width, Breadth - 2);
     }
 
     /// <summary>Gets how long the bar is.</summary>

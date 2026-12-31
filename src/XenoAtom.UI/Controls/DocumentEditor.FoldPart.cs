@@ -306,7 +306,7 @@ public abstract partial class DocumentEditor
 
         private void Find()
         {
-            if (editor.Window?.Application is { } application)
+            if (editor.SystemWindow?.Application is { } application)
             {
                 editor.Sync();
                 Find(application);

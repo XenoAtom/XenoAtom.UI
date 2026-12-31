@@ -95,7 +95,7 @@ internal sealed partial class DragOverlay : Visual
     /// <inheritdoc/>
     protected override void OnRender(DrawContext context)
     {
-        if (Target is { } target && ReferenceEquals(target.Window, Window) && GetSeenPart(target, Mark) is { } area)
+        if (Target is { } target && ReferenceEquals(target.SystemWindow, SystemWindow) && GetSeenPart(target, Mark) is { } area)
         {
             var isLine = Mark is { } mark && (mark.Width == 0 || mark.Height == 0);
             if (isLine)

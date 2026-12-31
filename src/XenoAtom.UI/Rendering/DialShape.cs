@@ -276,7 +276,7 @@ internal static class DialShape
     private static SizeF64 MeasureName(Dial control, string name)
     {
         var style = control.Scope!.Sizes.GetText(TextKind.Caption);
-        return new SizeF64(control.Window!.Application!.Texts.Measure(new TextParts(name, style)) + 1, style.LineHeight);
+        return new SizeF64(control.SystemWindow!.Application!.Texts.Measure(new TextParts(name, style)) + 1, style.LineHeight);
     }
 
     /// <summary>Gets how far a name reaches from its middle towards the center.</summary>

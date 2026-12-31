@@ -163,7 +163,7 @@ public partial class Window
         try
         {
             var user = Send(input.Kind, ref e);
-            if (isFirst && _captured is null && user is { Window: not null })
+            if (isFirst && _captured is null && user is { SystemWindow: not null })
             {
                 // Without a press nothing happens: the handler can have opened a dialog.
                 Capture(user);
@@ -441,7 +441,7 @@ public partial class Window
 
     private bool IsInside(Visual? target) => _captured is null || (target is not null && IsInPlace(_captured, target));
 
-    private bool CanHavePointer(Visual? visual) => visual is { IsEffectivelyVisible: true } && ReferenceEquals(visual.Window, this) && !IsBehindModalLayer(visual);
+    private bool CanHavePointer(Visual? visual) => visual is { IsEffectivelyVisible: true } && ReferenceEquals(visual.SystemWindow, this) && !IsBehindModalLayer(visual);
 
     /// <summary>What was pressed is dragged now. So the press does nothing else.</summary>
     internal void BeginDrag()

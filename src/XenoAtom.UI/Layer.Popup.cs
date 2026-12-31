@@ -67,7 +67,7 @@ internal sealed partial class Layer
     /// <returns>Whether the content has moved into a window, so that its pictures have to be made anew.</returns>
     internal bool UpdateWindow()
     {
-        if (!_wantsWindow || Window is not { Application: { } application, View: { } ownerView } window)
+        if (!_wantsWindow || SystemWindow is not { Application: { } application, View: { } ownerView } window)
         {
             return false;
         }
@@ -123,7 +123,7 @@ internal sealed partial class Layer
     {
         (View!.Metrics, View.MetricsVersion) = (metrics, version);
         WindowMetrics = metrics;
-        Window!.InvalidateScene();
+        SystemWindow!.InvalidateScene();
     }
 
     /// <summary>The platform cannot open the window. The content stays in the one of the owner, and gets smaller when it has to.</summary>
@@ -134,13 +134,13 @@ internal sealed partial class Layer
             return;
         }
 
-        Window!.Application!.Warn($"the popup of {Parent} gets no window of its own, and stays in the one of its owner. {exception}");
+        SystemWindow!.Application!.Warn($"the popup of {Parent} gets no window of its own, and stays in the one of its owner. {exception}");
         _hasFailed = true;
         LeaveWindow();
-        Window!.InvalidateGroups();
+        SystemWindow!.InvalidateGroups();
         InvalidateArrange();
         Group?.Invalidate();
-        Window.InvalidateScene();
+        SystemWindow.InvalidateScene();
     }
 
     /// <summary>Makes the scene for the window of the content.</summary>
@@ -151,7 +151,7 @@ internal sealed partial class Layer
             return;
         }
 
-        var (window, scene) = (Window!, view.Scenes.Back);
+        var (window, scene) = (SystemWindow!, view.Scenes.Back);
         scene.Reset(view.Metrics.IsTransparent ? default : window.Group!.Background, view.Metrics, view.MetricsVersion, number);
         scene.Look = window.Look;
         window.Motions.BeginScene(view.Motions, view.MetricsVersion);
@@ -172,7 +172,7 @@ internal sealed partial class Layer
     /// <summary>Makes the scene again when the overlay has marks in it, or had some. For the app it is the same scene.</summary>
     internal void MakeMarks(long number)
     {
-        if (HasMarks || Window!.Overlay?.HasMarksIn(this) == true)
+        if (HasMarks || SystemWindow!.Overlay?.HasMarksIn(this) == true)
         {
             MakeScene(number);
         }
@@ -196,7 +196,7 @@ internal sealed partial class Layer
     /// </summary>
     private void LeaveWindow()
     {
-        foreach (var layer in Window!.Layers)
+        foreach (var layer in SystemWindow!.Layers)
         {
             if (layer.View is { } view && ReferenceEquals(view.Owner, View))
             {
@@ -234,7 +234,7 @@ internal sealed partial class Layer
     /// <summary>Finds out whether a layer below this one has a window there. That one lies over the window of the owner, with all that is in it.</summary>
     private bool IsCoveredByWindow(RectF64 place)
     {
-        foreach (var layer in Window!.Layers)
+        foreach (var layer in SystemWindow!.Layers)
         {
             if (ReferenceEquals(layer, this))
             {
@@ -258,7 +258,7 @@ internal sealed partial class Layer
     /// <param name="margin">The space that it keeps to the edges of the window.</param>
     private bool WantsWindow(in PopupPlacement placement, SizeF64 size, RectF64 room, RectF64 owner, double margin)
     {
-        if (_hasFailed || Window!.Application is not { } application || (application.Features & PlatformFeatures.Popups) == 0 || Window.IsBehindModalLayer(this))
+        if (_hasFailed || SystemWindow!.Application is not { } application || (application.Features & PlatformFeatures.Popups) == 0 || SystemWindow.IsBehindModalLayer(this))
         {
             // The window of one that is behind a dialog would lie over the dialog.
             return false;
@@ -279,7 +279,7 @@ internal sealed partial class Layer
 
         var insets = GetShadowInsets();
         _wantsWindow = true;
-        _request = new WindowRequest(Window.Title, new SizeF64(size.Width + insets.Size.Width, size.Height + insets.Size.Height))
+        _request = new WindowRequest(SystemWindow.Title, new SizeF64(size.Width + insets.Size.Width, size.Height + insets.Size.Height))
         {
             Kind = WindowKind.Popup,
             Placement = placement,

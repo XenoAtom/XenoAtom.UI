@@ -20,7 +20,7 @@ internal static class LoadingValues
     public static IReadOnlyList<string> Find(Application application)
     {
         var found = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var window in application.Windows)
+        foreach (var window in application.SystemWindows)
         {
             Visit(window);
             foreach (var layer in window.Layers)

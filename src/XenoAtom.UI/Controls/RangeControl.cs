@@ -339,7 +339,7 @@ public abstract partial class RangeControl : Control
         if (!value.Equals(Value))
         {
             _isMoved = _isUsed = true;
-            _isOfProgram |= Window?.PersonActedAt is null;
+            _isOfProgram |= SystemWindow?.PersonActedAt is null;
             Write(value);
         }
     }

@@ -87,7 +87,7 @@ public sealed class CommandPalette
         ArgumentNullException.ThrowIfNull(bar);
         _sources.Add(finder =>
         {
-            if (!ReferenceEquals(bar.Window, finder.Window) || !bar.IsEffectivelyVisible)
+            if (!ReferenceEquals(bar.SystemWindow, finder.Window) || !bar.IsEffectivelyVisible)
             {
                 return;
             }
@@ -99,7 +99,7 @@ public sealed class CommandPalette
                     finder.Add(item.Text, item.Menu, "", IsThere);
                 }
 
-                bool IsThere() => child.IsVisible && child.IsEffectivelyEnabled && bar.IsEffectivelyVisible && ReferenceEquals(child.Window, finder.Window);
+                bool IsThere() => child.IsVisible && child.IsEffectivelyEnabled && bar.IsEffectivelyVisible && ReferenceEquals(child.SystemWindow, finder.Window);
             }
         });
         return this;
@@ -115,7 +115,7 @@ public sealed class CommandPalette
         window.VerifyAccess();
         if (IsOpen)
         {
-            if (ReferenceEquals(_layer!.Window, window))
+            if (ReferenceEquals(_layer!.SystemWindow, window))
             {
                 return;
             }
@@ -194,7 +194,7 @@ public sealed class CommandPalette
                 finder.Add(strings.OtherCommands, command, command.Text, command.Icon, isDanger: false, visual is null ? null : IsThere);
             }
 
-            bool IsThere() => ReferenceEquals(visual.Window, window) && visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible;
+            bool IsThere() => ReferenceEquals(visual.SystemWindow, window) && visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible;
         });
 
         return finder.Entries;
@@ -203,7 +203,7 @@ public sealed class CommandPalette
     private void Run(PaletteEntry entry)
     {
         using var untracked = Reactive.Run.Untracked();
-        if (_layer?.Window is not { } window || !entry.IsEnabled || (!entry.WaitsForKeyboard && entry.Command.CanExecute?.Invoke() == false))
+        if (_layer?.SystemWindow is not { } window || !entry.IsEnabled || (!entry.WaitsForKeyboard && entry.Command.CanExecute?.Invoke() == false))
         {
             return;
         }

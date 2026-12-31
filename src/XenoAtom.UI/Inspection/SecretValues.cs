@@ -40,7 +40,7 @@ internal sealed class SecretValues
         => (_owners.TryGetValue(owner, out var properties) && properties.ContainsKey(property)) || (owner is Visual visual && IsSecret(visual));
 
     /// <summary>Gets whether nobody may read a visual, or nobody knows it yet: the constructor of one that is in no window can still run, and a question would run its functions too early.</summary>
-    private static bool IsSecret(Visual visual) => visual.Window is null || SnapshotBuilder.IsSecret(visual);
+    private static bool IsSecret(Visual visual) => visual.SystemWindow is null || SnapshotBuilder.IsSecret(visual);
 
     /// <summary>Gets whether a value is one, or can have one in it because it follows one or is made from it.</summary>
     public bool IsMadeFromOne(Binding value) => Contains(value) || GetBehind(value).Exists(Contains);
@@ -91,7 +91,7 @@ internal sealed class SecretValues
     public bool Find(Application application)
     {
         var isNew = false;
-        foreach (var window in application.Windows)
+        foreach (var window in application.SystemWindows)
         {
             Find(window);
             foreach (var layer in window.Layers)
@@ -136,7 +136,7 @@ internal sealed class SecretValues
         {
             foreach (var (visual, _) in _visuals)
             {
-                isNew |= visual.Window is not null && SnapshotBuilder.IsSecret(visual) && Follow(visual);
+                isNew |= visual.SystemWindow is not null && SnapshotBuilder.IsSecret(visual) && Follow(visual);
             }
         }
 
@@ -152,7 +152,7 @@ internal sealed class SecretValues
         using var untracked = Run.Untracked();
         foreach (var (visual, _) in _visuals)
         {
-            if (visual.IsQuotedIn(text) || (visual.Window is not null && Quotes(Secrets.IsSecret(visual) ? SnapshotBuilder.Describe(visual).Value : null)))
+            if (visual.IsQuotedIn(text) || (visual.SystemWindow is not null && Quotes(Secrets.IsSecret(visual) ? SnapshotBuilder.Describe(visual).Value : null)))
             {
                 return true;
             }

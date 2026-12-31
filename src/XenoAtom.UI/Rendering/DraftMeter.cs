@@ -99,7 +99,7 @@ public class DraftMeter : ControlRenderer<Meter>
     {
         if (place is > 0 and < 1)
         {
-            var start = Visual.Round(place * MeterShape.GetLength(control, track), control.Window!.Scale);
+            var start = Visual.Round(place * MeterShape.GetLength(control, track), control.SystemWindow!.Scale);
             Fill(control, context, track, start, start + 1, Breadth(control, track), color);
         }
     }

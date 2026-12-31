@@ -37,14 +37,14 @@ public readonly ref struct ArrangeContext
     /// <summary>Brings a distance to whole pixels of the window, as <see cref="MeasureContext.Round(double)"/> does.</summary>
     /// <param name="value">The distance.</param>
     /// <returns>The nearest one on a pixel.</returns>
-    public double Round(double value) => Visual.Round(value, _visual.Window!.Scale);
+    public double Round(double value) => Visual.Round(value, _visual.SystemWindow!.Scale);
 
     /// <summary>Brings the space at each side to whole pixels of the window.</summary>
     /// <param name="insets">The space.</param>
     /// <returns>The nearest one on pixels.</returns>
-    public InsetsF64 Round(InsetsF64 insets) => Visual.Round(insets, _visual.Window!.Scale);
+    public InsetsF64 Round(InsetsF64 insets) => Visual.Round(insets, _visual.SystemWindow!.Scale);
 
-    internal double Scale => _visual.Window!.Scale;
+    internal double Scale => _visual.SystemWindow!.Scale;
 
     /// <summary>Gives a visual its place. Its alignment says where it stands in there, by default at the start and at the top.</summary>
     /// <param name="child">A visual in this one.</param>
@@ -63,7 +63,7 @@ public readonly ref struct ArrangeContext
     public void Arrange(Visual child, RectF64 slot, HorizontalAlignment horizontal, VerticalAlignment vertical)
     {
         Verify(child);
-        child.ArrangeIn(slot, _visual.Window!.Scale, horizontal, vertical);
+        child.ArrangeIn(slot, _visual.SystemWindow!.Scale, horizontal, vertical);
     }
 
     /// <summary>Gets a value from the nearest style that has it.</summary>

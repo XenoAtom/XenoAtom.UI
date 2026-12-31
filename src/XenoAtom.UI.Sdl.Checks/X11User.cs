@@ -121,7 +121,21 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
     // As the button of the window manager does it.
     public override void Close(Window window) => Execute("wmctrl", "-i", "-c", GetId(window));
 
-    public override Bitmap? TakePicture(Window window) => Bitmap.Decode(Execute("import", "-silent", "-window", GetId(window), "png:-"));
+    // There is none while the window manager shows the window again, and the application can know its new state before that is done.
+    public override Bitmap? TakePicture(Window window)
+    {
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                return Bitmap.Decode(Execute("import", "-silent", "-window", GetId(window), "png:-"));
+            }
+            catch (CheckFailedException) when (i < 20)
+            {
+                Thread.Sleep(50);
+            }
+        }
+    }
 
     public override Bitmap? TakeScreen() => Bitmap.Decode(Execute("import", "-silent", "-window", "root", "png:-"));
 

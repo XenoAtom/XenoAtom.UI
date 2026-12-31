@@ -48,10 +48,34 @@ public sealed class GallerySynthTests
     }
 
     [TestMethod]
+    public void AKey_SoundsFromThePressOn_AndASecondOneEndsIt()
+    {
+        using var app = new TestApplication(() => new Window("Test") { Content = SynthPage.Create() });
+        app.Resize(new SizeF64(1000, 900));
+        var key = app.Find(Role.Button, "E 3");
+        Assert.IsFalse(IsDown());
+        key.Hover();
+        app.PointerDown();
+        Assert.IsTrue(IsDown());
+        app.PointerUp();
+        Assert.IsTrue(IsDown());
+        key.Click();
+        Assert.IsFalse(IsDown());
+
+        // The same with Enter, and from a screen reader.
+        key.Press();
+        Assert.IsTrue(IsDown());
+        key.Press();
+        Assert.IsFalse(IsDown());
+
+        bool IsDown() => app.FindAll<PianoKey>().Single(static node => node.Visual.Name == "E 3").Visual.IsDown;
+    }
+
+    [TestMethod]
     public void AKey_IsPlayedByAScreenReaderToo()
     {
         using var app = new TestApplication(() => new Window("Test") { Content = SynthPage.Create() });
-        app.Window.Resize(new SizeF64(1000, 900));
+        app.Resize(new SizeF64(1000, 900));
         app.Find(Role.Button, "E 3").Press();
         app.Find(Role.Slider, "Volume").Fill("-30");
         app.Advance(TimeSpan.FromSeconds(1));

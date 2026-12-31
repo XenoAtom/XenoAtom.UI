@@ -101,6 +101,37 @@ public sealed partial class VulkanTests
     }
 
     [TestMethod]
+    public void LastChanges_AreThereWhenTheSwapchainPresents()
+    {
+        using var graphics = CreateGraphics();
+        using var window = new FakeWindow(graphics);
+        window.Present();
+        Assert.AreEqual(PixelArea.Everything, Clip(window.Presenter.LastChanges), "Nothing was there before the first frame.");
+
+        PixelArea? seen = null;
+        window.Swapchain.Presenting = () => seen = window.Presenter.LastChanges;
+        window.Color = Color.Parse("#ff0000");
+        window.Present();
+        Assert.IsTrue(seen is { IsEverything: false, Count: 1 } area && area[0] is { Left: 0, Top: 0, Width: >= 8 and < 16, Height: >= 8 and < 16 }, $"Only the color of a square of 8 by 8 pixels has changed: {seen}");
+
+        window.Present(wantsShown: true);
+        Assert.AreEqual(PixelArea.Empty, seen, "It is the same picture.");
+
+        // The window system does not get this frame, so its change is still new in the next one.
+        window.Swapchain.PresentStatus = SwapchainStatus.Timeout;
+        window.Color = Color.Parse("#00ff00");
+        window.Present();
+        window.Swapchain.PresentStatus = SwapchainStatus.Success;
+        window.Present(wantsShown: true);
+        Assert.AreNotEqual(PixelArea.Empty, seen);
+
+        window.Present(size: 32);
+        Assert.AreEqual(PixelArea.Everything, Clip(seen!.Value), "The images are new.");
+
+        PixelArea Clip(PixelArea area) => area == new PixelArea(new Rect32(0, 0, (int)window.Swapchain.Width, (int)window.Swapchain.Height)) ? PixelArea.Everything : area;
+    }
+
+    [TestMethod]
     public void NextFrameAfterTransientPresentError()
     {
         using var graphics = CreateGraphics();
@@ -285,6 +316,12 @@ public sealed partial class VulkanTests
         /// <summary>What happens after a frame was compared with the one before, and before it is drawn.</summary>
         public Action? Acquiring { get; set; }
 
+        /// <summary>What happens when a frame is given to the window system.</summary>
+        public Action? Presenting { get; set; }
+
+        /// <summary>What the window system says to a frame.</summary>
+        public SwapchainStatus PresentStatus { get; set; }
+
         /// <summary>What happens before the images are replaced or gone.</summary>
         public Action? Retiring { get; set; }
 
@@ -319,8 +356,9 @@ public sealed partial class VulkanTests
             }
 
             submission.Wait();
+            Presenting?.Invoke();
             Presents++;
-            return SwapchainStatus.Success;
+            return PresentStatus;
         }
 
         protected override void CancelAcquireCore(int imageIndex, SubmissionToken submission) => submission.Wait();

@@ -28,5 +28,5 @@ internal sealed class BuildRun(Structure structure) : Run, IVisualRun
         }
     }
 
-    protected override void OnInvalidated(in RunInvalidation invalidation) => structure.Window?.Queue.Enqueue(this, invalidation);
+    protected override void OnInvalidated(in RunInvalidation invalidation) => structure.SystemWindow?.Queue.Enqueue(this, invalidation);
 }

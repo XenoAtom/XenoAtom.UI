@@ -469,9 +469,9 @@ public partial class Window
     /// </summary>
     internal void ForgetLost()
     {
-        CloseLayers(static layer => layer.Parent is { Window: null } || layer.Anchor is { Window: null });
+        CloseLayers(static layer => layer.Parent is { SystemWindow: null } || layer.Anchor is { SystemWindow: null });
 
-        if (_focused is { Window: null } lost)
+        if (_focused is { SystemWindow: null } lost)
         {
             (_focused, FocusedVisual) = (null, null);
             lost.IsFocused = false;

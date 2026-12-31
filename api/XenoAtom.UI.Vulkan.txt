@@ -24,6 +24,7 @@ sealed class VulkanPresenter : IDisposable
   VulkanPresenter(VulkanGraphics graphics, SwapchainSource source, bool isTransparent)
   long FrameCount { get; }
   bool? IsTransparent { get; }
+  PixelArea LastChanges { get; }
   TimeSpan LastWait { get; }
   IFrameMeter Meter { get; }
   TimeSpan Patience { get; set; }
@@ -33,6 +34,7 @@ sealed class VulkanPresenter : IDisposable
   bool TryReadShown(out long frame, out long frameId, out long timestamp)
 
 // Types of other packages in this API
+//   XenoAtom.Drawing: PixelArea
 //   XenoAtom.Drawing.Primitives: Size32
 //   XenoAtom.Graphics: GraphicsDevice, Swapchain, SwapchainSource
 //   XenoAtom.UI: IFrameMeter, PresentResult, WindowFrame, WindowMetrics

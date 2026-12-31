@@ -22,7 +22,7 @@ public class DraftSparkline : ControlRenderer<Sparkline>
         var bounds = context.Bounds;
         context.Fill(new RectF64(0, Math.Max(0, bounds.Bottom - 1), bounds.Right, bounds.Bottom), ThemeColor.Line);
         var path = Keep(control, static () => new PathBuilder());
-        if (SparklineShape.TryCreate(control, new RectF64(.5, .5, bounds.Right - .5, bounds.Bottom - 1.5), 1 / control.Window!.Scale, path))
+        if (SparklineShape.TryCreate(control, new RectF64(.5, .5, bounds.Right - .5, bounds.Bottom - 1.5), 1 / control.SystemWindow!.Scale, path))
         {
             var color = !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.IsLive ? ThemeColor.Signal : ThemeColor.InkSoft;
             context.Recorder.Stroke(path, new Stroke(1), context.GetColor(color), context.Transform);

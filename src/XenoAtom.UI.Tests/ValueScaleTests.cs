@@ -69,7 +69,7 @@ public sealed class ValueScaleTests
         var dial = new Dial { Maximum = 1, Step = 1, Marks = ValueMarks.Named((0, "Sine"), (1, "Triangle")) };
         using var app = new TestApplication(() => new Window("Test") { Content = new HStack(dial) { VerticalAlignment = VerticalAlignment.Top } });
         app.Run(() => app.Window.Use(Theme.Nocturne with { TextScale = textScale }));
-        app.Window.Resize(new SizeF64(600, 400));
+        app.Resize(new SizeF64(600, 400));
         var place = DialShape.GetPlace(dial, dial.Bounds);
         Assert.IsTrue(DialShape.ShowsNames(dial, dial.Bounds));
         Assert.IsGreaterThan(16, place.Radius);

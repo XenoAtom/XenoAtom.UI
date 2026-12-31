@@ -88,7 +88,7 @@ internal sealed class TextService : IDisposable
     /// <summary>Gets the size of a text in one line, on whole pixels.</summary>
     public static SizeF64 Measure(Visual visual, ReadOnlySpan<char> text, TextKind kind)
     {
-        var (style, window) = (visual.Scope!.Sizes.GetText(kind), visual.Window!);
+        var (style, window) = (visual.Scope!.Sizes.GetText(kind), visual.SystemWindow!);
         var width = text.IsEmpty ? 0 : window.Application!.Texts.Measure(new TextParts(text, style));
         return new SizeF64(Visual.RoundUp(width, window.Scale), Visual.RoundUp(style.LineHeight, window.Scale));
     }

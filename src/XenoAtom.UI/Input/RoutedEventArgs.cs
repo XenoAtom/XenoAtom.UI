@@ -21,6 +21,6 @@ public class RoutedEventArgs : EventArgs
     internal void Begin(Visual source)
     {
         (Source, IsHandled) = (source, false);
-        IsFromProgram = source.Window?.PersonActedAt is null;
+        IsFromProgram = source.SystemWindow?.PersonActedAt is null;
     }
 }

@@ -293,9 +293,9 @@ public sealed partial class ScrollViewer : Control
     protected override void OnAttached()
     {
         // The window thread has forgotten it, or never heard of it.
-        _scroller = new Scroller(Window!, this);
-        Window!.Queue.Enqueue(_scroller);
-        _bars = Window.Queue.Add(AddBars);
+        _scroller = new Scroller(SystemWindow!, this);
+        SystemWindow!.Queue.Enqueue(_scroller);
+        _bars = SystemWindow.Queue.Add(AddBars);
     }
 
     /// <inheritdoc/>

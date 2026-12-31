@@ -188,7 +188,7 @@ public sealed partial class Tab : Control
         var canClose = AskAsync(stay);
         if (!canClose.IsCompleted)
         {
-            _ = CloseAsync(view, stay, view.Window?.Application, canClose.AsTask());
+            _ = CloseAsync(view, stay, view.SystemWindow?.Application, canClose.AsTask());
         }
         else if (canClose.GetAwaiter().GetResult())
         {

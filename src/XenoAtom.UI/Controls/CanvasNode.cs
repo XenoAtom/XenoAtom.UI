@@ -111,7 +111,7 @@ public abstract partial class CanvasNode : Visual
         var (size, zoom) = Shown;
         _texts.Count = 0;
         OnDraw(new CanvasContext(context, this, _texts, new CanvasView(zoom, 0, 0), new RectF64(default, size)));
-        if (IsFocused && Window!.IsFocusVisible)
+        if (IsFocused && SystemWindow!.IsFocusVisible)
         {
             context.FocusRing(context.Bounds, CornerRadius * zoom);
         }

@@ -26,7 +26,7 @@ public sealed class TestingDriverTests
 
         list.Add(new Button("Send") { IsEnabled = false });
         using var app = new TestApplication(() => new Window("Test") { Content = new ScrollViewer(list) });
-        app.Window.Resize(new SizeF64(300, 200));
+        app.Resize(new SizeF64(300, 200));
         var button = app.Find(Role.Button, "Send");
         Assert.IsGreaterThan(200, button.Bounds.Top);
         button.ScrollIntoView();

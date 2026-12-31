@@ -32,7 +32,6 @@ internal static class SynthPage
     {
         var voice = new SynthVoice();
         voice.Advance(0);
-        var holds = new State<bool>(true);
         return new Measuring(s_interval, () => voice.Advance(s_interval.TotalSeconds), new VStack(
             new Columns
             {
@@ -61,10 +60,8 @@ internal static class SynthPage
                     CreateKnob("Volume", new Dial(voice.Volume) { Minimum = Silence, Maximum = 6, Scale = ValueScale.Decibels, MarkDistance = 6, DefaultValue = 0, ShowsValue = true, Format = static value => $"{value:0.0} dB", Color = ThemeColor.Chart3, Width = 120 }, null),
                     CreateKnob("Balance", new Dial(voice.Balance) { Minimum = -100, Maximum = 100, Step = 1, FillFrom = 0, DefaultValue = 0, Color = ThemeColor.Chart3 }, () => voice.Balance.Value == 0 ? "Middle" : $"{Math.Abs(voice.Balance.Value):0} {(voice.Balance.Value < 0 ? "left" : "right")}")),
                 CreatePanel("Output", Icons.Gauge, ThemeColor.Signal, null, CreateOutput(voice))),
-            CreateKeys(voice, holds),
-            new WrapStack(
-                new CheckBox("Hold the note when the key is up").IsOn(holds),
-                new TextBlock("It makes no sound. The meters show how loud it would be.") { VerticalAlignment = VerticalAlignment.Center }.Color(ThemeColor.InkFaint)) { Spacing = 24, LineSpacing = 8, HorizontalAlignment = HorizontalAlignment.Center })
+            CreateKeys(voice),
+            new TextBlock("A second press on a key ends its note. It makes no sound: the meters show how loud it would be.") { HorizontalAlignment = HorizontalAlignment.Center, Kind = TextKind.Caption, Color = ThemeColor.InkSoft })
         {
             Spacing = 8,
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -207,7 +204,7 @@ internal static class SynthPage
         context.Line(line.Build(), 2, color);
     }
 
-    private static Canvas CreateKeys(SynthVoice voice, State<bool> holds)
+    private static Canvas CreateKeys(SynthVoice voice)
     {
         const int Octaves = 2;
         ReadOnlySpan<string> names = ["C", "C sharp", "D", "D sharp", "E", "F", "F sharp", "G", "G sharp", "A", "A sharp", "B"];
@@ -221,7 +218,7 @@ internal static class SynthPage
                 if (names[i % 12].Length > 1 == isBlack)
                 {
                     var number = i;
-                    var key = new PianoKey(i, isBlack, voice, holds) { Name = string.Create(CultureInfo.InvariantCulture, $"{names[i % 12]} {3 + (i / 12)}") };
+                    var key = new PianoKey(i, isBlack, voice) { Name = string.Create(CultureInfo.InvariantCulture, $"{names[i % 12]} {3 + (i / 12)}") };
                     keys.Nodes.Add(key.IsDown(() => voice.Key.Value == number));
                 }
             }
@@ -240,55 +237,46 @@ internal sealed partial class PianoKey : CanvasNode
     private readonly int _number;
     private readonly bool _isBlack;
     private readonly SynthVoice _voice;
-    private readonly State<bool> _holds;
-    private bool _isInHand;
 
-    public PianoKey(int number, bool isBlack, SynthVoice voice, State<bool> holds)
+    // Whether the press that is not a click yet has begun the note.
+    private bool _isBegun;
+
+    public PianoKey(int number, bool isBlack, SynthVoice voice)
     {
-        (_number, _isBlack, _voice, _holds, CornerRadius) = (number, isBlack, voice, holds, 4);
+        (_number, _isBlack, _voice, CornerRadius) = (number, isBlack, voice, 4);
 
         // Each octave has seven white keys, and a black one lies over the gap after its white one.
         var white = (number / 12 * 7) + (int)Math.Ceiling((number % 12 > 4 ? (number % 12) + 1 : number % 12) / 2d);
         Area = isBlack ? RectF64.FromSize((white * Wide) - 11, 0, 22, Long * .62) : RectF64.FromSize((white * Wide) + 1, 0, Wide - 2, Long);
 
-        // Enter, and a screen reader. The hand has done it already.
-        Clicked += (_, _) =>
+        // The note begins with the press, and not only with the click after it. A second press on the same key ends it.
+        PreviewPointerPressed += (_, ref e) =>
         {
-            if (!_isInHand && _voice.Key.Value == _number)
-            {
-                _voice.LetGo();
-            }
-            else if (!_isInHand)
+            _isBegun = e.Button == PointerButton.Left && _voice.Key.Value != _number;
+            if (_isBegun)
             {
                 _voice.Press(_number);
             }
+        };
+
+        // Enter, and a screen reader, have only this one.
+        Clicked += (_, _) =>
+        {
+            if (_voice.Key.Value != _number)
+            {
+                _voice.Press(_number);
+            }
+            else if (!_isBegun)
+            {
+                _voice.LetGo();
+            }
+
+            _isBegun = false;
         };
     }
 
     [Bindable]
     public partial bool IsDown { get; set; }
-
-    protected internal override void OnPointerPressed(ref PointerEvent e)
-    {
-        base.OnPointerPressed(ref e);
-        if (e.Button == PointerButton.Left)
-        {
-            _isInHand = true;
-            _voice.Press(_number);
-        }
-    }
-
-    protected internal override void OnPointerReleased(ref PointerEvent e)
-    {
-        base.OnPointerReleased(ref e);
-        LetGo();
-    }
-
-    protected internal override void OnPointerCanceled()
-    {
-        base.OnPointerCanceled();
-        LetGo();
-    }
 
     protected override void OnDraw(CanvasContext context)
     {
@@ -299,18 +287,6 @@ internal sealed partial class PianoKey : CanvasNode
         if (IsDown)
         {
             context.Fill(new RectF64(all.Left + 4, all.Bottom - 14, all.Right - 4, all.Bottom - 5), 3, ThemeColor.Signal);
-        }
-    }
-
-    private void LetGo()
-    {
-        if (_isInHand)
-        {
-            _isInHand = false;
-            if (!_holds.Value)
-            {
-                _voice.LetGo();
-            }
         }
     }
 }
