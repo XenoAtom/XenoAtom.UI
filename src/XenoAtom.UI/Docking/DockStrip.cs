@@ -55,6 +55,18 @@ internal sealed partial class DockStrip : Visual
         UpperCount = upper.Count;
     }
 
+    /// <summary>Lets go of the icons that another strip shows next.</summary>
+    public void Remove(List<DockStripItem> icons)
+    {
+        foreach (var icon in icons)
+        {
+            if (ReferenceEquals(icon.Parent, this))
+            {
+                RemoveChild(icon);
+            }
+        }
+    }
+
     /// <inheritdoc/>
     internal override bool ShowsChild(Visual child) => ReferenceEquals(child, _more) ? ShownCount < Children.Length - 1 : UntrackedChildren.IndexOf(child) < ShownCount;
 

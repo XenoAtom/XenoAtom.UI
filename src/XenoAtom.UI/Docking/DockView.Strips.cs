@@ -89,15 +89,19 @@ public partial class DockView
         Add(DockSide.Top, upper);
         Add(DockSide.Bottom, lower);
         Add(DockSide.Right, right);
+
+        // An icon that goes to the other edge leaves its strip first.
+        _right.Remove(upper);
+        _right.Remove(lower);
+        _left.Show(upper, lower);
+        _right.Show(right, []);
         if (upper.Count + lower.Count > 0)
         {
-            _left.Show(upper, lower);
             children.Add(_left);
         }
 
         if (right.Count > 0)
         {
-            _right.Show(right, []);
             children.Add(_right);
         }
 

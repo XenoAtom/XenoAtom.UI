@@ -34,6 +34,21 @@ public sealed class DockStripTests
     }
 
     [TestMethod]
+    public void AnIcon_GoesToTheOtherEdge_WithItsTool()
+    {
+        var right = new DockLayout(new DockGroup("a.cs")).WithTools(DockSide.Right, "files", 200).Fold(DockSide.Right, true);
+        var left = new DockLayout(new DockGroup("a.cs")).WithTools(DockSide.Left, "files", 200).Fold(DockSide.Left, true);
+        using var ide = new DockStage(left);
+        foreach (var layout in new[] { right, left, right })
+        {
+            ide.Dock.Layout = layout;
+            ide.App.Turn();
+            ide.App.Find(Role.ToggleButton, "files").Click();
+            Assert.AreEqual(layout == left, ide.Place("files").Left < 500);
+        }
+    }
+
+    [TestMethod]
     [DataRow("escape")]
     [DataRow("icon")]
     [DataRow("document")]

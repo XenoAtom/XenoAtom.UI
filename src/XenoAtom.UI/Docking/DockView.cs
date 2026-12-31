@@ -140,7 +140,7 @@ public sealed partial class DockView : Visual, IDockRoom
     public event Action<DockChange>? Changed;
 
     /// <summary>Gets whether the user can change the layout.</summary>
-    internal bool CanChange => Bind.Layout.CanBeWritten();
+    internal bool CanChange => Bind.Layout.CanWrite;
 
     // What is shown while something is dragged, or null.
     [Bindable(Kind = PropertyKind.Content)]
@@ -716,7 +716,7 @@ public sealed partial class DockView : Visual, IDockRoom
         TabView? made = null;
         var view = made = new TabView { Dock = this, HasKeys = false, Padding = default, EndPart = new DockHead(this, () => made?.OpenTab is { } tab ? _byTab.GetValueOrDefault(tab) : null) };
         view.FocusScope = FocusScope.Pane;
-        view.Bind.CanMoveTabs.BindTo(new Computed<bool>(() => !IsLocked && Bind.Layout.CanBeWritten()));
+        view.Bind.CanMoveTabs.BindTo(new Computed<bool>(() => !IsLocked && Bind.Layout.CanWrite));
         var effects = view.GetEffects();
         effects.Bind.Animation.BindTo(Bind.PaneMotion);
         effects.Bind.Transition.BindTo(new Computed<Transition>(() => view.IsAbove ? Transition.Fade : Transition.None));

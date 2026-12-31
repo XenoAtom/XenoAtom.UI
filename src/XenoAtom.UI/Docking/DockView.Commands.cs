@@ -32,7 +32,7 @@ public partial class DockView
     public Func<DockPane, DockLayout, bool>? Accepts { get; set; }
 
     /// <summary>Gets whether <see cref="Undo"/> has something to take back. A binding can read this.</summary>
-    public bool CanUndo => ChangeCount > 0 && Bind.Layout.CanBeWritten();
+    public bool CanUndo => ChangeCount > 0 && Bind.Layout.CanWrite;
 
     [Bindable]
     private partial int ChangeCount { get; set; }
@@ -422,7 +422,7 @@ public partial class DockView
     {
         Add(static strings => strings.SwitchPane, () => Switch(1), new KeyGesture(Key.Tab, KeyModifiers.Control), () => HasSeveral);
         Add(static strings => strings.SwitchPaneBack, () => Switch(-1), new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), () => HasSeveral);
-        Add(static strings => strings.CloseTab, () => CloseAll([ActivePane!]), CloseKeys, () => ActivePane is { CanClose: true } && Bind.Layout.CanBeWritten());
+        Add(static strings => strings.CloseTab, () => CloseAll([ActivePane!]), CloseKeys, () => ActivePane is { CanClose: true } && Bind.Layout.CanWrite);
         Add(static strings => strings.FoldPane, FoldActive, FoldKeys, () => ActivePane is { } pane && Layout.SideOf(pane.Key) is not null);
         Add(static strings => strings.MaximizePane, () => Maximize(ActivePane), default, () => ActivePane is not null, () => Layout.Maximized is not null);
         Add(static strings => strings.MoveWithKeys, () => MoveWithKeys(ActivePane!), default, () => ActivePane is { CanMove: true } && !IsLocked);
