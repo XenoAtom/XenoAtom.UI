@@ -37,7 +37,7 @@ public partial class DockView
     [Bindable]
     private partial int ChangeCount { get; set; }
 
-    /// <summary>Takes back what the user has moved or closed last. What was opened since then stays open.</summary>
+    /// <summary>Takes back what the user has moved or closed last. What was opened or changed in another way since then stays as it is.</summary>
     /// <returns>Whether there was something.</returns>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public bool Undo()
@@ -51,15 +51,27 @@ public partial class DockView
         _changes.RemoveAt(_changes.Count - 1);
         ChangeCount = _changes.Count;
         var (layout, next) = (Bind.Layout.Peek(), before);
-        foreach (var item in after.Items)
+        foreach (var item in before.Items)
         {
-            // The app has removed it meanwhile.
-            next = layout.GroupOf(item.Key) is null ? next.Remove(item.Key) : next;
+            if (layout.Find(item.Key) is { } now)
+            {
+                // Only the change itself is taken back: what was closed or shown since then stays so, and a preview in which somebody has written stays a tab of its own.
+                next = next.WithItem(now with { IsClosed = after.Find(item.Key) is { } then && then.IsClosed == now.IsClosed ? item.IsClosed : now.IsClosed });
+            }
+            else
+            {
+                // The app has removed it meanwhile, or it was closed by the change. The next preview must not take the place of one that comes back.
+                next = after.GroupOf(item.Key) is not null ? next.Remove(item.Key) : next.WithItem(item with { IsPreview = false });
+            }
         }
 
         foreach (var item in layout.Items)
         {
-            next = next.Add(item, layout.SideOf(item.Key) is { } side ? DockPlace.Tools(side) : DockPlace.Documents);
+            if (next.GroupOf(item.Key) is null)
+            {
+                // A preview would take the place of another one.
+                next = next.Add(item with { IsPreview = false }, layout.SideOf(item.Key) is { } side ? DockPlace.Tools(side) : DockPlace.Documents).WithItem(item);
+            }
         }
 
         Layout = layout.Recent is [var active, ..] ? next.Activate(active) : next;
@@ -296,7 +308,7 @@ public partial class DockView
             Add(strings.MainWindow, pane.IsDocument ? DockPlace.Documents : DockPlace.Tools(DockSide.Left));
         }
 
-        if (FindNextGroup(key, 1) is { } next)
+        if (FindNextGroup(pane) is { } next)
         {
             Add(strings.NextGroup, DockPlace.With(next));
         }
@@ -416,24 +428,30 @@ public partial class DockView
         return panes;
     }
 
-    /// <summary>Finds the group after the one of a pane, in the order in which they are seen, by one of its panes.</summary>
-    private DockKey? FindNextGroup(DockKey key, int step)
+    /// <summary>Finds the next group to which a pane can go, in the order in which they are seen, by one of its panes.</summary>
+    private DockKey? FindNextGroup(DockPane pane)
     {
-        if (Find(key)?.Tab?.View?.Parent is not DockGround ground)
+        if (pane.Tab?.View?.Parent is not DockGround ground)
         {
             return null;
         }
 
         var groups = ground.Seen.Groups;
-        var index = groups.FindIndex(placed => placed.Group.IndexOf(key) >= 0);
-        if (index < 0 || groups.Count < 2)
+        var index = groups.FindIndex(placed => placed.Group.IndexOf(pane.Key) >= 0);
+        for (var i = 1; index >= 0 && i < groups.Count; i++)
         {
-            return null;
+            var next = groups[(index + i) % groups.Count].Group;
+            if ((next.Selected is { } selected && Find(selected) is not null ? selected : FindOther(next, pane.Key)) is { } other && CanJoin(pane.IsDocument, other))
+            {
+                return other;
+            }
         }
 
-        var next = groups[(index + step + groups.Count) % groups.Count].Group;
-        return next.Selected is { } selected && Find(selected) is not null ? selected : FindOther(next, key);
+        return null;
     }
+
+    /// <summary>Gets whether panes can stand beside another one. A document stays among the documents.</summary>
+    internal bool CanJoin(bool hasDocument, DockKey other) => !hasDocument || Bind.Layout.Peek().SideOf(other) is null;
 
     private void AddCommands()
     {

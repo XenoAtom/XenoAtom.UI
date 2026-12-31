@@ -5,6 +5,7 @@ using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Sdl;
 //-:cnd:noEmit
 #if DEBUG
+using System.Diagnostics;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
@@ -17,6 +18,9 @@ Application.Run(Desktop.Default.WithScreenReaders(), info, static () =>
 {
 //-:cnd:noEmit
 #if DEBUG
+    // The warnings of the framework go to the console too.
+    Trace.Listeners.Add(new ConsoleTraceListener());
+
     // An agent can see and drive the app, and F12 shows what each frame costs. A release build has nothing of both.
     McpEndpoint.Start(Application.Current);
     AppInspector.Get(Application.Current).OverlayKey = Key.F12;

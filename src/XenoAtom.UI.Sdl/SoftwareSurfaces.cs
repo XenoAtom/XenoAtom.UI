@@ -45,6 +45,9 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
     /// <summary>Creates what shows frames in the pixels of a window.</summary>
     internal WindowSurface Create(WindowPixels pixels) => new Surface(this, pixels);
 
+    /// <summary>Frees what the renderer keeps for the next frames. The next one takes as long as a first one.</summary>
+    internal void Trim() => _renderer.Trim();
+
     public override void Dispose()
     {
         if (OperatingSystem.IsLinux())

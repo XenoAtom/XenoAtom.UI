@@ -128,28 +128,28 @@ internal partial class DockGround
 
         _signs.Pane = area is { } place ? new RectF64(place.Left, Math.Min(place.Bottom, place.Top + drag.TabSize.Height), place.Right, place.Bottom) : null;
         _signs.HasUsedOnly = isBeside;
-        _signs.Whole = WindowId is not null ? null : !drag.Pane.IsDocument ? _shownArea : _view.Bind.Layout.Peek().Documents is DockSplit ? _shown.Documents : (RectF64?)null;
+        _signs.Whole = WindowId is not null ? null : !drag.HasDocument ? _shownArea : _view.Bind.Layout.Peek().Documents is DockSplit ? _shown.Documents : (RectF64?)null;
     }
 
     /// <summary>The pointer is over another window.</summary>
     public void HideSigns() => (_signs.Pane, _signs.Whole) = (null, null);
 
     /// <summary>Gets whether a pane can go beside or into a group. A document stays among the documents, and a group needs another pane.</summary>
-    private bool CanJoin(DockDrag drag, DockGroup group) => _view.FindOther(group, drag) is { } other && !(drag.Pane.IsDocument && _view.Bind.Layout.Peek().SideOf(other) is not null);
+    private bool CanJoin(DockDrag drag, DockGroup group) => _view.FindOther(group, drag) is { } other && _view.CanJoin(drag.HasDocument, other);
 
     /// <summary>Finds the place that a point means. It asks only what was there before the drag, never what is shown now: otherwise a preview could move what is below the pointer, without an end.</summary>
     public DockPlace? Hit(DockDrag drag, PointF64 point)
     {
         // Only the main window has sides. A strip of icons is a part of its side.
-        var (hasSides, isDocument, bounds) = (WindowId is null, drag.Pane.IsDocument, _area);
+        var (hasSides, hasDocument, bounds) = (WindowId is null, drag.HasDocument, _area);
         var over = _base.FindAt(point);
         var band = over is { } row && point.Y < row.Bounds.Top + drag.TabSize.Height ? RowBand : Band;
-        if (hasSides && !isDocument && new RectF64(default, _size).Contains(point) && FindSide(bounds, point, band, band) is { } edge)
+        if (hasSides && !hasDocument && new RectF64(default, _size).Contains(point) && FindSide(bounds, point, band, band) is { } edge)
         {
             return DockPlace.Edge(edge, GetEdgeLength(edge, drag));
         }
 
-        if (hasSides && isDocument && _base.Documents.Contains(point) && _view.Bind.Layout.Peek().Documents is DockSplit && FindSide(_base.Documents, point, band, band) is { } side)
+        if (hasSides && hasDocument && _base.Documents.Contains(point) && _view.Bind.Layout.Peek().Documents is DockSplit && FindSide(_base.Documents, point, band, band) is { } side)
         {
             return DockPlace.DocumentsEdge(side);
         }
