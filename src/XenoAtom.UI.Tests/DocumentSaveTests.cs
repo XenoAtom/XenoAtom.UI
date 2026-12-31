@@ -108,6 +108,40 @@ public sealed class DocumentSaveTests
         Assert.IsFalse(document.IsModified);
     }
 
+    [TestMethod]
+    public void Loading_IsTheReadingOfNow()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"loading-{Guid.NewGuid():N}.txt");
+        try
+        {
+            RunAsync(async () =>
+            {
+                var document = TextDocument.Open(new FileGrant(path), TestContext.CancellationToken);
+                await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => document.Loading);
+                File.WriteAllText(path, "one");
+                var reload = document.ReloadAsync(TestContext.CancellationToken);
+                Assert.IsTrue(document.IsLoading);
+                await document.Loading;
+                Assert.IsFalse(document.IsLoading);
+                Assert.AreEqual("one", document.ToString());
+                await reload;
+
+                // The text stays as it was, and it is a whole one.
+                File.Delete(path);
+                reload = document.ReloadAsync(TestContext.CancellationToken);
+                var loading = document.Loading;
+                await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => reload);
+                await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => loading);
+                Assert.IsNull(document.LoadError);
+                await document.Loading;
+            });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static void RunAsync(Func<Task> action)
     {
         using var app = new TestApplication(() => new Window("Test"));

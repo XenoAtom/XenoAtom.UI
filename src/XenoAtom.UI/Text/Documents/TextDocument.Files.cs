@@ -79,7 +79,10 @@ public sealed partial class TextDocument
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
     public bool IsReadOnly => IsLoading || LoadError is not null;
 
-    /// <summary>Gets a task that ends when the file is read. It fails with <see cref="LoadError"/>.</summary>
+    /// <summary>
+    /// Gets a task that ends when the file is read, also by <see cref="ReloadAsync(CancellationToken)"/>. It fails when the file cannot be read, see <see cref="LoadError"/>. After a reload that has
+    /// failed it is the one of before, as the text is.
+    /// </summary>
     public Task Loading { get; private set; } = Task.CompletedTask;
 
     /// <summary>Opens a file and finds out how it is written. The document is there at once, and its text comes from the start on, while other things go on.</summary>
@@ -231,6 +234,20 @@ public sealed partial class TextDocument
             throw new InvalidOperationException(IsLoading ? "The file is still read." : "The document has no file.");
         }
 
+        var before = Loading;
+        try
+        {
+            await (Loading = ReadAgainAsync(other, keepsSteps, cancellationToken));
+        }
+        catch
+        {
+            Loading = before;
+            throw;
+        }
+    }
+
+    private async Task ReadAgainAsync(FileGrant? other, bool keepsSteps, CancellationToken cancellationToken)
+    {
         BeginInfoChange();
         _isLoading = true;
         EndInfoChange();
