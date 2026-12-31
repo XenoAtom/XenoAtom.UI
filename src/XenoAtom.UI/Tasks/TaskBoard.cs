@@ -84,7 +84,7 @@ internal sealed class TaskBoard
     {
         foreach (var task in All.ToArray())
         {
-            if (!HasList && !task.IsWorking && task.State != BackgroundTaskState.Failed)
+            if (!HasList && !task.IsWorking && (task.State != BackgroundTaskState.Failed || task.HasLeftWindow))
             {
                 All.Remove(task);
             }

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Testing;
@@ -67,6 +68,47 @@ public class BackgroundTaskClosingTests
         app.Run(end.SetResult);
         app.WaitUntil(() => app.Application.BackgroundTasks.Count == 0);
         Assert.AreEqual(BackgroundTaskState.Done, rename.State);
+    }
+
+    [TestMethod]
+    public void TheErrorOfWorkBegunAtTheEnd_IsInTheListOfAnotherWindow()
+    {
+        using var app = TestApplication.Show(new TaskList());
+        var end = new TaskCompletionSource();
+        _ = CloseWithWork(app, _ => end.Task);
+        Assert.Contains("Rename", app.GetTree());
+        app.Run(() => end.SetException(new IOException("The disk is full.")));
+        app.WaitUntil(() => app.FindAll<TextBlock>().Any(static text => text.Visual.Text == "The disk is full."));
+
+        // Nobody can start it again without its window.
+        Assert.IsFalse(app.Exists(Role.Button, "Try again"));
+        app.FindAll(Role.Button).Single(static button => button.Name == "Close").Click();
+        Assert.DoesNotContain("Rename", app.GetTree());
+    }
+
+    [TestMethod]
+    public void AnOldQuestion_IsNotAskedInTheWindowOpenedAgain()
+    {
+        using var app = TestApplication.Show("Text");
+        var end = new TaskCompletionSource();
+        var window = new Window("Other") { Width = 600, Height = 400, Content = new TextBlock("Old") };
+        app.Run(() => app.Application.Show(window));
+        app.Run(() => BackgroundTask.Start(window, "Old work", _ => end.Task));
+        var old = app.Application.BackgroundTasks.Single();
+        app.Run(window.RequestClose);
+        app.Find(Role.Button, "Stop and close").Click();
+        app.WaitUntil(() => old.CancellationToken.IsCancellationRequested);
+        app.Run(() =>
+        {
+            window.Close();
+            window.Content = new TextBlock("New");
+            app.Application.Show(window);
+            BackgroundTask.Start(window, "New work", static task => Task.Delay(Timeout.Infinite, task.CancellationToken));
+        });
+        app.Run(end.SetResult);
+        app.WaitUntil(() => old.Completion.IsCompleted);
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        Assert.IsFalse(app.Exists(Role.Dialog), app.GetTree());
     }
 
     [TestMethod]

@@ -388,7 +388,7 @@ public sealed class BackgroundTask
         }
 
         UpdateToast();
-        if (HasLeftWindow || Window.Application is null || (state != BackgroundTaskState.Failed && !_board.HasList))
+        if (!_board.HasList && (state != BackgroundTaskState.Failed || HasLeftWindow || Window.Application is null))
         {
             _board.Remove(this);
         }
