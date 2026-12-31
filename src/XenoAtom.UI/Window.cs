@@ -348,6 +348,9 @@ public sealed partial class Window : Visual
         }
     }
 
+    /// <summary>Ends the fade of an old look, such as when everything goes to the other side: each text would be there twice.</summary>
+    internal void EndLookFade() => (Look, _placesOfLook) = ((Look.Version + 1, Look.Duration), -1);
+
     /// <summary>The layout gives a visual another place or size.</summary>
     internal void OnPlaced() => _places++;
 

@@ -694,7 +694,9 @@ internal sealed class Scene
                 offset = SceneWay.GetOffset(GetPoints(group), clock.Time);
             }
 
-            isMoving |= moves;
+
+            // Nobody sees what moves in something that is not seen.
+            isMoving |= moves && around.IsVisible;
             if (group.Scroll != 0)
             {
                 ref readonly var scroll = ref _scrolls.AsSpan()[group.Scroll - 1];
@@ -736,13 +738,13 @@ internal sealed class Scene
 
         return isMoving;
 
-        // At its end it cuts off nothing. A shadow is outside of the size, and no other scene has to come after the motion.
+        // At its end it cuts off nothing. A shadow is outside of the size, and no other scene has to come after the motion. What leaves has gone behind its edge.
         double GetEdge(in SceneGroup group, MovingParts part, ref int index, ref bool moves)
         {
             var isOnItsWay = false;
             var edge = Get(group, part, double.PositiveInfinity, ref index, ref isOnItsWay);
             moves |= isOnItsWay;
-            return isOnItsWay ? edge : double.PositiveInfinity;
+            return isOnItsWay || group.IsLeaving ? edge : double.PositiveInfinity;
         }
 
         double Get(in SceneGroup group, MovingParts part, double target, ref int index, ref bool moves)

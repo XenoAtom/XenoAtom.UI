@@ -170,7 +170,10 @@ internal sealed class CollapsibleBody(Collapsible owner) : Structure
     }
 
     /// <inheritdoc/>
-    internal override (Motion Coming, Motion Leaving)? GetControlTransition(MotionSettings motions) => (Motion.None, motions.Glide);
+    internal override (Motion Coming, Motion Leaving)? GetControlTransition(MotionSettings motions) => (Motion.None, GetClosing(motions));
+
+    // What closes gives its room back faster than what opens takes it.
+    private static Motion GetClosing(MotionSettings motions) => motions.Glide.Duration < motions.Room.Duration ? motions.Glide : motions.Room;
 
     internal override void UpdateContent()
     {
@@ -181,8 +184,7 @@ internal sealed class CollapsibleBody(Collapsible owner) : Structure
         var motions = ControlMotions;
         if (isExpanded == Content is null)
         {
-            // What closes gives its room back faster than what opens takes it.
-            SystemWindow!.Motions.Room.Keep(owner, isExpanded ? motions.Room : motions.Glide);
+            SystemWindow!.Motions.Room.Keep(owner, isExpanded ? motions.Room : GetClosing(motions));
         }
 
         if (isExpanded)

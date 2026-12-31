@@ -58,7 +58,7 @@ public sealed class MotionStripTests
         using var app = Start(purpose, out var act);
 
         // So slow that it moves during the whole measurement.
-        app.Application.Motions = app.Application.Motions with { Speed = .001 };
+        app.Application.Motions = app.Application.Motions with { Speed = .01 };
         act();
         Assert.AreEqual(0, app.Allocations(() => app.Advance(TimeSpan.FromMilliseconds(100))));
         Assert.IsTrue(app.Window.View!.IsMoving, "It still moves at the end.");

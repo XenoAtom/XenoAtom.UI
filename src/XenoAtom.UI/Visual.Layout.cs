@@ -388,10 +388,19 @@ public partial class Visual
         if (PlaceParent is null)
         {
             // Nobody gives a window or a layer its place, where the others find the direction.
-            IsRightToLeft = FlowDirection == FlowDirection.Inherited ? Parent is { IsRightToLeft: true } : FlowDirection == FlowDirection.RightToLeft;
+            SetDirection(FlowDirection == FlowDirection.Inherited ? Parent is { IsRightToLeft: true } : FlowDirection == FlowDirection.RightToLeft);
         }
 
         OnArrange(context);
+    }
+
+    private void SetDirection(bool isRightToLeft)
+    {
+        if (Bind.IsRightToLeft.Peek() != isRightToLeft)
+        {
+            IsRightToLeft = isRightToLeft;
+            SystemWindow?.EndLookFade();
+        }
     }
 
     /// <summary>Gets the place that somebody gave to a visual in this one, as it is in the window. All other calculations start at the left.</summary>
@@ -408,7 +417,7 @@ public partial class Visual
         var (left, top) = (Round(slot.Left, scale), Round(slot.Top, scale));
         var room = new SizeF64(Math.Max(0, Round(slot.Right, scale) - left), Math.Max(0, Round(slot.Bottom, scale) - top));
         var hints = Measure(new LayoutConstraints(room), text: null, MeasureRun.ArrangeAsker);
-        IsRightToLeft = FlowDirection == FlowDirection.Inherited ? Parent!.IsRightToLeft : FlowDirection == FlowDirection.RightToLeft;
+        SetDirection(FlowDirection == FlowDirection.Inherited ? Parent!.IsRightToLeft : FlowDirection == FlowDirection.RightToLeft);
         if (IsCollapsed)
         {
             (Position, Size) = (Parent!.Mirror(left, top, 0), default);
