@@ -32,7 +32,8 @@ internal readonly record struct DockPlaced(DockGroup Group, RectF64 Bounds);
 /// <param name="Min">The shortest length.</param>
 /// <param name="Max">The longest length.</param>
 /// <param name="Total">How long both parts are together.</param>
-internal readonly record struct DockSeam(DockSplit? Split, int First, int Second, RectF64 Bounds, bool IsVertical, double Length, double Min, double Max, double Total);
+/// <param name="IsWhole">Whether the length is that of the whole side, also with the groups of it that are not seen: a folded one above the others uses all of it.</param>
+internal readonly record struct DockSeam(DockSplit? Split, int First, int Second, RectF64 Bounds, bool IsVertical, double Length, double Min, double Max, double Total, bool IsWhole = false);
 
 /// <summary>Gives each group of a layout its place in a room. It knows no visual, so it also says where all would be after a change that nobody has made yet.</summary>
 /// <remarks>It keeps its lists, so a window that gets another size makes nothing new.</remarks>
@@ -198,8 +199,7 @@ internal sealed class DockArranger(IDockRoom room)
         {
             var side = (DockSide)seam.First;
             var tools = layout[side]!;
-            // A folded group above the others has the whole length.
-            var share = GetSeenShare(tools.Content, side);
+            var share = seam.IsWhole ? 1 : GetSeenShare(tools.Content, side);
             return layout.WithTools(side, tools.Content, share > 0 ? length / share : length);
         }
 

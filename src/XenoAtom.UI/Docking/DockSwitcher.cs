@@ -52,7 +52,9 @@ internal sealed partial class DockSwitcher : Visual
     /// <param name="panes">The panes, the active one first.</param>
     /// <param name="step">1 for the pane that was used before the active one, and -1 for the last one.</param>
     /// <param name="choose">Goes to a pane.</param>
-    public static DockSwitcher Open(Visual view, List<DockPane> panes, int step, Action<DockPane> choose)
+    /// <param name="closed">Called when the list closes.</param>
+    /// <returns>The list, or <see langword="null"/> when it cannot open.</returns>
+    public static DockSwitcher? Open(Visual view, List<DockPane> panes, int step, Action<DockPane> choose, Action closed)
     {
         var switcher = new DockSwitcher(panes, (step + panes.Count) % panes.Count, choose);
 
@@ -62,12 +64,14 @@ internal sealed partial class DockSwitcher : Visual
         var side = Math.Max(0, (seen.Width - ListWidth) / 2);
         var place = new FloatPlace(window, PopupSide.Bottom, default, new PointF64(Math.Round(view.IsRightToLeft ? seen.Right - side - 1 : seen.Left + side), Math.Round(seen.Top + (seen.Height * Top))));
         Layer.OpenFloat(FloatKind.List, new FloatPlate(switcher), view, place, isDismissedOutside: true, layer => switcher._layer = layer);
-        if (switcher.IsOpen)
+        if (switcher._layer is not { IsOpen: true } opened)
         {
-            switcher.Focus();
-            switcher.Tell();
+            return null;
         }
 
+        opened.Closed += _ => closed();
+        switcher.Focus();
+        switcher.Tell();
         return switcher;
     }
 

@@ -98,9 +98,11 @@ internal partial class DockGround
             return next;
         }
 
+        // Outside of the window is no place, and nobody shakes to there from the last pixel.
+        var window = new RectF64(default, _size);
         foreach (var shift in (ReadOnlySpan<SizeF64>)[new(-Shake, 0), new(Shake, 0), new(0, -Shake), new(0, Shake)])
         {
-            if (Hit(drag, point + shift) == drag.Wanted)
+            if (window.Contains(point + shift) && Hit(drag, point + shift) == drag.Wanted)
             {
                 return drag.Wanted;
             }
@@ -197,7 +199,7 @@ internal partial class DockGround
         }
 
         var middle = x - (IsRightToLeft ? drag.TabSize.Width - drag.Grip.X : drag.Grip.X) + (drag.TabSize.Width / 2);
-        var (left, last) = (drag.Rows.GetValueOrDefault(group.Id).Left, default(DockKey?));
+        var (left, last) = (drag.Rows.GetValueOrDefault(group.Id)?.Left ?? 0, default(DockKey?));
         for (var i = 0; i < view.Tabs.Count; i++)
         {
             var width = view.Row.GetWidthWithoutGap(i);

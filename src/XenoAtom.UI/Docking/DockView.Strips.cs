@@ -50,7 +50,7 @@ public partial class DockView
                 FocusLater(key);
             }
         }
-        else if (!group.IsFolded && group.Selected == key)
+        else if (!group.IsFolded && group.Selected == key && !layout.IsCovered(key))
         {
             Layout = layout.Fold(key, true);
             FocusBack();
@@ -112,7 +112,7 @@ public partial class DockView
                     _icons.Add(pane, icon = new DockStripItem(this, pane));
                 }
 
-                icon.IsOpen = group.IsFolded ? peeked == pane.Key : group.Selected == pane.Key;
+                icon.IsOpen = group.IsFolded ? peeked == pane.Key : group.Selected == pane.Key && !layout.IsCovered(pane.Key);
                 icons.Add(icon);
             }
         }
