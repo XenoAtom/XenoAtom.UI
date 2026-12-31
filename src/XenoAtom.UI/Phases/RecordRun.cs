@@ -394,10 +394,11 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     /// <param name="isEven">
     /// Whether it follows a value that the machine tells in steps, always with the same speed. Otherwise it answers the user, and goes like a spring.
     /// </param>
-    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven)
+    /// <param name="start">What <paramref name="offset"/> would have been before, when the part has another shape now.</param>
+    public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven, PointF64? start = null)
     {
         var moving = window.Motions.GetPart(visual.Number, part);
-        moving.SetTarget(offset, motion, window.Application!.MotionSpeed, isEven, visual);
+        moving.SetTarget(offset, motion, window.Application!.MotionSpeed, isEven, visual, start);
         Close();
         _items.Add(new Item(ItemKind.Part) { Part = moving });
     }

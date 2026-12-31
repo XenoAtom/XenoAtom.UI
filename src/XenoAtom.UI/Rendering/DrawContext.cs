@@ -318,7 +318,12 @@ public readonly ref struct DrawContext
     /// Get <see cref="Recorder"/> again in the scope and after it.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, or <paramref name="offset"/> is not finite.</exception>
-    public PartScope Moving(int part, PointF64 offset) => Moving(part, offset, _visual.ControlMotions.Glide);
+    public PartScope Moving(int part, PointF64 offset)
+    {
+        VerifyPart(part, offset);
+        _run.BeginPart(_visual, part, offset, _visual.ControlMotions.Glide, isEven: false);
+        return new PartScope(_run);
+    }
 
     /// <summary>Lets a mark grow from its middle when it was not there before. What is around it, such as the box of a tick, is there at once.</summary>
     /// <param name="center">Its middle.</param>
@@ -333,11 +338,15 @@ public readonly ref struct DrawContext
         return new PartScope(_run);
     }
 
-    /// <summary>Moves a part like <see cref="Moving(int, PointF64)"/>, for a control that sometimes wants its part to be there at once.</summary>
-    internal PartScope Moving(int part, PointF64 offset, Motion motion)
+    /// <summary>Moves a part like <see cref="Moving(int, PointF64)"/>, for a control that sometimes wants its part to be there at once, or whose part has another shape than before.</summary>
+    /// <param name="part">The number of the part.</param>
+    /// <param name="offset">How far to move what is drawn, now.</param>
+    /// <param name="motion">How long it takes.</param>
+    /// <param name="start">What <paramref name="offset"/> would have been before, for the part with its shape of now, or <see langword="null"/> when this is the same.</param>
+    internal PartScope Moving(int part, PointF64 offset, Motion motion, PointF64? start = null)
     {
         VerifyPart(part, offset);
-        _run.BeginPart(_visual, part, offset, motion, isEven: false);
+        _run.BeginPart(_visual, part, offset, motion, isEven: false, start);
         return new PartScope(_run);
     }
 
