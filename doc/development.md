@@ -244,7 +244,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 
 `-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 4.7 KB for a button with a text.
 
-**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. A `LineChart` has two lines of 60 points, and a `BarChart` three bars. A `DocumentFlow` has three texts. Both charts in one program add 472 KB, and a `TimeAxis` 19 KB more. 64 KB of the memory of the log are the first block of its document. A `TextArea` adds only 23 KB to a program with a `CodeEditor`. `PagedItems<T>` adds 116 KB to a program with a list.
+**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. A `LineChart` has two lines of 60 points, and a `BarChart` three bars. A `DocumentFlow` has three texts. Both charts in one program add 472 KB, and a `TimeAxis` 19 KB more. 64 KB of the memory of the log are the first block of its document. The first bar or meter with another look, such as `ProgressBarLooks.Solid`, adds about 20 KB more. A `TextArea` adds only 23 KB to a program with a `CodeEditor`. `PagedItems<T>` adds 116 KB to a program with a list.
 
 | Control | Program | Memory |
 | :--- | ---: | ---: |
@@ -253,9 +253,11 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `CheckBox` | 34 KB | 3.8 KB |
 | `CommandPalette` | 747 KB | – |
 | `DataGrid` | 873 KB | 98.9 KB |
+| `Dial` | 93 KB | 5.8 KB |
 | `Dialog` | 124 KB | – |
 | `DocumentFlow` | 720 KB | 56.8 KB |
 | `Form` and `Field` | 44 KB | 14.4 KB |
+| `Gauge` | 89 KB | 15.4 KB |
 | `Group` | 12 KB | 4.0 KB |
 | `Icon` | 22 KB | 1.0 KB |
 | `Image` | 252 KB | 2.0 KB |
@@ -268,13 +270,13 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `MaskedInput` | 353 KB | 9.7 KB |
 | `Menu` | 153 KB | – |
 | `MenuBar` | 240 KB | 40.2 KB |
-| `Meter` | 25 KB | 11.8 KB |
+| `Meter` | 48 KB | 13.6 KB |
 | `NavigationList` | 456 KB | 51.2 KB |
 | `NumberBox` | 366 KB | 17.6 KB |
 | `PasswordBox` | 308 KB | 7.0 KB |
 | `Plate` | 5 KB | 1.6 KB |
 | `Popup` | 75 KB | – |
-| `ProgressBar` | 14 KB | 15.1 KB |
+| `ProgressBar` | 40 KB | 16.7 KB |
 | `RadioGroup` | 25 KB | 16.4 KB |
 | `Rule` | 3 KB | 1.1 KB |
 | `Scope` | 53 KB | 52.0 KB |
@@ -282,7 +284,7 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `SearchBox` | 347 KB | 17.5 KB |
 | `SegmentedControl` | 19 KB | 21.3 KB |
 | `Select` | 151 KB | 6.5 KB |
-| `Slider` | 28 KB | 3.1 KB |
+| `Slider` | 44 KB | 3.3 KB |
 | `Sparkline` | 28 KB | 2.6 KB |
 | `Spinner` | 48 KB | 1.8 KB |
 | `Splitter` | 28 KB | 12.7 KB |

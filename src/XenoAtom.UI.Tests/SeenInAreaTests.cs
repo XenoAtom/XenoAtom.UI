@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -77,6 +78,32 @@ public sealed class SeenInAreaTests
         Assert.AreEqual(TimeSpan.Zero, Wait(app, seen));
         app.Run(menu.Close);
         Assert.AreEqual(s_second, Wait(app, seen), "It begins again, and does not count the time below the menu.");
+    }
+
+    [TestMethod]
+    public void AnAreaThatComesBack_BeginsAgain()
+    {
+        // Nothing in the question takes the keyboard, so no change of the focus begins the time again.
+        using var app = Start(_area);
+        var question = new Window("Question") { TitleBar = null, Content = new TextBlock("Delete everything? Press Enter.") };
+        var seen = Show(app, question, RectF64.FromSize(20, 20, 200, 120));
+        bool? isAnswered = null;
+        question.KeyDown += (_, ref e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                isAnswered = seen.IsAnsweredByPerson(2 * s_second);
+            }
+        };
+
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        app.Run(() => app.Window.Content = null);
+        app.Advance(5 * s_second);
+        app.Run(() => app.Window.Content = _area);
+        app.Run(question.Activate);
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        app.PressKey(Key.Enter);
+        Assert.IsFalse(isAnswered);
     }
 
     [TestMethod]
@@ -194,6 +221,51 @@ public sealed class SeenInAreaTests
 
             run.Turn();
         }
+    }
+
+    [TestMethod]
+    public void SeveralWindowsThatHideADrawingTogether_CoverIt()
+    {
+        // The window has only one edge left to see at first.
+        using var app = Start(_area);
+        var (left, right) = (new Window("Left") { IsAlwaysOnTop = true }, new Window("Right") { IsAlwaysOnTop = true });
+        var question = new Window("Question") { TitleBar = null, Content = new Plate() };
+        var seen = question.WatchSeen();
+        app.Run(() => Array.ForEach([left, right, question], _area.Show));
+        app.Run(() =>
+        {
+            _area.SetPlace(question, RectF64.FromSize(100, 100, 200, 120));
+            _area.SetPlace(left, RectF64.FromSize(80, 80, 130, 180));
+            _area.SetPlace(right, RectF64.FromSize(260, 80, 130, 180));
+            question.Activate();
+        });
+        Assert.AreEqual(s_second, Wait(app, seen));
+        app.Run(() => _area.SetPlace(right, RectF64.FromSize(190, 80, 130, 180)));
+        Assert.AreEqual(TimeSpan.Zero, Wait(app, seen));
+    }
+
+    [TestMethod]
+    public void AnErrorOfTheWindowAround_DoesNotLetTheTimeGoOn()
+    {
+        var clock = new TestClock();
+        var main = new Window("Main") { Content = _area };
+        using var run = new ScriptedRun(new ScriptedPlatform(), main, clock);
+        run.Turn();
+        run.Window.Sink.StateChanged(WindowState.Active);
+        run.Turn();
+        var question = CreateQuestion();
+        var seen = question.WatchSeen();
+        _area.Show(question);
+        run.Turn();
+        clock.MoveTo(clock.Now + s_second);
+        Assert.AreEqual(s_second, seen.SeenTime);
+        Application.Current.Failed += static _ => { };
+        main.StateChanged += static (_, _) => throw new InvalidOperationException("State.");
+        run.Window.Sink.StateChanged(WindowState.None);
+        run.Turn();
+        clock.MoveTo(clock.Now + s_second);
+        Assert.IsFalse(question.IsActive);
+        Assert.AreEqual(TimeSpan.Zero, seen.SeenTime);
     }
 
     private static TestApplication Start(Visual content)

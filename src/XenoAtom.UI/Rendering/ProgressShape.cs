@@ -164,7 +164,7 @@ internal static class ProgressShape
         => context.Following(part, GetOffset(control, -GetWay(done, length, least)), GetLongest(done));
 
     /// <summary>Gets a time for something that repeats, such as stripes, at the speed of the bar.</summary>
-    public static Motion GetLoop(ProgressBar control, TimeSpan period) => new Motion(period / control.Speed);
+    public static Motion GetLoop(ProgressBar control, TimeSpan period) => new(period / GetSpeed(control));
 
     /// <summary>Gets how long the way to a value takes at most. Nobody waits for the last step.</summary>
     public static Motion GetLongest(double done) => done == 1 ? Motion.Grace : Motion.Eighth;
@@ -213,11 +213,14 @@ internal static class ProgressShape
     public static bool RunsOut(ProgressBar control, DrawContext context, TimeSpan? known)
     {
         var application = control.SystemWindow!.Application!;
-        return known is { } start && !application.TracksReducedMotion && context.MotionSpeed > 0
+        return known is { } start && control.Speed > 0 && !application.TracksReducedMotion && context.MotionSpeed > 0
             && Hosting.ApplicationInfo.GetTime(application.TimeProvider) < start + (GetPeriod(control).Duration / context.MotionSpeed);
     }
 
-    private static Motion GetPeriod(ProgressBar control) => new(Way.Duration / Math.Min(control.Speed, 100));
+    private static Motion GetPeriod(ProgressBar control) => new(Way.Duration / GetSpeed(control));
+
+    /// <summary>Gets the speed of what repeats, or 0 when it stands still. A loop that nobody lives to see the end of is too long for a clock.</summary>
+    public static double GetSpeed(ProgressBar control) => control.Speed > 0 ? Math.Clamp(control.Speed, .001, 100) : 0;
 
     /// <summary>Gets whether something repeats now: not when the work waits, has failed or is done.</summary>
     public static bool Runs(ProgressBar control) => !control.IsPaused && !control.IsFailed && control.Done != 1 && control.Speed > 0 && control.IsEffectivelyEnabled;

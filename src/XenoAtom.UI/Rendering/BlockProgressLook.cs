@@ -58,7 +58,7 @@ public class BlockProgressLook : ProgressBarLook
         {
             DrawRest(control, context, track);
             var run = Keep(control, static () => new Runner());
-            context.Loop(run.Get(this, track, count), track, color, control.Speed, start: default, rest: double.NaN);
+            context.Loop(run.Get(this, track, count), track, color, ProgressShape.GetSpeed(control), start: default, rest: double.NaN);
             return;
         }
 

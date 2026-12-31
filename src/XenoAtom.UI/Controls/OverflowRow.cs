@@ -25,6 +25,9 @@ internal sealed partial class OverflowRow : Panel
     // Whether also one that stays the longest has no room.
     private bool _isTooNarrow;
 
+    // How wide each one would be without the gap. It is empty while there is none.
+    private double[] _widthsWithoutGap = [];
+
     /// <param name="more">What stands for the visuals that are left out, or <see langword="null"/>. It is only there when there are some.</param>
     public OverflowRow(Visual? more = null)
     {
@@ -91,6 +94,17 @@ internal sealed partial class OverflowRow : Panel
     [Bindable(Kind = PropertyKind.Content)]
     private partial double HeldLeft { get; set; }
 
+    /// <summary>
+    /// Gets how wide a visual is while no room is made for another one, and 0 for one that is left out then. A row that is full leaves out others for its gap, so what looks for the
+    /// place of the gap asks this: the answer does not change by the gap.
+    /// </summary>
+    /// <param name="index">Which one of the <see cref="UntrackedItems"/>.</param>
+    public double GetWidthWithoutGap(int index)
+    {
+        var item = UntrackedItems[index];
+        return index < _widthsWithoutGap.Length ? _widthsWithoutGap[index] : (index >= _isShown.Length || _isShown[index]) && item.Bind.IsVisible.Peek() ? item.Bind.Size.Peek().Width : 0;
+    }
+
     /// <summary>Adds a visual before the one that stands for the others.</summary>
     public new void Add(Visual item) => InsertChild(UntrackedChildren.Length - (_more is null ? 0 : 1), item);
 
@@ -124,6 +138,11 @@ internal sealed partial class OverflowRow : Panel
         if (_isShown.Length > Math.Max(from, to))
         {
             Shift(_isShown, from, to);
+        }
+
+        if (_widthsWithoutGap.Length > Math.Max(from, to))
+        {
+            Shift(_widthsWithoutGap, from, to);
         }
 
         ReorderChildren(next);
@@ -250,34 +269,9 @@ internal sealed partial class OverflowRow : Panel
         var (bounds, spacing) = (context.Bounds, context.Round(Spacing));
         using var buffer = new Helpers.PooledBuffer<bool>(items.Length);
         var next = buffer.Span[..items.Length];
-        next.Fill(true);
-        SetRules(items, next);
         var (gapIndex, gap) = Gap is var (at, wanted) ? (at, Math.Min(context.Round(wanted), bounds.Width / 2)) : (-1, 0);
-        var width = GetWidth(context, items, next, spacing) + (gapIndex >= 0 ? gap + spacing : 0);
-
-        // The least important ones go until the others fit beside what stands for them.
-        var hasLeftOut = width > bounds.Width + RoundingTolerance;
-        var showsMore = hasLeftOut && CanStandForSome(items);
-        var room = showsMore ? bounds.Width - context.Measure(_more!, LayoutConstraints.Unbounded).Natural.Width - spacing : bounds.Width;
-        if (hasLeftOut)
-        {
-            var taken = gapIndex >= 0 ? gap + spacing : 0;
-            LeaveOut(context, items, next, spacing, width - taken, room - taken);
-            width = GetWidth(context, items, next, spacing) + taken;
-        }
-
-        if (showsMore && !LeavesOut(items, next) && GetWidth(context, items, next, spacing, ofMin: true) <= bounds.Width + RoundingTolerance)
-        {
-            // Only one is there, and it gets narrower. Nothing has to stand for others.
-            (showsMore, room) = (false, bounds.Width);
-        }
-
-        var isTooNarrow = showsMore && width > room + RoundingTolerance && GetWidth(context, items, next, spacing, ofMin: true) > room + RoundingTolerance;
-        if (isTooNarrow)
-        {
-            next.Clear();
-        }
-
+        SetWidthsWithoutGap(context, items, next, spacing, gapIndex >= 0);
+        var (room, hasLeftOut, showsMore, isTooNarrow) = Choose(context, items, next, spacing, gapIndex >= 0 ? gap + spacing : 0);
         if (hasLeftOut != _hasLeftOut || showsMore != _showsMore || isTooNarrow != _isTooNarrow || !next.SequenceEqual(_isShown))
         {
             _isShown = _isShown.Length == items.Length ? _isShown : new bool[items.Length];
@@ -350,6 +344,64 @@ internal sealed partial class OverflowRow : Panel
         if (_showsMore)
         {
             context.Draw(_more!);
+        }
+    }
+
+    /// <summary>Decides which visuals are there.</summary>
+    /// <param name="context">The arrange of the row.</param>
+    /// <param name="items">The visuals.</param>
+    /// <param name="next">Gets which ones are there.</param>
+    /// <param name="spacing">The space between them.</param>
+    /// <param name="taken">What the gap takes.</param>
+    /// <returns>Where they end, and what else the row has to know.</returns>
+    private (double Room, bool HasLeftOut, bool ShowsMore, bool IsTooNarrow) Choose(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> next, double spacing, double taken)
+    {
+        next.Fill(true);
+        SetRules(items, next);
+        var all = context.Bounds.Width;
+        var width = GetWidth(context, items, next, spacing) + taken;
+
+        // The least important ones go until the others fit beside what stands for them.
+        var hasLeftOut = width > all + RoundingTolerance;
+        var showsMore = hasLeftOut && CanStandForSome(items);
+        var room = showsMore ? all - context.Measure(_more!, LayoutConstraints.Unbounded).Natural.Width - spacing : all;
+        if (hasLeftOut)
+        {
+            LeaveOut(context, items, next, spacing, width - taken, room - taken);
+            width = GetWidth(context, items, next, spacing) + taken;
+        }
+
+        if (showsMore && !LeavesOut(items, next) && GetWidth(context, items, next, spacing, ofMin: true) <= all + RoundingTolerance)
+        {
+            // Only one is there, and it gets narrower. Nothing has to stand for others.
+            (showsMore, room) = (false, all);
+        }
+
+        var isTooNarrow = showsMore && width > room + RoundingTolerance && GetWidth(context, items, next, spacing, ofMin: true) > room + RoundingTolerance;
+        if (isTooNarrow)
+        {
+            next.Clear();
+        }
+
+        return (room, hasLeftOut, showsMore, isTooNarrow);
+    }
+
+    private void SetWidthsWithoutGap(ArrangeContext context, ReadOnlySpan<Visual> items, Span<bool> next, double spacing, bool hasGap)
+    {
+        if (!hasGap)
+        {
+            _widthsWithoutGap = [];
+            return;
+        }
+
+        var room = Choose(context, items, next, spacing, taken: 0).Room;
+        _widthsWithoutGap = _widthsWithoutGap.Length == items.Length ? _widthsWithoutGap : new double[items.Length];
+        var left = 0d;
+        for (var i = 0; i < items.Length; i++)
+        {
+            var isThere = next[i] && !items[i].IsCollapsed;
+            _widthsWithoutGap[i] = isThere ? Math.Min(context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Natural.Width, Math.Max(0, room - left)) : 0;
+            left += isThere ? _widthsWithoutGap[i] + spacing : 0;
         }
     }
 

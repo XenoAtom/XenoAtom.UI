@@ -49,7 +49,7 @@ public class DraftMeter : ControlRenderer<Meter>
             DrawFill(control, context, track);
         }
 
-        if (double.IsFinite(control.Value) && LevelShape.TryGetStart(control, out _))
+        if (double.IsFinite(control.ShownValue) && LevelShape.TryGetStart(control, out _))
         {
             using (MeterShape.Light(control, context, track, isLow: true))
             {

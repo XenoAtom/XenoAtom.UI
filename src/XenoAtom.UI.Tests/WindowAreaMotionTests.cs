@@ -71,6 +71,29 @@ public sealed class WindowAreaMotionTests
         app.PointerUp();
     }
 
+    [TestMethod]
+    public void TheShadeBehindADialog_Fades()
+    {
+        using var app = Start(hasMotion: true);
+        var button = new Button("Ask");
+        var window = Open(app, "A", 20, 20);
+        app.Run(() => window.Content = button);
+        app.FinishMotion();
+        app.Run(() => _ = Dialog.AskAsync(button, "Sure?"));
+        app.Turn();
+        Assert.IsTrue(GetShade() is > 0 and < 1, $"{GetShade()}");
+        app.FinishMotion();
+        Assert.AreEqual(1, GetShade());
+
+        double GetShade()
+        {
+            var scene = app.Window.View!.Scenes.Shown;
+            var index = scene.Groups.ToArray().ToList().FindIndex(static group => group.Part == Layer.ScrimPart);
+            Assert.IsGreaterThanOrEqualTo(0, index);
+            return scene.GetShownPlace(index).Opacity;
+        }
+    }
+
     private TestApplication Start(bool hasMotion)
         => new(() => new Window("Around") { Width = 600, Height = 400, TitleBar = null, Content = _area }, new TestOptions { HasMotion = hasMotion });
 

@@ -132,18 +132,21 @@ internal sealed partial class SdlWindow
     }
 
     /// <summary>Finds what is at a place of the last frame, in units.</summary>
-    internal WindowPart FindPart(PointF64 position)
+    internal WindowPart FindPart(PointF64 position) => FindPartIndex(position) is var index and >= 0 ? _parts[index].Part : WindowPart.Content;
+
+    private int FindPartIndex(PointF64 position)
     {
-        for (var i = _partCount - 1; i >= 0; i--)
+        var index = _partCount - 1;
+        while (index >= 0 && !_parts[index].Bounds.Contains(position))
         {
-            if (_parts[i].Bounds.Contains(position))
-            {
-                return _parts[i].Part;
-            }
+            index--;
         }
 
-        return WindowPart.Content;
+        return index;
     }
+
+    /// <summary>Gets whether a part is a title that the user sees as one, and not the content of a window that moves by it. Only the first has the menu of the system.</summary>
+    private bool IsBar(in WindowPartArea part) => part.Part == WindowPart.Title && part.Bounds != new RectF64(default, _metrics.Size);
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static unsafe SDL_HitTestResult HitTest(SDL_Window window, SDL_Point* point, void* data) => GCHandle<SdlWindow>.FromIntPtr((nint)data).Target.HitTest(*point);
@@ -299,7 +302,7 @@ internal sealed partial class SdlWindow
         (x, y) = _windowsFrame?.RightPlace ?? (x, y);
         var units = UnitsPerPoint;
         var position = new PointF64(x * units, y * units);
-        var isOnTitle = (_state & WindowState.FullScreen) == 0 && FindOwnEdge(position) == WindowPart.Content && FindPart(position) == WindowPart.Title;
+        var isOnTitle = (_state & WindowState.FullScreen) == 0 && FindOwnEdge(position) == WindowPart.Content && FindPartIndex(position) is var index and >= 0 && IsBar(_parts[index]);
         var wasPressed = _isMenuPressed;
         _isMenuPressed = isDown && isOnTitle;
         if (_platform.IsWayland ? _isMenuPressed : !isDown && wasPressed && isOnTitle)
@@ -316,7 +319,7 @@ internal sealed partial class SdlWindow
         var bottom = 0.0;
         for (var i = 0; i < _partCount; i++)
         {
-            bottom = _parts[i].Part == WindowPart.Title ? Math.Max(bottom, _parts[i].Bounds.Bottom) : bottom;
+            bottom = IsBar(_parts[i]) ? Math.Max(bottom, _parts[i].Bounds.Bottom) : bottom;
         }
 
         SDL_ShowWindowSystemMenu(_handle, 0, (int)(bottom / UnitsPerPoint));

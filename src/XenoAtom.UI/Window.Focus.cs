@@ -77,16 +77,19 @@ public partial class Window
             return;
         }
 
-        if (IsInPlace(root, KeySource) || (root.Input?.LastFocused is { } last && IsInPlace(root, last) && SetFocus(last)))
+        if (!IsInPlace(root, KeySource) && (root.Input?.LastFocused is not { } last || !IsInPlace(root, last) || !SetFocus(last)))
         {
-            return;
+            FocusNothingIn(root);
         }
+    }
 
+    /// <summary>Takes the keyboard from the control that has it. The keys go to a window, and Tab begins at its first control.</summary>
+    internal void FocusNothingIn(Visual root)
+    {
         (_focusPlace, _lostFocus) = (null, null);
         SetFocus(null);
         if (_focused is null)
         {
-            // Without a control, the keys go to the window. Tab begins at its first control.
             _focusPlace = (root, 0);
             Inner?.OnFocusMoved();
         }

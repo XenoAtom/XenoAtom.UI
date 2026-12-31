@@ -57,8 +57,15 @@ public partial class Window
     /// <summary>The window opens, or goes on in another place.</summary>
     internal void BeginOpen() => _opening ??= new Opening(Interlocked.Increment(ref s_lastOpening));
 
-    /// <summary>The window has closed.</summary>
-    internal void EndOpen() => _opening = null;
+    /// <summary>The window has closed. When it opens again, it begins anew.</summary>
+    internal void EndOpen()
+    {
+        (_opening, _isAsking, HasToClose, Seen, Beside) = (null, false, false, null, null);
+        if (Input is { } input)
+        {
+            input.LastFocused = null;
+        }
+    }
 
     /// <summary>The window stands in an area from now on, or not any more.</summary>
     internal void SetPlace(IWindowPlace? place) => _place = place;
@@ -100,15 +107,37 @@ public partial class Window
     {
         if (_place is not null)
         {
-            Application?.RemoveOpen(this);
+            LeaveAround();
+        }
+    }
+
+    private void LeaveAround()
+    {
+        if (Application is { } application)
+        {
+            application.RemoveOpen(this);
             Application = null;
             MirrorFocus(null, isFocusVisible: false);
+
+            // Nobody sees it until it is in a window again.
+            LeaveWatches();
+        }
+    }
+
+    /// <exception cref="InvalidOperationException">The visuals of the window come into its place or leave it at this moment.</exception>
+    internal void VerifyCanGo()
+    {
+        if (IsOpening || IsClosing || IsMoving)
+        {
+            throw new InvalidOperationException($"{this} opens, closes or goes to another place at this moment. Show it later.");
         }
     }
 
     /// <summary>The window leaves its area for good, or for another place.</summary>
     internal void LeaveArea()
     {
+        // Code of the app can close it while its visuals still leave with the area.
+        LeaveAround();
         _place = null;
         LeaveHosting();
     }

@@ -441,7 +441,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
             Name = $"[{visual.GetNodeRef()}] {SnapshotBuilder.GetTypeName(visual)}{id}",
             HasPlace = true,
             Popup = GetPopup(visual),
-            Surface = SnapshotBuilder.GetSurface(visual),
+            Surface = Layer.GetSurface(visual),
             Bounds = SnapshotBuilder.GetBounds(visual),
             Margin = visual.Margin,
             Padding = padding,

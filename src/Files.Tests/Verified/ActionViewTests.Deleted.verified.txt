@@ -54,6 +54,7 @@
     Text "Newest"
     Text "March 14"
     Text "WHAT TAKES THE ROOM"
+    Meter "What takes the room" = "100 %, Documents 100 %" = 1 in 0..1
     Text "Documents"
     Text "184 KB"
   Status "1 item is in the trash" (Live)

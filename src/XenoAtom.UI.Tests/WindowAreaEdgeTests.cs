@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -158,6 +159,10 @@ public sealed class WindowAreaEdgeTests
         {
             var place = new RectF64(window.GetPositionInWindow(), window.Size);
             Assert.IsTrue(place is { Left: >= 0, Top: >= 0, Right: <= 80, Bottom: <= 200 }, place.ToString());
+
+            // This one stays for more room. It can be as wide as the smallest window.
+            place = _area.GetPlace(window);
+            Assert.IsTrue(place is { Left: 0, Top: >= 0, Width: <= 96, Bottom: <= 200 }, place.ToString());
         }
     }
 
@@ -197,12 +202,11 @@ public sealed class WindowAreaEdgeTests
         var window = Show(app, new Window("A") { Width = 200, Height = 120 });
         var isThere = new List<bool>();
         _area.PlaceChanged += (_, e) => isThere.Add(_area.Windows.Contains(e.Window));
-        app.MovePointer(new PointF64(250, 150));
-        app.PointerDown();
-        app.MovePointer(new PointF64(200, 120));
+        app.PressKey(Key.Minus, KeyModifiers.Alt);
+        app.Find(Role.MenuItem, "Move").Press();
+        app.PressKey(Key.Left);
         app.Run(window.Close);
-        app.PointerUp();
-        Assert.IsFalse(isThere.Contains(false));
+        CollectionAssert.AreEqual(new[] { true }, isThere);
     }
 
     [TestMethod]
