@@ -30,7 +30,7 @@ internal sealed unsafe class PortalColorSampler(CancellationToken closing, strin
     /// <param name="closing">Ends all questions, because the application ends.</param>
     public static PortalColorSampler? Create(CancellationToken closing) => HasSession ? new PortalColorSampler(closing) : null;
 
-    public ValueTask<bool> CanPickAsync() => new(_canPick.Value);
+    public ValueTask<bool> CanPickAsync(CancellationToken cancellationToken = default) => new(_canPick.Value.WaitAsync(cancellationToken));
 
     public ValueTask<Color?> PickAsync(CancellationToken cancellationToken = default)
         => cancellationToken.IsCancellationRequested ? ValueTask.FromCanceled<Color?>(cancellationToken) : new(Ask(cancellationToken));

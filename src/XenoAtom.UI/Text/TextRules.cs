@@ -19,6 +19,13 @@ internal readonly record struct TextRules
     /// <summary>Gets the highest number of lines, or 0 for no limit.</summary>
     public int MaxLines { get; init; }
 
+    /// <summary>Gets the rules for a text that a visual writes into a place: as many lines as there is room for, at least one, and an ellipsis when it is longer.</summary>
+    public static TextRules ForPlace(TextSide side, double height, double lineHeight)
+    {
+        var count = (int)Math.Clamp(Math.Floor((height / lineHeight) + .01), 1, 1000);
+        return new TextRules { Side = side, MaxLines = count, Trimming = TextTrimming.End, Wrapping = count > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap };
+    }
+
     /// <summary>Gets whether a text can have a part that is not shown.</summary>
     public bool CanTrim => Trimming != TextTrimming.None && (MaxLines > 0 || Wrapping != TextWrapping.Wrap);
 

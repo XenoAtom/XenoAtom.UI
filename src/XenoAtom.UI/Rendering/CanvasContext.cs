@@ -59,18 +59,15 @@ public readonly ref struct CanvasContext
     public void Fill(RectF64 rect, ThemeColor color) => Fill(rect, 0, color);
 
     /// <summary>Fills a rectangle with round corners.</summary>
-    public void Fill(RectF64 rect, double radius, ThemeColor color) => Fill(rect, radius, GetColor(color));
-
-    /// <summary>Fills a rectangle with round corners with a color that is not in the theme.</summary>
-    public void Fill(RectF64 rect, double radius, Color color)
+    public void Fill(RectF64 rect, double radius, ThemeColor color)
     {
         if (radius > 0)
         {
-            Recorder.FillRoundedRect(new RoundedRectF64(rect, radius), color, Transform);
+            Recorder.FillRoundedRect(new RoundedRectF64(rect, radius), GetColor(color), Transform);
         }
         else
         {
-            Recorder.FillRect(rect, color, Transform);
+            Recorder.FillRect(rect, GetColor(color), Transform);
         }
     }
 
@@ -146,10 +143,8 @@ public readonly ref struct CanvasContext
             return 0;
         }
 
-        var lineHeight = _visual.Scope!.Sizes.GetText(kind).LineHeight;
         var side = TextSides.Get(align, isRightToLeft: false);
-        var count = (int)Math.Clamp(Math.Floor((place.Height / lineHeight) + .01), 1, 1000);
-        var rules = new TextRules { Side = side, MaxLines = count, Trimming = TextTrimming.End, Wrapping = count > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap };
+        var rules = TextRules.ForPlace(side, place.Height, _visual.Scope!.Sizes.GetText(kind).LineHeight);
         var lines = _texts[_texts.Add(_visual, text, kind, rules, place.Width)];
         if (lines.Lines is not [var line, ..])
         {

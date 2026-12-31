@@ -23,10 +23,10 @@ namespace XenoAtom.UI.Controls;
 /// </para>
 /// <para>
 /// An editor has one or more carets, each with a selection. What somebody writes goes to all of them, and is one step of <see cref="TextDocument.Undo"/>. The commands of an editor use
-/// <see cref="Edit(ReadOnlySpan{TextEdit})"/>, <see cref="Select(int, int)"/> and <see cref="Write"/>, and so can yours.
+/// <see cref="Edit(ReadOnlySpan{TextEdit})"/>, <see cref="SelectRange"/> and <see cref="Write"/>, and so can yours.
 /// </para>
 /// </remarks>
-public abstract partial class DocumentEditor : Control
+public abstract partial class DocumentEditor : Control, ISelectsText
 {
     // What a screen reader and an agent get as the value. The text of a file would be copied for each letter.
     private const int LongestValue = 16_384;
@@ -78,7 +78,7 @@ public abstract partial class DocumentEditor : Control
     [Bindable(Kind = PropertyKind.Content)]
     public partial string? Placeholder { get; set; }
 
-    /// <summary>Gets the line of the main caret. The first one is 1, as in the message of a compiler. <see cref="GoTo"/> goes to another one.</summary>
+    /// <summary>Gets the line of the main caret. The first one is 1, as in the message of a compiler. <see cref="GoTo(int, int)"/> goes to another one.</summary>
     [Bindable, DefaultValue(1)]
     public partial int Line { get; private set; } = 1;
 
@@ -164,7 +164,7 @@ public abstract partial class DocumentEditor : Control
     /// <param name="caret">The end with the caret. For a caret without a selection it is the same place.</param>
     /// <exception cref="ArgumentOutOfRangeException">A place is not in the text.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public void Select(int anchor, int caret)
+    public void SelectRange(int anchor, int caret)
     {
         BeginCommand();
         SetCarets([ToSelection(new EditorCaret(anchor, caret))], 0);
@@ -203,12 +203,18 @@ public abstract partial class DocumentEditor : Control
         SetCarets([new EditorSelection(0, new TextPosition(TextLength))], 0, reveals: false);
     }
 
+    /// <summary>Goes to the start of a line, as somebody names it, and shows it in the middle when it is far away.</summary>
+    /// <param name="line">The line. The first one is 1. After the last one it is the last one.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="line"/> is less than 1.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void GoTo(int line) => GoTo(line, column: 1);
+
     /// <summary>Goes to a place in the text, as somebody names it, and shows it in the middle when it is far away.</summary>
     /// <param name="line">The line. The first one is 1. After the last one it is the last one.</param>
     /// <param name="column">The place in the line. The first one is 1. Behind the end of the line it is the end.</param>
     /// <exception cref="ArgumentOutOfRangeException">A number is less than 1.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public void GoTo(int line, int column = 1)
+    public void GoTo(int line, int column)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(line, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(column, 1);
@@ -328,22 +334,18 @@ public abstract partial class DocumentEditor : Control
     }
 
     /// <inheritdoc/>
-    /// <remarks>The value is the text, or the lines around the caret when the text is long.</remarks>
+    /// <remarks>
+    /// The value is the text. When the text is long, it is the lines around the caret, <see cref="Semantics.ValuePart"/> says which part this is, and there is no
+    /// <see cref="SemanticActions.SetValue"/>.
+    /// </remarks>
     protected internal override void Describe(ref Semantics semantics)
     {
         Read();
         var main = CaretList.Main;
-        var (start, end) = (0, TextLength);
-        if (end > LongestValue)
-        {
-            var caret = main.Caret.Index;
-            var first = TextNode.GetLine(Root, TextNode.GetLineIndex(Root!, Math.Max(0, caret - (LongestValue / 2)))).EndWithBreak;
-            start = first > caret ? TextCharacters.FindStart(new TextOfNode(Root), Math.Max(0, caret - (LongestValue / 2))) : first;
-            end = TextCharacters.FindStart(new TextOfNode(Root), Math.Min(end, start + LongestValue));
-        }
-
+        var (start, end) = FindValue();
         semantics.Role = Role.TextBox;
         semantics.Value = TextNode.GetText(Root, start, end - start);
+        semantics.ValuePart = IsValuePart ? new SemanticValuePart(start, TextLength) : null;
         semantics.Help = Placeholder;
         DescribeNotes(ref semantics);
         _ = CompletionsVersion;
@@ -356,7 +358,7 @@ public abstract partial class DocumentEditor : Control
 
         if (CanEdit)
         {
-            semantics.Actions |= SemanticActions.SetValue;
+            semantics.Actions |= IsValuePart ? SemanticActions.None : SemanticActions.SetValue;
         }
         else
         {
@@ -373,16 +375,43 @@ public abstract partial class DocumentEditor : Control
         }
 
         BeginCommand();
-        if (!CanEditNow)
+        if (!CanEditNow || IsValuePart)
         {
             return false;
         }
 
-        // The whole text, also when the value was only a part of it: who sets a value means all of it.
         var time = GetTime();
         SetCarets([new EditorSelection(0, new TextPosition(TextLength))], 0);
         Insert(request.Value!, EditKind.Other, time);
         return true;
+    }
+
+    // The value that Describe tells is only a part of a long text.
+    private bool IsValuePart => TextLength > LongestValue;
+
+    /// <summary>Selects what a screen reader asks for. The places are those of the value that <see cref="Describe"/> tells.</summary>
+    void ISelectsText.Select(SemanticSelection selection)
+    {
+        BeginCommand();
+        var (start, end) = FindValue();
+        var first = (int)Math.Clamp((long)start + selection.Start, start, end);
+        var last = (int)Math.Clamp((long)start + selection.Start + selection.Length, first, end);
+        SetCarets([ToSelection(selection.IsBackward ? new EditorCaret(last, first) : new EditorCaret(first, last))], 0);
+    }
+
+    /// <summary>Finds the text that is told as the value: all of it, or the lines around the main caret of a long one.</summary>
+    private (int Start, int End) FindValue()
+    {
+        var length = TextLength;
+        if (!IsValuePart)
+        {
+            return (0, length);
+        }
+
+        var caret = CaretList.Main.Caret.Index;
+        var first = TextNode.GetLine(Root, TextNode.GetLineIndex(Root!, Math.Max(0, caret - (LongestValue / 2)))).EndWithBreak;
+        var start = first > caret ? TextCharacters.FindStart(new TextOfNode(Root), Math.Max(0, caret - (LongestValue / 2))) : first;
+        return (start, TextCharacters.FindStart(new TextOfNode(Root), Math.Min(length, start + LongestValue)));
     }
 }
 

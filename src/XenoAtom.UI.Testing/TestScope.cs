@@ -64,6 +64,7 @@ public abstract class TestScope
     /// <typeparam name="T">The type, or one from which it derives.</typeparam>
     /// <returns>The visual.</returns>
     /// <exception cref="TestFailedException">There is none, or more than one.</exception>
+    /// <exception cref="NotSupportedException">The application runs in another process, so nobody gets its visuals. See <see cref="RemoteApplication"/>.</exception>
     public TestNode<T> Find<T>() where T : Visual => FindVisual(NodeQuery.ByType<T>(predicate: null)).As<T>();
 
     /// <summary>Finds the only visual of a type for which a function is true.</summary>
@@ -72,6 +73,7 @@ public abstract class TestScope
     /// <returns>The visual.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="predicate"/> is <see langword="null"/>.</exception>
     /// <exception cref="TestFailedException">There is none, or more than one.</exception>
+    /// <exception cref="NotSupportedException">The application runs in another process, so nobody gets its visuals. See <see cref="RemoteApplication"/>.</exception>
     public TestNode<T> Find<T>(Func<T, bool> predicate) where T : Visual
     {
         ArgumentNullException.ThrowIfNull(predicate);
@@ -105,6 +107,7 @@ public abstract class TestScope
     /// <summary>Finds all visuals of a type at this moment, in the order of the tree. Each result stays the same visual.</summary>
     /// <typeparam name="T">The type, or one from which it derives.</typeparam>
     /// <returns>The visuals. There can be none.</returns>
+    /// <exception cref="NotSupportedException">The application runs in another process, so nobody gets its visuals. See <see cref="RemoteApplication"/>.</exception>
     public IReadOnlyList<TestNode<T>> FindAll<T>() where T : Visual
         => [.. NodeQuery.ByType<T>(predicate: null).FindAll(Driver, GetTarget()).Select(node => new TestNode<T>(Driver, around: null, NodeQuery.ByTarget(node)))];
 
@@ -139,6 +142,7 @@ public abstract class TestScope
     /// <summary>Gets whether there is at least one visual of a type.</summary>
     /// <typeparam name="T">The type, or one from which it derives.</typeparam>
     /// <returns>Whether there is one.</returns>
+    /// <exception cref="NotSupportedException">The application runs in another process, so nobody gets its visuals. See <see cref="RemoteApplication"/>.</exception>
     public bool Exists<T>() where T : Visual => Exists(NodeQuery.ByType<T>(predicate: null));
 
     /// <summary>Writes what a person perceives here, one visual in each line.</summary>

@@ -18,43 +18,43 @@ public sealed record ThemeSizes
     }
 
     /// <summary>Gets the height of a control.</summary>
-    public required double Control { get; init; }
+    public double Control { get; internal init; }
 
     /// <summary>Gets the height of a row in a list.</summary>
-    public required double Row { get; init; }
+    public double Row { get; internal init; }
 
     /// <summary>Gets the height of a row in a menu.</summary>
-    public required double MenuRow { get; init; }
+    public double MenuRow { get; internal init; }
 
     /// <summary>Gets the factor for the size of each text.</summary>
-    public required double TextScale { get; init; }
+    public double TextScale { get; internal init; }
 
     /// <summary>Gets the space at the left and right side inside of a control.</summary>
-    public double ControlPadding { get; init; } = 12;
+    public double ControlPadding { get; internal init; } = 12;
 
     /// <summary>Gets the radius of the corners of a control.</summary>
-    public double ControlRadius { get; init; } = 6;
+    public double ControlRadius { get; internal init; } = 6;
 
     /// <summary>Gets the radius of the corners of a row that is chosen in a menu or in a list.</summary>
-    public double ChoiceRadius { get; init; } = 5;
+    public double ChoiceRadius { get; internal init; } = 5;
 
     /// <summary>Gets the radius of the corners of what moves in a control, such as the thumb of a slider.</summary>
-    public double CapRadius { get; init; } = 3;
+    public double CapRadius { get; internal init; } = 3;
 
     /// <summary>Gets the size of an icon that stands alone.</summary>
-    public double Icon { get; init; } = 16;
+    public double Icon { get; internal init; } = 16;
 
     /// <summary>Gets the size of an icon beside a text, such as in a button or in a menu.</summary>
-    public double SmallIcon { get; init; } = 14;
+    public double SmallIcon { get; internal init; } = 14;
 
     /// <summary>Gets the size of a lamp that shows a state.</summary>
-    public double Lamp { get; init; } = 7;
+    public double Lamp { get; internal init; } = 7;
 
     /// <summary>Gets the radius of the corners of a window.</summary>
-    public double WindowRadius { get; init; } = 12;
+    public double WindowRadius { get; internal init; } = 12;
 
     /// <summary>Gets the distance between two plates.</summary>
-    public double Seam { get; init; } = 3;
+    public double Seam { get; internal init; } = 3;
 
     /// <summary>Gets the radius of a plate. Its corners have the same center as those of the window.</summary>
     public double PlateRadius => WindowRadius - Seam;

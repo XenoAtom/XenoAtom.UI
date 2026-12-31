@@ -220,7 +220,8 @@ public sealed partial class TextBlock : Visual, ISelectableText, ITextRegion
     /// <inheritdoc/>
     protected override void OnDetached() => Selection?.Leave();
 
-    internal override void OnFocusGot() => Selection?.Own?.GetFocus();
+    /// <inheritdoc/>
+    protected internal override void OnFocusGot() => Selection?.Own?.GetFocus();
 
     /// <inheritdoc/>
     double ISelectableText.GetLeft(TextLines lines) => GetLeft(lines);

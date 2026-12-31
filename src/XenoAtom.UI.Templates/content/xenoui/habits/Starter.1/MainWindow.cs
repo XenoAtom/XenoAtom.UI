@@ -13,7 +13,7 @@ public static class MainWindow
     public static Window Create()
     {
         var habits = new HabitList(Application.Current.TimeProvider);
-        var window = new Window("Starter.1") { Width = 1180, Height = 800, MinSize = new SizeF64(380, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
+        var window = new Window("Starter.1") { Width = 1180, Height = 800, MinWidth = 380, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis };
         var settings = new ViewSettings(Application.Current);
         var palette = new CommandPalette();
 

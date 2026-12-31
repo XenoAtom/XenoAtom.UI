@@ -22,8 +22,8 @@ internal static class DocumentFlowSample
             Parts =
             {
                 Chapter("Texts"),
-                new TextPart("A page is a list of parts. A text has ", new TextRun("strong") { IsStrong = true }, " words, ", new TextRun("code") { IsCode = true }, " and ",
-                    new TextRun("links") { Link = new Uri("https://github.com/XenoAtom") }, " in it, and wraps at the width of the page."),
+                new TextPart("A page is a list of parts. A text has ", new ParagraphRun("strong") { IsStrong = true }, " words, ", new ParagraphRun("code") { IsCode = true }, " and ",
+                    new ParagraphRun("links") { Link = new Uri("https://github.com/XenoAtom") }, " in it, and wraps at the width of the page."),
                 new TextPart("Select from here down to the end, and copy. All of it is in the clipboard, also what you have never seen.") { IsQuote = true },
                 Chapter("Lists"),
                 new TextPart("The marker is a text of your own.") { Marker = "1." },

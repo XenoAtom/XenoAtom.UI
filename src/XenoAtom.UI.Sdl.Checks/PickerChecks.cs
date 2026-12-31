@@ -23,7 +23,7 @@ internal static class PickerChecks
         var (day, time, color, commits) = (new State<DateOnly>(new DateOnly(2027, 1, 7)), new State<TimeOnly>(new TimeOnly(9, 30)), new State<Color>(Color.FromSrgb(0x4B, 0xB6, 0xFF)), 0);
         var date = new DatePicker(day) { Name = "Day" };
         var start = new TimePicker(time) { Name = "Start", Minimum = new TimeOnly(8, 0), Maximum = new TimeOnly(18, 0) };
-        var accent = new ColorPicker(color) { Name = "Accent", Model = ColorModel.Hsl }.OnValueCommitted(_ => commits++);
+        var accent = new ColorPicker(color) { Name = "Accent", Model = ColorModel.Hsl }.OnCommitted(_ => commits++);
         CheckRun.Start(options, () => new Window("Pickers") { Width = 520, Height = 100, Content = new HStack(date, start, accent) { Padding = new InsetsF64(24), Spacing = 12 } }, async (run, window) =>
         {
             PopupChecks.RequirePopups(window);

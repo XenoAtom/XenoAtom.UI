@@ -33,7 +33,9 @@ internal sealed class PreviewPane
         Preview = new FilePreview(context.Session.Source, context.MayLookInside);
         _selected = new Computed<IReadOnlyList<FileEntry>>(() => getPane().View.GetSelected());
         _subject = new Computed<Subject>(() => Preview.Entry is not null ? Subject.File : _selected.Value.Count > 1 ? Subject.Several : Subject.Folder);
-        new Follower<FileEntry?>(() => _selected.Value is [var entry] ? entry : null, Preview.Show).StartWith(context.Session);
+
+        // The window follows it, and not the pane: in a small window the pane has its content already when it comes, and the keyboard goes there.
+        context.Window.Watch(() => _selected.Value is [var entry] ? entry : null, Preview.Show);
         Visual = new ScrollViewer(new ComputedVisual(() => _subject.Value switch
         {
             Subject.File => CreateFile(),
@@ -124,14 +126,14 @@ internal sealed class PreviewPane
         return new VStack(art, rows) { HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
-    private DockLayout CreateTitle(Func<string> getText, Action<DrawContext, RectF64> draw) => new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+    private EdgeLayout CreateTitle(Func<string> getText, Action<DrawContext, RectF64> draw) => new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
         .Left(new Drawing(_context, new SizeF64(26, 26), draw) { Margin = new InsetsF64(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top })
         .Center(new TextBlock(() => $"{getText()}") { Kind = TextKind.Heading, Wrapping = TextWrapping.Wrap, MaxLines = 3, Trimming = TextTrimming.Middle, VerticalAlignment = VerticalAlignment.Center });
 
     private Visual CreateFact(string text, Func<string?> get)
     {
         var value = new Computed<string?>(get);
-        return new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+        return new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(new TextBlock(text) { Color = ThemeColor.InkFaint }.Width(() => 96 * _context.TextScale))
             .Center(new TextBlock(() => value.Value ?? "") { Wrapping = TextWrapping.Wrap })
             .IsVisible(() => value.Value is not null);

@@ -89,8 +89,8 @@ internal static class FlowPages
             }
 
             parts.Add(factors.Count == 1
-                ? new TextPart(new TextRun(name) { IsStrong = true, Color = ThemeColor.AccentInk }, " is a prime number.") { Marker = "•" }
-                : new TextPart(new TextRun(name) { IsStrong = true }, " is ", new TextRun(string.Join(" × ", factors)) { IsCode = true }, ".") { Marker = "•" });
+                ? new TextPart(new ParagraphRun(name) { IsStrong = true, Color = ThemeColor.AccentInk }, " is a prime number.") { Marker = "•" }
+                : new TextPart(new ParagraphRun(name) { IsStrong = true }, " is ", new ParagraphRun(string.Join(" × ", factors)) { IsCode = true }, ".") { Marker = "•" });
         }
 
         return new DocumentFlow(parts) { Name = "Numbers", Height = 220, HorizontalAlignment = HorizontalAlignment.Stretch };

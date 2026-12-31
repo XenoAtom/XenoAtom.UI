@@ -102,8 +102,8 @@ public class Skin
 
     /// <summary>Gets what draws the cells of a row in a grid.</summary>
     /// <param name="cells">The cells: those that stay, or those that are scrolled to the side.</param>
-    /// <returns>The renderer, such as a <see cref="CellRenderer"/>.</returns>
-    public virtual ControlRenderer<DataGridCells> GetDataGridCells(DataGridCells cells) => TimbreDataGridCells.Default;
+    /// <returns>The renderer.</returns>
+    public virtual CellRenderer GetDataGridCells(DataGridCells cells) => TimbreDataGridCells.Default;
 
     /// <summary>Gets what draws the header of a grid, below its titles.</summary>
     /// <param name="header">The header.</param>
@@ -383,7 +383,7 @@ public class Skin
     /// <summary>Gets what draws a fader of a <see cref="ColorPanel"/>.</summary>
     /// <param name="fader">The fader.</param>
     /// <returns>The renderer.</returns>
-    public virtual ControlRenderer<Slider> GetColorFader(ColorFader fader) => TimbreColorFader.Default;
+    public virtual ControlRenderer<ColorFader> GetColorFader(ColorFader fader) => TimbreColorFader.Default;
 
     /// <summary>Gets what draws the row of a tree that says why nobody could read what is in an item.</summary>
     /// <param name="row">The row.</param>

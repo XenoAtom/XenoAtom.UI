@@ -356,7 +356,7 @@ public sealed class TestingActionTests
         private void Add(in PointerEvent e, string text)
         {
             Log.Add(text);
-            Last = e.Position;
+            Last = e.PositionInWindow;
         }
     }
 }

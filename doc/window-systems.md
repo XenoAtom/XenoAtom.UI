@@ -24,13 +24,13 @@ Both threads wait without using the CPU while nothing happens.
 `Application.Show` opens another window, when the window system can have [several](#what-a-window-system-can-do). `Owner` keeps a window above another one, and closes it before.
 
 ```csharp
-var editor = new Window("Letter") { PlacementKey = "editor", MinSize = new SizeF64(320, 200), Content = new Plate("Dear reader") };
+var editor = new Window("Letter") { PlacementKey = "editor", MinWidth = 320, MinHeight = 200, Content = new Plate("Dear reader") };
 editor.Closing += async e => e.IsCanceled = !await SaveChangesAsync();
 Application.Current.Show(editor);
 ```
 
 - **State:** `State` says whether a window is active, hidden, covered, maximized or fills the display. An app can set `Maximized`, `FullScreen`, `Hidden` (minimized) and `None`. A function that reads it runs again by itself. For anything else, such as to save when the user goes to another app, there is the event `StateChanged`.
-- **Size:** `Width` and `Height` are for the first time, `MinSize` and `MaxSize` limit what the user can do. `Resize` asks for another size while the window is open, and the system can refuse it. With `SizeToContent` the window is always as large as its content needs, such as for a dialog. Sizes are units, so they stay when the window comes to a display with another scale.
+- **Size:** `Width` and `Height` are for the first time, `MinWidth`, `MinHeight`, `MaxWidth` and `MaxHeight` limit what the user can do. `Resize` asks for another size while the window is open, and the system can refuse it. With `SizeToContent` the window is always as large as its content needs, such as for a dialog. Sizes are units, so they stay when the window comes to a display with another scale.
 - **Hidden windows** cost nothing: values change, but nothing is laid out or drawn until somebody can see the window again. A covered window is laid out as always, and not drawn. With Wayland nobody tells that a window is covered, but the compositor asks it for no more frames. So it counts as covered when it has something new to show and nobody has wanted that for half a second.
 - **Closing:** `Closing` can say no, also after an `await`. A user who tries it again meanwhile gets no second question. `RequestClose` asks as the user does, and `Close` closes without a question. When the system ends the app, nobody is asked. `Closed` comes in each case, so what ends with the window belongs there, such as a connection.
 - **Place:** with a `PlacementKey` and an `AppId`, a window opens where it was closed, with its size. The app never learns the place. SDL keeps it in `windows.txt` in the folder for settings. A window whose display is gone opens on another one. With Wayland only the size comes back.
@@ -71,7 +71,7 @@ var window = new Window("Letters")
 
 - **The title** is the one of the window, or the `Title` of the bar. When the window gets narrow, the `Subtitle` goes first.
 - **The controls** in `Content` have the room between the title and the buttons. They stay controls, and the system moves the window with the rest of the bar. When they cannot get smaller, the title gives them its room.
-- **The size:** the bar belongs to the content of the window. `Width`, `Height`, `MinSize`, `MaxSize` and `Size` have it in them, as all that the app draws. `SizeToContent` adds it, and makes the window at least as wide as its title. A frame of the system is never in a size. Without a `MinSize`, the user can make the window as small as its buttons need, 120 × 40 units, and no smaller.
+- **The size:** the bar belongs to the content of the window. `Size`, `Width` and `Height` have it in them, and so do their limits, as all that the app draws. `SizeToContent` adds it, and makes the window at least as wide as its title. A frame of the system is never in a size. Without a `MinWidth` and a `MinHeight`, the user can make the window as small as its buttons need, 120 × 40 units, and no smaller.
 - **The keyboard** never goes to the buttons of the window. Each system has keys of its own for them.
 - **A dialog** in the window does not block these buttons, as it does not block those of a system. A window with a modal window above it is blocked completely: the user cannot move it by its title either.
 - **The mouse** does what people know: a drag moves the window, two clicks make it large or do what the settings of macOS say, and on Windows and Linux the right button opens the menu of the system, when the window manager has one.
@@ -80,7 +80,7 @@ var window = new Window("Letters")
 | | The buttons and the edges |
 | :--- | :--- |
 | macOS | The system draws the buttons, the shadow and the round corners. The bar leaves the place of the buttons free, has no icon, and is as high as they need |
-| Windows | The bar has the buttons that the window can use. One with an `Owner` cannot be minimized. One with `SizeToContent` or a `MaxSize` cannot fill the display. The system draws the shadow and the round corners, and shows the snap layouts of Windows 11. This part is written by the docs of Microsoft and was not tried on a computer with Windows yet |
+| Windows | The bar has the buttons that the window can use. One with an `Owner` cannot be minimized. One with `SizeToContent` or with a `MaxWidth` or a `MaxHeight` cannot fill the display. The system draws the shadow and the round corners, and shows the snap layouts of Windows 11. This part is written by the docs of Microsoft and was not tried on a computer with Windows yet |
 | Linux | The same buttons. No system draws a shadow, so the window has a thin line around it (`PlatformFeatures.PlainEdges`) |
 | A window system without `PlatformFeatures.WindowParts` | It draws its own title |
 

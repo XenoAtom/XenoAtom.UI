@@ -60,7 +60,7 @@ public sealed class ExplainTests
     {
         using var scope = new ToolScope(ToolTests.CreateCounter);
         Assert.DoesNotContain("lies over it", scope.Call("ui_get", """{ "node": "#click" }"""));
-        scope.App.Run(() => _ = new Dialog("Sure?", null, DialogButton.OK).ShowAsync(scope.App.Window));
+        scope.App.Run(() => _ = new Dialog("Sure?", null, DialogButton.Ok).ShowAsync(scope.App.Window));
         scope.App.Turn();
         Assert.Contains("which lies over it", scope.Call("ui_get", """{ "node": "#click" }"""));
         Assert.Contains("lies over it, and is in the picture", ToolScope.GetText(scope.CallRaw("ui_screenshot", """{ "node": "#click" }""")));

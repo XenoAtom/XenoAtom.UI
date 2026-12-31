@@ -42,6 +42,7 @@ public sealed partial class Lever : Pressable
 }
 ```
 
+- **In a library of your own** write `protected override` where the code here has `protected internal override`.
 - **Derive from** `Pressable` when it is pressed: it brings the pointer, Space, a press that is canceled, and `Press()`. `TakesEnter` is for buttons only, because in a dialog Enter belongs to the main button. Everything else derives from `Control`.
 - **Properties** are `[Bindable]`. A type from outside, such as a list, is not copied.
 - **Who changes the value** also raises the event. A write from the app raises nothing.
@@ -78,7 +79,7 @@ public class TimbreLever : ControlRenderer<Lever>
 
     protected virtual void DrawFace(Lever control, DrawContext context)
     {
-        var (bounds, radius) = (context.Bounds, context.Theme.Sizes.ChoiceRadius);
+        var (bounds, radius) = (context.Bounds, context.Sizes.ChoiceRadius);
         if (!control.IsEffectivelyEnabled)
         {
             context.Outline(bounds, radius, 1, ThemeColor.Line);
@@ -95,7 +96,7 @@ public class TimbreLever : ControlRenderer<Lever>
 
     protected virtual void DrawCap(Lever control, DrawContext context)
     {
-        var (bounds, size, radius) = (context.Bounds, context.Bounds.Height - 4, context.Theme.Sizes.CapRadius);
+        var (bounds, size, radius) = (context.Bounds, context.Bounds.Height - 4, context.Sizes.CapRadius);
         var place = RectF64.FromSize(control.IsRightToLeft ? bounds.Right - 2 - size : 2, 2, size, size);
         if (!control.IsEffectivelyEnabled || control.IsOn)
         {
@@ -122,9 +123,10 @@ public class TimbreLever : ControlRenderer<Lever>
 
 - **Colors are roles**, `ThemeColor.Accent`, and never values. **Edges are reliefs**: `context.Surface(rect, radius, color, Relief.Key)` draws the color with its light and its shade, and in a high contrast a line. So there is no `if` for a theme.
 - **Sizes come from `context.Sizes`** when a density or a larger text changes them, such as the height of a control or of an icon. The rest are constants in the renderer, with the numbers of the recipe.
+- **Texts** are written with `context.Text(text, place, TextKind.Numeric, color)`, and `context.MeasureText` says how large they get. [A control with a number](controls.md#a-control-with-a-number) shows both, and a curve.
 - **Disabled** has no body: a line with `ThemeColor.Line`, and `ThemeColor.InkOff` for what is on it.
 - **From right to left** the layout mirrors the children. What the renderer draws, it mirrors itself with `IsRightToLeft`.
-- **It keeps nothing.** One object draws all controls. For something costly, such as a shaped text, `Keep(control, create)` has one place for each control. What is made of a secret is never kept.
+- **It keeps nothing.** One object draws all controls. For something costly, such as a path, `Keep(control, create)` has one place for each control. What is made of a secret is never kept.
 - **It allocates nothing**, also no closures and no strings.
 
 ## 3. The skins

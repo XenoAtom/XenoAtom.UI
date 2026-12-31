@@ -80,9 +80,9 @@ public abstract partial class DocumentEditor
             var hasClosed = false;
             foreach (var fold in folds)
             {
-                if (fold.LastLine > fold.FirstLine)
+                if (fold.LastLineIndex > fold.FirstLineIndex)
                 {
-                    hasClosed |= Items.Close(new ClosedFold(TextNode.GetLine(editor.Root, fold.FirstLine).End, TextNode.GetLine(editor.Root, fold.LastLine).End));
+                    hasClosed |= Items.Close(new ClosedFold(TextNode.GetLine(editor.Root, fold.FirstLineIndex).End, TextNode.GetLine(editor.Root, fold.LastLineIndex).End));
                 }
             }
 

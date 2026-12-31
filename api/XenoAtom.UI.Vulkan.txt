@@ -30,7 +30,7 @@ sealed class VulkanPresenter : IDisposable
   void Dispose()
   void Invalidate()
   PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
-  bool TryReadShown(out long frame, out long timestamp)
+  bool TryReadShown(out long frame, out long frameId, out long timestamp)
 
 // Types of other packages in this API
 //   XenoAtom.Drawing.Primitives: Size32

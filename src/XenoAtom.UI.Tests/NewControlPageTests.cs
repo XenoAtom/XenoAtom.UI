@@ -121,7 +121,7 @@ public class TimbreLever : ControlRenderer<Lever>
 
     protected virtual void DrawFace(Lever control, DrawContext context)
     {
-        var (bounds, radius) = (context.Bounds, context.Theme.Sizes.ChoiceRadius);
+        var (bounds, radius) = (context.Bounds, context.Sizes.ChoiceRadius);
         if (!control.IsEffectivelyEnabled)
         {
             context.Outline(bounds, radius, 1, ThemeColor.Line);
@@ -138,7 +138,7 @@ public class TimbreLever : ControlRenderer<Lever>
 
     protected virtual void DrawCap(Lever control, DrawContext context)
     {
-        var (bounds, size, radius) = (context.Bounds, context.Bounds.Height - 4, context.Theme.Sizes.CapRadius);
+        var (bounds, size, radius) = (context.Bounds, context.Bounds.Height - 4, context.Sizes.CapRadius);
         var place = RectF64.FromSize(control.IsRightToLeft ? bounds.Right - 2 - size : 2, 2, size, size);
         if (!control.IsEffectivelyEnabled || control.IsOn)
         {

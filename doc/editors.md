@@ -16,7 +16,7 @@ A `CodeEditor` shows a [`TextDocument`](documents.md) of any size, and somebody 
 var document = TextDocument.Open(file);
 var editor = new CodeEditor(document) { Name = "Code" };
 
-new DockLayout()
+new EdgeLayout()
     .Bottom(new TextBlock(() => $"Line {editor.Line}, column {editor.Column}"))
     .Center(new Plate(editor) { Padding = default });
 ```
@@ -45,7 +45,7 @@ The other keys are those of a [field](text.md), with the ones of the system. Whe
 
 ```csharp
 editor.GoTo(line: 120, column: 5);        // as in the message of a compiler: from 1
-editor.Select(10, 25);                    // from the anchor to the caret, in characters: from 0
+editor.SelectRange(10, 25);               // from the anchor to the caret, in characters: from 0
 editor.Select([new EditorCaret(4), new EditorCaret(30, 35)], main: 1);
 var text = editor.GetSelectedText();
 

@@ -8,14 +8,14 @@ namespace XenoAtom.UI.Controls;
 /// <example>
 /// <code>
 /// new TextPart("What is new") { Kind = TextKind.Heading };
-/// new TextPart("Version 2 opens ", new TextRun("large files") { IsStrong = true }, ".");
+/// new TextPart("Version 2 opens ", new ParagraphRun("large files") { IsStrong = true }, ".");
 /// new TextPart("Search in all files") { Marker = "•" };
 /// </code>
 /// </example>
 public sealed partial class TextPart : FlowPart
 {
     // The text of all runs, for somebody who selects it while nobody sees it.
-    private (IReadOnlyList<TextRun>? Runs, string Text) _whole = (null, "");
+    private (IReadOnlyList<ParagraphRun>? Runs, string Text) _whole = (null, "");
 
     /// <summary>Initializes a new instance of the <see cref="TextPart"/> class.</summary>
     public TextPart()
@@ -25,7 +25,7 @@ public sealed partial class TextPart : FlowPart
     /// <summary>Initializes a new instance of the <see cref="TextPart"/> class.</summary>
     /// <param name="runs">The parts of the text. A string is one of them.</param>
     /// <exception cref="ArgumentException">One of them is <see langword="null"/>.</exception>
-    public TextPart(params ReadOnlySpan<TextRun> runs)
+    public TextPart(params ReadOnlySpan<ParagraphRun> runs)
     {
         foreach (var run in runs)
         {
@@ -40,7 +40,7 @@ public sealed partial class TextPart : FlowPart
 
     /// <summary>Gets or sets the text. Set another list for a change: nobody sees one in the list.</summary>
     [Bindable]
-    public partial IReadOnlyList<TextRun>? Runs { get; set; }
+    public partial IReadOnlyList<ParagraphRun>? Runs { get; set; }
 
     /// <summary>Gets or sets what the text is for. By default it is a text to read. The kinds from <see cref="TextKind.Display"/> to <see cref="TextKind.Subheading"/> are headings for a screen reader too.</summary>
     [Bindable]

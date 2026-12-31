@@ -105,7 +105,7 @@ With lines:
 
 In a page that scrolls, the wheel belongs to the page. With Ctrl, or Cmd on a Mac, it belongs to the chart.
 
-**While the newest point is seen, the chart goes on with new ones.** When somebody looks at something older, it stands still. `VisibleRange = ChartRange.Last(TimeSpan.FromMinutes(5))` begins with the last five minutes.
+**While the newest point is seen, the chart goes on with new ones.** When somebody looks at something older, it stands still. `VisibleRange = ChartRange.Last(TimeSpan.FromMinutes(5))` begins with the last five minutes. `ZoomBy` shows less or more from code.
 
 With bars:
 

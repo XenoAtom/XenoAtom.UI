@@ -498,7 +498,7 @@ public sealed class DocumentFlowTests
     {
         var opened = 0;
         var flow = CreatePage();
-        flow.AddHandler(Paragraph.LinkOpenedEvent, (_, e) => e.IsHandled = ++opened > 0);
+        flow.AddHandler(Paragraph.LinkOpeningEvent, (_, e) => e.IsHandled = ++opened > 0);
         using var app = Show(flow);
         var link = flow.Parts[1].Row!.TextPart!.Children[0];
         app.Find(Role.Link, "release notes").Click();
@@ -552,7 +552,7 @@ public sealed class DocumentFlowTests
         var flow = new DocumentFlow { Width = 400, Height = 300 };
         for (var i = 0; i < 400; i++)
         {
-            flow.Parts.Add(i % 8 == 0 ? new TextPart("A chapter") { Kind = TextKind.Heading } : new TextPart("Some words that are long enough for two lines at this width, and a ", new TextRun("code") { IsCode = true }) { Marker = i % 2 == 0 ? "•" : null });
+            flow.Parts.Add(i % 8 == 0 ? new TextPart("A chapter") { Kind = TextKind.Heading } : new TextPart("Some words that are long enough for two lines at this width, and a ", new ParagraphRun("code") { IsCode = true }) { Marker = i % 2 == 0 ? "•" : null });
         }
 
         using var app = Show(flow);
@@ -575,7 +575,7 @@ public sealed class DocumentFlowTests
         Parts =
         {
             new TextPart("Release notes") { Kind = TextKind.Title },
-            new TextPart("Version 2 opens ", new TextRun("large files") { IsStrong = true }, " at once. The ", new TextRun("release notes") { Link = s_notes }, " have all of it."),
+            new TextPart("Version 2 opens ", new ParagraphRun("large files") { IsStrong = true }, " at once. The ", new ParagraphRun("release notes") { Link = s_notes }, " have all of it."),
             new TextPart("Search in all files") { Marker = "•" },
             new TextPart("With regular expressions, and with a preview of what a replacement does") { Marker = "•", Indent = 1 },
             new TextPart("It is the first editor that does not wait for my disk.") { IsQuote = true },

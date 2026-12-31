@@ -2,7 +2,7 @@
   "openrpc": "1.4.0",
   "info": {
     "title": "xenoatom.ui.app",
-    "version": "1.4",
+    "version": "1.5",
     "description": "What a reader outside of an application can ask it and do in it. McpEndpoint serves it."
   },
   "methods": [
@@ -388,7 +388,7 @@
   "components": {
     "schemas": {
       "ActRequest": {
-        "description": "Asks for an action.",
+        "description": "Which action of which node ActAsync does.",
         "type": "object",
         "properties": {
           "node": {
@@ -422,7 +422,7 @@
         "additionalProperties": false
       },
       "ActResult": {
-        "description": "What came of an action.",
+        "description": "What has changed after an action, an input or a new value, so that the reader need not look at the whole window again.",
         "type": "object",
         "properties": {
           "isDone": {
@@ -514,7 +514,7 @@
         ]
       },
       "AgentEntry": {
-        "description": "A reader with what it has done.",
+        "description": "A reader and its last steps, one entry of an AgentList.",
         "type": "object",
         "properties": {
           "agent": {
@@ -539,7 +539,7 @@
         ]
       },
       "AgentInfo": {
-        "description": "Who a reader is, as people see it.",
+        "description": "Who a reader is, as people see it: a number, a name and a color, which its pointer has too.",
         "type": "object",
         "properties": {
           "number": {
@@ -581,7 +581,7 @@
         ]
       },
       "AgentList": {
-        "description": "Who is connected.",
+        "description": "All readers that are connected and what they have done, the answer of GetAgentsAsync.",
         "type": "object",
         "properties": {
           "agents": {
@@ -604,7 +604,7 @@
         ]
       },
       "AgentRequest": {
-        "description": "Says who a reader is.",
+        "description": "The name with which a reader introduces itself, for IntroduceAsync.",
         "type": "object",
         "properties": {
           "name": {
@@ -623,7 +623,7 @@
         "additionalProperties": false
       },
       "AgentStep": {
-        "description": "What a reader has done. The times are microseconds on the clock of FramePage.",
+        "description": "One thing that a reader has done, such as a click, and when. The times are microseconds on the clock of FramePage.",
         "type": "object",
         "properties": {
           "what": {
@@ -658,7 +658,7 @@
         ]
       },
       "AppInfo": {
-        "description": "An application.",
+        "description": "Which application answers and what it can do, the answer of GetInfoAsync.",
         "type": "object",
         "properties": {
           "instance": {
@@ -696,7 +696,7 @@
         ]
       },
       "AppState": {
-        "description": "The state of an application. What is in it is enough to know whether another look is worth it.",
+        "description": "The state of an application, which WatchAsync sends when it changes. What is in it is enough to know whether another look is worth it.",
         "type": "object",
         "properties": {
           "windows": {
@@ -770,7 +770,7 @@
         ]
       },
       "Box": {
-        "description": "A place in a window, in its units.",
+        "description": "A rectangle in a window, in its units, such as the place of a node or the part for a picture.",
         "type": "object",
         "properties": {
           "x": {
@@ -802,7 +802,7 @@
         ]
       },
       "CaptureInfo": {
-        "description": "What a picture shows.",
+        "description": "What a picture shows, and how a place in it becomes a place in the window.",
         "type": "object",
         "properties": {
           "scene": {
@@ -871,7 +871,7 @@
         ]
       },
       "CapturePart": {
-        "description": "A part of a picture.",
+        "description": "The next part of a picture. CaptureAsync sends several, because a whole one is too large for a message.",
         "type": "object",
         "properties": {
           "data": {
@@ -898,7 +898,7 @@
         ]
       },
       "CaptureRequest": {
-        "description": "Asks for a picture.",
+        "description": "What CaptureAsync takes a picture of, and how large.",
         "type": "object",
         "properties": {
           "node": {
@@ -951,7 +951,7 @@
         "additionalProperties": false
       },
       "ChangeInfo": {
-        "description": "Something that has happened, with the names of ChangeEntry.",
+        "description": "One entry of a ChangePage: something that has happened and what has caused it, with the names of ChangeEntry.",
         "type": "object",
         "properties": {
           "number": {
@@ -1071,7 +1071,7 @@
         ]
       },
       "ChangePage": {
-        "description": "Some changes.",
+        "description": "Some of the changes that the application has written down, the answer of GetChangesAsync.",
         "type": "object",
         "properties": {
           "changes": {
@@ -1099,7 +1099,7 @@
         ]
       },
       "ChangeQuery": {
-        "description": "Asks for changes.",
+        "description": "Which changes GetChangesAsync returns: the new ones, or those that have led to a scene.",
         "type": "object",
         "properties": {
           "after": {
@@ -1123,7 +1123,7 @@
         "additionalProperties": false
       },
       "DetailPage": {
-        "description": "What a developer asks about one node.",
+        "description": "What a developer asks about one node: its layout, its properties and why it looks as it does. The answer of GetDetailsAsync.",
         "type": "object",
         "properties": {
           "snapshot": {
@@ -1242,7 +1242,7 @@
         ]
       },
       "DetailQuery": {
-        "description": "Asks for the details of a node.",
+        "description": "The node whose details GetDetailsAsync returns, and which page of them.",
         "type": "object",
         "properties": {
           "node": {
@@ -1269,7 +1269,7 @@
         "additionalProperties": false
       },
       "ExplainQuery": {
-        "description": "Asks what an application did, and why.",
+        "description": "What ExplainAsync explains: what the frames of a window have cost, or why a node was measured and drawn.",
         "type": "object",
         "properties": {
           "node": {
@@ -1294,7 +1294,7 @@
         "additionalProperties": false
       },
       "Explanation": {
-        "description": "What an application did, and why.",
+        "description": "Lines of text for a person or an agent to read: what an application did and why, how it looks, or its last messages.",
         "type": "object",
         "properties": {
           "lines": {
@@ -1310,7 +1310,7 @@
         ]
       },
       "FrameInfo": {
-        "description": "What the window thread has done for a frame.",
+        "description": "What the window thread has done for one frame, and how long each step took. FramePage has them.",
         "type": "object",
         "properties": {
           "frame": {
@@ -1405,7 +1405,7 @@
         ]
       },
       "FramePage": {
-        "description": "What a window has done. All times are whole microseconds, on one clock that begins at any time.",
+        "description": "The scenes and frames of a window since the last call, the answer of GetFramesAsync. All times are whole microseconds, on one clock that begins at any time.",
         "type": "object",
         "properties": {
           "now": {
@@ -1487,7 +1487,7 @@
         ]
       },
       "FrameQuery": {
-        "description": "Asks for what a window has done. The numbers come from the page before, and are 0 for the first one.",
+        "description": "The window whose frames GetFramesAsync returns, and where to go on. The numbers come from the page before, and are 0 for the first one.",
         "type": "object",
         "properties": {
           "window": {
@@ -1525,7 +1525,7 @@
         "additionalProperties": false
       },
       "FrameTime": {
-        "description": "A time that is known after its frame.",
+        "description": "A time that is known only after its frame has been sent, such as that of the GPU. FramePage has them.",
         "type": "object",
         "properties": {
           "frame": {
@@ -1545,7 +1545,7 @@
         ]
       },
       "InputRequest": {
-        "description": "Asks for input of the pointer or the keyboard.",
+        "description": "What InputAsync does with the pointer or the keyboard, as a person would: a click, keys, a text or a whole gesture.",
         "type": "object",
         "properties": {
           "kind": {
@@ -1616,7 +1616,7 @@
             "default": null
           },
           "text": {
-            "description": "The text to write, with at most MaxTextLength characters. Lines and tabs are keys. For Files the paths.",
+            "description": "The text to write, with at most MaxTextLength characters. Lines and tabs are keys.",
             "type": ["string", "null"],
             "default": null
           },
@@ -1636,6 +1636,14 @@
           "pointer": {
             "description": "What moves the pointer, a name of PointerKind, or null for the mouse.",
             "type": ["string", "null"],
+            "default": null
+          },
+          "files": {
+            "description": "The full paths of Files.",
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
             "default": null
           }
         },
@@ -1682,7 +1690,7 @@
             "default": null
           },
           "key": {
-            "description": "A name of Key, or one of Shift, Control, Alt and System.",
+            "description": "A name of Key, or one of Shift, Control, Alt, AltGr and System.",
             "type": ["string", "null"],
             "default": null
           },
@@ -1728,7 +1736,7 @@
         "additionalProperties": false
       },
       "LastPage": {
-        "description": "A part of what nobody can ask for any more.",
+        "description": "A part of the last frames and changes of a window that has closed, or of an application that ends: nobody can ask for them any more, so Last sends them.",
         "type": "object",
         "properties": {
           "window": {
@@ -1770,7 +1778,7 @@
         ]
       },
       "LookRequest": {
-        "description": "Asks for another look. What is null stays as it is.",
+        "description": "Which theme, density, text size or window size LookAsync tries. What is null stays as it is, or with IsReset as it was before the tools.",
         "type": "object",
         "properties": {
           "node": {
@@ -1868,7 +1876,7 @@
         "additionalProperties": false
       },
       "NodeInfo": {
-        "description": "A node.",
+        "description": "A visual in the tree that a reader gets, with the id for the next call. NodePage and PickResult have them.",
         "type": "object",
         "properties": {
           "node": {
@@ -2003,7 +2011,7 @@
         ]
       },
       "NodePage": {
-        "description": "A page of a tree.",
+        "description": "A part of the tree of a window, the answer of GetTreeAsync.",
         "type": "object",
         "properties": {
           "snapshot": {
@@ -2182,6 +2190,30 @@
             "minimum": -2147483648,
             "maximum": 2147483647,
             "default": null
+          },
+          "activeItem": {
+            "description": "The node of the row to which the keys have gone, in a list that has the keyboard itself.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "isSelectionBackward": {
+            "description": "Whether the caret is at the start of the part that is selected.",
+            "type": "boolean",
+            "default": false
+          },
+          "valueStart": {
+            "description": "Where the value begins in its text, when the visual tells only a part of a long one. See SemanticValuePart.",
+            "type": ["integer", "null"],
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": null
+          },
+          "textLength": {
+            "description": "The length of this text.",
+            "type": ["integer", "null"],
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": null
           }
         },
         "required": [
@@ -2198,11 +2230,15 @@
           "help",
           "error",
           "labeledBy",
-          "level"
+          "level",
+          "activeItem",
+          "isSelectionBackward",
+          "valueStart",
+          "textLength"
         ]
       },
       "PickRequest": {
-        "description": "Asks what is at some places.",
+        "description": "The places in a window for which PickAsync finds the nodes.",
         "type": "object",
         "properties": {
           "places": {
@@ -2229,7 +2265,7 @@
         "additionalProperties": false
       },
       "PickResult": {
-        "description": "What is at some places.",
+        "description": "The nodes at some places, the answer of PickAsync.",
         "type": "object",
         "properties": {
           "nodes": {
@@ -2252,7 +2288,7 @@
         ]
       },
       "Place": {
-        "description": "A place in a window, in its units.",
+        "description": "A point in a window, in its units, such as where to click.",
         "type": "object",
         "properties": {
           "x": {
@@ -2307,7 +2343,7 @@
         "additionalProperties": false
       },
       "ProbeResult": {
-        "description": "What only the running visual knows.",
+        "description": "What only the running visual knows, the answer of ProbeAsync: whether it can be used now, and how a test finds it.",
         "type": "object",
         "properties": {
           "node": {
@@ -2378,7 +2414,7 @@
         ]
       },
       "PropertyInfo": {
-        "description": "A property.",
+        "description": "A property of a node with its value, and what a tool can do with it. DetailPage has them.",
         "type": "object",
         "properties": {
           "name": {
@@ -2456,7 +2492,7 @@
         ]
       },
       "PropertyRequest": {
-        "description": "Asks for another value of a property.",
+        "description": "Which property of which node SetPropertyAsync changes, and to what.",
         "type": "object",
         "properties": {
           "node": {
@@ -2485,7 +2521,7 @@
         "additionalProperties": false
       },
       "SceneInfo": {
-        "description": "What the UI thread has done for a scene.",
+        "description": "What the UI thread has done for one scene, and how long each step took. FramePage has them.",
         "type": "object",
         "properties": {
           "scene": {
@@ -2610,7 +2646,7 @@
         ]
       },
       "TreeQuery": {
-        "description": "Asks for a page of a tree.",
+        "description": "What GetTreeAsync returns: which nodes, how much of each, and which page.",
         "type": "object",
         "properties": {
           "root": {
@@ -2679,7 +2715,7 @@
         "additionalProperties": false
       },
       "WaitQuery": {
-        "description": "Asks to wait.",
+        "description": "What WaitAsync waits for: a node that comes or goes, or an application at rest.",
         "type": "object",
         "properties": {
           "filter": {
@@ -2709,7 +2745,7 @@
         "additionalProperties": false
       },
       "WaitResult": {
-        "description": "What came of waiting.",
+        "description": "Whether it has come or not, the answer of WaitAsync.",
         "type": "object",
         "properties": {
           "isMet": {
@@ -2746,7 +2782,7 @@
         ]
       },
       "WatchRequest": {
-        "description": "Asks for the state of an application, again and again.",
+        "description": "What the states of WatchAsync have in them, and how often they come.",
         "type": "object",
         "properties": {
           "hasPointer": {
@@ -2768,7 +2804,7 @@
         "additionalProperties": false
       },
       "WindowInfo": {
-        "description": "A window.",
+        "description": "An open window with its size, its newest scene and its focus. NodePage and AppState have them.",
         "type": "object",
         "properties": {
           "window": {

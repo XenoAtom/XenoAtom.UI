@@ -58,7 +58,12 @@ internal sealed class DialogPanel : Visual
     {
         if (Window is { } window && !(_content is not null && (FocusFirst(_content) || _content.IsSelfOrAround(window.FocusedVisual))))
         {
-            _keys[Array.IndexOf(_answers, _safe)].Focus();
+            if (_keys[Array.IndexOf(_answers, _safe)].Focus() && _keys.Length > 1)
+            {
+                // Enter presses this button and not the main one, which stands out. So a person sees it, also after a click.
+                window.ShowFocus();
+            }
+
             if (_content is not null)
             {
                 // A structure in it gets its content only with the next frame.

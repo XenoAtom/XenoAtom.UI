@@ -59,8 +59,8 @@ internal sealed class EntriesPage
                 selected.Value = null;
             }
         });
-        Content = new DockLayout()
-            .Top(new DockLayout()
+        Content = new EdgeLayout()
+            .Top(new EdgeLayout()
                 .Left(new HStack(
                     new TextBlock(Grid.Name).Kind(TextKind.Title).IsVisible(() => !isNarrow()),
                     new SegmentedControl<EntryFilter>(_shown, EntryFilter.All, EntryFilter.Running, EntryFilter.Stopped) { Name = "Show", IsVisible = hasServices }) { Spacing = 16, VerticalAlignment = VerticalAlignment.Center })

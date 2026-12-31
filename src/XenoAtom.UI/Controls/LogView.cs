@@ -124,7 +124,7 @@ public sealed partial class LogView : ItemsView<LogLine, long>
                 (_filter, _shown) = (filter, filter is null ? null : Create(filter));
             }
 
-            return new ItemsQuery<LogLine>(_shown, null, null, null, null, Refreshes);
+            return GetFilterOnly(_shown);
 
             static Func<LogLine, bool> Create(Func<LogLine, bool> filter) => line => line.DroppedCount > 0 || filter(line);
         }

@@ -65,7 +65,7 @@ public sealed class DialogTests
         using var app = Show();
         var isComplete = new State<bool>(false);
         var field = new Field();
-        var dialog = Open(app, hasOwner, new VStack(new TextBlock("Name"), field), DialogButton.OK with { CanChoose = () => isComplete.Value }, DialogButton.Cancel);
+        var dialog = Open(app, hasOwner, new VStack(new TextBlock("Name"), field), DialogButton.Ok with { CanChoose = () => isComplete.Value }, DialogButton.Cancel);
         Assert.IsTrue(field.IsFocused);
         app.PressKey(Key.Enter);
         app.Turn();
@@ -178,7 +178,7 @@ public sealed class DialogTests
     {
         // Each of them has a window of its own, which would lie over the dialog.
         using var app = Show(new SizeF64(130, 60));
-        var dialog = new Dialog("Sure?", null, DialogButton.OK, DialogButton.Cancel);
+        var dialog = new Dialog("Sure?", null, DialogButton.Ok, DialogButton.Cancel);
         Task<DialogButton> answer = null!;
         Popup popup = null!;
         var ask = new Button("Ask").Click(() => answer = dialog.ShowAsync(popup.Content));
@@ -219,7 +219,7 @@ public sealed class DialogTests
         using var app = Show();
         var button = new Button("Kind");
         var popup = new Popup(new Button("Inner"));
-        var dialog = Open(app, hasOwner: true, button, DialogButton.OK, DialogButton.Cancel);
+        var dialog = Open(app, hasOwner: true, button, DialogButton.Ok, DialogButton.Cancel);
         app.Run(() => popup.Open(button));
         app.Turn();
         app.PressKey(Key.Escape);
@@ -259,8 +259,8 @@ public sealed class DialogTests
     [TestMethod]
     public void WrongButtons_AreAnError()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => new Dialog("x", null, DialogButton.OK, DialogButton.OK));
-        Assert.ThrowsExactly<ArgumentNullException>(() => new Dialog("x", null, null!, DialogButton.OK));
+        Assert.ThrowsExactly<ArgumentException>(() => new Dialog("x", null, DialogButton.Ok, DialogButton.Ok));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new Dialog("x", null, null!, DialogButton.Ok));
         Assert.ThrowsExactly<InvalidOperationException>(() => { _ = new Dialog("x", null).ShowAsync(new Button("Nowhere")); });
     }
 
@@ -295,7 +295,7 @@ public sealed class DialogTests
     public void WindowOfADialog_IsAsLargeAsItsContent()
     {
         using var app = Show();
-        app.Run(() => _ = new Dialog("Remove melody.printing?", new TextBlock("They cannot print."), DialogButton.OK, DialogButton.Cancel).ShowAsync());
+        app.Run(() => _ = new Dialog("Remove melody.printing?", new TextBlock("They cannot print."), DialogButton.Ok, DialogButton.Cancel).ShowAsync());
         app.FinishMotion();
         app.FindWindow("Remove melody.printing?").Capture().Verify();
     }

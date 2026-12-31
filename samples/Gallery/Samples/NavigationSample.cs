@@ -27,7 +27,7 @@ internal static class NavigationSample
             ItemNumber = folder => folder == inbox && unread.Value > 0 ? unread.Value : null,
             UrgentWhen = static _ => true,
         }.ShowsNames(hasRoom);
-        return new DockLayout()
+        return new EdgeLayout()
             .Left(new Plate(folders) { IsQuiet = true, Padding = default, Margin = new InsetsF64(0, 0, 8, 0) }.Width(() => hasRoom.Value ? 160 : 44))
             .Center(new VStack(
                 new TextBlock(() => open.Value.Name).Kind(TextKind.Title),

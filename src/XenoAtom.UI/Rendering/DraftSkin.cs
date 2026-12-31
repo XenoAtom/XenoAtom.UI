@@ -34,7 +34,7 @@ public class DraftSkin : Skin
     public override ControlRenderer<WaitingRow> GetWaitingRow(WaitingRow row) => DraftWaitingRow.Default;
 
     /// <inheritdoc/>
-    public override ControlRenderer<DataGridCells> GetDataGridCells(DataGridCells cells) => DraftDataGridCells.Default;
+    public override CellRenderer GetDataGridCells(DataGridCells cells) => DraftDataGridCells.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header) => DraftDataGridHeader.Default;
@@ -118,7 +118,7 @@ public class DraftSkin : Skin
     public override ControlRenderer<ColorSwatch> GetColorSwatch(ColorSwatch swatch) => DraftColorSwatch.Default;
 
     /// <inheritdoc/>
-    public override ControlRenderer<Slider> GetColorFader(ColorFader fader) => DraftColorFader.Default;
+    public override ControlRenderer<ColorFader> GetColorFader(ColorFader fader) => DraftColorFader.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => DraftTreeFailureRow.Default;

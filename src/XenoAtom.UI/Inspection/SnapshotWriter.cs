@@ -110,6 +110,11 @@ internal static class SnapshotWriter
             Quote(text, value);
         }
 
+        if (node.ValuePart is { } part)
+        {
+            text.Append(CultureInfo.InvariantCulture, $", from character {part.Start + 1L} of {part.TextLength}");
+        }
+
         if (node.Range is { } range)
         {
             text.Append(CultureInfo.InvariantCulture, $" = {range.Value} in {range.Minimum}..{range.Maximum}");

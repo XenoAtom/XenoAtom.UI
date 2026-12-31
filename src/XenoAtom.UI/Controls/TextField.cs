@@ -16,7 +16,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// It has the keys of the system on which it runs, shows the text in work of an input method, and scrolls to the side when the text is longer than the field.
 /// </remarks>
-public abstract partial class TextField : Control, IHasError
+public abstract partial class TextField : Control, IHasError, ISelectsText
 {
     private static readonly TimeSpan s_dragInterval = TimeSpan.FromMilliseconds(50);
 
@@ -117,7 +117,7 @@ public abstract partial class TextField : Control, IHasError
     /// <summary>Gets what is wrong with the text, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
     public virtual string? Error => null;
 
-    /// <summary>Gets the visual with the text. A renderer gives it its place.</summary>
+    /// <summary>Gets the visual with the text. A renderer gives it its place, and finds the others with <c>GetChildren</c>: those before it belong to the start of the field, and those after it to the end.</summary>
     public Visual TextPart => _view;
 
     internal TextEditor Editor { get; }
@@ -183,6 +183,8 @@ public abstract partial class TextField : Control, IHasError
         ArgumentOutOfRangeException.ThrowIfNegative(length);
         Select(new SemanticSelection(start, length));
     }
+
+    void ISelectsText.Select(SemanticSelection selection) => Select(selection);
 
     /// <summary>Selects what a screen reader asks for.</summary>
     internal void Select(SemanticSelection selection)

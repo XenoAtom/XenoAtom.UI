@@ -19,7 +19,7 @@ public readonly record struct UINode
     public int Parent { get; init; }
 
     /// <summary>Gets the name of the type, such as <c>Button</c>.</summary>
-    public string Type { get; init; }
+    public string Type { get => field ?? ""; init; }
 
     /// <summary>Gets <see cref="Visual.Id"/>, or <see langword="null"/>.</summary>
     public string? Id { get; init; }
@@ -32,6 +32,9 @@ public readonly record struct UINode
 
     /// <summary>Gets its value, or <see langword="null"/>. A secret has a dot for each character.</summary>
     public string? Value { get; init; }
+
+    /// <summary>Gets which part of its text <see cref="Value"/> is, or <see langword="null"/> when it is all of it. A limit of the snapshot does not count: what it cuts off ends with <c>…</c>.</summary>
+    public SemanticValuePart? ValuePart { get; init; }
 
     /// <summary>Gets its number and the range of it, or <see langword="null"/>.</summary>
     public SemanticRange? Range { get; init; }

@@ -66,7 +66,7 @@ public abstract partial class DocumentEditor
             return;
         }
 
-        var point = ToText(e.Position);
+        var point = ToText(e.PositionInWindow);
         if (e.Source is EditorSigns && Lines.Find(Lines.FindLineAt(point.Y)) is { } line)
         {
             Enter(new TextRange(line.Start, line.Start + line.Length), isLine: true);

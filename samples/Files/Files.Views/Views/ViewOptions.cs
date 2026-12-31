@@ -12,14 +12,13 @@ using XenoAtom.UI.Rendering;
 namespace Files.Views;
 
 /// <summary>How a folder is shown: the buttons in its head, and all options together one click away.</summary>
-internal sealed class ViewOptions : IDisposable
+internal sealed class ViewOptions
 {
     private const double FlyoutWidth = 348;
 
     private readonly FilesContext _context;
     private readonly FolderPane _pane;
     private readonly Func<bool> _hasChips;
-    private readonly List<Run> _followers = [];
 
     /// <summary>Initializes a new instance of the <see cref="ViewOptions"/> class.</summary>
     /// <param name="context">What the window shares.</param>
@@ -31,15 +30,6 @@ internal sealed class ViewOptions : IDisposable
     {
         get => _context.Session.Options;
         set => _context.Session.Options = value;
-    }
-
-    /// <summary>Follows nothing any more.</summary>
-    public void Dispose()
-    {
-        foreach (var follower in _followers)
-        {
-            follower.Dispose();
-        }
     }
 
     /// <summary>Makes the switch between tiles, a wall and a list.</summary>
@@ -102,9 +92,9 @@ internal sealed class ViewOptions : IDisposable
             .Cell(0, 0, CreateCard("Tiles", FilesView.Tiles)).Cell(0, 1, CreateCard("Wall", FilesView.Wall)).Cell(0, 2, CreateCard("List", FilesView.List));
         var isList = new Computed<bool>(() => _pane.Look.View == FilesView.List);
         var width = new State<double>(Options.TileWidth);
-        var size = new Slider(width) { Name = "Size of the tiles", Minimum = FilesOptions.SmallestTile, Maximum = FilesOptions.LargestTile, Step = 8, DefaultValue = new FilesOptions().TileWidth, HorizontalAlignment = HorizontalAlignment.Stretch };
-        _followers.Add(new Follower<double>(() => width.Value, value => Options = Options with { TileWidth = value }).Start());
-        _followers.Add(new Follower<double>(() => Options.TileWidth, value => width.Value = value).Start());
+        var size = new Slider(width) { Name = "Size of the tiles", Minimum = FilesOptions.SmallestTile, Maximum = FilesOptions.LargestTile, Step = 8, DefaultValue = new FilesOptions().TileWidth, HorizontalAlignment = HorizontalAlignment.Stretch }
+            .Watch(() => Options.TileWidth, value => width.Value = value)
+            .Watch(() => width.Value, value => Options = Options with { TileWidth = value });
         return new VStack(
             new If(_hasChips, () => FilterChip.CreateRow(_pane.View)) { HorizontalAlignment = HorizontalAlignment.Stretch },
             cards,
@@ -123,7 +113,7 @@ internal sealed class ViewOptions : IDisposable
             CreateSwitch("Hidden files", () => Options.ShowsHidden, value => Options = Options with { ShowsHidden = value })) { Spacing = 12 }.Width(() => FlyoutWidth * _context.TextScale);
     }
 
-    private DockLayout CreateRow(string text, Visual control) => new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+    private EdgeLayout CreateRow(string text, Visual control) => new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
         .Left(new TextBlock(text) { Color = ThemeColor.InkSoft, VerticalAlignment = VerticalAlignment.Center }.Width(() => 76 * _context.TextScale))
         .Center(control);
 
@@ -137,11 +127,11 @@ internal sealed class ViewOptions : IDisposable
         return button.OnToggled(_ => set(!get()));
     }
 
-    private static DockLayout CreateSwitch(string text, Func<bool> get, Action<bool> set)
+    private static EdgeLayout CreateSwitch(string text, Func<bool> get, Action<bool> set)
     {
         var button = new Switch { Name = text, HorizontalAlignment = HorizontalAlignment.End };
         button.IsOn(new Computed<bool>(get));
-        return new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Right(button.OnToggled(_ => set(!get()))).Center(new TextBlock(text) { VerticalAlignment = VerticalAlignment.Center });
+        return new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Right(button.OnToggled(_ => set(!get()))).Center(new TextBlock(text) { VerticalAlignment = VerticalAlignment.Center });
     }
 
     private HStack CreateColors()

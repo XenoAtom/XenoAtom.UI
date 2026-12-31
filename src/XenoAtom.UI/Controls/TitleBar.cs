@@ -177,7 +177,7 @@ public sealed partial class TitleBar : Control
     protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.TitleBar;
 
     /// <summary>Gets whether a window can fill the display: not one with a size of its own or with a limit.</summary>
-    private static bool CanMaximize(Window window) => !window.SizeToContent && window.MaxSize is { Width: <= 0, Height: <= 0 };
+    private static bool CanMaximize(Window window) => !window.SizeToContent && !window.HasLargestSize;
 
     private void Replace(Visual? old, Visual? value, int index)
     {

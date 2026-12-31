@@ -61,7 +61,7 @@ public sealed class PlaceTests
         {
             Width = 200,
             Height = 200,
-            Content = new DockLayout()
+            Content = new EdgeLayout()
                 .Top(new Button("Above") { Height = 40 })
                 .Bottom(new TextBlock("Below") { Height = 40 })
                 .Center(new ScrollViewer(new VStack([.. Enumerable.Range(0, 20).Select(static i => new Button($"Row {i}") { Height = 40 })])) { Id = "list" }),
@@ -81,7 +81,7 @@ public sealed class PlaceTests
     public void WhatIsOnTopIsAtAPlace()
     {
         using var scope = new ToolScope(ToolTests.CreateCounter);
-        scope.App.Run(() => _ = new Dialog("Sure?", null, DialogButton.OK).ShowAsync(scope.App.Window));
+        scope.App.Run(() => _ = new Dialog("Sure?", null, DialogButton.Ok).ShowAsync(scope.App.Window));
         scope.App.Turn();
         var ok = scope.Wait(scope.Client.GetTreeAsync(new TreeQuery(Filter: new NodeFilter("Button", "OK")))).Nodes.Single();
         var place = new Place(ok.Bounds.X + (ok.Bounds.Width / 2), ok.Bounds.Y + (ok.Bounds.Height / 2));

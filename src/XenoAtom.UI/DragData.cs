@@ -13,7 +13,7 @@ public sealed class DragData
     /// <param name="content">What is dragged, such as an item of the app or a <see cref="FileList"/>. An array is one content.</param>
     /// <param name="others">Others that say the same in another way: a target takes the first one that it knows.</param>
     /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">One of the <paramref name="others"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">One of the <paramref name="others"/> is <see langword="null"/>, or a content is a value type, which <see cref="Find"/> cannot give to a target.</exception>
     public DragData(object content, params ReadOnlySpan<object> others)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -23,6 +23,10 @@ public sealed class DragData
         }
 
         _contents = [content, .. others];
+        if (Array.Find(_contents, static content => content is ValueType) is { } value)
+        {
+            throw new ArgumentException($"A target finds only objects of classes, and {value.GetType().Name} is a value type. Drag an object that has it.", nameof(content));
+        }
     }
 
     /// <summary>Gets what a target can do with it. By default it moves or copies.</summary>

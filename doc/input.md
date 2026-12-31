@@ -54,7 +54,7 @@ Who sets `IsHandled` when a button goes down gets all events until it goes up, a
 
 - `ClickCount` is 2 for a double click.
 - `IsDragging` is `true` when the pointer has moved more than a hand does that is not steady: 4 units, and 16 for a finger.
-- `PressPosition` is where it began.
+- `PressPositionInWindow` is where it began, and `PositionInWindow` where the pointer is now. `GetPosition(visual)` gives the place in a visual.
 
 ## What the pointer finds
 
@@ -109,7 +109,7 @@ var button = new Button(save);                                  // Text, and on 
 - **Where its keys work:** the visual with the keyboard comes first, then `Commands` of those around it, of the window, and of `Application.Current`. What is behind a dialog, or behind a modal window, gets no key. `window.GetCommands()` lists what is there now.
 - **`CanExecute`** runs again when a bindable value that it has read changes, and once more just before the command runs. `CheckedWhen` works in the same way for a command that turns something on and off.
 - **A command that is off** keeps its key from the commands around it. Otherwise the key does what it does without a command.
-- **A command with a `Task`** is off while it runs. `Cancel` cancels the token of its `CommandContext`. An exception goes to `Application.Failed`. A button can show that its command runs: `new Button(play) { Content = new TextBlock(() => play.IsRunning ? "Playing…" : "Play") }`.
+- **A command with a `Task`** or a `ValueTask` is off while it runs. `Cancel` cancels the token of its `CommandContext`. An exception goes to `Application.Failed`. A button can show that its command runs: `new Button(play) { Content = new TextBlock(() => play.IsRunning ? "Playing…" : "Play") }`.
 - **`CommandContext.IsFromProgram`** is `false` when a person has used the button or the shortcut. `Execute()` from code is an act of a program. A control of your own passes its event on with `command.Execute(e)`.
 - **A key that is held down** runs the command once, or again and again with `IsRepeatable`.
 

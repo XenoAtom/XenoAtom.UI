@@ -72,7 +72,7 @@ public abstract partial class EditorMargin : Control
     }
 
     /// <summary>Finds the line at a point of the window, for an event of the pointer.</summary>
-    /// <param name="point">The point, see <see cref="PointerEvent.Position"/>.</param>
+    /// <param name="point">The point, see <see cref="PointerEvent.PositionInWindow"/>.</param>
     /// <returns>The number of the line from 1, or <see langword="null"/> below the last one.</returns>
     public int? FindLineAt(PointF64 point)
     {

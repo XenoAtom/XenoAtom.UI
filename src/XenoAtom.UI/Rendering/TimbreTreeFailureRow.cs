@@ -16,7 +16,7 @@ public class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
     public override SizeHints Measure(TreeFailureRow control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var button = context.Measure(control.TryAgainPart, LayoutConstraints.Unbounded).Natural;
+        var button = context.Measure(control.RetryPart, LayoutConstraints.Unbounded).Natural;
         var padding = context.Round(GetPadding(control, context.Sizes, context.Constraints.MaxWidth, button.Width));
         var label = context.Measure(control.Label, context.Constraints.Deflate(padding), TextKind.Body).Inflate(padding);
         return (label with { ShrinkY = 0 }).AtLeast(context.RoundUp(new SizeF64(0, context.Sizes.Row)));
@@ -27,11 +27,11 @@ public class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
     {
         ArgumentNullException.ThrowIfNull(control);
         var bounds = context.Bounds;
-        var button = context.Measure(control.TryAgainPart, LayoutConstraints.Unbounded).Natural.Width;
+        var button = context.Measure(control.RetryPart, LayoutConstraints.Unbounded).Natural.Width;
         context.Arrange(control.Label, bounds.Deflate(context.Round(GetPadding(control, context.Sizes, bounds.Width, button))), HorizontalAlignment.Start, VerticalAlignment.Center);
 
         // It is not higher than the row, which is not higher than the others.
-        context.Arrange(control.TryAgainPart, bounds.Deflate(new InsetsF64(0, 1, 1, 1)), HorizontalAlignment.End, VerticalAlignment.Stretch);
+        context.Arrange(control.RetryPart, bounds.Deflate(new InsetsF64(0, 1, 1, 1)), HorizontalAlignment.End, VerticalAlignment.Stretch);
     }
 
     /// <inheritdoc/>
@@ -44,7 +44,7 @@ public class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
         var place = RectF64.FromSize(start, (bounds.Height - size) / 2, size, size);
         context.Icon(Icons.Warning, TreeShape.Mirror(place, bounds.Width, control.IsRightToLeft), isEnabled ? ThemeColor.CautionInk : ThemeColor.InkOff);
         context.Draw(control.Label, isEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff);
-        context.Draw(control.TryAgainPart);
+        context.Draw(control.RetryPart);
         if (control.ShowsCurrent)
         {
             DrawCurrent(control, context);

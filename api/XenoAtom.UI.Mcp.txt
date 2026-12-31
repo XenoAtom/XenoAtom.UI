@@ -170,7 +170,7 @@ sealed record FrameQuery(string Window, long Scenes = 0, long Frames = 0, long G
 
 sealed record FrameTime(long Frame, long Time)
 
-[JsonRpcContract("xenoatom.ui.app", 1, Minor = 4, Json = typeof(InspectedAppJson))] interface IInspectedApp
+[JsonRpcContract("xenoatom.ui.app", 1, Minor = 5, Json = typeof(InspectedAppJson))] interface IInspectedApp
   [Deadline(20)] Task<ActResult> ActAsync(ActRequest request, CancellationToken cancellationToken = default)
   [Deadline(45)] [Idempotent] IAsyncEnumerable<CapturePart> CaptureAsync(CaptureRequest request, CancellationToken cancellationToken = default)
   [Idempotent] Task<Explanation> ExplainAsync(ExplainQuery query, CancellationToken cancellationToken = default)
@@ -221,7 +221,8 @@ sealed record InputRequest(
     string? Text = null,
     IReadOnlyList<InputStep>? Steps = null,
     string? Pace = null,
-    string? Pointer = null)
+    string? Pointer = null,
+    IReadOnlyList<string>? Files = null)
   const int MaxCount = 100
   const int MaxSteps = 200
   const int MaxTextLength = 1000
@@ -353,7 +354,11 @@ sealed record NodeSemantics(
     string? Help = null,
     string? Error = null,
     string? LabeledBy = null,
-    int? Level = null)
+    int? Level = null,
+    string? ActiveItem = null,
+    bool IsSelectionBackward = false,
+    int? ValueStart = null,
+    int? TextLength = null)
 
 sealed record OfflineOptions
   OfflineOptions()

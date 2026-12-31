@@ -164,8 +164,8 @@ if ((await rename.ShowAsync(list)).IsMain)
 - **Where it stands:** `ShowAsync(owner)` opens it above the window of the owner. Nothing behind it can be used, and all menus and popups of the window close first. `ShowAsync()` opens a window of its own, as large as its content, and the other windows can still be used. The window system needs `SeveralWindows` for this, see [Window systems](window-systems.md#what-a-window-system-can-do).
 - **The keyboard** goes to the first control of the content. When there is none, it goes to the safe button. Tab stays in the dialog. The keyboard goes back to its place when the dialog closes.
 - **The answer** is always one of the buttons, and comes once.
-- **`IsMain`:** Enter gives this answer when the control with the keyboard does not use the key. A button uses it.
-- **`IsSafe`:** nothing happens with this answer. Escape gives it, and so does the end of the owner or of the window. When no button is safe, the last one counts.
+- **`IsMain`:** Enter gives this answer when the control with the keyboard does not use the key. A button uses it. So in a question without a field, where the safe button has the keyboard, Enter gives the safe answer, and this button has the ring.
+- **`IsSafe`:** nothing happens with this answer. Escape gives it, and so does the end of the owner or of the window. A dialog with several buttons needs one, such as `DialogButton.Cancel`.
 - **`IsAnsweredByPerson`** is `false` after a test, an agent or code. Check it right after the `await` when only a person may decide: it belongs to the last answer.
 - When the window is small, the title and the content scroll, and the buttons stay. In a narrow window they take several lines, and one that is too low for them shows those around the button with the keyboard.
 

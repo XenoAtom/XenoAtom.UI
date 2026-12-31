@@ -19,7 +19,7 @@ public class ReaderTextTests
         using var app = new TestApplication(
             () => new Window("Test")
             {
-                Content = new Paragraph("Read ", new UI.TextRun("the guide") { Link = new Uri("https://example.com") }),
+                Content = new Paragraph("Read ", new ParagraphRun("the guide") { Link = new Uri("https://example.com") }),
             },
             new TestOptions { ScreenReaders = bridge });
         app.Turn();

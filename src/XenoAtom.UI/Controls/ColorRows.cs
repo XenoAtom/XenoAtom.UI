@@ -32,7 +32,7 @@ internal sealed class ColorRows : Visual
         for (var i = 0; i < 4; i++)
         {
             AddChild(_letters[i] = new TextBlock($"{letters[i]}") { Kind = TextKind.Overline }.Color(() => IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff));
-            _faders[i] = new ColorFader(panel, model, i).OnValueCommitted(_ => panel.CommitMove());
+            _faders[i] = new ColorFader(panel, model, i).OnCommitted(_ => panel.CommitMove());
         }
 
         foreach (var fader in _faders)

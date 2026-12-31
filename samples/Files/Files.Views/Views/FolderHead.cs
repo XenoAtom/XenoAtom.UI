@@ -13,7 +13,7 @@ using XenoAtom.UI.Text;
 namespace Files.Views;
 
 /// <summary>The head of an open folder: its name and what is in it on a ground in its color, with its newest pictures, and below it what somebody does most often.</summary>
-internal sealed class FolderHead : IDisposable
+internal sealed class FolderHead
 {
     // In units with texts of 100 %, and of the pane and not of the window, because two can be beside each other.
     private const double RoomForPictures = 600;
@@ -28,8 +28,6 @@ internal sealed class FolderHead : IDisposable
 
     private readonly FilesContext _context;
     private readonly FolderPane _pane;
-    private readonly Run[] _followers;
-    private readonly ViewOptions _options;
     private readonly Computed<double> _room;
 
     /// <summary>Initializes a new instance of the <see cref="FolderHead"/> class.</summary>
@@ -59,13 +57,10 @@ internal sealed class FolderHead : IDisposable
         Search.Width(() => _room.Value >= RoomForTexts ? 210 * context.TextScale : double.NaN);
         Search.HorizontalAlignment(() => _room.Value >= RoomForTexts ? HorizontalAlignment.End : HorizontalAlignment.Stretch);
         Search.ResultCount(() => Search.Term.Length > 0 && !pane.View.IsSearching ? pane.View.Items.Count : null);
-        _followers = [
-            new Follower<string>(() => Search.Term, term => pane.View.Filter = pane.View.Filter with { Term = term }).Start(),
-            new Follower<Folder?>(() => pane.Current, _ => Search.Text = "").Start(),
-        ];
+        Search.Watch(() => pane.Current, _ => Search.Text = "").Watch(() => Search.Term, term => pane.View.Filter = pane.View.Filter with { Term = term });
 
         var isSmall = new Computed<bool>(isLow);
-        var options = _options = new ViewOptions(context, pane, () => _room.Value < RoomForChips);
+        var options = new ViewOptions(context, pane, () => _room.Value < RoomForChips);
         var pin = new Command("Pin this folder", TogglePin) { Icon = Icons.Pin, CheckedWhen = () => pane.Current is { } folder && context.Session.Pins.Contains(folder) };
         var name = new VStack(
             new HStack(
@@ -77,7 +72,7 @@ internal sealed class FolderHead : IDisposable
         Title = name.IsVisible(() => !isSmall.Value);
 
         var create = new If(() => _room.Value >= RoomForTexts, () => new Button(newFolder).Kind(GetKind), () => Button.IconOnly(newFolder).Kind(GetKind));
-        var top = new DockLayout()
+        var top = new EdgeLayout()
             .Left(new HStack(Button.IconOnly(back).Kind(ButtonKind.Quiet), Button.IconOnly(forward).Kind(ButtonKind.Quiet), Button.IconOnly(up).Kind(ButtonKind.Quiet)) { Spacing = 1, Margin = new InsetsF64(-4, 0, 6, 0) })
             .Center(Way.MaxWidth(() => ShowsPictures && !isSmall.Value ? Math.Max(80, width() - GetPicturesWidth() - 130) : double.PositiveInfinity).HorizontalAlignment(HorizontalAlignment.Start));
         var tools = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch }.Columns(Track.Auto, Track.Share(1), Track.Auto)
@@ -92,17 +87,6 @@ internal sealed class FolderHead : IDisposable
 
         // The strong button is where the keys work.
         ButtonKind GetKind() => isActive() == false ? ButtonKind.Normal : ButtonKind.Primary;
-    }
-
-    /// <summary>Follows nothing any more.</summary>
-    public void Dispose()
-    {
-        foreach (var follower in _followers)
-        {
-            follower.Dispose();
-        }
-
-        _options.Dispose();
     }
 
     /// <summary>Gets the visual.</summary>

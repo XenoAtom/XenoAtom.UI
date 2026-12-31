@@ -71,7 +71,7 @@ public sealed class EditorWindow
     {
         _store = store;
         _session = new EditorSession(disk, _application.TimeProvider);
-        _window = new Window("Editor") { Width = 1500, Height = 900, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
+        _window = new Window("Editor") { Width = 1500, Height = 900, MinWidth = 420, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis };
         _window.Title(() => _session.Folder is { } open ? VisibleText.Of($"{Active.Active?.View.Text.Name ?? "Editor"} - {open.Name}") : "Editor");
         _context = new EditorContext(_session, _window);
         _room = new Computed<double>(() => _window.Size.Width / _context.TextScale);
@@ -90,7 +90,7 @@ public sealed class EditorWindow
         var split = new Splitter(
             _sides[0].Visual.IsVisible(() => second.Value || ActiveIndex == 0),
             _sides[1].Visual.IsVisible(() => second.Value || ActiveIndex == 1)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Share(_share);
-        var code = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+        var code = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Bottom(new Plate(_problems.Visual) { Padding = default, Margin = new InsetsF64(0, Seam, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch }.IsVisible(() => _showsProblems.Value))
             .Center(split);
         _right = new Splitter(
@@ -99,7 +99,7 @@ public sealed class EditorWindow
         _work = new Splitter(
             new Plate(_tree.Visual) { IsQuiet = true, Padding = default }.IsVisible(() => HasTree).MinWidth(() => LeastTree * _context.TextScale),
             _right.IsVisible(() => HasCode || HasFind)) { Name = "Files and code" }.Share(_treeShare);
-        var body = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(Seam, 0, Seam, 0) }
+        var body = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(Seam, 0, Seam, 0) }
             .Bottom(CreateStatus().IsVisible(() => !IsStart))
             .Center(new If(() => IsStart, () => new Plate(new If(() => _isReady.Value, () => new StartView(_context, OpenFolder, OpenLast)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }) { Padding = default }, () => _work) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
         body.Drop((DropEvent e, FileList? _) => e.Effect = e.IsFromOutside && _session.Disk.IsOfComputer ? DropEffect.Copy : DropEffect.None, (DropEvent _, FileList files) => OpenAll(files));
@@ -117,22 +117,22 @@ public sealed class EditorWindow
         _window.Closed += (_, _) => End();
 
         // Where the keyboard is, is where a file opens.
-        _ = new Follower<Visual?>(() => _window.FocusedVisual, FollowFocus).Start();
-        _ = new Follower<(CodeEditor? Editor, bool IsThere)>(() => (_next.Value, _next.Value is { Size.Height: > 0 }), next =>
+        _window.Watch(() => _window.FocusedVisual, FollowFocus);
+        _window.Watch(() => (Editor: _next.Value, IsThere: _next.Value is { Size.Height: > 0 }), next =>
         {
             if (next.IsThere && next.Editor!.Focus())
             {
                 _next.Value = null;
             }
-        }).Start();
-        _ = new Follower<TextPlace?>(GetPlace, place =>
+        });
+        _window.Watch(GetPlace, place =>
         {
             if (place is not null && _going == 0)
             {
                 _trail.Visit(place);
                 _trailVersion.Value++;
             }
-        }).Start();
+        });
         if (folder is not null)
         {
             OpenFolder(folder);
@@ -439,7 +439,7 @@ public sealed class EditorWindow
         {
             var (place, match) = (document.GetLine(line.Index), line.Matches[0]);
             var start = Math.Min(place.End, place.Start + match.Start);
-            view.Editor.Select(start, Math.Min(place.End, start + match.Length));
+            view.Editor.SelectRange(start, Math.Min(place.End, start + match.Length));
         }
     }
 
@@ -475,7 +475,7 @@ public sealed class EditorWindow
         var tabs = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Columns(Track.Auto, Track.Share(1)).Rows(Track.Share(1))
             .Cell(0, 0, _sides[0].Tabs.IsVisible(() => HasTwo || ActiveIndex == 0).Width(() => HasTwo ? _sides[0].Visual.Size.Width + (Seam * 2) : double.NaN))
             .Cell(0, 1, _sides[1].Tabs.IsVisible(() => HasTwo || ActiveIndex == 1));
-        bar.Content = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+        bar.Content = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Left(new ZStack(CreateLead())
                 .Width(() => HasTree && HasCode ? Math.Max(0, CodeStart - start.Value) : double.NaN)
                 .MaxWidth(() => HasTree && HasCode ? double.PositiveInfinity : LeadWidth * _context.TextScale))
@@ -762,7 +762,7 @@ public sealed class EditorWindow
         _isReady.Value = true;
         if (_store is not null)
         {
-            _ = new Follower<EditorMemory>(() => GetMemory(hasPlaces: false), _ => SaveLater()).Start();
+            _window.Watch(() => GetMemory(hasPlaces: false), _ => SaveLater());
         }
     }
 

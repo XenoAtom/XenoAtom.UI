@@ -126,7 +126,7 @@ public sealed class DataGridItemTests
         return (grid, items);
     }
 
-    private static TestApplication Show(Visual grid) => new(() => new Window("Test") { Width = 360, Height = 240, Content = new DockLayout().Center(grid) });
+    private static TestApplication Show(Visual grid) => new(() => new Window("Test") { Width = 360, Height = 240, Content = new EdgeLayout().Center(grid) });
 
     private static TestNode Row(TestApplication app, string name) => app.Find(Role.Row, name);
 

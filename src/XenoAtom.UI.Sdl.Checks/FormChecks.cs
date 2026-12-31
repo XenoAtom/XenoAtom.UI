@@ -164,7 +164,7 @@ internal static class FormChecks
     /// <summary>A dialog without an owner is a window. It is as large as its content, and the user closes it as each window.</summary>
     private static void OpensADialogWindow(CheckOptions options) => CheckRun.Start(options, () => new Window("Owner") { Width = 200, Height = 100 }, async (run, window) =>
     {
-        var dialog = new Dialog("Remove the piece?", new TextBlock("Its sounds stay in the library."), DialogButton.OK, DialogButton.Cancel);
+        var dialog = new Dialog("Remove the piece?", new TextBlock("Its sounds stay in the library."), DialogButton.Ok, DialogButton.Cancel);
         var answer = dialog.ShowAsync();
         var own = window.Application!.Windows[^1];
         await run.ShowsItsScene(own);

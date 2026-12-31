@@ -16,7 +16,7 @@ public sealed record DialogButton(string Text)
     public string Text { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = Text ?? throw new ArgumentNullException(nameof(Text));
 
     /// <summary>Gets "OK", the main answer.</summary>
-    public static DialogButton OK { get; } = new("OK") { Word = static strings => strings.OK, IsMain = true };
+    public static DialogButton Ok { get; } = new("OK") { Word = static strings => strings.Ok, IsMain = true };
 
     /// <summary>Gets "Cancel", the safe answer.</summary>
     public static DialogButton Cancel { get; } = new("Cancel") { Word = static strings => strings.Cancel, IsSafe = true };
@@ -41,7 +41,7 @@ public sealed record DialogButton(string Text)
 
     /// <summary>
     /// Gets whether nothing happens with it. It is also the answer when the user presses Escape or closes the window, and when the owner of the dialog goes
-    /// away. Without one, the last button is the safe one.
+    /// away. A dialog with several buttons needs one.
     /// </summary>
     public bool IsSafe { get; init; }
 

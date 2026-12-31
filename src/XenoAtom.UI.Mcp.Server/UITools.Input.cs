@@ -147,7 +147,7 @@ partial class UITools
         if (request.Kind == InputKind.Files)
         {
             // The app can have another folder than the agent, so it gets full paths.
-            request = request with { Text = string.Join('\n', arguments.GetTexts("files").Select(Path.GetFullPath)) };
+            request = request with { Text = null, Files = [.. arguments.GetTexts("files").Select(Path.GetFullPath)] };
         }
         else if (arguments.Has("files"))
         {

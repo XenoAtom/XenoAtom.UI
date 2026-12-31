@@ -33,7 +33,6 @@ internal sealed class FindPane : IDisposable
     private readonly State<FolderReplacement?> _done = new(null);
     private readonly State<bool> _isShown = new(false);
     private readonly State<int?> _progress = new(null);
-    private readonly Run[] _followers;
     private readonly Computed<int> _letters;
     private readonly TextBox _replacementField;
     private readonly Command _replaceAll;
@@ -53,7 +52,7 @@ internal sealed class FindPane : IDisposable
         _replaceAll = new Command("Replace all", () => ReplaceAsync(GetLines(null))) { CanExecute = () => CanReplace };
         UndoReplacement = new Command("Undo the last replacement in files", UndoAsync) { Icon = Icons.Undo, CanExecute = () => _done.Value is { FileCount: > 0 } && _progress.Value is null };
         var replaces = new Command("Replace", () => _replaces.Value = !_replaces.Value) { Icon = Icons.Swap, CheckedWhen = () => _replaces.Value };
-        var head = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+        var head = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Right(new HStack(Button.IconOnly(replaces).Kind(ButtonKind.Quiet), Button.IconOnly(close).Kind(ButtonKind.Quiet)))
             .Center(new TextBlock("Find in files") { Kind = TextKind.Heading, VerticalAlignment = VerticalAlignment.Center });
         var options = new HStack(
@@ -68,17 +67,17 @@ internal sealed class FindPane : IDisposable
             Question,
             _replacementField.IsVisible(() => _replaces.Value),
             files,
-            new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Left(options).Right(CreateState()),
+            new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Left(options).Right(CreateState()),
             replace.IsVisible(() => _replaces.Value),
             new If(() => _isShown.Value && _done.Value is not null, CreateDone) { HorizontalAlignment = HorizontalAlignment.Stretch }) { Spacing = 8, Margin = new InsetsF64(12, 8, 10, 10), HorizontalAlignment = HorizontalAlignment.Stretch };
-        Visual = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+        Visual = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Top(form)
             .Top(new Rule())
             .Center(new ComputedVisual(Build) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
 
         // In steps, so that a row does not change with each point while somebody moves the seam. What stands around a line needs about 112 units.
         _letters = new Computed<int>(() => Math.Max(16, (int)((Visual.Size.Width - (112 * context.TextScale)) / (LetterWidth * context.TextScale) / 4) * 4));
-        _followers = [new Follower<(string, string, TextSearchOptions, WorkFolder?)>(() => (_text.Value, _files.Value, _options.Value, context.Session.Folder), _ => AskLater()).Start()];
+        Visual.Watch(() => (_text.Value, _files.Value, _options.Value, context.Session.Folder), _ => AskLater());
     }
 
     /// <summary>Gets the visual.</summary>
@@ -121,11 +120,6 @@ internal sealed class FindPane : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        foreach (var follower in _followers)
-        {
-            follower.Dispose();
-        }
-
         _search.Peek()?.Cancel();
     }
 
@@ -188,7 +182,7 @@ internal sealed class FindPane : IDisposable
     };
 
     /// <summary>Says what a replacement has done, with the way back beside it.</summary>
-    private Plate CreateDone() => new(new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+    private Plate CreateDone() => new(new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
         .Left(new Icon(Icons.Ok) { Color = ThemeColor.Ok, VerticalAlignment = VerticalAlignment.Top, Margin = new InsetsF64(0, 2, 8, 0) })
         .Right(new Button(new Command("Undo", UndoAsync) { Icon = Icons.Undo, CanExecute = () => UndoReplacement.CanExecute!() }) { Kind = ButtonKind.Quiet, VerticalAlignment = VerticalAlignment.Top })
         .Center(new VStack(
@@ -320,10 +314,10 @@ internal sealed class FindPane : IDisposable
     // A row goes from a file to a line while somebody scrolls.
     private If CreateRow(State<FoundItem> item) => new(() => item.Value is FoundFile, () => CreateFile(item), () => CreateLine(item)) { HorizontalAlignment = HorizontalAlignment.Stretch };
 
-    private DockLayout CreateFile(State<FoundItem> item)
+    private EdgeLayout CreateFile(State<FoundItem> item)
     {
         var get = () => item.Value as FoundFile;
-        return new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+        return new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(Drawing.ForKind(_context, () => get()?.Kind ?? FileKind.Other).VerticalAlignment(VerticalAlignment.Center))
             .Right(new TextBlock(() => $"{get()?.Count}") { Kind = TextKind.Numeric, Color = ThemeColor.InkFaint, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 6, 0) })
             .Center(new VStack(
@@ -332,13 +326,13 @@ internal sealed class FindPane : IDisposable
             .Tooltip(() => get() is { } file ? VisibleText.Of(file.Way) : null);
     }
 
-    private DockLayout CreateLine(State<FoundItem> item)
+    private EdgeLayout CreateLine(State<FoundItem> item)
     {
         var get = () => item.Value as FoundLine;
         var shown = new Computed<(string Text, TextSpan[] Spans)>(() => GetShown(get()));
 
         // A sign takes the place of one letter, so the matches stay where they are.
-        return new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+        return new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(new TextBlock(() => $"{get()?.Index + 1}") { Kind = TextKind.Code, Color = ThemeColor.InkFaint, TextAlign = TextAlign.End, VerticalAlignment = VerticalAlignment.Center }.MinWidth(() => 30 * _context.TextScale))
             .Center(new TextBlock(() => VisibleText.OfLines(shown.Value.Text)) { Kind = TextKind.Code, Color = ThemeColor.InkSoft, MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(10, 0, 0, 0) }.Spans(() => shown.Value.Spans))
             .Tooltip(() => get() is { } line ? VisibleText.OfLines(line.Text) : null);

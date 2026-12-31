@@ -31,10 +31,18 @@ public sealed partial class RadioButton<T> : RadioButton
     protected override void OnAttached()
     {
         base.OnAttached();
-        for (var visual = PlaceParent; visual is not null && RadioGroup is null; visual = visual.PlaceParent)
+        var visual = PlaceParent;
+        while (visual is not null and not Controls.RadioGroup)
         {
-            RadioGroup = visual as RadioGroup<T>;
+            visual = visual.PlaceParent;
         }
+
+        if (visual is not null and not RadioGroup<T>)
+        {
+            throw new InvalidOperationException($"{this} has a value of the type {typeof(T)}, and {visual} has values of another type.");
+        }
+
+        RadioGroup = visual as RadioGroup<T>;
     }
 
     /// <inheritdoc/>

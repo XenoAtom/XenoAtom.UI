@@ -28,7 +28,7 @@ namespace XenoAtom.UI.Testing;
 /// </para>
 /// <para>
 /// Nobody gets the visuals themselves, so <c>Find&lt;T&gt;</c> throws a <see cref="NotSupportedException"/>, and so does what only a test platform can do: the
-/// scale and the state of a window. The system can refuse another size, and then <see cref="TestWindow.Resize"/> fails. A picture always covers secrets.
+/// scale, the state, the progress, the activation and the closing of a window. The system can refuse another size, and then <see cref="TestWindow.Resize"/> fails. A picture always covers secrets.
 /// A control gets each action from an agent, <see cref="ActionSource.Agent"/>, because it comes through the endpoint for them.
 /// </para>
 /// </remarks>
@@ -262,7 +262,7 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
     /// <exception cref="TestFailedException">No window can get a key.</exception>
     public void HoldKeys(KeyModifiers modifiers)
     {
-        foreach (var modifier in (ReadOnlySpan<KeyModifiers>)[KeyModifiers.Control, KeyModifiers.Alt, KeyModifiers.Shift, KeyModifiers.System])
+        foreach (var modifier in (ReadOnlySpan<KeyModifiers>)[KeyModifiers.Control, KeyModifiers.Alt, KeyModifiers.Shift, KeyModifiers.System, KeyModifiers.AltGr])
         {
             if (((_heldKeys ^ modifiers) & modifier) != 0)
             {
@@ -376,6 +376,8 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
 
     WindowState ITestDriver.GetState(NodeRef window) => ParseNames<WindowState>(Probe(window).WindowState);
 
+    WindowProgress ITestDriver.GetProgress(NodeRef window) => throw CreateNotSupported("progress");
+
     bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value) => Change(client => client.ActAsync(new ActRequest(target.ToString(), action.ToString(), value)));
 
     bool ITestDriver.IsPointerDown => _heldButtons != 0;
@@ -469,12 +471,14 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             Role = ParseNames<Role>(node.Role),
             Name = node.Name,
             Value = node.Value,
+            ValuePart = semantics is { ValueStart: { } valueStart, TextLength: { } textLength } ? new SemanticValuePart(valueStart, textLength) : null,
             Range = semantics.Range is { } range ? new SemanticRange(range.Value, range.Minimum, range.Maximum, range.Step) : null,
             Toggle = ParseNames<SemanticToggle>(semantics.Toggle),
-            Selection = semantics is { SelectionStart: { } start, SelectionLength: { } length } ? new SemanticSelection(start, length) : null,
+            Selection = semantics is { SelectionStart: { } start, SelectionLength: { } length } ? new SemanticSelection(start, length) { IsBackward = semantics.IsSelectionBackward } : null,
             Position = semantics is { Position: { } index, PositionCount: { } count } ? new SemanticPosition(index, count) : null,
             Level = semantics.Level,
             ItemCount = semantics.ItemCount,
+            ActiveItem = Parse(semantics.ActiveItem),
             Help = semantics.Help,
             Error = semantics.Error,
             LabeledBy = Parse(semantics.LabeledBy),

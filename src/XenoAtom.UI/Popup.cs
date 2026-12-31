@@ -51,7 +51,7 @@ public sealed class Popup
     public InsetsF64 Padding
     {
         get => _inner.Padding;
-        set => _inner.Padding = value;
+        init => _inner.Padding = value;
     }
 
     /// <summary>Gets the side of the owner on which it opens. When there is no room, it is the other one.</summary>

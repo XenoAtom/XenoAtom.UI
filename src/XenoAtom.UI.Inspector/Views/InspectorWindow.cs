@@ -34,7 +34,7 @@ internal sealed class InspectorWindow
     public InspectorWindow(IAppSource source, string? app = null)
     {
         _source = source;
-        _window = new Window("Inspector") { Width = 1100, Height = 720, MinSize = new SizeF64(360, 320), PlacementKey = "inspector", Background = ThemeColor.Chassis };
+        _window = new Window("Inspector") { Width = 1100, Height = 720, MinWidth = 360, MinHeight = 320, PlacementKey = "inspector", Background = ThemeColor.Chassis };
         Find = new Command("Run a command", OpenPalette) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.K) };
         _window.Commands.Add(Find);
         var newTab = new Command("New tab", () => Select(AddTab())) { Icon = Icons.Plus, Gesture = KeyGesture.Primary(Key.N) };
@@ -46,11 +46,11 @@ internal sealed class InspectorWindow
         _window.TitleBar = new TitleBar
         {
             Icon = new Icon(Icons.Eye) { Color = ThemeColor.AccentInk },
-            Content = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+            Content = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
                 .Left(bar.IsVisible((_application.Features & PlatformFeatures.SystemMenu) != 0))
                 .Center(new ZStack(_tabs, new If(() => !HasTabs, () => _open[0].CreateBar(hasTabs: false))) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }),
         }.Title(() => HasTabs || _window.Size.Width < RoomForTitle * _application.Theme.TextScale ? "" : null);
-        _window.Content = new DockLayout()
+        _window.Content = new EdgeLayout()
             .Bottom(new Plate(CreateStatus()) { IsQuiet = true, Padding = new InsetsF64(10, 4), Margin = new InsetsF64(0, 3, 0, 0) })
             .Top(new If(() => Session.Problem is not null, CreateProblem))
             .Center(_tabs.ContentPart)
@@ -344,7 +344,7 @@ internal sealed class InspectorWindow
     }
 
     /// <summary>What is wrong with the app, above its last state.</summary>
-    private Visual CreateProblem() => new Plate(new DockLayout()
+    private Visual CreateProblem() => new Plate(new EdgeLayout()
         .Right(new Button("Connect again") { VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(12, 0, 0, 0) }.IsVisible(() => Session.Link == LinkState.Ended).Click(async () => await Session.ConnectAgainAsync()))
         .Center(new HStack(
             new Lamp().State(() => Session.Link == LinkState.Ended ? LampState.Off : LampState.Caution),

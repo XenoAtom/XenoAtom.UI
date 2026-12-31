@@ -49,14 +49,32 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     // The last call of RevealAsync.
     private int _reveal;
 
+    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are all here. It shows the <see cref="ItemsView{T, TKey}.ItemText"/> of each one.</summary>
+    /// <param name="items">The items that are in no other one.</param>
+    /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
+    /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
+    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren) : this(items, getKey, getChildren, create: null)
+    {
+    }
+
     /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are all here.</summary>
     /// <param name="items">The items that are in no other one.</param>
     /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
     /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
     /// <param name="create">Makes the visual of an item behind its icon, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. As in a <see cref="ListView{T, TKey}"/>, another item can get it later.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create = null)
+    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create)
         : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), Wrap(getChildren)), getKey, create)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are read when somebody opens the one around them. It shows the <see cref="ItemsView{T, TKey}.ItemText"/> of each one.</summary>
+    /// <param name="items">The items that are in no other one.</param>
+    /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
+    /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
+    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren) : this(items, getKey, getChildren, create: null)
     {
     }
 
@@ -66,7 +84,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
     /// <param name="create">Makes the visual of an item behind its icon, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. As in a <see cref="ListView{T, TKey}"/>, another item can get it later.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create = null)
+    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create)
         : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), Wrap(getChildren)), getKey, create)
     {
     }
@@ -111,12 +129,54 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     /// <remarks>The tree filters and sorts each level itself.</remarks>
     private protected override ItemsQuery<T> Query => default;
 
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{T, bool})"/>
+    public TreeView<T, TKey> Filter(Func<T, bool> filter)
+    {
+        ItemFilter = filter;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{Func{T, bool}})"/>
+    public TreeView<T, TKey> Filter(Func<Func<T, bool>?> filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        Bind.ItemFilter.BindTo(new Computed<Func<T, bool>?>(filter));
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Comparison{T})"/>
+    public TreeView<T, TKey> Order(Comparison<T> order)
+    {
+        ItemOrder = order;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Func{Comparison{T}})"/>
+    public TreeView<T, TKey> Order(Func<Comparison<T>?> order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        Bind.ItemOrder.BindTo(new Computed<Comparison<T>?>(order));
+        return this;
+    }
+
     /// <summary>Lets the user write another name for the current item in its row. Enter or a press outside keeps it, Escape does not.</summary>
-    /// <returns>Whether it is possible: <see cref="Rename"/> has to say how.</returns>
+    /// <returns>
+    /// Whether they can write now: <see cref="Rename"/> has to say how. When they do so already, nothing changes. The name of another item goes to the app first, and when it is not valid, they stay there.
+    /// </returns>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public bool BeginRename()
     {
         VerifyAccess();
+        Sync();
+        if (_edit is { } edit)
+        {
+            var isSame = edit.Row.Bind.Index.Peek() == Bind.CurrentIndex.Peek();
+            if (isSame || edit.Editor.Error is not null)
+            {
+                return isSame;
+            }
+        }
+
         EndRename(keeps: true, takesKeyboard: false);
         Sync();
         var index = Bind.CurrentIndex.Peek();
@@ -133,7 +193,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
 
         ScrollTo(index, Motion.None);
         var text = new State<string>(name);
-        var editor = new TextBox { Name = GetItemText(item) }.Text(text).Validate(next => next == name ? null : rename.Check?.Invoke(GetEditedItem(item), next));
+        var editor = new TextBox { Name = GetItemText(item) }.Text(text).Validate(next => next == name ? null : rename.Validate?.Invoke(GetEditedItem(item), next));
         row.StartEdit(editor);
         (_edit, IsRenaming) = ((row, editor, text), true);
         editor.Focus();

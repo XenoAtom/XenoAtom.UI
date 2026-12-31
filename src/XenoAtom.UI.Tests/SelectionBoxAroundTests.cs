@@ -27,7 +27,7 @@ public sealed class SelectionBoxAroundTests
     private static void Draw(double bar, double y)
     {
         var tiles = new TileView<int, int>(new BindableList<int>(Enumerable.Range(0, 22)), static item => item, static item => new TextBlock($"{item}") { Height = 30 }) { TileWidth = 95, Spacing = 12, SelectionMode = SelectionMode.Several };
-        using var app = TestApplication.Show(new DockLayout { Width = 360, Height = 260 }.Bottom(new If(() => !tiles.Selection.IsEmpty, () => new TextBlock("Selected") { Height = bar })).Center(tiles));
+        using var app = TestApplication.Show(new EdgeLayout { Width = 360, Height = 260 }.Bottom(new If(() => !tiles.Selection.IsEmpty, () => new TextBlock("Selected") { Height = bar })).Center(tiles));
 
         // The bar takes room, so the app brings the file where the keys are into view again.
         tiles.OnSelectionChanged(_ => app.Application.Dispatcher.Post(() => tiles.ScrollTo(tiles.CurrentIndex, Motion.None)));

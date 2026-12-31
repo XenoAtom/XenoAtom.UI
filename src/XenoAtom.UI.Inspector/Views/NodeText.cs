@@ -24,7 +24,7 @@ internal static partial class NodeText
     public static Paragraph Create(InspectorSession session, Func<string> getText)
     {
         var text = new Paragraph { IsSelectable = true, HorizontalAlignment = HorizontalAlignment.Stretch }.Runs(() => Split(getText()));
-        text.LinkOpened += async (_, e) =>
+        text.LinkOpening += async (_, e) =>
         {
             e.IsHandled = true;
             if (e.Address.Scheme == Copy)
@@ -55,24 +55,24 @@ internal static partial class NodeText
         return text;
     }
 
-    internal static IReadOnlyList<TextRun> Split(string text)
+    internal static IReadOnlyList<ParagraphRun> Split(string text)
     {
-        var runs = new List<TextRun>();
+        var runs = new List<ParagraphRun>();
         var end = 0;
         foreach (Match match in Node.Matches(text))
         {
             if (match.Index > end)
             {
-                runs.Add(new TextRun(text[end..match.Index]));
+                runs.Add(new ParagraphRun(text[end..match.Index]));
             }
 
-            runs.Add(new TextRun(match.Value) { Link = new Uri(match.Groups[1].Success ? $"{Scheme}:{match.Groups[1].Value}" : $"{Copy}:{match.Value}") });
+            runs.Add(new ParagraphRun(match.Value) { Link = new Uri(match.Groups[1].Success ? $"{Scheme}:{match.Groups[1].Value}" : $"{Copy}:{match.Value}") });
             end = match.Index + match.Length;
         }
 
         if (end < text.Length)
         {
-            runs.Add(new TextRun(text[end..]));
+            runs.Add(new ParagraphRun(text[end..]));
         }
 
         return runs;

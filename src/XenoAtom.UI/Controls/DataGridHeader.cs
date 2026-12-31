@@ -130,7 +130,7 @@ public sealed partial class DataGridHeader : Control
     }
 
     /// <inheritdoc/>
-    internal override void OnFocusGot()
+    protected internal override void OnFocusGot()
     {
         if (Columns.Bind.Places.Peek() is { Items.Length: > 0 } places && places.IndexOf(Bind.Current.Peek()) < 0)
         {

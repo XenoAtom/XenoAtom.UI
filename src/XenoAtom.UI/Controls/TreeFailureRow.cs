@@ -19,7 +19,7 @@ public sealed partial class TreeFailureRow : ItemRow
     internal TreeFailureRow(ItemsView owner) : base(owner)
     {
         SetContent(_label = new TextBlock { MaxLines = 1, Trimming = TextTrimming.End }.Text(() => Message));
-        AddChild(TryAgainPart = new Button(new TextBlock().Text(() => UIStrings.Of(this).TryAgain)) { Kind = ButtonKind.Quiet }.OnClicked(_ => ((ITree)Owner).TryAgain(this)));
+        AddChild(RetryPart = new Button(new TextBlock().Text(() => UIStrings.Of(this).TryAgain)) { Kind = ButtonKind.Quiet }.OnClicked(_ => ((ITree)Owner).TryAgain(this)));
         this.Tooltip(() => Message);
     }
 
@@ -38,7 +38,7 @@ public sealed partial class TreeFailureRow : ItemRow
     public Visual Label => _label;
 
     /// <summary>Gets the button that tries it again. A renderer gives it its place and draws it.</summary>
-    public Visual TryAgainPart { get; }
+    public Visual RetryPart { get; }
 
     /// <inheritdoc/>
     internal override RowKind Kind => RowKind.Waiting;

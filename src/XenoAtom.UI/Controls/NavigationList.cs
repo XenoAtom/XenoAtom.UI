@@ -95,6 +95,51 @@ public sealed partial class NavigationList<T> : ItemsView<T, T>
     /// <remarks>The app has written the places in their order, so the groups come in it too.</remarks>
     private protected override ItemsQuery<T> Query => base.Query is { Group: not null, GroupOrder: null } query ? query with { GroupOrder = _groupOrder } : base.Query;
 
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{T, bool})"/>
+    public NavigationList<T> Filter(Func<T, bool> filter)
+    {
+        ItemFilter = filter;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{Func{T, bool}})"/>
+    public NavigationList<T> Filter(Func<Func<T, bool>?> filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        Bind.ItemFilter.BindTo(new Computed<Func<T, bool>?>(filter));
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Comparison{T})"/>
+    public NavigationList<T> Order(Comparison<T> order)
+    {
+        ItemOrder = order;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Func{Comparison{T}})"/>
+    public NavigationList<T> Order(Func<Comparison<T>?> order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        Bind.ItemOrder.BindTo(new Computed<Comparison<T>?>(order));
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.GroupBy(Func{T, string})"/>
+    public NavigationList<T> GroupBy(Func<T, string> group)
+    {
+        ItemGroup = group;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.GroupBy(Func{Func{T, string}})"/>
+    public NavigationList<T> GroupBy(Func<Func<T, string>?> group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        Bind.ItemGroup.BindTo(new Computed<Func<T, string>?>(group));
+        return this;
+    }
+
     /// <inheritdoc/>
     internal override ListHeaderKind HeaderLook => ShowsNames ? ListHeaderKind.Plain : ListHeaderKind.Line;
 
@@ -208,7 +253,7 @@ public sealed partial class NavigationList<T> : ItemsView<T, T>
 
     private void Write(T value)
     {
-        if (((Binding)Bind.Value).CanBeWritten())
+        if (Bind.Value.CanBeWritten())
         {
             Value = value;
         }

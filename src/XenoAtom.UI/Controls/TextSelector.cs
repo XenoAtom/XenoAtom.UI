@@ -127,7 +127,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     {
         if (e.Button == PointerButton.Left && region.TakesPointerOf(e.Source))
         {
-            e.IsHandled = Begin(e.Position, e.ClickCount, e.Modifiers);
+            e.IsHandled = Begin(e.PositionInWindow, e.ClickCount, e.Modifiers);
         }
     }
 
@@ -137,7 +137,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     public void TakeOver(ref PointerEvent e, ISelectableText text)
     {
         Collect();
-        if (_texts.HasHost(text.Host) && Begin(e.PressPosition, 1, e.Modifiers))
+        if (_texts.HasHost(text.Host) && Begin(e.PressPositionInWindow, 1, e.Modifiers))
         {
             owner.Window!.Capture(owner);
             Move(ref e);
@@ -184,7 +184,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
             return;
         }
 
-        _pointer = e.Position;
+        _pointer = e.PositionInWindow;
         Collect();
         Drag();
         if (GetPull(out _) == 0)
@@ -411,7 +411,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
             _menu = null;
             LoseFocus();
         };
-        _menu.Open(owner, owner, e.Position);
+        _menu.Open(owner, owner, e.PositionInWindow);
     }
 
     private void Copy()

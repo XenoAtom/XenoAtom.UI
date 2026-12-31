@@ -113,7 +113,7 @@ public sealed class UIStringsTests
     public void ButtonWithoutAText_IsRefused()
     {
         Assert.ThrowsExactly<ArgumentNullException>(static () => new DialogButton(null!));
-        Assert.ThrowsExactly<ArgumentNullException>(static () => DialogButton.OK with { Text = null! });
+        Assert.ThrowsExactly<ArgumentNullException>(static () => DialogButton.Ok with { Text = null! });
     }
 
     [TestMethod]

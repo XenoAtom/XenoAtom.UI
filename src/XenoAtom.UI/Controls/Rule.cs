@@ -13,7 +13,7 @@ namespace XenoAtom.UI.Controls;
 /// new VStack(sound, new Rule(), network).Spacing(16)
 /// </code>
 /// </remarks>
-public sealed class Rule : Control
+public sealed partial class Rule : Control
 {
     /// <summary>Initializes a new instance of the <see cref="Rule"/> class.</summary>
     public Rule() => HorizontalAlignment = HorizontalAlignment.Stretch;

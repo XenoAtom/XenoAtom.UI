@@ -15,7 +15,7 @@ new DocumentFlow
     Parts =
     {
         new TextPart("Release notes") { Kind = TextKind.Title },
-        new TextPart("Version 2 opens ", new TextRun("large files") { IsStrong = true }, "."),
+        new TextPart("Version 2 opens ", new ParagraphRun("large files") { IsStrong = true }, "."),
         new TextPart("Search in all files") { Marker = "•" },
         new CodePart("dotnet add package XenoAtom.UI") { Title = "Shell" },
         new VisualPart(() => new Image(source)) { Text = "The new window" },
@@ -46,7 +46,7 @@ There are two forms of a `VisualPart`. With a function the visual exists only wh
 
 - **`TopPart`** is the part at the top of the view, and **`GoTo(part)`** brings one there. This is all that a table of contents needs. `samples/Gallery/Samples/DocumentFlowSample.cs` has one.
 - **`FollowsEnd`** goes to the end and stays there while something is added. It rests when the user scrolls away or selects something, and goes on when they are at the end again.
-- **`ItemFilter`** leaves parts out, such as those of a chapter that is closed.
+- **`Filter`** leaves parts out, such as those of a chapter that is closed.
 - **`ContentWidth`** says how wide the text gets, by default 720. In a wider flow the page stands in the middle. It grows with the text size.
 
 The height of a part is known when it has been near the view, and is an estimate before. So the scroll bar of a long page gets more exact while somebody reads.
@@ -72,7 +72,7 @@ It works as in a [`TextSelectionArea`](text.md#select-over-several-texts), and a
 A link opens as in a [`Paragraph`](text.md#parts-with-different-looks). The event goes up to the flow, so one handler is enough for all of them:
 
 ```csharp
-page.AddHandler(Paragraph.LinkOpenedEvent, (_, e) =>
+page.AddHandler(Paragraph.LinkOpeningEvent, (_, e) =>
 {
     if (FindChapter(e.Address) is { } chapter)
     {

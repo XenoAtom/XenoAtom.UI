@@ -20,16 +20,17 @@ public sealed class DisplayWatchTests
         using var driver = new Driver();
         using var watch = new DisplayWatch(driver.Wait);
         var start = Stopwatch.GetTimestamp();
-        watch.Add(null!, 11, 1);
-        watch.Add(null!, 12, 2);
+        watch.Add(null!, 11, 1, 501);
+        watch.Add(null!, 12, 2, 502);
         driver.WaitsFor(11);
-        Assert.IsFalse(watch.TryRead(out _, out _));
+        Assert.IsFalse(watch.TryRead(out _, out _, out _));
         driver.Answer(true);
         driver.WaitsFor(12);
-        Assert.IsTrue(watch.TryRead(out var frame, out var timestamp));
+        Assert.IsTrue(watch.TryRead(out var frame, out var frameId, out var timestamp));
         Assert.AreEqual(1, frame);
+        Assert.AreEqual(501, frameId);
         Assert.IsTrue(timestamp >= start && timestamp <= Stopwatch.GetTimestamp());
-        Assert.IsFalse(watch.TryRead(out _, out _));
+        Assert.IsFalse(watch.TryRead(out _, out _, out _));
         driver.Answer(true);
         Assert.AreEqual(2, Read(watch));
     }
@@ -39,9 +40,9 @@ public sealed class DisplayWatchTests
     {
         using var driver = new Driver();
         using var watch = new DisplayWatch(driver.Wait);
-        watch.Add(null!, 1, 1);
-        watch.Add(null!, 2, 2);
-        watch.Add(null!, 3, 3);
+        watch.Add(null!, 1, 1, 0);
+        watch.Add(null!, 2, 2, 0);
+        watch.Add(null!, 3, 3, 0);
         driver.WaitsFor(1);
         driver.Answer(false);
         driver.WaitsFor(2);
@@ -57,14 +58,14 @@ public sealed class DisplayWatchTests
     {
         using var driver = new Driver();
         using var watch = new DisplayWatch(driver.Wait);
-        watch.Add(null!, 1, 1);
-        watch.Add(null!, 2, 2);
+        watch.Add(null!, 1, 1, 0);
+        watch.Add(null!, 2, 2, 0);
         driver.WaitsFor(1);
         watch.Forget();
 
         // Graphics answers so for a frame whose images are gone.
         driver.Answer(true);
-        watch.Add(null!, 3, 3);
+        watch.Add(null!, 3, 3, 0);
         driver.WaitsFor(3);
         driver.Answer(true);
         Assert.AreEqual(3, Read(watch));
@@ -75,18 +76,18 @@ public sealed class DisplayWatchTests
     {
         using var driver = new Driver();
         var watch = new DisplayWatch(driver.Wait);
-        watch.Add(null!, 1, 1);
+        watch.Add(null!, 1, 1, 0);
         driver.WaitsFor(1);
         for (var i = 2; i < 100; i++)
         {
-            watch.Add(null!, (ulong)i, i);
+            watch.Add(null!, (ulong)i, i, 0);
         }
 
-        Assert.IsFalse(watch.TryRead(out _, out _));
+        Assert.IsFalse(watch.TryRead(out _, out _, out _));
         watch.Forget();
         watch.Dispose();
         watch.Dispose();
-        watch.Add(null!, 100, 100);
+        watch.Add(null!, 100, 100, 0);
         driver.Answer(true);
     }
 
@@ -97,7 +98,7 @@ public sealed class DisplayWatchTests
         using var watch = new DisplayWatch(static (_, _) => true);
         for (var i = 0; i < 10; i++)
         {
-            watch.Add(null!, 1, i);
+            watch.Add(null!, 1, i, 0);
             Read(watch);
         }
 
@@ -112,8 +113,8 @@ public sealed class DisplayWatchTests
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 100; i++)
             {
-                watch.Add(null!, 1, i);
-                while (!watch.TryRead(out _, out _))
+                watch.Add(null!, 1, i, 0);
+                while (!watch.TryRead(out _, out _, out _))
                 {
                     Thread.Yield();
                 }
@@ -126,7 +127,7 @@ public sealed class DisplayWatchTests
     private static long Read(DisplayWatch watch)
     {
         long frame = 0;
-        Assert.IsTrue(SpinWait.SpinUntil(() => watch.TryRead(out frame, out _), s_patience));
+        Assert.IsTrue(SpinWait.SpinUntil(() => watch.TryRead(out frame, out _, out _), s_patience));
         return frame;
     }
 

@@ -53,7 +53,7 @@ public sealed class DocumentEditorTests
     {
         var editor = new CodeEditor(new TextDocument("one two three"));
         using var app = Start(editor);
-        app.Run(() => editor.Select(7, 4));
+        app.Run(() => editor.SelectRange(7, 4));
         app.Type("2nd");
         Assert.AreEqual("one 2nd three", editor.Document.ToString());
         while (editor.Document.CanUndo)
@@ -249,7 +249,7 @@ public sealed class DocumentEditorTests
     {
         var editor = new CodeEditor(new TextDocument("a\r\nb"));
         using var app = Start(editor);
-        app.System.Clipboard.SetTextAsync("1\n2\0\r3").GetAwaiter().GetResult();
+        app.System.Clipboard.Text = "1\n2\0\r3";
         app.PressKey(Key.V, KeyModifiers.Control);
         Assert.AreEqual("1\r\n2\r\n3a\r\nb", editor.Document.ToString());
         app.PressKey(Key.Z, KeyModifiers.Control);

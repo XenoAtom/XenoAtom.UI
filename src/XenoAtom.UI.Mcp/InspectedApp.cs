@@ -677,7 +677,13 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
 
     private static void VerifyAction(Visual visual, NodeRef target, SemanticActions action, string? value)
     {
-        var actions = SnapshotBuilder.Describe(visual).Actions;
+        var semantics = SnapshotBuilder.Describe(visual);
+        var actions = semantics.Actions;
+        if (action == SemanticActions.SetValue && semantics.ValuePart is not null)
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, $"[{target}] has a long text, and its value is only the part around the caret. To fill it would delete the rest. Select what should change, and write over it.");
+        }
+
         if (!Enum.IsDefined(action) || action == SemanticActions.None || (actions & action) == 0)
         {
             throw new JsonRpcException(InspectedAppErrors.Refused, $"[{target}] does not have the action {action}. It has {(actions == SemanticActions.None ? "none" : actions)}.");
@@ -1249,7 +1255,11 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
                 help,
                 error,
                 GetText(node.LabeledBy),
-                node.Level),
+                node.Level,
+                GetText(node.ActiveItem),
+                node.Selection?.IsBackward == true,
+                node.ValuePart?.Start,
+                node.ValuePart?.TextLength),
             node.IsCut);
 
         string? Fit(string? text)

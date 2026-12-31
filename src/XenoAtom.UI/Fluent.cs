@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI;
@@ -19,6 +20,31 @@ public static class Fluent
     extension<T>(T self)
         where T : Visual
     {
+        /// <summary>
+        /// Gives a function each new value of something, for as long as the visual is in a window. It is for what is no property, such as a file that is
+        /// saved or a list that scrolls: a property follows a value by itself.
+        /// </summary>
+        /// <typeparam name="TValue">The type of the value.</typeparam>
+        /// <param name="read">Reads the value. It runs again after a change of something that it has read, such as a <c>State</c>.</param>
+        /// <param name="changed">
+        /// Gets the first value when the visual is in a window, and then each one that does not equal the last. What it reads itself does not count, and it can change
+        /// values.
+        /// </param>
+        /// <returns>The visual.</returns>
+        /// <remarks>
+        /// Both functions run on the UI thread in the next frame, after the layout. So several changes in one handler are one, and a size is the one that is shown. In a hidden window they wait.
+        /// Without a window nothing runs, and nothing keeps the visual in memory. When the visual comes back, only a value that is another one now is told.
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+        /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+        public T Watch<TValue>(Func<TValue> read, Action<TValue> changed)
+        {
+            ArgumentNullException.ThrowIfNull(read);
+            ArgumentNullException.ThrowIfNull(changed);
+            self.AddWatch(new ValueWatch<TValue>(read, changed));
+            return self;
+        }
+
         /// <summary>Changes the theme for this visual and everything in it.</summary>
         /// <param name="theme">The theme.</param>
         /// <returns>The visual.</returns>
@@ -134,6 +160,20 @@ public static class Fluent
         }
     }
 
+    /// <summary>Methods for tabs.</summary>
+    /// <param name="self">The tabs.</param>
+    extension(TabView self)
+    {
+        /// <summary>Sets the same space at all sides around the content of a tab.</summary>
+        /// <param name="padding">The space.</param>
+        /// <returns>The tabs.</returns>
+        public TabView Padding(double padding)
+        {
+            self.Padding = new InsetsF64(padding);
+            return self;
+        }
+    }
+
     /// <summary>Methods for a link.</summary>
     /// <param name="self">The link.</param>
     extension(Link self)
@@ -198,6 +238,42 @@ public static class Fluent
         public SplitButton Primary()
         {
             self.Kind = ButtonKind.Primary;
+            return self;
+        }
+    }
+
+    /// <summary>Methods for all fields.</summary>
+    /// <typeparam name="T">The type of the field.</typeparam>
+    /// <param name="self">The field.</param>
+    extension<T>(T self)
+        where T : TextField
+    {
+        /// <summary>Sets <see cref="TextField.Prefix"/>.</summary>
+        /// <param name="value">What is before the text.</param>
+        /// <returns>The field.</returns>
+        /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
+        public T Prefix(Visual? value)
+        {
+            self.Prefix = value;
+            return self;
+        }
+
+        /// <summary>Sets <see cref="TextField.Suffix"/>.</summary>
+        /// <param name="value">What is after the text.</param>
+        /// <returns>The field.</returns>
+        /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
+        public T Suffix(Visual? value)
+        {
+            self.Suffix = value;
+            return self;
+        }
+
+        /// <summary>Sets <see cref="TextField.IsClearable"/>.</summary>
+        /// <param name="value">Whether the field shows a cross that deletes its text.</param>
+        /// <returns>The field.</returns>
+        public T IsClearable(bool value)
+        {
+            self.IsClearable = value;
             return self;
         }
     }

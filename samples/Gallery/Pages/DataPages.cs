@@ -363,7 +363,7 @@ internal static class DataPages
         ]));
         tree.Rename = new TreeRename<Entry>(static entry => entry.Name.Value, static (entry, name) => entry.Name.Value = name)
         {
-            Check = static (_, name) => name.Trim().Length == 0 ? "A file needs a name." : null,
+            Validate = static (_, name) => name.Trim().Length == 0 ? "A file needs a name." : null,
             GetSelected = static (_, name) => Path.GetFileNameWithoutExtension(name).Length,
         };
         return tree;

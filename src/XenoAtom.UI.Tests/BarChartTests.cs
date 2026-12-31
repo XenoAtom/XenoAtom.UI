@@ -211,7 +211,7 @@ public sealed class BarChartTests
         node.Wheel(0, -9);
         Assert.AreEqual(0, chart.Frame.Scroll);
 
-        var from = node.Bounds.Center;
+        var from = new PointF64(node.Bounds.Width / 2, node.Bounds.Height / 2);
         node.DragTo(isHorizontal ? new PointF64(from.X, from.Y - 40) : new PointF64(from.X - 40, from.Y));
         Assert.AreEqual(40 / chart.Frame.Band, chart.Frame.Scroll, 1e-6);
 

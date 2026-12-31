@@ -202,7 +202,7 @@ public sealed class AppInspector
     /// <summary>Does something with a visual, without a pointer and without a key.</summary>
     /// <param name="target">The visual.</param>
     /// <param name="action">One of its <see cref="UINode.Actions"/>.</param>
-    /// <param name="value">The value for <see cref="SemanticActions.SetValue"/>, otherwise <see langword="null"/>.</param>
+    /// <param name="value">The value for <see cref="SemanticActions.SetValue"/>, or the index for <see cref="SemanticActions.GoToItem"/>, otherwise <see langword="null"/>.</param>
     /// <param name="origin">Who asks.</param>
     /// <returns>Whether it was done. It is not when the visual has left its window, is behind a dialog, cannot be used now, or refuses, for example because of the value.</returns>
     /// <exception cref="ArgumentException">The visual does not have this action, or the value is missing or not expected.</exception>

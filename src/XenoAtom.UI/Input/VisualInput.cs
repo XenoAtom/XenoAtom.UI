@@ -6,11 +6,12 @@ using XenoAtom.Collections;
 
 namespace XenoAtom.UI.Input;
 
-/// <summary>What only few visuals have for the input. The others have only an empty field for it.</summary>
+/// <summary>What only few visuals have: for the input, and the values that they watch. The others have only an empty field for it.</summary>
 internal sealed partial class VisualInput
 {
     private UnsafeList<(RoutedEvent Event, Delegate Handler)> _handlers = new();
     private WeakReference<Visual>? _lastFocused;
+    private List<ValueWatch>? _watches;
 
     [Bindable]
     public partial CursorShape? Cursor { get; set; }
@@ -69,6 +70,31 @@ internal sealed partial class VisualInput
             else
             {
                 _lastFocused.SetTarget(value);
+            }
+        }
+    }
+
+    public void Add(ValueWatch watch) => (_watches ??= []).Add(watch);
+
+    /// <summary>Begins to look at the values that the visual watches. It has come into a window.</summary>
+    public void StartWatches(Visual visual, Window window)
+    {
+        if (_watches is { } watches)
+        {
+            foreach (var watch in watches)
+            {
+                watch.Start(visual, window);
+            }
+        }
+    }
+
+    public void StopWatches()
+    {
+        if (_watches is { } watches)
+        {
+            foreach (var watch in watches)
+            {
+                watch.Stop();
             }
         }
     }

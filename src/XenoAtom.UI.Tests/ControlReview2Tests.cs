@@ -123,7 +123,7 @@ public sealed class ControlReview2Tests
     public void KeyWithAnotherMeaningWhenItGoesUp_EndsTheChange()
     {
         var count = 0;
-        var slider = new Slider { Step = .1 }.OnValueCommitted(_ => count++);
+        var slider = new Slider { Step = .1 }.OnCommitted(_ => count++);
         var box = new NumberBox<int>().OnCommitted(_ => count++);
         using var app = TestApplication.Show(new VStack(slider, box));
         for (var i = 1; i <= 2; i++)

@@ -21,10 +21,10 @@ public interface IWindowSemantics
     /// <summary>Does what a screen reader asks for, later on the UI thread.</summary>
     /// <param name="target">The visual. When it has left the window, nothing happens.</param>
     /// <param name="actions">
-    /// What counts as an answer. The first one that the visual has now is done, in this order: press, toggle, choose, expand, collapse, give the keyboard, and
-    /// then the others.
+    /// What counts as an answer. Only the first one that the visual has now is done, in this order: choose, press, toggle, expand, collapse, give the keyboard, and
+    /// then the others. So a click of a screen reader chooses a row of a list, as one of the pointer does, and does not open it.
     /// </param>
-    /// <param name="value">The value for <see cref="SemanticActions.SetValue"/>, otherwise <see langword="null"/>.</param>
+    /// <param name="value">The value for <see cref="SemanticActions.SetValue"/> and <see cref="SemanticActions.GoToItem"/>, otherwise <see langword="null"/>.</param>
     /// <param name="origin">Who asks.</param>
     void Perform(NodeRef target, SemanticActions actions, string? value, ActionOrigin origin);
 
@@ -34,8 +34,8 @@ public interface IWindowSemantics
     /// <param name="origin">Who asks.</param>
     void SetNumber(NodeRef target, double value, ActionOrigin origin);
 
-    /// <summary>Selects a part of the text of a field, or puts the caret there, later on the UI thread.</summary>
+    /// <summary>Selects a part of the text of a field or an editor, or puts the caret there, later on the UI thread.</summary>
     /// <param name="target">The field. When it is no field, or has left the window, nothing happens.</param>
-    /// <param name="selection">The part. What is outside of the text is left out.</param>
+    /// <param name="selection">The part, in <see cref="UINode.Value"/> as for <see cref="UINode.Selection"/>. What is outside of it is left out.</param>
     void SelectText(NodeRef target, SemanticSelection selection);
 }

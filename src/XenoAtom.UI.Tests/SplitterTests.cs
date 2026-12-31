@@ -394,7 +394,7 @@ public sealed class SplitterTests
     }
 
     private static TestApplication Show(Visual content, double width, double height)
-        => new(() => new Window("Splitter") { Width = width, Height = height, MinSize = default, Content = content }, scale: 1);
+        => new(() => new Window("Splitter") { Width = width, Height = height, Content = content }, scale: 1);
 
     private static void Press(TestApplication app, double x)
         => app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = new PointF64(x, 30), Button = PointerButton.Left, HeldButtons = PointerButtons.Left });

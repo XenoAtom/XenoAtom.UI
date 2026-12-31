@@ -44,10 +44,10 @@ internal sealed class ProblemPane : IDisposable
             }
         });
         List.OnActivated(e => open(e.Value.Found, true));
-        var head = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(12, 4, 6, 2) }
+        var head = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new InsetsF64(12, 4, 6, 2) }
             .Right(Button.IconOnly(close).Kind(ButtonKind.Quiet))
             .Center(new TextBlock("Problems") { Kind = TextKind.Subheading, VerticalAlignment = VerticalAlignment.Center });
-        Visual = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Top(head).Center(List);
+        Visual = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Top(head).Center(List);
         _follower = new Follower<FoundProblem[]>(() => [.. context.Session.Texts.SelectMany(static text => text.Problems.Items)], Show).Start();
     }
 
@@ -82,7 +82,7 @@ internal sealed class ProblemPane : IDisposable
         }
     }
 
-    private DockLayout CreateRow(State<Row> row) => new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+    private EdgeLayout CreateRow(State<Row> row) => new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
         .Left(new Icon(Icons.Error).Data(() => row.Value.Found.Problem.IsWarning ? Icons.Warning : Icons.Error).Color(() => row.Value.Found.Problem.IsWarning ? ThemeColor.Caution : ThemeColor.Fault).VerticalAlignment(VerticalAlignment.Center))
         .Right(new HStack(
             Drawing.ForKind(_context, () => row.Value.Found.Text.Kind).VerticalAlignment(VerticalAlignment.Center),

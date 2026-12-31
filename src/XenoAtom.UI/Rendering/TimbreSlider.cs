@@ -66,16 +66,7 @@ public class TimbreSlider : ControlRenderer<Slider>
     protected virtual void DrawCap(Slider control, DrawContext context, RectF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var radius = context.Theme.Sizes.CapRadius;
-        if (!control.IsEffectivelyEnabled)
-        {
-            context.Fill(place, radius, ThemeColor.Line);
-            return;
-        }
-
-        context.Surface(place, radius, ThemeColor.Cap, Relief.Cap);
-        var (center, length) = (place.Center, Math.Max(place.Width, place.Height) - 8);
-        context.Fill(control.IsVertical ? RectF64.FromSize(center.X - (length / 2), center.Y - .75, length, 1.5) : RectF64.FromSize(center.X - .75, center.Y - (length / 2), 1.5, length), ThemeColor.CapValue);
+        SliderShape.DrawCap(control, context, place, ThemeColor.CapValue);
     }
 
     /// <inheritdoc/>

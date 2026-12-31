@@ -25,7 +25,7 @@ public sealed class TextAreaTests
         new ContractOptions
         {
             // A letter is a step of undo, which takes some memory.
-            Change = static control => ((TextArea)control).Select(3, ((TextArea)control).MainCaret.Position == 5 ? 6 : 5),
+            Change = static control => ((TextArea)control).SelectRange(3, ((TextArea)control).MainCaret.Position == 5 ? 6 : 5),
         }.Skip(ContractCheck.Scales, "Each row has a whole number of pixels."));
 
     [TestMethod]
@@ -46,7 +46,7 @@ public sealed class TextAreaTests
             {
                 Get(app).Text = "Turn the pump off first.\nThen " + Long;
                 area.Focus();
-                Get(app).Select(5, 40);
+                Get(app).SelectRange(5, 40);
             }),
             new("Wrong", static (app, _) => Get(app).Validate(static _ => "Too long").Text = Long + ". " + Long + ". " + Long + ". " + Long + "."),
             new("Read only", static (app, _) => (Get(app).IsReadOnly, Get(app).Text) = (true, Long)),
@@ -341,7 +341,7 @@ public sealed class TextAreaTests
         Assert.AreEqual("1234ab", area.Text);
 
         // What is selected makes room.
-        app.Run(() => area.Select(0, 4));
+        app.Run(() => area.SelectRange(0, 4));
         app.PressKey(Key.V, KeyModifiers.Control);
         Assert.AreEqual("a😀bab", area.Text);
 
@@ -369,7 +369,7 @@ public sealed class TextAreaTests
             told.Add(text.Value);
             return "";
         })));
-        app.Run(() => area.Select(0, 3));
+        app.Run(() => area.SelectRange(0, 3));
         Compose(app, "に");
         app.Send(new TextInputEvent { Kind = TextInputEventKind.Cancel });
         Assert.AreEqual("one two", area.Document.ToString());
@@ -377,7 +377,7 @@ public sealed class TextAreaTests
         app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "日" });
         Assert.AreEqual("日 two", text.Value);
         CollectionAssert.AreEqual(new[] { "one two", "日 two" }, told, "Nobody hears of a text without what was selected.");
-        app.Run(() => area.Select(0, 1));
+        app.Run(() => area.SelectRange(0, 1));
         Compose(app, "に");
         app.Run(() => area.Document.Insert(area.Document.Length, "!"));
         app.Send(new TextInputEvent { Kind = TextInputEventKind.Cancel });
@@ -449,7 +449,7 @@ public sealed class TextAreaTests
     {
         var area = new TextArea { Text = "abc", MaxLength = 3 };
         using var app = DocumentEditorTests.Start(area);
-        app.Run(() => area.Select(0, 1));
+        app.Run(() => area.SelectRange(0, 1));
         app.System.Clipboard.Text = "😀";
         app.System.Clipboard.IsBusy = true;
         app.PressKey(Key.V, KeyModifiers.Control);
@@ -476,7 +476,7 @@ public sealed class TextAreaTests
     {
         var area = new TextArea { Text = "one two" };
         using var app = DocumentEditorTests.Start(area);
-        app.Run(() => area.Select(0, 3));
+        app.Run(() => area.SelectRange(0, 3));
         Compose(app, "に");
         app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "" });
         Assert.AreEqual("one two", area.Text);
@@ -493,7 +493,7 @@ public sealed class TextAreaTests
         app.Run(() =>
         {
             area.Focus();
-            area.Select(0, 3);
+            area.SelectRange(0, 3);
         });
         Compose(app, "に");
         Assert.AreEqual(" two", document.ToString());
@@ -558,7 +558,7 @@ public sealed class TextAreaTests
             }
             else
             {
-                area.Select(4, 7);
+                area.SelectRange(4, 7);
                 area.ReplaceMatch(text);
             }
         });
@@ -582,7 +582,7 @@ public sealed class TextAreaTests
         }
         else
         {
-            area.Select(3, 3);
+            area.SelectRange(3, 3);
             area.Write(" two");
         }
 
@@ -624,7 +624,7 @@ public sealed class TextAreaTests
         using var app = new HotReloadTests.Reloaded(() => new Window("Test") { Content = new VStack(new TextArea { Text = "one" }.OnCommitted(_ => count++), new Button("Next")) });
         var before = Find();
         before.Focus();
-        before.Select(3, 3);
+        before.SelectRange(3, 3);
         before.Write(" two");
         app.Turn();
         Assert.IsTrue(app.Reload());

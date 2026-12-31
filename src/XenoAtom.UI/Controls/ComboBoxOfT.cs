@@ -176,7 +176,8 @@ public sealed partial class ComboBox<T> : ValueField<T>, IComboField
         base.OnFocusLost();
     }
 
-    internal override void OnFocusGot()
+    /// <inheritdoc/>
+    protected internal override void OnFocusGot()
     {
         base.OnFocusGot();
         _unfinished = null;

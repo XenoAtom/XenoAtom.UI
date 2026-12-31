@@ -472,7 +472,7 @@ public sealed partial class ControlContractFaultTests
 
         protected internal override void OnPointerPressed(ref PointerEvent e)
         {
-            pressed(e.Position);
+            pressed(e.PositionInWindow);
             e.IsHandled = true;
         }
 

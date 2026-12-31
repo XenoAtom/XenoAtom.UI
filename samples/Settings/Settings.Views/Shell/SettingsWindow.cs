@@ -42,7 +42,7 @@ public static class SettingsWindow
             Icons = s_icons,
             Pages = new Dictionary<string, Func<GroupEditor, SettingsPage>> { ["gallery"] = static group => new GalleryPage(group) },
         });
-        var window = new Window("Settings") { Width = 900, Height = 640, MinSize = new SizeF64(340, 320), PlacementKey = "main", Background = ThemeColor.Chassis }.Title(() => session.Words.AppTitle);
+        var window = new Window("Settings") { Width = 900, Height = 640, MinWidth = 340, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis }.Title(() => session.Words.AppTitle);
         window.Commands.Add(view.SaveCommand);
         window.Commands.Add(view.UndoCommand);
         window.Commands.Add(view.RedoCommand);

@@ -58,7 +58,9 @@ public readonly record struct KeySequence
         return Second is { } second ? $"{first}{(style == KeyboardStyle.Mac ? " " : ", ")}{second.ToString(style, strings)}" : first;
     }
 
-    /// <summary>Gets whether one press can mean both, or can begin the one and be the other one.</summary>
-    internal bool Overlaps(KeySequence other)
-        => First.Overlaps(other.First) && (Second is not { } second || other.Second is not { } otherSecond || second.Overlaps(otherSecond));
+    /// <summary>Gets whether the same keys can mean both, or can begin the one and be the other one, on one of the systems.</summary>
+    internal bool Overlaps(KeySequence other) => Overlaps(other, KeyboardStyle.Windows) || Overlaps(other, KeyboardStyle.Mac);
+
+    private bool Overlaps(KeySequence other, KeyboardStyle style)
+        => First.Overlaps(other.First, style) && (Second is not { } second || other.Second is not { } otherSecond || second.Overlaps(otherSecond, style));
 }

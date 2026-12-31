@@ -21,10 +21,21 @@ internal sealed class PropertyReader(SourceReader sources) : PropertyVisitor
 
     public override void Visit<T>(Binding<T> property, PropertyText<T> text)
     {
-        var name = property.Accessor.Name;
-
         // One that hides the property of a base class comes later.
-        _properties.RemoveAll(other => other.Name == name);
+        _properties.RemoveAll(other => other.Name == property.Accessor.Name);
+        _properties.Add(Read(property, text));
+    }
+
+    public override void VisitDefault<T>(Binding<T> property, PropertyText<T> text)
+    {
+        if (_properties.FindIndex(other => other.Name == property.Accessor.Name) is >= 0 and var index)
+        {
+            _properties[index] = Read(property, text);
+        }
+    }
+
+    private PropertyDetails Read<T>(Binding<T> property, PropertyText<T> text)
+    {
         var kind = ReactiveInspector.GetOrigin(property).Kind;
         string? value = null, error = null, defaultText = null;
         bool? isDefault = null;
@@ -54,8 +65,8 @@ internal sealed class PropertyReader(SourceReader sources) : PropertyVisitor
         var origin = kind == ValueOriginKind.Own ? null : sources.Read(property);
         var isSecret = sources.IsSecret(property);
         var hasSetter = !property.IsReadOnly && text.CanParse;
-        _properties.Add(new PropertyDetails(
-            name,
+        return new PropertyDetails(
+            property.Accessor.Name,
             text.TypeName,
             isSecret ? null : value,
             CanSet: hasSetter && kind is not (ValueOriginKind.Function or ValueOriginKind.ReadOnly),
@@ -69,6 +80,6 @@ internal sealed class PropertyReader(SourceReader sources) : PropertyVisitor
             Error = isSecret ? null : error,
             Default = isSecret ? null : defaultText,
             IsDefault = isSecret ? null : isDefault,
-        });
+        };
     }
 }

@@ -59,13 +59,7 @@ public class DraftSlider : ControlRenderer<Slider>
     protected virtual void DrawCap(Slider control, DrawContext context, RectF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);
-        context.Fill(place, ThemeColor.Plate);
-        if (control.IsEffectivelyEnabled && (control.IsHovered || control.IsPressed))
-        {
-            context.Fill(place, control.IsPressed ? ThemeColor.KeyDown : ThemeColor.Choice);
-        }
-
-        context.Outline(place, 0, 1, control.IsEffectivelyEnabled ? ThemeColor.Ink : ThemeColor.InkOff);
+        SliderShape.DrawFlatCap(control, context, place);
     }
 
     /// <inheritdoc/>

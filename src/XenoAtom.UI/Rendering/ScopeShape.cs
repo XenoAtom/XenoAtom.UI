@@ -227,7 +227,7 @@ internal ref struct ScopeShape : IDisposable
         }
     }
 
-    private readonly double GetTileLength() => Math.Max(8, _history!.Count / 12) * _history.Interval.TotalSeconds;
+    private readonly double GetTileLength() => Math.Max(8, _history!.ShownCount / 12) * _history.Interval.TotalSeconds;
 
     private readonly double GetX(double seconds) => seconds * _speed;
 

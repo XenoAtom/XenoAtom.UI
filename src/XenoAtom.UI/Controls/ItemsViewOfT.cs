@@ -88,7 +88,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// Gets or sets what compares two items for the order of the rows, or <see langword="null"/> for the order of the items. Items that are equal stay in their order.
     /// <c>Order</c> binds it.
     /// </summary>
-    /// <remarks>What it reads of an item is no dependency, as with <see cref="ItemFilter"/>.</remarks>
+    /// <remarks>
+    /// What it reads of an item is no dependency, as with <see cref="ItemFilter"/>. A <see cref="LogView"/> and a <see cref="DocumentFlow"/> keep their items in their order, and throw an
+    /// <see cref="InvalidOperationException"/> when they show them.
+    /// </remarks>
     [Bindable]
     public partial Comparison<T>? ItemOrder { get; set; }
 
@@ -98,7 +101,8 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// </summary>
     /// <remarks>
     /// The header is a row too and has an index, but it is no item: nobody can select it, and the keys go past it. What the function reads of an item is no dependency, as with
-    /// <see cref="ItemFilter"/>.
+    /// <see cref="ItemFilter"/>. A <see cref="TreeView{T, TKey}"/>, a <see cref="LogView"/> and a <see cref="DocumentFlow"/> cannot have groups, and throw an
+    /// <see cref="InvalidOperationException"/> when they show their items.
     /// </remarks>
     [Bindable]
     public partial Func<T, string>? ItemGroup { get; set; }
@@ -116,6 +120,12 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
     /// <summary>Gets which items the list shows. A run that reads it runs again when it is another one.</summary>
     private protected virtual ItemsQuery<T> Query => new(ItemFilter, ItemOrder, ItemGroup, GroupOrder, UIStrings.Of(this).Language, Refreshes);
+
+    /// <summary>Gets the query of a list whose items stay in their order.</summary>
+    /// <exception cref="InvalidOperationException">The app wants another order, or groups.</exception>
+    private protected ItemsQuery<T> GetFilterOnly(Func<T, bool>? filter)
+        => ItemOrder is null && ItemGroup is null ? new(filter, null, null, null, null, Refreshes)
+            : throw new InvalidOperationException($"{this} keeps its items in their order, so it cannot sort or group them.");
 
     /// <summary>Gets a number that is another one after each change of what the list shows.</summary>
     private protected int ItemsVersion { get; private set; }

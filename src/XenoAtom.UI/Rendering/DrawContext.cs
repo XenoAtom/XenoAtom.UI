@@ -5,6 +5,7 @@
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Phases;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Rendering;
 
@@ -32,6 +33,9 @@ public readonly ref struct DrawContext
 
     /// <summary>Gets the theme.</summary>
     public Theme Theme { get; }
+
+    /// <summary>Gets the sizes of the theme.</summary>
+    public ThemeSizes Sizes => _visual.Scope!.Sizes;
 
     /// <summary>Gets the color that <see cref="ThemeColor.Inherited"/> means here, such as the one of a button for its text.</summary>
     public ThemeColor Ink { get; }
@@ -206,6 +210,51 @@ public readonly ref struct DrawContext
         ArgumentNullException.ThrowIfNull(layout);
         layout.Draw(Recorder, PlaceText(layout.Lines, position), GetColor(color));
     }
+
+    /// <summary>Writes a text in a font of the theme, from the upper corner of a place on where a line starts. It has as many lines as there is room for, at least one, and ends with an ellipsis when it is longer.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="place">Its place.</param>
+    /// <param name="kind">Its size and its font.</param>
+    /// <param name="color">Its color.</param>
+    /// <returns>The height of the lines.</returns>
+    /// <remarks>
+    /// The letters are made again each time that the visual draws, without an allocation. <see cref="Controls.TextBlock"/> keeps them, so it is better for a long text. A text that is drawn is
+    /// nothing that a screen reader finds: say it in <see cref="Visual.Describe"/>.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not one of the kinds.</exception>
+    public double Text(ReadOnlySpan<char> text, RectF64 place, TextKind kind, ThemeColor color) => Text(text, place, kind, color, TextAlign.Start);
+
+    /// <summary>Writes a text in a font of the theme, from the upper side of a place on. It has as many lines as there is room for, at least one, and ends with an ellipsis when it is longer.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="place">Its place.</param>
+    /// <param name="kind">Its size and its font.</param>
+    /// <param name="color">Its color.</param>
+    /// <param name="align">Where it stands in the width of the place. The start is at the right side when the visual goes from right to left.</param>
+    /// <returns>The height of the lines.</returns>
+    /// <inheritdoc cref="Text(ReadOnlySpan{char}, RectF64, TextKind, ThemeColor)" path="/remarks"/>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not one of the kinds.</exception>
+    public double Text(ReadOnlySpan<char> text, RectF64 place, TextKind kind, ThemeColor color, TextAlign align)
+    {
+        var style = _visual.Scope!.Sizes.GetText(kind);
+        if (text.IsEmpty || !(place.Width > 0))
+        {
+            return 0;
+        }
+
+        var isRightToLeft = _visual.IsRightToLeft;
+        var side = TextSides.Get(align, isRightToLeft);
+        var look = new TextLook(style) { Rules = TextRules.ForPlace(side, place.Height, style.LineHeight) };
+        var lines = _visual.Window!.Application!.Texts.CreateForNow(text, look, place.Width);
+        lines.Draw(this, new PointF64(place.Left + TextSides.GetLeft(lines, side, place.Width, isRightToLeft), place.Top), color);
+        return lines.Height;
+    }
+
+    /// <summary>Gets the size of a text in one line, such as the widest one that a control can show.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="kind">Its size and its font.</param>
+    /// <returns>The size on whole pixels. The height is the one of the line, also for an empty text.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not one of the kinds.</exception>
+    public SizeF64 MeasureText(ReadOnlySpan<char> text, TextKind kind) => TextService.Measure(_visual, text, kind);
 
     /// <summary>Draws a visual in this one.</summary>
     /// <param name="child">The visual.</param>
@@ -457,7 +506,7 @@ public readonly ref struct DrawContext
     /// <returns>The value, or <see langword="null"/> when the theme decides.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="get"/> is <see langword="null"/>.</exception>
     public TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get)
-        where TStyle : class, IControlStyle
+        where TStyle : IControlStyle
         where TValue : struct
     {
         ArgumentNullException.ThrowIfNull(get);

@@ -55,7 +55,7 @@
         ListItem "City at ten.png 2.9 MB", 7 of 21
         ListItem "Fog in the forest.png 2.4 MB", 8 of 21
         ListItem "Northern light.png 4.0 MB", 9 of 21
-        ScrollBar = 99 in 0..1591
+        ScrollBar = 35 in 0..1591
     Group "Selected"
       ToggleButton "Show preview" = off
       Button "Copy" help "Copy"

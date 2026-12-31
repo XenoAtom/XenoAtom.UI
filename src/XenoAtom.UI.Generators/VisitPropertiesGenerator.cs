@@ -12,7 +12,8 @@ using Microsoft.CodeAnalysis.Text;
 namespace XenoAtom.UI.Generators;
 
 /// <summary>
-/// Writes <c>VisitProperties</c> for each visual that has properties with <c>[Bindable]</c>, so that tools find them by name without reflection.
+/// Writes <c>VisitProperties</c> for each visual that has properties with <c>[Bindable]</c>, so that tools find them by name without reflection. It also tells which
+/// properties of a base class begin with another value, because the constructor sets them.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class VisitPropertiesGenerator : IIncrementalGenerator
@@ -23,6 +24,11 @@ public sealed class VisitPropertiesGenerator : IIncrementalGenerator
     /// <inheritdoc/>
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        var defaults = context.SyntaxProvider
+            .CreateSyntaxProvider(static (node, _) => InheritedDefaults.CanHave(node), static (context, cancellationToken) => InheritedDefaults.Find(context, cancellationToken))
+            .SelectMany(static (properties, _) => properties)
+            .Collect();
+
         // One file for each class: a change writes the file of its class again, and no other one.
         var types = context.SyntaxProvider
             .ForAttributeWithMetadataName(
@@ -32,7 +38,8 @@ public sealed class VisitPropertiesGenerator : IIncrementalGenerator
             .Where(static property => property is not null)
             .Select(static (property, _) => property!)
             .Collect()
-            .SelectMany(static (properties, _) => GroupByType(properties))
+            .Combine(defaults)
+            .SelectMany(static (properties, _) => GroupByType(properties.Left.AddRange(properties.Right.Distinct())))
             .WithTrackingName(TypesStep);
 
         context.RegisterSourceOutput(types, static (context, type) => context.AddSource(

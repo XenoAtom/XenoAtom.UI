@@ -19,9 +19,9 @@ public sealed class TestWindow : TestScope
     /// <param name="title">The title, or <see langword="null"/> for the only window.</param>
     internal TestWindow(ITestDriver driver, string? title) => (_driver, _title) = (driver, title);
 
-    /// <summary>Gets the title.</summary>
+    /// <summary>Gets the name, by which <see cref="TestApplication.FindWindow"/> finds it: the title, or the <see cref="Visual.Name"/> when the window has one.</summary>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
-    public string Title => FindNode().Name ?? "";
+    public string Name => FindNode().Name ?? "";
 
     /// <summary>Gets the size, in units of the layout.</summary>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
@@ -34,6 +34,11 @@ public sealed class TestWindow : TestScope
     /// <summary>Gets whether the user works with it.</summary>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
     public bool IsActive => FindWindow().IsActive;
+
+    /// <summary>Gets what the button of the window in the task bar shows of its work, such as that of a <see cref="BackgroundTask"/>.</summary>
+    /// <exception cref="NotSupportedException">The application runs in another process.</exception>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public WindowProgress Progress => _driver.GetProgress(GetTarget());
 
     private protected override ITestDriver Driver => _driver;
 
@@ -61,6 +66,7 @@ public sealed class TestWindow : TestScope
     /// <summary>Moves the window to a display with another scale. Its size in units stays.</summary>
     /// <param name="scale">The pixels in one unit.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="scale"/> is not a positive number.</exception>
+    /// <exception cref="NotSupportedException">The application runs in another process, so the window belongs to its system.</exception>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
     public void SetScale(double scale)
     {
@@ -70,14 +76,17 @@ public sealed class TestWindow : TestScope
 
     /// <summary>Tells the window how it is shown, as the system does: whether it has the keyboard, is hidden or covered.</summary>
     /// <param name="state">All that is true now.</param>
+    /// <exception cref="NotSupportedException">The application runs in another process, so the window belongs to its system.</exception>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
     public void ChangeState(WindowState state) => _driver.ChangeState(GetTarget(), state);
 
     /// <summary>Gives the window the keyboard, as a user does who clicks on its title. The other windows lose it.</summary>
+    /// <exception cref="NotSupportedException">The application runs in another process, so the window belongs to its system.</exception>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
     public void Activate() => _driver.Activate(GetTarget());
 
     /// <summary>Closes the window, as a user does. The application can say no.</summary>
+    /// <exception cref="NotSupportedException">The application runs in another process, so the window belongs to its system.</exception>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
     public void RequestClose() => _driver.RequestClose(GetTarget());
 
@@ -103,6 +112,7 @@ public sealed class TestWindow : TestScope
     /// <returns>The picture.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A number of the options makes no sense, or the picture would be too large.</exception>
+    /// <exception cref="NotSupportedException">The options ask for secrets, and the application runs in another process.</exception>
     /// <exception cref="TestFailedException">There is no match, more than one, or nothing to see.</exception>
     public Bitmap Capture(CaptureOptions options) => Render(options, GetTarget());
 

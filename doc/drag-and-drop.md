@@ -27,7 +27,7 @@ list.Drop((DropEvent e, Item item) => Move(item, list));
 window.Drop((DropEvent e, FileList files) => Open(files));
 ```
 
-The type in the function says what the visual takes. It is a type of the app, or a `FileList` or a `string`, which also come from other apps. A visual can take several types, with one `Drop` for each.
+The type in the function says what the visual takes. It is a class of the app, or a `FileList` or a `string`, which also come from other apps. A visual can take several types, with one `Drop` for each.
 
 ## What is dragged
 

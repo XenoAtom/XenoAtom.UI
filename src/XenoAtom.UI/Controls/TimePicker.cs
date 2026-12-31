@@ -58,7 +58,7 @@ public sealed partial class TimePicker : PickerField<TimeOnly>
     [Bindable]
     public partial TimeSpan Step { get; set; } = TimeSpan.FromMinutes(30);
 
-    /// <summary>Gets or sets whether somebody can delete the time. By default <see langword="false"/>. The app can set none in both cases.</summary>
+    /// <summary>Gets or sets whether somebody can delete the time. By default <see langword="false"/>. The app can set none in both cases. A time from a source of <see cref="TimeOnly"/> is always there, whatever this says.</summary>
     [Bindable]
     public partial bool IsOptional { get; set; }
 

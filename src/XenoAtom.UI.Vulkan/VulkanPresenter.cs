@@ -53,7 +53,7 @@ public sealed class VulkanPresenter : IDisposable
     private readonly DisplayWatch _display;
 
     // The last frames, with their number in the swapchain. That one also counts what the window system has refused.
-    private readonly (ulong PresentId, long Frame)[] _presents = new (ulong, long)[16];
+    private readonly (ulong PresentId, long Frame, long FrameId)[] _presents = new (ulong, long, long)[16];
     private bool _isDisposed;
 
     /// <summary>Gets what tells whether Vulkan still uses the window of a swapchain that is disposed. A test has other swapchains.</summary>
@@ -145,13 +145,14 @@ public sealed class VulkanPresenter : IDisposable
 
     /// <summary>Reads when the display has shown a frame, without waiting. Each frame comes once, in their order, and not each one comes.</summary>
     /// <param name="frame">The number of the frame: <see cref="FrameCount"/> directly after it was presented.</param>
+    /// <param name="frameId">Its <see cref="WindowFrame.FrameId"/>, for <see cref="IWindowSink.FrameShown"/>.</param>
     /// <param name="timestamp">When it was shown, on the clock of <see cref="Stopwatch"/>. It can be a little late.</param>
     /// <returns>Whether there was one. With a driver that does not tell it, there is never one.</returns>
     /// <exception cref="ObjectDisposedException">This object is disposed.</exception>
-    public bool TryReadShown(out long frame, out long timestamp)
+    public bool TryReadShown(out long frame, out long frameId, out long timestamp)
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
-        if (_display.TryRead(out frame, out timestamp))
+        if (_display.TryRead(out frame, out frameId, out timestamp))
         {
             return true;
         }
@@ -168,7 +169,7 @@ public sealed class VulkanPresenter : IDisposable
             var present = _presents[id % (ulong)_presents.Length];
             if (present.Frame != 0 && present.PresentId == id)
             {
-                (frame, timestamp) = (present.Frame, timings[0].Timestamp);
+                (frame, frameId, timestamp) = (present.Frame, present.FrameId, timings[0].Timestamp);
                 return true;
             }
         }
@@ -276,7 +277,7 @@ public sealed class VulkanPresenter : IDisposable
             {
                 _history.EndFrame(result);
                 FrameCount++;
-                Watch(swapchain);
+                Watch(swapchain, frame.FrameId);
             }
         }
 
@@ -312,11 +313,11 @@ public sealed class VulkanPresenter : IDisposable
     }
 
     /// <summary>Notes the number of the last frame in the swapchain, and lets the thread for the display note when it is shown.</summary>
-    private void Watch(Swapchain swapchain)
+    private void Watch(Swapchain swapchain, long frameId)
     {
         if (swapchain is SurfaceSwapchain { LastPresentId: var last })
         {
-            _presents[last % (ulong)_presents.Length] = (last, FrameCount);
+            _presents[last % (ulong)_presents.Length] = (last, FrameCount, frameId);
         }
 
         if (_framesOfImages < MinFramesOfImages)
@@ -325,7 +326,7 @@ public sealed class VulkanPresenter : IDisposable
         }
         else if (GetWaitable(swapchain) is { } id)
         {
-            _display.Add(swapchain, id, FrameCount);
+            _display.Add(swapchain, id, FrameCount, frameId);
         }
     }
 

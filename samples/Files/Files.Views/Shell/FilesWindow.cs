@@ -56,7 +56,7 @@ public sealed class FilesWindow
     {
         _store = store;
         _session = new FilesSession(source, _application.TimeProvider, CultureInfo.CurrentCulture);
-        _window = new Window("Files") { Width = 1500, Height = 900, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
+        _window = new Window("Files") { Width = 1500, Height = 900, MinWidth = 420, MinHeight = 320, PlacementKey = "main", Background = ThemeColor.Chassis };
         _context = new FilesContext(_session, _window);
         _room = new Computed<double>(() => _window.Size.Width / _context.TextScale);
         _actions = new FileActions(_context, () => Active, OpenFolder);
@@ -81,7 +81,7 @@ public sealed class FilesWindow
             .Cell(0, 1, new ZStack(
                 _tabs.ContentPart.IsVisible(() => Front == Side.None || (Front == Side.Places && HasSide)),
                 new If(() => Front == Side.Places && !HasSide, () => new Plate(side.Take()) { IsQuiet = true, Padding = default }),
-                new If(() => Front == Side.Preview, () => new Plate(new DockLayout().Top(new Button(back) { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, Margin = new InsetsF64(8) }).Center(preview.Take())) { Padding = default })) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+                new If(() => Front == Side.Preview, () => new Plate(new EdgeLayout().Top(new Button(back) { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, Margin = new InsetsF64(8) }).Center(preview.Take())) { Padding = default })) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
             .Cell(0, 2, new If(() => HasPreview, () => new Plate(preview.Take()) { Padding = default, Margin = new InsetsF64(Seam, 0, 0, 0) }.Width(() => Math.Clamp(_window.Size.Width * .23, 260 * _context.TextScale, 360 * _context.TextScale))));
         (body.HorizontalAlignment, body.VerticalAlignment) = (HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
 
@@ -91,17 +91,18 @@ public sealed class FilesWindow
         // A window without room for the names of the places has a button for them.
         var places = new If(() => !HasNames, () => Button.IconOnly(_places).Kind(ButtonKind.Quiet), () => new Drawing(_context, new SizeF64(22, 22), static (draw, place) => draw.DrawChip(place, ThemeColor.Accent, Icons.Folder)));
         var sign = new HStack(places, new TextBlock("Files") { Kind = TextKind.Subheading }.IsVisible(() => HasSide && !IsRail)) { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        bar.Content = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
+        bar.Content = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Left(new ZStack(sign.IsVisible(() => !IsRail || !HasSide || bar.SystemButtons.Width <= 0)).Width(() => Math.Max(0, (HasSide ? SideRoom + (2 * Seam) - start.Value : 40 * _context.TextScale))))
             .Center(_tabs);
         _window.TitleBar = bar;
-        _window.Content = new FilesContent(body.Margin(new InsetsF64(Seam, 0, Seam, Seam)), End);
+        _window.Content = body.Margin(new InsetsF64(Seam, 0, Seam, Seam));
+        _window.Closed += (_, _) => End();
         _session.Told += text => _context.Say(text);
         _window.StateChanged += (_, _) => Watch();
 
         // The keys work in the files whenever they work nowhere else: at the start, in a new tab, and when the list becomes tiles. What a small window shows in their place gets the keys, too.
         var last = Side.None;
-        new Follower<(bool IsFree, Visual Main, bool IsThere, Side Front)>(() => (_window.FocusedVisual is null, Main, Main.Size.Height > 0, Front), state =>
+        _window.Watch(() => (IsFree: _window.FocusedVisual is null, Main, IsThere: Main.Size.Height > 0, Front), state =>
         {
             var isNew = state.Front != last || (state.Front == Side.None && Active.IsNew);
             if (state.IsThere && (isNew || _window.FocusedVisual is null) && (state.Main is ItemsView ? state.Main.Focus() : state.Main.FocusFirst()))
@@ -109,7 +110,7 @@ public sealed class FilesWindow
                 last = state.Front;
                 Active.IsNew &= state.Front != Side.None;
             }
-        }).StartWith(_session);
+        });
         Watch();
         Start(folder);
     }
@@ -427,7 +428,7 @@ public sealed class FilesWindow
         _isReady = true;
         if (_store is not null)
         {
-            new Follower<string>(() => GetMemory().Write(), Save).StartWith(_session);
+            _window.Watch(() => GetMemory().Write(), Save);
         }
     }
 
@@ -508,18 +509,6 @@ public sealed class FilesWindow
         {
             tab.First.Dispose();
             tab.Second?.Dispose();
-        }
-    }
-
-    /// <summary>All in the window. When it goes, nobody reads the disk any more. A window that closes can still stay, because the user wants to wait for a copy.</summary>
-    private sealed class FilesContent(Visual content, Action left) : Component
-    {
-        protected override Visual Build() => content;
-
-        protected override void OnDetached()
-        {
-            left();
-            base.OnDetached();
         }
     }
 

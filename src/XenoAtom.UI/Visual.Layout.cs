@@ -347,7 +347,7 @@ public partial class Visual
     }
 
     // A value that is not a number is like one that nobody has set.
-    private static double GetMin(double value) => value > 0 && double.IsFinite(value) ? value : 0;
+    private protected static double GetMin(double value) => value > 0 && double.IsFinite(value) ? value : 0;
 
     /// <summary>Gets the length that the app has asked for, so that it wins over the room: the fixed one, or else the smallest one.</summary>
     private double GetFixedWidth(double width)

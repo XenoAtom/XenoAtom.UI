@@ -61,7 +61,7 @@ public sealed partial class DatePicker : PickerField<DateOnly>
     [Bindable]
     public partial DateOnly Maximum { get; set; } = DateOnly.MaxValue;
 
-    /// <summary>Gets or sets whether somebody can delete the date. By default <see langword="false"/>. The app can set none in both cases.</summary>
+    /// <summary>Gets or sets whether somebody can delete the date. By default <see langword="false"/>. The app can set none in both cases. A date from a source of <see cref="DateOnly"/> is always there, whatever this says.</summary>
     [Bindable]
     public partial bool IsOptional { get; set; }
 

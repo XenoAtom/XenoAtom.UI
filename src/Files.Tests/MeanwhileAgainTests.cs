@@ -252,7 +252,7 @@ public sealed class MeanwhileAgainTests
             isHeld.Set();
             gate.Wait();
         });
-        bench.App.Run(rename.TryAgain);
+        bench.App.Run(rename.Retry);
         bench.PassUntil(() => isHeld.IsSet);
         bench.App.Run(() => delete = bench.Files.Changes.Delete([from]));
         bench.Pass(.5);

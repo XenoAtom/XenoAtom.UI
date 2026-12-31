@@ -2,9 +2,9 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Globalization;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Phases;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Tasks;
 
@@ -82,7 +82,7 @@ internal sealed class WindowTasks : Run
             var ends = Task.WhenAll(tasks.Select(static task => task.Completion));
             var stop = new DialogButton(strings.StopAndClose) { IsDangerous = true };
             var goOn = new DialogButton(strings.KeepRunning) { IsSafe = true };
-            var dialog = new Dialog(tasks.Count == 1 ? strings.GetRunningTask(tasks[0].Name) : strings.GetRunningTasks(tasks.Count.ToString(CultureInfo.CurrentCulture)), null, stop, goOn);
+            var dialog = new Dialog(tasks.Count == 1 ? strings.GetRunningTask(tasks[0].Name) : UIText.FillCount(strings.GetRunningTasks(tasks.Count), tasks.Count), null, stop, goOn);
             var answer = dialog.ShowAsync(_window);
             await Task.WhenAny(answer, ends).ConfigureAwait(true);
             if (!answer.IsCompleted)

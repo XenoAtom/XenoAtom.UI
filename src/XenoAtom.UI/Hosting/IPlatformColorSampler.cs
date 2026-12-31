@@ -9,8 +9,10 @@ namespace XenoAtom.UI.Hosting;
 public interface IPlatformColorSampler
 {
     /// <summary>Asks whether the system can show it now. Some have to ask another program, and know it only a moment later. Then the answer stays.</summary>
+    /// <param name="cancellationToken">Ends the wait.</param>
     /// <returns>Whether <see cref="PickAsync"/> works.</returns>
-    ValueTask<bool> CanPickAsync();
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> has ended the wait.</exception>
+    ValueTask<bool> CanPickAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Shows the pipette, and waits for the person.</summary>
     /// <param name="cancellationToken">Ends the wait. The pipette goes where the system can do this.</param>

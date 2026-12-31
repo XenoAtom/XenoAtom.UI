@@ -31,8 +31,8 @@ internal static class AppsPage
                 new TextBlock("An app appears here when it calls McpEndpoint.Start of the package XenoAtom.UI.Mcp, which the samples do in a debug build.") { Color = ThemeColor.InkSoft }) { Spacing = 10, Padding = new InsetsF64(12), MaxWidth = 440 },
         };
         list.OnActivated(async e => await inspect(e.Value));
-        return new DockLayout()
-            .Top(new DockLayout()
+        return new EdgeLayout()
+            .Top(new EdgeLayout()
                 .Left(new TextBlock("Running apps") { Kind = TextKind.Title, VerticalAlignment = VerticalAlignment.Center })
                 .Right(new HStack(new Button("Open a recording").Click(async () => await open()), new Button("Inspect") { Kind = ButtonKind.Primary }.IsVisible(() => session.Apps.Count > 0).IsEnabled(() => !list.Selection.IsEmpty).Click(async () =>
                 {

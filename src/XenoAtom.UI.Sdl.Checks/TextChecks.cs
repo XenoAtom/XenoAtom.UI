@@ -63,7 +63,7 @@ internal static class TextChecks
     private static void SelectsOverTexts(CheckOptions options)
     {
         var (title, last) = (new TextBlock("The title of the page"), new TextBlock("And the last line"));
-        var link = new Paragraph("Read ", new TextRun("the guide") { Link = new Uri("https://nobody.example/") }, " first");
+        var link = new Paragraph("Read ", new ParagraphRun("the guide") { Link = new Uri("https://nobody.example/") }, " first");
         var table = new Grid { ColumnSpacing = 24 }
             .Columns(Track.Auto, Track.Auto)
             .Cell(0, 0, new TextBlock("Bass"))

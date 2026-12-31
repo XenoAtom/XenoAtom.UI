@@ -115,7 +115,7 @@ internal static class GridSample
                 new TextColumn<GridItem>("Name", static item => item.Name) { Width = Track.Share(1) },
                 new LampColumn<GridItem>("State", static item => item.Lamp, static item => item.State),
                 new NumberColumn<GridItem, double>("Memory", static item => item.Memory) { Format = "0.0", Unit = "MiB", HasValue = static item => item.Memory > 0 },
-                new NumberColumn<GridItem, int>("Priority", static item => item.Priority) { Write = (item, value) => Replace(item, item with { Priority = value }), Check = static value => value is >= 0 and <= 9 ? null : "Use 0 to 9." },
+                new NumberColumn<GridItem, int>("Priority", static item => item.Priority) { Write = (item, value) => Replace(item, item with { Priority = value }), Validate = static value => value is >= 0 and <= 9 ? null : "Use 0 to 9." },
                 new CheckColumn<GridItem>("Auto", static item => item.IsAutomatic) { Write = (item, value) => Replace(item, item with { IsAutomatic = value }) },
             },
         };

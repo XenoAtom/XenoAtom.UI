@@ -23,7 +23,7 @@ public sealed class PagesPageTests
                 Parts =
                 {
                     new TextPart("Release notes") { Kind = TextKind.Title },
-                    new TextPart("Version 2 opens ", new TextRun("large files") { IsStrong = true }, "."),
+                    new TextPart("Version 2 opens ", new ParagraphRun("large files") { IsStrong = true }, "."),
                     new TextPart("Search in all files") { Marker = "•" },
                     new CodePart("dotnet add package XenoAtom.UI") { Title = "Shell" },
                     new VisualPart(() => new Image(source)) { Text = "The new window" },
@@ -37,14 +37,14 @@ public sealed class PagesPageTests
     [TestMethod]
     public void ALink_GoesToAChapter()
     {
-        var page = new DocumentFlow { Height = 200, Parts = { new TextPart("See ", new TextRun("the end") { Link = new Uri("#end", UriKind.Relative) }) } };
+        var page = new DocumentFlow { Height = 200, Parts = { new TextPart("See ", new ParagraphRun("the end") { Link = new Uri("#end", UriKind.Relative) }) } };
         for (var i = 0; i < 100; i++)
         {
             page.Parts.Add(new TextPart($"Part {i}"));
         }
 
         page.Parts.Insert(60, new TextPart("The end") { Kind = TextKind.Heading });
-        page.AddHandler(Paragraph.LinkOpenedEvent, (_, e) =>
+        page.AddHandler(Paragraph.LinkOpeningEvent, (_, e) =>
         {
             if (FindChapter(e.Address) is { } chapter)
             {

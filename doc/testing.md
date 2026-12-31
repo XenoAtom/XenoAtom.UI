@@ -84,7 +84,7 @@ var isOpen = app.Exists(Role.Dialog);
 | With | Methods | Is the same as |
 | :--- | :--- | :--- |
 | The pointer | `Click`, `DoubleClick`, `RightClick`, `Hover`, `DragTo`, `Wheel` | A person with a mouse. It fails when the control does not get the pointer, and says why: it is cut off, something covers it, another control or a dialog holds the pointer, or nobody can see the window. A control that is scrolled away is scrolled into view first. `DragTo` goes to another window too |
-| A gesture in parts | `app.PointerDown()`, `Hover`, `HoverText(index)`, `app.PointerUp()`, `app.HoldKeys(KeyModifiers.Shift)` | A person who looks before letting go, selects from one text to another, or holds Shift for several clicks. `Hover` takes a place in the node too |
+| A gesture in parts | `app.PointerDown()`, `Hover`, `HoverText(index)`, `app.PointerUp()`, `app.HoldKeys(KeyModifiers.Shift)` | A person who looks before letting go, selects from one text to another, or holds Shift for several clicks. `Hover` and `DragTo` take a place in the node too, from its left top |
 | Keys | `app.PressKey(Key.Enter)` | A person with a keyboard. With several windows the active one gets it |
 | An action | `Press`, `Focus`, `Fill`, `Toggle`, `Select`, `Increase`, `Decrease`, `Expand`, `Collapse`, `ShowMenu`, `Dismiss`, `ScrollIntoView`, `GoToItem` | A screen reader. It fails when the control does not have the action, is disabled, or refuses |
 
@@ -180,8 +180,8 @@ app.RequestClose();                                       // the user closes the
 
 ## Pictures and allocations
 
-- **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. `CaptureOptions` has a scale to see the details, and masks for places that change. A secret such as a password is covered, also in the files of `Verify`: `ShowSecrets` shows it for a test of the look. The font is in the library, so the picture is the same on each computer but for rounding.
-- **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. With `TestThreads.Two`, `AllocationsByThread` tells the bytes of each. The method describes how to compile such a test, because code that is not optimized creates more. `Press` and the other actions of a screen reader cannot be counted: use the pointer, a key or `app.Run`.
+- **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. A dialog covers its window with a shade, so its picture is as large as the window. `CaptureOptions` has a scale to see the details, and masks for places that change. A secret such as a password is covered, also in the files of `Verify`: `ShowSecrets` shows it for a test of the look. The font is in the library, so the picture is the same on each computer but for rounding.
+- **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. With `TestThreads.Two`, `AllocationsByThread` tells the bytes of each. Such a test runs in Release, and its project has `ConcurrentGarbageCollection` and `TieredCompilation` set to `false`: code that is not optimized creates more. `Press` and the other actions of a screen reader cannot be counted: use the pointer, a key or `app.Run`.
 - **Work:** `CountWork` counts scenes, frames, measured visuals, recorded groups and drawn pixels for an action. These numbers are the same on each computer, and times are not: `Assert.AreEqual(1, app.CountWork(button.Hover).RecordedGroups)`. A renderer without a GPU draws the frames for `DrawnPixels`. While an earlier hover still fades there are more, so call `FinishMotion` first.
 - **Memory:** `app.ExpectCollected(reference)` fails when something keeps a closed window or another object.
 - **Many tests:** an app belongs to its test, so tests run at the same time. 1,000 apps with a button and a click take less than a second on an Apple M4 Pro.
@@ -261,7 +261,7 @@ The application fails after 3 actions of the seed 1: Three times
   3. click at Button "Bad" [6] (Focused), 24,60
 ```
 
-It presses each button that it finds. Give the app a fake model, and never real files or a real network. The function has to make a new model each time. `MinSize` of the window tells how small a person can make it.
+It presses each button that it finds. Give the app a fake model, and never real files or a real network. The function has to make a new model each time. `MinWidth` and `MinHeight` of the window tell how small a person can make it.
 
 With one thread, the same seed always does the same. With [two threads](#two-threads), it can go another way each time: while a list scrolls, the app sees more or fewer steps of it, and keeps other rows. So a failure can need a few runs of its seed to come back. `Explore` plays the actions a few times itself, and says when they do not fail each time.
 
@@ -292,7 +292,7 @@ The message has all rules that it breaks. When a rule makes no sense for a contr
 
 In an editor for code Tab writes. Say so with `new ContractOptions { WritesTab = true }`. Then the contract checks that Esc and Tab come out of it, and that its help says so.
 
-`StateSheet.Capture(() => new Knob())` draws a control in all its states, themes and densities into one picture. Look at it, and then keep it in a file. `Skins` adds other skins, and a theme with a `TextScale` larger texts. A state of your own is a name and a function that brings the control there:
+`StateSheet.Capture(() => new Knob())` draws a control in all its states, themes and densities into one picture. Look at it, and then keep it in a file. `Skins` adds other skins, and a theme with a `TextScale` larger texts. The rows have the names of the themes, so give this one its own: `Theme.Nocturne with { Name = "Nocturne, 200 %", TextScale = 2 }`. A state of your own is a name and a function that brings the control there:
 
 ```csharp
 var on = new ControlState("On", (app, node) => node.Toggle());

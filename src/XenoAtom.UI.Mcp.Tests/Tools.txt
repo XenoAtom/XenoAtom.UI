@@ -427,7 +427,7 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
           },
           "key": {
             "type": "string",
-            "description": "Also Shift, Control, Alt or System, to hold it with key_down."
+            "description": "Also Shift, Control, Alt, AltGr or System, to hold it with key_down."
           },
           "modifiers": {
             "type": "string",

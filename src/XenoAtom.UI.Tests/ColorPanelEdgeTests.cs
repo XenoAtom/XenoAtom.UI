@@ -43,7 +43,7 @@ public sealed class ColorPanelEdgeTests
     public void AColorThatTheAppCorrects_IsCommittedOnce(string part)
     {
         var (color, commits) = (new State<Color>(s_blue), 0);
-        using var app = Show(new ColorPanel(new Binding<Color>(color, new Answering(_ => s_green))).OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(new Binding<Color>(color, new Answering(_ => s_green))).OnCommitted(_ => commits++));
         FocusPart(app, part);
         app.PressKey(part == "Area" ? Key.Left : Key.Up);
         app.PressKey(Key.Tab);
@@ -59,7 +59,7 @@ public sealed class ColorPanelEdgeTests
     public void Escape_BringsBackAColorThatNoTextSays(string part)
     {
         var (color, commits) = (new State<Color>(s_blue), 0);
-        using var app = Show(new ColorPanel(color) { Swatches = [s_wide] }.OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(color) { Swatches = [s_wide] }.OnCommitted(_ => commits++));
         app.FindAll<ColorSwatch>()[^1].Click();
         Assert.AreEqual((s_wide, 1), (color.Value, commits));
         DragAndTakeBack(app, part, color);
@@ -93,7 +93,7 @@ public sealed class ColorPanelEdgeTests
     public void AfterEscape_ARefusedChangeIsNotCommitted(string part)
     {
         var (color, commits, refuses) = (new State<Color>(Color.FromSrgb(200, 90, 40)), 0, false);
-        using var app = Show(new ColorPanel(new Binding<Color>(color, new Answering(value => refuses ? color.Value : value))).OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(new Binding<Color>(color, new Answering(value => refuses ? color.Value : value))).OnCommitted(_ => commits++));
         DragAndTakeBack(app, part, color);
         refuses = true;
         var before = color.Value;
@@ -200,7 +200,7 @@ public sealed class ColorPanelEdgeTests
     public void TheHueOfAGray_IsCommittedFromItsNumber()
     {
         var (color, commits) = (new State<Color>(Color.FromSrgb(128, 128, 128)), 0);
-        using var app = Show(new ColorPanel(color) { Model = ColorModel.Hsl }.OnValueCommitted(_ => commits++));
+        using var app = Show(new ColorPanel(color) { Model = ColorModel.Hsl }.OnCommitted(_ => commits++));
         FocusPart(app, "Number");
         app.PressKey(Key.Up);
         Assert.AreEqual((1d, 1), (Panel(app).Point.First, commits));

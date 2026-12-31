@@ -111,7 +111,7 @@ public sealed class WritingTests
         scope.App.Run(() =>
         {
             _name.Focus();
-            _ = new Dialog("Sure?", null, DialogButton.OK).ShowAsync(scope.App.Window);
+            _ = new Dialog("Sure?", null, DialogButton.Ok).ShowAsync(scope.App.Window);
         });
         scope.App.Turn();
         scope.CallWithError("ui_input", """{ "kind": "text", "node": "#name", "text": "a" }""");

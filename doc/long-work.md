@@ -67,4 +67,4 @@ end.SetResult();
 app.WaitUntil(() => copy.State == BackgroundTaskState.Done);
 ```
 
-`app.Platform.Windows[0].Progress` has what the task bar shows.
+`app.FindWindow("Editor").Progress` has what the task bar shows.

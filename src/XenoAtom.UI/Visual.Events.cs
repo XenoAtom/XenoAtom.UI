@@ -131,6 +131,16 @@ public partial class Visual
     /// <summary>Gets what this visual has for the input, or <see langword="null"/>.</summary>
     internal VisualInput? Input => _input;
 
+    /// <summary>Begins to watch a value, now or when this visual comes into a window.</summary>
+    internal void AddWatch(ValueWatch watch)
+    {
+        GetInput().Add(watch);
+        if (Window is { } window && !_isLeaving)
+        {
+            watch.Start(this, window);
+        }
+    }
+
     /// <summary>Adds a handler for an event of this visual or of one in it, such as the click of each button in a panel.</summary>
     /// <typeparam name="THandler">The type of the handler.</typeparam>
     /// <param name="routed">The event, such as <c>Button.ClickedEvent</c>.</param>

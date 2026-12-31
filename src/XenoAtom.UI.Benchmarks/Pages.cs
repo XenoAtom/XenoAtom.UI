@@ -33,7 +33,7 @@ internal static class Pages
             page.FollowsEnd = true;
             var last = new TextPart();
             page.Parts.Add(last);
-            var texts = Enumerable.Range(1, 40).Select(static count => (IReadOnlyList<TextRun>)[string.Join(' ', Enumerable.Repeat("word", count * 5))]).ToArray();
+            var texts = Enumerable.Range(1, 40).Select(static count => (IReadOnlyList<ParagraphRun>)[string.Join(' ', Enumerable.Repeat("word", count * 5))]).ToArray();
             return (page, _ => last.Runs = texts[step++ % texts.Length]);
         });
         Benchmark.Run("A canvas with 500 nodes: one moves", 1000, () =>

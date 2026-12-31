@@ -8,12 +8,12 @@ namespace XenoAtom.UI;
 
 /// <summary>A piece of the text of a <see cref="Controls.Paragraph"/> with one look, such as a strong word, a name in code or a link. It never changes: <c>run with { IsStrong = true }</c> is another one.</summary>
 /// <remarks>A string becomes a run by itself.</remarks>
-public sealed record TextRun
+public sealed record ParagraphRun
 {
-    /// <summary>Initializes a new instance of the <see cref="TextRun"/> class.</summary>
+    /// <summary>Initializes a new instance of the <see cref="ParagraphRun"/> class.</summary>
     /// <param name="text">The text.</param>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
-    public TextRun(string text)
+    public ParagraphRun(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         Text = text;
@@ -43,7 +43,7 @@ public sealed record TextRun
     /// <summary>Makes a run of a text.</summary>
     /// <param name="text">The text.</param>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
-    public static implicit operator TextRun(string text) => new(text);
+    public static implicit operator ParagraphRun(string text) => new(text);
 
     /// <summary>Gets the lines below and through it. The one of a link belongs to the link.</summary>
     internal TextDecorations Decorations => IsStruck ? TextDecorations.Strikethrough : TextDecorations.None;

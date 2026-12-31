@@ -30,6 +30,8 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
 
     private protected override bool HasOrder => true;
 
+    private protected override bool HasFilter => false;
+
     /// <inheritdoc/>
     protected internal override void Show(T item, in DataGridCell cell) => cell.Check(Get(item), canChange: Write is not null);
 
@@ -52,7 +54,7 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     internal override void Toggle(T item)
     {
         var value = !Get(item);
-        if (Check?.Invoke(value) is null)
+        if (Validate?.Invoke(value) is null)
         {
             Write!(item, value);
         }

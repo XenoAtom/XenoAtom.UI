@@ -64,7 +64,7 @@ public sealed class ExploreControlsTests
         Node[] nodes = [new("One", count) { Area = RectF64.FromSize(10, 10, 60, 30) }, new("Two", count) { Area = RectF64.FromSize(110, 40, 60, 30) }, new("Far", count) { Area = RectF64.FromSize(500, 300, 60, 30), CanMove = false }];
         nodes[2].Clicked += (_, _) => count.Value++;
         var (changingText, changingCode) = (new TextPart(), new CodePart("var a = 1;\nvar b = 2;"));
-        changingText.Bind.Runs.BindTo(new Computed<IReadOnlyList<TextRun>?>(() => [$"Text {count.Value} with a ", new TextRun("link") { Link = new Uri("https://example.com") }]));
+        changingText.Bind.Runs.BindTo(new Computed<IReadOnlyList<ParagraphRun>?>(() => [$"Text {count.Value} with a ", new ParagraphRun("link") { Link = new Uri("https://example.com") }]));
         changingText.Bind.Marker.BindTo(new Computed<string?>(() => count.Value % 3 == 0 ? "•" : null));
         changingCode.Bind.Title.BindTo(new Computed<string?>(() => count.Value % 2 == 0 ? "Code" : null));
         var serial = new State<string>("12");
@@ -108,7 +108,7 @@ public sealed class ExploreControlsTests
             Height = 110,
             ItemText = static twig => $"Twig {twig.Key}",
             ItemIcon = static twig => twig.Key % 3 == 0 ? null : Icons.Folder,
-            Rename = new TreeRename<Twig>(static twig => twig.Key % 4 == 1 ? null : $"Twig {twig.Key}", (_, name) => log.Text = name) { Check = static (_, name) => name.Length > 9 ? "Too long" : null },
+            Rename = new TreeRename<Twig>(static twig => twig.Key % 4 == 1 ? null : $"Twig {twig.Key}", (_, name) => log.Text = name) { Validate = static (_, name) => name.Length > 9 ? "Too long" : null },
         }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
         tree.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 3 ? static twig => twig.Key % 5 != 2 : null));
         var folder = new State<string?>("one/two/three/four");
@@ -132,10 +132,10 @@ public sealed class ExploreControlsTests
             new Paragraph().Runs(() =>
             [
                 "Words ",
-                new TextRun($"and a link {count.Value} that is long") { Link = new Uri(count.Value % 3 == 0 ? "https://example.com" : "file:///nothing") },
-                new TextRun(" code ") { IsCode = true, IsStruck = count.Value % 2 == 1 },
-                .. count.Value % 4 == 1 ? new TextRun[] { "and ", new("another") { Link = new Uri("mailto:somebody@example.com"), IsStrong = true } } : [],
-            ]).OnLinkOpened(e => e.IsHandled = count.Value++ % 5 == 0),
+                new ParagraphRun($"and a link {count.Value} that is long") { Link = new Uri(count.Value % 3 == 0 ? "https://example.com" : "file:///nothing") },
+                new ParagraphRun(" code ") { IsCode = true, IsStruck = count.Value % 2 == 1 },
+                .. count.Value % 4 == 1 ? new ParagraphRun[] { "and ", new("another") { Link = new Uri("mailto:somebody@example.com"), IsStrong = true } } : [],
+            ]).OnLinkOpening(e => e.IsHandled = count.Value++ % 5 == 0),
             new HStack(new Paragraph("One"), new Paragraph("Two").IsVisible(() => count.Value % 3 != 2)),
             new Grid().Columns(Track.Auto, Track.Auto).Cell(0, 1, new TextBlock(() => $"Cell {count.Value}")).Cell(0, 0, new TextBlock("Row")),
             new TextBlock("Alone") { IsSelectable = true },
@@ -188,7 +188,7 @@ public sealed class ExploreControlsTests
             Height = 380,
 
             // In less room, a popup and a dialog in the window have to cut something off.
-            MinSize = new SizeF64(300, 240),
+            MinWidth = 300, MinHeight = 240,
             Content = new ScrollViewer(new VStack(
                 new HStack(menuBar).Width(() => 60 + (count.Value * 37 % 200)),
                 new HStack(tools).Width(() => 30 + (count.Value * 53 % 260)),
@@ -310,7 +310,7 @@ public sealed class ExploreControlsTests
                     Height = 140,
                     Columns =
                     {
-                        new TextColumn<int>("Text", static row => $"Text {row}") { Width = Track.Share(1), Write = (_, text) => log.Text = text, Check = static text => text.Length > 9 ? "Too long" : null },
+                        new TextColumn<int>("Text", static row => $"Text {row}") { Width = Track.Share(1), Write = (_, text) => log.Text = text, Validate = static text => text.Length > 9 ? "Too long" : null },
                         new LampColumn<int>("Lamp", static row => (LampState)(row % 5), static row => $"Lamp {row}"),
                         new NumberColumn<int, int>("Number", row => row + count.Value) { Unit = "s", Write = (_, value) => count.Value = Math.Abs(value % 100), HasValue = static row => row % 4 != 3 },
                         new CheckColumn<int>("Check", row => row % 2 == 0 ? isOn.Value : isOpen.Value) { Write = (row, value) => (row % 2 == 0 ? isOn : isOpen).Value = value },

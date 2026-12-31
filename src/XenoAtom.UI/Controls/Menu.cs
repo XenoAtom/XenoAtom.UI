@@ -101,6 +101,21 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
     /// <exception cref="InvalidOperationException"><paramref name="item"/> is in a visual already.</exception>
     public void Add(Visual item) => _items.Add(item);
 
+    /// <summary>Removes something from the menu, also while it is open.</summary>
+    /// <param name="item">What <see cref="Add"/> has added.</param>
+    /// <returns>Whether it was in this menu.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="item"/> is <see langword="null"/>.</exception>
+    public bool Remove(Visual item) => _items.Remove(item);
+
+    /// <summary>Removes everything from the menu.</summary>
+    public void Clear()
+    {
+        while (_items.Children is [.., var last])
+        {
+            _items.Remove(last);
+        }
+    }
+
     /// <summary>Opens the menu below a visual, or above it when there is more room.</summary>
     /// <param name="owner">The visual. The menu closes when it goes away, and does not open while nobody can see it. The commands get it as their <see cref="CommandContext.Source"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="owner"/> is <see langword="null"/>.</exception>
@@ -176,18 +191,6 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
 
     /// <summary>Gets the visual with the items.</summary>
     internal Visual ItemsPart => _items;
-
-    /// <summary>Takes something out of the menu.</summary>
-    internal void Remove(Visual item) => _items.Remove(item);
-
-    /// <summary>Takes everything out of the menu.</summary>
-    internal void Clear()
-    {
-        while (_items.Children is [.., var last])
-        {
-            _items.Remove(last);
-        }
-    }
 
     void IHearsOutside.OnPointerMovedOutside(PointF64 position) => Host?.OnPointerOutside(position);
 
@@ -292,16 +295,16 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
             return;
         }
 
-        if (e.Position == _pointer || Window!.IsPointerResting || (_pointer is null && Window.IsFocusVisible))
+        if (e.PositionInWindow == _pointer || Window!.IsPointerResting || (_pointer is null && Window.IsFocusVisible))
         {
             // The menu has come below a pointer that stays where it is, and the user may use the keyboard. Where it was is not known when another popup has
             // just closed below it. Then the first event only tells the place.
-            _pointer = e.Position;
+            _pointer = e.PositionInWindow;
             return;
         }
 
         var before = _pointer;
-        _pointer = e.Position;
+        _pointer = e.PositionInWindow;
         for (var outer = _outer; outer is not null; outer = outer._outer)
         {
             // The pointer has arrived.
@@ -309,7 +312,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
         }
 
         var item = FindItem(e.Source);
-        if (_opened?.Submenu is { } submenu && !ReferenceEquals(item, _opened) && before is { } from && submenu.IsOnTheWay(from, e.Position))
+        if (_opened?.Submenu is { } submenu && !ReferenceEquals(item, _opened) && before is { } from && submenu.IsOnTheWay(from, e.PositionInWindow))
         {
             Wait(item);
             return;
@@ -610,7 +613,7 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
         {
             if (visual is MenuItem item)
             {
-                return ReferenceEquals(item.Menu, this) ? item : null;
+                return ReferenceEquals(item.ParentMenu, this) ? item : null;
             }
         }
 

@@ -125,7 +125,7 @@ internal sealed class FileActions
     /// <summary>Connects the tree.</summary>
     public void Attach(TreeView<Folder, long> tree)
     {
-        tree.Rename = new TreeRename<Folder>(static folder => folder.Parent is null ? null : folder.Name, (folder, name) => FollowRename(Changes.Rename(folder.Path, name), static () => { })) { Check = static (_, name) => FileNames.Check(name) };
+        tree.Rename = new TreeRename<Folder>(static folder => folder.Parent is null ? null : folder.Name, (folder, name) => FollowRename(Changes.Rename(folder.Path, name), static () => { })) { Validate = static (_, name) => FileNames.Check(name) };
         tree.DragItems(CreateDrag);
         tree.DropOnItems<FileSet>((e, folder, set) => Over(e, folder, set), (e, folder, set) => Drop(e, folder, set));
         tree.DropOnItems<FileList>((e, folder, list) => Over(e, folder, list), (e, folder, list) => Drop(e, folder, list));

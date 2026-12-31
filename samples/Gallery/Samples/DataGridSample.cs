@@ -38,7 +38,7 @@ internal static class DataGridSample
                 new NumberColumn<Service, int>("Priority", static service => service.Priority)
                 {
                     Write = (service, priority) => Replace(service, service with { Priority = priority }),
-                    Check = static priority => priority is >= 0 and <= 9 ? null : "Use 0 to 9.",
+                    Validate = static priority => priority is >= 0 and <= 9 ? null : "Use 0 to 9.",
                 },
                 new CheckColumn<Service>("Auto", static service => service.StartsAlone) { Write = (service, isOn) => Replace(service, service with { StartsAlone = isOn }) },
             },

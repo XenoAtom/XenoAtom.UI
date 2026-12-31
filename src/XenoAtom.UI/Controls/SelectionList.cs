@@ -40,12 +40,20 @@ public sealed partial class SelectionList<T, TKey> : ItemsView<T, TKey>, ICheckL
     // Whether somebody has changed what is checked. Only then it outlives a hot reload.
     private bool _isUsed;
 
+    /// <summary>Initializes a new instance of the <see cref="SelectionList{T, TKey}"/> class that shows the <see cref="ItemsView{T, TKey}.ItemText"/> of the items.</summary>
+    /// <param name="items">The items.</param>
+    /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/> or <paramref name="getKey"/> is <see langword="null"/>.</exception>
+    public SelectionList(BindableList<T> items, Func<T, TKey> getKey) : this(items, getKey, create: null)
+    {
+    }
+
     /// <summary>Initializes a new instance of the <see cref="SelectionList{T, TKey}"/> class.</summary>
     /// <param name="items">The items.</param>
     /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
     /// <param name="create">Makes the visual of an item beside its check box, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. As in a <see cref="ListView{T, TKey}"/>, another item can get it later.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/> or <paramref name="getKey"/> is <see langword="null"/>.</exception>
-    public SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create = null) : base(new ListItems<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
+    public SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create) : base(new ListItems<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
     {
         _create = create;
         SelectionMode = SelectionMode.None;
@@ -96,6 +104,51 @@ public sealed partial class SelectionList<T, TKey> : ItemsView<T, TKey>, ICheckL
         SetCurrentIndex(index);
         Turn(index);
         return true;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{T, bool})"/>
+    public SelectionList<T, TKey> Filter(Func<T, bool> filter)
+    {
+        ItemFilter = filter;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{Func{T, bool}})"/>
+    public SelectionList<T, TKey> Filter(Func<Func<T, bool>?> filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        Bind.ItemFilter.BindTo(new Computed<Func<T, bool>?>(filter));
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Comparison{T})"/>
+    public SelectionList<T, TKey> Order(Comparison<T> order)
+    {
+        ItemOrder = order;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.Order(Func{Comparison{T}})"/>
+    public SelectionList<T, TKey> Order(Func<Comparison<T>?> order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        Bind.ItemOrder.BindTo(new Computed<Comparison<T>?>(order));
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.GroupBy(Func{T, string})"/>
+    public SelectionList<T, TKey> GroupBy(Func<T, string> group)
+    {
+        ItemGroup = group;
+        return this;
+    }
+
+    /// <inheritdoc cref="ListView{T, TKey}.GroupBy(Func{Func{T, string}})"/>
+    public SelectionList<T, TKey> GroupBy(Func<Func<T, string>?> group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        Bind.ItemGroup.BindTo(new Computed<Func<T, string>?>(group));
+        return this;
     }
 
     /// <inheritdoc/>

@@ -49,7 +49,7 @@ public sealed class IndentFoldFinder : ITextFoldFinder
             if (closing is { } fold)
             {
                 // Such as "} else {": it stays, because what comes next is folded below it.
-                folds.Add(opens ? fold with { LastLine = before.Index } : fold);
+                folds.Add(opens ? fold with { LastLineIndex = before.Index } : fold);
                 closing = null;
             }
 

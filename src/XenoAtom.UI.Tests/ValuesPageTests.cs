@@ -234,7 +234,7 @@ public sealed class ValuesPageTests
             DefaultValue = 0,
             Format = static value => $"{value:0.0} dB",
         };
-        fader.ValueCommitted += (_, _) => Save(gain.Value);
+        fader.Committed += (_, _) => Save(gain.Value);
 
         using var app = TestApplication.Show(fader);
         app.PressKey(Input.Key.Tab);
