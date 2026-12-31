@@ -169,7 +169,7 @@ sealed class TestColorSampler : IPlatformColorSampler // only the library create
 sealed class TestDialogs : IPlatformDialogs // only the library creates one
   IReadOnlyList<FileDialogRequest> Open { get; }
   void Answer(FileList files)
-  void Answer(params IEnumerable<string> paths)
+  void Answer(params ReadOnlySpan<string> paths)
   void Cancel()
   void Fail(string reason)
 
@@ -178,7 +178,7 @@ sealed class TestDrag // only the library creates one
   KeyModifiers Modifiers { get; set; }
   DropContent? Out { get; }
   void Drop(DropContent content)
-  void Drop(params IEnumerable<string> paths)
+  void Drop(params ReadOnlySpan<string> paths)
   void EndOut(DropEffect effect)
   void Leave()
   void MoveTo(TestNode target)
@@ -287,7 +287,7 @@ sealed class TestSystem // only the library creates one
   double? TextScale { get; set; }
   TestTrash Trash { get; }
   void Open(ActivationRequest request)
-  void Open(params IReadOnlyList<string> paths)
+  void Open(params ReadOnlySpan<string> paths)
   void Stop()
 
 enum TestThreads { One, Two }

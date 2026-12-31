@@ -109,7 +109,7 @@ public sealed class TestSystem
     /// <summary>The user opens files with the application, while it runs.</summary>
     /// <param name="paths">The files, or none for a second start.</param>
     /// <exception cref="ArgumentException">A path is empty.</exception>
-    public void Open(params IReadOnlyList<string> paths) => Open(new ActivationRequest { Files = new FileList(paths), Arguments = [.. paths] });
+    public void Open(params ReadOnlySpan<string> paths) => Open(new ActivationRequest { Files = new FileList(paths.ToArray()), Arguments = [.. paths] });
 
     /// <summary>The user opens something with the application, while it runs.</summary>
     /// <param name="request">What the system tells.</param>
