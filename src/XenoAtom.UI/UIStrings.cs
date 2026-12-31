@@ -477,6 +477,11 @@ public class UIStrings
     /// <returns>The words.</returns>
     public virtual string GetAddedCount(long count) => count == 1 ? "Added" : "{0} added";
 
+    /// <summary>Gets what a screen reader says when somebody has moved an item of a list to another place in it.</summary>
+    /// <param name="place">The place of the item now, from 1 on. The number can stand at <c>{0}</c>.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetMovedTo(long place) => "Moved to place {0}";
+
     /// <summary>Gets why a <see cref="DropZone"/> does not take a file.</summary>
     /// <param name="names">The names of what it takes, such as "Pictures".</param>
     /// <returns>The words.</returns>

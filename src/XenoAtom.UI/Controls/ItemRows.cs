@@ -164,9 +164,9 @@ internal sealed partial class ItemRows : Visual
         // So many rows are seen in the room. More would push away what is around it.
         const int MostRows = 3;
         double height = 0, taken = 0;
-        foreach (var row in lifted ?? [])
+        for (var i = 0; i < lifted?.Count; i += HasSides ? _heights.Items.GetLine(0).Last + 1 : 1)
         {
-            taken += GetPlace(row).Height;
+            taken += GetPlace(lifted[i]).Height;
         }
 
         if (lifted is not null && taken > Viewer.Bind.Viewport.Peek().Height * Around)
@@ -175,9 +175,9 @@ internal sealed partial class ItemRows : Visual
             lifted = null;
         }
 
-        for (var i = 0; i < Math.Min(lifted?.Count ?? size.Count, MostRows); i++)
+        for (var i = 0; i < (HasSides ? 1 : Math.Min(lifted?.Count ?? size.Count, MostRows)); i++)
         {
-            height += lifted is not null ? GetPlace(lifted[i]).Height : size.Height > 0 ? size.Height : Count > 0 ? GetPlace(Math.Min(index, Count - 1)).Height : Scope!.Sizes.Row;
+            height += lifted is not null || HasSides ? GetPlace(lifted?[i] ?? 0).Height : size.Height > 0 ? size.Height : Count > 0 ? GetPlace(Math.Min(index, Count - 1)).Height : Scope!.Sizes.Row;
         }
 
         var room = new RowRoom(index, Math.Round(height * _scale) / _scale, lifted);
@@ -261,7 +261,8 @@ internal sealed partial class ItemRows : Visual
         var seen = scroller.GetOffsetOnWay().Y;
         foreach (var row in _rows)
         {
-            row.GlidesFrom = row.IsLifted ? double.NaN : GetSeenTop(row.Bind.Index.Peek()) - seen;
+            var (top, left) = GetSeenPlace(row.Bind.Index.Peek());
+            (row.GlidesFrom, row.GlidesFromLeft) = (row.IsLifted ? double.NaN : top - seen, left);
         }
     }
 
@@ -274,10 +275,43 @@ internal sealed partial class ItemRows : Visual
         }
     }
 
-    /// <summary>Gets where the top of a row is seen: at its place, or further because of the room.</summary>
-    private double GetSeenTop(int index) => GetPlace(index).Top + (_room is { } room ? GetShift(room, index) : 0);
+    /// <summary>Gets whether the items can go aside for something that comes between them. Tiles do when all of them have one size: in a wall, one that comes changes the lines.</summary>
+    public bool CanMakeRoom => !HasSides || _heights.Items.GetCell(0) is not null;
 
-    /// <summary>Gets how far from its place a row is because of the room.</summary>
+    /// <summary>Gets where an item is seen: at its place, or in another one because of the room. The left is the distance from the start of the line, in each language.</summary>
+    private (double Top, double Left) GetSeenPlace(int index)
+    {
+        if (!HasSides)
+        {
+            return (GetPlace(index).Top + (_room is { } open ? GetShift(open, index) : 0), 0);
+        }
+
+        return _room is { } room && _heights.Items.GetCell(room.GetPlace(index)) is var (top, left) ? (Top + (top / _scale), left / _scale) : (GetPlace(index).Top, _heights.Items.GetSide(index).Left / _scale);
+    }
+
+    /// <summary>Gets the place of the slot in the room, with its left as the distance from the start of the line.</summary>
+    private RectF64 GetSlot(RowRoom room, double width)
+    {
+        if (!HasSides || _heights.Items.GetCell(room.FirstPlace) is not var (top, left))
+        {
+            return RectF64.FromSize(0, GetRoomTop(room), width, room.Height);
+        }
+
+        // What lands in the next lines too is marked in the first one.
+        var last = room.FirstPlace + room.Places - 1;
+        while (_heights.Items.GetCell(last) is var (other, _) && other > top)
+        {
+            last--;
+        }
+
+        return new RectF64(left / _scale, Top + (top / _scale), ((_heights.Items.GetCell(last)?.Left ?? left) + _heights.Items.GetSide(0).Width) / _scale, Top + (top / _scale) + room.Height);
+    }
+
+    /// <summary>Gets how much higher the list is because of the room.</summary>
+    private double GetGrowth(RowRoom room)
+        => room.Lifted is not null ? 0 : !HasSides ? room.Height : _heights.Items.GetCell(Count) is var (top, _) ? Math.Max(0, ((top - _heights.Items.Total) / _scale) + room.Height) : 0;
+
+    /// <summary>Gets how far below its place a row is because of the room.</summary>
     private double GetShift(RowRoom room, int index)
     {
         if (room.Lifted is not { } lifted)
@@ -305,9 +339,9 @@ internal sealed partial class ItemRows : Visual
     private double GetRoomTop(RowRoom room)
     {
         var top = room.Index < Count ? GetPlace(room.Index).Top : Count > 0 && GetPlace(Count - 1) is var (last, height) ? last + height : Top;
-        foreach (var row in room.Lifted ?? [])
+        for (var i = 0; i < room.Lifted?.Count; i++)
         {
-            top -= row < room.Index ? GetPlace(row).Height : 0;
+            top -= room.Lifted[i] is var row && row < room.Index ? GetPlace(row).Height : 0;
         }
 
         return top;
@@ -380,9 +414,23 @@ internal sealed partial class ItemRows : Visual
         return RectF64.FromSize(IsRightToLeft ? width - left - wide : left, top, wide, height);
     }
 
-    /// <summary>Gets what a row covers: the whole width of the list, or its part of a line.</summary>
+    /// <summary>Gets what a row covers: the whole width of the list, or its part of a line. In a tree it begins at the depth of the item.</summary>
     public RectF64 GetSeenBounds(int index)
-        => HasSides ? GetBounds(index) : GetPlace(index) is var (top, height) ? new RectF64(double.NegativeInfinity, top, double.PositiveInfinity, top + height) : default;
+    {
+        if (HasSides)
+        {
+            return GetBounds(index);
+        }
+
+        var ((top, height), (left, right)) = (GetPlace(index), (double.NegativeInfinity, double.PositiveInfinity));
+        if (Find(index) is { Indent: > 0 and var indent } row)
+        {
+            var (start, width) = (row.Bind.Position.Peek().X, row.Bind.Size.Peek().Width);
+            (left, right) = IsRightToLeft ? (left, start + width - indent) : (start + indent, right);
+        }
+
+        return new RectF64(left, top, right, top + height);
+    }
 
     /// <summary>Gets whether a line has several items.</summary>
     public bool HasSides => _heights.Items.HasSides;
@@ -602,7 +650,7 @@ internal sealed partial class ItemRows : Visual
         Viewer.NeededWidth = Math.Max(Viewer.Bind.NeededWidth.Peek(), heights.Widest + padding.Size.Width);
         var natural = new SizeF64(double.IsPositiveInfinity(width) ? heights.Widest : width, heights.Items.Total / _scale);
         var first = heights.Items.GetTop(Math.Min(Count, ItemsView.NaturalRows)) / _scale;
-        natural = new SizeF64(natural.Width, natural.Height + (_room is { Lifted: null } room ? room.Height : 0));
+        natural = new SizeF64(natural.Width, natural.Height + (_room is { } room ? GetGrowth(room) : 0));
         var hints = new SizeHints { Natural = natural, Min = new SizeF64(0, first), ShrinkX = 1 }.Inflate(padding);
         Viewer.KnownHeight = hints.Natural.Height;
         return hints;
@@ -647,15 +695,14 @@ internal sealed partial class ItemRows : Visual
         {
             // The version tells when a row has another index. With a dependency on each one, a row that comes back would need a new list of readers.
             var index = row.Bind.Index.Peek();
-            var ((top, height), (left, wide)) = (GetPlace(index), GetSide(index, width));
-            top += _room is { } open ? GetShift(open, index) : 0;
+            var ((top, left), height, wide) = (GetSeenPlace(index), GetPlace(index).Height, GetSide(index, width).Width);
             context.Arrange(row, RectF64.FromSize(padding.Left + left, top, wide, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
         if (_slot is { } slot && _room is { } room)
         {
             // When the room closes, the slot fades where it was.
-            context.Arrange(slot, RectF64.FromSize(padding.Left, GetRoomTop(room), width, room.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            context.Arrange(slot, GetSlot(room, width).Offset(new SizeF64(padding.Left, 0)), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
         else if (_slot is not null && Landed is var (first, count) && first + count <= Count)
@@ -1384,9 +1431,10 @@ internal sealed partial class ItemRows : Visual
         (_changes, _wayOfDrop) = (-1, null);
         foreach (var row in _rows)
         {
-            var (from, (top, height)) = (row.GlidesFrom, GetPlace(row.Bind.Index.Peek()));
+            var (from, (top, left), height) = (row.GlidesFrom, GetSeenPlace(row.Bind.Index.Peek()), GetPlace(row.Bind.Index.Peek()).Height);
+            var across = HasSides ? (row.GlidesFromLeft - left) * (IsRightToLeft ? -1 : 1) : 0;
             row.GlidesFrom = double.NaN;
-            top += (_room is { } room ? GetShift(room, row.Bind.Index.Peek()) : 0) - seen;
+            top -= seen;
             if (!isFew || row.IsLifted)
             {
                 continue;
@@ -1399,9 +1447,9 @@ internal sealed partial class ItemRows : Visual
                     row.StartGlide().Come(motion);
                 }
             }
-            else if (Math.Abs(from - top) * _scale >= .5 && Math.Abs(from - top) <= viewport && Math.Min(from, top) < viewport && Math.Max(from, top) + height > 0)
+            else if ((Math.Abs(from - top) * _scale >= .5 || Math.Abs(across) * _scale >= .5) && Math.Abs(from - top) <= viewport && Math.Min(from, top) < viewport && Math.Max(from, top) + height > 0)
             {
-                row.StartGlide().GlideFrom(from - top, motion);
+                row.StartGlide().GlideFrom(new SizeF64(across, from - top), motion);
             }
         }
     }

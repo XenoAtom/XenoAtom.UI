@@ -90,6 +90,10 @@ internal abstract class ItemLayout
     /// <summary>Gets whether the height of the lines does not depend on what the items show, in a list with several items in a line.</summary>
     public virtual bool IsFixedHeight => false;
 
+    /// <summary>Gets where each place for an item begins, also the one behind the last item, or <see langword="null"/> when the place of an item depends on the others.</summary>
+    /// <param name="place">The number of the place.</param>
+    public virtual (long Top, int Left)? GetCell(int place) => null;
+
     /// <summary>Gets where an item is in its line, and how wide it is.</summary>
     public virtual (int Left, int Width) GetSide(int index) => throw new NotSupportedException();
 

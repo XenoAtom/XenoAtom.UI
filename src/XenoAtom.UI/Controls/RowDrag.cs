@@ -119,8 +119,10 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         var place = step < 0 ? rows[0] - (isTogether ? 1 : 0) : rows[^1] + (isTogether ? 2 : 1);
         if (place >= 0 && place <= list.RowCount)
         {
+            list.Rows.KeepPlacesForDrop();
             Move(rows, place);
             list.GoTo(list.IndexOf(key));
+            Land(list.IndexOf(key), 1, isOwn: true);
         }
 
         return true;
@@ -211,6 +213,17 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         }
     }
 
+    /// <summary>Shows and says where rows have landed, also when somebody has moved them with the keyboard.</summary>
+    /// <param name="first">The first one of them.</param>
+    /// <param name="count">How many of them are together.</param>
+    /// <param name="isOwn">Whether they were in this list before.</param>
+    private void Land(int first, int count, bool isOwn)
+    {
+        list.Rows.MarkLanded(first, count);
+        var words = UIStrings.Of(list);
+        list.SystemWindow?.Announce(isOwn ? UIText.FillCount(words.GetMovedTo(first + 1), first + 1) : UIText.FillCount(words.GetAddedCount(count), count));
+    }
+
     /// <summary>Finds the row at the place of a drop.</summary>
     /// <param name="e">The drop.</param>
     /// <param name="depth">How far down in the row it is, from 0 to 1, and in a line of tiles how far from the start of the tile.</param>
@@ -284,8 +297,12 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     /// <summary>Lets the rows make room at a place. A list in which a drop can go onto a row stays as it is, because the row to which somebody goes would run away.</summary>
     private void MakeRoom(DropEvent e, DragData? data)
     {
-        e.HasRoom = !list.Rows.HasSides && !_on.Exists(target => target.TryFind(data, out _));
-        _places = _lifted is { } lifted ? list.FindRows(lifted.Keys) : null;
+        e.HasRoom = list.Rows.CanMakeRoom && !HasOn(data);
+        if (_lifted is { } lifted && !IsRight(_places, lifted.Keys))
+        {
+            _places = list.FindRows(lifted.Keys);
+        }
+
         if (e.HasRoom && !(IsOwn(data) && _places is { Count: 0 }))
         {
             list.Rows.MakeRoom(_room, _lifted is not null && IsOwn(data) ? _places : null, data?.Rows is { } rows ? (rows.Count, rows.Size.Height) : (1, 0));
@@ -294,6 +311,34 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         {
             list.Rows.CloseRoom();
         }
+    }
+
+    /// <summary>Gets whether rows are still where they were found. It is asked for each move, so it makes no list.</summary>
+    private bool IsRight(List<int>? places, TKey[] keys)
+    {
+        for (var i = 0; i < keys.Length; i++)
+        {
+            if (places?.Count != keys.Length || list.GetKeyAt(places[i]) is not (true, { } key) || !EqualityComparer<TKey>.Default.Equals(key, keys[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Gets whether a drop onto a row is possible.</summary>
+    private bool HasOn(DragData? data)
+    {
+        for (var i = 0; i < _on.Count; i++)
+        {
+            if (_on[i].TryFind(data, out _))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Finds the place between two rows, and shows a line there.</summary>
@@ -440,7 +485,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
                 _new = findNew();
                 if (_new is var (first, count))
                 {
-                    Owner.List.Rows.MarkLanded(first, count);
+                    Owner.Land(first, count, isOwn: false);
                 }
             }
             else
@@ -522,7 +567,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
                 Owner.Move(rows, place);
                 if (Owner.List.FindRows(((Dragged)content).Keys) is { Count: > 0 } landed)
                 {
-                    Owner.List.Rows.MarkLanded(landed[0], landed.Count);
+                    Owner.Land(landed[0], landed.Count, isOwn: true);
                 }
             }
         }
