@@ -694,6 +694,23 @@ public partial class Window
         }
     }
 
+    /// <summary>Gets whether a window to which this one belongs asks now whether it can close.</summary>
+    internal bool IsAskedWithOwner
+    {
+        get
+        {
+            for (var owner = BelongsTo; owner is not null; owner = owner.BelongsTo)
+            {
+                if (owner._isAsking)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>Asks this window and all that belong to it, also those that open while an answer is awaited.</summary>
     /// <returns>Whether it can close.</returns>
     private async ValueTask<bool> AskAllAsync(object opening, CloseReason reason)
