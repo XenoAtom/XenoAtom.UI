@@ -14,18 +14,20 @@ namespace XenoAtom.UI.Tests;
 [TestClass]
 public sealed class DockLayoutsTests
 {
-    private static DockLayout Run => new DockLayout(new DockGroup()).WithTools(DockSide.Right, new DockGroup("output", "files"), 300);
+    private static DockLayout Run => new DockLayout(new DockGroup()).WithTools(DockSide.Right, DockSplit.Column("output", "files"), 300);
 
     [TestMethod]
     public void AnotherLayout_MovesTheTools_AndKeepsTheDocuments()
     {
         using var ide = Create();
+        var row = ide.Tab("files").View;
         var (files, outline) = (ide.Content("files"), ide.Content("outline"));
         ide.Drag("problems", new PointF64(995, 300));
         ide.Dock.ShowLayout("run");
         ide.App.Turn();
         Assert.AreEqual("a.cs, b.cs", ide.Documents);
         Assert.AreEqual(DockSide.Right, ide.Dock.Layout.SideOf("files"));
+        Assert.AreSame(row, ide.Tab("files").View, "The group goes to its place, so somebody sees where it is now.");
         Assert.AreEqual("run", ide.Dock.LayoutName);
         ide.Dock.Show("c.cs", DockPlace.Documents);
         ide.Dock.ShowLayout("edit");

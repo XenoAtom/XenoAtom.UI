@@ -21,6 +21,9 @@ public class TimbreTab : ControlRenderer<Tab>
     // A longer name ends with "…".
     private const double Longest = 240;
 
+    // Behind the icon of a tab in a docking area.
+    private const double LeastText = 32;
+
     // With less room for the icon and the name nobody knows which tab it is.
     private const double Shortest = 40;
 
@@ -41,7 +44,10 @@ public class TimbreTab : ControlRenderer<Tab>
         }
 
         var natural = context.RoundUp(new SizeF64(side + width + end, Math.Max(context.Sizes.Control + 4, label.Height)));
-        return new SizeHints { Min = new SizeF64(Math.Min(natural.Width, side + Shortest + end), natural.Height), Natural = natural, ShrinkX = 1 };
+
+        // In a narrow pane the open tab stays: with its icon or some letters, and without the cross.
+        var least = control.View?.Dock is null ? side + Shortest + end : (2 * side) + (control.Icon is null ? Shortest : context.Sizes.Icon);
+        return new SizeHints { Min = new SizeF64(Math.Min(natural.Width, least), natural.Height), Natural = natural, ShrinkX = 1 };
     }
 
     /// <inheritdoc/>
@@ -51,6 +57,11 @@ public class TimbreTab : ControlRenderer<Tab>
         var (bounds, side, closeSide) = (context.Bounds, context.Round(Side), context.Round(CloseSide));
         var close = context.Measure(control.ClosePart, LayoutConstraints.Unbounded).Natural.Width;
         var end = GetEnd(control, close, closeSide, context.Round(Gap), side);
+        if (control.View?.Dock is not null && bounds.Width < side + Math.Min(Shortest, context.Measure(control.LabelPart, new LayoutConstraints(Longest, double.PositiveInfinity)).Natural.Width) + end)
+        {
+            (close, end) = (0, side);
+        }
+
         context.Arrange(control.LabelPart, new RectF64(Math.Min(side, bounds.Width), 0, Math.Max(Math.Min(side, bounds.Width), bounds.Width - end), bounds.Height), HorizontalAlignment.Start, VerticalAlignment.Center);
         context.Arrange(control.ClosePart, new RectF64(Math.Max(0, bounds.Width - closeSide - close), 0, Math.Max(0, bounds.Width - closeSide), bounds.Height), HorizontalAlignment.Center, VerticalAlignment.Center);
     }
@@ -60,7 +71,20 @@ public class TimbreTab : ControlRenderer<Tab>
     {
         ArgumentNullException.ThrowIfNull(control);
         DrawFace(control, context);
-        context.Draw(control.LabelPart, GetInk(control));
+        var (part, icon) = (control.LabelPart, context.Theme.Sizes.Icon);
+        if (control is { View.Dock: not null, Icon: not null } && part.Size.Width < icon + LeastText)
+        {
+            // Less than a few letters says nothing, so there is only the icon.
+            using (context.Clipping(RectF64.FromSize(control.IsRightToLeft ? part.Position.X + part.Size.Width - icon : part.Position.X, 0, icon, context.Bounds.Height)))
+            {
+                context.Draw(part, GetInk(control));
+            }
+        }
+        else
+        {
+            context.Draw(part, GetInk(control));
+        }
+
         if (control.IsPreview)
         {
             var label = control.LabelPart;
@@ -69,6 +93,11 @@ public class TimbreTab : ControlRenderer<Tab>
 
         if (control.ClosePart is { IsVisible: true } close)
         {
+            if (close.Size.Width == 0)
+            {
+                return;
+            }
+
             DrawMark(control, context, RectF64.FromSize(close.Position.X, close.Position.Y, close.Size.Width, close.Size.Height));
 
             // It draws nothing itself, and the pointer finds only what is drawn.

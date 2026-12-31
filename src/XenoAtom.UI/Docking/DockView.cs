@@ -65,6 +65,9 @@ public sealed partial class DockView : Visual, IDockRoom
     // What has the keyboard now, or had it last in this view.
     private Visual? _lastInPeek;
 
+    // What the code of the app says.
+    private DockLayout? _first;
+
     // The layout of which the app has heard.
     private DockLayout? _told;
 
@@ -107,7 +110,10 @@ public sealed partial class DockView : Visual, IDockRoom
     /// <summary>Gets the pane that had the keyboard last, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
     public DockPane? ActivePane => FindRecent(documentsOnly: false);
 
-    /// <summary>Gets the document that had the keyboard last, or <see langword="null"/>. It stays the same while a tool has the keyboard.</summary>
+    /// <summary>
+    /// Gets the document that had the keyboard last, or the first one that is seen while nobody has used one, or <see langword="null"/> without documents. It stays the same while a tool has the
+    /// keyboard.
+    /// </summary>
     public DockPane? ActiveDocument => FindRecent(documentsOnly: true);
 
     /// <summary>Gets all panes that are open and that the app has, wherever they are. A function that reads them runs again when they change.</summary>
@@ -341,6 +347,17 @@ public sealed partial class DockView : Visual, IDockRoom
     }
 
     /// <inheritdoc/>
+    protected internal override void OnReloaded(Visual old)
+    {
+        // What the code says of the layout now comes first when it says something else than before.
+        if (old is DockView view && CanChange && view._first is { } first && first.Equals(_first ?? Bind.Layout.Peek()))
+        {
+            TakeLayouts(view);
+            Layout = view.Bind.Layout.Peek();
+        }
+    }
+
+    /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.Group;
 
     /// <inheritdoc/>
@@ -473,9 +490,12 @@ public sealed partial class DockView : Visual, IDockRoom
     {
         var (layout, strips, above, empty) = (Shown, Strips, Peeked, EmptyContent);
         _ = Version;
+        _first ??= layout;
         using var untracked = Run.Untracked();
         var drag = _drag is { IsLifted: true } held ? held : null;
         _shown.Arrange(layout, new RectF64(0, 0, 4096, 4096), 0, 1);
+
+        KeepViews(layout);
 
         // Those that go somewhere else leave first, because a tab is in one row only.
         foreach (var (id, view) in _views)
@@ -551,6 +571,31 @@ public sealed partial class DockView : Visual, IDockRoom
         if (drag is null)
         {
             MoveFocus(layout);
+        }
+    }
+
+    /// <summary>
+    /// Another layout, such as a named one or one from a file, has groups of its own. One that has the open pane of a group that was seen goes on with its row, so it moves to its next place and
+    /// is not made again.
+    /// </summary>
+    private void KeepViews(DockLayout layout)
+    {
+        foreach (var (group, _) in _shown.Groups)
+        {
+            if (_views.ContainsKey(group.Id))
+            {
+                continue;
+            }
+
+            foreach (var (id, view) in _views)
+            {
+                if (view.OpenTab is { } tab && _byTab.TryGetValue(tab, out var pane) && group.IndexOf(pane.Key) >= 0 && FindGroup(layout, id) is null)
+                {
+                    _views.Remove(id);
+                    _views.Add(group.Id, view);
+                    break;
+                }
+            }
         }
     }
 
@@ -695,11 +740,11 @@ public sealed partial class DockView : Visual, IDockRoom
         {
             tab.GetEffects().Bind.Animation.BindTo(new Computed<Motion>(() => tab.IsDragged || tab.IsLifted ? Motion.None : tab.ControlMotions.Glide));
 
-            // The same color as the plate behind it, so it is only seen while the content flies to its place.
+            // At its place the content lies on the plate of its group. It has one of its own only while it flies there.
             var page = tab.Page;
             page.GetEffects().Bind.Frame.BindTo(new Computed<VisualFrame?>(() => page.Scope is not { } scope ? null : new VisualFrame
             {
-                Surface = new SceneFrame { Theme = scope.Theme, Radius = scope.Sizes.PlateRadius, Relief = Relief.None, Small = new SceneFrame { Theme = scope.Theme, Radius = scope.Sizes.PlateRadius, Relief = Relief.Lit, Shadow = scope.Theme.FloatShadow } },
+                Surface = new SceneFrame { Theme = scope.Theme, Radius = scope.Sizes.PlateRadius, Strength = 0, Relief = Relief.None, Small = new SceneFrame { Theme = scope.Theme, Radius = scope.Sizes.PlateRadius, Relief = Relief.Lit, Shadow = scope.Theme.FloatShadow } },
             }));
         }
 
@@ -746,6 +791,20 @@ public sealed partial class DockView : Visual, IDockRoom
             if (layout.Find(key) is { IsClosed: false } && Find(key) is { } pane && (!documentsOnly || pane.IsDocument))
             {
                 return pane;
+            }
+        }
+
+        if (!documentsOnly)
+        {
+            return null;
+        }
+
+        // At the start nobody has used one, and the user sees the first one.
+        foreach (var group in DockLayout.GroupsOf(layout.Documents))
+        {
+            if (group.Selected is { } selected && Find(selected) is { IsDocument: true } first)
+            {
+                return first;
             }
         }
 

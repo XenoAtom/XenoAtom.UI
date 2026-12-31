@@ -3,14 +3,18 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Docking;
 
 /// <summary>The end of the row of tabs of a group: what the open pane brings itself, and the buttons of the view.</summary>
-internal sealed class DockHead : Visual
+internal sealed partial class DockHead : Visual
 {
     private const double Gap = 2;
+
+    // With less room nobody can use a field in it.
+    private const double LeastTools = 60;
 
     private readonly Button _pin;
     private readonly Button _menu;
@@ -40,6 +44,12 @@ internal sealed class DockHead : Visual
             return button;
         }
     }
+
+    [Bindable(Kind = PropertyKind.Picture)]
+    private partial bool HasMenu { get; set; } = true;
+
+    [Bindable(Kind = PropertyKind.Picture)]
+    private partial bool HasTools { get; set; } = true;
 
     /// <summary>Shows what belongs to the open pane.</summary>
     /// <param name="tools">What it brings, or <see langword="null"/>.</param>
@@ -89,18 +99,44 @@ internal sealed class DockHead : Visual
     }
 
     /// <inheritdoc/>
+    internal override bool ShowsChild(Visual child) => ReferenceEquals(child, _menu) ? HasMenu : !ReferenceEquals(child, _tools) || HasTools;
+
+    /// <inheritdoc/>
     protected override void OnArrange(ArrangeContext context)
     {
-        // The buttons are at the end, and the tools of the pane get what is left.
+        // Without room for all, first what the pane brings goes, and then the menu, which is also at the tab.
+        _ = Children;
         var (right, gap) = (context.Bounds.Width, context.Round(Gap));
-        var children = Children;
-        for (var i = children.Length - 1; i >= 0; i--)
+        var (menu, pin) = (Measure(context, _menu).Natural.Width + gap, _pin.IsCollapsed ? 0 : Measure(context, _pin).Natural.Width + gap);
+        HasMenu = _pin.IsCollapsed || menu + pin <= right + .01;
+        Place(context, _menu, HasMenu ? menu - gap : 0, ref right, gap);
+        Place(context, _pin, Math.Max(0, pin - gap), ref right, gap);
+        if (_tools is { } tools)
         {
-            var child = children[i];
-            var width = context.Measure(child, new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Natural.Width;
-            width = child.IsCollapsed ? 0 : Math.Min(width, Math.Max(0, right - gap));
-            context.Arrange(child, new RectF64(right - width, 0, right, context.Bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Center);
-            right -= child.IsCollapsed ? 0 : width + gap;
+            var hints = Measure(context, tools);
+            HasTools = right - gap >= Math.Min(hints.Natural.Width, Math.Max(hints.Min.Width, LeastTools));
+            Place(context, tools, HasTools ? Math.Min(hints.Natural.Width, right - gap) : 0, ref right, gap);
+        }
+
+        static SizeHints Measure(ArrangeContext context, Visual child) => context.Measure(child, new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height));
+
+        static void Place(ArrangeContext context, Visual child, double width, ref double right, double gap)
+        {
+            width = Math.Min(width, Math.Max(0, right));
+            context.Arrange(child, width > 0 ? new RectF64(right - width, 0, right, context.Bounds.Height) : default, HorizontalAlignment.Stretch, VerticalAlignment.Center);
+            right -= width > 0 ? width + gap : 0;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnRender(DrawContext context)
+    {
+        foreach (var child in Children)
+        {
+            if (ShowsChild(child))
+            {
+                context.Draw(child);
+            }
         }
     }
 }

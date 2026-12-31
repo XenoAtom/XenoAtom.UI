@@ -177,6 +177,23 @@ public partial class DockView
         return true;
     }
 
+    /// <summary>Takes what the user has changed in the layouts of the view that this one replaces while somebody writes the app.</summary>
+    private void TakeLayouts(DockView old)
+    {
+        foreach (var layout in _layouts)
+        {
+            if (old.FindLayout(layout.Name) is { } known && known.Defaults.Equals(layout.Defaults))
+            {
+                layout.Current = known.Current;
+            }
+        }
+
+        if (FindLayout(old.Bind.LayoutName.Peek()) is { } shown)
+        {
+            LayoutName = shown.Name;
+        }
+    }
+
     private void Go(DockLayout next, DockLayout current)
     {
         // A change in one layout means nothing in the other one.

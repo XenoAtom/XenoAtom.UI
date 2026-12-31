@@ -16,7 +16,7 @@ public class TimbreTabView : ControlRenderer<TabView>
     private const double ButtonGap = 2;
 
     // So much room the tabs keep beside what is at the end of the row.
-    private const double LeastTabs = 90;
+    private const double LeastTabs = 100;
 
     /// <summary>Gets the renderer.</summary>
     public static TimbreTabView Default { get; } = new();

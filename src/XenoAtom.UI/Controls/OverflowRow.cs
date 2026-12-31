@@ -272,6 +272,12 @@ internal sealed partial class OverflowRow : Panel
             next.Clear();
         }
 
+        if (showsMore && !isTooNarrow && !LeavesOut(items, next))
+        {
+            // Only one is there, and it gets narrower. Nothing has to stand for others.
+            (showsMore, room) = (false, bounds.Width);
+        }
+
         if (hasLeftOut != _hasLeftOut || showsMore != _showsMore || isTooNarrow != _isTooNarrow || !next.SequenceEqual(_isShown))
         {
             _isShown = _isShown.Length == items.Length ? _isShown : new bool[items.Length];
@@ -409,6 +415,19 @@ internal sealed partial class OverflowRow : Panel
         foreach (var item in items)
         {
             if (!item.IsCollapsed && canStandFor(item))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool LeavesOut(ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown)
+    {
+        for (var i = 0; i < items.Length; i++)
+        {
+            if (!isShown[i] && items[i] is not Rule && !items[i].IsCollapsed)
             {
                 return true;
             }

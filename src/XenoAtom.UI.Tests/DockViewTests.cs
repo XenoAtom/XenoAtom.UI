@@ -30,6 +30,7 @@ public sealed class DockViewTests
     public void ActiveDocument_StaysWhileAToolHasTheKeyboard()
     {
         using var ide = new DockStage(DockStage.Ide);
+        Assert.AreEqual("a.cs", ide.Dock.ActiveDocument!.Title, "The first one that is seen.");
         ide.Click(ide.Content("a.cs"));
         Assert.AreEqual("a.cs", ide.Dock.ActiveDocument!.Title);
         ide.Click(ide.Content("files"));

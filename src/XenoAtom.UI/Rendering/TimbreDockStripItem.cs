@@ -61,8 +61,10 @@ public class TimbreDockStripItem : ControlRenderer<DockStripItem>
 
         if (pane.Badge is { Length: > 0 } badge)
         {
-            var width = Math.Min(bounds.Width, Math.Max(BadgeHeight, context.MeasureText(badge, TextKind.Caption).Width + 6));
-            DrawBadge(control, context, RectF64.FromSize(control.IsRightToLeft ? 0 : bounds.Right - width, 0, width, BadgeHeight), badge);
+            var text = context.MeasureText(badge, TextKind.Caption);
+            var height = Math.Max(BadgeHeight, Math.Ceiling(text.Height));
+            var width = Math.Min(bounds.Width, Math.Max(height, text.Width + 6));
+            DrawBadge(control, context, RectF64.FromSize(control.IsRightToLeft ? 0 : bounds.Right - width, 0, width, height), badge);
         }
         else if (pane.WantsAttention)
         {
@@ -97,7 +99,7 @@ public class TimbreDockStripItem : ControlRenderer<DockStripItem>
     {
         ArgumentNullException.ThrowIfNull(control);
         var isUrgent = control.Pane.WantsAttention;
-        context.Fill(place, BadgeHeight / 2, isUrgent ? ThemeColor.Signal : ThemeColor.Accent);
+        context.Fill(place, place.Height / 2, isUrgent ? ThemeColor.Signal : ThemeColor.Accent);
         context.Text(text, place, TextKind.Caption, isUrgent ? ThemeColor.OnSignal : ThemeColor.OnAccent, TextAlign.Center);
     }
 
