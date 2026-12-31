@@ -69,6 +69,8 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'wayland' }}
       - run: eng/windows/check-wayland-user.sh $CHECKS software --pictures pictures/wayland-user
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'wayland' }}
+      - run: eng/windows/check-wayland-user.sh $CHECKS inspector covered-window --pictures pictures/wayland-user-vulkan # one window covers another one, for which the driver waits
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'wayland' }}
       - run: CHECK_COMPOSITOR=sway eng/windows/check-wayland-user.sh $CHECKS software title-pointers
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.display == 'wayland' }}
       - run: CHECK_SCALE=2 eng/windows/check-wayland.sh $CHECKS software wayland-screen wayland-popup --pictures pictures/wayland-scale

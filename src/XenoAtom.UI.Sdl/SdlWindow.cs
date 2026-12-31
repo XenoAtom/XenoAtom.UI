@@ -64,6 +64,17 @@ internal sealed partial class SdlWindow : IPlatformWindow
     // When somebody has asked for a frame that has not come yet.
     private TimeSpan? _frameRequest;
 
+    // With Wayland, a window that has not been asked for its next frame for so long is one that nobody sees. A compositor that is busy needs less.
+    private static readonly TimeSpan s_unseenAfter = TimeSpan.FromMilliseconds(500);
+
+    // What tells when the compositor of Wayland wants the next frame, the size of the last one in pixels, and until when it can still be on its way to the display.
+    private WantedFrames? _wanted;
+    private Size32 _givenSize;
+    private TimeSpan _givenEnd;
+
+    // The compositor has asked for no frame until then.
+    private bool _isUnseen;
+
     public SdlWindow(SdlPlatform platform, in WindowRequest wanted, IWindowSink sink)
     {
         var request = Remember(platform, wanted, out var placement);
@@ -80,10 +91,12 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 _metrics = GetMetrics();
                 _surface = platform.Surfaces.Create(_handle, _isTransparent);
                 _background = _isTransparent ? null : WindowBackground.Create(_handle);
+                _wanted = CreateWanted();
                 OfferDrops();
             }
             catch
             {
+                _wanted?.Dispose();
                 _surface?.Dispose();
                 DestroyNativeWindow();
                 throw;
@@ -134,6 +147,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             (_normalSize, _restoresSize) = (request.Size, _state != 0);
             StartPlacement(request, placement);
             _surface = platform.Surfaces.Create(_handle, isTransparent: false);
+            _wanted = CreateWanted();
 
             // The last one, because it has to end before the window.
             _screenReader = sink.Semantics is { } semantics ? platform.ScreenReaders?.Connect(GetNativeWindow(), semantics) : null;
@@ -142,6 +156,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             _windowsFrame?.Dispose();
             _background?.Dispose();
+            _wanted?.Dispose();
             _surface?.Dispose();
             DestroyNativeWindow();
             throw;
@@ -180,7 +195,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     public SizeF64 Size => _metrics.Size;
 
     /// <summary>Gets when it is time for the next frame, or <see langword="null"/> when nobody wants one.</summary>
-    public TimeSpan? FrameDueAt => _frameRequest is { } requested ? _pace.GetNext(requested) : null;
+    public TimeSpan? FrameDueAt => _frameRequest is not { } requested ? null : IsGiven(_metrics.Pixels) ? _givenEnd : _pace.GetNext(requested);
 
     /// <summary>
     /// Gets the units of the layout in one step of the coordinates of SDL. Those are pixels on Windows and with X11, and points on macOS and with Wayland.
@@ -372,6 +387,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     public void TellFrameDue()
     {
         _pace.EndTurn();
+        UpdateUnseen();
         if (FrameDueAt is not { } due || due > Now)
         {
             return;
@@ -437,13 +453,20 @@ internal sealed partial class SdlWindow : IPlatformWindow
         set => _pace.Interval = value;
     }
 
-    public bool CanPresent => _pace.CanPresent(Now);
+    public bool CanPresent => _isUnseen || (!IsGiven(_metrics.Pixels) && _pace.CanPresent(Now));
 
     /// <summary>Gets or sets the background that the system shows beside the picture. A test has one of its own.</summary>
     internal WindowBackground? Background
     {
         get => _background;
         set => _background = value;
+    }
+
+    /// <summary>Gets or sets what tells when the window system wants the next frame. A test plays it.</summary>
+    internal WantedFrames? Wanted
+    {
+        get => _wanted;
+        set => _wanted = value;
     }
 
     /// <summary>Gets how many frames the window system has got.</summary>
@@ -454,7 +477,14 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public PresentResult Present(in WindowFrame frame)
     {
+        var pixels = _wanted is null ? default : GetMetrics().Pixels;
+        if (IsGiven(pixels))
+        {
+            return _isUnseen ? PresentResult.Hidden : PresentResult.Later;
+        }
+
         var (presented, given) = (_surface.FrameCount, Now);
+        _wanted?.Begin();
         SetBackground(frame.Background);
         var wasChanging = _isChanging;
         _isChanging = true;
@@ -466,10 +496,17 @@ internal sealed partial class SdlWindow : IPlatformWindow
         finally
         {
             _isChanging = wasChanging;
+            if (_surface.FrameCount == presented)
+            {
+                // Nobody answers a frame that was not given.
+                _wanted?.Forget();
+            }
         }
 
         if (_surface.FrameCount != presented)
         {
+            (_givenSize, _givenEnd) = (pixels, Now + s_unseenAfter);
+
             // The first frame of a popup tells whether it needs one.
             SetBackground(frame.Background);
             _background?.OnPresented();
@@ -648,6 +685,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _screenReader?.Dispose();
             _windowsFrame?.Dispose();
             _background?.Dispose();
+            _wanted?.Dispose();
             _surface.Dispose();
             if (hasDialog)
             {
@@ -747,7 +785,45 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _pace.EndLate();
         }
 
-        Sink.StateChanged(state);
+        TellState();
+    }
+
+    /// <summary>Tells what SDL and the compositor say together.</summary>
+    private void TellState() => Sink.StateChanged(_isUnseen ? _state | WindowState.Covered : _state);
+
+    /// <summary>
+    /// Gets whether the compositor has the last frame and has not asked for the next one. Images of another size are new ones, for which no driver waits, and the compositor needs a frame
+    /// with them also when nobody sees the window.
+    /// </summary>
+    /// <param name="pixels">The size of the next frame.</param>
+    private bool IsGiven(Size32 pixels) => _wanted is { IsWaiting: true } && pixels == _givenSize;
+
+    /// <summary>Finds out whether somebody can see the window, from what the compositor wants. Nothing asks while the window has no new frame.</summary>
+    private void UpdateUnseen()
+    {
+        if (_wanted is not { } wanted)
+        {
+            return;
+        }
+
+        var isUnseen = wanted.IsWaiting && (_isUnseen || (_frameRequest is not null && Now >= _givenEnd));
+        if (isUnseen != _isUnseen)
+        {
+            _isUnseen = isUnseen;
+            TellState();
+        }
+    }
+
+    private WaylandFrames? CreateWanted() => OperatingSystem.IsLinux() && _platform.IsWayland ? new WaylandFrames(GetPointer(_handle, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER), OnWanted) : null;
+
+    /// <summary>Called when the compositor wants the next frame. The window can wait for it, or was not seen until now.</summary>
+    internal void OnWanted()
+    {
+        _pace.OnWanted(Now);
+        if (_frameRequest is not null || _isUnseen)
+        {
+            _platform.Wake();
+        }
     }
 
     /// <summary>Gets an object of the window system that belongs to a window.</summary>
