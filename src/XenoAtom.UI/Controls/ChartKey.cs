@@ -60,7 +60,7 @@ internal sealed class ChartKeys : Visual
     /// <summary>Gets the names.</summary>
     public ReadOnlySpan<Visual> Items => Children;
 
-    /// <summary>Gets the size of the largest name, after the names were measured.</summary>
+    /// <summary>Gets the size of the largest name, after the names were measured. It is the same for each width of the chart: a layout can measure it for one that it does not get.</summary>
     public SizeF64 Largest { get; private set; }
 
     public void Add(ChartKey key) => AddChild(key);
@@ -84,8 +84,9 @@ internal sealed class ChartKeys : Visual
         Largest = default;
         foreach (var child in Children)
         {
-            var size = context.Measure(child, new LayoutConstraints(room, double.PositiveInfinity)).Natural;
+            var size = context.Measure(child, LayoutConstraints.Unbounded).Natural;
             Largest = SizeF64.Max(Largest, size);
+            size = new SizeF64(Math.Min(size.Width, room), size.Height);
             if (x > 0 && x + size.Width > room)
             {
                 (x, y, line) = (0, y + line, 0);
@@ -107,7 +108,7 @@ internal sealed class ChartKeys : Visual
         for (var i = 0; i < Children.Length; i++)
         {
             var child = Children[i];
-            var size = context.Measure(child, new LayoutConstraints(room, double.PositiveInfinity)).Natural;
+            var size = context.Measure(child, LayoutConstraints.Unbounded).Natural;
             size = new SizeF64(Math.Min(size.Width, i < ends.Length ? room - left : room), size.Height);
             if (i < ends.Length)
             {

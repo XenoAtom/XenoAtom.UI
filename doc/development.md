@@ -200,7 +200,10 @@ With Wayland, only some compositors let a program play the user. Those of wlroot
 ```sh
 eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll software
 CHECK_COMPOSITOR=sway eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll software title-pointers
+eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll inspector covered-window
 ```
+
+The last line is with Vulkan: a driver can wait for a compositor that asks a covered window for no more frames, and this must not hold up the other windows.
 
 Weston runs the list with Vulkan, and nobody plays the user there. `wayland-screen` and `wayland-popup` find the window in a picture of the whole screen that Weston takes, and `CHECK_SCALE=2` makes the desktop larger:
 

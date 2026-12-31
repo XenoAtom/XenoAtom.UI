@@ -58,7 +58,7 @@ new ListView<Task, int>(tasks, …)
 
 A [`DataGrid`](grids.md) and a [`TileView`](lists.md#tiles) have the same methods.
 
-- **What is dragged** is the row that was pressed, or all selected rows when it is one of them. So a press on one of several selected rows selects it alone only when the button goes up. The function gets the items in the order of the list.
+- **What is dragged** is the row that was pressed, or all selected rows when it is one of them. So a press on one of several selected rows selects it alone only when the button goes up. The function gets the items in the order of the list. A drag that begins beside the items draws [a rectangle](lists.md#with-a-rectangle) that selects, and so does one from the free part of a row in a [`DataGrid`](grids.md#what-the-user-does).
 - **`CanMoveItems`** moves them in the `BindableList` of the app, and `Ended` hears `None`, because nobody else has taken them. With the keyboard it is Alt and an arrow, for tiles the one to the left or the right: it moves the current row, or all selected ones when it is one of them. Rows that are apart come together.
 - **On a row or between two:** with both, the upper and the lower quarter of a row are for the place between two. Of a tile it is the first and the last quarter of its width, and the room between two tiles. What no row takes goes to the `Drop` of the list.
 - **A list that filters, sorts or groups** has no place between two rows that says something, so there nothing moves and nothing drops between them. The same goes for items that are loaded later. While a selected item is not loaded, no drag begins.

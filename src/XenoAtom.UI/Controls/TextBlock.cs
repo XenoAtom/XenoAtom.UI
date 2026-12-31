@@ -143,6 +143,9 @@ public sealed partial class TextBlock : Visual, ISelectableText, ITextRegion
     TextLines? ISelectableText.Shown => Shown;
 
     /// <inheritdoc/>
+    ReadOnlySpan<char> ISelectableText.Text => Shown is { } lines ? lines.Text : default;
+
+    /// <inheritdoc/>
     protected internal override bool IsFocusable => Selection?.Own is not null;
 
     /// <inheritdoc/>

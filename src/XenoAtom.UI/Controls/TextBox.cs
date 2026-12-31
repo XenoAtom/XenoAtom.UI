@@ -34,6 +34,8 @@ public partial class TextBox : TextField
     /// <summary>Initializes a new instance of the <see cref="TextBox"/> class.</summary>
     public TextBox() : base(new FieldDocument(), isSecret: false) => Text = "";
 
+    private protected TextBox(ITextRule rule) : base(new FieldDocument(), isSecret: false, rule) => Text = "";
+
     /// <summary>Gets or sets the text.</summary>
     /// <remarks>
     /// It changes with each key. When nobody has given it a source, the <see langword="string"/> is only made when somebody reads it. A source such as a
@@ -145,9 +147,10 @@ public partial class TextBox : TextField
         if (!_isDocument && text != _known)
         {
             _known = text;
-            if (!text.AsSpan().SequenceEqual(Document.ToString()))
+            var shown = GetShown(text);
+            if (!shown.AsSpan().SequenceEqual(Document.ToString()))
             {
-                Editor.Load(text);
+                Editor.Load(shown);
             }
         }
     }
@@ -169,13 +172,13 @@ public partial class TextBox : TextField
         else
         {
             // Before the write: the source can answer with another text.
-            _known = Document.ToString();
+            _known = GetText();
             Text = _known;
             if (Bind.Text.Peek() != _known)
             {
                 // When its answer is the text that it had before, nothing changes there, and nobody else would tell this field of it.
                 using var untracked = Run.Untracked();
-                var (written, caret) = (_known, Editor.Selection.Caret.Index);
+                var (written, caret) = (Document.ToString(), Editor.Selection.Caret.Index);
                 ReadText();
                 if (TryGetPlace(written, Document.ToString(), caret, out var place))
                 {
@@ -186,6 +189,12 @@ public partial class TextBox : TextField
             }
         }
     }
+
+    /// <summary>Gets what the field shows for a text of the app.</summary>
+    private protected virtual string GetShown(string text) => text;
+
+    /// <summary>Gets the text for the app.</summary>
+    private protected virtual string GetText() => Document.ToString();
 
     /// <summary>Gets where a caret of one text is in another one: after the same text, or else before the same text.</summary>
     private static bool TryGetPlace(ReadOnlySpan<char> from, ReadOnlySpan<char> to, int caret, out int place)
@@ -225,15 +234,15 @@ public partial class TextBox : TextField
             }
 
             _ = box.TextVersion;
-            return box.Document.ToString();
+            return box.GetText();
         }
 
         public override void SetValue(object owner, string value)
         {
             var box = (TextBox)owner;
-            if (!(value ?? "").AsSpan().SequenceEqual(box.Document.ToString()))
+            if (box.GetShown(value ?? "") is var shown && !shown.AsSpan().SequenceEqual(box.Document.ToString()))
             {
-                box.Editor.Load(value ?? "");
+                box.Editor.Load(shown);
                 box.TextVersion++;
                 box.ShowText();
             }

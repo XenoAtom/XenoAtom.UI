@@ -67,7 +67,7 @@ var form = new VStack(
     new PasswordBox().Name("Password").OnCommitted(_ => Connect()));
 ```
 
-A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees. For what somebody searches there is a [`SearchBox`](lists.md#only-some-items-in-another-order).
+A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees. For a text with a fixed form there is a [`MaskedInput`](#a-text-with-a-fixed-form), and for what somebody searches a [`SearchBox`](lists.md#only-some-items-in-another-order).
 
 - **`Text`** changes with each key. A `State<string>` gets a new `string` each time. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
 - **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count.
@@ -90,6 +90,34 @@ var save = new Command("Save", Save) { CanExecute = () => host.Error is null && 
 - **`Error`** is a value: the field has a red ring, a screen reader and a test read it, and a command can depend on it. Nothing keeps the user from writing such a text.
 - **`TextBox<T>`** is a field for a value that is no text. For a number there is a [`NumberBox<T>`](values.md#a-number-that-is-written). `TextBox.For<T>()` makes one for each type of .NET that can be parsed and formatted, in the culture of the user. A date that the calendar of the user does not have is shown in the one of .NET. Give the constructor your own functions for another type.
 - **`Value`** changes with each key that makes a valid text. While the text is not valid, it stays what it was, and `Error` is the `InvalidText`, or a general word of [`UIStrings`](languages.md). When the user has finished, the text is written again as the value is: `7/1/27` becomes `07/01/2027`.
+
+### A text with a fixed form
+
+```csharp
+var address = new MaskedInput("099.099.099.099") { Name = "Address" }.Text(host);
+var serial = new MaskedInput(">AAAA-AAAA-AAAA") { Name = "Serial number" };
+var phone = new MaskedInput("(000) 000-0000") { Name = "Phone", KeepsSeparators = false }.Text(number);
+```
+
+A `MaskedInput` is a `TextBox` for a serial number, an address of the network or a phone number. Its mask has a sign for each place:
+
+| Sign | What stands there |
+| :--- | :--- |
+| `0` | A digit |
+| `9` | A digit that can be missing |
+| `H` | A digit, or a letter from A to F |
+| `L` | A letter |
+| `A` | A letter or a digit |
+| `>` | No place: all letters after it become capitals |
+| `\` | No place: the next sign stands in the text as it is, such as the 4 and the 9 in `+\4\9 000` |
+
+- **Each other sign is a separator.** It comes by itself, and somebody can write it too. In `099.099` a point ends a group early, and a comma or a space does the same.
+- **What does not fit is not written.** When all places are full, a new sign pushes no other one out.
+- **While somebody writes,** the field shows what is still missing.
+- **A paste** keeps the signs that fit. So `AB12 CD34 EF56` works for a mask with other separators.
+- **`Text`** has the separators. With `KeepsSeparators = false` it has only what was written, and the text of the app can be either. Do not use this with a `9`: without separators nobody knows where a group ends.
+- **`IsComplete`** says whether nothing is missing, for a command. A text that is not complete is an `Error`, once somebody has left the field. An empty field is no error: `Validate` can say that a text is needed, or that 300 is no part of an address.
+- **For a date, a time or a number** there are [pickers](pickers.md) and the [`NumberBox`](values.md#a-number-that-is-written), which know the culture of the user.
 
 A letter is on its way to the screen before the app gets the new text, so slow code of the app does not hold it back. The next letter waits until this code has ended.
 

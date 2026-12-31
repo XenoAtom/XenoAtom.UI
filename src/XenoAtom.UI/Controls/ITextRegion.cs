@@ -12,6 +12,22 @@ internal interface ITextRegion
     /// <param name="order">Where they go.</param>
     void AddTexts(TextOrder order);
 
+    /// <summary>Adds all texts, for a copy. <see cref="AddTexts"/> can leave out some that have no lines and lie between two others, but no end of the selection.</summary>
+    /// <param name="order">Where they go.</param>
+    void AddAllTexts(TextOrder order) => AddTexts(order);
+
+    /// <summary>Scrolls to a text that has no lines, so that it gets them.</summary>
+    /// <param name="text">The text.</param>
+    void Show(ISelectableText text)
+    {
+    }
+
+    /// <summary>Called when the end of the selection that moves is in another text. This one keeps its lines, also when somebody scrolls away.</summary>
+    /// <param name="text">The text, or <see langword="null"/> while nothing is selected.</param>
+    void Hold(ISelectableText? text)
+    {
+    }
+
     /// <summary>Gets whether a visual in the region leaves the pointer to the selection.</summary>
     /// <param name="visual">What is under the pointer.</param>
     bool TakesPointerOf(Visual visual);

@@ -38,9 +38,9 @@ public abstract partial class TextField : Control
     private bool _wasEdited;
     private ClearButton? _clear;
 
-    private protected TextField(EditorText text, bool isSecret)
+    private protected TextField(EditorText text, bool isSecret, ITextRule? rule = null)
     {
-        Editor = new TextEditor(text) { IsSecret = isSecret };
+        Editor = new TextEditor(text) { IsSecret = isSecret, Rule = rule };
         AddChild(_view = new TextView(this));
         Cursor = CursorShape.Text;
         ContextRequested += s_openMenu;
@@ -61,6 +61,9 @@ public abstract partial class TextField : Control
 
     /// <summary>Gets what stands in the field while it is empty.</summary>
     internal string? ShownPlaceholder => Placeholder ?? DefaultPlaceholder;
+
+    /// <summary>Finds what of <see cref="ShownPlaceholder"/> is still missing behind the text, or -1 when nothing is.</summary>
+    internal virtual int FindRest() => -1;
 
     /// <summary>Gets or sets whether the text can be read, selected and copied, and not changed.</summary>
     [Bindable]
