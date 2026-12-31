@@ -250,7 +250,7 @@ internal partial class DragOverlay : Visual
         var (target, refuser, offers) = (Target, Refuser, Offers);
         for (var i = 0; i < offers.Count; i++)
         {
-            if (!ReferenceEquals(offers[i], target) && !ReferenceEquals(offers[i], refuser) && Find(offers[i], null) is var (offer, offerRadius))
+            if (!ReferenceEquals(offers[i], target) && !ReferenceEquals(offers[i], refuser) && !IsCovered(offers[i]) && Find(offers[i], null) is var (offer, offerRadius))
             {
                 offers[i].Scope!.GetDropLook().DrawOffer(context, offer, offerRadius);
             }
@@ -295,6 +295,29 @@ internal partial class DragOverlay : Visual
 
         var (area, radius) = DragParts.GetFace(visual, mark);
         return GetSeenPart(visual, area) is { } seen ? (seen, radius) : null;
+    }
+
+    /// <summary>Gets whether another window in the same area lies over something of a visual. Its edge would be drawn over that window.</summary>
+    internal static bool IsCovered(Visual visual)
+    {
+        for (var around = visual; around is not null; around = around.PlaceParent)
+        {
+            if (around is not WindowBorder border || GetSeenPart(visual, new RectF64(default, visual.Size)) is not { } seen)
+            {
+                continue;
+            }
+
+            var windows = border.Area.Windows;
+            for (var i = windows.Count - 1; i >= 0 && !ReferenceEquals(windows[i].InnerPlace, border); i--)
+            {
+                if (windows[i].InnerPlace is WindowBorder { IsVisible: true } other && GetSeenPart(other, new RectF64(default, other.Size)) is { } cover && RectF64.Intersect(seen, cover) is { Width: > 0, Height: > 0 })
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Gets the part of a visual that the user can see, in the window. The run that asks hears when something scrolls or moves.</summary>
