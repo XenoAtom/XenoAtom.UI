@@ -45,6 +45,7 @@ public partial class TextBox : TextField
     public partial string Text { get; set; }
 
     /// <summary>Gets or sets what the text is. A keyboard on the screen shows other keys for a number.</summary>
+    /// <remarks>A <see cref="TextInputKind.Secret"/> is ordinary text here. A password belongs into a <see cref="PasswordBox"/>.</remarks>
     [Bindable]
     public partial TextInputKind InputKind { get; set; }
 
@@ -52,11 +53,11 @@ public partial class TextBox : TextField
     [Bindable]
     private partial int TextVersion { get; set; }
 
-    /// <inheritdoc/>
     /// <summary>Gets or sets the function of the app that knows what is wrong. It is bindable, so the error of another function is there at once.</summary>
     [Bindable]
     private partial Func<string, string?>? Check { get; set; }
 
+    /// <inheritdoc/>
     public override string? Error => Check?.Invoke(Text);
 
     private FieldDocument Document => (FieldDocument)Editor.Text;
