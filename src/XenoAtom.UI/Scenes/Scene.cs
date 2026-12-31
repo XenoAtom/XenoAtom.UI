@@ -278,7 +278,7 @@ internal sealed class Scene
         group.PointCount = _points.Count - group.FirstPoint;
     }
 
-    /// <summary>Lets the group that has just begun be seen only through an opening that leans.</summary>
+    /// <summary>Lets the group that has just begun be seen only through an opening that leans or is round.</summary>
     public void AddOpening(in SceneOpening opening)
     {
         _openings.Add(opening);
@@ -1021,7 +1021,7 @@ internal sealed class Scene
         }
 
         ref readonly var opening = ref _openings.AsSpan()[group.Opening - 1];
-        using (recorder.Clip(opening.Rect, opening.GetMatrix() * GetMatrix(place, default)))
+        using (recorder.Clip(new RoundedRectF64(opening.Rect, opening.Radius), opening.GetMatrix() * GetMatrix(place, default)))
         {
             Draw(recorder, group.Start, group.End, place, ref next);
         }
@@ -1059,20 +1059,29 @@ internal sealed class Scene
         {
             using (recorder.Clip(visible))
             {
-                Draw(recorder, node.Segment, matrix);
+                Draw(recorder, node, matrix);
             }
         }
         else
         {
-            Draw(recorder, node.Segment, matrix);
+            Draw(recorder, node, matrix);
         }
     }
 
-    private void Draw(PictureRecorder recorder, Segment segment, in Matrix3x2F64 matrix)
+    private void Draw(PictureRecorder recorder, in SceneNode node, in Matrix3x2F64 matrix)
     {
+        var segment = node.Segment;
         if (segment.Figure.Painter is { } painter)
         {
-            painter.Draw(segment.Figure, recorder, _path ??= new PathBuilder(), matrix, Metrics.Scale, _time, RestsPulses);
+            var figure = segment.Figure;
+            if (figure.Drift != 0 && node.Group >= 0)
+            {
+                var (own, around) = (_places.AsSpan()[node.Group], _groups.AsSpan()[node.Group].Parent);
+                var way = around < 0 ? own.Offset.X : (own.Offset.X - _places.AsSpan()[around].Offset.X) / _places.AsSpan()[around].Scale;
+                figure.Start += figure.Drift * way * figure.Period;
+            }
+
+            painter.Draw(figure, recorder, _path ??= new PathBuilder(), matrix, Metrics.Scale, _time, RestsPulses);
         }
         else
         {

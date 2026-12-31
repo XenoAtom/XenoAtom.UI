@@ -564,7 +564,26 @@ public readonly ref struct DrawContext
         VerifyPlace(new PointF64(lean, 0), nameof(lean));
 
         // Without a height nothing is seen, and nothing can lean.
-        _run.BeginOpening(_visual, Move(rect), rect.Height > 0 ? lean : 0);
+        _run.BeginOpening(_visual, Move(rect), rect.Height > 0 ? lean : 0, radius: 0);
+        return new PartScope(_run);
+    }
+
+    /// <summary>Cuts off what is drawn until the end of the <c>using</c>, also what moves in it, with round corners.</summary>
+    /// <param name="rect">What is seen.</param>
+    /// <param name="radius">The radius of the corners. A larger one than half of the shorter side makes round ends.</param>
+    /// <returns>The scope. Get <see cref="Recorder"/> again in it and after it.</returns>
+    /// <remarks>
+    /// In a part that moves, such as <see cref="Following"/>, the window itself moves. With a second one in it that goes back by the same way, what is seen through it stands still:
+    /// so the round end of a progress bar runs over a picture that is drawn once.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rect"/> or <paramref name="radius"/> is not finite, or the radius is less than 0.</exception>
+    public PartScope ClippingRound(RectF64 rect, double radius)
+    {
+        VerifyPlace(rect.TopLeft, nameof(rect));
+        VerifyPlace(new PointF64(rect.Right, rect.Bottom), nameof(rect));
+        VerifyPlace(new PointF64(radius, 0), nameof(radius));
+        ArgumentOutOfRangeException.ThrowIfNegative(radius);
+        _run.BeginOpening(_visual, Move(rect), lean: 0, Math.Min(radius, Math.Max(0, Math.Min(rect.Width, rect.Height) / 2)));
         return new PartScope(_run);
     }
 
@@ -621,7 +640,7 @@ public readonly ref struct DrawContext
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="picture"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="place"/> is not finite.</exception>
-    public void Loop(LoopPicture picture, RectF64 place, ThemeColor color) => Loop(picture, place, color, speed: 1, start: default, rest: double.NaN);
+    public void Loop(LoopPicture picture, RectF64 place, ThemeColor color) => Loop(picture, place, color, speed: 1, start: default, rest: double.NaN, drift: 0);
 
     /// <summary>Draws a picture that repeats with a speed of its own, from a moment on.</summary>
     /// <param name="picture">What to draw.</param>
@@ -630,7 +649,8 @@ public readonly ref struct DrawContext
     /// <param name="speed">The speed, or 0 when it stands still.</param>
     /// <param name="start">When a loop began.</param>
     /// <param name="rest">The part of the loop at which it stands with a speed of 0, or not a number for <see cref="LoopPicture.RestTime"/>.</param>
-    internal void Loop(LoopPicture picture, RectF64 place, ThemeColor color, double speed, TimeSpan start, double rest)
+    /// <param name="drift">How many loops it is behind for each unit by which the part around it has moved to the right.</param>
+    internal void Loop(LoopPicture picture, RectF64 place, ThemeColor color, double speed, TimeSpan start, double rest, double drift = 0)
     {
         ArgumentNullException.ThrowIfNull(picture);
         VerifyPlace(place.TopLeft, nameof(place));
@@ -657,6 +677,7 @@ public readonly ref struct DrawContext
             Period = picture.GetPeriod(speed * MotionSpeed),
             Start = start,
             Rest = isCalm || double.IsNaN(rest) ? picture.RestTime : rest,
+            Drift = drift,
             IsRightToLeft = _visual.IsRightToLeft,
             IsCalm = isCalm,
         });

@@ -465,10 +465,10 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     }
 
     /// <summary>Begins a part of a visual that is seen only in a place.</summary>
-    public void BeginOpening(Visual visual, RectF64 rect, double lean)
+    public void BeginOpening(Visual visual, RectF64 rect, double lean, double radius)
     {
         Close();
-        _items.Add(new Item(ItemKind.Opening) { Clip = rect, Way = new PointF64(lean, 0), Number = visual.Number });
+        _items.Add(new Item(ItemKind.Opening) { Clip = rect, Way = new PointF64(lean, 0), Radius = radius, Number = visual.Number });
     }
 
     /// <summary>Begins a part of a visual that is seen only through a sector, whose sides follow a value that the machine tells in steps.</summary>
@@ -683,12 +683,13 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                     scene.EndGroup();
                     break;
                 case ItemKind.Opening:
-                    var opening = new SceneOpening(item.Clip.Offset(new SizeF64(offset.X, offset.Y)), item.Way.X);
+                    var opening = new SceneOpening(item.Clip.Offset(new SizeF64(offset.X, offset.Y)), item.Way.X, item.Radius);
 
-                    // The edges of the rectangle around it must not cut off what the leaning ones leave.
-                    scene.PushClip(opening.Lean == 0 ? opening.Rect : opening.GetBounds().Inflate(1));
+                    // The edges of the rectangle around it must not cut off what the leaning or round ones leave.
+                    var isPlain = opening.Lean == 0 && opening.Radius == 0;
+                    scene.PushClip(isPlain ? opening.Rect : opening.GetBounds().Inflate(1));
                     scene.BeginGroup(new SceneGroup { Number = item.Number, Part = OpeningPart, Opacity = 1 });
-                    if (opening.Lean != 0)
+                    if (!isPlain)
                     {
                         scene.AddOpening(opening);
                     }

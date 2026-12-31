@@ -152,15 +152,16 @@ internal readonly record struct SceneLoop(PointF64 From, PointF64 Way, TimeSpan 
     }
 }
 
-/// <summary>A rectangle with sides that lean, through which something is seen.</summary>
+/// <summary>A rectangle with sides that lean or with round corners, through which something is seen.</summary>
 /// <param name="Rect">The rectangle around its lower edge, in the group around it.</param>
 /// <param name="Lean">How far the upper edge is to the right of the lower one.</param>
-internal readonly record struct SceneOpening(RectF64 Rect, double Lean)
+/// <param name="Radius">The radius of its corners.</param>
+internal readonly record struct SceneOpening(RectF64 Rect, double Lean, double Radius)
 {
     /// <summary>Gets the matrix that lets <see cref="Rect"/> lean.</summary>
     public Matrix3x2F64 GetMatrix()
     {
-        var slope = Lean / Rect.Height;
+        var slope = Lean == 0 ? 0 : Lean / Rect.Height;
         return new Matrix3x2F64(1, 0, -slope, 1, slope * Rect.Bottom, 0);
     }
 
