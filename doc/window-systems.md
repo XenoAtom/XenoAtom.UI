@@ -23,7 +23,7 @@ Both threads wait without using the CPU while nothing happens.
 
 ## Windows of an app
 
-`Application.Show` opens another window, when the window system can have [several](#what-a-window-system-can-do). `Owner` keeps a window above another one, and closes it before.
+`Application.Show` opens another window. Where the window system shows [only one](#what-a-window-system-can-do), it stands over the content of the first one. `Owner` keeps a window above another one, and closes it before.
 
 ```csharp
 var editor = new Window("Letter") { PlacementKey = "editor", MinWidth = 320, MinHeight = 200, Content = new Plate("Dear reader") };
