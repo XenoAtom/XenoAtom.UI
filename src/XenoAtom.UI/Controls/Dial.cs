@@ -29,6 +29,7 @@ public sealed partial class Dial : RangeControl
 
     // Where the hand was last, in this dial, and the place in the range that it has reached. The steps are only in the value that is written, so a slow hand reaches the next one too.
     private PointF64 _hand;
+    private SizeF64 _grip;
     private double _held;
 
     // How far the dot of the live value has turned, in whole turns. Only the drawing asks for it.
@@ -152,7 +153,10 @@ public sealed partial class Dial : RangeControl
     /// <inheritdoc/>
     private protected override void Hold(in PointerEvent e)
     {
-        (_hand, _held, _isWaiting) = (e.GetPosition(this), Fraction, false);
+        // On its way to its place, the dial is seen away from there. The grip is this distance, so nothing turns under a hand that rests.
+        var (seen, held) = (e.GetPosition(this), e.GetHeldPosition(this));
+        _grip = new SizeF64(held.X - seen.X, held.Y - seen.Y);
+        (_hand, _held, _isWaiting) = (GetHand(e), Fraction, false);
         if (!IsEndless)
         {
             return;
@@ -175,7 +179,7 @@ public sealed partial class Dial : RangeControl
     /// <inheritdoc/>
     private protected override void Drag(in PointerEvent e)
     {
-        var hand = e.GetPosition(this);
+        var hand = GetHand(e);
         if (hand == _hand)
         {
             return;
@@ -207,11 +211,18 @@ public sealed partial class Dial : RangeControl
         {
             // It was no way to scroll, so the finger means the place.
             _isWaiting = false;
-            PointTo(e.GetPosition(this));
+            PointTo(GetHand(e));
             return;
         }
 
         Drag(e);
+    }
+
+    /// <summary>Gets the place of the hand in the dial, as it was seen at the press.</summary>
+    private PointF64 GetHand(in PointerEvent e)
+    {
+        var held = e.GetHeldPosition(this);
+        return new PointF64(held.X - _grip.Width, held.Y - _grip.Height);
     }
 
     /// <summary>Gets how far something has turned around a center, from half a turn back to half a turn on. Near the center there is no direction.</summary>

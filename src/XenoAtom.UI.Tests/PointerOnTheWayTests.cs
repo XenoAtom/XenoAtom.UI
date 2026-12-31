@@ -57,6 +57,24 @@ public sealed class PointerOnTheWayTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ADial_StaysWithAHandThatRests(bool isEndless)
+    {
+        using var app = ShowBelowCollapsible(new Dial { Value = .25, IsEndless = isEndless });
+        var dial = app.Find<Dial>();
+
+        // Right of the center: one without an end brings its mark there, and the other one leaves its value.
+        app.MovePointer(new PointF64(dial.Bounds.Center.X + (dial.Bounds.Width * .3), dial.Bounds.Center.Y));
+        app.PointerDown();
+        var value = dial.Visual.Value;
+        app.Advance(TimeSpan.FromMilliseconds(60));
+        app.FinishMotion();
+        app.PointerUp();
+        Assert.AreEqual(value, dial.Visual.Value, 1e-9);
+    }
+
+    [TestMethod]
     public void APressInAText_PutsTheCaretWhereItIsSeen()
     {
         // The same place in the text is pressed when it rests. In the layout the text is lower already, and the first line would be there.
