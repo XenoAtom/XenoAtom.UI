@@ -134,8 +134,8 @@ public sealed class MeanwhileTests
                 throw new IOException("The trash is tired.");
             }
         };
-        bench.OnDelete = static _ => false;
-        bench.Do(removal.Run);
+        bench.OnDelete = static _ => throw new IOException("Nobody answers.");
+        bench.Fail(removal.Run, "Nobody answers.");
         bench.Disk.OnStep = null;
         bench.With("a=new");
         bench.Do(removal.Run);
@@ -144,7 +144,7 @@ public sealed class MeanwhileTests
         // Also not when it is the one that has failed.
         removal = new FileRemoval([bench.Get("a")]);
         FailSteps(bench, static step => step == "MoveToTrash");
-        bench.Do(removal.Run);
+        bench.Fail(removal.Run, "Nobody answers.");
         bench.Disk.OnStep = null;
         bench.Disk.Remove("a");
         bench.With("a=other");
@@ -455,7 +455,7 @@ public sealed class MeanwhileTests
         Assert.AreEqual("Pictures", bench.Disk.Trash.Single());
     }
 
-    private static WorkBench CreateWithStick()
+    internal static WorkBench CreateWithStick()
     {
         var bench = WorkBench.Create(isReal: false);
         bench.Disk.AddDisk("usb");
@@ -463,7 +463,7 @@ public sealed class MeanwhileTests
     }
 
     /// <summary>Does something once, in the moment before a step.</summary>
-    private static void On(WorkBench bench, string step, Func<string, bool> isPath, Action<string> action)
+    internal static void On(WorkBench bench, string step, Func<string, bool> isPath, Action<string> action)
         => bench.Disk.OnStep = (now, path) =>
         {
             if (now == step && isPath(path))
@@ -473,7 +473,7 @@ public sealed class MeanwhileTests
             }
         };
 
-    private static void FailSteps(WorkBench bench, Func<string, bool> fails)
+    internal static void FailSteps(WorkBench bench, Func<string, bool> fails)
         => bench.Disk.OnStep = (step, _) =>
         {
             if (fails(step))
@@ -483,8 +483,8 @@ public sealed class MeanwhileTests
         };
 
     /// <summary>Does something when the copy is complete, and before it gets its name.</summary>
-    private static void OnPublish(WorkBench bench, Action<string> action)
+    internal static void OnPublish(WorkBench bench, Action<string> action)
         => On(bench, "Rename", static path => path.Contains("usb", StringComparison.Ordinal) && FileNames.IsPart(Path.GetFileName(path)), action);
 
-    private static void AssertHas(WorkBench bench, params string[] files) => CollectionAssert.IsSubsetOf(files, bench.GetAll());
+    internal static void AssertHas(WorkBench bench, params string[] files) => CollectionAssert.IsSubsetOf(files, bench.GetAll());
 }

@@ -158,10 +158,11 @@ public sealed class ComputerFiles : IFileSource
     public void Rename(string from, string to) => NativeFiles.Rename(from, to);
 
     /// <inheritdoc/>
-    public void CopyFile(string from, string to, Action<long> report, CancellationToken cancellationToken)
+    public void CopyFile(string from, string to, Action<FileNumber> made, Action<long> report, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(made);
         ArgumentNullException.ThrowIfNull(report);
-        NativeFiles.CopyFile(from, to, report, cancellationToken);
+        NativeFiles.CopyFile(from, to, made, report, cancellationToken);
     }
 
     /// <inheritdoc/>

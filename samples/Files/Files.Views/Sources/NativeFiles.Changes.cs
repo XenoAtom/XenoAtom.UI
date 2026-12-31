@@ -113,7 +113,8 @@ internal static unsafe partial class NativeFiles
     /// <param name="from">The path.</param>
     /// <param name="to">The new path.</param>
     /// <param name="canLink">Whether to try a second name for the file, which not each disk has.</param>
-    internal static void RenameInSteps(string from, string to, bool canLink)
+    /// <param name="linked">For a test: called while the file has both names.</param>
+    internal static void RenameInSteps(string from, string to, bool canLink, Action? linked = null)
     {
         if (Look(from) is not { } stamp)
         {
@@ -143,10 +144,17 @@ internal static unsafe partial class NativeFiles
         {
             if (linkat(s_thisFolder, from, s_thisFolder, to, 0) == 0)
             {
-                if (unlink(from) != 0)
+                linked?.Invoke();
+
+                // Another program can have put something else at one of the two names, and that stays.
+                if (Look(from) is { } last && last.IsSameItem(stamp) && unlink(from) != 0)
                 {
                     var error = Marshal.GetLastPInvokeError();
-                    _ = unlink(to);
+                    if (Look(to) is { } second && second.IsSameItem(stamp))
+                    {
+                        _ = unlink(to);
+                    }
+
                     throw CreateChangeError(error, from);
                 }
 
@@ -189,19 +197,19 @@ internal static unsafe partial class NativeFiles
     }
 
     /// <summary>Copies a file, and never replaces anything.</summary>
-    public static void CopyFile(string from, string to, Action<long> report, CancellationToken cancellationToken)
+    public static void CopyFile(string from, string to, Action<FileNumber> made, Action<long> report, CancellationToken cancellationToken)
     {
         if (OperatingSystem.IsMacOS())
         {
-            CopyOnMac(from, to, report, cancellationToken);
+            CopyOnMac(from, to, made, report, cancellationToken);
         }
         else if (OperatingSystem.IsWindows())
         {
-            CopyOnWindows(from, to, report, cancellationToken);
+            CopyOnWindows(from, to, made, report, cancellationToken);
         }
         else if (OperatingSystem.IsLinux())
         {
-            CopyOnLinux(from, to, report, cancellationToken);
+            CopyOnLinux(from, to, made, report, cancellationToken);
         }
     }
 
@@ -417,10 +425,11 @@ internal static unsafe partial class NativeFiles
     private const uint FollowsNoSource = 1 << 18;
 
     [SupportedOSPlatform("macos")]
-    private static void CopyOnMac(string from, string to, Action<long> report, CancellationToken cancellationToken)
+    private static void CopyOnMac(string from, string to, Action<FileNumber> made, Action<long> report, CancellationToken cancellationToken)
     {
         // The system copies by itself only a note where the content is, when the disk can do this. Otherwise it copies all. Neither replaces something.
         const uint Clones = 1 << 24;
+        const uint GetsTarget = 3;
         const uint SetsCallback = 6;
         const uint SetsContext = 7;
         var state = copyfile_state_alloc();
@@ -435,6 +444,14 @@ internal static unsafe partial class NativeFiles
 
             var result = copyfile(from, to, state, Clones);
             var error = Marshal.GetLastPInvokeError();
+
+            // The system keeps the copy open until the end of this. A note of where the content is was never open.
+            var target = -1;
+            if ((copyfile_state_get(state, GetsTarget, &target) == 0 && target >= 0 ? LookOnMac(target) : result == 0 ? Look(to)?.Number : null) is { } number)
+            {
+                made(number);
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             if (result != 0)
             {
@@ -494,7 +511,7 @@ internal static unsafe partial class NativeFiles
     }
 
     [SupportedOSPlatform("linux")]
-    private static void CopyOnLinux(string from, string to, Action<long> report, CancellationToken cancellationToken)
+    private static void CopyOnLinux(string from, string to, Action<FileNumber> made, Action<long> report, CancellationToken cancellationToken)
     {
         const int PartSize = 1 << 20;
         using var source = File.OpenHandle(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan);
@@ -538,6 +555,10 @@ internal static unsafe partial class NativeFiles
             finally
             {
                 ArrayPool<byte>.Shared.Return(part);
+                if (LookOnLinux(target) is { } number)
+                {
+                    made(number);
+                }
             }
 
             SetRights(from, to);
@@ -546,12 +567,12 @@ internal static unsafe partial class NativeFiles
     }
 
     [SupportedOSPlatform("windows")]
-    private static void CopyOnWindows(string from, string to, Action<long> report, CancellationToken cancellationToken)
+    private static void CopyOnWindows(string from, string to, Action<FileNumber> made, Action<long> report, CancellationToken cancellationToken)
     {
         const uint FailsIfThere = 1;
         const uint CopiesLinkItself = 0x800;
         CheckForWindows(to);
-        var progress = GCHandle.Alloc((report, cancellationToken));
+        var progress = GCHandle.Alloc((made, report, cancellationToken));
         try
         {
             var isDone = CopyFileExW(GetLongPath(from), GetLongPath(to), &OnCopiedOnWindows, GCHandle.ToIntPtr(progress), null, FailsIfThere | CopiesLinkItself) != 0;
@@ -566,6 +587,7 @@ internal static unsafe partial class NativeFiles
         }
     }
 
+    [SupportedOSPlatform("windows")]
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static uint OnCopiedOnWindows(long size, long copied, long streamSize, long streamCopied, uint stream, uint reason, nint source, nint target, nint context)
     {
@@ -573,7 +595,13 @@ internal static unsafe partial class NativeFiles
         const uint Cancels = 1;
         try
         {
-            var (report, token) = ((Action<long>, CancellationToken))GCHandle.FromIntPtr(context).Target!;
+            var (made, report, token) = ((Action<FileNumber>, Action<long>, CancellationToken))GCHandle.FromIntPtr(context).Target!;
+            using var handle = new SafeFileHandle(target, ownsHandle: false);
+            if (GetNumberOnWindows(handle) is { } number)
+            {
+                made(number);
+            }
+
             report(copied);
             return token.IsCancellationRequested ? Cancels : GoesOn;
         }

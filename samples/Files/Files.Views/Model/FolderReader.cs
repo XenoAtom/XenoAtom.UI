@@ -42,7 +42,7 @@ internal sealed class FolderReader : IDisposable
     private readonly Dictionary<string, EntryStamp?> _stamps = new(StringComparer.Ordinal);
     private IDisposable? _watch;
     private string? _watchedPath;
-    private FileNumber? _watchedNumber;
+    private EntryStamp? _watched;
     private volatile bool _isWatchLost;
 
     private int _isHinted;
@@ -50,6 +50,9 @@ internal sealed class FolderReader : IDisposable
     private TaskCompletionSource? _wakes;
     private TaskCompletionSource _nextReading = new();
     private bool _isReading;
+
+    // What was read at an old path since the folder has another one. It can be the content of another folder, so nobody hears of it before the next reading, which takes back what is wrong in it.
+    private readonly List<EntryChange> _held = [];
     private bool _isChecking;
     private bool _readsAgain;
 
@@ -165,7 +168,7 @@ internal sealed class FolderReader : IDisposable
             _failedAgain++;
             Hint();
         }
-        else if (!_end.IsCancellationRequested && count == ReadCount && ((stamp?.Number, stamp?.Modified) != (_stamp?.Number, _stamp?.Modified)))
+        else if (!_end.IsCancellationRequested && count == ReadCount && ((stamp?.Id, stamp?.Modified) != (_stamp?.Id, _stamp?.Modified)))
         {
             Hint();
         }
@@ -208,16 +211,7 @@ internal sealed class FolderReader : IDisposable
                 return;
             }
 
-            if (path == _path)
-            {
-                Take(reading);
-            }
-            else
-            {
-                // The folder has got another name meanwhile, and is read at its new place next. That it is not at the old one is no news, and what is there now can be another folder.
-                Take(reading with { IsComplete = false, Error = null });
-            }
-
+            Take(path, reading);
             var (last, rest) = (_nextReading, _time.GetElapsedTime(begin));
             _nextReading = new TaskCompletionSource();
             last.SetResult();
@@ -239,11 +233,34 @@ internal sealed class FolderReader : IDisposable
         }
     }
 
-    private void Take(FolderReading reading)
+    private void Take(string path, FolderReading reading)
     {
         if (_end.IsCancellationRequested)
         {
             return;
+        }
+
+        if (path != _path)
+        {
+            // The folder has got another name meanwhile, and is read at its new place next. That it is not at the old one is no news either.
+            if (reading.Change is { } change)
+            {
+                _held.Add(change);
+            }
+
+            return;
+        }
+
+        if (_held.Count > 0)
+        {
+            EntryChange[] all = [.. _held, .. reading.Change is { } last ? [last] : Array.Empty<EntryChange>()];
+            _held.Clear();
+            reading = reading with
+            {
+                Change = new EntryChange([.. all.SelectMany(static change => change.Gone)], [.. all.SelectMany(static change => change.Fresh)]),
+                All = reading.All ?? (reading.IsComplete ? [] : null),
+                Folders = reading.Folders ?? (reading.IsComplete ? [] : null),
+            };
         }
 
         if (reading.IsComplete)
@@ -277,7 +294,7 @@ internal sealed class FolderReader : IDisposable
             // The watch comes before the reading, so nothing is lost between them. The date too: what changes while it reads makes another one.
             Watch(path);
             stamp = _source.Look(path);
-            if (_watchedNumber is { } watched && stamp is { } now && now.Number != watched)
+            if (_watched is { } watched && stamp is { } now && !now.IsSameItem(watched))
             {
                 // Somebody has made the folder again, and on Linux the watch is still at the one that has gone.
                 _isWatchLost = true;
@@ -285,7 +302,7 @@ internal sealed class FolderReader : IDisposable
                 stamp = _source.Look(path);
             }
 
-            _watchedNumber = stamp?.Number;
+            _watched = stamp;
             _ = stamp ?? throw new DirectoryNotFoundException("The folder is not there any more.");
             var isFirst = _table.Count == 0;
             var (count, next, time, begin) = (0, FirstCount, s_firstTime, Stopwatch.GetTimestamp());
@@ -304,7 +321,7 @@ internal sealed class FolderReader : IDisposable
 
                 // Each part is about as large as all before it, so the list is written a few times and not hundreds of times.
                 (next, time) = (count * 2, Stopwatch.GetElapsedTime(begin) * 2);
-                DiskThread.Tell(_dispatcher, static state => state.Reader.Take(state.Reading), (Reader: this, Reading: new FolderReading { Change = _table.TakeChange() }));
+                DiskThread.Tell(_dispatcher, static state => state.Reader.Take(state.Path, state.Reading), (Reader: this, Path: path, Reading: new FolderReading { Change = _table.TakeChange() }));
             }
 
             _table.End();

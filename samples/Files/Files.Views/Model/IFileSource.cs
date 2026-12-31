@@ -73,10 +73,11 @@ public interface IFileSource
     /// <summary>Copies a file with all that the system keeps of it, such as its date.</summary>
     /// <param name="from">The path of the file.</param>
     /// <param name="to">The path of the copy. Nothing may be there. After an error a part of it can be.</param>
-    /// <param name="report">Gets the number of bytes that are copied, now and then. The first time is as soon as the system tells that the copy is there, with 0 when nothing is in it yet.</param>
+    /// <param name="made">Gets the number of the copy, also when the rest fails. Without this call nobody knows whether a file with this name is the copy.</param>
+    /// <param name="report">Gets the number of bytes that are copied, now and then.</param>
     /// <param name="cancellationToken">Ends the copy.</param>
     /// <exception cref="FileException">Something has the name, or the disk does not allow it.</exception>
-    void CopyFile(string from, string to, Action<long> report, CancellationToken cancellationToken);
+    void CopyFile(string from, string to, Action<FileNumber> made, Action<long> report, CancellationToken cancellationToken);
 
     /// <summary>Copies a link itself, and not what it leads to.</summary>
     /// <param name="from">The path of the link.</param>
