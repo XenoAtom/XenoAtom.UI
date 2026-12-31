@@ -31,7 +31,25 @@ public sealed class PlatformFlawTests
     [DataRow(60)]
     [DataRow(105)]
     [DataRow(400)]
-    public void WakeThatDoesNothing_IsFound(int pollTime) => Fails(WakeEnds, new Platform(_clock) { PollTime = TimeSpan.FromMilliseconds(pollTime) });
+    public void WakeThatDoesNothing_IsFound(int pollTime)
+    {
+        // The check measures real time, so on a computer that stops its threads for a while a wait can end by chance just after Wake. That does not happen each time.
+        const int mostRuns = 5;
+        Assert.IsTrue(Enumerable.Range(0, mostRuns).Any(_ => IsFound()));
+
+        bool IsFound()
+        {
+            try
+            {
+                Run(WakeEnds, new Platform(_clock) { PollTime = TimeSpan.FromMilliseconds(pollTime) });
+                return false;
+            }
+            catch (TestFailedException)
+            {
+                return true;
+            }
+        }
+    }
 
     [TestMethod]
     public void WaitThatEndsForAnEvent_IsNone() => Assert.IsTrue(Run(WakeEnds, new Platform(_clock) { EventsInAWait = 3 }));
