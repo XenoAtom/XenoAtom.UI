@@ -831,8 +831,6 @@
   "grids-light": {"width":568,"height":177,"files":[1136],"moves":false},
   "habits-dark": {"width":1180,"height":905,"files":[2360],"moves":false},
   "habits-light": {"width":1180,"height":905,"files":[2360],"moves":false},
-  "hero-dial-dark": {"width":232,"height":268,"files":[464],"moves":false},
-  "hero-dial-light": {"width":232,"height":268,"files":[464],"moves":false},
   "hero-files-dark": {"width":1120,"height":740,"files":[2240],"moves":false},
   "hero-files-light": {"width":1120,"height":740,"files":[2240],"moves":false},
   "hero-palette-dark": {"width":560,"height":327,"files":[1120],"moves":false},

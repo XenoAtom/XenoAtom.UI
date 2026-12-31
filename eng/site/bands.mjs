@@ -64,19 +64,6 @@ ${paths.join('\n')}
   console.log(`${name}: ${(svg.length / 1024).toFixed(1)} KB`);
 }
 
-// Around the lower edges of the logo, level behind the windows, and up at the right.
-{
-  const logo = { x: 138, y: 188, size: 172 }, band = 17, gap = 12;
-  const corner = logo.x + logo.size * .56, level = logo.y + logo.size / 2 + gap - logo.size * .56 * slope, turn = 985;
-  const bottom = level + (corner - logo.x) * slope;
-  create({
-    name: 'level', width: 2600, height: 900, band,
-    points: [[logo.x - 600, bottom - 600 * slope], [logo.x, bottom], [corner, level], [turn, level], [turn + 440, level - 748]],
-    radii: [logo.size * .18, logo.size, 330],
-    axis: 'x', places: [{ at: 0, light: 0 }, { at: logo.x, light: 1 }, { at: 560, light: 0 }, { at: turn, light: 1 }, { at: 1240, light: 0 }],
-  });
-}
-
 // From the right above the windows, around their left side, and out below them.
 create({
   name: 'arc', width: 2600, height: 900, band: 22,

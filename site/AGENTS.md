@@ -10,7 +10,7 @@ The public website, <https://xenoatom.github.io/ui>, built with [lunet](https://
 
 | Path | What it is |
 | :--- | :--- |
-| `readme.md` | The front page, in HTML |
+| `index.sbn-html` | The front page, in HTML |
 | `docs/*.md` | The user guide |
 | `controls/` | A page for each control, see below |
 | `docs/menu.yml`, `menu.yml` | The menu of the guide, and the one at the top. A new page needs an entry |

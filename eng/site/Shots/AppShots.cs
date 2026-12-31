@@ -35,7 +35,6 @@ internal static class AppShots
             app.Find(Role.Button).Click();
             app.Type("res");
         }) { Size = new SizeF64(700, 560), Scale = 2, Quality = 84, Part = static _ => RectF64.FromSize(70, 85, 560, 327) },
-        new Shot<bool>("hero-dial", CreateDial, static (_, _) => { }) { Size = new SizeF64(232, 268), Scale = 2, Quality = 84 },
 
         // The same app again and again: beside each picture, the front page has the one line of code that makes it.
         new Shot<FilesWindow>("look", CreateFiles, ShowPictures)
@@ -106,15 +105,6 @@ internal static class AppShots
     private static bool IsDark => Application.Current.Theme.Mode == ThemeMode.Dark;
 
     private static (Window, bool) CreatePalette() => (new Window("Commands") { FrameKind = WindowFrameKind.None, Content = CommandPaletteSample.Create() }, true);
-
-    private static (Window, bool) CreateDial() => (new Window("Volume")
-    {
-        FrameKind = WindowFrameKind.None,
-        Content = new VStack(
-            new TextBlock("Volume").Kind(TextKind.Title).HorizontalAlignment(HorizontalAlignment.Center),
-            new Dial(new State<double>(-9)) { Name = "Volume", Minimum = -60, Maximum = 6, Scale = ValueScale.Decibels, MarkDistance = 6, ShowsValue = true, Format = static value => $"{value:0.0} dB", Width = 168, HorizontalAlignment = HorizontalAlignment.Center })
-        { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-    }, true);
 
     private static (Window, FilesWindow) CreateFiles() => (FilesWindow.Create(PracticeFiles.CreateSample(Application.Current.TimeProvider), null, null, out var files), files);
 

@@ -4,6 +4,9 @@
 # The template of XenoAtom, which extends lunet-io/templates
 extend "XenoAtom/lunet_template"
 
+# The home page is index.sbn-html, and the template brings one of its own
+excludes.add "/readme.md"
+
 site_project_name = "XenoAtom.UI"
 site_project_description = "A reactive UI framework for desktop apps in .NET. One language for the window, its controls and their look, without markup."
 site_project_logo_path = "/img/XenoAtom.UI.svg"

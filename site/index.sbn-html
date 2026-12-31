@@ -1,10 +1,10 @@
 ---
-title: "Draft C 2"
+title: Home
 layout: home
-search: false
+og_type: website
 ---
 <div class="front">
-<section class="hero hero-arc">
+<section class="hero">
 <div class="stage">{{ include "bands-arc.html" }}<div class="window synth opposite">{{ include "shot.sbn-html" "synthesizer" "" "860px" }}</div><div class="window files">{{ include "shot.sbn-html" "hero-files" "The app Files, with a folder of pictures and the details of one" "1120px" }}</div><div class="window palette">{{ include "shot.sbn-html" "hero-palette" "A command palette with a list of commands" "560px" }}</div></div>
 <div class="words"><h1 class="line"><span class="visually-hidden">XenoAtom.UI: </span>Desktop apps, <br>all in .NET</h1>
 <p class="lead">A reactive UI framework for Windows, macOS and Linux. The window, its controls and their look are written in one language, without markup.</p>

@@ -60,7 +60,7 @@ public sealed partial class LinkTests
         }
         else if (target.StartsWith(SiteAddress, StringComparison.Ordinal))
         {
-            (page, target) = ("site/readme.md", target[SiteAddress.Length..]);
+            (page, target) = ("site/index.sbn-html", target[SiteAddress.Length..]);
         }
         else if (Scheme.IsMatch(target))
         {
