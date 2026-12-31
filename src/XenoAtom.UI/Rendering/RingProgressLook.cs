@@ -63,7 +63,7 @@ public class RingProgressLook : ProgressBarLook
         }
         else if (IsAtWork(control))
         {
-            context.Loop(kept.GetRun(line / diameter), RectF64.FromSize(place.Center.X - radius, place.Center.Y - radius, diameter, diameter), color, control.Speed, start: default, rest: double.NaN);
+            context.Loop(kept.GetRun(line / diameter), RectF64.FromSize(place.Center.X - radius, place.Center.Y - radius, diameter, diameter), color, ProgressShape.GetSpeed(control), start: default, rest: double.NaN);
         }
         else
         {

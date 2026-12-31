@@ -322,6 +322,59 @@ public sealed class ProgressLookTests
     }
 
     [TestMethod]
+    public void TheLastStep_IsSaidUntilAllIsDone()
+    {
+        var bar = new ProgressBar { Steps = s_steps, Value = Math.BitDecrement(1d) };
+        using var app = TestApplication.Show(bar, new TestOptions { Culture = System.Globalization.CultureInfo.InvariantCulture });
+        StringAssert.Contains(app.Find(Role.ProgressBar).Value, s_steps[^1]);
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Looks))]
+    public void ABarThatIsStopped_CanGetAValue(string name)
+    {
+        foreach (var speed in new[] { 0, 1e-12 })
+        {
+            var bar = Create(name, null);
+            using var app = Show(bar);
+            app.Advance(TimeSpan.FromMilliseconds(300));
+            app.Run(() => bar.Speed = speed);
+            app.Advance(TimeSpan.FromMilliseconds(300));
+            app.Run(() => bar.Speed = 1);
+            app.Run(() => (bar.Speed, bar.Value) = (speed, .4));
+            app.Advance(TimeSpan.FromMilliseconds(500));
+            Assert.IsGreaterThan(0, CountSignal(app));
+        }
+    }
+
+    [TestMethod]
+    public void ANumberWithoutRoom_IsNotThere()
+    {
+        // All of them end in their place, with a sign and without one.
+        foreach (var isPaused in new[] { false, true })
+        {
+            foreach (var width in new[] { 60, 40, 30, 20, 8 })
+            {
+                var bar = new ProgressBar { Look = ProgressBarLooks.Percent, Value = .42, Width = width, IsPaused = isPaused };
+                using var app = Show(new HStack(new TextBlock { Width = 40 }, bar));
+                var (bitmap, bounds) = (app.Capture(), bar.GetSeenBounds());
+                var row = (int)bounds.Center.Y;
+                var plate = bitmap.Pixels[(row * bitmap.Stride) + 4];
+                for (var y = (int)bounds.Top; y < bounds.Bottom; y++)
+                {
+                    for (var x = 0; x < bitmap.Width; x++)
+                    {
+                        if (x < bounds.Left - 1 || x > bounds.Right)
+                        {
+                            Assert.AreEqual(plate, bitmap.Pixels[(y * bitmap.Stride) + (x * 4)], 3.0, $"{width}, {isPaused}, {x}, {y}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    [TestMethod]
     public void ANumberOutsideOfTheRange_ThrowsForALook()
     {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(static () => new ProgressBarLook { Height = 0 });

@@ -92,10 +92,21 @@ public class PercentProgressLook : ProgressBarLook
             return;
         }
 
-        // A picture of its own, so that the bar below it stays when the number changes.
-        context.BeginPicture();
+        // In a narrow bar the sign counts more than the number.
         var hasSign = control.IsPaused || control.IsFailed;
         var side = hasSign ? Math.Min(10, track.Height - 6) : 0;
+        if (side + size.Width + (hasSign ? Space : 0) > track.Width)
+        {
+            (length, size) = (0, default);
+        }
+
+        if (side > track.Width || (length == 0 && side <= 0))
+        {
+            return;
+        }
+
+        // A picture of its own, so that the bar below it stays when the number changes.
+        context.BeginPicture();
         var width = side + size.Width + (hasSign && length > 0 ? Space : 0);
         var left = (track.Width - width) / 2;
         if (hasSign && control.Done is { } front)
