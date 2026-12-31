@@ -832,8 +832,8 @@ class UIStrings
   virtual string ChromaAndLightness { get; }
   virtual string Clear { get; }
   virtual string Close { get; }
-  virtual string CloseAllWindows { get; }
   virtual string CloseAllTabs { get; }
+  virtual string CloseAllWindows { get; }
   virtual string CloseOtherTabs { get; }
   virtual string CloseTab { get; }
   virtual string CloseWindow { get; }
@@ -889,8 +889,8 @@ class UIStrings
   virtual string MoveLinesDown { get; }
   virtual string MoveLinesUp { get; }
   virtual string MoveNode { get; }
-  virtual string MoveWindow { get; }
   virtual string MovePane { get; }
+  virtual string MoveWindow { get; }
   virtual string MoveWithKeys { get; }
   virtual string MoveWithKeysHint { get; }
   virtual string NextGroup { get; }
@@ -994,12 +994,10 @@ class UIStrings
   virtual string GetMeasure(string value, string? maximum, string unit)
   virtual string GetMeasureTrend(string measure, ValueTrend trend)
   virtual string GetMovedTo(long place)
-  virtual string GetNewLines(long count)
-  virtual string GetNumberRange(string? minimum, string? maximum)
-  virtual string GetOnly(string names)
   virtual string GetNewGroup(DockSide side)
   virtual string GetNewLines(long count)
   virtual string GetNumberRange(string? minimum, string? maximum)
+  virtual string GetOnly(string names)
   virtual string GetPlaceBeside(DockSide side)
   virtual string GetReadableText(bool isBlack, bool isWhite)
   virtual string GetResetName(string name)
@@ -3506,8 +3504,8 @@ enum WindowProgressKind { None, Unknown, Known, Failed }
 
 readonly record struct WindowRequest(string Title, SizeF64 Size)
   WindowFrameKind Frame { get; init; }
-  bool HasFixedSize { get; init; }
   WindowGrip? Grip { get; init; }
+  bool HasFixedSize { get; init; }
   Bitmap? Icon { get; init; }
   InsetsF64 Insets { get; init; }
   bool IsAlwaysOnTop { get; init; }
@@ -4480,6 +4478,11 @@ class DraftDataGridRow : TimbreDataGridRow
 class DraftDial : ControlRenderer<Dial>
   DraftDial()
   static DraftDial Default { get; }
+
+class DraftDockStripItem : TimbreDockStripItem
+  DraftDockStripItem()
+  static DraftDockStripItem Default { get; }
+
 class DraftDropLook : DropLook
   DraftDropLook()
   static DraftDropLook Default { get; }
@@ -4487,9 +4490,6 @@ class DraftDropLook : DropLook
 class DraftDropZone : TimbreDropZone
   DraftDropZone()
   static DraftDropZone Default { get; }
-class DraftDockStripItem : TimbreDockStripItem
-  DraftDockStripItem()
-  static DraftDockStripItem Default { get; }
 
 class DraftEditorPart : TimbreEditorPart
   DraftEditorPart()
@@ -5153,6 +5153,7 @@ class TimbreDial : ControlRenderer<Dial>
   protected virtual void DrawLights(Dial control, DrawContext context, in ArcPlace place)
   protected virtual void DrawModulation(Dial control, DrawContext context, in ArcPlace place)
   protected virtual void DrawValue(Dial control, DrawContext context, in ArcPlace place)
+
 class TimbreDockStripItem : ControlRenderer<DockStripItem>
   TimbreDockStripItem()
   static TimbreDockStripItem Default { get; }
