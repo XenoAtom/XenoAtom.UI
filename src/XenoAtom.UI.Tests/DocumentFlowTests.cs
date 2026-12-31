@@ -255,6 +255,76 @@ public sealed class DocumentFlowTests
     }
 
     [TestMethod]
+    public void FollowsEnd_Rests_WhileSomethingIsSelected()
+    {
+        var flow = CreateLongPage(60);
+        using var app = Show(flow);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Right, KeyModifiers.Shift);
+        Assert.AreNotEqual("", flow.GetSelectedText());
+        app.Run(() => flow.FollowsEnd = true);
+        app.Turn();
+        Assert.AreEqual(0, flow.ScrollPart.Offset.Y);
+
+        // Who goes there wants to read on.
+        app.Run(flow.ClearSelection);
+        app.PressKey(Key.End);
+        app.Run(() => flow.Parts.Add(new TextPart("Below")));
+        Assert.AreEqual(flow.ScrollPart.PeekMaxOffset().Y, flow.ScrollPart.Offset.Y, .6);
+    }
+
+    /// <summary>The app goes to a part, and the end is seen, or not.</summary>
+    [TestMethod]
+    [DataRow("last", true)]
+    [DataRow("middle and last", true)]
+    [DataRow("near the end", true)]
+    [DataRow("middle", false)]
+    [DataRow("last and selected", false)]
+    public void FollowsEnd_GoesOn_WhenGoToReachesTheEnd(string way, bool follows)
+    {
+        var flow = CreateLongPage(60);
+        flow.FollowsEnd = true;
+        using var app = Show(flow);
+        if (way.StartsWith("middle", StringComparison.Ordinal))
+        {
+            app.Run(() => flow.GoTo(flow.Parts[30]));
+            app.Turn();
+        }
+
+        if (way.EndsWith("selected", StringComparison.Ordinal))
+        {
+            app.Run(flow.SelectAllText);
+        }
+
+        if (way != "middle")
+        {
+            app.Run(() => flow.GoTo(flow.Parts[way == "near the end" ? ^2 : ^1]));
+        }
+
+        app.Turn();
+        var offset = flow.ScrollPart.Offset.Y;
+        app.Run(() => flow.Parts.Add(new TextPart("Below")));
+        app.Turn();
+        Assert.AreEqual(follows ? flow.ScrollPart.PeekMaxOffset().Y : offset, flow.ScrollPart.Offset.Y, .6);
+        Assert.AreEqual(follows, offset != flow.ScrollPart.Offset.Y);
+    }
+
+    /// <summary>A last part that is higher than the view is read from its start.</summary>
+    [TestMethod]
+    public void GoTo_ALongLastPart_ShowsItsStart()
+    {
+        var flow = CreateLongPage(60);
+        var last = new TextPart(string.Join(' ', Enumerable.Repeat("many words", 2_000)));
+        flow.Parts.Add(last);
+        flow.FollowsEnd = true;
+        using var app = Show(flow);
+        app.Run(() => flow.GoTo(last));
+        app.Turn();
+        Assert.AreSame(last, flow.TopPart);
+        Assert.IsLessThan(flow.ScrollPart.PeekMaxOffset().Y - 100, flow.ScrollPart.Offset.Y);
+    }
+
+    [TestMethod]
     public void FollowsEnd_GoesThere_WhenItIsTurnedOn()
     {
         var flow = CreateLongPage(60);

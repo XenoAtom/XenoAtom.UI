@@ -44,6 +44,9 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
     private double _offset = double.NaN;
     private bool _hasFollowed;
 
+    // Whether the app has gone to a part, and nobody knows yet whether the end is seen from there.
+    private bool _isGoing;
+
     /// <summary>Initializes a new instance of the <see cref="DocumentFlow"/> class.</summary>
     public DocumentFlow() : this([])
     {
@@ -115,7 +118,8 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
             return false;
         }
 
-        IsAtEnd = false;
+        // Whether the end is seen from there is only known when it has arrived.
+        (IsAtEnd, _isGoing) = (false, true);
         Rows.GoTo(index, Motion.None, toTop: true);
         return true;
     }
@@ -244,12 +248,16 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
         if (offset != _offset && offset != Rows.OwnOffset && !double.IsNaN(_offset))
         {
             // Somebody has scrolled.
-            IsAtEnd = offset >= ScrollPart.PeekMaxOffset().Y;
+            (IsAtEnd, _isGoing) = (offset >= ScrollPart.PeekMaxOffset().Y, false);
+        }
+        else if (_isGoing && !Rows.IsOnWay)
+        {
+            (IsAtEnd, _isGoing) = (!Selector.HasRange && offset >= ScrollPart.PeekMaxOffset().Y, false);
         }
 
         _offset = offset;
         var follows = FollowsEnd;
-        if (follows && !_hasFollowed)
+        if (follows && !_hasFollowed && !Selector.HasRange)
         {
             IsAtEnd = true;
         }

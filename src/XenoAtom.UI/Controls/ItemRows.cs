@@ -1242,6 +1242,9 @@ internal sealed partial class ItemRows : Visual
         Invalidate();
     }
 
+    /// <summary>Gets whether the list still goes to an item.</summary>
+    public bool IsOnWay => _way is not null;
+
     /// <summary>The list is where it wanted to go. What has changed in the same turn has its place now, and has asked for the rows again if it was necessary.</summary>
     private void EndWay()
     {
