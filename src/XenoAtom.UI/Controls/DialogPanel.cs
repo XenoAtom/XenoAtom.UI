@@ -109,7 +109,7 @@ internal sealed class DialogPanel : Visual
             e.IsHandled = true;
             if (!e.IsRepeat && _keys[main].IsEffectivelyEnabled)
             {
-                _choose(_answers[main], !e.IsFromProgram);
+                Choose(_answers[main], !e.IsFromProgram);
             }
         }
     }
@@ -149,10 +149,18 @@ internal sealed class DialogPanel : Visual
 
     protected override void OnDetached() => Left?.Invoke();
 
+    private void Choose(DialogButton answer, bool isPerson)
+    {
+        if (ReferenceEquals(answer, _safe) || answer.Check?.Invoke() != false)
+        {
+            _choose(answer, isPerson);
+        }
+    }
+
     private Button CreateKey(DialogButton answer)
     {
         var key = new Button(answer.Text) { Kind = answer.Kind, MinWidth = 82 };
-        key.Clicked += (_, e) => _choose(answer, !e.IsFromProgram);
+        key.Clicked += (_, e) => Choose(answer, !e.IsFromProgram);
         if (answer.CanChoose is { } canChoose && !ReferenceEquals(answer, _safe))
         {
             key.IsEnabled(canChoose);

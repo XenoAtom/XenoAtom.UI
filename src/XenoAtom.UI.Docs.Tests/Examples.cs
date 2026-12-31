@@ -145,6 +145,7 @@ sealed class LengthMarginRenderer : ControlRenderer<LengthMargin> { public stati
 string? IsPort(int port) => port > 0 ? null : "A port is a number from 1.";
 
 // only for: src/XenoAtom.UI/Controls/Form.cs
+Form form = null!;
 State<string> name = new("");
 
 // only for: src/XenoAtom.UI/Controls/Group.cs
@@ -268,6 +269,14 @@ sealed class Editor(Script file) : Component { protected override Visual Build()
 // only for: src/XenoAtom.UI/Controls/TabView.cs
 string program = "", theme = "";
 sealed class Editor(string text) : Component { protected override Visual Build() => text; }
+
+// only for: src/XenoAtom.UI/Controls/TextArea.cs
+State<string> message = new("");
+void Send(string text) { }
+
+// only for: src/XenoAtom.UI/Controls/TextField.cs
+State<string> tag = new("");
+BindableList<string> tags = [];
 
 // only for: src/XenoAtom.UI/Controls/TileView.cs
 State<string> search = new("");

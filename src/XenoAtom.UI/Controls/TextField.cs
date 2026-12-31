@@ -16,7 +16,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// It has the keys of the system on which it runs, shows the text in work of an input method, and scrolls to the side when the text is longer than the field.
 /// </remarks>
-public abstract partial class TextField : Control, IHasError, ISelectsText
+public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISelectsText
 {
     private static readonly TimeSpan s_dragInterval = TimeSpan.FromMilliseconds(50);
 
@@ -49,8 +49,20 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
     /// <summary>
     /// Called when somebody has finished: with Enter, or when the keyboard goes to another control after a change. Another window in front does not count.
     /// </summary>
+    /// <remarks>To send or to add something, use <see cref="Submitted"/>: who only leaves the field has not sent it.</remarks>
     [RoutedEvent]
     public partial event EventHandler<RoutedEventArgs>? Committed;
+
+    /// <summary>Called after <see cref="Committed"/> when somebody has pressed Enter, such as to send a message or to add to a list. It never comes when the keyboard goes to another control.</summary>
+    /// <remarks>
+    /// The Enter that takes a row of an open list, or ends a text of an input method, does not count, and neither does one that is held. It also comes with an empty text and with one that has an
+    /// <see cref="Error"/>. The app can delete the text here, and the field keeps the keyboard. Set <see cref="RoutedEventArgs.IsHandled"/> when a dialog around the field must not close with the same key.
+    /// <code>
+    /// new TextBox().Text(tag).OnSubmitted(_ => { tags.Add(tag.Value); tag.Value = ""; });
+    /// </code>
+    /// </remarks>
+    [RoutedEvent]
+    public partial event EventHandler<RoutedEventArgs>? Submitted;
 
     /// <summary>Gets or sets what is seen while the field is empty, such as an example. It is no name of the field.</summary>
     [Bindable(Kind = PropertyKind.Content)]
@@ -115,7 +127,21 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
     }
 
     /// <summary>Gets what is wrong with the text, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
-    public virtual string? Error => null;
+    /// <remarks>In a <see cref="Field"/> with <see cref="Field.IsRequired"/> it is <see langword="null"/> as long as nobody has had the chance to fill it in. <see cref="Form.IsComplete"/> knows already.</remarks>
+    public string? Error => Field.GetShownError(this, ShownProblem);
+
+    string? IHasError.Problem => CanEdit ? Problem : null;
+
+    bool ICanBeEmpty.HasNoValue => CanEdit && HasNoText;
+
+    /// <summary>Gets what is wrong with the text, also while somebody writes it.</summary>
+    private protected virtual string? Problem => null;
+
+    /// <summary>Gets the part of <see cref="Problem"/> that can be said while somebody writes.</summary>
+    private protected virtual string? ShownProblem => Problem;
+
+    /// <summary>Gets whether the text says nothing.</summary>
+    private protected abstract bool HasNoText { get; }
 
     /// <summary>Gets the visual with the text. A renderer gives it its place, and finds the others with <c>GetChildren</c>: those before it belong to the start of the field, and those after it to the end.</summary>
     public Visual TextPart => _view;
@@ -317,6 +343,7 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
 
         Editor.SelectAll();
         Edit(Editor.Selection.IsEmpty && request.Value!.Length == 0 ? false : Editor.Insert(request.Value, EditKind.Other, GetTime()));
+        Field.FindRequired(this)?.OnLeft();
         Commit(isEnter: false);
         return true;
     }
@@ -376,10 +403,10 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
         BeginEdit();
         if (e.Key == Key.Enter && e.Modifiers == KeyModifiers.None)
         {
-            // It stays free: a dialog closes with it.
+            // It stays free unless the app uses it: a dialog closes with it.
             if (!e.IsRepeat)
             {
-                Commit(isEnter: true);
+                e.IsHandled = Submit();
             }
 
             return;
@@ -543,17 +570,15 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
     /// <summary>Brings the editor to the text of the app. A change from there can wait for the next frame.</summary>
     private protected virtual void BeginEdit()
     {
-        using (Run.Untracked())
+        using var untracked = Run.Untracked();
+        if (Editor.Look.Texts is null && Scope is { } scope)
         {
-            if (Editor.Look.Texts is null && Scope is { } scope)
-            {
-                // Its renderer does not show the text.
-                _view.SetLook(this, scope.Sizes);
-            }
-
-            ReadText();
-            Editor.MaxLength = MaxLength;
+            // Its renderer does not show the text.
+            _view.SetLook(this, scope.Sizes);
         }
+
+        ReadText();
+        Editor.MaxLength = MaxLength;
     }
 
     /// <summary>Shows a text that the app has written.</summary>
@@ -575,6 +600,8 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
             MarkEdited();
 
             // Code of the app can take long. The new text is on its way to the screen before it runs.
+            var field = Field.FindRequired(this);
+            var isDeleted = field is not null && (Editor.IsSecret ? Editor.Text.Length == 0 : Field.HasOnlySpaces(Editor.Text));
             SystemWindow?.FrameNow();
             if (isUndone)
             {
@@ -584,6 +611,8 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
             {
                 TellText();
             }
+
+            field?.OnEdited(isDeleted);
         }
     }
 
@@ -631,8 +660,25 @@ public abstract partial class TextField : Control, IHasError, ISelectsText
             }
 
             FinishText();
+            if (isEnter || !IsFocused)
+            {
+                // Before the app: it can clear the text, or fail.
+                Field.FindRequired(this)?.OnLeft();
+            }
+
             Raise(CommittedEvent);
         }
+    }
+
+    /// <summary>Tells the app that somebody has finished with the key.</summary>
+    /// <returns>Whether the app has used it.</returns>
+    private bool Submit()
+    {
+        using var act = ProgramAct.BeginIf(_isOfProgram);
+        Commit(isEnter: true);
+
+        // With Committed the app can have taken the field away.
+        return SystemWindow is not null && Raise(SubmittedEvent);
     }
 
     /// <summary>Ends what somebody has written, as the field does when it loses the keyboard. For a tool that has written with keys.</summary>

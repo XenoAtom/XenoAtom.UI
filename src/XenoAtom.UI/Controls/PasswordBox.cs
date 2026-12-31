@@ -56,7 +56,11 @@ public sealed partial class PasswordBox : TextField
     private partial Func<ReadOnlySpan<char>, string?>? Validator { get; set; }
 
     /// <inheritdoc/>
-    public override string? Error => Validator is { } check ? Use(check) : null;
+    private protected override string? Problem => Validator is { } check ? Use(check) : null;
+
+    /// <inheritdoc/>
+    /// <remarks>A password can have only spaces.</remarks>
+    private protected override bool HasNoText => Length == 0;
 
     /// <summary>Lets a function look at the password.</summary>
     /// <param name="action">The function. It must not make a <see langword="string"/> from the characters, which are only valid until it returns.</param>

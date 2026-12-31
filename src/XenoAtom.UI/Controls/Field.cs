@@ -5,6 +5,7 @@
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
@@ -17,6 +18,10 @@ namespace XenoAtom.UI.Controls;
 /// <para>
 /// The error of a <see cref="TextField"/>, such as the one of <see cref="TextBox.Validate"/>, and the one of a <see cref="TextArea"/> is shown without any code. It takes the place of the help text, so a form with
 /// help texts does not move.
+/// </para>
+/// <para>
+/// With <see cref="IsRequired"/> the control needs a value. An empty field is quiet while it is new: it shows an error only after somebody has left it, or has deleted what was there. What waits is
+/// also the error of a check, so nobody reads after the first letter that this is no address. <see cref="Form.Check"/> shows all errors at once.
 /// </para>
 /// <code>
 /// new Field("Port", TextBox.For&lt;int>().Value(port).Validate(IsPort)) { Help = "The server listens here" }
@@ -38,7 +43,7 @@ public partial class Field : Control
     public Field()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        AddChild(_label = new TextBlock().Text(() => Label));
+        AddChild(_label = new TextBlock().Text(() => IsRequired && Label is { Length: > 0 } label ? $"{label}\u00A0*" : Label));
         AddChild(_note = new TextBlock { Kind = TextKind.BodySmall }.Text(GetNote));
     }
 
@@ -59,6 +64,14 @@ public partial class Field : Control
     [Bindable(Kind = PropertyKind.Content)]
     public partial string? Error { get; set; }
 
+    /// <summary>Gets or sets whether the control needs a value. The label gets a star, and a screen reader says it.</summary>
+    /// <remarks>
+    /// A text with only spaces is no value, a choice needs one of its choices, and a check box has to be on. A control that always has a value, such as a slider, is never empty. Several controls
+    /// in one field get the star only: say with <see cref="Error"/> what is missing in them. What <see cref="TextBox.Validate"/> says about an empty text takes the place of <see cref="UIStrings.Required"/>.
+    /// </remarks>
+    [Bindable]
+    public partial bool IsRequired { get; set; }
+
     /// <summary>Gets or sets the control. It fills the rest of the line, unless it has a width or an alignment.</summary>
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Content
@@ -77,7 +90,8 @@ public partial class Field : Control
     }
 
     /// <summary>Gets what is wrong, as it is shown: the <see cref="Error"/>, or the one that the control has found itself.</summary>
-    public string? ShownError => Error ?? (Control as IHasError)?.Error;
+    /// <remarks>It is <see langword="null"/> while it is too early for an error, see <see cref="IsRequired"/>.</remarks>
+    public string? ShownError => Error ?? (Control is not { } control ? null : control is IHasError known ? known.Error : GetShownError(control, null));
 
     /// <summary>Gets the visual with the <see cref="Label"/>. A renderer gives it its place and draws it.</summary>
     public Visual LabelPart => _label;
@@ -90,7 +104,9 @@ public partial class Field : Control
     {
         get
         {
-            var visual = Content;
+            // Who asks hears of another control.
+            _ = Children;
+            var visual = _content;
             while (visual is Structure)
             {
                 visual = visual.Children is [var only] ? only : null;
@@ -154,12 +170,193 @@ public partial class Field : Control
     internal static Field? FindAround(Visual control)
     {
         var around = control.Parent;
-        while (around is Structure)
+        while (around is Structure or { IsMadeByRenderer: true })
         {
             around = around.Parent;
         }
 
         return around is Field field && ReferenceEquals(field.Control, control) ? field : null;
+    }
+
+    // ---- What is required
+
+    // Whether the control was empty when the field looked the last time. When it is another way now, the app has done it. It is not bindable: no log tells whether there is a password.
+    private bool _wasEmpty = true;
+
+    // Whether somebody has had the chance to fill it in, since the app has emptied it.
+    private bool _isTried;
+
+    // Somebody has left it with a press that is not up yet.
+    private bool _isLeft;
+
+    /// <summary>Gets or sets a number that changes with what <see cref="IsNew"/> knows.</summary>
+    [Bindable]
+    private partial int TriedVersion { get; set; }
+
+    /// <summary>Gets what is wrong, also while it is too early to show it.</summary>
+    internal string? Problem => Error ?? (Control as IHasError)?.Problem ?? (IsRequired && HasNoValue ? UIStrings.Of(this).Required : null);
+
+    /// <summary>Gets whether somebody can do something about the control now.</summary>
+    internal bool CanSolve
+    {
+        get
+        {
+            for (var visual = Control; visual is not null && !ReferenceEquals(visual, this); visual = visual.Parent)
+            {
+                if (!visual.IsVisible || !visual.IsEnabled)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    private bool HasNoValue => Control is ICanBeEmpty { HasNoValue: true };
+
+    /// <summary>Gets whether it is too early for an error. A field that the app has just filled is not new, because a wrong value of a file is an error at once, and one that the app has emptied is.</summary>
+    private bool IsNew
+    {
+        get
+        {
+            _ = TriedVersion;
+            return HasNoValue is var isEmpty && isEmpty == _wasEmpty ? !_isTried : isEmpty;
+        }
+    }
+
+    /// <summary>Finds the field in which a control is, when it needs a value there.</summary>
+    internal static Field? FindRequired(Visual control) => FindAround(control) is { IsRequired: true } field ? field : null;
+
+    /// <summary>Gets what a control shows of what is wrong with it.</summary>
+    /// <param name="control">The control.</param>
+    /// <param name="problem">What it has found itself.</param>
+    internal static string? GetShownError(Visual control, string? problem)
+    {
+        if (FindRequired(control) is not { } field)
+        {
+            return problem;
+        }
+
+        if (!field.IsNew)
+        {
+            return problem ?? (field.HasNoValue ? UIStrings.Of(field).Required : null);
+        }
+
+        // It can quote the password of now, and be shown when there is another one. The control has to see it in time to know it then.
+        _ = problem is not null && control.IsQuotedIn(problem);
+        return null;
+    }
+
+    /// <summary>Gets whether somebody has left nothing of a text.</summary>
+    internal static bool HasOnlySpaces<T>(T text) where T : ICharacterSource
+    {
+        Span<char> part = stackalloc char[32];
+        for (var i = 0; i < text.Length; i += part.Length)
+        {
+            var next = part[..Math.Min(part.Length, text.Length - i)];
+            text.CopyTo(i, next);
+            if (!next.IsWhiteSpace())
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Called when somebody has changed the value.</summary>
+    /// <param name="isDeleted">Whether nothing is left of it. When the control is empty nevertheless, the app has answered with it.</param>
+    internal void OnEdited(bool isDeleted)
+    {
+        using var untracked = Run.Untracked();
+        var isEmpty = HasNoValue;
+        if (isEmpty != _wasEmpty)
+        {
+            SetState(isEmpty, isEmpty ? isDeleted : _isTried);
+        }
+    }
+
+    /// <summary>Called when somebody has finished here.</summary>
+    internal void OnLeft()
+    {
+        if (IsLeaving || SystemWindow is not { } window)
+        {
+            return;
+        }
+
+        // What the app has changed on the way out, such as in Committed, nobody has left like this.
+        using var untracked = Run.Untracked();
+        if (TakeChange() || _isLeft)
+        {
+            return;
+        }
+
+        // An error can make the form longer. What is pressed would go away below the pointer, and the click would be lost.
+        _isLeft = true;
+        window.AfterPress(() =>
+        {
+            using var untracked = Run.Untracked();
+            TakeChange();
+            if (_isLeft && !IsLeaving && SystemWindow is not null)
+            {
+                SetState(_wasEmpty, isTried: true);
+            }
+
+            _isLeft = false;
+        });
+    }
+
+    /// <summary>Shows what is wrong from now on.</summary>
+    internal void ShowProblem() => SetState(HasNoValue, isTried: true);
+
+    /// <summary>Makes it a new one: without a value it is quiet.</summary>
+    internal void BeginNew()
+    {
+        _isLeft = false;
+        SetState(wasEmpty: true, isTried: false);
+    }
+
+    /// <inheritdoc/>
+    internal override void OnFocusLeft(Visual? next)
+    {
+        // What opens from the control belongs to it.
+        if (Bind.IsRequired.Peek() && !IsSelfOrAround(next))
+        {
+            OnLeft();
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnReloaded(Visual old)
+    {
+        if (old is Field field)
+        {
+            SetState(field._wasEmpty, field._isTried);
+        }
+    }
+
+    /// <summary>Takes what the app has filled or emptied until now. <see cref="IsNew"/> knows it already, so nobody has to hear of this.</summary>
+    /// <returns>Whether there was something.</returns>
+    private bool TakeChange()
+    {
+        var isEmpty = HasNoValue;
+        if (isEmpty == _wasEmpty)
+        {
+            return false;
+        }
+
+        (_wasEmpty, _isTried, _isLeft) = (isEmpty, !isEmpty, false);
+        return true;
+    }
+
+    private void SetState(bool wasEmpty, bool isTried)
+    {
+        if ((wasEmpty, isTried) != (_wasEmpty, _isTried))
+        {
+            (_wasEmpty, _isTried) = (wasEmpty, isTried);
+            TriedVersion = Bind.TriedVersion.Peek() + 1;
+        }
     }
 
     private void Replace(ref Visual? place, Visual? value, int index)
@@ -188,6 +385,12 @@ public partial class Field : Control
         // This runs again when a password in the field changes, so the field knows in time what quotes it.
         var note = ShownError ?? Help;
         _ = IsQuotingSecret(note);
+        if (IsRequired)
+        {
+            // It also runs again when the app fills or empties the control, so the next change is one of its own.
+            TakeChange();
+        }
+
         return note;
     }
 
@@ -220,6 +423,9 @@ public partial class Field : Control
         }
 
         _form?.AddField(this);
+
+        // A dialog can open again with the same form.
+        BeginNew();
     }
 
     /// <inheritdoc/>

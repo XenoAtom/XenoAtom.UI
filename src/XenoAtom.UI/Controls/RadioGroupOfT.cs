@@ -48,6 +48,9 @@ public sealed partial class RadioGroup<T> : RadioGroup
         }
     }
 
+    /// <inheritdoc/>
+    private protected override bool HasValueOf(RadioButton button) => button is RadioButton<T> own && EqualityComparer<T>.Default.Equals(Value, own.Value);
+
     private void Write(T value)
     {
         if (Bind.Value.CanWrite)
