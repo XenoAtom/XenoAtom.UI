@@ -25,7 +25,13 @@ sealed record InspectedAppEntry(
     bool IsStartedHere = false,
     OfflineOptions? Offline = null)
 
-sealed record InspectedAppOutput(string Key, string Name, string Text, bool HasEnded = false, int? ExitCode = null)
+sealed record InspectedAppOutput(
+    string Key,
+    string Name,
+    string Text,
+    bool HasEnded = false,
+    int? ExitCode = null,
+    string? End = null)
 
 sealed record StartableProject(string Path, bool HasEndpoint)
 

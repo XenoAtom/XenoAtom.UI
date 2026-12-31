@@ -38,6 +38,21 @@ public class OwnAppTests
     }
 
     [TestMethod]
+    [DataRow(null, null, "has ended. Nobody knows the code")]
+    [DataRow(null, "It has crashed with SIGSEGV.", "has ended. It has crashed with SIGSEGV.")]
+    [DataRow(139, "It has crashed with SIGSEGV.", "has ended with the code 139. It has crashed with SIGSEGV.")]
+    public async Task AfterItHasEnded_TheSourceSaysHow(int? code, string? end, string expected)
+    {
+        var apps = new Apps([], new InspectedAppOutput("2", "Mine", "", HasEnded: true, ExitCode: code, End: end));
+        foreach (var tool in new[] { "ui_messages", "app_list" })
+        {
+            var text = await CallAsync("{}", apps, tool);
+            Assert.Contains(expected, text);
+            Assert.AreEqual(end is null, text.Contains("Nobody knows", StringComparison.Ordinal));
+        }
+    }
+
+    [TestMethod]
     public async Task WhileItRunsWithoutItsEndpoint_NoOtherAppGetsTheCall()
     {
         var text = await CallAsync("""{ "kind": "key", "key": "Enter" }""", new Apps([new("1", "Other")], new InspectedAppOutput("2", "Mine", "")), "ui_input");
