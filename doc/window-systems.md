@@ -1,6 +1,8 @@
 # Window systems
 
 <!-- given:
+Window main = null!;
+Visual colors = null!, colorButton = null!, paper = null!;
 Task<bool> SaveChangesAsync() => Task.FromResult(true);
 Window window = null!;
 Button allow = null!;
@@ -33,7 +35,7 @@ Application.Current.Show(editor);
 - **Size:** `Width` and `Height` are for the first time, `MinWidth`, `MinHeight`, `MaxWidth` and `MaxHeight` limit what the user can do. `Resize` asks for another size while the window is open, and the system can refuse it. With `SizeToContent` the window is always as large as its content needs, such as for a dialog. Sizes are units, so they stay when the window comes to a display with another scale.
 - **Hidden windows** cost nothing: values change, but nothing is laid out or drawn until somebody can see the window again. A covered window is laid out as always, and not drawn. With Wayland nobody tells that a window is covered, but the compositor asks it for no more frames. So it counts as covered when it has something new to show and nobody has wanted that for half a second.
 - **Closing:** `Closing` can say no, also after an `await`. A user who tries it again meanwhile gets no second question. `RequestClose` asks as the user does, and `Close` closes without a question. When the system ends the app, nobody is asked. `Closed` comes in each case, so what ends with the window belongs there, such as a connection.
-- **Place:** with a `PlacementKey` and an `AppId`, a window opens where it was closed, with its size. The app never learns the place. SDL keeps it in `windows.txt` in the folder for settings. A window whose display is gone opens on another one. With Wayland only the size comes back.
+- **Place:** a window with an `Owner` opens in the middle of it, or beside a visual of it with `Show(window, beside)`. With a `PlacementKey` and an `AppId`, a window opens where it was closed, with its size. That place comes first. The app never learns the place. SDL keeps it in `windows.txt` in the folder for settings. A window whose display is gone opens on another one. With Wayland the system chooses each place, and only the size comes back.
 - **Errors:** a window that cannot be created, or a frame that cannot be drawn, is an error of the app like others: `Application.Failed` gets it, or `Application.Run` throws it.
 - **Signals:** SIGTERM and SIGINT, such as Ctrl+C in a terminal, close the windows like the command of the system that ends an app, with `CloseReason.System` for `Closing`. The program goes on after `Application.Run`. When the app hangs, a signal ends it at once, or a second one does. A platform of your own does this itself, as the one of SDL does.
 
@@ -54,6 +56,28 @@ await Application.Current.ShowAsync(window);
 ```
 
 A question with a text and some buttons needs no window: [`Dialog`](popups.md) has it.
+
+### Tools, notes and other shapes
+
+```csharp
+var palette = new Window("Colors") { Owner = main, IsTool = true, CanResize = false, SizeToContent = true, Content = colors };
+Application.Current.Show(palette, colorButton);   // beside the button
+
+var note = new Window("Note") { TitleBar = null, FrameKind = WindowFrameKind.None, IsMovedByContent = true, IsTransparent = true, Content = paper };
+Application.Current.Show(note);
+```
+
+These properties mean the same on the screen and in an [area](#windows-inside-of-a-window):
+
+| Property | The window |
+| :--- | :--- |
+| `IsTool` | Has a lower title with only the button to close it. The system leaves it out of its list of windows, such as the task bar |
+| `CanResize = false` | Keeps its size. It cannot be maximized |
+| `IsMovedByContent` | Moves with a drag of its content. A button, a field, a text that can be selected and a scroll bar keep their drag |
+| `IsAlwaysOnTop` | Lies above the others, on the screen also above those of other apps. Wayland has no way for this |
+| `FrameKind = WindowFrameKind.None` | Has no title, edge or round corners. In an area also no shadow |
+| `IsTransparent` | Shows what is behind it where it draws nothing, so it can have any shape. Where the system cannot do this, its `Background` is there |
+| `TitleBar = null` | Has only its content, with the edges of a window. A visual with `WindowPart.Title` moves it |
 
 ## Windows inside of a window
 
@@ -77,17 +101,6 @@ desk.Show(letter);                       // back again
 - **Closing** the window around asks those in it first, beginning with the one that was opened last. When one says no, all stay. Then each gets `Closed`, those that belong to another one before it.
 - **An area that leaves the window** takes its windows along. They stay open, and are there again with the area.
 - **A question:** `WatchSeen` of a window in an area also notices that another window lies over it.
-
-| Property | In an area |
-| :--- | :--- |
-| `IsTool` | A lower title with only the button to close it |
-| `CanResize = false` | The edges do nothing |
-| `IsMovedByContent` | A drag of the content moves the window. A button, a field, a text that can be selected and a scroll bar keep their drag |
-| `IsAlwaysOnTop` | In front of the others |
-| `FrameKind = WindowFrameKind.None` | No title, edge, shadow or round corners |
-| `TitleBar = null` | The content is the title, with the edges of a window. A visual with `WindowPart.Title` moves it |
-
-The window system does not know the first four yet, so on the screen such a window is like others.
 
 ## A question that matters
 

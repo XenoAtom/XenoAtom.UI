@@ -51,7 +51,30 @@ public readonly record struct WindowRequest(string Title, SizeF64 Size)
     /// <summary>Gets who draws the frame of the window.</summary>
     public WindowFrameKind Frame { get; init; }
 
-    /// <summary>Gets where a popup wants to be.</summary>
+    /// <summary>
+    /// Gets whether the window is a small one with tools. The system has it in no list of windows, such as the task bar. A platform that cannot do this shows it as another window with an
+    /// <see cref="Owner"/>.
+    /// </summary>
+    public bool IsTool { get; init; }
+
+    /// <summary>Gets whether the user cannot change the size, neither at an edge nor by filling the display. <see cref="IPlatformWindow.Update"/> can change this.</summary>
+    public bool HasFixedSize { get; init; }
+
+    /// <summary>
+    /// Gets whether the window stays above those of all applications. <see cref="IPlatformWindow.Update"/> can change this. A platform that cannot do it shows the window as another one.
+    /// </summary>
+    public bool IsAlwaysOnTop { get; init; }
+
+    /// <summary>
+    /// Gets whether what is behind the window should be seen where a frame is transparent. The platform says with <see cref="WindowMetrics.IsTransparent"/> whether it is so. This does not change
+    /// while the window is open.
+    /// </summary>
+    public bool IsTransparent { get; init; }
+
+    /// <summary>
+    /// Gets where a popup wants to be. A window with an <see cref="Owner"/> can have a place too: it opens there, and in the middle of its owner without one. A place that the platform remembers by
+    /// the <see cref="Key"/> comes first.
+    /// </summary>
     public PopupPlacement Placement { get; init; }
 
     /// <summary>

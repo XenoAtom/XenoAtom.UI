@@ -561,6 +561,43 @@ public sealed class Application
         }
     }
 
+    /// <summary>Opens a window that belongs to another one beside a visual, such as a tool beside the button that opens it.</summary>
+    /// <param name="window">The window. It is not open yet, and has an <see cref="Window.Owner"/>.</param>
+    /// <param name="beside">A visual in the owner. The window opens at its end, or at its start when there is no room. Without this it opens in the middle of its owner.</param>
+    /// <remarks>
+    /// A place that the system or the area has kept for the <see cref="Window.PlacementKey"/> comes first. With Wayland the system chooses the place, and an application never learns it.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> or <paramref name="beside"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="beside"/> is not in the owner of the window.</exception>
+    /// <exception cref="InvalidOperationException">The window is open already, or <see cref="Show(Window)"/> cannot open it.</exception>
+    /// <exception cref="PlatformNotSupportedException">The window system has only one window. See <see cref="Features"/>.</exception>
+    public void Show(Window window, Visual beside)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(beside);
+        Dispatcher.VerifyAccess();
+        if (window.IsOpen)
+        {
+            throw new InvalidOperationException($"{window} is open already.");
+        }
+
+        if (window.Owner is not { } owner || !owner.IsSelfOrAround(beside))
+        {
+            throw new ArgumentException($"{beside} is not in the owner of {window}.", nameof(beside));
+        }
+
+        window.Beside = beside;
+        try
+        {
+            Show(window);
+        }
+        catch
+        {
+            window.Beside = null;
+            throw;
+        }
+    }
+
     /// <summary>Opens a window as <see cref="Show(Window)"/> does, and waits until it has closed.</summary>
     /// <param name="window">The window. It is not open yet.</param>
     /// <returns>A task that ends after <see cref="Window.Closed"/>, also when the system cannot create the window.</returns>

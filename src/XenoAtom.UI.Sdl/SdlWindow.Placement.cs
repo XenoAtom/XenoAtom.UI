@@ -15,6 +15,9 @@ internal sealed partial class SdlWindow
     private string? _key;
     private SdlPlacement _placement;
 
+    // It is where it was when it was closed.
+    private bool _hasPlace;
+
     /// <summary>Changes a request to the size and the state that the window had when it was closed.</summary>
     private static WindowRequest Remember(SdlPlatform platform, in WindowRequest request, out SdlPlacement? placement)
     {
@@ -43,9 +46,34 @@ internal sealed partial class SdlWindow
         if (last is not null && !_platform.IsWayland && IsOnADisplay(_placement))
         {
             SDL_SetWindowPosition(_handle, _placement.X, _placement.Y);
+            _hasPlace = true;
         }
 
         UpdatePlacement();
+    }
+
+    /// <summary>
+    /// Brings a window that belongs to another one to the middle of it, or beside a part of it, before it is shown. Its size is known only now. With Wayland the compositor does it.
+    /// </summary>
+    private void PlaceAtOwner()
+    {
+        if (IsPopup || _hasPlace || _platform.IsWayland || _request.Owner is not SdlWindow { _isDisposed: false } owner || GetSizeState() != 0
+            || !SDL_GetWindowPosition(owner._handle, out var x, out var y) || !SDL_GetWindowSize(owner._handle, out var ownerWidth, out var ownerHeight)
+            || !SDL_GetWindowSize(_handle, out var width, out var height) || !SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(owner._handle), out var room))
+        {
+            return;
+        }
+
+        var (left, top) = (x + ((ownerWidth - width) / 2), y + ((ownerHeight - height) / 2));
+        if (_request.Placement is { Changes: not 0 } wanted)
+        {
+            var units = owner.UnitsPerPoint;
+            var place = wanted.Find(new SizeF64(width * units, height * units), RectF64.FromSize((room.x - x) * units, (room.y - y) * units, room.w * units, room.h * units));
+            (left, top) = (x + (int)Math.Round(place.Left / units), y + (int)Math.Round(place.Top / units));
+        }
+
+        // Its title can be reached.
+        SDL_SetWindowPosition(_handle, Math.Max(room.x, Math.Min(left, room.x + room.w - width)), Math.Max(room.y, Math.Min(top, room.y + room.h - height)));
     }
 
     private static bool IsOnADisplay(SdlPlacement placement)

@@ -1344,10 +1344,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
     }
 
-    /// <summary>Gets the parts of the title bar, when the application draws one.</summary>
+    /// <summary>Gets the parts with which the user moves the window, when the system draws no title.</summary>
     private ReadOnlySpan<WindowPartArea> GetParts(Scene scene)
     {
-        if (request.Frame != WindowFrameKind.Content)
+        if (request.Frame == WindowFrameKind.System)
         {
             return default;
         }

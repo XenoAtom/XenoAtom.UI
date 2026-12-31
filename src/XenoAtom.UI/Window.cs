@@ -236,7 +236,7 @@ public sealed partial class Window : Visual
     /// <inheritdoc/>
     protected override void OnRender(DrawContext context)
     {
-        if (_place is not null)
+        if (_place is not null && !IsTransparent)
         {
             // On the screen the scene has this color.
             context.Fill(context.Bounds, Background);
@@ -494,7 +494,7 @@ public sealed partial class Window : Visual
 
         (_isSceneInvalid, _isOverlayInvalid) = (false, false);
         var scene = view.Scenes.Back;
-        scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
+        scene.Reset(IsTransparent && view.Metrics.IsTransparent ? default : Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
         scene.Look = _lookOfScene = Look;
         Motions.BeginScene(Motions.Main, view.MetricsVersion);
         AddTo(scene);
@@ -518,6 +518,7 @@ public sealed partial class Window : Visual
         }
 
         scene.IsBlocked = IsBlocked;
+        scene.IsMovedByContent = Bind.IsMovedByContent.Peek();
         scene.TakesTitle = (Application!.Features & PlatformFeatures.SilentTitle) != 0 && HasDismissed;
         Overlay?.AddTo(scene);
         scene.OverlayVersion = Overlay?.Version ?? 0;

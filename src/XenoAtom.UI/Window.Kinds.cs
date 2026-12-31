@@ -32,17 +32,20 @@ public partial class Window
     public partial bool CanResize { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets whether a drag of the content moves the window, such as for one without a title. What uses a drag itself keeps it: a button, a field, a text that can be selected, a scroll bar.
+    /// Gets or sets whether a drag of the content moves the window, such as for one without a title. What uses a drag itself keeps it: a button, a field, a text that can be selected, a scroll bar. A window with <see cref="WindowFrameKind.System"/> has the title of the system for this.
     /// </summary>
     [Bindable]
     public partial bool IsMovedByContent { get; set; }
+
+    // What the last request saw.
+    private bool _wasMovedByContent;
 
     [Bindable]
     private partial bool StaysOnTop { get; set; }
 
     /// <summary>
     /// Gets or sets whether the window stays above all others, such as a small player. In a <see cref="Controls.WindowArea"/> it stays above the others in the area. It can change while the window is
-    /// open. A window system without <see cref="PlatformFeatures"/> for this shows the window as the others.
+    /// open. Wayland has no way for this, and there the window is as the others.
     /// </summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public bool IsAlwaysOnTop
@@ -57,5 +60,41 @@ public partial class Window
                 _place?.OnLevelChanged();
             }
         }
+    }
+
+    /// <summary>
+    /// Gets or sets whether what is behind the window is seen where it draws nothing, so that its content can have round corners or another shape. Set it before the window opens. It is for a window
+    /// with <see cref="WindowFrameKind.None"/>: a frame has a shape of its own.
+    /// </summary>
+    /// <remarks>
+    /// Where the system cannot show what is behind a window, such as X11 without a compositor, the <see cref="Background"/> is there. The content then stands on a rectangle in this color, so choose
+    /// one that looks right too. In a <see cref="Controls.WindowArea"/> it always works. The pointer finds the window in all of its rectangle.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The window is open.</exception>
+    public bool IsTransparent
+    {
+        get;
+        set
+        {
+            VerifyIsClosed();
+            field = value;
+        }
+    }
+
+    /// <summary>Gets or sets the visual beside which the window opens, until it has its place.</summary>
+    internal Visual? Beside { get; set; }
+
+    /// <summary>Gets where the window wants to open: beside a visual, or in the middle of its owner.</summary>
+    /// <param name="origin">The corner from which the place counts, in the window of the system.</param>
+    internal PopupPlacement TakeStart(PointF64 origin)
+    {
+        if (Beside is not { SystemWindow: not null } beside)
+        {
+            return default;
+        }
+
+        Beside = null;
+        var place = beside.GetPositionInWindow();
+        return new PopupPlacement(new RectF64(new PointF64(place.X - origin.X, place.Y - origin.Y), beside.Size), PopupSide.Right, PopupChanges.Flip | PopupChanges.Slide) { IsRightToLeft = beside.IsRightToLeft };
     }
 }

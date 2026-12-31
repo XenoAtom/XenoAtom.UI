@@ -17,7 +17,7 @@ namespace XenoAtom.UI.Controls;
 /// desk.Show(new Window("Note") { Width = 220, Height = 160, Content = new TextBlock("Drag my title.") });
 /// </code>
 /// <para>
-/// A <see cref="Window"/> is the same in an area and on the screen: whoever shows it decides where it is. <see cref="Application.Show"/> shows it on the screen, and an area shows it in itself.
+/// A <see cref="Window"/> is the same in an area and on the screen: whoever shows it decides where it is. <see cref="Application.Show(Window)"/> shows it on the screen, and an area shows it in itself.
 /// Each of the two also takes a window that is open in the other place. It does not close for this, and all that is in it stays as it is.
 /// </para>
 /// <para>
@@ -134,6 +134,39 @@ public sealed partial class WindowArea : Visual
         foreach (var other in from.TakeOut(window))
         {
             Open(other, application);
+        }
+    }
+
+    /// <summary>Opens a window beside a visual, such as a tool beside the button that opens it. <see cref="Show(Window)"/> opens it in the middle of its owner.</summary>
+    /// <param name="window">The window. It is not open yet.</param>
+    /// <param name="beside">A visual in the same window of the system as the area. The window opens at its end, or at its start when there is no room.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> or <paramref name="beside"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="beside"/> is in another window of the system, or <see cref="Show(Window)"/> does not take the window.</exception>
+    /// <exception cref="InvalidOperationException">The window is open already, or <see cref="Show(Window)"/> cannot open it.</exception>
+    public void Show(Window window, Visual beside)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(beside);
+        VerifyAccess();
+        if (window.IsOpen)
+        {
+            throw new InvalidOperationException($"{window} is open already.");
+        }
+
+        if (!ReferenceEquals(beside.SystemWindow, SystemWindow))
+        {
+            throw new ArgumentException($"{beside} is in another window than {this}.", nameof(beside));
+        }
+
+        window.Beside = beside;
+        try
+        {
+            Show(window);
+        }
+        catch
+        {
+            window.Beside = null;
+            throw;
         }
     }
 
@@ -553,6 +586,14 @@ public sealed partial class WindowArea : Visual
     {
         var area = Bind.Size.Peek();
         size = new SizeF64(Math.Min(size.Width, Math.Max(1, area.Width - (2 * Room))), Math.Min(size.Height, Math.Max(1, area.Height - (2 * Room))));
+        if (border.ShownWindow.TakeStart(GetPositionInWindow()) is { Changes: not 0 } start)
+        {
+            var found = start.Find(size, new RectF64(default, area));
+
+            // A place in the area counts from the start of the text.
+            return KeepIn(IsRightToLeft ? RectF64.FromSize(area.Width - found.Right, found.Top, size.Width, size.Height) : found);
+        }
+
         var middle = border.ShownWindow.Owner?.InnerPlace is WindowBorder { Place: var owner } other && ReferenceEquals(other.Area, this) && owner != default ? owner.Center : new PointF64(area.Width / 2, area.Height / 2);
         var place = KeepIn(RectF64.FromSize(Math.Round(middle.X - (size.Width / 2)), Math.Round(middle.Y - (size.Height / 2)), size.Width, size.Height));
         for (var i = 0; i < _borders.Count && _borders.Exists(IsBelow); i++)

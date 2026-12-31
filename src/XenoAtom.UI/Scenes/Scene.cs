@@ -406,6 +406,9 @@ internal sealed class Scene
     /// <summary>Gets or sets whether another window has to close first. Then the system does nothing with the title.</summary>
     public bool IsBlocked { get; set; }
 
+    /// <summary>Gets or sets whether all of the window is its title, except what takes the pointer. See <see cref="Window.IsMovedByContent"/>.</summary>
+    public bool IsMovedByContent { get; set; }
+
     /// <summary>Gets or sets whether the application needs a press on the title itself, see <see cref="PlatformFeatures.SilentTitle"/>.</summary>
     public bool TakesTitle { get; set; }
 
@@ -419,6 +422,11 @@ internal sealed class Scene
         if (IsBlocked)
         {
             return;
+        }
+
+        if (IsMovedByContent && !TakesTitle)
+        {
+            parts.Add(new WindowPartArea(new RectF64(default, Metrics.Size), WindowPart.Title));
         }
 
         var places = _places.AsSpan();

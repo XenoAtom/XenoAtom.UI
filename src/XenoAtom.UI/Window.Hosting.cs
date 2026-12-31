@@ -470,6 +470,11 @@ public partial class Window
             Frame = FrameKind,
             SizeToContent = SizeToContent,
             TakesDrops = TakesDrops,
+            IsTool = IsTool,
+            HasFixedSize = !CanResize,
+            IsAlwaysOnTop = IsAlwaysOnTop,
+            IsTransparent = IsTransparent,
+            Placement = TakeStart(default),
         };
 
         static double Choose(double value, double other) => value >= 1 && double.IsFinite(value) ? value : other;
@@ -565,6 +570,13 @@ public partial class Window
     private void SendRequest()
     {
         var request = GetNewRequest();
+        if (IsMovedByContent != _wasMovedByContent)
+        {
+            // The parts of the window go to the system with a frame.
+            _wasMovedByContent = !_wasMovedByContent;
+            InvalidateScene();
+        }
+
         if (request != _request)
         {
             if (_watches is not null && request.Title != _request.Title)
@@ -580,7 +592,7 @@ public partial class Window
 
     /// <summary>Gets what the system should know now. The size stays, because the user or the content chooses it.</summary>
     private WindowRequest GetNewRequest()
-        => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops };
+        => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops, HasFixedSize = !CanResize, IsAlwaysOnTop = IsAlwaysOnTop };
 
     /// <summary>Tells the application that the window has closed. An error of a handler comes out.</summary>
     internal void TellClosed() => Closed?.Invoke(this, EventArgs.Empty);
