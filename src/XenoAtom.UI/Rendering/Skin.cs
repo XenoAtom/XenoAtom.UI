@@ -383,7 +383,7 @@ public class Skin
     /// <summary>Gets what draws a fader of a <see cref="ColorPanel"/>.</summary>
     /// <param name="fader">The fader.</param>
     /// <returns>The renderer.</returns>
-    public virtual ControlRenderer<Slider> GetColorFader(ColorFader fader) => TimbreColorFader.Default;
+    public virtual ControlRenderer<ColorFader> GetColorFader(ColorFader fader) => TimbreColorFader.Default;
 
     /// <summary>Gets what draws the row of a tree that says why nobody could read what is in an item.</summary>
     /// <param name="row">The row.</param>

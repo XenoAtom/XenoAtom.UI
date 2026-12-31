@@ -3895,6 +3895,7 @@ abstract class ControlRenderer<TControl> : ControlRenderer where TControl : Cont
   protected ControlRenderer()
   virtual void Arrange(TControl control, ArrangeContext context)
   protected virtual void DrawFocus(TControl control, DrawContext context)
+  protected static ReadOnlySpan<Visual> GetChildren(TControl control)
   protected T Keep<T>(TControl control, Func<T> create) where T : class
   virtual SizeHints Measure(TControl control, MeasureContext context)
   abstract void Render(TControl control, DrawContext context)
@@ -3949,9 +3950,11 @@ class DraftColorArea : TimbreColorArea
   DraftColorArea()
   static DraftColorArea Default { get; }
 
-class DraftColorFader : DraftSlider
+class DraftColorFader : ControlRenderer<ColorFader>
   DraftColorFader()
   static DraftColorFader Default { get; }
+  protected virtual void DrawCap(ColorFader control, DrawContext context, RectF64 place)
+  protected virtual void DrawTrack(ColorFader control, DrawContext context, RectF64 place)
 
 class DraftColorPanel : TimbreColorPanel
   DraftColorPanel()
@@ -4303,7 +4306,7 @@ class Skin
   virtual ControlRenderer<Collapsible> GetCollapsible(Collapsible collapsible)
   virtual ControlRenderer<CollapsibleHeader> GetCollapsibleHeader(CollapsibleHeader header)
   virtual ControlRenderer<ColorArea> GetColorArea(ColorArea area)
-  virtual ControlRenderer<Slider> GetColorFader(ColorFader fader)
+  virtual ControlRenderer<ColorFader> GetColorFader(ColorFader fader)
   virtual ControlRenderer<ColorPanel> GetColorPanel(ColorPanel panel)
   virtual ControlRenderer<ColorPicker> GetColorPicker(ColorPicker picker)
   virtual ControlRenderer<ColorSwatch> GetColorSwatch(ColorSwatch swatch)
@@ -4473,9 +4476,11 @@ class TimbreColorArea : ControlRenderer<ColorArea>
   protected virtual void DrawFace(ColorArea control, DrawContext context)
   protected virtual void DrawHandle(ColorArea control, DrawContext context, RectF64 place)
 
-class TimbreColorFader : TimbreSlider
+class TimbreColorFader : ControlRenderer<ColorFader>
   TimbreColorFader()
   static TimbreColorFader Default { get; }
+  protected virtual void DrawCap(ColorFader control, DrawContext context, RectF64 place)
+  protected virtual void DrawTrack(ColorFader control, DrawContext context, RectF64 place)
 
 class TimbreColorPanel : ControlRenderer<ColorPanel>
   TimbreColorPanel()

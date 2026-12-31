@@ -25,6 +25,23 @@ public sealed class NearestRendererTests
     }
 
     [TestMethod]
+    public void ARendererOfColorFaders_LeavesSlidersAlone()
+    {
+        var (faders, sliders) = (new Drawn<ColorFader>(), new Drawn<Slider>());
+        using var app = TestApplication.Show(new VStack(new Slider { Name = "Volume" }, new ColorPanel()).Use(faders).Use(sliders));
+        Assert.IsTrue(sliders.Names.SetEquals(["Volume"]));
+        Assert.IsNotEmpty(faders.Names);
+    }
+
+    [TestMethod]
+    public void ARenderer_FindsEachVisualOfAField()
+    {
+        var renderer = new Row();
+        using var app = TestApplication.Show(new VStack(new TextBox { Text = "Berlin", Prefix = new TextBlock("City"), IsClearable = true }).Use(renderer));
+        Assert.AreEqual("TextBlock, text, ClearButton", string.Join(", ", renderer.Seen));
+    }
+
+    [TestMethod]
     public void AStyle_CanBeAStruct()
     {
         var renderer = new Wide();
@@ -41,11 +58,25 @@ public sealed class NearestRendererTests
         public override void Render(TextArea control, DrawContext context) => Seen = context.Style(static (WideStyle style) => (double?)style.Width) ?? 0;
     }
 
+    private sealed class Row : ControlRenderer<TextField>
+    {
+        public List<string> Seen { get; } = [];
+
+        public override void Render(TextField control, DrawContext context)
+        {
+            Seen.Clear();
+            foreach (var child in GetChildren(control))
+            {
+                Seen.Add(ReferenceEquals(child, control.TextPart) ? "text" : child.GetType().Name);
+            }
+        }
+    }
+
     private sealed class Drawn<TControl> : ControlRenderer<TControl>
         where TControl : Control
     {
         public HashSet<string> Names { get; } = [];
 
-        public override void Render(TControl control, DrawContext context) => Names.Add(control.Name!);
+        public override void Render(TControl control, DrawContext context) => Names.Add(control.Name ?? "");
     }
 }

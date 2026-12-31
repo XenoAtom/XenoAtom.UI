@@ -118,7 +118,7 @@ public class DraftSkin : Skin
     public override ControlRenderer<ColorSwatch> GetColorSwatch(ColorSwatch swatch) => DraftColorSwatch.Default;
 
     /// <inheritdoc/>
-    public override ControlRenderer<Slider> GetColorFader(ColorFader fader) => DraftColorFader.Default;
+    public override ControlRenderer<ColorFader> GetColorFader(ColorFader fader) => DraftColorFader.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => DraftTreeFailureRow.Default;

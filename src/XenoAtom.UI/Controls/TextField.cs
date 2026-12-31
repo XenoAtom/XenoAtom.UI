@@ -117,7 +117,7 @@ public abstract partial class TextField : Control, IHasError
     /// <summary>Gets what is wrong with the text, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
     public virtual string? Error => null;
 
-    /// <summary>Gets the visual with the text. A renderer gives it its place.</summary>
+    /// <summary>Gets the visual with the text. A renderer gives it its place, and finds the others with <c>GetChildren</c>: those before it belong to the start of the field, and those after it to the end.</summary>
     public Visual TextPart => _view;
 
     internal TextEditor Editor { get; }
