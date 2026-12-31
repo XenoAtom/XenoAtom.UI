@@ -53,7 +53,7 @@ A text wraps to more lines. To keep it short, limit the lines:
 new TextBlock(path) { MaxLines = 1, Trimming = TextTrimming.Middle }.MaxWidth(260)
 ```
 
-This shows the start and the end of the path, with a `…` between them. Without `Trimming`, the end is cut. Screen readers and tests still get the whole text.
+This shows the start and the end of the path, with a `…` between them. Without `Trimming`, the `…` is at the end. Screen readers and tests still get the whole text.
 
 `TextAlign` moves the lines inside the text block. To move the whole block, use an [alignment](layout.md#who-gets-the-space).
 
@@ -70,7 +70,7 @@ new TextBlock("Run dotnet test first.")
 
 This fits a match in a search result, because the text itself stays as it is. To write a sentence with links and bold words, a `Paragraph` is easier. Its runs can be `IsStrong`, `IsEmphasized`, `IsStruck` or `IsCode`.
 
-A link opens in the user's browser. Only `http`, `https` and `mailto` addresses open.
+A link opens in the user's browser, or in the mail app for `mailto`. Other addresses than `http`, `https` and `mailto` do not open.
 
 ## Let the user select and copy
 

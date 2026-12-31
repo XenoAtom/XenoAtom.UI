@@ -54,13 +54,16 @@ editor.Commands.Add(new Command("Comment the line", () => { })
 {
     Gesture = KeyGesture.Primary(Key.Slash),
 });
-Application.Current.Commands.Add(new Command("Quit", Application.Current.Shutdown)
+Application.Current.Commands.Add(new Command("Quit", window.RequestClose)
 {
     Gesture = KeyGesture.Primary(Key.Q),
 });
 ```
 
 So the same keys can do different things in an editor and in a list. Behind an open dialog, no shortcut works.
+
+> [!WARNING]
+> `Application.Shutdown` closes all windows without asking, so [`Closing`](windows.md#before-and-after-closing) is not raised and unsaved work is lost. `RequestClose` on the window asks first.
 
 ## Commands that take a while
 

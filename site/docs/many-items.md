@@ -33,7 +33,7 @@ var list = new ListView<Customer, int>(
 
 ![A long list of customers. The last rows are still empty](../img/shots/many-items-dark.webp)
 
-Your function gets the start and the number of items. It returns a `Page`: the items, and how many there are in total. So the scroll bar is right from the first page on.
+Your function gets the start and the number of items. It returns a `Page`: the items, and how many there are in total. So the scroll bar knows how long the list is from the first page on. If rows can have different heights, it estimates those it has not seen. Set `RowHeight` if all are the same.
 
 - **A page is loaded** when the user looks at it. Until it arrives, its rows are empty.
 - **A new search term** starts again. The old items stay visible until the new ones arrive.

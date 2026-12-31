@@ -17,17 +17,23 @@ string user = "ada";
 ```csharp
 var host = new State<string>("");
 
+var connect = new Command("Connect", Connect)
+{
+    Gesture = new KeyGesture(Key.Enter),
+    CanExecute = () => host.Value.Length > 0,
+};
+
 var fields = new VStack(
     new TextBox { Name = "Host", Placeholder = "db.example.com" }.Text(host),
-    new PasswordBox { Name = "Password" }.OnCommitted(_ => Connect()),
-    new Button("Connect").IsEnabled(() => host.Value.Length > 0).Click(Connect))
-    .Spacing(8);
+    new PasswordBox { Name = "Password" },
+    new Button(connect)).Spacing(8);
+fields.Commands.Add(connect);
 ```
 
 ![An empty field with a gray example, a password field, and a button that is off](../img/shots/text-fields-dark.webp)
 
-- **`Text`** changes with every key. Here, the button turns on as soon as there is a host.
-- **`Committed`** is raised on <kbd>Enter</kbd>, and when the user leaves the field after a change.
+- **`Text`** changes with every key. Here, the command turns on as soon as there is a host. Then the button and <kbd>Enter</kbd> work.
+- **`Committed`** is raised on <kbd>Enter</kbd>, and also when the user leaves the field after a change. That fits a setting that you save. For an action such as Connect, use a [command](commands.md).
 - **`Placeholder`** is an example, not a label. It disappears when the user types.
 
 ## Which one do I use?
@@ -48,11 +54,18 @@ var fields = new VStack(
 var message = new State<string>("");
 
 var box = new TextArea { Name = "Message", MinRows = 1, MaxRows = 6, EnterCommits = true }
-    .Text(message)
-    .OnCommitted(_ => Send(message.Value));
+    .Text(message);
+box.OnCommitted(_ =>
+{
+    if (box.IsFocused)      // not when the user has left the field
+    {
+        Send(message.Value);
+        message.Value = "";
+    }
+});
 ```
 
-A `TextArea` grows with its text from `MinRows` to `MaxRows`, then it scrolls. <kbd>Enter</kbd> starts a new line. With `EnterCommits`, as in a chat, <kbd>Enter</kbd> sends the message, and <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line.
+A `TextArea` grows with its text from `MinRows` to `MaxRows`, then it scrolls. <kbd>Enter</kbd> starts a new line. With `EnterCommits`, as in a chat, <kbd>Enter</kbd> raises `Committed`, and <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. Leaving the field raises it too, so the example checks `IsFocused`: a message that is not finished must not go out.
 
 ## Search
 
@@ -88,7 +101,7 @@ var phone = new MaskedInput("(000) 000-0000") { Name = "Phone" };
 
 ![Two fields that show the pattern of a serial number and of a phone number](../img/shots/text-fields-masks-dark.webp)
 
-`0` stands for a digit, `L` for a letter, and `A` for either. `>` turns the letters after it into capitals. All other characters appear by themselves. `IsComplete` says whether anything is missing.
+`0` stands for a digit, `9` for a digit that can be missing, `H` for a hexadecimal digit, `L` for a letter, and `A` for a letter or a digit. `>` turns the letters after it into capitals. A character after `\` and all others appear by themselves. `IsComplete` says whether anything is missing.
 
 ## Useful properties
 

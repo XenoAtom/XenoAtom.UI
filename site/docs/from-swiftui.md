@@ -37,7 +37,7 @@ sealed class Greeting : Component
 }
 ```
 
-SwiftUI runs `body` again and compares the result. Here, `Build` runs once and creates real objects. Later, only the function in the `TextBlock` runs again. That is why it needs the `() =>`.
+SwiftUI runs `body` again and compares the result. Here, `Build` runs once for each `Greeting` and creates real objects. Later, only the function in the `TextBlock` runs again. That is why it needs the `() =>`.
 
 ## The words
 
@@ -53,17 +53,17 @@ SwiftUI runs `body` again and compares the result. Here, `Build` runs once and c
 | `ForEach` | [`ForEach`](changing-content.md), with a key |
 | `List`, `Table`, `OutlineGroup` | [`ListView`](lists.md), [`DataGrid`](grids.md), [`TreeView`](trees.md) |
 | `.frame(maxWidth: .infinity)` | `HorizontalAlignment.Stretch`, or `Grow(1)` in an `HStack` |
-| `ButtonStyle` | A [renderer](own-renderer.md) |
+| `ButtonStyle` | A [renderer](own-renderer.md), or [`ButtonStyle`](own-theme.md) for only the height and the corners |
 | `.environment`, `@Environment` | An argument, or [`Use`](themes.md) for looks |
 | `.task` | [`AsyncState<T>`](threads.md). It does not stop with the view, so call `Dispose` |
-| `.animation`, `.transition` | [`Animate`, `Transition`](motion.md) |
-| `withAnimation` | Not needed: a visual with `Animate` moves whenever its value changes |
+| `.transition` | [`Transition`](motion.md) |
+| `.animation`, `withAnimation` | [`Animate`](motion.md), but only for the place of a visual. Other properties change at once |
 | `.sheet`, `.alert` | [`Dialog`](dialogs.md) |
-| `@MainActor` | The [UI thread](two-threads.md) |
+| `@MainActor` | The [UI thread](two-threads.md). It is not the main thread, and the compiler does not check it |
 
 ## What works differently
 
-- **The order of modifiers does not matter.** `.Padding(16).Width(200)` sets two properties of one object. It does not wrap it.
+- **A modifier does not wrap the view.** `.Padding(16).Width(200)` sets two properties of one object, so their order does not matter.
 - **A visual is an object, and you can keep it.** Store a text box in a variable, and call `Focus()` on it.
 - **An `if` in `Build` is only checked once.** Use `If`, `ForEach` or `ComputedVisual` for what changes.
 - **It looks the same on every system.** Controls are drawn by the library and do not imitate those of macOS. The menu bar and the window buttons are those of the Mac.

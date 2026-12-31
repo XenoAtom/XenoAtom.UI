@@ -65,7 +65,7 @@ Application.Current.Use(new PillButton());
 var bar = new HStack(new Button("Cut"), new Button("Copy")).Use(new PillButton());
 ```
 
-A button first looks for a renderer on itself, then on its parents, on the window, and on the app. If there is none, the skin decides.
+A button first looks for a renderer on itself, then on its parents, on the window, and on the app. A [skin](themes.md) can be set in the same places. Where both are set, the renderer wins, but a skin that is nearer to the button wins over a renderer further out.
 
 ## Visuals without a renderer
 

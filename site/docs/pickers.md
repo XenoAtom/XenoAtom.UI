@@ -4,7 +4,7 @@ title: Dates, times and colors
 
 # Dates, times and colors
 
-A picker is a field that the user can type into, with a panel that opens to choose from.
+A date and a time are fields that the user can type into, with a panel that opens to choose from. A color is a button that opens such a panel.
 
 <!-- given:
 void Save(Color color) { }
@@ -39,8 +39,8 @@ var form = new Form(
     new Field("Until", new DatePicker(last).IsOptional(true).Minimum(() => first.Value)));
 ```
 
-- **`IsOptional`** lets the user delete the date. The value is `null` then.
-- **`Minimum` and `Maximum`** disable the other days. They can follow a value, as here: "Until" is never before "From".
+- **`IsOptional`** lets the user delete the date. The value is `null` then, so it needs a `State<DateOnly?>`.
+- **`Minimum` and `Maximum`** disable the other days. They can follow a value, as here. If the user later moves "From" behind "Until", the date in "Until" stays, and the field shows an error.
 - **`Validate`** adds a rule of your own, such as no weekends.
 
 A `TimePicker` has the same properties. `Step` sets the distance between the times in its list, but the user can type any time between the limits.

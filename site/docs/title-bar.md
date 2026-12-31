@@ -4,7 +4,7 @@ title: The title bar
 
 # The title bar
 
-Every window has a title bar in the look of your app, on every system. You can put your own controls into it.
+A window has a title bar in the look of your app, on every system. You can put your own controls into it.
 
 <!-- given:
 Visual letters = new TextBlock("Letters");

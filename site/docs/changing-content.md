@@ -55,7 +55,7 @@ var add = new Button("Add").Click(() => tracks.Add($"Part {tracks.Count + 1}"));
 
 The list can also be a function, which filters or sorts: `() => tracks.Where(…)`.
 
-For more than about a hundred items, use a list control. It only creates visuals for the rows you can see.
+For more than about a hundred items, use a list control. It only creates visuals for the rows around those you can see.
 
 ## Anything else
 

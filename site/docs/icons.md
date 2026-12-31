@@ -24,7 +24,7 @@ new HStack(
 
 ![A button with an icon and the word Save, a button with only the icon, and a yellow warning sign](../img/shots/icons-dark.webp)
 
-Give the icon to the [command](control-parts.md), and it appears in every button and menu that shows this command.
+Give the icon to the [command](control-parts.md), and it appears in every button and menu that shows this command. A menu item that is checked shows the check mark in its place.
 
 Look through all icons on the page "Icons" of the Gallery, where a click copies the code. Your native program only contains the icons that you use.
 
@@ -38,7 +38,7 @@ new Button(new Icon(Icons.Trash)) { Name = "Delete" }
 
 ## Size
 
-An icon is 16 units wide and high, and 14 in a button. It grows with the user's text size. For another size, set both sides:
+An icon is 16 units wide and high, and 14 in a button. It grows with the user's text size, and a theme for touch has larger ones. For another size, set both sides:
 
 ```csharp
 new Icon(Icons.Folder) { Width = 32, Height = 32 }

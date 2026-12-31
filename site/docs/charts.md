@@ -38,7 +38,7 @@ images.Add(DateTimeOffset.UtcNow, 11.8);
 
 ![Two lines over time, one of them filled, and a limit at 28 MiB](../img/shots/charts-dark.webp)
 
-- **`ChartData`** holds the points. With a `capacity`, it keeps the newest ones and never grows.
+- **`ChartData`** holds the points. With a `capacity`, it keeps the newest ones and never grows. Add them in the order of time: `Add` leaves out a point that is older than the last one, and returns `false`.
 - **The axes** find their range and round numbers by themselves. Set `Minimum` and `Maximum` on an axis to fix it.
 - **`Limits`** draws a line at a value that matters.
 

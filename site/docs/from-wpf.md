@@ -36,7 +36,7 @@ There is no property `Greeting` in between. The function reads `name`, so the te
 | XAML | [C#](tree.md) |
 | `INotifyPropertyChanged`, `DependencyProperty` | [`State<T>`, `[Bindable]`](values.md) |
 | `{Binding}` | A function, or the `State<T>` itself for a control that edits it |
-| `MultiBinding`, `IValueConverter` | A function that reads several values |
+| `IValueConverter`, `MultiBinding` | A function that converts a value, or reads several |
 | `ObservableCollection<T>` | `BindableList<T>` |
 | `DataTemplate` | A function that creates a visual |
 | `ItemsControl` | [`ForEach`](changing-content.md) |
@@ -44,7 +44,8 @@ There is no property `Greeting` in between. The function reads `name`, so the te
 | `StackPanel`, `DockPanel`, `WrapPanel` | [`VStack`, `HStack`](layout.md), [`EdgeLayout`, `WrapStack`](panels.md) |
 | `Visibility.Collapsed` | `IsVisible(false)` |
 | `ControlTemplate` | A [renderer](own-renderer.md) |
-| `Style`, `ResourceDictionary` | A [theme](themes.md), a skin |
+| `Style` with setters | A style such as [`ButtonStyle`](own-theme.md), with `Use` |
+| Colors in a `ResourceDictionary` | A [theme](themes.md) |
 | `RoutedCommand`, `ICommand` | [`Command`](commands.md) |
 | `UserControl` | [`Component`](own-control.md) |
 | `BeginInvoke` and `InvokeAsync` of the dispatcher | [`Dispatcher.Post`](threads.md), `Dispatcher.InvokeAsync` |
@@ -53,10 +54,10 @@ There is no property `Greeting` in between. The function reads `name`, so the te
 ## What works differently
 
 - **The tree is built once by a function.** `new TextBlock($"Hello {name.Value}")` never changes, but `new TextBlock(() => $"Hello {name.Value}")` does. This is the mistake that everybody makes first.
-- **A binding that does not work is an error of the compiler**, not a line in the output window.
+- **A misspelled name is an error of the compiler**, not a line in the output window. A binding is just code.
 - **Nothing shares a `DataContext`.** Pass a view what it needs as an argument.
 - **Triggers do not exist.** Read the state in a function: `.Opacity(() => isOld.Value ? .5 : 1)`.
-- **The window has a thread of its own.** It scrolls and animates while your code is busy. See [Two threads](two-threads.md).
+- **All windows run on a second thread.** They scroll and animate while your code is busy. See [Two threads](two-threads.md).
 - **There is no `Invoke` that blocks.** Use `await` with `InvokeAsync`.
 - **It also runs on macOS and Linux**, and can become [one native program](publish.md).
 

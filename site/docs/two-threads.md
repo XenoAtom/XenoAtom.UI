@@ -21,9 +21,10 @@ load.Clicked += async (_, _) =>
     var text = await LoadAsync("letter.txt");
     status.Value = $"{text.Length} characters";
 };
+var view = new VStack(load, new TextBlock(() => status.Value));
 ```
 
-"Loading…" appears in the next frame, and the app stays responsive while the file loads. After the `await`, you are back on the right thread, so you can set the value.
+"Loading…" appears in the next frame if the file is not there by then, and the app stays responsive while the file loads. After the `await`, you are back on the right thread, so you can set the value.
 
 ## Who does what
 
@@ -32,13 +33,13 @@ load.Clicked += async (_, _) =>
 | **UI thread** | Runs your code: the function that builds the window, event handlers, and functions that read values. It then passes a finished scene, everything there is to draw, to the window thread |
 | **Window thread** | Receives system events, draws the scene, scrolls, and runs animations |
 
-You never create them. `Application.Run` starts both and returns when the last window is closed.
+You never create them. The thread that calls `Application.Run` becomes the window thread, and `Run` starts the UI thread. It returns when the last window is closed.
 
 ## What happens when your code is slow
 
 Say a handler computes something for two seconds without an `await`. Meanwhile:
 
-- **The window still moves, scrolls and animates**, because the window thread does not need your code for that.
+- **The window still moves, scrolls and animates**, because the window thread does not need your code for that. A long [list](lists.md) scrolls as far as its rows are ready.
 - **Clicks and keys wait**, and the values on the screen do not change. Your code receives the clicks when the handler returns.
 
 That is better than a frozen window, but the user still has to wait. So run long calculations on another thread:
@@ -54,7 +55,7 @@ convert.Clicked += async (_, _) =>
 
 ## The one rule
 
-**Visuals and the values they show belong to the UI thread.** If another thread changes them, it gets an exception right away.
+**Visuals and the values they show belong to the UI thread.** Once they are in use, another thread that changes them gets an exception right away.
 
 In a handler, `await` is all you need. For code that runs on its own thread, there are two more ways:
 
@@ -67,7 +68,8 @@ var worker = new Thread(() =>
 {
     level.Set(ReadLevel());                               // a value that changes often
     dispatcher.Post(() => message.Value = "Connected");   // code for the UI thread
-});
+}) { IsBackground = true };
+worker.Start();
 ```
 
 - **`LiveState<T>`** can be set from any thread, as often as you like. The app sees the latest value, once per frame.

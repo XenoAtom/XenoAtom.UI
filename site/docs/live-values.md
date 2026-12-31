@@ -33,7 +33,7 @@ load.Add(37);
 There are two kinds of values:
 
 - **`LiveState<T>`** is like a `State<T>` that any thread can `Set`. If it changes a thousand times between two frames, the window only shows the last value.
-- **`LiveHistory`** keeps the last values for a curve. This one has 60 values, one every 200 ms, so it shows 12 seconds. If you add values more often, it stores their average. Before the first one, its `Value` is `double.NaN`.
+- **`LiveHistory`** keeps the last values for a curve. This one has 60 values, one every 200 ms, so it shows about 12 seconds. If you add values more often, it stores their average. Before the first one, its `Value` is `double.NaN`.
 
 ## Which one do I use?
 
@@ -60,7 +60,7 @@ var level = new Scope { Name = "Microphone", Minimum = -60, Maximum = 0, Unit = 
 
 `IsPaused` stops the picture so that the user can look at it. The values keep coming, and are there when the pause ends.
 
-Use `Add(double.NaN)` if there is no value at the moment. The curve has a gap there.
+Use `Add(double.NaN)` if there is no value at the moment. The curve has a gap where a step has no other value.
 
 ## Small curves in a list
 

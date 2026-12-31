@@ -79,7 +79,7 @@ The rows make room while the user drags, and the list changes your `BindableList
 
 ## Cut, copy and paste come with it
 
-Everyone can use the keyboard instead: <kbd>Ctrl</kbd>+<kbd>C</kbd> takes what `Drag` returns, and <kbd>Ctrl</kbd>+<kbd>V</kbd> gives it to `Drop`. There is no extra code.
+The keyboard does the same: <kbd>Ctrl</kbd>+<kbd>C</kbd> takes what `Drag` returns, and <kbd>Ctrl</kbd>+<kbd>V</kbd> gives it to `Drop`. This works where the focus is, such as in a list or on a button. The plates of the first example cannot have the focus, so add a [command](commands.md) or a button there.
 
 ## Where it works
 

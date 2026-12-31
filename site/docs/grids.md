@@ -34,7 +34,7 @@ var grid = new DataGrid<Service, string>(services, static s => s.Name)
 
 ![A grid with the columns Name, State and Memory, sorted by memory](../img/shots/grids-dark.webp)
 
-A click on a title sorts by this column, and another click turns the order around. With <kbd>Shift</kbd>, the user adds a second column. <kbd>Ctrl</kbd>+<kbd>C</kbd> copies the selected rows, so that a spreadsheet can read them.
+A click on a title sorts by this column, and another click turns the order around. With <kbd>Shift</kbd>, the user adds a second column. <kbd>Ctrl</kbd>+<kbd>C</kbd>, or <kbd>⌘C</kbd> on a Mac, copies the selected rows, so that a spreadsheet can read them.
 
 ## Columns
 
@@ -48,7 +48,7 @@ A click on a title sorts by this column, and another click turns the order aroun
 
 Use a `VisualColumn` only if no other column can do it. The grid draws the others itself, without a visual for each cell.
 
-- **`Width`** is a [track](panels.md#grid), as in a `Grid`. Without it, a column is as wide as its content.
+- **`Width`** is a [track](panels.md#grid), as in a `Grid`. Without it, a column is as wide as its title and the widest cell seen so far.
 - **`Priority`** says which columns disappear first when there is not enough space. Those with 0 always stay.
 - **`FrozenColumns`** on the grid keeps the first columns visible while the others scroll sideways.
 
@@ -77,7 +77,7 @@ If <kbd>Enter</kbd> should open the item instead, set `EditsWithEnter = false`.
 grid.ShowsFilters = true;
 ```
 
-This puts a field below each title. In a number column, the user can also type `> 100`.
+This puts a field below the titles. In a number column, the user can also type `> 100`. A `VisualColumn` has no filter, because the grid does not know what is in it.
 
 [`Filter`, `Order` and `GroupBy`](filter-and-group.md) of the list work here too, for a search field of your own.
 

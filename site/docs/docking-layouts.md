@@ -26,10 +26,15 @@ if (File.Exists(file))
 }
 ```
 
-When the app closes, or after each change, write them back:
+Write them back when the main window closes. `ReplaceAsync` keeps the old file until the new one is complete:
 
 ```csharp
-await File.WriteAllTextAsync(file, dock.SaveLayouts());
+var layouts = dock.SaveLayouts();
+await new FileGrant(file).ReplaceAsync(async (stream, cancel) =>
+{
+    await using var writer = new StreamWriter(stream, leaveOpen: true);
+    await writer.WriteAsync(layouts.AsMemory(), cancel);
+});
 ```
 
 - **Broken text** changes nothing, so an old or damaged file is safe to load.

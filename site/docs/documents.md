@@ -77,11 +77,13 @@ A `TextDocument` holds a text of any size, with undo. `Open` returns immediately
 var document = TextDocument.Open(file);
 var editor = new CodeEditor(document) { Name = "Text", WrapsLines = true };
 
+var replace = new DialogButton("Replace") { IsDangerous = true };
 var save = new Command("Save", async () =>
 {
-    if (!await document.SaveAsync(file))
+    if (!await document.SaveAsync(file)
+        && await Dialog.AskAsync(editor, "The file has changed on the disk. Replace it?",
+            replace, DialogButton.Cancel) == replace)
     {
-        // Another program has changed the file. Ask the user, then:
         await document.SaveAsync(file, replacesChanges: true);
     }
 })
@@ -90,7 +92,7 @@ var save = new Command("Save", async () =>
 };
 ```
 
-- **`SaveAsync`** keeps the old file until the new one is complete. It returns `false` if someone else has changed the file, and then it writes nothing. A full disk or a missing permission is an exception: [catch it](errors.md), or the app ends with the text unsaved.
+- **`SaveAsync`** keeps the old file until the new one is complete. It returns `false` if the file on the disk has another size or time than when you opened it, and then it writes nothing. A full disk or a missing permission is an exception: [catch it](errors.md), or the app ends with the text unsaved.
 - **`IsModified`** is `false` again when the user undoes everything.
 - **`LoadError`** says why a file could not be read.
 

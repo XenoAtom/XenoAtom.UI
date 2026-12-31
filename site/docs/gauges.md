@@ -61,7 +61,7 @@ var copy = new VStack(
 ```
 
 - **The value** goes from 0 to 1. The bar moves smoothly between two values.
-- **`IsPaused` and `IsFailed`** keep the bar where it is and change its color.
+- **`IsPaused` and `IsFailed`** change the color and stop the animation. The bar still follows the value, so stop changing it.
 - **The text** is up to you. Put it beside the bar, and say in the end how it went.
 
 A `Spinner` waits for a moment before it appears, so quick work does not make the window flicker.

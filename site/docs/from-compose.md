@@ -33,7 +33,7 @@ static Visual CreateGreeting()
 }
 ```
 
-`CreateGreeting` is a normal method that runs once, so there is no `remember`. A local variable lives as long as something uses it.
+`CreateGreeting` is a normal method. You call it once for each greeting, so there is no `remember`. A local variable lives as long as something uses it.
 
 ## The words
 
@@ -46,21 +46,21 @@ static Visual CreateGreeting()
 | `remember` | Not needed |
 | `value` with `onValueChange` | The `State<T>` itself |
 | `Column`, `Row`, `Box` | [`VStack`, `HStack`, `ZStack`](layout.md) |
-| `Modifier.weight(1f)` | `Grow(1)` |
+| `Modifier.weight(1f)` | `Grow(1)`. It shares only the space that is left over |
 | `if` in a composable | [`If`](changing-content.md) |
 | `LazyColumn`, `LazyVerticalGrid` | [`ListView`, `TileView`](lists.md) |
 | `LaunchedEffect` | [`Watch`](values.md) to react to a value, [`AsyncState<T>`](threads.md) to load something |
 | `CompositionLocal` | An argument, or [`Use`](themes.md) for looks |
 | `MaterialTheme` | [`Theme`](themes.md) |
-| `animate…AsState`, `AnimatedVisibility` | [`Animate`, `Transition`](motion.md) |
-| `Canvas` | [A visual of your own](own-control.md), or a [`Canvas`](canvas.md) with things to move |
-| `createComposeRule`, `runComposeUiTest` | [`TestApplication`](testing.md) |
+| `animate…AsState`, `AnimatedVisibility` | [`Animate`, `Transition`](motion.md), for the place of a visual and for what comes and goes |
+| `Canvas` | [`Canvas`](canvas.md), or [a visual of your own](own-control.md) |
+| `runComposeUiTest`, or `createComposeRule` of JUnit | [`TestApplication`](testing.md) |
 
 ## What works differently
 
-- **You decide what follows a value, by writing `() =>`.** Without it, a text keeps its first content.
+- **You decide what follows a value.** Pass the `State<T>` or a function. With `name.Value` alone, a text keeps its first content.
 - **Stability and skipping are no topic.** A function runs again when a value it has read changes, and nothing around it does.
-- **Modifiers are properties.** Their order does not matter.
+- **Modifiers are properties.** `.Padding(16).Width(200)` and the other order give the same result.
 - **Nothing is canceled by itself.** There is no scope that ends with a part of the UI. Call `Dispose` on an `AsyncState<T>` that is still loading.
 - **State is not hoisted by callbacks.** Pass the `State<T>` to the control, and it reads and writes it.
 

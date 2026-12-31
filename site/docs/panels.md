@@ -43,7 +43,7 @@ var grid = new Grid { ColumnSpacing = 12, RowSpacing = 8 }
 | :--- | :--- |
 | `Track.Auto` | As large as its content. Rows and columns you do not declare are like this |
 | `Track.Fixed(80)` | 80 units |
-| `Track.Share(2)` | A share of the remaining space, twice as large as `Track.Share(1)` |
+| `Track.Share(2)` | A share of the remaining space, twice as large as `Track.Share(1)` if the content and the limits allow it |
 
 `Min` and `Max` limit each of them, as in the example.
 

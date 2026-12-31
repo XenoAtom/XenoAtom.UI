@@ -101,7 +101,7 @@ window.Commands.Add(new Command("Find a command", () => palette.Open(window))
 
 - **It contains** the commands you add, and those that work where the focus is.
 - **It only lists commands** that can run right now.
-- **The last five** commands the user has run come first. Keep one palette for the window, because it remembers them.
+- **The last five** commands that the user has run with the palette come first. Keep one palette for the window, because it remembers them.
 
 ## Next step
 

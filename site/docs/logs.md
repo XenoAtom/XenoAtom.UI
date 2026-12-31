@@ -29,7 +29,7 @@ log.Add(LogSeverity.Error, "test", "Grid_SharesItsRoom has failed");
 
 ## It cannot fill the memory
 
-The document keeps the newest 64 MiB of text and drops the oldest lines. Change it with `Limit`. If lines arrive faster than the app can take them, some are dropped, and the log says how many. So a program that writes too much never stops your app.
+The document keeps the newest 64 MiB of text and drops the oldest lines. Change it with `Limit`. Up to 16 MiB more can wait to be taken in, which is `QueueLimit`. If lines arrive even faster, some are dropped, and the log says how many. So a program that writes too much never stops your app.
 
 ## Show only some lines
 

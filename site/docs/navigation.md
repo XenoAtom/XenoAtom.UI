@@ -20,11 +20,13 @@ Visual CreateEditor(Letter letter) => new TextArea { Name = letter.Name }.Stretc
 -->
 
 ```csharp
+var isOffline = new State<bool>(false);
 Page[] pages =
 [
     new("Mail", Icons.Mail, () => new TextBlock("No new mail").Margin(16)),
     new("Calendar", Icons.Calendar, () => new TextBlock("Nothing planned").Margin(16)),
-    new("Settings", Icons.Settings, () => new Switch("Work offline").Margin(16)),
+    new("Settings", Icons.Settings,
+        () => new Switch("Work offline").IsOn(isOffline).Margin(16)),
 ];
 var page = new State<Page>(pages[0]);
 
@@ -41,7 +43,7 @@ var view = new EdgeLayout()
 
 ![A list with Mail, Calendar and Settings, and the open page beside it](../img/shots/navigation-dark.webp)
 
-The list writes the chosen page into `page`, and the `ComputedVisual` shows it. The same pattern works with any control that chooses a value.
+The list writes the chosen page into `page`, and the `ComputedVisual` shows it. Each visit creates the page again, so keep what must stay, such as `isOffline`, outside of the pages. The same pattern works with any control that chooses a value.
 
 ## Which one do I use?
 
@@ -66,7 +68,7 @@ var tabs = new TabView(tab, new Tab("Reply", () => CreateEditor(reply)));
 
 - **The content** is created when the tab opens for the first time. Then it stays, with everything the user has done in it.
 - **`IsChanged`** shows a dot on the tab.
-- **`Closing`** can keep the tab open, even after an `await`. Do that also when saving fails, so that no text is lost.
+- **`Closing`** can keep the tab open, even after an `await`. Do that also when saving fails, so that no text is lost. When the user closes the window, no tab is asked: handle [`Closing` of the window](windows.md#before-and-after-closing) too.
 
 The user can reorder the tabs and switch with <kbd>Ctrl</kbd>+<kbd>Tab</kbd>. To put the tabs into the title bar, see [The title bar](title-bar.md).
 

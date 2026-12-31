@@ -6,7 +6,7 @@ title: Coming from Avalonia
 
 Avalonia also draws its own controls on Windows, macOS and Linux. The main difference is how you write the UI: in code, with values that the UI follows.
 
-In Avalonia:
+In Avalonia, inside a view with its `x:DataType`:
 
 ```xml
 <StackPanel Spacing="8">
@@ -38,20 +38,21 @@ new VStack(
 | `ItemsControl`, `ListBox` | [`ForEach`](changing-content.md), [`ListView`](lists.md) |
 | `DataGrid`, `TreeView` | [`DataGrid`](grids.md), [`TreeView`](trees.md) |
 | `DockPanel`, `GridSplitter` | [`EdgeLayout`, `Splitter`](panels.md) |
-| Selectors such as `Button.primary:pointerover` | A [renderer](own-renderer.md) that reads `IsHovered` |
+| Style classes such as `Button.primary` | [`Use`](control-parts.md) on the buttons you mean |
+| Pseudoclasses such as `:pointerover` | A property such as `IsHovered`, which a [renderer](own-renderer.md) reads |
 | `ControlTheme`, `FluentTheme` | A [renderer, a skin, a theme](control-parts.md) |
-| `Transitions` | [`Animate`, `Transition`](motion.md) |
+| `Transitions` | [`Animate`, `Transition`](motion.md), for the place of a visual and for what comes and goes |
 | `UIThread.Post` of the dispatcher | [`Dispatcher.Post`](threads.md) |
-| `StorageProvider` | [`FileDialog`](files.md) |
+| `StorageProvider` | [`FileDialog`, `FileGrant`](files.md) |
 | Headless platform | [`TestApplication`](testing.md) |
-| Dev tools with <kbd>F12</kbd> | [The inspector](inspector.md), and a panel with <kbd>F12</kbd> |
+| Dev tools with <kbd>F12</kbd> | [The inspector](inspector.md), and [a panel](diagnostics.md) for which you choose the key |
 
 ## What works differently
 
 - **There are no styles with selectors.** A theme has the colors, and a renderer draws one type of control. To change one button, use the renderer on that button.
 - **The state of a control is a property**, such as `IsHovered`, and no pseudoclass.
 - **MVVM is possible, but not needed.** A class with `[Bindable]` properties is a view model, and it needs no base class.
-- **Tests and pictures belong to the library.** The same app runs in a test without changes.
+- **Tests and pictures belong to the library.** A test calls the same function that creates your window.
 
 ## When Avalonia is the better choice
 

@@ -31,8 +31,8 @@ This is a complete program. Move the slider, and the text follows. There is no e
 
 ## What you get
 
-- **Just code.** No markup and no second language, so the compiler checks everything.
-- **A UI that follows your data.** A control reads a value. When the value changes, that control updates, and nothing else runs.
+- **Just code.** No markup and no second language, so the compiler finds a misspelled name, and your editor can rename it everywhere.
+- **A UI that follows your data.** A control reads a value. When the value changes, that control updates. The view is not built again.
 - **Controls for a whole app:** buttons and fields, lists and grids for a million rows, trees, charts, docking, a code editor.
 - **A window that does not freeze.** It keeps scrolling and moving while your code is busy.
 - **The same look on every system**, in dark, light and high contrast. You can change its colors, or draw a control your own way.

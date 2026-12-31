@@ -33,7 +33,7 @@ Use `Show` for every window except the first. Your function returns that one to 
 
 - **`Width` and `Height`** are the size when the window opens. The user can change it, down to `MinWidth` and `MinHeight`.
 - **`SizeToContent`** makes the window as large as its content, which fits a dialog.
-- **`PlacementKey`** remembers the size and the place. The window opens where it was closed.
+- **`PlacementKey`** remembers the size and the place. The window opens where it was closed, if the system allows it and that display is still there.
 
 ```csharp
 var editor = new Window("Letter") { Width = 640, Height = 480, PlacementKey = "editor" };
@@ -55,11 +55,12 @@ Your code never learns where a window is on the screen, and cannot set it. Some 
 ```csharp
 int? copies = null;
 var number = new State<int>(1);
+var box = new NumberBox<int>(number) { Name = "Copies", Minimum = 1 };
 
 var print = new Window("Print") { Owner = main, IsModal = true, SizeToContent = true };
 print.Content = new VStack(
-    new NumberBox<int>(number) { Name = "Copies", Minimum = 1 },
-    new Button("Print").Primary().Click(() =>
+    box,
+    new Button("Print").Primary().IsEnabled(() => box.Error is null).Click(() =>
     {
         copies = number.Value;
         print.Close();
@@ -70,6 +71,7 @@ await Application.Current.ShowAsync(print);
 
 ![A small window with a number field and a Print button](../img/shots/windows-dark.webp)
 
+- **`Error`** says that the field shows something that is no valid number. `number` still has the last valid one then, so the button is off.
 - **`Owner`** keeps the window above another one. It closes together with its owner.
 - **`IsModal`** blocks the owner while the window is open.
 
@@ -90,13 +92,13 @@ editor.Closed += (_, _) => clock.Stop();
 
 ## The state of a window
 
-`State` says whether a window is active, hidden, maximized or full screen. Minimized counts as hidden. A function can read it, and your code can set it:
+`State` says whether a window is active, hidden, maximized or full screen. Minimized counts as hidden. A function can read it, and your code can minimize, maximize or restore the window:
 
 ```csharp
 var isFull = new Button("Full screen").Click(() => main.State = WindowState.FullScreen);
 ```
 
-A window that nobody can see does no work. Its values still change, but nothing is laid out or drawn until it is visible again.
+A hidden window does no work. Its values still change, but nothing is laid out or drawn until it is visible again.
 
 ## Next step
 

@@ -20,7 +20,7 @@ var card = new VStack(
 ![A title, a text and three buttons: two on the left, and Delete on the right](../img/shots/layout-dark.webp)
 
 - **`VStack`** arranges its children from top to bottom.
-- **`HStack`** arranges them from left to right.
+- **`HStack`** arranges them from left to right, or from right to left in [languages](languages.md) that are read this way.
 - **`ZStack`** puts them on top of each other. An empty one, as here, is just a space.
 
 `Spacing` is the gap between the children, and `Padding` the space around them.
@@ -51,7 +51,7 @@ new VStack(
 ![Three buttons: a narrow one on the left, one in the center, one over the whole width](../img/shots/layout-alignment-dark.webp)
 
 > [!TIP]
-> A child cannot be wider than its stack. If `Stretch` seems to do nothing, the stack around it is narrow: stretch that one too.
+> `Stretch` fills the stack, and not more. If it seems to do nothing, the stack around it is narrow: stretch that one too.
 
 ## Sizes
 
@@ -65,7 +65,7 @@ Sizes are in units. One unit is one pixel on a display with a scale of 100 %, an
 | `Padding` | Space inside a panel or a plate |
 | `HorizontalAlignment`, `VerticalAlignment` | Where a visual sits in its space, or `Stretch` to fill it. `.Stretch()` sets both |
 
-A fixed `Width` cuts off a longer text, for example in another language or with a larger font. So prefer `MinWidth` and `MaxWidth`:
+A fixed `Width` does not fit a longer text, for example in another language or with a larger font: the text wraps, or it is cut off. So prefer `MinWidth` and `MaxWidth`:
 
 ```csharp
 new TextBlock("A line of text is easy to read up to about 80 letters.").MaxWidth(480)
@@ -73,7 +73,7 @@ new TextBlock("A line of text is easy to read up to about 80 letters.").MaxWidth
 
 ## Texts line up
 
-In an `HStack`, the first lines of all texts line up, including the texts in buttons and fields. You never have to align a label with its field yourself.
+In an `HStack`, the first lines of all texts line up, including the texts in buttons and fields. You do not have to align a label with its field yourself. A child with a `VerticalAlignment` of its own goes where you put it.
 
 ## Hide something
 

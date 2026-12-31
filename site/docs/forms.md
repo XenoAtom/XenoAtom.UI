@@ -30,7 +30,7 @@ var form = new Form(
 ![Three labels with their controls, and a line of help below two of them](../img/shots/forms-dark.webp)
 
 - **The labels** all get the same width. In a narrow form, they move above the fields.
-- **The label is the name** of the control for screen readers and tests, so you do not set `Name`.
+- **The label is the name** of the control for screen readers and tests, so you do not set `Name`. A control with a text of its own, such as the check box, keeps that as its name.
 - **`Help`** explains the field. An error replaces it, so the form does not jump.
 
 ## Check what the user types
@@ -71,14 +71,14 @@ The example treats an empty host differently from a wrong one. `Validate` checks
 
 ## Fields for other types
 
-`TextBox.For<T>()` creates a field for any .NET type that can be parsed and formatted, in the language and format of the user:
+`TextBox.For<T>()` creates a field for any .NET struct that can be parsed and formatted, such as a `Guid` or a `TimeSpan`, in the language and format of the user:
 
 ```csharp
 var id = new State<Guid>(Guid.Empty);
 TextBox.For<Guid>().Value(id).InvalidText("Paste the id from the device.");
 ```
 
-As long as the text is not valid, the value stays as it was. For numbers and dates, a [`NumberBox`](buttons.md#a-number) and the [pickers](pickers.md) do more.
+As long as the text cannot be read, the value stays as it was. A value that only `Validate` rejects still arrives, such as the port 70000 in the first example. So check `Error` before you save. For numbers and dates, a [`NumberBox`](buttons.md#a-number) and the [pickers](pickers.md) do more.
 
 ## An error from somewhere else
 

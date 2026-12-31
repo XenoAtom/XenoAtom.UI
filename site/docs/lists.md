@@ -4,7 +4,7 @@ title: Lists and tiles
 
 # Lists and tiles
 
-A `ListView` shows any number of items. It only creates the rows you can see, so a million items cost no more than a few hundred.
+A `ListView` shows any number of items. It only creates the rows around those you can see, so it also shows a million items.
 
 <!-- given:
 sealed record Service(string Name, int Memory, LampState State);
@@ -74,7 +74,10 @@ var delete = new Command("Delete", () =>
 };
 ```
 
-With `SelectionMode.Several`, the user can select with <kbd>Shift</kbd>, <kbd>Ctrl</kbd>, <kbd>Ctrl</kbd>+<kbd>A</kbd>, or by drawing a rectangle. Two lists can share one selection.
+With `SelectionMode.Several`, the user can select with <kbd>Shift</kbd>, <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac), <kbd>Ctrl</kbd>+<kbd>A</kbd>, or by drawing a rectangle. Two lists can share one selection.
+
+> [!WARNING]
+> With a [filter](filter-and-group.md), an item can be selected and out of sight. This Delete removes it too. To spare it, test each item with your filter as well.
 
 ## Change an item
 
@@ -106,7 +109,7 @@ With `ItemShape`, each photo keeps its proportions, and the tiles form a wall.
 
 ## Check boxes
 
-If the user should pick items for a task, a `SelectionList` has a check box for each one. With `ShowsAll`, a box at the top checks all of them:
+If the user should pick items for a task, a `SelectionList` has a check box for each one. With `ShowsAll`, a box at the top checks all that are shown:
 
 ```csharp
 new SelectionList<Service, string>(services, static service => service.Name)

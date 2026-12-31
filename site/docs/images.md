@@ -6,7 +6,7 @@ title: Images and SVG
 
 <!-- given: Image map = null!; -->
 
-An `Image` shows a file or a picture that your app has made. It loads in the background, so a large photo never blocks the window.
+An `Image` shows a file or a picture that your app has made. It loads a file in the background, so a large photo never blocks the window.
 
 ```csharp
 var alps = new Image("photos/alps.jpg")
@@ -41,9 +41,11 @@ var client = new HttpClient();
 var show = new Button("Show the map").Click(async () =>
 {
     byte[] file = await client.GetByteArrayAsync("https://example.com/map.png");
-    map.Source = Bitmap.Decode(file);
+    map.Source = await Task.Run(() => Bitmap.Decode(file));
 });
 ```
+
+`Task.Run` decodes the image on another thread, because a large one takes a while.
 
 ## When a file is missing
 

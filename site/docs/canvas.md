@@ -96,7 +96,7 @@ Draw the line that is growing in `Overlay`, and the finished ones in `Ground`. T
 
 ## People who cannot see it
 
-Give each node a `Name`, and use its `Description` for what a line only shows, such as "Waits for Design". The user can reach all nodes with the keyboard, and move them with <kbd>Alt</kbd> and the arrow keys.
+Give each node a `Name`, and use its `Description` for what a line only shows, such as "Waits for Design". The keyboard reaches each node that has `CanMove` or a `Clicked` handler. <kbd>Alt</kbd> and the arrow keys move those with `CanMove`.
 
 ## Limits
 

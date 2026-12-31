@@ -44,14 +44,19 @@ var save = new Button("Save as").Click(async () =>
 {
     if (await FileDialog.SaveAsync(window, "notes.txt") is { } file)
     {
-        await using var stream = await file.OpenWriteAsync();
-        await using var writer = new StreamWriter(stream);
-        await writer.WriteAsync(text.Value);
+        var content = text.Value;
+        await file.ReplaceAsync(async (stream, cancel) =>
+        {
+            await using var writer = new StreamWriter(stream, leaveOpen: true);
+            await writer.WriteAsync(content.AsMemory(), cancel);
+        });
     }
 });
 ```
 
-`SaveAsync` only asks for the place, and `OpenWriteAsync` starts with an empty file. For a file that exists, `ReplaceAsync` is safer: the old content stays until the new one is complete.
+`SaveAsync` only asks for the place. `ReplaceAsync` writes the file, and the old content stays until the new one is complete. Your function can run on another thread, so read `text.Value` before.
+
+`OpenWriteAsync` empties the file at once. Use it only when nobody needs the old content.
 
 Reading and writing can fail, for example because the disk is full. [When something fails](errors.md) shows how to catch this and tell the user.
 
@@ -65,12 +70,15 @@ A double-click on a file can start your app, or reach it while it runs:
 var info = new ApplicationInfo { AppId = "com.example.notes", Name = "Notes" };
 Application.Run(Desktop.Default.WithSingleProcess(), info, () =>
 {
-    Application.Current.Opened += request => Open(request.Files);
-    return CreateWindow();
+    var window = CreateWindow();
+    void OnOpened(ActivationRequest request) => Open(request.Files);
+    Application.Current.Opened += OnOpened;
+    window.Closed += (_, _) => Application.Current.Opened -= OnOpened;
+    return window;
 });
 ```
 
-`Opened` also gets the files the app was started with, so this is the only place where you open them. With `WithSingleProcess`, a second start on Windows or Linux hands its files to the first one and ends.
+`Opened` also gets the files the app was started with, so this is the only place where you open them. Hot reload calls the function again with a new window, so take the handler away with the old one. With `WithSingleProcess`, a second start on Windows or Linux hands its files to the first one and ends.
 
 The system also has to know which files belong to your app. That is part of its installer or its bundle.
 

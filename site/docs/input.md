@@ -63,8 +63,9 @@ Whoever handles `PointerPressed` gets all events until the button is released, e
 
 ```csharp
 var width = new State<double>(200);
-var start = 0.0;
+double? start = null;
 
+var side = new Plate(new TextBlock("Files")).Width(width);
 var handle = new Plate(new TextBlock("Drag me")).Cursor(CursorShape.ResizeHorizontal);
 handle.OnPointerPressed((sender, ref e) =>
 {
@@ -73,11 +74,12 @@ handle.OnPointerPressed((sender, ref e) =>
 });
 handle.OnPointerMoved((sender, ref e) =>
 {
-    if (e.HeldButtons == PointerButtons.Left)
+    if (start is { } begin)
     {
-        width.Value = Math.Max(80, start + e.PositionInWindow.X);
+        width.Value = Math.Max(80, begin + e.PositionInWindow.X);
     }
 });
+handle.OnPointerReleased((sender, ref e) => start = null);
 ```
 
 To drop something on another visual, use [drag and drop](drag-and-drop.md).
@@ -95,7 +97,7 @@ var page = new HStack(
 
 - **A group** is one stop for <kbd>Tab</kbd>. The arrow keys move inside it, as in a tool bar.
 - **A pane** is a part of the window. <kbd>F6</kbd> goes to the next one.
-- **`Focus()`** gives the focus to a visual, and `FocusFirst()` to the first control inside it.
+- **`Focus()`** gives the focus to a visual, and `FocusFirst()` to the first control inside it, or to the one that had it last. Both return whether it worked.
 - **`IsFocused`** says whether a visual has the focus. A function can read it.
 
 When the focused control disappears, its neighbor gets the focus, so the keyboard user is never lost.

@@ -8,7 +8,7 @@ Put content that is too large into a `ScrollViewer`. It keeps scrolling smoothly
 
 <!-- given:
 Visual[] rows = [.. Enumerable.Range(1, 40).Select(static i => new TextBlock($"Row {i}"))];
-Visual drawing = new Rule(), lastRow = null!;
+Visual drawing = new Rule();
 -->
 
 ```csharp
@@ -30,10 +30,15 @@ In a stack or a grid, a `ScrollViewer` gets the space that the other children le
 ```csharp
 var viewer = new ScrollViewer(new VStack(rows));
 
-lastRow.ScrollIntoView();                    // scrolls just enough to show it
-viewer.Offset = new PointF64(0, 0);          // back to the top
-viewer.ScrollBy(0, 200, Motion.Eighth);      // with a short animation
+var last = new Button("Show the last row").Click(
+    () => rows[^1].ScrollIntoView());                 // scrolls just enough
+var top = new Button("Back to the top").Click(
+    () => viewer.Offset = new PointF64(0, 0));
+var down = new Button("Further down").Click(
+    () => viewer.ScrollBy(0, 200, Motion.Eighth));    // with a short animation
 ```
+
+Do this in a handler, when the window is open. `ScrollIntoView` and `ScrollBy` need to know how large the content is.
 
 ## Follow the position
 
@@ -47,11 +52,11 @@ var toTop = new Button("Back to top")
     .Click(() => viewer.Offset = default);
 ```
 
-The `Computed` is worth it here. `Offset` changes in every frame while the user scrolls, but `isScrolled` only changes at the top.
+The `Computed` is worth it here. `Offset` changes all the time while the user scrolls, but `isScrolled` only changes at the top.
 
 ## How many rows
 
-A `ScrollViewer` creates everything in it, even what is out of sight. That is right for a page, a form or a few hundred rows. For more, use a list: it only creates the rows that are visible.
+A `ScrollViewer` creates everything in it, even what is out of sight. That is right for a page, a form or a few hundred rows. For more, use a list: it only creates the rows around the visible ones.
 
 ## Next step
 

@@ -71,7 +71,7 @@ You always get one of the buttons back, so there is no `null` to check.
 new Button(new Icon(Icons.Cut)) { Name = "Cut" }.Tooltip("Cut the selection")
 ```
 
-A tooltip appears when the mouse rests on a control. A button with a [command](commands.md) already has one, with the description and the keys.
+A tooltip appears when the mouse rests on a control. A button whose [command](commands.md) has a description or keys already shows them there.
 
 Touch and keyboard users never see it, so do not put anything there that they need to know.
 
@@ -83,7 +83,7 @@ Toast.Show(list, "3 files are in the trash", undo);
 
 ![A message in the corner of the window, with an Undo button](../img/shots/dialogs-toast-dark.webp)
 
-A toast goes away after four seconds. The first argument is a visual in the window where it appears. The last one is a command, and it is optional.
+A toast goes away after four seconds. It waits while the mouse is over it, or while it has the focus. The first argument is a visual in the window where it appears. The last one is a command, and it is optional.
 
 Do not use a toast for an error. It would be gone before the user has solved the problem.
 

@@ -48,7 +48,7 @@ services[0] = services[0] with { Memory = 20 };
 
 If the values inside many items have changed, call `Refresh()` on the list instead.
 
-The selection stays with its items, even with those that the filter hides.
+The selection stays with its items, even with those that the filter hides. Think of them before a command [deletes the selected items](lists.md#the-selection).
 
 ## Groups
 

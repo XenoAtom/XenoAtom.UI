@@ -38,7 +38,9 @@ These work without any code:
 - **Lines** that move with <kbd>Alt</kbd> and the arrow keys.
 - **Comments** with <kbd>Ctrl</kbd>+<kbd>/</kbd>, if you set `LineComment`.
 
-On a Mac, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>.
+On a Mac, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>, and <kbd>⌥⌘F</kbd> to replace.
+
+<kbd>Tab</kbd> indents a line. To leave the editor with the keyboard, press <kbd>Esc</kbd>, then <kbd>Tab</kbd>. In a dialog, <kbd>Esc</kbd> closes the dialog, so set `AcceptsTab = false` there.
 
 ## Colors
 

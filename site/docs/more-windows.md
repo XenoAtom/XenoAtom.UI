@@ -26,7 +26,7 @@ Application.Current.Show(palette, button);
 
 ![A small window with a low title bar above the main window](../img/shots/more-windows-dark.webp)
 
-The second argument of `Show` is a visual, and the window opens beside it.
+The second argument of `Show` is a visual, and the window opens beside it. On Wayland, the system chooses the place.
 
 ## What a window can be
 
@@ -37,7 +37,7 @@ The second argument of `Show` is a visual, and the window opens beside it.
 | `IsAlwaysOnTop` | It stays above other windows, also those of other apps. Not possible on Wayland |
 | `IsMovedByContent` | The user can drag it by its content |
 | `FrameKind = WindowFrameKind.None` | No title bar, no edge, no round corners |
-| `IsTransparent` | You see what is behind the window where it draws nothing |
+| `IsTransparent` | You see what is behind the window where it draws nothing. X11 needs a compositor for this |
 
 ## A window without a frame
 

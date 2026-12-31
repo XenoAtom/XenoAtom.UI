@@ -4,9 +4,12 @@ title: Values that flow
 
 # Values that flow
 
-Change a value, and everything on the screen that reads it updates. You never tell a control to refresh.
+Change a value, and everything on the screen that reads it updates. You do not tell a control to refresh.
 
-<!-- given: public sealed record Track(string Title, int Seconds); -->
+<!-- given:
+public sealed record Track(string Title, int Seconds);
+static class Settings { public static void Save(string name, double value) { } }
+-->
 
 ```csharp
 var price = new State<double>(20);
@@ -21,7 +24,7 @@ var form = new Form(
 
 ![A slider, a number field, and the total 60.00](../img/shots/values-dark.webp)
 
-Move the slider, and the text shows the new total in the next frame. The number field does no work, because it does not read the price.
+Move the slider, and the text shows the new total in the next frame. The number field stays as it is, because it does not read the price.
 
 ## Which one do I use?
 
@@ -81,15 +84,17 @@ var left = new TextBlock(() => $"{player.SecondsLeft / 60} min left");
 
 ## React to a change
 
-Most of the time, a function is enough. To do something else when a value changes, such as loading a file, use `Watch`:
+Most of the time, a function is enough. To do something else when a value changes, such as saving a setting, use `Watch`:
 
 ```csharp
-var path = new State<string>("notes.txt");
-var text = new TextBlock();
-text.Watch(() => path.Value, async path => text.Text = await File.ReadAllTextAsync(path));
+var zoom = new State<double>(1);
+var slider = new Slider(zoom) { Name = "Zoom", Minimum = .5, Maximum = 4 };
+slider.Watch(() => zoom.Value, zoom => Settings.Save("zoom", zoom));
 ```
 
-The second function runs at the start and after each change, as long as the visual is in a window.
+The second function gets the first value, and then each new one, once per frame. It runs as long as the visual is in a window.
+
+Do not load something in there: when two loads overlap, the older one can end last and win. An [`AsyncState<T>`](threads.md) takes care of that.
 
 ## Three mistakes
 

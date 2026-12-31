@@ -120,7 +120,7 @@ new NumberBox<int>(memory) { Name = "Memory", Unit = "MiB", Minimum = 64, Maximu
 
 ## Names
 
-A control without a text of its own needs a `Name`. Screen readers say it, and [tests](small-app.md) find the control by it. In a [form](forms.md), the label is the name.
+A control without a text of its own needs a `Name`. Screen readers say it, and [tests](small-app.md) find the control by it. In a [form](forms.md), such a control gets the label as its name.
 
 ## Next step
 
