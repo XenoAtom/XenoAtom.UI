@@ -170,6 +170,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
             isTarget |= input.Cursor is not null | input.IsListening;
             isPressed |= input.HasPointerHandler;
             _isPointerOff |= !input.IsHitTestVisible;
+            input.Drag?.BeginPicture();
         }
 
         var size = visual.Size;
@@ -220,6 +221,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         try
         {
             visual.Record(context);
+            visual.Input?.Drag?.DrawGround(visual, context);
         }
         catch (Exception exception) when (_isCovered is null && FailedParts.TryShow(visual, exception))
         {

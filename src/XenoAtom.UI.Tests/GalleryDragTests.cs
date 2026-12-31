@@ -17,13 +17,13 @@ public sealed class GalleryDragTests
     public void ARow_GoesToTheOtherList_AndAFileComesFromOutside()
     {
         using var app = new TestApplication(static () => MainWindow.Create(new GalleryOptions { Page = "Drag and drop" }));
-        app.Find(Role.ListItem, "Tune the drums").DragTo(app.Find(Role.List, "Done"));
-        Assert.AreEqual("Book the studio|Buy strings|Tune the drums", Names(app, "Done"));
-        Assert.AreEqual("Record the bass|Write the lyrics|Mix the chorus", Names(app, "To do"));
+        Song(app, "Harbor Lights").DragTo(app.Find(Role.List, "Another day"));
+        Assert.AreEqual("Glass Rooms|Summer Static|Moss|Harbor Lights", Names(app, "Another day"));
+        Assert.AreEqual("Paper Kites|Slow Tide|Copper Wire|Northbound", Names(app, "Tonight"));
 
         // In its own list it only goes to another place.
-        app.Find(Role.ListItem, "Mix the chorus").DragTo(app.Find(Role.ListItem, "Record the bass"));
-        Assert.AreEqual("Mix the chorus|Record the bass|Write the lyrics", Names(app, "To do"));
+        Song(app, "Northbound").DragTo(Song(app, "Paper Kites"));
+        Assert.AreEqual("Northbound|Paper Kites|Slow Tide|Copper Wire", Names(app, "Tonight"));
 
         app.System.Drag.MoveTo(app.Find(Role.Text, "Nothing has come yet"));
         app.System.Drag.Drop("/tmp/a.wav", "/tmp/b.wav");
@@ -34,14 +34,20 @@ public sealed class GalleryDragTests
     public void ARow_GoesToTheOtherList_WithCutAndPaste()
     {
         using var app = new TestApplication(static () => MainWindow.Create(new GalleryOptions { Page = "Drag and drop" }));
-        app.Find(Role.ListItem, "Write the lyrics").Click();
+        Song(app, "Paper Kites").Click();
         app.PressKey(Key.X, KeyModifiers.Control);
-        app.Find(Role.ListItem, "Book the studio").Click();
+        Song(app, "Glass Rooms").Click();
         app.PressKey(Key.V, KeyModifiers.Control);
-        Assert.AreEqual("Book the studio|Write the lyrics|Buy strings", Names(app, "Done"));
-        Assert.AreEqual("Tune the drums|Record the bass|Mix the chorus", Names(app, "To do"));
+        Assert.AreEqual("Glass Rooms|Paper Kites|Summer Static|Moss", Names(app, "Another day"));
+        Assert.AreEqual("Harbor Lights|Slow Tide|Copper Wire|Northbound", Names(app, "Tonight"));
     }
 
+    // A row is read with all its texts: the song, who plays it, and how long it is.
+    private static TestNode Song(TestApplication app, string name) => app.FindAll(Role.ListItem).Single(item => item.Name!.StartsWith(name, StringComparison.Ordinal));
+
     private static string Names(TestApplication app, string list)
-        => string.Join('|', app.Find(Role.List, list).FindAll(Role.ListItem).Select(static item => item.Name));
+    {
+        string[] songs = ["Harbor Lights", "Paper Kites", "Slow Tide", "Copper Wire", "Northbound", "Glass Rooms", "Summer Static", "Moss"];
+        return string.Join('|', app.Find(Role.List, list).FindAll(Role.ListItem).Select(item => songs.Single(song => item.Name!.StartsWith(song, StringComparison.Ordinal))));
+    }
 }

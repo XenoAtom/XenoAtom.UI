@@ -101,6 +101,22 @@ internal sealed partial class ItemRows : Visual
 
     private SelectionFrame? _frame;
 
+    // The room for what somebody drags over the list, and the slot in it.
+    private RowRoom? _room;
+    private RowSlot? _slot;
+
+    // The rows that have landed just now. The slot stays behind them for a moment, so that somebody finds them again.
+    [Bindable]
+    private partial (int First, int Count)? Landed { get; set; }
+
+    private UITimer? _marking;
+
+    // How long rows that have landed are marked.
+    private static readonly TimeSpan s_markTime = TimeSpan.FromSeconds(.9);
+
+    // How long the rows take to the places that they get with the next update, when a drag has moved them.
+    private Motion? _wayOfDrop;
+
     // Ends the way after the layout, when the list is there.
     private Run? _arrival;
 
@@ -137,6 +153,164 @@ internal sealed partial class ItemRows : Visual
                 AddChild(value);
             }
         }
+    }
+
+    /// <summary>Lets the rows make room, so that somebody sees where what is dragged lands.</summary>
+    /// <param name="index">The row before which it lands, or the number of rows.</param>
+    /// <param name="lifted">The rows of this list that are dragged, in their order, or <see langword="null"/>. They leave their places and are in the room.</param>
+    /// <param name="size">How many rows come, and how high one of them is, or 0 when nobody knows.</param>
+    public void MakeRoom(int index, List<int>? lifted, (int Count, double Height) size)
+    {
+        // So many rows are seen in the room. More would push away what is around it.
+        const int MostRows = 3;
+        double height = 0, taken = 0;
+        foreach (var row in lifted ?? [])
+        {
+            taken += GetPlace(row).Height;
+        }
+
+        if (lifted is not null && taken > Viewer.Bind.Viewport.Peek().Height * Around)
+        {
+            // Without them there would not be enough rows to see.
+            lifted = null;
+        }
+
+        for (var i = 0; i < Math.Min(lifted?.Count ?? size.Count, MostRows); i++)
+        {
+            height += lifted is not null ? GetPlace(lifted[i]).Height : size.Height > 0 ? size.Height : Count > 0 ? GetPlace(Math.Min(index, Count - 1)).Height : Scope!.Sizes.Row;
+        }
+
+        var room = new RowRoom(index, Math.Round(height * _scale) / _scale, lifted);
+        if (_room is { } last && last.IsSame(room))
+        {
+            return;
+        }
+
+        KeepPlacesForDrop();
+        (_room, Landed) = (room, null);
+        OpenSlot();
+    }
+
+    /// <summary>Marks rows that somebody has dropped or pasted, for a moment.</summary>
+    /// <param name="first">The first one.</param>
+    /// <param name="count">How many. Of tiles only the first one is marked.</param>
+    public void MarkLanded(int first, int count)
+    {
+        if (_room is not null || SystemWindow is null)
+        {
+            return;
+        }
+
+        Landed = (first, count);
+        _marking ??= new UITimer(s_markTime, EndMark);
+        _marking.Start();
+        OpenSlot();
+    }
+
+    private void EndMark()
+    {
+        Landed = null;
+        if (_room is null && _slot is not null)
+        {
+            _slot.IsOpen = false;
+        }
+    }
+
+    private void OpenSlot()
+    {
+        if (_slot is null)
+        {
+            AddChild(_slot = new RowSlot());
+            _isOrderOld = true;
+        }
+
+        _slot.IsOpen = true;
+        OnRowsChanged();
+    }
+
+    /// <summary>The rows go to where they are without the room.</summary>
+    public void CloseRoom()
+    {
+        if (_room is null)
+        {
+            return;
+        }
+
+        KeepPlacesForDrop();
+        _room = null;
+        _slot!.IsOpen = false;
+        OnRowsChanged();
+    }
+
+    /// <summary>Remembers where somebody sees the rows, so that they go from there to where the drag, or what the app does after it, brings them.</summary>
+    public void KeepPlacesForDrop()
+    {
+        if (_run is null || Viewer.Scroller is not { } scroller || _owner.ControlMotions.Room is var motion && motion == Motion.None)
+        {
+            return;
+        }
+
+        _wayOfDrop = motion with { HasFirstStep = true };
+        Invalidate();
+        if (_changes >= 0)
+        {
+            return;
+        }
+
+        _changes = 0;
+        var seen = scroller.GetOffsetOnWay().Y;
+        foreach (var row in _rows)
+        {
+            row.GlidesFrom = row.IsLifted ? double.NaN : GetSeenTop(row.Bind.Index.Peek()) - seen;
+        }
+    }
+
+    /// <summary>Other rows are lifted now, or none.</summary>
+    public void UpdateLifted()
+    {
+        foreach (var row in _rows)
+        {
+            row.IsLifted = _owner.IsLifted(row.Bind.Index.Peek());
+        }
+    }
+
+    /// <summary>Gets where the top of a row is seen: at its place, or further because of the room.</summary>
+    private double GetSeenTop(int index) => GetPlace(index).Top + (_room is { } room ? GetShift(room, index) : 0);
+
+    /// <summary>Gets how far from its place a row is because of the room.</summary>
+    private double GetShift(RowRoom room, int index)
+    {
+        if (room.Lifted is not { } lifted)
+        {
+            return index >= room.Index ? room.Height : 0;
+        }
+
+        var (before, inRoom) = (0d, 0d);
+        foreach (var row in lifted)
+        {
+            if (row == index)
+            {
+                // It is in the room, below those that come first. What is too much lies behind the last one.
+                var top = GetRoomTop(room);
+                return Math.Min(top + inRoom, top + room.Height - GetPlace(index).Height) - GetPlace(index).Top;
+            }
+
+            inRoom += GetPlace(row).Height;
+            before += row < index ? GetPlace(row).Height : 0;
+        }
+
+        return (index >= room.Index ? room.Height : 0) - before;
+    }
+
+    private double GetRoomTop(RowRoom room)
+    {
+        var top = room.Index < Count ? GetPlace(room.Index).Top : Count > 0 && GetPlace(Count - 1) is var (last, height) ? last + height : Top;
+        foreach (var row in room.Lifted ?? [])
+        {
+            top -= row < room.Index ? GetPlace(row).Height : 0;
+        }
+
+        return top;
     }
 
     /// <summary>Gets the space around all rows.</summary>
@@ -428,6 +602,7 @@ internal sealed partial class ItemRows : Visual
         Viewer.NeededWidth = Math.Max(Viewer.Bind.NeededWidth.Peek(), heights.Widest + padding.Size.Width);
         var natural = new SizeF64(double.IsPositiveInfinity(width) ? heights.Widest : width, heights.Items.Total / _scale);
         var first = heights.Items.GetTop(Math.Min(Count, ItemsView.NaturalRows)) / _scale;
+        natural = new SizeF64(natural.Width, natural.Height + (_room is { Lifted: null } room ? room.Height : 0));
         var hints = new SizeHints { Natural = natural, Min = new SizeF64(0, first), ShrinkX = 1 }.Inflate(padding);
         Viewer.KnownHeight = hints.Natural.Height;
         return hints;
@@ -473,7 +648,20 @@ internal sealed partial class ItemRows : Visual
             // The version tells when a row has another index. With a dependency on each one, a row that comes back would need a new list of readers.
             var index = row.Bind.Index.Peek();
             var ((top, height), (left, wide)) = (GetPlace(index), GetSide(index, width));
+            top += _room is { } open ? GetShift(open, index) : 0;
             context.Arrange(row, RectF64.FromSize(padding.Left + left, top, wide, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        if (_slot is { } slot && _room is { } room)
+        {
+            // When the room closes, the slot fades where it was.
+            context.Arrange(slot, RectF64.FromSize(padding.Left, GetRoomTop(room), width, room.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        else if (_slot is not null && Landed is var (first, count) && first + count <= Count)
+        {
+            var (marked, last) = (GetBounds(first), GetBounds(HasSides ? first : first + count - 1));
+            context.Arrange(_slot, new RectF64(marked.Left, marked.Top, marked.Right, last.Bottom), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
         if (_frame is { } frame)
@@ -495,8 +683,18 @@ internal sealed partial class ItemRows : Visual
         _ = Version;
         _ = StuckVersion;
         var hasHeaders = false;
+        if (_slot is { } slot)
+        {
+            context.Draw(slot);
+        }
+
         foreach (var child in Children)
         {
+            if (ReferenceEquals(child, _slot))
+            {
+                continue;
+            }
+
             if (child is ItemRow { IsHeader: true })
             {
                 hasHeaders = true;
@@ -620,6 +818,8 @@ internal sealed partial class ItemRows : Visual
         _run = null;
         _arrival?.Dispose();
         _arrival = null;
+        _marking?.Stop();
+        EndMark();
         (_anchor, _way) = (null, null);
         _owner.TellNeed([], isShown: false);
     }
@@ -938,6 +1138,7 @@ internal sealed partial class ItemRows : Visual
             }
 
             row.Index = index;
+            row.IsLifted = _owner.IsLifted(index);
             row.GlidesFrom = double.NaN;
             row.IsVisible = true;
             return row;
@@ -1058,7 +1259,7 @@ internal sealed partial class ItemRows : Visual
     /// <summary>A screen reader and the Tab key go through the rows in the order of the items.</summary>
     private void SortChildren()
     {
-        var children = ArrayPool<Visual>.Shared.Rent(_rows.Count + _spare.Count + _leaving.Count + 1);
+        var children = ArrayPool<Visual>.Shared.Rent(_rows.Count + _spare.Count + _leaving.Count + 2);
         var count = 0;
         foreach (var row in _rows)
         {
@@ -1078,6 +1279,11 @@ internal sealed partial class ItemRows : Visual
         if (_frame is not null)
         {
             children[count++] = _frame;
+        }
+
+        if (_slot is not null)
+        {
+            children[count++] = _slot;
         }
 
         ReorderChildren(children.AsSpan(0, count));
@@ -1174,14 +1380,14 @@ internal sealed partial class ItemRows : Visual
     /// <summary>Lets the rows go from where the user has seen them to their new places.</summary>
     private void Glide(double viewport)
     {
-        var (seen, motion, isFew) = (Viewer.Scroller!.GetOffsetOnWay().Y, _owner.Bind.RowMotion.Peek(), _changes is > 0 and <= MostGlides);
-        _changes = -1;
+        var (seen, motion, isFew) = (Viewer.Scroller!.GetOffsetOnWay().Y, _wayOfDrop ?? _owner.Bind.RowMotion.Peek(), _wayOfDrop is not null || _changes is > 0 and <= MostGlides);
+        (_changes, _wayOfDrop) = (-1, null);
         foreach (var row in _rows)
         {
             var (from, (top, height)) = (row.GlidesFrom, GetPlace(row.Bind.Index.Peek()));
             row.GlidesFrom = double.NaN;
-            top -= seen;
-            if (!isFew)
+            top += (_room is { } room ? GetShift(room, row.Bind.Index.Peek()) : 0) - seen;
+            if (!isFew || row.IsLifted)
             {
                 continue;
             }

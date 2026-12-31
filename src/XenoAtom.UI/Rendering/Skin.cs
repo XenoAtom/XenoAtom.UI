@@ -514,4 +514,8 @@ public class Skin
     /// <param name="key">The name.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ChartKey> GetChartKey(ChartKey key) => TimbreChartKey.Default;
+
+    /// <summary>Gets what draws where something can be dropped.</summary>
+    /// <returns>The look.</returns>
+    public virtual DropLook GetDropLook() => DropLook.Default;
 }

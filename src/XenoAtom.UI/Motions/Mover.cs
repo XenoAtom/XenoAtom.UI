@@ -34,7 +34,7 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     private MovingPlace? _last;
 
     // How far above its place it is now, or that it has just come, when something sends it to its place. It can have had another height there.
-    private (double Shift, bool IsComing, double Height, Motion Motion)? _glide;
+    private (SizeF64 Shift, bool IsComing, double Height, Motion Motion)? _glide;
 
     public Visual Visual => visual;
 
@@ -101,17 +101,22 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     /// <summary>Lets the visual go once from another place to the one that the layout gives it.</summary>
     /// <param name="shift">How far below its place the user has seen it.</param>
     /// <param name="motion">How long it takes.</param>
-    public void GlideFrom(double shift, Motion motion) => _glide = (shift, false, double.NaN, motion);
+    public void GlideFrom(double shift, Motion motion) => GlideFrom(new SizeF64(0, shift), motion);
+
+    /// <inheritdoc cref="GlideFrom(double, Motion)"/>
+    /// <param name="shift">How far from its place the user has seen it.</param>
+    /// <param name="motion">How long it takes.</param>
+    public void GlideFrom(SizeF64 shift, Motion motion) => _glide = (shift, false, double.NaN, motion);
 
     /// <summary>Lets the visual come at its place.</summary>
     /// <param name="motion">How long it takes.</param>
-    public void Come(Motion motion) => _glide = (0, true, double.NaN, motion);
+    public void Come(Motion motion) => _glide = (default, true, double.NaN, motion);
 
     /// <summary>Lets the visual go from another place, and be seen up to an edge that goes from its old height to its new one.</summary>
     /// <param name="shift">How far below its place the user has seen it.</param>
     /// <param name="height">The height that it had, or <see cref="double.NaN"/> when it is the same.</param>
     /// <param name="motion">How long it takes.</param>
-    public void MakeRoom(double shift, double height, Motion motion) => _glide = (shift, false, height, motion);
+    public void MakeRoom(double shift, double height, Motion motion) => _glide = (new SizeF64(0, shift), false, height, motion);
 
     /// <summary>Gets where something in the visual is seen, when nothing around the visual moves.</summary>
     /// <param name="bounds">The place in the visual.</param>
@@ -196,7 +201,7 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
         }
 
         var opacity = _effects?.Opacity ?? 1;
-        _opacity = double.IsNaN(opacity) ? 1 : Math.Clamp(opacity, 0, 1);
+        _opacity = (double.IsNaN(opacity) ? 1 : Math.Clamp(opacity, 0, 1)) * (_effects?.IsLifted == true ? VisualEffects.LiftedOpacity : 1);
         _animation = _effects?.Animation ?? default;
         var application = window.Application!;
         _speed = application.MotionSpeed;
@@ -248,7 +253,13 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
                     _motions.MoveEdge(ref _place.Bottom, size.Height, motion, _speed);
                 }
 
-                _place.Y.MoveTo(offset.Y + (_motions.IsReduced ? 0 : shift));
+                var (across, down) = _motions.IsReduced ? default : (shift.Width, shift.Height);
+                if (across != 0)
+                {
+                    _place.X.MoveTo(offset.X + across);
+                }
+
+                _place.Y.MoveTo(offset.Y + down);
                 _place.Fade = isComing ? new MovingValue(0) : _place.Fade;
                 _motions.Go(ref _place, offset, motion, _speed);
                 _motions.Fade(ref _place.Fade, 1, motion, _speed);

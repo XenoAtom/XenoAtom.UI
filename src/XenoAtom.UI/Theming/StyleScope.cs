@@ -121,6 +121,20 @@ internal sealed class StyleScope
         }
     }
 
+    /// <summary>Gets what draws the marks of a drag: the one of the nearest skin.</summary>
+    public DropLook GetDropLook()
+    {
+        for (var scope = this; scope is not null; scope = scope.Parent)
+        {
+            if (scope._skin.Value is { } skin)
+            {
+                return skin.GetDropLook();
+            }
+        }
+
+        return Skin.Default.GetDropLook();
+    }
+
     /// <summary>Gets a value from the nearest style that has it.</summary>
     public TValue? GetStyle<TStyle, TValue>(Func<TStyle, TValue?> get)
         where TStyle : IControlStyle

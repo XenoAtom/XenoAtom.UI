@@ -161,7 +161,7 @@ internal sealed class KeyDrop(Application application)
     /// <summary>Finds who takes it, from the visual outwards, as a drag does at the place of the pointer.</summary>
     private void Drop(Window window, Visual start, DragData data, DropEffect effect, bool isFromOutside)
     {
-        for (var visual = start; visual is not null; visual = visual.PlaceParent)
+        for (var visual = start; visual is not null; visual = DragParts.GetAround(visual))
         {
             if (visual.Input?.Drag is not DragParts { Targets: { Count: > 0 } targets } || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.SystemWindow, window) || !window.CanUse(visual))
             {
