@@ -3865,7 +3865,6 @@ readonly ref struct CanvasContext
   Matrix3x2F64 Transform { get; }
   double Zoom { get; }
   void Fill(RectF64 rect, ThemeColor color)
-  void Fill(RectF64 rect, double radius, Color color)
   void Fill(RectF64 rect, double radius, ThemeColor color)
   Color GetColor(ThemeColor color)
   void Icon(IconData icon, RectF64 place, ThemeColor color)
@@ -4449,7 +4448,7 @@ class TimbreCheckBox : ControlRenderer<CheckBox>
 
 class TimbreCheckRow : ControlRenderer<CheckRow>
   TimbreCheckRow()
-  protected const double BoxRadius = 4
+  protected virtual double BoxRadius { get; }
   static TimbreCheckRow Default { get; }
   protected virtual void DrawBox(CheckRow control, DrawContext context, RectF64 place)
   protected virtual void DrawCurrent(CheckRow control, DrawContext context)
@@ -4503,7 +4502,7 @@ class TimbreCommandRow : ControlRenderer<CommandRow>
   TimbreCommandRow()
   static TimbreCommandRow Default { get; }
   protected virtual void DrawFace(CommandRow control, DrawContext context)
-  protected virtual void DrawIcon(IconData icon, CommandRow control, DrawContext context, ThemeColor color)
+  protected virtual void DrawIcon(CommandRow control, DrawContext context, IconData icon, ThemeColor color)
   protected virtual ThemeColor GetInk(CommandRow control)
 
 class TimbreCompletionRow : ControlRenderer<CompletionRow>
@@ -4679,7 +4678,7 @@ class TimbreMenuBarItem : ControlRenderer<MenuBarItem>
   TimbreMenuBarItem()
   static TimbreMenuBarItem Default { get; }
   protected virtual void DrawFace(MenuBarItem control, DrawContext context)
-  protected virtual void DrawLetter(RectF64 letter, DrawContext context, ThemeColor color)
+  protected virtual void DrawLetter(MenuBarItem control, DrawContext context, RectF64 letter, ThemeColor color)
   protected virtual ThemeColor GetInk(MenuBarItem control)
 
 class TimbreMenuItem : ControlRenderer<MenuItem>
@@ -4687,7 +4686,7 @@ class TimbreMenuItem : ControlRenderer<MenuItem>
   static TimbreMenuItem Default { get; }
   protected virtual void DrawArrow(MenuItem control, DrawContext context, ThemeColor color)
   protected virtual void DrawFace(MenuItem control, DrawContext context)
-  protected virtual void DrawIcon(IconData icon, MenuItem control, DrawContext context, ThemeColor color)
+  protected virtual void DrawIcon(MenuItem control, DrawContext context, IconData icon, ThemeColor color)
   protected virtual void DrawMark(MenuItem control, DrawContext context, ThemeColor color)
   protected virtual ThemeColor GetInk(MenuItem control)
 

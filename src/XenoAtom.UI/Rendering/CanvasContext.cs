@@ -59,18 +59,15 @@ public readonly ref struct CanvasContext
     public void Fill(RectF64 rect, ThemeColor color) => Fill(rect, 0, color);
 
     /// <summary>Fills a rectangle with round corners.</summary>
-    public void Fill(RectF64 rect, double radius, ThemeColor color) => Fill(rect, radius, GetColor(color));
-
-    /// <summary>Fills a rectangle with round corners with a color that is not in the theme.</summary>
-    public void Fill(RectF64 rect, double radius, Color color)
+    public void Fill(RectF64 rect, double radius, ThemeColor color)
     {
         if (radius > 0)
         {
-            Recorder.FillRoundedRect(new RoundedRectF64(rect, radius), color, Transform);
+            Recorder.FillRoundedRect(new RoundedRectF64(rect, radius), GetColor(color), Transform);
         }
         else
         {
-            Recorder.FillRect(rect, color, Transform);
+            Recorder.FillRect(rect, GetColor(color), Transform);
         }
     }
 

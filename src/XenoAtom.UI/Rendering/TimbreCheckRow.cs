@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Rendering;
 public class TimbreCheckRow : ControlRenderer<CheckRow>
 {
     /// <summary>Gets the radius of the box.</summary>
-    protected const double BoxRadius = 4;
+    protected virtual double BoxRadius => 4;
 
     /// <summary>Gets the renderer.</summary>
     public static TimbreCheckRow Default { get; } = new();

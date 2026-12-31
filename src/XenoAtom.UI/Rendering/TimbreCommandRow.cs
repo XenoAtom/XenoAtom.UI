@@ -45,7 +45,7 @@ public class TimbreCommandRow : ControlRenderer<CommandRow>
         context.Draw(control.Keys, isPlain ? ThemeColor.InkFaint : ink);
         if ((control.IsChecked == true ? Icons.Check : control.Icon) is { } icon)
         {
-            DrawIcon(icon, control, context, isPlain && !control.IsDanger && control.IsChecked != true ? ThemeColor.InkSoft : ink);
+            DrawIcon(control, context, icon, isPlain && !control.IsDanger && control.IsChecked != true ? ThemeColor.InkSoft : ink);
         }
     }
 
@@ -71,11 +71,11 @@ public class TimbreCommandRow : ControlRenderer<CommandRow>
     }
 
     /// <summary>Draws the icon, or the mark of a command that is on.</summary>
-    /// <param name="icon">The icon.</param>
     /// <param name="control">The row.</param>
     /// <param name="context">What it draws with.</param>
+    /// <param name="icon">The icon.</param>
     /// <param name="color">The color of the icon.</param>
-    protected virtual void DrawIcon(IconData icon, CommandRow control, DrawContext context, ThemeColor color)
+    protected virtual void DrawIcon(CommandRow control, DrawContext context, IconData icon, ThemeColor color)
     {
         ArgumentNullException.ThrowIfNull(control);
         context.Icon(icon, RowShape.GetIconPlace(context, isRight: control.IsRightToLeft), color);
