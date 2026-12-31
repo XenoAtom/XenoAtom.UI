@@ -846,7 +846,7 @@ public sealed partial class TextDocument
             for (var i = 0; i < next.Length; i++)
             {
                 var old = Changes[i];
-                Changes[i] = (old with { Start = old.Start + length, FirstLine = old.FirstLine + lines }).Join(next[i]);
+                Changes[i] = (old with { Start = old.Start + length, FirstLineIndex = old.FirstLineIndex + lines }).Join(next[i]);
                 length += next[i].LengthDelta;
                 lines += next[i].LineDelta;
             }

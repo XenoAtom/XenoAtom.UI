@@ -390,7 +390,7 @@ public abstract partial class DocumentEditor
         {
             var start = change.Move(_dragStart.Start, staysBefore: false);
             _dragStart = new TextRange(start, Math.Max(start, change.Move(_dragStart.End, staysBefore: _dragStart.Length > 0)));
-            if (_dragCorner.Line >= change.FirstLine + change.OldLineCount)
+            if (_dragCorner.Line >= change.FirstLineIndex + change.OldLineCount)
             {
                 _dragCorner.Line += change.LineDelta;
             }

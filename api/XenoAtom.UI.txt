@@ -4990,7 +4990,7 @@ sealed class IndentFoldFinder : ITextFoldFinder
 
 enum LineBreak { LineFeed, CarriageReturnLineFeed, CarriageReturn }
 
-readonly record struct TextChange(int Start, int OldLength, int NewLength, int FirstLine, int OldLineCount, int NewLineCount)
+readonly record struct TextChange(int Start, int OldLength, int NewLength, int FirstLineIndex, int OldLineCount, int NewLineCount)
   int LengthDelta { get; }
   int LineDelta { get; }
   int Move(int position, bool staysBefore)
@@ -5062,7 +5062,7 @@ sealed class TextDocument
 
 enum TextEncoding { Utf8, Utf16, Utf16BigEndian, Latin1 }
 
-readonly record struct TextFold(int FirstLine, int LastLine)
+readonly record struct TextFold(int FirstLineIndex, int LastLineIndex)
 
 readonly record struct TextFormat(TextEncoding Encoding, bool HasByteOrderMark, LineBreak LineBreak)
   string LineBreakText { get; }

@@ -78,7 +78,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
         foreach (ref readonly var change in changes)
         {
             _old.Move(change);
-            _old.Add(new ColorRange(change.FirstLine, change.FirstLine + change.NewLineCount));
+            _old.Add(new ColorRange(change.FirstLineIndex, change.FirstLineIndex + change.NewLineCount));
         }
     }
 
@@ -589,7 +589,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
             var kept = 0;
             foreach (ref var result in CollectionsMarshal.AsSpan(Results))
             {
-                if (result.Index < change.FirstLine || result.Index >= change.FirstLine + change.OldLineCount)
+                if (result.Index < change.FirstLineIndex || result.Index >= change.FirstLineIndex + change.OldLineCount)
                 {
                     Results[kept++] = result with { Index = ColorRange.MoveLine(result.Index, change) };
                 }

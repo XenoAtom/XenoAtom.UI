@@ -60,14 +60,14 @@ internal sealed class EditorFolds
         _found.AddRange(folds);
         MoveFound(changes);
         var count = TextNode.GetLineCount(root);
-        _found.RemoveAll(fold => fold.FirstLine < 0 || fold.LastLine <= fold.FirstLine || fold.LastLine >= count);
-        _found.Sort(static (first, second) => first.FirstLine != second.FirstLine ? first.FirstLine.CompareTo(second.FirstLine) : second.LastLine.CompareTo(first.LastLine));
+        _found.RemoveAll(fold => fold.FirstLineIndex < 0 || fold.LastLineIndex <= fold.FirstLineIndex || fold.LastLineIndex >= count);
+        _found.Sort(static (first, second) => first.FirstLineIndex != second.FirstLineIndex ? first.FirstLineIndex.CompareTo(second.FirstLineIndex) : second.LastLineIndex.CompareTo(first.LastLineIndex));
 
         // At one line there is one mark, for the larger part.
         var kept = 0;
         foreach (var fold in Found)
         {
-            if (kept == 0 || _found[kept - 1].FirstLine != fold.FirstLine)
+            if (kept == 0 || _found[kept - 1].FirstLineIndex != fold.FirstLineIndex)
             {
                 _found[kept++] = fold;
             }
@@ -82,7 +82,7 @@ internal sealed class EditorFolds
         {
             var old = _closed[i];
             var isFound = TryFind(root is null ? 0 : TextNode.GetLineIndex(root, old.Start), out var fold);
-            var end = isFound ? TextNode.GetLine(root, fold.LastLine).End : old.Start;
+            var end = isFound ? TextNode.GetLine(root, fold.LastLineIndex).End : old.Start;
             isOther |= !isFound || end != old.End;
             if (end < old.End)
             {
@@ -166,7 +166,7 @@ internal sealed class EditorFolds
         var found = Found;
         var index = FindIndex(line);
         fold = index < found.Length ? found[index] : default;
-        return index < found.Length && fold.FirstLine == line;
+        return index < found.Length && fold.FirstLineIndex == line;
     }
 
     /// <summary>Finds the smallest part around a line that is not folded.</summary>
@@ -176,7 +176,7 @@ internal sealed class EditorFolds
         for (var i = FindIndex(line + 1) - 1; i >= 0; i--)
         {
             fold = found[i];
-            if (fold.LastLine >= line && fold.LastLine > fold.FirstLine && !IsClosed(TextNode.GetLine(root, fold.FirstLine).End))
+            if (fold.LastLineIndex >= line && fold.LastLineIndex > fold.FirstLineIndex && !IsClosed(TextNode.GetLine(root, fold.FirstLineIndex).End))
             {
                 return true;
             }
@@ -226,7 +226,7 @@ internal sealed class EditorFolds
         while (first < end)
         {
             var middle = (first + end) / 2;
-            (first, end) = _found[middle].FirstLine < line ? (middle + 1, end) : (first, middle);
+            (first, end) = _found[middle].FirstLineIndex < line ? (middle + 1, end) : (first, middle);
         }
 
         return first;
@@ -243,12 +243,12 @@ internal sealed class EditorFolds
 
             foreach (ref var fold in CollectionsMarshal.AsSpan(_found))
             {
-                fold = new TextFold(Move(fold.FirstLine, change), Move(fold.LastLine, change));
+                fold = new TextFold(Move(fold.FirstLineIndex, change), Move(fold.LastLineIndex, change));
             }
         }
 
         static int Move(int line, in TextChange change)
-            => line >= change.FirstLine + change.OldLineCount ? line + change.LineDelta : Math.Min(line, change.FirstLine + change.NewLineCount - 1);
+            => line >= change.FirstLineIndex + change.OldLineCount ? line + change.LineDelta : Math.Min(line, change.FirstLineIndex + change.NewLineCount - 1);
     }
 }
 
