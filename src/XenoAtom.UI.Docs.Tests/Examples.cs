@@ -291,6 +291,15 @@ void Restart(Service service) { }
 // only for: src/XenoAtom.UI/Controls/ZStack.cs
 Visual photo = null!;
 
+// only for: src/XenoAtom.UI/Docking/DockPane.cs
+string folder = "";
+sealed class FileTree(string folder) : Component { protected override Visual Build() => folder; }
+
+// only for: src/XenoAtom.UI/Docking/DockView.cs
+string folder = "";
+sealed class FileTree(string folder) : Component { protected override Visual Build() => folder; }
+sealed class Editor(string path) : Component { protected override Visual Build() => path; }
+
 // only for: src/XenoAtom.UI/DragDropFluent.cs
 Visual row = null!, content = null!;
 Board list = null!;
