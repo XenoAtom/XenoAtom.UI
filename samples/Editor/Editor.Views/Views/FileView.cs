@@ -61,7 +61,7 @@ internal sealed class FileView : IDisposable
                 reveal(way);
             }
         });
-        var find = new Command("Find in this file", Editor.ShowFindBar) { Icon = Icons.Search, CanExecute = () => HasText };
+        var find = new Command("Find in this file", () => ShowBar(static editor => editor.ShowFindBar())) { Icon = Icons.Search, CanExecute = () => HasText };
         var tools = new ToolBar(find, context.Commands.Split);
         tools.Add(ViewOptions.CreateButton(context, () => text));
         var head = new Ground(text, new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(10, 5, 6, 5) }.Right(tools).Center(Way.VerticalAlignment(VerticalAlignment.Center)), isJoined, isActive);
@@ -86,6 +86,15 @@ internal sealed class FileView : IDisposable
 
     /// <summary>Gets the visual.</summary>
     public Visual Visual { get; }
+
+    /// <summary>Shows a bar in the editor. A key can come before the next frame, which brings the editor of a tab that somebody has just chosen: then nothing happens.</summary>
+    public void ShowBar(Action<CodeEditor> show)
+    {
+        if (Editor.Window is not null)
+        {
+            show(Editor);
+        }
+    }
 
     /// <summary>Follows nothing any more.</summary>
     public void Dispose()

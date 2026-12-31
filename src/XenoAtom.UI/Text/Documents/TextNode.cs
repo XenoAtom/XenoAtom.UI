@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace XenoAtom.UI.Text;
 
 /// <summary>
@@ -234,8 +236,8 @@ internal sealed class TextNode
     }
 
     /// <summary>
-    /// Does what a key does: it changes one piece, and the numbers above it. Nothing is allocated when the nodes are of this owner. It does nothing when the leaf would have too many pieces, or too
-    /// few.
+    /// Does what a key does: it changes one piece, and the numbers above it. When the nodes are of this owner, it allocates only what a full leaf needs that becomes two. It does nothing when
+    /// the leaf would have too few pieces.
     /// </summary>
     private static bool TryReplaceInPiece(ref TextNode root, int start, int length, in TextEntry added, long owner)
     {
@@ -257,7 +259,7 @@ internal sealed class TextNode
 
             var count = (place > 0 ? 1 : 0) + (added.Length > 0 && !GoesOn(entry, place, added) ? 1 : 0) + (entry.Length > place + length ? 1 : 0);
             var newCount = node._count - 1 + count;
-            if (newCount > MaxCount || newCount < (node == root ? 1 : MinCount))
+            if (newCount < (node == root ? 1 : MinCount))
             {
                 return false;
             }
@@ -265,18 +267,21 @@ internal sealed class TextNode
             break;
         }
 
-        root = root.ReplaceInPiece(start, length, added, owner);
+        root = root.ReplaceInPiece(start, length, added, owner, out var second);
+        root = second is null ? root : CreateNode(root.Level + 1, [root.ToEntry(), second.ToEntry()], owner);
         return true;
     }
 
-    private TextNode ReplaceInPiece(int place, int length, in TextEntry added, long owner)
+    // A node that is full becomes two. The second one comes after the one that is returned.
+    private TextNode ReplaceInPiece(int place, int length, in TextEntry added, long owner, out TextNode? second)
     {
         var node = Owner == owner ? this : CreateNode(Level, Entries, owner);
         var index = node.Find(ref place, isAtEnd: length == 0);
         ref var entry = ref node._entries[index];
         if (Level > 0)
         {
-            entry = entry.Node.ReplaceInPiece(place, length, added, owner).ToEntry();
+            entry = entry.Node.ReplaceInPiece(place, length, added, owner, out var inner).ToEntry();
+            second = inner is null ? null : node.PutOrSplit(index + 1, 0, [inner.ToEntry()]);
         }
         else
         {
@@ -305,7 +310,7 @@ internal sealed class TextNode
                 pieces[count++] = after == old.Length ? old : old.Chunk.GetEntry(old.Start + old.Length - after, after);
             }
 
-            node.Put(index, 1, pieces[..count]);
+            second = node.PutOrSplit(index, 1, pieces[..count]);
         }
 
         node.Sum();
@@ -461,6 +466,27 @@ internal sealed class TextNode
         }
     }
 
+    /// <summary>Does the same as <see cref="Put"/>, also when there is no room for all: then it gives the second half to a new node.</summary>
+    /// <returns>The new node, which comes after this one, or <see langword="null"/>.</returns>
+    private TextNode? PutOrSplit(int index, int count, ReadOnlySpan<TextEntry> entries)
+    {
+        var newCount = _count - count + entries.Length;
+        if (newCount <= MaxCount)
+        {
+            Put(index, count, entries);
+            return null;
+        }
+
+        var row = new EntryRow();
+        var all = ((Span<TextEntry>)row)[..newCount];
+        Entries[..index].CopyTo(all);
+        entries.CopyTo(all[index..]);
+        Entries[(index + count)..].CopyTo(all[(index + entries.Length)..]);
+        var half = newCount / 2;
+        Put(0, _count, all[..half]);
+        return CreateNode(Level, all[half..], Owner);
+    }
+
     private void Sum()
     {
         var (length, breaks, edges) = (0, 0, TextEdges.None);
@@ -512,5 +538,12 @@ internal sealed class TextNode
         {
             throw new InvalidOperationException("The numbers of a node are old.");
         }
+    }
+
+    // The entries of a full node and the most that one change adds.
+    [InlineArray(MaxCount + 2)]
+    private struct EntryRow
+    {
+        private TextEntry _first;
     }
 }
