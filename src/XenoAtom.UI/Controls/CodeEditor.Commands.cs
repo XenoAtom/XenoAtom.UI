@@ -14,7 +14,7 @@ public sealed partial class CodeEditor
         base.AddCommands();
         const KeyModifiers alt = KeyModifiers.Alt;
         const KeyModifiers shift = KeyModifiers.Shift;
-        var isMac = Window!.Application!.KeyboardStyle == KeyboardStyle.Mac;
+        var isMac = SystemWindow!.Application!.KeyboardStyle == KeyboardStyle.Mac;
         AddForAll(new WordAccessor(static words => words.Find), KeyGesture.Primary(Key.F), ShowFindBar);
         AddForAll(new WordAccessor(static words => words.ReplaceInText), isMac ? KeyGesture.Primary(Key.F, alt) : KeyGesture.Primary(Key.H), ShowReplaceBar);
         AddForAll(new WordAccessor(static words => words.FindNext), isMac ? KeyGesture.Primary(Key.G) : new KeyGesture(Key.F3), FindNextOrShow, isRepeatable: true);
@@ -45,7 +45,7 @@ public sealed partial class CodeEditor
     }
 
     /// <summary>Gets whether the commands for the text work. A palette can still have them when the editor has left the window, and then nobody would see what they do.</summary>
-    private bool TakesKeys => Window is not null && !IsCornerUsed;
+    private bool TakesKeys => SystemWindow is not null && !IsCornerUsed;
 
     private void Add(WordAccessor word, KeyGesture keys, Action execute, bool isRepeatable = false) => Add(word, keys, execute, isRepeatable, () => CanEdit);
 
@@ -56,7 +56,7 @@ public sealed partial class CodeEditor
     /// <summary>Adds a command that works in the bar for a search too.</summary>
     private void AddForAll(WordAccessor word, KeySequence keys, Action execute, bool isRepeatable = false, Func<bool>? canExecute = null)
     {
-        canExecute ??= () => Window is not null;
+        canExecute ??= () => SystemWindow is not null;
         var command = new Command("", execute) { Gesture = keys, IsDefault = true, IsRepeatable = isRepeatable, CanExecute = canExecute };
         command.Bind.Text.BindTo(word.For(this));
         Commands.Add(command);

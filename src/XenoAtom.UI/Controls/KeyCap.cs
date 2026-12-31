@@ -47,7 +47,7 @@ public sealed class KeyCap : Control
         }
 
         // The user of another system has other keys, and often another number of them.
-        var style = Window!.Application!.KeyboardStyle;
+        var style = SystemWindow!.Application!.KeyboardStyle;
         AddCaps(Keys.First, style);
         if (Keys.Second is { } second)
         {
@@ -73,7 +73,7 @@ public sealed class KeyCap : Control
     {
         // A reader says one text, and not each cap for itself.
         semantics.Role = Role.Text;
-        semantics.Name = Window?.Application is { } application ? Keys.ToString(application.KeyboardStyle, UIStrings.Of(this)) : null;
+        semantics.Name = SystemWindow?.Application is { } application ? Keys.ToString(application.KeyboardStyle, UIStrings.Of(this)) : null;
     }
 
     private void AddCaps(KeyGesture gesture, KeyboardStyle style)

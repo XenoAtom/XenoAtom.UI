@@ -63,7 +63,7 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     /// <remarks>It has the keyboard only when no row can have it.</remarks>
     protected internal override bool IsFocusable => true;
 
-    private int Current => (Window?.FocusedVisual as SelectItem)?.Index ?? -1;
+    private int Current => (SystemWindow?.FocusedVisual as SelectItem)?.Index ?? -1;
 
     /// <inheritdoc/>
     public bool HasReason => _select is { IsEffectivelyEnabled: true, ChoiceCount: > 0 };
@@ -87,11 +87,11 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
 
     public void TakeKeyboard()
     {
-        Typed.Start(Window!);
-        _pointer = Window!.PointerPosition;
+        Typed.Start(SystemWindow!);
+        _pointer = SystemWindow!.PointerPosition;
 
         // The list has its place already, and does not scroll to the row. Who loses the keyboard can close the list.
-        if (Update() && !(_first < _rows.Children.Length && Window.SetFocus(_rows.Children[_first])) && _select.IsOpen)
+        if (Update() && !(_first < _rows.Children.Length && SystemWindow.SetFocus(_rows.Children[_first])) && _select.IsOpen)
         {
             Focus();
         }
@@ -141,7 +141,7 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
 
     public (double Line, double SmallestHeight) GetLine(double height, double anchorHeight)
     {
-        var (row, padding) = (_rows.RowHeight, Round(PlatePadding, Window!.Scale));
+        var (row, padding) = (_rows.RowHeight, Round(PlatePadding, SystemWindow!.Scale));
         var (all, seen) = (_rows.Children.Length * row, height - (2 * padding));
         var top = _first * row;
         _above = Math.Clamp(top - ((seen - row) / 2), 0, Math.Max(0, all - seen));
@@ -183,7 +183,7 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     }
 
     /// <inheritdoc/>
-    protected override void OnAttached() => _update = Window!.Queue.Add(UpdateRows);
+    protected override void OnAttached() => _update = SystemWindow!.Queue.Add(UpdateRows);
 
     /// <inheritdoc/>
     protected override void OnDetached()
@@ -263,7 +263,7 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
                 e.IsHandled = true;
                 break;
             default:
-                GoTo(Typed.OnKey(ref e, Window!, this, current));
+                GoTo(Typed.OnKey(ref e, SystemWindow!, this, current));
                 break;
         }
     }
@@ -275,7 +275,7 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
         var row = FindRow(position);
 
         // Where it was is not known when another popup has just closed below it. Then the first event only tells the place to somebody who uses the keyboard.
-        var hasMoved = position != _pointer && !Window!.IsPointerResting && !(_pointer is null && Window.IsFocusVisible);
+        var hasMoved = position != _pointer && !SystemWindow!.IsPointerResting && !(_pointer is null && SystemWindow.IsFocusVisible);
         _pointer = position;
         if (hasMoved && _select.CanChoose(row) && row != Current)
         {
@@ -324,7 +324,7 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     {
         using var untracked = Run.Untracked();
         UpdateRows();
-        return Window is not null;
+        return SystemWindow is not null;
     }
 
     /// <summary>Makes as many rows as there are choices, and goes with the current one. A row follows its text itself.</summary>
@@ -332,9 +332,9 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     {
         var count = _select.ChoiceCount;
         var current = GetCurrent();
-        var kept = Window is null ? -1 : _select.FindKept(current);
+        var kept = SystemWindow is null ? -1 : _select.FindKept(current);
         using var untracked = Run.Untracked();
-        if (Window is not null && kept < 0 && current >= 0)
+        if (SystemWindow is not null && kept < 0 && current >= 0)
         {
             // Its choice has gone. The keyboard stays there, or goes to the next row that can be used, or to the last one before it.
             var next = current < count ? ItemWay.Find(this, current, 1) : -1;
@@ -346,19 +346,19 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
             }
         }
 
-        if (Window is not null && kept != current)
+        if (SystemWindow is not null && kept != current)
         {
             // The row under the button has another number now, or nobody knows which one.
             _pressed = _pressed == current ? kept : -1;
         }
 
         _rows.SetCount(_select, count);
-        if (Window is not null && kept >= 0 && kept != current && current >= 0)
+        if (SystemWindow is not null && kept >= 0 && kept != current && current >= 0)
         {
             _rows.Children[kept].Focus();
         }
 
-        if (Window is not null && !_isUsed)
+        if (SystemWindow is not null && !_isUsed)
         {
             _first = Math.Max(0, kept >= 0 ? kept : Math.Min(_first, count - 1));
         }

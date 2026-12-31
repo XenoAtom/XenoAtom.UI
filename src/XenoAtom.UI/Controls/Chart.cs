@@ -102,7 +102,7 @@ public abstract partial class Chart : Control
     protected override int FadingStates => 0;
 
     /// <summary>Gets the time zone of the app.</summary>
-    internal TimeZoneInfo TimeZone => (Window?.Application?.TimeProvider ?? TimeProvider.System).LocalTimeZone;
+    internal TimeZoneInfo TimeZone => (SystemWindow?.Application?.TimeProvider ?? TimeProvider.System).LocalTimeZone;
 
     /// <summary>Gets where the middle of each name is when they stand at the ends of the lines, or nothing for rows.</summary>
     internal abstract ReadOnlySpan<double> GetEnds();

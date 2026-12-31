@@ -178,7 +178,7 @@ public sealed partial class LogView : ItemsView<LogLine, long>
         if (_timeWidth.Style != style || !ReferenceEquals(_timeWidth.Culture, culture))
         {
             var text = LogRow.FormatTime(DateTimeOffset.UnixEpoch, stackalloc char[64]);
-            _timeWidth = (style, culture, Window!.Application!.Texts.Measure(new TextParts(text, style)));
+            _timeWidth = (style, culture, SystemWindow!.Application!.Texts.Measure(new TextParts(text, style)));
         }
 
         return _timeWidth.Width;

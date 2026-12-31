@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Controls;
 /// <summary>Tells the window system what is in the menus of a bar, the first time and after each change.</summary>
 internal sealed class SystemMenuRun(MenuBar bar) : Run
 {
-    private readonly Window _window = bar.Window!;
+    private readonly Window _window = bar.SystemWindow!;
 
     // It adds the menus of items to the tree, as a structure does.
     public override int Order => Phase.Build.GetOrder(bar.Depth);

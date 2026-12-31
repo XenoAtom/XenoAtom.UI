@@ -295,7 +295,7 @@ internal sealed partial class DataGridTitles : Visual
         return visual;
     }
 
-    private bool IsUsed(Part part) => Window!.IsUsing(part.Title) || (part.Seam is { } seam && Window.IsUsing(seam)) || (part.Filter is { } filter && Window.IsUsing(filter));
+    private bool IsUsed(Part part) => SystemWindow!.IsUsing(part.Title) || (part.Seam is { } seam && SystemWindow.IsUsing(seam)) || (part.Filter is { } filter && SystemWindow.IsUsing(filter));
 
     private void Remove(Part part)
     {

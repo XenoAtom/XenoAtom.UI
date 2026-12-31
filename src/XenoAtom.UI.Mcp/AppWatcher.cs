@@ -111,7 +111,7 @@ internal sealed class AppWatcher(Application application, WatchRequest request, 
 
         var windows = new List<WindowInfo>();
         string? pointer = null;
-        foreach (var window in application.Windows)
+        foreach (var window in application.SystemWindows)
         {
             var focus = window.FocusedVisual is { } focused ? inspector.GetNode(focused).ToString() : null;
             windows.Add(new WindowInfo(inspector.GetNode(window).ToString(), window.SceneNumber, window.Size.Width, window.Size.Height, window.Scale, window.IsActive, focus));
@@ -295,7 +295,7 @@ internal sealed class AppWatcher(Application application, WatchRequest request, 
     private int GetStamp()
     {
         var hash = new HashCode();
-        var windows = application.Windows;
+        var windows = application.SystemWindows;
         for (var i = 0; i < windows.Count; i++)
         {
             var window = windows[i];

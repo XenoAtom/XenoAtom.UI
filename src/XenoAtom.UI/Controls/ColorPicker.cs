@@ -119,7 +119,7 @@ public sealed partial class ColorPicker : Pressable
         var (style, hasAlpha) = (context.Sizes.GetText(TextKind.Numeric), HasAlpha || Value.A < 1);
         if (_widest.Style != style || _widest.HasAlpha != hasAlpha)
         {
-            _widest = (style, hasAlpha, Window!.Application!.Texts.Measure(new TextParts(hasAlpha ? "#DDDDDDDD" : "#DDDDDD", style)));
+            _widest = (style, hasAlpha, SystemWindow!.Application!.Texts.Measure(new TextParts(hasAlpha ? "#DDDDDDDD" : "#DDDDDD", style)));
         }
 
         return _widest.Width;
@@ -130,7 +130,7 @@ public sealed partial class ColorPicker : Pressable
     protected internal override void OnFocusGot()
     {
         GetCommands();
-        ColorPipette.Prepare(Window?.Application);
+        ColorPipette.Prepare(SystemWindow?.Application);
     }
 
     /// <inheritdoc/>

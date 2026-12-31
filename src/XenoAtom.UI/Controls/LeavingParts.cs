@@ -20,7 +20,7 @@ internal sealed class LeavingParts(Visual owner, Func<Visual, bool> remove)
     /// <summary>Takes a part out, now or later.</summary>
     public void Add(Visual part)
     {
-        if (owner.Window?.IsUsing(part) == true)
+        if (owner.SystemWindow?.IsUsing(part) == true)
         {
             part.IsVisible = false;
             _parts.Add(part);
@@ -36,7 +36,7 @@ internal sealed class LeavingParts(Visual owner, Func<Visual, bool> remove)
     {
         for (var i = _parts.Count - 1; i >= 0; i--)
         {
-            if (owner.Window?.IsUsing(_parts[i]) != true)
+            if (owner.SystemWindow?.IsUsing(_parts[i]) != true)
             {
                 _ = remove(_parts[i]);
                 _parts.RemoveAt(i);

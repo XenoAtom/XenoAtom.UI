@@ -44,7 +44,7 @@ internal sealed class Player(IStage stage, Random random, Window main, TextWrite
         var number = random.Next();
         (var window, var size, _title) = stage.Do(() =>
         {
-            var windows = stage.Application.Windows.Where(other => other != main).ToArray();
+            var windows = stage.Application.SystemWindows.Where(other => other != main).ToArray();
             var chosen = windows.Length == 0 ? null : Array.Find(windows, static other => other.IsActive) is { } active && number % 4 != 0 ? active : windows[number % windows.Length];
             return (chosen, chosen?.Size ?? default, chosen?.Title ?? "");
         });
@@ -200,7 +200,7 @@ internal sealed class Player(IStage stage, Random random, Window main, TextWrite
                 {
                     var next = theme switch { 0 => Theme.Nocturne, 1 => Theme.Aubade, _ => Theme.Marcato };
                     stage.Application.Use((next with { Density = density, AnimatesControls = isRightToLeft }).WithAccent(Color.FromOklch(.7, .15, accent)));
-                    foreach (var window in stage.Application.Windows)
+                    foreach (var window in stage.Application.SystemWindows)
                     {
                         window.FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
                     }

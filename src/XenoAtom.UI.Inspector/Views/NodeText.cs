@@ -41,7 +41,7 @@ internal static partial class NodeText
                         message = "The clipboard does not take it. Another app can hold it for a moment.";
                     }
 
-                    if (text.Window is not null)
+                    if (text.SystemWindow is not null)
                     {
                         Toast.Show(text, message);
                     }

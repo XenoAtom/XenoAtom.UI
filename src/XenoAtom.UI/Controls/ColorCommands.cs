@@ -32,7 +32,7 @@ internal sealed class ColorCommands
         owner.Commands.Add(_paste);
     }
 
-    private IPlatformClipboard? Clipboard => _owner.Window?.Application?.Clipboard;
+    private IPlatformClipboard? Clipboard => _owner.SystemWindow?.Application?.Clipboard;
 
     private bool CanPaste => _panel.CanChange && _owner.IsEffectivelyEnabled && Clipboard is not null;
 
@@ -54,7 +54,7 @@ internal sealed class ColorCommands
         if (CanPaste)
         {
             Drop();
-            _request = new Request(this, _owner.Window!.PersonActedAt is null);
+            _request = new Request(this, _owner.SystemWindow!.PersonActedAt is null);
             Paste(Clipboard!, _request);
         }
     }

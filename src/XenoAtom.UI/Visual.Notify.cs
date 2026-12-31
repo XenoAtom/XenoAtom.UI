@@ -27,7 +27,7 @@ public partial class Visual : IRunNotifier
             PropertyKind.Visibility => ReferenceEquals(Group, group) || ReferenceEquals(GroupAround, group),
             PropertyKind.Picture or PropertyKind.Bounds or PropertyKind.Children => ReferenceEquals(Group, group),
             PropertyKind.Position => ReferenceEquals(GroupAround, group),
-            PropertyKind.Scale => ReferenceEquals(group.Root.Window, this),
+            PropertyKind.Scale => ReferenceEquals(group.Root.SystemWindow, this),
             _ => false,
         },
         _ => false,
@@ -36,7 +36,7 @@ public partial class Visual : IRunNotifier
     /// <inheritdoc/>
     void IRunNotifier.NotifyRuns(Binding property, int kind)
     {
-        if (Window is null)
+        if (SystemWindow is null)
         {
             // There are no runs. When it comes into a window, all of them are new.
             return;
@@ -109,7 +109,7 @@ public partial class Visual : IRunNotifier
             PropertyKind.Bounds => isOwn && !isMeasure,
             PropertyKind.Children => isOwn || (DecidesOnStructure && reader.IsPanelOf(this)),
             PropertyKind.Content => isOwn,
-            PropertyKind.Scale => ReferenceEquals(reader.Window, this),
+            PropertyKind.Scale => ReferenceEquals(reader.SystemWindow, this),
             _ => false,
         };
     }

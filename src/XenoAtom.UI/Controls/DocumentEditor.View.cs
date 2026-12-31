@@ -95,7 +95,7 @@ public abstract partial class DocumentEditor
             ShrinkY = 1,
 
             // The label of a field stands at the first line.
-            Baseline = IsField ? padding.Top + Window!.Application!.Texts.GetBaseline(style) : null,
+            Baseline = IsField ? padding.Top + SystemWindow!.Application!.Texts.GetBaseline(style) : null,
         };
     }
 
@@ -138,7 +138,7 @@ public abstract partial class DocumentEditor
     /// <summary>Finds the lines that are seen, and makes their glyphs. It runs in the first phase of a frame, and again when the layout has given the editor another size.</summary>
     internal void UpdateView()
     {
-        var (window, viewer) = (Window!, ScrollPart);
+        var (window, viewer) = (SystemWindow!, ScrollPart);
         var (scale, sizes, viewport) = (window.Scale, Scope!.Sizes, viewer.Viewport.Size);
         var colorizer = Colorizer;
         ReadSource();

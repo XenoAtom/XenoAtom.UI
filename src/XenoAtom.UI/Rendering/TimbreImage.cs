@@ -56,7 +56,7 @@ public class TimbreImage : ControlRenderer<Image>
         if (image is PictureImage)
         {
             // Its pixels are those of the screen, so it begins at one.
-            var scale = control.Window!.Scale;
+            var scale = control.SystemWindow!.Scale;
             var pixels = Image.GetPixels(size, scale);
             size = new SizeF64(pixels.Width / scale, pixels.Height / scale);
             place = RectF64.FromSize(Begin(bounds.Width - size.Width), Begin(bounds.Height - size.Height), size.Width, size.Height);

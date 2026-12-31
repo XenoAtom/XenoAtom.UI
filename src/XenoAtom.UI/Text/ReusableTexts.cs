@@ -42,7 +42,7 @@ internal sealed class ReusableTexts
         var look = new TextLook(visual.Scope!.Sizes.GetText(kind)) { Rules = rules };
         if (lines.Version == 0 || !lines.AreFor(text, look, maxWidth))
         {
-            lines.Fill(visual.Window!.Application!.Texts, text, look, maxWidth, ++_version);
+            lines.Fill(visual.SystemWindow!.Application!.Texts, text, look, maxWidth, ++_version);
         }
 
         return _count++;

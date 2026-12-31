@@ -52,6 +52,6 @@ internal static class LabeledMark
         }
 
         var left = isMarkLast == control.IsRightToLeft ? 0 : bounds.Width - mark.Width;
-        return RectF64.FromSize(left, Visual.Round(top + ((height - mark.Height) / 2), control.Window!.Scale), mark.Width, mark.Height);
+        return RectF64.FromSize(left, Visual.Round(top + ((height - mark.Height) / 2), control.SystemWindow!.Scale), mark.Width, mark.Height);
     }
 }

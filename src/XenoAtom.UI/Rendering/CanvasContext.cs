@@ -111,7 +111,7 @@ public readonly ref struct CanvasContext
         }
 
         // From a whole pixel on, as all icons.
-        var (scale, pixels) = (side / icon.Grid * Zoom, _visual.Window!.Scale);
+        var (scale, pixels) = (side / icon.Grid * Zoom, _visual.SystemWindow!.Scale);
         var left = Visual.Round(Transform.M31 + ((place.Left + ((place.Width - side) / 2)) * Zoom), pixels);
         var top = Visual.Round(Transform.M32 + ((place.Top + ((place.Height - side) / 2)) * Zoom), pixels);
         var transform = new Matrix3x2F64(scale, 0, 0, scale, left, top);
@@ -152,7 +152,7 @@ public readonly ref struct CanvasContext
         }
 
         // The letters stand on a whole pixel, as in all texts.
-        var baseline = Visual.Round(Transform.M32 + ((place.Top + line.Baseline) * Zoom), _visual.Window!.Scale);
+        var baseline = Visual.Round(Transform.M32 + ((place.Top + line.Baseline) * Zoom), _visual.SystemWindow!.Scale);
         var left = place.Left + TextSides.GetLeft(lines, side, place.Width, isRightToLeft: false);
         lines.Draw(Recorder, new Matrix3x2F64(Zoom, 0, 0, Zoom, Transform.M31 + (left * Zoom), baseline - (line.Baseline * Zoom)), GetColor(color));
         return lines.Height;

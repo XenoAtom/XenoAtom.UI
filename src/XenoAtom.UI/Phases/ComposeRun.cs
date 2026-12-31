@@ -20,7 +20,7 @@ internal sealed class ComposeRun(Control control) : Run, IVisualRun
         using var untracked = Untracked();
         try
         {
-            if (control.Window is not null)
+            if (control.SystemWindow is not null)
             {
                 control.Compose();
             }

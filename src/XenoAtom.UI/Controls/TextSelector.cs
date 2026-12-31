@@ -84,7 +84,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
 
     private bool HasSelection => owner is ISelectableText { Selection: var own } ? own?.Range.Length > 0 : _hasSelection.Value;
 
-    private IPlatformClipboard? Clipboard => owner.Window?.Application?.Clipboard;
+    private IPlatformClipboard? Clipboard => owner.SystemWindow?.Application?.Clipboard;
 
     /// <summary>Lets the user select in one text, or not any more.</summary>
     public static void SetSelectable<T>(T text, bool value)
@@ -112,7 +112,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
             text.ContextRequested -= s_openMenu;
             if (text.IsFocused)
             {
-                text.Window!.SetFocus(null);
+                text.SystemWindow!.SetFocus(null);
             }
         }
     }
@@ -139,7 +139,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         Collect();
         if (_texts.HasHost(text.Host) && Begin(e.PressPositionInWindow, 1, e.Modifiers))
         {
-            owner.Window!.Capture(owner);
+            owner.SystemWindow!.Capture(owner);
             Move(ref e);
         }
     }
@@ -158,7 +158,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         if (!owner.IsFocused)
         {
             // Something in the area can have the keyboard, such as code that scrolls.
-            owner.Window!.SetFocus(owner);
+            owner.SystemWindow!.SetFocus(owner);
         }
 
         if (_dragUnit == 1 && (modifiers & KeyModifiers.Shift) != 0 && GetKnown(_anchor) is var (text, index))
@@ -224,7 +224,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
             return;
         }
 
-        if ((e.Modifiers & KeyModifiers.Shift) == 0 || EditorKey.Find(e, owner.Window!.Application!.KeyboardStyle, isMultiline: true) is not { Extends: true, Deletes: false, Move: var move })
+        if ((e.Modifiers & KeyModifiers.Shift) == 0 || EditorKey.Find(e, owner.SystemWindow!.Application!.KeyboardStyle, isMultiline: true) is not { Extends: true, Deletes: false, Move: var move })
         {
             return;
         }
@@ -252,7 +252,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         }
         else
         {
-            owner.Window!.ScrollLater(active.Text.Host, null, GetCaret(active).Offset(new SizeF64(active.Text.Place.Left, active.Text.Place.Top)));
+            owner.SystemWindow!.ScrollLater(active.Text.Host, null, GetCaret(active).Offset(new SizeF64(active.Text.Place.Left, active.Text.Place.Top)));
         }
 
         Rest();
@@ -318,7 +318,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
 
     public void SelectAll()
     {
-        if (owner.Window is null)
+        if (owner.SystemWindow is null)
         {
             // Nobody sees it. A selection ends when its texts leave the window.
             return;
@@ -427,7 +427,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         if (!owner.IsFocused && _menu is null)
         {
             // The keyboard is on something in the area. Without this nobody would end the selection.
-            owner.Window!.SetFocus(owner);
+            owner.SystemWindow!.SetFocus(owner);
         }
 
         SelectAll();
@@ -716,7 +716,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
 
         if (move is CaretMove.WordLeft or CaretMove.WordRight)
         {
-            return start with { Index = WordMove.Find(lines, start.Index, !isBack, stopsAtWordEnd: owner.Window!.Application!.KeyboardStyle != KeyboardStyle.Windows) };
+            return start with { Index = WordMove.Find(lines, start.Index, !isBack, stopsAtWordEnd: owner.SystemWindow!.Application!.KeyboardStyle != KeyboardStyle.Windows) };
         }
 
         return start with { Index = isBack ? lines.FindCharacterStart(start.Index - 1) : start.Index + StringInfo.GetNextTextElementLength(lines.Text[start.Index..]) };
@@ -818,7 +818,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     /// <summary>Keeps the selection of an area right while its texts come, go, move and change. It looks only while there is something between both ends.</summary>
     private sealed class Watch(TextSelector selector, Visual owner) : Run
     {
-        private readonly Window _window = owner.Window!;
+        private readonly Window _window = owner.SystemWindow!;
         private bool _isLooking;
 
         // After all texts have their lines, and before they are drawn.

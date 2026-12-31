@@ -152,7 +152,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
-        var command = Window!.Application!.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
+        var command = SystemWindow!.Application!.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
         if (e.Key == Key.Enter && (e.Modifiers == command || (e.Modifiers == KeyModifiers.None && EnterCommits && Completions is not { IsOpen: true })))
         {
             // It stays free, as in the other fields: a dialog closes with it.
@@ -201,7 +201,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
         _isEdited = true;
 
         // Code of the app can take long. The new text is on its way to the screen before it runs.
-        Window?.FrameNow();
+        SystemWindow?.FrameNow();
         TellText();
     }
 

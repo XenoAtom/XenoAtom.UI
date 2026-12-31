@@ -58,7 +58,7 @@ internal ref struct ScopeShape : IDisposable
         }
 
         // Without motion, the last value is at the right side, and all goes one step further with the next one.
-        _isReduced = control.Window!.Application!.TracksReducedMotion;
+        _isReduced = control.SystemWindow!.Application!.TracksReducedMotion;
         _shown = _isReduced ? values[^1].Time : _now;
         _isStill = _isReduced || control.IsPaused;
         _delay = _isReduced ? TimeSpan.Zero : HistoryCurve.GetDelay(history) + s_grace;
@@ -214,7 +214,7 @@ internal ref struct ScopeShape : IDisposable
             return;
         }
 
-        var (bounds, scale) = (context.Bounds, control.Window!.Scale);
+        var (bounds, scale) = (context.Bounds, control.SystemWindow!.Scale);
         var (rows, columns) = (Math.Max(1, Math.Round(plot.Height / Height)), Math.Max(1, Math.Round(plot.Width / Width)));
         for (var i = 0; i <= rows; i++)
         {
@@ -275,7 +275,7 @@ internal ref struct ScopeShape : IDisposable
     private readonly bool TryCreate(int first, int last, double ground, PathBuilder path)
     {
         path.Clear();
-        var writer = new CurveWriter(path, 1 / _control.Window!.Scale, ground);
+        var writer = new CurveWriter(path, 1 / _control.SystemWindow!.Scale, ground);
         for (var i = first; i <= last; i++)
         {
             writer.Add(new PointF64(GetX(Corners[i].Time), GetY(Corners[i].Value)), Corners[i].IsStart || i == first);

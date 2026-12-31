@@ -116,11 +116,15 @@ public sealed class DocumentSaveTests
         {
             RunAsync(async () =>
             {
-                var document = TextDocument.Open(new FileGrant(path), TestContext.CancellationToken);
+                // A disk that answers at once would end the reading before the test has looked at it.
+                var file = new HeldFile(path);
+                var document = TextDocument.Open(file, TestContext.CancellationToken);
+                file.CanOpen.Release();
                 await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => document.Loading);
                 File.WriteAllText(path, "one");
                 var reload = document.ReloadAsync(TestContext.CancellationToken);
                 Assert.IsTrue(document.IsLoading);
+                file.CanOpen.Release();
                 await document.Loading;
                 Assert.IsFalse(document.IsLoading);
                 Assert.AreEqual("one", document.ToString());
@@ -130,6 +134,7 @@ public sealed class DocumentSaveTests
                 File.Delete(path);
                 reload = document.ReloadAsync(TestContext.CancellationToken);
                 var loading = document.Loading;
+                file.CanOpen.Release();
                 await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => reload);
                 await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => loading);
                 Assert.IsNull(document.LoadError);
@@ -139,6 +144,18 @@ public sealed class DocumentSaveTests
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    /// <summary>A file that can be opened as often as the test allows it.</summary>
+    private sealed class HeldFile(string path) : FileGrant(path)
+    {
+        public SemaphoreSlim CanOpen { get; } = new(0);
+
+        public override async ValueTask<Stream> OpenReadAsync(CancellationToken cancellationToken = default)
+        {
+            await CanOpen.WaitAsync(cancellationToken);
+            return await base.OpenReadAsync(cancellationToken);
         }
     }
 

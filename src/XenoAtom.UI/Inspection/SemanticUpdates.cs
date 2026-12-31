@@ -109,7 +109,7 @@ public sealed class SemanticUpdates
     {
         foreach (var window in _windows)
         {
-            if (ReferenceEquals(window.Window, visual.Window))
+            if (ReferenceEquals(window.Window, visual.SystemWindow))
             {
                 return window.Get(visual);
             }
@@ -215,7 +215,7 @@ public sealed class SemanticUpdates
     private ReadOnlySpan<SemanticWindow> AddWindows()
     {
         var count = _windows.Count;
-        var windows = _application.Windows;
+        var windows = _application.SystemWindows;
         for (var i = 0; i < windows.Count; i++)
         {
             if (IsRead(windows[i]) && Find(windows[i]) is null)
@@ -289,7 +289,7 @@ public sealed class SemanticUpdates
         known.Announce(announcement);
     }
 
-    private void Forget(Visual visual) => Find(visual.Window!)?.Forget(visual);
+    private void Forget(Visual visual) => Find(visual.SystemWindow!)?.Forget(visual);
 
     private void Remove(Reader reader)
     {

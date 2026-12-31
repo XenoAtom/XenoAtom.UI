@@ -88,7 +88,7 @@ public sealed class FileDialog
     {
         ArgumentNullException.ThrowIfNull(owner);
         owner.VerifyAccess();
-        if (owner.Window is not { View: { } view, Application: { } application } window)
+        if (owner.SystemWindow is not { View: { } view, Application: { } application } window)
         {
             throw new InvalidOperationException($"{owner} is in no open window.");
         }

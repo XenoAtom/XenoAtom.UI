@@ -56,7 +56,7 @@ internal sealed class DialogPanel : Visual
     /// <summary>Gives the keyboard to the first control of the content, or to the safe answer.</summary>
     public void TakeKeyboard()
     {
-        if (Window is { } window && !(_content is not null && (FocusFirst(_content) || _content.IsSelfOrAround(window.FocusedVisual))))
+        if (SystemWindow is { } window && !(_content is not null && (FocusFirst(_content) || _content.IsSelfOrAround(window.FocusedVisual))))
         {
             if (_keys[Array.IndexOf(_answers, _safe)].Focus() && _keys.Length > 1)
             {
@@ -94,7 +94,7 @@ internal sealed class DialogPanel : Visual
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
         // A menu of the dialog closes first, and a key for it is none for the dialog.
-        if (e.Modifiers != KeyModifiers.None || Window is not { } window || window.HasDismissed)
+        if (e.Modifiers != KeyModifiers.None || SystemWindow is not { } window || window.HasDismissed)
         {
             return;
         }

@@ -33,7 +33,7 @@ public sealed partial class LogView
     [Bindable]
     internal partial LogSelection Selected { get; private set; }
 
-    private IPlatformClipboard? Clipboard => Window?.Application?.Clipboard;
+    private IPlatformClipboard? Clipboard => SystemWindow?.Application?.Clipboard;
 
     /// <summary>
     /// Gets the text that somebody has selected. A line that is selected from its start comes with its time and its source when they are shown, with tabs between them. Lines that the filter
@@ -203,7 +203,7 @@ public sealed partial class LogView
     {
         AddCommands();
         Update();
-        if (Window!.IsFocusVisible && Bind.CurrentIndex.Peek() < 0 && Bind.ItemCount.Peek() is > 0 and var count && Bind.IsFollowing.Peek())
+        if (SystemWindow!.IsFocusVisible && Bind.CurrentIndex.Peek() < 0 && Bind.ItemCount.Peek() is > 0 and var count && Bind.IsFollowing.Peek())
         {
             // The keys begin at the newest line, and the view goes on with it.
             SetCurrentIndex(count - 1);

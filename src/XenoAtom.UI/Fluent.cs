@@ -54,7 +54,7 @@ public static class Fluent
             ArgumentNullException.ThrowIfNull(theme);
             if (self.GetOwnScope().Use(theme))
             {
-                self.Window?.FadeLook(self.Scope);
+                self.SystemWindow?.FadeLook(self.Scope);
             }
 
             return self;
@@ -69,7 +69,7 @@ public static class Fluent
             ArgumentNullException.ThrowIfNull(skin);
             if (self.GetOwnScope().Use(skin))
             {
-                self.Window?.FadeLook(self.Scope);
+                self.SystemWindow?.FadeLook(self.Scope);
             }
 
             return self;

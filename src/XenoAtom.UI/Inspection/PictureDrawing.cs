@@ -75,7 +75,7 @@ internal sealed class PictureDrawing
     /// <exception cref="ArgumentException">The picture would be too large.</exception>
     public static PictureDrawing Create(Visual? target, in PictureRequest request)
     {
-        if (target?.Window is not { } window)
+        if (target?.SystemWindow is not { } window)
         {
             return new PictureDrawing(PictureStatus.Gone);
         }

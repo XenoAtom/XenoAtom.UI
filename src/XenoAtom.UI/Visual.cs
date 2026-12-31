@@ -56,8 +56,14 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Gets the visual around this one, or <see langword="null"/>.</summary>
     public Visual? Parent { get; private set; }
 
-    /// <summary>Gets the window that shows this visual, or <see langword="null"/>. For a window it is the window itself.</summary>
-    public Window? Window { get; private set; }
+    /// <summary>Gets the window in which this visual is, or <see langword="null"/>. For a window it is the window itself.</summary>
+    /// <remarks>In a window that stands in an area of another one, it is the inner one: what the user sees as the window of this visual.</remarks>
+    public Window? Window => SystemWindow is { HasInnerWindows: true } ? FindWindow() : SystemWindow;
+
+    /// <summary>
+    /// Gets the window that the window system knows, or <see langword="null"/>. It has the queue, the scene, the keyboard and the layers of all that is in it, also of the windows in it.
+    /// </summary>
+    internal Window? SystemWindow { get; private set; }
 
     /// <summary>Gets the visuals in this one, in the order in which they are drawn.</summary>
     /// <remarks>The span is valid until a visual is added or removed.</remarks>
@@ -166,7 +172,7 @@ public abstract partial class Visual : DispatcherObject
         child.Parent = this;
 
         // A part of the composition takes it before the end of the frame, and so brings it into the window.
-        if (Window is { } window && Composition is null)
+        if (SystemWindow is { } window && Composition is null)
         {
             window.InvalidateGroups();
             child.Attach(window, Depth + 1, Scope!);
@@ -201,7 +207,7 @@ public abstract partial class Visual : DispatcherObject
             return child.Parent!.RemoveChild(child);
         }
 
-        Window?.KeepFocusPlace(this, (int)index, child);
+        SystemWindow?.KeepFocusPlace(this, (int)index, child);
 
         // The code of the app that runs now sees the visuals as they are afterwards, and can change them again.
         ChildrenVersion = ++_version;
@@ -209,8 +215,8 @@ public abstract partial class Visual : DispatcherObject
         ExceptionDispatchInfo? error = null;
         child.Detach(ref error);
         child.Parent = null;
-        Window?.ForgetLost();
-        Window?.InvalidateGroups();
+        SystemWindow?.ForgetLost();
+        SystemWindow?.InvalidateGroups();
         error?.Throw();
         return true;
     }
@@ -326,7 +332,7 @@ public abstract partial class Visual : DispatcherObject
         }
 
         ArrayPool<Visual>.Shared.Return(removed, clearArray: true);
-        if (Window is { } window)
+        if (SystemWindow is { } window)
         {
             window.ForgetLost();
             window.InvalidateGroups();
@@ -339,7 +345,7 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Remembers where the keyboard goes when it is in a visual that is removed now: to what comes after it, or to what takes its place.</summary>
     private void KeepFocusPlace(ReadOnlySpan<Visual> removed, ReadOnlySpan<Visual> children)
     {
-        if (Window is not { } window)
+        if (SystemWindow is not { } window)
         {
             return;
         }
@@ -406,6 +412,19 @@ public abstract partial class Visual : DispatcherObject
         }
     }
 
+    private Window? FindWindow()
+    {
+        for (var visual = this; visual is not null; visual = visual.Parent)
+        {
+            if (visual is Window window)
+            {
+                return window;
+            }
+        }
+
+        return SystemWindow;
+    }
+
     /// <summary>Gets whether this visual, or one around it, is on its way out of the window.</summary>
     internal bool IsLeaving
     {
@@ -457,7 +476,7 @@ public abstract partial class Visual : DispatcherObject
             Number = window.Application.TakeNumber();
         }
 
-        Window = window;
+        SystemWindow = window;
         Depth = depth;
         _isMadeByRenderer = this is ControlPart part ? part.Control._isMadeByRenderer : this is ControlComposition || Parent is { _isMadeByRenderer: true };
         if (_ownScope is not null)
@@ -484,7 +503,7 @@ public abstract partial class Visual : DispatcherObject
         AttachChildren(window, ref error);
 
         // Something in this visual can have taken it out meanwhile, and even back in.
-        if (ReferenceEquals(Window, window) && !_isAttached)
+        if (ReferenceEquals(SystemWindow, window) && !_isAttached)
         {
             try
             {
@@ -504,9 +523,9 @@ public abstract partial class Visual : DispatcherObject
     private void AttachChildren(Window window, ref ExceptionDispatchInfo? error)
     {
         var version = _version;
-        for (var i = 0; i < _children.Count && ReferenceEquals(Window, window);)
+        for (var i = 0; i < _children.Count && ReferenceEquals(SystemWindow, window);)
         {
-            if (_children[i].Window is null)
+            if (_children[i].SystemWindow is null)
             {
                 _children[i].Attach(window, Depth + 1, Scope!, ref error);
             }
@@ -518,9 +537,9 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Comes into the window of another visual without being one of its children.</summary>
     private protected void AttachLayer(Visual owner)
     {
-        VerifyCanAttach(owner.Window!);
+        VerifyCanAttach(owner.SystemWindow!);
         Parent = owner;
-        Attach(owner.Window!, owner.Depth + 1, owner.Scope!);
+        Attach(owner.SystemWindow!, owner.Depth + 1, owner.Scope!);
     }
 
     private protected void DetachLayer()
@@ -545,16 +564,16 @@ public abstract partial class Visual : DispatcherObject
 
     private void Detach(ref ExceptionDispatchInfo? error)
     {
-        if (Window is null || _isLeaving)
+        if (SystemWindow is null || _isLeaving)
         {
             return;
         }
 
         _isLeaving = true;
-        Window.Application?.OnLeaving(this);
+        SystemWindow.Application?.OnLeaving(this);
         try
         {
-            Window.Forget(this);
+            SystemWindow.Forget(this);
         }
         catch (Exception exception)
         {
@@ -609,9 +628,9 @@ public abstract partial class Visual : DispatcherObject
         _arrange = null;
 
         // Code of the application, which ran since the start, can have asked for the number again.
-        Window.ForgetNumber(this);
+        SystemWindow.ForgetNumber(this);
         NodeVersion++;
-        (Window, Scope, Depth) = (null, null, 0);
+        (SystemWindow, Scope, Depth) = (null, null, 0);
         _isLeaving = false;
     }
 
@@ -620,7 +639,7 @@ public abstract partial class Visual : DispatcherObject
     /// </summary>
     internal void Renew()
     {
-        if (Window is not { } window)
+        if (SystemWindow is not { } window)
         {
             // Nobody outside knows a visual without a window.
             return;
@@ -691,7 +710,7 @@ public abstract partial class Visual : DispatcherObject
         try
         {
             // Before anything has gone, so that the app still hears that somebody has finished an edit.
-            Window?.TakeFocusOutOf(this);
+            SystemWindow?.TakeFocusOutOf(this);
         }
         catch (Exception exception)
         {
@@ -740,7 +759,7 @@ public abstract partial class Visual : DispatcherObject
             children.Add(child);
         }
 
-        if (Window is { } window)
+        if (SystemWindow is { } window)
         {
             window.ForgetLost();
             window.InvalidateGroups();
@@ -839,13 +858,13 @@ public abstract partial class Visual : DispatcherObject
         _arrange!.Invalidate();
         Group?.Invalidate();
         Scroller?.Invalidate();
-        Window!.Motions.Find(Number)?.Invalidate();
+        SystemWindow!.Motions.Find(Number)?.Invalidate();
         foreach (var child in UntrackedChildren)
         {
             Pass(child);
         }
 
-        foreach (var layer in Window!.Layers)
+        foreach (var layer in SystemWindow!.Layers)
         {
             if (ReferenceEquals(layer.Parent, this))
             {
@@ -885,9 +904,9 @@ public abstract partial class Visual : DispatcherObject
             throw new ArgumentException($"{child} is around {this}.", nameof(child));
         }
 
-        if (Window is not null)
+        if (SystemWindow is not null)
         {
-            child.VerifyCanAttach(Window);
+            child.VerifyCanAttach(SystemWindow);
         }
     }
 

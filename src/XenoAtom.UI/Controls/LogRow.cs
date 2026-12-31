@@ -249,13 +249,13 @@ public sealed partial class LogRow : ItemRow
         var wraps = part == LogRowPart.Text && _view.Wrapping != TextWrapping.NoWrap && line.DroppedCount == 0;
 
         // A size ends on a pixel, and there a text can lose the last bits of its width.
-        var key = new LogTextKey(line, Style, maxWidth + (RoundingTolerance / Window!.Scale), wraps, IsRightToLeft ? TextSide.Right : TextSide.Left, Scope!.Theme, IsEffectivelyEnabled, UIStrings.Of(this));
+        var key = new LogTextKey(line, Style, maxWidth + (RoundingTolerance / SystemWindow!.Scale), wraps, IsRightToLeft ? TextSide.Right : TextSide.Left, Scope!.Theme, IsEffectivelyEnabled, UIStrings.Of(this));
         if (text.IsFor(key))
         {
             return;
         }
 
-        var texts = Window!.Application!.Texts;
+        var texts = SystemWindow!.Application!.Texts;
         switch (part)
         {
             case LogRowPart.Time:

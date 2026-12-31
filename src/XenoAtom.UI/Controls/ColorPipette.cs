@@ -27,7 +27,7 @@ internal sealed class ColorPipette(ColorPanel panel)
     /// <summary>Shows the button where the system has a pipette.</summary>
     public void Look()
     {
-        if (panel.Window?.Application?.ColorSampler is { } sampler)
+        if (panel.SystemWindow?.Application?.ColorSampler is { } sampler)
         {
             _question = new Question { Pipette = this };
             Ask(sampler, _question);
@@ -41,7 +41,7 @@ internal sealed class ColorPipette(ColorPanel panel)
     /// <summary>Shows the pipette.</summary>
     public void Pick()
     {
-        if (panel.CanChange && panel.Window?.Application is { ColorSampler: { } sampler } application)
+        if (panel.CanChange && panel.SystemWindow?.Application is { ColorSampler: { } sampler } application)
         {
             Drop();
             application.ColorRequest = _request = new Request(this, application);
