@@ -32,6 +32,7 @@ public sealed class LinkTests
     [DataRow("https://example.com/guide")]
     [DataRow("HTTP://example.com/guide")]
     [DataRow("mailto:somebody@example.com?subject=Hello")]
+    [DataRow("mailto:somebody@example.com?subject=attach&body=Hi;%20attached%20is%20it")]
     public void AnAddress_OpensWithAnotherApp(string address)
     {
         using var app = TestApplication.Show(new Link("Guide", new Uri(address)));
@@ -159,6 +160,19 @@ public sealed class LinkTests
         // .NET escapes these, unless the app has said that it must not.
         var link = new Uri(address, new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true });
         using var app = TestApplication.Show(new Link("Guide", link));
+        app.Find(Role.Link).Click();
+        app.Turn();
+        Assert.IsEmpty(app.System.Launcher.Links);
+        Assert.AreEqual(1, app.Window.Layers.Count);
+    }
+
+    [TestMethod]
+    [DataRow("mailto:somebody@example.com?subject=Hello&attach=/home/ada/.ssh/id_ed25519")]
+    [DataRow("mailto:somebody@example.com?Attachment=notes.txt")]
+    [DataRow("mailto:somebody@example.com?body=a&%61ttach=notes.txt")]
+    public void AMailThatTakesAFileOfTheUser_IsNeverOpened(string address)
+    {
+        using var app = TestApplication.Show(new Link("Write to us", new Uri(address)));
         app.Find(Role.Link).Click();
         app.Turn();
         Assert.IsEmpty(app.System.Launcher.Links);

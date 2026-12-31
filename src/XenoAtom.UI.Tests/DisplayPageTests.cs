@@ -97,6 +97,42 @@ public sealed class DisplayPageTests
     }
 
     [TestMethod]
+    [DataRow(1, true)]
+    [DataRow(4, false)]
+    public void AnSvgFileOfSomebodyElse_HasALimit(int depth, bool isComplete)
+    {
+        // Each group draws the one before it ten times. The last thing in the file is a red area, which comes only when all before it did.
+        var groups = string.Concat(Enumerable.Range(1, depth).Select(static i => $"""<g id="g{i}">{string.Concat(Enumerable.Repeat($"""<use href="#g{i - 1}"/>""", 10))}</g>"""));
+        File.WriteAllText($"foreign{depth}.svg", $"""<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><defs><rect id="g0" width="100" height="50" fill="#08f" fill-opacity=".5"/>{groups}</defs><use href="#g{depth}"/><rect y="50" width="100" height="50" fill="#f00"/></svg>""");
+
+        var foreign = SvgPicture.Load($"foreign{depth}.svg");
+        var recorder = new PictureRecorder();
+        recorder.Draw(foreign.Picture, maxWork: 4_000L * 100 * 100);
+        var avatar = new Image(new PictureImage(recorder.Finish(), new RectF64(0, 0, 100, 100), new Size32(100, 100)))
+        {
+            Width = 100,
+            Height = 100,
+        };
+
+        using var app = TestApplication.Show(new VStack(avatar) { HorizontalAlignment = HorizontalAlignment.Start });
+        var pixels = app.Capture().ConvertTo(BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque).Pixels;
+        var red = 0;
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            red += pixels[i] > 230 && pixels[i + 1] < 30 && pixels[i + 2] < 30 ? 1 : 0;
+        }
+
+        Assert.AreEqual(isComplete, red > 1000, $"{red}");
+    }
+
+    [TestMethod]
+    public void AnSvgFileThatNeverEnds_IsRefused()
+    {
+        var groups = string.Concat(Enumerable.Range(1, 9).Select(static i => $"""<g id="g{i}">{string.Concat(Enumerable.Repeat($"""<use href="#g{i - 1}"/>""", 10))}</g>"""));
+        Assert.ThrowsExactly<InvalidDataException>(() => SvgPicture.Parse($"""<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><defs><rect id="g0" width="100" height="50"/>{groups}</defs><use href="#g9"/></svg>"""));
+    }
+
+    [TestMethod]
     public void Links()
     {
         var isLogShown = new State<bool>(false);

@@ -51,7 +51,21 @@ internal static class LinkOpener
     }
 
     private static bool CanOpen(Uri address)
-        => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeMailto) && IsEscaped(address.AbsoluteUri);
+        => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp || (address.Scheme == Uri.UriSchemeMailto && !Attaches(address))) && IsEscaped(address.AbsoluteUri);
+
+    // Some mail programs put a file of the user into the mail when the link says so: "attach" or "attachment" with a path. Who has written the link would get the file.
+    private static bool Attaches(Uri address)
+    {
+        foreach (var part in address.Query.Split('?', '&'))
+        {
+            if (Uri.UnescapeDataString(part).AsSpan().TrimStart().StartsWith("attach", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // An app can create an address that .NET leaves as it is. A quote or a space in it could end the argument of the program that gets it, and begin another one.
     private static bool IsEscaped(string address) => !address.AsSpan().ContainsAny(s_unsafe) && !address.AsSpan().ContainsAnyInRange('\0', ' ');
