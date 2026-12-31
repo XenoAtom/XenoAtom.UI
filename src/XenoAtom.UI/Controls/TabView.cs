@@ -293,7 +293,8 @@ public sealed partial class TabView : Control
 
         if (ReferenceEquals(_held, tab))
         {
-            EndDrag();
+            // It goes, so its place in the row is no news any more.
+            Release();
         }
 
         var hadKeyboard = tab.Bind.IsFocused.Peek();
@@ -312,7 +313,7 @@ public sealed partial class TabView : Control
         _body.Release(tab);
         tab.Leave();
         _row.Remove(tab);
-        if (hadKeyboard && Bind.SelectedTab.Peek() is { } next)
+        if (hadKeyboard && Dock is null && Bind.SelectedTab.Peek() is { } next)
         {
             FocusTab(next);
         }

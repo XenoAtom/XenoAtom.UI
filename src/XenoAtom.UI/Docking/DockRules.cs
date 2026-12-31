@@ -16,8 +16,10 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
     /// <summary>The smallest share. It is only there so that a part never gets lost: what a part needs at least is decided with the size of the view.</summary>
     private const double SmallestShare = 1e-6;
 
-    // What is larger comes from a file that is broken. Sums and products of these are still numbers.
+    // What is smaller or larger comes from a file that is broken. Sums and products of these are still numbers, and none of them is 0.
+    private const double TiniestShare = 1e-30;
     private const double LargestShare = 1e9;
+    private const double SmallestLength = 1;
     private const double LargestLength = 1e6;
 
     private static int s_lastId;
@@ -54,11 +56,11 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
             return null;
         }
 
-        var length = IsLength(tools.Length) ? tools.Length : GetDefaultLength(side);
+        var length = IsLength(tools.Length) ? Math.Max(SmallestLength, tools.Length) : GetDefaultLength(side);
         if (tools.Content is DockSplit split && split.IsVertical == (side is DockSide.Top or DockSide.Bottom))
         {
             // The groups stand beside each other in the width of the side: one that goes takes its width with it.
-            length *= kept;
+            length = Math.Max(SmallestLength, length * kept);
         }
 
         return ReferenceEquals(content, tools.Content) && length == tools.Length ? tools : new DockTools(content, length);
@@ -209,9 +211,9 @@ internal sealed class DockRules(ImmutableArray<DockKey> recent, int paneCount)
         for (var i = 0; i < split.Children.Length; i++)
         {
             var share = split.Shares[i];
-            if (!(share > 0 && share <= LargestShare))
+            if (!(share is >= TiniestShare and <= LargestShare))
             {
-                share = share > 0 ? LargestShare : 2 * SmallestShare;
+                share = share > 0 ? Math.Clamp(share, TiniestShare, LargestShare) : 2 * SmallestShare;
                 isSame = false;
             }
 
