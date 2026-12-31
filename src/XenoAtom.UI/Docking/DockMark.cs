@@ -10,13 +10,13 @@ namespace XenoAtom.UI.Docking;
 /// <summary>The light where a pane lands. It is one surface that moves from place to place.</summary>
 internal sealed class DockMark : Visual
 {
-    /// <param name="ground">Where it is.</param>
     /// <param name="getStrength">Gets how much of the color is seen in a theme.</param>
-    public DockMark(DockGround ground, Func<ThemeMode, double> getStrength)
+    /// <param name="getMotion">Gets how it goes to its next place.</param>
+    public DockMark(Func<ThemeMode, double> getStrength, Func<Motion> getMotion)
     {
         IsHitTestVisible = false;
         var effects = GetEffects();
-        effects.Bind.Animation.BindTo(new Computed<Motion>(() => ground.ControlMotions.Room));
+        effects.Bind.Animation.BindTo(new Computed<Motion>(getMotion));
         effects.Bind.Frame.BindTo(new Computed<VisualFrame?>(() => Scope is not { } scope ? null : new VisualFrame
         {
             Surface = new SceneFrame

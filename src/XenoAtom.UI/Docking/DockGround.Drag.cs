@@ -36,17 +36,15 @@ internal partial class DockGround
                 if (drag is not null && ReferenceEquals(drag.View, _view))
                 {
                     e.Effect = DropEffect.Move;
-                    _view.MoveOver(drag, this, e.GetPosition(this));
+                    var ground = _view.FindGround(this, e.GetPosition(this));
+                    _view.MoveOver(drag, ground, e.GetPosition(ground));
                 }
                 else
                 {
                     e.Effect = DropEffect.None;
                 }
             },
-            (_, drag) =>
-            {
-                _view.Drop(drag, this);
-            });
+            (_, drag) => _view.Drop(drag));
     }
 
     /// <summary>Gives the light the place where the pane lands.</summary>
@@ -129,7 +127,7 @@ internal partial class DockGround
 
         _signs.Pane = area is { } place ? new RectF64(place.Left, Math.Min(place.Bottom, place.Top + drag.TabSize.Height), place.Right, place.Bottom) : null;
         _signs.HasUsedOnly = isBeside;
-        _signs.Whole = !drag.Pane.IsDocument ? Area : _view.Bind.Layout.Peek().Documents is DockSplit ? _shown.Documents : (RectF64?)null;
+        _signs.Whole = WindowId is not null ? null : !drag.Pane.IsDocument ? Area : _view.Bind.Layout.Peek().Documents is DockSplit ? _shown.Documents : (RectF64?)null;
     }
 
     /// <summary>The pointer is over another window.</summary>
@@ -140,15 +138,16 @@ internal partial class DockGround
 
     private DockPlace? Hit(DockDrag drag, PointF64 point)
     {
-        var (isDocument, bounds) = (drag.Pane.IsDocument, Area);
+        // Only the main window has sides.
+        var (hasSides, isDocument, bounds) = (WindowId is null, drag.Pane.IsDocument, Area);
         var over = _base.FindAt(point);
         var band = over is { } row && point.Y < row.Bounds.Top + drag.TabSize.Height ? RowBand : Band;
-        if (!isDocument && bounds.Contains(point) && FindSide(bounds, point, band, band) is { } edge)
+        if (hasSides && !isDocument && bounds.Contains(point) && FindSide(bounds, point, band, band) is { } edge)
         {
             return DockPlace.Edge(edge, GetEdgeLength(edge, drag));
         }
 
-        if (isDocument && _base.Documents.Contains(point) && _view.Bind.Layout.Peek().Documents is DockSplit && FindSide(_base.Documents, point, band, band) is { } side)
+        if (hasSides && isDocument && _base.Documents.Contains(point) && _view.Bind.Layout.Peek().Documents is DockSplit && FindSide(_base.Documents, point, band, band) is { } side)
         {
             return DockPlace.DocumentsEdge(side);
         }
@@ -158,29 +157,33 @@ internal partial class DockGround
             return HitGroup(drag, group, place, point);
         }
 
-        return _base.IsEmpty && _base.Documents.Contains(point) ? DockPlace.Documents : null;
+        return _base.IsEmpty && _base.Documents.Contains(point) ? DockPlace.Documents : bounds.Contains(point) ? Float(drag) : null;
     }
 
     private DockPlace? HitGroup(DockDrag drag, DockGroup group, RectF64 place, PointF64 point)
     {
+        var top = place.Top + drag.TabSize.Height;
+
         // A place is named after another pane.
         if (!CanJoin(drag, group) || _view.FindOther(group, drag) is not { } other)
         {
-            return null;
+            return point.Y < top ? null : Float(drag);
         }
 
         var isHome = group.IndexOf(drag.Key) >= 0;
-        var top = place.Top + drag.TabSize.Height;
         if (point.Y < top)
         {
             return HitRow(drag, group, point.X - place.Left);
         }
 
         var content = new RectF64(place.Left, top, place.Right, place.Bottom);
-        return FindSide(content, point, GetDepth(content.Width), GetDepth(content.Height)) is { } side ? DockPlace.Beside(other, side) : isHome ? null : DockPlace.With(other);
+        return FindSide(content, point, GetDepth(content.Width), GetDepth(content.Height)) is { } side ? DockPlace.Beside(other, side) : Float(drag) ?? (isHome ? null : DockPlace.With(other));
 
         static double GetDepth(double length) => Math.Min(length / 3, Math.Clamp(length * SidePart, LeastSide, LargestSide));
     }
+
+    /// <summary>Without other windows of the system, a pane floats where it is not over a row of tabs, nor at a side.</summary>
+    private DockPlace? Float(DockDrag drag) => _view.HasSeveralWindows ? null : DockPlace.Window(drag.WindowSize);
 
     /// <summary>Finds the place in a row: the middle of the tab in the hand against the middles of the others.</summary>
     private DockPlace? HitRow(DockDrag drag, DockGroup group, double x)

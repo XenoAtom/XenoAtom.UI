@@ -83,7 +83,7 @@ internal partial class DockGround
         {
             Surface = view.IsAbove
                 ? frame with { Color = ThemeColor.Chassis, Shadow = scope.Theme.FloatShadow }
-                : frame with { Top = Math.Max(0, view.TabsPart.Size.Height - TimbreTabView.Overlap) },
+                : frame with { Color = view.PlateColor, Top = Math.Max(0, view.TabsPart.Size.Height - TimbreTabView.Overlap) },
         };
     }
 }

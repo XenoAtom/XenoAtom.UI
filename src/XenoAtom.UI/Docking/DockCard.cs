@@ -23,11 +23,15 @@ internal sealed class DockCard : DragOverlay
 
     private readonly DockDrag _drag;
     private readonly Body _body;
+    private readonly DockMark _window;
 
     public DockCard(DockDrag drag)
         : base(null)
     {
         _drag = drag;
+
+        // It goes with the hand, so nothing of it moves by itself.
+        AddChild(_window = new DockMark(static mode => mode == ThemeMode.Light ? .1 : .035, static () => Motion.None));
         AddChild(_body = new Body(drag));
     }
 
@@ -55,6 +59,11 @@ internal sealed class DockCard : DragOverlay
         var inset = context.Sizes.PlateRadius;
         var top = place.Y - grip.Y;
         var left = IsRightToLeft ? context.Bounds.Width - (place.X - grip.X + _drag.TabSize.Width + inset) : place.X - grip.X - inset;
+
+        // As large as the window that the pane gets here. The layout mirrors this too.
+        var window = _drag.View.FindFloatingPlace(_drag, place) ?? default;
+        window = IsRightToLeft ? RectF64.FromSize(context.Bounds.Width - window.Right, window.Top, window.Width, window.Height) : window;
+        context.Arrange(_window, window, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         context.Arrange(_body, RectF64.FromSize(left, top, size.Width, size.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
     }
 

@@ -233,6 +233,13 @@ public sealed partial class TabView : Control
     [Bindable]
     internal partial bool IsAbove { get; set; }
 
+    /// <summary>Gets or sets whether it is in a window that floats above other panes. Then it has the ground of what floats, so that a text above another one is not read as a part of it.</summary>
+    [Bindable]
+    internal partial bool IsFloating { get; set; }
+
+    /// <summary>Gets the ground of the plate and of the open tab.</summary>
+    internal ThemeColor PlateColor => IsFloating ? ThemeColor.Float : ThemeColor.Plate;
+
     /// <summary>Gets where the pointer has taken the tab that it holds.</summary>
     internal PointF64 Grip => _grip;
 
