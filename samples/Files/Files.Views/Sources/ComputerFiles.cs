@@ -107,6 +107,9 @@ public sealed class ComputerFiles : IFileSource
     }
 
     /// <inheritdoc/>
+    public void MakeWritable(string path) => NativeFiles.MakeWritable(path);
+
+    /// <inheritdoc/>
     public EntryStamp? Look(string path) => NativeFiles.Look(path);
 
     /// <inheritdoc/>

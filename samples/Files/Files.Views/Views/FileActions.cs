@@ -133,17 +133,18 @@ internal sealed class FileActions
         var rename = new Command("Rename", () => { tree.BeginRename(); }) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = HasFolder };
         var delete = new Command("Move to trash", () =>
         {
-            if (Current is { Parent: not null } folder)
+            // The arrows with Ctrl go to a folder without opening it.
+            if (tree.TryGetCurrent(out var folder) && folder.Parent is not null)
             {
                 DeleteAll([folder.Path]);
             }
         }) { Icon = Icons.Trash, Gesture = Delete.Gesture, CanExecute = HasFolder };
         tree.Commands.Add(delete);
         tree.ContextMenu(() => tree.TryGetCurrent(out var folder)
-            ? CreateMenu(folder, new MenuItem(NewFolder), new MenuItem(rename), new MenuItem(delete) { IsDanger = true })
+            ? CreateMenu(folder, new MenuItem(new Command("New folder", () => CreateFolder(folder)) { Icon = Icons.FolderPlus }), new MenuItem(rename), new MenuItem(delete) { IsDanger = true })
             : new Menu(new MenuItem(NewFolder)));
 
-        bool HasFolder() => Current is { Parent: not null };
+        bool HasFolder() => tree.TryGetCurrent(out var folder) && folder.Parent is not null;
     }
 
     /// <summary>Connects the places of the side bar.</summary>
@@ -273,9 +274,11 @@ internal sealed class FileActions
     {
         if (Current is { } folder)
         {
-            _namesNext = Changes.CreateFolder(folder.Path);
+            CreateFolder(folder);
         }
     }
+
+    private void CreateFolder(Folder folder) => _namesNext = Changes.CreateFolder(folder.Path);
 
     private void DeleteAll(IReadOnlyList<string> paths)
     {

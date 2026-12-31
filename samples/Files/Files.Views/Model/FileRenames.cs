@@ -29,9 +29,10 @@ internal sealed class FileRenames(IReadOnlyList<(string Path, string Name)> chan
         }
         catch (Exception exception) when (exception is OperationCanceledException || DiskThread.IsFromDisk(exception))
         {
-            if (GoBack(run, first) is { } problem)
+            var problem = GoBack(run, first);
+            run.HasLeftovers = problem is not null;
+            if (problem is not null)
             {
-                run.HasLeftovers = true;
                 throw new FileException($"{(exception is OperationCanceledException ? "" : $"{exception.Message}\n")}{problem}\nUndo tries once more to give all of them their old names.");
             }
 
@@ -138,8 +139,9 @@ internal sealed class FileRenames(IReadOnlyList<(string Path, string Name)> chan
 
     private void Move(WorkRun run, Item item, string target)
     {
-        FileSteps.Move(run, item.Now, target, item.Stamp);
-        run.Steps.Add(new UndoStep.Renamed(item.Now, target, item.Stamp));
+        var (from, around) = (item.Now, run.GetFolderOf(item.Now));
+        FileSteps.Move(run, from, target, item.Stamp, place => run.Steps.Add(new UndoStep.Renamed(from, place, item.Stamp, around)));
+        run.Steps.Add(new UndoStep.Renamed(from, target, item.Stamp, around));
         _byPath.Remove(item.Now);
         _byLikePath.Remove(FileNames.GetLike(item.Now));
         item.Now = target;
@@ -180,11 +182,11 @@ internal sealed class FileRenames(IReadOnlyList<(string Path, string Name)> chan
         {
             try
             {
-                FileSteps.Move(run, step.To, step.From, step.Stamp);
+                FileSteps.Move(run, step.To, step.From, step.Stamp, place => run.Steps[^1] = step with { To = place });
             }
             catch (Exception exception) when (DiskThread.IsFromDisk(exception))
             {
-                return $"{Path.GetFileName(step.From)} is called {Path.GetFileName(step.To)} now: {exception.Message}";
+                return $"{Path.GetFileName(step.From)} is called {Path.GetFileName(((UndoStep.Renamed)run.Steps[^1]).To)} now: {exception.Message}";
             }
 
             run.Steps.RemoveAt(run.Steps.Count - 1);

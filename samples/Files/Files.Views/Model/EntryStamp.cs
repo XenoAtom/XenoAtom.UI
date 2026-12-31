@@ -24,5 +24,9 @@ public readonly record struct EntryStamp(FileNumber Number, FileKind Kind, long 
 {
     /// <summary>Gets whether this is the same file as at another moment, and nobody has changed it. For a folder, what is in it does not count.</summary>
     /// <param name="other">What was seen at the other moment.</param>
-    public bool IsSame(EntryStamp other) => Number == other.Number && Kind == other.Kind && (Kind == FileKind.Folder || (Size == other.Size && Modified == other.Modified));
+    public bool IsSame(EntryStamp other) => IsSameItem(other) && (Kind == FileKind.Folder || (Size == other.Size && Modified == other.Modified));
+
+    /// <summary>Gets whether this is the same file as at another moment, also when somebody has written into it since.</summary>
+    /// <param name="other">What was seen at the other moment.</param>
+    public bool IsSameItem(EntryStamp other) => Number == other.Number && Kind == other.Kind;
 }
