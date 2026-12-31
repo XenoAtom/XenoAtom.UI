@@ -1,6 +1,5 @@
 ﻿Window "Files"
   TitleBar
-    Text ""
     ToggleButton "Show places" = on
     Group "Open folders"
       TabList

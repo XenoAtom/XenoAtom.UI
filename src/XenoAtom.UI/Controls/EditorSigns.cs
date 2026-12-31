@@ -96,7 +96,7 @@ public sealed class EditorSigns : EditorMargin
     }
 }
 
-/// <summary>What the margin <see cref="EditorSigns"/> shows for a line.</summary>
+/// <summary>Tells a renderer of <see cref="EditorSigns"/> what to draw beside a line. The margin has made it from all notes of the line, see <see cref="EditorSigns.GetSigns"/>.</summary>
 /// <param name="Place">The place of the line.</param>
 /// <param name="Sign">The most important sign of the line, or <see langword="null"/>.</param>
 /// <param name="Change"><see cref="EditorNoteKind.Added"/> or <see cref="EditorNoteKind.Changed"/> when the line is not as it was, or <see langword="null"/>.</param>

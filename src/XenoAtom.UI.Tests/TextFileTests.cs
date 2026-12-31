@@ -259,6 +259,24 @@ public sealed class TextFileTests
     }
 
     [TestMethod]
+    public async Task AFileThatSomebodyElseMakesMeanwhile_IsNotReplaced()
+    {
+        using var folder = new Folder();
+        var path = Path.Combine(folder.Path, "new.txt");
+        await Assert.ThrowsExactlyAsync<IOException>(async () => await new FileGrant(path).ReplaceAsync(async (stream, cancel) =>
+        {
+            await stream.WriteAsync("mine"u8.ToArray(), cancel);
+            await File.WriteAllTextAsync(path, "theirs", cancel);
+        }, TestContext.CancellationToken));
+        Assert.AreEqual("theirs", await File.ReadAllTextAsync(path, TestContext.CancellationToken));
+        Assert.HasCount(1, Directory.GetFiles(folder.Path));
+
+        // From now on it is a file that is there.
+        await new FileGrant(path).ReplaceAsync(async (stream, cancel) => await stream.WriteAsync("mine"u8.ToArray(), cancel), TestContext.CancellationToken);
+        Assert.AreEqual("mine", await File.ReadAllTextAsync(path, TestContext.CancellationToken));
+    }
+
+    [TestMethod]
     public void Save_WritesNothing_WhenSomebodyElseHasChangedTheFile()
     {
         using var folder = new Folder();

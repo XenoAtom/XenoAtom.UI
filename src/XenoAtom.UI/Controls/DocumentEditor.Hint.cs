@@ -61,7 +61,7 @@ public abstract partial class DocumentEditor
     /// <summary>The pointer has moved without a button.</summary>
     private void FindHint(in PointerEvent e)
     {
-        if (e.Kind == PointerKind.Touch || !HasLook || IsComposing || _completions is { IsOpen: true } || _hint is null)
+        if (e.Kind == PointerKind.Touch || !HasLook || HasComposition || _completions is { IsOpen: true } || _hint is null)
         {
             return;
         }

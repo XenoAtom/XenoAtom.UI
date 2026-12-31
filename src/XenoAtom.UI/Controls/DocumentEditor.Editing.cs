@@ -28,7 +28,21 @@ public abstract partial class DocumentEditor
     // What an input method knows of the text. It is asked for with each frame, also while somebody only scrolls.
     private (int Version, int Start, string Text) _around = (-1, 0, "");
 
-    internal bool IsComposing => _composition.Text is { Length: > 0 };
+    /// <summary>
+    /// Gets whether an input method shows a text in work at the caret, such as an accent that waits for its letter. The <see cref="Document"/> does not have this text. What was selected is away
+    /// meanwhile, and comes back when there is no result, so an app that keeps the text for a crash takes the one of before. A function that reads it runs again when it changes.
+    /// </summary>
+    public bool IsComposing
+    {
+        get
+        {
+            _ = CaretsVersion;
+            return HasComposition;
+        }
+    }
+
+    /// <summary>The same for the library, which hears of a change in another way.</summary>
+    internal bool HasComposition => _composition.Text is { Length: > 0 };
 
     internal TextNode? Root => _shownDocument!.Root;
 
@@ -336,7 +350,11 @@ public abstract partial class DocumentEditor
         }
 
         _folds?.Move(changes);
-        if (!isRead)
+        if (isRead)
+        {
+            _folds?.HurryAfterRead(isWhole: !_wasLoading);
+        }
+        else
         {
             MoveDrag(changes);
         }
@@ -825,10 +843,10 @@ public abstract partial class DocumentEditor
     /// <inheritdoc/>
     protected internal override void OnTextInput(in TextInputEvent e)
     {
-        var wasComposing = IsComposing;
+        var wasComposing = HasComposition;
         ReadSource();
         Sync();
-        if (wasComposing && !IsComposing)
+        if (wasComposing && !HasComposition)
         {
             // Another text has come, and this belongs to the one in work before it.
             return;
@@ -856,7 +874,7 @@ public abstract partial class DocumentEditor
                 var isTyped = !Window!.HasComposed && e.Text.Length <= 2;
                 if (!isTyped || !OnTyped(e.Text))
                 {
-                    Insert(e.Text, isTyped && !CaretList.HasSelection ? EditKind.Typing : EditKind.Other, e.Time);
+                    Insert(e.Text, isTyped ? EditKind.Typing : EditKind.Other, e.Time);
                 }
 
                 if (isTyped)
@@ -879,7 +897,7 @@ public abstract partial class DocumentEditor
     /// <summary>Shows a text in work at the main caret. The document does not know it.</summary>
     private void Compose(in TextInputEvent e)
     {
-        if (!IsComposing && CaretList.HasSelection)
+        if (!HasComposition && CaretList.HasSelection)
         {
             // It comes in the place of what is selected, which can be many lines.
             _isClearing = true;
@@ -914,7 +932,7 @@ public abstract partial class DocumentEditor
     /// <summary>Takes the text in work away. What was selected before it is there again, so its result is one step of undo with what it replaces.</summary>
     private void EndComposition()
     {
-        if (!IsComposing)
+        if (!HasComposition)
         {
             return;
         }
@@ -941,7 +959,7 @@ public abstract partial class DocumentEditor
 
     private bool ForgetComposition()
     {
-        var wasComposing = IsComposing;
+        var wasComposing = HasComposition;
         (_composition, _clearedVersion) = (default, -1);
         return wasComposing;
     }

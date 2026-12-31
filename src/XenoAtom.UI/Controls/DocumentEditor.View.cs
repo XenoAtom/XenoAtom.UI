@@ -332,7 +332,7 @@ public abstract partial class DocumentEditor
     }
 
     /// <summary>Gets the place of the caret at which somebody writes, in the text of an input method when there is one.</summary>
-    private RectF64 GetMainCaretPlace() => IsComposing ? Lines.GetComposedCaret(Math.Max(0, _composition.Caret)) : Lines.GetCaret(CaretList.Main.Caret);
+    private RectF64 GetMainCaretPlace() => HasComposition ? Lines.GetComposedCaret(Math.Max(0, _composition.Caret)) : Lines.GetCaret(CaretList.Main.Caret);
 
     /// <summary>Makes the glyphs of the lines around the view, and of those that come into it while the text is scrolled.</summary>
     private void ShowLines(PointF64 seen, PointF64 target, SizeF64 viewport)

@@ -1,0 +1,82 @@
+﻿Window "TideTable.cs - Tideline"
+  TitleBar
+    Button "Open folder"
+    ToolBar
+      Button "Go to a file"
+      ToggleButton "Find in files" = off
+      Button "Run a command"
+    Group "Open files"
+      TabList
+        Tab "Station.cs", 1 of 2
+          Button "Close tab"
+        Tab "TideTable.cs", 2 of 2 (Selected)
+          Button "Close tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Text "spring-tides"
+    Button "1:1" help "Go to a line"
+    Button "4 spaces" help "Indent"
+    Button "UTF-8" help "Encoding, for the next save"
+    Button "LF" help "Ends of the lines"
+    Status "C#"
+  Group "Files and code"
+    Button "Options of the tree"
+    SearchBox "Filter files" = ""
+    Tree "Files", 20 items
+      ScrollArea
+        TreeItem "charts", 1 of 9, level 1 (Collapsed)
+        TreeItem "data", 2 of 9, level 1 (Collapsed)
+        TreeItem "eng", 3 of 9, level 1 (Collapsed)
+        TreeItem "src", 4 of 9, level 1 (Expanded)
+        TreeItem "Tideline", 1 of 3, level 2 (Expanded)
+        TreeItem "Station.cs", 1 of 5, level 3
+        TreeItem "StationReader.cs", 2 of 5, level 3
+        TreeItem "Tideline.csproj", 3 of 5, level 3
+        TreeItem "TideTable.cs", 4 of 5, level 3 (Selected)
+        TreeItem "Wave.cs", 5 of 5, level 3
+        TreeItem "Tideline.Cli", 2 of 3, level 2 (Collapsed)
+        TreeItem "Directory.Build.props", 3 of 3, level 2
+        TreeItem "tests", 5 of 9, level 1 (Expanded)
+        TreeItem "Tideline.Tests", 1 of 1, level 2 (Expanded)
+        TreeItem "Tideline.Tests.csproj", 1 of 2, level 3
+        TreeItem "TideTableTests.cs", 2 of 2, level 3
+        TreeItem ".gitignore", 6 of 9, level 1
+        TreeItem "license.txt", 7 of 9, level 1
+        TreeItem "readme.md", 8 of 9, level 1
+        TreeItem "Tideline.slnx", 9 of 9, level 1
+    Group "Code and what was found"
+      TabPanel "TideTable.cs"
+        ToolBar
+          Button "Find in this file"
+          ToggleButton "Two sides" = off
+          Button "View"
+        Navigation "Way"
+          Link "src"
+          Link "Tideline"
+          Link "TideTable.cs" (Selected)
+        TextBox "Text of TideTable.cs" = "using System.Globalization;\n\nnamespace Tideline;\n\n/// <summary>The times of high and low water at a station.</summary>\npublic sealed class TideTable(Station station)\n{\n    // Between two of them the water never turns twice.\n    private static readonly TimeSpan s_step = TimeSpan.FromMinutes(20);\n\n    /// <summary>Gets the station.</summary>\n    public Station Station => station;\n\n    /// <summary>Finds each time at which the water turns.</summary>\n    /// <param name=\"from\">The start.</param>\n    /// <param name=\"days\">The number of days.</param>\n    public IEnumerable<Tide> Find(DateTimeOffset from, int days)\n    {\n        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(days);\n        var end = from.AddDays(days);\n        var (before, level) = (station.GetLevel(from - s_step), station.GetLevel(from));\n        for (var time = from; time < end; time += s_step)\n        {\n            var next = station.GetLevel(time + s_step);\n            if (level > before != next > level)\n            {\n                // The turn is in one of the two steps around this time.\n                var turn = Narrow(time - s_step, time + s_step, isHigh: level > before);\n                yield return new Tide(turn, station.GetLevel(turn), level > before);\n            }\n\n            (before, level) = (level, next);\n        }\n    }\n\n    /// <summary>Writes a line for each tide, as a table that a person can read.</summary>\n    public string Format(DateTimeOffset from, int days, TimeZoneInfo zone)\n    {\n        var lines = Find(from, days).Select(tide =>\n        {\n            var time = TimeZoneInfo.ConvertTime(tide.Time, zone);\n            return string.Create(CultureInfo.InvariantCulture, $\"{time:ddd dd MMM HH:mm}  {(tide.IsHigh ? \"high\" : \"low \"),4}  {tide.Level,5:0.00} m\");\n        });\n        return string.Join('\\n', lines);\n    }\n\n    /// <summary>Cuts the time into three parts again and again, and keeps the two with the turn.</summary>\n    private DateTimeOffset Narrow(DateTimeOffset from, DateTimeOffset to, bool isHigh)\n    {\n        while (to - from > TimeSpan.FromSeconds(30))\n        {\n            var third = (to - from) / 3;\n            var (first, second) = (station.GetLevel(from + third), station.GetLevel(to - third));\n            if (first < second == isHigh)\n            {\n                from += third;\n            }\n            else\n            {\n                to -= third;\n            }\n        }\n\n        return from + ((to - from) / 2);\n    }\n}\n\n/// <summary>A time at which the water turns.</summary>\n/// <param name=\"Time\">When it is.</param>\n/// <param name=\"Level\">The height of the water in meters.</param>\n/// <param name=\"IsHigh\">Whether it is high water.</param>\npublic readonly record struct Tide(DateTimeOffset Time, double Level, bool IsHigh);\n" help "Press Esc and then Tab to leave the editor"
+          ScrollArea
+            ScrollBar = 0 in 0..757
+            ScrollBar = 0 in 0..349
+    Splitter "Resize" = 0.17965169569202566 in 0.16498625114573787..0.7066911090742438
+  ScrollArea
+    TextBox "Go to a file" = "ti" (Focused) help "Letters of a name, such as edwin, or edwin:120 for a line"
+    List "Files", 14 items
+      ScrollArea
+        ListItem "TideTable.cs src/Tideline", 1 of 14 (Selected)
+        ListItem "Tideline.slnx at the top", 2 of 14
+        ListItem "Tideline.csproj src/Tideline", 3 of 14
+        ListItem "TideTableTests.cs tests/Tideline.Tests", 4 of 14
+        ListItem "Tideline.Cli.csproj src/Tideline.Cli", 5 of 14
+        ListItem "Tideline.Tests.csproj tests/Tideline.Tests", 6 of 14
+        ListItem "Station.cs src/Tideline", 7 of 14
+        ListItem ".gitignore at the top", 8 of 14
+        ListItem "stations.json data", 9 of 14
+        ListItem "settings.jsonc data", 10 of 14
+        ListItem "StationReader.cs src/Tideline", 11 of 14
+        ListItem "Directory.Build.props src", 12 of 14
+        ListItem "Wave.cs src/Tideline", 13 of 14
+        ListItem "Program.cs src/Tideline.Cli", 14 of 14
+        ScrollBar = 0 in 0..206

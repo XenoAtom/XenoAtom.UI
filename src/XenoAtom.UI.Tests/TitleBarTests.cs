@@ -138,6 +138,17 @@ public sealed class TitleBarTests
         Assert.IsTrue(app.Exists(Role.Text, "Draft") && !app.Exists(Role.Text, "Letters"));
     }
 
+    /// <summary>An app with its own controls there has no title. A screen reader does not stop at a text without words.</summary>
+    [TestMethod]
+    public void AnEmptyTitle_IsNotThere()
+    {
+        var bar = new TitleBar { Title = "" };
+        using var app = new TestApplication(() => new Window("Letters") { TitleBar = bar }, new TestOptions { Features = WithParts });
+        Assert.IsFalse(app.Exists(Role.Text));
+        app.Run(() => bar.Title = null);
+        Assert.IsTrue(app.Exists(Role.Text, "Letters"));
+    }
+
     [TestMethod]
     public void Parts_ReachTheCorner_AndTheControlsStayControls()
     {

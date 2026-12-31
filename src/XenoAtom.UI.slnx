@@ -22,6 +22,8 @@
     <File Path="../samples/Directory.Build.targets" />
     <File Path="../samples/Directory.Packages.props" />
     <Project Path="../samples/Counter/Counter.csproj" />
+    <Project Path="../samples/Editor/Editor.Desktop/Editor.Desktop.csproj" />
+    <Project Path="../samples/Editor/Editor.Views/Editor.Views.csproj" />
     <Project Path="../samples/Faults/Faults.csproj" />
     <Project Path="../samples/Files/Files.Desktop/Files.Desktop.csproj" />
     <Project Path="../samples/Files/Files.Views/Files.Views.csproj" />
@@ -34,6 +36,7 @@
     <Project Path="../samples/System/SystemApp.Views/SystemApp.Views.csproj" />
     <Project Path="../samples/Windows/Windows.csproj" />
   </Folder>
+  <Project Path="Editor.Tests/Editor.Tests.csproj" />
   <Project Path="Files.Tests/Files.Tests.csproj" />
   <Project Path="Settings.Tests/Settings.Tests.csproj" />
   <Project Path="SystemApp.Tests/SystemApp.Tests.csproj" />

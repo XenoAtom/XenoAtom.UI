@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using ModelContextProtocol.Protocol;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp.Offline;
 using XenoAtom.UI.Mcp.Server;
@@ -271,6 +272,17 @@ public sealed class OfflineTests
         Assert.IsTrue(await waited.Task);
     }
 
+    /// <summary>A dialog opens on the window thread, which knows no application, and it can be the first thing that happens. The agent hears of it nevertheless.</summary>
+    [TestMethod]
+    public void MessageOfTheWindowThread_GoesToTheApplication_BeforeAWindowIsThere()
+    {
+        using var platform = new OfflinePlatform(new OfflineOptions(), new OfflineClock());
+        var sink = new CountingSink();
+        platform.Start(sink);
+        _ = platform.FileDialogs.ShowAsync(new FileDialogRequest(), TestContext.CancellationToken);
+        Assert.AreEqual(1, sink.Posted);
+    }
+
     private Task<string> StartAsync(LocalApps apps, OfflineOptions offline, string kind = "system")
         => apps.StartAsync(s_app, ["ordinary", kind], configuration: null, offline, TimeSpan.FromSeconds(60), TestContext.CancellationToken);
 
@@ -293,5 +305,24 @@ public sealed class OfflineTests
         var values = JsonSerializer.SerializeToElement(arguments).EnumerateObject().Select(static property => KeyValuePair.Create(property.Name, property.Value));
         var result = await tools.CallAsync(tool, values, TestContext.CancellationToken);
         return (ToolScope.GetText(result!), result!.IsError ?? false);
+    }
+
+    private sealed class CountingSink : IPlatformSink
+    {
+        public int Posted { get; private set; }
+
+        public ApplicationInfo Application { get; } = new();
+
+        public TimeProvider TimeProvider => TimeProvider.System;
+
+        public void Stopping()
+        {
+        }
+
+        public void SettingsChanged(in SystemSettings settings)
+        {
+        }
+
+        public void Post(Action<Application> action) => Posted++;
     }
 }

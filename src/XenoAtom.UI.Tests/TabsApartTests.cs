@@ -84,6 +84,29 @@ public sealed class TabsApartTests
     }
 
     [TestMethod]
+    public void Keys_LeaveTabsAlone_ThatNobodySees()
+    {
+        var (left, right, beside) = (CreateTabs("One", "Two"), CreateTabs("Three", "Four"), new Button("Beside"));
+        using var app = new TestApplication(() => new Window("Test")
+        {
+            Width = 900,
+            Height = 400,
+            TitleBar = new TitleBar { Content = new HStack(left.Width(400), right.Width(400)) },
+            Content = new DockLayout().Bottom(beside).Center(new Splitter(left.ContentPart, right.ContentPart)),
+        });
+        app.Find(Role.TextBox, "Text of Three").Focus();
+        app.Find(Role.Button, "Beside").Focus();
+        app.Run(() => right.IsVisible = false);
+        app.PressKey(Key.W, KeyModifiers.Control);
+        Assert.AreEqual((1, 2), (left.Tabs.Count, right.Tabs.Count));
+
+        // When they are there again, they are still the last ones in which somebody has worked.
+        app.Run(() => right.IsVisible = true);
+        app.PressKey(Key.W, KeyModifiers.Control);
+        Assert.AreEqual((1, 1), (left.Tabs.Count, right.Tabs.Count));
+    }
+
+    [TestMethod]
     public void TabsInATab_LeaveTheKeysToTheOnesAround()
     {
         var inner = new TabView(new Tab("A", new TextBox { Name = "Text of A" }), new Tab("B", new TextBox { Name = "Text of B" })) { HasKeys = false };

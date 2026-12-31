@@ -4,7 +4,10 @@
 
 namespace XenoAtom.UI.Text;
 
-/// <summary>A line of a <see cref="TextDocument"/> or a <see cref="TextSnapshot"/>.</summary>
+/// <summary>
+/// Says where a line is in a text, without its characters: <see cref="TextDocument.GetLine"/> and <see cref="TextSnapshot.GetLine"/> find it at once, also in a very long text. It is right until the
+/// text changes. In a <see cref="TextSnapshot"/> it always is.
+/// </summary>
 /// <param name="Index">Its number, from 0.</param>
 /// <param name="Start">Where it begins in the text.</param>
 /// <param name="Length">Its length without its line break.</param>

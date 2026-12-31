@@ -9,7 +9,7 @@ using XenoAtom.UI.Helpers;
 
 namespace XenoAtom.UI.Text;
 
-/// <summary>How a <see cref="TextSearch"/> compares.</summary>
+/// <summary>The choices beside a search field: what counts as a match for a <see cref="TextSearch"/>.</summary>
 [Flags]
 public enum TextSearchOptions
 {

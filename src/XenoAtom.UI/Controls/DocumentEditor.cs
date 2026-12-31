@@ -386,7 +386,10 @@ public abstract partial class DocumentEditor : Control
     }
 }
 
-/// <summary>A caret of a <see cref="DocumentEditor"/> with its selection.</summary>
+/// <summary>
+/// Where somebody writes in a <see cref="DocumentEditor"/>, and what is selected there. An editor can have several: read them with <see cref="DocumentEditor.GetCaret"/>, and set them with
+/// <see cref="DocumentEditor.Select(ReadOnlySpan{EditorCaret}, int)"/>.
+/// </summary>
 /// <param name="Anchor">The end of the selection that stays when it grows, in the document.</param>
 /// <param name="Position">The end with the caret.</param>
 public readonly record struct EditorCaret(int Anchor, int Position)
@@ -414,7 +417,10 @@ public readonly record struct EditorCaret(int Anchor, int Position)
     public bool IsEmpty => Anchor == Position;
 }
 
-/// <summary>A part of a text that gets another one, see <see cref="DocumentEditor.Edit(ReadOnlySpan{TextEdit})"/>.</summary>
+/// <summary>
+/// One change of a command that changes several places at once, such as one that comments out lines. <see cref="DocumentEditor.Edit(ReadOnlySpan{TextEdit})"/> does them
+/// as one step of undo.
+/// </summary>
 /// <param name="Start">Where the part begins.</param>
 /// <param name="Length">Its length. It is 0 to add a text.</param>
 /// <param name="Text">What comes there. It is empty to delete the part.</param>

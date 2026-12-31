@@ -1,6 +1,5 @@
 ﻿Window "Inspector"
   TitleBar
-    Text ""
     Button "App and recordings"
       Status
     RadioGroup "Places"
