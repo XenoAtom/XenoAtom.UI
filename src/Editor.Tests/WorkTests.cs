@@ -124,6 +124,17 @@ public class WorkTests
     }
 
     [TestMethod]
+    public void AFileWithTheNameOfOneThatIsGone_IsOnceInTheLastFiles()
+    {
+        using var bench = new EditorBench();
+        bench.Open("license.txt");
+        bench.Open("readme.md");
+        ((PracticeDisk)bench.Disk).Delete(bench.Folder.GetPath("license.txt"));
+        Assert.IsTrue(bench.Wait(() => bench.Session.RenameAsync(bench.Folder.GetPath("readme.md"), "license.txt")));
+        CollectionAssert.AreEqual((string[])["license.txt"], bench.Get(() => bench.Session.Recent[0].Files.ToArray()));
+    }
+
+    [TestMethod]
     public void ANewFile_GetsItsFolders_AndIsOpen()
     {
         using var bench = new EditorBench();

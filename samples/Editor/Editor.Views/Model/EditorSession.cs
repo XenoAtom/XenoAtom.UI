@@ -381,12 +381,12 @@ public sealed class EditorSession : IDisposable
         }
     }
 
-    /// <summary>The last files of the folder have their new names in the list, too.</summary>
+    /// <summary>The last files of the folder have their new names in the list, too. A file that is gone can have had the new name before, and then it is there once.</summary>
     private void Rename(WorkFolder root, string from, string to)
     {
         if (Recent.FirstOrDefault(recent => recent.Path == root.Path) is { } recent)
         {
-            var files = recent.Files.Select(file => root.GetPath(file) is var path && IsIn(path, from) ? root.GetWay(to + path[from.Length..]) ?? file : file).ToImmutableArray();
+            var files = recent.Files.Select(file => root.GetPath(file) is var path && IsIn(path, from) ? root.GetWay(to + path[from.Length..]) ?? file : file).Distinct(StringComparer.Ordinal).ToImmutableArray();
             if (!files.SequenceEqual(recent.Files))
             {
                 Recent[Recent.IndexOf(recent)] = recent with { Files = files };

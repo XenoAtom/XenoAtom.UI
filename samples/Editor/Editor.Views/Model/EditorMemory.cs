@@ -82,7 +82,7 @@ public sealed record KnownFolder(string Path, DateTimeOffset Opened, string? Bra
         Branch = Branch,
         FileCount = Math.Max(0, FileCount),
         Shares = [.. (Shares ?? []).Where(static share => share is { Share: > 0 and <= 1 }).Select(static share => (FileKind.Find(share.Kind), share.Share))],
-        Files = [.. (Files ?? []).Where(static file => !string.IsNullOrEmpty(file))],
+        Files = [.. (Files ?? []).Where(static file => !string.IsNullOrEmpty(file)).Distinct(StringComparer.Ordinal)],
     };
 }
 
