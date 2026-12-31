@@ -57,7 +57,7 @@ public sealed record MotionSettings
     /// </summary>
     public Motion Look { get; init; } = Motion.Sixteenth;
 
-    /// <summary>Gets how long it takes to make room, such as for what a <see cref="Controls.Collapsible"/> shows, and to close it again.</summary>
+    /// <summary>Gets how long it takes to make room, such as for what a <see cref="Controls.Collapsible"/> shows, and to close it again. A window in a <see cref="Controls.WindowArea"/> that is maximized takes it too.</summary>
     public Motion Room { get; init; } = Motion.DottedSixteenth;
 
     /// <summary>

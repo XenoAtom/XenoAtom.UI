@@ -36,6 +36,9 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     // How far above its place it is now, or that it has just come, when something sends it to its place. It can have had another height there.
     private (double Shift, bool IsComing, double Height, Motion Motion)? _glide;
 
+    // How long the next change of the place takes, when it is not as always.
+    private Motion? _once;
+
     public Visual Visual => visual;
 
     public override int Order => Phase.Record.GetOrder(visual.Depth);
@@ -103,6 +106,10 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     /// <param name="motion">How long it takes.</param>
     public void GlideFrom(double shift, Motion motion) => _glide = (shift, false, double.NaN, motion);
 
+    /// <summary>Lets the visual glide to the place that the next layout gives it. After that it is at each new place at once again.</summary>
+    /// <param name="motion">How long it takes.</param>
+    public void GlideOnce(Motion motion) => _once = motion;
+
     /// <summary>Lets the visual come at its place.</summary>
     /// <param name="motion">How long it takes.</param>
     public void Come(Motion motion) => _glide = (0, true, double.NaN, motion);
@@ -129,7 +136,7 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     /// <summary>The visual shows something else. Where it was says nothing about this.</summary>
     public void Renew()
     {
-        (_place, _last, _glide) = (new MovingPlace(default), null, null);
+        (_place, _last, _glide, _once) = (new MovingPlace(default), null, null, null);
         (_scene, _view, _around, _group, IsNew) = (-1, null, null, 0, false);
         Leaving = null;
     }
@@ -228,6 +235,8 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
 
     private void Move(PointF64 offset, Mover? around)
     {
+        var animation = _once ?? _animation;
+        _once = null;
         IsNew = _scene != _motions.Scenes.Before || _motions.HasNoWays || !ReferenceEquals(_around, around);
 
         // A layer fills the window, and only a part of it is seen.
@@ -272,8 +281,8 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
             }
             else
             {
-                _motions.Go(ref _place, offset, _animation, _speed);
-                _motions.Reveal(ref _place, size, _animation, _speed);
+                _motions.Go(ref _place, offset, animation, _speed);
+                _motions.Reveal(ref _place, size, animation, _speed);
             }
 
             return;

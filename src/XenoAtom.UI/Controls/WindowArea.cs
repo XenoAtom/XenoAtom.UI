@@ -248,6 +248,7 @@ public sealed partial class WindowArea : Visual
             var row = i / columns;
             var count = row == rows - 1 ? windows.Count - (row * columns) : columns;
             var width = (size.Width - (Gap * (count + 1))) / count;
+            windows[i].Glide();
             windows[i].Place = RectF64.FromSize(Gap + ((i % columns) * (width + Gap)), Gap + (row * (height + Gap)), Math.Max(1, width), Math.Max(1, height));
         }
 
@@ -274,6 +275,7 @@ public sealed partial class WindowArea : Visual
         {
             var corner = Room + ((i % steps) * Step);
             var place = windows[i].Place;
+            windows[i].Glide();
             windows[i].Place = RectF64.FromSize(corner, corner, Math.Min(place.Width, Math.Max(1, size.Width - corner - Room)), Math.Min(place.Height, Math.Max(1, size.Height - corner - Room)));
         }
 
@@ -424,6 +426,7 @@ public sealed partial class WindowArea : Visual
 
             _borders.Insert(FindTop(border), border);
             InsertChild(IndexOfFirst + _borders.IndexOf(border), border);
+            border.KeepReadyToGlide();
         }
         catch
         {

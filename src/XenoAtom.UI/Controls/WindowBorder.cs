@@ -217,6 +217,15 @@ public sealed partial class WindowBorder : Control, IWindowPlace
         }
     }
 
+    /// <summary>Lets the window glide to the place that it gets now. What a hand does with it never glides, and it is where the app puts it at once.</summary>
+    internal void Glide()
+    {
+        if (SystemWindow is not null && ControlMotions.Room is var motion && motion != Motion.None)
+        {
+            StartGlide().GlideOnce(motion);
+        }
+    }
+
     /// <summary>Gives the window its first place, when the area has a size already.</summary>
     internal void PlaceNow()
     {
@@ -355,6 +364,12 @@ public sealed partial class WindowBorder : Control, IWindowPlace
         {
             _restored = old & (WindowState.Maximized | WindowState.FullScreen);
             Area.Inner?.GoBackFrom(this);
+        }
+
+        const WindowState Filling = WindowState.Maximized | WindowState.FullScreen;
+        if (_held == Edges.None && ((old ^ ShownWindow.State) & Filling) != 0 && ((old | ShownWindow.State) & WindowState.Hidden) == 0)
+        {
+            Glide();
         }
 
         Area.ShowBorders();
