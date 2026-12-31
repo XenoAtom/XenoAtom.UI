@@ -106,6 +106,16 @@ done
   echo 'Terminal=false'
 } > "$root/share/applications/$id.desktop"
 
+# The packages of the native libraries name the work of others in them. This must be in the app too.
+packages=$(dotnet nuget locals global-packages --list | sed 's/^global-packages: //')
+for library in "$publish"/lib*; do
+  case $(basename "$library") in libSDL3*) package=sdl3 ;; libaccesskit*) package=accesskit ;; *) continue ;; esac
+  notices=$(ls -d "$packages/xenoatom.interop.$package"/*/licenses/THIRD-PARTY-NOTICES.txt 2> /dev/null | sort -V | tail -1)
+  [ -n "$notices" ] || fail "the notices of $package are not in $packages"
+  cp "$notices" "$work/$package-notices.txt"
+  licenses+=("$work/$package-notices.txt")
+done
+
 if [ ${#licenses[@]} -gt 0 ]; then
   mkdir -p "$root/share/licenses/$program"
   for license in "${licenses[@]}"; do
