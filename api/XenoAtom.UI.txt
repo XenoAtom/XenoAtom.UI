@@ -1646,6 +1646,7 @@ abstract class DocumentEditor : Control
   [RoutedEvent] event EventHandler<ChosenEventArgs<int>> SignPressed
   void AddBelowLine(int line, Visual visual)
   void AddMargin(EditorMargin margin)
+  void ArrangeContent(ArrangeContext context, RectF64 bounds, InsetsF64 cornerSpace)
   void CloseBar()
   protected virtual void DrawBehindLine(DrawContext context, EditorLinePlace line)
   protected virtual void DrawOverLine(DrawContext context, EditorLinePlace line)
@@ -1664,7 +1665,7 @@ abstract class DocumentEditor : Control
   void GoToNextNote()
   void GoToPreviousNote()
   protected void InvalidateLines()
-  SizeHints MeasureContent(MeasureContext context, InsetsF64 padding, InsetsF64 cornerSpace)
+  SizeHints MeasureContent(MeasureContext context, InsetsF64 padding)
   protected virtual void OnDocumentChanged(ReadOnlySpan<TextChange> changes)
   protected virtual void OnEnter()
   protected virtual bool OnPasting(string text)
