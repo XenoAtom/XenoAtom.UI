@@ -282,24 +282,28 @@ public sealed partial class TabView : Control
     protected override void OnAttached()
     {
         base.OnAttached();
-        if (HasContentApart)
+        if (HasContentApart && HasKeys)
         {
             // The keyboard is in the content, and that is not in this view.
-            foreach (var command in Commands)
-            {
-                Window!.Commands.Add(command);
-            }
+            (Window!.TabsApart ??= []).Insert(0, this);
+            AddKeysToWindow();
         }
     }
 
     /// <inheritdoc/>
     protected override void OnDetached()
     {
-        if (HasContentApart)
+        if (HasContentApart && HasKeys)
         {
             foreach (var command in Commands)
             {
                 Window!.Commands.Remove(command);
+            }
+
+            Window!.TabsApart!.Remove(this);
+            if (Window.TabsApart is [var other, ..])
+            {
+                other.AddKeysToWindow();
             }
         }
 
@@ -481,17 +485,61 @@ public sealed partial class TabView : Control
 
     private void AddCommands()
     {
-        AddCommand(static words => words.NextTab, () => OpenNext(1), new KeyGesture(Key.Tab, KeyModifiers.Control), HasSeveral, isRepeatable: true);
-        AddCommand(static words => words.PreviousTab, () => OpenNext(-1), new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), HasSeveral, isRepeatable: true);
-        AddCommand(static words => words.CloseTab, () => OpenTab?.RequestClose(), KeyGesture.Primary(Key.W), () => OpenTab is { CanBeClosed: true });
+        AddCommand(static words => words.NextTab, static view => view.OpenNext(1), new KeyGesture(Key.Tab, KeyModifiers.Control), static view => view.HasSeveral(), isRepeatable: true);
+        AddCommand(static words => words.PreviousTab, static view => view.OpenNext(-1), new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), static view => view.HasSeveral(), isRepeatable: true);
+        AddCommand(static words => words.CloseTab, static view => view.OpenTab?.RequestClose(), KeyGesture.Primary(Key.W), static view => view.OpenTab is { CanBeClosed: true });
     }
 
-    private void AddCommand(Func<UIStrings, string> getText, Action execute, KeyGesture gesture, Func<bool> canExecute, bool isRepeatable = false)
+    private void AddCommand(Func<UIStrings, string> getText, Action<TabView> execute, KeyGesture gesture, Func<TabView, bool> canExecute, bool isRepeatable = false)
     {
-        var command = new Command(getText(UIStrings.English), execute) { Gesture = gesture, IsRepeatable = isRepeatable, IsDefault = true, CanExecute = canExecute };
+        var command = new Command(getText(UIStrings.English), () => execute(FindTarget())) { Gesture = gesture, IsRepeatable = isRepeatable, IsDefault = true, CanExecute = () => canExecute(FindTarget()) };
         command.Bind.Text.BindTo(new Computed<string>(() => getText(UIStrings.Of(this))));
         Commands.Add(command);
     }
+
+    private void AddKeysToWindow()
+    {
+        foreach (var command in Commands)
+        {
+            // Another view can have added the same keys. They find the right one of all views.
+            if (!Window!.Commands.Contains(command))
+            {
+                Window.Commands.Add(command);
+            }
+        }
+    }
+
+    /// <summary>Finds the view that the keys of the window mean: the one with the keyboard, and otherwise the one that had it last.</summary>
+    private TabView FindTarget()
+    {
+        if (!HasContentApart || Window is not { TabsApart: { Count: > 1 } views } window)
+        {
+            return this;
+        }
+
+        var focused = window.FocusedVisual;
+        foreach (var view in views)
+        {
+            if (Window.IsInPlace(view, focused) || Window.IsInPlace(view._body, focused))
+            {
+                return view;
+            }
+        }
+
+        return views[^1];
+    }
+
+    /// <summary>The keyboard has left the tabs or their content.</summary>
+    internal void KeepAsLast()
+    {
+        if (HasContentApart && Window?.TabsApart is { } views && views.Remove(this))
+        {
+            views.Add(this);
+        }
+    }
+
+    /// <inheritdoc/>
+    internal override void OnFocusLeft(Visual? next) => KeepAsLast();
 
     private bool HasSeveral() => Tabs.Count > 1;
 
