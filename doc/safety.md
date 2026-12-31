@@ -35,7 +35,7 @@ A name can have characters that nobody sees. After U+202E the letters go from ri
 var question = new TextBlock(() => $"Delete {VisibleText.Of(file.Value.Name)}?");
 ```
 
-`VisibleText.OfLines` keeps the lines of a text, for the message of an error. Both are for what the user reads: the app works with the real name. In a grid, `Shown = VisibleText.Of` of a `TextColumn` does this, and the editor of its cell still gets the real name. A `TextBox` shows a text as it is, because somebody changes it there.
+`VisibleText.OfLines` keeps the lines of a text, for the message of an error. `VisibleText.Of(search, 100)` shows only the start of a long text: a message that repeats a search needs this, because somebody can paste a whole file there, and its layout would take gigabytes. All three are for what the user reads: the app works with the real name. In a grid, `Shown = VisibleText.Of` of a `TextColumn` does this, and the editor of its cell still gets the real name. A `TextBox` shows a text as it is, because somebody changes it there.
 
 ## Secrets
 

@@ -222,9 +222,12 @@ public sealed partial class SettingsView : Component
             var found = Session.Search(text);
             Window?.Announce(found is [var first, ..]
                 ? Words.GetFound(found.Count, $"{first.Title}, {first.Place}")
-                : Words.GetNothingFound(text));
+                : GetNothingFound(text));
         }
     }
+
+    // Somebody can paste a whole file into the search.
+    private string GetNothingFound(string text) => Words.GetNothingFound(VisibleText.Of(text, 100));
 
     private Command CreateCommand(IconData icon, Func<SettingsWords, string> text, Func<Task> execute, Func<bool> canExecute, KeyGesture gesture)
     {
@@ -364,7 +367,7 @@ public sealed partial class SettingsView : Component
         var results = new ForEach<FoundSetting, (GroupEditor, Setting?)>(() => Session.Search(filter.Value), static item => (item.Group, item.Setting), item => CreateResult(item, Choose), new VStack { HorizontalAlignment = HorizontalAlignment.Stretch }.FocusScope(FocusScope.Group));
         var list = new VStack(
             new If(() => string.IsNullOrWhiteSpace(filter.Value), () => pages, () => results) { KeepsContent = true },
-            new TextBlock(() => Words.GetNothingFound(filter.Value)).Color(ThemeColor.InkFaint).Margin(8).IsVisible(() => !string.IsNullOrWhiteSpace(filter.Value) && Session.Search(filter.Value).Count == 0)) { Padding = new InsetsF64(8, 0, 8, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
+            new TextBlock(() => GetNothingFound(filter.Value)).Color(ThemeColor.InkFaint).Margin(8).IsVisible(() => !string.IsNullOrWhiteSpace(filter.Value) && Session.Search(filter.Value).Count == 0)) { Padding = new InsetsF64(8, 0, 8, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
         return new EdgeLayout().Top(new VStack(search) { Padding = new InsetsF64(8, 8, 8, 4), HorizontalAlignment = HorizontalAlignment.Stretch }).Center(new ScrollViewer(list));
 
         void Choose(FoundSetting found)
