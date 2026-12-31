@@ -36,6 +36,9 @@ public sealed class McpEndpoint : IDisposable
     // When an application that ends stops waiting, in milliseconds of the computer. All its connections share it.
     private static readonly ConditionalWeakTable<Application, StrongBox<long>> s_waits = [];
 
+    // The id of each application that serves a connection of somebody else. All of them tell the same one.
+    private static readonly ConditionalWeakTable<Application, string> s_instances = [];
+
     private readonly CancellationTokenSource _end = new();
     private readonly Application _application;
     private readonly string _file;
@@ -142,7 +145,7 @@ public sealed class McpEndpoint : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         application.Dispatcher.VerifyAccess();
         _ = MessageLog.Get(application);
-        var (connection, reader) = Connect(application, transport, options, Guid.NewGuid().ToString("N"));
+        var (connection, reader) = Connect(application, transport, options, GetInstance(application));
 
         // The UI thread runs both, so the application cannot end in between.
         application.Ended += Close;
@@ -165,6 +168,10 @@ public sealed class McpEndpoint : IDisposable
             _ = connection.CloseAsync();
         }
     }
+
+    /// <summary>Gets the id of a run. A pipe has it from its file, and an application that has one tells no other.</summary>
+    private static string GetInstance(Application application)
+        => s_endpoints.TryGetValue(application, out var endpoint) ? endpoint.App.Instance : s_instances.GetValue(application, static _ => Guid.NewGuid().ToString("N"));
 
     /// <summary>Closes the pipe with all connections, and removes the file.</summary>
     public void Dispose()

@@ -58,6 +58,27 @@ public class OwnAppTests
     public async Task WithoutOneOfItsOwn_TheOnlyAppIsMeant()
         => Assert.Contains("connected to 1", await CallAsync("{}", new Apps([new("1", "Other")])));
 
+    [TestMethod]
+    public async Task ANoteOfTheSource_StandsAfterTheApps()
+    {
+        var text = await CallAsync("{}", new Apps([new("1", "Other")]) { Note = "Dashboard runs too. It has no controls to read." }, "app_list");
+        Assert.StartsWith("Other, app: \"1\"", text);
+        Assert.Contains("\nDashboard runs too. It has no controls to read.\n", text);
+    }
+
+    [TestMethod]
+    [DataRow(null, "McpEndpoint.Start")]
+    [DataRow("No app runs. app_start takes the id of an app.", "app_start takes the id")]
+    public async Task WithoutAnApp_TheSourceSaysHowOneStarts(string? note, string expected)
+    {
+        var apps = new Apps([]) { Note = note };
+        foreach (var text in new[] { await CallAsync("{}", apps, "app_list"), await CallAsync("""{ "app": "Shop" }""", apps) })
+        {
+            Assert.Contains(expected, text);
+            Assert.AreEqual(note is null, text.Contains("McpEndpoint", StringComparison.Ordinal));
+        }
+    }
+
     private async Task<string> CallAsync(string arguments, IInspectedApps apps, string tool = "ui_tree")
     {
         var result = await new UITools(apps, Path.GetTempPath()).CallAsync(tool, JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(arguments), TestContext.CancellationToken);
@@ -66,7 +87,15 @@ public class OwnAppTests
 
     private sealed class Apps(IReadOnlyList<InspectedAppEntry> running, params InspectedAppOutput[] outputs) : IInspectedApps
     {
+        public string? Note { get; init; }
+
         public Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken) => Task.FromResult(running);
+
+        public Task<string?> GetNoteAsync(bool hasApps, CancellationToken cancellationToken)
+        {
+            Assert.AreEqual(running.Count > 0, hasApps);
+            return Task.FromResult(Note);
+        }
 
         public Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken) => throw new UIToolException($"connected to {key}");
 
