@@ -209,7 +209,7 @@ internal sealed class AppRun(string folder, string app, bool usesGpu, int lines)
 
     private void MeasureRest(Results results, int round, string name)
     {
-        const double seconds = 5;
+        const double seconds = 10;
         var end = Stopwatch.GetTimestamp() + (long)(seconds * Stopwatch.Frequency);
         var (processor, switches, changes) = (X.GetProcessorMilliseconds(_process!.Id), ReadSwitches(), 0);
         while (Screen.WaitForChange(end) != 0)
