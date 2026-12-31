@@ -1,5 +1,12 @@
 # Data grids
 
+<!-- given:
+sealed record Service(string Name, LampState Lamp, string State, double Memory, bool IsAutomatic, int Priority);
+Service[] all = [];
+BindableList<Service> services = null!;
+TestApplication app = null!;
+-->
+
 ```csharp
 var services = new BindableList<Service>(all);
 

@@ -1,5 +1,14 @@
 # Window systems
 
+<!-- given:
+Task<bool> SaveChangesAsync() => Task.FromResult(true);
+Window window = null!;
+Button allow = null!;
+Visual search = null!, letters = null!;
+Window CreateWindow() => new("Letters");
+IWindowPlatform CreatePlatform() => null!;
+-->
+
 ## Two threads
 
 The main thread of the program is the window thread: it takes the events of the system and shows the frames. The code of the app runs on the UI thread, which `Application.Run` starts. So a slow handler never blocks a window that a user moves or covers.
@@ -88,7 +97,7 @@ public sealed class PlainTitle : Visual
 {
     protected override bool IsPointerTarget => true;
 
-    protected override WindowPart? WindowPart => Hosting.WindowPart.Title;
+    protected override WindowPart? WindowPart => XenoAtom.UI.Hosting.WindowPart.Title;
 }
 ```
 
@@ -171,7 +180,7 @@ Everything runs on the window thread, except `Wake`, `IWindowSemantics`, and the
 ```csharp
 foreach (var name in PlatformTests.Names)
 {
-    PlatformTests.Run(name, () => new MyPlatform());
+    PlatformTests.Run(name, CreatePlatform);     // a new one for each test
 }
 ```
 

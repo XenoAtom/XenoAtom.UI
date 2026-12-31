@@ -2,14 +2,13 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>The code of <c>doc/values.md</c>. It compiles, and does what the page says.</summary>
+/// <summary>What <c>doc/values.md</c> says of its examples. <c>XenoAtom.UI.Docs.Tests</c> compiles the page itself.</summary>
 [TestClass]
 public sealed class ValuesPageTests
 {
@@ -257,23 +256,6 @@ public sealed class ValuesPageTests
         Assert.AreEqual(576, memory.Value);
         app.Type("1024/3");
         Assert.AreEqual(341, memory.Value);
-    }
-
-    [TestMethod]
-    public void Page_HasThisCode()
-    {
-        var code = Squeeze(File.ReadAllText(GetPath()));
-        var page = File.ReadAllText(Path.Combine(Path.GetDirectoryName(GetPath())!, "..", "..", "doc", "values.md"));
-        var samples = page.Split("```csharp").Skip(1).Select(static part => part[..part.IndexOf("```", StringComparison.Ordinal)]).ToArray();
-        Assert.IsNotEmpty(samples);
-        foreach (var sample in samples)
-        {
-            Assert.Contains(Squeeze(sample), code, StringComparison.Ordinal, sample);
-        }
-
-        static string Squeeze(string text) => string.Concat(text.Where(static character => !char.IsWhiteSpace(character)));
-
-        static string GetPath([CallerFilePath] string path = "") => path;
     }
 
     private sealed record Country(string Name);

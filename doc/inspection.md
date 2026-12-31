@@ -1,10 +1,16 @@
 # Inspection
 
+<!-- given:
+AppInspector inspector = null!;
+NodeRef target = default;
+-->
+
 `AppInspector` tells what is in a running app, and does what a person could do. Tests, agents and screen readers use it, so they all see the same. An app that does not call it does not contain it: NativeAOT removes it.
 
 [Diagnostics](diagnostics.md) has the other half: why something changed, and what each frame costs.
 
 ```csharp
+using XenoAtom.UI;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Inspection;
 
@@ -43,7 +49,7 @@ Window "Counter" [1]
 
 ## Only what has changed
 
-`Semantics.Listen` tells each change of the semantic tree, so nobody has to compare snapshots. A bridge to a screen reader uses it, and a tool that waits for something:
+`AppInspector.Semantics` tells its listeners each change of the semantic tree, so nobody has to compare snapshots. A bridge to a screen reader uses it, and a tool that waits for something:
 
 ```csharp
 using var listening = inspector.Semantics.Listen(update =>

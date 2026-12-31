@@ -1,5 +1,28 @@
 # Popups, menus, dialogs and hints
 
+<!-- given:
+Application app = null!;
+Window window = null!;
+Visual icon = null!, volume = null!, balance = null!, list = null!, rows = null!, content = null!, form = null!, waves = null!;
+Button button = null!;
+Command openCommand = null!, detailsCommand = null!, saveCommand = null!, undoCommand = null!;
+BindableList<string> files = null!;
+sealed class Row;
+Row selected = null!;
+Menu CreateMenuFor(Row row) => new();
+void Open(string file) { }
+void Install() { }
+void InstallForAll() { }
+void Download() { }
+void Save() { }
+void Rename() { }
+MenuBar bar = null!;
+sealed record Service(Command Restart);
+BindableList<Service> services = null!;
+bool IsValid => true;
+State<int> length = new(4);
+-->
+
 What floats above a window belongs to the visual that opens it. It has the theme of its owner, and closes when the owner goes away, is hidden or is scrolled out of sight. When it does not fit into the window, it gets a window of its own. Where the window system has none for it, or while it is behind a dialog, its content scrolls. Nothing in your code changes for this.
 
 In the window it keeps 8 units of space to each edge, as long as its content has room. The space gets smaller before the content does. When its owner is nearer to an edge, the distance of the owner counts. So a menu at the edge stays aligned with its title.

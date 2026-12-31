@@ -1,9 +1,16 @@
 # Screen readers
 
+<!-- given:
+Window window = null!;
+Window CreateWindow() => new("Letters");
+-->
+
 A screen reader says what is in a window, for people who do not see it. The package `XenoAtom.UI.AccessKit` connects an app with the ones of the system: Narrator and NVDA on Windows, VoiceOver on macOS, Orca on Linux.
 
 ```csharp
+using XenoAtom.UI;
 using XenoAtom.UI.AccessKit;
+using XenoAtom.UI.Sdl;
 
 Application.Run(Desktop.Vulkan.WithScreenReaders(), CreateWindow);
 ```

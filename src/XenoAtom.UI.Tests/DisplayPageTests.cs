@@ -10,13 +10,10 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>The code of <c>doc/display.md</c>. It compiles, and does what the page says.</summary>
+/// <summary>What <c>doc/display.md</c> says of its examples. <c>XenoAtom.UI.Docs.Tests</c> compiles the page itself.</summary>
 [TestClass]
 public sealed class DisplayPageTests
 {
-    [TestMethod]
-    public void Page_HasThisCode() => PageCode.Verify("display.md");
-
     [TestMethod]
     public void Services()
     {

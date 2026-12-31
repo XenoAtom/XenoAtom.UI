@@ -1,5 +1,15 @@
 # Motion
 
+<!-- given:
+Application app = null!;
+Visual pane = null!, details = null!, status = null!;
+State<bool> isWide = new(true), isOld = new(false), isOpen = new(true);
+sealed record Row(int Id);
+sealed class RowView(State<Row> row) : Component { protected override Visual Build() => new TextBlock(() => $"{row.Value.Id}"); }
+BindableList<Row> rows = null!;
+TimeSpan now = default;
+-->
+
 > What the user does is there in the next frame. Something moves only when the app asks for it.
 
 By default no control moves, fades or glides by itself: a hover ends at once, a step of the wheel jumps, and a menu is simply there. An app asks for motion in two ways:
@@ -68,6 +78,7 @@ new ForEach<Row, int>(rows, static r => r.Id, static r => new RowView(r)).Animat
 
 A renderer draws one state and never asks for `AnimatesControls`. The framework makes the change smooth when an app wants it.
 
+<!-- in: sealed class SwitchLook : ControlRenderer<Switch> { public override void Render(Switch control, DrawContext context) -->
 ```csharp
 using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Sixteenth))
 {
@@ -83,6 +94,7 @@ using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Si
 - **`context.Passing(way)`** passes through places, each at its moment on the clock of the app: the curve of a scope, which moves with the time. It draws only while the way goes on and somebody can see it. One that is slow leaves out refreshes of the display, as long as a step is not longer than six tenths of a pixel and there are 60 frames a second. A very slow one draws only when it has moved an eighth of a pixel. When something else needs a frame, all ways come along in it. Two places with the same moment are a step, which costs one frame. With reduced motion it stays at each place until it is time for the next one.
 - **`context.Clipping(rect)`** cuts off what moves in it, and `Clipping(rect, lean)` does so with sides that lean.
 
+<!-- in: sealed class WaitingLook : ControlRenderer<ProgressBar> { public override void Render(ProgressBar control, DrawContext context) -->
 ```csharp
 using (context.Clipping(context.Bounds))
 using (context.Looping(new PointF64(-40, 0), new PointF64(context.Bounds.Width, 0), Motion.Quarter))

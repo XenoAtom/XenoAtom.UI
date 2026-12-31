@@ -6,6 +6,7 @@ This page leads the author of a control of the library from the control to its t
 
 A control knows what it does, and not how it looks. It has properties, events, the way of the pointer and of the keys, and a meaning for screen readers.
 
+<!-- file: src/XenoAtom.UI.Tests/NewControlPageTests.cs -->
 ```csharp
 public sealed partial class Lever : Pressable
 {
@@ -51,6 +52,7 @@ public sealed partial class Lever : Pressable
 
 Read the recipe in `artifacts/timbre/components/<name>.json` first. It has each size, color and state.
 
+<!-- file: src/XenoAtom.UI.Tests/NewControlPageTests.cs -->
 ```csharp
 public class TimbreLever : ControlRenderer<Lever>
 {
@@ -129,16 +131,21 @@ public class TimbreLever : ControlRenderer<Lever>
 
 `Skin` gets a method with the renderer of Timbre, and `DraftSkin` overrides it. A program without the control has neither of them, because only `GetRenderer` of the control calls the method. So never name a renderer elsewhere.
 
+<!-- file: src/XenoAtom.UI.Tests/NewControlPageTests.cs -->
 ```csharp
 // In Skin
 public virtual ControlRenderer<Lever> GetLever(Lever lever) => TimbreLever.Default;
+```
 
+<!-- file: src/XenoAtom.UI.Tests/NewControlPageTests.cs -->
+```csharp
 // In DraftSkin
 public override ControlRenderer<Lever> GetLever(Lever lever) => DraftLever.Default;
 ```
 
 Draft is the proof that the control does not know its look. It has lines, no light, and square corners, and may measure as Timbre does:
 
+<!-- file: src/XenoAtom.UI.Tests/NewControlPageTests.cs -->
 ```csharp
 public class DraftLever : ControlRenderer<Lever>
 {
@@ -170,6 +177,7 @@ A renderer draws the state of now, and the next frame shows it. When the theme h
 
 ## 5. The tests
 
+<!-- file: src/XenoAtom.UI.Tests/NewControlPageTests.cs -->
 ```csharp
 [TestMethod]
 public void Lever_KeepsTheContract() => ControlContract.Verify(
@@ -195,6 +203,7 @@ private static readonly ControlState[] s_more = [ControlState.Hovered, ControlSt
 
 `samples/Gallery/Pages/` has the pages. A page is data, and the window and the tests make their visuals from it:
 
+<!-- file: src/XenoAtom.UI.Tests/NewControlPageTests.cs -->
 ```csharp
 new("Lever", Group, Icons.Power, "Turns something on or off, and shows it from far away.")
 {

@@ -1,5 +1,24 @@
 # Lists
 
+<!-- given:
+sealed class Service { public string Name => ""; public string Machine => ""; public LampState State => default; public int Memory => 0; public bool IsOn => true; }
+Service[] all = [];
+BindableList<Service> services = null!;
+void Open(Service service) { }
+void Toggle(Service service) { }
+Visual CreateRow(State<Service> service) => new TextBlock();
+Visual CreateRow(State<Customer> customer) => new TextBlock();
+sealed record Folder(string Name, string Path);
+BindableList<Folder> folders = null!;
+sealed record Customer(int Id);
+sealed class Server { public Task<Page<Customer>> FindAsync(string term, int start, int count, CancellationToken token) => Task.FromResult(new Page<Customer>([], 0)); }
+Server server = null!;
+SearchBox search = null!;
+sealed record Photo(string Name, string Path, Bitmap Thumbnail, int Width, int Height);
+BindableList<Photo> photos = null!;
+TestApplication app = null!;
+-->
+
 ```csharp
 var services = new BindableList<Service>(all);
 var selected = new ItemSelection<string>();
@@ -13,7 +32,7 @@ new ListView<Service, string>(services, static s => s.Name, static s => new HSta
     ItemText = static s => s.Name,              // For somebody who types the first letters
     SelectionMode = SelectionMode.Several,
     Selection = selected,
-}.OnActivated(e => Open(e.Value))               // A double click or Enter
+}.OnActivated(e => Open(e.Value));              // A double click or Enter
 ```
 
 A list has rows only for what can be seen, and for half of its height above and below. So a million items cost no more than a few hundred, and a scroll makes nothing new.
@@ -62,7 +81,7 @@ new SelectionList<Folder, string>(folders, static f => f.Path)
     ItemText = static f => f.Name,
     Checked = chosen,
     ShowsAll = true,
-}
+};
 ```
 
 A `SelectionList` has a check box for each item. A press on a row or Space turns it on and off, and `CheckedChanged` tells of it. It is for a choice that stays there while somebody makes it, and that no other click takes away.
@@ -117,9 +136,12 @@ new ListView<Customer, int>(customers, static c => c.Id, CreateRow);
 When a row is scrolled away, its visual gets the next item. This is what makes a scroll cheap, and it has one rule: **read the item in functions, and keep nothing about it in the visual.**
 
 ```csharp
-static s => new CheckBox(new TextBlock(() => s.Value.Name)).IsOn(() => s.Value.IsOn).OnToggled(_ => Toggle(s.Value))
-                                         // Right: the item knows it
-static s => new CheckBox(s.Value.Name)   // Wrong: it has the name of the first item for ever
+// Right: the item knows it
+new ListView<Service, string>(services, static s => s.Name, static s =>
+    new CheckBox(new TextBlock(() => s.Value.Name)).IsOn(() => s.Value.IsOn).OnToggled(_ => Toggle(s.Value)));
+
+// Wrong: the row has the name of its first item for ever
+new ListView<Service, string>(services, static s => s.Name, static s => new CheckBox(s.Value.Name));
 ```
 
 A row that somebody has used is an exception: with a field in which somebody writes, a button that is held or an open menu it stays with its item, also while it is scrolled away, and no other item gets it later. So nobody writes into the wrong row.
