@@ -767,7 +767,7 @@ internal sealed class InspectorSession : IDisposable
             }
 
             Tree.Clear();
-            Tree.Update(nodes);
+            Tree.Update(nodes, []);
             foreach (var root in Tree.Roots.ToArray())
             {
                 // What is alone in a window is only around the rest.
@@ -1253,8 +1253,8 @@ internal sealed class InspectorSession : IDisposable
             return;
         }
 
-        var isVisual = _isVisual.Peek();
-        var (_, nodes) = await run.AskAsync((client, token) => client.ReadTreeAsync(new TreeQuery(IsVisual: isVisual, MaxNodes: MostNodes, Open: Tree.GetOpen()), token));
+        var (isVisual, open) = (_isVisual.Peek(), Tree.GetOpen());
+        var (_, nodes) = await run.AskAsync((client, token) => client.ReadTreeAsync(new TreeQuery(IsVisual: isVisual, MaxNodes: MostNodes, Open: open), token));
         if (isVisual != _isVisual.Peek())
         {
             return;
@@ -1263,7 +1263,10 @@ internal sealed class InspectorSession : IDisposable
         // An app ends with its last window. When it has none it is about to end, and its last state stays.
         if (nodes.Count > 0)
         {
-            Tree.Update(nodes);
+            Tree.Update(nodes, open);
+
+            // What was opened meanwhile can be older than the change for which the tree is read.
+            _isTreeOld |= Tree.GetOpen().Except(open).Any();
         }
     }
 

@@ -64,6 +64,31 @@ public sealed class SwitchTests : IDisposable
         _test.Run(() => Assert.AreEqual("visual", _session.Tree.Roots.Single().Info.Id));
     }
 
+    /// <summary>The answer knows nothing of what is in the node, because nobody had opened it when it was asked for.</summary>
+    [TestMethod]
+    public void ANodeThatIsOpenedMeanwhile_KeepsWhatIsInIt()
+    {
+        var box = new Box(0, 0, 420, 300);
+        var app = _source.Add("One", WithNode("root") with
+        {
+            Nodes = [new RecordedNode(1, 0, "Window", "Window", box, "root"), new RecordedNode(2, 1, "VStack", "", box, "inner"), new RecordedNode(3, 2, "Button", "Button", box, "leaf"), new RecordedNode(4, 1, "Button", "Button", box, "other")],
+        });
+        Connect(app);
+        var gate = app.Hold(nameof(IInspectedApp.GetTreeAsync));
+        _test.Run(() => _session.IsShown = false);
+        _test.Run(() => _session.IsShown = true);
+        app.Pass(nameof(IInspectedApp.GetTreeAsync));
+        _test.Run(() =>
+        {
+            _session.Tree.Expanded.Add("2");
+            _ = _session.Tree.Find("2")!.Children!.LoadAsync();
+        });
+        WaitUntil(static session => session.Tree.Find("3") is not null);
+        var leaf = _session.Tree.Find("3");
+        Release(gate);
+        _test.Run(() => Assert.AreSame(leaf, _session.Tree.Find("3")));
+    }
+
     [TestMethod]
     public void AnAppThatTakesNoConnection_ShowsNothingOfTheOneBefore()
     {
