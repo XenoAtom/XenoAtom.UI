@@ -38,8 +38,6 @@ public sealed partial class NavigationList<T> : ItemsView<T, T>
     private readonly Comparison<string> _groupOrder;
     private Run? _follow;
 
-    private bool _hadNames = true;
-
     // The place to which the list has scrolled.
     private (bool IsThere, T? Place) _shown;
 
@@ -144,15 +142,7 @@ public sealed partial class NavigationList<T> : ItemsView<T, T>
     internal override ListHeaderKind HeaderLook => ShowsNames ? ListHeaderKind.Plain : ListHeaderKind.Line;
 
     /// <inheritdoc/>
-    internal override void UpdateItems()
-    {
-        base.UpdateItems();
-        if (ShowsNames is var names && names != _hadNames)
-        {
-            _hadNames = names;
-            Rows.ForgetWidth();
-        }
-    }
+    internal override int RowLook => ShowsNames ? 1 : 0;
 
     /// <inheritdoc/>
     private protected override ItemRow CreateRow(State<T> item) => new NavigationRow(this, new Place(this, item));

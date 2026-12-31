@@ -56,6 +56,7 @@ internal sealed partial class ItemRows : Visual
     private WidthHeights _others;
     private double _scale = 1;
     private ThemeSizes? _sizes;
+    private int _look;
     private int _fixedHeight;
     private int _headerHeight;
 
@@ -564,6 +565,7 @@ internal sealed partial class ItemRows : Visual
     /// <summary>The headers of the groups look different from now on. Each one is made again.</summary>
     internal void ForgetHeaders()
     {
+        ForgetSizes();
         for (var i = _rows.Count - 1; i >= 0; i--)
         {
             if (_rows[i].IsHeader)
@@ -684,17 +686,14 @@ internal sealed partial class ItemRows : Visual
         var scale = window.Scale;
         var (fixedHeight, headerHeight) = (GetPixels(_owner.RowHeight), GetPixels(_owner.GroupHeaderHeight));
         var (sizes, tiles) = (Scope!.Sizes, _owner.TileSettings);
-        if (scale != _scale || fixedHeight != _fixedHeight || headerHeight != _headerHeight || sizes != _sizes || tiles != _tiles)
+        var look = _owner.RowLook;
+        if (scale != _scale || fixedHeight != _fixedHeight || headerHeight != _headerHeight || sizes != _sizes || tiles != _tiles || look != _look)
         {
             KeepAnchor(mayBeEnd: true);
-            (_scale, _fixedHeight, _headerHeight, _sizes, _tiles) = (scale, fixedHeight, headerHeight, sizes, tiles);
+            (_scale, _fixedHeight, _headerHeight, _sizes, _tiles, _look) = (scale, fixedHeight, headerHeight, sizes, tiles, look);
             _heights.Items.Configure(tiles, scale);
             _others.Items.Configure(tiles, scale);
-            _heights.Items.Reset(Count, fixedHeight);
-            _others.Items.Reset(Count, fixedHeight);
-            _hasNewHeaders = true;
-            ForgetWidth();
-            OnRowsChanged();
+            ForgetSizes();
         }
 
         // From here on it hears of each change of the items.
@@ -1315,8 +1314,16 @@ internal sealed partial class ItemRows : Visual
         _way = (index, motion, double.NaN);
     }
 
-    /// <summary>Forgets how wide the rows were, because all of them show something else, or in another size.</summary>
-    internal void ForgetWidth() => (_heights.Widest, _others.Widest, Viewer.NeededWidth) = (0, 0, 0);
+    /// <summary>Forgets how wide and how high the rows were, because all of them show something else, or in another size. This is so for those out of view too, which nobody measures now.</summary>
+    private void ForgetSizes()
+    {
+        KeepAnchor(mayBeEnd: true);
+        _heights.Items.Reset(Count, _fixedHeight);
+        _others.Items.Reset(Count, _fixedHeight);
+        _hasNewHeaders = true;
+        (_heights.Widest, _others.Widest, Viewer.NeededWidth) = (0, 0, 0);
+        OnRowsChanged();
+    }
 
     /// <summary>Gets the heights for a width. Those for the width that nobody wants any more are forgotten.</summary>
     private WidthHeights GetHeights(double width)
