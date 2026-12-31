@@ -271,6 +271,24 @@ public sealed class TabViewTests
         Assert.IsTrue(app.Exists(Role.TextBox, "Text of One"));
     }
 
+    /// <summary>No list takes the room that the only tab needs. The list comes when not even a few letters fit.</summary>
+    [TestMethod]
+    public void TheOnlyTab_GetsNarrower_BeforeAListStandsForIt()
+    {
+        var view = CreateView("Arrangement of the song.cs");
+        using var app = Show(view);
+        var width = 300;
+        for (; GetShown(view) != "+1"; width -= 5)
+        {
+            Assert.AreEqual("[Arrangement of the song.cs]", GetShown(view));
+            _width.Value = width;
+            app.Turn();
+        }
+
+        // Neither the button of the list nor the space before it counts.
+        Assert.IsLessThan(80, width);
+    }
+
     [TestMethod]
     public void NarrowView_KeepsTheOpenTab_AndTheListHasAll()
     {
