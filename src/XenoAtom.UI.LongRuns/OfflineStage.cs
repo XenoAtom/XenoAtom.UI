@@ -52,6 +52,11 @@ internal sealed class OfflineStage(TestApplication app) : IStage
         }
     }
 
+    public void ForgetLetters()
+    {
+        // Nothing is drawn here.
+    }
+
     public void SetSystem(bool isDark, bool isHighContrast, double textScale, bool hasReducedMotion)
     {
         app.System.IsDark = isDark;
