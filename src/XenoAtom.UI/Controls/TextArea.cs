@@ -89,10 +89,10 @@ public sealed partial class TextArea : DocumentEditor, IHasError
 
     /// <summary>Gets or sets the function of the app that knows what is wrong. It is bindable, so the error of another function is there at once.</summary>
     [Bindable]
-    private partial Func<string, string?>? Check { get; set; }
+    private partial Func<string, string?>? Validator { get; set; }
 
     /// <summary>Gets what is wrong with the text, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
-    public string? Error => Check?.Invoke(Text);
+    public string? Error => Validator?.Invoke(Text);
 
     private protected override bool IsField => true;
 
@@ -111,7 +111,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError
     {
         ArgumentNullException.ThrowIfNull(check);
         VerifyAccess();
-        Check = check;
+        Validator = check;
         return this;
     }
 

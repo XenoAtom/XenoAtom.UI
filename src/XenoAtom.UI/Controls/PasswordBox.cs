@@ -53,10 +53,10 @@ public sealed partial class PasswordBox : TextField
 
     /// <summary>Gets or sets the function of the app that knows what is wrong. It is bindable, so the error of another function is there at once.</summary>
     [Bindable]
-    private partial Func<ReadOnlySpan<char>, string?>? Check { get; set; }
+    private partial Func<ReadOnlySpan<char>, string?>? Validator { get; set; }
 
     /// <inheritdoc/>
-    public override string? Error => Check is { } check ? Use(check) : null;
+    public override string? Error => Validator is { } check ? Use(check) : null;
 
     /// <summary>Lets a function look at the password.</summary>
     /// <param name="action">The function. It must not make a <see langword="string"/> from the characters, which are only valid until it returns.</param>
@@ -107,7 +107,7 @@ public sealed partial class PasswordBox : TextField
     {
         ArgumentNullException.ThrowIfNull(check);
         VerifyAccess();
-        Check = check;
+        Validator = check;
         return this;
     }
 

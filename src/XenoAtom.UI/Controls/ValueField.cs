@@ -73,10 +73,10 @@ public abstract partial class ValueField<T> : TextField
 
     /// <summary>Gets or sets the function of the app that knows what is wrong. It is bindable, so the error of another function is there at once.</summary>
     [Bindable]
-    private partial Func<T, string?>? Check { get; set; }
+    private partial Func<T, string?>? Validator { get; set; }
 
     /// <summary>Gets what is wrong with a value, or <see langword="null"/>.</summary>
-    private protected virtual string? GetError(T value) => Check?.Invoke(value);
+    private protected virtual string? GetError(T value) => Validator?.Invoke(value);
 
     /// <summary>Gets whether the text can stand for a value now. The app can have changed what is valid since it was there.</summary>
     private protected virtual bool CanTake(T value) => true;
@@ -85,7 +85,7 @@ public abstract partial class ValueField<T> : TextField
     {
         ArgumentNullException.ThrowIfNull(check);
         VerifyAccess();
-        Check = check;
+        Validator = check;
     }
 
     /// <inheritdoc/>

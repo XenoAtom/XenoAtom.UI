@@ -55,10 +55,10 @@ public partial class TextBox : TextField
 
     /// <summary>Gets or sets the function of the app that knows what is wrong. It is bindable, so the error of another function is there at once.</summary>
     [Bindable]
-    private partial Func<string, string?>? Check { get; set; }
+    private partial Func<string, string?>? Validator { get; set; }
 
     /// <inheritdoc/>
-    public override string? Error => Check?.Invoke(Text);
+    public override string? Error => Validator?.Invoke(Text);
 
     private FieldDocument Document => (FieldDocument)Editor.Text;
 
@@ -117,7 +117,7 @@ public partial class TextBox : TextField
     {
         ArgumentNullException.ThrowIfNull(check);
         VerifyAccess();
-        Check = check;
+        Validator = check;
         return this;
     }
 
