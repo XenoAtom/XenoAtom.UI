@@ -38,4 +38,32 @@ public sealed class TestingDriverTests
         button.Hover();
         Assert.IsLessThan(200, button.Bounds.Top);
     }
+
+    [TestMethod]
+    public void AltGr_IsHeldAsTheOtherKeys()
+    {
+        var keys = new KeyLog { Name = "Keys" };
+        using var app = TestApplication.Show(keys);
+        app.Run(() => keys.Focus());
+        app.HoldKeys(KeyModifiers.AltGr | KeyModifiers.Shift);
+        app.PressKey(Key.E);
+        app.HoldKeys(KeyModifiers.None);
+        app.PressKey(Key.E);
+        CollectionAssert.AreEqual(new[] { KeyModifiers.AltGr | KeyModifiers.Shift, KeyModifiers.None }, keys.Modifiers);
+    }
+
+    private sealed class KeyLog : Visual
+    {
+        public List<KeyModifiers> Modifiers { get; } = [];
+
+        protected internal override bool IsFocusable => true;
+
+        protected internal override void OnKeyDown(ref KeyEvent e)
+        {
+            if (e.Key == Key.E)
+            {
+                Modifiers.Add(e.Modifiers);
+            }
+        }
+    }
 }

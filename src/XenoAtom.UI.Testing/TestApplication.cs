@@ -71,6 +71,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private static readonly (PhysicalKey Key, KeyModifiers Modifier)[] s_modifierKeys =
     [
         (PhysicalKey.ControlLeft, KeyModifiers.Control), (PhysicalKey.AltLeft, KeyModifiers.Alt), (PhysicalKey.ShiftLeft, KeyModifiers.Shift), (PhysicalKey.SystemLeft, KeyModifiers.System),
+        (PhysicalKey.AltRight, KeyModifiers.AltGr),
     ];
 
     private (NodeRef Window, PointF64 Place)? _pointer;

@@ -645,7 +645,7 @@ public static class InputStepKind
 /// <param name="Y">With <paramref name="Node"/>: how far from its top, otherwise the place in the window.</param>
 /// <param name="Index">The place before a character of the text of <paramref name="Node"/>, from 0. A larger number is the end of the text.</param>
 /// <param name="Button">A name of <see cref="Input.PointerButton"/>, or <see langword="null"/> for the left one.</param>
-/// <param name="Key">A name of <see cref="Input.Key"/>, or one of <c>Shift</c>, <c>Control</c>, <c>Alt</c> and <c>System</c>.</param>
+/// <param name="Key">A name of <see cref="Input.Key"/>, or one of <c>Shift</c>, <c>Control</c>, <c>Alt</c>, <c>AltGr</c> and <c>System</c>.</param>
 /// <param name="Modifiers">Names of <see cref="Input.KeyModifiers"/>, with a comma between them, for this step only.</param>
 /// <param name="Text">The text to write.</param>
 /// <param name="DeltaX">The steps of the wheel to the right.</param>

@@ -721,7 +721,8 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     {
         PhysicalKey.ShiftLeft or PhysicalKey.ShiftRight => KeyModifiers.Shift,
         PhysicalKey.ControlLeft or PhysicalKey.ControlRight => KeyModifiers.Control,
-        PhysicalKey.AltLeft or PhysicalKey.AltRight => KeyModifiers.Alt,
+        PhysicalKey.AltLeft => KeyModifiers.Alt,
+        PhysicalKey.AltRight => KeyModifiers.AltGr,
         PhysicalKey.SystemLeft or PhysicalKey.SystemRight => KeyModifiers.System,
         _ => KeyModifiers.None,
     };

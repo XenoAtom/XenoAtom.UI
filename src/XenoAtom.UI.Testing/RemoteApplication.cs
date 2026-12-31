@@ -262,7 +262,7 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
     /// <exception cref="TestFailedException">No window can get a key.</exception>
     public void HoldKeys(KeyModifiers modifiers)
     {
-        foreach (var modifier in (ReadOnlySpan<KeyModifiers>)[KeyModifiers.Control, KeyModifiers.Alt, KeyModifiers.Shift, KeyModifiers.System])
+        foreach (var modifier in (ReadOnlySpan<KeyModifiers>)[KeyModifiers.Control, KeyModifiers.Alt, KeyModifiers.Shift, KeyModifiers.System, KeyModifiers.AltGr])
         {
             if (((_heldKeys ^ modifiers) & modifier) != 0)
             {
