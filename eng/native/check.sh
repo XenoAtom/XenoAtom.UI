@@ -285,6 +285,18 @@ unused_by_counter=(
   TextFile
   FileReplacement
   FieldDocument
+  DocumentEditor
+  CodeEditor
+  EditorSurface
+  EditorLines
+  EditorCarets
+  EditorPart
+  EditorMargin
+  CaretShape
+  EditorColors
+  ColorStates
+  CaretEdits
+  TextSearch
   ChartData
   ChartAxis
   NumberAxis
@@ -304,6 +316,17 @@ unused_by_counter=(
   BarShape
   ChartPlate
   ChartParts
+  Controls_Canvas
+  CanvasContext
+  CanvasView
+  ReusableTexts
+  MaskedInput
+  InputMask
+  DocumentFlow
+  FlowRow
+  FlowPart
+  CodePart
+  TextArea
   DocumentEditor
   CodeEditor
   EditorSurface
@@ -319,17 +342,6 @@ unused_by_counter=(
   EditorMatches
   FindBar
   LineBar
-  Controls_Canvas
-  CanvasContext
-  CanvasView
-  ReusableTexts
-  MaskedInput
-  InputMask
-  DocumentFlow
-  FlowRow
-  FlowPart
-  CodePart
-  TextArea
 )
 lacks Counter "${unused_by_counter[@]}"
 

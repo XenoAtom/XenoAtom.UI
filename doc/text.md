@@ -108,7 +108,7 @@ A `TextArea` is the field for a description, a comment or a message. `Text`, `Ma
 - **Enter** begins a new line, and Tab goes to the next control. `Committed` comes when the keyboard goes to another control after a change, and with Ctrl+Enter, ⌘ and Enter on a Mac.
 - **`EnterCommits`** is for a chat: Enter finishes, and Shift+Enter begins a new line.
 - **All lines stand at one side**: at the left, or at the right in an app that goes from right to left. This is the rule of all texts, see [`TextAlign`](#text-to-read). In each line the text goes the way of its first letter.
-- **It is an [editor](editors.md)** of a [`TextDocument`](documents.md), with its carets, its keys and its `Edit`. A long text needs no `string` for each key as long as `Text` has no source: read the `Document` when you need it. With a source, change the source and not the document.
+- **It is an [editor](editors.md)** of a [`TextDocument`](documents.md), with its carets, its keys and its `Edit`. `ShowFindBar` shows its bar for a search, for which a `TextArea` has no key. A long text needs no `string` for each key as long as `Text` has no source: read the `Document` when you need it. With a source, change the source and not the document.
 
 ### A text with a fixed form
 
