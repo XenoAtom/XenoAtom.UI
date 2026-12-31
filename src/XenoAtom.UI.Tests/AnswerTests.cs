@@ -135,6 +135,43 @@ public sealed class AnswerTests
         }
     }
 
+    /// <summary>The system does not wait for a frame here, as with X11 and Wayland. The old scene would take the place of the right one, which came a refresh later.</summary>
+    [TestMethod]
+    public void ANewSize_IsDrawnWithItsOwnScene()
+    {
+        using var app = new Shown();
+        var frames = app.Screen.Frames.Count;
+        app.Screen.Resize(150, 100);
+        app.Waiting = isReady => Assert.IsTrue(SpinWait.SpinUntil(isReady, s_timeout));
+        app.Windows.Turn();
+        Assert.IsNull(app.Waiting, "It has waited.");
+        Assert.HasCount(frames + 1, app.Screen.Frames);
+        Assert.AreEqual(150, app.Window.View!.Scenes.Front.Metrics.Size.Width);
+    }
+
+    /// <summary>What moves goes on in an app that is too slow for the new sizes.</summary>
+    [TestMethod]
+    public void AnAppThatIsTooSlowForASize_IsNotAskedAgainBeforeItsAnswer()
+    {
+        using var app = new Shown();
+        app.Type();
+        app.Entered.Wait(s_timeout);
+        app.Screen.Sink.Exposed();
+        app.Waiting = static _ => { };
+        app.Windows.Turn();
+        var (waits, frames) = (0, app.Screen.Frames.Count);
+        for (var i = 1; i <= 10; i++)
+        {
+            app.Waiting = _ => waits++;
+            app.Screen.Resize(100 + i, 100);
+            app.Windows.Turn();
+        }
+
+        Assert.AreEqual(1, waits);
+        Assert.HasCount(frames + 10, app.Screen.Frames);
+        app.CanGoOn.Release(100);
+    }
+
     /// <summary>The images are too old for the new size. Nothing else draws before the user releases the edge.</summary>
     [TestMethod]
     public void ANewSizeWithOldImages_IsDrawnAgainAtOnce()
