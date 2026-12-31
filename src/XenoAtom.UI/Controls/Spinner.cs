@@ -25,8 +25,8 @@ public sealed partial class Spinner : Control
     private TimeSpan _start;
 
     /// <summary>
-    /// Gets or sets how it looks, such as <see cref="SpinnerLooks.Orbit"/> or a <see cref="SpinnerLook"/> of the application. By default <see langword="null"/>: what <c>Use</c> gives to it or to
-    /// all, and otherwise the skin.
+    /// Gets or sets how it looks: one of <see cref="SpinnerLooks"/>, a <see cref="SpinnerLook"/> of the application, or a renderer that draws freely. This one counts first, then the nearest
+    /// <c>Use</c>, then the skin. By default <see langword="null"/>: what is around it decides.
     /// </summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial ControlRenderer<Spinner>? Look { get; set; }

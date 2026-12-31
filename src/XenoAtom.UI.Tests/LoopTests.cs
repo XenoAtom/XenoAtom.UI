@@ -107,6 +107,36 @@ public sealed class LoopTests
     }
 
     [TestMethod]
+    [DynamicData(nameof(Looks))]
+    public void ALook_AndOneThatIsUsed_GiveTheSamePicture(string name)
+    {
+        var look = GetLook(name);
+        Assert.AreEqual(0, GetDifference(Capture(new Spinner { Look = look }), Capture(new Spinner().Use(look))));
+
+        static Bitmap Capture(Spinner spinner)
+        {
+            using var app = TestApplication.Show(new VStack(spinner));
+            app.Advance(TimeSpan.FromSeconds(1.33));
+            return app.Capture();
+        }
+    }
+
+    /// <summary>A look can be any renderer, for what no mark describes.</summary>
+    [TestMethod]
+    public void ARendererThatDrawsFreely_IsALookToo()
+    {
+        var spinner = new Spinner { Look = new SquareLook() };
+        using var app = TestApplication.Show(new VStack(spinner) { HorizontalAlignment = HorizontalAlignment.Start });
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(new SizeF64(30, 20), spinner.Size);
+        var pixel = app.Capture().GetRow(10).Slice(4 * 15, 4);
+        var color = (ColorRgba8)spinner.Scope!.Theme[ThemeColor.Ok];
+        Assert.IsTrue(Math.Abs(pixel[0] - color.R) < 4 && Math.Abs(pixel[1] - color.G) < 4 && Math.Abs(pixel[2] - color.B) < 4);
+        app.Run(() => spinner.Look = SpinnerLooks.Dots);
+        Assert.AreEqual(new SizeF64(16, 16), spinner.Size);
+    }
+
+    [TestMethod]
     public void ItsSize_IsThatOfALine_OrTheOneThatTheAppHasSet()
     {
         var (line, large, wide) = (new Spinner { Look = s_own }, new Spinner { Look = s_own, Height = 64 }, new Spinner { Look = SpinnerLooks.Wave, Height = 48 });
@@ -262,6 +292,13 @@ public sealed class LoopTests
             app.Advance(TimeSpan.FromSeconds(1.33));
             return app.Capture();
         }
+    }
+
+    private sealed class SquareLook : ControlRenderer<Spinner>
+    {
+        public override SizeHints Measure(Spinner control, MeasureContext context) => new(new SizeF64(30, 20));
+
+        public override void Render(Spinner control, DrawContext context) => context.Fill(context.Bounds, ThemeColor.Ok);
     }
 
     private static SpinnerLook GetLook(string name) => (SpinnerLook)typeof(SpinnerLooks).GetProperty(name)!.GetValue(null)!;
