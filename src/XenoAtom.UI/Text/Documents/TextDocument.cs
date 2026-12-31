@@ -55,6 +55,10 @@ public sealed partial class TextDocument
     private readonly State<int> _infoVersion = new(0);
 
     private TextNode? _root;
+
+    // The version for which it is the text.
+    private int _rootVersion;
+
     private TextNode? _savedRoot;
 
     // Who can change nodes in place. A new number when somebody else has got the root. Documents share nodes, also on other threads, so no two of them have the same number.
@@ -581,6 +585,7 @@ public sealed partial class TextDocument
         var (oldLength, oldLineCount) = (TextNode.GetLength(_root), TextNode.GetLineCount(_root));
         TellRuns();
         _root = TextNode.Replace(_root, start, length, pieces, _owner);
+        _rootVersion = _version.Peek();
         var lineCount = last - first + 1;
         var change = new TextChange(start, length, TextNode.GetLength(_root) - oldLength + length, first, lineCount, lineCount + TextNode.GetLineCount(_root) - oldLineCount);
         Remember(change);
@@ -593,6 +598,11 @@ public sealed partial class TextDocument
         _version.Value = _version.Peek() + 1;
         _snapshot = null;
     }
+
+    /// <summary>
+    /// Gets whether the document says that it changes, and still has its old text. Who follows the changes of an app, such as an agent, can ask an editor at this moment, and the editor stays as it is.
+    /// </summary>
+    internal bool IsAboutToChange => _rootVersion != _version.Peek();
 
     private void TellRunsOfInfo() => _infoVersion.Value = _infoVersion.Peek() + 1;
 
@@ -690,7 +700,7 @@ public sealed partial class TextDocument
         }
 
         // The step has the other text: the one before it, or the one after it when it was taken back.
-        (_root, step.Root) = (step.Root, _root);
+        (_root, step.Root, _rootVersion) = (step.Root, _root, _version.Peek());
         if (step.OldLineBreak != step.NewLineBreak)
         {
             TellRunsOfInfo();
@@ -742,9 +752,9 @@ public sealed partial class TextDocument
 
     private void BeginAgain(TextNode? root, TextFormat format)
     {
-        TellRuns();
         TellRunsOfInfo();
-        (_root, _savedRoot, _format, _savedFormat, _open) = (root, root, format, format, null);
+        TellRuns();
+        (_root, _rootVersion, _savedRoot, _format, _savedFormat, _open) = (root, _version.Peek(), root, format, format, null);
         _owner = GetNewOwner();
         _changes.Clear();
         _firstChange = _version.Peek();

@@ -253,7 +253,7 @@ public abstract partial class DocumentEditor
         using var untracked = Run.Untracked();
         var document = Bind.Document.Peek();
         var (isShown, version) = (ReferenceEquals(document, _shownDocument), (document.Version, CaretList.Version));
-        if (isShown && document.Version == _version)
+        if (isShown && (document.Version == _version || document.IsAboutToChange))
         {
             return CaretList;
         }
@@ -284,7 +284,7 @@ public abstract partial class DocumentEditor
     {
         var document = _shownDocument!;
         var version = document.Version;
-        if (version == _version)
+        if (version == _version || document.IsAboutToChange)
         {
             return;
         }
