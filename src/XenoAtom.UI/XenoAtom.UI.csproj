@@ -30,6 +30,8 @@
     <!-- The built-in font, see eng/fonts/readme.md. -->
     <EmbeddedResource Include="Text\Recursive.ttf" LogicalName="Recursive.ttf" />
     <None Include="..\..\eng\fonts\OFL.txt" Pack="true" PackagePath="fonts/OFL.txt" Visible="false" />
+    <!-- An app ships it, too: it has the licenses of all libraries that come with the packages. -->
+    <None Include="..\..\third-party-notices.txt" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>
