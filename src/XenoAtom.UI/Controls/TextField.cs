@@ -49,8 +49,20 @@ public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISele
     /// <summary>
     /// Called when somebody has finished: with Enter, or when the keyboard goes to another control after a change. Another window in front does not count.
     /// </summary>
+    /// <remarks>To send or to add something, use <see cref="Submitted"/>: who only leaves the field has not sent it.</remarks>
     [RoutedEvent]
     public partial event EventHandler<RoutedEventArgs>? Committed;
+
+    /// <summary>Called after <see cref="Committed"/> when somebody has pressed Enter, such as to send a message or to add to a list. It never comes when the keyboard goes to another control.</summary>
+    /// <remarks>
+    /// The Enter that takes a row of an open list, or ends a text of an input method, does not count, and neither does one that is held. It also comes with an empty text and with one that has an
+    /// <see cref="Error"/>. The app can delete the text here, and the field keeps the keyboard. Set <see cref="RoutedEventArgs.IsHandled"/> when a dialog around the field must not close with the same key.
+    /// <code>
+    /// new TextBox().Text(tag).OnSubmitted(_ => { tags.Add(tag.Value); tag.Value = ""; });
+    /// </code>
+    /// </remarks>
+    [RoutedEvent]
+    public partial event EventHandler<RoutedEventArgs>? Submitted;
 
     /// <summary>Gets or sets what is seen while the field is empty, such as an example. It is no name of the field.</summary>
     [Bindable(Kind = PropertyKind.Content)]
@@ -391,10 +403,10 @@ public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISele
         BeginEdit();
         if (e.Key == Key.Enter && e.Modifiers == KeyModifiers.None)
         {
-            // It stays free: a dialog closes with it.
+            // It stays free unless the app uses it: a dialog closes with it.
             if (!e.IsRepeat)
             {
-                Commit(isEnter: true);
+                e.IsHandled = Submit();
             }
 
             return;
@@ -656,6 +668,17 @@ public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISele
 
             Raise(CommittedEvent);
         }
+    }
+
+    /// <summary>Tells the app that somebody has finished with the key.</summary>
+    /// <returns>Whether the app has used it.</returns>
+    private bool Submit()
+    {
+        using var act = ProgramAct.BeginIf(_isOfProgram);
+        Commit(isEnter: true);
+
+        // With Committed the app can have taken the field away.
+        return SystemWindow is not null && Raise(SubmittedEvent);
     }
 
     /// <summary>Ends what somebody has written, as the field does when it loses the keyboard. For a tool that has written with keys.</summary>

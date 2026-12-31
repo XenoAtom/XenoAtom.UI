@@ -2804,6 +2804,7 @@ sealed class TextArea : DocumentEditor
   [Bindable] [DefaultValue(3)] int MinRows { get; set; }
   [Bindable] [DefaultValue("")] string Text { get; set; }
   [RoutedEvent] event EventHandler<RoutedEventArgs> Committed
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Submitted
   TextArea Validate(Func<string, string?> check)
 
 sealed class TextBlock : Visual
@@ -2874,6 +2875,7 @@ abstract class TextField : Control
   Visual? Suffix { get; set; }
   Visual TextPart { get; }
   [RoutedEvent] event EventHandler<RoutedEventArgs> Committed
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Submitted
   void Select(int start, int length)
   void SelectAll()
 

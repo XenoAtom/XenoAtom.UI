@@ -25,7 +25,7 @@ internal static class TextAreaSample
         description.Validate(static text => string.IsNullOrWhiteSpace(text) ? "Say in a sentence what has to change." : null);
 
         var message = new TextArea { Name = "Comment", Placeholder = "Write a comment, and send it with Enter", MinRows = 1, MaxRows = 5, EnterCommits = true, HorizontalAlignment = HorizontalAlignment.Stretch };
-        message.Committed += (_, _) =>
+        message.Submitted += (_, _) =>
         {
             if (message.Text.Trim() is { Length: > 0 } text)
             {

@@ -270,6 +270,14 @@ sealed class Editor(Script file) : Component { protected override Visual Build()
 string program = "", theme = "";
 sealed class Editor(string text) : Component { protected override Visual Build() => text; }
 
+// only for: src/XenoAtom.UI/Controls/TextArea.cs
+State<string> message = new("");
+void Send(string text) { }
+
+// only for: src/XenoAtom.UI/Controls/TextField.cs
+State<string> tag = new("");
+BindableList<string> tags = [];
+
 // only for: src/XenoAtom.UI/Controls/TileView.cs
 State<string> search = new("");
 BindableList<Photo> photos = null!;
