@@ -384,9 +384,10 @@ public sealed class TileViewTests
         var step = 0;
 
         // How many tiles are seen at once is different from place to place on a wall, so it goes through all that it scrolls later.
+        // On a busy computer another tile or picture gets its turn, and the memory of each one grows until it was once large enough. That takes far more than one way.
         app.Resize(new SizeF64(400, 900));
         app.Resize(new SizeF64(400, 600));
-        for (var i = 0; i < 400; i++)
+        for (var i = 0; i < 2400; i++)
         {
             Scroll();
         }

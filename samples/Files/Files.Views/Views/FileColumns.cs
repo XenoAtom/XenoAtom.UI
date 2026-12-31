@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using Files.Model;
+using XenoAtom.Reactive;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 
@@ -113,5 +114,33 @@ internal sealed class PlaceColumn(Func<string?> getFolder) : DataGridColumn<File
     {
         var place = item.Folder.AsSpan();
         return getFolder() is { } folder && place.StartsWith(folder, StringComparison.Ordinal) ? place[folder.Length..].TrimStart(['/', '\\']) : place;
+    }
+}
+
+/// <summary>The width of a column. It grows with the letters, and somebody can change it. Their width holds until the letters have another size.</summary>
+internal sealed class ColumnWidth(FilesContext context, Func<double, Track> getWidth)
+{
+    private static readonly WidthAccessor s_accessor = new();
+
+    private readonly State<(Track Width, double TextScale)?> _changed = new(null);
+
+    /// <summary>Gets the value to which the column is bound.</summary>
+    public Binding<Track> Binding => new(this, s_accessor);
+
+    private Track Value
+    {
+        get => _changed.Value is var (width, scale) && scale == context.TextScale ? width : getWidth(context.TextScale);
+        set
+        {
+            using var untracked = Run.Untracked();
+            _changed.Value = (value, context.TextScale);
+        }
+    }
+
+    private sealed class WidthAccessor() : BindingAccessor<Track>("Width", isReadOnly: false, isCorrected: false)
+    {
+        public override Track GetValue(object owner) => ((ColumnWidth)owner).Value;
+
+        public override void SetValue(object owner, Track value) => ((ColumnWidth)owner).Value = value;
     }
 }

@@ -72,9 +72,9 @@ internal sealed partial class DataGridTitles : Visual
                 _parts.Add(part);
             }
 
-            if (column.CanResize != part.Seam is not null)
+            if (column.IsResizable != part.Seam is not null)
             {
-                part.Seam = Set(part.Seam, column.CanResize ? new DataGridSeam(_header, column) : null);
+                part.Seam = Set(part.Seam, column.IsResizable ? new DataGridSeam(_header, column) : null);
             }
 
             var hasFilter = Columns.ShowsFilters && column.IsFilterable;
