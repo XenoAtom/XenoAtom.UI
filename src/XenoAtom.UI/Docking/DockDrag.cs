@@ -25,6 +25,9 @@ internal sealed class DockDrag(DockView view, IReadOnlyList<DockPane> panes, Tab
 
     public IReadOnlyList<DockPane> Panes => panes;
 
+    /// <summary>Gets whether a document is among them, which stays among the documents.</summary>
+    public bool HasDocument { get; } = panes.Any(static pane => pane.IsDocument);
+
     /// <summary>Gets whether a whole group goes.</summary>
     public bool IsGroup { get; init; }
 
