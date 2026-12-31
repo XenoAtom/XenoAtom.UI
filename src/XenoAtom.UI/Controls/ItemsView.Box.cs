@@ -29,7 +29,7 @@ public abstract partial class ItemsView
     /// </summary>
     private protected abstract class SelectionBox(ItemsView list)
     {
-        // An app can move the list after each change of the selection, and that changes it again. Nobody sees more than some of that.
+        // An app can move the list, or put a row with details into it, after each change of the selection, and that changes it again. Nobody sees more than some of that.
         private const int MostFollows = 20;
 
         private enum Step
@@ -92,7 +92,8 @@ public abstract partial class ItemsView
         /// <param name="old">What was touched.</param>
         /// <param name="now">What is touched.</param>
         /// <param name="isOther">Whether other items can be at these places than before.</param>
-        private protected abstract void Select(in TouchedLines old, in TouchedLines now, bool isOther);
+        /// <returns>Whether the selection is another one now.</returns>
+        private protected abstract bool Select(in TouchedLines old, in TouchedLines now, bool isOther);
 
         /// <summary>Selects what was selected before the press.</summary>
         private protected abstract void Restore();
@@ -147,6 +148,12 @@ public abstract partial class ItemsView
         /// <summary>The button has gone up. What is touched stays selected, and the keys go on from there.</summary>
         public void Finish()
         {
+            if (IsDrawn && (_isOld || _shape != list._rows.Shape))
+            {
+                // Other items are at the rectangle than those that are selected, and what the user sees counts. The app hears of it, and can take the list away.
+                Update();
+            }
+
             var (isDrawn, touched) = (IsDrawn, _touched);
             if (isDrawn && !touched.IsEmpty)
             {
@@ -249,27 +256,26 @@ public abstract partial class ItemsView
             var (old, isOther) = (_touched, _isOld || shape != _shape);
             var (now, viewport) = (list._rows.FindTouched(area), list.ScrollPart.Bind.Viewport.Peek().Size);
 
-            // The part far outside of the view is seen by nobody, and with a hundred thousand rows it would be millions of pixels high.
-            _frame!.Place = new RectF64(area.Left, Math.Max(area.Top, _seen - viewport.Height), area.Right, Math.Min(area.Bottom, _seen + (2 * viewport.Height)));
-
             // The app can show a bar for what is selected, which takes room from the list and moves the items. When the selection followed that, the bar could go, the items would
-            // move again, and so on without end. So it waits until the user moves the pointer or scrolls.
+            // move again, and so on without end. So it waits until the user moves the pointer or scrolls, and the rectangle stays at what is selected.
             var userScrolls = list.ScrollPart.Scroller?.UserScrolls ?? 0;
             if (isMoved || userScrolls != _userScrolls)
             {
                 (_view, _follows, _userScrolls) = (viewport, 0, userScrolls);
             }
-            else if (!_isOld && now != old && (viewport != _view || ++_follows > MostFollows))
+            else if (_follows >= MostFollows || (!_isOld && viewport != _view && (now != old || shape != _shape)))
             {
-                _shape = shape;
                 return;
             }
+
+            // The part far outside of the view is seen by nobody, and with a hundred thousand rows it would be millions of pixels high.
+            _frame!.Place = new RectF64(area.Left, Math.Max(area.Top, _seen - viewport.Height), area.Right, Math.Min(area.Bottom, _seen + (2 * viewport.Height)));
 
             (_touched, _isOld, _shape) = (now, false, shape);
             if (isOther || old != now)
             {
                 // The last thing here: the app hears of it, and can take the list away.
-                Select(old, now, isOther);
+                _follows += Select(old, now, isOther) ? 1 : 0;
             }
         }
 
