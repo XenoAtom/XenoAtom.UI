@@ -66,7 +66,7 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
                 var time = Stopwatch.GetElapsedTime(start);
                 if (time >= nextSample)
                 {
-                    nextSample = time + s_sampleInterval;
+                    nextSample += s_sampleInterval;
                     var (windows, visuals) = stage.Do(() => (stage.Application.Windows.Count, Count(stage.Application)));
                     _log.Add(ResourceSample.Read(time, player.ActionCount, windows, visuals, _leaks.LiveCount));
                 }
