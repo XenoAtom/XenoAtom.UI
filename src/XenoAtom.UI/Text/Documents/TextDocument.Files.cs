@@ -31,6 +31,10 @@ public sealed partial class TextDocument
         private set;
     }
 
+    /// <summary>Gets the length and the date of <see cref="File"/> when it was read or saved, or <see langword="null"/> when nobody knows them.</summary>
+    /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
+    public FileStamp? Stamp => _infoVersion.Value >= 0 ? _stamp : null;
+
     /// <summary>Gets whether the file is still read. What is there can be shown, searched and copied, and <see cref="Replace"/> throws.</summary>
     /// <exception cref="InvalidOperationException">The document belongs to another thread.</exception>
     public bool IsLoading => _infoVersion.Value >= 0 && _isLoading;
@@ -161,7 +165,17 @@ public sealed partial class TextDocument
     /// <exception cref="InvalidDataException">The file is no text.</exception>
     /// <exception cref="IOException">The file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The application is not allowed to read it.</exception>
-    public async Task ReloadAsync(CancellationToken cancellationToken = default)
+    public Task ReloadAsync(CancellationToken cancellationToken = default) => ReloadAsync(keepsSteps: false, cancellationToken);
+
+    /// <summary>Reads <see cref="File"/> again. Until then <see cref="IsLoading"/> is <see langword="true"/>, so that nobody writes into the text that goes away.</summary>
+    /// <param name="keepsSteps">
+    /// Whether the new text is one more step, and undo gives back what was there before. Only the part that is different changes, so carets and folds stay. The text of before stays in
+    /// memory, so do not use it for a large file that changes all the time.
+    /// </param>
+    /// <param name="cancellationToken">Ends the reading. The document stays as it was.</param>
+    /// <returns>A task that ends when the new text is there.</returns>
+    /// <inheritdoc cref="ReloadAsync(CancellationToken)" path="/exception"/>
+    public async Task ReloadAsync(bool keepsSteps, CancellationToken cancellationToken = default)
     {
         if (IsLoading || File is null)
         {
@@ -172,13 +186,23 @@ public sealed partial class TextDocument
         _isLoading = true;
         TextContent content;
         FileStamp? stamp;
+        TextDifference? difference;
         try
         {
             await _saving;
 
+            // A text that is not whole is nothing to come back to.
+            var old = keepsSteps && _loadError is null ? CurrentSnapshot : null;
+
             // It can be another one now.
             var (file, encoding) = (File, _encoding);
-            (content, stamp) = await Task.Run(() => ReadAsync(file, encoding, cancellationToken), cancellationToken);
+            (content, stamp, difference) = await Task.Run(
+                async () =>
+                {
+                    var (content, stamp) = await ReadAsync(file, encoding, cancellationToken).ConfigureAwait(false);
+                    return (content, stamp, old is null ? null : TextDifference.Find(old, content.Snapshot));
+                },
+                cancellationToken);
         }
         finally
         {
@@ -186,8 +210,36 @@ public sealed partial class TextDocument
             _isLoading = false;
         }
 
-        BeginAgain(content);
+        if (difference is null)
+        {
+            BeginAgain(content);
+        }
+        else
+        {
+            CloseStep();
+            Replace(difference.Start, difference.Length, difference.Text);
+            CloseStep();
+            _format = content.Format;
+            _savedRoot = _root;
+        }
+
         (_loadError, _stamp) = (null, stamp);
+    }
+
+    /// <summary>Tells the document that its file has another name or is somewhere else now, because the app has moved it. Nothing is read or written, and the text and its steps stay.</summary>
+    /// <param name="file">The same file at its new place.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="file"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The document belongs to another thread, or has no file.</exception>
+    public void MoveTo(FileGrant file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (File is null)
+        {
+            throw new InvalidOperationException("The document has no file.");
+        }
+
+        TellRunsOfInfo();
+        File = file;
     }
 
     private void VerifyIsReady()

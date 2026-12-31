@@ -34,7 +34,8 @@ if (!await document.SaveAsync(file))
 - **A file that nobody has changed stays the same, byte for byte.** `Format` has the encoding (UTF-8, UTF-16 or Latin-1), the byte order mark, and the line break for new lines. Mixed line breaks stay, and so do bytes that are no UTF-8.
 - **A binary file is refused** with an `InvalidDataException`.
 - **`SaveAsync` keeps the old file until the new one is complete.** It writes a new file beside the old one, which then takes its place. Only where the application may change the file and not its folder does it write into the file itself; it gives the old content back when that fails, but a computer that stops in this moment can leave a part of both. The file keeps its rights, and a link stays a link. What is changed while it writes makes `IsModified` true again, and undo comes back to the text that was saved.
-- **Changes by others:** ask `HasFileChangedAsync` when a window becomes active, and call `ReloadAsync` or not. While it reads, `IsLoading` is `true` and nobody can write, so nothing is lost that somebody writes meanwhile.
+- **Changes by others:** ask `HasFileChangedAsync` when a window becomes active, and call `ReloadAsync` or not. While it reads, `IsLoading` is `true` and nobody can write, so nothing is lost that somebody writes meanwhile. `ReloadAsync(keepsSteps: true)` makes the new text one step of undo, and carets stay where the text is the same.
+- **When the app gives a file another name**, `MoveTo` tells the document, which goes on with its text and its steps.
 - `IsModified` compares with the text that was saved, so undo can make it `false` again.
 
 `TextContent.ReadAsync` and `WriteAsync` do the same with a stream, on any thread and without an app.
