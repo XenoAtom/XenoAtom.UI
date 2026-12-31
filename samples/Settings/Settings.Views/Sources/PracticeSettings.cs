@@ -97,6 +97,12 @@ public sealed class PracticeSettings : ISettingsSource
     }
 
     /// <inheritdoc/>
+    public void Refresh()
+    {
+        // Each change in the memory is told.
+    }
+
+    /// <inheritdoc/>
     public async IAsyncEnumerable<SettingsState> WatchAsync(string group, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         await DelayAsync(cancellationToken).ConfigureAwait(false);
