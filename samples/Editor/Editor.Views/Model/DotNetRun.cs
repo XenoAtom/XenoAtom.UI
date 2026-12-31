@@ -201,7 +201,7 @@ public sealed class DotNetRun : IDisposable
         RunState state;
         try
         {
-            real = WithEnd(await DiskThread.Run(() => GetRealPath(_folder.Path)));
+            real = _folder.Disk.IsOfComputer ? WithEnd(await DiskThread.Run(() => GetRealPath(_folder.Path))) : own;
             var code = await _programs.RunAsync(new ProgramCall("dotnet", arguments, Path.GetDirectoryName(path)!) { Environment = s_environment }, Read, end.Token);
             Tell(reader.End(), end);
             state = code == 0 ? RunState.Succeeded : RunState.Failed;

@@ -1,0 +1,1275 @@
+/*
+ * The look of the website: Timbre, the design system of the framework (artifacts/timbre). A plate of the website has the colors of a plate
+ * of an app, so a picture of an app belongs to its page.
+ */
+
+@font-face {
+    font-family: "Recursive";
+    src: url("../fonts/Recursive-Sans.woff2") format("woff2");
+    font-weight: 300 800;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Recursive Mono";
+    src: url("../fonts/Recursive-Mono.woff2") format("woff2");
+    font-weight: 300 800;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Outfit";
+    src: url("../fonts/Outfit.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+@mixin code-colors {
+    --lunet-code-bg: #0b0f18;
+    --lunet-code-selection-bg: #163f6d;
+    --lunet-prism-text: #dfe5ee;
+    --lunet-prism-comment: #8f9bae;
+    --lunet-prism-punctuation: #adb7c7;
+    --lunet-prism-operator: #adb7c7;
+    --lunet-prism-keyword: #7ecdff;
+    --lunet-prism-keyword-alt: #7ecdff;
+    --lunet-prism-class-name: #68e3a8;
+    --lunet-prism-function: #f1dd60;
+    --lunet-prism-string: #ffbc66;
+    --lunet-prism-number: #ffa0c8;
+    --lunet-prism-tag: #7ecdff;
+    --lunet-prism-tag-punctuation: #8f9bae;
+    --lunet-prism-attr-name: #68e3a8;
+    --lunet-prism-attr-value: #ffbc66;
+    --lunet-prism-regex: #ffbc66;
+    --lunet-prism-important: #c9a5ff;
+    --lunet-prism-toolbar-foreground: #adb7c7;
+}
+
+@mixin light-code-colors {
+    --lunet-code-bg: #f6f8fa;
+    --lunet-code-selection-bg: #cfe5fc;
+    --lunet-prism-text: #1c2636;
+    --lunet-prism-comment: #5b677a;
+    --lunet-prism-punctuation: #4c586c;
+    --lunet-prism-operator: #4c586c;
+    --lunet-prism-keyword: #0053bf;
+    --lunet-prism-keyword-alt: #0053bf;
+    --lunet-prism-class-name: #0b6b48;
+    --lunet-prism-function: #7a4a00;
+    --lunet-prism-string: #a43a12;
+    --lunet-prism-number: #a3174a;
+    --lunet-prism-tag: #0053bf;
+    --lunet-prism-tag-punctuation: #5b677a;
+    --lunet-prism-attr-name: #0b6b48;
+    --lunet-prism-attr-value: #a43a12;
+    --lunet-prism-regex: #a43a12;
+    --lunet-prism-important: #6b35b0;
+    --lunet-prism-toolbar-foreground: #4c586c;
+}
+
+@mixin shared-colors {
+    --lunet-color-background: var(--ground);
+    --lunet-color-background-rgb: var(--ground-rgb);
+    --lunet-color-foreground: var(--text);
+    --lunet-color-foreground-rgb: var(--text-rgb);
+    --lunet-color-cursor: var(--accent);
+    --lunet-color-surface-1: var(--plate);
+    --lunet-color-surface-2: var(--tint);
+    --lunet-color-border: var(--line);
+    --lunet-color-border-strong: var(--line-strong);
+    --lunet-color-blue: var(--accent);
+    --lunet-color-bright-blue: var(--accent-ink);
+    --lunet-color-cyan: var(--accent-ink);
+    --lunet-code-inline-bg: var(--well);
+    --lunet-prism-inline-color: var(--ink);
+    --lunet-blockquote-bg: var(--plate);
+    --lunet-blockquote-border: var(--accent);
+    --bs-body-bg-rgb: var(--ground-rgb);
+    --bs-body-bg: var(--ground);
+    --bs-body-color-rgb: var(--text-rgb);
+    --bs-body-color: var(--text);
+    --bs-border-color: var(--line);
+    --bs-tertiary-bg: var(--plate);
+    --bs-secondary-bg: var(--tint);
+    --bs-emphasis-color: var(--ink);
+    --bs-link-color: var(--accent-ink);
+    --bs-link-color-rgb: var(--accent-ink-rgb);
+    --bs-link-hover-color: var(--accent);
+    --bs-link-hover-color-rgb: var(--accent-rgb);
+}
+
+:root,
+:root[data-bs-theme="light"] {
+    --ground: #ffffff;
+    --card: #ffffff;
+    --stand: #eff1f4; // The ground of a window, as in the pictures
+    --ground-rgb: 255, 255, 255;
+    --plate: #f7f8fa;
+    --key: #ffffff;
+    --well: #eceff4;
+    --ink: #141c2a;
+    --text: #333e50;
+    --text-rgb: 51, 62, 80;
+    --faint: #4c586c;
+    --line: #e2e6ec;
+    --line-strong: #6c798c;
+    --accent: #0369e1;
+    --accent-rgb: 3, 105, 225;
+    --accent-ink: #0053bf;
+    --accent-ink-rgb: 0, 83, 191;
+    --on-accent: #ffffff;
+    --tint: #e6f1fe;
+    --signal: #cf5800;
+    --signal-ink: #a34300;
+    --signal-soft: #fadebc;
+    --chart-1: #0369e1;
+    --chart-2: #d36300;
+    --chart-3: #cb1e5a;
+    --chart-4: #9b7f15;
+    --chart-5: #7d40c8;
+    --chart-6: #18875e;
+    --edge: inset 0 1px 0 #ffffff;
+    --shadow: 0 1px 2px #1b2a4a1a;
+    --shadow-window: 0 0 0 1px #1b2a4a1f, 0 2px 6px #1b2a4a14, 0 24px 48px -12px #1b2a4a38, 0 60px 120px -24px #1b2a4a2b;
+    @include shared-colors;
+    @include light-code-colors;
+}
+
+:root[data-bs-theme="dark"] {
+    --ground: #060911;
+    --card: #0d121b;
+    --stand: #141923;
+    --ground-rgb: 6, 9, 17;
+    --plate: #141923;
+    --key: #272f3e;
+    --well: #1c2330;
+    --ink: #edf0f6;
+    --text: #c0c9d5;
+    --text-rgb: 192, 201, 213;
+    --faint: #adb7c7;
+    --line: #262e3c;
+    --line-strong: #60697a;
+    --accent: #4bb6ff;
+    --accent-rgb: 75, 182, 255;
+    --accent-ink: #7ecdff;
+    --accent-ink-rgb: 126, 205, 255;
+    --on-accent: #01040f;
+    --tint: #12304f;
+    --signal: #ffa532;
+    --signal-ink: #ffbc66;
+    --signal-soft: #55310f;
+    --chart-1: #4bb6ff;
+    --chart-2: #ffa532;
+    --chart-3: #ff6f9c;
+    --chart-4: #f0d94f;
+    --chart-5: #b48cff;
+    --chart-6: #4bdc9b;
+    --edge: inset 0 1px 0 #ffffff14;
+    --shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #0008;
+    --shadow-window: 0 0 0 1px #ffffff26, 0 24px 48px -12px #000c, 0 60px 120px -24px #000;
+    @include shared-colors;
+    @include code-colors;
+}
+
+:root {
+    --title: "Outfit", "Recursive", system-ui, sans-serif;
+    --sans: "Recursive", "Segoe UI", system-ui, sans-serif;
+    --mono: "Recursive Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --header-height: 60px;
+    --gutter: clamp(1.1rem, 4vw, 3rem);
+    --seam: 3px;
+    --radius-plate: 12px;
+    --radius-key: 8px;
+}
+
+/* ---------------------------------------------------------------------------
+   Everywhere
+   --------------------------------------------------------------------------- */
+
+body {
+    width: auto;
+    font-family: var(--sans);
+    line-height: 1.6;
+}
+
+a {
+    text-decoration: none;
+}
+
+.lunet-docs .js-toc-content p a,
+.lunet-docs .js-toc-content li a,
+.lunet-docs .js-toc-content td a,
+.site-footer a {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 0.2em;
+
+    &:hover {
+        text-decoration-color: currentColor;
+    }
+}
+
+*:focus-visible {
+    outline: 2px solid var(--accent) !important;
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: var(--title);
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+    scroll-margin-top: calc(var(--header-height) + 1.5rem);
+}
+
+code, kbd, pre, samp {
+    font-family: var(--mono) !important;
+}
+
+.skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    z-index: 2000;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-key);
+    background: var(--key);
+
+    &:focus {
+        top: 1rem;
+    }
+}
+
+.wordmark {
+    font-weight: 500;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+
+    b {
+        font-weight: 800;
+    }
+}
+
+/* A key, as in an app: it stands on its plate and catches light on its upper edge */
+.button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.62rem 1.2rem;
+    border-radius: var(--radius-key);
+    background: var(--key);
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: var(--shadow), 0 0 0 1px var(--line);
+
+    &:hover {
+        color: var(--ink);
+        background: color-mix(in srgb, var(--key) 88%, var(--ink));
+    }
+}
+
+.button-main {
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: inset 0 1px 0 #ffffff59;
+
+    &:hover {
+        color: var(--on-accent);
+        background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+    }
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+/* ---------------------------------------------------------------------------
+   The bar at the top
+   --------------------------------------------------------------------------- */
+
+.site-header {
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+    background: color-mix(in srgb, var(--ground) 92%, transparent);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 1px 0 var(--line);
+}
+
+#lunet .site-header .navbar {
+    min-height: var(--header-height);
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 0 var(--gutter);
+    background: none;
+    gap: 1.25rem;
+}
+
+#lunet .navbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 auto 0 0;
+    font-size: 1.15rem;
+}
+
+#lunet .navbar-toggler {
+    border: 0;
+    padding: 0.25rem 0.5rem;
+    color: var(--ink);
+    font-size: 1.6rem;
+    box-shadow: none;
+}
+
+#lunet .site-header .navbar-nav {
+    gap: 0.15rem;
+
+    li {
+        margin: 0;
+        border: 0;
+    }
+
+    a {
+        padding: 0.35rem 0.8rem;
+        border-radius: var(--radius-key);
+        font-weight: 500;
+        color: var(--text);
+
+        &:hover {
+            color: var(--ink);
+            background: color-mix(in srgb, var(--ink) 8%, transparent);
+        }
+    }
+
+    li.active a {
+        color: var(--accent-ink);
+        background: var(--tint);
+    }
+}
+
+#lunet .lunet-search {
+    position: relative;
+    margin-left: auto;
+    width: min(17rem, 100%);
+
+    > .bi {
+        position: absolute;
+        left: 0.8rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--faint);
+        font-size: 0.85rem;
+        pointer-events: none;
+    }
+
+    .form-control {
+        padding: 0.35rem 0.8rem 0.35rem 2.2rem;
+        border-radius: var(--radius-key);
+        border-color: var(--line);
+        background: var(--ground);
+        color: var(--ink);
+        font-size: 0.95rem;
+
+        &::placeholder {
+            color: var(--faint);
+        }
+
+        &:focus {
+            border-color: var(--accent);
+            box-shadow: none;
+        }
+    }
+
+    // Bootstrap puts the list at the left of its field. This one is wider than the field, which is near the right edge of the page.
+    .dropdown-menu {
+        left: auto;
+        right: 0;
+        width: min(34rem, 90vw);
+        margin-top: 0.5rem;
+        max-height: 60vh;
+    }
+}
+
+#lunet .dropdown-menu {
+    border: 0;
+    border-radius: var(--radius-plate);
+    background: var(--plate);
+    box-shadow: var(--shadow-window);
+    overflow: hidden;
+    overflow-y: auto;
+
+    .dropdown-item {
+        white-space: normal;
+        padding: 0.5rem 1rem;
+        color: var(--ink);
+    }
+}
+
+.site-tools {
+    display: flex;
+    align-items: center;
+    gap: 0.1rem;
+}
+
+.icon-button {
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: 0;
+    border-radius: var(--radius-key);
+    background: none;
+    color: var(--text);
+    font-size: 1.1rem;
+
+    &:hover {
+        color: var(--ink);
+        background: color-mix(in srgb, var(--ink) 8%, transparent);
+    }
+
+    .bi-heart {
+        color: var(--chart-3);
+    }
+}
+
+@media (max-width: 991.98px) {
+    #site-menu {
+        padding: 0.5rem 0 1.25rem;
+    }
+
+    #lunet .lunet-search {
+        margin: 0.75rem 0;
+        width: 100%;
+
+        .dropdown-menu {
+            width: 100%;
+        }
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   The footer
+   --------------------------------------------------------------------------- */
+
+.site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem 3rem;
+    max-width: 1560px;
+    margin: 5rem auto 0;
+    padding: 2rem var(--gutter) 2.5rem;
+    border-top: 1px solid var(--line);
+    text-align: left;
+    color: var(--faint);
+
+    p {
+        margin: 0;
+    }
+
+    .wordmark {
+        font-size: 1.1rem;
+        margin-bottom: 0.25rem;
+    }
+}
+
+.site-footer-legal {
+    font-size: 0.85rem;
+    max-width: 44rem;
+}
+
+/* ---------------------------------------------------------------------------
+   The guide, the controls and the API reference
+   --------------------------------------------------------------------------- */
+
+.lunet-docs,
+.lunet-controls,
+.lunet-api,
+.lunet-404 {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 1.75rem calc(var(--gutter) - 0.75rem) 0;
+}
+
+/* The menu, the text and what is on the page. On a phone the text comes alone, and buttons above it open the other two */
+.page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 2rem;
+
+    @media (min-width: 768px) {
+        grid-template-columns: 14.5rem minmax(0, 1fr);
+    }
+
+    @media (min-width: 1400px) {
+        grid-template-columns: 15.5rem minmax(0, 1fr) 13rem;
+    }
+
+    // The API reference has long names
+    &:has(.api-dotnet) {
+        @media (min-width: 992px) {
+            grid-template-columns: 19rem minmax(0, 1fr);
+        }
+
+        @media (min-width: 1400px) {
+            grid-template-columns: 21rem minmax(0, 1fr) 13rem;
+        }
+    }
+}
+
+@media (max-width: 1399.98px) {
+    #docs-sidebar-toc {
+        grid-row: 1;
+        grid-column: -2;
+    }
+}
+
+/* The page is white, and a thin line stands between the menu and the text */
+.page-text {
+    min-width: 0;
+    padding: .25rem 0 2.5rem;
+
+    @media (max-width: 767.98px) {
+        padding-inline: 10px;
+    }
+
+    @media (min-width: 768px) {
+        padding-left: clamp(1.5rem, 3.5vw, 3.6rem);
+        border-left: 1px solid var(--line);
+    }
+
+    > * {
+        max-width: 54rem;
+        margin-inline: auto;
+    }
+
+    // Tables of the API need the room
+    &:has(.api-dotnet) > * {
+        max-width: none;
+    }
+}
+
+.page-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.page-buttons {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0;
+
+    .button {
+        border: 0;
+        padding: 0.35rem 0.9rem;
+        font-size: 0.95rem;
+    }
+}
+
+.part-name,
+.part-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.part-name {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--accent-ink);
+}
+
+.part-title {
+    margin: 1.35rem 0 0.35rem 0.55rem;
+    font-size: 0.93rem;
+
+    &:first-child {
+        margin-top: 0;
+    }
+}
+
+// A part of the side menu, which opens and closes
+.part {
+    > summary {
+        margin: 0;
+        padding: 0.35rem 0.55rem;
+        border-radius: 6px;
+        cursor: pointer;
+        list-style: none;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &::after {
+            content: "";
+            width: 0.42rem;
+            height: 0.42rem;
+            margin-left: auto;
+            border: solid currentColor;
+            border-width: 0 1.5px 1.5px 0;
+            transform: rotate(-45deg);
+        }
+
+        &:hover {
+            background: color-mix(in srgb, var(--ink) 7%, transparent);
+        }
+    }
+
+    &[open] {
+        padding-bottom: 0.6rem;
+
+        > summary::after {
+            transform: rotate(45deg);
+        }
+    }
+}
+
+.page-menu {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    a {
+        display: block;
+        padding: 0.28rem 0.7rem;
+        border-radius: 6px;
+        color: var(--text);
+        font-size: 0.93rem;
+        line-height: 1.4;
+
+        &:hover {
+            color: var(--ink);
+            background: color-mix(in srgb, var(--ink) 7%, transparent);
+        }
+
+        &[aria-current] {
+            color: var(--accent-ink);
+            background: var(--tint);
+            font-weight: 650;
+        }
+    }
+}
+
+/* A picture has the size of its window. The one of the other mode is not even loaded */
+.shot {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+html:not([data-bs-theme="dark"]) .shot-dark,
+html[data-bs-theme="dark"] .shot-light {
+    display: none;
+}
+
+.page-text .shot {
+    margin: 1.5rem 0;
+    box-shadow: var(--shadow-window);
+}
+
+.js-toc-content {
+    > h1 {
+        font-size: clamp(2rem, 5vw, 2.75rem);
+        font-weight: 600;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        margin: 0.25rem 0 1rem;
+    }
+
+    // One sentence says what the page is for
+    > h1 + p {
+        font-size: 1.2rem;
+        color: var(--ink);
+        margin-bottom: 1.5rem;
+    }
+
+    > h2 {
+        font-size: 1.6rem;
+        margin: 2.75rem 0 0.85rem;
+    }
+
+    > h3 {
+        font-size: 1.2rem;
+        margin: 2rem 0 0.6rem;
+    }
+
+    img {
+        max-width: 100%;
+        height: auto;
+        border-radius: var(--radius-plate);
+    }
+
+    li {
+        margin-bottom: 0.35rem;
+    }
+}
+
+#lunet .breadcrumb {
+    font-size: 0.88rem;
+    padding: 0;
+    margin-bottom: 0.5rem;
+}
+
+.menu-sidebar {
+    top: calc(var(--header-height) + 1.25rem);
+    max-height: calc(100vh - var(--header-height) - 1.25rem);
+}
+
+#docs-sidebar-menu {
+    li.menu-item {
+        border: 0;
+    }
+
+    span.menu-item-row {
+        display: flex;
+        align-items: center;
+        padding: 0;
+    }
+
+    // A long name of the API breaks beside its icon, and its arrow stays at the right
+    a.menu-link {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        padding: 0.28rem 0.7rem;
+        border-radius: 6px;
+        color: var(--text);
+        font-size: 0.93rem;
+
+        &:hover {
+            color: var(--ink);
+            background: color-mix(in srgb, var(--ink) 7%, transparent);
+        }
+
+        i.bi {
+            margin-right: 0.6rem;
+        }
+    }
+
+    a.menu-link-show {
+        position: static;
+        flex: none;
+        margin: 0;
+        color: var(--faint);
+    }
+
+    li.menu-item.active > span > a.menu-link {
+        display: flex; // The template makes it an inline block, where a long name goes below its icon
+        color: var(--accent-ink);
+        background: var(--tint);
+        font-weight: 600;
+    }
+
+    // An engraved label
+    .menu-separator {
+        display: block;
+        margin: 1.2rem 0 0.3rem 0.7rem;
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--faint);
+    }
+}
+
+// The names of the API are long. Smaller, a package fits on one line below its namespace
+.row:has(.api-dotnet) #docs-sidebar-menu a.menu-link {
+    padding-inline: 0.6rem;
+    font-size: 0.82rem;
+
+    i.bi {
+        margin-right: 0.5rem;
+    }
+}
+
+#docs-sidebar-toc {
+    font-size: 0.88rem;
+
+    .toc-title {
+        border: 0;
+        font-size: 0.93rem;
+    }
+
+    .js-toc a.toc-link {
+        padding: 0.22rem 0 0.22rem 0.9rem;
+        border-left: 2px solid var(--line);
+        color: var(--text);
+
+        &.is-active-link {
+            border-left-color: var(--accent);
+            color: var(--accent-ink);
+            font-weight: 600;
+        }
+    }
+
+    li.toc-list-item {
+        margin: 0;
+    }
+}
+
+/* Code */
+div.code-toolbar,
+#lunet pre {
+    border-radius: var(--radius-plate);
+}
+
+#lunet pre[class*="language-"],
+#lunet .api-dotnet pre:not([class]) {
+    margin: 1.15rem 0;
+    padding: 1rem 1.2rem;
+    border: 0;
+    color: var(--lunet-prism-text);
+    font-size: 0.875rem;
+
+    // A shade at the right edge says that a line goes on. At its end, the cover that moves with the text hides it
+    background:
+        linear-gradient(to left, var(--lunet-code-bg) 40%, transparent) 100% 0 / 5rem 100% no-repeat local,
+        linear-gradient(to left, color-mix(in srgb, var(--ink) 22%, transparent), transparent) 100% 0 / 1.6rem 100% no-repeat scroll,
+        var(--lunet-code-bg);
+    line-height: 1.6;
+    box-shadow: 0 0 0 1px var(--line);
+
+    code {
+        padding: 0;
+        color: inherit;
+        font-size: inherit;
+        background: none;
+        text-shadow: none;
+    }
+
+    &::-webkit-scrollbar-track {
+        background: transparent;
+    }
+}
+
+#lunet :not(pre) > code {
+    padding: 0.1em 0.38em;
+    border-radius: 5px;
+    background: var(--lunet-code-inline-bg);
+    color: var(--lunet-prism-inline-color);
+    font-size: 0.9em;
+}
+
+/* The cap of a key, as KeyCap draws it */
+kbd {
+    padding: 0.12em 0.5em;
+    border-radius: 5px;
+    background: var(--key);
+    color: var(--ink);
+    font-size: 0.82em;
+    font-weight: 600;
+    box-shadow: var(--edge), 0 0 0 1px var(--line-strong);
+}
+
+/* The members of a type: names on the left, and what they do in a column of its own */
+@media (min-width: 992px) {
+    .api-dotnet-members .api-dotnet-member-item {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        gap: 1.5rem;
+    }
+
+    .api-dotnet-members .api-dotnet-member-title,
+    .api-dotnet-members .api-dotnet-member-summary {
+        max-width: none;
+        white-space: normal;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* The button to copy is there for the mouse and the keyboard. The template puts it over the code, with !important */
+#lunet div.code-toolbar > .toolbar {
+    top: 0.55rem !important;
+    right: 0.55rem !important;
+    transform: none;
+    opacity: 0 !important;
+
+    .toolbar-item:has(> span) {
+        display: none;
+    }
+
+    button {
+        padding: 0.3rem 0.5rem;
+        border-radius: 6px;
+        background: var(--key);
+        box-shadow: 0 0 0 1px var(--line);
+        color: var(--ink);
+    }
+}
+
+#lunet div.code-toolbar:hover > .toolbar,
+#lunet div.code-toolbar > .toolbar:focus-within {
+    opacity: 1 !important;
+}
+
+/* The buttons for the two menus on a small screen */
+.js-toc-content .btn-outline-secondary {
+    padding: 0.4rem 0.95rem;
+    border: 0;
+    border-radius: var(--radius-key);
+    background: var(--key);
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: var(--shadow), 0 0 0 1px var(--line);
+}
+
+/* A table is a plate with hairlines */
+.js-toc-content .table {
+    --bs-table-bg: transparent;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 1.25rem 0;
+    border-radius: var(--radius-plate);
+    background: var(--plate);
+    box-shadow: var(--edge);
+    font-size: 0.94rem;
+    overflow: hidden;
+
+    th, td {
+        padding: 0.55rem 1rem;
+        border-color: var(--line);
+        color: var(--text);
+    }
+
+    th {
+        font-weight: 650;
+        color: var(--ink);
+    }
+
+    tr:last-child td {
+        border-bottom: 0;
+    }
+
+    /* A wide table scrolls on its own, and the page stays as wide as the phone */
+    @media (max-width: 991px) {
+        display: block;
+        width: fit-content;
+        max-width: 100%;
+        overflow-x: auto;
+
+        // The same sign as in the code: a shade at the right edge while there is more
+        background:
+            linear-gradient(to left, var(--plate) 40%, transparent) 100% 0 / 5rem 100% no-repeat local,
+            linear-gradient(to left, color-mix(in srgb, var(--ink) 30%, transparent), transparent) 100% 0 / 1.6rem 100% no-repeat scroll,
+            var(--plate);
+
+        td:not(:first-child) {
+            min-width: 9rem;
+        }
+    }
+}
+
+.alert {
+    border: 0;
+    border-radius: var(--radius-plate) !important;
+    padding: 0.9rem 1.2rem;
+    background: var(--plate);
+    color: var(--text);
+    box-shadow: inset 4px 0 0 var(--accent);
+
+    p:last-child {
+        margin: 0;
+    }
+}
+
+.lunet-alert-warning,
+.lunet-alert-caution {
+    box-shadow: inset 4px 0 0 var(--signal);
+}
+
+.lunet-alert-tip {
+    box-shadow: inset 4px 0 0 var(--chart-6);
+}
+
+@media (max-width: 768px) {
+    .menu-sidebar {
+        max-height: none;
+    }
+
+    #docs-sidebar-menu {
+        background: var(--ground);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   Cards with a picture of a control, on the front page and in the overview
+   --------------------------------------------------------------------------- */
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 1.25rem;
+    margin: 3rem 0 2.2rem;
+}
+
+.card-link {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--card);
+    color: var(--ink);
+    font-weight: 600;
+    transition: border-color .15s, box-shadow .15s;
+
+    &:hover {
+        border-color: transparent;
+        color: var(--ink);
+        box-shadow: var(--shadow-window);
+    }
+
+    .shot {
+        width: 100%;
+    }
+
+    span {
+        display: block;
+        padding: .8rem 1.2rem;
+        border-top: 1px solid var(--line);
+    }
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* ---------------------------------------------------------------------------
+   The controls: the overview, and the page of each
+   --------------------------------------------------------------------------- */
+
+.overview {
+    max-width: 1296px;
+    margin: 0 auto;
+    padding: 3.5rem clamp(20px, 4vw, 48px) 5rem;
+
+    @media (max-width: 700px) {
+        padding-top: 1.6rem;
+    }
+
+    h1 {
+        margin: 0;
+        font-family: var(--title);
+        font-size: clamp(2.4rem, 5vw, 3.6rem);
+        font-weight: 600;
+        letter-spacing: -.02em;
+    }
+
+    h1 + p {
+        max-width: 40rem;
+        margin: .8rem 0 0;
+        font-size: 1.15rem;
+    }
+
+    h2 {
+        margin: 3.5rem 0 0;
+        font-family: var(--title);
+        font-size: 1.7rem;
+        font-weight: 600;
+
+        small {
+            margin-left: .6rem;
+            font-family: var(--sans);
+            font-size: 1rem;
+            font-weight: 400;
+            color: var(--faint);
+        }
+    }
+
+    .cards {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr));
+        margin: 1.4rem 0 0;
+    }
+
+    .find {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        max-width: 34rem;
+        margin: 2rem 0 0;
+
+        .bi {
+            position: absolute;
+            left: 1rem;
+        }
+
+        input {
+            flex: 1;
+            height: 3rem;
+            padding-left: 2.7rem;
+        }
+
+        .found {
+            min-width: 5rem;
+            color: var(--faint);
+        }
+
+        @media (max-width: 700px) {
+            flex-wrap: wrap;
+            gap: .4rem;
+            margin-top: 1.4rem;
+
+            input { flex: 1 0 100%; }
+            .found { min-width: 0; }
+        }
+    }
+}
+
+/* The long code of a picture, below the short one */
+.whole-code {
+    margin: -.4rem 0 1.6rem;
+
+    > summary {
+        width: fit-content;
+        padding: .3rem 0;
+        color: var(--accent-ink);
+        cursor: pointer;
+    }
+}
+
+/* A control stands on the ground of its window, with a line around it */
+.stand,
+.states,
+.looks figure {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.stand {
+    display: flex;
+    justify-content: center;
+    margin: 1.4rem 0;
+    padding: 1.2rem;
+    background: var(--stand);
+}
+
+#lunet .stand .shot,
+#lunet .states .shot,
+#lunet .looks .shot {
+    margin: 0;
+    border-radius: 6px;
+    box-shadow: none;
+}
+
+.states {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-evenly;
+    gap: 1.2rem .4rem;
+    margin: 1.4rem 0;
+    padding: 1.2rem;
+    background: var(--card);
+
+    figure {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+        margin: 0;
+    }
+}
+
+.states figcaption,
+.looks figcaption {
+    font-size: .92rem;
+    color: var(--faint);
+}
+
+.looks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: 1.2rem;
+    margin: 1.4rem 0;
+
+    figure {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+    }
+
+    .shot {
+        max-height: 420px;
+        margin: auto !important;
+        object-fit: contain;
+    }
+
+    figcaption {
+        margin-top: auto;
+        padding: .7rem 1.1rem;
+        border-top: 1px solid var(--line);
+        background: var(--card);
+    }
+
+    // The ground of the picture goes on beside it
+    .look-light,
+    .look-draft {
+        background: #eff1f4;
+    }
+
+    .look-dark {
+        background: #141923;
+    }
+
+    .look-marcato {
+        background: #000;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   The button that stops a moving picture */
+
+.motion,
+.stand {
+    position: relative;
+}
+
+// Room for the button, so that it covers nothing
+.stand:has([data-moving]) {
+    padding-bottom: 3.2rem;
+}
+
+.motion-key {
+    position: absolute;
+    right: 0.6rem;
+    bottom: 0.6rem;
+    padding: 0.2rem 0.7rem;
+    border: 0;
+    border-radius: var(--radius-key);
+    background: var(--key);
+    color: var(--ink);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    box-shadow: 0 0 0 1px var(--line);
+
+    .motion & {
+        bottom: -2.8rem;
+        right: 0;
+    }
+}

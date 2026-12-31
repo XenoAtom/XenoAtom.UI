@@ -1,0 +1,93 @@
+---
+layout: default
+---
+{{~
+  # The page of a control. What can be read from the code is in controls.json, which eng/site/Shots writes.
+  # The page itself has only what is written by hand: which control to take when this one does not fit.
+  for entry in site.data.controls
+    if entry.name == page.title
+      control = entry
+    end
+  end
+  main = "control-" + control.slug
+  width = site.data.shots[main + "-light"].width
+
+  # A page whose picture needs much code begins with a short block of its own, written by hand
+  short = content | string.contains "<pre"
+  parts = short ? (content | string.split "</pre>") : [content]
+  others = parts | array.last
+~}}
+<h1>{{ control.name }}</h1>
+<p>{{ control.summary | html.escape }}</p>
+<div class="stand">{{ include "shot.sbn-html" main (control.name + (short ? ", in use" : ", the result of the code below")) (width + "px") }}</div>
+{{~ if short || control.code != "" ~}}
+<h2 id="code">Code</h2>
+{{~ end ~}}
+{{~ if short ~}}
+{{ parts[0] }}</pre>
+{{~ end ~}}
+{{~ if control.code != "" ~}}
+{{~ if short ~}}<details class="whole-code"><summary>The code of the picture</summary>{{~ end ~}}
+<pre><code class="language-csharp">{{ control.code | html.escape }}</code></pre>
+{{~ if short ~}}</details>{{~ end ~}}
+{{~ end ~}}
+<h2 id="another">When to use something else</h2>
+{{ others }}
+{{~ if control.states.size > 0 ~}}
+<h2 id="states">Pointer and focus</h2>
+<div class="states">
+{{~ for state in control.states ~}}
+<figure>{{ include "shot.sbn-html" state.shot "" "240px" }}<figcaption>{{ state.title }}</figcaption></figure>
+{{~ end ~}}
+</div>
+{{~ end ~}}
+{{~ if control.examples.size > 0 ~}}
+<h2 id="forms">Variants</h2>
+{{~ for example in control.examples ~}}
+<h3>{{ example.title | html.escape }}</h3>
+{{~ if example.text ~}}
+<p>{{ example.text | html.escape }}</p>
+{{~ end ~}}
+<div class="stand">{{ include "shot.sbn-html" example.shot (control.name + ": " + example.title) (site.data.shots[example.shot + "-light"].width + "px") }}</div>
+{{~ end ~}}
+{{~ end ~}}
+<h2 id="looks">Looks</h2>
+<p>The same code in three themes, and with another skin. <a href="{{ site.basepath }}/docs/themes/">Themes and skins</a> shows how to choose one.</p>
+<div class="looks">
+{{~ for look in [["light", "Light"], ["dark", "Dark"], ["marcato", "High contrast"], ["draft", "Another skin"]] ~}}
+{{~ look_shot = main + "-" + look[0]; look_text = control.name + ": " + look[1] ~}}
+<figure class="look-{{ look[0] }}">{{ include "shot.sbn-html" look_shot look_text "(max-width: 900px) 92vw, 420px" true }}<figcaption>{{ look[1] }}</figcaption></figure>
+{{~ end ~}}
+</div>
+{{~ if control.properties.size > 0 ~}}
+<h2 id="properties">Properties</h2>
+<table class="table">
+<thead><tr><th>Property</th><th>What it does</th></tr></thead>
+<tbody>
+{{~ for property in control.properties ~}}
+<tr><td><code>{{ property.name }}</code></td><td>{{ property.text }}</td></tr>
+{{~ end ~}}
+</tbody>
+</table>
+{{~ if control.hasMoreProperties ~}}
+<p>The reference below lists the others.</p>
+{{~ end ~}}
+{{~ end ~}}
+{{~ if control.keys.size > 0 ~}}
+<h2 id="keys">Keys</h2>
+<table class="table">
+<thead><tr><th>Keys</th><th>What they do</th></tr></thead>
+<tbody>
+{{~ for key in control.keys ~}}
+<tr><td>{{ key.keys | html.escape }}</td><td>{{ key.text | html.escape }}</td></tr>
+{{~ end ~}}
+</tbody>
+</table>
+{{~ end ~}}
+<h2 id="screen-reader">For screen readers</h2>
+<p>This is what screen readers, tests and agents get from the picture at the top.</p>
+<pre><code class="language-none">{{ control.tree | html.escape }}</code></pre>
+{{~ if control.classes.size > 0 ~}}
+<h2 id="reference">Reference</h2>
+<p>{{ for class in control.classes }}<a href="{{ site.basepath }}/api/{{ class.address }}/"><code>{{ class.name | html.escape }}</code></a>{{ if !for.last }}, {{ end }}{{ end }}</p>
+{{~ end ~}}

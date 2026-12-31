@@ -20,7 +20,7 @@ internal static class FlowPages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Document flow", "Show", Icons.File, "A long page of texts, code, pictures and controls. Only what is seen has visuals, and the user selects over all of it.")
+        new("Document flow", "Show", Icons.File, "A long page of text, code, pictures and controls. Only the visible part has visuals, and people can select across all of it.")
         {
             Stage = static () =>
             {

@@ -19,7 +19,7 @@ internal static class EditPages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Text box", Group, Icons.Edit, "One line of text. It says at once what is wrong and what works.")
+        new("Text box", Group, Icons.Edit, "One line of text to type. With a check, it says right away what is wrong and what would work.")
         {
             Stage = static () =>
             {
@@ -45,7 +45,7 @@ internal static class EditPages
             Keys = [("Enter", "Takes the text"), ("Esc", "Brings the last one back"), ("Shift + arrows", "Selects"), ("Double click", "Selects a word"), ("Right button, Menu key", "Undo, copy, paste and the rest")],
             Doc = "doc/text.md",
         },
-        new("Text area", Group, Icons.Message, "A text of several lines, such as a description or a message. It grows with its text up to a limit, and scrolls after that.")
+        new("Text area", Group, Icons.Message, "Several lines of text, such as a description or a message. It grows with the text up to a limit, then scrolls.")
         {
             Stage = static () =>
             {
@@ -72,7 +72,7 @@ internal static class EditPages
             Keys = [("Enter", "Begins a new line"), ("Tab", "Goes to the next control"), ("Ctrl+Enter", "Takes the text"), ("Shift + arrows", "Selects"), ("Triple click", "Selects a line"), ("Right button, Menu key", "Undo, copy, paste and the rest")],
             Doc = "doc/text.md",
         },
-        new("Search box", Group, Icons.Search, "A field for what somebody searches. It waits a moment after the last key, and says how many results there are.")
+        new("Search box", Group, Icons.Search, "A field to search in. It waits a moment after the last key, and shows how many results there are.")
         {
             Stage = static () =>
             {
@@ -88,7 +88,7 @@ internal static class EditPages
             Keys = [("Esc", "Empties the field, and then goes to the results"), ("Down", "Goes to the results"), ("Enter", "Searches at once")],
             Doc = "doc/lists.md",
         },
-        new("Number box", Group, Icons.Calculator, "A number that is written, dragged or changed by steps. It calculates 1024/3, and a wrong text never becomes a value.")
+        new("Number box", Group, Icons.Calculator, "A number to type, drag or change in steps. It calculates 1024/3, and invalid text never becomes a value.")
         {
             Stage = static () =>
             {
@@ -112,7 +112,7 @@ internal static class EditPages
             Keys = [("Up, Down", "One step"), ("Page Up, Page Down", "Ten steps"), ("Drag", "Changes the number, with Shift ten times as fast"), ("Wheel", "Changes the number that has the keyboard"), ("Esc", "Goes back while the hand holds it")],
             Doc = Doc,
         },
-        new("Date picker", Group, Icons.Calendar, "A date that is written, changed by steps, or chosen in a month. The culture gives the order, the names and the calendar.")
+        new("Date picker", Group, Icons.Calendar, "A date to type, change in steps, or pick from a month. The order, the names and the calendar follow the culture of the user.")
         {
             Stage = static () =>
             {
@@ -134,10 +134,10 @@ internal static class EditPages
                     new DatePicker { Name = "Off", Value = new DateOnly(2027, 1, 7), IsEnabled = false }) { Spacing = 12, LineSpacing = 12 }),
             ],
             Sample = ("DateSample.cs", DateSample.Create),
-            Keys = [("Up, Down", "Changes the day, the month or the year with the caret"), ("Alt+Down", "Opens the month"), ("Arrows", "Another day in the month"), ("Page Up, Page Down", "Another month, with Shift another year"), ("Home, End", "The ends of the week"), ("Enter", "Chooses the day"), ("Esc", "Closes the month")],
+            Keys = [("Up, Down", "Changes the day, the month or the year with the caret"), ("Alt+Down", "Opens the month"), ("Arrows", "Another day in the month"), ("Page Up, Page Down", "Another month, with Shift another year"), ("Home, End", "The ends of the week"), ("Enter, Space", "Chooses the day"), ("Esc", "Closes the month")],
             Doc = "doc/pickers.md",
         },
-        new("Time picker", Group, Icons.Clock, "A time that is written, changed by steps, or chosen in a list. Short forms such as 9 and 905 are times too.")
+        new("Time picker", Group, Icons.Clock, "A time to type, change in steps, or pick from a list. Short forms such as 9 and 905 work too.")
         {
             Stage = static () =>
             {
@@ -163,7 +163,7 @@ internal static class EditPages
             Keys = [("Up, Down", "Changes the hour or the minute with the caret"), ("Alt+Down", "Opens the list"), ("Digits", "Go to a time in the list"), ("Enter", "Chooses the time"), ("Esc", "Closes the list")],
             Doc = "doc/pickers.md",
         },
-        new("Color picker", Group, Icons.Palette, "A color from an area, faders, numbers or a text, in RGB, HSL, HSV and OKLCH. Paste a web color such as #4BB6FF with Ctrl+V, also while the panel is closed.")
+        new("Color picker", Group, Icons.Palette, "A color from an area, sliders, numbers or text, in RGB, HSL, HSV and OKLCH. Paste a web color such as #4BB6FF with Ctrl+V, even while the panel is closed.")
         {
             Stage = static () =>
             {
@@ -197,7 +197,7 @@ internal static class EditPages
             Keys = [("Enter, Space, Down", "Opens the panel"), ("Ctrl+V, Ctrl+C", "Pastes a color such as #4BB6FF, and copies it"), ("Tab", "Goes from the text to the area, the faders and the numbers"), ("Arrows", "Move the handle or the fader a little"), ("Page Up, Page Down", "Move it ten times as far"), ("Esc", "Takes a drag back, else closes the panel")],
             Doc = "doc/pickers.md",
         },
-        new("Field", Group, Icons.List, "A label, a control, and below it what helps or what is wrong. In a form all labels have one width.")
+        new("Field", Group, Icons.List, "A label, a control, and a line below for help or an error. In a form, all labels have the same width.")
         {
             Stage = static () =>
             {
@@ -220,7 +220,7 @@ internal static class EditPages
             Sample = ("FieldSample.cs", FieldSample.Create),
             Doc = "doc/text.md",
         },
-        new("Property grid", Group, Icons.Settings, "Names and values, each with the editor that fits its type. A dot brings the default back.")
+        new("Property grid", Group, Icons.Settings, "Names and values, each with an editor that fits its type. Click the dot to go back to the default.")
         {
             Stage = static () =>
             {
@@ -250,7 +250,7 @@ internal static class EditPages
             Keys = [("Tab", "Goes to the next value, and to the dot of a changed one"), ("Enter, Space", "Open and close a group. On a dot, they bring the default back"), ("Left, Right", "On the line between names and values, move it")],
             Doc = Doc,
         },
-        new("Masked input", Group, Icons.Tag, "A text with a fixed form, such as a serial number. The separators come by themselves, and a paste keeps what fits.")
+        new("Masked input", Group, Icons.Tag, "Text in a fixed format, such as a serial number. The separators are filled in, and pasting keeps what fits.")
         {
             Stage = static () =>
             {
@@ -265,7 +265,7 @@ internal static class EditPages
             Sample = ("MaskedSample.cs", MaskedSample.Create),
             Doc = "doc/text.md",
         },
-        new("Password box", Group, Icons.Key, "A text that nobody sees, and that is never a string in memory. Screen readers and tools hear only that it is a password.")
+        new("Password box", Group, Icons.Key, "Text that nobody sees, and that is never a string in memory. Screen readers and tools only learn that it is a password.")
         {
             Stage = static () =>
             {

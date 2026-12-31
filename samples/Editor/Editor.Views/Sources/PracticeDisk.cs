@@ -23,8 +23,8 @@ public sealed class PracticeDisk(TimeProvider time) : IDisk
     /// <inheritdoc/>
     public bool IsOfComputer => false;
 
-    /// <inheritdoc/>
-    public IPrograms? Programs => null;
+    /// <summary>Gets or sets the programs. By default there are none, because none of the computer finds these files. Played ones can answer for them.</summary>
+    public IPrograms? Programs { get; set; }
 
     /// <summary>Gets or sets whether nobody can reach it, as a disk of the network whose computer sleeps.</summary>
     public bool IsAway { get; set; }

@@ -26,7 +26,7 @@ internal static class EntryDetails
             new TextBlock(() => entry.Ended is { } ended ? $"It ended at {ended.ToString("T", CultureInfo.CurrentCulture)}. These were its last values." : "").Color(ThemeColor.CautionInk).IsVisible(() => entry.Ended is not null),
             new Rule(),
             EntryLook.CreateReading("Load", () => Units.GetLoad(entry.Sample.Load), "%", "60 s"),
-            new Scope { Name = "Load", Unit = "%", Format = "0.0", Maximum = 25, History = entry.Loads, Height = 72 },
+            new Scope { Name = "Load", Unit = "%", Format = "0.0", History = entry.Loads, Height = 72 }.Maximum(() => GetTop(entry.Loads)),
             EntryLook.CreateLine("State", () => entry.Ended is null ? EntryLook.GetState(entry.Sample.State) : "Ended"),
             EntryLook.CreateLine("Memory", () => entry.Sample.Run is null && entry.Sample.Memory == 0 ? Units.Nothing : Units.GetText(entry.Sample.Memory)),
             EntryLook.CreateLine("Runs for", () => entry.UpFor),
@@ -41,5 +41,21 @@ internal static class EntryDetails
         return hasLog
             ? new EdgeLayout().Top(top).Bottom(keys).Center(new Group("Log", new LogView(entry.Log) { Name = $"Log of {entry.Peek().Name}", MinHeight = 60, VerticalAlignment = VerticalAlignment.Stretch, HorizontalAlignment = HorizontalAlignment.Stretch }) { Margin = new InsetsF64(0, 12, 0, 0) })
             : new EdgeLayout().Bottom(keys).Center(new ScrollViewer(top));
+    }
+
+    /// <summary>Gets the top of a curve. Most need little, so it begins at 25 %, and doubles as long as a value of the last minute is above it.</summary>
+    private static double GetTop(LiveHistory loads)
+    {
+        Span<HistoryPoint> points = stackalloc HistoryPoint[64];
+        var top = 25d;
+        foreach (var point in points[..loads.CopyTo(points)])
+        {
+            while (point.Value > top)
+            {
+                top *= 2;
+            }
+        }
+
+        return top;
     }
 }
