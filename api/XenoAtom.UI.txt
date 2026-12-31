@@ -957,6 +957,7 @@ class UIStrings
   virtual string GetRunningTask(string name)
   virtual string GetRunningTasks(long count)
   virtual string? GetSeverity(LogSeverity severity)
+  virtual string GetStep(string name, int step, int count)
   virtual string GetTimeLeft(TimeSpan left)
   virtual string GetTimeRange(string? first, string? last)
   virtual string GetWrongPattern(string place)
@@ -2385,8 +2386,14 @@ abstract class Pressable : Control
 
 sealed class ProgressBar : Control
   ProgressBar()
+  [Bindable] ThemeColor Color { get; set; }
   double? Done { get; }
   [Bindable] bool IsFailed { get; set; }
+  [Bindable] bool IsPaused { get; set; }
+  [Bindable] ControlRenderer<ProgressBar>? Look { get; set; }
+  [Bindable] double? SecondValue { get; set; }
+  [Bindable] double Speed { get; set; }
+  [Bindable] IReadOnlyList<string>? Steps { get; set; }
   [Bindable] double? Value { get; set; }
 
 abstract class Property
@@ -4036,6 +4043,12 @@ readonly ref struct ArrangeContext
   double Round(double value)
   TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : IControlStyle where TValue : struct
 
+class BlockProgressLook : ProgressBarLook
+  BlockProgressLook()
+  double BlockRadius { get; init; }
+  double BlockWidth { get; init; }
+  double Space { get; init; }
+
 readonly ref struct CanvasContext
   RectF64 Bounds { get; }
   double Hairline { get; }
@@ -4461,6 +4474,10 @@ abstract class EditorPartRenderer : ControlRenderer<EditorPart>
   protected virtual ThemeColor GetLineTextColor(EditorNoteKind kind)
   protected virtual ThemeColor GetTextColor(TextColorKind kind)
 
+class GradientProgressLook : ProgressBarLook
+  GradientProgressLook(params ReadOnlySpan<ThemeColor> colors)
+  ReadOnlySpan<ThemeColor> GradientColors { get; }
+
 readonly ref struct MeasureContext
   LayoutConstraints Constraints { get; }
   SizeF64 MinSize { get; }
@@ -4478,6 +4495,45 @@ readonly ref struct MeasureContext
 
 readonly ref struct PartScope
   void Dispose()
+
+class PercentProgressLook : ProgressBarLook
+  PercentProgressLook()
+
+class ProgressBarLook : ControlRenderer<ProgressBar>
+  ProgressBarLook()
+  ThemeColor Color { get; init; }
+  ThemeColor DoneColor { get; init; }
+  double Gap { get; init; }
+  bool Glows { get; init; }
+  double Height { get; init; }
+  double Radius { get; init; }
+  ThemeColor RestColor { get; init; }
+  protected virtual void DrawFill(ProgressBar control, DrawContext context, RectF64 track, ThemeColor color)
+  protected virtual void DrawFront(ProgressBar control, DrawContext context, RectF64 front, ThemeColor color)
+  protected virtual void DrawRest(ProgressBar control, DrawContext context, RectF64 track)
+  protected virtual void DrawSecond(ProgressBar control, DrawContext context, RectF64 track, ThemeColor color)
+  protected virtual ThemeColor GetColor(ProgressBar control)
+  protected double GetRadius(RectF64 place)
+  protected virtual RectF64 GetTrack(ProgressBar control, RectF64 bounds)
+  protected static bool IsAtWork(ProgressBar control)
+  protected static PartScope Travel(ProgressBar control, DrawContext context, double way, TimeSpan period)
+
+static class ProgressBarLooks
+  static BlockProgressLook Blocks { get; }
+  static BlockProgressLook Dots { get; }
+  static GradientProgressLook Gradient { get; }
+  static TimbreProgressBar Leaning { get; }
+  static ProgressBarLook Line { get; }
+  static PercentProgressLook Percent { get; }
+  static RingProgressLook Ring { get; }
+  static ProgressBarLook Solid { get; }
+  static StepProgressLook Steps { get; }
+  static StripedProgressLook Stripes { get; }
+  static WaveProgressLook Wave { get; }
+
+class RingProgressLook : ProgressBarLook
+  RingProgressLook()
+  double Thickness { get; init; }
 
 class Skin
   Skin()
@@ -4606,6 +4662,13 @@ static class SpinnerLooks
   static SpinnerLook Swell { get; }
   static SpinnerLook Voice { get; }
   static SpinnerLook Wave { get; }
+
+class StepProgressLook : ProgressBarLook
+  StepProgressLook()
+
+class StripedProgressLook : ProgressBarLook
+  StripedProgressLook()
+  double Pitch { get; init; }
 
 class TimbreBarChart : ControlRenderer<BarChart>
   TimbreBarChart()
@@ -5172,6 +5235,11 @@ class TimbreWindowButton : ControlRenderer<WindowButton>
   protected virtual void DrawFace(WindowButton control, DrawContext context, RectF64 face)
   protected virtual IconData GetIcon(WindowButton control)
   protected virtual ThemeColor GetInk(WindowButton control)
+
+class WaveProgressLook : ProgressBarLook
+  WaveProgressLook()
+  double Line { get; init; }
+  double WaveLength { get; init; }
 
 readonly record struct WayPoint(TimeSpan Time, PointF64 Offset)
 

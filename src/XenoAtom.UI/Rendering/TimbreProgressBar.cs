@@ -35,13 +35,24 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
         }
 
         DrawMarks(control, context, track);
-        var (length, color) = (track.Width, control.IsFailed ? ThemeColor.Fault : ThemeColor.Signal);
-        if (control.Done is { } value)
+        var (length, color) = (track.Width, ProgressShape.GetColor(control));
+        var room = Math.Min(length, ProgressShape.GetSignRoom(control, Height));
+        var (known, end) = control.GetMoments();
+        var piece = RectF64.FromSize(0, track.Top, length / 4, Height);
+        var full = new RectF64(ProgressShape.Start, track.Top, length, track.Bottom);
+
+        // A failure of which nobody knows how much was done fills the bar.
+        var done = control.Done ?? (control.IsFailed ? 1 : null);
+        if (done is { } value)
         {
             // It goes with the piece also when it is not seen, so that it is at the front when it is.
-            using (ProgressShape.Follow(control, context, ProgressShape.Light, value, length, Mark))
+            using (ProgressShape.Follow(control, context, ProgressShape.Light, value, length, Math.Max(Mark, room)))
             {
-                if (value > 0 && !control.IsFailed)
+                if (value > 0 && room > 0)
+                {
+                    ProgressShape.DrawSign(control, context, ProgressShape.Mirror(control, context, RectF64.FromSize(lean / 2, track.Top, length, Height)), color);
+                }
+                else if (value > 0)
                 {
                     DrawLight(control, context, track);
                 }
@@ -51,25 +62,58 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
         var opening = control.IsRightToLeft ? RectF64.FromSize(lean, track.Top, length, Height) : track;
         using (context.Clipping(opening, control.IsRightToLeft ? -lean : lean))
         {
-            if (control.Done is { } done)
+            if (control.SecondDone is { } second)
             {
-                using (ProgressShape.Follow(control, context, ProgressShape.Piece, done, length, Mark))
+                using (ProgressShape.Follow(control, context, ProgressShape.Second, second, length, Mark))
                 {
-                    DrawPiece(control, context, new RectF64(ProgressShape.Start, track.Top, length, track.Bottom), color);
+                    DrawPiece(control, context, full, context.GetColor(color).WithAlpha(ProgressShape.SecondStrength));
                 }
             }
-            else if (control.IsFailed)
+
+            if (ProgressShape.RunsOut(control, context, known))
             {
-                DrawPiece(control, context, track, color);
+                using (ProgressShape.RunOut(control, context, length, length / 4, known!.Value))
+                {
+                    DrawPiece(control, context, piece, color);
+                }
             }
-            else
+
+            if (done is not null)
             {
-                var piece = RectF64.FromSize(0, track.Top, length / 4, Height);
+                using (ProgressShape.Follow(control, context, ProgressShape.Piece, Math.Max(0, done.Value - (room / length)), length, Mark))
+                {
+                    DrawPiece(control, context, full, color);
+                }
+            }
+            else if (ProgressShape.Runs(control))
+            {
                 using (ProgressShape.Run(control, context, length, piece.Width))
                 {
                     DrawPiece(control, context, piece, color);
                 }
             }
+            else
+            {
+                DrawPiece(control, context, RectF64.FromSize(ProgressShape.GetRest(length, piece.Width), track.Top, piece.Width - room, Height), color);
+            }
+
+            if (end is { } ended)
+            {
+                for (var i = 0; i < ProgressShape.Glints; i++)
+                {
+                    var light = color;
+                    using (ProgressShape.Glint(control, context, RectF64.FromSize(0, track.Top, context.Bounds.Width, Height), ended, i, ref light))
+                    {
+                        DrawPiece(control, context, full, light);
+                    }
+                }
+            }
+        }
+
+        // Over the edges of the opening, which leans.
+        if (done is null && !ProgressShape.Runs(control) && room > 0)
+        {
+            ProgressShape.DrawSign(control, context, ProgressShape.Mirror(control, context, RectF64.FromSize(ProgressShape.GetRest(length, piece.Width) + (lean / 2), track.Top, piece.Width, Height)), color);
         }
     }
 
@@ -103,6 +147,13 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
         LeaningMarks.Fill(context, new RectF64(place.Left - more, place.Top - 1, place.Right - more, place.Bottom + 1), control.IsRightToLeft, color);
     }
 
+    // The theme has a light for its own color. Another one is as strong as that.
+    private static Color GetLight(DrawContext context, ThemeColor color)
+    {
+        var light = context.GetColor(ThemeColor.GlowSignal);
+        return color == ThemeColor.Signal ? light : context.GetColor(color).WithAlpha(light.A);
+    }
+
     /// <summary>Draws the light around the front of the piece. It moves with it.</summary>
     /// <param name="control">The progress bar.</param>
     /// <param name="context">What it draws with.</param>
@@ -112,6 +163,6 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
         ArgumentNullException.ThrowIfNull(control);
         var center = place.Right + ((LeaningMarks.GetLean(place.Height) - Mark) / 2);
         center = control.IsRightToLeft ? context.Bounds.Right - center : center;
-        context.Shadow(RectF64.FromSize(center - 2, place.Top, 4, place.Height), 2, new Shadow { Color = context.GetColor(ThemeColor.GlowSignal), Blur = 10 });
+        context.Shadow(RectF64.FromSize(center - 2, place.Top, 4, place.Height), 2, new Shadow { Color = GetLight(context, ProgressShape.GetColor(control)), Blur = 10 });
     }
 }

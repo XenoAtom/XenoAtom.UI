@@ -374,6 +374,13 @@ public class UIStrings
     /// <summary>Gets what a screen reader says for a <see cref="Controls.Image"/> whose file cannot be shown.</summary>
     public virtual string ImageHasFailed => "This image cannot be shown.";
 
+    /// <summary>Gets what a screen reader says of the step at which the work is.</summary>
+    /// <param name="name">The name of the step.</param>
+    /// <param name="step">Its number, from 1 on.</param>
+    /// <param name="count">How many there are.</param>
+    /// <returns>Such as "Check, step 2 of 3".</returns>
+    public virtual string GetStep(string name, int step, int count) => $"{name}, step {step} of {count}";
+
     /// <summary>Gets what a screen reader says for a measured value, such as the one of a <see cref="Controls.Meter"/>.</summary>
     /// <param name="value">The value, as it is written.</param>
     /// <param name="maximum">The largest value, or <see langword="null"/> when it says nothing.</param>
@@ -396,7 +403,7 @@ public class UIStrings
     /// <summary>Gets what a screen reader says for a measured value that is not there.</summary>
     public virtual string NoSignal => "No signal";
 
-    /// <summary>Gets what a screen reader says for a <see cref="Controls.Scope"/> that stands still because somebody looks at it.</summary>
+    /// <summary>Gets what a screen reader says for what waits until somebody goes on with it: a <see cref="Controls.Scope"/> that stands still, or the work of a <see cref="Controls.ProgressBar"/>.</summary>
     public virtual string Paused => "Paused";
 
     /// <summary>Gets the name of the seam of a <see cref="Controls.Splitter"/>. A screen reader says it.</summary>
