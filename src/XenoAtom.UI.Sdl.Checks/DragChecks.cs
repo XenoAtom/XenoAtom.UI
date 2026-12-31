@@ -20,6 +20,7 @@ internal static class DragChecks
         ("drag-text", static options => TakesFromAnotherProgram(options, "text", ["First line", "Second line"])),
         ("drag-windows", DragsBetweenWindows),
         ("drag-rows", MovesARow),
+        ("drag-box", SelectsWithARectangle),
         ("window-on-top", FindsTheWindowOnTop),
     ];
 
@@ -98,6 +99,47 @@ internal static class DragChecks
     }
 
     /// <summary>A row goes to a place that can only be seen after the list has scrolled below the pointer.</summary>
+    private static void SelectsWithARectangle(CheckOptions options)
+    {
+        var tiles = new TileView<int, int>(new BindableList<int>(Enumerable.Range(0, 300)), static item => item, static item => new TextBlock(() => $"Tile {item.Value}") { Height = 40 })
+            { TileWidth = 80, Spacing = 12, Width = 300, Height = 200, SelectionMode = SelectionMode.Several }.DragItems(static items => new DragData(string.Join(' ', items)));
+        CheckRun.Start(options, () => Create("Tiles", tiles), async (run, window) =>
+        {
+            RequireLinux(run);
+            await Place(run, window, Left);
+            var (origin, viewport, first) = (tiles.ScrollPart.GetPositionInWindow(), tiles.ScrollPart.Viewport, tiles.Rows.GetBounds(0));
+
+            // From the room between the first two, down to the edge, where it scrolls, and back to the middle.
+            var from = new PointF64(origin.X + first.Right + 6, origin.Y + first.Center.Y);
+            var edge = new PointF64(from.X + 40, origin.Y + viewport.Bottom - 4);
+            await Drag(run, window, from, edge);
+            await run.Until(() => tiles.ScrollPart.Offset.Y > 400);
+            await Move(run, window, edge, new PointF64(edge.X, origin.Y + (viewport.Height / 2)));
+            await run.Settle();
+            CheckRun.IsTrue(tiles.Rows.Frame is not null, "The user sees the rectangle.");
+            await run.ShowsItsScene(window);
+            run.User.Release(PointerButton.Left);
+            await run.Until(() => tiles.Rows.Frame is null);
+            var columns = tiles.Rows.GetLine(0).Last + 1;
+            var keys = tiles.Selection.Keys.Order().ToArray();
+            CheckRun.IsTrue(keys.Length > 5, $"{keys.Length}");
+            CheckRun.AreEqual(string.Join(' ', Enumerable.Range(0, keys.Length).Select(line => (line * columns) + 1)), string.Join(' ', keys));
+
+            // Escape goes back, and the button that goes up later does nothing.
+            await Task.Delay(500);
+            var place = tiles.ScrollPart.Offset.Y;
+            var gap = new PointF64(from.X, origin.Y + (viewport.Height / 2));
+            await Drag(run, window, gap, new PointF64(origin.X + 20, gap.Y + 20));
+            await run.Until(() => tiles.Rows.Frame is not null);
+            run.User.Type(Key.Escape);
+            await run.Until(() => tiles.Rows.Frame is null);
+            run.User.Release(PointerButton.Left);
+            await run.Settle();
+            CheckRun.AreEqual(string.Join(' ', keys), string.Join(' ', tiles.Selection.Keys.Order()));
+            CheckRun.AreEqual(place, tiles.ScrollPart.Offset.Y);
+        });
+    }
+
     private static void MovesARow(CheckOptions options)
     {
         const double Height = 24;

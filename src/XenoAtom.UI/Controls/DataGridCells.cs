@@ -154,24 +154,56 @@ public abstract partial class DataGridCells : Control
     internal override void OnFocusLeft(Visual? next) => Row.Grid.OnFocusLeft(this, next);
 
     /// <summary>Finds the column at a place in this strip, or <see langword="null"/>.</summary>
-    internal DataGridColumn? FindColumn(double x)
-    {
-        if (Columns.Bind.Places.Peek() is not { } places)
-        {
-            return null;
-        }
+    internal DataGridColumn? FindColumn(double x) => FindCell(x) is (>= 0 and var index, _) ? Columns.Bind.Places.Peek()!.Items[index].Column : null;
 
-        var start = IsFrozen ? 0 : places.FrozenWidth;
-        x = start + (IsRightToLeft ? Size.Width - x : x);
-        foreach (var place in places.Items[(IsFrozen ? 0 : places.Frozen)..(IsFrozen ? places.Frozen : places.Items.Length)])
+    /// <summary>Finds the cell at a place in this strip, and where the place is in it, from its start.</summary>
+    /// <returns>The index of the column, or -1.</returns>
+    private (int Index, double Inside) FindCell(double x)
+    {
+        if (Columns.Bind.Places.Peek() is { } places)
         {
-            if (x >= place.Left && x < place.Right)
+            x = (IsFrozen ? 0 : places.FrozenWidth) + (IsRightToLeft ? Size.Width - x : x);
+            for (var i = IsFrozen ? 0 : places.Frozen; i < (IsFrozen ? places.Frozen : places.Items.Length); i++)
             {
-                return place.Column;
+                if (places.Items[i] is var place && x >= place.Left && x < place.Right)
+                {
+                    return (i, x - place.Left);
+                }
             }
         }
 
-        return null;
+        return (-1, 0);
+    }
+
+    /// <summary>Gets whether a cell shows nothing at a place in this strip, such as beside a short text, or whether no column is there.</summary>
+    internal bool IsFree(double x)
+    {
+        var (index, inside) = FindCell(x);
+        if (index < 0)
+        {
+            return true;
+        }
+
+        var (column, _, width) = Columns.Bind.Places.Peek()!.Items[index];
+        if (Find(column) is { } visual)
+        {
+            var place = visual.Bind.Position.Peek().X;
+            return x < place || x >= place + visual.Bind.Size.Peek().Width;
+        }
+
+        // It is asked how wide it is, as for a column that is as wide as its content.
+        using var untracked = Run.Untracked();
+        Begin(index, 0, double.PositiveInfinity);
+        ShowCell(column, new DataGridCell(this));
+        var room = Math.Max(0, width - (2 * Side));
+        var needed = Math.Min(_needed, room);
+        var start = Side + ((room - needed) * column.ShownAlign switch
+        {
+            TextAlign.End => 1,
+            TextAlign.Center => .5,
+            _ => 0,
+        });
+        return inside < start || inside >= start + needed;
     }
 
     /// <summary>For the renderer: finds out how high the cells are, and how wide those of a column are whose width goes by its content.</summary>
