@@ -54,17 +54,17 @@ internal sealed class TypeBar(Func<TypeBar.Parts?> get) : Visual
         }
 
         using var clip = context.Recorder.Clip(new RoundedRectF64(bounds, Thickness / 2), context.Transform);
-        var left = bounds.Left;
+        var start = 0.0;
         for (var type = 0; type < parts.Sizes.Count; type++)
         {
-            Draw(context, parts.Sizes[type], FileHues.Get((FileType)type), ref left, parts.Total);
+            Draw(context, parts.Sizes[type], FileHues.Get((FileType)type), ref start, parts.Total);
         }
 
         // What is used and belongs to no type that somebody has counted.
-        Draw(context, parts.Used - parts.Sizes.Sum(), ThemeColor.InkFaint, ref left, parts.Total);
+        Draw(context, parts.Used - parts.Sizes.Sum(), ThemeColor.InkFaint, ref start, parts.Total);
     }
 
-    private static void Draw(DrawContext context, long size, ThemeColor hue, ref double left, long total)
+    private void Draw(DrawContext context, long size, ThemeColor hue, ref double start, long total)
     {
         var width = context.Bounds.Width * size / total;
         if (width < .5)
@@ -72,8 +72,9 @@ internal sealed class TypeBar(Func<TypeBar.Parts?> get) : Visual
             return;
         }
 
-        context.Fill(new RectF64(left, context.Bounds.Top, left + Math.Max(1, width - Seam), context.Bounds.Bottom), hue);
-        left += width;
+        var (bounds, part) = (context.Bounds, Math.Max(1, width - Seam));
+        context.Fill(RectF64.FromSize(IsRightToLeft ? bounds.Right - start - part : bounds.Left + start, bounds.Top, part, bounds.Height), hue);
+        start += width;
     }
 
     /// <summary>What a bar shows.</summary>
