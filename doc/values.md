@@ -4,6 +4,7 @@
 enum Update { AtNight, Ask, Never }
 enum View { List, Grid, Details }
 sealed record Device(string Output);
+State<double> gain = new(-6);
 State<Device> device = new(new("Speakers"));
 State<string> file = new(""), host = new("");
 string[] names = [];
@@ -160,11 +161,31 @@ fader.Committed += (_, _) => Save(gain.Value);
 - **Value and event:** `Value` changes while the cap moves. `Committed` comes once at the end: when the button or the key goes up, or after a value of a screen reader. Do there what takes long.
 - **Pointer:** a press on the track brings the cap. Escape while the hand holds it goes back to the value before. A double click goes to the `DefaultValue`, which has a mark.
 - **A finger** moves the cap. When it goes in the other direction, it scrolls what is around, and the value stays.
-- **Keys:** the arrows go one `Step`, Page Up and Page Down ten, Home and End to the ends. Without a `Step`, an arrow goes a hundredth of the range.
+- **Keys:** the arrows go one `Step`, Page Up and Page Down ten, Home and End to the ends. Without a `Step`, an arrow goes a hundredth of the range, and with Shift a tenth of that.
 - **Marks:** `MarkDistance` has a mark for each such step.
 - **Direction:** `IsVertical` has the largest value at the top. From right to left, it is at the left.
 - **Room:** it takes all that there is in its direction. Set `Width` or `Height` for a fixed length.
 - **Text:** `Format` is what a screen reader says for a value.
+
+A `Dial` is the round one, for a gain, a balance or an angle. It needs less room, and has the same values, keys and events:
+
+```csharp
+var balance = new State<double>(0);
+var angle = new State<double>(45);
+
+var knobs = new HStack(
+    new Dial(gain) { Name = "Gain", Minimum = -60, Maximum = 12, Step = .5, DefaultValue = 0 },
+    new Dial(balance) { Name = "Balance", Minimum = -100, Maximum = 100, Step = 1, FillFrom = 0, DefaultValue = 0 },
+    new Dial(angle) { Name = "Angle", Maximum = 360, Step = 1, IsEndless = true }) { Spacing = 16 };
+```
+
+- **Pointer:** a drag up or to the right is more, and it can begin anywhere on the dial. 200 units of the hand are the whole range, for each size of the dial. With Shift it is ten times as far.
+- **Without an end:** with `IsEndless` the mark follows the pointer around the center, and after the largest value comes the smallest.
+- **From the middle:** `FillFrom` is the value from which its track is filled.
+- **`Kind`:** `Cap` is a knob in a track. `Ring` is only the track with a handle. `Lights` has small lights around the knob.
+- **Number:** `ShowsValue` writes the value on a dial that is large enough, with `Format`. `Content` puts something else there.
+- **Colors:** `Color` is the one of the track, and `Colors` has [several](live-values.md#several-colors).
+- **The wheel** scrolls the page, and does not turn it.
 
 ## A number that is written
 

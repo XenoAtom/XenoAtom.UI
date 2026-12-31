@@ -112,6 +112,9 @@ Job service = null!;
 sealed record Job(int Restarts);
 sealed class RestartOptions(Job service) : Component { protected override Visual Build() => $"{service}"; }
 
+// only for: src/XenoAtom.UI/Controls/ColorScale.cs
+State<double> drive = new(0);
+
 // only for: src/XenoAtom.UI/Controls/ComboBoxOfT.cs
 Country[] countries = null!;
 sealed record Country(string Name);
@@ -120,6 +123,9 @@ sealed record Country(string Name);
 State<Kind> kind = new(default);
 string text = "";
 enum Kind { Text, File }
+
+// only for: src/XenoAtom.UI/Controls/Dial.cs
+State<double> gain = new(0), balance = new(0), angle = new(0);
 
 // only for: src/XenoAtom.UI/Controls/EdgeLayout.cs
 Visual bar = null!, pages = null!, content = null!;
@@ -332,11 +338,14 @@ GeometryPath path = null!;
 sealed partial class Dot : Component { [Bindable] public partial bool IsLit { get; set; } protected override Visual Build() => "•"; }
 
 // only for: src/XenoAtom.UI/Rendering/DrawContext.cs
-// in: class Look : ControlRenderer<Dial> { public override void Render(Dial control, DrawContext context)
-int Thumb = 1, Needle = 2;
+// in: class Look : ControlRenderer<Lever> { public override void Render(Lever control, DrawContext context)
+int Thumb = 1, Needle = 2, Light = 3;
+PointF64 center = default;
+double radius = 60, length = 50;
+GeometryPath arc = null!;
 TimeSpan now = default;
 RectF64 caret = default;
-abstract class Dial : Control { public bool IsOn => true; public double Value => 1; }
+abstract class Lever : Control { public bool IsOn => true; public double Value => 1; public double Fraction => 1; }
 
 // only for: src/XenoAtom.UI/Rendering/SkinPart.cs
 sealed class PlainKnob : ControlRenderer<Knob> { public static readonly PlainKnob Default = new(); public override void Render(Knob knob, DrawContext context) { } }
