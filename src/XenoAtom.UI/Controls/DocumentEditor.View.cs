@@ -30,6 +30,9 @@ public abstract partial class DocumentEditor
     // How much of the view is below what stands in the corner, with the space around it.
     private SizeF64 _corner;
 
+    // The space around the text that the renderer has asked for, without the one for the corner.
+    private InsetsF64 _padding;
+
     // Whether the main caret has to come into view.
     private bool _reveals;
 
@@ -65,18 +68,16 @@ public abstract partial class DocumentEditor
     /// <summary>For a renderer: measures the text and its scroll bars. The size does not depend on the letters, because an editor that grows with each one would push away what is beside it.</summary>
     /// <param name="context">The context of <see cref="ControlRenderer{TControl}.Measure"/>.</param>
     /// <param name="padding">The space around the text, which scrolls with it.</param>
-    /// <param name="cornerSpace">The space around <see cref="CornerPart"/>, which is above the end of the first rows. While there is one, the text can be scrolled down below it, so that it hides nothing for ever.</param>
     /// <returns>The size. It is as high as the text, but not less than a few rows, and not more than a page, or than its rows when it is a field.</returns>
-    public SizeHints MeasureContent(MeasureContext context, InsetsF64 padding, InsetsF64 cornerSpace)
+    public SizeHints MeasureContent(MeasureContext context, InsetsF64 padding)
     {
-        _corner = default;
-        if (CornerPart is { } corner)
+        _padding = padding;
+        if (CornerPart is null)
         {
-            var needed = context.Measure(corner, context.Constraints.Deflate(cornerSpace)).Natural;
-            _corner = new SizeF64(needed.Width + cornerSpace.Right, needed.Height + cornerSpace.Top);
+            _corner = default;
+            SetPadding(padding);
         }
 
-        SetPadding(new InsetsF64(padding.Left, padding.Top + _corner.Height, padding.Right, padding.Bottom));
         var hints = context.Measure(ScrollPart, context.Constraints);
 
         var style = GetStyle(context.Sizes);
@@ -96,6 +97,25 @@ public abstract partial class DocumentEditor
             // The label of a field stands at the first line.
             Baseline = IsField ? padding.Top + Window!.Application!.Texts.GetBaseline(style) : null,
         };
+    }
+
+    /// <summary>For a renderer: arranges the text and its scroll bars, and <see cref="CornerPart"/> above the end of the first rows. While there is one, the text can be scrolled down below it, so that it hides nothing for ever.</summary>
+    /// <param name="context">The context of <see cref="ControlRenderer{TControl}.Arrange"/>.</param>
+    /// <param name="bounds">The place of the text and its scroll bars.</param>
+    /// <param name="cornerSpace">The space around <see cref="CornerPart"/> in the bounds of the editor.</param>
+    public void ArrangeContent(ArrangeContext context, RectF64 bounds, InsetsF64 cornerSpace)
+    {
+        if (CornerPart is { } corner)
+        {
+            // How high it is depends on the width that the editor gets. The one who lays it out can ask for other widths too, and each answer would change the space of the other ones.
+            var place = context.Bounds.Deflate(cornerSpace);
+            var needed = context.Measure(corner, new LayoutConstraints(place.Size)).Natural;
+            _corner = new SizeF64(needed.Width + cornerSpace.Right, needed.Height + cornerSpace.Top);
+            SetPadding(new InsetsF64(_padding.Left, _padding.Top + _corner.Height, _padding.Right, _padding.Bottom));
+            context.Arrange(corner, place, HorizontalAlignment.End, VerticalAlignment.Top);
+        }
+
+        context.Arrange(ScrollPart, bounds, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
     }
 
     /// <summary>Sets the space around the text. What the user sees stays where it is.</summary>

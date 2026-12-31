@@ -1,0 +1,5081 @@
+// What others can use of XenoAtom.UI
+//
+// doc/development.md, "The public API", says how this file is written. A test compares it with the code.
+//
+// [Bindable]     Bind has the property. A visual has two fluent methods too, X(Source<T>) and X(Func<T>), when others can set it and it is no delegate.
+// [RoutedEvent]  There is the field XEvent and the fluent method OnX(handler).
+// record A(...)  The parameters are properties too, and the members that the compiler writes are there.
+// Not here:      what is public without the word "public", and an override that changes nothing for a caller.
+
+namespace XenoAtom.UI
+
+sealed class Application // only the library creates one
+  IReadOnlyList<BackgroundTask> BackgroundTasks { get; }
+  IPlatformClipboard? Clipboard { get; }
+  IPlatformColorSampler? ColorSampler { get; }
+  CommandCollection Commands { get; }
+  static Application Current { get; }
+  Dispatcher Dispatcher { get; }
+  PlatformFeatures Features { get; }
+  SystemLook FollowSystem { get; set; }
+  GraphicsInfo? Graphics { get; }
+  bool HasFileDialogs { get; }
+  AppIdentity? Identity { get; }
+  ApplicationInfo Info { get; }
+  KeyboardStyle KeyboardStyle { get; }
+  IPlatformLauncher? Launcher { get; }
+  bool? ReducesMotion { get; set; }
+  SystemSettings SystemSettings { get; }
+  Theme Theme { get; }
+  TimeProvider TimeProvider { get; }
+  IPlatformTrash? Trash { get; }
+  IReadOnlyList<Window> Windows { get; }
+  event Action<Exception> Failed
+  event Action<ActivationRequest> Opened
+  static void Run(IWindowPlatform platform, ApplicationInfo info, Func<Window> create)
+  static void Run(IWindowPlatform platform, Func<Window> create)
+  void Show(Window window)
+  void Shutdown()
+  Application Use(ControlRenderer renderer)
+  Application Use(IControlStyle style)
+  Application Use(Skin skin)
+  Application Use(Theme light, Theme dark)
+  Application Use(Theme theme)
+  Application Use(UIStrings strings)
+
+sealed class BackgroundTask // only the library creates one
+  CancellationToken CancellationToken { get; }
+  Task<BackgroundTaskState> Completion { get; }
+  string? Detail { get; }
+  Exception? Error { get; }
+  string Name { get; }
+  double? Progress { get; }
+  BackgroundTaskState State { get; }
+  TimeSpan? TimeLeft { get; }
+  Window Window { get; }
+  void Cancel()
+  void Remove()
+  void Report(double progress)
+  void Report(double progress, string? detail)
+  void Report(long done, long total, string? detail)
+  static BackgroundTask Start(Visual owner, string name, Func<BackgroundTask, Task> work)
+  void TryAgain()
+
+enum BackgroundTaskState { Running, Canceling, Done, Canceled, Failed }
+
+sealed class ChartData
+  ChartData()
+  ChartData(ReadOnlySpan<ChartPoint> points)
+  ChartData(int capacity)
+  int? Capacity { get; }
+  int Count { get; }
+  bool Add(DateTimeOffset time, double y)
+  bool Add(double x, double y)
+  void Clear()
+  int CopyTo(Span<ChartPoint> destination)
+  void Fill(ReadOnlySpan<ChartPoint> points)
+  void Fill(double start, double step, ReadOnlySpan<double> values)
+
+readonly record struct ChartPoint(double X, double Y)
+  ChartPoint(DateTimeOffset time, double y)
+  static DateTimeOffset GetTime(double x)
+  static double GetX(DateTimeOffset time)
+
+sealed class ClipboardData
+  ClipboardData()
+  const string Png = "image/png"
+  FileList? Files { get; init; }
+  IReadOnlyDictionary<string, ReadOnlyMemory<byte>> Formats { get; }
+  bool IsCut { get; init; }
+  string? Text { get; init; }
+  ReadOnlyMemory<byte> this[string format] { init; }
+
+readonly record struct ClipboardFiles(FileList Files, bool IsCut)
+  static ClipboardFiles None { get; }
+
+static class Clock
+  static double Seconds { get; }
+
+sealed class CommandPalette
+  CommandPalette()
+  bool IsOpen { get; }
+  double Width { get; init; }
+  event EventHandler Closed
+  CommandPalette Add(MenuBar bar)
+  CommandPalette Add(string group, Func<IEnumerable<Command>> find)
+  void Close()
+  void Open(Window window)
+
+enum Density { Compact, Regular, Touch }
+
+sealed class Dialog
+  Dialog(string title, Visual? content, params ReadOnlySpan<DialogButton> buttons)
+  bool IsAnsweredByPerson { get; }
+  bool IsOpen { get; }
+  string Title { get; }
+  void Answer(DialogButton button)
+  static Task<DialogButton> AskAsync(Visual owner, string question, params ReadOnlySpan<DialogButton> buttons)
+  static Task<DialogButton> AskAsync(Visual owner, string question, string details, params ReadOnlySpan<DialogButton> buttons)
+  void Close()
+  Task<DialogButton> ShowAsync()
+  Task<DialogButton> ShowAsync(Visual owner)
+
+sealed record DialogButton(string Text)
+  Func<bool>? CanChoose { get; init; }
+  static DialogButton Cancel { get; }
+  static DialogButton Close { get; }
+  static DialogButton Discard { get; }
+  bool IsDangerous { get; init; }
+  bool IsMain { get; init; }
+  bool IsSafe { get; init; }
+  static DialogButton No { get; }
+  static DialogButton OK { get; }
+  static DialogButton Save { get; }
+  static DialogButton Yes { get; }
+  bool Equals(DialogButton? other)
+
+sealed class DragData
+  DragData(object content, params ReadOnlySpan<object> others)
+  DropEffect Allowed { get; init; }
+  Action<DropEffect>? Ended { get; init; }
+  Visual? Picture { get; init; }
+  string? Text { get; init; }
+  T? Find<T>() where T : class
+
+static class DragDropFluent
+  extension<T>(T self) where T : Visual
+    T Drag(Func<DragData?> create)
+    T Drop<TData>(Action<DropEvent, TData> drop) where TData : class
+    T Drop<TData>(Action<DropEvent, TData?> over, Action<DropEvent, TData> drop) where TData : class
+  extension(Visual self)
+    bool CopyToClipboard()
+    bool CutToClipboard()
+    bool PasteFromClipboard()
+
+[Flags] enum DropEffect { None, Copy, Move, Link = 4 }
+
+sealed class DropEvent // only the library creates one
+  DropEffect Allowed { get; }
+  DropEffect Effect { get; set; }
+  bool IsFromOutside { get; }
+  bool IsPaste { get; }
+  RectF64? Mark { get; set; }
+  KeyModifiers Modifiers { get; }
+  PointF64 Position { get; }
+  Visual Target { get; }
+  PointF64 GetPosition(Visual visual)
+
+sealed class FileDialog
+  FileDialog(FileDialogKind kind)
+  bool AllowsSeveral { get; init; }
+  ImmutableArray<FileDialogFilter> Filters { get; init; }
+  FileDialogKind Kind { get; }
+  FileGrant? StartFolder { get; init; }
+  string? SuggestedName { get; init; }
+  string? Title { get; init; }
+  static ValueTask<FileGrant?> OpenAsync(Visual owner, params ReadOnlySpan<FileDialogFilter> filters)
+  static ValueTask<FileGrant?> OpenFolderAsync(Visual owner)
+  static ValueTask<FileList> OpenSeveralAsync(Visual owner, params ReadOnlySpan<FileDialogFilter> filters)
+  static ValueTask<FileGrant?> SaveAsync(Visual owner, string? suggestedName, params ReadOnlySpan<FileDialogFilter> filters)
+  ValueTask<FileList> ShowAsync(Visual owner, CancellationToken cancellationToken = default)
+
+readonly record struct FileDialogFilter(string Name, ImmutableArray<string> Extensions)
+
+enum FileDialogKind { Open, Save, Folder }
+
+class FileGrant
+  protected FileGrant(string name, string? path)
+  FileGrant(string path)
+  string Name { get; }
+  string? Path { get; }
+  Uri? GetLink()
+  virtual ValueTask<FileStamp?> GetStampAsync(CancellationToken cancellationToken = default)
+  virtual ValueTask<Stream> OpenReadAsync(CancellationToken cancellationToken = default)
+  virtual ValueTask<Stream> OpenWriteAsync(CancellationToken cancellationToken = default)
+  virtual ValueTask ReplaceAsync(Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken = default)
+
+static class FileIcons
+  static IconData Get(ReadOnlySpan<char> name)
+
+sealed class FileList : IReadOnlyList<FileGrant>
+  FileList(IEnumerable<FileGrant> files)
+  FileList(IEnumerable<string> paths)
+  int Count { get; }
+  static FileList Empty { get; }
+  FileGrant this[int index] { get; }
+  ImmutableArray<FileGrant>.Enumerator GetEnumerator()
+
+readonly record struct FileStamp(long Length, DateTimeOffset LastWriteTime)
+
+enum FlowDirection : byte { Inherited, LeftToRight, RightToLeft }
+
+static class Fluent
+  extension<T>(T self) where T : Visual
+    T Id(string id)
+    T Margin(double margin)
+    T Use(ControlRenderer renderer)
+    T Use(IControlStyle style)
+    T Use(Skin skin)
+    T Use(Theme theme)
+    T Use(UIStrings strings)
+  extension<T>(T self) where T : Panel
+    T Padding(double padding)
+  extension(Plate self)
+    Plate Padding(double padding)
+  extension(Link self)
+    Link Click(Action action)
+  extension(Button self)
+    Button Click(Action action)
+    Button Primary()
+  extension(SplitButton self)
+    SplitButton Click(Action action)
+    SplitButton Primary()
+
+readonly record struct HistoryPoint(TimeSpan Time, double Value)
+
+enum HorizontalAlignment : byte { Auto, Start, Center, End, Stretch }
+
+interface IControlStyle
+
+sealed class IconData
+  IconData(string path)
+  double Grid { get; init; }
+  bool IsDirectional { get; init; }
+  bool IsFilled { get; init; }
+  double LineWidth { get; init; }
+  string Path { get; }
+
+static class Icons
+  static IconData Accessibility { get; }
+  static IconData Agent { get; }
+  static IconData AlignCenter { get; }
+  static IconData AlignLeft { get; }
+  static IconData AlignRight { get; }
+  static IconData Archive { get; }
+  static IconData Attach { get; }
+  static IconData Battery { get; }
+  static IconData Bell { get; }
+  static IconData Block { get; }
+  static IconData Bluetooth { get; }
+  static IconData Bold { get; }
+  static IconData Bolt { get; }
+  static IconData Book { get; }
+  static IconData Bookmark { get; }
+  static IconData Box { get; }
+  static IconData Branch { get; }
+  static IconData Brush { get; }
+  static IconData Bug { get; }
+  static IconData Calculator { get; }
+  static IconData Calendar { get; }
+  static IconData Camera { get; }
+  static IconData Card { get; }
+  static IconData ChartBar { get; }
+  static IconData ChartLine { get; }
+  static IconData ChartPie { get; }
+  static IconData Check { get; }
+  static IconData Checklist { get; }
+  static IconData ChevronDown { get; }
+  static IconData ChevronLeft { get; }
+  static IconData ChevronRight { get; }
+  static IconData ChevronUp { get; }
+  static IconData Chip { get; }
+  static IconData Clock { get; }
+  static IconData Close { get; }
+  static IconData Cloud { get; }
+  static IconData Code { get; }
+  static IconData Collapse { get; }
+  static IconData Columns { get; }
+  static IconData Commit { get; }
+  static IconData Compass { get; }
+  static IconData Contrast { get; }
+  static IconData Copy { get; }
+  static IconData Crop { get; }
+  static IconData Cursor { get; }
+  static IconData Cut { get; }
+  static IconData Display { get; }
+  static IconData Download { get; }
+  static IconData Drop { get; }
+  static IconData Edit { get; }
+  static IconData Error { get; }
+  static IconData ExitFullScreen { get; }
+  static IconData External { get; }
+  static IconData Eye { get; }
+  static IconData EyeOff { get; }
+  static IconData Eyedropper { get; }
+  static IconData Faders { get; }
+  static IconData FastForward { get; }
+  static IconData File { get; }
+  static IconData FilePlus { get; }
+  static IconData Filter { get; }
+  static IconData Flag { get; }
+  static IconData Flip { get; }
+  static IconData Folder { get; }
+  static IconData FolderOpen { get; }
+  static IconData FolderPlus { get; }
+  static IconData FullScreen { get; }
+  static IconData Gauge { get; }
+  static IconData Globe { get; }
+  static IconData Grid { get; }
+  static IconData Grip { get; }
+  static IconData Headphones { get; }
+  static IconData Heart { get; }
+  static IconData Help { get; }
+  static IconData History { get; }
+  static IconData Home { get; }
+  static IconData Image { get; }
+  static IconData Inbox { get; }
+  static IconData Indent { get; }
+  static IconData Info { get; }
+  static IconData Italic { get; }
+  static IconData Justify { get; }
+  static IconData Key { get; }
+  static IconData Keyboard { get; }
+  static IconData Laptop { get; }
+  static IconData Layers { get; }
+  static IconData Left { get; }
+  static IconData Link { get; }
+  static IconData List { get; }
+  static IconData ListNumbered { get; }
+  static IconData Lock { get; }
+  static IconData Log { get; }
+  static IconData Mail { get; }
+  static IconData Maximize { get; }
+  static IconData Menu { get; }
+  static IconData Message { get; }
+  static IconData Metronome { get; }
+  static IconData Microphone { get; }
+  static IconData MicrophoneOff { get; }
+  static IconData Minus { get; }
+  static IconData Mobile { get; }
+  static IconData Moon { get; }
+  static IconData More { get; }
+  static IconData MoreVertical { get; }
+  static IconData Mouse { get; }
+  static IconData Mute { get; }
+  static IconData Network { get; }
+  static IconData Note { get; }
+  static IconData Ok { get; }
+  static IconData Outdent { get; }
+  static IconData Overview { get; }
+  static IconData Palette { get; }
+  static IconData Panel { get; }
+  static IconData Paste { get; }
+  static IconData Pause { get; }
+  static IconData Piano { get; }
+  static IconData Pin { get; }
+  static IconData Place { get; }
+  static IconData Play { get; }
+  static IconData Plug { get; }
+  static IconData Plus { get; }
+  static IconData Power { get; }
+  static IconData Print { get; }
+  static IconData Quote { get; }
+  static IconData Record { get; }
+  static IconData Redo { get; }
+  static IconData Repeat { get; }
+  static IconData Reply { get; }
+  static IconData Restore { get; }
+  static IconData Rewind { get; }
+  static IconData Right { get; }
+  static IconData Save { get; }
+  static IconData Search { get; }
+  static IconData Send { get; }
+  static IconData Services { get; }
+  static IconData Settings { get; }
+  static IconData Share { get; }
+  static IconData Shield { get; }
+  static IconData Shuffle { get; }
+  static IconData Sidebar { get; }
+  static IconData SignIn { get; }
+  static IconData SignOut { get; }
+  static IconData SkipBack { get; }
+  static IconData SkipForward { get; }
+  static IconData Sort { get; }
+  static IconData Sound { get; }
+  static IconData Spark { get; }
+  static IconData Split { get; }
+  static IconData Star { get; }
+  static IconData Stop { get; }
+  static IconData Storage { get; }
+  static IconData Strike { get; }
+  static IconData Sun { get; }
+  static IconData Swap { get; }
+  static IconData Sync { get; }
+  static IconData Table { get; }
+  static IconData Tag { get; }
+  static IconData Target { get; }
+  static IconData Terminal { get; }
+  static IconData Text { get; }
+  static IconData Timer { get; }
+  static IconData Tool { get; }
+  static IconData Trash { get; }
+  static IconData Tree { get; }
+  static IconData Underline { get; }
+  static IconData Undo { get; }
+  static IconData Unlock { get; }
+  static IconData Up { get; }
+  static IconData UpDown { get; }
+  static IconData Update { get; }
+  static IconData Upload { get; }
+  static IconData User { get; }
+  static IconData UserPlus { get; }
+  static IconData Users { get; }
+  static IconData Video { get; }
+  static IconData Warning { get; }
+  static IconData Wave { get; }
+  static IconData Wifi { get; }
+  static IconData Wrap { get; }
+  static IconData ZoomIn { get; }
+  static IconData ZoomOut { get; }
+
+static class InputFluent
+  extension<T>(T self) where T : Visual
+    T Commands(params ReadOnlySpan<Command> commands)
+    T Cursor(Func<CursorShape?> cursor)
+    T Cursor(Source<CursorShape?> cursor)
+    T FocusScope(FocusScope scope)
+    T IsHitTestVisible(Func<bool> isHitTestVisible)
+    T IsHitTestVisible(Source<bool> isHitTestVisible)
+
+readonly record struct LayoutConstraints(double MaxWidth, double MaxHeight)
+  LayoutConstraints(SizeF64 size)
+  static LayoutConstraints Unbounded { get; }
+  LayoutConstraints Deflate(InsetsF64 insets)
+
+sealed class LiveHistory
+  LiveHistory(TimeSpan interval, int count)
+  LiveHistory(TimeSpan interval, int count, TimeProvider timeProvider)
+  int Capacity { get; }
+  int Count { get; }
+  TimeSpan Interval { get; }
+  TimeSpan Span { get; }
+  double Value { get; }
+  void Add(double value)
+  int CopyTo(Span<HistoryPoint> destination)
+  void Fill(ReadOnlySpan<double> values)
+  ValueTrend GetTrend(double tolerance)
+
+static class MenuFluent
+  extension<T>(T self) where T : Visual
+    T ContextMenu(Func<Menu?> create)
+    T ContextMenu(Menu menu)
+
+readonly record struct Motion
+  Motion(TimeSpan duration)
+  Motion(TimeSpan duration, double bounce)
+  double Bounce { get; }
+  TimeSpan Duration { get; }
+  static Motion Eighth { get; }
+  static Motion Grace { get; }
+  static Motion None { get; }
+  static Motion Quarter { get; }
+  static Motion Sixteenth { get; }
+  TimeSpan GetDuration(double tempo)
+
+readonly record struct MotionCurve
+  TimeSpan End { get; }
+  TimeSpan Start { get; }
+  double Target { get; }
+  static MotionCurve Ease(double from, double target, double speed, TimeSpan start, TimeSpan duration)
+  MotionPoint GetPoint(TimeSpan time)
+  static MotionCurve Linear(double from, double target, TimeSpan start, TimeSpan duration)
+  static MotionCurve Rest(double target)
+  static MotionCurve Spring(double from, double target, double speed, TimeSpan start, TimeSpan duration, double bounce, double tolerance)
+
+static class MotionFluent
+  extension<T>(T self) where T : Visual
+    T Animate(Motion motion)
+    T Opacity(Func<double> opacity)
+    T Opacity(Source<double> opacity)
+  extension<T>(T self) where T : Structure
+    T Transition(Transition transition, Motion coming, Motion leaving)
+    T Transition(Transition transition, Motion motion)
+
+readonly record struct MotionPoint(double Position, double Speed)
+
+sealed class Popup
+  Popup(Visual content)
+  Visual Content { get; }
+  bool IsDismissedOutside { get; init; }
+  bool IsOpen { get; }
+  InsetsF64 Padding { get; set; }
+  PopupSide Side { get; init; }
+  bool TakesKeyboard { get; init; }
+  event EventHandler Closed
+  void Close()
+  void Open(Visual owner)
+
+readonly record struct Pulse
+  double From { get; }
+  bool IsSoft { get; }
+  double Low { get; }
+  Motion Period { get; }
+  TimeSpan Start { get; init; }
+  double To { get; }
+  static Pulse Blink(Motion period)
+  static Pulse Breathe(Motion period, double low)
+  (double Opacity, TimeSpan Next) GetValue(TimeSpan time, double tempo)
+  static Pulse Step(Motion period, double from, double to, double low)
+
+enum Relief { None, Plate, Lit, Key, MainKey, KeyDown, Well, Cap, Selection, Choice, Float, Window, Live }
+
+sealed class SeenWatch : IDisposable // only the library creates one
+  PlatformFeatures MissingFeatures { get; }
+  TimeSpan SeenTime { get; }
+  void Dispose()
+  bool IsAnsweredByPerson(TimeSpan minimumTime)
+
+readonly record struct SizeHints
+  SizeHints(SizeF64 natural)
+  double? Baseline { get; init; }
+  double GrowX { get; init; }
+  double GrowY { get; init; }
+  SizeF64 Max { get; init; }
+  SizeF64 Min { get; init; }
+  SizeF64 Natural { get; init; }
+  double ShrinkX { get; init; }
+  double ShrinkY { get; init; }
+  bool WidthDependsOnHeight { get; init; }
+  SizeHints AtLeast(SizeF64 size)
+  SizeHints Inflate(InsetsF64 insets)
+
+[Flags] enum SystemLook { None, Mode, Accent, Contrast = 4, TextScale = 8, Density = 16, All = 31 }
+
+enum TextAlign : byte { Start, Center, End }
+
+static class TextFieldFluent
+  extension<T>(T self) where T : TextField
+    T IsClearable(bool value)
+    T Prefix(Visual? value)
+    T Suffix(Visual? value)
+
+enum TextKind
+  Inherited
+  Display
+  Headline
+  Title
+  Heading
+  Subheading
+  BodyLarge
+  Body
+  BodySmall
+  Label
+  LabelStrong
+  Caption
+  Overline
+  Code
+  Numeric
+  Readout
+
+sealed record TextRun
+  TextRun(string text)
+  ThemeColor Color { get; init; }
+  bool IsCode { get; init; }
+  bool IsEmphasized { get; init; }
+  bool IsStrong { get; init; }
+  bool IsStruck { get; init; }
+  Uri? Link { get; init; }
+  string Text { get; init; }
+  static implicit operator XenoAtom.UI.TextRun(string text)
+
+static class TextSelectionFluent
+  extension(TextBlock self)
+    TextBlock IsSelectable(bool value)
+  extension(Paragraph self)
+    Paragraph IsSelectable(bool value)
+  extension<T>(T self) where T : Visual
+    T SelectsText(bool value)
+
+delegate UIText TextSource()
+
+readonly record struct TextSpan(int Start, int Length)
+  ThemeColor Color { get; init; }
+  TextDecorations Decorations { get; init; }
+  bool IsMono { get; init; }
+  int Weight { get; init; }
+
+enum TextTrimming : byte { End, Middle, None }
+
+sealed record Theme // only the library creates one
+  bool AnimatesControls { get; init; }
+  static Theme Aubade { get; }
+  Density Density { get; init; }
+  Shadow FloatShadow { get; }
+  ThemeFonts Fonts { get; init; }
+  static Theme Marcato { get; }
+  ThemeMode Mode { get; }
+  string Name { get; init; }
+  static Theme Nocturne { get; }
+  ThemeSizes Sizes { get; }
+  double Tempo { get; init; }
+  double TextScale { get; init; }
+  Color this[ThemeColor color] { get; }
+  static Theme FromSeed(Color accent, Color signal, bool isDark)
+  Color GetTint(ThemeColor color)
+  Theme WithAccent(Color accent)
+
+readonly struct ThemeColor : IEquatable<ThemeColor>, IFormattable, IParsable<ThemeColor>
+  ThemeColor(Color color)
+  static ThemeColor Accent { get; }
+  static ThemeColor AccentDown { get; }
+  static ThemeColor AccentEdge { get; }
+  static ThemeColor AccentHover { get; }
+  static ThemeColor AccentInk { get; }
+  static ThemeColor AccentSoft { get; }
+  static ThemeColor Cap { get; }
+  static ThemeColor CapEdge { get; }
+  static ThemeColor CapLine { get; }
+  static ThemeColor CapValue { get; }
+  static ThemeColor Caution { get; }
+  static ThemeColor CautionInk { get; }
+  static ThemeColor CautionSoft { get; }
+  static ThemeColor Chart1 { get; }
+  static ThemeColor Chart2 { get; }
+  static ThemeColor Chart3 { get; }
+  static ThemeColor Chart4 { get; }
+  static ThemeColor Chart5 { get; }
+  static ThemeColor Chart6 { get; }
+  static ThemeColor Chassis { get; }
+  static ThemeColor Choice { get; }
+  static ThemeColor CodeName { get; }
+  static ThemeColor CodeType { get; }
+  static ThemeColor Edge { get; }
+  static ThemeColor Fault { get; }
+  static ThemeColor FaultInk { get; }
+  static ThemeColor FaultSoft { get; }
+  static ThemeColor Float { get; }
+  static ThemeColor GlowAccent { get; }
+  static ThemeColor GlowSignal { get; }
+  static ThemeColor Hover { get; }
+  static ThemeColor Inherited { get; }
+  static ThemeColor Ink { get; }
+  static ThemeColor InkFaint { get; }
+  static ThemeColor InkOff { get; }
+  static ThemeColor InkSoft { get; }
+  bool IsInherited { get; }
+  static ThemeColor Key { get; }
+  static ThemeColor KeyDown { get; }
+  static ThemeColor KeyEdge { get; }
+  static ThemeColor KeyHover { get; }
+  static ThemeColor Line { get; }
+  static ThemeColor LineStrong { get; }
+  static ThemeColor Ok { get; }
+  static ThemeColor OkInk { get; }
+  static ThemeColor OkSoft { get; }
+  static ThemeColor OnAccent { get; }
+  static ThemeColor OnFault { get; }
+  static ThemeColor OnSignal { get; }
+  static ThemeColor Plate { get; }
+  static ThemeColor PlateLow { get; }
+  static ThemeColor Rest { get; }
+  static ThemeColor Scrim { get; }
+  static ThemeColor Shade { get; }
+  static ThemeColor Signal { get; }
+  static ThemeColor SignalInk { get; }
+  static ThemeColor SignalSoft { get; }
+  static ThemeColor Well { get; }
+  bool Equals(ThemeColor other)
+  static ThemeColor Parse(string s)
+  string ToString(string? format, IFormatProvider? formatProvider)
+  static bool TryParse([NotNullWhen(true)] string? s, out ThemeColor result)
+  static bool operator ==(ThemeColor left, ThemeColor right)
+  static implicit operator ThemeColor(Color color)
+  static bool operator !=(ThemeColor left, ThemeColor right)
+
+sealed record ThemeFonts
+  ThemeFonts()
+  FontCollection? Collection { get; init; }
+  static ThemeFonts Default { get; }
+  string? Mono { get; init; }
+  string? Text { get; init; }
+
+enum ThemeMode { Light, Dark, HighContrast }
+
+sealed record ThemeSizes // only the library creates one
+  double CapRadius { get; init; }
+  double ChoiceRadius { get; init; }
+  required double Control { get; init; }
+  double ControlPadding { get; init; }
+  double ControlRadius { get; init; }
+  double Icon { get; init; }
+  double Lamp { get; init; }
+  required double MenuRow { get; init; }
+  double PlateRadius { get; }
+  required double Row { get; init; }
+  double Seam { get; init; }
+  double SmallIcon { get; init; }
+  required double TextScale { get; init; }
+  double WindowRadius { get; init; }
+  static ThemeSizes Get(Density density)
+  ThemeText GetText(TextKind kind)
+
+readonly record struct ThemeText(double Size, double LineHeight, int Weight, bool IsMono)
+  ThemeFonts? Fonts { get; init; }
+  bool IsCapitals { get; init; }
+  double LetterSpacing { get; init; }
+
+sealed class Toast // only the library creates one
+  bool IsOpen { get; }
+  bool StaysOpen { get; set; }
+  void Close()
+  static Toast Show(Visual owner, Visual content)
+  static Toast Show(Visual owner, Visual content, Command? action)
+  static Toast Show(Visual owner, string text)
+  static Toast Show(Visual owner, string text, Command? action)
+
+static class TooltipFluent
+  extension<T>(T self) where T : Visual
+    T Tooltip(Command command)
+    T Tooltip(Func<string?> text)
+    T Tooltip(string? text)
+
+readonly record struct Track
+  static Track Auto { get; }
+  static Track Fixed(double length)
+  Track Max(double length)
+  Track Min(double length)
+  static Track Share(double share)
+
+readonly record struct Transition
+  static Transition Fade { get; }
+  bool Fades { get; }
+  static Transition None { get; }
+  double Scale { get; }
+  SizeF64 Way { get; }
+  Transition And(Transition other)
+  static Transition Grow(double scale)
+  static Transition Slide(double x, double y)
+
+class UIStrings
+  UIStrings()
+  virtual string AddCaretAbove { get; }
+  virtual string AddCaretBelow { get; }
+  virtual string AllTabs { get; }
+  virtual string Alpha { get; }
+  virtual string BlackTextContrast { get; }
+  virtual string Blue { get; }
+  virtual string Brightness { get; }
+  virtual string Cancel { get; }
+  virtual string ChooseHint { get; }
+  virtual string Chroma { get; }
+  virtual string ChromaAndLightness { get; }
+  virtual string Clear { get; }
+  virtual string Close { get; }
+  virtual string CloseTab { get; }
+  virtual string ColorBefore { get; }
+  virtual string ColorModel { get; }
+  virtual string ColorText { get; }
+  virtual string ContrastDepends { get; }
+  virtual string Copy { get; }
+  virtual string CopyLinesDown { get; }
+  virtual string CopyLinesUp { get; }
+  virtual string Cut { get; }
+  virtual string DeleteLines { get; }
+  virtual string Discard { get; }
+  static UIStrings English { get; }
+  virtual string Find { get; }
+  virtual string FindCommand { get; }
+  virtual string FindNext { get; }
+  virtual string FindPrevious { get; }
+  virtual string FoldAll { get; }
+  virtual string FoldLines { get; }
+  virtual string GoToBracket { get; }
+  virtual string GoToLine { get; }
+  virtual string GoToNextNote { get; }
+  virtual string GoToPreviousNote { get; }
+  virtual string Green { get; }
+  virtual string Hue { get; }
+  virtual string HueStrip { get; }
+  virtual string ImageHasFailed { get; }
+  virtual string Incomplete { get; }
+  virtual string InsertLineAbove { get; }
+  virtual string InsertLineBelow { get; }
+  virtual string InvalidColor { get; }
+  virtual string InvalidNumber { get; }
+  virtual string InvalidValue { get; }
+  virtual string ItemHasFailed { get; }
+  virtual string ItemIsLoading { get; }
+  virtual string KeepRunning { get; }
+  virtual CultureInfo Language { get; }
+  virtual string LastUsed { get; }
+  virtual string LeaveWithTab { get; }
+  virtual string Lightness { get; }
+  virtual string LinesFolded { get; }
+  virtual string LinesShown { get; }
+  virtual string MatchCase { get; }
+  virtual string Maximize { get; }
+  virtual string Minimize { get; }
+  virtual string More { get; }
+  virtual string MoveLinesDown { get; }
+  virtual string MoveLinesUp { get; }
+  virtual string MoveNode { get; }
+  virtual string NextMonth { get; }
+  virtual string NextTab { get; }
+  virtual string No { get; }
+  virtual string NoCommandFound { get; }
+  virtual string NoData { get; }
+  virtual string NoPropertyFound { get; }
+  virtual string NoSignal { get; }
+  virtual string NoSuchChoice { get; }
+  virtual string NotSet { get; }
+  virtual string NothingOpensLink { get; }
+  virtual string OK { get; }
+  virtual string OtherActions { get; }
+  virtual string OtherCommands { get; }
+  virtual string PartHasFailed { get; }
+  virtual string Paste { get; }
+  virtual string Path { get; }
+  virtual string Pattern { get; }
+  virtual string Paused { get; }
+  virtual string PickColor { get; }
+  virtual string PreviousMonth { get; }
+  virtual string PreviousTab { get; }
+  virtual string Red { get; }
+  virtual string Redo { get; }
+  virtual string Replace { get; }
+  virtual string ReplaceAll { get; }
+  virtual string ReplaceInText { get; }
+  virtual string ReplaceWith { get; }
+  virtual string ResizeParts { get; }
+  virtual string Restore { get; }
+  virtual string RunHint { get; }
+  virtual string Saturation { get; }
+  virtual string SaturationAndBrightness { get; }
+  virtual string Save { get; }
+  virtual string Search { get; }
+  virtual string SelectAll { get; }
+  virtual string SelectAllMatches { get; }
+  virtual string SelectLines { get; }
+  virtual string SelectNextMatch { get; }
+  virtual string ShowAll { get; }
+  virtual string ShowColorAs { get; }
+  virtual string ShowCompletions { get; }
+  virtual string ShowHint { get; }
+  virtual string ShowReplace { get; }
+  virtual string SlowPattern { get; }
+  virtual string SortedAscending { get; }
+  virtual string SortedDescending { get; }
+  virtual string StopAndClose { get; }
+  virtual string SystemDialogIsOpen { get; }
+  virtual string TabIsNotSaved { get; }
+  virtual string TaskIsCanceled { get; }
+  virtual string TaskIsDone { get; }
+  virtual string TaskIsStopping { get; }
+  virtual string ThenKey { get; }
+  virtual string ToTheEnd { get; }
+  virtual string Today { get; }
+  virtual string ToggleComment { get; }
+  virtual string TryAgain { get; }
+  virtual string Undo { get; }
+  virtual string UnfoldAll { get; }
+  virtual string UnfoldLines { get; }
+  virtual string ValueIsReadOnly { get; }
+  virtual string WhiteTextContrast { get; }
+  virtual string WholeWords { get; }
+  virtual string Yes { get; }
+  virtual string GetDateRange(string? first, string? last)
+  virtual string GetDroppedLines(long count)
+  virtual string GetFileCount(string count)
+  virtual string GetFilterName(string title)
+  virtual string GetInvalidDate(string example)
+  virtual string GetInvalidTime(string example)
+  virtual string GetItemCount(string count)
+  virtual string GetKeyName(string name)
+  virtual string GetLineCount(string count)
+  virtual string GetMeasure(string value, string? maximum, string unit)
+  virtual string GetMeasureTrend(string measure, ValueTrend trend)
+  virtual string GetNewLines(long count)
+  virtual string GetNumberRange(string? minimum, string? maximum)
+  virtual string GetReadableText(bool isBlack, bool isWhite)
+  virtual string GetResetName(string name)
+  virtual string GetResultCount(string count, string? total)
+  virtual string GetRunningTask(string name)
+  virtual string GetRunningTasks(string count)
+  virtual string? GetSeverity(LogSeverity severity)
+  virtual string GetTimeLeft(TimeSpan left)
+  virtual string GetTimeRange(string? first, string? last)
+  virtual string GetWrongPattern(string place)
+  static UIStrings Of(Visual visual)
+
+sealed class UITimer
+  UITimer(TimeSpan interval, Action tick)
+  TimeSpan Interval { get; set; }
+  bool IsRepeating { get; init; }
+  bool IsRunning { get; }
+  void Start()
+  void Stop()
+
+enum VerticalAlignment : byte { Auto, Top, Center, Bottom, Stretch }
+
+static class VisibleText
+  static string Of(string text)
+  static string OfLines(string text)
+
+abstract class Visual : DispatcherObject, IRunNotifier
+  protected Visual()
+  Motion Animation { get; set; }
+  RectF64 Bounds { get; }
+  protected ReadOnlySpan<Visual> Children { get; }
+  [Bindable] bool ClipToBounds { get; set; }
+  CommandCollection Commands { get; }
+  CursorShape? Cursor { get; set; }
+  [Bindable] FlowDirection FlowDirection { get; set; }
+  FocusScope FocusScope { get; set; }
+  [Bindable] [DefaultValue(NaN)] double Grow { get; set; }
+  [Bindable] [DefaultValue(NaN)] double Height { get; set; }
+  [Bindable] HorizontalAlignment HorizontalAlignment { get; set; }
+  string? Id { get; set; }
+  bool IsCollapsed { get; }
+  bool IsEffectivelyEnabled { get; }
+  bool IsEffectivelyVisible { get; }
+  [Bindable] [DefaultValue(true)] bool IsEnabled { get; set; }
+  protected virtual bool IsFocusable { get; }
+  [Bindable] bool IsFocused { get; }
+  bool IsHitTestVisible { get; set; }
+  [Bindable] bool IsHovered { get; }
+  protected virtual bool IsPointerTarget { get; }
+  [Bindable] bool IsRightToLeft { get; }
+  protected virtual bool IsScrollTarget { get; }
+  protected virtual bool IsTextTarget { get; }
+  [Bindable] [DefaultValue(true)] bool IsVisible { get; set; }
+  [Bindable] InsetsF64 Margin { get; set; }
+  [Bindable] [DefaultValue(Infinity)] double MaxHeight { get; set; }
+  [Bindable] [DefaultValue(Infinity)] double MaxWidth { get; set; }
+  [Bindable] double MinHeight { get; set; }
+  [Bindable] double MinWidth { get; set; }
+  [Bindable] string? Name { get; set; }
+  double Opacity { get; set; }
+  Visual? Parent { get; }
+  protected virtual double PointerRadius { get; }
+  [Bindable] PointF64 Position { get; }
+  [Bindable] [DefaultValue(NaN)] double Shrink { get; set; }
+  [Bindable] SizeF64 Size { get; }
+  protected virtual DragDirections TouchDrag { get; }
+  [Bindable] VerticalAlignment VerticalAlignment { get; set; }
+  [Bindable] [DefaultValue(NaN)] double Width { get; set; }
+  Window? Window { get; }
+  protected virtual WindowPart? WindowPart { get; }
+  [RoutedEvent] event EventHandler<ContextRequestedEventArgs> ContextRequested
+  [RoutedEvent] event KeyEventHandler KeyDown
+  [RoutedEvent] event KeyEventHandler KeyUp
+  [RoutedEvent] event PointerEventHandler PointerClicked
+  [RoutedEvent] event PointerEventHandler PointerHeld
+  [RoutedEvent] event PointerEventHandler PointerMoved
+  [RoutedEvent] event PointerEventHandler PointerPressed
+  [RoutedEvent] event PointerEventHandler PointerReleased
+  [RoutedEvent] event PointerEventHandler PointerScrolled
+  [RoutedEvent(RoutingStrategy.Tunnel)] event KeyEventHandler PreviewKeyDown
+  [RoutedEvent(RoutingStrategy.Tunnel)] event PointerEventHandler PreviewPointerMoved
+  [RoutedEvent(RoutingStrategy.Tunnel)] event PointerEventHandler PreviewPointerPressed
+  protected void AddChild(Visual child)
+  void AddHandler<THandler>(RoutedEvent<THandler> routed, THandler handler) where THandler : Delegate
+  protected void CancelComposition()
+  protected void CapturePointer()
+  protected virtual void Describe(ref Semantics semantics)
+  bool Focus()
+  bool FocusFirst()
+  PointF64 GetPositionInWindow()
+  protected virtual TextInputRequest? GetTextInput()
+  protected bool HasListener(RoutedEvent routed)
+  protected void InsertChild(int index, Visual child)
+  protected virtual bool OnAction(in SemanticRequest request)
+  protected virtual void OnArrange(ArrangeContext context)
+  protected virtual void OnAttached()
+  protected virtual void OnDetached()
+  protected virtual void OnFocusLost()
+  protected virtual void OnKeyCanceled()
+  protected virtual void OnKeyDown(ref KeyEvent e)
+  protected virtual void OnKeyUp(ref KeyEvent e)
+  protected virtual SizeHints OnMeasure(MeasureContext context)
+  protected virtual void OnPointerCanceled()
+  protected virtual void OnPointerClicked(ref PointerEvent e)
+  protected virtual void OnPointerMoved(ref PointerEvent e)
+  protected virtual void OnPointerPressed(ref PointerEvent e)
+  protected virtual void OnPointerReleased(ref PointerEvent e)
+  protected virtual void OnPointerScrolled(ref PointerEvent e)
+  protected virtual void OnReloaded(Visual old)
+  protected virtual void OnRender(DrawContext context)
+  protected virtual void OnTextInput(in TextInputEvent e)
+  protected bool Raise(RoutedEvent<EventHandler<RoutedEventArgs>> routed)
+  protected bool Raise<TArgs>(RoutedEvent<EventHandler<TArgs>> routed, TArgs e) where TArgs : RoutedEventArgs
+  protected bool RemoveChild(Visual child)
+  void RemoveHandler<THandler>(RoutedEvent<THandler> routed, THandler handler) where THandler : Delegate
+  void ScrollIntoView()
+  void ScrollIntoView(Motion motion)
+  protected virtual void VisitProperties(PropertyVisitor visitor)
+  static implicit operator Visual(string text)
+
+sealed class Window : Visual
+  Window(string title)
+  Application? Application { get; }
+  [Bindable] ThemeColor Background { get; set; }
+  Visual? Content { get; set; }
+  [Bindable] Visual? FocusedVisual { get; }
+  WindowFrameKind FrameKind { get; set; }
+  [Bindable] Bitmap? Icon { get; set; }
+  bool IsActive { get; }
+  [Bindable] bool IsFocusVisible { get; }
+  bool IsModal { get; set; }
+  [Bindable] SizeF64 MaxSize { get; set; }
+  [Bindable] SizeF64 MinSize { get; set; }
+  Window? Owner { get; set; }
+  string? PlacementKey { get; set; }
+  [Bindable] double Scale { get; }
+  bool SizeToContent { get; set; }
+  WindowState State { get; set; }
+  [Bindable] RectF64 SystemButtons { get; }
+  [Bindable] string Title { get; set; }
+  TitleBar? TitleBar { get; set; }
+  event EventHandler Closed
+  event Func<WindowClosingEvent, ValueTask> Closing
+  event EventHandler StateChanged
+  void Activate()
+  void Announce(string text)
+  void Announce(string text, bool isUrgent)
+  void Close()
+  IReadOnlyList<Command> GetCommands()
+  UISnapshot GetSemanticTree()
+  void RequestClose()
+  void Resize(SizeF64 size)
+  SeenWatch WatchSeen()
+
+sealed class WindowClosingEvent // only the library creates one
+  bool IsCanceled { get; set; }
+  CloseReason Reason { get; }
+
+namespace XenoAtom.UI.Accessibility
+
+readonly record struct ActionOrigin
+  static ActionOrigin Agent { get; }
+  bool IsFromProgram { get; }
+  static ActionOrigin ScreenReader { get; }
+  ActionSource Source { get; }
+  static ActionOrigin Test { get; }
+  ulong Voucher { get; }
+  static ActionOrigin VouchedScreenReader(ulong voucher)
+
+enum ActionSource { Code, Test, Agent, ScreenReader }
+
+enum Role
+  None
+  Window
+  Group
+  Text
+  Button
+  Heading
+  Image
+  Separator
+  Link
+  Status
+  ProgressBar
+  Meter
+  Chart
+  ToggleButton
+  CheckBox
+  RadioGroup
+  RadioButton
+  Switch
+  Slider
+  NumberBox
+  TextBox
+  PasswordBox
+  SearchBox
+  ComboBox
+  DatePicker
+  TimePicker
+  ColorPicker
+  List
+  ListItem
+  Tree
+  TreeItem
+  Grid
+  Row
+  Cell
+  ColumnHeader
+  RowHeader
+  TabList
+  Tab
+  TabPanel
+  MenuBar
+  Menu
+  MenuItem
+  ToolBar
+  TitleBar
+  Navigation
+  ScrollArea
+  ScrollBar
+  Splitter
+  Dialog
+  Popup
+  Tooltip
+  Alert
+  Document
+  Paragraph
+  Code
+  Log
+
+[Flags] enum SemanticActions
+  None
+  Focus
+  Press
+  Toggle = 4
+  SetValue = 8
+  Increase = 16
+  Decrease = 32
+  Expand = 64
+  Collapse = 128
+  Select = 256
+  ScrollIntoView = 512
+  ShowMenu = 1024
+  Dismiss = 2048
+  GoToItem = 4096
+
+readonly record struct SemanticAnnouncement(string Text, bool IsUrgent)
+
+readonly record struct SemanticPosition(int Index, int Count)
+
+readonly record struct SemanticRange(double Value, double Minimum, double Maximum, double Step)
+
+readonly record struct SemanticRequest(SemanticActions Action, string? Value, ActionOrigin Origin)
+  double? Number { get; init; }
+
+readonly record struct SemanticSelection(int Start, int Length)
+  bool IsBackward { get; init; }
+
+[Flags] enum SemanticStates
+  None
+  Disabled
+  Focused
+  Pressed = 4
+  Selected = 8
+  Expanded = 16
+  Collapsed = 32
+  Invalid = 64
+  Required = 128
+  ReadOnly = 256
+  Busy = 512
+  Modal = 1024
+  Live = 2048
+
+enum SemanticToggle { None, Off, On, Mixed }
+
+struct Semantics
+  SemanticActions Actions { get; set; }
+  Visual? ActiveItem { get; set; }
+  string? Error { get; set; }
+  string? Help { get; set; }
+  bool IsSecret { get; set; }
+  int? ItemCount { get; set; }
+  Visual? LabeledBy { get; set; }
+  int? Level { get; set; }
+  string? Name { get; set; }
+  SemanticPosition? Position { get; set; }
+  SemanticRange? Range { get; set; }
+  Role Role { get; set; }
+  SemanticSelection? Selection { get; set; }
+  SemanticStates States { get; set; }
+  SemanticToggle Toggle { get; set; }
+  string? Value { get; set; }
+
+namespace XenoAtom.UI.Controls
+
+sealed class Accordion : Panel
+  Accordion(params ReadOnlySpan<Visual> children)
+  [Bindable] bool AllowsSeveral { get; set; }
+
+abstract class BarChart : Chart
+  [Bindable] int? CurrentIndex { get; set; }
+  Visual CursorPart { get; }
+  [Bindable] bool HasPatterns { get; set; }
+  [Bindable] bool IsHorizontal { get; set; }
+  [Bindable] bool IsStacked { get; set; }
+  abstract int ItemCount { get; }
+  Visual PlotPart { get; }
+  [Bindable] BarValues Values { get; set; }
+  void ArrangePlot(ArrangeContext context, RectF64 area)
+
+sealed class BarChart<T> : BarChart
+  BarChart(BindableList<T> items, Func<T, string> getName)
+  BindableList<T> Items { get; }
+  ChartSeriesCollection<BarSeries<T>> Series { get; }
+
+sealed class BarCursor : Control // only the library creates one
+  BarChart Chart { get; }
+
+sealed class BarPlot : Control // only the library creates one
+  BarChart Chart { get; }
+
+sealed class BarSeries<T> : ChartSeries
+  BarSeries(string name, Func<T, double> value)
+  Func<T, double> Value { get; }
+
+enum BarValues { Auto, Axis, Bars }
+
+abstract class Breadcrumb : Control
+  [Bindable] Visual? Editor { get; }
+  bool HasMore { get; }
+  bool IsEditing { get; }
+  Visual ItemsPart { get; }
+  bool BeginEdit()
+
+sealed class Breadcrumb<T> : Breadcrumb where T : class
+  Breadcrumb(Source<T?> value, Func<T, T?> getParent, Func<T, string?> getText)
+  [Bindable] Func<string, Task<string?>>? GoToPath { get; set; }
+  [Bindable] Func<T, IconData?>? ItemIcon { get; set; }
+  [Bindable] Func<T, string>? PathText { get; set; }
+  [Bindable] T? Value { get; set; }
+  [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Chosen
+  Breadcrumb<T> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
+
+sealed class BreadcrumbPart : Pressable // only the library creates one
+  IconData? Icon { get; }
+  [Bindable] bool IsFirst { get; }
+  [Bindable] bool IsLast { get; }
+  bool IsMore { get; }
+  Visual? Label { get; }
+
+sealed class Button : Pressable
+  Button()
+  Button(Command command)
+  Button(Visual content)
+  Visual? Content { get; set; }
+  [Bindable] bool? IsChecked { get; set; }
+  bool IsRepeating { get; set; }
+  [Bindable] ButtonKind Kind { get; set; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Clicked
+  static Button IconOnly(Command command)
+
+enum ButtonKind { Normal, Primary, Quiet, Danger }
+
+sealed record ButtonStyle : IControlStyle
+  ButtonStyle()
+  ThemeColor? Face { get; init; }
+  double? Height { get; init; }
+  double? Radius { get; init; }
+
+sealed class CalendarDay : Pressable // only the library creates one
+  [Bindable] DateOnly Date { get; }
+  [Bindable] bool IsChosen { get; }
+  [Bindable] bool IsInMonth { get; }
+  [Bindable] bool IsToday { get; }
+  Visual Label { get; }
+
+sealed class Canvas : Visual
+  Canvas()
+  double ActualZoom { get; }
+  [Bindable] bool CanNavigate { get; set; }
+  [Bindable] string? Description { get; set; }
+  [Bindable] RectF64? Extent { get; set; }
+  [Bindable] double Grid { get; set; }
+  [Bindable] CanvasPainter? Ground { get; set; }
+  [Bindable] double MaxZoom { get; set; }
+  [Bindable] double MinZoom { get; set; }
+  CanvasNodeCollection Nodes { get; }
+  [Bindable] PointF64 Origin { get; set; }
+  [Bindable] CanvasPainter? Overlay { get; set; }
+  RectF64 Seen { get; }
+  [Bindable] bool ShowsAll { get; set; }
+  [Bindable] double Zoom { get; set; }
+  PointF64 ToPlane(PointF64 place)
+  PointF64 ToView(PointF64 point)
+  void ZoomBy(double factor, PointF64 center)
+
+abstract class CanvasNode : Visual
+  protected CanvasNode()
+  [Bindable] RectF64 Area { get; set; }
+  [Bindable] bool CanMove { get; set; }
+  Canvas? Canvas { get; }
+  [Bindable] double CornerRadius { get; set; }
+  [Bindable] string? Description { get; set; }
+  [Bindable] bool IsMoving { get; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Clicked
+  [RoutedEvent] event EventHandler<CanvasNodeMovedEventArgs> Moved
+  protected abstract void OnDraw(CanvasContext context)
+  protected sealed override SizeHints OnMeasure(MeasureContext context)
+  protected sealed override void OnRender(DrawContext context)
+
+sealed class CanvasNodeCollection : IReadOnlyList<CanvasNode> // only the library creates one
+  int Count { get; }
+  CanvasNode this[int index] { get; }
+  void Add(CanvasNode node)
+  void Clear()
+  IEnumerator<CanvasNode> GetEnumerator()
+  void Insert(int index, CanvasNode node)
+  void MoveToTop(CanvasNode node)
+  bool Remove(CanvasNode node)
+
+sealed class CanvasNodeMovedEventArgs : RoutedEventArgs
+  CanvasNodeMovedEventArgs(RectF64 from, RectF64 to)
+  RectF64 From { get; }
+  RectF64 To { get; }
+
+abstract class Chart : Control
+  Visual? Header { get; set; }
+  Visual KeysPart { get; }
+  [Bindable] ChartLegend Legend { get; set; }
+  BindableList<ChartLimit> Limits { get; }
+  [Bindable] bool ShowsTable { get; set; }
+  Visual TablePart { get; }
+  NumberAxis ValueAxis { get; }
+
+abstract class ChartAxis
+
+sealed class ChartKey : Toggleable // only the library creates one
+  ChartSeries Series { get; }
+
+enum ChartLegend { Auto, None, Top, Ends }
+
+sealed class ChartLimit
+  ChartLimit(string text, double value)
+  [Bindable] ThemeColor Color { get; set; }
+  [Bindable] string Text { get; set; }
+  [Bindable] double Value { get; set; }
+
+readonly record struct ChartRange(double Length, double End = Infinity)
+  bool IsFollowing { get; }
+  static ChartRange Between(DateTimeOffset from, DateTimeOffset to)
+  static ChartRange Between(double from, double to)
+  static ChartRange Last(TimeSpan time)
+
+abstract class ChartSeries
+  [Bindable] ThemeColor Color { get; set; }
+  [Bindable] [DefaultValue(true)] bool IsShown { get; set; }
+  [Bindable] string Name { get; set; }
+  ThemeColor ShownColor { get; }
+
+sealed class ChartSeriesCollection<TSeries> : IReadOnlyList<TSeries> where TSeries : ChartSeries // only the library creates one
+  int Count { get; }
+  TSeries this[int index] { get; }
+  void Add(TSeries series)
+  IEnumerator<TSeries> GetEnumerator()
+  int IndexOf(TSeries series)
+  bool Remove(TSeries series)
+
+sealed class ChartTable : Control // only the library creates one
+  Chart Chart { get; }
+  void ArrangeRows(ArrangeContext context, double top, double height)
+
+sealed class CheckBox : Toggleable
+  CheckBox()
+  CheckBox(Visual content)
+  CheckBox(string text, string description)
+  [Bindable] bool IsMixed { get; set; }
+
+sealed class CheckColumn<T> : ValueColumn<T, bool>
+  CheckColumn(string name, Func<T, bool> get)
+
+sealed class CheckRow : ItemRow // only the library creates one
+  [Bindable] bool IsChecked { get; }
+
+abstract class ChoiceControl : Control
+  abstract int ChosenIndex { get; }
+
+sealed class ChoiceProperty<T> : Property<T>
+  ChoiceProperty(string name, Source<T> value, params ReadOnlySpan<T> choices)
+
+sealed class CodeEditor : DocumentEditor
+  CodeEditor()
+  CodeEditor(TextDocument document)
+  [Bindable] [DefaultValue(true)] bool AcceptsTab { get; set; }
+  [Bindable] [DefaultValue("(){}[]")] string Brackets { get; set; }
+  [Bindable] bool IndentsWithTabs { get; set; }
+  [Bindable] string? LineComment { get; set; }
+  [Bindable] [DefaultValue("\"'")] string Quotes { get; set; }
+  [Bindable] [DefaultValue(true)] bool ShowsLineNumbers { get; set; }
+
+sealed class CodePart : FlowPart
+  CodePart(string code)
+  [Bindable] string? Code { get; set; }
+  [Bindable] ITextColorizer? Colorizer { get; set; }
+  [Bindable] string? Title { get; set; }
+  [Bindable] bool WrapsLines { get; set; }
+
+sealed class Collapsible : Control
+  Collapsible()
+  Collapsible(string? title, Func<Visual> create)
+  Collapsible(string? title, Visual content)
+  Visual? Content { get; set; }
+  Visual ContentPart { get; }
+  CollapsibleHeader HeaderPart { get; }
+  [Bindable] bool IndentsContent { get; set; }
+  [Bindable] bool IsExpanded { get; set; }
+  [Bindable] string? Summary { get; set; }
+  [Bindable] string? Title { get; set; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Toggled
+
+sealed class CollapsibleHeader : Pressable // only the library creates one
+  Visual Label { get; }
+  Collapsible Owner { get; }
+  Visual SummaryPart { get; }
+
+sealed class ColorArea : Control // only the library creates one
+  Color Color { get; }
+  RectF64 Handle { get; }
+  double Hue { get; }
+  [Bindable] bool IsPressed { get; }
+  ColorModel Model { get; }
+  bool TryGetColor(PointF64 place, out Color color)
+
+sealed class ColorFader : Slider // only the library creates one
+  bool IsStrip { get; }
+  ColorFaderKind Kind { get; }
+  ColorModel Model { get; }
+  bool TryGetColor(double value, out Color color)
+
+enum ColorFaderKind { Red, Green, Blue, Hue, Saturation, Lightness, Brightness, Chroma, Alpha }
+
+enum ColorModel { Rgb, Hsl, Hsv, Oklch }
+
+sealed class ColorPanel : Control
+  ColorPanel()
+  ColorPanel(Source<Color> value)
+  double BlackTextContrast { get; }
+  [Bindable] bool HasAlpha { get; set; }
+  [Bindable] ColorModel Model { get; set; }
+  [Bindable] IReadOnlyList<ColorModel> Models { get; set; }
+  [Bindable] BindableList<Color>? Swatches { get; set; }
+  [Bindable] ColorTextFormat TextFormat { get; set; }
+  [Bindable] Color Value { get; set; }
+  double WhiteTextContrast { get; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> ValueCommitted
+
+sealed class ColorPicker : Pressable
+  ColorPicker()
+  ColorPicker(Source<Color> value)
+  [Bindable] bool HasAlpha { get; set; }
+  [Bindable] bool IsOpen { get; }
+  Visual Label { get; }
+  [Bindable] ColorModel Model { get; set; }
+  [Bindable] IReadOnlyList<ColorModel> Models { get; set; }
+  [Bindable] BindableList<Color>? Swatches { get; set; }
+  [Bindable] ColorTextFormat TextFormat { get; set; }
+  [Bindable] Color Value { get; set; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> ValueCommitted
+  void Close()
+  void Open()
+
+sealed class ColorSwatch : Pressable // only the library creates one
+  Color Color { get; }
+  bool IsBefore { get; }
+  bool IsChosen { get; }
+
+enum ColorTextFormat { Hex, Model }
+
+sealed class ComboBox : TextBox
+  ComboBox(Source<string> text, params ReadOnlySpan<string> choices)
+  int ChoiceCount { get; }
+  [Bindable] IReadOnlyList<string>? Choices { get; set; }
+  int ChosenIndex { get; }
+  [Bindable] bool IsOpen { get; }
+  [RoutedEvent] event EventHandler<ChosenEventArgs<string>> Chosen
+  void Close()
+  string GetChoiceText(int index)
+  void Open()
+
+sealed class ComboBox<T> : ValueField<T>
+  ComboBox(Source<T> value, Func<T, string?> getText, params ReadOnlySpan<T> choices)
+  ComboBox(Source<T> value, params ReadOnlySpan<T> choices)
+  int ChoiceCount { get; }
+  [Bindable] IReadOnlyList<T>? Choices { get; set; }
+  int ChosenIndex { get; }
+  [Bindable] bool IsOpen { get; }
+  [Bindable] T Value { get; set; }
+  [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Chosen
+  void Close()
+  string GetChoiceText(int index)
+  void Open()
+
+sealed class ComboRow : ItemRow // only the library creates one
+  bool IsChosen { get; }
+  Visual Label { get; }
+  string Text { get; }
+
+sealed class CommandRow : ItemRow // only the library creates one
+  Command Command { get; }
+  IconData? Icon { get; }
+  bool? IsChecked { get; }
+  bool IsDanger { get; }
+  Visual Keys { get; }
+  Visual Label { get; }
+  string Text { get; }
+
+sealed class CompletionRow : ItemRow // only the library creates one
+  Visual Body { get; }
+  TextCompletion? Item { get; }
+
+abstract class Component : Structure
+  protected Component()
+  protected abstract Visual Build()
+  protected void BuildAgain()
+  protected virtual Visual OnError(Exception exception)
+
+sealed class ComputedVisual : Structure
+  ComputedVisual(Func<Visual?> build)
+
+abstract class Control : Visual
+  protected Control()
+  protected virtual int FadingStates { get; }
+  protected abstract ControlRenderer GetRenderer(Skin skin)
+  protected sealed override void OnArrange(ArrangeContext context)
+  protected sealed override SizeHints OnMeasure(MeasureContext context)
+  protected sealed override void OnRender(DrawContext context)
+
+sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
+  DataGrid(BindableList<T> items, Func<T, TKey> getKey)
+  DataGrid(PagedItems<T> items, Func<T, TKey> getKey)
+  BindableList<DataGridColumn<T>> Columns { get; }
+  [Bindable] DataGridColumn? CurrentColumn { get; set; }
+  [Bindable] bool EditsWithEnter { get; set; }
+  [Bindable] int FrozenColumns { get; set; }
+  [Bindable] bool IsEditing { get; }
+  [Bindable] bool ShowsFilters { get; set; }
+  BindableList<DataGridSort> Sorts { get; }
+  [Bindable] bool SortsItems { get; set; }
+  bool BeginEdit()
+  DataGrid<T, TKey> CanMoveItems()
+  DataGrid<T, TKey> CanMoveItems(Func<bool> canMove)
+  DataGrid<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
+  DataGrid<T, TKey> DropBetweenItems<TData>(Action<DropEvent, int, TData> drop) where TData : class
+  DataGrid<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
+  bool EndEdit(bool keeps)
+
+readonly ref struct DataGridCell
+  void Check(bool isOn, bool canChange)
+  void Drawing<TState>(SizeF64 size, TState state, DataGridDrawing<TState> draw)
+  void Icon(IconData icon, ThemeColor color)
+  void Lamp(LampState state)
+  void Number(ReadOnlySpan<char> text, string? unit)
+  void Text(ReadOnlySpan<char> text)
+  void Text(ReadOnlySpan<char> text, ThemeColor color)
+  void Text(ReadOnlySpan<char> text, ThemeColor color, TextKind kind)
+  void Text(ReadOnlySpan<char> text, ThemeColor color, TextKind kind, ReadOnlySpan<char> detail)
+
+abstract class DataGridCells : Control
+  bool IsFrozen { get; }
+  DataGridRow Row { get; }
+
+abstract class DataGridColumn
+  [Bindable] TextAlign? Align { get; set; }
+  [Bindable] [DefaultValue(true)] bool CanFilter { get; set; }
+  [Bindable] [DefaultValue(true)] bool CanMove { get; set; }
+  [Bindable] [DefaultValue(true)] bool CanResize { get; set; }
+  [Bindable] [DefaultValue(true)] bool CanSort { get; set; }
+  [Bindable] [DefaultValue("")] string Filter { get; set; }
+  [Bindable] [DefaultValue(true)] bool IsVisible { get; set; }
+  string Name { get; }
+  [Bindable] int Priority { get; set; }
+  [Bindable] string? Title { get; set; }
+  [Bindable] Track Width { get; set; }
+
+abstract class DataGridColumn<T> : DataGridColumn
+  protected DataGridColumn(string name)
+  Comparison<T>? Order { get; init; }
+  protected abstract string GetText(T item)
+  protected abstract void Show(T item, in DataGridCell cell)
+
+delegate void DataGridDrawing<in TState>(DrawContext context, RectF64 place, TState state)
+
+sealed class DataGridHeader : Control // only the library creates one
+  void ArrangeTitles(ArrangeContext context)
+  void DrawTitles(DrawContext context)
+  SizeHints MeasureTitles(MeasureContext context)
+
+sealed class DataGridRow : ItemRow // only the library creates one
+  DataGridCells? FrozenPart { get; }
+  DataGridCells ScrolledPart { get; }
+  bool ShowsCurrentCell { get; }
+  void ArrangeCells(ArrangeContext context)
+  void DrawCells(DrawContext context, ThemeColor ink)
+  SizeHints MeasureCells(MeasureContext context)
+
+readonly record struct DataGridSort(DataGridColumn Column, bool IsDescending)
+
+sealed class DataGridTitle : Pressable // only the library creates one
+  DataGridColumn Column { get; }
+  bool? IsDescending { get; }
+  [Bindable] bool IsMoving { get; }
+  Visual Label { get; }
+  bool ShowsCurrent { get; }
+  int SortNumber { get; }
+  void TellWidth(double width)
+
+sealed class DatePicker : PickerField<DateOnly>
+  DatePicker()
+  DatePicker(Source<DateOnly> value)
+  DatePicker(Source<DateOnly?> value)
+  [Bindable] string? InvalidText { get; set; }
+  [Bindable] bool IsOptional { get; set; }
+  [Bindable] DateOnly Maximum { get; set; }
+  [Bindable] DateOnly Minimum { get; set; }
+  [Bindable] DateOnly? Value { get; set; }
+  DatePicker Validate(Func<DateOnly?, string?> check)
+
+sealed class DockLayout : Panel
+  DockLayout()
+  DockLayout Bottom(Visual visual)
+  DockLayout Center(Visual visual)
+  DockLayout Left(Visual visual)
+  DockLayout Right(Visual visual)
+  DockLayout Top(Visual visual)
+
+abstract class DocumentEditor : Control
+  protected DocumentEditor(TextDocument document)
+  bool CanEdit { get; }
+  int CaretCount { get; }
+  [Bindable] ITextColorizer? Colorizer { get; set; }
+  [Bindable] [DefaultValue(1)] int Column { get; }
+  ITextCompleter? Completer { get; set; }
+  [Bindable] Visual? CornerPart { get; }
+  [Bindable] TextDocument Document { get; set; }
+  ITextFoldFinder? FoldFinder { get; set; }
+  [Bindable] bool HasMoreMatches { get; }
+  Func<int, CancellationToken, ValueTask<Visual?>>? HintSource { get; set; }
+  bool IsComposing { get; }
+  [Bindable] bool IsReadOnly { get; set; }
+  [Bindable] [DefaultValue(1)] int Line { get; }
+  EditorCaret MainCaret { get; }
+  [Bindable] int MatchCount { get; }
+  [Bindable] int MatchNumber { get; }
+  [Bindable] string? Placeholder { get; set; }
+  ScrollViewer ScrollPart { get; }
+  TextSearch? Search { get; set; }
+  [Bindable] TextSearchStatus SearchStatus { get; }
+  [Bindable] EditorSpaceMarks SpaceMarks { get; set; }
+  [Bindable] [DefaultValue(4)] int TabSize { get; set; }
+  [Bindable] bool WrapsLines { get; set; }
+  [RoutedEvent] event EventHandler<ChosenEventArgs<int>> SignPressed
+  void AddBelowLine(int line, Visual visual)
+  void AddMargin(EditorMargin margin)
+  void ArrangeContent(ArrangeContext context, RectF64 bounds, InsetsF64 cornerSpace)
+  void CloseBar()
+  protected virtual void DrawBehindLine(DrawContext context, EditorLinePlace line)
+  protected virtual void DrawOverLine(DrawContext context, EditorLinePlace line)
+  bool Edit(ReadOnlySpan<TextEdit> edits)
+  bool Edit(ReadOnlySpan<TextEdit> edits, ReadOnlySpan<EditorCaret> carets, int main)
+  void FindFrom(int start)
+  void FindNext()
+  void FindPrevious()
+  bool Fold(int line)
+  void FoldAll()
+  EditorCaret GetCaret(int index)
+  RectF64? GetPlaceOf(int position)
+  int GetPositionAt(PointF64 point)
+  string GetSelectedText()
+  void GoTo(int line, int column = 1)
+  void GoToNextNote()
+  void GoToPreviousNote()
+  protected void InvalidateLines()
+  SizeHints MeasureContent(MeasureContext context, InsetsF64 padding)
+  protected virtual void OnDocumentChanged(ReadOnlySpan<TextChange> changes)
+  protected virtual void OnEnter()
+  protected virtual bool OnPasting(string text)
+  protected virtual void OnSelectionChanged()
+  protected virtual bool OnTab(bool isBack)
+  protected virtual bool OnTyped(string text)
+  bool RemoveBelowLine(Visual visual)
+  bool RemoveMargin(EditorMargin margin)
+  void ReplaceAllMatches(string replacement)
+  void ReplaceMatch(string replacement)
+  void Select(ReadOnlySpan<EditorCaret> carets, int main)
+  void Select(int anchor, int caret)
+  void SelectAll()
+  void SelectMatches()
+  void SetNotes(string source, ReadOnlySpan<EditorNote> notes)
+  bool SetNotes(string source, ReadOnlySpan<EditorNote> notes, TextSnapshot snapshot)
+  void ShowCompletions()
+  void ShowFindBar()
+  void ShowHint()
+  void ShowLineBar()
+  void ShowReplaceBar()
+  bool Unfold(int line)
+  void UnfoldAll()
+  bool Write(ReadOnlySpan<char> text)
+
+sealed class DocumentFlow : ItemsView<FlowPart, FlowPart>
+  DocumentFlow()
+  DocumentFlow(BindableList<FlowPart> parts)
+  [Bindable] [DefaultValue(720)] double ContentWidth { get; set; }
+  [Bindable] bool FollowsEnd { get; set; }
+  BindableList<FlowPart> Parts { get; }
+  [Bindable] FlowPart? TopPart { get; }
+  void ClearSelection()
+  string GetSelectedText()
+  bool GoTo(FlowPart part)
+  void SelectAllText()
+
+readonly record struct EditorCaret(int Anchor, int Position)
+  EditorCaret(int position)
+  int End { get; }
+  bool IsEmpty { get; }
+  int Length { get; }
+  int Start { get; }
+
+sealed class EditorFolding : EditorMargin // only the library creates one
+  bool? IsFolded(int index)
+
+readonly record struct EditorLinePlace(int Line, double Left, double Top, double RowHeight, double Height)
+
+readonly record struct EditorLineSigns(EditorLinePlace Place, EditorNoteKind? Sign, EditorNoteKind? Change, bool IsAfterRemoved)
+
+abstract class EditorMargin : Control
+  protected EditorMargin(DocumentEditor editor)
+  DocumentEditor Editor { get; }
+  int ShownLineCount { get; }
+  int? FindLineAt(PointF64 point)
+  EditorLinePlace GetShownLine(int index)
+  protected abstract double GetWidth(double characterWidth)
+
+sealed record EditorNote(int Start, int Length, EditorNoteKind Kind)
+  int End { get; }
+  string? LineText { get; init; }
+  string? Text { get; init; }
+
+enum EditorNoteKind { Information, Warning, Error, Bookmark, Current, Added, Changed, Removed }
+
+sealed class EditorNumbers : EditorMargin // only the library creates one
+  void DrawNumbers(DrawContext context, double padding, ThemeColor ink, ThemeColor currentInk)
+
+sealed class EditorPart : Control // only the library creates one
+  DocumentEditor Editor { get; }
+  EditorPartKind Kind { get; }
+  void DrawPlaceholder(DrawContext context, string text, PointF64 place, ThemeColor color)
+
+enum EditorPartKind { Back, Marks, Text, Carets }
+
+sealed class EditorSigns : EditorMargin // only the library creates one
+  void GetSigns(Span<EditorLineSigns> signs)
+
+enum EditorSpaceMarks { None, Selected, All }
+
+class Field : Control
+  Field()
+  Field(string? label, Visual content)
+  Visual? Action { get; set; }
+  Visual? Content { get; set; }
+  [Bindable] string? Error { get; set; }
+  [Bindable] string? Help { get; set; }
+  [Bindable] string? Label { get; set; }
+  Visual LabelPart { get; }
+  Visual NotePart { get; }
+  string? ShownError { get; }
+  double GetLabelColumn(double width)
+
+sealed class FloatPlate : Control // only the library creates one
+  Visual? Content { get; }
+  bool HasOwnShadow { get; }
+  bool IsSmall { get; }
+  [Bindable] InsetsF64 Padding { get; set; }
+
+abstract class FlowPart
+  [Bindable] int Indent { get; set; }
+  [Bindable] [DefaultValue(NaN)] double SpaceAbove { get; set; }
+
+sealed class FlowRow : ItemRow // only the library creates one
+  [Bindable] Visual? ContentPart { get; }
+  [Bindable] Visual? CopyPart { get; }
+  DocumentFlow Flow { get; }
+  [Bindable] RectF64 Ground { get; }
+  [Bindable] Visual? MarkerPart { get; }
+  [Bindable] FlowPart? Part { get; }
+  FlowPart? PartAbove { get; }
+  ThemeColor SelectionColor { get; }
+  [Bindable] Visual? TitlePart { get; }
+  void PlaceGround(RectF64 place)
+
+sealed class ForEach<T, TKey> : Structure where TKey : notnull
+  ForEach(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
+  ForEach(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create, Panel panel)
+  ForEach(Func<IEnumerable<T>> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
+  ForEach(Func<IEnumerable<T>> items, Func<T, TKey> getKey, Func<State<T>, Visual> create, Panel panel)
+
+sealed class Form : Panel
+  Form(params ReadOnlySpan<Visual> children)
+  [Bindable] double Spacing { get; set; }
+
+sealed class Grid : Panel
+  Grid()
+  [Bindable] double ColumnSpacing { get; set; }
+  [Bindable] double RowSpacing { get; set; }
+  Grid Cell(int row, int column, Visual visual)
+  Grid Cell(int row, int column, int rowSpan, int columnSpan, Visual visual)
+  Grid Columns(params ReadOnlySpan<Track> tracks)
+  Grid Rows(params ReadOnlySpan<Track> tracks)
+
+sealed class Group : Control
+  Group()
+  Group(string? title, Visual content)
+  Visual? Content { get; set; }
+  Visual Label { get; }
+  [Bindable] string? Title { get; set; }
+
+sealed class HStack : Panel
+  HStack(params ReadOnlySpan<Visual> children)
+  [Bindable] double Spacing { get; set; }
+
+interface ITextCompleter
+  ValueTask<IReadOnlyList<TextCompletion>> CompleteAsync(TextCompletionRequest request, CancellationToken cancellationToken)
+  virtual bool IsTrigger(char character)
+
+sealed class Icon : Visual
+  Icon()
+  Icon(IconData? data)
+  [Bindable] ThemeColor Color { get; set; }
+  [Bindable] IconData? Data { get; set; }
+
+sealed class If : Structure
+  If(Func<bool> condition, Func<Visual> then)
+  If(Func<bool> condition, Func<Visual> then, Func<Visual> otherwise)
+  If(Source<bool> condition, Func<Visual> then)
+  If(Source<bool> condition, Func<Visual> then, Func<Visual> otherwise)
+  [Bindable] bool Condition { get; set; }
+  [Bindable] bool KeepsContent { get; set; }
+
+sealed class Image : Control
+  Image()
+  Image(ImageSource? source)
+  Image(string? path)
+  [Bindable] Exception? Error { get; }
+  [Bindable] ImageFit Fit { get; set; }
+  bool IsLoading { get; }
+  SizeF64 NaturalSize { get; }
+  [Bindable] string? Path { get; set; }
+  ImageSource? Shown { get; }
+  [Bindable] ImageSource? Source { get; set; }
+  void Reload()
+
+enum ImageFit { Contain, Cover, Fill }
+
+abstract class ItemRow : Control
+  Visual? Content { get; }
+  [Bindable] int Index { get; }
+  [Bindable] bool IsCurrent { get; }
+  bool IsListFocused { get; }
+  [Bindable] bool IsSelected { get; }
+  bool ShowsCurrent { get; }
+
+sealed class ItemSelection<TKey> where TKey : notnull
+  ItemSelection(IEqualityComparer<TKey>? comparer = null)
+  IEqualityComparer<TKey> Comparer { get; }
+  bool HasAll { get; }
+  bool IsEmpty { get; }
+  IReadOnlyCollection<TKey> Keys { get; }
+  void Add(IEnumerable<TKey> keys)
+  bool Add(TKey key)
+  void Clear()
+  bool Contains(TKey key)
+  bool Remove(TKey key)
+  void Set(TKey key)
+  void SetAll()
+
+abstract class ItemsView : Control
+  [Bindable] int CurrentIndex { get; }
+  [Bindable] Func<Visual>? EmptyContent { get; set; }
+  Visual EmptyPart { get; }
+  [Bindable] [DefaultValue(NaN)] double GroupHeaderHeight { get; set; }
+  [Bindable] ListHeaderKind GroupHeaderKind { get; set; }
+  Visual? HeaderPart { get; }
+  [Bindable] int ItemCount { get; }
+  [Bindable] int RowCount { get; }
+  [Bindable] [DefaultValue(NaN)] double RowHeight { get; set; }
+  [Bindable] Motion RowMotion { get; set; }
+  ScrollViewer ScrollPart { get; }
+  [Bindable] SelectionMode SelectionMode { get; set; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> SelectionChanged
+  void GoTo(int index)
+  SizeHints MeasureContent(MeasureContext context, InsetsF64 padding)
+  void ScrollTo(int index, Motion motion)
+
+abstract class ItemsView<T, TKey> : ItemsView where TKey : notnull
+  [Bindable] Func<State<ListGroup>, Visual>? GroupHeader { get; set; }
+  [Bindable] Comparison<string>? GroupOrder { get; set; }
+  [Bindable] Func<T, bool>? ItemFilter { get; set; }
+  [Bindable] Func<T, string>? ItemGroup { get; set; }
+  [Bindable] Comparison<T>? ItemOrder { get; set; }
+  [Bindable] Func<T, string?>? ItemText { get; set; }
+  [Bindable] ItemSelection<TKey> Selection { get; set; }
+  [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Activated
+  [RoutedEvent] event EventHandler<ChosenEventArgs<T>> ActivatedApart
+  int IndexOf(TKey key)
+  void Refresh()
+  bool TryGetCurrent([MaybeNullWhen(false)] out T item)
+
+sealed class KeyCap : Control
+  KeyCap(KeySequence keys)
+  KeySequence Keys { get; }
+  ReadOnlySpan<Visual> Parts { get; }
+  Visual? ThenPart { get; }
+
+sealed class Lamp : Control
+  Lamp()
+  Lamp(string? text, LampState state)
+  Visual Label { get; }
+  [Bindable] LampState State { get; set; }
+  [Bindable] string? Text { get; set; }
+
+sealed class LampColumn<T> : DataGridColumn<T>
+  LampColumn(string name, Func<T, LampState> getState, Func<T, string?> getText)
+
+enum LampState { Off, Ok, Busy, Caution, Fault }
+
+sealed class LazyItems<T>
+  LazyItems(Func<CancellationToken, Task<IReadOnlyList<T>>> load)
+  Exception? Error { get; }
+  bool IsLoaded { get; }
+  bool IsLoading { get; }
+  BindableList<T> Items { get; }
+  void Cancel()
+  Task LoadAsync()
+  Task ReloadAsync()
+
+sealed class LineChart : Chart
+  LineChart()
+  [Bindable] double? CurrentX { get; set; }
+  Visual CursorPart { get; }
+  Visual PlotPart { get; }
+  Visual ResetPart { get; }
+  ChartSeriesCollection<LineSeries> Series { get; }
+  [Bindable] ChartRange? VisibleRange { get; set; }
+  [Bindable] ChartAxis XAxis { get; set; }
+  void ArrangePlot(ArrangeContext context, RectF64 area)
+  bool HasNamesAtEnds(SizeF64 room)
+  void Zoom(double factor, double center)
+
+sealed class LineCursor : Control // only the library creates one
+  LineChart Chart { get; }
+
+sealed class LinePlot : Control // only the library creates one
+  LineChart Chart { get; }
+
+sealed class LineSeries : ChartSeries
+  LineSeries(string name, ChartData data)
+  ChartData Data { get; }
+  [Bindable] bool IsFilled { get; set; }
+
+sealed class Link : Pressable
+  Link()
+  Link(string? text)
+  Link(string? text, Uri? address)
+  [Bindable] Uri? Address { get; set; }
+  Visual Label { get; }
+  [Bindable] string? Text { get; set; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Clicked
+
+readonly record struct ListGroup(string Name, int Count)
+
+sealed class ListHeader : ItemRow // only the library creates one
+  ListHeaderKind Look { get; }
+
+enum ListHeaderKind { Band, Float, Plain, Line }
+
+sealed class ListRow : ItemRow // only the library creates one
+
+sealed class ListView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
+  ListView(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
+  ListView(PagedItems<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
+  ListView<T, TKey> CanMoveItems()
+  ListView<T, TKey> CanMoveItems(Func<bool> canMove)
+  ListView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
+  ListView<T, TKey> DropBetweenItems<TData>(Action<DropEvent, int, TData> drop) where TData : class
+  ListView<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
+  ListView<T, TKey> Filter(Func<Func<T, bool>?> filter)
+  ListView<T, TKey> Filter(Func<T, bool> filter)
+  ListView<T, TKey> GroupBy(Func<Func<T, string>?> group)
+  ListView<T, TKey> GroupBy(Func<T, string> group)
+  ListView<T, TKey> Order(Comparison<T> order)
+  ListView<T, TKey> Order(Func<Comparison<T>?> order)
+
+sealed class LogBar : Pressable // only the library creates one
+  Visual Hint { get; }
+  Visual KeyLabel { get; }
+  Visual Label { get; }
+
+sealed class LogDocument
+  LogDocument()
+  LogDocument(TimeProvider timeProvider)
+  int Count { get; }
+  long DroppedCount { get; }
+  long Limit { get; init; }
+  long QueueLimit { get; init; }
+  LogLine this[int index] { get; }
+  void Add(LogSeverity severity, DateTimeOffset time, ReadOnlySpan<char> source, ReadOnlySpan<char> text)
+  void Add(LogSeverity severity, ReadOnlySpan<char> source, ReadOnlySpan<char> text)
+  void Add(LogSeverity severity, ReadOnlySpan<char> text)
+  void Add(ReadOnlySpan<char> text)
+  void Clear()
+
+readonly struct LogLine : IEquatable<LogLine>
+  long DroppedCount { get; }
+  long Number { get; }
+  LogSeverity Severity { get; }
+  ReadOnlySpan<char> Source { get; }
+  ReadOnlySpan<char> Text { get; }
+  DateTimeOffset Time { get; }
+  bool Equals(LogLine other)
+  static bool operator ==(LogLine left, LogLine right)
+  static bool operator !=(LogLine left, LogLine right)
+
+sealed class LogRow : ItemRow // only the library creates one
+  LogLine Line { get; }
+  bool ShowsSource { get; }
+  bool ShowsTime { get; }
+  double SourceWidth { get; }
+  double TimeWidth { get; }
+  void DrawMarks(DrawContext context)
+  void DrawText(DrawContext context, LogRowPart part, ThemeColor ink)
+  SizeF64 MeasureText(double maxWidth)
+  void PlaceText(LogRowPart part, RectF64 place)
+
+enum LogRowPart : byte { Time, Source, Text }
+
+enum LogSeverity : byte { Trace, Debug, Info, Warning, Error, Critical }
+
+sealed class LogView : ItemsView<LogLine, long>
+  LogView(LogDocument document)
+  LogDocument Document { get; }
+  [Bindable] [DefaultValue(true)] bool IsFollowing { get; set; }
+  [Bindable] bool MatchesCase { get; set; }
+  LogBar MorePart { get; }
+  [Bindable] int NewLineCount { get; }
+  [Bindable] string? SearchText { get; set; }
+  [Bindable] [DefaultValue(true)] bool ShowsTime { get; set; }
+  [Bindable] [DefaultValue(64)] double SourceWidth { get; set; }
+  [Bindable] [DefaultValue(TextWrapping.NoWrap)] TextWrapping Wrapping { get; set; }
+  void ClearSelection()
+  LogView Filter(Func<Func<LogLine, bool>?> filter)
+  LogView Filter(Func<LogLine, bool> filter)
+  bool FindNext()
+  bool FindPrevious()
+  string GetSelectedText()
+  void SelectAllText()
+
+sealed class MaskedInput : TextBox
+  MaskedInput(string mask)
+  bool IsComplete { get; }
+  bool KeepsSeparators { get; init; }
+  string Mask { get; }
+
+sealed class Menu : Visual
+  Menu(params ReadOnlySpan<Visual> items)
+  bool HasMarks { get; }
+  bool IsOpen { get; }
+  event EventHandler Closed
+  void Add(Visual item)
+  void Close()
+  void Open(Visual owner)
+  void Open(Visual owner, PointF64 position)
+
+sealed class MenuBar : Control
+  MenuBar(params ReadOnlySpan<MenuBarItem> items)
+  [Bindable] bool IsInSystemMenu { get; }
+  [Bindable] bool IsInTitleBar { get; }
+  bool IsOpen { get; }
+  Visual ItemsPart { get; }
+  [Bindable] bool UsesSystemMenu { get; set; }
+  void Add(MenuBarItem item)
+
+sealed class MenuBarItem : Control
+  MenuBarItem(string text, params ReadOnlySpan<Visual> items)
+  bool IsMore { get; }
+  [Bindable] bool IsOpen { get; }
+  Visual? Label { get; }
+  [Bindable] char? Letter { get; set; }
+  RectF64? LetterArea { get; }
+  Menu Menu { get; }
+  [Bindable] string Text { get; set; }
+
+sealed class MenuItem : Control
+  MenuItem(Command command)
+  MenuItem(string text, Action execute)
+  MenuItem(string text, Func<Task> execute)
+  MenuItem(string text, params ReadOnlySpan<Visual> items)
+  Command? Command { get; }
+  [Bindable] IconData? Icon { get; set; }
+  bool? IsChecked { get; }
+  [Bindable] bool IsDanger { get; set; }
+  [Bindable] bool IsSubmenuOpen { get; }
+  Visual? Keys { get; }
+  Visual Label { get; }
+  [Bindable] Menu? Menu { get; }
+  Menu? Submenu { get; }
+  string Text { get; }
+
+sealed class MenuSeparator : Control
+  MenuSeparator()
+
+sealed class Meter : Control
+  Meter()
+  [Bindable] double CautionFrom { get; set; }
+  [Bindable] double FaultFrom { get; set; }
+  [Bindable] [StringSyntax("NumericFormat")] string? Format { get; set; }
+  double Fraction { get; }
+  [Bindable] bool HoldsPeak { get; set; }
+  [Bindable] double Maximum { get; set; }
+  [Bindable] double Minimum { get; set; }
+  [Bindable] ValueTrend Trend { get; set; }
+  [Bindable] string? Unit { get; set; }
+  [Bindable] double Value { get; set; }
+  double GetFraction(double value)
+  ReadOnlySpan<MeterPeak> GetPeaks()
+
+readonly record struct MeterPeak(double Value, TimeSpan Until)
+
+sealed class NavigationList<T> : ItemsView<T, T> where T : notnull
+  NavigationList(Source<T> value, BindableList<T> places)
+  NavigationList(Source<T> value, params ReadOnlySpan<T> places)
+  [Bindable] Func<T, IconData?>? ItemIcon { get; set; }
+  [Bindable] Func<T, int>? ItemLevel { get; set; }
+  [Bindable] Func<T, int?>? ItemNumber { get; set; }
+  [Bindable] bool ShowsNames { get; set; }
+  [Bindable] Func<T, bool>? UrgentWhen { get; set; }
+  [Bindable] T Value { get; set; }
+  [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Chosen
+
+sealed class NavigationRow : ItemRow // only the library creates one
+  bool HasIconRoom { get; }
+  IconData? Icon { get; }
+  bool IsUrgent { get; }
+  Visual Label { get; }
+  int Level { get; }
+  Visual NumberPart { get; }
+  string? NumberText { get; }
+  bool ShowsName { get; }
+  string Text { get; }
+
+sealed class NumberAxis : ChartAxis
+  NumberAxis()
+  [Bindable] [StringSyntax("NumericFormat")] string? Format { get; set; }
+  [Bindable] double Maximum { get; set; }
+  [Bindable] double Minimum { get; set; }
+  [Bindable] string? Unit { get; set; }
+
+sealed class NumberBox<T> : ValueField<T> where T : struct, INumber<T>, IMinMaxValue<T>
+  NumberBox()
+  NumberBox(Source<T> value)
+  [Bindable] string? Format { get; set; }
+  [Bindable] string? InvalidText { get; set; }
+  [Bindable] T Maximum { get; set; }
+  [Bindable] T Minimum { get; set; }
+  [Bindable] T Step { get; set; }
+  [Bindable] string? Unit { get; set; }
+  [Bindable] T Value { get; set; }
+  NumberBox<T> Validate(Func<T, string?> check)
+
+sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue> where TValue : struct, INumber<TValue>, IMinMaxValue<TValue>
+  NumberColumn(string name, Func<T, TValue> get)
+  string? Format { get; init; }
+  Func<T, bool>? HasValue { get; init; }
+  string? Unit { get; init; }
+
+sealed class NumberProperty<T> : Property<T> where T : struct, INumber<T>, IMinMaxValue<T>
+  NumberProperty(string name, Source<T> value)
+  T Maximum { get; init; }
+  T Minimum { get; init; }
+  T Step { get; init; }
+  string? Unit { get; init; }
+
+readonly record struct Page<T>(IReadOnlyList<T> Items, int Total)
+
+delegate Task<Page<T>> PageLoader<T>(PageRequest request, CancellationToken cancellationToken)
+
+readonly record struct PageRequest(int Start, int Count)
+
+sealed class PagedItems<T>
+  PagedItems(Func<PageLoader<T>> query)
+  PagedItems(PageLoader<T> load)
+  int? Count { get; }
+  Exception? Error { get; }
+  bool IsLoading { get; }
+  int KeptPages { get; init; }
+  int PageSize { get; init; }
+  void Reload()
+  void Retry()
+
+abstract class Panel : Visual
+  protected Panel(params ReadOnlySpan<Visual> children)
+  ReadOnlySpan<Visual> Children { get; }
+  [Bindable] InsetsF64 Padding { get; set; }
+  void Add(Visual child)
+  void Insert(int index, Visual child)
+  bool Remove(Visual child)
+
+sealed class Paragraph : Control
+  Paragraph()
+  Paragraph(params ReadOnlySpan<XenoAtom.UI.TextRun> runs)
+  [Bindable] ThemeColor Color { get; set; }
+  bool IsSelectable { get; set; }
+  [Bindable] TextKind Kind { get; set; }
+  [Bindable] IReadOnlyList<XenoAtom.UI.TextRun>? Runs { get; set; }
+  [Bindable] TextAlign TextAlign { get; set; }
+  [Bindable] TextWrapping Wrapping { get; set; }
+  [RoutedEvent] event EventHandler<LinkOpenedEventArgs> LinkOpened
+  void ArrangeText(ArrangeContext context)
+  void DrawText(DrawContext context, ThemeColor ink, bool isPlain)
+  SizeHints MeasureText(MeasureContext context)
+
+sealed class ParagraphLink : Pressable // only the library creates one
+  [Bindable] Uri? Address { get; }
+  [Bindable] string? Text { get; }
+
+sealed class PasswordBox : TextField
+  PasswordBox()
+  [Bindable] int Length { get; }
+  void Clear()
+  void Set(ReadOnlySpan<char> password)
+  void Use(Action<ReadOnlySpan<char>> action)
+  TResult Use<TResult>(Func<ReadOnlySpan<char>, TResult> function)
+  PasswordBox Validate(Func<ReadOnlySpan<char>, string?> check)
+
+abstract class PickerField<T> : ValueField<T?> where T : struct, IComparable<T>
+  [Bindable] bool IsOpen { get; }
+  void Close()
+  void Open()
+
+sealed class Plate : Control
+  Plate()
+  Plate(Visual content)
+  Visual? Content { get; set; }
+  bool IsLit { get; }
+  [Bindable] bool IsQuiet { get; set; }
+  [Bindable] InsetsF64 Padding { get; set; }
+
+abstract class Pressable : Control
+  protected Pressable()
+  [Bindable] bool IsPressed { get; }
+  protected virtual bool TakesEnter { get; }
+  protected abstract void OnPress()
+  void Press()
+
+sealed class ProgressBar : Control
+  ProgressBar()
+  double? Done { get; }
+  [Bindable] bool IsFailed { get; set; }
+  [Bindable] double? Value { get; set; }
+
+abstract class Property
+  string? Group { get; init; }
+  string? Help { get; init; }
+  abstract bool IsChanged { get; }
+  abstract bool IsReadOnly { get; }
+  string Name { get; }
+  ThemeColor NameColor { get; init; }
+  abstract void Reset()
+
+class Property<T> : Property
+  Property(string name, Source<T> value, Func<Source<T>, Visual> createEditor)
+  T? Default { get; init; }
+  Func<T, string?>? Format { get; init; }
+
+sealed class PropertyGrid : Visual
+  PropertyGrid(IReadOnlyList<Property> properties)
+  PropertyGrid(params ReadOnlySpan<Property> properties)
+  ItemSelection<string> ClosedGroups { get; }
+  [Bindable] double NameShare { get; set; }
+  [Bindable] IReadOnlyList<Property>? Properties { get; set; }
+  ScrollViewer ScrollPart { get; }
+  SearchBox SearchPart { get; }
+  [Bindable] bool ShowsSearch { get; set; }
+
+static class PropertyList
+  static IReadOnlyList<Property> Of(Visual visual)
+
+sealed class PropertyReset : Pressable // only the library creates one
+
+sealed class PropertyRow : Field // only the library creates one
+  bool CanReset { get; }
+  Property Property { get; }
+
+abstract class RadioButton : Pressable
+  Visual? Content { get; set; }
+  abstract bool IsOn { get; }
+  [Bindable] RadioGroup? RadioGroup { get; }
+
+sealed class RadioButton<T> : RadioButton
+  RadioButton(T value, Visual content)
+  RadioButton(T value, string text, string description)
+  [Bindable] T Value { get; set; }
+
+abstract class RadioGroup : Panel
+  [Bindable] double Spacing { get; set; }
+
+sealed class RadioGroup<T> : RadioGroup
+  RadioGroup(Source<T> value, params ReadOnlySpan<Visual> children)
+  RadioGroup(params ReadOnlySpan<Visual> children)
+  [Bindable] T Value { get; set; }
+  [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Chosen
+
+sealed class RemoteProperty : Property
+  RemoteProperty(string name, Func<string?> read, Func<string?, Task<string?>>? write = null)
+  Func<bool>? ChangedWhen { get; init; }
+  IReadOnlyList<string>? Choices { get; init; }
+  string? Default { get; init; }
+  Func<Task<string?>>? GoBack { get; init; }
+
+sealed class Rule : Control
+  Rule()
+  bool IsVertical { get; init; }
+
+sealed class Scope : Control
+  Scope()
+  [Bindable] [StringSyntax("NumericFormat")] string? Format { get; set; }
+  bool HasSignal { get; }
+  [Bindable] LiveHistory? History { get; set; }
+  [Bindable] bool IsPaused { get; set; }
+  [Bindable] double Maximum { get; set; }
+  Visual Message { get; }
+  [Bindable] double Minimum { get; set; }
+  [Bindable] string? Unit { get; set; }
+  double GetFraction(double value)
+  int GetPoints(Span<HistoryPoint> points, out TimeSpan time)
+
+sealed class ScrollBar : Control // only the library creates one
+  [Bindable] bool IsPressed { get; }
+  bool IsVertical { get; }
+  RectF64 Thumb { get; }
+
+[Flags] enum ScrollDirections { None, Horizontal, Vertical, Both }
+
+sealed class ScrollViewer : Control
+  ScrollViewer()
+  ScrollViewer(Visual content)
+  Visual? Content { get; set; }
+  [Bindable] ScrollDirections Directions { get; set; }
+  [Bindable] SizeF64 Extent { get; }
+  PointF64 MaxOffset { get; }
+  [Bindable] PointF64 Offset { get; set; }
+  [Bindable] RectF64 Viewport { get; }
+  void ArrangeContent(ArrangeContext context, double barSize)
+  SizeHints MeasureContent(MeasureContext context, double barSize)
+  void ScrollBy(double x, double y, Motion motion)
+  void ScrollTo(PointF64 offset, Motion motion)
+
+sealed class SearchBox : TextBox
+  SearchBox()
+  [Bindable] TimeSpan Delay { get; set; }
+  [Bindable] int? ResultCount { get; set; }
+  Visual? Results { get; set; }
+  string Term { get; }
+  [Bindable] int? TotalCount { get; set; }
+
+sealed class SegmentButton : Pressable // only the library creates one
+  Visual Content { get; }
+  bool IsChosen { get; }
+
+abstract class SegmentedControl : ChoiceControl
+  ReadOnlySpan<Visual> Segments { get; }
+
+sealed class SegmentedControl<T> : SegmentedControl
+  SegmentedControl(Source<T> value, Func<T, Visual> show, params ReadOnlySpan<T> choices)
+  SegmentedControl(Source<T> value, params ReadOnlySpan<T> choices)
+  [Bindable] T Value { get; set; }
+  [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Chosen
+
+abstract class Select : ChoiceControl
+  abstract int ChoiceCount { get; }
+  string? ChosenText { get; }
+  [Bindable] bool IsOpen { get; }
+  [Bindable] bool IsPressed { get; }
+  TextBlock Label { get; }
+  [Bindable] string? Placeholder { get; set; }
+  void Close()
+  abstract string GetChoiceText(int index)
+  double GetWidestText(MeasureContext context, TextKind kind)
+  void Open()
+
+sealed class Select<T> : Select
+  Select(Source<T> value, Func<T, string?> getText, params ReadOnlySpan<T> choices)
+  Select(Source<T> value, params ReadOnlySpan<T> choices)
+  [Bindable] IReadOnlyList<T>? Choices { get; set; }
+  [Bindable] Func<T, bool>? Filter { get; set; }
+  [Bindable] T Value { get; set; }
+  [RoutedEvent] event EventHandler<ChosenEventArgs<T>> Chosen
+
+sealed class SelectItem : Control // only the library creates one
+  int Index { get; }
+  bool IsChosen { get; }
+  TextBlock Label { get; }
+
+sealed class SelectionList<T, TKey> : ItemsView<T, TKey> where TKey : notnull
+  SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create = null)
+  [Bindable] ItemSelection<TKey> Checked { get; set; }
+  [Bindable] bool ShowsAll { get; set; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> CheckedChanged
+
+enum SelectionMode { None, One, Several }
+
+class Slider : Control
+  Slider()
+  Slider(Source<double> value)
+  RectF64 Cap { get; }
+  [Bindable] double DefaultValue { get; set; }
+  Func<double, string>? Format { get; set; }
+  [Bindable] bool IsPressed { get; }
+  [Bindable] bool IsVertical { get; set; }
+  [Bindable] double MarkDistance { get; set; }
+  [Bindable] double Maximum { get; set; }
+  [Bindable] double Minimum { get; set; }
+  [Bindable] double Step { get; set; }
+  [Bindable] double Value { get; set; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> ValueCommitted
+  double GetPlace(double value)
+
+sealed class Sparkline : Control
+  Sparkline()
+  [Bindable] [StringSyntax("NumericFormat")] string? Format { get; set; }
+  [Bindable] LiveHistory? History { get; set; }
+  bool IsInSelectedRow { get; }
+  [Bindable] bool IsLive { get; set; }
+  [Bindable] double Maximum { get; set; }
+  [Bindable] double Minimum { get; set; }
+  [Bindable] string? Unit { get; set; }
+
+sealed class Spinner : Control
+  Spinner()
+  [Bindable] bool IsShown { get; }
+
+sealed class SplitButton : Control
+  SplitButton(Command command, Menu menu)
+  SplitButton(Visual content, Menu menu)
+  SplitButtonPart ArrowPart { get; }
+  Visual? Content { get; set; }
+  [Bindable] bool IsMenuOpen { get; }
+  [Bindable] ButtonKind Kind { get; set; }
+  SplitButtonPart MainPart { get; }
+  Menu Menu { get; }
+  [Bindable] string? MenuName { get; set; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Clicked
+  void OpenMenu()
+
+sealed class SplitButtonPart : Pressable // only the library creates one
+  Visual? Content { get; }
+  bool IsArrow { get; }
+  bool IsDown { get; }
+  SplitButton Owner { get; }
+
+sealed class Splitter : Visual
+  Splitter()
+  Splitter(Visual first, Visual second)
+  Visual? First { get; set; }
+  [Bindable] bool IsVertical { get; set; }
+  Visual? Second { get; set; }
+  [Bindable] double Share { get; set; }
+
+sealed class SplitterHandle : Control // only the library creates one
+  [Bindable] bool IsPressed { get; }
+  bool IsVertical { get; }
+  RectF64 Seam { get; }
+
+sealed class StatusBar : Control
+  StatusBar(params ReadOnlySpan<Visual> items)
+  Visual EndPart { get; }
+  Visual? KeysPart { get; }
+  bool ShowsKeys { get; set; }
+  Visual StartPart { get; }
+  void Add(Visual item)
+  StatusBar End(params ReadOnlySpan<Visual> items)
+
+sealed class StatusItem : Pressable
+  StatusItem(Command command)
+  StatusItem(string text)
+  Command? Command { get; }
+  Visual ContentPart { get; }
+  [Bindable] LampState? Lamp { get; set; }
+  [Bindable] string? Text { get; set; }
+  [Bindable] string? Unit { get; set; }
+  [Bindable] string? Value { get; set; }
+
+abstract class Structure : Visual
+
+sealed class Switch : Toggleable
+  Switch()
+  Switch(Visual content)
+  Switch(string text, string description)
+
+sealed class SwitchProperty : Property<bool>
+  SwitchProperty(string name, Source<bool> value)
+
+sealed class Tab : Control
+  Tab(string text, Func<Visual> create)
+  Tab(string text, Visual content)
+  [Bindable] bool CanClose { get; set; }
+  Visual ClosePart { get; }
+  Visual? Content { get; set; }
+  [Bindable] IconData? Icon { get; set; }
+  [Bindable] bool IsChanged { get; set; }
+  [Bindable] bool IsDragged { get; }
+  bool IsSelected { get; }
+  [Bindable] bool KeepsContent { get; set; }
+  Visual LabelPart { get; }
+  Visual? Mark { get; set; }
+  [Bindable] string Text { get; set; }
+  [Bindable] ThemeColor? Tint { get; set; }
+  event EventHandler Closed
+  event Func<TabClosingEvent, ValueTask> Closing
+  void RequestClose()
+
+sealed class TabClosingEvent // only the library creates one
+  bool IsCanceled { get; set; }
+
+sealed class TabView : Control
+  TabView(params ReadOnlySpan<Tab> tabs)
+  [Bindable] bool CanCloseTabs { get; set; }
+  [Bindable] bool CanMoveTabs { get; set; }
+  Visual ContentPart { get; }
+  bool HasContentApart { get; init; }
+  bool HasKeys { get; init; }
+  Command? NewTabCommand { get; set; }
+  Visual? NewTabPart { get; }
+  [Bindable] InsetsF64 Padding { get; set; }
+  [Bindable] Tab? SelectedTab { get; set; }
+  IReadOnlyList<Tab> Tabs { get; }
+  Visual TabsPart { get; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> SelectionChanged
+  void Add(Tab tab)
+  void Insert(int index, Tab tab)
+  bool Remove(Tab tab)
+
+sealed class TaskList : Visual
+  TaskList()
+
+sealed class TextArea : DocumentEditor
+  TextArea()
+  [Bindable] bool EnterCommits { get; set; }
+  string? Error { get; }
+  [Bindable] int MaxLength { get; set; }
+  [Bindable] [DefaultValue(8)] int MaxRows { get; set; }
+  [Bindable] [DefaultValue(3)] int MinRows { get; set; }
+  [Bindable] string Text { get; set; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Committed
+  TextArea Validate(Func<string, string?> check)
+
+sealed class TextBlock : Visual
+  TextBlock()
+  TextBlock(TextSource source)
+  TextBlock(string? text)
+  [Bindable] ThemeColor Color { get; set; }
+  bool IsSelectable { get; set; }
+  bool IsTrimmed { get; }
+  [Bindable] TextKind Kind { get; set; }
+  [Bindable] int MaxLines { get; set; }
+  [Bindable] TextSource? Source { get; set; }
+  [Bindable] IReadOnlyList<TextSpan>? Spans { get; set; }
+  [Bindable] string? Text { get; set; }
+  [Bindable] TextAlign TextAlign { get; set; }
+  [Bindable] TextTrimming Trimming { get; set; }
+  [Bindable] TextWrapping Wrapping { get; set; }
+
+class TextBox : TextField
+  TextBox()
+  [Bindable] TextInputKind InputKind { get; set; }
+  [Bindable] string Text { get; set; }
+  protected override void Describe(ref Semantics semantics)
+  static TextBox<T> For<T>() where T : struct, IParsable<T>, IFormattable
+  TextBox Validate(Func<string, string?> check)
+  protected override void VisitProperties(PropertyVisitor visitor)
+
+sealed class TextBox<T> : ValueField<T>
+  TextBox(TextParser<T> parse, Func<T, string> format, T value)
+  [Bindable] TextInputKind InputKind { get; set; }
+  [Bindable] string? InvalidText { get; set; }
+  [Bindable] T Value { get; set; }
+  TextBox<T> Validate(Func<T, string?> check)
+
+sealed class TextColumn<T> : ValueColumn<T, string>
+  TextColumn(string name, Func<T, string?> get)
+  Func<T, ThemeColor>? Color { get; init; }
+  Func<T, string?>? Detail { get; init; }
+  Func<T, string, int>? GetSelected { get; init; }
+  Func<T, IconData?>? Icon { get; init; }
+  [DefaultValue(TextKind.Body)] TextKind Kind { get; init; }
+  Func<T, LampState>? Lamp { get; init; }
+  Func<string, string>? Shown { get; init; }
+
+sealed record TextCompletion(string Text)
+  int? CaretOffset { get; init; }
+  string? Detail { get; init; }
+  IconData? Icon { get; init; }
+  ThemeColor IconColor { get; init; }
+  TextCompletionKind Kind { get; init; }
+  string? NewText { get; init; }
+
+enum TextCompletionKind { None, Keyword, Type, Method, Property, Variable }
+
+sealed record TextCompletionRequest(TextSnapshot Text, int Start, int Position, bool IsWanted)
+
+readonly record struct TextEdit(int Start, int Length, string Text)
+  int End { get; }
+
+abstract class TextField : Control
+  virtual string? Error { get; }
+  bool IsClearable { get; set; }
+  [Bindable] bool IsReadOnly { get; set; }
+  [Bindable] int MaxLength { get; set; }
+  [Bindable] string? Placeholder { get; set; }
+  Visual? Prefix { get; set; }
+  Visual? Suffix { get; set; }
+  Visual TextPart { get; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Committed
+  void Select(int start, int length)
+  void SelectAll()
+
+delegate bool TextParser<T>(string text, [MaybeNullWhen(false)] out T value)
+
+sealed class TextPart : FlowPart
+  TextPart()
+  TextPart(params ReadOnlySpan<XenoAtom.UI.TextRun> runs)
+  [Bindable] ThemeColor Color { get; set; }
+  [Bindable] bool IsQuote { get; set; }
+  [Bindable] TextKind Kind { get; set; }
+  [Bindable] string? Marker { get; set; }
+  [Bindable] IReadOnlyList<XenoAtom.UI.TextRun>? Runs { get; set; }
+
+sealed class TextProperty : Property<string>
+  TextProperty(string name, Source<string> value)
+  string? Placeholder { get; init; }
+
+sealed class TextSelectionArea : Control
+  TextSelectionArea()
+  TextSelectionArea(Visual? content)
+  Visual? Content { get; set; }
+  void ClearSelection()
+  string GetSelectedText()
+  void SelectAllText()
+
+sealed class TileRow : ItemRow // only the library creates one
+  InsetsF64 Padding { get; }
+
+sealed class TileView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
+  TileView(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
+  TileView(PagedItems<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
+  [Bindable] Func<T, double>? ItemShape { get; set; }
+  [Bindable] [DefaultValue(8)] double Spacing { get; set; }
+  [Bindable] InsetsF64 TilePadding { get; set; }
+  [Bindable] [DefaultValue(160)] double TileWidth { get; set; }
+  TileView<T, TKey> CanMoveItems()
+  TileView<T, TKey> CanMoveItems(Func<bool> canMove)
+  TileView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
+  TileView<T, TKey> DropBetweenItems<TData>(Action<DropEvent, int, TData> drop) where TData : class
+  TileView<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
+  TileView<T, TKey> Filter(Func<Func<T, bool>?> filter)
+  TileView<T, TKey> Filter(Func<T, bool> filter)
+  TileView<T, TKey> GroupBy(Func<Func<T, string>?> group)
+  TileView<T, TKey> GroupBy(Func<T, string> group)
+  TileView<T, TKey> Order(Comparison<T> order)
+  TileView<T, TKey> Order(Func<Comparison<T>?> order)
+  TileView<T, TKey> ShapeBy(Func<Func<T, double>?> shape)
+  TileView<T, TKey> ShapeBy(Func<T, double> shape)
+
+sealed class TimeAxis : ChartAxis
+  TimeAxis()
+
+sealed class TimePicker : PickerField<TimeOnly>
+  TimePicker()
+  TimePicker(Source<TimeOnly> value)
+  TimePicker(Source<TimeOnly?> value)
+  [Bindable] string? InvalidText { get; set; }
+  [Bindable] bool IsOptional { get; set; }
+  [Bindable] TimeOnly Maximum { get; set; }
+  [Bindable] TimeOnly Minimum { get; set; }
+  [Bindable] TimeSpan Step { get; set; }
+  [Bindable] TimeOnly? Value { get; set; }
+  TimePicker Validate(Func<TimeOnly?, string?> check)
+
+sealed class TitleBar : Control
+  TitleBar()
+  ReadOnlySpan<WindowButton> Buttons { get; }
+  Visual? Content { get; set; }
+  bool HasSystemButtons { get; }
+  Visual? Icon { get; set; }
+  Visual IconPart { get; }
+  bool IsWindowActive { get; }
+  [Bindable] string? Subtitle { get; set; }
+  Visual SubtitlePart { get; }
+  RectF64 SystemButtons { get; }
+  [Bindable] string? Title { get; set; }
+  Visual TitlePart { get; }
+
+sealed class ToggleButton : Toggleable
+  ToggleButton()
+  ToggleButton(Visual content)
+
+abstract class Toggleable : Pressable
+  protected Toggleable()
+  Visual? Content { get; set; }
+  [Bindable] bool IsOn { get; set; }
+  [RoutedEvent] event EventHandler<RoutedEventArgs> Toggled
+
+sealed class ToolBar : Control
+  ToolBar()
+  ToolBar(params ReadOnlySpan<Command> commands)
+  ToolBar(params ReadOnlySpan<Command[]> groups)
+  bool HasMore { get; }
+  Visual ItemsPart { get; }
+  void Add(Command command)
+  void Add(Command command, bool showsText)
+  void Add(Visual tool)
+  void BeginGroup()
+
+sealed class TreeFailureRow : ItemRow // only the library creates one
+  int DeepestLevel { get; }
+  Visual Label { get; }
+  [Bindable] int Level { get; }
+  [Bindable] string Message { get; }
+  Visual TryAgainPart { get; }
+
+sealed class TreeRename<T>
+  TreeRename(Func<T, string?> getName, Action<T, string> setName)
+  Func<T, string, string?>? Check { get; init; }
+  Func<T, string?> GetName { get; }
+  Func<T, string, int>? GetSelected { get; init; }
+  Action<T, string> SetName { get; }
+
+sealed class TreeRow : ItemRow // only the library creates one
+  RectF64 ArrowPlace { get; set; }
+  int DeepestLevel { get; }
+  [Bindable] Visual? Editor { get; }
+  [Bindable] bool HasChildren { get; }
+  bool HasIconRoom { get; }
+  IconData? Icon { get; }
+  [Bindable] bool IsExpanded { get; }
+  [Bindable] bool IsLoading { get; }
+  [Bindable] int Level { get; }
+  [Bindable] Spinner? SpinnerPart { get; }
+
+sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create = null)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create = null)
+  [Bindable] ItemSelection<TKey> Expanded { get; set; }
+  [Bindable] bool IsRenaming { get; }
+  [Bindable] Func<T, IconData?>? ItemIcon { get; set; }
+  [Bindable] TreeRename<T>? Rename { get; set; }
+  bool BeginRename()
+  TreeView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
+  TreeView<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
+  Task<bool> RevealAsync(IReadOnlyList<TKey> path)
+
+sealed class VStack : Panel
+  VStack(params ReadOnlySpan<Visual> children)
+  [Bindable] double Spacing { get; set; }
+
+abstract class ValueColumn<T, TValue> : DataGridColumn<T>
+  Func<TValue, string?>? Check { get; init; }
+  Func<State<TValue>, Visual>? Editor { get; init; }
+  Action<T, TValue>? Write { get; init; }
+
+abstract class ValueField<T> : TextField
+  void ShowValue()
+
+enum ValueTrend { None, Steady, Rising, Falling }
+
+sealed class VisualColumn<T> : DataGridColumn<T>
+  VisualColumn(string name, Func<State<T>, Visual> create, Func<T, string?> getText)
+
+sealed class VisualPart : FlowPart
+  VisualPart(Func<Visual> create)
+  VisualPart(Visual visual)
+  [Bindable] string? Text { get; set; }
+
+sealed class WaitingRow : ItemRow // only the library creates one
+  [Bindable] bool HasFailed { get; }
+
+sealed class WindowButton : Pressable // only the library creates one
+  bool IsRestoring { get; }
+  bool IsWindowActive { get; }
+  WindowPart Part { get; }
+
+sealed class WrapStack : Panel
+  WrapStack(params ReadOnlySpan<Visual> children)
+  [Bindable] bool IsVertical { get; set; }
+  [Bindable] double LineSpacing { get; set; }
+  [Bindable] double Spacing { get; set; }
+
+sealed class ZStack : Panel
+  ZStack(params ReadOnlySpan<Visual> children)
+
+namespace XenoAtom.UI.Hosting
+
+readonly record struct ActivationRequest
+  ImmutableArray<string> Arguments { get; init; }
+  FileList Files { get; init; }
+  string? Folder { get; init; }
+  string? Token { get; init; }
+
+sealed record AppIdentity(string AppId)
+  string? CacheFolder { get; init; }
+  string? SettingsFolder { get; init; }
+
+sealed record ApplicationInfo
+  ApplicationInfo()
+  string? AppId { get; init; }
+  CultureInfo Culture { get; init; }
+  KeyboardStyle KeyboardStyle { get; init; }
+  string? Name { get; init; }
+  bool ShowsFailedParts { get; init; }
+  TimeProvider TimeProvider { get; init; }
+  string? Version { get; init; }
+  static TimeSpan GetTime(TimeProvider provider)
+
+sealed class ApplicationRunner : IDisposable
+  ApplicationRunner(IWindowPlatform platform, ApplicationInfo info, Func<Window> create)
+  ApplicationRunner(IWindowPlatform platform, Func<Window> create)
+  bool HasWork { get; }
+  bool IsRunning { get; }
+  void Dispose()
+  void Run()
+  void Turn()
+
+enum CloseReason { User, Dismissed, System }
+
+sealed class DropContent
+  DropContent()
+  DropEffect Allowed { get; init; }
+  FileList? Files { get; init; }
+  string? Text { get; init; }
+
+sealed record FileDialogRequest
+  FileDialogRequest()
+  bool AllowsSeveral { get; init; }
+  ImmutableArray<FileDialogFilter> Filters { get; init; }
+  FileDialogKind Kind { get; init; }
+  IPlatformWindow? Owner { get; init; }
+  FileGrant? StartFolder { get; init; }
+  string? SuggestedName { get; init; }
+  string? Title { get; init; }
+
+readonly record struct FrameGpuTime(long FrameId, TimeSpan Time)
+
+readonly record struct FrameTiming(TimeSpan Time, TimeSpan Interval)
+  bool IsEstimated { get; init; }
+
+sealed record GraphicsInfo(string Name, bool IsCpu)
+  string? FallbackReason { get; init; }
+
+interface IFrameMeter
+  bool AwaitsGpuTimes { get; }
+  bool IsOn { get; set; }
+  PixelArea LastChanges { get; }
+  RenderStatistics? LastFrame { get; }
+  int ReadGpuTimes(Span<FrameGpuTime> times)
+
+interface IPlatformClipboard
+  virtual ValueTask<byte[]?> GetAsync(string format, CancellationToken cancellationToken = default)
+  virtual ValueTask<ClipboardFiles> GetFilesAsync(CancellationToken cancellationToken = default)
+  ValueTask<string?> GetTextAsync(CancellationToken cancellationToken = default)
+  virtual ValueTask SetAsync(ClipboardData data, CancellationToken cancellationToken = default)
+  ValueTask SetTextAsync(string text, CancellationToken cancellationToken = default)
+
+interface IPlatformColorSampler
+  ValueTask<bool> CanPickAsync()
+  ValueTask<Color?> PickAsync(CancellationToken cancellationToken = default)
+
+interface IPlatformDialogs
+  ValueTask<FileList> ShowAsync(FileDialogRequest request, CancellationToken cancellationToken = default)
+
+interface IPlatformLauncher
+  virtual ValueTask<bool> OpenAsync(FileGrant file, CancellationToken cancellationToken = default)
+  ValueTask<bool> OpenAsync(Uri link, CancellationToken cancellationToken = default)
+  virtual ValueTask<bool> ShowInFolderAsync(FileGrant file, CancellationToken cancellationToken = default)
+
+interface IPlatformSink
+  ApplicationInfo Application { get; }
+  TimeProvider TimeProvider { get; }
+  virtual void Activated(in ActivationRequest request)
+  virtual void Post(Action<Application> action)
+  void SettingsChanged(in SystemSettings settings)
+  void Stopping()
+  virtual bool Turn()
+
+interface IPlatformTrash
+  ValueTask<ImmutableArray<TrashResult>> MoveAsync(FileList files, CancellationToken cancellationToken = default)
+  ValueTask RestoreAsync(TrashResult moved, CancellationToken cancellationToken = default)
+
+interface IPlatformWindow : IDisposable
+  virtual bool CanPresent { get; }
+  virtual IFrameMeter? Meter { get; }
+  WindowMetrics? Metrics { get; }
+  void Activate()
+  virtual bool DragOut(DropContent content)
+  virtual IPlatformWindow? FindWindow(PointF64 position, out PointF64 place)
+  PresentResult Present(in WindowFrame frame)
+  void RequestFrame()
+  void SetCursor(CursorShape cursor)
+  virtual void SetMenu(ImmutableArray<SystemMenuItem> menus)
+  virtual void SetProgress(WindowProgress progress)
+  virtual void SetResponding(bool isResponding)
+  virtual void SetSize(SizeF64 size)
+  void SetState(WindowState state)
+  void SetTextInput(in TextInputRequest? request)
+  void Update(in WindowRequest request)
+
+interface IScreenReaderBridge
+  IScreenReaderWindow? Connect(in NativeWindow window, IWindowSemantics semantics)
+
+interface IScreenReaderWindow : IDisposable
+  void SetActive(bool isActive)
+  void SetPlace(RectF64 frame, RectF64 content)
+
+interface IWindowPlatform : IDisposable
+  virtual IPlatformClipboard? Clipboard { get; }
+  virtual IPlatformColorSampler? ColorSampler { get; }
+  virtual IPlatformDialogs? Dialogs { get; }
+  PlatformFeatures Features { get; }
+  virtual GraphicsInfo? Graphics { get; }
+  virtual AppIdentity? Identity { get; }
+  virtual IPlatformLauncher? Launcher { get; }
+  virtual IPlatformTrash? Trash { get; }
+  IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
+  virtual bool GivesStartAway(ApplicationInfo info)
+  void Start(IPlatformSink sink)
+  virtual void UseScreenReaders(IScreenReaderBridge bridge)
+  void Wait(bool mayBlock)
+  void Wake()
+
+interface IWindowSemantics
+  void Perform(NodeRef target, SemanticActions actions, string? value, ActionOrigin origin)
+  IDisposable Read(Action<SemanticUpdate> reader)
+  void SelectText(NodeRef target, SemanticSelection selection)
+  void SetNumber(NodeRef target, double value, ActionOrigin origin)
+
+interface IWindowSink
+  virtual IWindowSemantics? Semantics { get; }
+  void CloseRequested(CloseReason reason)
+  virtual void Drag(in InputEvent input, DropContent? content)
+  virtual void DragOutEnded(DropEffect effect)
+  void DrawNow()
+  void Exposed()
+  virtual void Failed(Exception exception)
+  void FrameDue(in FrameTiming timing)
+  void FrameShown(long frameId, in FrameTiming timing)
+  void Input(in InputEvent input)
+  virtual void MenuChosen(SystemMenuItem item)
+  void Resized(in WindowMetrics metrics)
+  void StateChanged(WindowState state)
+  void TextInput(in TextInputEvent input)
+
+readonly record struct NativeWindow(NativeWindowKind Kind, nint Handle)
+
+enum NativeWindowKind { Other, Windows, MacOS, X11, Wayland }
+
+[Flags] enum PlatformFeatures
+  None
+  SeveralWindows
+  Popups
+  Transparency = 4
+  TextInput = 8
+  TextAroundCaret = 16
+  WindowParts = 32
+  DragAndDrop = 64
+  FrameShown = 128
+  Covered = 256
+  SystemButtons = 512
+  PlainEdges = 1024
+  SilentTitle = 2048
+  SystemMenu = 4096
+  DragOut = 8192
+
+[Flags] enum PopupChanges { None, Flip, Slide, Shrink = 4 }
+
+readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, PopupChanges Changes)
+  bool IsRightToLeft { get; init; }
+  double Line { get; init; }
+  double SmallestHeight { get; init; }
+  RectF64 Find(SizeF64 size, RectF64 room)
+
+enum PopupSide { Bottom, Top, Right, Left, Over }
+
+enum PresentResult { Shown, Again, Later, Hidden }
+
+sealed class SystemMenuItem
+  SystemMenuItem(string text, Action chosen)
+  SystemMenuItem(string text, ImmutableArray<SystemMenuItem> items)
+  KeyGesture Gesture { get; init; }
+  bool IsChecked { get; init; }
+  bool IsEnabled { get; init; }
+  bool IsSeparator { get; }
+  ImmutableArray<SystemMenuItem> Items { get; }
+  static SystemMenuItem Separator { get; }
+  string Text { get; }
+
+readonly record struct SystemSettings
+  Color? Accent { get; init; }
+  TimeSpan? CaretBlinkTime { get; init; }
+  Density? Density { get; init; }
+  TimeSpan? DoubleClickTime { get; init; }
+  bool? HasReducedMotion { get; init; }
+  bool? IsDark { get; init; }
+  bool? IsHighContrast { get; init; }
+  double? TextScale { get; init; }
+
+readonly record struct TrashResult(FileGrant File, Exception? Error)
+  bool IsMoved { get; }
+  string? Place { get; init; }
+
+readonly ref struct WindowFrame
+  Color Background { get; init; }
+  long FrameId { get; init; }
+  WindowMetrics Metrics { get; init; }
+  ReadOnlySpan<WindowPartArea> Parts { get; init; }
+  required PictureRecorder Picture { get; init; }
+  bool WantsShown { get; init; }
+
+enum WindowFrameKind { System, Content, None }
+
+enum WindowKind { Normal, Popup }
+
+readonly record struct WindowMetrics(SizeF64 Size, Size32 Pixels, double Scale)
+  bool IsTransparent { get; init; }
+  long Number { get; init; }
+  PointF64 PlaceInOwner { get; init; }
+  RectF64 SystemButtons { get; init; }
+
+enum WindowPart { Content, Title, Minimize, Maximize, Close, Top, TopRight, Right, BottomRight, Bottom, BottomLeft, Left, TopLeft }
+
+readonly record struct WindowPartArea(RectF64 Bounds, WindowPart Part)
+
+readonly record struct WindowProgress(WindowProgressKind Kind, double Value)
+
+enum WindowProgressKind { None, Unknown, Known, Failed }
+
+readonly record struct WindowRequest(string Title, SizeF64 Size)
+  WindowFrameKind Frame { get; init; }
+  Bitmap? Icon { get; init; }
+  InsetsF64 Insets { get; init; }
+  bool IsModal { get; init; }
+  string? Key { get; init; }
+  WindowKind Kind { get; init; }
+  SizeF64 MaxSize { get; init; }
+  SizeF64 MinSize { get; init; }
+  IPlatformWindow? Owner { get; init; }
+  PopupPlacement Placement { get; init; }
+  bool SizeToContent { get; init; }
+  WindowState State { get; init; }
+  bool TakesDrops { get; init; }
+
+[Flags] enum WindowState { None, Active, Hidden, Covered = 4, Maximized = 8, FullScreen = 16 }
+
+namespace XenoAtom.UI.Input
+
+sealed class ChosenEventArgs<T> : RoutedEventArgs
+  ChosenEventArgs(T value)
+  T Value { get; }
+
+sealed class Command
+  Command(string text, Action execute)
+  Command(string text, Action<CommandContext> execute)
+  Command(string text, Func<CommandContext, Task> execute)
+  Command(string text, Func<Task> execute)
+  Func<bool>? CanExecute { get; init; }
+  Func<bool>? CheckedWhen { get; init; }
+  [Bindable] string? Description { get; set; }
+  KeySequence Gesture { get; init; }
+  [Bindable] IconData? Icon { get; set; }
+  CommandImportance Importance { get; init; }
+  bool? IsChecked { get; }
+  bool IsEnabled { get; }
+  bool IsRepeatable { get; init; }
+  [Bindable] bool IsRunning { get; }
+  [Bindable] string Text { get; set; }
+  void Cancel()
+  bool Execute()
+  bool Execute(RoutedEventArgs e)
+  bool Execute(Visual source)
+
+sealed class CommandCollection : IReadOnlyList<Command> // only the library creates one
+  int Count { get; }
+  Command this[int index] { get; }
+  void Add(Command command)
+  IEnumerator<Command> GetEnumerator()
+  bool Remove(Command command)
+
+readonly struct CommandContext
+  CancellationToken CancellationToken { get; }
+  Command Command { get; }
+  bool IsFromProgram { get; }
+  Visual? Source { get; }
+
+enum CommandImportance { Normal, Low, High }
+
+sealed class ContextRequestedEventArgs : RoutedEventArgs
+  ContextRequestedEventArgs(PointF64? position)
+  PointF64? Position { get; }
+
+enum CursorShape
+  Default
+  Text
+  Hand
+  Wait
+  Progress
+  Crosshair
+  Move
+  NotAllowed
+  ResizeHorizontal
+  ResizeVertical
+  ResizeFalling
+  ResizeRising
+  None
+
+[Flags] enum DragDirections { None, Horizontal, Vertical, Both }
+
+[Flags] enum FocusScope { None, Group, Pane }
+
+readonly record struct InputEvent
+  PointerButton Button { get; init; }
+  PointerButtons HeldButtons { get; init; }
+  bool IsCanceled { get; init; }
+  bool IsFromProgram { get; init; }
+  bool IsRepeat { get; init; }
+  Key Key { get; init; }
+  InputEventKind Kind { get; init; }
+  KeyLocks Locks { get; init; }
+  Rune MissedCharacter { get; init; }
+  KeyModifiers Modifiers { get; init; }
+  PhysicalKey PhysicalKey { get; init; }
+  long PointerId { get; init; }
+  PointerKind PointerKind { get; init; }
+  PointF64 Position { get; init; }
+  float Pressure { get; init; }
+  ScrollDelta Scroll { get; init; }
+  TimeSpan Time { get; init; }
+
+enum InputEventKind
+  None
+  PointerMoved
+  PointerPressed
+  PointerReleased
+  PointerScrolled
+  PointerLeft
+  PointerCanceled
+  KeyDown
+  KeyUp
+  DragEntered
+  DragMoved
+  DragLeft
+  Dropped
+
+enum Key
+  None
+  Enter
+  Escape
+  Space
+  Tab
+  Backspace
+  Delete
+  Insert
+  Home
+  End
+  PageUp
+  PageDown
+  Left
+  Up
+  Right
+  Down
+  A
+  B
+  C
+  D
+  E
+  F
+  G
+  H
+  I
+  J
+  K
+  L
+  M
+  N
+  O
+  P
+  Q
+  R
+  S
+  T
+  U
+  V
+  W
+  X
+  Y
+  Z
+  D0
+  D1
+  D2
+  D3
+  D4
+  D5
+  D6
+  D7
+  D8
+  D9
+  F1
+  F2
+  F3
+  F4
+  F5
+  F6
+  F7
+  F8
+  F9
+  F10
+  F11
+  F12
+  Menu
+  F13
+  F14
+  F15
+  F16
+  F17
+  F18
+  F19
+  F20
+  F21
+  F22
+  F23
+  F24
+  Plus
+  Minus
+  Equal
+  Comma
+  Period
+  Slash
+  Backslash
+  Semicolon
+  Quote
+  Backquote
+  BracketLeft
+  BracketRight
+
+struct KeyEvent
+  bool IsFromProgram { get; }
+  bool IsHandled { get; set; }
+  bool IsRepeat { get; }
+  Key Key { get; }
+  KeyLocks Locks { get; }
+  KeyModifiers Modifiers { get; }
+  PhysicalKey PhysicalKey { get; }
+  TimeSpan Time { get; }
+
+delegate void KeyEventHandler(Visual sender, ref KeyEvent e)
+
+readonly record struct KeyGesture
+  KeyGesture(Key key)
+  KeyGesture(Key key, KeyModifiers modifiers)
+  bool IsPrimary { get; }
+  Key Key { get; }
+  KeyModifiers GetModifiers(KeyboardStyle style)
+  static KeyGesture Primary(Key key)
+  static KeyGesture Primary(Key key, KeyModifiers modifiers)
+  KeySequence Then(KeyGesture next)
+  string ToString(KeyboardStyle style)
+  string ToString(KeyboardStyle style, UIStrings strings)
+
+[Flags] enum KeyLocks { None, Caps, Num, Scroll = 4 }
+
+[Flags] enum KeyModifiers { None, Shift, Control, Alt = 4, System = 8, AltGr = 16 }
+
+readonly record struct KeySequence
+  KeySequence(KeyGesture first)
+  KeySequence(KeyGesture first, KeyGesture second)
+  KeyGesture First { get; }
+  bool IsEmpty { get; }
+  KeyGesture? Second { get; }
+  string ToString(KeyboardStyle style)
+  string ToString(KeyboardStyle style, UIStrings strings)
+  static implicit operator KeySequence(KeyGesture gesture)
+
+enum KeyboardStyle { Windows, Mac, Linux }
+
+sealed class LinkOpenedEventArgs : RoutedEventArgs
+  LinkOpenedEventArgs(Uri address, string text)
+  Uri Address { get; }
+  string Text { get; }
+
+enum PhysicalKey
+  None
+  A
+  B
+  C
+  D
+  E
+  F
+  G
+  H
+  I
+  J
+  K
+  L
+  M
+  N
+  O
+  P
+  Q
+  R
+  S
+  T
+  U
+  V
+  W
+  X
+  Y
+  Z
+  D0
+  D1
+  D2
+  D3
+  D4
+  D5
+  D6
+  D7
+  D8
+  D9
+  F1
+  F2
+  F3
+  F4
+  F5
+  F6
+  F7
+  F8
+  F9
+  F10
+  F11
+  F12
+  F13
+  F14
+  F15
+  F16
+  F17
+  F18
+  F19
+  F20
+  F21
+  F22
+  F23
+  F24
+  Enter
+  Escape
+  Backspace
+  Tab
+  Space
+  Minus
+  Equal
+  BracketLeft
+  BracketRight
+  Backslash
+  Semicolon
+  Quote
+  Backquote
+  Comma
+  Period
+  Slash
+  IntlBackslash
+  IntlRo
+  IntlYen
+  Convert
+  NonConvert
+  KanaMode
+  Lang1
+  Lang2
+  CapsLock
+  NumLock
+  ScrollLock
+  PrintScreen
+  Pause
+  Insert
+  Delete
+  Home
+  End
+  PageUp
+  PageDown
+  Left
+  Up
+  Right
+  Down
+  ShiftLeft
+  ShiftRight
+  ControlLeft
+  ControlRight
+  AltLeft
+  AltRight
+  SystemLeft
+  SystemRight
+  Menu
+  NumPad0
+  NumPad1
+  NumPad2
+  NumPad3
+  NumPad4
+  NumPad5
+  NumPad6
+  NumPad7
+  NumPad8
+  NumPad9
+  NumPadAdd
+  NumPadSubtract
+  NumPadMultiply
+  NumPadDivide
+  NumPadDecimal
+  NumPadEqual
+  NumPadEnter
+
+enum PointerButton { None, Left, Middle, Right, Back, Forward }
+
+[Flags] enum PointerButtons { None, Left, Middle, Right = 4, Back = 8, Forward = 16 }
+
+struct PointerEvent
+  PointerButton Button { get; }
+  int ClickCount { get; }
+  PointerButtons HeldButtons { get; }
+  bool IsDragging { get; }
+  bool IsFromProgram { get; }
+  bool IsHandled { get; set; }
+  bool IsInside { get; }
+  PointerKind Kind { get; }
+  KeyModifiers Modifiers { get; }
+  long PointerId { get; }
+  PointF64 Position { get; }
+  PointF64 PressPosition { get; }
+  float Pressure { get; }
+  ScrollDelta Scroll { get; }
+  Visual Source { get; }
+  TimeSpan Time { get; }
+  PointF64 GetPosition(Visual visual)
+
+delegate void PointerEventHandler(Visual sender, ref PointerEvent e)
+
+enum PointerKind { Mouse, Touch, Pen }
+
+abstract class RoutedEvent
+  string Name { get; }
+  RoutingStrategy Strategy { get; }
+
+sealed class RoutedEvent<THandler> : RoutedEvent where THandler : Delegate
+  RoutedEvent(string name, RoutingStrategy strategy)
+
+class RoutedEventArgs : EventArgs
+  RoutedEventArgs()
+  bool IsFromProgram { get; }
+  bool IsHandled { get; set; }
+  Visual? Source { get; }
+
+[AttributeUsage(AttributeTargets.Event)] sealed class RoutedEventAttribute : Attribute
+  RoutedEventAttribute(RoutingStrategy strategy = Bubble)
+  RoutingStrategy Strategy { get; }
+
+enum RoutingStrategy { Bubble, Tunnel, Direct }
+
+readonly record struct ScrollDelta(double X, double Y)
+  ScrollPhase Phase { get; init; }
+  ScrollSource Source { get; init; }
+
+enum ScrollPhase { Unknown, Touching, Gliding, Ended }
+
+enum ScrollSource { Unknown, Wheel, Fingers }
+
+readonly record struct TextCompositionPart(int Start, int Length, bool IsActive)
+
+readonly record struct TextInputEvent
+  int Caret { get; init; }
+  int DeleteAfter { get; init; }
+  int DeleteBefore { get; init; }
+  bool IsFromProgram { get; init; }
+  TextInputEventKind Kind { get; init; }
+  ImmutableArray<TextCompositionPart> Parts { get; init; }
+  int SelectionLength { get; init; }
+  string Text { get; init; }
+  TimeSpan Time { get; init; }
+
+enum TextInputEventKind { Commit, Composition, Cancel, Delete }
+
+enum TextInputKind { Text, Number, MailAddress, Link, Secret }
+
+readonly record struct TextInputRequest
+  RectF64 Area { get; init; }
+  double Caret { get; init; }
+  bool IsMultiline { get; init; }
+  TextInputKind Kind { get; init; }
+  int SelectionLength { get; init; }
+  int SelectionStart { get; init; }
+  string? TextAround { get; init; }
+
+namespace XenoAtom.UI.Inspection
+
+sealed class AppInspector // only the library creates one
+  ChangeLog Changes { get; }
+  FrameLog Frames { get; }
+  Key? OverlayKey { get; set; }
+  SemanticUpdates Semantics { get; }
+  event Action TurnEnded
+  UISnapshot Capture(in SnapshotOptions options)
+  TreeStatistics CountTree()
+  static AppInspector Get(Application application)
+  IReadOnlyList<CommandInfo> GetCommands(NodeRef window)
+  VisualDetails? GetDetails(NodeRef target)
+  NodeRef GetNode(Visual visual)
+  Visual? GetVisual(NodeRef target)
+  void HideOverlay(Window window)
+  bool IsOverlayShown(Window window)
+  bool OverrideProperty(NodeRef target, string property, string? value)
+  bool Perform(NodeRef target, SemanticActions action, in ActionOrigin origin)
+  bool Perform(NodeRef target, SemanticActions action, string? value, in ActionOrigin origin)
+  PictureResult Render(in PictureRequest request)
+  Task<PictureResult> RenderAsync(PictureRequest request, CancellationToken cancellationToken = default)
+  bool ResetProperty(NodeRef target, string property)
+  bool SetProperty(NodeRef target, string property, string? value)
+  void ShowOverlay(Window window)
+  void ShowOverlay(Window window, OverlayContent content)
+
+sealed class BitmapComparison // only the library creates one
+  Size32 ActualSize { get; }
+  Rect32 Bounds { get; }
+  int ComparedPixels { get; }
+  int DifferentPixels { get; }
+  Size32 ExpectedSize { get; }
+  bool HasSameSize { get; }
+  bool IsEqual { get; }
+  IReadOnlyList<Rect32> Regions { get; }
+  static BitmapComparison Compare(Bitmap expected, Bitmap actual)
+  static BitmapComparison Compare(Bitmap expected, Bitmap actual, byte tolerance, params ReadOnlySpan<Rect32> mask)
+  Bitmap? CreateMarkedBitmap()
+
+readonly record struct ChangeEntry
+  long Cause { get; init; }
+  string? Id { get; init; }
+  bool IsRepeat { get; init; }
+  bool IsSecret { get; init; }
+  ChangeKind Kind { get; init; }
+  string? Name { get; init; }
+  string? NewValue { get; init; }
+  long Number { get; init; }
+  string? OldValue { get; init; }
+  RunKind Run { get; init; }
+  long Scene { get; init; }
+  string Subject { get; init; }
+  NodeRef Target { get; init; }
+  TimeSpan Time { get; init; }
+  int Visuals { get; init; }
+  RunKind Writer { get; init; }
+  NodeRef WriterTarget { get; init; }
+
+enum ChangeKind { Input, Tool, Write, Run, Scene }
+
+sealed class ChangeLog // only the library creates one
+  ImmutableArray<ChangeEntry> Explain(NodeRef target)
+  ImmutableArray<ChangeEntry> GetEntries()
+  ImmutableArray<ChangeEntry> GetEntries(long after)
+  IDisposable Listen()
+  static string Write(ImmutableArray<ChangeEntry> entries)
+
+sealed record CommandInfo
+  CommandInfo()
+  string? Description { get; init; }
+  string? Gesture { get; init; }
+  CommandImportance Importance { get; init; }
+  bool? IsChecked { get; init; }
+  bool IsEnabled { get; init; }
+  bool IsRunning { get; init; }
+  NodeRef Owner { get; init; }
+  required string Text { get; init; }
+
+readonly record struct DrawStatistics
+  long ChangedPixels { get; init; }
+  int DrawCalls { get; init; }
+  long DrawnPixels { get; init; }
+  int Frames { get; init; }
+  int Layers { get; init; }
+  int NewGlyphs { get; init; }
+  int NewShapes { get; init; }
+  long WindowPixels { get; init; }
+  static DrawStatistics operator +(in DrawStatistics left, in DrawStatistics right)
+
+sealed class FrameLog // only the library creates one
+  LateFrame[] GetLateFrames(Window window, TimeSpan span)
+  FrameStatistics GetStatistics(Window window, TimeSpan span)
+  WakeStatistics GetWakes(TimeSpan span)
+  IDisposable Listen()
+
+readonly record struct FrameStatistics
+  DrawStatistics AllDrawings { get; init; }
+  long AllScenes { get; init; }
+  UpdateStatistics AllUpdates { get; init; }
+  long AllocatedByFrames { get; init; }
+  long AllocatedByUpdates { get; init; }
+  int Collections { get; init; }
+  TimeDistribution? DisplayTime { get; init; }
+  TimeDistribution DrawTime { get; init; }
+  DrawStatistics? Drawings { get; init; }
+  TimeDistribution FrameTime { get; init; }
+  int Frames { get; init; }
+  int FramesWithoutRows { get; init; }
+  TimeDistribution? GpuTime { get; init; }
+  int HiddenFrames { get; init; }
+  TimeDistribution InputTime { get; init; }
+  bool IsCut { get; init; }
+  DrawStatistics? LastDrawing { get; init; }
+  InputTiming? LastInput { get; init; }
+  UpdateStatistics? LastUpdate { get; init; }
+  int? LateFrames { get; init; }
+  int? MissedFrames { get; init; }
+  TimeDistribution NewestInputTime { get; init; }
+  TimeSpan PauseTime { get; init; }
+  TimeDistribution PresentTime { get; init; }
+  TimeSpan? RefreshInterval { get; init; }
+  RendererMemory? RendererMemory { get; init; }
+  int ReplacedScenes { get; init; }
+  int Scenes { get; init; }
+  RecordedGroup? SlowestGroup { get; init; }
+  TimeDistribution UpdateTime { get; init; }
+
+enum FrameStep { Draw, Present, Gpu }
+
+readonly record struct InputTiming
+  TimeSpan? Display { get; init; }
+  TimeSpan Draw { get; init; }
+  TimeSpan Gathered { get; init; }
+  TimeSpan? Gpu { get; init; }
+  TimeSpan Handler { get; init; }
+  InputEventKind? Kind { get; init; }
+  TimeSpan Newest { get; }
+  TimeSpan Present { get; init; }
+  TimeSpan Queue { get; init; }
+  long Scene { get; init; }
+  TimeSpan Total { get; }
+  TimeSpan Update { get; init; }
+  TimeSpan Wait { get; init; }
+
+readonly record struct LateFrame(long Scene, TimeSpan Age, TimeSpan DrawTime, TimeSpan PresentTime, TimeSpan Interval)
+  TimeSpan? GpuTime { get; init; }
+  FrameStep Step { get; }
+
+readonly record struct NodeRef(int Number, int Version)
+  bool IsNone { get; }
+  static bool TryParse(string? text, out NodeRef node)
+
+[Flags] enum OverlayContent { Statistics = 1, Visual, Redraws = 4 }
+
+readonly record struct PictureRequest
+  const double DefaultPadding = 6
+  const int MaxPixels = 33554432
+  double? Padding { get; init; }
+  RectF64? Region { get; init; }
+  double Scale { get; init; }
+  bool ShowNumbers { get; init; }
+  bool ShowSecrets { get; init; }
+  NodeRef Target { get; init; }
+
+sealed class PictureResult // only the library creates one
+  Bitmap? Bitmap { get; }
+  NodeRef CoveredBy { get; }
+  bool IsCut { get; }
+  [MemberNotNullWhen(true, "Bitmap")] bool IsReady { get; }
+  PointF64 Origin { get; }
+  double Scale { get; }
+  long Scene { get; }
+  PictureStatus Status { get; }
+  NodeRef Window { get; }
+
+enum PictureStatus { Ready, NotReady, Gone, NotVisible }
+
+readonly record struct PropertyDetails(string Name, string Type, string? Value, bool CanSet, bool IsBound)
+  bool CanOverride { get; init; }
+  IReadOnlyList<string>? Choices { get; init; }
+  string? Default { get; init; }
+  string? Error { get; init; }
+  bool? IsDefault { get; init; }
+  bool IsOverridden { get; init; }
+  bool IsSecret { get; init; }
+  ValueSource? Origin { get; init; }
+
+static class PropertyText
+  static PropertyText<T> DisplayOnly<T>(string typeName)
+  static PropertyText<T> Enum<T>(string typeName) where T : struct, Enum
+  static PropertyText<T?> NullableNumber<T>(string typeName) where T : INumberBase<T>
+  static PropertyText<T?> NullableParsable<T>(string typeName) where T : IParsable<T>
+  static PropertyText<T?> NullableReference<T>(PropertyText<T> text) where T : class
+  static PropertyText<T?> NullableValue<T>(PropertyText<T> text) where T : struct
+  static PropertyText<T> Number<T>(string typeName) where T : INumberBase<T>
+  static PropertyText<T> Parsable<T>(string typeName) where T : IParsable<T>
+
+abstract class PropertyText<T>
+  virtual bool CanParse { get; }
+  string TypeName { get; }
+  abstract string? Format(T value)
+  bool TryGetDefault([MaybeNullWhen(false)] out T value)
+  abstract bool TryParse(string? text, [MaybeNullWhen(false)] out T value)
+  PropertyText<T> WithDefault(T value)
+
+abstract class PropertyVisitor
+  protected PropertyVisitor()
+  abstract void Visit<T>(Binding<T> property, PropertyText<T> text)
+  virtual void VisitType(string name)
+
+readonly record struct RecordedGroup(NodeRef Target, int Visuals, TimeSpan Time)
+
+readonly record struct RendererMemory(CacheStatistics Images, CacheStatistics Shapes, CacheStatistics Layers)
+  long Bytes { get; }
+
+readonly record struct RoleColor(ThemeColor Role, Color Color)
+
+enum RunKind { None, Build, Measure, Arrange, Group, Record }
+
+readonly record struct RunReads(RunKind Run, NodeRef Target, ImmutableArray<ValueSource> Reads)
+
+readonly record struct SemanticChildren(int Parent, ImmutableArray<int> Nodes)
+
+sealed class SemanticUpdate // only the library creates one
+  ImmutableArray<SemanticAnnouncement> Announcements { get; }
+  ImmutableArray<SemanticChildren> Children { get; }
+  bool IsClosed { get; }
+  bool IsWhole { get; }
+  ImmutableArray<UINode> Nodes { get; }
+  ImmutableArray<NodeRef> Removed { get; }
+  SnapshotWindow Window { get; }
+
+sealed class SemanticUpdates // only the library creates one
+  IDisposable Listen(Action<SemanticUpdate> reader)
+
+readonly record struct SnapshotOptions
+  const int DefaultMaxNodes = 10000
+  const int DefaultMaxTextLength = 10000
+  int MaxNodes { get; init; }
+  int MaxTextLength { get; init; }
+  NodeRef Target { get; init; }
+  SnapshotTree Tree { get; init; }
+
+enum SnapshotTree { Semantic, Visual }
+
+readonly record struct SnapshotWindow(NodeRef Target, long Scene, SizeF64 Size, double Scale, bool IsActive, NodeRef Focus)
+
+readonly record struct StyleSource(string Name, NodeRef SetBy)
+
+readonly record struct TimeDistribution
+  TimeSpan P50 { get; init; }
+  TimeSpan P95 { get; init; }
+  TimeSpan P99 { get; init; }
+  TimeSpan Worst { get; init; }
+
+readonly record struct TreeStatistics(int Windows, int Visuals, int Groups, int Runs)
+
+readonly record struct UINode
+  SemanticActions Actions { get; init; }
+  NodeRef ActiveItem { get; init; }
+  RectF64 Bounds { get; init; }
+  string? Error { get; init; }
+  string? Help { get; init; }
+  string? Id { get; init; }
+  bool IsCut { get; init; }
+  bool IsSecret { get; init; }
+  bool IsVisible { get; init; }
+  int? ItemCount { get; init; }
+  NodeRef LabeledBy { get; init; }
+  int? Level { get; init; }
+  string? Name { get; init; }
+  int Number { get; }
+  int Parent { get; init; }
+  SemanticPosition? Position { get; init; }
+  SemanticRange? Range { get; init; }
+  Role Role { get; init; }
+  SemanticSelection? Selection { get; init; }
+  SemanticStates States { get; init; }
+  NodeRef Target { get; init; }
+  SemanticToggle Toggle { get; init; }
+  string Type { get; init; }
+  string? Value { get; init; }
+
+sealed class UISnapshot // only the library creates one
+  int CutTexts { get; }
+  ImmutableArray<string> DuplicateIds { get; }
+  ImmutableArray<UINode> Nodes { get; }
+  int OmittedVisuals { get; }
+  SnapshotTree Tree { get; }
+  ImmutableArray<SnapshotWindow> Windows { get; }
+  string ToString(bool includeNumbers)
+  bool TryGetNode(int number, out UINode node)
+
+readonly record struct UpdateStatistics
+  long AllocatedBytes { get; init; }
+  TimeSpan ArrangeTime { get; init; }
+  int Arranged { get; init; }
+  TimeSpan MeasureTime { get; init; }
+  int Measured { get; init; }
+  TimeSpan RecordTime { get; init; }
+  int RecordedGroups { get; init; }
+  int ReusedGroups { get; init; }
+  int Rounds { get; init; }
+  long Scene { get; init; }
+  TimeSpan Time { get; init; }
+
+sealed record ValueSource
+  ValueSource()
+  bool IsCut { get; init; }
+  bool IsSecret { get; init; }
+  ValueOriginKind Kind { get; init; }
+  required string Name { get; init; }
+  bool ReadsNothing { get; }
+  ImmutableArray<ValueSource> Sources { get; init; }
+  NodeRef Target { get; init; }
+  string? Value { get; init; }
+
+sealed record VisualDetails
+  VisualDetails()
+  required ImmutableArray<RoleColor> Colors { get; init; }
+  required NodeRef CoveredBy { get; init; }
+  required NodeRef DisabledBy { get; init; }
+  required string FullType { get; init; }
+  required NodeRef Group { get; init; }
+  required SizeHints Hints { get; init; }
+  bool IsEffectivelyEnabled { get; }
+  required InsetsF64 Margin { get; init; }
+  required UINode Node { get; init; }
+  required ImmutableArray<PropertyDetails> Properties { get; init; }
+  required ImmutableArray<RunReads> Reads { get; init; }
+  required string? Renderer { get; init; }
+  required ImmutableArray<StyleSource> Styles { get; init; }
+  required string Theme { get; init; }
+  required RectF64 VisibleBounds { get; init; }
+
+readonly record struct WakeStatistics
+  int ByCode { get; init; }
+  int ByInput { get; init; }
+  int ByWindow { get; init; }
+  TimeSpan Quiet { get; init; }
+  int Wakes { get; init; }
+
+namespace XenoAtom.UI.Rendering
+
+readonly ref struct ArrangeContext
+  RectF64 Bounds { get; }
+  ThemeSizes Sizes { get; }
+  TextKind TextKind { get; }
+  void Arrange(Visual child, RectF64 slot)
+  void Arrange(Visual child, RectF64 slot, HorizontalAlignment horizontal, VerticalAlignment vertical)
+  SizeHints Measure(Visual child, in LayoutConstraints constraints)
+  InsetsF64 Round(InsetsF64 insets)
+  double Round(double value)
+  TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : class, IControlStyle where TValue : struct
+
+readonly ref struct CanvasContext
+  RectF64 Bounds { get; }
+  double Hairline { get; }
+  PictureRecorder Recorder { get; }
+  Theme Theme { get; }
+  Matrix3x2F64 Transform { get; }
+  double Zoom { get; }
+  void Fill(RectF64 rect, ThemeColor color)
+  void Fill(RectF64 rect, double radius, Color color)
+  void Fill(RectF64 rect, double radius, ThemeColor color)
+  Color GetColor(ThemeColor color)
+  void Icon(IconData icon, RectF64 place, ThemeColor color)
+  void Line(GeometryPath path, double width, ThemeColor color)
+  void Line(PointF64 from, PointF64 to, double width, ThemeColor color)
+  void Outline(RectF64 rect, double radius, double width, ThemeColor color)
+  void Surface(RectF64 rect, double radius, ThemeColor color, Relief relief)
+  double Text(ReadOnlySpan<char> text, RectF64 place, TextKind kind, ThemeColor color)
+  double Text(ReadOnlySpan<char> text, RectF64 place, TextKind kind, ThemeColor color, TextAlign align)
+
+delegate void CanvasPainter(CanvasContext context)
+
+abstract class CellRenderer : ControlRenderer<DataGridCells>
+  protected CellRenderer()
+  protected abstract void DrawCheck(DataGridCells control, DrawContext context, RectF64 place, bool isOn, bool canChange)
+  protected abstract void DrawCurrent(DataGridCells control, DrawContext context, RectF64 place)
+  protected abstract void DrawLamp(DataGridCells control, DrawContext context, RectF64 place, LampState state)
+
+abstract class ComposedRenderer<TControl> : ControlRenderer<TControl> where TControl : Control
+  protected ComposedRenderer()
+  protected abstract Visual Build(TControl control)
+  protected static Visual Part(TControl control, Func<Visual?> find)
+
+abstract class ControlRenderer
+
+abstract class ControlRenderer<TControl> : ControlRenderer where TControl : Control
+  protected ControlRenderer()
+  virtual void Arrange(TControl control, ArrangeContext context)
+  protected virtual void DrawFocus(TControl control, DrawContext context)
+  protected T Keep<T>(TControl control, Func<T> create) where T : class
+  virtual SizeHints Measure(TControl control, MeasureContext context)
+  abstract void Render(TControl control, DrawContext context)
+
+class DraftBarCursor : TimbreBarCursor
+  DraftBarCursor()
+  static DraftBarCursor Default { get; }
+
+class DraftBarPlot : TimbreBarPlot
+  DraftBarPlot()
+  static DraftBarPlot Default { get; }
+
+class DraftBreadcrumbPart : TimbreBreadcrumbPart
+  DraftBreadcrumbPart()
+  static DraftBreadcrumbPart Default { get; }
+
+class DraftButton : ControlRenderer<Button>
+  DraftButton()
+  static DraftButton Default { get; }
+  protected virtual void DrawFace(Button control, DrawContext context)
+  protected virtual void DrawMark(Button control, DrawContext context)
+  protected virtual ThemeColor GetInk(Button control)
+
+class DraftCalendarDay : TimbreCalendarDay
+  DraftCalendarDay()
+  static DraftCalendarDay Default { get; }
+
+class DraftChartKey : TimbreChartKey
+  DraftChartKey()
+  static DraftChartKey Default { get; }
+
+class DraftChartTable : TimbreChartTable
+  DraftChartTable()
+  static DraftChartTable Default { get; }
+
+class DraftCheckBox : ControlRenderer<CheckBox>
+  DraftCheckBox()
+  static DraftCheckBox Default { get; }
+  protected virtual void DrawFace(CheckBox control, DrawContext context, RectF64 place)
+  protected virtual void DrawMark(CheckBox control, DrawContext context, RectF64 place)
+  protected virtual ThemeColor GetInk(CheckBox control)
+
+class DraftCheckRow : TimbreCheckRow
+  DraftCheckRow()
+  static DraftCheckRow Default { get; }
+
+class DraftCollapsibleHeader : TimbreCollapsibleHeader
+  DraftCollapsibleHeader()
+  static DraftCollapsibleHeader Default { get; }
+
+class DraftColorArea : TimbreColorArea
+  DraftColorArea()
+  static DraftColorArea Default { get; }
+
+class DraftColorFader : DraftSlider
+  DraftColorFader()
+  static DraftColorFader Default { get; }
+
+class DraftColorPanel : TimbreColorPanel
+  DraftColorPanel()
+  static DraftColorPanel Default { get; }
+
+class DraftColorPicker : TimbreColorPicker
+  DraftColorPicker()
+  static DraftColorPicker Default { get; }
+
+class DraftColorSwatch : TimbreColorSwatch
+  DraftColorSwatch()
+  static DraftColorSwatch Default { get; }
+
+class DraftComboRow : TimbreComboRow
+  DraftComboRow()
+  static DraftComboRow Default { get; }
+
+class DraftCommandRow : TimbreCommandRow
+  DraftCommandRow()
+  static DraftCommandRow Default { get; }
+
+class DraftCompletionRow : TimbreCompletionRow
+  DraftCompletionRow()
+  static DraftCompletionRow Default { get; }
+
+class DraftDataGridCells : TimbreDataGridCells
+  DraftDataGridCells()
+  static DraftDataGridCells Default { get; }
+
+class DraftDataGridHeader : TimbreDataGridHeader
+  DraftDataGridHeader()
+  static DraftDataGridHeader Default { get; }
+
+class DraftDataGridRow : TimbreDataGridRow
+  DraftDataGridRow()
+  static DraftDataGridRow Default { get; }
+
+class DraftEditorPart : TimbreEditorPart
+  DraftEditorPart()
+  static DraftEditorPart Default { get; }
+
+class DraftField : TimbreField
+  DraftField()
+  static DraftField Default { get; }
+
+class DraftFloatPlate : TimbreFloatPlate
+  DraftFloatPlate()
+  static DraftFloatPlate Default { get; }
+
+class DraftFlowRow : TimbreFlowRow
+  DraftFlowRow()
+  static DraftFlowRow Default { get; }
+
+class DraftGroup : TimbreGroup
+  DraftGroup()
+  static DraftGroup Default { get; }
+
+class DraftImage : TimbreImage
+  DraftImage()
+  static DraftImage Default { get; }
+
+class DraftKeyCap : TimbreKeyCap
+  DraftKeyCap()
+  static DraftKeyCap Default { get; }
+
+class DraftLamp : TimbreLamp
+  DraftLamp()
+  static DraftLamp Default { get; }
+
+class DraftLineCursor : TimbreLineCursor
+  DraftLineCursor()
+  static DraftLineCursor Default { get; }
+
+class DraftLinePlot : TimbreLinePlot
+  DraftLinePlot()
+  static DraftLinePlot Default { get; }
+
+class DraftLink : TimbreLink
+  DraftLink()
+  static DraftLink Default { get; }
+
+class DraftListHeader : TimbreListHeader
+  DraftListHeader()
+  static DraftListHeader Default { get; }
+
+class DraftListRow : TimbreListRow
+  DraftListRow()
+  static DraftListRow Default { get; }
+
+class DraftLogBar : TimbreLogBar
+  DraftLogBar()
+  static DraftLogBar Default { get; }
+
+class DraftLogRow : TimbreLogRow
+  DraftLogRow()
+  static DraftLogRow Default { get; }
+
+class DraftMenuBar : TimbreMenuBar
+  DraftMenuBar()
+  static DraftMenuBar Default { get; }
+
+class DraftMenuBarItem : TimbreMenuBarItem
+  DraftMenuBarItem()
+  static DraftMenuBarItem Default { get; }
+
+class DraftMenuItem : TimbreMenuItem
+  DraftMenuItem()
+  static DraftMenuItem Default { get; }
+
+class DraftMeter : ControlRenderer<Meter>
+  DraftMeter()
+  static DraftMeter Default { get; }
+
+class DraftNavigationRow : TimbreNavigationRow
+  DraftNavigationRow()
+  static DraftNavigationRow Default { get; }
+
+class DraftParagraph : TimbreParagraph
+  DraftParagraph()
+  static DraftParagraph Default { get; }
+
+class DraftParagraphLink : TimbreParagraphLink
+  DraftParagraphLink()
+  static DraftParagraphLink Default { get; }
+
+class DraftPlate : TimbrePlate
+  DraftPlate()
+  static DraftPlate Default { get; }
+
+class DraftProgressBar : ControlRenderer<ProgressBar>
+  DraftProgressBar()
+  static DraftProgressBar Default { get; }
+
+class DraftPropertyReset : TimbrePropertyReset
+  DraftPropertyReset()
+  static DraftPropertyReset Default { get; }
+
+class DraftPropertyRow : TimbrePropertyRow
+  DraftPropertyRow()
+  static DraftPropertyRow Default { get; }
+
+class DraftRadioButton : ControlRenderer<RadioButton>
+  DraftRadioButton()
+  static DraftRadioButton Default { get; }
+  protected virtual void DrawFace(RadioButton control, DrawContext context, RectF64 place)
+  protected virtual void DrawMark(RadioButton control, DrawContext context, RectF64 place)
+  protected virtual ThemeColor GetInk(RadioButton control)
+
+class DraftRule : TimbreRule
+  DraftRule()
+  static DraftRule Default { get; }
+
+class DraftScope : ControlRenderer<Scope>
+  DraftScope()
+  static DraftScope Default { get; }
+
+class DraftScrollBar : TimbreScrollBar
+  DraftScrollBar()
+  static DraftScrollBar Default { get; }
+
+class DraftSegmentButton : ControlRenderer<SegmentButton>
+  DraftSegmentButton()
+  static DraftSegmentButton Default { get; }
+  protected virtual ThemeColor GetInk(SegmentButton control)
+
+class DraftSegmentedControl : ControlRenderer<SegmentedControl>
+  DraftSegmentedControl()
+  static DraftSegmentedControl Default { get; }
+  protected virtual void DrawFace(SegmentedControl control, DrawContext context)
+  protected virtual void DrawMark(SegmentedControl control, DrawContext context, RectF64 place)
+
+class DraftSelect : ControlRenderer<Select>
+  DraftSelect()
+  static DraftSelect Default { get; }
+  protected virtual void DrawFace(Select control, DrawContext context)
+
+class DraftSkin : Skin
+  DraftSkin()
+
+class DraftSlider : ControlRenderer<Slider>
+  DraftSlider()
+  static DraftSlider Default { get; }
+  protected virtual void DrawCap(Slider control, DrawContext context, RectF64 place)
+  protected virtual void DrawFace(Slider control, DrawContext context, RectF64 place)
+  protected virtual void DrawFill(Slider control, DrawContext context, RectF64 place)
+
+class DraftSparkline : ControlRenderer<Sparkline>
+  DraftSparkline()
+  static DraftSparkline Default { get; }
+
+class DraftSpinner : TimbreSpinner
+  DraftSpinner()
+  static DraftSpinner Default { get; }
+
+class DraftSplitButton : TimbreSplitButton
+  DraftSplitButton()
+  static DraftSplitButton Default { get; }
+
+class DraftSplitButtonPart : TimbreSplitButtonPart
+  DraftSplitButtonPart()
+  static DraftSplitButtonPart Default { get; }
+
+class DraftSplitterHandle : TimbreSplitterHandle
+  DraftSplitterHandle()
+  static DraftSplitterHandle Default { get; }
+
+class DraftStatusBar : TimbreStatusBar
+  DraftStatusBar()
+  static DraftStatusBar Default { get; }
+
+class DraftSwitch : ControlRenderer<Switch>
+  DraftSwitch()
+  static DraftSwitch Default { get; }
+  protected virtual void DrawCap(Switch control, DrawContext context, RectF64 place)
+  protected virtual void DrawFace(Switch control, DrawContext context, RectF64 place)
+  protected virtual ThemeColor GetInk(Switch control)
+
+class DraftTab : TimbreTab
+  DraftTab()
+  static DraftTab Default { get; }
+
+class DraftTabView : TimbreTabView
+  DraftTabView()
+  static DraftTabView Default { get; }
+
+class DraftTextArea : TimbreTextArea
+  DraftTextArea()
+  static DraftTextArea Default { get; }
+
+class DraftTextField : TimbreTextField
+  DraftTextField()
+  static DraftTextField Default { get; }
+
+class DraftTextSelectionArea : TimbreTextSelectionArea
+  DraftTextSelectionArea()
+  static DraftTextSelectionArea Default { get; }
+
+class DraftTileRow : TimbreTileRow
+  DraftTileRow()
+  static DraftTileRow Default { get; }
+
+class DraftTitleBar : TimbreTitleBar
+  DraftTitleBar()
+  static DraftTitleBar Default { get; }
+
+class DraftToggleButton : ControlRenderer<ToggleButton>
+  DraftToggleButton()
+  static DraftToggleButton Default { get; }
+  protected virtual void DrawFace(ToggleButton control, DrawContext context)
+  protected virtual void DrawMark(ToggleButton control, DrawContext context)
+  protected virtual ThemeColor GetInk(ToggleButton control)
+
+class DraftTreeFailureRow : TimbreTreeFailureRow
+  DraftTreeFailureRow()
+  static DraftTreeFailureRow Default { get; }
+
+class DraftTreeRow : TimbreTreeRow
+  DraftTreeRow()
+  static DraftTreeRow Default { get; }
+
+class DraftWaitingRow : TimbreWaitingRow
+  DraftWaitingRow()
+  static DraftWaitingRow Default { get; }
+
+class DraftWindowButton : TimbreWindowButton
+  DraftWindowButton()
+  static DraftWindowButton Default { get; }
+
+readonly ref struct DrawContext
+  RectF64 Bounds { get; }
+  ThemeColor Ink { get; }
+  PictureRecorder Recorder { get; }
+  Theme Theme { get; }
+  Matrix3x2F64 Transform { get; }
+  void BeginPicture()
+  PartScope Clipping(RectF64 rect)
+  PartScope Clipping(RectF64 rect, double lean)
+  void Content(Control control, ThemeColor ink)
+  void Draw(Visual child)
+  void Draw(Visual child, ThemeColor ink)
+  void Fill(RectF64 rect, ThemeColor color)
+  void Fill(RectF64 rect, double radius, ThemeColor color)
+  void FocusRing(RectF64 rect, double radius)
+  PartScope Following(int part, PointF64 offset, Motion longest)
+  Color GetColor(ThemeColor color)
+  void Icon(IconData icon, RectF64 place, ThemeColor color)
+  PartScope Looping(PointF64 from, PointF64 to, Motion period)
+  PartScope Moving(int part, PointF64 offset, Motion motion)
+  void Outline(RectF64 rect, double radius, double width, ThemeColor color)
+  PartScope Passing(params ReadOnlySpan<WayPoint> way)
+  PartScope Pulsing(Pulse pulse)
+  PartScope Scrolling(ScrollBar bar)
+  void Shadow(RectF64 rect, double radius, in Shadow shadow)
+  TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : class, IControlStyle where TValue : struct
+  void Surface(RectF64 rect, double radius, ThemeColor color, Relief relief)
+  void Text(ReusableTextLayout layout, PointF64 position, ThemeColor color)
+  void Text(TextLayout layout, PointF64 position, ThemeColor color)
+  void TopLight(RectF64 rect, double radius, ThemeColor color)
+
+enum EditorMarkKind { Match, CurrentMatch, Bracket }
+
+abstract class EditorPartRenderer : ControlRenderer<EditorPart>
+  protected EditorPartRenderer()
+  protected abstract void DrawActiveLine(EditorPart control, DrawContext context, RectF64 place)
+  protected abstract void DrawCaret(EditorPart control, DrawContext context, RectF64 place)
+  protected abstract void DrawComposition(EditorPart control, DrawContext context, RectF64 place, bool isActive)
+  protected abstract void DrawCurrentLine(EditorPart control, DrawContext context, RectF64 place, bool isUsed)
+  protected abstract void DrawFoldMark(EditorPart control, DrawContext context, RectF64 place)
+  protected abstract void DrawMark(EditorPart control, DrawContext context, RectF64 place, EditorMarkKind kind)
+  protected abstract void DrawPlaceholder(EditorPart control, DrawContext context, string text, PointF64 place)
+  protected abstract void DrawSelection(EditorPart control, DrawContext context, RectF64 place, bool isUsed)
+  protected abstract void DrawSpace(EditorPart control, DrawContext context, RectF64 place, bool isTab)
+  protected abstract void DrawWave(EditorPart control, DrawContext context, RectF64 place, EditorNoteKind kind)
+  protected virtual ThemeColor GetLineTextColor(EditorNoteKind kind)
+  protected virtual ThemeColor GetTextColor(TextColorKind kind)
+
+readonly ref struct MeasureContext
+  LayoutConstraints Constraints { get; }
+  SizeF64 MinSize { get; }
+  ThemeSizes Sizes { get; }
+  TextKind TextKind { get; }
+  SizeHints Content(Control control, InsetsF64 padding, TextKind textKind)
+  double GetBaseline(double height)
+  SizeHints Measure(Visual child, in LayoutConstraints constraints)
+  SizeHints Measure(Visual child, in LayoutConstraints constraints, TextKind textKind)
+  InsetsF64 Round(InsetsF64 insets)
+  double Round(double value)
+  SizeF64 RoundUp(SizeF64 size)
+  TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get) where TStyle : class, IControlStyle where TValue : struct
+
+readonly ref struct PartScope
+  void Dispose()
+
+class Skin
+  Skin()
+  static Skin Default { get; }
+  IReadOnlyList<SkinPart> Parts { get; init; }
+  virtual ControlRenderer<BarChart> GetBarChart(BarChart chart)
+  virtual ControlRenderer<BarCursor> GetBarCursor(BarCursor cursor)
+  virtual ControlRenderer<BarPlot> GetBarPlot(BarPlot plot)
+  virtual ControlRenderer<Breadcrumb> GetBreadcrumb(Breadcrumb breadcrumb)
+  virtual ControlRenderer<BreadcrumbPart> GetBreadcrumbPart(BreadcrumbPart part)
+  virtual ControlRenderer<Button> GetButton(Button button)
+  virtual ControlRenderer<CalendarDay> GetCalendarDay(CalendarDay day)
+  virtual ControlRenderer<ChartKey> GetChartKey(ChartKey key)
+  virtual ControlRenderer<ChartTable> GetChartTable(ChartTable table)
+  virtual ControlRenderer<CheckBox> GetCheckBox(CheckBox box)
+  virtual ControlRenderer<CheckRow> GetCheckRow(CheckRow row)
+  virtual ControlRenderer<Collapsible> GetCollapsible(Collapsible collapsible)
+  virtual ControlRenderer<CollapsibleHeader> GetCollapsibleHeader(CollapsibleHeader header)
+  virtual ControlRenderer<ColorArea> GetColorArea(ColorArea area)
+  virtual ControlRenderer<Slider> GetColorFader(ColorFader fader)
+  virtual ControlRenderer<ColorPanel> GetColorPanel(ColorPanel panel)
+  virtual ControlRenderer<ColorPicker> GetColorPicker(ColorPicker picker)
+  virtual ControlRenderer<ColorSwatch> GetColorSwatch(ColorSwatch swatch)
+  virtual ControlRenderer<ComboRow> GetComboRow(ComboRow row)
+  virtual ControlRenderer<CommandRow> GetCommandRow(CommandRow row)
+  virtual ControlRenderer<CompletionRow> GetCompletionRow(CompletionRow row)
+  virtual ControlRenderer<DataGridCells> GetDataGridCells(DataGridCells cells)
+  virtual ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header)
+  virtual ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row)
+  virtual ControlRenderer<DataGridTitle> GetDataGridTitle(DataGridTitle title)
+  virtual ControlRenderer<DocumentEditor> GetDocumentEditor(DocumentEditor editor)
+  virtual ControlRenderer<DocumentFlow> GetDocumentFlow(DocumentFlow flow)
+  virtual ControlRenderer<EditorFolding> GetEditorFolding(EditorFolding folding)
+  virtual ControlRenderer<EditorNumbers> GetEditorNumbers(EditorNumbers numbers)
+  virtual EditorPartRenderer GetEditorPart(EditorPart part)
+  virtual ControlRenderer<EditorSigns> GetEditorSigns(EditorSigns signs)
+  virtual ControlRenderer<Field> GetField(Field field)
+  virtual ControlRenderer<FloatPlate> GetFloatPlate(FloatPlate plate)
+  virtual ControlRenderer<FlowRow> GetFlowRow(FlowRow row)
+  virtual ControlRenderer<Group> GetGroup(Group group)
+  virtual ControlRenderer<Image> GetImage(Image image)
+  virtual ControlRenderer<KeyCap> GetKeyCap(KeyCap keys)
+  virtual ControlRenderer<Lamp> GetLamp(Lamp lamp)
+  virtual ControlRenderer<LineChart> GetLineChart(LineChart chart)
+  virtual ControlRenderer<LineCursor> GetLineCursor(LineCursor cursor)
+  virtual ControlRenderer<LinePlot> GetLinePlot(LinePlot plot)
+  virtual ControlRenderer<Link> GetLink(Link link)
+  virtual ControlRenderer<ListHeader> GetListHeader(ListHeader header)
+  virtual ControlRenderer<ListRow> GetListRow(ListRow row)
+  virtual ControlRenderer<ItemsView> GetListView(ItemsView list)
+  virtual ControlRenderer<LogBar> GetLogBar(LogBar bar)
+  virtual ControlRenderer<LogRow> GetLogRow(LogRow row)
+  virtual ControlRenderer<LogView> GetLogView(LogView log)
+  virtual ControlRenderer<MenuBar> GetMenuBar(MenuBar bar)
+  virtual ControlRenderer<MenuBarItem> GetMenuBarItem(MenuBarItem item)
+  virtual ControlRenderer<MenuItem> GetMenuItem(MenuItem item)
+  virtual ControlRenderer<MenuSeparator> GetMenuSeparator(MenuSeparator separator)
+  virtual ControlRenderer<Meter> GetMeter(Meter meter)
+  virtual ControlRenderer<NavigationRow> GetNavigationRow(NavigationRow row)
+  virtual ControlRenderer<Paragraph> GetParagraph(Paragraph paragraph)
+  virtual ControlRenderer<ParagraphLink> GetParagraphLink(ParagraphLink link)
+  virtual ControlRenderer<Plate> GetPlate(Plate plate)
+  virtual ControlRenderer<ProgressBar> GetProgressBar(ProgressBar bar)
+  virtual ControlRenderer<PropertyReset> GetPropertyReset(PropertyReset reset)
+  virtual ControlRenderer<PropertyRow> GetPropertyRow(PropertyRow row)
+  virtual ControlRenderer<RadioButton> GetRadioButton(RadioButton button)
+  virtual ControlRenderer<Rule> GetRule(Rule rule)
+  virtual ControlRenderer<Scope> GetScope(Scope scope)
+  virtual ControlRenderer<ScrollBar> GetScrollBar(ScrollBar bar)
+  virtual ControlRenderer<ScrollViewer> GetScrollViewer(ScrollViewer viewer)
+  virtual ControlRenderer<SegmentButton> GetSegmentButton(SegmentButton segment)
+  virtual ControlRenderer<SegmentedControl> GetSegmentedControl(SegmentedControl control)
+  virtual ControlRenderer<Select> GetSelect(Select select)
+  virtual ControlRenderer<SelectItem> GetSelectItem(SelectItem item)
+  virtual ControlRenderer<Slider> GetSlider(Slider slider)
+  virtual ControlRenderer<Sparkline> GetSparkline(Sparkline sparkline)
+  virtual ControlRenderer<Spinner> GetSpinner(Spinner spinner)
+  virtual ControlRenderer<SplitButton> GetSplitButton(SplitButton button)
+  virtual ControlRenderer<SplitButtonPart> GetSplitButtonPart(SplitButtonPart part)
+  virtual ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle)
+  virtual ControlRenderer<StatusBar> GetStatusBar(StatusBar bar)
+  virtual ControlRenderer<StatusItem> GetStatusItem(StatusItem item)
+  virtual ControlRenderer<Switch> GetSwitch(Switch control)
+  virtual ControlRenderer<Tab> GetTab(Tab tab)
+  virtual ControlRenderer<TabView> GetTabView(TabView view)
+  virtual ControlRenderer<TextArea> GetTextArea(TextArea area)
+  virtual ControlRenderer<TextField> GetTextField(TextField field)
+  virtual ControlRenderer<TextSelectionArea> GetTextSelectionArea(TextSelectionArea area)
+  virtual ControlRenderer<TileRow> GetTileRow(TileRow row)
+  virtual ControlRenderer<TitleBar> GetTitleBar(TitleBar bar)
+  virtual ControlRenderer<ToggleButton> GetToggleButton(ToggleButton button)
+  virtual ControlRenderer<ToolBar> GetToolBar(ToolBar bar)
+  virtual ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row)
+  virtual ControlRenderer<TreeRow> GetTreeRow(TreeRow row)
+  virtual ControlRenderer<WaitingRow> GetWaitingRow(WaitingRow row)
+  virtual ControlRenderer<WindowButton> GetWindowButton(WindowButton button)
+  TPart Part<TPart>(TPart fallback) where TPart : SkinPart
+
+abstract class SkinPart
+  protected SkinPart()
+
+class TimbreBarChart : ControlRenderer<BarChart>
+  TimbreBarChart()
+  static TimbreBarChart Default { get; }
+
+class TimbreBarCursor : ControlRenderer<BarCursor>
+  TimbreBarCursor()
+  static TimbreBarCursor Default { get; }
+  protected virtual void DrawFace(BarCursor control, DrawContext context, RectF64 place)
+  protected virtual void DrawVeil(BarCursor control, DrawContext context, RectF64 place)
+
+class TimbreBarPlot : ControlRenderer<BarPlot>
+  TimbreBarPlot()
+  static TimbreBarPlot Default { get; }
+  protected virtual void DrawBar(BarPlot control, DrawContext context, ChartSeries series, RoundedRectF64 bar)
+  protected virtual void DrawGrid(BarPlot control, DrawContext context, RectF64 plot)
+  protected static ThemeColor GetColor(BarPlot control, ChartSeries series)
+
+class TimbreBreadcrumb : ControlRenderer<Breadcrumb>
+  TimbreBreadcrumb()
+  static TimbreBreadcrumb Default { get; }
+
+class TimbreBreadcrumbPart : ControlRenderer<BreadcrumbPart>
+  TimbreBreadcrumbPart()
+  static TimbreBreadcrumbPart Default { get; }
+  protected virtual void DrawFace(BreadcrumbPart control, DrawContext context, RectF64 place)
+  protected virtual void DrawFocus(BreadcrumbPart control, DrawContext context, RectF64 place)
+  protected virtual ThemeColor GetInk(BreadcrumbPart control)
+
+class TimbreButton : ControlRenderer<Button>
+  TimbreButton()
+  static TimbreButton Default { get; }
+  protected virtual void DrawFace(Button control, DrawContext context)
+  protected virtual void DrawMark(Button control, DrawContext context)
+  protected virtual ThemeColor GetInk(Button control)
+  protected static double GetRadius(DrawContext context)
+
+class TimbreCalendarDay : ControlRenderer<CalendarDay>
+  TimbreCalendarDay()
+  static TimbreCalendarDay Default { get; }
+  protected virtual void DrawFace(CalendarDay control, DrawContext context)
+  protected virtual void DrawToday(CalendarDay control, DrawContext context)
+  protected virtual ThemeColor GetInk(CalendarDay control)
+
+class TimbreChartKey : ControlRenderer<ChartKey>
+  TimbreChartKey()
+  static TimbreChartKey Default { get; }
+  protected virtual void DrawFace(ChartKey control, DrawContext context)
+  protected virtual void DrawMark(ChartKey control, DrawContext context, PointF64 center, double size)
+  protected virtual ThemeColor GetInk(ChartKey control)
+
+class TimbreChartTable : ControlRenderer<ChartTable>
+  TimbreChartTable()
+  static TimbreChartTable Default { get; }
+  protected virtual void DrawRow(ChartTable control, DrawContext context, RectF64 place, bool isCurrent)
+
+class TimbreCheckBox : ControlRenderer<CheckBox>
+  TimbreCheckBox()
+  static TimbreCheckBox Default { get; }
+  protected virtual void DrawFace(CheckBox control, DrawContext context, RectF64 place)
+  protected virtual void DrawMark(CheckBox control, DrawContext context, RectF64 place)
+  protected virtual ThemeColor GetInk(CheckBox control)
+
+class TimbreCheckRow : ControlRenderer<CheckRow>
+  TimbreCheckRow()
+  protected const double BoxRadius = 4
+  static TimbreCheckRow Default { get; }
+  protected virtual void DrawBox(CheckRow control, DrawContext context, RectF64 place)
+  protected virtual void DrawCurrent(CheckRow control, DrawContext context)
+  protected virtual void DrawFace(CheckRow control, DrawContext context)
+  protected virtual void DrawMark(CheckRow control, DrawContext context, RectF64 place)
+
+class TimbreCollapsible : ControlRenderer<Collapsible>
+  TimbreCollapsible()
+  static TimbreCollapsible Default { get; }
+
+class TimbreCollapsibleHeader : ControlRenderer<CollapsibleHeader>
+  TimbreCollapsibleHeader()
+  static TimbreCollapsibleHeader Default { get; }
+  protected virtual void DrawFace(CollapsibleHeader control, DrawContext context)
+  protected virtual void DrawIcon(CollapsibleHeader control, DrawContext context, RectF64 place)
+  protected virtual ThemeColor GetInk(CollapsibleHeader control)
+
+class TimbreColorArea : ControlRenderer<ColorArea>
+  TimbreColorArea()
+  static TimbreColorArea Default { get; }
+  protected virtual void DrawFace(ColorArea control, DrawContext context)
+  protected virtual void DrawHandle(ColorArea control, DrawContext context, RectF64 place)
+
+class TimbreColorFader : TimbreSlider
+  TimbreColorFader()
+  static TimbreColorFader Default { get; }
+
+class TimbreColorPanel : ControlRenderer<ColorPanel>
+  TimbreColorPanel()
+  static TimbreColorPanel Default { get; }
+  protected virtual void DrawSwatch(ColorPanel control, DrawContext context, RectF64 place)
+
+class TimbreColorPicker : ControlRenderer<ColorPicker>
+  TimbreColorPicker()
+  static TimbreColorPicker Default { get; }
+  protected virtual void DrawFace(ColorPicker control, DrawContext context)
+  protected virtual void DrawSwatch(ColorPicker control, DrawContext context, RectF64 place)
+
+class TimbreColorSwatch : ControlRenderer<ColorSwatch>
+  TimbreColorSwatch()
+  static TimbreColorSwatch Default { get; }
+  protected virtual void DrawFace(ColorSwatch control, DrawContext context)
+
+class TimbreComboRow : ControlRenderer<ComboRow>
+  TimbreComboRow()
+  static TimbreComboRow Default { get; }
+  protected virtual void DrawFace(ComboRow control, DrawContext context)
+  protected virtual void DrawMark(ComboRow control, DrawContext context, ThemeColor color)
+
+class TimbreCommandRow : ControlRenderer<CommandRow>
+  TimbreCommandRow()
+  static TimbreCommandRow Default { get; }
+  protected virtual void DrawFace(CommandRow control, DrawContext context)
+  protected virtual void DrawIcon(IconData icon, CommandRow control, DrawContext context, ThemeColor color)
+  protected virtual ThemeColor GetInk(CommandRow control)
+
+class TimbreCompletionRow : ControlRenderer<CompletionRow>
+  TimbreCompletionRow()
+  static TimbreCompletionRow Default { get; }
+  protected virtual InsetsF64 Padding { get; }
+  protected virtual void DrawFace(CompletionRow control, DrawContext context)
+
+class TimbreDataGridCells : CellRenderer
+  TimbreDataGridCells()
+  static TimbreDataGridCells Default { get; }
+
+class TimbreDataGridHeader : ControlRenderer<DataGridHeader>
+  TimbreDataGridHeader()
+  static TimbreDataGridHeader Default { get; }
+  protected virtual void DrawFace(DataGridHeader control, DrawContext context)
+
+class TimbreDataGridRow : ControlRenderer<DataGridRow>
+  TimbreDataGridRow()
+  static TimbreDataGridRow Default { get; }
+  protected virtual void DrawCurrent(DataGridRow control, DrawContext context)
+  protected virtual void DrawFace(DataGridRow control, DrawContext context)
+
+class TimbreDataGridTitle : ControlRenderer<DataGridTitle>
+  TimbreDataGridTitle()
+  static TimbreDataGridTitle Default { get; }
+  protected virtual void DrawArrow(DataGridTitle control, DrawContext context, RectF64 place, bool isDescending)
+
+class TimbreDocumentEditor : ControlRenderer<DocumentEditor>
+  TimbreDocumentEditor()
+  protected virtual InsetsF64 CornerSpace { get; }
+  static TimbreDocumentEditor Default { get; }
+  protected virtual InsetsF64 Padding { get; }
+
+class TimbreDocumentFlow : ControlRenderer<DocumentFlow>
+  TimbreDocumentFlow()
+  static TimbreDocumentFlow Default { get; }
+  protected virtual InsetsF64 Padding { get; }
+
+class TimbreEditorFolding : ControlRenderer<EditorFolding>
+  TimbreEditorFolding()
+  static TimbreEditorFolding Default { get; }
+
+class TimbreEditorNumbers : ControlRenderer<EditorNumbers>
+  TimbreEditorNumbers()
+  static TimbreEditorNumbers Default { get; }
+  protected virtual double Gap { get; }
+
+class TimbreEditorPart : EditorPartRenderer
+  TimbreEditorPart()
+  static TimbreEditorPart Default { get; }
+  protected virtual (ThemeColor Ground, ThemeColor Line)? GetMarkColors(EditorMarkKind kind)
+
+class TimbreEditorSigns : ControlRenderer<EditorSigns>
+  TimbreEditorSigns()
+  static TimbreEditorSigns Default { get; }
+  protected virtual void DrawSign(DrawContext context, EditorNoteKind kind, EditorLinePlace line, ThemeColor color)
+  protected virtual ThemeColor GetColor(EditorNoteKind kind)
+  protected virtual IconData GetIcon(EditorNoteKind kind)
+
+class TimbreField : ControlRenderer<Field>
+  TimbreField()
+  static TimbreField Default { get; }
+  protected virtual HorizontalAlignment LabelAlignment { get; }
+  protected virtual void DrawNote(Field control, DrawContext context)
+  protected virtual ThemeColor GetInk(Field control)
+  protected virtual double GetSignSize(Field control, ThemeSizes sizes)
+  protected static bool IsEnabled(Field control)
+
+class TimbreFloatPlate : ControlRenderer<FloatPlate>
+  TimbreFloatPlate()
+  static TimbreFloatPlate Default { get; }
+  protected virtual void DrawFace(FloatPlate control, DrawContext context)
+
+class TimbreFlowRow : ControlRenderer<FlowRow>
+  TimbreFlowRow()
+  static TimbreFlowRow Default { get; }
+  protected virtual void DrawCode(FlowRow control, DrawContext context)
+  protected virtual void DrawQuote(FlowRow control, DrawContext context)
+  protected virtual void DrawSelection(FlowRow control, DrawContext context, RectF64 place, ThemeColor color)
+  protected virtual double GetSpaceAbove(FlowPart part, FlowPart? above)
+
+class TimbreGroup : ControlRenderer<Group>
+  TimbreGroup()
+  static TimbreGroup Default { get; }
+  protected virtual void DrawFace(Group control, DrawContext context)
+  protected virtual ThemeColor GetInk(Group control)
+  protected static bool HasTitle(Group control)
+
+class TimbreImage : ControlRenderer<Image>
+  TimbreImage()
+  static TimbreImage Default { get; }
+  protected virtual void DrawIcon(Image control, DrawContext context)
+  protected virtual void DrawPlace(Image control, DrawContext context)
+
+class TimbreKeyCap : ControlRenderer<KeyCap>
+  TimbreKeyCap()
+  static TimbreKeyCap Default { get; }
+  protected virtual void DrawCap(KeyCap control, DrawContext context, RectF64 place)
+  protected virtual ThemeColor GetInk(KeyCap control)
+
+class TimbreLamp : ControlRenderer<Lamp>
+  TimbreLamp()
+  static TimbreLamp Default { get; }
+  protected virtual void DrawMark(Lamp control, DrawContext context, RectF64 place)
+  protected static ThemeColor GetColor(LampState state)
+
+class TimbreLineChart : ControlRenderer<LineChart>
+  TimbreLineChart()
+  static TimbreLineChart Default { get; }
+
+class TimbreLineCursor : ControlRenderer<LineCursor>
+  TimbreLineCursor()
+  static TimbreLineCursor Default { get; }
+  protected virtual void DrawChoice(LineCursor control, DrawContext context, RectF64 place)
+  protected virtual void DrawFace(LineCursor control, DrawContext context, RectF64 place)
+  protected virtual void DrawLine(LineCursor control, DrawContext context, RectF64 place)
+
+class TimbreLinePlot : ControlRenderer<LinePlot>
+  TimbreLinePlot()
+  static TimbreLinePlot Default { get; }
+  protected virtual void DrawGrid(LinePlot control, DrawContext context, RectF64 plot)
+  protected virtual void DrawGround(LinePlot control, DrawContext context, LineSeries series, PathBuilder path, RectF64 plot)
+  protected virtual void DrawLine(LinePlot control, DrawContext context, LineSeries series, PathBuilder path)
+  protected static ThemeColor GetColor(LinePlot control, LineSeries series)
+
+class TimbreLink : ControlRenderer<Link>
+  TimbreLink()
+  static TimbreLink Default { get; }
+  protected virtual void DrawMark(Link control, DrawContext context, RectF64 line)
+  protected virtual ThemeColor GetInk(Link control)
+
+class TimbreListHeader : ControlRenderer<ListHeader>
+  TimbreListHeader()
+  static TimbreListHeader Default { get; }
+  protected virtual void DrawFace(ListHeader control, DrawContext context)
+
+class TimbreListRow : ControlRenderer<ListRow>
+  TimbreListRow()
+  static TimbreListRow Default { get; }
+  protected virtual void DrawCurrent(ListRow control, DrawContext context)
+  protected virtual void DrawFace(ListRow control, DrawContext context)
+
+class TimbreListView : ControlRenderer<ItemsView>
+  TimbreListView()
+  static TimbreListView Default { get; }
+  protected virtual InsetsF64 Padding { get; }
+
+class TimbreLogBar : ControlRenderer<LogBar>
+  TimbreLogBar()
+  static TimbreLogBar Default { get; }
+  protected virtual void DrawFace(LogBar control, DrawContext context)
+  protected virtual void DrawKey(LogBar control, DrawContext context, RectF64 place)
+  protected virtual void DrawLight(LogBar control, DrawContext context, RectF64 place)
+
+class TimbreLogRow : ControlRenderer<LogRow>
+  TimbreLogRow()
+  static TimbreLogRow Default { get; }
+  protected virtual void DrawCurrent(LogRow control, DrawContext context)
+  protected virtual void DrawFace(LogRow control, DrawContext context)
+
+class TimbreLogView : ControlRenderer<LogView>
+  TimbreLogView()
+  static TimbreLogView Default { get; }
+  protected virtual InsetsF64 Padding { get; }
+
+class TimbreMenuBar : ControlRenderer<MenuBar>
+  TimbreMenuBar()
+  static TimbreMenuBar Default { get; }
+  protected virtual void DrawFace(MenuBar control, DrawContext context)
+
+class TimbreMenuBarItem : ControlRenderer<MenuBarItem>
+  TimbreMenuBarItem()
+  static TimbreMenuBarItem Default { get; }
+  protected virtual void DrawFace(MenuBarItem control, DrawContext context)
+  protected virtual void DrawLetter(RectF64 letter, DrawContext context, ThemeColor color)
+  protected virtual ThemeColor GetInk(MenuBarItem control)
+
+class TimbreMenuItem : ControlRenderer<MenuItem>
+  TimbreMenuItem()
+  static TimbreMenuItem Default { get; }
+  protected virtual void DrawArrow(MenuItem control, DrawContext context, ThemeColor color)
+  protected virtual void DrawFace(MenuItem control, DrawContext context)
+  protected virtual void DrawIcon(IconData icon, MenuItem control, DrawContext context, ThemeColor color)
+  protected virtual void DrawMark(MenuItem control, DrawContext context, ThemeColor color)
+  protected virtual ThemeColor GetInk(MenuItem control)
+
+class TimbreMenuSeparator : ControlRenderer<MenuSeparator>
+  TimbreMenuSeparator()
+  static TimbreMenuSeparator Default { get; }
+
+class TimbreMeter : ControlRenderer<Meter>
+  TimbreMeter()
+  static TimbreMeter Default { get; }
+  protected virtual void DrawMarks(Meter control, DrawContext context, RectF64 track, bool isLit)
+  protected virtual void DrawPeak(Meter control, DrawContext context, RectF64 place)
+
+class TimbreNavigationRow : ControlRenderer<NavigationRow>
+  TimbreNavigationRow()
+  static TimbreNavigationRow Default { get; }
+  protected virtual void DrawCurrent(NavigationRow control, DrawContext context)
+  protected virtual void DrawDot(NavigationRow control, DrawContext context, PointF64 corner)
+  protected virtual void DrawFace(NavigationRow control, DrawContext context)
+  protected virtual ThemeColor GetInk(NavigationRow control)
+  protected virtual ThemeColor GetNumberInk(NavigationRow control)
+
+class TimbreParagraph : ControlRenderer<Paragraph>
+  TimbreParagraph()
+  static TimbreParagraph Default { get; }
+  protected virtual void DrawCode(Paragraph control, DrawContext context, RectF64 place)
+
+class TimbreParagraphLink : ControlRenderer<ParagraphLink>
+  TimbreParagraphLink()
+  static TimbreParagraphLink Default { get; }
+  protected virtual void DrawFocus(ParagraphLink control, DrawContext context, RectF64 place)
+  protected virtual void DrawMark(ParagraphLink control, DrawContext context, RectF64 line)
+  protected virtual ThemeColor GetInk(ParagraphLink control)
+
+class TimbrePlate : ControlRenderer<Plate>
+  TimbrePlate()
+  static TimbrePlate Default { get; }
+  protected virtual void DrawFace(Plate control, DrawContext context)
+
+class TimbreProgressBar : ControlRenderer<ProgressBar>
+  TimbreProgressBar()
+  static TimbreProgressBar Default { get; }
+  protected virtual void DrawLight(ProgressBar control, DrawContext context, RectF64 place)
+  protected virtual void DrawMarks(ProgressBar control, DrawContext context, RectF64 track)
+  protected virtual void DrawPiece(ProgressBar control, DrawContext context, RectF64 place, ThemeColor color)
+
+class TimbrePropertyReset : ControlRenderer<PropertyReset>
+  TimbrePropertyReset()
+  static TimbrePropertyReset Default { get; }
+  protected virtual void DrawDot(DrawContext context, RectF64 place, ThemeColor color)
+
+class TimbrePropertyRow : ControlRenderer<PropertyRow>
+  TimbrePropertyRow()
+  static TimbrePropertyRow Default { get; }
+  protected virtual ThemeColor GetInk(PropertyRow control)
+
+class TimbreRadioButton : ControlRenderer<RadioButton>
+  TimbreRadioButton()
+  static TimbreRadioButton Default { get; }
+  protected virtual void DrawFace(RadioButton control, DrawContext context, RectF64 place)
+  protected virtual void DrawMark(RadioButton control, DrawContext context, RectF64 place)
+  protected virtual ThemeColor GetInk(RadioButton control)
+
+class TimbreRule : ControlRenderer<Rule>
+  TimbreRule()
+  static TimbreRule Default { get; }
+
+class TimbreScope : ControlRenderer<Scope>
+  TimbreScope()
+  static TimbreScope Default { get; }
+  protected virtual void DrawHead(Scope control, DrawContext context, RectF64 place)
+  protected virtual void DrawScreen(Scope control, DrawContext context, RectF64 plot)
+
+class TimbreScrollBar : ControlRenderer<ScrollBar>
+  TimbreScrollBar()
+  static TimbreScrollBar Default { get; }
+  protected virtual void DrawCap(ScrollBar control, DrawContext context)
+
+class TimbreScrollViewer : ControlRenderer<ScrollViewer>
+  TimbreScrollViewer()
+  protected virtual double BarSize { get; }
+  static TimbreScrollViewer Default { get; }
+
+class TimbreSegmentButton : ControlRenderer<SegmentButton>
+  TimbreSegmentButton()
+  static TimbreSegmentButton Default { get; }
+  protected virtual ThemeColor GetInk(SegmentButton control)
+
+class TimbreSegmentedControl : ControlRenderer<SegmentedControl>
+  TimbreSegmentedControl()
+  static TimbreSegmentedControl Default { get; }
+  protected virtual void DrawFace(SegmentedControl control, DrawContext context)
+  protected virtual void DrawMark(SegmentedControl control, DrawContext context, RectF64 place)
+
+class TimbreSelect : ControlRenderer<Select>
+  TimbreSelect()
+  static TimbreSelect Default { get; }
+  protected virtual void DrawFace(Select control, DrawContext context)
+
+class TimbreSelectItem : ControlRenderer<SelectItem>
+  TimbreSelectItem()
+  static TimbreSelectItem Default { get; }
+  protected virtual void DrawFace(SelectItem control, DrawContext context)
+  protected virtual void DrawMark(SelectItem control, DrawContext context, ThemeColor color)
+  protected virtual ThemeColor GetInk(SelectItem control)
+
+class TimbreSlider : ControlRenderer<Slider>
+  TimbreSlider()
+  static TimbreSlider Default { get; }
+  protected virtual void DrawCap(Slider control, DrawContext context, RectF64 place)
+  protected virtual void DrawFace(Slider control, DrawContext context, RectF64 place)
+  protected virtual void DrawFill(Slider control, DrawContext context, RectF64 place)
+
+class TimbreSparkline : ControlRenderer<Sparkline>
+  TimbreSparkline()
+  static TimbreSparkline Default { get; }
+  protected virtual ThemeColor GetColor(Sparkline control)
+
+class TimbreSpinner : ControlRenderer<Spinner>
+  TimbreSpinner()
+  static TimbreSpinner Default { get; }
+  protected virtual void DrawMark(Spinner control, DrawContext context, int mark, ThemeColor color)
+  protected static double GetScale(ThemeSizes sizes)
+
+class TimbreSplitButton : ControlRenderer<SplitButton>
+  TimbreSplitButton()
+  static TimbreSplitButton Default { get; }
+  protected virtual void DrawSeam(SplitButton control, DrawContext context)
+
+class TimbreSplitButtonPart : ControlRenderer<SplitButtonPart>
+  TimbreSplitButtonPart()
+  static TimbreSplitButtonPart Default { get; }
+  protected virtual void DrawFace(SplitButtonPart control, DrawContext context)
+  protected virtual ThemeColor GetInk(SplitButtonPart control)
+
+class TimbreSplitterHandle : ControlRenderer<SplitterHandle>
+  TimbreSplitterHandle()
+  static TimbreSplitterHandle Default { get; }
+  protected virtual void DrawMark(SplitterHandle control, DrawContext context)
+
+class TimbreStatusBar : ControlRenderer<StatusBar>
+  TimbreStatusBar()
+  static TimbreStatusBar Default { get; }
+  protected virtual void DrawFace(StatusBar control, DrawContext context)
+
+class TimbreStatusItem : ControlRenderer<StatusItem>
+  TimbreStatusItem()
+  static TimbreStatusItem Default { get; }
+  protected virtual void DrawFace(StatusItem control, DrawContext context)
+  protected virtual ThemeColor GetInk(StatusItem control)
+
+class TimbreSwitch : ControlRenderer<Switch>
+  TimbreSwitch()
+  static TimbreSwitch Default { get; }
+  protected virtual void DrawCap(Switch control, DrawContext context, RectF64 place)
+  protected virtual void DrawFace(Switch control, DrawContext context, RectF64 place)
+  protected virtual ThemeColor GetInk(Switch control)
+
+class TimbreTab : ControlRenderer<Tab>
+  TimbreTab()
+  static TimbreTab Default { get; }
+  protected virtual void DrawDot(Tab control, DrawContext context, RectF64 place)
+  protected virtual void DrawFace(Tab control, DrawContext context)
+  protected virtual void DrawMark(Tab control, DrawContext context, RectF64 place)
+  protected static ThemeColor GetGround(Tab control, DrawContext context)
+  protected virtual ThemeColor GetInk(Tab control)
+
+class TimbreTabView : ControlRenderer<TabView>
+  TimbreTabView()
+  static TimbreTabView Default { get; }
+  protected virtual void DrawFace(TabView control, DrawContext context, RectF64 plate)
+
+class TimbreTextArea : ControlRenderer<TextArea>
+  TimbreTextArea()
+  static TimbreTextArea Default { get; }
+  protected virtual void DrawError(TextArea control, DrawContext context)
+  protected virtual void DrawFace(TextArea control, DrawContext context)
+  protected virtual void DrawRing(TextArea control, DrawContext context, ThemeColor color)
+
+class TimbreTextField : ControlRenderer<TextField>
+  TimbreTextField()
+  static TimbreTextField Default { get; }
+  protected virtual void DrawError(TextField control, DrawContext context)
+  protected virtual void DrawFace(TextField control, DrawContext context)
+  protected virtual void DrawRing(TextField control, DrawContext context, ThemeColor color)
+
+class TimbreTextSelectionArea : ControlRenderer<TextSelectionArea>
+  TimbreTextSelectionArea()
+  static TimbreTextSelectionArea Default { get; }
+
+class TimbreTileRow : ControlRenderer<TileRow>
+  TimbreTileRow()
+  static TimbreTileRow Default { get; }
+  protected virtual void DrawCurrent(TileRow control, DrawContext context)
+  protected virtual void DrawFace(TileRow control, DrawContext context)
+  protected virtual void DrawMark(TileRow control, DrawContext context)
+
+class TimbreTitleBar : ControlRenderer<TitleBar>
+  TimbreTitleBar()
+  static TimbreTitleBar Default { get; }
+  protected virtual TextKind SubtitleKind { get; }
+  protected virtual TextKind TitleKind { get; }
+  protected virtual void DrawFace(TitleBar control, DrawContext context)
+
+class TimbreToggleButton : ControlRenderer<ToggleButton>
+  TimbreToggleButton()
+  static TimbreToggleButton Default { get; }
+  protected virtual void DrawFace(ToggleButton control, DrawContext context)
+  protected virtual void DrawMark(ToggleButton control, DrawContext context)
+  protected virtual ThemeColor GetInk(ToggleButton control)
+
+class TimbreToolBar : ControlRenderer<ToolBar>
+  TimbreToolBar()
+  static TimbreToolBar Default { get; }
+
+class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
+  TimbreTreeFailureRow()
+  static TimbreTreeFailureRow Default { get; }
+  protected virtual void DrawCurrent(TreeFailureRow control, DrawContext context)
+  protected virtual void DrawFace(TreeFailureRow control, DrawContext context)
+
+class TimbreTreeRow : ControlRenderer<TreeRow>
+  TimbreTreeRow()
+  static TimbreTreeRow Default { get; }
+  protected virtual void DrawArrow(TreeRow control, DrawContext context, RectF64 place)
+  protected virtual void DrawCurrent(TreeRow control, DrawContext context)
+  protected virtual void DrawFace(TreeRow control, DrawContext context)
+  protected static IconData GetArrow(TreeRow control)
+
+class TimbreWaitingRow : ControlRenderer<WaitingRow>
+  TimbreWaitingRow()
+  static TimbreWaitingRow Default { get; }
+  protected virtual void DrawBar(WaitingRow control, DrawContext context, RectF64 bounds)
+
+class TimbreWindowButton : ControlRenderer<WindowButton>
+  TimbreWindowButton()
+  static TimbreWindowButton Default { get; }
+  protected virtual void DrawFace(WindowButton control, DrawContext context, RectF64 face)
+  protected virtual IconData GetIcon(WindowButton control)
+  protected virtual ThemeColor GetInk(WindowButton control)
+
+readonly record struct WayPoint(TimeSpan Time, PointF64 Offset)
+
+namespace XenoAtom.UI.Text
+
+readonly record struct DocumentLine(int Index, int Start, int Length, int BreakLength)
+  int End { get; }
+  int EndWithBreak { get; }
+
+ref struct DocumentLineReader
+  DocumentLine Line { get; }
+  ReadOnlySpan<char> Text { get; }
+  void Dispose()
+  bool MoveNext()
+
+interface ITextColorizer
+  virtual bool IsQuick { get; }
+  int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+
+interface ITextFoldFinder
+  virtual bool IsQuick { get; }
+  void FindFolds(TextSnapshot text, List<TextFold> folds, CancellationToken cancellationToken)
+
+sealed class IndentFoldFinder : ITextFoldFinder
+  IndentFoldFinder()
+  static IndentFoldFinder Default { get; }
+  bool IsQuick { get; }
+  void FindFolds(TextSnapshot text, List<TextFold> folds, CancellationToken cancellationToken)
+
+enum LineBreak { LineFeed, CarriageReturnLineFeed, CarriageReturn }
+
+readonly record struct TextChange(int Start, int OldLength, int NewLength, int FirstLine, int OldLineCount, int NewLineCount)
+  int LengthDelta { get; }
+  int LineDelta { get; }
+  int Move(int position, bool staysBefore)
+
+enum TextColorKind { Plain, Keyword, String, Number, Comment, CommentTag, Type, Name, Sign, Directive, Error }
+
+readonly record struct TextColorSpan(int Start, int Length, TextColorKind Kind)
+  int End { get; }
+
+readonly struct TextColorSpans
+  TextColorSpans(List<TextColorSpan>? spans)
+  void Add(int start, int length, TextColorKind kind)
+
+sealed class TextContent
+  TextContent(TextSnapshot snapshot, TextFormat format)
+  TextFormat Format { get; }
+  TextSnapshot Snapshot { get; }
+  static Task<TextContent> ReadAsync(Stream stream, CancellationToken cancellationToken = default)
+  static Task<TextContent> ReadAsync(Stream stream, TextEncoding? encoding, CancellationToken cancellationToken = default)
+  Task WriteAsync(Stream stream, CancellationToken cancellationToken = default)
+
+sealed class TextDocument
+  TextDocument()
+  TextDocument(ReadOnlySpan<char> text)
+  TextDocument(TextContent content)
+  bool CanRedo { get; }
+  bool CanUndo { get; }
+  TextSnapshot CurrentSnapshot { get; }
+  FileGrant? File { get; }
+  TextFormat Format { get; set; }
+  bool IsLoading { get; }
+  bool IsModified { get; }
+  bool IsReadOnly { get; }
+  int Length { get; }
+  int LineCount { get; }
+  Exception? LoadError { get; }
+  double? LoadProgress { get; }
+  Task Loading { get; }
+  FileStamp? Stamp { get; }
+  int Version { get; }
+  char this[int index] { get; }
+  TextStep BeginStep()
+  void CopyTo(int start, Span<char> destination)
+  DocumentLine GetLine(int index)
+  int GetLineIndex(int position)
+  string GetText(DocumentLine line)
+  string GetText(int start, int length)
+  Task<bool> HasFileChangedAsync(CancellationToken cancellationToken = default)
+  void Insert(int position, ReadOnlySpan<char> text)
+  void Load(TextContent content)
+  void MarkSaved()
+  void MarkSaved(TextSnapshot snapshot)
+  void MoveTo(FileGrant file)
+  static TextDocument Open(FileGrant file, CancellationToken cancellationToken = default)
+  static TextDocument Open(FileGrant file, TextEncoding? encoding, CancellationToken cancellationToken = default)
+  DocumentLineReader ReadLines(int first)
+  bool Redo()
+  Task ReloadAsync(CancellationToken cancellationToken = default)
+  Task ReloadAsync(FileGrant file, bool keepsSteps, CancellationToken cancellationToken = default)
+  Task ReloadAsync(bool keepsSteps, CancellationToken cancellationToken = default)
+  void Remove(int start, int length)
+  void Replace(int start, int length, ReadOnlySpan<char> text)
+  Task<bool> SaveAsync(FileGrant file, CancellationToken cancellationToken = default)
+  Task<bool> SaveAsync(FileGrant file, bool replacesChanges, CancellationToken cancellationToken = default)
+  bool TakeBack()
+  bool TryGetChanges(TextSnapshot snapshot, out ReadOnlySpan<TextChange> changes)
+  bool TryGetChanges(int version, out ReadOnlySpan<TextChange> changes)
+  bool Undo()
+
+enum TextEncoding { Utf8, Utf16, Utf16BigEndian, Latin1 }
+
+readonly record struct TextFold(int FirstLine, int LastLine)
+
+readonly record struct TextFormat(TextEncoding Encoding, bool HasByteOrderMark, LineBreak LineBreak)
+  string LineBreakText { get; }
+
+sealed class TextSearch
+  TextSearch(string text, TextSearchOptions options)
+  TextSearchOptions Options { get; }
+  string Text { get; }
+  void FindAll(TextSnapshot snapshot, int start, int length, List<TextRange> matches, int maxCount, CancellationToken cancellationToken = default)
+  TextRange? FindNext(TextSnapshot snapshot, int start, CancellationToken cancellationToken = default)
+  TextRange? FindPrevious(TextSnapshot snapshot, int end, CancellationToken cancellationToken = default)
+  string GetReplacement(TextSnapshot snapshot, TextRange match, string replacement)
+
+[Flags] enum TextSearchOptions { None, MatchesCase, WholeWords, Pattern = 4 }
+
+enum TextSearchStatus { None, Running, Done, TooSlow }
+
+sealed class TextSnapshot
+  TextSnapshot(ReadOnlySpan<char> text)
+  static TextSnapshot Empty { get; }
+  int Length { get; }
+  int LineCount { get; }
+  int Version { get; }
+  char this[int index] { get; }
+  void CopyTo(int start, Span<char> destination)
+  DocumentLine GetLine(int index)
+  int GetLineIndex(int position)
+  string GetText(DocumentLine line)
+  string GetText(int start, int length)
+  DocumentLineReader ReadLines(int first)
+
+readonly struct TextStep : IDisposable
+  void Dispose()
+
+[InterpolatedStringHandler] ref struct UIText
+  UIText(int literalLength, int formattedCount)
+  UIText(string? text)
+  ReadOnlySpan<char> Characters { get; }
+  void AppendFormatted(scoped ReadOnlySpan<char> value)
+  void AppendFormatted(string? value)
+  void AppendFormatted<T>(T value)
+  void AppendFormatted<T>(T value, int alignment)
+  void AppendFormatted<T>(T value, int alignment, string? format)
+  void AppendFormatted<T>(T value, string? format)
+  void AppendLiteral(string value)
+  static implicit operator UIText(string? text)
+
+// Types of other packages in this API
+//   XenoAtom.Drawing: Bitmap, CacheStatistics, ImageSource, PictureRecorder, PixelArea, RenderStatistics, Shadow
+//   XenoAtom.Drawing.Primitives: Color, GeometryPath, InsetsF64, Matrix3x2F64, PathBuilder, PointF64, Rect32, RectF64, RoundedRectF64,
+//     Size32, SizeF64, TextRange
+//   XenoAtom.Drawing.Text: FontCollection, ReusableTextLayout, TextDecorations, TextLayout, TextWrapping
+//   XenoAtom.Reactive: BindableList, Binding, Dispatcher, DispatcherObject, IRunNotifier, Source, State, ValueOriginKind
