@@ -83,6 +83,8 @@ One document is open, and the others are only names. `SelectedTab` is the open o
   window.Content = tabs.ContentPart;
   ```
 
+  Several of them can be beside each other. The keys are then for the one with the keyboard, and from elsewhere for the one that had it last.
+
 - **No room:** the open tab stays the longest. A button at the end says how many are hidden, and opens a list of all tabs.
 - **The keys:** Ctrl+Tab and Ctrl+Page Down open the next tab from everywhere in the view, with Shift and Ctrl+Page Up the one before. On the tabs the arrows, Home and End open one, and Enter goes into its content.
 

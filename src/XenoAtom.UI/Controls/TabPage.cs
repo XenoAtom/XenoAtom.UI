@@ -127,6 +127,9 @@ internal sealed class TabBody(TabView view) : Structure
         }
     }
 
+    /// <inheritdoc/>
+    internal override void OnFocusLeft(Visual? next) => view.KeepAsLast();
+
     /// <summary>A tab leaves the view, and its page does so at once: the tab can go to another view.</summary>
     public void Release(Tab tab)
     {

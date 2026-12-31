@@ -44,6 +44,46 @@ public sealed class TabsApartTests
     }
 
     [TestMethod]
+    public void Keys_GoToTheTabsWithTheKeyboard_WhenThereAreSeveral()
+    {
+        var (left, right, beside) = (CreateTabs("One", "Two", "Three"), CreateTabs("Four", "Five", "Six"), new Button("Beside"));
+        using var app = new TestApplication(() => new Window("Test")
+        {
+            Width = 900,
+            Height = 400,
+            TitleBar = new TitleBar { Content = new HStack(left.Width(400), right.Width(400)) },
+            Content = new DockLayout().Bottom(beside).Center(new Splitter(left.ContentPart, right.ContentPart)),
+        });
+
+        // From the content.
+        app.Find(Role.TextBox, "Text of Four").Focus();
+        app.PressKey(Key.Tab, KeyModifiers.Control);
+        Assert.AreEqual("[One] Two Three | Four [Five] Six", GetAll());
+        Assert.IsTrue(app.Find(Role.TextBox, "Text of Five").IsFocused);
+        app.PressKey(Key.W, KeyModifiers.Control);
+        Assert.AreEqual("[One] Two Three | Four [Six]", GetAll());
+
+        // From somewhere else they are for those in which somebody has worked last.
+        app.Find(Role.Button, "Beside").Focus();
+        app.PressKey(Key.Tab, KeyModifiers.Control);
+        Assert.AreEqual("[One] Two Three | [Four] Six", GetAll());
+        app.Find(Role.TextBox, "Text of One").Focus();
+        app.Find(Role.Button, "Beside").Focus();
+        app.PressKey(Key.W, KeyModifiers.Control);
+        Assert.AreEqual("[Two] Three | [Four] Six", GetAll());
+
+        // Those that stay have the keys after the others have gone.
+        app.Run(() => ((HStack)left.Parent!).Remove(left));
+        app.PressKey(Key.W, KeyModifiers.Control);
+        Assert.AreEqual("[Two] Three | [Six]", GetAll());
+        app.Run(() => app.Window.TitleBar = null);
+        Assert.IsEmpty(app.Window.Commands);
+
+        string GetAll() => $"{GetTabs(left)} | {GetTabs(right)}";
+        static string GetTabs(TabView view) => string.Join(' ', view.Tabs.Select(static tab => tab.IsSelected ? $"[{tab.Text}]" : tab.Text));
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void NewTabButton_StandsBehindTheLastTab_AndKeepsItsRoom(bool isApart)
@@ -154,6 +194,17 @@ public sealed class TabsApartTests
         foreach (var (name, color) in tabs)
         {
             view.Add(new Tab(name, new TextBox { Name = $"Text of {name}" }) { Mark = new Icon(Icons.Folder) { Color = color }, Tint = color });
+        }
+
+        return view;
+    }
+
+    private static TabView CreateTabs(params ReadOnlySpan<string> names)
+    {
+        var view = new TabView { HasContentApart = true };
+        foreach (var name in names)
+        {
+            view.Add(new Tab(name, new TextBox { Name = $"Text of {name}" }));
         }
 
         return view;
