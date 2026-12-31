@@ -644,7 +644,7 @@ public abstract partial class TextField : Control, IHasError
 
     private TimeSpan GetTime() => Window?.Application is { } application ? ApplicationInfo.GetTime(application.TimeProvider) : default;
 
-    private TextRange GetUnit(in TextHit hit) => _dragUnit == 2 ? Editor.GetWord(hit.Character.Start) : new TextRange(0, Editor.Text.Length);
+    private TextRange GetUnit((TextPosition Position, TextRange Character) hit) => _dragUnit == 2 ? Editor.GetWord(hit.Character.Start) : new TextRange(0, Editor.Text.Length);
 
     private TextInputRequest AddTextAround(in TextInputRequest request)
     {

@@ -96,8 +96,8 @@ internal sealed class TextService : IDisposable
     /// <summary>
     /// Makes the glyphs of a text that somebody writes, in the memory of the last ones. It is never in capitals, because the caret would stand in another text.
     /// </summary>
-    public void BuildEdited(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, ReusableTextLayout layout)
-        => GetBuilders(style.Fonts).OfChanges.Clear().Append(text, GetStyle(style).Style).Build(GetOptions(style, maxWidth, default), layout);
+    public void BuildEdited(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options, ReusableTextLayout layout)
+        => GetBuilders(style.Fonts).OfChanges.Clear().Append(text, GetStyle(style).Style).Build(options, layout);
 
     /// <summary>Gets whether a layout has been made from a text.</summary>
     public static bool IsSame(ReadOnlySpan<char> text, ReadOnlySpan<char> laidOut, in ThemeText style)
