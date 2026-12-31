@@ -462,9 +462,10 @@ internal sealed partial class ItemRows : Visual
                 _heights.Items.Improve();
             }
 
-            if (Math.Abs((_heights.Items.Total / _scale) + padding.Size.Height - context.Bounds.Height) * _scale >= .5)
+            // The viewer can have an answer for this width from before the heights for it were forgotten. It is not the height here, which comes from another question.
+            var height = Math.Max((_heights.Items.Total / _scale) + padding.Size.Height, Viewer.Bind.Viewport.Peek().Height);
+            if (Math.Abs(height - Viewer.Bind.Extent.Peek().Height) * _scale >= .5)
             {
-                // It was measured for another width.
                 OnRowsChanged();
             }
         }

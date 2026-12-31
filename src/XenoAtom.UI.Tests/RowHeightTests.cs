@@ -4,13 +4,15 @@
 
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Phases;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
 /// <summary>A list keeps the heights of the rows that somebody has seen. When all rows look different, those out of view have other ones too.</summary>
 [TestClass]
-public sealed class RowHeightTests
+public sealed partial class RowHeightTests
 {
     [TestMethod]
     [DataRow(true)]
@@ -60,6 +62,25 @@ public sealed class RowHeightTests
         }
     }
 
+    /// <summary>
+    /// The scroll viewer keeps the answers for several widths, and the list the heights for two. So the viewer can have an answer that the list would not give again, because it knows
+    /// fewer rows for this width now.
+    /// </summary>
+    [TestMethod]
+    public void AWidth_ThatComesBack_HasTheExtentOfTheRows()
+    {
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 40)), static item => item, static item => new TextBlock("A row").Height(() => item.Value < 20 ? 20 : 50));
+        var panel = new AskingPanel(list) { Place = 200 };
+        using var app = TestApplication.Show(panel);
+        app.Run(() => list.ScrollPart.ScrollTo(new PointF64(0, 10_000), Motion.None));
+        app.Run(() => list.ScrollPart.ScrollTo(default, Motion.None));
+        foreach (var width in (ReadOnlySpan<double>)[160, 120, 200, 160, 120, 200])
+        {
+            app.Run(() => panel.Place = width);
+            Assert.AreEqual(list.Rows.GetPlace(list.Rows.Count).Top + list.Rows.Padding.Bottom, list.ScrollPart.Extent.Height, .5, $"{width}");
+        }
+    }
+
     /// <summary>Changes the look of all rows after somebody has seen them. The list knows only those in view then, and is as high as one that looks so from the start when all are seen again.</summary>
     private static void Verify<T>(T list, T other, Action<T> change)
         where T : ItemsView
@@ -84,5 +105,29 @@ public sealed class RowHeightTests
 
             app.Run(() => list.ScrollPart.ScrollTo(default, Motion.None));
         }
+    }
+
+    /// <summary>Asks for the size in three widths, and takes one of them. A layout that looks for the best place does so.</summary>
+    private sealed partial class AskingPanel : Visual
+    {
+        private readonly Visual _child;
+
+        public AskingPanel(Visual child) => AddChild(_child = child);
+
+        [Bindable]
+        public partial double Place { get; set; }
+
+        protected override SizeHints OnMeasure(MeasureContext context)
+        {
+            foreach (var width in (ReadOnlySpan<double>)[200, 160, 120])
+            {
+                context.Measure(_child, new LayoutConstraints(width, 90));
+            }
+
+            return new(new SizeF64(200, 90));
+        }
+
+        protected override void OnArrange(ArrangeContext context)
+            => context.Arrange(_child, RectF64.FromSize(0, 0, Place, 90), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
     }
 }
